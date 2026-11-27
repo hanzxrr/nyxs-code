@@ -1,4 +1,6 @@
+import { useEffect, useRef, useState } from "react";
 import { cn } from "@/lib/utils";
+import { reducedMotion } from "@/lib/appearance";
 import type { MascotEyes, ThreadMascot } from "@/lib/projects/types";
 import { EYES, EYE_LINE } from "./critterSpec";
 import { useMascotImage } from "./mascotImages";
@@ -48,12 +50,54 @@ export function Mascot({ mascot, size, className }: { mascot: ThreadMascot; size
   );
 }
 
-/** A thread's mascot with its status dot at the bottom right; the dot's border is the colour
- *  of what it sits on (`ring`, e.g. "border-bg-0"). */
-export function ThreadAvatar({ mascot, size, dot, ring, dotSize = 10 }: { mascot: ThreadMascot; size: number; dot: string; ring: string; dotSize?: number }) {
+/** A number in [0, 1) from a string, to offset a mascot's breeze and blinks from its neighbours'. */
+function seedOf(s: string): number {
+  let h = 0x811c9dc5;
+  for (let i = 0; i < s.length; i++) h = Math.imul(h ^ s.charCodeAt(i), 0x01000193);
+  return (h >>> 0) / 4294967296;
+}
+
+/** A thread's mascot alive: fur in a breeze, a blink every few seconds, a breath and eyes on the
+ *  pointer, drawn by the one shared animator (no WebGL context of its own). The still picture
+ *  shows until the first frame, with reduced motion, and without WebGL. */
+export function AnimatedMascot({ mascot, size, id = "", className }: { mascot: ThreadMascot; size: number; id?: string; className?: string }) {
+  const canvasRef = useRef<HTMLCanvasElement>(null);
+  const [ready, setReady] = useState(false);
+  const still = reducedMotion();
+  const { shape, eyes } = mascot;
+  const [root, tip] = mascot.colors;
+  useEffect(() => {
+    const canvas = canvasRef.current;
+    if (!canvas || still) return;
+    let alive = true;
+    let detach: (() => void) | null = null;
+    const spec: ThreadMascot = { shape, eyes, colors: [root, tip] };
+    void import("./critter")
+      .then((m) => {
+        if (!alive) return;
+        detach = m.animateMascot({ canvas, spec, size, seed: seedOf(`${id}|${shape}|${root}|${eyes}`), onReady: () => alive && setReady(true) });
+      })
+      .catch(() => undefined);
+    return () => {
+      alive = false;
+      detach?.();
+      setReady(false);
+    };
+  }, [shape, eyes, root, tip, size, id, still]);
+  return (
+    <span aria-hidden className={cn("relative inline-block shrink-0", className)} style={{ width: size, height: size }}>
+      {!ready && <Mascot mascot={mascot} size={size} className="absolute inset-0" />}
+      {!still && <canvas ref={canvasRef} className={cn("absolute inset-0 block", !ready && "opacity-0")} style={{ width: size, height: size }} />}
+    </span>
+  );
+}
+
+/** A thread's mascot, animated, with its status dot at the bottom right; the dot's border is
+ *  the colour of what it sits on (`ring`, e.g. "border-bg-0"). */
+export function ThreadAvatar({ mascot, size, dot, ring, dotSize = 10, id }: { mascot: ThreadMascot; size: number; dot: string; ring: string; dotSize?: number; id?: string }) {
   return (
     <span className="relative inline-block shrink-0" style={{ width: size, height: size }}>
-      <Mascot mascot={mascot} size={size} />
+      <AnimatedMascot mascot={mascot} size={size} id={id} />
       <span className={cn("absolute rounded-full border-2", dot, ring)} style={{ width: dotSize, height: dotSize, right: -1, bottom: -1 }} />
     </span>
   );

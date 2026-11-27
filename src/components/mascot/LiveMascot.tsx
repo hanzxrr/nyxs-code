@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState } from "react";
 import type { ThreadMascot } from "@/lib/projects/types";
+import { reducedMotion } from "@/lib/appearance";
 import type { LiveCritter } from "./critter";
 import { Mascot } from "./Mascot";
 
@@ -28,7 +29,7 @@ export function LiveMascot({ mascot, size }: { mascot: ThreadMascot; size: numbe
     canvas.style.width = `${size}px`;
     canvas.style.height = `${size}px`;
     canvas.className = "absolute inset-0 block";
-    const still = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+    const still = reducedMotion();
     void import("./critter")
       .then((m) => {
         if (!alive) return;

@@ -98,7 +98,7 @@ function ThreadsTab({ entry, activeId, onDelete, onSettings }: { entry: ProjectE
               return (
                 <div key={x.id} className={cn("group relative rounded-[6px] transition-colors", active ? "bg-bg-200" : "hover:bg-bg-200/70")}>
                   <button type="button" onClick={() => openSession(x.id)} className="w-full flex items-center gap-[10px] px-2 py-1.5 text-left">
-                    <ThreadAvatar mascot={mascotOf(x.id, x.settings)} size={34} dot={GROUP_DOT[x.group]} ring={active ? "border-bg-200" : "border-bg-0"} />
+                    <ThreadAvatar id={x.id} mascot={mascotOf(x.id, x.settings)} size={34} dot={GROUP_DOT[x.group]} ring={active ? "border-bg-200" : "border-bg-0"} />
                     <span className="min-w-0 flex-1">
                       <span className="flex min-w-0 items-center gap-1.5">
                         <span className="min-w-0 truncate text-[13px] text-text-100">{x.title}</span>

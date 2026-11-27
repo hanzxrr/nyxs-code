@@ -12,7 +12,7 @@ import type { Chat } from "@/lib/chatStore";
 import { projectEntry, useProjectDirectory } from "@/lib/projects/projectDirectory";
 import type { Project, ThreadSettings } from "@/lib/projects/types";
 import { mascotOf } from "@/lib/projects/threadMascot";
-import { Mascot } from "@/components/mascot/Mascot";
+import { AnimatedMascot } from "@/components/mascot/Mascot";
 import { ProjectDialog } from "./ProjectDialog";
 import { ProjectOverview } from "./ProjectOverview";
 import { ThreadSettingsDialog } from "./ThreadSettingsDialog";
@@ -118,7 +118,7 @@ export function ProjectFrame({
           {isThread && (
             <>
               <ChevronRight className="h-3.5 w-3.5 shrink-0 text-text-500" />
-              <Mascot mascot={mascotOf(chat.id, thread?.settings ?? chat.threadSettings)} size={18} className="ml-1" />
+              <AnimatedMascot id={chat.id} mascot={mascotOf(chat.id, thread?.settings ?? chat.threadSettings)} size={18} className="ml-1" />
               <span aria-current="page" className="min-w-0 truncate px-1 font-medium text-text-100">{chat.title || chat.threadTitle}</span>
             </>
           )}

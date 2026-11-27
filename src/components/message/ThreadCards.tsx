@@ -30,7 +30,7 @@ export function ThreadCard({ coordinatorId, title }: { coordinatorId?: string; t
         className="flex w-full items-center gap-2.5 rounded-[8px] border border-bg-300 bg-bg-100 px-3 py-2.5 text-left transition-colors enabled:hover:bg-bg-200 disabled:opacity-60"
       >
         {thread ? (
-          <ThreadAvatar mascot={mascotOf(thread.id, thread.settings)} size={28} dot={GROUP_DOT[thread.group]} ring="border-bg-100" dotSize={9} />
+          <ThreadAvatar id={thread.id} mascot={mascotOf(thread.id, thread.settings)} size={28} dot={GROUP_DOT[thread.group]} ring="border-bg-100" dotSize={9} />
         ) : (
           <span className="h-2 w-2 shrink-0 rounded-full bg-text-500" />
         )}
@@ -80,7 +80,7 @@ export function ThreadReportCard({ from, report }: { from: { id: string; title: 
             aria-label={`${t.openThread}: ${thread?.title || from.title}`}
             className="flex w-full items-center gap-2.5 rounded-t-[8px] px-3 py-2.5 text-left transition-colors enabled:hover:bg-bg-200"
           >
-            <ThreadAvatar mascot={mascotOf(from.id, thread?.settings)} size={28} dot={GROUP_DOT[group]} ring="border-bg-100" dotSize={9} />
+            <ThreadAvatar id={from.id} mascot={mascotOf(from.id, thread?.settings)} size={28} dot={GROUP_DOT[group]} ring="border-bg-100" dotSize={9} />
             <span className="min-w-0 flex-1">
               <span className="block truncate text-[13px] font-medium text-text-100">{thread?.title || from.title}</span>
               <span className="block truncate text-[12px] text-text-400">{line({ group, status: report.status, branch: thread?.branch })}</span>

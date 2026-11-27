@@ -323,6 +323,159 @@ export function renderMascot(spec: ThreadMascot, px: number, strands: number): s
   }
 }
 
+/** A small animated mascot: a 2D canvas the animator copies each frame into. */
+export interface MascotSlot {
+  canvas: HTMLCanvasElement;
+  spec: ThreadMascot;
+  /** CSS pixels. */
+  size: number;
+  /** Offsets its breeze and blinks, so a list doesn't sway in step. */
+  seed: number;
+  /** Called once, after its first frame is on its canvas. */
+  onReady?: () => void;
+}
+
+interface SlotState {
+  slot: MascotSlot;
+  ctx: CanvasRenderingContext2D;
+  critter: Critter;
+  visible: boolean;
+  ready: boolean;
+  blinkAt: number;
+  blink: number;
+}
+
+/** The small mascots' animator: ONE WebGL renderer draws every visible one in turn and copies
+ *  each frame to its row's 2D canvas (2D canvases don't use up WebGL contexts), ~30 times a
+ *  second, paused while the page is hidden. */
+const animator = (() => {
+  const SIDE = 160;
+  const slots = new Set<SlotState>();
+  let gl: THREE.WebGLRenderer | null = null;
+  let lost = false;
+  const scene = new THREE.Scene();
+  const cam = camera();
+  let raf = 0, last = 0, time = 0;
+  let hx = 0, hy = 0, aware = false;
+  const move = (e: PointerEvent) => {
+    hx = e.clientX;
+    hy = e.clientY;
+    aware = true;
+  };
+  const leave = () => { aware = false; };
+  const io = typeof IntersectionObserver === "undefined" ? null : new IntersectionObserver((entries) => {
+    for (const en of entries) for (const s of slots) if (s.slot.canvas === en.target) s.visible = en.isIntersecting;
+  });
+
+  const renderer = () => {
+    if (gl && !lost) return gl;
+    try {
+      gl = new THREE.WebGLRenderer({ antialias: true, alpha: true, powerPreference: "low-power" });
+      lost = false;
+      gl.setPixelRatio(1);
+      gl.setClearColor(0x000000, 0);
+      gl.setSize(SIDE, SIDE, false);
+      gl.domElement.addEventListener("webglcontextlost", () => { lost = true; });
+      return gl;
+    } catch {
+      return null;
+    }
+  };
+
+  const draw = (s: SlotState, r: THREE.WebGLRenderer, dt: number) => {
+    const c = s.critter;
+    const t = time + s.slot.seed * 7;
+    c.time.value = t;
+    if (s.blink < 0 && time > s.blinkAt) s.blink = 0;
+    let lid = 1;
+    if (s.blink >= 0) {
+      s.blink += dt / 0.15;
+      lid = 1 - Math.sin(Math.min(1, s.blink) * Math.PI) * 0.9;
+      if (s.blink >= 1) { s.blink = -1; s.blinkAt = time + 2 + Math.random() * 4; }
+    }
+    c.eyes.forEach((g) => (g.scale.y = lid));
+    const rect = s.slot.canvas.getBoundingClientRect();
+    const dx = aware ? hx - (rect.left + rect.width / 2) : 0, dy = aware ? rect.top + rect.height / 2 - hy : 0, dist = Math.hypot(dx, dy) || 1;
+    const reach = aware ? Math.min(1, dist / 220) : 0;
+    const gx = (dx / dist) * reach, gy = (dy / dist) * reach;
+    c.pupils.forEach((m) => {
+      m.position.x += (gx * 0.035 - m.position.x) * Math.min(1, dt * 14);
+      m.position.y += (gy * 0.035 - m.position.y) * Math.min(1, dt * 14);
+    });
+    c.inner.rotation.x = TILT - gy * 0.12;
+    c.inner.rotation.y = YAW + gx * 0.18;
+    c.root.scale.y = c.root.scale.x * (1 + Math.sin(t * 2) * 0.015);
+    // Drawn in the bottom-left corner of the shared canvas at twice the slot's pixels (the fine
+    // fur grains at 1:1), then scaled down into the slot before the next one.
+    const px = s.slot.canvas.width;
+    const rp = Math.min(SIDE, px * 2);
+    scene.add(c.root);
+    r.setViewport(0, 0, rp, rp);
+    r.render(scene, cam);
+    scene.remove(c.root);
+    s.ctx.clearRect(0, 0, px, px);
+    s.ctx.drawImage(r.domElement, 0, SIDE - rp, rp, rp, 0, 0, px, px);
+    if (!s.ready) {
+      s.ready = true;
+      s.slot.onReady?.();
+    }
+  };
+
+  const frame = (now: number) => {
+    raf = 0;
+    if (!slots.size) return;
+    raf = requestAnimationFrame(frame);
+    if (document.hidden || now - last < 33) return;
+    const dt = Math.min(0.05, (now - last) / 1000);
+    last = now;
+    time += dt;
+    const r = renderer();
+    if (!r) return;
+    for (const s of slots) if (s.visible || !s.ready) draw(s, r, dt);
+  };
+
+  return {
+    attach(slot: MascotSlot): (() => void) | null {
+      if (!renderer()) return null;
+      const ctx = slot.canvas.getContext("2d");
+      if (!ctx) return null;
+      const px = Math.min(SIDE / 2, Math.round(slot.size * Math.min(2, window.devicePixelRatio || 1)));
+      slot.canvas.width = slot.canvas.height = px;
+      ctx.imageSmoothingQuality = "high";
+      const critter = buildCritter(slot.spec, 4500);
+      critter.wind.value = 1;
+      const state: SlotState = { slot, ctx, critter, visible: true, ready: false, blinkAt: time + 1 + slot.seed * 5, blink: -1 };
+      slots.add(state);
+      io?.observe(slot.canvas);
+      if (slots.size === 1) {
+        window.addEventListener("pointermove", move);
+        document.documentElement.addEventListener("pointerleave", leave);
+      }
+      if (!raf) {
+        last = 0;
+        raf = requestAnimationFrame(frame);
+      }
+      return () => {
+        slots.delete(state);
+        io?.unobserve(slot.canvas);
+        critter.dispose();
+        if (!slots.size) {
+          cancelAnimationFrame(raf);
+          raf = 0;
+          window.removeEventListener("pointermove", move);
+          document.documentElement.removeEventListener("pointerleave", leave);
+        }
+      };
+    },
+  };
+})();
+
+/** Animates a small mascot on its canvas through the shared animator; returns its detach, or
+ *  null without WebGL (the still picture stays). */
+export function animateMascot(slot: MascotSlot): (() => void) | null {
+  return animator.attach(slot);
+}
+
 export interface LiveCritter {
   set: (spec: ThreadMascot) => void;
   dispose: () => void;
