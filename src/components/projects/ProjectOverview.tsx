@@ -21,6 +21,13 @@ import { PROJECT_MEMORY_MAX } from "@/lib/projects/types";
 
 type Tab = "threads" | "files" | "memory" | "scheduled";
 
+/** A thread row's time and its actions (settings, delete) share one spot, so they show under one
+ *  condition: actions while the pointer is on the row or the keyboard is on an action, the time
+ *  otherwise. `:focus-visible`, not `focus-within`: closing the settings dialog gives the focus
+ *  back to its button, and a mouse user would be left with both on top of each other. */
+const ROW_TIME = "group-hover:invisible group-has-[.row-action:focus-visible]:invisible";
+const ROW_ACTIONS = "opacity-0 group-hover:opacity-100 group-has-[.row-action:focus-visible]:opacity-100";
+
 /** The project's overview, right of its conversation (340px): its threads grouped by what they
  *  need, its folders, its memory and its scheduled tasks. */
 export function ProjectOverview({
@@ -98,19 +105,19 @@ function ThreadsTab({ entry, activeId, onDelete, onSettings }: { entry: ProjectE
                         {x.settings?.focus && (
                           <span className="shrink-0 rounded-[4px] border border-bg-300 bg-bg-200 px-[5px] text-[11px] leading-4 text-text-300">{x.settings.focus}</span>
                         )}
-                        <span className="ml-auto min-w-[52px] shrink-0 text-right text-[11px] text-text-500 group-hover:invisible">
+                        <span className={cn("ml-auto min-w-[52px] shrink-0 text-right text-[11px] text-text-500", ROW_TIME)}>
                           {threadAge(t, x.updatedAt, now, getLanguage())}
                         </span>
                       </span>
                       <span className="block truncate text-[12px] text-text-400">{x.location?.kind === "cloud" ? t.cloud : t.thisComputer}</span>
                     </span>
                   </button>
-                  <div className="absolute right-1.5 top-1.5 flex items-center gap-0.5 opacity-0 group-hover:opacity-100 focus-within:opacity-100">
+                  <div className={cn("absolute right-1.5 top-1.5 flex items-center gap-0.5", ROW_ACTIONS)}>
                     <button
                       type="button"
                       aria-label={`${t.threadSettings}: ${x.title}`}
                       onClick={() => onSettings(x.id)}
-                      className="flex h-6 w-6 items-center justify-center rounded-[6px] text-text-400 hover:bg-bg-300 hover:text-text-100"
+                      className="row-action flex h-6 w-6 items-center justify-center rounded-[6px] text-text-400 hover:bg-bg-300 hover:text-text-100"
                     >
                       <SlidersHorizontal className="h-3.5 w-3.5" />
                     </button>
@@ -118,7 +125,7 @@ function ThreadsTab({ entry, activeId, onDelete, onSettings }: { entry: ProjectE
                       type="button"
                       aria-label={`${t.deleteThread}: ${x.title}`}
                       onClick={() => onDelete(x.id)}
-                      className="flex h-6 w-6 items-center justify-center rounded-[6px] text-text-400 hover:bg-bg-300 hover:text-text-100"
+                      className="row-action flex h-6 w-6 items-center justify-center rounded-[6px] text-text-400 hover:bg-bg-300 hover:text-text-100"
                     >
                       <Trash2 className="h-3.5 w-3.5" />
                     </button>
