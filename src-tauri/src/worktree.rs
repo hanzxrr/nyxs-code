@@ -1165,6 +1165,8 @@ mod tests {
     fn a_session_worktree_has_its_branch_and_the_listed_local_files() {
         let repo = tmp_repo("session");
         let ws = repo.to_string_lossy().to_string();
+        let loc = tmp_location("session");
+        let location = Some(loc.to_string_lossy().to_string());
         fs::write(repo.join(".gitignore"), ".env\nsecret.key\nbuild/\n").unwrap();
         fs::write(repo.join(".worktreeinclude"), ".env\n").unwrap();
         fs::write(repo.join(".env"), "TOKEN=1\n").unwrap();
@@ -1176,7 +1178,7 @@ mod tests {
             ws.clone(),
             "brave-otter".into(),
             "Nyxs/brave-otter".into(),
-            None,
+            location.clone(),
             None,
         )
         .unwrap();
@@ -1204,7 +1206,7 @@ mod tests {
                 ws.clone(),
                 "brave-otter".into(),
                 "Nyxs/brave-otter".into(),
-                None,
+                location.clone(),
                 None
             )
             .unwrap(),
@@ -1222,8 +1224,10 @@ mod tests {
         )
         .is_ok());
         assert!(
-            session_worktree_create(ws, "x".into(), "bad branch name".into(), None, None).is_err()
+            session_worktree_create(ws, "x".into(), "bad branch name".into(), location, None)
+                .is_err()
         );
+        let _ = fs::remove_dir_all(&loc);
         let _ = fs::remove_dir_all(&repo);
     }
 
@@ -1433,23 +1437,35 @@ mod tests {
     fn create_list_remove_roundtrip() {
         let repo = tmp_repo("roundtrip");
         let ws = repo.to_string_lossy().to_string();
+        let loc = tmp_location("roundtrip");
+        let location = Some(loc.to_string_lossy().to_string());
 
-        let path = worktree_create(ws.clone(), "agent-1".into(), None, None).unwrap();
+        let path = worktree_create(ws.clone(), "agent-1".into(), location.clone(), None).unwrap();
         assert!(
             Path::new(&path).join("a.txt").exists(),
             "the worktree copies the tree"
         );
 
-        let listed = worktree_list(ws.clone(), None).unwrap();
+        let listed = worktree_list(ws.clone(), location.clone()).unwrap();
         assert_eq!(listed.len(), 1);
         assert_eq!(listed[0].id, "agent-1");
 
-        let path2 = worktree_create(ws.clone(), "agent-1".into(), None, None).unwrap();
+        let path2 = worktree_create(ws.clone(), "agent-1".into(), location.clone(), None).unwrap();
         assert_eq!(path, path2);
 
-        worktree_remove(ws.clone(), "agent-1".into(), Some(true), None, None).unwrap();
-        assert!(worktree_list(ws.clone(), None).unwrap().is_empty());
+        worktree_remove(
+            ws.clone(),
+            "agent-1".into(),
+            Some(true),
+            location.clone(),
+            None,
+        )
+        .unwrap();
+        assert!(worktree_list(ws.clone(), location.clone())
+            .unwrap()
+            .is_empty());
 
+        let _ = fs::remove_dir_all(&loc);
         let _ = fs::remove_dir_all(&repo);
     }
 
@@ -1457,13 +1473,15 @@ mod tests {
     fn export_and_apply_patch_round_trips_changes() {
         let repo = tmp_repo("patch");
         let ws = repo.to_string_lossy().to_string();
-        let wt = worktree_create(ws.clone(), "agent-2".into(), None, None).unwrap();
+        let loc = tmp_location("patch");
+        let location = Some(loc.to_string_lossy().to_string());
+        let wt = worktree_create(ws.clone(), "agent-2".into(), location.clone(), None).unwrap();
         let wt_path = Path::new(&wt);
 
         fs::write(wt_path.join("a.txt"), "line 1\nline 2\n").unwrap();
         fs::write(wt_path.join("b.txt"), "new file\n").unwrap();
 
-        let patch = worktree_export_patch(ws.clone(), "agent-2".into(), None).unwrap();
+        let patch = worktree_export_patch(ws.clone(), "agent-2".into(), location.clone()).unwrap();
         assert!(patch.contains("b.txt"), "the patch includes the new file");
         assert!(
             patch.contains("line 2"),
@@ -1484,7 +1502,15 @@ mod tests {
 
         worktree_apply_patch(ws.clone(), "   ".into()).unwrap();
 
-        worktree_remove(ws.clone(), "agent-2".into(), Some(true), None, None).unwrap();
+        worktree_remove(
+            ws.clone(),
+            "agent-2".into(),
+            Some(true),
+            location.clone(),
+            None,
+        )
+        .unwrap();
+        let _ = fs::remove_dir_all(&loc);
         let _ = fs::remove_dir_all(&repo);
     }
 
@@ -1492,11 +1518,13 @@ mod tests {
     fn worktree_starts_from_the_uncommitted_work() {
         let repo = tmp_repo("seed");
         let ws = repo.to_string_lossy().to_string();
+        let loc = tmp_location("seed");
+        let location = Some(loc.to_string_lossy().to_string());
         // What the user is working on right now is in no commit: a changed file and a new one.
         fs::write(repo.join("a.txt"), "line 1\nline 2 uncommitted\n").unwrap();
         fs::write(repo.join("new.md"), "content\n").unwrap();
 
-        let wt = worktree_create(ws.clone(), "seed-1".into(), None, None).unwrap();
+        let wt = worktree_create(ws.clone(), "seed-1".into(), location.clone(), None).unwrap();
         let wt_path = Path::new(&wt);
         let norm = |p: PathBuf| fs::read_to_string(p).unwrap().replace("\r\n", "\n");
         assert_eq!(norm(wt_path.join("a.txt")), "line 1\nline 2 uncommitted\n");
@@ -1504,7 +1532,7 @@ mod tests {
 
         // The agent's patch holds only what the agent did, not the snapshot it started from.
         fs::write(wt_path.join("agent.md"), "from the agent\n").unwrap();
-        let patch = worktree_export_patch(ws.clone(), "seed-1".into(), None).unwrap();
+        let patch = worktree_export_patch(ws.clone(), "seed-1".into(), location.clone()).unwrap();
         assert!(patch.contains("agent.md"));
         assert!(
             !patch.contains("a.txt"),
@@ -1515,7 +1543,15 @@ mod tests {
             "neither is the new starting file"
         );
 
-        worktree_remove(ws.clone(), "seed-1".into(), Some(true), None, None).unwrap();
+        worktree_remove(
+            ws.clone(),
+            "seed-1".into(),
+            Some(true),
+            location.clone(),
+            None,
+        )
+        .unwrap();
+        let _ = fs::remove_dir_all(&loc);
         let _ = fs::remove_dir_all(&repo);
     }
 
@@ -1523,12 +1559,14 @@ mod tests {
     fn applies_the_patch_over_unrelated_workspace_changes() {
         let repo = tmp_repo("apply-dirty");
         let ws = repo.to_string_lossy().to_string();
+        let loc = tmp_location("apply-dirty");
+        let location = Some(loc.to_string_lossy().to_string());
         fs::write(repo.join("a.txt"), "line 1\nbase\n").unwrap();
 
-        let wt = worktree_create(ws.clone(), "ap-1".into(), None, None).unwrap();
+        let wt = worktree_create(ws.clone(), "ap-1".into(), location.clone(), None).unwrap();
         let wt_path = Path::new(&wt);
         fs::write(wt_path.join("a.txt"), "line 1\nagent base\n").unwrap();
-        let patch = worktree_export_patch(ws.clone(), "ap-1".into(), None).unwrap();
+        let patch = worktree_export_patch(ws.clone(), "ap-1".into(), location.clone()).unwrap();
 
         // The user keeps working on another file while the agent runs.
         fs::write(repo.join("other.txt"), "from the user\n").unwrap();
@@ -1542,7 +1580,15 @@ mod tests {
             "unrelated files stay untouched"
         );
 
-        worktree_remove(ws.clone(), "ap-1".into(), Some(true), None, None).unwrap();
+        worktree_remove(
+            ws.clone(),
+            "ap-1".into(),
+            Some(true),
+            location.clone(),
+            None,
+        )
+        .unwrap();
+        let _ = fs::remove_dir_all(&loc);
         let _ = fs::remove_dir_all(&repo);
     }
 
@@ -1550,10 +1596,12 @@ mod tests {
     fn refuses_a_conflicting_patch_without_touching_the_file() {
         let repo = tmp_repo("conflict");
         let ws = repo.to_string_lossy().to_string();
+        let loc = tmp_location("conflict");
+        let location = Some(loc.to_string_lossy().to_string());
 
-        let wt = worktree_create(ws.clone(), "cf-1".into(), None, None).unwrap();
+        let wt = worktree_create(ws.clone(), "cf-1".into(), location.clone(), None).unwrap();
         fs::write(Path::new(&wt).join("a.txt"), "from the agent\n").unwrap();
-        let patch = worktree_export_patch(ws.clone(), "cf-1".into(), None).unwrap();
+        let patch = worktree_export_patch(ws.clone(), "cf-1".into(), location.clone()).unwrap();
 
         // Same lines edited by the user in the meantime.
         fs::write(repo.join("a.txt"), "from the user\n").unwrap();
@@ -1566,7 +1614,15 @@ mod tests {
             "the file isn't partly modified"
         );
 
-        worktree_remove(ws.clone(), "cf-1".into(), Some(true), None, None).unwrap();
+        worktree_remove(
+            ws.clone(),
+            "cf-1".into(),
+            Some(true),
+            location.clone(),
+            None,
+        )
+        .unwrap();
+        let _ = fs::remove_dir_all(&loc);
         let _ = fs::remove_dir_all(&repo);
     }
 
@@ -1602,14 +1658,17 @@ mod tests {
     fn parallel_agents_all_start_from_the_uncommitted_work() {
         let repo = tmp_repo("parallel-seed");
         let ws = repo.to_string_lossy().to_string();
+        let loc = tmp_location("parallel-seed");
+        let location = Some(loc.to_string_lossy().to_string());
         fs::write(repo.join("a.txt"), "line 1\nuncommitted\n").unwrap();
 
         let handles: Vec<_> = (0..6)
             .map(|i| {
                 let ws = ws.clone();
+                let location = location.clone();
                 // The app's default branch prefix, so each one also creates its branch at once.
                 std::thread::spawn(move || {
-                    worktree_create(ws, format!("par-{i}"), None, Some("Nyxs".into()))
+                    worktree_create(ws, format!("par-{i}"), location, Some("Nyxs".into()))
                 })
             })
             .collect();
@@ -1629,11 +1688,12 @@ mod tests {
                 ws.clone(),
                 format!("par-{i}"),
                 Some(true),
-                None,
+                location.clone(),
                 Some("Nyxs".into()),
             )
             .unwrap();
         }
+        let _ = fs::remove_dir_all(&loc);
         let _ = fs::remove_dir_all(&repo);
     }
 
@@ -1641,16 +1701,26 @@ mod tests {
     fn the_snapshot_commit_skips_the_projects_hooks() {
         let repo = tmp_repo("hooks");
         let ws = repo.to_string_lossy().to_string();
+        let loc = tmp_location("hooks");
+        let location = Some(loc.to_string_lossy().to_string());
         let hooks = repo.join(".git").join("hooks");
         fs::create_dir_all(&hooks).unwrap();
         fs::write(hooks.join("pre-commit"), "#!/bin/sh\nexit 1\n").unwrap();
         fs::write(hooks.join("commit-msg"), "#!/bin/sh\nexit 1\n").unwrap();
         fs::write(repo.join("a.txt"), "line 1\nuncommitted\n").unwrap();
 
-        worktree_create(ws.clone(), "hk-1".into(), None, None)
+        worktree_create(ws.clone(), "hk-1".into(), location.clone(), None)
             .expect("a project hook doesn't block the agent");
 
-        worktree_remove(ws.clone(), "hk-1".into(), Some(true), None, None).unwrap();
+        worktree_remove(
+            ws.clone(),
+            "hk-1".into(),
+            Some(true),
+            location.clone(),
+            None,
+        )
+        .unwrap();
+        let _ = fs::remove_dir_all(&loc);
         let _ = fs::remove_dir_all(&repo);
     }
 
@@ -1659,10 +1729,12 @@ mod tests {
         // `git apply --3way` passed its own --check here and then wrote conflict markers into a.txt.
         let repo = tmp_repo("conflict-committed");
         let ws = repo.to_string_lossy().to_string();
+        let loc = tmp_location("conflict-committed");
+        let location = Some(loc.to_string_lossy().to_string());
 
-        let wt = worktree_create(ws.clone(), "cc-1".into(), None, None).unwrap();
+        let wt = worktree_create(ws.clone(), "cc-1".into(), location.clone(), None).unwrap();
         fs::write(Path::new(&wt).join("a.txt"), "from the agent\n").unwrap();
-        let patch = worktree_export_patch(ws.clone(), "cc-1".into(), None).unwrap();
+        let patch = worktree_export_patch(ws.clone(), "cc-1".into(), location.clone()).unwrap();
 
         // The user commits the same line while the agent runs: the file matches the index again.
         fs::write(repo.join("a.txt"), "from the user\n").unwrap();
@@ -1683,7 +1755,15 @@ mod tests {
             "no half-merged files"
         );
 
-        worktree_remove(ws.clone(), "cc-1".into(), Some(true), None, None).unwrap();
+        worktree_remove(
+            ws.clone(),
+            "cc-1".into(),
+            Some(true),
+            location.clone(),
+            None,
+        )
+        .unwrap();
+        let _ = fs::remove_dir_all(&loc);
         let _ = fs::remove_dir_all(&repo);
     }
 
@@ -1691,12 +1771,14 @@ mod tests {
     fn merges_nearby_edits_of_two_agents() {
         let repo = tmp_repo("merge-near");
         let ws = repo.to_string_lossy().to_string();
+        let loc = tmp_location("merge-near");
+        let location = Some(loc.to_string_lossy().to_string());
         fs::write(repo.join("a.txt"), lines(1..=8, |_| None)).unwrap();
         commit_all(&repo, "eight lines");
 
         // Both agents start from the same project and edit lines two apart, inside each other's context.
-        let wt1 = worktree_create(ws.clone(), "mn-1".into(), None, None).unwrap();
-        let wt2 = worktree_create(ws.clone(), "mn-2".into(), None, None).unwrap();
+        let wt1 = worktree_create(ws.clone(), "mn-1".into(), location.clone(), None).unwrap();
+        let wt2 = worktree_create(ws.clone(), "mn-2".into(), location.clone(), None).unwrap();
         fs::write(
             Path::new(&wt1).join("a.txt"),
             lines(1..=8, |i| (i == 3).then_some("three from agent 1")),
@@ -1707,8 +1789,8 @@ mod tests {
             lines(1..=8, |i| (i == 5).then_some("five from agent 2")),
         )
         .unwrap();
-        let p1 = worktree_export_patch(ws.clone(), "mn-1".into(), None).unwrap();
-        let p2 = worktree_export_patch(ws.clone(), "mn-2".into(), None).unwrap();
+        let p1 = worktree_export_patch(ws.clone(), "mn-1".into(), location.clone()).unwrap();
+        let p2 = worktree_export_patch(ws.clone(), "mn-2".into(), location.clone()).unwrap();
 
         worktree_apply_patch(ws.clone(), p1).unwrap();
         worktree_check_patch(ws.clone(), p2.clone()).unwrap();
@@ -1725,8 +1807,23 @@ mod tests {
             })
         );
 
-        worktree_remove(ws.clone(), "mn-1".into(), Some(true), None, None).unwrap();
-        worktree_remove(ws.clone(), "mn-2".into(), Some(true), None, None).unwrap();
+        worktree_remove(
+            ws.clone(),
+            "mn-1".into(),
+            Some(true),
+            location.clone(),
+            None,
+        )
+        .unwrap();
+        worktree_remove(
+            ws.clone(),
+            "mn-2".into(),
+            Some(true),
+            location.clone(),
+            None,
+        )
+        .unwrap();
+        let _ = fs::remove_dir_all(&loc);
         let _ = fs::remove_dir_all(&repo);
     }
 
@@ -1734,15 +1831,17 @@ mod tests {
     fn every_failed_patch_is_kept_apart() {
         let repo = tmp_repo("kept");
         let ws = repo.to_string_lossy().to_string();
+        let loc = tmp_location("kept");
+        let location = Some(loc.to_string_lossy().to_string());
         let mut patches = Vec::new();
         for id in ["kp-1", "kp-2"] {
-            let wt = worktree_create(ws.clone(), id.into(), None, None).unwrap();
+            let wt = worktree_create(ws.clone(), id.into(), location.clone(), None).unwrap();
             fs::write(
                 Path::new(&wt).join("a.txt"),
                 format!("from the agent {id}\n"),
             )
             .unwrap();
-            patches.push(worktree_export_patch(ws.clone(), id.into(), None).unwrap());
+            patches.push(worktree_export_patch(ws.clone(), id.into(), location.clone()).unwrap());
         }
         fs::write(repo.join("a.txt"), "from the user\n").unwrap();
 
@@ -1765,8 +1864,9 @@ mod tests {
         }
 
         for id in ["kp-1", "kp-2"] {
-            worktree_remove(ws.clone(), id.into(), Some(true), None, None).unwrap();
+            worktree_remove(ws.clone(), id.into(), Some(true), location.clone(), None).unwrap();
         }
+        let _ = fs::remove_dir_all(&loc);
         let _ = fs::remove_dir_all(&repo);
     }
 
@@ -1776,7 +1876,10 @@ mod tests {
         let _ = fs::remove_dir_all(&dir);
         fs::create_dir_all(&dir).unwrap();
         let ws = dir.to_string_lossy().to_string();
-        assert!(worktree_create(ws, "x".into(), None, None).is_err());
+        let loc = tmp_location("nogit");
+        let location = Some(loc.to_string_lossy().to_string());
+        assert!(worktree_create(ws, "x".into(), location, None).is_err());
+        let _ = fs::remove_dir_all(&loc);
         let _ = fs::remove_dir_all(&dir);
     }
 
