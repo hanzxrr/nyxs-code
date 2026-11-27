@@ -1827,6 +1827,9 @@ const t: Translations = {
     rewindFailedTitle: "{n} फ़ाइलें पुनर्स्थापित नहीं हो सकीं",
     rewindFailedTitleOne: "1 फ़ाइल पुनर्स्थापित नहीं हो सकी",
     rewindFailedBody: "वे जैसी थीं वैसी ही हैं; बाकी पुनर्स्थापित हो गईं।",
+    worktreesKeptTitle: "{n} worktrees रखे गए",
+    worktreesKeptTitleOne: "1 worktree रखा गया",
+    worktreesKeptBody: "Git ने इन्हें इनके सत्रों के साथ नहीं हटाया, आमतौर पर बिना commit किए बदलावों के कारण। इनकी branches भी बनी रहती हैं।",
   },
   ragConsent: {
     title: "इस प्रोजेक्ट को Nyxs सेवा पर इंडेक्स करें?",

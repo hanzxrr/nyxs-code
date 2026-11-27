@@ -1827,6 +1827,9 @@ const t: Translations = {
     rewindFailedTitle: "Tidak dapat memulihkan {n} file",
     rewindFailedTitleOne: "Tidak dapat memulihkan 1 file",
     rewindFailedBody: "File tersebut tetap seperti semula; sisanya sudah dipulihkan.",
+    worktreesKeptTitle: "{n} worktree dipertahankan",
+    worktreesKeptTitleOne: "1 worktree dipertahankan",
+    worktreesKeptBody: "Git tidak menghapusnya bersama sesinya, biasanya karena ada perubahan yang belum di-commit. Branch-nya juga tetap ada.",
   },
   ragConsent: {
     title: "Indeks proyek ini di layanan Nyxs?",

@@ -27,7 +27,12 @@ por proyecto, junto a las sesiones:
   así todo el estado de un proyecto cae en la misma carpeta.
 - Override de tests: env `NYXS_PROJECTS_ROOT` (apúntalo a temp en los tests para
   no tocar el `~/.nyxs` real).
-- Ya migrados a este esquema: `rag/` (índice), `worktrees/`, `file-history/`.
+- Ya migrados a este esquema: `rag/` (índice), `file-history/`.
+- Excepción intencionada, los **worktrees** (`src-tauri/src/worktree.rs::worktree_path`):
+  van en `~/.nyxs/worktree/<encode_project_path>/<id>` o bajo la ruta de Ajustes >
+  Worktree, sin hash y fuera de `projects/`, porque git los conoce por su ruta absoluta
+  y una ruta que cambiara (hash, cuenta) dejaría la sesión sin su worktree. Solo sin
+  carpeta de inicio caen en `project_feature_dir(workspace, "worktrees")`.
 
 EXCEPCIÓN — lo que SÍ vive dentro del proyecto (`<proyecto>/.nyxs/`), porque es
 config INTENCIONAL y compartible/committeable (NO es basura):

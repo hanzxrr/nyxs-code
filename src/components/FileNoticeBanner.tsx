@@ -40,10 +40,10 @@ export function FileNoticeBanner() {
       closeLabel={t.announcements.close}
       onClose={dismissFileNotice}
       action={
-        notice.kind === "rewindFailed" ? (
+        notice.kind === "rewindFailed" || notice.kind === "worktreesKept" ? (
           // As the "left as they are" list of RewindDialog.
           <ul className="max-h-28 overflow-y-auto custom-scrollbar rounded-[6px] border border-bg-300 bg-bg-0 px-2.5 py-1.5 font-mono text-[11.5px] leading-5 text-text-300">
-            {notice.files.map((p) => (
+            {(notice.kind === "rewindFailed" ? notice.files : notice.paths).map((p) => (
               <li key={p} className="break-all">{p}</li>
             ))}
           </ul>
@@ -85,6 +85,12 @@ function describe(
       return {
         title: notice.files.length === 1 ? tn.rewindFailedTitleOne : tn.rewindFailedTitle.replace("{n}", String(notice.files.length)),
         body: tn.rewindFailedBody,
+        folder: null,
+      };
+    case "worktreesKept":
+      return {
+        title: notice.paths.length === 1 ? tn.worktreesKeptTitleOne : tn.worktreesKeptTitle.replace("{n}", String(notice.paths.length)),
+        body: tn.worktreesKeptBody,
         folder: null,
       };
   }

@@ -1811,6 +1811,9 @@ export interface Translations {
     rewindFailedTitle: string;
     rewindFailedTitleOne: string;
     rewindFailedBody: string;
+    worktreesKeptTitle: string;
+    worktreesKeptTitleOne: string;
+    worktreesKeptBody: string;
   };
   ragConsent: {
     title: string;

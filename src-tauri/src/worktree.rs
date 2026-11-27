@@ -152,19 +152,19 @@ fn worktree_path(workspace: &str, id: &str, location: Option<&str>) -> PathBuf {
             };
         return base_path.join(&project).join(sanitize_id(id));
     }
+    default_worktree_root(workspace, crate::project_paths::home_dir()).join(sanitize_id(id))
+}
 
-    if let Some(home) = crate::project_paths::home_dir() {
-        return home
-            .join(".nyxs")
-            .join("worktree")
-            .join(&project)
-            .join(sanitize_id(id));
+/// A project's worktree folder when Settings names no location: `~/.nyxs/worktree/<project>`,
+/// without the data folder's hash since git knows each worktree by its absolute path. Without a
+/// home folder they go with the project's data, never inside the project.
+fn default_worktree_root(workspace: &str, home: Option<PathBuf>) -> PathBuf {
+    let project = crate::project_paths::encode_project_path(workspace);
+    if let Some(home) = home {
+        return home.join(".nyxs").join("worktree").join(project);
     }
-
-    Path::new(workspace)
-        .join(".nyxs")
-        .join("worktree")
-        .join(sanitize_id(id))
+    crate::project_paths::project_feature_dir(workspace, "worktrees")
+        .unwrap_or_else(|| std::env::temp_dir().join("nyxs-worktree").join(project))
 }
 
 /// The linked worktrees in `git worktree list --porcelain`, without the main working tree (always
@@ -1778,6 +1778,31 @@ mod tests {
         let ws = dir.to_string_lossy().to_string();
         assert!(worktree_create(ws, "x".into(), None, None).is_err());
         let _ = fs::remove_dir_all(&dir);
+    }
+
+    #[test]
+    fn without_a_home_folder_worktrees_go_with_the_projects_data_not_inside_it() {
+        std::env::set_var(
+            "NYXS_PROJECTS_ROOT",
+            std::env::temp_dir().join("nyxs-test-projects"),
+        );
+        let ws = std::env::temp_dir()
+            .join("nyxs-wt-test-no-home")
+            .to_string_lossy()
+            .to_string();
+        let root = default_worktree_root(&ws, None);
+        assert_eq!(
+            root,
+            crate::project_paths::project_feature_dir(&ws, "worktrees").unwrap()
+        );
+        assert!(!root.starts_with(&ws), "{}", root.display());
+        let home = std::env::temp_dir().join("nyxs-wt-test-home");
+        assert_eq!(
+            default_worktree_root(&ws, Some(home.clone())),
+            home.join(".nyxs")
+                .join("worktree")
+                .join(crate::project_paths::encode_project_path(&ws))
+        );
     }
 
     #[test]

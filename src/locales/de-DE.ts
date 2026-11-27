@@ -1827,6 +1827,9 @@ const t: Translations = {
     rewindFailedTitle: "{n} Dateien konnten nicht wiederhergestellt werden",
     rewindFailedTitleOne: "1 Datei konnte nicht wiederhergestellt werden",
     rewindFailedBody: "Sie bleiben, wie sie waren; der Rest wurde wiederhergestellt.",
+    worktreesKeptTitle: "{n} Worktrees behalten",
+    worktreesKeptTitleOne: "1 Worktree behalten",
+    worktreesKeptBody: "Git hat sie nicht mit ihren Sitzungen entfernt, meist wegen nicht committeter Änderungen. Ihre Branches bleiben ebenfalls.",
   },
   ragConsent: {
     title: "Dieses Projekt im Nyxs-Dienst indexieren?",

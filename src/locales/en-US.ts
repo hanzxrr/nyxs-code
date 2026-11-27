@@ -1827,6 +1827,9 @@ const t: Translations = {
     rewindFailedTitle: "Couldn't restore {n} files",
     rewindFailedTitleOne: "Couldn't restore 1 file",
     rewindFailedBody: "They stay as they were; the rest was restored.",
+    worktreesKeptTitle: "Kept {n} worktrees",
+    worktreesKeptTitleOne: "Kept 1 worktree",
+    worktreesKeptBody: "Git didn't remove them with their sessions, usually because they have uncommitted changes. Their branches stay too.",
   },
   ragConsent: {
     title: "Index this project on the Nyxs service?",

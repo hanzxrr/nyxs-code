@@ -11,7 +11,9 @@ export type FileNotice =
   | { kind: "chatIndexSetAside"; file: string; folder: string }
   /** A rewind couldn't put these files back (relative to the chat's working folder); they were
    *  left as they were. */
-  | { kind: "rewindFailed"; files: string[] };
+  | { kind: "rewindFailed"; files: string[] }
+  /** Deleted sessions' worktrees git didn't remove (uncommitted work), left as they were. */
+  | { kind: "worktreesKept"; paths: string[] };
 
 // One at a time: a new notice replaces the one showing.
 let current: FileNotice | null = null;

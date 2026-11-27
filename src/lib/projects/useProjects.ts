@@ -15,6 +15,8 @@ import { checkCloudInbox } from "@/lib/cloud/cloudInbox";
 import { createCloudThreads } from "./cloudFollow";
 import { setCloudRoute } from "./cloudRoute";
 import { deleteCloudCopies } from "./cloudDelete";
+import { removeDeletedSessionsWorktrees } from "./threadWorktrees";
+import { showFileNotice } from "@/lib/fileNotices";
 import { buildProjectDirectory, findThread, noteProjectRole, projectRoleOf, setProjectDirectory } from "./projectDirectory";
 import { setProjectHost, type StartThreadOutcome } from "./projectHost";
 import { addProjectFiles, deleteProject, ensureProjectHubDir, loadProjects, memoryPathOf, newProjectId, projectById, projectFolder, projectHubDir, projectsSnapshot, saveProject, useProjectHubs } from "./projectStore";
@@ -411,9 +413,9 @@ export function useProjects(deps: Deps) {
     d.setChats((prev) => prev.map((c) => (c.id === project.coordinatorChatId && c.title !== title ? { ...c, title } : c)));
   }, []);
 
-  /** Deletes the project, its coordinator and its threads. Folders and branches stay. */
   /** Deletes these sessions of `project`, their cloud threads first: when the cloud refuses,
-   *  nothing is deleted and the error is thrown, for the caller to show. */
+   *  nothing is deleted and the error is thrown, for the caller to show. Their worktrees go after
+   *  them; the ones with uncommitted work stay, and a notice says which. */
   const removeSessions = useCallback(async (project: Project, ids: Set<string>) => {
     const d = ref.current;
     const known = (id: string) => d.liveChatsRef.current?.find((c) => c.id === id) ?? savedRef.current.find((s) => s.id === id);
@@ -421,15 +423,18 @@ export function useProjects(deps: Deps) {
     if (failed) throw new Error(failed);
     for (const id of ids) d.appRef.current?.abortTurn(id);
     d.appRef.current?.dropSessions([...ids]);
-    const workspaces = new Map([...ids].map((id) => [id, known(id)?.workspace ?? coordinatorWorkspace(project)]));
+    const sessions = [...ids].map((id) => ({ id, workspace: known(id)?.workspace ?? coordinatorWorkspace(project), worktree: known(id)?.worktree }));
     d.setChats((prev) => prev.filter((c) => !ids.has(c.id)));
-    for (const id of ids) await deleteSession(workspaces.get(id) ?? null, id).catch(() => undefined);
+    for (const s of sessions) await deleteSession(s.workspace ?? null, s.id).catch(() => undefined);
     relist();
     d.appRef.current?.refreshSessions();
+    const kept = await removeDeletedSessionsWorktrees(sessions);
+    // App-wide, not in the project's frame: deleting the project takes the frame away.
+    if (kept.length) showFileNotice({ kind: "worktreesKept", paths: kept });
   }, [relist]);
 
   /** Deletes the project, its coordinator and its threads, the cloud ones from the cloud too.
-   *  Folders, branches and pull requests stay. */
+   *  Folders, branches and pull requests stay, and worktrees with uncommitted work. */
   const removeProject = useCallback(async (projectId: string) => {
     const project = projectById(projectId);
     if (!project) return;

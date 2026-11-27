@@ -1827,6 +1827,9 @@ const t: Translations = {
     rewindFailedTitle: "{n} 個のファイルを復元できませんでした",
     rewindFailedTitleOne: "1 個のファイルを復元できませんでした",
     rewindFailedBody: "それらは元のままです。残りは復元されました。",
+    worktreesKeptTitle: "{n} 個のワークツリーを残しました",
+    worktreesKeptTitleOne: "1 個のワークツリーを残しました",
+    worktreesKeptBody: "Git はセッションと一緒に削除しませんでした。通常、コミットされていない変更があるためです。ブランチも残ります。",
   },
   ragConsent: {
     title: "このプロジェクトを Nyxs サービスでインデックスしますか?",

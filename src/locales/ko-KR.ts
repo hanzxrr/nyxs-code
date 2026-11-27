@@ -1827,6 +1827,9 @@ const t: Translations = {
     rewindFailedTitle: "파일 {n}개를 복원하지 못했습니다",
     rewindFailedTitleOne: "파일 1개를 복원하지 못했습니다",
     rewindFailedBody: "해당 파일은 그대로 유지되며, 나머지는 복원되었습니다.",
+    worktreesKeptTitle: "워크트리 {n}개를 유지했습니다",
+    worktreesKeptTitleOne: "워크트리 1개를 유지했습니다",
+    worktreesKeptBody: "Git이 세션과 함께 제거하지 않았습니다. 보통 커밋되지 않은 변경 사항이 있기 때문입니다. 브랜치도 그대로 남습니다.",
   },
   ragConsent: {
     title: "이 프로젝트를 Nyxs 서비스에서 색인할까요?",

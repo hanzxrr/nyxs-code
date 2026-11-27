@@ -1827,6 +1827,9 @@ const t: Translations = {
     rewindFailedTitle: "Impossible de restaurer {n} fichiers",
     rewindFailedTitleOne: "Impossible de restaurer 1 fichier",
     rewindFailedBody: "Ils restent tels quels ; le reste a été restauré.",
+    worktreesKeptTitle: "{n} worktrees conservés",
+    worktreesKeptTitleOne: "1 worktree conservé",
+    worktreesKeptBody: "Git ne les a pas supprimés avec leurs sessions, généralement parce qu'ils contiennent des modifications non commitées. Leurs branches restent aussi.",
   },
   ragConsent: {
     title: "Indexer ce projet sur le service Nyxs ?",
