@@ -70,4 +70,35 @@ export interface ProjectSessionFields {
   threadPrUrl?: string;
   /** A cloud thread reported its turn already: the turn's end doesn't report again. */
   threadCloudReported?: boolean;
+  /** What the user set in the thread's settings panel. */
+  threadSettings?: ThreadSettings;
 }
+
+export type MascotShape = "cloud" | "flower" | "cube" | "triangle" | "bean" | "puff";
+export type MascotEyes = "pills" | "short" | "dashes" | "big";
+
+/** A thread's fuzzy creature: its body, its [root, tip] fur colours and its eyes. */
+export interface ThreadMascot {
+  shape: MascotShape;
+  colors: [string, string];
+  eyes: MascotEyes;
+}
+
+/** A thread's own settings. Every field is optional: a thread without them takes its mascot from
+ *  its id and everything else from its project. */
+export interface ThreadSettings {
+  mascot?: ThreadMascot;
+  /** The short tag shown next to its title ("Bug", "Diseño"). */
+  focus?: string;
+  /** Added to the project's instructions in its prompt. */
+  instructions?: string;
+  /** Folders (relative to its worktree or the project's folder, `/` separated) its agent may
+   *  change files in; all of the project when empty. */
+  allowedPaths?: string[];
+  /** The model and effort it runs on; the project's when unset. */
+  model?: string;
+  effort?: EffortLevel;
+}
+
+export const THREAD_FOCUS_MAX = 24;
+export const THREAD_INSTRUCTIONS_MAX = 8_000;

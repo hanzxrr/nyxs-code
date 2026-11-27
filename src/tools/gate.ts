@@ -10,7 +10,7 @@ export async function checkGate(
   const allowed = await gate(toolName, input);
   if (allowed) return null;
   emitEvent({ type: "tool.denied", tool: toolName });
-  return `Permission denied by the user for this ${toolName} action.`;
+  return gate.refusal?.(toolName, input) ?? `Permission denied by the user for this ${toolName} action.`;
 }
 
 export function gateToolSet(tools: ToolSet, gate?: PermissionGate): ToolSet {
@@ -31,4 +31,8 @@ export function gateToolSet(tools: ToolSet, gate?: PermissionGate): ToolSet {
   return out;
 }
 
-export type PermissionGate = (toolName: string, input: unknown) => Promise<boolean>;
+/** Whether a tool call may run. `refusal`, when the gate has one, explains a refusal that is the
+ *  app's own rule rather than the user's answer (a project thread's "Puede tocar" folders). */
+export type PermissionGate = ((toolName: string, input: unknown) => Promise<boolean>) & {
+  refusal?: (toolName: string, input: unknown) => string | null;
+};

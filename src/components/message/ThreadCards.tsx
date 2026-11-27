@@ -5,6 +5,8 @@ import { useTranslations } from "@/lib/i18n";
 import { openSession, useSessionDirectory } from "@/lib/sessionDirectory";
 import { findThread, findThreadByTitle, useProjectDirectory, type ThreadEntry } from "@/lib/projects/projectDirectory";
 import { GROUP_DOT } from "@/lib/projects/threadStatus";
+import { mascotOf } from "@/lib/projects/threadMascot";
+import { ThreadAvatar } from "@/components/mascot/Mascot";
 import { projectHost } from "@/lib/projects/projectHost";
 import type { ThreadStatus } from "@/lib/projects/types";
 import type { ToolDetail } from "@/lib/toolDetail";
@@ -27,7 +29,11 @@ export function ThreadCard({ coordinatorId, title }: { coordinatorId?: string; t
         aria-label={`${t.openThread}: ${thread?.title || title}`}
         className="flex w-full items-center gap-2.5 rounded-[8px] border border-bg-300 bg-bg-100 px-3 py-2.5 text-left transition-colors enabled:hover:bg-bg-200 disabled:opacity-60"
       >
-        <span className={cn("h-2 w-2 shrink-0 rounded-full", thread ? GROUP_DOT[thread.group] : "bg-text-500")} />
+        {thread ? (
+          <ThreadAvatar mascot={mascotOf(thread.id, thread.settings)} size={28} dot={GROUP_DOT[thread.group]} ring="border-bg-100" dotSize={9} />
+        ) : (
+          <span className="h-2 w-2 shrink-0 rounded-full bg-text-500" />
+        )}
         <span className="min-w-0 flex-1">
           <span className="block truncate text-[13px] font-medium text-text-100">{thread?.title || title}</span>
           {thread && <span className="block truncate text-[12px] text-text-400">{line(thread)}</span>}
@@ -74,7 +80,7 @@ export function ThreadReportCard({ from, report }: { from: { id: string; title: 
             aria-label={`${t.openThread}: ${thread?.title || from.title}`}
             className="flex w-full items-center gap-2.5 rounded-t-[8px] px-3 py-2.5 text-left transition-colors enabled:hover:bg-bg-200"
           >
-            <span className={cn("h-2 w-2 shrink-0 rounded-full", GROUP_DOT[group])} />
+            <ThreadAvatar mascot={mascotOf(from.id, thread?.settings)} size={28} dot={GROUP_DOT[group]} ring="border-bg-100" dotSize={9} />
             <span className="min-w-0 flex-1">
               <span className="block truncate text-[13px] font-medium text-text-100">{thread?.title || from.title}</span>
               <span className="block truncate text-[12px] text-text-400">{line({ group, status: report.status, branch: thread?.branch })}</span>

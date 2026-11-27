@@ -288,6 +288,24 @@ export async function patchSessionProjectFields(
   });
 }
 
+/** Changes fields of a saved session's meta (a thread's settings with its title, model and
+ *  effort). Nothing is written for a session that isn't on disk, and a deleted one stays deleted:
+ *  the backend refuses to write its meta. Keys set to `undefined` are removed. */
+export async function patchSessionMeta(
+  workspace: string | null,
+  sessionId: string,
+  patch: Partial<Pick<SessionMeta, "title" | "model" | "effort" | "threadSettings">>,
+): Promise<void> {
+  if (!workspace || deletedSessions.has(sessionId)) return;
+  await withMetaLock(workspace, sessionId, async () => {
+    const meta = await readSessionMeta(workspace, sessionId);
+    if (!meta) return;
+    const next: Record<string, unknown> = { ...meta, ...patch };
+    for (const k of Object.keys(patch)) if (next[k] === undefined) delete next[k];
+    await saveSessionMeta(workspace, sessionId, next as unknown as SessionMeta);
+  });
+}
+
 /** The files a saved session edited (its file history), absolute paths. */
 export async function sessionTrackedFiles(workspace: string, sessionId: string): Promise<string[]> {
   const meta = await readSessionMeta(workspace, sessionId).catch(() => null);

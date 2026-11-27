@@ -10,13 +10,10 @@ import { repoUrlOf } from "@/lib/projects/repoSuggestions";
 import { PROJECT_INSTRUCTIONS_MAX, type Project, type ProjectRepo, type ThreadWhere } from "@/lib/projects/types";
 import { cloudSupport } from "@/lib/cloud/cloudCredentials";
 import { PROVIDERS, type ProviderId } from "@/lib/models";
-import { DARK_BUTTON } from "@/lib/projects/projectUi";
+import { DARK_BUTTON, FIELD, LABEL, TEXTAREA } from "@/lib/projects/projectUi";
 import { cn } from "@/lib/utils";
 import { ProjectIcon } from "./ProjectIcon";
 import { WhereChoice } from "./WhereChoice";
-
-const FIELD = "w-full h-9 px-3 rounded-[6px] bg-bg-200 border border-transparent text-[14px] text-text-100 placeholder:text-text-400 outline-none focus:border-accent";
-const LABEL = "block text-[13px] text-text-200 mb-1.5";
 
 /** The project's repositories with the linked folder and the first URL as edited here; the
  *  other URLs stay. */
@@ -119,7 +116,7 @@ export function ProjectDialog({
           onChange={(e) => setInstructions(e.target.value.slice(0, PROJECT_INSTRUCTIONS_MAX))}
           placeholder={t.instructionsPlaceholder}
           rows={5}
-          className="block w-full px-3 py-2 rounded-[6px] bg-bg-200 border border-transparent text-[14px] text-text-100 placeholder:text-text-400 outline-none focus:border-accent resize-y min-h-[96px]"
+          className={TEXTAREA}
         />
 
         <div className="mt-4 flex items-center gap-3">

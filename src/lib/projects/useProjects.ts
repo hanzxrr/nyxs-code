@@ -4,7 +4,7 @@ import type { SendPayload } from "@/components/ui/claude-style-chat-input";
 import type { Chat } from "@/lib/chatStore";
 import { stripToolMarkers, textPayload } from "@/lib/chatMessages";
 import { sessionBridge } from "@/lib/sessionBridge";
-import { deleteSession, listSessions, newSessionId, patchSessionProjectFields, readSession, saveSession, type SessionSummary } from "@/lib/sessionStorage";
+import { deleteSession, listSessions, newSessionId, patchSessionMeta, patchSessionProjectFields, readSession, saveSession, type SessionSummary } from "@/lib/sessionStorage";
 import { createSessionWorktree, worktreeSupported } from "@/lib/worktree";
 import { worktreeBaseOf } from "@/lib/worktreeBase";
 import { allowWorkspaceAccess } from "@/lib/workspace";
@@ -21,7 +21,7 @@ import { buildProjectDirectory, findThread, noteProjectRole, projectRoleOf, setP
 import { setProjectHost, type StartThreadOutcome } from "./projectHost";
 import { addProjectFiles, deleteProject, ensureProjectHubDir, loadProjects, memoryPathOf, newProjectId, projectById, projectFolder, projectHubDir, projectsSnapshot, saveProject, useProjectHubs } from "./projectStore";
 import { trustWorkspace } from "@/lib/globalConfig";
-import type { Project, ProjectRole, ProjectSessionFields, ThreadStatus, ThreadWhere } from "./types";
+import type { Project, ProjectRole, ProjectSessionFields, ThreadSettings, ThreadStatus, ThreadWhere } from "./types";
 
 /** What the projects need from App, filled in an effect (App's handlers aren't passed during
  *  render; see the nyxs-app-structure skill). */
@@ -413,6 +413,34 @@ export function useProjects(deps: Deps) {
     d.setChats((prev) => prev.map((c) => (c.id === project.coordinatorChatId && c.title !== title ? { ...c, title } : c)));
   }, []);
 
+  /** Saves a thread's settings panel: its title, its settings, and its model and effort when
+   *  they changed there (its next turn runs on them; "the project's" picks the project's again). */
+  const updateThread = useCallback(async (threadId: string, next: { title: string; settings?: ThreadSettings }) => {
+    const d = ref.current;
+    const project = projectById(projectRoleOf(threadId)?.projectId);
+    const chat = d.liveChatsRef.current?.find((c) => c.id === threadId);
+    const summary = savedRef.current.find((s) => s.id === threadId);
+    const before = chat?.threadSettings ?? summary?.threadSettings;
+    const patch: Partial<Pick<Chat, "title" | "model" | "effort" | "threadSettings">> = {
+      title: next.title.trim() || chat?.title || summary?.title || "",
+      threadSettings: next.settings,
+    };
+    if ((next.settings?.model ?? "") !== (before?.model ?? "")) {
+      const coordinatorModel = d.liveChatsRef.current?.find((c) => c.id === project?.coordinatorChatId)?.model;
+      patch.model = next.settings?.model ?? project?.defaults.model ?? coordinatorModel ?? d.effectiveModel;
+    }
+    if ((next.settings?.effort ?? "") !== (before?.effort ?? "")) patch.effort = next.settings?.effort ?? project?.defaults.effort;
+    if (chat) {
+      const apply = (c: Chat) => (c.id === threadId ? { ...c, ...patch } : c);
+      d.setChats((prev) => prev.map(apply));
+      d.liveChatsRef.current = (d.liveChatsRef.current ?? []).map(apply);
+    }
+    const ws = chat?.workspace ?? summary?.workspace ?? findThread(threadId)?.workspace ?? null;
+    await patchSessionMeta(ws, threadId, patch);
+    relist();
+    d.appRef.current?.refreshSessions();
+  }, [relist]);
+
   /** Deletes these sessions of `project`, their cloud threads first: when the cloud refuses,
    *  nothing is deleted and the error is thrown, for the caller to show. Their worktrees go after
    *  them; the ones with uncommitted work stay, and a notice says which. */
@@ -459,7 +487,7 @@ export function useProjects(deps: Deps) {
     ref.current.appRef.current?.openSession(id, ws);
   }, []);
 
-  return { projects, loaded, createProject, updateProject, removeProject, removeThread, openProject };
+  return { projects, loaded, createProject, updateProject, updateThread, removeProject, removeThread, openProject };
 }
 
 /** Where a project's coordinator works when nothing else says: its folder, else its own. */

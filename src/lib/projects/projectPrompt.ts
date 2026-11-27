@@ -1,6 +1,6 @@
 import { projectById, projectFiles, projectFilesDir, projectMemory } from "./projectStore";
-import { projectRoleOf } from "./projectDirectory";
-import type { Project, ProjectRole } from "./types";
+import { findThread, projectRoleOf } from "./projectDirectory";
+import type { Project, ProjectRole, ThreadSettings } from "./types";
 
 /** The project tools by their MCP name, with the built-in models' name. */
 export const PROJECT_TOOL_NAMES = {
@@ -100,7 +100,22 @@ ${folders(p)}
 ${shared(p)}`;
 }
 
-export function threadPrompt(p: Project, name: ToolNamer): string {
+/** What the user set for this one thread: its focus, its own instructions and the folders it may
+ *  change (the gate refuses writes elsewhere; this tells the agent before it tries). */
+function threadOwn(s: ThreadSettings | undefined): string {
+  if (!s) return "";
+  const instructions = s.instructions?.trim();
+  return [
+    s.focus && `This thread's focus: ${s.focus}.`,
+    instructions && `## Thread instructions\nThe user wrote these for this thread, on top of the project's. Follow both; where they disagree, these win.\n\n${instructions}`,
+    s.allowedPaths?.length &&
+      `## Folders this thread may change\nCreate and edit files only under these folders of your worktree: ${s.allowedPaths.join(", ")}. Writes anywhere else are refused. Reading the rest of the project is fine. If the task needs a change elsewhere, don't work around it (no shell writes): report "needs_input" and say which file.`,
+  ]
+    .filter(Boolean)
+    .join("\n\n");
+}
+
+export function threadPrompt(p: Project, name: ToolNamer, settings?: ThreadSettings): string {
   return `# You are a thread of the Nyxs project "${p.name}"
 The project's coordinator opened this session for one task; its first message has the instructions. You work in your own git worktree of the project's folder, on your own branch, so other threads' changes don't get in the way.
 ${folders(p)}
@@ -109,7 +124,7 @@ ${folders(p)}
 - When you finish, fail or need the user, call ${name("report")} with a short summary: what you did, the branch, what is left. Status "review" when it's done, "needs_input" when you need an answer (put the question in the text), "failed" when you can't do it. "working" is only for a progress note on long work.
 - Ending your turn without ${name("report")} counts as "review", with your last message as the summary.
 
-${shared(p)}`;
+${[threadOwn(settings), shared(p)].filter(Boolean).join("\n\n")}`;
 }
 
 /** The part of a project session's system prompt about its project, or "" outside a project. */
@@ -117,9 +132,9 @@ export function projectPromptFor(chatId: string | undefined | null, name: ToolNa
   const role = projectRoleOf(chatId);
   const project = projectById(role?.projectId);
   if (!role || !project) return "";
-  return promptFor(project, role.role, name);
+  return promptFor(project, role.role, name, role.role === "thread" ? findThread(chatId!)?.settings : undefined);
 }
 
-export function promptFor(p: Project, role: ProjectRole, name: ToolNamer): string {
-  return role === "coordinator" ? coordinatorPrompt(p, name) : threadPrompt(p, name);
+export function promptFor(p: Project, role: ProjectRole, name: ToolNamer, settings?: ThreadSettings): string {
+  return role === "coordinator" ? coordinatorPrompt(p, name) : threadPrompt(p, name, settings);
 }

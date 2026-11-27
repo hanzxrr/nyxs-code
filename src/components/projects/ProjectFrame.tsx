@@ -1,5 +1,5 @@
 import { useState, type ReactNode } from "react";
-import { ChevronRight, Cloud, Folder, GitPullRequest, Laptop, PanelRight, Settings2, Square } from "lucide-react";
+import { ChevronRight, Cloud, Folder, GitPullRequest, Laptop, PanelRight, Settings2, SlidersHorizontal, Square } from "lucide-react";
 import { openExternalUrl } from "@/lib/openExternal";
 import { projectHost } from "@/lib/projects/projectHost";
 import { Button } from "@/components/ui/button";
@@ -10,9 +10,12 @@ import { cn } from "@/lib/utils";
 import { workspaceName } from "@/lib/workspace";
 import type { Chat } from "@/lib/chatStore";
 import { projectEntry, useProjectDirectory } from "@/lib/projects/projectDirectory";
-import type { Project } from "@/lib/projects/types";
+import type { Project, ThreadSettings } from "@/lib/projects/types";
+import { mascotOf } from "@/lib/projects/threadMascot";
+import { Mascot } from "@/components/mascot/Mascot";
 import { ProjectDialog } from "./ProjectDialog";
 import { ProjectOverview } from "./ProjectOverview";
+import { ThreadSettingsDialog } from "./ThreadSettingsDialog";
 import { repoLabel } from "@/lib/projects/repoSuggestions";
 
 const PANEL_KEY = "nyxs.projectOverview.hidden";
@@ -31,6 +34,7 @@ export function ProjectFrame({
   onSave,
   onDelete,
   onDeleteThread,
+  onSaveThread,
 }: {
   chat: Chat;
   children: ReactNode;
@@ -42,18 +46,21 @@ export function ProjectFrame({
   onSave: (project: Project) => Promise<unknown>;
   onDelete: (projectId: string) => Promise<unknown>;
   onDeleteThread: (threadId: string) => Promise<unknown>;
+  onSaveThread: (threadId: string, next: { title: string; settings?: ThreadSettings }) => Promise<unknown>;
 }) {
   const t = useTranslations().projects;
   const tm = useTranslations().modals;
   useProjectDirectory();
   const entry = projectEntry(chat.projectId);
   const [editing, setEditing] = useState(false);
+  const [threadSettingsId, setThreadSettingsId] = useState<string | null>(null);
   const [panelHidden, setPanelHidden] = useState(() => localStorage.getItem(PANEL_KEY) === "1");
   const [confirm, confirmElement] = useConfirm();
   if (!entry) return <>{children}</>;
   const { project } = entry;
   const isThread = chat.projectRole === "thread";
   const thread = isThread ? entry.threads.find((x) => x.id === chat.id) : undefined;
+  const settingsThread = threadSettingsId ? entry.threads.find((x) => x.id === threadSettingsId) : undefined;
   // A thread shows where it runs; the coordinator, where the project's threads run by default.
   const inCloud = isThread ? chat.threadLocation?.kind === "cloud" : project.defaults.where === "cloud";
   const cloudWorking = isThread && chat.threadLocation?.kind === "cloud" && thread?.group === "working";
@@ -111,6 +118,7 @@ export function ProjectFrame({
           {isThread && (
             <>
               <ChevronRight className="h-3.5 w-3.5 shrink-0 text-text-500" />
+              <Mascot mascot={mascotOf(chat.id, thread?.settings ?? chat.threadSettings)} size={18} className="ml-1" />
               <span aria-current="page" className="min-w-0 truncate px-1 font-medium text-text-100">{chat.title || chat.threadTitle}</span>
             </>
           )}
@@ -148,6 +156,11 @@ export function ProjectFrame({
               {t.stopThread}
             </Button>
           )}
+          {thread && (
+            <Button variant="ghost" icon aria-label={t.threadSettings} onClick={() => setThreadSettingsId(thread.id)}>
+              <SlidersHorizontal className="h-4 w-4" />
+            </Button>
+          )}
           <Button variant="ghost" icon aria-label={t.settings} onClick={() => setEditing(true)}>
             <Settings2 className="h-4 w-4" />
           </Button>
@@ -158,8 +171,23 @@ export function ProjectFrame({
       </header>
       <div className="flex-1 flex min-h-0">
         <div className="flex-1 flex flex-col min-w-0 min-h-0">{children}</div>
-        {!panelHidden && <ProjectOverview entry={entry} activeId={chat.id} onOpenScheduled={onOpenScheduled} onDeleteThread={(id) => void askDeleteThread(id)} />}
+        {!panelHidden && (
+          <ProjectOverview entry={entry} activeId={chat.id} onOpenScheduled={onOpenScheduled} onDeleteThread={(id) => void askDeleteThread(id)} onThreadSettings={setThreadSettingsId} />
+        )}
       </div>
+      {settingsThread && (
+        <ThreadSettingsDialog
+          key={settingsThread.id}
+          thread={settingsThread}
+          models={models}
+          onClose={() => setThreadSettingsId(null)}
+          onSave={onSaveThread}
+          onDelete={() => {
+            setThreadSettingsId(null);
+            void askDeleteThread(settingsThread.id);
+          }}
+        />
+      )}
       {editing && (
         <ProjectDialog project={project} models={models} defaultModel={defaultModel} onClose={() => setEditing(false)} onSave={onSave} onDelete={() => void askDelete()} />
       )}

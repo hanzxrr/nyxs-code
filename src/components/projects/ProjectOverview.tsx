@@ -1,11 +1,14 @@
 import { useEffect, useState } from "react";
-import { Clock, ExternalLink, FilePlus, FileText, Folder, FolderPlus, GitFork, Trash2, X } from "lucide-react";
+import { Clock, ExternalLink, FilePlus, FileText, Folder, FolderPlus, GitFork, SlidersHorizontal, Trash2, X } from "lucide-react";
 import { open } from "@tauri-apps/plugin-dialog";
 import { Button } from "@/components/ui/button";
 import { getLanguage, localizedError, useTranslations } from "@/lib/i18n";
 import { invoke } from "@/lib/ipc";
 import { cn } from "@/lib/utils";
-import { relativeTime } from "@/lib/time";
+import { useNow } from "@/lib/useNow";
+import { ThreadAvatar } from "@/components/mascot/Mascot";
+import { mascotOf } from "@/lib/projects/threadMascot";
+import { threadAge } from "@/lib/projects/threadLabels";
 import { openExternalUrl } from "@/lib/openExternal";
 import { workspaceName } from "@/lib/workspace";
 import { openSession } from "@/lib/sessionDirectory";
@@ -20,7 +23,19 @@ type Tab = "threads" | "files" | "memory" | "scheduled";
 
 /** The project's overview, right of its conversation (340px): its threads grouped by what they
  *  need, its folders, its memory and its scheduled tasks. */
-export function ProjectOverview({ entry, activeId, onOpenScheduled, onDeleteThread }: { entry: ProjectEntry; activeId: string | null; onOpenScheduled: () => void; onDeleteThread: (id: string) => void }) {
+export function ProjectOverview({
+  entry,
+  activeId,
+  onOpenScheduled,
+  onDeleteThread,
+  onThreadSettings,
+}: {
+  entry: ProjectEntry;
+  activeId: string | null;
+  onOpenScheduled: () => void;
+  onDeleteThread: (id: string) => void;
+  onThreadSettings: (id: string) => void;
+}) {
   const t = useTranslations().projects;
   const [tab, setTab] = useState<Tab>("threads");
   const tabs: { id: Tab; label: string }[] = [
@@ -46,7 +61,7 @@ export function ProjectOverview({ entry, activeId, onOpenScheduled, onDeleteThre
         ))}
       </div>
       <div className="flex-1 min-h-0 overflow-y-auto custom-scrollbar">
-        {tab === "threads" && <ThreadsTab entry={entry} activeId={activeId} onDelete={onDeleteThread} />}
+        {tab === "threads" && <ThreadsTab entry={entry} activeId={activeId} onDelete={onDeleteThread} onSettings={onThreadSettings} />}
         {tab === "files" && <FilesTab entry={entry} />}
         {tab === "memory" && <MemoryTab key={entry.project.id} projectId={entry.project.id} />}
         {tab === "scheduled" && <ScheduledTab folder={projectFolder(entry.project)} onOpenScheduled={onOpenScheduled} />}
@@ -55,8 +70,9 @@ export function ProjectOverview({ entry, activeId, onOpenScheduled, onDeleteThre
   );
 }
 
-function ThreadsTab({ entry, activeId, onDelete }: { entry: ProjectEntry; activeId: string | null; onDelete: (id: string) => void }) {
+function ThreadsTab({ entry, activeId, onDelete, onSettings }: { entry: ProjectEntry; activeId: string | null; onDelete: (id: string) => void; onSettings: (id: string) => void }) {
   const t = useTranslations().projects;
+  const now = useNow();
   const label: Record<ThreadGroup, string> = { waiting: t.groupWaiting, working: t.groupWorking, review: t.groupReview, resolved: t.groupResolved, failed: t.groupFailed };
   if (!entry.threads.length) return <p className="px-4 py-4 text-[13px] leading-relaxed text-text-400">{t.noThreads}</p>;
   return (
@@ -70,27 +86,46 @@ function ThreadsTab({ entry, activeId, onDelete }: { entry: ProjectEntry; active
               {label[g]}
               <span className="text-text-500">{rows.length}</span>
             </h3>
-            {rows.map((x) => (
-              <div key={x.id} className={cn("group relative rounded-[6px] transition-colors", x.id === activeId ? "bg-bg-200" : "hover:bg-bg-200/70")}>
-                <button type="button" onClick={() => openSession(x.id)} className="w-full flex items-start gap-2.5 px-2 py-1.5 pr-9 text-left">
-                  <span className={cn("mt-1.5 h-2 w-2 shrink-0 rounded-full", GROUP_DOT[x.group])} />
-                  <span className="min-w-0 flex-1">
-                    <span className="block truncate text-[13px] text-text-100">{x.title}</span>
-                    <span className="block truncate text-[12px] text-text-400">
-                      {x.location?.kind === "cloud" ? t.cloud : t.thisComputer} · {relativeTime(x.updatedAt, getLanguage())}
+            {rows.map((x) => {
+              const active = x.id === activeId;
+              return (
+                <div key={x.id} className={cn("group relative rounded-[6px] transition-colors", active ? "bg-bg-200" : "hover:bg-bg-200/70")}>
+                  <button type="button" onClick={() => openSession(x.id)} className="w-full flex items-center gap-[10px] px-2 py-1.5 text-left">
+                    <ThreadAvatar mascot={mascotOf(x.id, x.settings)} size={34} dot={GROUP_DOT[x.group]} ring={active ? "border-bg-200" : "border-bg-0"} />
+                    <span className="min-w-0 flex-1">
+                      <span className="flex min-w-0 items-center gap-1.5">
+                        <span className="min-w-0 truncate text-[13px] text-text-100">{x.title}</span>
+                        {x.settings?.focus && (
+                          <span className="shrink-0 rounded-[4px] border border-bg-300 bg-bg-200 px-[5px] text-[11px] leading-4 text-text-300">{x.settings.focus}</span>
+                        )}
+                        <span className="ml-auto min-w-[52px] shrink-0 text-right text-[11px] text-text-500 group-hover:invisible">
+                          {threadAge(t, x.updatedAt, now, getLanguage())}
+                        </span>
+                      </span>
+                      <span className="block truncate text-[12px] text-text-400">{x.location?.kind === "cloud" ? t.cloud : t.thisComputer}</span>
                     </span>
-                  </span>
-                </button>
-                <button
-                  type="button"
-                  aria-label={`${t.deleteThread}: ${x.title}`}
-                  onClick={() => onDelete(x.id)}
-                  className="absolute right-1.5 top-1.5 flex h-6 w-6 items-center justify-center rounded-[6px] text-text-400 opacity-0 hover:bg-bg-300 hover:text-text-100 group-hover:opacity-100 focus-visible:opacity-100"
-                >
-                  <Trash2 className="h-3.5 w-3.5" />
-                </button>
-              </div>
-            ))}
+                  </button>
+                  <div className="absolute right-1.5 top-1.5 flex items-center gap-0.5 opacity-0 group-hover:opacity-100 focus-within:opacity-100">
+                    <button
+                      type="button"
+                      aria-label={`${t.threadSettings}: ${x.title}`}
+                      onClick={() => onSettings(x.id)}
+                      className="flex h-6 w-6 items-center justify-center rounded-[6px] text-text-400 hover:bg-bg-300 hover:text-text-100"
+                    >
+                      <SlidersHorizontal className="h-3.5 w-3.5" />
+                    </button>
+                    <button
+                      type="button"
+                      aria-label={`${t.deleteThread}: ${x.title}`}
+                      onClick={() => onDelete(x.id)}
+                      className="flex h-6 w-6 items-center justify-center rounded-[6px] text-text-400 hover:bg-bg-300 hover:text-text-100"
+                    >
+                      <Trash2 className="h-3.5 w-3.5" />
+                    </button>
+                  </div>
+                </div>
+              );
+            })}
           </section>
         );
       })}

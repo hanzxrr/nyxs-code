@@ -1,6 +1,6 @@
 import { useSyncExternalStore } from "react";
 import { projectDot, threadGroup, type ThreadGroup } from "./threadStatus";
-import type { Project, ProjectRole, ProjectSessionFields, ThreadLocation, ThreadStatus } from "./types";
+import type { Project, ProjectRole, ProjectSessionFields, ThreadLocation, ThreadSettings, ThreadStatus } from "./types";
 
 /** One thread as the project page, the sidebar, the cards and the coordinator's tools see it. */
 export interface ThreadEntry {
@@ -26,6 +26,8 @@ export interface ThreadEntry {
   streaming: boolean;
   blocked: boolean;
   workspace?: string | null;
+  /** What the user set in its settings panel (mascot, focus, instructions, folders, model). */
+  settings?: ThreadSettings;
 }
 
 export interface ProjectEntry {
@@ -94,6 +96,7 @@ export function buildProjectDirectory(
         streaming: isStreaming,
         blocked: isBlocked,
         workspace: s.workspace,
+        ...(s.threadSettings ? { settings: s.threadSettings } : {}),
       });
     }
     threads.sort((a, b) => b.updatedAt - a.updatedAt);

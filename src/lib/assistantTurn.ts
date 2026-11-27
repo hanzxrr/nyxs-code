@@ -36,6 +36,7 @@ import { reportUsage } from "@/lib/telemetry";
 import { setTurnAbort } from "@/lib/turnAborts";
 import { releaseComputer } from "@/tools/Computer/tool";
 import type { TurnInbox } from "@/lib/turnInbox";
+import { withThreadScope } from "@/lib/projects/threadScope";
 import type { TurnSide } from "@/lib/useStreamingChats";
 
 const uid = () => Math.random().toString(36).slice(2, 11);
@@ -274,7 +275,7 @@ export async function runAssistantTurn(turn: AssistantTurn, env: TurnEnv): Promi
       onContext,
       planMode: mode === "plan",
       permissionMode: mode,
-      gate: (toolName, input) => env.gate(chatId, toolName, input),
+      gate: withThreadScope(chatId, (toolName, input) => env.gate(chatId, toolName, input)),
       onTodos: (todos) => patchReply((m) => ({ ...m, todos })),
       onPlan: (plan) => patchChat((c) => ({ ...c, plan })),
       onPreview: (path) => env.showPreview(chatId, path),

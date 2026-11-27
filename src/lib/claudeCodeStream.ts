@@ -232,7 +232,7 @@ export async function decidePermission(c: StreamTurn, toolName: string, input: J
     };
   }
   const allowed = c.t.gate ? await c.t.gate(toolName, input) : true;
-  if (!allowed) return { behavior: "deny", message: "The user denied this action." };
+  if (!allowed) return { behavior: "deny", message: c.t.gate?.refusal?.(toolName, input) ?? "The user denied this action." };
   await trackEdit(c, editedPath(toolName, input));
   return { behavior: "allow", updatedInput: input };
 }
