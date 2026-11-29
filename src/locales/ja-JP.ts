@@ -3143,6 +3143,10 @@ const t: Translations = {
     timeYesterday: "昨日",
     timeDays: "{n}日",
   },
+  limitResume: {
+    continueAt: "{t} に続行",
+    resumed: "使用量の上限がリセットされたので続行しました",
+  },
 };
 
 export default t;

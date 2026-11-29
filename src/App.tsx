@@ -1411,7 +1411,7 @@ export default function App() {
                   transcript={paneTranscript}
                   prompts={panePrompts}
                   input={chat.projectRole === "coordinator" ? { ...paneInput, placeholder: t.projects.composerPlaceholder } : paneInput}
-                  topBar={<><ModBand sessionKey={chat.id} isWorking={streamingIds.has(chat.id)} />{usesClaudeCodeIn(chat) && <PlanLimitBar />}{chat.goal && (
+                  topBar={<><ModBand sessionKey={chat.id} isWorking={streamingIds.has(chat.id)} />{usesClaudeCodeIn(chat) && <PlanLimitBar chatId={chat.id} />}{chat.goal && (
                     <GoalCard
                       chatId={chat.id}
                       goal={chat.goal}

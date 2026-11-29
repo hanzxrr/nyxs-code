@@ -1,5 +1,5 @@
 import { useEffect, useState, useSyncExternalStore } from "react";
-import { CirclePause, TriangleAlert, X } from "lucide-react";
+import { Check, CirclePause, TriangleAlert, X } from "lucide-react";
 import { useTranslations } from "@/lib/i18n";
 import { cn } from "@/lib/utils";
 import { accountKey } from "@/lib/accountScope";
@@ -13,6 +13,7 @@ import {
   type PlanUsage,
 } from "@/lib/claudeCode";
 import { planLimitLabel, planWarning, resetLabel } from "@/lib/planLimits";
+import { limitResumeAt, OFFER_WITHIN_MS, onLimitResumeChange, setLimitResume, startLimitAutoResume } from "@/lib/limitAutoResume";
 import { OPEN_CONTEXT_METER_EVENT } from "@/components/ui/chat-input/ContextMeter";
 
 const DISMISSED_KEY = "nyxs.planWarningDismissed.v1";
@@ -31,10 +32,12 @@ function storedDismissed(): string[] {
 /**
  * A strip over the composer when a Claude Code plan limit nears its cap (75 %, then 90 %) or the
  * plan turns requests away. Sits above the Git bar when both show. The warning can be dismissed
- * per step and window; the refusal stays until it resets.
+ * per step and window; the refusal stays until it resets. In a session (`chatId`), a refusal that
+ * frees up within hours offers to continue the session by itself then (limitAutoResume.ts).
  */
-export function PlanLimitBar() {
+export function PlanLimitBar({ chatId }: { chatId?: string }) {
   const t = useTranslations().chatInput;
+  const tr = useTranslations().limitResume;
   const enabled = useSyncExternalStore(subscribeSettings, planLimitWarningOn);
   const [usage, setUsage] = useState<PlanUsage | null>(() => cachedClaudePlanUsage());
   const [refusal, setRefusal] = useState(() => claudePlanRefusal());
@@ -42,6 +45,9 @@ export function PlanLimitBar() {
   // The countdown and the end of a refusal move with the clock, not with any event.
   const [now, setNow] = useState(() => Date.now());
 
+  const resumeAt = useSyncExternalStore(onLimitResumeChange, () => limitResumeAt(chatId));
+
+  useEffect(() => startLimitAutoResume(), []);
   useEffect(() => onClaudePlanUsage(setUsage), []);
   useEffect(() => onClaudePlanRefusal(() => setRefusal(claudePlanRefusal())), []);
   useEffect(() => {
@@ -64,6 +70,11 @@ export function PlanLimitBar() {
   const text = refused
     ? t.planLimitReached.replace("{label}", label)
     : t.planLimitUsed.replace("{label}", label).replace("{pct}", String(warning.limit.utilization));
+
+  const resumeUntil = warning.level === "refused" ? warning.until : 0;
+  const canResume = !!chatId && resumeUntil > 0 && resumeUntil - now <= OFFER_WITHIN_MS;
+  const resuming = resumeAt != null;
+  const resumeClock = canResume ? new Date(resumeUntil).toLocaleTimeString(undefined, { hour: "2-digit", minute: "2-digit" }) : "";
 
   const dismiss = () => {
     if (warning.level !== "warn") return;
@@ -89,6 +100,26 @@ export function PlanLimitBar() {
         <span className="h-1 w-14 shrink-0 overflow-hidden rounded-full bg-amber-500/20" aria-hidden>
           <span className="block h-full rounded-full bg-amber-500" style={{ width: `${warning.limit.utilization}%` }} />
         </span>
+      )}
+      {canResume && chatId && (
+        <button
+          type="button"
+          role="checkbox"
+          aria-checked={resuming}
+          onClick={() => setLimitResume(chatId, resuming ? null : resumeUntil)}
+          className="flex shrink-0 items-center gap-1.5 rounded-[6px] px-2 py-0.5 text-[12.5px] hover:bg-black/5 dark:hover:bg-white/10"
+        >
+          <span
+            aria-hidden
+            className={cn(
+              "flex h-3.5 w-3.5 items-center justify-center rounded-[4px] border",
+              resuming ? "border-red-600 bg-red-600 text-white dark:border-red-400 dark:bg-red-400 dark:text-bg-000" : "border-current opacity-70",
+            )}
+          >
+            {resuming && <Check className="h-3 w-3" strokeWidth={3} />}
+          </span>
+          {tr.continueAt.replace("{t}", resumeClock)}
+        </button>
       )}
       <button
         type="button"

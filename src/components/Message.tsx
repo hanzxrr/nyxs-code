@@ -98,9 +98,10 @@ export interface ChatMessage {
   cutOff?: { modelId: string; thinking: boolean };
 
   /** A turn the app started on the user's behalf: background work finished, or a reload of
-   *  the app cut the previous reply short and the agent carries on ("resume"). */
+   *  the app cut the previous reply short and the agent carries on ("resume"), or the plan's
+   *  usage limit reset and the session continues as the user asked ("limit", limitAutoResume.ts). */
   notice?: {
-    kind: "background" | "resume" | "goal";
+    kind: "background" | "resume" | "goal" | "limit";
     items: { id?: string; title: string; status: string; code: number | null; lines?: number }[];
     /** kind "goal": what a goal check found (goalMode.ts). */
     goal?: GoalNotice;
@@ -836,6 +837,7 @@ function MessageBody({
 function NoticeLine({ notice }: { notice: NonNullable<ChatMessage["notice"]> }) {
   const t = useTranslations().chatUi;
   const tg = useTranslations().goal;
+  const tl = useTranslations().limitResume;
   if (notice.kind === "goal" && notice.goal) {
     const g = notice.goal;
     const text =
@@ -856,11 +858,11 @@ function NoticeLine({ notice }: { notice: NonNullable<ChatMessage["notice"]> }) 
       </div>
     );
   }
-  if (notice.kind === "resume") {
+  if (notice.kind === "resume" || notice.kind === "limit") {
     return (
       <div className="flex justify-center px-4 py-2">
         <span className="max-w-[90%] truncate rounded-[6px] border border-bg-300 bg-bg-100 px-3 py-1 text-[12px] text-text-400">
-          {t.resumedAfterReload}
+          {notice.kind === "limit" ? tl.resumed : t.resumedAfterReload}
         </span>
       </div>
     );

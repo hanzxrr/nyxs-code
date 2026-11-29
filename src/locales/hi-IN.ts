@@ -3143,6 +3143,10 @@ const t: Translations = {
     timeYesterday: "कल",
     timeDays: "{n} दिन",
   },
+  limitResume: {
+    continueAt: "{t} बजे जारी रखें",
+    resumed: "उपयोग सीमा रीसेट होने के बाद जारी रखा गया",
+  },
 };
 
 export default t;

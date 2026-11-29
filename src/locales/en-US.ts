@@ -3143,6 +3143,10 @@ const t: Translations = {
     timeYesterday: "yesterday",
     timeDays: "{n} d",
   },
+  limitResume: {
+    continueAt: "Continue at {t}",
+    resumed: "Continued after the usage limit reset",
+  },
 };
 
 export default t;

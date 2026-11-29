@@ -3143,6 +3143,10 @@ const t: Translations = {
     timeYesterday: "kemarin",
     timeDays: "{n} h",
   },
+  limitResume: {
+    continueAt: "Lanjutkan pukul {t}",
+    resumed: "Dilanjutkan setelah batas penggunaan direset",
+  },
 };
 
 export default t;

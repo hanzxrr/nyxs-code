@@ -3136,4 +3136,8 @@ export interface Translations {
     timeYesterday: string;
     timeDays: string;
   };
+  limitResume: {
+    continueAt: string;
+    resumed: string;
+  };
 }
