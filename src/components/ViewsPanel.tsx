@@ -23,14 +23,20 @@ import { DiffPanel, type DiffFocus } from "@/components/DiffPanel";
 import { TaskRegistryPanel } from "@/components/TaskRegistryPanel";
 import { getTaskRegistry } from "@/lib/taskRegistrySingleton";
 import { BackgroundTasksView } from "./views/BackgroundTasksView";
-import { TerminalView } from "./views/TerminalView";
+import { TerminalView as TerminalViewBase } from "./views/TerminalView";
 import { PlanView } from "./views/PlanView";
 import { FilesView } from "./views/FilesView";
-import { PreviewView } from "./views/PreviewView";
-import { VideoView } from "./video/VideoView";
+import { PreviewView as PreviewViewBase } from "./views/PreviewView";
+import { VideoView as VideoViewBase } from "./video/VideoView";
 import { setPanelVisual, usePanelVisual } from "@/lib/visualPanel";
 import { closeViewGuarded } from "@/lib/viewCloseGuard";
 import { VisualCanvas } from "./views/VisualCanvas";
+
+// The views that stay mounted while hidden (a project's terminal, each page, the video editor):
+// memoized, so the panel re-rendering for another view, or for the chat, doesn't re-render them.
+const TerminalView = memo(TerminalViewBase);
+const PreviewView = memo(PreviewViewBase);
+const VideoView = memo(VideoViewBase);
 
 export type ViewId = "preview" | "terminal" | "files" | "background" | "diff" | "plan" | "fleet" | "visual" | "video" | "sidechat";
 
