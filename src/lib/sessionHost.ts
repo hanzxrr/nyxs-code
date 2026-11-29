@@ -1,6 +1,5 @@
 import { useEffect, type RefObject } from "react";
 import { listen } from "@tauri-apps/api/event";
-import { WRAP_UP_ACTION_PREFIX } from "@/lib/notify";
 import { WRAP_UP_ACTIONS, wrapUpPrompt, type WrapUpAction } from "@/lib/turnWrapUp";
 
 /** What the app does for one session on behalf of a card in the chat or a button on a system
@@ -9,7 +8,17 @@ export interface SessionHost {
   /** Sends `text` to the session as if the user had typed it there: right away, or once its
    *  running turn ends. */
   sendAsUser(chatId: string, text: string): void;
+  /** Marks the session's last reply as cut by the computer going to sleep, so it offers to
+   *  continue (chatWake.markCutBySleep). */
+  markCutBySleep(chatId: string, turn: { modelId: string; thinking: boolean }): void;
+  /** Continues the session's cut reply (chatWake.continueCutTurn). */
+  continueCut(chatId: string): void;
 }
+
+/** The ids of the buttons on system notifications (notify.ts): a wrap-up's next step is
+ *  `wrap-up:<action>`. */
+export const WRAP_UP_ACTION_PREFIX = "wrap-up:";
+export const CONTINUE_CUT_ACTION = "continue-cut";
 
 let host: RefObject<SessionHost | null> | null = null;
 
@@ -22,12 +31,26 @@ export function sendAsUser(chatId: string, text: string): boolean {
   return true;
 }
 
-/** What a notification's button does, by its id (notify.ts): a wrap-up's next step. */
+export function markCutBySleep(chatId: string, turn: { modelId: string; thinking: boolean }): boolean {
+  const h = host?.current;
+  if (!h) return false;
+  h.markCutBySleep(chatId, turn);
+  return true;
+}
+
+/** What a notification's button does, by its id: a wrap-up's next step, or continuing a reply
+ *  the computer's sleep cut. */
 export function runNotificationAction(chatId: string, action: string): boolean {
   if (action.startsWith(WRAP_UP_ACTION_PREFIX)) {
     const step = action.slice(WRAP_UP_ACTION_PREFIX.length);
     if (!(WRAP_UP_ACTIONS as readonly string[]).includes(step)) return false;
     return sendAsUser(chatId, wrapUpPrompt(step as WrapUpAction));
+  }
+  if (action === CONTINUE_CUT_ACTION) {
+    const h = host?.current;
+    if (!h) return false;
+    h.continueCut(chatId);
+    return true;
   }
   return false;
 }

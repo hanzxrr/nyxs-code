@@ -1218,6 +1218,10 @@ const t: Translations = {
         errNameCommand: "이름과 명령을 입력하세요.",
         errEnv: "환경 변수는 KEY=value 형식의 줄이어야 합니다.",
         localHint: "이 컴퓨터에서 별도 프로세스로 실행되며 stdin/stdout으로 Nyxs와 통신합니다.",
+        idleStopLabel: "사용하지 않을 때",
+        idleStopNever: "계속 실행",
+        idleStopAfter: "{minutes}분 동안 사용하지 않으면 중지",
+        idleStopNote: "다음에 사용할 때 다시 시작합니다. 메모리에 있던 것(열린 브라우저, 세션)은 사라집니다.",
       },
     },
     capabilitiesPage: {
@@ -2084,6 +2088,7 @@ const t: Translations = {
     backgroundDone: "백그라운드에서 완료됨",
     resumedAfterReload: "앱이 끊은 지점부터 이어서 진행함",
     replyCutOff: "이 답변이 끝나기 전에 앱이 종료되었습니다.",
+    replyCutBySleep: "이 응답이 끝나기 전에 컴퓨터가 절전 모드로 전환되었습니다.",
     continueReply: "계속",
     outputLimitCut: "응답이 잘렸습니다: 모델이 출력 토큰 한도에 도달했습니다.",
     outputLimitRetried: "모델이 응답하기 전 생각하는 중에 출력 토큰 한도에 도달해, 바로 실행하도록 요청했습니다.",
@@ -2388,6 +2393,7 @@ const t: Translations = {
   },
   notify: {
     taskFinished: "작업을 마쳤습니다",
+    cutBySleep: "컴퓨터가 절전 모드로 전환되어 응답이 끊겼습니다",
     question: "질문이 있습니다",
     permission: "권한이 필요합니다: {action}",
   },

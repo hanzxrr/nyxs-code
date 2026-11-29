@@ -116,7 +116,7 @@ import { runAssistantTurn, type AssistantTurn, type TurnEnv } from "@/lib/assist
 import { newChatId, sendMessage, type SendEnv } from "@/lib/sendMessage";
 import * as sessionActions from "@/lib/sessionActions";
 import type { SessionActionsEnv } from "@/lib/sessionActions";
-import { continueCutTurn, resumeInterruptedTurns, wakeChatForShells, wakeClaudeCodeChat, type WakeEnv } from "@/lib/chatWake";
+import { continueCutTurn, markCutBySleep, resumeInterruptedTurns, wakeChatForShells, wakeClaudeCodeChat, type WakeEnv } from "@/lib/chatWake";
 import { goalTurnEnded, type GoalEnv } from "@/lib/goalMode";
 import { GoalCard } from "@/components/goal/GoalCard";
 import { draftModKey, matchModCommand, modKeyOf, useMods } from "@/lib/mods/useMods";
@@ -837,6 +837,8 @@ export default function App() {
         if (busyIds.has(chatId)) queue.enqueue(payload, undefined, chatId);
         else void handleSendRef.current?.(payload, undefined, chatId);
       },
+      markCutBySleep: (chatId, turn) => markCutBySleep(chatId, turn, wakeEnv()),
+      continueCut: (chatId) => void continueCutTurn(chatId, wakeEnv()),
     };
   });
   useSessionHost(sessionHostRef);

@@ -9,6 +9,8 @@ import { playNotificationSound } from "@/lib/notificationSounds";
 import { getAppearance } from "@/lib/appearance";
 import { getLanguage, getTranslations } from "@/lib/i18n";
 import { wrapUpLabel, wrapUpStatus } from "@/lib/turnWrapUp";
+import { takeSleepCut } from "@/lib/interruptedTurns";
+import { CONTINUE_CUT_ACTION, markCutBySleep, WRAP_UP_ACTION_PREFIX } from "@/lib/sessionHost";
 
 const isTauri = typeof window !== "undefined" && "__TAURI_INTERNALS__" in window;
 
@@ -102,9 +104,6 @@ async function alertUser(kind: NotificationKind, body: string, chatId?: string, 
 
 const tr = () => getTranslations(getLanguage()).notify;
 
-/** The buttons of a wrap-up's next steps on a notification: `wrap-up:<action>` (sessionHost.ts). */
-export const WRAP_UP_ACTION_PREFIX = "wrap-up:";
-
 /** A turn that ended with a wrap-up says where it stands instead of "finished", and its next
  *  steps come as buttons that send them to the session without opening it. */
 export async function notifyTurnDone(chatId?: string): Promise<void> {
@@ -113,7 +112,15 @@ export async function notifyTurnDone(chatId?: string): Promise<void> {
   await alertUser("responseCompletions", wrapUp?.line || tr().taskFinished, chatId, actions?.length ? actions : undefined);
 }
 
+/** A turn the computer's sleep cut fails once it wakes: its reply is marked as cut instead, and
+ *  the notification offers to continue it. */
 export async function notifyTurnError(body: string, chatId?: string): Promise<void> {
+  const cut = chatId ? takeSleepCut(chatId) : null;
+  if (chatId && cut && markCutBySleep(chatId, cut)) {
+    const label = getTranslations(getLanguage()).chatUi.continueReply;
+    await alertUser("codeUpdates", tr().cutBySleep, chatId, [{ id: CONTINUE_CUT_ACTION, label }]);
+    return;
+  }
   await alertUser("codeUpdates", body, chatId);
 }
 

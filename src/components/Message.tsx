@@ -97,7 +97,7 @@ export interface ChatMessage {
 
   /** The app closed or crashed while this reply ran and didn't carry it on by itself: the model
    *  it ran on, so "Continue" picks it up there. */
-  cutOff?: { modelId: string; thinking: boolean };
+  cutOff?: { modelId: string; thinking: boolean; reason?: "sleep" };
 
   /** A turn the app started on the user's behalf: background work finished, or a reload of
    *  the app cut the previous reply short and the agent carries on ("resume"), or the plan's
@@ -778,7 +778,7 @@ function MessageBody({
         )}
         {!isUser && !streaming && message.outputLimit && <OutputLimitNotice hit={message.outputLimit} />}
         {!isUser && !streaming && message.cutOff && (
-          <CutOffNotice onContinue={canContinue && chatId && onContinue ? () => onContinue(chatId) : undefined} />
+          <CutOffNotice bySleep={message.cutOff.reason === "sleep"} onContinue={canContinue && chatId && onContinue ? () => onContinue(chatId) : undefined} />
         )}
         {!isUser && !streaming && chatId && message.changedFiles && message.changedFiles.length > 0 && (
           <TurnChanges files={message.changedFiles} toolData={toolData} endMap={endMap} subagentEdits={message.subagentEdits} onReview={onReviewChanges} />

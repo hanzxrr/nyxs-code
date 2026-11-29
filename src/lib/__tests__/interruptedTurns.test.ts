@@ -183,4 +183,25 @@ describe("interruptedTurns", () => {
     local.setItem("nyxs.apiTurns", "{not json");
     expect(await (await newPage()).takeInterruptedApiTurns()).toEqual({});
   });
+
+  it("tells a turn the computer's sleep cut from one that failed by itself", async () => {
+    const page = await newPage();
+    page.rememberApiTurn("c1", "openai:gpt", true);
+    page.rememberApiTurn("c2", "openai:gpt", false);
+    vi.advanceTimersByTime(page.HEARTBEAT_MS * 2);
+    // Asleep: the clock moves on and no timer runs. The request fails right after waking.
+    vi.setSystemTime(Date.now() + page.SLEEP_GAP_MS + 60_000);
+    page.forgetApiTurn("c1");
+    expect(page.takeSleepCut("c1")).toEqual({ modelId: "openai:gpt", thinking: true });
+    expect(page.takeSleepCut("c1")).toBeNull();
+    // c2 failed later, still soon enough after waking to count.
+    vi.advanceTimersByTime(60_000);
+    page.forgetApiTurn("c2");
+    expect(page.takeSleepCut("c2")).toEqual({ modelId: "openai:gpt", thinking: false });
+    // Awake all along: a failure is just a failure.
+    page.rememberApiTurn("c3", "openai:gpt", false);
+    vi.advanceTimersByTime(page.HEARTBEAT_MS * 3);
+    page.forgetApiTurn("c3");
+    expect(page.takeSleepCut("c3")).toBeNull();
+  });
 });

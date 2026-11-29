@@ -119,9 +119,10 @@ async function resumeTurn(chat: Chat, saved: Pick<InterruptedTurn, "modelId" | "
 }
 
 /** Leaves the cut reply marked as such, with the model it ran on, so the chat offers to continue
- *  it. A reply that never got saved is added empty to carry the mark. */
-function markCutOff(chatId: string, saved: InterruptedTurn, env: WakeEnv): void {
-  const cutOff = { modelId: saved.modelId, thinking: saved.thinking };
+ *  it. A reply that never got saved is added empty to carry the mark. `reason`: what cut it
+ *  when it wasn't the app closing. */
+function markCutOff(chatId: string, saved: Pick<InterruptedTurn, "modelId" | "thinking">, env: WakeEnv, reason?: "sleep"): void {
+  const cutOff = { modelId: saved.modelId, thinking: saved.thinking, ...(reason && { reason }) };
   env.setChats((prev) =>
     prev.map((c) => {
       if (c.id !== chatId) return c;
@@ -135,6 +136,12 @@ function markCutOff(chatId: string, saved: InterruptedTurn, env: WakeEnv): void 
       return { ...c, messages };
     }),
   );
+}
+
+/** A turn the computer's sleep cut (interruptedTurns.takeSleepCut): its reply, which ended in an
+ *  error on waking, offers to continue like one the app's closing cut. */
+export function markCutBySleep(chatId: string, turn: Pick<InterruptedTurn, "modelId" | "thinking">, env: WakeEnv): void {
+  markCutOff(chatId, turn, env, "sleep");
 }
 
 /** Deals with the API-model turns an earlier page left running (see interruptedTurns): one cut a

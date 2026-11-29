@@ -1218,6 +1218,10 @@ const t: Translations = {
         errNameCommand: "Enter a name and a command.",
         errEnv: "Environment variables must be KEY=value lines.",
         localHint: "Runs on this computer as a separate process and talks to Nyxs over stdin/stdout.",
+        idleStopLabel: "When unused",
+        idleStopNever: "Keep running",
+        idleStopAfter: "Stop after {minutes} min unused",
+        idleStopNote: "It starts again on its next use. What it kept in memory (an open browser, a session) is lost.",
       },
     },
     capabilitiesPage: {
@@ -2084,6 +2088,7 @@ const t: Translations = {
     backgroundDone: "Finished in the background",
     resumedAfterReload: "Resumed where the app cut the reply off",
     replyCutOff: "The app closed before this reply finished.",
+    replyCutBySleep: "The computer went to sleep before this reply finished.",
     continueReply: "Continue",
     outputLimitCut: "The reply was cut off: the model reached its output-token limit.",
     outputLimitRetried: "The model reached its output-token limit while thinking, before replying; it was asked to act right away.",
@@ -2388,6 +2393,7 @@ const t: Translations = {
   },
   notify: {
     taskFinished: "Finished the task",
+    cutBySleep: "The computer went to sleep and cut the reply",
     question: "Has a question for you",
     permission: "Needs your permission: {action}",
   },

@@ -41,6 +41,11 @@ export const MAX_AUTO_RESUMES = 3;
 /** How many times each chat's turn has carried on by itself lately, in localStorage. */
 const RESUMES_KEY = "nyxs.apiTurnResumes";
 const LOCK_PREFIX = "nyxs.apiTurn:";
+/** A gap this long between heartbeats means the computer slept: timers don't run then, and a
+ *  page in the background still ticks at least once a minute. */
+export const SLEEP_GAP_MS = 3 * 60_000;
+/** How long after waking a turn that fails still counts as cut by the sleep. */
+export const SLEEP_CUT_MS = 10 * 60_000;
 
 type TurnInfo = Pick<RunningTurn, "modelId" | "thinking">;
 
@@ -50,6 +55,29 @@ const owned = new Map<string, TurnInfo>();
 const releases = new Map<string, () => void>();
 let heartbeat: ReturnType<typeof setInterval> | null = null;
 let unloadHooked = false;
+/** When the heartbeat last ran, to see the computer slept in between. */
+let lastBeat = 0;
+/** The turns that were running when the computer went to sleep, with when it woke. */
+const slept = new Map<string, TurnInfo & { wokeAt: number }>();
+
+/** Notes the turns running now as caught by a sleep when the heartbeat missed its beats. */
+function checkSleep(now = Date.now()): void {
+  for (const [id, s] of slept) if (now - s.wokeAt > SLEEP_CUT_MS) slept.delete(id);
+  if (lastBeat && now - lastBeat > SLEEP_GAP_MS) for (const [id, info] of owned) slept.set(id, { ...info, wokeAt: now });
+  lastBeat = now;
+}
+
+/**
+ * A turn of this chat failed: whether it was running when the computer went to sleep a short
+ * while ago, and what it ran on. A request cut by the sleep fails once the computer wakes, so
+ * its reply is then marked as cut, with a button to continue it, instead of left as an error.
+ */
+export function takeSleepCut(chatId: string, now = Date.now()): TurnInfo | null {
+  const s = slept.get(chatId);
+  slept.delete(chatId);
+  if (!s || now - s.wokeAt > SLEEP_CUT_MS) return null;
+  return { modelId: s.modelId, thinking: s.thinking };
+}
 
 function storage(): Storage | null {
   try {
@@ -131,12 +159,20 @@ export function markPageUnloading(): void {
 }
 
 export function rememberApiTurn(chatId: string, modelId: string, thinking: boolean): void {
+  // Before this turn counts as running: the ones a sleep caught are those that ran then.
+  if (heartbeat) checkSleep();
+  else lastBeat = Date.now();
+  // A new turn here: an earlier one's sleep no longer explains what this one does.
+  slept.delete(chatId);
   owned.set(chatId, { modelId, thinking });
   holdLock(chatId);
   const turns = load();
   turns[chatId] = { modelId, thinking, at: Date.now() };
   save(turns);
-  heartbeat ??= setInterval(() => touchOwned(), HEARTBEAT_MS);
+  heartbeat ??= setInterval(() => {
+    checkSleep();
+    touchOwned();
+  }, HEARTBEAT_MS);
   if (!unloadHooked && typeof window !== "undefined") {
     unloadHooked = true;
     window.addEventListener("beforeunload", markPageUnloading);
@@ -145,12 +181,15 @@ export function rememberApiTurn(chatId: string, modelId: string, thinking: boole
 
 /** The turn ended in this page (done, failed or stopped by the user): nothing to carry on. */
 export function forgetApiTurn(chatId: string): void {
+  // A request the sleep cut fails as soon as the computer wakes, before the next beat.
+  if (owned.has(chatId) && heartbeat) checkSleep();
   owned.delete(chatId);
   releases.get(chatId)?.();
   releases.delete(chatId);
   if (!owned.size && heartbeat) {
     clearInterval(heartbeat);
     heartbeat = null;
+    lastBeat = 0;
   }
   const resumes = loadResumes();
   if (resumes[chatId]) {

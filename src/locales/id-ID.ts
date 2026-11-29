@@ -1218,6 +1218,10 @@ const t: Translations = {
         errNameCommand: "Masukkan nama dan perintah.",
         errEnv: "Variabel lingkungan harus berupa baris KEY=nilai.",
         localHint: "Berjalan di komputer ini sebagai proses terpisah dan berkomunikasi dengan Nyxs melalui stdin/stdout.",
+        idleStopLabel: "Saat tidak dipakai",
+        idleStopNever: "Biarkan berjalan",
+        idleStopAfter: "Hentikan setelah {minutes} mnt tidak dipakai",
+        idleStopNote: "Server mulai lagi saat dipakai berikutnya. Yang disimpannya di memori (browser yang terbuka, sesi) hilang.",
       },
     },
     capabilitiesPage: {
@@ -2084,6 +2088,7 @@ const t: Translations = {
     backgroundDone: "Selesai di latar belakang",
     resumedAfterReload: "Dilanjutkan dari titik aplikasi memotong balasan",
     replyCutOff: "Aplikasi tertutup sebelum balasan ini selesai.",
+    replyCutBySleep: "Komputer masuk mode tidur sebelum balasan ini selesai.",
     continueReply: "Lanjutkan",
     outputLimitCut: "Balasan terpotong: model mencapai batas token keluarannya.",
     outputLimitRetried: "Model mencapai batas token keluarannya saat berpikir, sebelum membalas; model diminta untuk langsung bertindak.",
@@ -2388,6 +2393,7 @@ const t: Translations = {
   },
   notify: {
     taskFinished: "Tugas selesai",
+    cutBySleep: "Komputer masuk mode tidur dan memotong balasan",
     question: "Punya pertanyaan untukmu",
     permission: "Butuh izinmu: {action}",
   },

@@ -1218,6 +1218,10 @@ const t: Translations = {
         errNameCommand: "नाम और कमांड दर्ज करें।",
         errEnv: "एनवायरनमेंट वेरिएबल KEY=value लाइनों में होने चाहिए।",
         localHint: "यह इस कंप्यूटर पर एक अलग प्रोसेस के रूप में चलता है और stdin/stdout के ज़रिए Nyxs से बात करता है।",
+        idleStopLabel: "उपयोग न होने पर",
+        idleStopNever: "चलता रहने दें",
+        idleStopAfter: "{minutes} मिनट उपयोग न होने पर बंद करें",
+        idleStopNote: "अगले उपयोग पर यह फिर से शुरू होता है। इसकी मेमोरी में रखी चीज़ें (खुला ब्राउज़र, सत्र) खो जाती हैं।",
       },
     },
     capabilitiesPage: {
@@ -2084,6 +2088,7 @@ const t: Translations = {
     backgroundDone: "बैकग्राउंड में पूरा हुआ",
     resumedAfterReload: "ऐप ने जहाँ जवाब रोका था, वहीं से फिर शुरू हुआ",
     replyCutOff: "यह जवाब पूरा होने से पहले ऐप बंद हो गया।",
+    replyCutBySleep: "यह जवाब पूरा होने से पहले कंप्यूटर स्लीप में चला गया।",
     continueReply: "जारी रखें",
     outputLimitCut: "जवाब बीच में कट गया: मॉडल अपनी आउटपुट टोकन सीमा तक पहुँच गया।",
     outputLimitRetried: "मॉडल जवाब देने से पहले सोचते हुए ही अपनी आउटपुट टोकन सीमा तक पहुँच गया; उससे तुरंत काम करने को कहा गया।",
@@ -2388,6 +2393,7 @@ const t: Translations = {
   },
   notify: {
     taskFinished: "काम पूरा हुआ",
+    cutBySleep: "कंप्यूटर स्लीप में चला गया और जवाब कट गया",
     question: "आपसे एक सवाल है",
     permission: "आपकी अनुमति चाहिए: {action}",
   },

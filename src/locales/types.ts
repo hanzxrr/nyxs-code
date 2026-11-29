@@ -1201,6 +1201,10 @@ export interface Translations {
         errNameCommand: string;
         errEnv: string;
         localHint: string;
+        idleStopLabel: string;
+        idleStopNever: string;
+        idleStopAfter: string;
+        idleStopNote: string;
       };
     };
     capabilitiesPage: {
@@ -2071,6 +2075,7 @@ export interface Translations {
     backgroundDone: string;
     resumedAfterReload: string;
     replyCutOff: string;
+    replyCutBySleep: string;
     continueReply: string;
     outputLimitCut: string;
     outputLimitRetried: string;
@@ -2377,6 +2382,7 @@ export interface Translations {
   };
   notify: {
     taskFinished: string;
+    cutBySleep: string;
     question: string;
     permission: string;
   };

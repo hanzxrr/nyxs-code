@@ -1218,6 +1218,10 @@ const t: Translations = {
         errNameCommand: "名前とコマンドを入力してください。",
         errEnv: "環境変数は KEY=value 形式の行で指定してください。",
         localHint: "このコンピューター上で別プロセスとして実行され、stdin/stdout 経由で Nyxs と通信します。",
+        idleStopLabel: "使われないとき",
+        idleStopNever: "起動したままにする",
+        idleStopAfter: "{minutes} 分使われなければ停止",
+        idleStopNote: "次に使うときにまた起動します。メモリ上の状態 (開いたブラウザー、セッション) は失われます。",
       },
     },
     capabilitiesPage: {
@@ -2084,6 +2088,7 @@ const t: Translations = {
     backgroundDone: "バックグラウンドで完了",
     resumedAfterReload: "アプリが中断した箇所から再開しました",
     replyCutOff: "この返信が終わる前にアプリが終了しました。",
+    replyCutBySleep: "この応答が終わる前にコンピューターがスリープしました。",
     continueReply: "続ける",
     outputLimitCut: "応答が途中で切れました: モデルが出力トークンの上限に達しました。",
     outputLimitRetried: "モデルが返答する前の思考中に出力トークンの上限に達したため、すぐに行動するよう依頼しました。",
@@ -2388,6 +2393,7 @@ const t: Translations = {
   },
   notify: {
     taskFinished: "タスクが完了しました",
+    cutBySleep: "コンピューターがスリープして応答が途切れました",
     question: "質問があります",
     permission: "許可が必要です: {action}",
   },

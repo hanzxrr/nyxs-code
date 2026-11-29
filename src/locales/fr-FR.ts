@@ -1218,6 +1218,10 @@ const t: Translations = {
         errNameCommand: "Saisissez un nom et une commande.",
         errEnv: "Les variables d'environnement doivent être des lignes CLÉ=valeur.",
         localHint: "S'exécute sur cet ordinateur dans un processus séparé et communique avec Nyxs via stdin/stdout.",
+        idleStopLabel: "Sans utilisation",
+        idleStopNever: "Laisser tourner",
+        idleStopAfter: "Arrêter après {minutes} min sans utilisation",
+        idleStopNote: "Il redémarre à sa prochaine utilisation. Ce qu'il gardait en mémoire (un navigateur ouvert, une session) est perdu.",
       },
     },
     capabilitiesPage: {
@@ -2084,6 +2088,7 @@ const t: Translations = {
     backgroundDone: "Terminé en arrière-plan",
     resumedAfterReload: "Repris là où l'app avait coupé la réponse",
     replyCutOff: "L'app s'est fermée avant la fin de cette réponse.",
+    replyCutBySleep: "L'ordinateur s'est mis en veille avant la fin de cette réponse.",
     continueReply: "Continuer",
     outputLimitCut: "La réponse a été coupée : le modèle a atteint sa limite de tokens de sortie.",
     outputLimitRetried: "Le modèle a atteint sa limite de tokens de sortie en réfléchissant, avant de répondre ; il lui a été demandé d'agir tout de suite.",
@@ -2388,6 +2393,7 @@ const t: Translations = {
   },
   notify: {
     taskFinished: "Tâche terminée",
+    cutBySleep: "L'ordinateur s'est mis en veille et a coupé la réponse",
     question: "A une question pour toi",
     permission: "A besoin de ton autorisation : {action}",
   },

@@ -3,12 +3,12 @@ import { useTranslations } from "@/lib/i18n";
 
 /** Under a reply the app cut by closing or crashing, when it didn't carry it on by itself. The
  *  button shows while the reply is the chat's last and nothing runs (`onContinue`). */
-export function CutOffNotice({ onContinue }: { onContinue?: () => void }) {
+export function CutOffNotice({ onContinue, bySleep }: { onContinue?: () => void; bySleep?: boolean }) {
   const t = useTranslations().chatUi;
   return (
     <div role="status" className="mt-2 flex items-center gap-2 rounded-[8px] bg-bg-100 px-3 py-1.5 text-[13px] text-text-400">
       <PowerOff className="h-3.5 w-3.5 shrink-0" />
-      <span className="min-w-0 flex-1">{t.replyCutOff}</span>
+      <span className="min-w-0 flex-1">{bySleep ? t.replyCutBySleep : t.replyCutOff}</span>
       {onContinue && (
         <button
           type="button"
