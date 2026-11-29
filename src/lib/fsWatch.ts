@@ -50,12 +50,22 @@ function dispatchChange(event: ChangeEvent, key: string): void {
   }
 }
 
+/** `fs-change` comes as `{ root, paths? }` (the paths are for the backend's file index);
+ *  `git-change`, and `fs-change` from before, as the root alone. */
+type ChangePayload = string | { root?: unknown; paths?: unknown };
+
+function rootOf(payload: ChangePayload): string | null {
+  if (typeof payload === "string") return payload;
+  return payload && typeof payload.root === "string" ? payload.root : null;
+}
+
 function attachListener(event: ChangeEvent): void {
   if (listening.has(event)) return;
   listening.add(event);
-  void listen<string>(event, (e) => {
-    if (typeof e.payload !== "string") return;
-    const key = keyOf(e.payload);
+  void listen<ChangePayload>(event, (e) => {
+    const root = rootOf(e.payload);
+    if (root === null) return;
+    const key = keyOf(root);
     const timer = `${event}\n${key}`;
     const pending = dispatchTimers.get(timer);
     if (pending !== undefined) clearTimeout(pending);

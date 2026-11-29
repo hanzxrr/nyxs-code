@@ -14,9 +14,70 @@ mod git_state;
 use git_state::extra_git_watches;
 use git_state::{dirs_below, git_state_dirs, is_git_state, norm, rel_to, GitDirs};
 
-/// What a watcher says: the event (`fs-change` or `git-change`) and the project folder, as the
-/// app gave it, so each subscriber hears about its own project only.
-type Emit = Arc<dyn Fn(&'static str, &str) + Send + Sync>;
+/// What a watcher says: the event (`fs-change` or `git-change`), the project folder, as the
+/// app gave it, so each subscriber hears about its own project only, and for `fs-change` the
+/// paths that changed when they are known (`None`: unknown, or too many to list).
+type Emit = Arc<dyn Fn(&'static str, &str, Option<Vec<String>>) + Send + Sync>;
+
+/// A burst of changes is reported once it has been quiet this long…
+const QUIET: Duration = Duration::from_millis(250);
+/// …or this long after it started, if it never goes quiet (a build writing all the time).
+const MAX_WAIT: Duration = Duration::from_secs(1);
+/// Past this many paths in one report, they aren't listed: the listener reads everything again.
+const MAX_PATHS: usize = 1000;
+
+/// The project's paths changed since the last report, without repeats.
+#[derive(Default)]
+struct Changed {
+    paths: Vec<String>,
+    seen: std::collections::HashSet<String>,
+    overflow: bool,
+}
+
+impl Changed {
+    fn add(&mut self, path: &Path) {
+        if self.overflow {
+            return;
+        }
+        let p = path.to_string_lossy().into_owned();
+        if self.seen.insert(p.clone()) {
+            self.paths.push(p);
+        }
+        if self.paths.len() > MAX_PATHS {
+            self.overflow = true;
+            self.paths.clear();
+            self.seen.clear();
+        }
+    }
+
+    /// What to report: `None` when nothing changed since the last report (its changes came
+    /// after the burst's wait but before it was reported, so they went with it), else the paths,
+    /// themselves `None` past `MAX_PATHS`.
+    fn take(&mut self) -> Option<Option<Vec<String>>> {
+        let overflow = std::mem::take(&mut self.overflow);
+        self.seen.clear();
+        let paths = std::mem::take(&mut self.paths);
+        if overflow {
+            Some(None)
+        } else if paths.is_empty() {
+            None
+        } else {
+            Some(Some(paths))
+        }
+    }
+}
+
+/// The payload of an event: `fs-change` is `{ root, paths? }` (`paths` absolute, only when
+/// known); `git-change` is the root alone.
+fn payload(event: &str, root: &str, paths: Option<Vec<String>>) -> serde_json::Value {
+    if event != "fs-change" {
+        return serde_json::Value::String(root.to_string());
+    }
+    match paths {
+        Some(paths) => serde_json::json!({ "root": root, "paths": paths }),
+        None => serde_json::json!({ "root": root }),
+    }
+}
 
 /// One project folder's watcher: the system's file events for a folder on this PC, or the
 /// helper's watch on a remote machine.
@@ -105,12 +166,32 @@ fn find_git_dirs(project: &Path) -> Option<GitDirs> {
         .filter(|d| !is_nyxs_state(&d.git_dir) && !is_nyxs_state(&d.common_dir))
 }
 
-/// Emits `event` once things settle: a checkout touches many files in a burst.
-fn emit_debounced(emit: Emit, rx: mpsc::Receiver<()>, event: &'static str, root: String) {
+/// Emits `event` once things settle (`QUIET`), or `MAX_WAIT` after the first change if they
+/// never do: a checkout touches many files in a burst, and a build or a log keeps writing.
+fn emit_debounced(
+    emit: Emit,
+    rx: mpsc::Receiver<()>,
+    event: &'static str,
+    root: String,
+    changed: Option<Arc<Mutex<Changed>>>,
+) {
     std::thread::spawn(move || {
         while rx.recv().is_ok() {
-            while rx.recv_timeout(Duration::from_millis(250)).is_ok() {}
-            emit(event, &root);
+            let deadline = std::time::Instant::now() + MAX_WAIT;
+            loop {
+                let left = deadline.saturating_duration_since(std::time::Instant::now());
+                if left.is_zero() || rx.recv_timeout(QUIET.min(left)).is_err() {
+                    break;
+                }
+            }
+            let paths = match &changed {
+                Some(c) => match c.lock().unwrap_or_else(|e| e.into_inner()).take() {
+                    Some(paths) => paths,
+                    None => continue,
+                },
+                None => None,
+            };
+            emit(event, &root, paths);
         }
     });
 }
@@ -241,6 +322,8 @@ fn start_local_watch(path: &str, emit: Emit) -> Result<Watch, String> {
     let watched_git = git_dirs.clone();
     let event_roots = roots.clone();
     let (dir_tx, dir_rx) = mpsc::channel::<PathBuf>();
+    let changed = Arc::new(Mutex::new(Changed::default()));
+    let event_changed = changed.clone();
 
     let watcher = notify::recommended_watcher(move |res: Result<Event, notify::Error>| {
         let ev = match res {
@@ -250,7 +333,17 @@ fn start_local_watch(path: &str, emit: Emit) -> Result<Watch, String> {
                 return;
             }
         };
-        if ev.paths.iter().any(|p| is_project_change(p, &event_roots)) {
+        let mut project = ev
+            .paths
+            .iter()
+            .filter(|p| is_project_change(p, &event_roots))
+            .peekable();
+        if project.peek().is_some() {
+            let mut c = event_changed.lock().unwrap_or_else(|e| e.into_inner());
+            for p in project {
+                c.add(p);
+            }
+            drop(c);
             let _ = tx.send(());
         }
         if let Some(dirs) = &watched_git {
@@ -282,8 +375,14 @@ fn start_local_watch(path: &str, emit: Emit) -> Result<Watch, String> {
     #[cfg(not(target_os = "linux"))]
     drop((dir_rx, roots));
 
-    emit_debounced(emit.clone(), rx, "fs-change", path.to_string());
-    emit_debounced(emit, git_rx, "git-change", path.to_string());
+    emit_debounced(
+        emit.clone(),
+        rx,
+        "fs-change",
+        path.to_string(),
+        Some(changed),
+    );
+    emit_debounced(emit, git_rx, "git-change", path.to_string(), None);
     Ok(Watch::Local(watcher))
 }
 
@@ -321,7 +420,7 @@ fn start_remote_watch(
     );
     for (watch_id, event) in [(id.clone(), "fs-change"), (git_watch_id(&id), "git-change")] {
         let (emit, root) = (emit.clone(), path.to_string());
-        conn.on_watch(&watch_id, Arc::new(move || emit(event, &root)));
+        conn.on_watch(&watch_id, Arc::new(move || emit(event, &root, None)));
     }
     if let Err(e) = conn.call(
         "watch",
@@ -400,8 +499,8 @@ fn listen_for_reconnects(app: &AppHandle, emit: Emit) {
 pub fn fs_watch_start(app: AppHandle, path: String) -> Result<(), String> {
     let emit: Emit = {
         let app = app.clone();
-        Arc::new(move |event, root| {
-            let _ = app.emit(event, root);
+        Arc::new(move |event, root, paths| {
+            let _ = app.emit(event, payload(event, root, paths));
         })
     };
     listen_for_reconnects(&app, emit.clone());
@@ -631,13 +730,61 @@ mod tests {
     fn recorder() -> (Emit, mpsc::Receiver<(String, String)>) {
         let (tx, rx) = mpsc::channel();
         let tx = Mutex::new(tx);
-        let emit: Emit = Arc::new(move |event, root| {
+        let emit: Emit = Arc::new(move |event, root, _paths| {
             let _ = tx
                 .lock()
                 .unwrap()
                 .send((event.to_string(), root.to_string()));
         });
         (emit, rx)
+    }
+
+    #[test]
+    fn a_change_names_its_paths_once_and_not_too_many() {
+        let mut c = Changed::default();
+        assert_eq!(c.take(), None, "nothing to report");
+        c.add(Path::new("/p/a.ts"));
+        c.add(Path::new("/p/a.ts"));
+        c.add(Path::new("/p/b.ts"));
+        assert_eq!(
+            c.take(),
+            Some(Some(vec!["/p/a.ts".into(), "/p/b.ts".into()]))
+        );
+        assert_eq!(c.take(), None);
+        for i in 0..=MAX_PATHS {
+            c.add(Path::new(&format!("/p/{i}.ts")));
+        }
+        assert_eq!(c.take(), Some(None), "too many: listed as unknown");
+        assert_eq!(
+            payload("fs-change", "/p", Some(vec!["/p/a.ts".into()])),
+            serde_json::json!({ "root": "/p", "paths": ["/p/a.ts"] })
+        );
+        assert_eq!(
+            payload("fs-change", "/p", None),
+            serde_json::json!({ "root": "/p" })
+        );
+        assert_eq!(payload("git-change", "/p", None), serde_json::json!("/p"));
+    }
+
+    #[test]
+    fn changes_that_never_stop_are_still_reported() {
+        let (tx, rx) = mpsc::channel();
+        let (emit, got) = recorder();
+        emit_debounced(emit, rx, "git-change", "/p".into(), None);
+        let started = std::time::Instant::now();
+        let mut reported = None;
+        // A change every 100 ms: never quiet for 250 ms.
+        while started.elapsed() < MAX_WAIT * 3 {
+            let _ = tx.send(());
+            std::thread::sleep(Duration::from_millis(100));
+            if let Ok(r) = got.try_recv() {
+                reported = Some((r, started.elapsed()));
+                break;
+            }
+        }
+        let ((event, _), after) = reported.expect("reported while changes went on");
+        assert_eq!(event, "git-change");
+        assert!(after < MAX_WAIT * 2, "{after:?}");
     }
 
     /// The next file change reported, skipping any other event.

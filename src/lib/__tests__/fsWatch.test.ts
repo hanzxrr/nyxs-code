@@ -45,6 +45,11 @@ describe("fsWatch", () => {
     expect(onFiles).toHaveBeenCalledTimes(1);
     expect(onGit).toHaveBeenCalledTimes(1);
 
+    // The backend now names the changed paths too.
+    handlers.get("fs-change")?.({ payload: { root: "D:\\app", paths: ["D:\\app\\a.ts"] } });
+    await vi.advanceTimersByTimeAsync(250);
+    expect(onFiles).toHaveBeenCalledTimes(2);
+
     offFiles();
     await settle();
     expect(invoke).toHaveBeenCalledTimes(1);

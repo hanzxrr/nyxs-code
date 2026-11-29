@@ -2,6 +2,7 @@ use std::collections::{HashMap, VecDeque};
 use std::io::{Read, Write};
 use std::sync::atomic::{AtomicU64, Ordering};
 use std::sync::{Arc, Mutex, OnceLock};
+use std::time::{Duration, Instant};
 
 use base64::Engine;
 use portable_pty::{native_pty_system, Child, CommandBuilder, MasterPty, PtySize};
@@ -146,8 +147,12 @@ pub fn term_open(
 
     let reader_app = app.clone();
     let reader_id = id.clone();
+    let id_for_sender = id.clone();
     std::thread::spawn(move || {
-        let mut buf = [0u8; 8192];
+        let pending = Arc::new(Mutex::new(Vec::new()));
+        let (wake, woken) = std::sync::mpsc::channel();
+        let sender = spawn_output_sender(app, id_for_sender, pending.clone(), woken);
+        let mut buf = vec![0u8; 32 * 1024];
         loop {
             match reader.read(&mut buf) {
                 Ok(0) | Err(_) => break,
@@ -157,17 +162,20 @@ pub fn term_open(
                         let excess = kept.len().saturating_sub(SCROLLBACK_BYTES);
                         kept.drain(..excess);
                     }
-                    let data = base64::engine::general_purpose::STANDARD.encode(&buf[..n]);
-                    let _ = reader_app.emit(
-                        "term-output",
-                        TermOutput {
-                            id: reader_id.clone(),
-                            data,
-                        },
-                    );
+                    let first = {
+                        let mut p = pending.lock().unwrap_or_else(|e| e.into_inner());
+                        p.extend_from_slice(&buf[..n]);
+                        p.len() == n
+                    };
+                    if first {
+                        let _ = wake.send(());
+                    }
                 }
             }
         }
+        // The last output goes before the exit.
+        drop(wake);
+        let _ = sender.join();
         let mut code = None;
         // Out of the map first, and the lock let go before waiting: the wait can take long (a
         // program that relaunched itself keeps the console), and every keystroke, resize and
@@ -192,6 +200,45 @@ pub fn term_open(
     });
 
     Ok(id)
+}
+
+/// Output waits this long after the last event for more to come: a busy program (a build, a
+/// `cat` of a big file) writes thousands of small chunks a second, and each was an event.
+const OUTPUT_EVERY: Duration = Duration::from_millis(12);
+
+/// Sends a terminal's output as `term-output` events, at most one per `OUTPUT_EVERY`: woken
+/// when `pending` gets its first bytes, it sends at once if the last event is that old, else
+/// once it is. Ends, sending what's left, when the reader drops the other end of `wake`.
+fn spawn_output_sender(
+    app: AppHandle,
+    id: String,
+    pending: Arc<Mutex<Vec<u8>>>,
+    wake: std::sync::mpsc::Receiver<()>,
+) -> std::thread::JoinHandle<()> {
+    std::thread::spawn(move || {
+        let send = |last: &mut Option<Instant>| {
+            let data = std::mem::take(&mut *pending.lock().unwrap_or_else(|e| e.into_inner()));
+            if data.is_empty() {
+                return;
+            }
+            *last = Some(Instant::now());
+            let _ = app.emit(
+                "term-output",
+                TermOutput {
+                    id: id.clone(),
+                    data: base64::engine::general_purpose::STANDARD.encode(data),
+                },
+            );
+        };
+        let mut last: Option<Instant> = None;
+        while wake.recv().is_ok() {
+            if let Some(t) = last {
+                std::thread::sleep(OUTPUT_EVERY.saturating_sub(t.elapsed()));
+            }
+            send(&mut last);
+        }
+        send(&mut last);
+    })
 }
 
 /// Picks up a terminal that is still running after the app's page reloaded: its recent output
