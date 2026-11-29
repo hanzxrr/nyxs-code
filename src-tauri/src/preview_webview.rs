@@ -1892,7 +1892,7 @@ fn capture_screen(_left: i32, _top: i32, _w: i32, _h: i32) -> Result<Vec<u8>, St
 }
 
 /// The name of the system's default web browser, for "Open in …".
-#[tauri::command]
+#[tauri::command(async)]
 pub fn default_browser_name() -> Option<String> {
     #[cfg(windows)]
     {

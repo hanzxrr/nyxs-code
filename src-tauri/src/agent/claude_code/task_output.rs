@@ -48,7 +48,7 @@ fn read_tail(path: &str, root: &Path, max: u64) -> Option<String> {
     Some(String::from_utf8_lossy(&bytes).into_owned())
 }
 
-#[tauri::command]
+#[tauri::command(async)]
 pub fn claude_code_task_output(path: String) -> Option<String> {
     if let Some(text) = read_task_output(&path, &task_output_root()) {
         return Some(text);

@@ -142,7 +142,7 @@ fn claude_memory_dir(projects: &Path, workspace: &str) -> Option<PathBuf> {
 }
 
 /// Claude Code's memory for this project, so other providers' models can follow it too.
-#[tauri::command]
+#[tauri::command(async)]
 pub fn agent_read_claude_memory(workspace: String) -> Result<Option<ClaudeMemory>, String> {
     if workspace.is_empty() {
         return Ok(None);

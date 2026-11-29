@@ -23,7 +23,7 @@ fn adopt_move(src: &Path, dst: &Path) -> Result<(), String> {
     Ok(())
 }
 
-#[tauri::command]
+#[tauri::command(async)]
 pub fn nyxs_adopt_account_data(app: AppHandle, account: String) -> Result<(), String> {
     let uid = sanitize_account_id(&account);
     if uid.is_empty() {

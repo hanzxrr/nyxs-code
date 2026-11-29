@@ -3,7 +3,7 @@
 
 use super::conn::HostInfo;
 
-#[tauri::command]
+#[tauri::command(async)]
 pub fn remote_config_hosts() -> Vec<String> {
     super::ssh::config_hosts()
 }

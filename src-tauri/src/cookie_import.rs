@@ -606,7 +606,7 @@ fn to_cookie(c: &RawCookie, keep: bool) -> cookie::Cookie<'static> {
     out
 }
 
-#[tauri::command]
+#[tauri::command(async)]
 pub fn browser_cookie_sources() -> Vec<CookieSource> {
     locate().into_iter().map(|l| l.source).collect()
 }

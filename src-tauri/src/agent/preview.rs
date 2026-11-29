@@ -171,7 +171,7 @@ pub fn agent_editors() -> Vec<Editor> {
 }
 
 /// Opens a file in a code editor, at `line` when given.
-#[tauri::command]
+#[tauri::command(async)]
 pub fn agent_open_in_editor(editor: String, path: String, line: Option<u32>) -> Result<(), String> {
     let exe = editor_exe(&editor).ok_or_else(|| format!("{editor} isn't installed."))?;
     // A remote file opens in the editor's own SSH remote (VS Code / Cursor Remote-SSH).
