@@ -1005,9 +1005,21 @@ pub fn rag_search(
     scored.sort_by(best_first);
 
     let root = Path::new(&workspace);
+    // Several hits often come from one file: it is read once, and only up to its last hit's line.
+    let mut last_line: HashMap<&str, usize> = HashMap::new();
+    for (_, e) in &scored {
+        let end = last_line.entry(e.path.as_str()).or_default();
+        *end = (*end).max(e.end_line);
+    }
+    let mut files: HashMap<&str, Option<Vec<String>>> = HashMap::new();
     let mut hits = Vec::with_capacity(scored.len());
     for (score, e) in scored {
-        let snippet = read_lines(root, &e.path, e.start_line, e.end_line)
+        let lines = files
+            .entry(e.path.as_str())
+            .or_insert_with(|| read_lines(root, &e.path, last_line[e.path.as_str()]));
+        let snippet = lines
+            .as_deref()
+            .and_then(|l| snippet_of(l, e.start_line, e.end_line))
             .unwrap_or_else(|| "[couldn't read the snippet]".to_string());
         hits.push(Hit {
             path: e.path.clone(),
@@ -1020,15 +1032,23 @@ pub fn rag_search(
     Ok(hits)
 }
 
-fn read_lines(root: &Path, rel: &str, start: usize, end: usize) -> Option<String> {
+/// The first `upto` lines of a project file. A local one is read only that far.
+fn read_lines(root: &Path, rel: &str, upto: usize) -> Option<Vec<String>> {
     let root_text = root.to_string_lossy();
-    let content = if crate::remote::is_remote(&root_text) {
-        crate::agent::vfs::read_to_string(&crate::agent::vfs::join(&root_text, rel)).ok()?
-    } else {
-        let full = root.join(rel.replace('/', std::path::MAIN_SEPARATOR_STR));
-        fs::read_to_string(&full).ok()?
-    };
-    let lines: Vec<&str> = content.lines().collect();
+    if crate::remote::is_remote(&root_text) {
+        let content =
+            crate::agent::vfs::read_to_string(&crate::agent::vfs::join(&root_text, rel)).ok()?;
+        return Some(content.lines().take(upto).map(str::to_string).collect());
+    }
+    use std::io::BufRead;
+    let full = root.join(rel.replace('/', std::path::MAIN_SEPARATOR_STR));
+    let reader = std::io::BufReader::new(fs::File::open(full).ok()?);
+    // Ends lines like `str::lines`, which the chunks were cut with (a `\r\n` goes whole).
+    reader.lines().take(upto).collect::<Result<_, _>>().ok()
+}
+
+/// Lines `start..=end` (1-based) of `lines`.
+fn snippet_of(lines: &[String], start: usize, end: usize) -> Option<String> {
     let s = start.saturating_sub(1);
     let e = end.min(lines.len());
     if s >= e {
