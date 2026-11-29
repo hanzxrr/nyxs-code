@@ -5,8 +5,7 @@ import { getModel, PROVIDERS, type ModelInfo, type ProviderId } from "@/lib/mode
 import { checkPermission, loadFileRules, describePermission, type PermissionBehavior } from "@/lib/permissions";
 import { loadSettings, saveSettings, type ProviderSettings, type Settings } from "@/lib/settings";
 import { getSecret, providerSecretAccount } from "@/lib/secureStore";
-import { getMergedSettings, setSettingsWorkspace } from "@/lib/settingsRuntime";
-import { saveSettingsForSource } from "@/lib/configStore";
+import { getMergedSettings, setSettingsWorkspace, updateSettingsForSource } from "@/lib/settingsRuntime";
 import { CLAUDE_CODE_CONNECTED } from "@/lib/claudeCodeModels";
 import { AGENT_CLI_CONNECTED } from "@/lib/agentCli";
 import { EFFORT_LEVELS, type EffortLevel } from "@/lib/effort";
@@ -279,9 +278,14 @@ export async function runCloudTurn(args: HeadlessArgs, deps: CloudDeps = { chat:
   } else {
     const settings = await cloudSettings(job, loadSettings());
     saveSettings(settings);
-    const nyxs = (job.settings as { nyxs?: unknown } | null)?.nyxs;
-    if (nyxs && typeof nyxs === "object") await saveSettingsForSource("user", null, nyxs as NyxsSettings).catch(() => undefined);
     setSettingsWorkspace(repo.dir);
+    const nyxs = (job.settings as { nyxs?: unknown } | null)?.nyxs;
+    // Merged into the user's layer rather than written over it: `nyxs --job` can run on a
+    // machine with settings of its own. When that file can't be read the write is refused, and
+    // the turn goes on without the job's settings instead of saving over ones it never saw.
+    if (nyxs && typeof nyxs === "object" && !Array.isArray(nyxs)) {
+      await updateSettingsForSource("user", nyxs as NyxsSettings).catch((err: unknown) => log(`couldn't apply the job's Nyxs settings: ${describeFailure(err)}`));
+    }
     await getMergedSettings();
     const rules = loadFileRules();
     const model = modelId ? getModel(modelId, loadSettings()) : undefined;
