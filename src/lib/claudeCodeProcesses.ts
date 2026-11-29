@@ -9,10 +9,13 @@ import { loadReloadState, saveReloadState } from "./reloadState";
 // The Claude Code processes this page drives: spawning, parking idle ones for the next turn,
 // picking them up after a reload, and answering what they send while no turn is shown.
 
-type ProcessEvent =
+type OutputEvent =
   | { kind: "stdout"; line: string }
   | { kind: "stderr"; line: string }
   | { kind: "exit"; code: number | null };
+
+/** The backend sends output in batches of ~16 ms (`sink.rs`), and a replay in batches too. */
+type ProcessEvent = OutputEvent | { kind: "batch"; events: OutputEvent[] };
 
 export type Json = Record<string, unknown>;
 
@@ -422,6 +425,10 @@ export async function reattachClaudeCodeRuns(): Promise<void> {
 function channelFor(proc: LiveProcess): Channel<ProcessEvent> {
   const channel = new Channel<ProcessEvent>();
   channel.onmessage = (event) => {
+    if (event.kind === "batch") event.events.forEach(handle);
+    else handle(event);
+  };
+  const handle = (event: OutputEvent) => {
     if (event.kind === "stderr") {
       proc.stderrTail.push(event.line);
       if (proc.stderrTail.length > 20) proc.stderrTail.shift();

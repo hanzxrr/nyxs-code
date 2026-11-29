@@ -4,7 +4,7 @@
 use super::args::{args_for, run_args, run_cwd, ClaudeCodeRunRequest};
 use super::install::{base_command, locate_claude};
 use super::probe::{ensure_fresh_login, SPAWN_REFRESH_MARGIN_MS};
-use super::sink::{ClaudeCodeEvent, RunSink};
+use super::sink::{spawn_flusher, ClaudeCodeEvent, RunSink};
 use crate::agent::cli_process::{
     spawn_exit_waiter, spawn_line_reader, spawn_remote_cli, spawn_stdin_writer, spawn_tied,
     CliChild,
@@ -131,7 +131,10 @@ fn start_run(
         };
     let child = Arc::new(Mutex::new(child));
     let run_id = request.run_id.clone();
-    let sink = Arc::new(Mutex::new(RunSink::attached(on_event)));
+    let mut run_sink = RunSink::attached(on_event);
+    let wake = run_sink.batched();
+    let sink = Arc::new(Mutex::new(run_sink));
+    spawn_flusher(&sink, wake);
     register_run(
         run_id.clone(),
         ClaudeRun {
@@ -144,11 +147,11 @@ fn start_run(
 
     let out_sink = sink.clone();
     let out_reader = spawn_line_reader(stdout, move |line| {
-        emit(&out_sink, ClaudeCodeEvent::Stdout { line })
+        emit(&out_sink, ClaudeCodeEvent::Stdout { line: line.into() })
     });
     let err_sink = sink.clone();
     let err_reader = spawn_line_reader(stderr, move |line| {
-        emit(&err_sink, ClaudeCodeEvent::Stderr { line })
+        emit(&err_sink, ClaudeCodeEvent::Stderr { line: line.into() })
     });
 
     spawn_exit_waiter(child, [out_reader, err_reader], move |code| {
@@ -184,7 +187,7 @@ pub fn claude_code_detach_all() {
         runs.values().map(|r| r.sink.clone()).collect()
     };
     for sink in sinks {
-        sink.lock().unwrap_or_else(|e| e.into_inner()).channel = None;
+        sink.lock().unwrap_or_else(|e| e.into_inner()).detach();
     }
 }
 
@@ -247,6 +250,8 @@ fn attach_run(
         .map(|r| r.sink.clone())
         .ok_or_else(|| CmdError::cli_session_ended("Claude Code"))?;
     let mut s = sink.lock().unwrap_or_else(|e| e.into_inner());
+    // What's pending was for the page attached until now.
+    s.flush();
     if replay {
         s.replay_to(&on_event);
     } else if let Some(code) = s.exit {
