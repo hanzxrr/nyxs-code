@@ -111,13 +111,15 @@ export async function installPlugin(
 }
 
 export async function uninstallPlugin(id: string): Promise<void> {
+  // Off first: when the settings can't be read this refuses before anything is removed, so the
+  // error's "nothing was changed" holds.
+  await setEnabled(id, false);
   const file = await readInstalled();
   const entry = file.plugins.find((p) => p.id === id);
   if (entry) {
     await removeDir(entry.installLocation);
     await writeInstalled({ ...file, plugins: file.plugins.filter((p) => p.id !== id) });
   }
-  await setEnabled(id, false);
   clearPluginComponentsCache();
 }
 

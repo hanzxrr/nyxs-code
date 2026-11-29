@@ -1960,6 +1960,7 @@ const t: Translations = {
     checkoutCommitFailed: "{url} का कमिट {sha} नहीं मिल सका: {message}",
     checkoutRefFailed: "{url} का \"{ref}\" नहीं मिल सका: {message}",
     wrongCommit: "इंस्टॉल नहीं हुआ: {url} कमिट {head} पर है, समीक्षित कमिट {sha} पर नहीं।",
+    settingsUnreadable: "कुछ नहीं बदला गया: आपकी सेटिंग्स फ़ाइल पढ़ी नहीं जा सकी ({error}), और सहेजने से वह मिट जाती।",
   },
   helpModal: {
     availableCommands: "उपलब्ध कमांड",

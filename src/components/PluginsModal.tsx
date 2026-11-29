@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useState } from "react";
-import { useTranslations } from "@/lib/i18n";
+import { localizedError, useTranslations } from "@/lib/i18n";
 import {
   X,
   Power,
@@ -330,6 +330,7 @@ export function UserConfigDialog({
   const [values, setValues] = useState<Record<string, string>>({});
   const [missing, setMissing] = useState<string[]>([]);
   const [saving, setSaving] = useState(false);
+  const [error, setError] = useState<string | null>(null);
 
   useEffect(() => {
     if (manifest) void getPluginConfigForEdit(row.installed.id, manifest).then(setValues);
@@ -343,9 +344,12 @@ export function UserConfigDialog({
     setMissing(miss);
     if (miss.length) return;
     setSaving(true);
+    setError(null);
     try {
       await setPluginConfig(row.installed.id, manifest, values);
       await onSaved();
+    } catch (e) {
+      setError(localizedError(e));
     } finally {
       setSaving(false);
     }
@@ -392,6 +396,7 @@ export function UserConfigDialog({
       {missing.length > 0 && (
         <p className="mt-3 text-xs text-red-400">{t.fillRequired}</p>
       )}
+      {error && <p className="mt-3 text-xs text-red-400">{error}</p>}
       <div className="mt-5 flex justify-end gap-2">
         <Button variant="ghost" onClick={onClose} className="text-zinc-400 hover:bg-zinc-800 hover:text-zinc-100">
           {t.cancel}

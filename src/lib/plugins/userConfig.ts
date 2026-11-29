@@ -1,8 +1,5 @@
-import {
-  getSettingsForSource,
-  saveSettingsForSource,
-  loadMergedSettings,
-} from "@/lib/configStore";
+import { saveSettingsForSource, loadMergedSettings } from "@/lib/configStore";
+import { userSettingsToChange } from "./pluginSettings";
 import { getSecret, setSecret } from "@/lib/secureStore";
 import type { PluginManifest, UserConfigOption } from "./schema";
 
@@ -76,7 +73,7 @@ export async function setPluginConfig(
   manifest: PluginManifest,
   values: Record<string, string>,
 ): Promise<void> {
-  const user = await getSettingsForSource("user", null);
+  const user = await userSettingsToChange();
   const allRaw = user[SETTINGS_KEY];
   const all = (allRaw && typeof allRaw === "object"
     ? { ...(allRaw as Record<string, unknown>) }

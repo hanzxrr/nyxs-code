@@ -1960,6 +1960,7 @@ const t: Translations = {
     checkoutCommitFailed: "{url} のコミット {sha} を取得できませんでした: {message}",
     checkoutRefFailed: "{url} の「{ref}」を取得できませんでした: {message}",
     wrongCommit: "インストールしませんでした: {url} はコミット {head} にあり、レビュー済みのコミット {sha} ではありません。",
+    settingsUnreadable: "何も変更していません: 設定ファイルを読み込めませんでした ({error})。保存すると上書きされていました。",
   },
   helpModal: {
     availableCommands: "利用可能なコマンド",

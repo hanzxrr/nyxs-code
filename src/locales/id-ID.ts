@@ -1960,6 +1960,7 @@ const t: Translations = {
     checkoutCommitFailed: "Tidak dapat mengambil commit {sha} dari {url}: {message}",
     checkoutRefFailed: "Tidak dapat mengambil \"{ref}\" dari {url}: {message}",
     wrongCommit: "Tidak dipasang: {url} berada di commit {head}, bukan commit yang ditinjau {sha}.",
+    settingsUnreadable: "Tidak ada yang diubah: file pengaturan Anda tidak bisa dibaca ({error}), dan menyimpan akan menimpanya.",
   },
   helpModal: {
     availableCommands: "Perintah yang tersedia",

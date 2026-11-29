@@ -1960,6 +1960,7 @@ const t: Translations = {
     checkoutCommitFailed: "Impossibile ottenere il commit {sha} di {url}: {message}",
     checkoutRefFailed: "Impossibile ottenere «{ref}» di {url}: {message}",
     wrongCommit: "Non installato: {url} è al commit {head}, non al commit verificato {sha}.",
+    settingsUnreadable: "Non è stato cambiato nulla: non è stato possibile leggere il file delle impostazioni ({error}) e salvarlo l'avrebbe sovrascritto.",
   },
   helpModal: {
     availableCommands: "Comandi disponibili",

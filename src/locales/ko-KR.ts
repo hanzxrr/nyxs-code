@@ -1960,6 +1960,7 @@ const t: Translations = {
     checkoutCommitFailed: "{url}의 커밋 {sha}을(를) 가져올 수 없습니다: {message}",
     checkoutRefFailed: "{url}의 \"{ref}\"을(를) 가져올 수 없습니다: {message}",
     wrongCommit: "설치하지 않음: {url}이(가) 검토된 커밋 {sha}이(가) 아니라 커밋 {head}에 있습니다.",
+    settingsUnreadable: "변경된 것이 없습니다: 설정 파일을 읽을 수 없었고({error}), 저장하면 덮어썼을 것입니다.",
   },
   helpModal: {
     availableCommands: "사용 가능한 명령",

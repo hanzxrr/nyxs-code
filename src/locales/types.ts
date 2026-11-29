@@ -1947,6 +1947,7 @@ export interface Translations {
     checkoutCommitFailed: string;
     checkoutRefFailed: string;
     wrongCommit: string;
+    settingsUnreadable: string;
   };
   helpModal: {
     availableCommands: string;

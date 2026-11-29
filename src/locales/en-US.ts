@@ -1960,6 +1960,7 @@ const t: Translations = {
     checkoutCommitFailed: "Couldn't get commit {sha} of {url}: {message}",
     checkoutRefFailed: "Couldn't get \"{ref}\" of {url}: {message}",
     wrongCommit: "Not installed: {url} is at commit {head}, not the reviewed commit {sha}.",
+    settingsUnreadable: "Nothing was changed: your settings file couldn't be read ({error}), and saving would have overwritten it.",
   },
   helpModal: {
     availableCommands: "Available commands",
