@@ -64,6 +64,8 @@ export interface SessionBridge {
   send(fromId: string | undefined, id: string, text: string, opts?: SendOptions): Promise<SendOutcome>;
   rename(id: string, title: string): Promise<boolean>;
   archive(id: string): Promise<boolean>;
+  /** The folder a loaded session works in (its project's, not its worktree). */
+  workspaceOf?(id: string): string | null;
 }
 
 let bridge: SessionBridge | null = null;

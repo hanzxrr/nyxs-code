@@ -13,6 +13,8 @@ export interface SessionHost {
   markCutBySleep(chatId: string, turn: { modelId: string; thinking: boolean }): void;
   /** Continues the session's cut reply (chatWake.continueCutTurn). */
   continueCut(chatId: string): void;
+  /** Opens a new session in the open folder and sends it `prompt` as its first message. */
+  startSession(title: string, prompt: string): void;
 }
 
 /** The ids of the buttons on system notifications (notify.ts): a wrap-up's next step is
@@ -28,6 +30,14 @@ export function sendAsUser(chatId: string, text: string): boolean {
   const h = host?.current;
   if (!h || !chatId || !text.trim()) return false;
   h.sendAsUser(chatId, text);
+  return true;
+}
+
+/** Starts a new session on `prompt` (a proposed task the user took). False when the app can't. */
+export function startSessionWith(title: string, prompt: string): boolean {
+  const h = host?.current;
+  if (!h || !prompt.trim()) return false;
+  h.startSession(title, prompt);
   return true;
 }
 

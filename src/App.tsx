@@ -839,6 +839,7 @@ export default function App() {
       },
       markCutBySleep: (chatId, turn) => markCutBySleep(chatId, turn, wakeEnv()),
       continueCut: (chatId) => void continueCutTurn(chatId, wakeEnv()),
+      startSession: (title, prompt) => startChatWithPrompt(clampTitle(title), prompt),
     };
   });
   useSessionHost(sessionHostRef);

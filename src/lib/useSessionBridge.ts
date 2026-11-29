@@ -276,6 +276,8 @@ export function useSessionBridge(deps: Deps): void {
         d().setChats((prev) => prev.map((c) => (c.id === id ? { ...c, archived: true } : c)));
         return true;
       },
+
+      workspaceOf: (id) => (live(id) ? live(id)?.workspace ?? d().workspace : null),
     });
     return () => setSessionBridge(null);
   }, [t]);

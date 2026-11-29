@@ -15,6 +15,11 @@ export type LangCode =
 export interface Translations {
   sidebar: {
     newSession: string;
+    pendingTasks: string;
+    pendingTaskStart: string;
+    pendingTaskDismiss: string;
+    pendingTasksMore: string;
+    pendingTasksLess: string;
     more: string;
     recents: string;
     noChats: string;
@@ -2076,6 +2081,12 @@ export interface Translations {
     resumedAfterReload: string;
     replyCutOff: string;
     replyCutBySleep: string;
+    proposedTask: string;
+    proposalNewSession: string;
+    proposalDoHere: string;
+    proposalStarted: string;
+    proposalHere: string;
+    proposalDismissed: string;
     continueReply: string;
     outputLimitCut: string;
     outputLimitRetried: string;

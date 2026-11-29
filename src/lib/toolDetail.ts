@@ -5,6 +5,7 @@ import { browserToolFor, describeBrowserCall } from "@/lib/browserTools";
 import { sessionToolFor } from "@/lib/sessionTools";
 import { decisionOf, type Decision } from "@/lib/projects/projectTools";
 import { statusLine, wrapUpOf, type WrapUp } from "@/lib/turnWrapUp";
+import { proposalOf } from "@/lib/proposeTask";
 import { describeVideoCall, videoToolFor } from "@/lib/videoTools";
 import { parseMcpToolName } from "@/lib/mcp";
 import { parsePatch, patchPaths, type PatchOp } from "@/tools/ApplyPatch/parse";
@@ -59,6 +60,8 @@ export interface ToolDetail {
   decision?: Decision & { chosen?: string };
   /** WrapUp: the turn's recap, question and next-step buttons, drawn as a card under the reply. */
   wrapUp?: WrapUp;
+  /** ProposeTask: the task, drawn as a card with "New session" and "Do it here". */
+  proposal?: { title: string; message: string };
 }
 
 export const OUTPUT_PREVIEW_TOOLS = new Set(["Bash", "BashOutput", "Grep", "Glob"]);
@@ -309,6 +312,10 @@ export async function buildToolDetail(
     const wrapUp = wrapUpOf(input);
     if (wrapUp) return { name, detail, wrapUp };
   }
+  if (name === "ProposeTask") {
+    const proposal = proposalOf(input);
+    if (proposal) return { name, detail, proposal };
+  }
 
   return { name, detail };
 }
@@ -449,6 +456,9 @@ export function describeToolCall(toolName: string, input: unknown): ToolCallLabe
     // The chat draws it as a card under the reply (WrapUpCard), not in the work trace.
     case "WrapUp":
       return { name: "WrapUp", detail: statusLine(str(i.recap)) };
+    // Its card (ProposedTaskCard) finds the proposal by this title.
+    case "ProposeTask":
+      return { name: "ProposeTask", detail: proposalOf(i)?.title ?? "" };
     case "SendToSession":
     case "ReadSession":
     case "RenameSession":

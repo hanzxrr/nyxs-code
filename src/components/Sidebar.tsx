@@ -16,6 +16,7 @@ import type { PrStatus } from "@/lib/prArchive";
 import type { SessionSummary } from "@/lib/sessionStorage";
 import { SESSION_STATE_META, type SessionState } from "@/lib/sessionState";
 import { newestWrapUp, useWrapUpStatuses } from "@/lib/turnWrapUp";
+import { PendingTasksList } from "@/components/sidebar/PendingTasksList";
 import { RecentsFilterMenu } from "@/components/RecentsFilterMenu";
 import { buildRecentsGroups, recentsProjects, isRecentsFilterActive, DEFAULT_RECENTS_FILTER, type RecentsFilter } from "@/lib/recentsFilter";
 import { workspaceName } from "@/lib/workspace";
@@ -624,6 +625,7 @@ function SidebarView({
 
       <div className="flex-1 overflow-y-auto custom-scrollbar px-2 pt-5 pb-3">
         {onOpenProject && <ProjectsList activeProjectId={activeProjectId} onOpen={onOpenProject} />}
+        <PendingTasksList workspace={currentWorkspace ?? null} />
         <div className="flex items-center justify-between px-2">
           <p className="text-[13px] text-text-400 truncate max-w-[160px]" data-tooltip={recentsFilter.project !== "all" ? recentsFilter.project : undefined}>
             {recentsFilter.project !== "all" ? workspaceName(recentsFilter.project) : t.recents}

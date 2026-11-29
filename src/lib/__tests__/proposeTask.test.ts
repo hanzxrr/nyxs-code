@@ -1,0 +1,30 @@
+import { describe, expect, it, vi } from "vitest";
+
+vi.mock("@/lib/projects/projectDirectory", () => ({ projectRoleOf: (id: string) => (id === "thread" ? { role: "thread" } : null) }));
+
+const { proposalOf, proposeTaskToolsFor, PROPOSE_TASK_TOOL } = await import("@/lib/proposeTask");
+const { findProposal } = await import("@/lib/pendingTasks");
+const { setSessionBridge } = await import("@/lib/sessionBridge");
+const { sessionToolsFor } = await import("@/lib/sessionTools");
+
+describe("ProposeTask", () => {
+  it("needs a title and a message", () => {
+    expect(proposalOf({ title: "  Fix   the parser ", message: " Do it " })).toEqual({ title: "Fix the parser", message: "Do it" });
+    expect(proposalOf({ title: "x" })).toBeNull();
+  });
+
+  it("adds the task to its session's folder, pending", async () => {
+    setSessionBridge({ workspaceOf: (id: string) => (id === "s1" ? "E:/ws" : null) } as never);
+    const text = await PROPOSE_TASK_TOOL.run({ title: "Add a test", message: "Cover the parser" }, { chat: "s1" });
+    expect(text).toContain("Add a test");
+    expect(findProposal("s1", "add a test")).toMatchObject({ workspace: "E:/ws", task: { status: "pending", message: "Cover the parser" } });
+    await expect(PROPOSE_TASK_TOOL.run({ title: "x", message: "y" }, { chat: "other" })).rejects.toThrow();
+    setSessionBridge(null);
+  });
+
+  it("is left out of a project's sessions, and comes last in the fixed order", () => {
+    expect(proposeTaskToolsFor("thread")).toEqual([]);
+    const names = sessionToolsFor("chat").map((d) => d.mcpName);
+    expect(names[names.length - 1]).toBe("propose_task");
+  });
+});

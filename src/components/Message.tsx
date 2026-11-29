@@ -35,6 +35,7 @@ import { LiveStatus } from "./message/LiveStatus";
 import { livePhaseOf, tokensLabel, withTurnStatus, type ReasoningTimes, type WorkItem } from "./message/liveFormat";
 import { TurnChanges } from "./message/TurnChanges";
 import { CreatedSessionCard, SessionMessageCard } from "./message/SessionCards";
+import { ProposedTaskCard } from "./message/ProposedTaskCard";
 import { DecisionCard, ThreadCard, ThreadReportCard } from "./message/ThreadCards";
 import { WrapUpCard } from "./message/WrapUpCard";
 import { isWrapUpTool } from "@/lib/turnWrapUp";
@@ -438,6 +439,12 @@ function renderSegments(
         if (endMap.get(it.id)?.status === "err" || carded.has(it.detail.toLowerCase())) continue;
         carded.add(it.detail.toLowerCase());
         out.push(<CreatedSessionCard key={`session-${it.id}`} chatId={chatId} title={it.detail} />);
+      }
+      // A task the agent proposed, with "New session" and "Do it here" (ProposedTaskCard).
+      for (const it of items) {
+        if (it.kind !== "tool" || endMap.get(it.id)?.status === "err") continue;
+        const proposal = toolData[it.id]?.proposal;
+        if (proposal) out.push(<ProposedTaskCard key={`task-${it.id}`} chatId={chatId} title={proposal.title} message={proposal.message} />);
       }
       // A project coordinator's threads and questions, as cards under the work.
       for (const it of items) {
