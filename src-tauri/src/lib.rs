@@ -403,6 +403,7 @@ pub fn run() {
             worktree::worktree_create,
             worktree::worktree_remove,
             worktree::session_worktree_create,
+            worktree::session_worktree_path,
             worktree::session_worktree_remove,
             worktree::session_worktrees_measure,
             logs_export::nyxs_export_logs,

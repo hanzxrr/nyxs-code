@@ -1,5 +1,6 @@
 import { invoke } from "@/lib/ipc";
 import { getMergedSnapshot } from "@/lib/settingsRuntime";
+import type { PendingWorktree } from "@/lib/chatStore";
 
 const DEFAULT_BRANCH_PREFIX = "Nyxs";
 
@@ -25,6 +26,16 @@ export async function createSessionWorktree(workspace: string, sessionId: string
   const branch = existingBranch ?? `${(branchPrefix ?? DEFAULT_BRANCH_PREFIX).replace(/\/+$/, "")}/${sessionId}`;
   const path = await invoke<string>("session_worktree_create", { workspace, id: `session-${sessionId}`, branch, location, base });
   return { path, branch };
+}
+
+/** A session's worktree as `createSessionWorktree` would make it, without making it: where it
+ *  goes, its branch and what it starts from. A session that makes it on its first write keeps
+ *  this until then (`Chat.worktreePending`). */
+export async function plannedSessionWorktree(workspace: string, sessionId: string, base?: string): Promise<PendingWorktree> {
+  const { location, branchPrefix } = wtConfig();
+  const branch = `${(branchPrefix ?? DEFAULT_BRANCH_PREFIX).replace(/\/+$/, "")}/${sessionId}`;
+  const path = await invoke<string>("session_worktree_path", { workspace, id: `session-${sessionId}`, location });
+  return { path, branch, ...(base ? { base } : {}) };
 }
 
 /** Takes a session's worktree away (its branch stays). Without `force`, uncommitted work blocks it. */

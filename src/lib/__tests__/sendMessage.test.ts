@@ -4,9 +4,17 @@ import type { SendPayload } from "@/components/ui/claude-style-chat-input";
 import type { Chat } from "@/lib/chatStore";
 import type { Settings } from "@/lib/settings";
 
-const fake = vi.hoisted(() => ({ worktreeOn: false, hasKey: true }));
+const fake = vi.hoisted(() => ({ worktreeOn: false, hasKey: true, gitRepo: false }));
 
-vi.mock("@/lib/models", () => ({ getModel: (id: string) => (id.startsWith("x:") ? undefined : { id, provider: "openai" }) }));
+vi.mock("@/lib/models", () => ({
+  getModel: (id: string) => (id.startsWith("x:") ? undefined : { id, provider: id.startsWith("cc:") ? "claude-code" : "openai" }),
+  PROVIDERS: { openai: { kind: "openai" }, "claude-code": { kind: "claude-code" } },
+}));
+vi.mock("@/lib/worktree", () => ({
+  worktreeSupported: async () => fake.gitRepo,
+  plannedSessionWorktree: async (_ws: string, id: string) => ({ path: `/wt/session-${id}`, branch: `Nyxs/${id}` }),
+}));
+vi.mock("@/lib/worktreeBase", () => ({ worktreeBaseOf: () => undefined }));
 vi.mock("@/lib/settings", () => ({ hasKey: () => fake.hasKey }));
 vi.mock("@/lib/outgoingMessage", () => ({
   outgoingMessage: async (p: SendPayload, shown?: string) => ({
@@ -65,6 +73,7 @@ function setup(over: Partial<SendEnv> = {}) {
 beforeEach(() => {
   fake.worktreeOn = false;
   fake.hasKey = true;
+  fake.gitRepo = false;
 });
 
 describe("sendMessage", () => {
@@ -115,6 +124,24 @@ describe("sendMessage", () => {
     const chat = vi.mocked(env.openNewChat).mock.calls[0][0];
     expect(chat).toMatchObject({ title: "nuevo", workspace: "/ws", model: "openai:gpt", permissionMode: "ask" });
     expect(env.streamTurn).toHaveBeenCalledWith(expect.objectContaining({ chatId: chat.id, workspace: "/ws" }));
+  });
+
+  it("only plans a new session's worktree for a model Nyxs runs, and makes it now for a CLI agent", async () => {
+    fake.worktreeOn = true;
+    fake.gitRepo = true;
+    const lazy = setup({ activeId: null, startSessionWorktree: vi.fn(async () => ({ path: "/made", branch: "b" })) });
+    await sendMessage(payload("hola"), undefined, lazy.env);
+    const chat = vi.mocked(lazy.env.openNewChat).mock.calls[0][0];
+    expect(chat.worktree).toBeUndefined();
+    expect(chat.worktreePending).toEqual({ path: `/wt/session-${chat.id}`, branch: `Nyxs/${chat.id}` });
+    expect(lazy.env.startSessionWorktree).not.toHaveBeenCalled();
+    // Until its first write the turn runs in the project, which it only reads.
+    expect(lazy.env.streamTurn).toHaveBeenCalledWith(expect.objectContaining({ workspace: "/ws" }));
+
+    const cli = setup({ activeId: null, startSessionWorktree: vi.fn(async () => ({ path: "/made", branch: "b" })) });
+    await sendMessage({ ...payload("hola"), model: "cc:sonnet" }, undefined, cli.env);
+    expect(vi.mocked(cli.env.openNewChat).mock.calls[0][0].worktree).toEqual({ path: "/made", branch: "b" });
+    expect(cli.env.streamTurn).toHaveBeenCalledWith(expect.objectContaining({ workspace: "/made" }));
   });
 
   it("gives the message back when the user drops the worktree or opens no folder", async () => {

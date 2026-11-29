@@ -4,10 +4,13 @@ import type { PermissionMode, SendPayload } from "@/components/ui/claude-style-c
 import type { ChatTurn } from "@/lib/ai";
 import type { AssistantTurn } from "@/lib/assistantTurn";
 import type { ChatHistory } from "@/lib/chatHistory";
-import type { Chat } from "@/lib/chatStore";
+import type { Chat, PendingWorktree } from "@/lib/chatStore";
 import { matchCommand, resolveCommandContent, type CommandDef } from "@/lib/commands";
 import { pendingEnvironment, registerSessionEnvironment, savedEnvironments } from "@/lib/environments";
-import { getModel } from "@/lib/models";
+import { getModel, PROVIDERS, type ProviderId } from "@/lib/models";
+import { isRemotePath } from "@/lib/remote";
+import { plannedSessionWorktree, worktreeSupported } from "@/lib/worktree";
+import { worktreeBaseOf } from "@/lib/worktreeBase";
 import { outgoingMessage } from "@/lib/outgoingMessage";
 import { renameSession, saveSession } from "@/lib/sessionStorage";
 import { hasKey, type Settings } from "@/lib/settings";
@@ -20,6 +23,26 @@ import { userSpokeIn } from "@/lib/sessionMessageGuard";
 import { routeToCloud } from "@/lib/projects/cloudRoute";
 
 export const newChatId = (chats: Chat[]) => generateUniqueWordSlug(new Set(chats.map((c) => c.id)));
+
+/** The worktree a session started with the composer's Worktree switch works in. A model Nyxs
+ *  runs itself on a local folder only gets its place now and makes it on its first write
+ *  (`withWorktreeScope`), so a session that only reads or talks never checks out the project.
+ *  CLI agents (Claude Code, Codex…) can write without asking Nyxs, and remote folders go through
+ *  their machine, so theirs is made now. Null: the user gave up sending. */
+async function newSessionWorktree(
+  env: Pick<SendEnv, "startSessionWorktree">,
+  workspace: string,
+  chatId: string,
+  provider: ProviderId,
+): Promise<{ worktree?: Chat["worktree"]; worktreePending?: PendingWorktree } | null> {
+  const kind = PROVIDERS[provider]?.kind;
+  if (kind && kind !== "agent-cli" && kind !== "claude-code" && !isRemotePath(workspace) && (await worktreeSupported(workspace))) {
+    const planned = await plannedSessionWorktree(workspace, chatId, worktreeBaseOf(workspace)).catch(() => null);
+    if (planned) return { worktreePending: planned };
+  }
+  const worktree = await env.startSessionWorktree(workspace, chatId);
+  return worktree === null ? null : { worktree };
+}
 
 const nextTick = () => new Promise<void>((resolve) => setTimeout(resolve, 0));
 
@@ -148,11 +171,12 @@ export async function sendMessage(
   if (!chatId) {
     chatId = newChatId(env.chats);
     // The composer's Worktree switch: the session gets its own copy of the project.
-    const worktree = sessionWorktreeOn() ? await env.startSessionWorktree(workspace, chatId) : undefined;
-    if (worktree === null) {
+    const wt = sessionWorktreeOn() ? await newSessionWorktree(env, workspace, chatId, model.provider) : {};
+    if (wt === null) {
       if (!displayText) env.refillInput(payload);
       return;
     }
+    const { worktree, worktreePending } = wt;
     if (worktree) turnDir = worktree.path;
     // Started from a saved environment (picked in the composer for this folder): its turns get
     // that environment's variables.
@@ -161,7 +185,7 @@ export async function sendMessage(
     if (environmentId) registerSessionEnvironment(chatId, environmentId);
     // Started by /goal: the session gets its goal with its first message.
     const goal = takePendingGoal(payload.message);
-    const chat: Chat = { id: chatId, title: clampTitle(titleText, 35) || "Imagen", workspace, messages: [userMsg], model: env.effectiveModel, permissionMode: env.permissionMode(), worktree, environmentId, ...(goal && { goal }) };
+    const chat: Chat = { id: chatId, title: clampTitle(titleText, 35) || "Imagen", workspace, messages: [userMsg], model: env.effectiveModel, permissionMode: env.permissionMode(), worktree, worktreePending, environmentId, ...(goal && { goal }) };
     env.chatCreated?.(chatId);
     env.openNewChat(chat);
     void saveSession(workspace, chat, Date.now()).then(env.refreshSessions);

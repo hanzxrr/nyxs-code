@@ -56,6 +56,9 @@ export interface StreamChatOptions {
   onChunk: (text: string) => void;
   signal?: AbortSignal;
   workspace?: string | null;
+  /** Folders outside `workspace` the turn's tools may reach too: the session's worktree when
+   *  it's made on its first write, partway through the turn. */
+  extraRoots?: string[];
   onTool?: (id: string, detail: ToolDetail) => void;
   onUsage?: (tokens: number) => void;
   onContext?: (usedTokens: number) => void;

@@ -36,6 +36,7 @@ export type TurnRequestOptions = Pick<
   | "settings"
   | "signal"
   | "workspace"
+  | "extraRoots"
   | "planMode"
   | "gate"
   | "onFileEdit"
@@ -137,7 +138,7 @@ export async function prepareTurnRequest(o: TurnRequestOptions, deps: AgentTurnD
       const foreign = await userForeignSkillsDirs();
       // A project's sessions also read its context files, kept in the app's data.
       const projectFilesDir = projectFilesDirFor(sessionKey);
-      pathScope.extraRoots = [await userSkillsDir(), await userAttachmentsDir(), ...foreign, ...(projectFilesDir ? [projectFilesDir] : [])].map((p) => p.replace(/\//g, "\\"));
+      pathScope.extraRoots = [await userSkillsDir(), await userAttachmentsDir(), ...foreign, ...(projectFilesDir ? [projectFilesDir] : []), ...(o.extraRoots ?? [])].map((p) => p.replace(/\//g, "\\"));
     } catch {
       pathScope.extraRoots = [];
     }

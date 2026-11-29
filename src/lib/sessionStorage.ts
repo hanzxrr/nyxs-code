@@ -31,6 +31,7 @@ export interface SessionMeta extends ProjectSessionFields {
   model?: string;
   permissionMode?: Chat["permissionMode"];
   worktree?: Chat["worktree"];
+  worktreePending?: Chat["worktreePending"];
   environmentId?: string;
   parentId?: string;
   effort?: Chat["effort"];
@@ -151,6 +152,7 @@ function metaFromChat(chat: Chat, createdAt: number, now: number): SessionMeta {
     model: chat.model,
     permissionMode: chat.permissionMode,
     worktree: chat.worktree,
+    worktreePending: chat.worktree ? undefined : chat.worktreePending,
     environmentId: chat.environmentId,
     parentId: chat.parentId,
     effort: chat.effort,
@@ -461,6 +463,7 @@ export async function readSession(
     model: m?.model,
     permissionMode: m?.permissionMode,
     worktree: m?.worktree,
+    worktreePending: m?.worktree ? undefined : m?.worktreePending,
     environmentId: m?.environmentId,
     parentId: m?.parentId,
     effort: m?.effort,

@@ -895,6 +895,15 @@ fn pool_worktree(ws: &Path, path: &Path) -> bool {
     true
 }
 
+/// Where `session_worktree_create` would put the session's worktree, without making it: a
+/// session that makes it on its first write lets its turns reach this folder beforehand.
+#[tauri::command]
+pub fn session_worktree_path(workspace: String, id: String, location: Option<String>) -> String {
+    worktree_path(&workspace, &id, location.as_deref())
+        .to_string_lossy()
+        .to_string()
+}
+
 /// Takes a session's worktree away and keeps its branch (it may have a PR). Without `force`,
 /// git refuses when the worktree has uncommitted changes.
 #[tauri::command(async)]

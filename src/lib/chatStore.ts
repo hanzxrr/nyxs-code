@@ -29,6 +29,9 @@ export interface Chat extends ProjectSessionFields {
    *  the agent, terminal, diff and PR bar use `path`, while the session stays listed (and
    *  saved) under its project, `workspace`. */
   worktree?: SessionWorktree;
+  /** The worktree the session will work in, made on its first write (a model Nyxs runs itself
+   *  on a local folder): until then its turns run in `workspace` and only read it. */
+  worktreePending?: PendingWorktree;
   /** The saved environment the session started from: its turns get that environment's variables. */
   environmentId?: string;
   /** The session whose agent created this one (CreateSession): Recents nests it under that one. */
@@ -53,6 +56,11 @@ export interface CompactionMark {
 export interface SessionWorktree {
   path: string;
   branch: string;
+}
+
+export interface PendingWorktree extends SessionWorktree {
+  /** The branch it starts from (the one picked in the composer); the project's HEAD when unset. */
+  base?: string;
 }
 
 interface PersistedState {

@@ -37,6 +37,10 @@ import { setTurnAbort } from "@/lib/turnAborts";
 import { releaseComputer } from "@/tools/Computer/tool";
 import type { TurnInbox } from "@/lib/turnInbox";
 import { withThreadScope } from "@/lib/projects/threadScope";
+import { withWorktreeScope, type WorktreeScope } from "@/lib/worktreeScope";
+import { createSessionWorktree } from "@/lib/worktree";
+import { allowWorkspaceAccess } from "@/lib/workspace";
+import type { PermissionGate } from "@/tools/gate";
 import type { TurnSide } from "@/lib/useStreamingChats";
 
 const uid = () => Math.random().toString(36).slice(2, 11);
@@ -111,6 +115,47 @@ export interface TurnEnv {
   turnEnded: (chatId: string, outcome: TurnOutcome) => void;
   reindexRag: (workspace: string | null) => void;
   openProviderSettings: () => void;
+}
+
+/** A turn's gate with the session's worktree applied (`withWorktreeScope`): it never writes the
+ *  project's main copy, and a worktree still to make is made on its first write. `made` keeps the
+ *  one made here, since the chat's state takes a moment to show it. */
+function worktreeGate(
+  turn: AssistantTurn,
+  env: Pick<TurnEnv, "liveChat">,
+  patchChat: (fn: (c: Chat) => Chat) => void,
+  gate: PermissionGate,
+): PermissionGate {
+  const { chatId, workspace } = turn;
+  if (!workspace) return gate;
+  let made: Chat["worktree"];
+  let making: Promise<WorktreeScope> | null = null;
+  const scope = (): WorktreeScope | null => {
+    const chat = env.liveChat(chatId);
+    const main = turn.sessionWorkspace ?? chat?.workspace ?? null;
+    if (!main) return null;
+    const tree = made ?? chat?.worktree;
+    if (tree?.path) return tree.path === main ? null : { main, worktree: tree.path, pending: false };
+    const pending = chat?.worktreePending;
+    return pending ? { main, worktree: pending.path, pending: true } : null;
+  };
+  const create = (): Promise<WorktreeScope> => {
+    making ??= (async () => {
+      const chat = env.liveChat(chatId);
+      const pending = chat?.worktreePending;
+      const main = turn.sessionWorkspace ?? chat?.workspace;
+      if (!pending || !main) throw new Error("the session has no worktree to make");
+      const wt = await createSessionWorktree(main, chatId, pending.branch, pending.base);
+      await allowWorkspaceAccess(wt.path);
+      made = wt;
+      patchChat((c) => ({ ...c, worktree: wt, worktreePending: undefined }));
+      return { main, worktree: wt.path, pending: false };
+    })().finally(() => {
+      making = null;
+    });
+    return making;
+  };
+  return withWorktreeScope(gate, { scope, create, turnDir: workspace });
 }
 
 /** Runs one reply: adds it to the chat, streams the model's text, tools and reasoning into it,
@@ -252,6 +297,7 @@ export async function runAssistantTurn(turn: AssistantTurn, env: TurnEnv): Promi
   try {
     const mode = env.permissionMode();
     noteVideoChatTurn(chatId, mode);
+    const pendingTree = env.liveChat(chatId)?.worktreePending?.path;
     await streamChat({
       modelId: turn.modelId,
       history: turn.history,
@@ -275,7 +321,9 @@ export async function runAssistantTurn(turn: AssistantTurn, env: TurnEnv): Promi
       onContext,
       planMode: mode === "plan",
       permissionMode: mode,
-      gate: withThreadScope(chatId, (toolName, input) => env.gate(chatId, toolName, input)),
+      gate: worktreeGate(turn, env, patchChat, withThreadScope(chatId, (toolName, input) => env.gate(chatId, toolName, input))),
+      // A worktree made on this turn's first write: its tools may write there from then on.
+      extraRoots: pendingTree ? [pendingTree] : undefined,
       onTodos: (todos) => patchReply((m) => ({ ...m, todos })),
       onPlan: (plan) => patchChat((c) => ({ ...c, plan })),
       onPreview: (path) => env.showPreview(chatId, path),

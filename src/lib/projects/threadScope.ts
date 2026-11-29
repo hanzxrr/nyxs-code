@@ -4,7 +4,7 @@ import { cleanAllowedPath } from "./sessionFields";
 
 /** The tools that create or change a file, by the names every agent's gate call uses (the
  *  built-in tools, ApplyPatch's per-file checks, Claude Code, Codex and the ACP agents). */
-const WRITE_TOOLS = new Set(["Write", "Edit", "MultiEdit", "WritePdf", "NotebookEdit"]);
+export const WRITE_TOOLS = new Set(["Write", "Edit", "MultiEdit", "WritePdf", "NotebookEdit"]);
 
 export interface ThreadScope {
   /** Where the thread's relative folders are read from: its worktree and the project's folder. */
