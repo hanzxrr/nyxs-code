@@ -29,6 +29,7 @@ mod remote;
 mod startup;
 #[cfg(test)]
 mod security_config;
+mod system_memory;
 mod test_data_dir;
 mod update_prep;
 mod video;
@@ -411,6 +412,7 @@ pub fn run() {
             quick_window::quick_hide,
             quick_window::quick_submit,
             wake_timer::routine_wake_at,
+            system_memory::system_memory_load,
             mcp_host::mcp_stdio_start,
             mcp_host::mcp_stdio_request,
             mcp_host::mcp_stdio_stop,
