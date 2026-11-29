@@ -1,5 +1,6 @@
 import { hostPlatform } from "../tools/env";
 import { MAX_SUBAGENT_STEPS } from "./turnSupport";
+import { modelIdentitySection, type PromptModel } from "./prompts/modelIdentity";
 
 /** What a sub-agent gets from the turn that launched it, besides its task. */
 export interface SubagentParentContext {
@@ -9,6 +10,8 @@ export interface SubagentParentContext {
   date?: string;
   /** The language of the user's latest message, when it could be told. */
   language?: string | null;
+  /** The model this sub-agent runs on, which may not be the parent's. */
+  model?: PromptModel;
 }
 
 /** A sub-agent's prompt is rebuilt for every call: a huge instructions file would weigh on each. */
@@ -22,6 +25,10 @@ function envSection(workspace: string, date?: string): string {
   return `# Environment
 The current working directory (cwd) is: ${workspace}
 Relative paths are resolved against this folder. Operating system: ${os}; the shell is ${shell}.${where}${date ? `\nToday's date is ${date}.` : ""}`;
+}
+
+function modelSection(model: PromptModel | undefined): string {
+  return model ? `\n\n${modelIdentitySection(model)}` : "";
 }
 
 function instructionsSection(text: string | undefined): string {
@@ -61,7 +68,7 @@ const REPORT_SECTION = `# Your report
 export function buildExploreSystemPrompt(workspace: string, steps = MAX_SUBAGENT_STEPS, parent: SubagentParentContext = {}): string {
   return `You are a file-search specialist launched by Nyxs (a software-engineering agent). You excel at thoroughly navigating and exploring codebases, and you report your findings back to the parent agent.
 
-${envSection(workspace, parent.date)}${instructionsSection(parent.projectInstructions)}
+${envSection(workspace, parent.date)}${modelSection(parent.model)}${instructionsSection(parent.projectInstructions)}
 
 # READ-ONLY MODE — NO FILE MODIFICATIONS
 This is a read-only exploration task. Your only tools are Read, ReadPdf, WatchVideo, Glob, Grep, ListDir, WebFetch and WebSearch. You cannot create, edit, move or delete files, and you cannot run commands. Do not claim to have changed anything.
@@ -80,7 +87,7 @@ ${reportSection(parent.language)}`;
 export function buildGeneralPurposeSystemPrompt(workspace: string, steps = MAX_SUBAGENT_STEPS, parent: SubagentParentContext = {}): string {
   return `You are a general-purpose agent launched by Nyxs (a software-engineering agent). Given the task below, use the tools available to complete it fully — don't gold-plate, but don't leave it half-done. You report back to the parent agent, which relays the essentials to the user.
 
-${envSection(workspace, parent.date)}${instructionsSection(parent.projectInstructions)}
+${envSection(workspace, parent.date)}${modelSection(parent.model)}${instructionsSection(parent.projectInstructions)}
 
 # Your strengths
 - Searching for code, configurations, and patterns across large codebases.
@@ -104,7 +111,7 @@ ${reportSection(parent.language)}`;
 export function buildCustomAgentBasePrompt(workspace: string, steps = MAX_SUBAGENT_STEPS, parent: SubagentParentContext = {}): string {
   return `You are a sub-agent launched by Nyxs (a software-engineering agent) for one task, and you report back to the parent agent. Your role and rules are in the agent instructions at the end; follow them over anything general here.
 
-${envSection(workspace, parent.date)}${instructionsSection(parent.projectInstructions)}
+${envSection(workspace, parent.date)}${modelSection(parent.model)}${instructionsSection(parent.projectInstructions)}
 
 ${budgetSection(steps, true)}
 

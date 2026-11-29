@@ -2,6 +2,7 @@ import { hostPlatform } from "../tools/env";
 import { languageName } from "./replyLanguage";
 import { VISUAL_PREVIEW_PROMPT } from "./prompts/visualPreview";
 import { PR_CREATED_PROMPT } from "./prCreatedTag";
+import { modelIdentitySection, type PromptModel } from "./prompts/modelIdentity";
 
 export interface SystemPromptSection {
   id: string;
@@ -34,6 +35,8 @@ export interface SystemPromptInput {
   leanReasoning?: boolean;
   /** The model changes files with apply_patch instead of Write/Edit/MultiEdit (usesApplyPatch). */
   patchEdits?: boolean;
+  /** The session's model, so the agent can say which one it is. */
+  model?: PromptModel;
 }
 
 const sectionCache = new Map<string, string>();
@@ -257,6 +260,7 @@ export function getSystemPromptSections(input: SystemPromptInput): SystemPromptS
     leanReasoning = false,
     modelFamily = "anthropic",
     patchEdits = false,
+    model,
   } = input;
   // The few places that name the file tools, for a model that has apply_patch instead.
   const fileTools = (text: string) =>
@@ -374,6 +378,16 @@ Run git through Bash (\`git status\`, \`git diff\`, \`git log\`, \`git blame\`, 
 - Repeat until checks are green and open comments are resolved, or until you genuinely need the user's input — then stop and summarize what's blocking. Skip silently if \`gh\` is unauthenticated or there is no PR.`
           : ``
       }`),
+    });
+  }
+
+  // A session's model is stable, and switching models already misses the whole cache.
+  if (model) {
+    sections.push({
+      id: "model",
+      isDynamic: true,
+      dynamicReason: "the session's model",
+      content: memo(`model:${model.id}:${model.name}:${model.provider}`, () => modelIdentitySection(model)),
     });
   }
 

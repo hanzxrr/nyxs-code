@@ -11,6 +11,7 @@ import { getContextWindow, getModel, PROVIDERS, supportsVideo, videoModelKey, ty
 import type { PreflightBundle } from "./preflight";
 import type { Settings } from "./settings";
 import { buildCustomAgentBasePrompt, buildSubagentSystemPrompt, type SubagentParentContext } from "./subagentPrompts";
+import { modelIdentitySection, promptModelOf } from "./prompts/modelIdentity";
 import { buildToolDetail, describeToolCall } from "./toolDetail";
 import { createCompactor, TurnContext } from "./turnContext";
 import { MAX_SUBAGENT_STEPS, SUBAGENT_REPORT_PROMPT, inertTools, isContextOverflowError, repairMalformedToolCall, toolSchemaChars } from "./turnSupport";
@@ -215,12 +216,18 @@ export function createSubagentRunner(ctx: SubagentContext): SubagentRunner {
       : [{ role: "user", content: prompt }];
 
     const buildSubSystem = (baseWs: string): string => {
-      if (fork) return ctx.mainSystem;
-      const steps = ctx.maxSteps ?? MAX_SUBAGENT_STEPS;
-      if (def!.systemPrompt) {
-        return `${buildCustomAgentBasePrompt(baseWs, steps, ctx.parentContext)}\n\n# Agent: ${def!.type}\n\n${def!.systemPrompt}`;
+      // A fork on another model keeps the parent's prompt but must name its own model.
+      if (fork) {
+        return subModelInfo.id === model.id
+          ? ctx.mainSystem
+          : ctx.mainSystem.replace(modelIdentitySection(promptModelOf(model)), () => modelIdentitySection(promptModelOf(subModelInfo)));
       }
-      return buildSubagentSystemPrompt(baseWs, def!.readOnly, steps, ctx.parentContext);
+      const steps = ctx.maxSteps ?? MAX_SUBAGENT_STEPS;
+      const parent: SubagentParentContext = { ...ctx.parentContext, model: promptModelOf(subModelInfo) };
+      if (def!.systemPrompt) {
+        return `${buildCustomAgentBasePrompt(baseWs, steps, parent)}\n\n# Agent: ${def!.type}\n\n${def!.systemPrompt}`;
+      }
+      return buildSubagentSystemPrompt(baseWs, def!.readOnly, steps, parent);
     };
     /** The sub-agent's tools, and the file state they share (its context pruning updates which
      *  reads are still visible). */
