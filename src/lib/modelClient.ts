@@ -1,7 +1,4 @@
-import { createOpenAI } from "@ai-sdk/openai";
-import { createOpenAICompatible } from "@ai-sdk/openai-compatible";
-import { anthropic as anthropicProvider, createAnthropic } from "@ai-sdk/anthropic";
-import { createGoogleGenerativeAI } from "@ai-sdk/google";
+import type { LanguageModelV3 } from "@ai-sdk/provider";
 import { fetch as tauriFetch } from "@tauri-apps/plugin-http";
 import { getModel, getActiveModels, claudeThinking, geminiThinking, supportsThinking, supportsThinkingTypeParam, supportsReasoningEffortParam, runsInCli, PROVIDERS, videoModelKey, type ModelInfo, type ProviderId } from "./models";
 import { type Settings } from "./settings";
@@ -24,7 +21,62 @@ export const MAX_API_RETRIES = 5;
 
 export const COMPAT_MAX_OUTPUT_TOKENS = 32768;
 
-export const anthropicTools = anthropicProvider.tools;
+// The provider SDKs are big (~1 MB with `ai`), so they load with the first model that needs
+// one, not at start-up.
+const SDKS = {
+  anthropic: () => import("@ai-sdk/anthropic"),
+  google: () => import("@ai-sdk/google"),
+  openai: () => import("@ai-sdk/openai"),
+  "openai-compatible": () => import("@ai-sdk/openai-compatible"),
+};
+type SdkKind = keyof typeof SDKS;
+type Sdk<K extends SdkKind> = Awaited<ReturnType<(typeof SDKS)[K]>>;
+const sdkPromises: { [K in SdkKind]?: Promise<Sdk<K>> } = {};
+let anthropicSdk: Sdk<"anthropic"> | undefined;
+
+function loadSdk<K extends SdkKind>(kind: K): Promise<Sdk<K>> {
+  let p = sdkPromises[kind] as Promise<Sdk<K>> | undefined;
+  if (!p) {
+    p = SDKS[kind]() as Promise<Sdk<K>>;
+    // A failed load (a lost chunk) is tried again by the next model.
+    p.catch(() => { delete sdkPromises[kind]; });
+    sdkPromises[kind] = p as never;
+  }
+  return p;
+}
+
+/** Loads the SDK `model`'s provider runs on, so what needs it synchronously (Anthropic's tool
+ *  search, `anthropicTools`) has it. Nothing for providers that run in a CLI. */
+export async function providerSdkReady(model: Pick<ModelInfo, "provider">): Promise<void> {
+  const kind = PROVIDERS[model.provider]?.kind;
+  if (kind === "anthropic") anthropicSdk = await loadSdk("anthropic");
+  else if (kind && kind in SDKS) await loadSdk(kind as SdkKind);
+}
+
+/** Anthropic's provider-defined tools. Only once `providerSdkReady` resolved for an Anthropic
+ *  model: a turn awaits it before building its tools. */
+export function anthropicTools(): Sdk<"anthropic">["anthropic"]["tools"] {
+  if (!anthropicSdk) throw new Error("The Anthropic SDK isn't loaded yet (await providerSdkReady first)");
+  return anthropicSdk.anthropic.tools;
+}
+
+/** A model that loads its provider's SDK on the first call. `ai` awaits `supportedUrls` and
+ *  only reads `provider` and `modelId` for logs, so the caller can keep building it in sync. */
+function lazyModel(provider: string, modelId: string, create: () => Promise<LanguageModelV3>): LanguageModelV3 {
+  const real = create();
+  // A load that fails reaches the turn through doStream/doGenerate, not as an unhandled rejection.
+  real.catch(() => undefined);
+  const supportedUrls = real.then((m) => m.supportedUrls);
+  supportedUrls.catch(() => undefined);
+  return {
+    specificationVersion: "v3",
+    provider,
+    modelId,
+    supportedUrls,
+    doGenerate: async (options) => (await real).doGenerate(options),
+    doStream: async (options) => (await real).doStream(options),
+  };
+}
 
 /** A provider that can't be used until it is set up in Settings. The chat words it in the
  *  user's language (`missingKeyMessage` in assistantTurn.ts); `message` is only for logs. */
@@ -59,42 +111,53 @@ export function buildModel(model: ModelInfo, settings: Settings) {
         if (!/\/v\d+$/.test(anthropicBaseUrl)) anthropicBaseUrl += "/v1";
       }
       const workspaceId = provider.id === "anthropic" ? cfg?.workspaceId?.trim() : undefined;
-      const client = createAnthropic({
-        apiKey,
-        baseURL: anthropicBaseUrl,
-        fetch: provider.id === "anthropic" ? withNativeToolSearchFallback(safeFetch, model.id) : safeFetch,
-        headers: {
-          // The plugin would add `Origin: tauri://localhost`, which makes Anthropic treat the call
-          // as a browser request; an empty Origin makes the plugin omit it. In a real browser the
-          // direct-browser header is what enables CORS instead.
-          ...(isTauri ? { Origin: "" } : { "anthropic-dangerous-direct-browser-access": "true" }),
-          // An organization-scoped key isn't bound to a workspace, so it must name one.
-          ...(workspaceId ? { "anthropic-workspace-id": workspaceId } : {}),
-        },
+      return lazyModel("anthropic.messages", model.apiModel, async () => {
+        const sdk = await loadSdk("anthropic");
+        anthropicSdk = sdk;
+        const client = sdk.createAnthropic({
+          apiKey,
+          baseURL: anthropicBaseUrl,
+          fetch: provider.id === "anthropic" ? withNativeToolSearchFallback(safeFetch, model.id) : safeFetch,
+          headers: {
+            // The plugin would add `Origin: tauri://localhost`, which makes Anthropic treat the call
+            // as a browser request; an empty Origin makes the plugin omit it. In a real browser the
+            // direct-browser header is what enables CORS instead.
+            ...(isTauri ? { Origin: "" } : { "anthropic-dangerous-direct-browser-access": "true" }),
+            // An organization-scoped key isn't bound to a workspace, so it must name one.
+            ...(workspaceId ? { "anthropic-workspace-id": workspaceId } : {}),
+          },
+        });
+        return client(model.apiModel);
       });
-      return client(model.apiModel);
     }
-    case "google": {
-      const client = createGoogleGenerativeAI({ apiKey, fetch: withToolMedia(safeFetch, "google", videoModelKey(model)) });
-      return client(model.apiModel);
-    }
-    case "openai": {
-      const client = createOpenAI({ apiKey, fetch: safeFetch });
-      return client(model.apiModel);
-    }
+    case "google":
+      return lazyModel("google.generative-ai", model.apiModel, async () => {
+        const { createGoogleGenerativeAI } = await loadSdk("google");
+        const client = createGoogleGenerativeAI({ apiKey, fetch: withToolMedia(safeFetch, "google", videoModelKey(model)) });
+        return client(model.apiModel);
+      });
+    case "openai":
+      return lazyModel("openai.responses", model.apiModel, async () => {
+        const { createOpenAI } = await loadSdk("openai");
+        const client = createOpenAI({ apiKey, fetch: safeFetch });
+        return client(model.apiModel);
+      });
     case "openai-compatible": {
       const rawBaseUrl = cfg?.baseUrl || provider.defaultBaseUrl || "";
       const baseURL = rawBaseUrl ? normalizeBaseUrl(rawBaseUrl) : "";
       const wantsCost = /openrouter/i.test(provider.id) || /openrouter/i.test(baseURL);
       const baseFetch = wantsCost ? withUsageAccounting(safeFetch) : safeFetch;
-      const client = createOpenAICompatible({
-        name: provider.id,
-        apiKey,
-        baseURL,
-        includeUsage: true,
-        fetch: withSingleToolCalls(withToolMedia(baseFetch, "openai", videoModelKey(model)), provider.id),
+      return lazyModel(`${provider.id}.chat`, model.apiModel, async () => {
+        const { createOpenAICompatible } = await loadSdk("openai-compatible");
+        const client = createOpenAICompatible({
+          name: provider.id,
+          apiKey,
+          baseURL,
+          includeUsage: true,
+          fetch: withSingleToolCalls(withToolMedia(baseFetch, "openai", videoModelKey(model)), provider.id),
+        });
+        return client(model.apiModel);
       });
-      return client(model.apiModel);
     }
     case "claude-code":
     case "agent-cli":

@@ -54,7 +54,10 @@ describe("deferTools", () => {
     expect(d.activeToolNames.has("GitLog")).toBe(true);
   });
 
-  it("uses Anthropic's native tool search when the model supports it", () => {
+  it("uses Anthropic's native tool search when the model supports it", async () => {
+    // A turn loads the provider's SDK before it builds its tools.
+    const { providerSdkReady } = await import("@/lib/modelClient");
+    await providerSdkReady(sonnet);
     const tools: ToolSet = { Read: plain("read"), GitLog: plain("git history") };
     const d = deferTools(tools, [], sonnet as never, new Set());
     expect(d.deferActive).toBe(false);

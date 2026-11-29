@@ -17,7 +17,7 @@ import { liveToolResultFingerprints } from "./microcompact";
 import { seenNestedDirs } from "../tools/Read/nested";
 import { loadShellInfo } from "../tools/env";
 import { FileStateCache, fileStateFor, type ToolSession } from "./fileStateCache";
-import { httpFetch, MAX_API_RETRIES, COMPAT_MAX_OUTPUT_TOKENS, thinkingOptions, withPromptCacheKey } from "./modelClient";
+import { httpFetch, MAX_API_RETRIES, COMPAT_MAX_OUTPUT_TOKENS, providerSdkReady, thinkingOptions, withPromptCacheKey } from "./modelClient";
 import { toolResultTexts, buildSystemMessages } from "./turnSupport";
 import { toModelMessage, describeAttachedImages } from "./turnInput";
 import type { TurnCallOptions } from "./turnContext";
@@ -294,6 +294,8 @@ For a multi-dimension code review, or whenever the user asks to "use Workflow", 
     );
   }
 
+  // Anthropic's native tool search comes from its SDK, which loads on demand.
+  await providerSdkReady(model);
   const { deferredNames, activeToolNames, deferActive } = deferTools(
     tools,
     Object.keys(mcpTools),

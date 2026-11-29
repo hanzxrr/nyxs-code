@@ -128,7 +128,7 @@ export function deferTools(
         providerOptions: { ...t.providerOptions, anthropic: { ...t.providerOptions?.anthropic, deferLoading: true } },
       } as ToolSet[string];
     }
-    tools.ToolSearch = anthropicTools.toolSearchBm25_20251119();
+    tools.ToolSearch = anthropicTools().toolSearchBm25_20251119();
   } else if (deferActive) {
     const catalog: DeferredToolInfo[] = [...deferredNames].map((name) =>
       VIDEO_TOOL_NAMES.has(name)
