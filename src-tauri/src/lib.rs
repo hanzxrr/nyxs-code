@@ -26,9 +26,9 @@ mod pty;
 mod quick_window;
 mod rag;
 mod remote;
-mod startup;
 #[cfg(test)]
 mod security_config;
+mod startup;
 mod system_memory;
 mod test_data_dir;
 mod update_prep;

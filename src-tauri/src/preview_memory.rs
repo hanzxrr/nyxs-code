@@ -36,10 +36,9 @@ impl State {
         if self.busy > 0 {
             return None;
         }
-        Some(
-            self.used
-                .map_or(Duration::ZERO, |u| SUSPEND_AFTER.saturating_sub(u.elapsed())),
-        )
+        Some(self.used.map_or(Duration::ZERO, |u| {
+            SUSPEND_AFTER.saturating_sub(u.elapsed())
+        }))
     }
 }
 
@@ -261,7 +260,11 @@ mod tests {
     #[test]
     fn an_agent_keeps_the_page_awake_while_it_works_and_for_a_while_after() {
         let mut s = State::default();
-        assert_eq!(s.wait_left(), Some(Duration::ZERO), "never used: right away");
+        assert_eq!(
+            s.wait_left(),
+            Some(Duration::ZERO),
+            "never used: right away"
+        );
         s.busy = 1;
         assert_eq!(s.wait_left(), None, "a command is running");
         s.busy = 0;
