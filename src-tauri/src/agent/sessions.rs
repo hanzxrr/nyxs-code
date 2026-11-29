@@ -48,15 +48,6 @@ fn is_deleted(workspace: &str, session_id: &str) -> bool {
     deleted_mark(workspace, session_id).is_ok_and(|p| vfs::exists(&p))
 }
 
-pub(super) fn file_mtime_ms(path: &Path) -> f64 {
-    fs::metadata(path)
-        .and_then(|m| m.modified())
-        .ok()
-        .and_then(|t| t.duration_since(UNIX_EPOCH).ok())
-        .map(|d| d.as_millis() as f64)
-        .unwrap_or(0.0)
-}
-
 fn ensure_dir_of(path: &str) -> Result<(), String> {
     // A remote write makes its own folders.
     if crate::remote::is_remote(path) {

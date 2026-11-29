@@ -32,7 +32,7 @@ export function SessionSearchModal({
     if (!query.trim()) return;
     let cancelled = false;
     const timer = window.setTimeout(() => {
-      searchSessions(workspacesKey.split("\u0000"), query)
+      searchSessions(workspacesKey.split("\u0000"), query, undefined, "session-search-modal")
         .then((res) => {
           if (cancelled) return;
           setHits(res);
