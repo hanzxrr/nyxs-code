@@ -18,6 +18,7 @@ mod nav_guard;
 mod plans;
 mod preview_cdp;
 mod preview_frames;
+mod preview_tools;
 mod preview_webview;
 mod project_paths;
 mod pty;

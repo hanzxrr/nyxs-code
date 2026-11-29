@@ -449,7 +449,76 @@ export const BROWSER_TOOLS: BrowserToolDef[] = [
     readOnly: false,
     run: ({ actions }, chat, gate) => runBatch(Array.isArray(actions) ? actions : [], chat, gate),
   },
+  // New tools go last: the catalog's order is part of the prompt the models cache.
+  {
+    name: "network",
+    description:
+      "Lists the requests the page in the built-in browser made (method, address, status, type, size, time), newest last, " +
+      "and with an id reads one in full: what it sent and the body its response brought back (an API's JSON, an error page). " +
+      "On a website it sees every request; on a local page, its fetch and XMLHttpRequest calls. Use it to check what the app got from its server.",
+    inputSchema: {
+      type: "object",
+      properties: {
+        id: { type: "string", description: "A request's id from the list, to read its response body." },
+        filter: { type: "string", description: "Only requests whose address contains this, e.g. \"/api/\"." },
+        limit: { type: "number", description: "How many of the latest to list (default 30)." },
+      },
+      additionalProperties: false,
+    },
+    readOnly: true,
+    run: (input, chat) => exec(chat, "network", input),
+  },
+  {
+    name: "viewport",
+    description:
+      "Lays the page in the built-in browser out as on another screen, to check a responsive design: \"mobile\" (375x812, touch), " +
+      "\"tablet\" (768x1024, touch) or a width and height of your own; \"reset\" goes back to the panel's size. " +
+      "It stays for the tab until reset. The user agent stays the desktop one. On a local page that doesn't fit the panel it is shown scaled down, " +
+      "so use refs rather than click_at there.",
+    inputSchema: {
+      type: "object",
+      properties: {
+        preset: { type: "string", enum: ["mobile", "tablet", "reset"], description: "A screen to use, or \"reset\"." },
+        width: { type: "number", description: "Width in CSS pixels, for a size of your own." },
+        height: { type: "number", description: "Height in CSS pixels, for a size of your own." },
+      },
+      additionalProperties: false,
+    },
+    readOnly: false,
+    run: async (input, chat) => {
+      const size = viewportSize(input);
+      const page = await ensurePreview(chat);
+      const kind = page.info().kind;
+      if (kind === "external") return exec(chat, "viewport", size ?? { reset: true });
+      if (kind !== "local" || !page.setViewport) throw new Error("The browser has no page open. Use navigate first.");
+      page.setViewport(size && { width: size.width, height: size.height });
+      return {
+        text: size
+          ? `The page is now laid out at ${size.width}x${size.height}. It stays so in this tab until viewport reset. Take a screenshot to see it.`
+          : "The page is laid out at the panel's size again.",
+      };
+    },
+  },
 ];
+
+const VIEWPORTS = {
+  mobile: { width: 375, height: 812, mobile: true },
+  tablet: { width: 768, height: 1024, mobile: true },
+} as const;
+
+/** The screen a `viewport` call asks for, or null to go back to the panel's size. */
+export function viewportSize(input: Record<string, unknown>): { width: number; height: number; mobile: boolean } | null {
+  const { preset, width, height } = input;
+  if (preset === "reset") return null;
+  if (preset === "mobile" || preset === "tablet") return { ...VIEWPORTS[preset] };
+  const w = Number(width);
+  const h = Number(height);
+  if (!Number.isFinite(w) || !Number.isFinite(h) || w < 100 || h < 100 || w > 4000 || h > 4000) {
+    throw new Error("Pass preset \"mobile\", \"tablet\" or \"reset\", or a width and height between 100 and 4000.");
+  }
+  // Narrower than a small laptop: laid out with the mobile viewport rules.
+  return { width: Math.round(w), height: Math.round(h), mobile: w < 800 };
+}
 
 async function runBatch(actions: unknown[], chat: string | undefined, gate?: BrowserStepGate): Promise<BrowserToolResult> {
   if (!actions.length) throw new Error("Pass the actions to run: [{tool, input}].");
@@ -505,7 +574,8 @@ export function describeBrowserCall(def: BrowserToolDef, input: Record<string, u
   const point = typeof input.x === "number" && typeof input.y === "number" ? `${Math.round(input.x)}, ${Math.round(input.y)}` : undefined;
   const what =
     input.url ?? input.ref ?? input.selector ?? input.query ?? input.key ?? input.to ?? input.expression ??
-    count(input.fields, "field", "fields") ?? count(input.actions, "action", "actions") ?? count(input.paths, "file", "files") ?? point ?? "";
+    count(input.fields, "field", "fields") ?? count(input.actions, "action", "actions") ?? count(input.paths, "file", "files") ?? point ??
+    input.preset ?? input.id ?? input.filter ?? "";
   const detail = String(what).replace(/\s+/g, " ").slice(0, 80);
   return detail ? `${def.name} · ${detail}` : def.name;
 }

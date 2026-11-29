@@ -166,21 +166,63 @@
 
   // Where Nyxs follows the requests from the browser, the page's own fetch and XMLHttpRequest
   // stay untouched: a site could notice them wrapped.
+  // The page's requests for the `network` tool, with what each response brought back (text
+  // only, cut). Where Nyxs follows them from the browser it lists them from there.
+  var MAX_REQS = 100;
+  var MAX_BODY = 100000;
+  var reqLog = [];
+  var reqLogSeq = 0;
+  function logReq(method, url, kind, body) {
+    var r = { id: "b" + (++reqLogSeq), method: method, url: url, kind: kind, started: Date.now(), status: null };
+    if (typeof body === "string" && body) r.post = body.length > 2000 ? body.slice(0, 2000) + "\u2026" : body;
+    reqLog.push(r);
+    if (reqLog.length > MAX_REQS) reqLog.shift();
+    return r;
+  }
+  // A stream of events never ends: reading its copy would hold it forever.
+  function textType(t) { return /^text\/|json|xml|javascript|x-www-form-urlencoded|graphql|csv/i.test(t || "") && !/event-stream/i.test(t || ""); }
+  function keepBody(r, text) {
+    text = String(text);
+    r.size = text.length;
+    r.body = text.length > MAX_BODY ? text.slice(0, MAX_BODY) + "\u2026" : text;
+  }
+  function reqLine(r) {
+    var end = r.error ? "failed: " + r.error
+      : r.status == null ? "(still running)"
+      : r.status + " " + [r.mime || "?"].concat(r.size != null ? [r.size + " chars"] : [], r.ms != null ? [r.ms + " ms"] : []).join(", ");
+    return "- id " + r.id + ": " + r.method + " " + r.url + " [" + r.kind + "] -> " + end;
+  }
+
   var originalFetch = window.fetch;
   if (originalFetch && !native) {
     window.fetch = function (input, init) {
       var method = ((init && init.method) || (input && input.method) || "GET").toUpperCase();
       var url = typeof input === "string" ? input : (input && input.url) || String(input);
       var rid = reqStart();
+      var entry = logReq(method, url, "fetch", init && init.body);
       return originalFetch.apply(this, arguments).then(
         function (res) {
           reqEnd(rid);
           if (!res.ok) record("network", [method + " " + res.url + " -> " + res.status]);
+          entry.status = res.status;
+          entry.url = res.url || url;
+          entry.ms = Date.now() - entry.started;
+          try {
+            entry.mime = (res.headers.get("content-type") || "").split(";")[0].trim();
+            var len = Number(res.headers.get("content-length") || 0);
+            if (textType(entry.mime) && len <= 5000000) {
+              res.clone().text().then(function (t) { keepBody(entry, t); }, function () {});
+            }
+          } catch (e) {
+            // A response that can't be copied (already read) is listed without its body.
+          }
           return res;
         },
         function (err) {
           reqEnd(rid);
           record("network", [method + " " + url + " failed: " + show(err)]);
+          entry.error = show(err);
+          entry.ms = Date.now() - entry.started;
           throw err;
         }
       );
@@ -189,6 +231,7 @@
   var xhrOpen = XMLHttpRequest.prototype.open;
   if (!native) XMLHttpRequest.prototype.open = function (method, url) {
     var xhr = this;
+    xhr.__nyxsReq = { method: String(method).toUpperCase(), url: String(url) };
     xhr.addEventListener("loadend", function () {
       if (xhr.status === 0 || xhr.status >= 400) {
         record("network", [String(method).toUpperCase() + " " + url + " -> " + (xhr.status || "failed")]);
@@ -197,9 +240,25 @@
     return xhrOpen.apply(this, arguments);
   };
   var xhrSend = XMLHttpRequest.prototype.send;
-  if (!native) XMLHttpRequest.prototype.send = function () {
+  if (!native) XMLHttpRequest.prototype.send = function (body) {
     var rid = reqStart();
-    this.addEventListener("loadend", function () { reqEnd(rid); });
+    var xhr = this;
+    var what = xhr.__nyxsReq || { method: "GET", url: "" };
+    var entry = logReq(what.method, what.url, "xhr", body);
+    this.addEventListener("loadend", function () {
+      reqEnd(rid);
+      entry.ms = Date.now() - entry.started;
+      if (!xhr.status) { entry.error = "failed"; return; }
+      entry.status = xhr.status;
+      entry.url = xhr.responseURL || entry.url;
+      try {
+        entry.mime = (xhr.getResponseHeader("content-type") || "").split(";")[0].trim();
+        if (xhr.responseType === "" || xhr.responseType === "text") keepBody(entry, xhr.responseText);
+        else if (xhr.responseType === "json") keepBody(entry, JSON.stringify(xhr.response));
+      } catch (e) {
+        // Listed without its body.
+      }
+    });
     try {
       return xhrSend.apply(this, arguments);
     } catch (e) {
@@ -1357,6 +1416,31 @@
       var text = picked.slice(-limit).map(function (l) { return "[" + l.level + "] " + l.text; }).join("\n");
       if (a.clear) logs = [];
       return text || "(no console output)";
+    },
+    network: function (a) {
+      var id = a.id ? String(a.id) : "";
+      if (id) {
+        var r = reqLog.filter(function (x) { return x.id === id; })[0];
+        if (!r) throw new Error("There is no request " + id + " in this page. Call network without an id to list them.");
+        var head = reqLine(r).replace(/^- id [^:]+: /, "");
+        if (r.post) head += "\n\nRequest body:\n" + r.post;
+        if (r.error || r.status == null) return head + "\n\nIt has no response body.";
+        var body = r.body != null ? r.body || "(empty)" : textType(r.mime) ? "(not read yet)" : "(not text: " + (r.mime || "unknown type") + ")";
+        return head + "\n\nResponse body:\n" + body;
+      }
+      var f = String(a.filter || "").toLowerCase();
+      var m = reqLog.filter(function (x) { return !f || x.url.toLowerCase().indexOf(f) >= 0; });
+      if (!m.length) {
+        return reqLog.length
+          ? "None of the page's " + reqLog.length + " requests has \"" + f + "\" in its address."
+          : "The page hasn't made any fetch or XMLHttpRequest since it loaded.";
+      }
+      var shown = m.slice(-Math.max(1, Math.min(Number(a.limit) || 30, 200)));
+      return "The page's requests (fetch and XMLHttpRequest), oldest first (" + shown.length + " of " + m.length + "):\n" +
+        shown.map(reqLine).join("\n") + "\nPass an id to read that response's body.";
+    },
+    viewport: function () {
+      throw new Error("A website's screen size is set through WebView2's DevTools, which this system doesn't have.");
     },
     // The browser's annotation toolbar (see "Annotations" below).
     annotate: function (a) { return annotate(a); },

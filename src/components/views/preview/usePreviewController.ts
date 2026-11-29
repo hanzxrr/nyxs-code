@@ -51,6 +51,22 @@ export function usePreviewController({
   const readyWaiters = useRef(new Set<(url: string) => void>());
   /** Set while this tab is loading a page the agent asked for; commands wait for it. */
   const loading = useRef<Promise<unknown> | null>(null);
+  /** The screen size the agent set for a local page (`viewport`), or null for the panel's own. */
+  const viewport = useRef<{ width: number; height: number } | null>(null);
+  /** Sizes the page's iframe to `viewport`, scaled down to fit the panel. Done again after each
+   *  render: a reload is a new iframe. */
+  const fitViewport = useRef(() => {
+    const el = iframeRef.current;
+    if (!el) return;
+    const v = viewport.current;
+    const box = el.parentElement;
+    const scale = v && box ? Math.min(1, box.clientWidth / v.width, box.clientHeight / v.height) : 1;
+    el.style.width = v ? `${v.width}px` : "";
+    el.style.height = v ? `${v.height}px` : "";
+    el.style.transform = v && scale < 1 ? `scale(${scale})` : "";
+    el.style.transformOrigin = v ? "top left" : "";
+  });
+  useEffect(() => fitViewport.current());
 
   useEffect(() => {
     const onMsg = (e: MessageEvent) => {
@@ -201,6 +217,10 @@ export function usePreviewController({
       // A website is drawn by the tab's own webview; a local page is part of the app's.
       capture: (b) => invoke<string>("preview_capture_png", { ...b, tab: info().kind === "external" ? tabId : null }),
       onScreen: () => activeRef.current,
+      setViewport: (size) => {
+        viewport.current = size;
+        fitViewport.current();
+      },
     };
   }, [tabId, contentBounds, setManual, setReloadKey, targetRef, iframeRef]);
 

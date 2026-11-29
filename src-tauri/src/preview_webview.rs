@@ -454,6 +454,7 @@ window.__nyxsNative = {};
     #[cfg(windows)]
     {
         crate::preview_cdp::watch_network(&wv);
+        crate::preview_tools::watch(&wv);
         crate::preview_frames::watch(&wv);
     }
     wv.navigate(parsed).map_err(|e| e.to_string())?;
@@ -1122,6 +1123,10 @@ fn run_agent(
     args: &serde_json::Value,
     timeout: Duration,
 ) -> Result<String, String> {
+    // The network log and the screen size are the browser's, not the page's.
+    if let Some(out) = crate::preview_tools::run(app, tab, cmd, args) {
+        return out;
+    }
     use crate::preview_frames::Target;
     // A ref of an embedded page of another site ("f12:e5") runs the command in that frame.
     let (target, args) = crate::preview_frames::route(args)?;

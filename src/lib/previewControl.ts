@@ -24,6 +24,9 @@ export interface PreviewController {
   capture(b: Bounds): Promise<string>;
   /** Whether the page is on screen (its chat is the one shown, the panel is open, the tab in front). */
   onScreen(): boolean;
+  /** A local page laid out at `size` (a phone, a tablet), fitted into the panel, or at the
+   *  panel's own size again with null. Websites do it through the DevTools protocol instead. */
+  setViewport?(size: { width: number; height: number } | null): void;
 }
 
 /** What a chat's browser (PreviewView) lets the agent's tools do with its tabs. */

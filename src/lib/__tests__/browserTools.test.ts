@@ -18,7 +18,7 @@ vi.mock("@/lib/previewControl", () => ({
 }));
 
 import { handleBrowserMcp } from "@/lib/browserMcp";
-import { BROWSER_TOOLS, browserToolFor, builtinBrowserToolName } from "@/lib/browserTools";
+import { BROWSER_TOOLS, browserToolFor, builtinBrowserToolName, viewportSize } from "@/lib/browserTools";
 import { registerChatTurn } from "@/lib/chatMcp";
 import { planToolResultPruning } from "@/lib/microcompact";
 import { checkPermission } from "@/lib/permissions";
@@ -303,5 +303,20 @@ describe("browser tools that save round trips", () => {
     const plan = planToolResultPruning(messages, { usedTokens: 90_000, contextWindow: 100_000 });
     expect(plan.prune.s1).toBeDefined();
     expect(plan.prune.p1).toBe("clear");
+  });
+});
+
+describe("the viewport tool", () => {
+  it("knows the phone and tablet screens, a size of your own and going back", () => {
+    expect(viewportSize({ preset: "mobile" })).toEqual({ width: 375, height: 812, mobile: true });
+    expect(viewportSize({ preset: "tablet" })).toEqual({ width: 768, height: 1024, mobile: true });
+    expect(viewportSize({ width: 1440.4, height: 900 })).toEqual({ width: 1440, height: 900, mobile: false });
+    expect(viewportSize({ preset: "reset" })).toBeNull();
+    expect(() => viewportSize({ width: 20, height: 900 })).toThrow(/between 100 and 4000/);
+  });
+
+  it("comes after the tools that were there before it", () => {
+    const names = BROWSER_TOOLS.map((d) => d.name);
+    expect(names.slice(-3)).toEqual(["batch", "network", "viewport"]);
   });
 });
