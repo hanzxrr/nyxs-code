@@ -41,6 +41,13 @@ describe("deferTools", () => {
     expect([...d.deferredNames]).toEqual(["GitLog"]);
   });
 
+  it("defers the browser tools for what snapshot, click and fill don't reach", () => {
+    const names = ["BrowserSnapshot", "BrowserClick", "BrowserClickAt", "BrowserZoom", "BrowserUpload", "BrowserEval"];
+    const tools: ToolSet = Object.fromEntries(names.map((n) => [n, plain(n)]));
+    const d = deferTools(tools, [], openai as never, new Set());
+    expect([...d.deferredNames].sort()).toEqual(["BrowserClickAt", "BrowserEval", "BrowserUpload", "BrowserZoom"]);
+  });
+
   it("keeps tools activated in earlier turns active", () => {
     const tools: ToolSet = { Read: plain("read"), GitLog: plain("git history") };
     const d = deferTools(tools, [], openai as never, new Set(["GitLog"]));
