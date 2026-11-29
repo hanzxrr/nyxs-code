@@ -108,9 +108,7 @@ impl Conn {
             .stdout(Stdio::piped())
             .stderr(Stdio::piped())
             .spawn()
-            .map_err(|e| {
-                StartError::Ssh(format!("Couldn't start ssh: {e}. Is OpenSSH installed?"))
-            })?;
+            .map_err(|e| StartError::Ssh(ssh::start_error(host, &e)))?;
         let stdin = child.stdin.take().unwrap();
         let stdout = child.stdout.take().unwrap();
         let stderr = child.stderr.take().unwrap();
@@ -199,7 +197,7 @@ impl Conn {
                 // Give the stderr reader a moment to catch ssh's last words.
                 std::thread::sleep(Duration::from_millis(150));
                 let err = last_lines(&err_tail);
-                if let Some(why) = ssh::explain_failure(&err) {
+                if let Some(why) = ssh::explain(host, &err) {
                     return Err(StartError::Ssh(why));
                 }
                 if other.is_err() {

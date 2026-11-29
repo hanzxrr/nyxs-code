@@ -93,8 +93,12 @@ pub fn hide_window(cmd: &mut Command) {
     let _ = cmd;
 }
 
-/// `ssh -T <host> <remote command>`, ready for its stdio to be set.
+/// `ssh -T <host> <remote command>`, ready for its stdio to be set; for a WSL distro or a
+/// host defined by a command, that one's way in instead (`hosts.rs`).
 pub fn command(host: &str, remote: &str) -> Command {
+    if let Some(cmd) = super::hosts::command(host, remote) {
+        return cmd;
+    }
     let (dest, port) = split_port(host);
     let mut cmd = Command::new(ssh_exe());
     cmd.arg("-T");
@@ -111,6 +115,9 @@ pub fn command(host: &str, remote: &str) -> Command {
 /// The argv of a terminal on the machine: `ssh -tt` (a real terminal over there) that opens the
 /// user's shell in `path`.
 pub fn terminal_argv(host: &str, path: &str, os: &str) -> Vec<String> {
+    if let Some(argv) = super::hosts::terminal_argv(host, path) {
+        return argv;
+    }
     let (dest, port) = split_port(host);
     let mut argv = vec![ssh_exe().to_string_lossy().to_string(), "-tt".to_string()];
     if let Ok(config) = std::env::var("NYXS_SSH_CONFIG") {
@@ -213,6 +220,25 @@ fn parse_config_hosts(text: &str) -> Vec<String> {
         }
     }
     out
+}
+
+/// What went wrong reaching `host`, in words for the user, from what its way in printed.
+pub fn explain(host: &str, stderr: &str) -> Option<String> {
+    super::hosts::explain_failure(host, stderr).or_else(|| explain_failure(stderr))
+}
+
+/// Why the program that reaches `host` didn't start.
+pub fn start_error(host: &str, e: &std::io::Error) -> String {
+    match super::hosts::transport(host) {
+        super::hosts::Transport::Ssh => format!("Couldn't start ssh: {e}. Is OpenSSH installed?"),
+        super::hosts::Transport::Wsl(_) => format!("Couldn't start WSL: {e}. Is WSL installed?"),
+        super::hosts::Transport::Command(words) if words.is_empty() => {
+            format!("No command is defined for {host}. Add the machine again with its command.")
+        }
+        super::hosts::Transport::Command(words) => {
+            format!("Couldn't run {}: {e}", words[0])
+        }
+    }
 }
 
 /// What went wrong, in words for the user, from what `ssh` printed.

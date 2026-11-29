@@ -86,6 +86,17 @@ pub fn forward(host: &str, remote_port: u16) -> Result<u16, RemoteError> {
             format!("{host} isn't a machine name ssh can take."),
         ));
     }
+    match super::hosts::transport(host) {
+        super::hosts::Transport::Ssh => {}
+        // WSL 2 hands its servers' ports to this PC's localhost by itself.
+        super::hosts::Transport::Wsl(_) => return Ok(remote_port),
+        super::hosts::Transport::Command(_) => {
+            return Err(RemoteError::new(
+                "unsupported",
+                format!("A port of {host} can't be opened from Nyxs: it's reached by a command, not SSH. Publish the port from the machine itself (docker run -p {remote_port}:{remote_port}, for example)."),
+            ))
+        }
+    }
     let key = (host.to_string(), remote_port);
     let gate = opening(&key);
     let _opening = gate.lock().unwrap_or_else(|e| e.into_inner());

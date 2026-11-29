@@ -149,13 +149,32 @@ export function saveMachine(m: SavedMachine): void {
 
 export function removeMachine(host: string): void {
   writeMachines(savedMachines().filter((m) => m.host !== host));
-  void invoke("remote_disconnect", { host }).catch(() => {});
+  // A machine reached by a command takes its command with it.
+  void invoke(host.startsWith(COMMAND_HOST_PREFIX) ? "remote_command_host_remove" : "remote_disconnect", { host }).catch(() => {});
 }
+
+/** A WSL distro on this PC as a machine: `ssh://wsl+<distro>/…` (see `remote/hosts.rs`). */
+export const WSL_HOST_PREFIX = "wsl+";
+/** A machine reached by a command the user gave (`docker exec -i web`): `ssh://cmd+<name>/…`. */
+export const COMMAND_HOST_PREFIX = "cmd+";
+
+export const wslHost = (distro: string) => `${WSL_HOST_PREFIX}${distro}`;
+
+/** The WSL distros on this PC; none outside Windows or without WSL. */
+export const wslDistros = () => invoke<string[]>("remote_wsl_distros").catch(() => [] as string[]);
+
+/** Saves a machine reached by `command` and resolves with its host. */
+export const saveCommandHost = (name: string, command: string) => invoke<string>("remote_command_host_save", { name, command });
 
 export const useSavedMachines = () => useSyncExternalStore(subscribe, savedMachines);
 
 export function machineLabel(host: string): string {
   return savedMachines().find((m) => m.host === host)?.name || host;
+}
+
+/** The name a machine of this kind gets when the user gives none: "Ubuntu (WSL)" for a distro. */
+export function defaultMachineName(host: string, wslLabel: string): string | undefined {
+  return host.startsWith(WSL_HOST_PREFIX) ? wslLabel.replace("{distro}", host.slice(WSL_HOST_PREFIX.length)) : undefined;
 }
 
 const statuses = new Map<string, RemoteStatus>();

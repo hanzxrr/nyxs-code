@@ -135,12 +135,7 @@ fn run_ssh(
         .stdout(Stdio::piped())
         .stderr(Stdio::piped())
         .spawn()
-        .map_err(|e| {
-            RemoteError::new(
-                "ssh",
-                format!("Couldn't start ssh: {e}. Is OpenSSH installed?"),
-            )
-        })?;
+        .map_err(|e| RemoteError::new("ssh", ssh::start_error(host, &e)))?;
     if let (Some(data), Some(mut pipe)) = (stdin, child.stdin.take()) {
         let data = data.to_vec();
         std::thread::spawn(move || {
@@ -162,7 +157,7 @@ fn probe(host: &str) -> Result<Target, RemoteError> {
     if let Some(t) = parse_probe(&out) {
         return Ok(t);
     }
-    if let Some(why) = ssh::explain_failure(&err) {
+    if let Some(why) = ssh::explain(host, &err) {
         return Err(RemoteError::new("ssh", why));
     }
     let (out2, err2, _) = run_ssh(host, "$env:PROCESSOR_ARCHITECTURE", None)?;
@@ -300,7 +295,7 @@ pub fn install(host: &str) -> Result<Target, RemoteError> {
         if !ok {
             return Err(RemoteError::new(
                 "install",
-                ssh::explain_failure(&err).unwrap_or_else(|| {
+                ssh::explain(host, &err).unwrap_or_else(|| {
                     format!("Couldn't copy Nyxs' helper to the machine: {}", err.trim())
                 }),
             ));

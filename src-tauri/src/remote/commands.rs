@@ -92,3 +92,26 @@ pub async fn remote_create_folder(parent: String, name: String) -> Result<String
     .await
     .map_err(|e| e.to_string())?
 }
+
+/// The WSL distros on this PC, for "Add a machine" (none outside Windows or without WSL).
+#[tauri::command(async)]
+pub fn remote_wsl_distros() -> Vec<String> {
+    super::hosts::wsl_distros()
+}
+
+/// Saves a machine reached by a command (`docker exec -i web`) and returns its host.
+#[tauri::command(async)]
+pub fn remote_command_host_save(name: String, command: String) -> Result<String, String> {
+    super::hosts::save_command_host(&name, &command)
+}
+
+#[tauri::command(async)]
+pub fn remote_command_host_remove(host: String) {
+    super::disconnect(&host);
+    super::hosts::remove_command_host(&host);
+}
+
+#[tauri::command(async)]
+pub fn remote_command_hosts() -> Vec<super::hosts::CommandHost> {
+    super::hosts::list_command_hosts()
+}

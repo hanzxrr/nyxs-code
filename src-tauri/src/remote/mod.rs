@@ -10,6 +10,7 @@ pub mod commands;
 mod conn;
 pub mod fs;
 pub(crate) mod git;
+pub mod hosts;
 mod install;
 pub mod node;
 pub mod procs;
