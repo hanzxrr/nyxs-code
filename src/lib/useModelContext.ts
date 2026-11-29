@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useMemo, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import type { ChatMessage } from "@/components/Message";
 import { accountKey } from "@/lib/accountScope";
 import { agentCliEffortLevels, agentCliOf, cachedAgentCliPlanUsage, fetchAgentCliPlanUsage, reportsPlanUsage } from "@/lib/agentCli";
@@ -36,7 +36,9 @@ interface ModelContextInput {
 /** What the chat box shows about the model in use: its context ring and the details behind
  *  it, the plan limits, the session's token use and cost, and the effort levels it takes. */
 export function useModelContext({ model, settings, workspace, effort, messages, contextUsed, streaming }: ModelContextInput) {
-  const currentModel = getModel(model, settings);
+  // `messages` and `contextUsed` change on every streaming tick; what's returned only changes
+  // when what the chat box shows does, so it doesn't re-render for nothing.
+  const currentModel = useMemo(() => getModel(model, settings), [model, settings]);
   const listedWindow = getContextWindow(currentModel);
   // Claude Code measures its own context and reports the account's plan limits; other
   // providers only give the total, so the panel estimates the split from the prompt it sends.
@@ -45,7 +47,7 @@ export function useModelContext({ model, settings, workspace, effort, messages, 
   // Antigravity CLI, Grok CLI and Codex CLI report their plan limits too.
   const modelCli = currentModel ? agentCliOf(currentModel.provider) : undefined;
   const usageCli = reportsPlanUsage(modelCli) ? modelCli : undefined;
-  const sessionUsage = useMemo(() => {
+  const totals = useMemo(() => {
     const total = { inputTokens: 0, outputTokens: 0, readTokens: 0, costUsd: 0 };
     for (const m of messages ?? []) {
       if (!m.usage) continue;
@@ -54,8 +56,13 @@ export function useModelContext({ model, settings, workspace, effort, messages, 
       total.readTokens += m.usage.readTokens;
       total.costUsd += m.usage.costUsd ?? 0;
     }
-    return total.inputTokens > 0 ? total : null;
+    return total;
   }, [messages]);
+  const { inputTokens, outputTokens, readTokens, costUsd } = totals;
+  const sessionUsage = useMemo(
+    () => (inputTokens > 0 ? { inputTokens, outputTokens, readTokens, costUsd } : null),
+    [inputTokens, outputTokens, readTokens, costUsd],
+  );
   const claudeSession = useMemo(
     () => (usesClaudeCode ? claudeCodeSessionOf((messages ?? []).map((m) => m.responseMessages)) : undefined),
     [usesClaudeCode, messages],
@@ -66,11 +73,9 @@ export function useModelContext({ model, settings, workspace, effort, messages, 
   const claudeModel = usesClaudeCode ? currentModel : undefined;
   // Grok CLI and Antigravity CLI take only the levels their headless modes accept.
   const cliModel = currentModel && agentCliOf(currentModel.provider) ? currentModel : undefined;
-  const effortLevels = claudeModel
-    ? claudeCodeEffortLevels(claudeModel)
-    : cliModel
-      ? agentCliEffortLevels(cliModel)
-      : EFFORT_LEVELS;
+  const levelsKey =
+    (claudeModel ? claudeCodeEffortLevels(claudeModel) : cliModel ? agentCliEffortLevels(cliModel) : EFFORT_LEVELS)?.join(",") ?? null;
+  const effortLevels = useMemo(() => (levelsKey === null ? null : (levelsKey.split(",") as EffortLevel[])), [levelsKey]);
   const shownEffort =
     (claudeModel && claudeCodeEffectiveEffort(claudeModel, effort)) ||
     (cliModel && effortLevels && !effortLevels.includes(effort) ? effortLevels[effortLevels.length - 1] : effort);
@@ -101,23 +106,28 @@ export function useModelContext({ model, settings, workspace, effort, messages, 
     },
     [currentModel, workspace],
   );
+  // Read when the panel opens, so the loader keeps its identity while a reply streams.
+  const streamed = useRef({ messages, contextUsed });
+  useEffect(() => {
+    streamed.current = { messages, contextUsed };
+  });
   const loadContextDetails = useMemo(
     () =>
       claudeSession
         ? async () =>
             withEstimatedRows(
               (await fetchClaudeCodeContext(claudeSession)) ??
-                (await fetchClaudeCodeSessionContext(claudeSession, claudeApiModel, workspace, contextUsed)),
+                (await fetchClaudeCodeSessionContext(claudeSession, claudeApiModel, workspace, streamed.current.contextUsed)),
             )
         : usesClaudeCode
           ? async () => withEstimatedRows(await fetchClaudeCodeBaseline(claudeApiModel, workspace))
           : currentModel
             ? () =>
                 import("./contextEstimate").then(({ estimateProviderContext }) =>
-                  estimateProviderContext({ model: currentModel, workspace, used: contextUsed, messages }),
+                  estimateProviderContext({ model: currentModel, workspace, used: streamed.current.contextUsed, messages: streamed.current.messages }),
                 )
             : undefined,
-    [claudeSession, usesClaudeCode, claudeApiModel, currentModel, workspace, contextUsed, messages, withEstimatedRows],
+    [claudeSession, usesClaudeCode, claudeApiModel, currentModel, workspace, withEstimatedRows],
   );
   const loadCliPlanUsage = useCallback(() => (usageCli ? fetchAgentCliPlanUsage(usageCli) : Promise.resolve(null)), [usageCli]);
   const cachedCliPlanUsage = useCallback(() => (usageCli ? cachedAgentCliPlanUsage(usageCli) : null), [usageCli]);

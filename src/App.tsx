@@ -181,7 +181,6 @@ interface PaneTopBar {
 }
 const NO_VIEWS: ViewId[] = [];
 const NO_PENDING: never[] = [];
-const NO_QUEUE_ITEMS: never[] = [];
 const NO_SIDE_MESSAGES: ChatMessage[] = [];
 
 export default function App() {
@@ -1198,8 +1197,6 @@ export default function App() {
   // The chat box under a chat and the one on the new-chat page differ only in a few props.
   // Primitives the compiler can tell apart from objects it may see mutated later.
   const busyShown = !!busy;
-  const effortLevelsShown = useJsonStable(effortLevels);
-  const sessionUsageShown = useJsonStable(sessionUsage);
   const chatInputProps = useMemo(() => ({
     widthClass: chatWidth,
     models: modelOptions,
@@ -1215,13 +1212,13 @@ export default function App() {
     onLoadContextDetails: loadContextDetails,
     onLoadPlanUsage: loadPlanUsage,
     cachedPlanUsage: cachedPlanUsage,
-    sessionUsage: sessionUsageShown,
+    sessionUsage: sessionUsage,
     permissionMode: permissionMode,
     onPermissionModeChange: h.changePermissionMode,
     allowPermissionBypass: allowPermissionBypass,
     effort: shownEffort,
     onEffortChange: h.changeEffort,
-    effortLevels: effortLevelsShown,
+    effortLevels: effortLevels,
     recommendedEffort: recommendedEffort,
     workspace: workspace,
     onPickWorkspace: h.pickWorkspace,
@@ -1236,7 +1233,7 @@ export default function App() {
     attachFilesRef: attachFilesRef,
   }) satisfies Partial<ComponentProps<typeof ClaudeChatInput>>, [
     h, chatWidth, modelOptions, effectiveModel, busyShown, contextShown, contextTotal, loadContextDetails, loadPlanUsage, cachedPlanUsage,
-    sessionUsageShown, permissionMode, allowPermissionBypass, shownEffort, effortLevelsShown, recommendedEffort, workspace,
+    sessionUsage, permissionMode, allowPermissionBypass, shownEffort, effortLevels, recommendedEffort, workspace,
     recentWorkspaces, allCommands,
   ]);
 
@@ -1262,8 +1259,7 @@ export default function App() {
 
   // What both panes of a split view share; the per-chat state goes to each ChatPane.
   const zoom = transcriptZoom(appearance.transcriptTextSize);
-  const queueItems = queue.items.length ? queue.items : NO_QUEUE_ITEMS;
-  const { delivering: queueDelivering, paused: queuePaused, edit: queueEdit, remove: queueRemove, move: queueMove, sendNow: queueSendNow, resume: queueResume } = queue;
+  const { items: queueItems, delivering: queueDelivering, paused: queuePaused, edit: queueEdit, remove: queueRemove, move: queueMove, sendNow: queueSendNow, resume: queueResume } = queue;
   const paneTranscript = useMemo(() => ({
     zoom,
     widthClass: chatWidth,

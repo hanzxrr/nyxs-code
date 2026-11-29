@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import {
   clearQueue,
   editItem,
@@ -15,6 +15,8 @@ import {
 import type { InboxMessage, TurnInbox } from "@/lib/turnInbox";
 
 const newId = () => Math.random().toString(36).slice(2, 11);
+
+const NOTHING: never[] = [];
 
 type Listeners = Map<string, Set<() => void>>;
 
@@ -252,12 +254,13 @@ export function useMessageQueue<P extends { message: string }>({
   }, [activeId, mutate]);
 
   const current = activeId ? queues[activeId] : undefined;
-  const inFlight = useMemo(() => (activeId ? delivering[activeId] ?? [] : []), [activeId, delivering]);
+  // One empty list for every chat without items, so an empty queue keeps its identity.
+  const inFlight = (activeId && delivering[activeId]) || NOTHING;
   /** Messages wait in this chat's queue (any chat, not only the open one). */
   const hasQueued = useCallback((chatId: string) => (queuesRef.current[chatId]?.items.length ?? 0) > 0, []);
 
   return {
-    items: current?.items ?? [],
+    items: current?.items.length ? current.items : NOTHING,
     hasQueued,
     delivering: inFlight,
     paused: current?.paused ?? false,
