@@ -1356,7 +1356,11 @@ mod tests {
         let _ = fs::remove_dir_all(&ws);
         assert_eq!(stats.chunks, 2);
         assert!(after.starts_with(&before));
-        assert_eq!(after.len() - before.len(), 2 + 2 + 2 * 4, "only h2 was added");
+        assert_eq!(
+            after.len() - before.len(),
+            2 + 2 + 2 * 4,
+            "only h2 was added"
+        );
         assert_eq!((reread.count, reread.bin_len), (2, after.len() as u64));
         assert_eq!(again.unwrap().chunks, 1);
         assert!(last.starts_with(&after) && last.len() == after.len() + 2 + 2 + 2 * 4);
@@ -1370,7 +1374,9 @@ mod tests {
         let vectors = (0..many)
             .map(|i| vector(&format!("h{i}"), vec![1.0, i as f32]))
             .collect();
-        let refs = (0..many).map(|i| at("a.rs", i + 1, i + 1, &format!("h{i}"))).collect();
+        let refs = (0..many)
+            .map(|i| at("a.rs", i + 1, i + 1, &format!("h{i}")))
+            .collect();
         rag_store(ws_str.clone(), "m".into(), vectors, refs).unwrap();
         let stats = rag_store(
             ws_str.clone(),
@@ -1514,8 +1520,6 @@ mod tests {
         // An `unchanged` for a file this side never kept can't be cut: it's skipped.
         let odd =
             [json!({ "path": format!("{ROOT}x.ts"), "mtime": 1, "size": 1, "unchanged": true })];
-        assert!(chunks_from_walk(&odd, ROOT, &SeenFiles::new())
-            .0
-            .is_empty());
+        assert!(chunks_from_walk(&odd, ROOT, &SeenFiles::new()).0.is_empty());
     }
 }
