@@ -14,7 +14,7 @@ import { splashGone } from "./lib/splash";
 import { initAppearance } from "./lib/appearance";
 import { installMacKeyGuard } from "./lib/macKeyGuard";
 import { hydrateProviderKeys } from "./lib/settings";
-import { getCurrentUserId } from "./lib/auth";
+import { getCurrentUserId, getToken } from "./lib/auth";
 import { adoptLegacyAccountData } from "./lib/accountScope";
 import { runMigrations } from "./lib/migrations";
 import { refreshNotificationPrefs } from "./lib/notificationPrefs";
@@ -54,30 +54,37 @@ function mount(): void {
     );
     return;
   }
+  // Asked now, answered by the time the rest is ready.
+  const headlessArgs = invoke<HeadlessArgs | null>("nyxs_headless_args").catch(() => null);
+  // First, alone: 001 moves the API keys to the keychain the next step reads, and 002 has always
+  // written the settings before the account is set.
   try {
     await runMigrations();
   } catch (err) {
     console.error("Las migraciones de configuración fallaron", err);
   }
-  try {
-    await hydrateProviderKeys();
-  } catch (err) {
+  // The provider keys and the account's setup don't wait for each other. The account comes from
+  // the session token, which `hydrateProviderKeys` also reads first.
+  const account = (async () => {
+    try {
+      await getToken().catch(() => null);
+      await invoke("nyxs_set_account", { account: getCurrentUserId() });
+      await adoptLegacyAccountData();
+      restorePersistedTheme();
+    } catch (err) {
+      console.error("No se pudo inicializar el aislamiento por cuenta", err);
+    }
+    // The account's settings, once its data is in place.
+    try {
+      await refreshNotificationPrefs();
+    } catch (err) {
+      console.error("No se pudieron cargar las preferencias de notificación", err);
+    }
+  })();
+  const keys = hydrateProviderKeys().catch((err) => {
     console.error("No se pudieron cargar las API keys del keychain", err);
-  }
-  try {
-    await invoke("nyxs_set_account", { account: getCurrentUserId() });
-    await adoptLegacyAccountData();
-    restorePersistedTheme();
-  } catch (err) {
-    console.error("No se pudo inicializar el aislamiento por cuenta", err);
-  }
-  try {
-    await refreshNotificationPrefs();
-  } catch (err) {
-    console.error("No se pudieron cargar las preferencias de notificación", err);
-  }
-  await language;
-  const headless = await invoke<HeadlessArgs | null>("nyxs_headless_args").catch(() => null);
+  });
+  const [headless] = await Promise.all([headlessArgs, account, keys, language]);
   if (headless) {
     await runHeadless(headless);
     return;
