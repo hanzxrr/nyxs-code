@@ -1408,7 +1408,7 @@ const t: Translations = {
     shortcuts: "Lihat pintasan keyboard",
     clear: "Bersihkan percakapan saat ini",
     new: "Mulai obrolan baru",
-    compact: "Ringkas percakapan untuk membebaskan konteks",
+    compact: "Ringkas percakapan untuk membebaskan konteks; /compact <fokus> menyimpan satu topik secara rinci",
     retry: "Kirim ulang pesan terakhir Anda",
     copy: "Salin respons terakhir agen",
     plan: "Alihkan mode perencanaan",

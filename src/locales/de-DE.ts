@@ -1408,7 +1408,7 @@ const t: Translations = {
     shortcuts: "Tastenkürzel anzeigen",
     clear: "Aktuelle Unterhaltung löschen",
     new: "Neuen Chat starten",
-    compact: "Unterhaltung zusammenfassen, um Kontext freizugeben",
+    compact: "Unterhaltung zusammenfassen, um Kontext freizugeben; /compact <Fokus> behält ein Thema im Detail",
     retry: "Letzte Nachricht erneut senden",
     copy: "Letzte Antwort des Agenten kopieren",
     plan: "Planungsmodus umschalten",

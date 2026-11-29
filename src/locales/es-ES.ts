@@ -1440,7 +1440,7 @@ const t: Translations = {
     shortcuts: "Ver los atajos de teclado",
     clear: "Borrar la conversación actual",
     new: "Empezar un chat nuevo",
-    compact: "Resumir la conversación para liberar contexto",
+    compact: "Resumir la conversación para liberar contexto; /compact <foco> conserva un tema en detalle",
     retry: "Reenviar tu último mensaje",
     copy: "Copiar la última respuesta del agente",
     plan: "Alternar el modo planificación",

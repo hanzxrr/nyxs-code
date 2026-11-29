@@ -1408,7 +1408,7 @@ const t: Translations = {
     shortcuts: "Voir les raccourcis clavier",
     clear: "Effacer la conversation actuelle",
     new: "Démarrer une nouvelle discussion",
-    compact: "Résumer la conversation pour libérer du contexte",
+    compact: "Résumer la conversation pour libérer du contexte ; /compact <sujet> garde un sujet en détail",
     retry: "Renvoyer votre dernier message",
     copy: "Copier la dernière réponse de l'agent",
     plan: "Activer ou désactiver le mode planification",

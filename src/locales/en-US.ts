@@ -1408,7 +1408,7 @@ const t: Translations = {
     shortcuts: "View keyboard shortcuts",
     clear: "Clear the current conversation",
     new: "Start a new chat",
-    compact: "Summarize the conversation to free up context",
+    compact: "Summarize the conversation to free up context; /compact <focus> keeps a topic in detail",
     retry: "Resend your last message",
     copy: "Copy the agent's last response",
     plan: "Toggle planning mode",

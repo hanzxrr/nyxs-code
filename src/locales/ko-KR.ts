@@ -1408,7 +1408,7 @@ const t: Translations = {
     shortcuts: "키보드 단축키 보기",
     clear: "현재 대화 지우기",
     new: "새 채팅 시작",
-    compact: "대화를 요약하여 컨텍스트 확보",
+    compact: "대화를 요약하여 컨텍스트 확보 (/compact <초점>은 해당 주제를 자세히 유지)",
     retry: "마지막 메시지 다시 보내기",
     copy: "에이전트의 마지막 응답 복사",
     plan: "계획 모드 전환",

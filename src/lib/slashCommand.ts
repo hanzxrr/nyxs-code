@@ -9,7 +9,7 @@ export const BUILTIN_COMMANDS: SlashCommand[] = [
   { name: "shortcuts", description: "Ver los atajos de teclado", kind: "builtin" },
   { name: "clear", description: "Borrar la conversación actual", kind: "builtin" },
   { name: "new", description: "Empezar un chat nuevo", kind: "builtin" },
-  { name: "compact", description: "Resumir la conversación para liberar contexto", kind: "builtin" },
+  { name: "compact", description: "Resumir la conversación para liberar contexto; /compact <foco> conserva un tema en detalle", kind: "builtin" },
   { name: "retry", description: "Reenviar tu último mensaje", kind: "builtin" },
   { name: "copy", description: "Copiar la última respuesta del agente", kind: "builtin" },
   { name: "plan", description: "Alternar el modo planificación", kind: "builtin" },
