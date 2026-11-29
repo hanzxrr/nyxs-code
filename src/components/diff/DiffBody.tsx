@@ -1,4 +1,4 @@
-import { Fragment, useEffect, useMemo, useRef, useState } from "react";
+import { Fragment, memo, useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import { ChevronsUpDown } from "lucide-react";
 import { cn } from "@/lib/utils";
 import { useTranslations } from "@/lib/i18n";
@@ -10,7 +10,7 @@ import { useWordMarks, type Ranges } from "./wordDiff";
 import { CommentButton, LineComments, type LineTarget } from "./DiffComments";
 
 /** Syntax-highlighted line text with the changed character ranges marked. */
-function LineText({ text, lang, marks, tone }: { text: string; lang: string; marks?: Ranges; tone?: "add" | "del" }) {
+const LineText = memo(function LineText({ text, lang, marks, tone }: { text: string; lang: string; marks?: Ranges; tone?: "add" | "del" }) {
   const tokens = useMemo(() => tokenize(text, lang), [text, lang]);
   if (!text) return <>{" "}</>;
   if (!marks?.length) return <>{tokens.map((t, i) => <span key={i} className={t.cls}>{t.text}</span>)}</>;
@@ -39,7 +39,7 @@ function LineText({ text, lang, marks, tone }: { text: string; lang: string; mar
     }
   });
   return <>{out}</>;
-}
+});
 
 const ROW_BG = { add: "bg-[color:var(--code-addBg)]", del: "bg-[color:var(--code-delBg)]", context: "" } as const;
 const MARKER = { add: "+", del: "-", context: " " } as const;
@@ -72,31 +72,57 @@ function targetOf(row: Row | undefined, side: "old" | "new"): LineTarget | null 
 
 const keyOf = (t: LineTarget | null) => (t ? `${t.side}:${t.line}` : "");
 
-export function UnifiedBody({ file, settings, workspace }: { file: DiffFile; settings: Settings; workspace: string }) {
+/** One line of the unified view with its comments. Memoized: opening a comment box, or a file
+ *  refresh, re-renders only the lines it touches. */
+const UnifiedRow = memo(function UnifiedRow({ row, lang, marks, wrap, workspace, path, writing, onWrite }: {
+  row: Row;
+  lang: string;
+  marks?: Ranges;
+  wrap: boolean;
+  workspace: string;
+  path: string;
+  /** A comment is being written on this line. */
+  writing: boolean;
+  onWrite: (key: string) => void;
+}) {
+  const target = targetOf(row, row.type === "del" ? "old" : "new");
+  return (
+    <>
+      <div className={cn("group/line relative flex", ROW_BG[row.type], ROW_BAR[row.type])}>
+        {target && <CommentButton onClick={() => onWrite(keyOf(target))} />}
+        <span className="w-12 shrink-0 pr-3 text-right select-none text-[color:var(--code-line)]">{row.newLn ?? row.oldLn}</span>
+        <span className={cn("w-4 shrink-0 select-none", row.type === "add" ? "text-green-600" : row.type === "del" ? "text-red-500" : "")}>
+          {MARKER[row.type]}
+        </span>
+        <span className={cn("min-w-0 pr-4", wrap ? "whitespace-pre-wrap break-all" : "whitespace-pre")}>
+          <LineText text={row.text} lang={lang} marks={marks} tone={row.type === "add" ? "add" : "del"} />
+        </span>
+      </div>
+      <LineComments workspace={workspace} path={path} target={target} writing={writing} onDone={() => onWrite("")} />
+    </>
+  );
+});
+
+export const UnifiedBody = memo(function UnifiedBody({ file, settings, workspace }: { file: DiffFile; settings: Settings; workspace: string }) {
   const lang = langFromPath(file.path);
   const { view, expand } = useExpansion(file, workspace);
   const marks = useWordMarks(file, settings.wordHighlight);
   // The line a comment is being written on.
   const [writing, setWriting] = useState("");
-  const under = (target: LineTarget | null) => (
-    <LineComments workspace={workspace} path={file.path} target={target} writing={!!target && writing === keyOf(target)} onDone={() => setWriting("")} />
-  );
   const renderRow = (row: Row, key: string) => {
     const target = targetOf(row, row.type === "del" ? "old" : "new");
     return (
-      <Fragment key={key}>
-        <div className={cn("group/line relative flex", ROW_BG[row.type], ROW_BAR[row.type])}>
-          {target && <CommentButton onClick={() => setWriting(keyOf(target))} />}
-          <span className="w-12 shrink-0 pr-3 text-right select-none text-[color:var(--code-line)]">{row.newLn ?? row.oldLn}</span>
-          <span className={cn("w-4 shrink-0 select-none", row.type === "add" ? "text-green-600" : row.type === "del" ? "text-red-500" : "")}>
-            {MARKER[row.type]}
-          </span>
-          <span className={cn("min-w-0 pr-4", settings.wrap ? "whitespace-pre-wrap break-all" : "whitespace-pre")}>
-            <LineText text={row.text} lang={lang} marks={marks.get(row)} tone={row.type === "add" ? "add" : "del"} />
-          </span>
-        </div>
-        {under(target)}
-      </Fragment>
+      <UnifiedRow
+        key={key}
+        row={row}
+        lang={lang}
+        marks={marks.get(row)}
+        wrap={settings.wrap}
+        workspace={workspace}
+        path={file.path}
+        writing={!!target && writing === keyOf(target)}
+        onWrite={setWriting}
+      />
     );
   };
   return (
@@ -112,7 +138,7 @@ export function UnifiedBody({ file, settings, workspace }: { file: DiffFile; set
       </div>
     </div>
   );
-}
+});
 
 type Side = { row?: Row };
 
@@ -134,7 +160,7 @@ function sideRows(rows: Row[]): [Side, Side][] {
   return out;
 }
 
-export function SplitBody({ file, settings, workspace }: { file: DiffFile; settings: Settings; workspace: string }) {
+export const SplitBody = memo(function SplitBody({ file, settings, workspace }: { file: DiffFile; settings: Settings; workspace: string }) {
   const lang = langFromPath(file.path);
   const { view, expand } = useExpansion(file, workspace);
   const marks = useWordMarks(file, settings.wordHighlight);
@@ -189,12 +215,18 @@ export function SplitBody({ file, settings, workspace }: { file: DiffFile; setti
       )}
     </div>
   );
-}
+});
+
+/** A file's diff in the chosen layout. Memoized: the panel re-renders on a click in its file
+ *  list or a keystroke in its search, and the diff's lines don't change then. */
+export const FileBody = memo(function FileBody({ file, settings, workspace }: { file: DiffFile; settings: Settings; workspace: string }) {
+  return settings.sideBySide ? <SplitBody file={file} settings={settings} workspace={workspace} /> : <UnifiedBody file={file} settings={settings} workspace={workspace} />;
+});
 
 /** Draws a file's diff only when it scrolls near the view (thousands of highlighted lines at
  *  once froze the panel on open). Until then it holds about the same height, so the scroll
  *  bar and "jump to file" stay right. */
-export function LazyBody({ file, root, children }: { file: DiffFile; root: React.RefObject<HTMLDivElement | null>; children: () => React.ReactNode }) {
+export function LazyBody({ file, root, children }: { file: DiffFile; root: React.RefObject<HTMLDivElement | null>; children: ReactNode }) {
   const ref = useRef<HTMLDivElement>(null);
   const [shown, setShown] = useState(false);
   useEffect(() => {
@@ -217,7 +249,7 @@ export function LazyBody({ file, root, children }: { file: DiffFile; root: React
   const estimate = rows * 20 + (file.hunks.length + 1) * 24 + 8;
   return (
     <div ref={ref} style={shown ? undefined : { height: estimate }}>
-      {shown ? children() : null}
+      {shown ? children : null}
     </div>
   );
 }

@@ -91,3 +91,19 @@ export function comparePaths(a: string, b: string): number {
   }
   return pa.length - pb.length;
 }
+
+/** `next`, with each file that didn't change taken from `prev`: a refresh (every edit the agent
+ *  makes) then re-renders only the files that changed, not every line of the diff. */
+export function reuseUnchanged(prev: DiffFile[], next: DiffFile[]): DiffFile[] {
+  if (!prev.length) return next;
+  const byPath = new Map(prev.map((f) => [f.path, f]));
+  let same = prev.length === next.length;
+  const out = next.map((f, i) => {
+    const old = byPath.get(f.path);
+    const keep = !!old && old.added === f.added && old.removed === f.removed && old.binary === f.binary && old.missing === f.missing
+      && JSON.stringify(old.hunks) === JSON.stringify(f.hunks);
+    if (!keep || prev[i] !== old) same = false;
+    return keep ? old : f;
+  });
+  return same ? prev : out;
+}

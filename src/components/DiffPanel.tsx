@@ -1,4 +1,4 @@
-import { Fragment, useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { Fragment, memo, useCallback, useEffect, useMemo, useRef, useState } from "react";
 import {
   ArrowRight,
   ChevronRight,
@@ -15,11 +15,11 @@ import { useTranslations } from "@/lib/i18n";
 import { subscribeFsChange, subscribeGitChange } from "@/lib/fsWatch";
 import { classifyGitFailure, trustRepository, type GitFailure } from "@/lib/gitErrors";
 import { FileIcon } from "@/components/views/FileIcon";
-import type { DiffFile } from "./diff/parse";
+import { reuseUnchanged, type DiffFile } from "./diff/parse";
 import { lastLoaded, readChangesShared } from "./diff/load";
 import { useDiffMode, type DiffMode } from "@/lib/gitBase";
 import { SETTINGS_KEY, TEST_OR_BUILD, loadSettings, type Settings } from "./diff/settings";
-import { Counts, LazyBody, SplitBody, UnifiedBody } from "./diff/DiffBody";
+import { Counts, FileBody, LazyBody } from "./diff/DiffBody";
 import { ReviewBar } from "./diff/DiffComments";
 import { sendDiffReview } from "@/lib/diffComments";
 import { buildTree, splitPath } from "./diff/tree";
@@ -42,7 +42,7 @@ function sameFile(gitPath: string, absPath: string): boolean {
   return abs === rel || abs.endsWith(`/${rel}`);
 }
 
-export function DiffPanel({
+function DiffPanelView({
   workspace,
   refreshKey = 0,
   focus,
@@ -107,7 +107,7 @@ export function DiffPanel({
         setBaseRef(loaded.baseRef);
         setShownMode(loaded.mode);
         setFailure(null);
-        setFiles(loaded.files);
+        setFiles((prev) => reuseUnchanged(prev, loaded.files));
       } catch (e) {
         if (!silent) {
           setFailure(classifyGitFailure(e instanceof Error ? e.message : String(e)));
@@ -409,13 +409,7 @@ export function DiffPanel({
                           <p className="px-4 py-3 text-[12px] text-text-400">{f.binary ? t.diffBinary : t.diffTooLarge}</p>
                         ) : (
                           <LazyBody file={f} root={scrollRef}>
-                            {() =>
-                              settings.sideBySide ? (
-                                <SplitBody file={f} settings={settings} workspace={workspace} />
-                              ) : (
-                                <UnifiedBody file={f} settings={settings} workspace={workspace} />
-                              )
-                            }
+                            <FileBody file={f} settings={settings} workspace={workspace} />
                           </LazyBody>
                         ))}
                     </div>
@@ -429,5 +423,8 @@ export function DiffPanel({
     </div>
   );
 }
+
+/** Memoized: the views panel re-renders it for its neighbours (a page, the terminal) too. */
+export const DiffPanel = memo(DiffPanelView);
 
 export default DiffPanel;
