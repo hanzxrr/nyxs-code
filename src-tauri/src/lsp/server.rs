@@ -57,7 +57,10 @@ pub struct LspServer {
     /// are translated on the way in and out.
     remote: Option<crate::remote::RemotePath>,
     child: Mutex<LspChild>,
-    stdin: Mutex<Box<dyn Write + Send>>,
+    /// Messages for the server's stdin, written by their own thread (`spawn_stdin_writer`): a
+    /// server that stops reading can't block a caller, nor the reader thread answering one of
+    /// its requests, behind a lock. `None` once the process is killed.
+    stdin: Mutex<Option<Sender<Vec<u8>>>>,
     next_id: AtomicI64,
     pending: PendingMap,
     diagnostics: DiagnosticsMap,
@@ -67,7 +70,9 @@ pub struct LspServer {
     /// by `doc_key`, since a server may spell a URI its own way (`file:///e%3A/…`).
     published: Mutex<HashMap<String, u64>>,
     changed: Mutex<HashMap<String, u64>>,
-    open_docs: Mutex<HashMap<String, i32>>,
+    /// Open documents: their version and language id, to open them again on a new server
+    /// after this one crashes.
+    open_docs: Mutex<HashMap<String, (i32, String)>>,
     state: Arc<Mutex<ServerState>>,
 }
 
@@ -227,7 +232,7 @@ impl LspServer {
             workspace: workspace.to_string(),
             remote,
             child: Mutex::new(child),
-            stdin: Mutex::new(stdin),
+            stdin: Mutex::new(Some(crate::agent::cli_process::spawn_stdin_writer(stdin))),
             next_id: AtomicI64::new(1),
             pending: pending.clone(),
             diagnostics: diagnostics.clone(),
@@ -265,12 +270,14 @@ impl LspServer {
     }
 
     fn send_raw(&self, payload: &Value) -> Result<(), String> {
-        let mut stdin = self
-            .stdin
-            .lock()
-            .map_err(|_| "LSP stdin lock poisoned".to_string())?;
-        write_message(&mut *stdin, payload)
-            .map_err(|e| format!("Couldn't write to the LSP server: {e}"))
+        let mut bytes = Vec::new();
+        write_message(&mut bytes, payload)
+            .map_err(|e| format!("Couldn't encode the LSP message: {e}"))?;
+        let stdin = self.stdin.lock().unwrap_or_else(|e| e.into_inner());
+        stdin
+            .as_ref()
+            .and_then(|tx| tx.send(bytes).ok())
+            .ok_or_else(|| "Couldn't write to the LSP server: its input is closed".to_string())
     }
 
     fn notify(&self, method: &str, params: Value) -> Result<(), String> {
@@ -359,12 +366,38 @@ impl LspServer {
             }),
         );
         if let Ok(mut docs) = self.open_docs.lock() {
-            docs.insert(uri.to_string(), version);
+            docs.insert(uri.to_string(), (version, language_id.to_string()));
+        }
+    }
+
+    /// Opens on this (new) server the documents `crashed` had open, with their text as it is on
+    /// disk now: the app only sends a file again when it changes, so without this a restarted
+    /// server wouldn't know them.
+    pub fn reopen_from(&self, crashed: &LspServer) {
+        let docs: Vec<(String, String)> = crashed
+            .open_docs
+            .lock()
+            .map(|d| d.iter().map(|(u, (_, l))| (u.clone(), l.clone())).collect())
+            .unwrap_or_default();
+        for (uri, language_id) in docs {
+            let path = match &self.remote {
+                Some(r) => {
+                    crate::remote::uri::uri(&r.host, &super::protocol::uri_to_remote_path(&uri))
+                }
+                None => super::protocol::uri_to_remote_path(&uri),
+            };
+            if let Ok(text) = crate::agent::vfs::read_to_string(&path) {
+                self.did_open(&uri, &language_id, 1, &text);
+            }
         }
     }
 
     pub fn did_change(&self, uri: &str, language_id: &str, text: &str) {
-        let known = self.open_docs.lock().ok().and_then(|d| d.get(uri).copied());
+        let known = self
+            .open_docs
+            .lock()
+            .ok()
+            .and_then(|d| d.get(uri).map(|(v, _)| *v));
         match known {
             Some(prev) => {
                 let version = prev + 1;
@@ -377,7 +410,7 @@ impl LspServer {
                     }),
                 );
                 if let Ok(mut docs) = self.open_docs.lock() {
-                    docs.insert(uri.to_string(), version);
+                    docs.insert(uri.to_string(), (version, language_id.to_string()));
                 }
             }
             None => self.did_open(uri, language_id, 1, text),
@@ -594,6 +627,8 @@ impl LspServer {
 
     /// Ends the process (and, on Windows, what it started), after a moment to exit on its own.
     fn kill(&self) {
+        // The writer thread still writes what's queued (`exit`), then ends.
+        self.stdin.lock().unwrap_or_else(|e| e.into_inner()).take();
         if let Ok(mut guard) = self.child.lock() {
             let child = match &mut *guard {
                 LspChild::Remote(h) => {

@@ -88,8 +88,13 @@ where
         // Listed before the lock is let go, so a call waiting on it finds it instead of
         // starting a second one.
         Ok(server) => {
-            if let Ok(mut map) = servers().lock() {
-                map.insert(key.clone(), server.clone());
+            let crashed = servers()
+                .lock()
+                .ok()
+                .and_then(|mut map| map.insert(key.clone(), server.clone()));
+            // A restart after a crash: the new server gets the files the old one had open.
+            if let Some(crashed) = crashed {
+                server.reopen_from(&crashed);
             }
         }
         Err(msg) if !msg.starts_with(NOT_INSTALLED) => {
