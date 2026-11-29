@@ -17,6 +17,8 @@ import { MAX_SUBAGENT_STEPS, SUBAGENT_REPORT_PROMPT, inertTools, isContextOverfl
 import type { ActivityEvent } from "./agentActivity";
 import { newAgentId, withStoppedNote } from "./orchestrator";
 import { getWorkflowStore } from "./workflowSession";
+import { BROWSER_TOOLS, builtinBrowserToolName } from "./browserTools";
+import { builtinVideoToolName, VIDEO_TOOLS } from "./videoTools";
 import { withWorktree, worktreeSupported } from "./worktree";
 import { isInside, normalizePath, resolvePath } from "@/tools/paths";
 
@@ -120,6 +122,20 @@ export function projectPath(filePath: string, effectiveWs: string, workspace: st
   } catch {
     return filePath;
   }
+}
+
+/** The built-in browser and the video editor are panels the user watches, shared with the main
+ *  agent: a general-purpose sub-agent goes without them and their large schemas. A fork, and an
+ *  agent file that lists them, still get them. */
+const PANEL_TOOL_NAMES = new Set([
+  ...BROWSER_TOOLS.map((def) => builtinBrowserToolName(def.name)),
+  ...VIDEO_TOOLS.map((def) => builtinVideoToolName(def.name)),
+]);
+
+function withoutPanelTools(tools: ToolSet): ToolSet {
+  const out: ToolSet = {};
+  for (const [name, t] of Object.entries(tools)) if (!PANEL_TOOL_NAMES.has(name)) out[name] = t;
+  return out;
 }
 
 export function createSubagentRunner(ctx: SubagentContext): SubagentRunner {
@@ -234,7 +250,7 @@ export function createSubagentRunner(ctx: SubagentContext): SubagentRunner {
         };
       }
       const all = fullSubToolsFor(baseWs, session, patchEdits, nativeVideo);
-      return { tools: def!.tools?.length ? pickSubTools(all, def!.tools) : all, session };
+      return { tools: def!.tools?.length ? pickSubTools(all, def!.tools) : withoutPanelTools(all), session };
     };
 
     const { lm: subModel, info: subModelInfo } = resolveSubModel(subModelId);

@@ -18,8 +18,8 @@ export const SUBAGENT_TYPES: SubagentDef[] = [
     whenToUse:
       "Researches complex questions, searches code and carries out multi-step tasks. Use it for a search you aren't confident will find the match in the first few tries.",
     readOnly: false,
-    // What turnSubagents.ts' fullSubToolsFor leaves out of the main agent's tools.
-    toolsLabel: "All tools except Agent, AskUserQuestion, Skill, TodoWrite, WritePlan and Preview",
+    // What turnSubagents.ts' fullSubToolsFor and withoutPanelTools leave out of the main agent's tools.
+    toolsLabel: "All tools except Agent, AskUserQuestion, Skill, TodoWrite, WritePlan, Preview, the browser and the video editor",
   },
   {
     type: "Explore",

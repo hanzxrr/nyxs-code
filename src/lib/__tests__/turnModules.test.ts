@@ -609,6 +609,46 @@ describe("createSubagentRunner", () => {
     expect(prompts[0]).toContain("Spanish");
   });
 
+  it("leaves the browser and the video editor to the main agent and its forks", async () => {
+    const sentTools: string[][] = [];
+    const model = new MockLanguageModelV3({
+      doStream: async (o: { tools?: { name: string }[] }) => {
+        sentTools.push((o.tools ?? []).map((t) => t.name));
+        return {
+          stream: simulateReadableStream({
+            chunks: [
+              { type: "text-start", id: "t" },
+              { type: "text-delta", id: "t", delta: "done" },
+              { type: "text-end", id: "t" },
+              { type: "finish", finishReason: { unified: "stop", raw: "stop" }, usage: { inputTokens: { total: 1, noCache: 1, cacheRead: 0, cacheWrite: 0 }, outputTokens: { total: 1, text: 1, reasoning: 0 } } },
+            ] as never,
+          }),
+        };
+      },
+    });
+    const run = createSubagentRunner({
+      isTauri: false,
+      workspace: "ws",
+      model: sonnet as never,
+      languageModel: model,
+      settings: {} as never,
+      buildModel: () => model,
+      mainSystem: "parent system",
+      getMessages: () => [],
+      extraAgents: [],
+      toolSession: newToolSession(),
+      tools: { planMode: false, confirmBeforeWrite: false, allowPdf: false, allowImages: false, nativeToolImages: true, pathScope: { id: "ws", extraRoots: [] }, extract: async () => "" },
+      compatMaxOutputTokens: 8_000,
+      isolateSubagents: false,
+    });
+    await run({ description: "edit", prompt: "fix the bug", subagentType: "general-purpose", reflect: false });
+    await run({ description: "edit", prompt: "fix the bug", subagentType: "general-purpose", fork: true, reflect: false });
+    const [fresh, fork] = sentTools;
+    expect(fresh).toContain("Bash");
+    expect(fresh.some((n) => n.startsWith("Browser") || n.startsWith("Video"))).toBe(false);
+    expect(fork).toContain("BrowserNavigate");
+  });
+
   it("prunes its old tool results once its requests near its window", async () => {
     const { invoke } = await import("@tauri-apps/api/core");
     const numbered = Array.from({ length: 2_000 }, (_, i) => `${String(i + 1).padStart(6)}\tconst value${i} = "${"x".repeat(20)}";\n`).join("");
