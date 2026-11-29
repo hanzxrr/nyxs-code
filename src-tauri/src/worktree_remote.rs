@@ -12,11 +12,38 @@ use std::time::{Duration, SystemTime, UNIX_EPOCH};
 
 use crate::remote::git::{git_bytes, git_input, git_raw, run};
 
-/// `remote::git`, with every `git worktree …` waiting for the others (see `WORKTREE_GIT` in
-/// `worktree.rs`): parallel agents on one machine race on its `.git/worktrees` the same way.
+/// `remote::git`, with every `git worktree …` holding its repository's lock (see
+/// `WORKTREE_LOCKS` in `worktree.rs`): parallel agents on one machine race on its
+/// `.git/worktrees` the same way.
 fn git(host: &str, cwd: &str, args: &[&str]) -> Result<String, String> {
-    let _serial = (args.first() == Some(&"worktree")).then(super::worktree_git_lock);
+    let _serial = super::worktree_git_lock(args, || repo_lock_key(host, cwd));
     crate::remote::git::git(host, cwd, args)
+}
+
+/// The machine's common git dir for `cwd`, asked once per folder (a trip over SSH) and kept.
+/// If git can't say, the folder itself is the key.
+fn repo_lock_key(host: &str, cwd: &str) -> String {
+    static KEYS: std::sync::OnceLock<std::sync::Mutex<HashMap<String, String>>> =
+        std::sync::OnceLock::new();
+    let id = format!("ssh://{host}{cwd}");
+    let keys = KEYS.get_or_init(Default::default);
+    if let Some(key) = keys.lock().unwrap_or_else(|e| e.into_inner()).get(&id) {
+        return key.clone();
+    }
+    let Ok(dir) = crate::remote::git::git(host, cwd, &["rev-parse", "--git-common-dir"]) else {
+        return id;
+    };
+    // At the top of a checkout git answers `.git`, relative to `cwd`.
+    let dir = if dir.starts_with('/') || dir.get(1..2) == Some(":") {
+        dir
+    } else {
+        format!("{}/{dir}", cwd.trim_end_matches('/'))
+    };
+    let key = format!("ssh://{host}{dir}");
+    keys.lock()
+        .unwrap_or_else(|e| e.into_inner())
+        .insert(id, key.clone());
+    key
 }
 use crate::remote::{fs as rfs, RemotePath};
 
