@@ -2,7 +2,7 @@ use std::collections::{HashMap, VecDeque};
 use std::io::{BufReader, Read};
 use std::path::PathBuf;
 use std::process::{Child, Command, Stdio};
-use std::sync::atomic::{AtomicBool, AtomicI64, Ordering};
+use std::sync::atomic::{AtomicBool, AtomicI64, AtomicU64, Ordering};
 use std::sync::mpsc::{channel, RecvTimeoutError, Sender};
 use std::sync::{Arc, Mutex, MutexGuard, OnceLock};
 use std::time::{Duration, Instant, SystemTime, UNIX_EPOCH};
@@ -116,6 +116,10 @@ struct StdioServer {
     config: StdioConfig,
     pid: u32,
     started_at: u64,
+    /// Milliseconds without a request after which it's stopped (`reap_idle`); 0 is never.
+    idle_ms: AtomicU64,
+    /// When its last request started or ended (`now_ms`).
+    last_used: AtomicU64,
     child: Arc<Mutex<Child>>,
     stdin: Stdin,
     next_id: AtomicI64,
@@ -412,6 +416,8 @@ impl StdioServer {
             config,
             pid: child.id(),
             started_at: now_ms(),
+            idle_ms: AtomicU64::new(0),
+            last_used: AtomicU64::new(now_ms()),
             child: Arc::new(Mutex::new(child)),
             stdin: Arc::new(Mutex::new(stdin)),
             next_id: AtomicI64::new(1),
@@ -483,6 +489,8 @@ impl StdioServer {
         if self.phase() == Phase::Exited {
             return Err(self.exit_text("NOT_RUNNING"));
         }
+        self.last_used.store(now_ms(), Ordering::Relaxed);
+        let _used = Used(&self.last_used);
         let id = self.next_id.fetch_add(1, Ordering::Relaxed);
         let (tx, rx) = channel();
         lock(&self.pending).insert(id, tx);
@@ -513,6 +521,15 @@ impl StdioServer {
             }
             Err(RecvTimeoutError::Disconnected) => Err(self.exit_text("EXITED")),
         }
+    }
+
+    /// Whether it went `idle_ms` without a request and has none waiting, so it may be stopped.
+    fn idle_since(&self, now: u64) -> bool {
+        let idle = self.idle_ms.load(Ordering::Relaxed);
+        idle > 0
+            && self.phase() == Phase::Ready
+            && lock(&self.pending).is_empty()
+            && now.saturating_sub(self.last_used.load(Ordering::Relaxed)) >= idle
     }
 
     /// Ends the server: killed first, its input closed after, so a write stuck on a server that
@@ -546,6 +563,15 @@ impl StdioServer {
     }
 }
 
+/// Marks the end of a request as a use too, so a long call doesn't count as idle time.
+struct Used<'a>(&'a AtomicU64);
+
+impl Drop for Used<'_> {
+    fn drop(&mut self) {
+        self.0.store(now_ms(), Ordering::Relaxed);
+    }
+}
+
 fn servers() -> &'static Mutex<HashMap<String, Arc<StdioServer>>> {
     static SERVERS: OnceLock<Mutex<HashMap<String, Arc<StdioServer>>>> = OnceLock::new();
     SERVERS.get_or_init(|| Mutex::new(HashMap::new()))
@@ -563,15 +589,21 @@ fn start_blocking(
     id: String,
     config: StdioConfig,
     timeout_ms: Option<u64>,
+    idle_ms: Option<u64>,
 ) -> Result<StdioStatus, String> {
     if config.command.trim().is_empty() {
         return Err(format!("The MCP server \"{id}\" has no command"));
+    }
+    let idle_ms = idle_ms.unwrap_or(0);
+    if idle_ms > 0 {
+        start_reaper();
     }
     let gate = gate(&id);
     let _held = lock(&gate);
     let existing = lock(servers()).get(&id).cloned();
     if let Some(server) = existing {
         if server.config == config && server.phase() == Phase::Ready {
+            server.idle_ms.store(idle_ms, Ordering::Relaxed);
             return Ok(server.status());
         }
         lock(servers()).remove(&id);
@@ -579,6 +611,7 @@ fn start_blocking(
     }
 
     let server = StdioServer::spawn(&id, config)?;
+    server.idle_ms.store(idle_ms, Ordering::Relaxed);
     lock(servers()).insert(id.clone(), server.clone());
     let timeout = Duration::from_millis(timeout_ms.unwrap_or(START_TIMEOUT_MS));
     let params = json!({
@@ -622,6 +655,54 @@ fn request_blocking(
         .ok_or_else(|| format!("NOT_RUNNING: the MCP server \"{id}\" isn't running"))?;
     let timeout = Duration::from_millis(timeout_ms.unwrap_or(REQUEST_TIMEOUT_MS));
     server.request(&method, params, timeout)
+}
+
+/// How often servers that stop when idle are looked at.
+const REAP_EVERY: Duration = Duration::from_secs(30);
+
+/// Stops the servers that went their `idle_ms` without a request. Their tools stay known to the
+/// interface: the next call gets NOT_RUNNING, and the client starts the server again and
+/// retries (`McpStdioClient.request` in mcp.ts). Off unless a server asks for it, since one
+/// that keeps state (a browser, a database session) loses it.
+fn reap_idle(now: u64) -> Vec<String> {
+    let all: Vec<Arc<StdioServer>> = lock(servers()).values().cloned().collect();
+    let mut stopped = Vec::new();
+    for server in all.into_iter().filter(|s| s.idle_since(now)) {
+        let gate = gate(&server.id);
+        let _held = lock(&gate);
+        // Looked at again under the gate: a start or a request may have come meanwhile.
+        let current = lock(servers()).get(&server.id).cloned();
+        let Some(current) = current.filter(|c| Arc::ptr_eq(c, &server) && c.idle_since(now)) else {
+            continue;
+        };
+        lock(servers()).remove(&current.id);
+        current.shutdown();
+        log::info!("[mcp:{}] stopped after going unused", current.id);
+        stopped.push(current.id.clone());
+    }
+    stopped
+}
+
+fn start_reaper() {
+    static STARTED: OnceLock<()> = OnceLock::new();
+    STARTED.get_or_init(|| {
+        std::thread::spawn(|| loop {
+            std::thread::sleep(REAP_EVERY);
+            reap_idle(now_ms());
+        });
+    });
+}
+
+/// Changes how long a running server may go unused before it's stopped (0: never), without
+/// starting it again. A server that isn't running takes it on its next start.
+fn set_idle_blocking(id: &str, idle_ms: u64) {
+    if idle_ms > 0 {
+        start_reaper();
+    }
+    if let Some(server) = lock(servers()).get(id) {
+        server.idle_ms.store(idle_ms, Ordering::Relaxed);
+        server.last_used.store(now_ms(), Ordering::Relaxed);
+    }
 }
 
 fn stop_blocking(id: String) -> bool {
@@ -669,9 +750,10 @@ pub async fn mcp_stdio_start(
     id: String,
     config: StdioConfig,
     timeout_ms: Option<u64>,
+    idle_ms: Option<u64>,
 ) -> Result<StdioStatus, String> {
     let _ = APP.set(app);
-    tauri::async_runtime::spawn_blocking(move || start_blocking(id, config, timeout_ms))
+    tauri::async_runtime::spawn_blocking(move || start_blocking(id, config, timeout_ms, idle_ms))
         .await
         .map_err(|e| format!("Couldn't start the MCP server: {e}"))?
 }
@@ -686,6 +768,11 @@ pub async fn mcp_stdio_request(
     tauri::async_runtime::spawn_blocking(move || request_blocking(id, method, params, timeout_ms))
         .await
         .map_err(|e| format!("Couldn't talk to the MCP server: {e}"))?
+}
+
+#[tauri::command]
+pub fn mcp_stdio_set_idle(id: String, idle_ms: u64) {
+    set_idle_blocking(&id, idle_ms);
 }
 
 #[tauri::command]
@@ -837,9 +924,25 @@ mod tests {
     }
 
     #[test]
+    fn an_unused_server_is_stopped_only_when_it_asks_for_it() {
+        let (keep, idle) = ("test-mcp-idle-keep", "test-mcp-idle-stop");
+        start_blocking(keep.into(), echo_config(), Some(START_MS), None).unwrap();
+        start_blocking(idle.into(), echo_config(), Some(START_MS), Some(60_000)).unwrap();
+        assert!(!reap_idle(now_ms() + 1_000).contains(&idle.to_string()));
+        let stopped = reap_idle(now_ms() + 61_000);
+        assert!(stopped.contains(&idle.to_string()), "{stopped:?}");
+        assert!(!stopped.contains(&keep.to_string()));
+        let err =
+            request_blocking(idle.into(), "tools/list".into(), None, Some(CALL_MS)).unwrap_err();
+        assert!(err.starts_with("NOT_RUNNING"), "{err}");
+        assert!(status_of(keep).is_some());
+        stop_blocking(keep.into());
+    }
+
+    #[test]
     fn handshake_lists_and_calls_tools() {
         let id = "test-mcp-basic";
-        let status = start_blocking(id.into(), echo_config(), Some(START_MS)).unwrap();
+        let status = start_blocking(id.into(), echo_config(), Some(START_MS), None).unwrap();
         assert_eq!(status.state, "ready");
         assert_eq!(
             status.initialize.as_ref().unwrap()["serverInfo"]["name"],
@@ -880,13 +983,13 @@ mod tests {
     #[test]
     fn start_reuses_session_and_restarts_on_config_change() {
         let id = "test-mcp-reuse";
-        let first = start_blocking(id.into(), echo_config(), Some(START_MS)).unwrap();
-        let again = start_blocking(id.into(), echo_config(), Some(START_MS)).unwrap();
+        let first = start_blocking(id.into(), echo_config(), Some(START_MS), None).unwrap();
+        let again = start_blocking(id.into(), echo_config(), Some(START_MS), None).unwrap();
         assert_eq!(first.pid, again.pid);
 
         let mut changed = echo_config();
         changed.env.insert("MCP_TEST_TOKEN".into(), "other".into());
-        let restarted = start_blocking(id.into(), changed, Some(START_MS)).unwrap();
+        let restarted = start_blocking(id.into(), changed, Some(START_MS), None).unwrap();
         assert_ne!(first.pid, restarted.pid);
         assert_eq!(first_text(&call(id, "env", CALL_MS).unwrap()), "other");
         assert!(stop_blocking(id.into()));
@@ -895,7 +998,7 @@ mod tests {
     #[test]
     fn timeout_does_not_break_the_session() {
         let id = "test-mcp-timeout";
-        start_blocking(id.into(), echo_config(), Some(START_MS)).unwrap();
+        start_blocking(id.into(), echo_config(), Some(START_MS), None).unwrap();
         let err = call(id, "hang", 300).unwrap_err();
         assert!(err.starts_with("TIMEOUT"), "{err}");
         assert_eq!(first_text(&call(id, "echo", CALL_MS).unwrap()), "hello");
@@ -905,7 +1008,7 @@ mod tests {
     #[test]
     fn answers_requests_from_the_server() {
         let id = "test-mcp-roundtrip";
-        start_blocking(id.into(), echo_config(), Some(START_MS)).unwrap();
+        start_blocking(id.into(), echo_config(), Some(START_MS), None).unwrap();
         assert_eq!(first_text(&call(id, "roundtrip", CALL_MS).unwrap()), "pong");
         assert!(stop_blocking(id.into()));
     }
@@ -913,7 +1016,7 @@ mod tests {
     #[test]
     fn crash_is_reported_and_start_recovers() {
         let id = "test-mcp-crash";
-        let first = start_blocking(id.into(), echo_config(), Some(START_MS)).unwrap();
+        let first = start_blocking(id.into(), echo_config(), Some(START_MS), None).unwrap();
         let err = call(id, "crash", CALL_MS).unwrap_err();
         assert!(err.starts_with("EXITED"), "{err}");
         assert!(err.contains("boom"), "{err}");
@@ -925,7 +1028,7 @@ mod tests {
         let after = call(id, "echo", CALL_MS).unwrap_err();
         assert!(after.starts_with("NOT_RUNNING"), "{after}");
 
-        let again = start_blocking(id.into(), echo_config(), Some(START_MS)).unwrap();
+        let again = start_blocking(id.into(), echo_config(), Some(START_MS), None).unwrap();
         assert_eq!(again.state, "ready");
         assert_ne!(first.pid, again.pid);
         assert!(stop_blocking(id.into()));
@@ -934,7 +1037,7 @@ mod tests {
     #[test]
     fn stop_kills_the_whole_process_tree() {
         let id = "test-mcp-tree";
-        start_blocking(id.into(), echo_config(), Some(START_MS)).unwrap();
+        start_blocking(id.into(), echo_config(), Some(START_MS), None).unwrap();
         let grandchild: u32 = first_text(&call(id, "spawn_child", CALL_MS).unwrap())
             .parse()
             .unwrap();
@@ -960,7 +1063,7 @@ mod tests {
             ],
             ..Default::default()
         };
-        let status = start_blocking(id.into(), config, Some(180_000)).unwrap();
+        let status = start_blocking(id.into(), config, Some(180_000), None).unwrap();
         assert_eq!(status.state, "ready");
 
         let tools = request_blocking(
@@ -995,7 +1098,7 @@ mod tests {
             command: "nyxs-definitely-missing-mcp-binary".into(),
             ..Default::default()
         };
-        let err = start_blocking("test-mcp-missing".into(), config, Some(5_000)).unwrap_err();
+        let err = start_blocking("test-mcp-missing".into(), config, Some(5_000), None).unwrap_err();
         assert!(err.contains("nyxs-definitely-missing-mcp-binary"), "{err}");
     }
 }

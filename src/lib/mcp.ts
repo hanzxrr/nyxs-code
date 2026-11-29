@@ -31,8 +31,26 @@ export interface McpServer {
   oauthClientSecret?: string;
   /** Signed in with OAuth: its tokens are in the keychain (connectorTokens), not in `headers`. */
   oauth?: boolean;
+  /** A stdio server stops after this many minutes without a call and starts again on the next
+   *  one. Off (unset) by default: a server that keeps state (a browser, a database session)
+   *  loses it. */
+  idleStopMinutes?: number;
   enabled: boolean;
   source?: string;
+}
+
+/** The choices offered for `idleStopMinutes`; 0 keeps the server running. */
+export const MCP_IDLE_STOP_MINUTES = [0, 10, 30, 60] as const;
+
+function idleMs(server: McpServer): number {
+  const minutes = server.idleStopMinutes ?? 0;
+  return Number.isFinite(minutes) && minutes > 0 ? Math.round(minutes * 60_000) : 0;
+}
+
+/** Applies a server's `idleStopMinutes` to it if it's running; otherwise its next start does. */
+export async function applyMcpIdleStop(server: McpServer, deps: McpDeps = {}): Promise<void> {
+  if (!isStdioServer(server)) return;
+  await (deps.invokeImpl ?? invoke)("mcp_stdio_set_idle", { id: server.id, idleMs: idleMs(server) }).catch(() => undefined);
 }
 
 export interface ConnectorCatalogEntry {
@@ -557,7 +575,7 @@ class McpStdioClient implements McpClient {
       cwd: this.server.cwd?.trim() ? this.server.cwd : null,
     };
     try {
-      await this.invokeImpl("mcp_stdio_start", { id: this.server.id, config, timeoutMs: MCP_TIMEOUTS.initialize });
+      await this.invokeImpl("mcp_stdio_start", { id: this.server.id, config, timeoutMs: MCP_TIMEOUTS.initialize, idleMs: idleMs(this.server) });
     } catch (e) {
       throw hostError(e);
     }

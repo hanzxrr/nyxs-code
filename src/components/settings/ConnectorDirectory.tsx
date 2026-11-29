@@ -13,6 +13,8 @@ import {
   parseEnvLines,
   probeMcpServers,
   stopMcpServer,
+  applyMcpIdleStop,
+  MCP_IDLE_STOP_MINUTES,
   getMcpStatuses,
   subscribeMcpStatuses,
   CONNECTOR_CATALOG,
@@ -28,6 +30,7 @@ import { forgetConnectorTokens, saveConnectorTokens } from "@/lib/connectorToken
 import { Button } from "@/components/ui/button";
 import { Dialog, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { localizedError, useTranslations, type Translations } from "@/lib/i18n";
+import { SettingSelect } from "./SettingSelect";
 
 export type CustomPrefill = { name: string; url: string } | null;
 
@@ -313,6 +316,7 @@ function McpServerRow({
   onToggle,
   onRemove,
   onRetry,
+  onIdleStop,
 }: {
   server: McpServer;
   status: McpServerStatus | undefined;
@@ -320,8 +324,11 @@ function McpServerRow({
   onToggle?: () => void;
   onRemove?: () => void;
   onRetry: () => void;
+  /** Sets the minutes without use after which this stdio server stops (0: never). */
+  onIdleStop?: (minutes: number) => void;
 }) {
   const t = useTranslations().settings;
+  const m = t.connectorDetail.mcpStatus;
   const target = mcpServerTarget(server);
   const errorText = server.enabled && status?.state === "error" ? status.error : undefined;
   return (
@@ -350,6 +357,18 @@ function McpServerRow({
           <span className="block text-[11px] text-text-400 font-mono truncate" data-tooltip={target}>{target}</span>
           <McpStatusLine server={server} status={status} onRetry={onRetry} />
         </span>
+        {onIdleStop && isStdioServer(server) && (
+          <SettingSelect<string>
+            ariaLabel={m.idleStopLabel}
+            value={String(server.idleStopMinutes ?? 0)}
+            options={MCP_IDLE_STOP_MINUTES.map((minutes) => ({
+              id: String(minutes),
+              label: minutes ? m.idleStopAfter.replace("{minutes}", String(minutes)) : m.idleStopNever,
+              description: minutes ? m.idleStopNote : undefined,
+            }))}
+            onChange={(id) => onIdleStop(Number(id))}
+          />
+        )}
         {onRemove && (
           <button onClick={onRemove} className="p-1 rounded text-text-400 hover:text-red-400 shrink-0" aria-label={t.removeServer}>
             <Trash2 className="w-3.5 h-3.5" />
@@ -512,6 +531,12 @@ export function ConnectorDirectory() {
     const target = servers.find((s) => s.id === id);
     if (target?.enabled) stopIfRunning(target);
     persist(servers.map((s) => (s.id === id ? { ...s, enabled: !s.enabled } : s)));
+  };
+  const setIdleStop = (id: string, minutes: number) => {
+    const next = servers.map((s) => (s.id === id ? { ...s, idleStopMinutes: minutes || undefined } : s));
+    persist(next);
+    const changed = next.find((s) => s.id === id);
+    if (isTauri && changed) void applyMcpIdleStop(changed);
   };
   const remove = (id: string) => {
     const target = servers.find((s) => s.id === id);
@@ -820,6 +845,7 @@ export function ConnectorDirectory() {
                       onToggle={() => toggle(s.id)}
                       onRemove={() => remove(s.id)}
                       onRetry={retryProbe}
+                      onIdleStop={(minutes) => setIdleStop(s.id, minutes)}
                     />
                   ))}
                 </ul>

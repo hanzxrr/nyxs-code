@@ -2,6 +2,7 @@ import { describe, it, expect, beforeEach, afterEach } from "vitest";
 import type { ToolSet } from "ai";
 import {
   MCP_TIMEOUTS,
+  applyMcpIdleStop,
   clearMcpToolsCache,
   forgetMcpTools,
   configToServer,
@@ -156,6 +157,7 @@ describe("loadMcpTools routing", () => {
         id: "route-stdio",
         config: { command: "npx", args: ["-y", "server-fs", "/tmp"], env: { TOKEN: "t" }, cwd: null },
         timeoutMs: MCP_TIMEOUTS.initialize,
+        idleMs: 0,
       },
     });
     expect(calls[1]).toMatchObject({ cmd: "mcp_stdio_request", args: { id: "route-stdio", method: "tools/list" } });
@@ -191,6 +193,14 @@ describe("loadMcpTools routing", () => {
     expect(errors).toEqual([]);
     expect(Object.keys(tools)).toHaveLength(1);
     expect(calls.map((c) => c.cmd)).toEqual(["mcp_stdio_start", "mcp_stdio_request", "mcp_stdio_start", "mcp_stdio_request"]);
+  });
+
+  it("starts a stdio server that stops when unused with its time, and keeps others running", async () => {
+    const { impl, calls } = fakeInvoke(stdioHandler());
+    await loadMcpTools([stdioServer("idle-stdio", { idleStopMinutes: 10 })], { invokeImpl: impl });
+    expect(calls[0]).toMatchObject({ cmd: "mcp_stdio_start", args: { id: "idle-stdio", idleMs: 600_000 } });
+    await applyMcpIdleStop(stdioServer("idle-stdio", { idleStopMinutes: 0 }), { invokeImpl: impl });
+    expect(calls.at(-1)).toEqual({ cmd: "mcp_stdio_set_idle", args: { id: "idle-stdio", idleMs: 0 } });
   });
 
   it("does not retry a call that crashed the server and reports a clean error", async () => {

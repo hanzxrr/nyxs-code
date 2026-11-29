@@ -416,6 +416,7 @@ pub fn run() {
             mcp_host::mcp_stdio_start,
             mcp_host::mcp_stdio_request,
             mcp_host::mcp_stdio_stop,
+            mcp_host::mcp_stdio_set_idle,
             headless::nyxs_headless_args,
             headless::nyxs_headless_write,
             headless::nyxs_headless_exit,
