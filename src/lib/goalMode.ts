@@ -47,22 +47,20 @@ export interface GoalEnv {
 // The chats whose goal is being checked right now, for the card's "Checking…".
 const checking = new Set<string>();
 const listeners = new Set<() => void>();
-let checkingVersion = 0;
 function setChecking(chatId: string, on: boolean): void {
   if (on) checking.add(chatId);
   else checking.delete(chatId);
-  checkingVersion++;
   listeners.forEach((l) => l());
 }
 export function useGoalChecking(chatId: string): boolean {
-  useSyncExternalStore(
+  // The value itself as the snapshot: the React Compiler would keep a getter's first answer.
+  return useSyncExternalStore(
     (l) => {
       listeners.add(l);
       return () => listeners.delete(l);
     },
-    () => checkingVersion,
+    () => checking.has(chatId),
   );
-  return checking.has(chatId);
 }
 
 // `/goal` in a new session: the chat doesn't exist yet when the command runs, so the goal waits

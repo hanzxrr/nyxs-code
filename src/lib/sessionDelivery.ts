@@ -13,9 +13,7 @@ interface Delivery {
 
 const deliveries = new Map<string, Delivery>();
 const listeners = new Set<() => void>();
-let version = 0;
 const changed = () => {
-  version++;
   listeners.forEach((l) => l());
 };
 
@@ -62,14 +60,14 @@ export function deliveryState(id: string | undefined): DeliveryState | undefined
 }
 
 export function useDeliveryState(id: string | undefined): DeliveryState | undefined {
-  useSyncExternalStore(
+  // The value itself as the snapshot: the React Compiler would keep a getter's first answer.
+  return useSyncExternalStore(
     (l) => {
       listeners.add(l);
       return () => listeners.delete(l);
     },
-    () => version,
+    () => deliveryState(id),
   );
-  return deliveryState(id);
 }
 
 /** Ends the tool's result, so the chat's chip finds the message (and the agent can name it). */

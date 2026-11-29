@@ -11,10 +11,8 @@ import { listen } from "@tauri-apps/api/event";
 
 const running = new Map<string, Set<string>>();
 const listeners = new Set<() => void>();
-let version = 0;
 
 function changed() {
-  version++;
   for (const l of listeners) l();
 }
 
@@ -34,14 +32,14 @@ export function hasMovableCommand(sessionId: string | undefined): boolean {
 }
 
 export function useHasMovableCommand(sessionId: string | undefined): boolean {
-  useSyncExternalStore(
+  // The value itself as the snapshot: the React Compiler would keep a getter's first answer.
+  return useSyncExternalStore(
     (l) => {
       listeners.add(l);
       return () => listeners.delete(l);
     },
-    () => version,
+    () => hasMovableCommand(sessionId),
   );
-  return hasMovableCommand(sessionId);
 }
 
 /** Moves every command `sessionId` has running now to the background. False when there was none. */
@@ -84,12 +82,13 @@ function watchShells() {
 }
 
 export function useShellEnd(shellId: string | undefined): "running" | "done" | "failed" | "killed" {
-  useSyncExternalStore(
+  // The value itself as the snapshot: the React Compiler would keep a getter's first answer.
+  const end = useSyncExternalStore(
     (l) => {
       listeners.add(l);
       return () => listeners.delete(l);
     },
-    () => version,
+    () => (shellId ? shellStatus.get(shellId) : undefined),
   );
   useEffect(() => {
     if (!shellId) return;
@@ -106,5 +105,5 @@ export function useShellEnd(shellId: string | undefined): "running" | "done" | "
       })
       .catch(() => undefined);
   }, [shellId]);
-  return ((shellId && shellStatus.get(shellId)) as "done" | "failed" | "killed" | undefined) ?? "running";
+  return (end as "done" | "failed" | "killed" | undefined) ?? "running";
 }

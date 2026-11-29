@@ -15,7 +15,6 @@ export interface MemoryStop {
 
 const lifted = new Set<string>();
 const listeners = new Set<() => void>();
-let version = 0;
 
 export function memoryLimitLifted(sessionId: string | undefined): boolean {
   return !!sessionId && lifted.has(sessionId);
@@ -24,19 +23,18 @@ export function memoryLimitLifted(sessionId: string | undefined): boolean {
 export function liftMemoryLimit(sessionId: string): void {
   if (lifted.has(sessionId)) return;
   lifted.add(sessionId);
-  version++;
   for (const l of listeners) l();
 }
 
 export function useMemoryLimitLifted(sessionId: string | undefined): boolean {
-  useSyncExternalStore(
+  // The value itself as the snapshot: the React Compiler would keep a getter's first answer.
+  return useSyncExternalStore(
     (l) => {
       listeners.add(l);
       return () => listeners.delete(l);
     },
-    () => version,
+    () => memoryLimitLifted(sessionId),
   );
-  return memoryLimitLifted(sessionId);
 }
 
 /** The line a stopped command's result starts its note with; the chip finds the stop by it. */
