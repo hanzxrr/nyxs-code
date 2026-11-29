@@ -1,4 +1,5 @@
 import { Fragment, useMemo, type ComponentProps, type RefObject } from "react";
+import { ChapterIndex } from "@/components/ChapterIndex";
 import { ChatHighlights } from "@/components/ChatHighlights";
 import { CompactingDivider, CompactionDivider } from "@/components/CompactionDivider";
 import { Message } from "@/components/Message";
@@ -10,6 +11,7 @@ import { CommandRunContext, type CommandRunEnv } from "@/components/message/comm
 import { RemoteClaudeSetup } from "@/components/message/RemoteClaudeSetup";
 import { MessageScroller } from "@/components/ui/message-scroller";
 import { HIGHLIGHT_SWATCH, turnHighlightColors, type TextHighlight } from "@/lib/chatHighlights";
+import { chaptersOf } from "@/lib/chapters";
 import { canResendBefore, isMinimapTurn } from "@/lib/chatMessages";
 import type { Chat, CompactionMark } from "@/lib/chatStore";
 import { useAppearance } from "@/lib/appearance";
@@ -102,6 +104,11 @@ export function ChatTranscript({
     return out;
   }, [messages]);
   const turnColors = useMemo(() => turnHighlightColors(messages, isMinimapTurn), [messages]);
+  // The same array until a chapter comes or goes, so the memoized index doesn't render per tick.
+  const found = chaptersOf(messages);
+  const chapterKey = found.map((c) => `${c.id}:${c.title}`).join("|");
+  // eslint-disable-next-line react-hooks/exhaustive-deps -- keyed by what the index shows
+  const chapters = useMemo(() => found, [chapterKey]);
   const shown = messages.slice(-visibleCount);
   const runEnv = useMemo(() => ({ ...commandRunEnv, chatId: chat.id }), [commandRunEnv, chat.id]);
   const compactionsAfter = useMemo(() => {
@@ -180,6 +187,7 @@ export function ChatTranscript({
           label={tApp.messageMinimap}
           jumpLabel={tApp.jumpToMessage}
         />
+        <ChapterIndex key={`chapters-${chat.id}`} containerRef={scrollRef} chapters={chapters} visibleCount={visibleCount} onShowEarlier={onShowEarlier} />
       </div>
       <ChatHighlights key={`hl-${chat.id}`} containerRef={scrollRef} highlights={highlights} />
       <ScrollToBottom key={`end-${chat.id}`} containerRef={scrollRef} onJump={onJumpToEnd} label={tApp.scrollToBottom} working={busy} />

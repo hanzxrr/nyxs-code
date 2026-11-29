@@ -2102,6 +2102,7 @@ const t: Translations = {
     proposalDismissed: "닫았습니다",
     continueReply: "계속",
     outputLimitCut: "응답이 잘렸습니다: 모델이 출력 토큰 한도에 도달했습니다.",
+    chapters: "챕터",
     outputLimitRetried: "모델이 응답하기 전 생각하는 중에 출력 토큰 한도에 도달해, 바로 실행하도록 요청했습니다.",
     outputLimitHint: "settings.json의 {setting}로 한도({limit} 토큰)를 늘릴 수 있습니다.",
     missingApiKey: "{provider}의 API 키가 없습니다.",

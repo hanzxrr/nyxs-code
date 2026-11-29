@@ -5,6 +5,7 @@ import { deliveryMarker, latestDeliveryId } from "@/lib/sessionDelivery";
 import { PROJECT_TOOLS, projectToolsFor } from "@/lib/projects/projectTools";
 import { WRAP_UP_TOOL, wrapUpToolsFor } from "@/lib/turnWrapUp";
 import { PROPOSE_TASK_TOOL, proposeTaskToolsFor } from "@/lib/proposeTask";
+import { MARK_CHAPTER_TOOL } from "@/lib/chapters";
 
 // The user's other sessions, as Claude Code Desktop gives them to Claude: list, read, message,
 // create (nested under this one), rename and archive. One set of definitions serves the
@@ -222,7 +223,7 @@ export const SESSION_TOOLS: SessionToolDef[] = [
   },
 ];
 
-const ALL_TOOLS = [...SESSION_TOOLS, ...PROJECT_TOOLS, WRAP_UP_TOOL, PROPOSE_TASK_TOOL];
+const ALL_TOOLS = [...SESSION_TOOLS, ...PROJECT_TOOLS, WRAP_UP_TOOL, PROPOSE_TASK_TOOL, MARK_CHAPTER_TOOL];
 const BY_MCP = new Map(ALL_TOOLS.map((d) => [`mcp__${SESSIONS_MCP_SERVER}__${d.mcpName}`, d]));
 
 /** The session tool behind a tool name, as either kind of agent calls it (a project's tools too). */
@@ -232,9 +233,9 @@ export function sessionToolFor(toolName: string): SessionToolDef | undefined {
 
 /** The tools the session `chat` gets, always in this order: everyone's, plus its project's when it
  *  is a coordinator or a thread, or else the turn's wrap-up (turnWrapUp.ts) and proposing tasks
- *  (proposeTask.ts). */
+ *  (proposeTask.ts), and last the chapters (chapters.ts). */
 export function sessionToolsFor(chat: string | undefined | null): SessionToolDef[] {
-  return [...SESSION_TOOLS, ...projectToolsFor(chat), ...wrapUpToolsFor(chat), ...proposeTaskToolsFor(chat)];
+  return [...SESSION_TOOLS, ...projectToolsFor(chat), ...wrapUpToolsFor(chat), ...proposeTaskToolsFor(chat), MARK_CHAPTER_TOOL];
 }
 
 /** A project tool, by either name: they coordinate sessions, so they never ask (each thread works

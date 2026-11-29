@@ -6,6 +6,7 @@ import { sessionToolFor } from "@/lib/sessionTools";
 import { decisionOf, type Decision } from "@/lib/projects/projectTools";
 import { statusLine, wrapUpOf, type WrapUp } from "@/lib/turnWrapUp";
 import { proposalOf } from "@/lib/proposeTask";
+import { chapterTitle } from "@/lib/chapters";
 import { describeVideoCall, videoToolFor } from "@/lib/videoTools";
 import { parseMcpToolName } from "@/lib/mcp";
 import { parsePatch, patchPaths, type PatchOp } from "@/tools/ApplyPatch/parse";
@@ -459,6 +460,9 @@ export function describeToolCall(toolName: string, input: unknown): ToolCallLabe
     // Its card (ProposedTaskCard) finds the proposal by this title.
     case "ProposeTask":
       return { name: "ProposeTask", detail: proposalOf(i)?.title ?? "" };
+    // The chapter's divider and the chapter index read its title from here (chapters.ts).
+    case "MarkChapter":
+      return { name: "MarkChapter", detail: chapterTitle(i) };
     case "SendToSession":
     case "ReadSession":
     case "RenameSession":

@@ -2102,6 +2102,7 @@ const t: Translations = {
     proposalDismissed: "Descartada",
     continueReply: "Continuar",
     outputLimitCut: "A resposta foi cortada: o modelo atingiu o limite de tokens de saída.",
+    chapters: "Capítulos",
     outputLimitRetried: "O modelo atingiu o limite de tokens de saída enquanto pensava, antes de responder; foi pedido que agisse logo.",
     outputLimitHint: "Você pode aumentar o limite ({limit} tokens) com {setting} no settings.json.",
     missingApiKey: "Falta a chave de API de {provider}.",

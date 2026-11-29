@@ -36,6 +36,8 @@ import { livePhaseOf, tokensLabel, withTurnStatus, type ReasoningTimes, type Wor
 import { TurnChanges } from "./message/TurnChanges";
 import { CreatedSessionCard, SessionMessageCard } from "./message/SessionCards";
 import { ProposedTaskCard } from "./message/ProposedTaskCard";
+import { ChapterDivider } from "./message/ChapterDivider";
+import { isChapterTool } from "@/lib/chapters";
 import { DecisionCard, ThreadCard, ThreadReportCard } from "./message/ThreadCards";
 import { WrapUpCard } from "./message/WrapUpCard";
 import { isWrapUpTool } from "@/lib/turnWrapUp";
@@ -395,6 +397,13 @@ function renderSegments(
   while (i < segments.length) {
     const seg = segments[i];
 
+    // A chapter's start splits the work where it was marked, with its divider in between.
+    if (seg.type === "tool" && isChapterTool(seg.name)) {
+      if (seg.detail && endMap.get(seg.id)?.status !== "err") out.push(<ChapterDivider key={`chapter-${seg.id}`} id={seg.id} title={seg.detail} />);
+      i++;
+      continue;
+    }
+
     if (seg.type === "tool" || seg.type === "reasoning") {
       const notices = pendingNotices;
       pendingNotices = [];
@@ -404,6 +413,7 @@ function renderSegments(
       let j = i;
       while (j < segments.length) {
         const s = segments[j];
+        if (s.type === "tool" && isChapterTool(s.name)) break;
         if (s.type === "tool" && isWrapUpTool(s.name)) {
           wrapUps.push(s.id);
         } else if (s.type === "tool") {

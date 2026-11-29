@@ -2102,6 +2102,7 @@ const t: Translations = {
     proposalDismissed: "Diabaikan",
     continueReply: "Lanjutkan",
     outputLimitCut: "Balasan terpotong: model mencapai batas token keluarannya.",
+    chapters: "Bab",
     outputLimitRetried: "Model mencapai batas token keluarannya saat berpikir, sebelum membalas; model diminta untuk langsung bertindak.",
     outputLimitHint: "Anda dapat menaikkan batasnya ({limit} token) dengan {setting} di settings.json.",
     missingApiKey: "API key untuk {provider} belum ada.",

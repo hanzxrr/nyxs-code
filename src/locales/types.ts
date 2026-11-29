@@ -2089,6 +2089,7 @@ export interface Translations {
     proposalDismissed: string;
     continueReply: string;
     outputLimitCut: string;
+    chapters: string;
     outputLimitRetried: string;
     outputLimitHint: string;
     missingApiKey: string;

@@ -2102,6 +2102,7 @@ const t: Translations = {
     proposalDismissed: "却下しました",
     continueReply: "続ける",
     outputLimitCut: "応答が途中で切れました: モデルが出力トークンの上限に達しました。",
+    chapters: "チャプター",
     outputLimitRetried: "モデルが返答する前の思考中に出力トークンの上限に達したため、すぐに行動するよう依頼しました。",
     outputLimitHint: "上限（{limit} トークン）は settings.json の {setting} で引き上げられます。",
     missingApiKey: "{provider} の API キーがありません。",

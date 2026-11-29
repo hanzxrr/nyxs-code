@@ -2102,6 +2102,7 @@ const t: Translations = {
     proposalDismissed: "हटा दिया गया",
     continueReply: "जारी रखें",
     outputLimitCut: "जवाब बीच में कट गया: मॉडल अपनी आउटपुट टोकन सीमा तक पहुँच गया।",
+    chapters: "अध्याय",
     outputLimitRetried: "मॉडल जवाब देने से पहले सोचते हुए ही अपनी आउटपुट टोकन सीमा तक पहुँच गया; उससे तुरंत काम करने को कहा गया।",
     outputLimitHint: "आप settings.json में {setting} से सीमा ({limit} टोकन) बढ़ा सकते हैं।",
     missingApiKey: "{provider} की API कुंजी नहीं है।",
