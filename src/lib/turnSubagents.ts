@@ -10,7 +10,7 @@ import { MAX_API_RETRIES } from "./modelClient";
 import { getContextWindow, getModel, PROVIDERS, supportsVideo, videoModelKey, type ModelInfo } from "./models";
 import type { PreflightBundle } from "./preflight";
 import type { Settings } from "./settings";
-import { buildSubagentSystemPrompt, type SubagentParentContext } from "./subagentPrompts";
+import { buildCustomAgentBasePrompt, buildSubagentSystemPrompt, type SubagentParentContext } from "./subagentPrompts";
 import { buildToolDetail, describeToolCall } from "./toolDetail";
 import { createCompactor, TurnContext } from "./turnContext";
 import { MAX_SUBAGENT_STEPS, SUBAGENT_REPORT_PROMPT, inertTools, isContextOverflowError, repairMalformedToolCall, toolSchemaChars } from "./turnSupport";
@@ -197,10 +197,11 @@ export function createSubagentRunner(ctx: SubagentContext): SubagentRunner {
 
     const buildSubSystem = (baseWs: string): string => {
       if (fork) return ctx.mainSystem;
-      let s = buildSubagentSystemPrompt(baseWs, def!.readOnly, ctx.maxSteps ?? MAX_SUBAGENT_STEPS, ctx.parentContext);
-
-      if (def!.systemPrompt) s += `\n\n# Agent: ${def!.type}\n\n${def!.systemPrompt}`;
-      return s;
+      const steps = ctx.maxSteps ?? MAX_SUBAGENT_STEPS;
+      if (def!.systemPrompt) {
+        return `${buildCustomAgentBasePrompt(baseWs, steps, ctx.parentContext)}\n\n# Agent: ${def!.type}\n\n${def!.systemPrompt}`;
+      }
+      return buildSubagentSystemPrompt(baseWs, def!.readOnly, steps, ctx.parentContext);
     };
     /** The sub-agent's tools, and the file state they share (its context pruning updates which
      *  reads are still visible). */

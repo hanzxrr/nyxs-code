@@ -98,6 +98,19 @@ ${budgetSection(steps, false)}
 ${reportSection(parent.language)}`;
 }
 
+/** The base under an agent that brings its own instructions (verify, or one from an agent file).
+ *  It says nothing about editing either way: the agent's instructions decide its role, and the
+ *  general-purpose "make the edits" used to contradict verify's "you never edit source code". */
+export function buildCustomAgentBasePrompt(workspace: string, steps = MAX_SUBAGENT_STEPS, parent: SubagentParentContext = {}): string {
+  return `You are a sub-agent launched by Nyxs (a software-engineering agent) for one task, and you report back to the parent agent. Your role and rules are in the agent instructions at the end; follow them over anything general here.
+
+${envSection(workspace, parent.date)}${instructionsSection(parent.projectInstructions)}
+
+${budgetSection(steps, true)}
+
+${reportSection(parent.language)}`;
+}
+
 export function buildSubagentSystemPrompt(workspace: string, readOnly: boolean, steps = MAX_SUBAGENT_STEPS, parent: SubagentParentContext = {}): string {
   return readOnly ? buildExploreSystemPrompt(workspace, steps, parent) : buildGeneralPurposeSystemPrompt(workspace, steps, parent);
 }

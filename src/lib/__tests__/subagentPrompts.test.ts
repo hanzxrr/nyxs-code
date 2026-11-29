@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { buildSubagentSystemPrompt, MAX_SUBAGENT_INSTRUCTIONS_CHARS } from "@/lib/subagentPrompts";
+import { buildCustomAgentBasePrompt, buildSubagentSystemPrompt, MAX_SUBAGENT_INSTRUCTIONS_CHARS } from "@/lib/subagentPrompts";
 
 describe("buildSubagentSystemPrompt", () => {
   it("adds the project's instructions, the date and the user's language when the parent has them", () => {
@@ -22,5 +22,14 @@ describe("buildSubagentSystemPrompt", () => {
     expect(s).not.toContain("# Project instructions");
     expect(s).not.toContain("The user writes in");
     expect(s).toContain("Respond in the user's language.");
+  });
+});
+
+describe("buildCustomAgentBasePrompt", () => {
+  it("doesn't tell an agent with its own instructions to make edits", () => {
+    const s = buildCustomAgentBasePrompt("/ws", 50, { date: "2026-11-29" });
+    expect(s).not.toMatch(/make the edits/i);
+    expect(s).toContain("agent instructions at the end");
+    expect(s).toContain("Today's date is 2026-11-29");
   });
 });
