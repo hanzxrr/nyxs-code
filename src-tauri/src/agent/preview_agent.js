@@ -168,7 +168,7 @@
   // stay untouched: a site could notice them wrapped.
   // The page's requests for the `network` tool, with what each response brought back (text
   // only, cut). Where Nyxs follows them from the browser it lists them from there.
-  var MAX_REQS = 100;
+  var MAX_REQS = 300;
   var MAX_BODY = 100000;
   var reqLog = [];
   var reqLogSeq = 0;
@@ -189,7 +189,10 @@
   function reqLine(r) {
     var end = r.error ? "failed: " + r.error
       : r.status == null ? "(still running)"
-      : r.status + " " + [r.mime || "?"].concat(r.size != null ? [r.size + " chars"] : [], r.ms != null ? [r.ms + " ms"] : []).join(", ");
+      : r.status + " " + [r.mime || "?"].concat(
+        r.size != null ? [r.size + " chars"] : r.bytes ? [r.bytes + " bytes"] : [],
+        r.ms != null ? [r.ms + " ms"] : []
+      ).join(", ");
     return "- id " + r.id + ": " + r.method + " " + r.url + " [" + r.kind + "] -> " + end;
   }
 
@@ -266,6 +269,50 @@
       throw e;
     }
   };
+
+  // The document and what it loaded (scripts, styles, images, fonts) aren't fetch calls: the
+  // browser's resource timings list them, with their status where the server allows it. Their
+  // bodies aren't kept; one of this site is read again from the cache when asked for.
+  var RESOURCE_KIND = { link: "stylesheet", css: "stylesheet", img: "image", navigation: "document" };
+  function logResource(e) {
+    if (e.initiatorType === "fetch" || e.initiatorType === "xmlhttprequest") return;
+    var r = logReq("GET", e.name, RESOURCE_KIND[e.initiatorType] || e.initiatorType || "other");
+    r.started = Math.round(performance.timeOrigin + e.startTime);
+    r.ms = Math.round(e.duration);
+    r.status = e.responseStatus || "?";
+    if (e.contentType) r.mime = e.contentType;
+    if (e.decodedBodySize) r.bytes = e.decodedBodySize;
+    r.resource = true;
+    // Timings come late, in batches: kept in the order the requests started.
+    reqLog.sort(function (a, b) { return a.started - b.started; });
+  }
+  if (!native && typeof PerformanceObserver === "function") {
+    try {
+      new PerformanceObserver(function (list) { list.getEntries().forEach(logResource); })
+        .observe({ type: "navigation", buffered: true });
+      new PerformanceObserver(function (list) { list.getEntries().forEach(logResource); })
+        .observe({ type: "resource", buffered: true });
+    } catch (e) {
+      // An engine without these timings lists fetch and XMLHttpRequest only.
+    }
+  }
+  var TEXT_RESOURCE = /^(document|script|stylesheet|other)$/;
+  /** A resource's body, read again from the browser's cache: only this site's, and only text. */
+  async function resourceBody(r) {
+    var same = false;
+    try { same = new URL(r.url, location.href).origin === location.origin; } catch (e) { /* not a URL */ }
+    if (!same || !TEXT_RESOURCE.test(r.kind)) return null;
+    try {
+      var res = await originalFetch(r.url, { cache: "force-cache", credentials: "same-origin" });
+      var mime = (res.headers.get("content-type") || "").split(";")[0].trim();
+      if (!r.mime) r.mime = mime;
+      if (!textType(mime)) return null;
+      keepBody(r, await res.text());
+      return r.body;
+    } catch (e) {
+      return null;
+    }
+  }
 
   // ---- Nyxs, around the page ---------------------------------------------------------------
 
@@ -1425,6 +1472,12 @@
         var head = reqLine(r).replace(/^- id [^:]+: /, "");
         if (r.post) head += "\n\nRequest body:\n" + r.post;
         if (r.error || r.status == null) return head + "\n\nIt has no response body.";
+        if (r.resource && r.body == null) {
+          return resourceBody(r).then(function (text) {
+            return head + "\n\nResponse body:\n" + (text != null ? text || "(empty)"
+              : "(not kept: the browser loaded it for the page, and it isn't a text file of this site that can be read again)");
+          });
+        }
         var body = r.body != null ? r.body || "(empty)" : textType(r.mime) ? "(not read yet)" : "(not text: " + (r.mime || "unknown type") + ")";
         return head + "\n\nResponse body:\n" + body;
       }
@@ -1433,10 +1486,10 @@
       if (!m.length) {
         return reqLog.length
           ? "None of the page's " + reqLog.length + " requests has \"" + f + "\" in its address."
-          : "The page hasn't made any fetch or XMLHttpRequest since it loaded.";
+          : "The page hasn't loaded anything since it opened.";
       }
       var shown = m.slice(-Math.max(1, Math.min(Number(a.limit) || 30, 200)));
-      return "The page's requests (fetch and XMLHttpRequest), oldest first (" + shown.length + " of " + m.length + "):\n" +
+      return "The page's requests (the document, what it loaded, fetch and XMLHttpRequest), oldest first (" + shown.length + " of " + m.length + "):\n" +
         shown.map(reqLine).join("\n") + "\nPass an id to read that response's body.";
     },
     viewport: function () {

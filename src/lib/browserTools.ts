@@ -455,7 +455,8 @@ export const BROWSER_TOOLS: BrowserToolDef[] = [
     description:
       "Lists the requests the page in the built-in browser made (method, address, status, type, size, time), newest last, " +
       "and with an id reads one in full: what it sent and the body its response brought back (an API's JSON, an error page). " +
-      "On a website it sees every request; on a local page, its fetch and XMLHttpRequest calls. Use it to check what the app got from its server.",
+      "It sees every request: on a local page the bodies of the document and what it loaded are read again from the cache, and only for its own text files. " +
+      "Use it to check what the app got from its server.",
     inputSchema: {
       type: "object",
       properties: {

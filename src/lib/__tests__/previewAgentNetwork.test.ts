@@ -18,13 +18,24 @@ function reply(status: number, type: string, body: string, url: string) {
     url,
     headers: { get: (h: string) => (h.toLowerCase() === "content-type" ? type : null) },
     clone: () => ({ text: async () => body }),
+    text: async () => body,
   };
   return res;
 }
 
+/** The resource timings the page's observers will be given, by entry type. */
+const timings: Record<string, (entries: unknown[]) => void> = {};
+
 beforeAll(() => {
+  (window as unknown as { PerformanceObserver: unknown }).PerformanceObserver = class {
+    constructor(private cb: (list: { getEntries: () => unknown[] }) => void) {}
+    observe(o: { type: string }) {
+      timings[o.type] = (entries) => this.cb({ getEntries: () => entries });
+    }
+  };
   window.fetch = (async (input: string) => {
     if (input.endsWith("/down")) throw new TypeError("Failed to fetch");
+    if (input.endsWith("/app.js")) return reply(200, "text/javascript", "console.log(1)", input);
     if (input.endsWith("/logo.png")) return reply(200, "image/png", "\u0089PNG", input);
     return reply(input.endsWith("/missing") ? 404 : 200, "application/json; charset=utf-8", '{"users":[1,2]}', input);
   }) as unknown as typeof window.fetch;
@@ -68,5 +79,24 @@ describe("the network tool on a local page", () => {
     expect(String((await run("network", { filter: "API" })).result)).toContain("(2 of 2)");
     expect(String((await run("network", { filter: "nothing" })).result)).toContain('has "nothing" in its address');
     expect((await run("network", { id: "b99" })).error).toContain("There is no request b99");
+  });
+
+  it("lists the document and what it loaded, and reads this site's text files again", async () => {
+    const site = location.origin;
+    timings.navigation([{ name: `${site}/`, initiatorType: "navigation", startTime: 0, duration: 12, responseStatus: 200, contentType: "text/html" }]);
+    timings.resource([
+      { name: `${site}/app.js`, initiatorType: "script", startTime: 5, duration: 3, responseStatus: 200, decodedBodySize: 14 },
+      { name: `${site}/logo.png`, initiatorType: "img", startTime: 6, duration: 2, responseStatus: 200 },
+      { name: `${site}/api/users`, initiatorType: "fetch", startTime: 7, duration: 2, responseStatus: 200 },
+    ]);
+    const list = String((await run("network")).result);
+    expect(list).toContain("(7 of 7)");
+    const lines = list.split("\n").filter((l) => l.startsWith("- id"));
+    // Started before the fetch calls; the fetch one isn't listed twice.
+    expect(lines[0]).toBe(`- id b5: GET ${site}/ [document] -> 200 text/html, 12 ms`);
+    expect(lines[1]).toBe(`- id b6: GET ${site}/app.js [script] -> 200 ?, 14 bytes, 3 ms`);
+    expect(lines[2]).toContain("[image]");
+    expect(String((await run("network", { id: "b6" })).result)).toContain("Response body:\nconsole.log(1)");
+    expect(String((await run("network", { id: "b7" })).result)).toContain("(not kept:");
   });
 });
