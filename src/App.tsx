@@ -43,6 +43,7 @@ import {
 } from "@/lib/claudeCode";
 import { clampTitle } from "@/lib/titles";
 import { CornerNotices } from "@/components/CornerNotices";
+import { DemoRecorder } from "@/components/demo/DemoRecorder";
 import { RagConsentDialog } from "@/components/RagConsentDialog";
 import { SshAskpassDialog } from "@/components/SshAskpassDialog";
 import { TranscriptViewNotice } from "@/components/TranscriptViewNotice";
@@ -1495,6 +1496,7 @@ export default function App() {
       />
       <ChangelogModal open={whatsNewOpen} onClose={() => setWhatsNewOpen(false)} />
       <CornerNotices />
+      <DemoRecorder model={effectiveModel} onSend={(payload, shown, chatId) => void handleSendRef.current?.(payload, shown, chatId)} />
       <ThemeSound />
       <MinimizedViews onRestore={(v) => openView(v)} />
       <RagConsentDialog workspace={workspace} onIndex={(ws) => reindexRag(ws, true)} />

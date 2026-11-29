@@ -2,6 +2,7 @@ mod agent;
 mod cli_sessions;
 mod computer;
 mod cookie_import;
+mod demos;
 mod device;
 mod error;
 mod file_index;
@@ -386,6 +387,10 @@ pub fn run() {
             pty::term_resize,
             pty::term_close,
             pty::term_busy,
+            demos::demo_start,
+            demos::demo_stop,
+            demos::demo_frame,
+            demos::demo_discard,
             rag::rag_collect_chunks,
             rag::rag_store,
             rag::rag_stats,

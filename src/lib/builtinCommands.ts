@@ -6,6 +6,7 @@ import type { CompactRun } from "@/lib/compactAborts";
 import { compactChat } from "@/lib/compactChat";
 import { closeClaudeCodeChat } from "@/lib/claudeCode";
 import { openSideChat } from "@/lib/sideChat";
+import { startDemo } from "@/lib/demo/demoRecording";
 import { goalKickoff, isClearGoal, newGoal } from "@/lib/goal";
 import { setPendingGoal } from "@/lib/goalMode";
 import { getLanguage, getTranslations } from "@/lib/i18n";
@@ -107,6 +108,14 @@ export async function runBuiltinCommand(name: string, args: string, ctx: Builtin
     case "btw":
       // A side question: answered apart, nothing added to this chat.
       openSideChat(args);
+      return;
+    case "demo":
+      // The user shows a task on their screen; the agent of this chat then drafts a skill from it.
+      if (!ctx.workspace) {
+        ctx.reply(getTranslations(getLanguage()).demo.needsProject);
+        return;
+      }
+      void startDemo(ctx.workspace, chat?.id ?? null);
       return;
     case "help":
       ctx.openDialog("help");

@@ -1421,6 +1421,7 @@ export interface Translations {
     preview: string;
     resume: string;
     btw: string;
+    demo: string;
     commit: string;
     "create-pr": string;
     changelog: string;
@@ -1837,6 +1838,37 @@ export interface Translations {
     note: string;
     notNow: string;
     index: string;
+  };
+  demo: {
+    recording: string;
+    recordingHint: string;
+    narrating: string;
+    noMic: string;
+    finish: string;
+    discard: string;
+    starting: string;
+    stopping: string;
+    transcribing: string;
+    errorTitle: string;
+    needsProject: string;
+    reviewTitle: string;
+    reviewIntro: string;
+    length: string;
+    hitLimit: string;
+    apps: string;
+    frames: string;
+    noFrames: string;
+    leaveOut: string;
+    putBack: string;
+    narration: string;
+    narrationPlaceholder: string;
+    narrationService: string;
+    narrationNone: string;
+    narrationEmpty: string;
+    narrationNotSignedIn: string;
+    narrationFailed: string;
+    propose: string;
+    proposeMessage: string;
   };
   messageFallback: {
     couldNotShow: string;

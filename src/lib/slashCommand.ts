@@ -29,6 +29,7 @@ export const BUILTIN_COMMANDS: SlashCommand[] = [
   { name: "resume", description: "Continuar una sesión de Claude Code de la terminal o la app", kind: "builtin" },
   { name: "btw", description: "Pregunta rápida en un chat lateral sin guardar (Ctrl+J)", kind: "builtin" },
   { name: "goal", description: "Fija un objetivo: el agente sigue trabajando hasta cumplirlo", kind: "builtin" },
+  { name: "demo", description: "Grabar una demostración en tu pantalla y convertirla en skill", kind: "builtin" },
 ];
 
 const BUILTIN_NAMES = new Set(BUILTIN_COMMANDS.map((c) => c.name));
