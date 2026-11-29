@@ -622,26 +622,23 @@ export default function App() {
     startChatWithPrompt(task.name || "Routine", task.prompt, { model: task.model, permissionMode: task.permissionMode });
   }, [workspace, startChatWithPrompt]);
 
-  const startChatRef = useRef(startChatWithPrompt);
-  useEffect(() => { startChatRef.current = startChatWithPrompt; });
+  // A clicked notification opens its session, Settings closed (see agent/notify.rs).
+  const openFromNotification = (id: string) => {
+    navigate(navSnapshot({ section: "code", settingsOpen: false, settingsSection: undefined }));
+    // A project's thread may live in a folder the app hasn't listed: its project knows.
+    void resumeSession(id, sessions.find((s) => s.id === id)?.workspace ?? findThread(id)?.workspace ?? undefined);
+  };
+  // For listeners subscribed once: the latest version of each, under a fixed identity.
+  const latest = useStableHandlers({ startChatWithPrompt, openFromNotification, runRoutine });
   useEffect(() => {
     if (!("__TAURI_INTERNALS__" in window)) return;
     const off = listen<string>("quick:prompt", (e) => {
       const prompt = e.payload.trim();
-      if (prompt) startChatRef.current(clampTitle(prompt), prompt);
+      if (prompt) latest.startChatWithPrompt(clampTitle(prompt), prompt);
     });
     return () => { void off.then((fn) => fn()); };
-  }, []);
+  }, [latest]);
 
-  // A clicked notification opens its session, Settings closed (see agent/notify.rs).
-  const openFromNotificationRef = useRef<(id: string) => void>(() => {});
-  useEffect(() => {
-    openFromNotificationRef.current = (id) => {
-      navigate(navSnapshot({ section: "code", settingsOpen: false, settingsSection: undefined }));
-      // A project's thread may live in a folder the app hasn't listed: its project knows.
-      void resumeSession(id, sessions.find((s) => s.id === id)?.workspace ?? findThread(id)?.workspace ?? undefined);
-    };
-  });
   // The chat's session cards (a session an agent created, a message from another) read this.
   const sessionDirectory = useMemo(() => {
     const saved = new Set(sessions.map((s) => s.id));
@@ -650,22 +647,20 @@ export default function App() {
       ...chats.filter((c) => !saved.has(c.id)).map((c) => ({ id: c.id, title: c.title, parentId: c.parentId, working: streamingIds.has(c.id) })),
     ];
   }, [sessions, chats, streamingIds]);
-  useSessionDirectoryHost(sessionDirectory, (id) => openFromNotificationRef.current(id));
+  useSessionDirectoryHost(sessionDirectory, latest.openFromNotification);
   useEffect(() => {
     if (!("__TAURI_INTERNALS__" in window)) return;
     const off = listen<string>("notification-open", (e) => {
-      if (e.payload) openFromNotificationRef.current(e.payload);
+      if (e.payload) latest.openFromNotification(e.payload);
     });
     return () => { void off.then((fn) => fn()); };
-  }, []);
+  }, [latest]);
 
-  const runRoutineRef = useRef(runRoutine);
-  useEffect(() => { runRoutineRef.current = runRoutine; });
   useEffect(() => {
-    const sched = createScheduler((task) => runRoutineRef.current?.(task));
+    const sched = createScheduler((task) => latest.runRoutine(task));
     sched.start();
     return () => sched.stop();
-  }, []);
+  }, [latest]);
 
   const renameChat = (id: string, title: string) => {
     const t = title.trim();
@@ -799,14 +794,19 @@ export default function App() {
     if (path) setDiffFocus((prev) => ({ path, nonce: (prev?.nonce ?? 0) + 1 }));
     openView("diff");
   };
+  // `sendPrompt(text)` from a visual: sent like a message the user typed.
+  const sendVisualPrompt = (text: string) => {
+    const payload = { message: text, files: [], pastedContent: [], model: effectiveModel, isThinkingEnabled: false };
+    if (busy) queue.enqueue(payload);
+    else void handleSendRef.current?.(payload);
+  };
+  const latestUi = useStableHandlers({ openReview, sendVisualPrompt });
   // A review card's "Show in diff" and "Walk through in diff".
-  const openReviewRef = useRef(openReview);
-  useEffect(() => { openReviewRef.current = openReview; });
   useEffect(() => {
-    const onOpen = (e: Event) => openReviewRef.current((e as CustomEvent<string | undefined>).detail);
+    const onOpen = (e: Event) => latestUi.openReview((e as CustomEvent<string | undefined>).detail);
     window.addEventListener(OPEN_DIFF_EVENT, onOpen);
     return () => window.removeEventListener(OPEN_DIFF_EVENT, onOpen);
-  }, []);
+  }, [latestUi]);
 
   const sendGitCommand = (command: "/create-pr") =>
     void handleSendRef.current?.({ message: command, files: [], pastedContent: [], model: effectiveModel, isThinkingEnabled: false });
@@ -822,20 +822,11 @@ export default function App() {
     else if (was) patchViews((cur) => (cur.views.includes("visual") ? withoutView(cur, "visual") : {}));
   }, [panelVisual, patchViews]);
 
-  // `sendPrompt(text)` from a visual: sent like a message the user typed.
-  const sendVisualPromptRef = useRef<(text: string) => void>(() => {});
   useEffect(() => {
-    sendVisualPromptRef.current = (text) => {
-      const payload = { message: text, files: [], pastedContent: [], model: effectiveModel, isThinkingEnabled: false };
-      if (busy) queue.enqueue(payload);
-      else void handleSendRef.current?.(payload);
-    };
-  });
-  useEffect(() => {
-    const onPrompt = (e: Event) => sendVisualPromptRef.current((e as CustomEvent<string>).detail);
+    const onPrompt = (e: Event) => latestUi.sendVisualPrompt((e as CustomEvent<string>).detail);
     window.addEventListener(VISUAL_PROMPT_EVENT, onPrompt);
     return () => window.removeEventListener(VISUAL_PROMPT_EVENT, onPrompt);
-  }, []);
+  }, [latestUi]);
   // A wrap-up card's or a notification's button: sent to its own session, open or not.
   const sessionHostRef = useRef<SessionHost | null>(null);
   useEffect(() => {
@@ -962,8 +953,10 @@ export default function App() {
     liveChatsRef,
   });
 
-  const resumeInterruptedRef = useRef<() => Promise<void>>(async () => {});
-  useEffect(() => { resumeInterruptedRef.current = () => resumeInterruptedTurns(wakeEnv()); });
+  const latestWake = useStableHandlers({
+    resumeInterrupted: () => resumeInterruptedTurns(wakeEnv()),
+    wakeClaudeCode: (sessionId: string, opts: { chatKey?: string; resumed: boolean }) => wakeClaudeCodeChat(sessionId, opts, wakeEnv()),
+  });
 
   // What sending a message reads and changes in the app; built when it's sent.
   const sendEnv = (): SendEnv => ({
@@ -1008,14 +1001,12 @@ export default function App() {
     sendMessage(payload, displayText, sendEnv(), chatId);
   useEffect(() => { handleSendRef.current = handleSend; });
 
-  const wakeRef = useRef<(sessionId: string, opts: { chatKey?: string; resumed: boolean }) => boolean>(() => false);
-  useEffect(() => { wakeRef.current = (sessionId, opts) => wakeClaudeCodeChat(sessionId, opts, wakeEnv()); });
-  useEffect(() => onClaudeCodeWake((sessionId, opts) => wakeRef.current(sessionId, opts)), []);
+  useEffect(() => onClaudeCodeWake(latestWake.wakeClaudeCode), [latestWake]);
   useEffect(() => {
     if (!chatsReady) return;
     void reattachClaudeCodeRuns();
-    void resumeInterruptedRef.current();
-  }, [chatsReady]);
+    void latestWake.resumeInterrupted();
+  }, [chatsReady, latestWake]);
   useEffect(
     () =>
       onClaudeCodeUnattendedPermission(async (sessionId, toolName, input) => {
@@ -1104,12 +1095,11 @@ export default function App() {
     else attachFilesRef.current?.([file]);
   };
   // The image viewer's "Add to message" (an annotated picture) lands where a page's screenshot does.
-  const attachPreviewImageRef = useRef(attachPreviewImage);
-  useEffect(() => { attachPreviewImageRef.current = attachPreviewImage; });
+  const latestAttach = useStableHandlers({ attachPreviewImage });
   useEffect(() => {
-    setComposerAttach((files) => files.forEach((f) => attachPreviewImageRef.current(f)));
+    setComposerAttach((files) => files.forEach((f) => latestAttach.attachPreviewImage(f)));
     return () => setComposerAttach(null);
-  }, []);
+  }, [latestAttach]);
 
   const applyPlan = () => {
     handlePermissionModeChange("acceptEdits");
@@ -1127,23 +1117,18 @@ export default function App() {
     setChats((prev) => prev.map((c) => (c.id === chatId ? { ...c, messages: resend.messages } : c)));
     setTimeout(() => handleSendRef.current?.(resend.payload), 0);
   };
-  const resendFromRef = useRef(resendFrom);
-  useEffect(() => { resendFromRef.current = resendFrom; });
-  const retryAssistant = useCallback((assistantId: string) => {
-    const chat = liveChatsRef.current.find((c) => c.id === liveActiveIdRef.current);
-    const asked = chat && userMessageBefore(chat.messages, assistantId);
-    if (asked) resendFromRef.current(asked.id);
-  }, [liveActiveIdRef, liveChatsRef]);
-  const editUserMessage = useCallback((userId: string, text: string) => {
-    resendFromRef.current(userId, text);
-  }, []);
-
   const forkFrom = (messageId: string) => sessionActions.forkOpenChat(messageId, sessionActionsEnv());
-  // Stable, like retryAssistant: the panes get it inside an object prop, which the React Compiler
-  // would otherwise follow into the Date.now above as if it ran during render.
-  const forkFromRef = useRef(forkFrom);
-  useEffect(() => { forkFromRef.current = forkFrom; });
-  const forkMessage = useCallback((messageId: string) => forkFromRef.current(messageId), []);
+  // Stable: the panes get these inside an object prop, which the React Compiler would otherwise
+  // follow into the Date.now above as if it ran during render.
+  const { retryAssistant, editUserMessage, forkMessage } = useStableHandlers({
+    retryAssistant: (assistantId: string) => {
+      const chat = liveChatsRef.current.find((c) => c.id === liveActiveIdRef.current);
+      const asked = chat && userMessageBefore(chat.messages, assistantId);
+      if (asked) resendFrom(asked.id);
+    },
+    editUserMessage: (userId: string, text: string) => resendFrom(userId, text),
+    forkMessage: forkFrom,
+  });
 
   // Handlers for the memoized children below (sidebar, title bar, views panel, chat panes and
   // composers): stable, and always the latest version, so a streaming tick (App re-renders on
