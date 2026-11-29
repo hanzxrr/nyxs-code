@@ -109,6 +109,12 @@ work around them on your own; if a task seems to need it, ask the user first.
   animation in `index.html`, so the animation is always seen whole. Don't shorten or remove it to
   speed up startup.
 
+### Chat
+
+- **Streaming words fade in with a blur** (`index.css`, the word animation of `markdown.tsx`):
+  each new word goes from blurred and transparent to sharp in 0.5 s. Keep the blur; don't swap it
+  for an opacity-only fade for performance. "Reduce motion" already turns it off.
+
 ### Releases
 
 - **No Linux desktop build** in `.github/workflows/release.yml` (nobody uses it). The Linux SSH
