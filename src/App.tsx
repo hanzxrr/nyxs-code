@@ -14,6 +14,7 @@ import type { AttachedFile, PastedSnippet } from "@/components/ui/chat-input/typ
 import { ViewsPanel, type ViewId } from "@/components/ViewsPanel";
 import { GitBar } from "@/components/GitBar";
 import { PlanLimitBar } from "@/components/PlanLimitBar";
+import { SessionRecap } from "@/components/SessionRecap";
 import type { DiffFocus } from "@/components/DiffPanel";
 import { prefetchChanges } from "@/components/diff/load";
 import { loadSettings as loadDiffSettings } from "@/components/diff/settings";
@@ -170,6 +171,8 @@ interface PaneTopBar {
   started: boolean;
   gitDir: string | null;
   sessionWorkspace: string | null;
+  /** The chat's last message, which its recap belongs to (SessionRecap). */
+  lastId: string | null;
 }
 const NO_VIEWS: ViewId[] = [];
 const NO_PENDING: never[] = [];
@@ -1158,6 +1161,10 @@ export default function App() {
     continueTurn: (chatId: string) => void continueCutTurn(chatId, wakeEnv()),
     openReview,
     createPr: () => sendGitCommand("/create-pr"),
+    recapInput: (chatId: string) => {
+      const chat = liveChatsRef.current.find((c) => c.id === chatId);
+      return chat ? { messages: chat.messages, modelId: chat.model ?? effectiveModel, settings } : null;
+    },
     replyToSelection: (message: string, { files, pastedContent, elements }: { files: AttachedFile[]; pastedContent: PastedSnippet[]; elements: PickedElement[] }) => {
       const payload = { message, files, pastedContent, model: effectiveModel, isThinkingEnabled: false, elements: elements.length ? elements : undefined };
       if (busy) queue.enqueue(payload);
@@ -1298,6 +1305,7 @@ export default function App() {
     started: c.messages.length > 0,
     gitDir: c.worktree?.path ?? workspace,
     sessionWorkspace: c.workspace ?? workspace,
+    lastId: c.messages[c.messages.length - 1]?.id ?? null,
   })))}`;
   const paneTopBars = useMemo(() => {
     const bars = JSON.parse(topBarKey) as PaneTopBar[];
@@ -1305,6 +1313,7 @@ export default function App() {
       <>
         <ModBand sessionKey={b.id} isWorking={b.working} />
         {b.claudeCode && <PlanLimitBar chatId={b.id} />}
+        <SessionRecap chatId={b.id} lastId={b.lastId} streaming={b.working} read={h.recapInput} />
         {b.goal && (
           <GoalCard
             chatId={b.id}

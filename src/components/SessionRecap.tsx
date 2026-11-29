@@ -17,37 +17,47 @@ const recaps = new Map<string, { replyId: string; text: string }>();
 const closed = new Set<string>();
 const asking = new Set<string>();
 
-interface Props {
-  chatId: string;
+/** What the recap reads from the session when it's asked for. */
+export interface RecapInput {
   messages: ChatMessage[];
   modelId: string;
   settings: Settings;
+}
+
+interface Props {
+  chatId: string;
+  /** The session's last message: the recap belongs to it and goes once another comes. */
+  lastId: string | null;
   streaming: boolean;
+  /** The session as it is now (its messages are read only when a recap is asked for). */
+  read: (chatId: string) => RecapInput | null;
 }
 
 /** "Where this session stands", over the composer of a session the user comes back to after five
  *  minutes or more away (sessionRecap.ts). It goes once the conversation moves on or it's closed. */
-export function SessionRecap({ chatId, messages, modelId, settings, streaming }: Props) {
+export function SessionRecap({ chatId, lastId, streaming, read }: Props) {
   const t = useTranslations().sessionRecap;
   const enabled = useSyncExternalStore(subscribeSettings, sessionRecapOn);
   // The recaps live in the maps above; this only redraws when one comes or goes.
   const [, redraw] = useState(0);
-  const ctxRef = useRef({ messages, modelId, settings, streaming });
-  useLayoutEffect(() => { ctxRef.current = { messages, modelId, settings, streaming }; });
+  const ctxRef = useRef({ read, streaming });
+  useLayoutEffect(() => { ctxRef.current = { read, streaming }; });
 
   useEffect(() => {
     if (!enabled) return;
     const ctrl = new AbortController();
     const onScreen = () => document.visibilityState === "visible" && document.hasFocus();
     const check = () => {
-      const { messages, modelId, settings, streaming } = ctxRef.current;
+      const { read, streaming } = ctxRef.current;
+      const input = read(chatId);
+      const messages = input?.messages ?? [];
       const last = messages[messages.length - 1];
       const seen = lastSeen.get(chatId) ?? last?.createdAt ?? Date.now();
       lastSeen.set(chatId, Date.now());
-      if (!last || streaming || Date.now() - seen < AWAY_MS) return;
+      if (!input || !last || streaming || Date.now() - seen < AWAY_MS) return;
       if (recaps.get(chatId)?.replyId === last.id || closed.has(last.id) || asking.has(chatId)) return;
       asking.add(chatId);
-      void recapSession(modelId, settings, messages, ctrl.signal)
+      void recapSession(input.modelId, input.settings, messages, ctrl.signal)
         .then((text) => {
           if (!text || ctrl.signal.aborted) return;
           recaps.set(chatId, { replyId: last.id, text });
@@ -72,8 +82,7 @@ export function SessionRecap({ chatId, messages, modelId, settings, streaming }:
   }, [chatId, enabled]);
 
   const recap = recaps.get(chatId);
-  const last = messages[messages.length - 1];
-  if (!enabled || !recap || streaming || recap.replyId !== last?.id) return null;
+  if (!enabled || !recap || streaming || recap.replyId !== lastId) return null;
 
   const close = () => {
     closed.add(recap.replyId);
