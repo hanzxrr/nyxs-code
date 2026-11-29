@@ -8,15 +8,12 @@ import { privacySettings } from "./privacySettings";
 
 const http = tauriFetch as unknown as typeof fetch;
 
-/** Where a chunk of the project is now (rag_store follows moved files and repeated text). */
-interface ChunkRef {
+/** A chunk of the project where it is now (rag_store follows moved files and repeated text). */
+interface Chunk {
   path: string;
   startLine: number;
   endLine: number;
   hash: string;
-}
-
-interface Chunk extends ChunkRef {
   /** Empty for a `known` chunk: its vector is already in the index. */
   text: string;
   known: boolean;
@@ -143,34 +140,35 @@ export async function ragIndex(
   onProgress?.({ phase: "collecting", embedded: 0, total: 0 });
 
   const model = `${cfg.provider}:${cfg.embeddingModel}`;
-  // The chunks already indexed for this model come without their text.
+  // The chunks already indexed for this model come without their text. Where every chunk is
+  // stays in Rust for this pass's saves, which then only carry the new vectors.
   const chunks: Chunk[] = await invoke("rag_collect_chunks", {
     workspace,
     maxFileBytes: cfg.maxFileSize,
     model,
   });
-  const current: ChunkRef[] = chunks.map(({ path, startLine, endLine, hash }) => ({ path, startLine, endLine, hash }));
 
   const seen = new Set<string>();
   const todo = chunks.filter((c) => !c.known && !seen.has(c.hash) && seen.add(c.hash));
 
-  const store = (newEntries: StoredInput[]) => invoke<RagStats>("rag_store", { workspace, model, newEntries, current });
+  const store = (newEntries: StoredInput[], done: boolean) =>
+    invoke<RagStats>("rag_store", { workspace, model, newEntries, done });
   let pending: StoredInput[] = [];
-  let stats: RagStats | null = null;
   for (let i = 0; i < todo.length; i += EMBED_BATCH) {
     const batch = todo.slice(i, i + EMBED_BATCH);
     const vectors = await embedTexts(batch.map((c) => c.text), cfg);
     batch.forEach((c, j) => pending.push({ hash: c.hash, vector: vectors[j] }));
     onProgress?.({ phase: "embedding", embedded: Math.min(i + batch.length, todo.length), total: todo.length });
-    if (pending.length >= STORE_EVERY) {
-      stats = await store(pending);
+    // The last vectors wait for the final save below.
+    if (pending.length >= STORE_EVERY && i + EMBED_BATCH < todo.length) {
+      await store(pending, false);
       pending = [];
     }
   }
 
   onProgress?.({ phase: "storing", embedded: todo.length, total: todo.length });
   // Also with nothing new: the index follows files that moved or were deleted.
-  if (pending.length || !stats) stats = await store(pending);
+  const stats = await store(pending, true);
   onProgress?.({ phase: "done", embedded: todo.length, total: todo.length });
   return stats;
 }

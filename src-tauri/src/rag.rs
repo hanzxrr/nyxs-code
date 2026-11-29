@@ -254,20 +254,20 @@ fn read_vectors(bytes: &[u8], idx: &mut Index) {
 }
 
 /// The entries for `current` that have a vector in `slots`, once per place.
-fn entries_for(current: Vec<ChunkRef>, slots: &HashMap<String, usize>) -> Vec<IndexEntry> {
+fn entries_for(current: &[ChunkRef], slots: &HashMap<String, usize>) -> Vec<IndexEntry> {
     let mut seen = std::collections::HashSet::new();
     current
-        .into_iter()
+        .iter()
         .filter_map(|c| {
             let slot = *slots.get(&c.hash)?;
-            if !seen.insert((c.path.clone(), c.start_line)) {
+            if !seen.insert((c.path.as_str(), c.start_line)) {
                 return None;
             }
             Some(IndexEntry {
-                path: c.path,
+                path: c.path.clone(),
                 start_line: c.start_line,
                 end_line: c.end_line,
-                hash: c.hash,
+                hash: c.hash.clone(),
                 slot,
             })
         })
@@ -319,7 +319,7 @@ fn load_index(workspace: &str) -> Arc<Index> {
         Err(e) if e.kind() == std::io::ErrorKind::NotFound => {}
         Err(_) => return Default::default(),
     }
-    idx.entries = entries_for(meta.entries, &idx.slots);
+    idx.entries = entries_for(&meta.entries, &idx.slots);
     let index = Arc::new(idx);
     cache().insert(
         meta_p,
@@ -358,7 +358,7 @@ fn remember(dir: &Path, idx: Index) -> Arc<Index> {
 fn build_whole<'a>(
     model: &str,
     dim: usize,
-    current: Vec<ChunkRef>,
+    current: &[ChunkRef],
     lookup: impl Fn(&str) -> Option<&'a [f32]>,
 ) -> (Index, Vec<u8>) {
     let mut idx = Index {
@@ -368,7 +368,7 @@ fn build_whole<'a>(
         ..Default::default()
     };
     let mut bin = vectors_header(model, dim);
-    for c in &current {
+    for c in current {
         if idx.slots.contains_key(&c.hash) {
             continue;
         }
@@ -444,7 +444,7 @@ fn migrate_legacy(dir: &Path) -> Option<Arc<Index>> {
     for e in &old.entries {
         vectors.entry(e.hash.as_str()).or_insert(&e.vector);
     }
-    let current = old
+    let current: Vec<ChunkRef> = old
         .entries
         .iter()
         .map(|e| ChunkRef {
@@ -454,7 +454,7 @@ fn migrate_legacy(dir: &Path) -> Option<Arc<Index>> {
             hash: e.hash.clone(),
         })
         .collect();
-    let (mut idx, bin) = build_whole(&old.model, old.dim, current, |h| vectors.get(h).copied());
+    let (mut idx, bin) = build_whole(&old.model, old.dim, &current, |h| vectors.get(h).copied());
     match persist_whole(dir, &idx, &bin) {
         Ok(()) => Some(remember(dir, idx)),
         Err(e) => {
@@ -520,9 +520,22 @@ fn mark_known(chunks: &mut [Chunk], known: &std::collections::HashSet<String>) {
     }
 }
 
+/// Where the chunks of each project's pass in progress are, by workspace, with the model the
+/// pass embeds for: `rag_store` reads them from here instead of receiving them on every save.
+/// A newer pass on the same project replaces them; the pass's last save drops them.
+static PASSES: OnceLock<Mutex<HashMap<String, (String, Arc<Vec<ChunkRef>>)>>> = OnceLock::new();
+
+fn passes() -> std::sync::MutexGuard<'static, HashMap<String, (String, Arc<Vec<ChunkRef>>)>> {
+    PASSES
+        .get_or_init(|| Mutex::new(HashMap::new()))
+        .lock()
+        .unwrap_or_else(|e| e.into_inner())
+}
+
 /// The project's chunks as they are now. With `model`, those already in the index for it come
 /// without their text (`known`): after a turn that edited two files, only those files' new text
-/// crosses to the app instead of the whole project's.
+/// crosses to the app instead of the whole project's. Where every chunk is stays here for the
+/// pass's `rag_store` calls.
 #[tauri::command(async)]
 pub fn rag_collect_chunks(
     workspace: String,
@@ -532,7 +545,32 @@ pub fn rag_collect_chunks(
     let known = known_hashes(&workspace, model.as_deref());
     let mut chunks = collect(&workspace, max_file_bytes, &known)?;
     mark_known(&mut chunks, &known);
+    if let Some(model) = model {
+        let refs = chunks
+            .iter()
+            .map(|c| ChunkRef {
+                path: c.path.clone(),
+                start_line: c.start_line,
+                end_line: c.end_line,
+                hash: c.hash.clone(),
+            })
+            .collect();
+        passes().insert(workspace, (model, Arc::new(refs)));
+    }
     Ok(chunks)
+}
+
+/// The chunks of the pass `rag_collect_chunks` started for this project and model.
+fn pass_chunks(workspace: &str, model: &str, done: bool) -> Result<Arc<Vec<ChunkRef>>, String> {
+    let mut all = passes();
+    let refs = match all.get(workspace) {
+        Some((m, refs)) if m == model => refs.clone(),
+        _ => return Err("No indexing pass in progress for this project: index again.".into()),
+    };
+    if done {
+        all.remove(workspace);
+    }
+    Ok(refs)
 }
 
 fn collect(
@@ -794,13 +832,23 @@ fn remote_chunks(
 ///
 /// Only the new vectors are written (appended to `vectors.bin`) plus `meta.json`; the vectors
 /// file is rewritten whole for another model or when less than half of it is still used.
+///
+/// Without `current`, the chunks are those the last `rag_collect_chunks` for this project and
+/// model kept, so a pass's partial saves don't send the whole project's list each time; `done`
+/// marks the pass's last save, which lets them go.
 #[tauri::command(async)]
 pub fn rag_store(
     workspace: String,
     model: String,
     new_entries: Vec<StoredInput>,
-    current: Vec<ChunkRef>,
+    current: Option<Vec<ChunkRef>>,
+    done: Option<bool>,
 ) -> Result<Stats, String> {
+    let current = match current {
+        Some(c) => Arc::new(c),
+        None => pass_chunks(&workspace, &model, done.unwrap_or(false))?,
+    };
+    let current = current.as_slice();
     // Two saves at once would append at the same offset.
     static ONE_AT_A_TIME: Mutex<()> = Mutex::new(());
     let _guard = ONE_AT_A_TIME.lock().unwrap_or_else(|e| e.into_inner());
@@ -995,6 +1043,15 @@ mod tests {
     use serde_json::json;
     use std::collections::HashSet;
 
+    fn store(
+        workspace: String,
+        model: String,
+        new_entries: Vec<StoredInput>,
+        current: Vec<ChunkRef>,
+    ) -> Result<Stats, String> {
+        rag_store(workspace, model, new_entries, Some(current), None)
+    }
+
     fn tmp_ws(name: &str) -> PathBuf {
         std::env::set_var(
             "NYXS_PROJECTS_ROOT",
@@ -1046,7 +1103,7 @@ mod tests {
             },
         ];
         let all = vec![at("auth.rs", 1, 2, "h1"), at("math.rs", 1, 2, "h2")];
-        let stats = rag_store(ws_str.clone(), "mock:test".into(), entries, all).unwrap();
+        let stats = store(ws_str.clone(), "mock:test".into(), entries, all).unwrap();
         assert_eq!(stats.chunks, 2);
         assert_eq!(stats.files, 2);
         assert_eq!(stats.dim, 3);
@@ -1057,7 +1114,7 @@ mod tests {
         assert!(hits[0].score > hits[1].score);
         assert!(hits[0].snippet.contains("login"));
 
-        let stats2 = rag_store(
+        let stats2 = store(
             ws_str.clone(),
             "mock:test".into(),
             vec![],
@@ -1088,7 +1145,7 @@ mod tests {
             vector: vec![1.0, 0.0],
         }];
         assert_eq!(
-            rag_store(
+            store(
                 ws_str.clone(),
                 "m".into(),
                 entries,
@@ -1112,7 +1169,7 @@ mod tests {
             hash: "h1".into(),
             vector: vec![1.0, 0.0],
         }];
-        rag_store(
+        store(
             ws_str.clone(),
             "m".into(),
             one,
@@ -1161,7 +1218,7 @@ mod tests {
         let ws = tmp_ws("moved");
         let ws_str = ws.to_string_lossy().to_string();
         fs::write(ws.join("new.rs"), "fn login() {}\n").unwrap();
-        rag_store(
+        store(
             ws_str.clone(),
             "m".into(),
             vec![vector("h1", vec![1.0, 0.0])],
@@ -1169,7 +1226,7 @@ mod tests {
         )
         .unwrap();
         // old.rs became new.rs: same text, nothing to embed again.
-        let stats = rag_store(
+        let stats = store(
             ws_str.clone(),
             "m".into(),
             vec![],
@@ -1188,7 +1245,7 @@ mod tests {
     fn the_same_text_in_two_files_is_found_in_both() {
         let ws = tmp_ws("dup");
         let ws_str = ws.to_string_lossy().to_string();
-        let stats = rag_store(
+        let stats = store(
             ws_str.clone(),
             "m".into(),
             vec![vector("h1", vec![1.0, 0.0])],
@@ -1210,14 +1267,14 @@ mod tests {
     fn a_deleted_files_chunks_leave_the_index() {
         let ws = tmp_ws("deleted");
         let ws_str = ws.to_string_lossy().to_string();
-        rag_store(
+        store(
             ws_str.clone(),
             "m".into(),
             vec![vector("h1", vec![1.0, 0.0]), vector("h2", vec![0.0, 1.0])],
             vec![at("a.rs", 1, 1, "h1"), at("gone.rs", 1, 1, "h2")],
         )
         .unwrap();
-        let stats = rag_store(
+        let stats = store(
             ws_str.clone(),
             "m".into(),
             vec![],
@@ -1234,14 +1291,14 @@ mod tests {
         let ws = tmp_ws("model");
         let ws_str = ws.to_string_lossy().to_string();
         fs::write(ws.join("a.rs"), "fn a() {}\n").unwrap();
-        rag_store(
+        store(
             ws_str.clone(),
             "old".into(),
             vec![vector("h1", vec![1.0, 0.0])],
             vec![at("a.rs", 1, 1, "h1")],
         )
         .unwrap();
-        let stats = rag_store(
+        let stats = store(
             ws_str.clone(),
             "new".into(),
             vec![vector("h1", vec![0.0, 0.0, 1.0])],
@@ -1271,7 +1328,7 @@ mod tests {
             .iter()
             .map(|c| at(&c.path, c.start_line, c.end_line, &c.hash))
             .collect();
-        rag_store(
+        store(
             ws_str.clone(),
             "m".into(),
             vec![vector(&a.hash, vec![1.0, 0.0])],
@@ -1326,7 +1383,7 @@ mod tests {
         let ws = tmp_ws("append");
         let ws_str = ws.to_string_lossy().to_string();
         let bin = rag_dir(&ws_str).join(VECTORS_FILE);
-        rag_store(
+        store(
             ws_str.clone(),
             "m".into(),
             vec![vector("h1", vec![1.0, 0.0])],
@@ -1334,7 +1391,7 @@ mod tests {
         )
         .unwrap();
         let before = fs::read(&bin).unwrap();
-        let stats = rag_store(
+        let stats = store(
             ws_str.clone(),
             "m".into(),
             vec![vector("h1", vec![1.0, 0.0]), vector("h2", vec![0.0, 1.0])],
@@ -1347,7 +1404,7 @@ mod tests {
         torn.extend_from_slice(&[2, 0, b'h']);
         fs::write(&bin, &torn).unwrap();
         let reread = load_index(&ws_str);
-        let again = rag_store(
+        let again = store(
             ws_str.clone(),
             "m".into(),
             vec![vector("h3", vec![1.0, 1.0])],
@@ -1379,8 +1436,8 @@ mod tests {
         let refs = (0..many)
             .map(|i| at("a.rs", i + 1, i + 1, &format!("h{i}")))
             .collect();
-        rag_store(ws_str.clone(), "m".into(), vectors, refs).unwrap();
-        let stats = rag_store(
+        store(ws_str.clone(), "m".into(), vectors, refs).unwrap();
+        let stats = store(
             ws_str.clone(),
             "m".into(),
             vec![],
@@ -1409,7 +1466,7 @@ mod tests {
             .iter()
             .map(|c| vector(&c.hash, vec![1.0, 0.0]))
             .collect();
-        rag_store(ws_str.clone(), "m".into(), vectors, refs).unwrap();
+        store(ws_str.clone(), "m".into(), vectors, refs).unwrap();
 
         // Same size and modification time: the kept chunks are used, so the new text isn't seen.
         let mtime = fs::metadata(&file).unwrap().modified().unwrap();
@@ -1431,6 +1488,44 @@ mod tests {
     }
 
     #[test]
+    fn a_pass_saves_without_sending_its_chunks_again() {
+        let ws = tmp_ws("pass");
+        let ws_str = ws.to_string_lossy().to_string();
+        let text: String = (1..=120).map(|n| format!("line {n}\r\n")).collect();
+        fs::write(ws.join("a.rs"), text).unwrap();
+        let chunks = rag_collect_chunks(ws_str.clone(), None, Some("m".into())).unwrap();
+        assert!(chunks.len() >= 2, "one file, several chunks");
+        let (first, rest) = chunks.split_at(1);
+        let one = |c: &Chunk| vector(&c.hash, vec![1.0, 0.0]);
+        // A partial save, then the last one: both read where the chunks are from the pass.
+        let partial =
+            rag_store(ws_str.clone(), "m".into(), vec![one(&first[0])], None, None).unwrap();
+        let last = rag_store(
+            ws_str.clone(),
+            "m".into(),
+            rest.iter().map(one).collect(),
+            None,
+            Some(true),
+        )
+        .unwrap();
+        let after = rag_store(ws_str.clone(), "m".into(), vec![], None, Some(true));
+        // Two hits in one file, each with its own lines and no `\r`.
+        let hits = rag_search(ws_str.clone(), vec![1.0, 0.0], Some(2)).unwrap();
+        rag_clear(ws_str).unwrap();
+        let _ = fs::remove_dir_all(&ws);
+        assert_eq!(partial.chunks, 1);
+        assert_eq!(last.chunks, chunks.len());
+        assert!(after.is_err(), "the last save ended the pass");
+        assert_eq!(hits.len(), 2);
+        for h in &hits {
+            let lines: Vec<&str> = h.snippet.lines().collect();
+            assert_eq!(lines.len(), h.end_line - h.start_line + 1);
+            assert_eq!(lines[0], format!("line {}", h.start_line));
+            assert!(!h.snippet.contains('\r'));
+        }
+    }
+
+    #[test]
     fn search_rejects_dim_mismatch() {
         let ws = tmp_ws("dim");
         let ws_str = ws.to_string_lossy().to_string();
@@ -1438,7 +1533,7 @@ mod tests {
             hash: "h".into(),
             vector: vec![1.0, 0.0],
         }];
-        rag_store(
+        store(
             ws_str.clone(),
             "m".into(),
             entries,

@@ -65,7 +65,19 @@ describe("indexing the project", () => {
     const saved = stores();
     expect(saved).toHaveLength(1);
     expect((saved[0].newEntries as unknown[]).length).toBe(512);
-    expect((saved[0].current as unknown[]).length).toBe(600);
+    // Where the chunks are stays in Rust from rag_collect_chunks: saves don't carry it.
+    expect(saved[0].current).toBeUndefined();
+    expect(saved[0].done).toBe(false);
+  });
+
+  it("ends the pass with one last save", async () => {
+    fake.chunks = Array.from({ length: 1024 }, (_, i) => chunk(i));
+    await ragIndex("E:/proj");
+    const saved = stores();
+    expect(saved.map((s) => [(s.newEntries as unknown[]).length, s.done])).toEqual([
+      [512, false],
+      [512, true],
+    ]);
   });
 
   it("only sends new text to be embedded", async () => {
@@ -75,15 +87,14 @@ describe("indexing the project", () => {
     expect(fake.embedRequests).toEqual([["export const v2 = 2;"]]);
     const [saved] = stores();
     expect(saved.newEntries).toEqual([{ hash: "h2", vector: [1, 0] }]);
-    expect(saved.current).toEqual([1, 2, 3].map((n) => ({ path: `src/f${n}.ts`, startLine: 1, endLine: 50, hash: `h${n}` })));
+    expect(saved.done).toBe(true);
   });
 
   it("still updates the index when nothing is new, for files moved or deleted", async () => {
     fake.chunks = [{ ...chunk(1, true), path: "src/renamed.ts" }];
     await ragIndex("E:/proj");
     expect(fake.embedRequests).toEqual([]);
-    const [saved] = stores();
-    expect(saved.newEntries).toEqual([]);
-    expect(saved.current).toEqual([{ path: "src/renamed.ts", startLine: 1, endLine: 50, hash: "h1" }]);
+    const saved = stores();
+    expect(saved).toEqual([{ workspace: "E:/proj", model: "backend:embed-1", newEntries: [], done: true }]);
   });
 });
