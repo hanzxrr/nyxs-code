@@ -1207,7 +1207,8 @@ mod tests {
         assert!(waiter.join().unwrap() >= released);
         // Two lists hold it together.
         let a = worktree_git_lock(&["worktree", "list"], held);
-        let b = std::thread::spawn(move || worktree_git_lock(&["worktree", "list"], held).is_some());
+        let b =
+            std::thread::spawn(move || worktree_git_lock(&["worktree", "list"], held).is_some());
         assert!(b.join().unwrap());
         drop(a);
         assert!(worktree_git_lock(&["status"], held).is_none());
@@ -1219,11 +1220,24 @@ mod tests {
         fs::create_dir_all(repo.join("sub")).unwrap();
         let linked = std::env::temp_dir().join("nyxs-wt-test-lockkey-linked");
         let _ = fs::remove_dir_all(&linked);
-        git(&repo, &["worktree", "add", "--detach", &linked.to_string_lossy(), "HEAD"]).unwrap();
+        git(
+            &repo,
+            &[
+                "worktree",
+                "add",
+                "--detach",
+                &linked.to_string_lossy(),
+                "HEAD",
+            ],
+        )
+        .unwrap();
         let key = repo_lock_key(&repo);
         assert_eq!(repo_lock_key(&repo.join("sub")), key);
         assert_eq!(repo_lock_key(&linked), key);
-        let _ = git(&repo, &["worktree", "remove", "--force", &linked.to_string_lossy()]);
+        let _ = git(
+            &repo,
+            &["worktree", "remove", "--force", &linked.to_string_lossy()],
+        );
         let _ = fs::remove_dir_all(&repo);
     }
 
