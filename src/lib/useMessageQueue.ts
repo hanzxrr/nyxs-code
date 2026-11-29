@@ -164,12 +164,13 @@ export function useMessageQueue<P extends { message: string }>({
     [setDeliveringFor],
   );
 
+  /** Queues a message in `chatId` (default: the open chat). */
   const enqueueMessage = useCallback(
-    (payload: P, displayText?: string) => {
-      if (!activeId) return;
+    (payload: P, displayText?: string, chatId: string | null = activeId) => {
+      if (!chatId) return;
       const item = { id: newId(), payload, displayText };
-      mutate((m) => setPaused(enqueue(m, activeId, item), activeId, false));
-      track(activeId, item);
+      mutate((m) => setPaused(enqueue(m, chatId, item), chatId, false));
+      track(chatId, item);
     },
     [activeId, mutate, track],
   );

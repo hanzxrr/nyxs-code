@@ -8,6 +8,7 @@ import {
 import { playNotificationSound } from "@/lib/notificationSounds";
 import { getAppearance } from "@/lib/appearance";
 import { getLanguage, getTranslations } from "@/lib/i18n";
+import { wrapUpLabel, wrapUpStatus } from "@/lib/turnWrapUp";
 
 const isTauri = typeof window !== "undefined" && "__TAURI_INTERNALS__" in window;
 
@@ -101,8 +102,15 @@ async function alertUser(kind: NotificationKind, body: string, chatId?: string, 
 
 const tr = () => getTranslations(getLanguage()).notify;
 
+/** The buttons of a wrap-up's next steps on a notification: `wrap-up:<action>` (sessionHost.ts). */
+export const WRAP_UP_ACTION_PREFIX = "wrap-up:";
+
+/** A turn that ended with a wrap-up says where it stands instead of "finished", and its next
+ *  steps come as buttons that send them to the session without opening it. */
 export async function notifyTurnDone(chatId?: string): Promise<void> {
-  await alertUser("responseCompletions", tr().taskFinished, chatId);
+  const wrapUp = chatId ? wrapUpStatus(chatId) : undefined;
+  const actions = wrapUp?.actions?.map((a) => ({ id: WRAP_UP_ACTION_PREFIX + a, label: wrapUpLabel(a) }));
+  await alertUser("responseCompletions", wrapUp?.line || tr().taskFinished, chatId, actions?.length ? actions : undefined);
 }
 
 export async function notifyTurnError(body: string, chatId?: string): Promise<void> {

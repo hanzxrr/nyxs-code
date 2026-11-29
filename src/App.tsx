@@ -51,6 +51,7 @@ import { closeSideChat, openSideChatFor, setSideChatAvailable, setSideChatDocked
 import { useSessionBridge } from "@/lib/useSessionBridge";
 import { useKeepAwakeWhileWorking } from "@/lib/useKeepAwakeWhileWorking";
 import { useAttentionBadge } from "@/lib/attentionBadge";
+import { useSessionHost, type SessionHost } from "@/lib/sessionHost";
 import { useSessionDirectoryHost } from "@/lib/sessionDirectory";
 import { CliResumeDialog } from "@/components/CliResumeDialog";
 import { chatFromCliSession, type CliMessage, type CliSessionSummary } from "@/lib/cliSessions";
@@ -836,6 +837,19 @@ export default function App() {
     window.addEventListener(VISUAL_PROMPT_EVENT, onPrompt);
     return () => window.removeEventListener(VISUAL_PROMPT_EVENT, onPrompt);
   }, []);
+  // A wrap-up card's or a notification's button: sent to its own session, open or not.
+  const sessionHostRef = useRef<SessionHost | null>(null);
+  useEffect(() => {
+    sessionHostRef.current = {
+      sendAsUser: (chatId, text) => {
+        const model = liveChatsRef.current.find((c) => c.id === chatId)?.model ?? effectiveModel;
+        const payload = { message: text, files: [], pastedContent: [], model, isThinkingEnabled: false };
+        if (busyIds.has(chatId)) queue.enqueue(payload, undefined, chatId);
+        else void handleSendRef.current?.(payload, undefined, chatId);
+      },
+    };
+  });
+  useSessionHost(sessionHostRef);
 
   useEffect(() => {
     const waker = new BackgroundWaker({

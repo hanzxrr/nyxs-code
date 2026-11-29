@@ -2,9 +2,9 @@ import { useState } from "react";
 import { CheckCheck, GitCommitHorizontal, GitPullRequest, MessageCircleQuestion } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { useTranslations } from "@/lib/i18n";
+import { sendAsUser } from "@/lib/sessionHost";
 import { useSessionDirectory } from "@/lib/sessionDirectory";
-import type { WrapUp, WrapUpAction } from "@/lib/turnWrapUp";
-import { VISUAL_PROMPT_EVENT } from "@/lib/visualBridge";
+import { wrapUpLabel, wrapUpPrompt, type WrapUp, type WrapUpAction } from "@/lib/turnWrapUp";
 
 const ICONS: Record<WrapUpAction, typeof CheckCheck> = {
   commit: GitCommitHorizontal,
@@ -13,17 +13,15 @@ const ICONS: Record<WrapUpAction, typeof CheckCheck> = {
 };
 
 /** The turn's wrap-up under the reply (turnWrapUp.ts): its recap, the question it asks and its
- *  next-step buttons. A button sends its step as the user's next message in the open session. */
+ *  next-step buttons. A button sends its step as the user's next message in the card's own
+ *  session, whichever one is open (split view shows two). */
 export function WrapUpCard({ chatId, wrapUp, disabled }: { chatId?: string; wrapUp: WrapUp; disabled?: boolean }) {
   const t = useTranslations().wrapUp;
   const working = useSessionDirectory().find((e) => e.id === chatId)?.working ?? false;
   // Gone once one is used: the step is on its way, and a second click would send it twice.
   const [used, setUsed] = useState(false);
-  const labels: Record<WrapUpAction, string> = { commit: t.commit, create_pr: t.createPr, verify: t.verify };
-  const prompts: Record<WrapUpAction, string> = { commit: "/commit", create_pr: "/create-pr", verify: t.verifyPrompt };
   const run = (action: WrapUpAction) => {
-    setUsed(true);
-    window.dispatchEvent(new CustomEvent<string>(VISUAL_PROMPT_EVENT, { detail: prompts[action] }));
+    if (chatId && sendAsUser(chatId, wrapUpPrompt(action))) setUsed(true);
   };
 
   return (
@@ -48,7 +46,7 @@ export function WrapUpCard({ chatId, wrapUp, disabled }: { chatId?: string; wrap
             return (
               <Button key={action} disabled={disabled || working || !chatId} onClick={() => run(action)} className="h-7 px-2.5 text-[12.5px]">
                 <Icon className="h-3.5 w-3.5 text-text-300" aria-hidden />
-                {labels[action]}
+                {wrapUpLabel(action, t)}
               </Button>
             );
           })}

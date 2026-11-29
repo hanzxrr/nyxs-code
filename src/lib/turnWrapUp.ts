@@ -1,6 +1,7 @@
 import { useSyncExternalStore } from "react";
 import { accountKey } from "@/lib/accountScope";
 import { turnWrapUp } from "@/lib/featureSettings";
+import { getLanguage, getTranslations } from "@/lib/i18n";
 import { projectRoleOf } from "@/lib/projects/projectDirectory";
 import type { SessionToolDef } from "@/lib/sessionTools";
 
@@ -25,6 +26,8 @@ export interface WrapUpStatus {
   line: string;
   blocked: boolean;
   at: number;
+  /** Its next-step buttons, which its notification offers too. */
+  actions?: WrapUpAction[];
 }
 
 const STATUS_CHARS = 90;
@@ -96,7 +99,21 @@ function save(next: Record<string, WrapUpStatus>): void {
 }
 
 export function noteWrapUp(chatId: string, wrapUp: WrapUp, now = Date.now()): void {
-  save({ ...load(), [chatId]: { line: statusLine(wrapUp.recap), blocked: !!wrapUp.blocked, at: now } });
+  const status: WrapUpStatus = { line: statusLine(wrapUp.recap), blocked: !!wrapUp.blocked, at: now };
+  if (wrapUp.actions?.length) status.actions = wrapUp.actions;
+  save({ ...load(), [chatId]: status });
+}
+
+/** What a next-step button sends to the session, as if the user had typed it. */
+export function wrapUpPrompt(action: WrapUpAction): string {
+  if (action === "commit") return "/commit";
+  if (action === "create_pr") return "/create-pr";
+  return getTranslations(getLanguage()).wrapUp.verifyPrompt;
+}
+
+/** A next-step button's label. */
+export function wrapUpLabel(action: WrapUpAction, t = getTranslations(getLanguage()).wrapUp): string {
+  return action === "commit" ? t.commit : action === "create_pr" ? t.createPr : t.verify;
 }
 
 /** A new turn started in the session: its last wrap-up no longer says where it stands. */
