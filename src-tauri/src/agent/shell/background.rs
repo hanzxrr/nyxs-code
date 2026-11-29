@@ -7,6 +7,12 @@ use crate::error::CmdError;
 use std::sync::atomic::AtomicBool;
 
 const MAX_BG_OUTPUT: usize = 200_000;
+/// How far past `MAX_BG_OUTPUT` the output may grow before its start is cut: cutting on every
+/// line moved the whole 200 KB once per line of a chatty server.
+const BG_OUTPUT_SLACK: usize = MAX_BG_OUTPUT / 4;
+/// How much of each shell's output `agent_bg_list` sends: the panel keeps only the last
+/// 20 000 characters (`bgShells.ts`).
+const LIST_OUTPUT_TAIL: usize = 20_000;
 
 #[derive(Clone, Serialize)]
 #[serde(rename_all = "camelCase")]
@@ -190,7 +196,7 @@ fn push_line(id: &str, pending: &PendingLines, stream: &'static str, raw: &[u8])
         if let Some(sh) = map.get_mut(id) {
             sh.output.push_str(&line);
             sh.output.push('\n');
-            if sh.output.len() > MAX_BG_OUTPUT {
+            if sh.output.len() > MAX_BG_OUTPUT + BG_OUTPUT_SLACK {
                 let cut = next_char_boundary(&sh.output, sh.output.len() - MAX_BG_OUTPUT);
                 sh.output.drain(..cut);
                 sh.dropped += cut;
@@ -661,16 +667,34 @@ pub fn bg_shutdown_all() {
     }
 }
 
-#[tauri::command]
-pub fn agent_bg_list() -> Vec<BgShell> {
-    let mut shells: Vec<BgShell> = bg_shells()
-        .lock()
-        .unwrap_or_else(|e| e.into_inner())
-        .values()
-        .cloned()
-        .collect();
+/// `sh` as listed for the interface: its output cut to the last `LIST_OUTPUT_TAIL` bytes, so a
+/// list of chatty servers doesn't copy and send 200 KB each.
+fn listed(sh: &BgShell) -> BgShell {
+    let from = next_char_boundary(&sh.output, sh.output.len().saturating_sub(LIST_OUTPUT_TAIL));
+    BgShell {
+        id: sh.id.clone(),
+        command: sh.command.clone(),
+        description: sh.description.clone(),
+        cwd: sh.cwd.clone(),
+        output: sh.output[from..].to_string(),
+        status: sh.status.clone(),
+        code: sh.code,
+        started_at: sh.started_at,
+        ended_at: sh.ended_at,
+        memory_stop: sh.memory_stop,
+        dropped: sh.dropped + from,
+    }
+}
+
+fn sorted_list(map: &HashMap<String, BgShell>) -> Vec<BgShell> {
+    let mut shells: Vec<BgShell> = map.values().map(listed).collect();
     shells.sort_by(|a, b| a.id.cmp(&b.id));
     shells
+}
+
+#[tauri::command(async)]
+pub fn agent_bg_list() -> Vec<BgShell> {
+    sorted_list(&bg_shells().lock().unwrap_or_else(|e| e.into_inner()))
 }
 
 #[tauri::command]
@@ -680,9 +704,7 @@ pub fn agent_bg_clear(ids: Option<Vec<String>>) -> Vec<BgShell> {
     map.retain(|id, sh| {
         sh.status == "running" || ids.as_ref().is_some_and(|ids| !ids.contains(id))
     });
-    let mut shells: Vec<BgShell> = map.values().cloned().collect();
-    shells.sort_by(|a, b| a.id.cmp(&b.id));
-    shells
+    sorted_list(&map)
 }
 
 #[cfg(test)]
