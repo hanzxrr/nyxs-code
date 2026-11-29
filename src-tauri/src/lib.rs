@@ -16,6 +16,7 @@ mod mods;
 mod music;
 mod nav_guard;
 mod plans;
+mod pending_tasks;
 mod preview_cdp;
 mod preview_frames;
 mod preview_memory;
@@ -180,6 +181,9 @@ pub fn run() {
             agent::agent_file_mtime,
             agent::agent_write_file,
             plans::plan_write,
+            pending_tasks::pending_tasks_list,
+            pending_tasks::pending_tasks_add,
+            pending_tasks::pending_tasks_set_status,
             agent::agent_edit_file,
             agent::agent_multi_edit,
             agent::agent_delete_file,
