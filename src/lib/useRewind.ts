@@ -59,12 +59,15 @@ export function useRewind({ activeId, chats, setChats, workspace, fhRef, fhUpdat
     setPendingRewind(null);
     const dir = workDirOf(chatId);
     if (mode !== "conversation" && dir) {
-      try {
-        const { failed } = await fileHistoryRewind(fhUpdater(chatId), dir, chatId, messageId);
-        if (failed?.length) showFileNotice({ kind: "rewindFailed", files: failed });
-      } catch (e) {
-        console.error("No se pudieron rebobinar los cambios", e);
-      }
+      // A promise's catch, not try/catch around `?.`: the React Compiler can't compile that.
+      await Promise.resolve()
+        .then(() => fileHistoryRewind(fhUpdater(chatId), dir, chatId, messageId))
+        .then(({ failed }) => {
+          if (failed?.length) showFileNotice({ kind: "rewindFailed", files: failed });
+        })
+        .catch((e: unknown) => {
+          console.error("No se pudieron rebobinar los cambios", e);
+        });
       setDiffNonce((n) => n + 1);
     }
     if (mode === "code") return;

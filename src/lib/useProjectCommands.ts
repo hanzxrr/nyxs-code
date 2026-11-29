@@ -6,6 +6,15 @@ import type { SlashCommand } from "@/lib/slashCommand";
 import { MAX_FILE_SUGGESTIONS, type FileMatch } from "@/lib/fileMention";
 import { subscribeFsChange } from "@/lib/fsWatch";
 
+/** The files in `root`'s index that match `query`; null when it can't be read. */
+async function searchFileIndex(root: string, query: string): Promise<FileMatch[] | null> {
+  try {
+    return await invoke<FileMatch[]>("file_index_search", { workspace: root, query, limit: MAX_FILE_SUGGESTIONS });
+  } catch {
+    return null;
+  }
+}
+
 /** What the open folder adds to the chat box: its skills and `/` commands (reloaded when the
  *  folder changes), and its files for `@` mentions. */
 export function useProjectCommands(workspace: string | null) {
@@ -26,13 +35,11 @@ export function useProjectCommands(workspace: string | null) {
   const searchProjectFiles = useCallback(async (dir: string | null | undefined, query: string): Promise<FileMatch[]> => {
     for (const root of [dir, workspace]) {
       if (!root) continue;
-      try {
-        const found = await invoke<FileMatch[]>("file_index_search", { workspace: root, query, limit: MAX_FILE_SUGGESTIONS });
-        watchWorktree(root === workspace ? null : root);
-        return found;
-      } catch {
-        // Try the next one.
-      }
+      // Null when this one can't be read: the next is tried.
+      const found = await searchFileIndex(root, query);
+      if (!found) continue;
+      watchWorktree(root === workspace ? null : root);
+      return found;
     }
     return [];
   }, [workspace, watchWorktree]);

@@ -100,16 +100,17 @@ export function useVoiceInput({ textareaRef, onTranscript, onLiveText, onError }
         cancelRequestedRef.current = false;
         // Listening shows at once: the microphone records while live dictation connects.
         setVoiceState("recording");
-        let recorder: Dictation;
-        try {
-            recorder = await openDictation(micId, (text) => onLiveTextRef.current?.(text));
-        } catch (e) {
-            setVoiceState("idle");
-            onErrorRef.current?.(reasonOf(e));
-            return;
-        } finally {
-            startingVoiceRef.current = false;
-        }
+        // Promise handlers, not try/finally: the React Compiler can't compile those yet.
+        const recorder = await openDictation(micId, (text) => onLiveTextRef.current?.(text))
+            .catch((e: unknown) => {
+                setVoiceState("idle");
+                onErrorRef.current?.(reasonOf(e));
+                return null;
+            })
+            .finally(() => {
+                startingVoiceRef.current = false;
+            });
+        if (!recorder) return;
         if (cancelRequestedRef.current) {
             recorder.cancel();
             setVoiceState("idle");
@@ -135,15 +136,15 @@ export function useVoiceInput({ textareaRef, onTranscript, onLiveText, onError }
         recorderRef.current = null;
         if (autoStopRef.current) { clearTimeout(autoStopRef.current); autoStopRef.current = null; }
         setVoiceState("transcribing");
-        let text = "";
-        let reason: TranscribeErrorReason | null = null;
-        try {
-            text = await recorder.stop();
-        } catch (e) {
-            reason = reasonOf(e);
-        } finally {
-            setVoiceState("idle");
-        }
+        const heard = await Promise.resolve()
+            .then(() => recorder.stop())
+            .then(
+                (text) => ({ text, reason: null as TranscribeErrorReason | null }),
+                (e: unknown) => ({ text: "", reason: reasonOf(e) as TranscribeErrorReason | null }),
+            )
+            .finally(() => setVoiceState("idle"));
+        const { text } = heard;
+        let { reason } = heard;
         // Nothing came back: the mic heard no speech, or the backend had nothing to say.
         if (!text.trim() && !reason) reason = "empty";
         onTranscriptRef.current(text, send);

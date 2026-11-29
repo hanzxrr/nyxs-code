@@ -1,9 +1,10 @@
-import { memo, useDeferredValue, useEffect, useMemo, useRef, useState } from "react";
+import { memo, useDeferredValue, useEffect, useMemo, useRef, useState, useSyncExternalStore } from "react";
 import { invoke } from "@/lib/ipc";
 import { tokenize, langFromPath, type Token } from "@/lib/highlight";
 import { localizedError, useTranslations } from "@/lib/i18n";
 import { indentLines, indentUnit, toLines } from "@/lib/fileEditing";
 import { autoSaveFiles } from "@/lib/featureSettings";
+import { subscribeSettings } from "@/lib/settingsRuntime";
 import { fileActivity } from "@/lib/fileActivity";
 
 const LINE = "leading-[20px] font-mono text-[12.5px]";
@@ -54,7 +55,8 @@ export function FileEditor({ path, diskText, diskMtime, readOnly, onLeaveGuard }
   const [seenDisk, setSeenDisk] = useState({ text: diskText, mtime: diskMtime });
   const areaRef = useRef<HTMLTextAreaElement>(null);
   const dirty = text !== saved;
-  const autoSave = autoSaveFiles();
+  // Subscribed, not read during render: the React Compiler would keep the first value.
+  const autoSave = useSyncExternalStore(subscribeSettings, autoSaveFiles);
 
   // The file changed on disk (the agent, another editor): taken in when nothing is unsaved,
   // otherwise the user chooses.
@@ -82,23 +84,25 @@ export function FileEditor({ path, diskText, diskMtime, readOnly, onLeaveGuard }
     if (readOnly) return Promise.resolve(false);
     const content = text;
     setStatus({ kind: "saving" });
-    const run = queueRef.current.then(async () => {
-      try {
-        await invoke("agent_write_file", { path, content, expectedMtime: force ? null : mtimeRef.current });
-        // So "Revertir" never takes this save for what an agent's command did meanwhile.
-        fileActivity.wrote("user", path);
-        setSaved(content);
-        const next = await invoke<number | null>("agent_file_mtime", { path }).catch(() => null);
-        mtimeRef.current = next;
-        setMtime(next);
-        setStatus({ kind: "idle" });
-        return true;
-      } catch (e) {
+    const write = async () => {
+      await invoke("agent_write_file", { path, content, expectedMtime: force ? null : mtimeRef.current });
+      // So "Revertir" never takes this save for what an agent's command did meanwhile.
+      fileActivity.wrote("user", path);
+      setSaved(content);
+      const next = await invoke<number | null>("agent_file_mtime", { path }).catch(() => null);
+      mtimeRef.current = next;
+      setMtime(next);
+      setStatus({ kind: "idle" });
+      return true;
+    };
+    // A promise's catch, not try/catch: the React Compiler can't compile conditionals inside one.
+    const run = queueRef.current.then(() =>
+      write().catch((e: unknown) => {
         const message = localizedError(e);
         setStatus(CHANGED_ON_DISK.test(message) ? { kind: "conflict" } : { kind: "error", message });
         return false;
-      }
-    });
+      }),
+    );
     queueRef.current = run;
     return run;
   };

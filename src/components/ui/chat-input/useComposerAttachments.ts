@@ -55,7 +55,7 @@ export function useComposerAttachments({ textareaRef, setFiles, setPastedContent
         const onEnter = (e: DragEvent) => {
             if (!hasFiles(e)) return;
             e.preventDefault();
-            depth++;
+            depth += 1;
             setIsDragging(true);
         };
         const onOver = (e: DragEvent) => {

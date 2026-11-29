@@ -61,7 +61,7 @@ export function useSessionAutosave({
       return;
     }
     const now = Date.now();
-    pendingSinceRef.current ??= now;
+    if (pendingSinceRef.current === null) pendingSinceRef.current = now;
     const wait = Math.max(0, Math.min(SAVE_DELAY_MS, pendingSinceRef.current + MAX_SAVE_WAIT_MS - now));
     const t = setTimeout(() => {
       pendingSinceRef.current = null;

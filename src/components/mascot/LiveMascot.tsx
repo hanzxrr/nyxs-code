@@ -4,6 +4,9 @@ import { reducedMotion } from "@/lib/appearance";
 import type { LiveCritter } from "./critter";
 import { Mascot } from "./Mascot";
 
+// Out of the component: the React Compiler can't compile a function with `import()` in it.
+const loadCritter = () => import("./critter");
+
 /** The mascot alive on its own WebGL canvas (the thread settings panel's big one): fur in a
  *  breeze, blinking, eyes on the pointer; still with reduced motion. Its context is freed when it
  *  unmounts. The picture shows until it is ready, and stays when there is no WebGL. */
@@ -30,7 +33,7 @@ export function LiveMascot({ mascot, size }: { mascot: ThreadMascot; size: numbe
     canvas.style.height = `${size}px`;
     canvas.className = "absolute inset-0 block";
     const still = reducedMotion();
-    void import("./critter")
+    void loadCritter()
       .then((m) => {
         if (!alive) return;
         const live = m.liveCritter(canvas, size, still);

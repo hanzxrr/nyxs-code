@@ -78,25 +78,26 @@ export function useSessionList(workspace: string | null, idle: boolean, keepOpen
   useEffect(() => {
     let cancelled = false;
     const inUse = (id: string) => keepOpenRef.current?.(id) ?? false;
-    const tick = async () => {
-      try {
-        const cfg = await getMergedSettings();
-        let changed = false;
-        if ((cfg as { pullRequests?: { autoArchive?: boolean } }).pullRequests?.autoArchive) {
-          const archived = await autoArchiveMergedSessions(sessionsRef.current, (s) => readSessionPrs(s), { skip: inUse });
-          changed ||= archived.length > 0;
-        }
-        const days = inactiveDaysOf(cfg);
-        if (days > 0) {
-          const busy = await sessionsWithBackgroundWork();
-          const archived = await archiveInactiveSessions(sessionsRef.current, { days, inUse, busy });
-          changed ||= archived.length > 0;
-        }
-        if (!cancelled && changed) refreshSessions();
-      } catch {
-        // Retried on the next tick.
+    const sweep = async () => {
+      const cfg = await getMergedSettings();
+      let changed = false;
+      if ((cfg as { pullRequests?: { autoArchive?: boolean } }).pullRequests?.autoArchive) {
+        const archived = await autoArchiveMergedSessions(sessionsRef.current, (s) => readSessionPrs(s), { skip: inUse });
+        if (archived.length > 0) changed = true;
       }
+      const days = inactiveDaysOf(cfg);
+      if (days > 0) {
+        const busy = await sessionsWithBackgroundWork();
+        const archived = await archiveInactiveSessions(sessionsRef.current, { days, inUse, busy });
+        if (archived.length > 0) changed = true;
+      }
+      if (!cancelled && changed) refreshSessions();
     };
+    // A promise's catch, not try/catch around ?. and ||: the React Compiler can't compile those.
+    const tick = () =>
+      sweep().catch(() => {
+        // Retried on the next tick.
+      });
     void tick();
     const h = setInterval(tick, 5 * 60_000);
     return () => { cancelled = true; clearInterval(h); };
@@ -105,15 +106,13 @@ export function useSessionList(workspace: string | null, idle: boolean, keepOpen
   useEffect(() => {
     let alive = true;
     void (async () => {
-      try {
-        const cfg = await getMergedSettings();
-        const periodDays = (cfg.cleanupPeriodDays as number | undefined) ?? DEFAULT_CLEANUP_PERIOD_DAYS;
-        const report = await invoke<{ sessionsDeleted: number }>("nyxs_cleanup_old_sessions", { periodDays });
-        if (alive && report.sessionsDeleted > 0) refreshSessions();
-      } catch {
-        // Tried again on the next start.
-      }
-    })();
+      const cfg = await getMergedSettings();
+      const periodDays = (cfg.cleanupPeriodDays as number | undefined) ?? DEFAULT_CLEANUP_PERIOD_DAYS;
+      const report = await invoke<{ sessionsDeleted: number }>("nyxs_cleanup_old_sessions", { periodDays });
+      if (alive && report.sessionsDeleted > 0) refreshSessions();
+    })().catch(() => {
+      // Tried again on the next start.
+    });
     return () => { alive = false; };
   }, [refreshSessions]);
 

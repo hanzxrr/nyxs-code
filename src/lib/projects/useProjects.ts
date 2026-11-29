@@ -234,12 +234,12 @@ export function useProjects(deps: Deps) {
       const any = [...(d().liveChatsRef.current ?? []), ...savedRef.current].some((s) => s.threadLocation?.kind === "cloud");
       if (!any || checking) return;
       checking = true;
-      try {
-        const threads = await checkCloudInbox(sessionOfCloud);
-        if (threads) await cloud.sync(threads, sessionOfCloud);
-      } finally {
-        checking = false;
-      }
+      // A promise's finally, not try/finally: the React Compiler can't compile that yet.
+      await checkCloudInbox(sessionOfCloud)
+        .then((threads) => (threads ? cloud.sync(threads, sessionOfCloud) : undefined))
+        .finally(() => {
+          checking = false;
+        });
     };
     const onFocus = () => void checkCloudRef.current();
     window.addEventListener("focus", onFocus);

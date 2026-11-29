@@ -112,7 +112,8 @@ export function VideoView({ workspace, chatId, onClose, onToggleMaximize, maximi
   // State is only set when the check answers, so this can run from an effect.
   const runEnvCheck = useCallback((force: boolean) => {
     if (force) envCache = null;
-    const check = (envCache ??= checkEnv());
+    if (!envCache) envCache = checkEnv();
+    const check = envCache;
     check.then(setEnv, (e) => {
       envCache = null;
       setEnvError(errText(e));
@@ -132,15 +133,16 @@ export function VideoView({ workspace, chatId, onClose, onToggleMaximize, maximi
     const seq = ++listSeq.current;
     setLoading(true);
     setListError(null);
-    try {
-      const list = await listProjects(workspace);
-      if (seq === listSeq.current) setProjects(list);
-    } catch (e) {
-      setListError(t.loadFailed.replace("{error}", errText(e)));
-      setProjects((cur) => cur ?? []);
-    } finally {
-      setLoading(false);
-    }
+    // Promise chains here, not try/finally: the React Compiler can't compile those yet.
+    await listProjects(workspace)
+      .then((list) => {
+        if (seq === listSeq.current) setProjects(list);
+      })
+      .catch((e: unknown) => {
+        setListError(t.loadFailed.replace("{error}", errText(e)));
+        setProjects((cur) => cur ?? []);
+      })
+      .finally(() => setLoading(false));
   }, [workspace, t.loadFailed]);
   /** A change on disk: no spinner, and a failed look keeps the list that's on screen. */
   const refreshQuietly = useCallback(async () => {
@@ -264,14 +266,10 @@ export function VideoView({ workspace, chatId, onClose, onToggleMaximize, maximi
   const installProject = async (p: VideoProjectInfo) => {
     if (!workspace) return;
     setInstalling(p.slug);
-    try {
-      await install(workspace, p.slug);
-      await refresh();
-    } catch (e) {
-      setListError(t.openFailed.replace("{error}", errText(e)));
-    } finally {
-      setInstalling(null);
-    }
+    await install(workspace, p.slug)
+      .then(() => refresh())
+      .catch((e: unknown) => setListError(t.openFailed.replace("{error}", errText(e))))
+      .finally(() => setInstalling(null));
   };
 
   const viewButtons = (
