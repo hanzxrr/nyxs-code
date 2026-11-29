@@ -139,6 +139,38 @@ describe("chat persistence", () => {
     }
   });
 
+  it("lets go of a chat not opened lately once it's been on disk a while, and reads it again", async () => {
+    const ids = ["c1", "c2", "c3", "c4"];
+    disk.index = JSON.stringify({ version: 2, activeId: "c1", chats: ids.map((id) => ({ id, title: id, workspace: null })) });
+    for (const id of ids) disk.chats.set(id, CHAT);
+    const { result } = renderHook(() => useChatStore());
+    await waitFor(() => expect(result.current.chatsReady).toBe(true));
+    await act(() => result.current.ensureHydrated("c2").then(() => {}));
+    await act(() => result.current.ensureHydrated("c4").then(() => {}));
+    // c4 is replying: it stays whatever else is true of it.
+    act(() => result.current.setChats((prev) => prev.map((c) => (c.id === "c4" ? { ...c, messages: c.messages.map((m) => ({ ...m, streaming: true })) } : c))));
+    await afterSaveDelay();
+    vi.useFakeTimers();
+    try {
+      await act(() => vi.advanceTimersByTimeAsync(3 * 60_000));
+      act(() => result.current.setActiveId("c3"));
+      await act(() => vi.advanceTimersByTimeAsync(1500));
+    } finally {
+      vi.useRealTimers();
+    }
+    const messagesOf = (id: string) => result.current.chats.find((c) => c.id === id)?.messages;
+    expect(messagesOf("c2")).toEqual([]);
+    expect(result.current.hydratedRef.current.has("c2")).toBe(false);
+    expect(messagesOf("c1")).toHaveLength(1);
+    expect(messagesOf("c4")).toHaveLength(1);
+    const saves = disk.saves.length;
+    await act(() => result.current.ensureHydrated("c2").then(() => {}));
+    expect(messagesOf("c2")).toHaveLength(1);
+    // Let go of, it was never written as an empty chat.
+    expect(disk.saves.slice(saves)).not.toContain("chat c2");
+    expect(JSON.parse(disk.chats.get("c2")!).messages).toHaveLength(1);
+  });
+
   it("still saves when everything read fine", async () => {
     disk.index = INDEX;
     disk.chats.set("c1", CHAT);

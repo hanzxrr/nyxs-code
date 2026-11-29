@@ -14,6 +14,10 @@ const SAVE_DELAY_MS = 800;
 const MAX_SAVE_WAIT_MS = 5000;
 /** How often a chat with a reply in progress is saved here. */
 const STREAMING_SAVE_EVERY_MS = 15_000;
+/** The chats opened last whose messages stay in memory, the open one among them. */
+const KEEP_LOADED = 4;
+/** How long a chat must be unchanged on disk before its messages leave memory. */
+const UNLOAD_IDLE_MS = 2 * 60_000;
 
 /** The chats in memory and the open one, saved to disk as they change. A chat's messages are
  *  loaded from disk only when first needed (`ensureHydrated`); until then only its entry in
@@ -132,6 +136,8 @@ export function useChatStore() {
   // change) and the index. Writing every loaded chat on each change rewrote them all.
   const savedChatsRef = useRef<Map<string, { chat: Chat; fh: FileHistoryState | undefined; at: number }>>(new Map());
   const savedIndexRef = useRef<string | null>(null);
+  // The last save of each chat known to have reached the disk.
+  const writtenChatsRef = useRef<Map<string, { chat: Chat; fh: FileHistoryState | undefined; at: number }>>(new Map());
   // A chat put off because it's streaming is saved by this timer if no change comes to save it.
   const streamingRetryRef = useRef<ReturnType<typeof setTimeout> | null>(null);
   const persistChatsRef = useRef<(cs: Chat[], aid: string | null) => void>(() => {});
@@ -166,7 +172,8 @@ export function useChatStore() {
         savedChatsRef.current.set(c.id, sent);
         // A write that failed is tried again on the next save.
         void saveChatFile(withFileHistory([c])[0]).then((ok) => {
-          if (!ok && savedChatsRef.current.get(c.id) === sent) savedChatsRef.current.delete(c.id);
+          if (ok) writtenChatsRef.current.set(c.id, sent);
+          else if (savedChatsRef.current.get(c.id) === sent) savedChatsRef.current.delete(c.id);
         });
       }
       if (streamingRetryRef.current) clearTimeout(streamingRetryRef.current);
@@ -180,6 +187,42 @@ export function useChatStore() {
     [withFileHistory],
   );
   useLayoutEffect(() => { persistChatsRef.current = persistChats; }, [persistChats]);
+
+  // Open chats used to stay in memory with every message until the app closed. Those not among
+  // the last few opened go back to their state at start-up (only their entry in the index), and
+  // `ensureHydrated` reads them again when something needs them. Only a chat exactly as last
+  // written to disk, a while ago, goes: not one being changed, streaming, or just loaded (a turn
+  // the session bridge starts loads the chat and adds to it right after). Project chats stay:
+  // their cloud threads add events to them while they're closed.
+  const recentRef = useRef<string[]>([]);
+  useEffect(() => {
+    if (!activeId) return;
+    recentRef.current = [activeId, ...recentRef.current.filter((id) => id !== activeId)].slice(0, KEEP_LOADED);
+    const t = setTimeout(() => {
+      const keep = new Set(recentRef.current);
+      const now = Date.now();
+      const drop = new Set<string>();
+      for (const c of liveChatsRef.current) {
+        if (keep.has(c.id) || c.projectId || !hydratedRef.current.has(c.id)) continue;
+        if (c.messages.some((m) => m.streaming)) continue;
+        const written = writtenChatsRef.current.get(c.id);
+        if (!written || written.chat !== c || written.fh !== fhRef.current.get(c.id)) continue;
+        if (savedChatsRef.current.get(c.id) !== written || now - written.at < UNLOAD_IDLE_MS) continue;
+        drop.add(c.id);
+      }
+      if (!drop.size) return;
+      for (const id of drop) {
+        hydratedRef.current.delete(id);
+        savedChatsRef.current.delete(id);
+        writtenChatsRef.current.delete(id);
+      }
+      // Its file history stays (fhRef): it's what says which messages can be reverted.
+      const unload = (c: Chat): Chat => (drop.has(c.id) ? { ...c, messages: [], fileHistory: undefined } : c);
+      setChats((prev) => prev.map(unload));
+      liveChatsRef.current = liveChatsRef.current.map(unload);
+    }, 1000);
+    return () => clearTimeout(t);
+  }, [activeId]);
   // Saved once changes stop for a moment, and at least every few seconds while they don't: each
   // chunk of a reply is a change, and a long one put the save off until it ended.
   const pendingSinceRef = useRef<number | null>(null);
