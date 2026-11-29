@@ -174,6 +174,83 @@ fn git_bytes(cwd: &Path, args: &[&str]) -> Result<(i32, Vec<u8>), String> {
     Ok((out.status.code().unwrap_or(-1), out.stdout))
 }
 
+/// `git_raw` without decoding: a patch of a file that isn't UTF-8 must keep its bytes, or
+/// applying it would write U+FFFD over them.
+fn git_raw_bytes(cwd: &Path, args: &[&str]) -> Result<Vec<u8>, String> {
+    let mut cmd = Command::new("git");
+    cmd.arg("-C").arg(cwd).args(args);
+    hide_console(&mut cmd);
+    let out = cmd.output().map_err(|e| format!("Couldn't run git: {e}"))?;
+    if out.status.success() {
+        Ok(out.stdout)
+    } else {
+        let stderr = String::from_utf8_lossy(&out.stderr).trim().to_string();
+        Err(if stderr.is_empty() {
+            format!("git {} failed", args.join(" "))
+        } else {
+            stderr
+        })
+    }
+}
+
+/// The files whose part of `patch` isn't UTF-8 (text in Latin-1, Shift_JIS…), named as in
+/// their `--- a/` or `+++ b/` line.
+fn non_utf8_files(patch: &[u8]) -> Vec<String> {
+    let mut starts: Vec<usize> = Vec::new();
+    for (i, w) in patch.windows(11).enumerate() {
+        if w == b"diff --git " && (i == 0 || patch[i - 1] == b'\n') {
+            starts.push(i);
+        }
+    }
+    let mut files = Vec::new();
+    for (n, &start) in starts.iter().enumerate() {
+        let end = starts.get(n + 1).copied().unwrap_or(patch.len());
+        let section = &patch[start..end];
+        if std::str::from_utf8(section).is_ok() {
+            continue;
+        }
+        let name = section.split(|&b| b == b'\n').find_map(|line| {
+            let line = line.strip_suffix(b"\r").unwrap_or(line);
+            line.strip_prefix(b"+++ b/")
+                .or_else(|| line.strip_prefix(b"--- a/"))
+        });
+        if let Some(name) = name {
+            files.push(String::from_utf8_lossy(name).into_owned());
+        }
+    }
+    files
+}
+
+/// A gitattributes file that makes git treat `files` as binary (`-diff`), so `diff --binary`
+/// writes them as base85 binary patches, which keep every byte.
+fn binary_attributes(files: &[String]) -> String {
+    files
+        .iter()
+        .map(|f| {
+            let quoted = f.replace('\\', "\\\\").replace('"', "\\\"");
+            format!("\"/{quoted}\" -diff\n")
+        })
+        .collect()
+}
+
+/// The text of a patch `run` exports (`run(None)`), as UTF-8 that keeps every byte: if a file
+/// in it isn't UTF-8, it's exported again (`run(Some(attributes))`) with those files as binary.
+fn utf8_patch(run: impl Fn(Option<&str>) -> Result<Vec<u8>, String>) -> Result<String, String> {
+    let bytes = run(None)?;
+    let bytes = match String::from_utf8(bytes) {
+        Ok(text) => return Ok(text),
+        Err(e) => e.into_bytes(),
+    };
+    let files = non_utf8_files(&bytes);
+    let again = run(Some(&binary_attributes(&files)))?;
+    String::from_utf8(again).map_err(|_| {
+        format!(
+            "The sub-agent's changes to {} aren't UTF-8 text and couldn't be exported as binary.",
+            files.join(", ")
+        )
+    })
+}
+
 /// A file name nobody else is using: parallel sub-agents create and merge back at the same time,
 /// and another Nyxs may have the same project open.
 fn unique_name(stem: &str, ext: &str) -> String {
@@ -369,8 +446,10 @@ pub fn worktree_supported(workspace: String) -> bool {
 /// user is working on, and the agent then can't see or extend them. Committing the snapshot also
 /// means a later `git diff --cached` there holds only what the agent changed.
 fn seed_worktree(workspace: &Path, wt: &Path) -> Result<(), String> {
-    let diff = git_raw(workspace, &["diff", "--binary", "--no-color", "HEAD"])?;
-    if !diff.trim().is_empty() {
+    // Bytes, not text: a file that isn't UTF-8 decoded lossily would reach the agent with
+    // U+FFFD in place of its characters.
+    let diff = git_raw_bytes(workspace, &["diff", "--binary", "--no-color", "HEAD"])?;
+    if !diff.iter().all(u8::is_ascii_whitespace) {
         // One file per agent: parallel sub-agents seed at the same time, and a shared name let one
         // delete the patch while another was still applying it.
         let patch = data_dir(workspace)?.join(unique_name("worktree-seed", "patch"));
@@ -888,20 +967,30 @@ pub fn worktree_export_patch(
 
     // Unquoted paths (accents, spaces) so the caller can read the changed files off the headers, and
     // no rename detection: every file is an add, a delete or a change, which the merge can handle.
-    let patch = git_raw(
-        &path,
-        &[
-            "-c",
-            "core.quotePath=false",
-            "diff",
-            "--cached",
-            "--binary",
-            "--no-renames",
-        ],
-    )?;
+    let diff = ["diff", "--cached", "--binary", "--no-renames"];
+    let attrs_dir = data_dir(Path::new(&workspace))?;
+    let patch = utf8_patch(|attributes| {
+        let mut args = vec!["-c", "core.quotePath=false"];
+        let Some(attributes) = attributes else {
+            args.extend(diff);
+            return git_raw_bytes(&path, &args);
+        };
+        let file = attrs_dir.join(unique_name("worktree-attributes", "txt"));
+        fs::write(&file, attributes)
+            .map_err(|e| format!("Couldn't write the attributes for the patch: {e}"))?;
+        let setting = format!(
+            "core.attributesFile={}",
+            file.to_string_lossy().replace('\\', "/")
+        );
+        args.extend(["-c", &setting]);
+        args.extend(diff);
+        let out = git_raw_bytes(&path, &args);
+        let _ = fs::remove_file(&file);
+        out
+    });
 
     let _ = git(&path, &["reset", "-q"]);
-    Ok(patch)
+    patch
 }
 
 /// One file of a sub-agent's patch, read off its header. `--binary` implies `--full-index`, so
@@ -1657,6 +1746,49 @@ mod tests {
         .unwrap();
         let _ = fs::remove_dir_all(&loc);
         let _ = fs::remove_dir_all(&repo);
+    }
+
+    #[test]
+    fn a_patch_keeps_the_bytes_of_a_file_that_isnt_utf8() {
+        let repo = tmp_repo("latin1");
+        let ws = repo.to_string_lossy().to_string();
+        let loc = tmp_location("latin1");
+        let location = Some(loc.to_string_lossy().to_string());
+        let wt = worktree_create(ws.clone(), "agent-l1".into(), location.clone(), None).unwrap();
+        // "café\n" in Latin-1, next to a UTF-8 change.
+        let latin1 = b"caf\xe9\n".to_vec();
+        fs::write(Path::new(&wt).join("menu.txt"), &latin1).unwrap();
+        fs::write(Path::new(&wt).join("a.txt"), "line 1\nline 2\n").unwrap();
+
+        let patch = worktree_export_patch(ws.clone(), "agent-l1".into(), location.clone()).unwrap();
+        assert!(!patch.contains('\u{FFFD}'), "{patch}");
+        assert!(patch.contains("line 2"), "UTF-8 files stay text: {patch}");
+        worktree_apply_patch(ws.clone(), patch).unwrap();
+        // Without `\r`: git may check text out with CRLF here (`core.autocrlf`).
+        let mut applied = fs::read(repo.join("menu.txt")).unwrap();
+        applied.retain(|&b| b != b'\r');
+        assert_eq!(applied, latin1);
+
+        let _ = worktree_remove(ws, "agent-l1".into(), Some(true), location, None);
+        let _ = fs::remove_dir_all(&loc);
+        let _ = fs::remove_dir_all(&repo);
+    }
+
+    #[test]
+    fn finds_the_files_of_a_patch_that_arent_utf8() {
+        let mut patch =
+            b"diff --git a/ok.txt b/ok.txt\n--- a/ok.txt\n+++ b/ok.txt\n+fine\n".to_vec();
+        patch.extend_from_slice(
+            b"diff --git a/x.txt b/x.txt\n--- /dev/null\n+++ b/x.txt\n+caf\xe9\n",
+        );
+        patch.extend_from_slice(
+            b"diff --git a/gone.txt b/gone.txt\n--- a/gone.txt\n+++ /dev/null\n-\xff\n",
+        );
+        assert_eq!(non_utf8_files(&patch), ["x.txt", "gone.txt"]);
+        assert_eq!(
+            binary_attributes(&["a \"b\".txt".into()]),
+            "\"/a \\\"b\\\".txt\" -diff\n"
+        );
     }
 
     #[test]

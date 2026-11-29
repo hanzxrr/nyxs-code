@@ -473,20 +473,35 @@ pub(super) fn export_patch(
     }
     let host = ws.host.as_str();
     git(host, &path, &["add", "-A"])?;
-    let patch = git_raw(
-        host,
-        &path,
-        &[
-            "-c",
-            "core.quotePath=false",
-            "diff",
-            "--cached",
-            "--binary",
-            "--no-renames",
-        ],
-    )?;
+    // Bytes, as locally: a file that isn't UTF-8 goes as a binary patch (`utf8_patch`).
+    let diff = ["diff", "--cached", "--binary", "--no-renames"];
+    let patch = super::utf8_patch(|attributes| {
+        let mut args = vec!["-c", "core.quotePath=false"];
+        let file = attributes.map(|text| {
+            let file = at(ws, &format!("{path}-{}", unique_name("attributes", "txt")));
+            (file, text)
+        });
+        if let Some((file, text)) = &file {
+            rfs::write(file, text.as_bytes()).map_err(String::from)?;
+        }
+        let setting = file
+            .as_ref()
+            .map(|(f, _)| format!("core.attributesFile={}", f.path));
+        if let Some(setting) = &setting {
+            args.extend(["-c", setting]);
+        }
+        args.extend(diff);
+        let out = git_bytes(host, &path, &args, None);
+        if let Some((file, _)) = &file {
+            let _ = rfs::remove(file, false);
+        }
+        match out? {
+            (0, bytes) => Ok(bytes),
+            (code, _) => Err(format!("git diff failed (exit code {code})")),
+        }
+    });
     let _ = git(host, &path, &["reset", "-q"]);
-    Ok(patch)
+    patch
 }
 
 enum Merged {
