@@ -81,9 +81,14 @@ export function openPathRef(ref: PathRef, kind: PathKind): void {
   } else if (IN_BROWSER.test(ref.abs)) {
     window.dispatchEvent(new CustomEvent<string>(OPEN_IN_BROWSER_EVENT, { detail: ref.abs }));
   } else {
-    pendingFile = ref.abs;
-    window.dispatchEvent(new CustomEvent<string>(OPEN_FILE_EVENT, { detail: ref.abs }));
+    openInFilesPanel(ref.abs);
   }
+}
+
+/** Opens a file (absolute path) in the Files panel, which opens itself for it. */
+export function openInFilesPanel(abs: string): void {
+  pendingFile = abs;
+  window.dispatchEvent(new CustomEvent<string>(OPEN_FILE_EVENT, { detail: abs }));
 }
 
 /** Mentions the file in the composer (`@path`), which attaches it to the next message. */

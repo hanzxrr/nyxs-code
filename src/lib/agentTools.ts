@@ -24,6 +24,8 @@ import { addRequestPermissionTools } from "@/tools/RequestPermission/tool";
 import { addRetrieveContextTools } from "@/tools/RetrieveContext/tool";
 import { addSessionSearchTools } from "@/tools/SessionSearch/tool";
 import { addSessionTools } from "@/tools/Sessions/tool";
+import { createShowPaneTool, SHOW_PANE_TOOL_NAME } from "@/tools/ShowPane/tool";
+import { sessionBridge } from "@/lib/sessionBridge";
 import { addSkillTools } from "@/tools/Skill/tool";
 import { createTodoWriteTool } from "@/tools/TodoWrite/tool";
 import { addVideoTools } from "@/tools/Video/tool";
@@ -119,6 +121,9 @@ export function buildTools(toolOptions: BuildToolsOptions): ToolSet {
   if (workspace) addVideoTools(tools, ctx);
 
   if (ctx.sessionKey) addSessionTools(tools, ctx);
+
+  // The chat's own panel, so only for a session the app shows (not a sub-agent or a headless run).
+  if (ctx.sessionKey && sessionBridge()) tools[SHOW_PANE_TOOL_NAME] = createShowPaneTool(ctx);
 
   if (planMode) blockInPlanMode(tools);
   if (!confirmBeforeWrite && tools.RequestPermission) skipRequestPermission(tools);

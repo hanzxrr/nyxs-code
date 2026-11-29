@@ -2,7 +2,9 @@ import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } fr
 import type { ViewId } from "@/components/ViewsPanel";
 import { OPEN_IN_BROWSER_EVENT } from "@/lib/openExternal";
 import { OPEN_PREVIEW_EVENT, setPreviewSlots } from "@/lib/previewControl";
-import { OPEN_FILE_EVENT } from "@/lib/filePaths";
+import { OPEN_FILE_EVENT, openInFilesPanel } from "@/lib/filePaths";
+import { openDiff } from "@/lib/diffComments";
+import { SHOW_PANE_EVENT, type ShowPaneRequest } from "@/lib/showPane";
 import { OPEN_VIDEO_EVENT, type VideoOpenRequest } from "@/lib/video/videoOpen";
 import { EDIT_VIDEO_FILE_EVENT } from "@/components/video/editVideoFile";
 import { setVideoChatContext } from "@/lib/video/videoControl";
@@ -231,6 +233,24 @@ export function useChatViews(activeId: string | null, workspace: string | null, 
         return { ...prev, [chat]: { ...cur, ...withView(cur, "video") } };
       });
     };
+    // The agent's ShowPane. A chat in the background gets the pane in its own panel, there when
+    // the user goes back to it; the panel on screen stays as it is. Changes goes through its own
+    // way in (openDiff), which opens it at once and at the file.
+    const onPane = (e: Event) => {
+      const req = (e as CustomEvent<ShowPaneRequest | undefined>).detail;
+      if (!req) return;
+      if (req.chat && req.chat !== viewKeyRef.current) {
+        setViewsByChat((prev) => {
+          const cur = prev[req.chat!] ?? freshChatViews(prev);
+          return { ...prev, [req.chat!]: { ...cur, ...withView(cur, req.pane) } };
+        });
+        return;
+      }
+      if (req.pane === "diff") openDiff(req.path);
+      else if (req.pane === "files" && req.path) openInFilesPanel(req.path);
+      else patchViews((cur) => withView(cur, req.pane));
+    };
+    window.addEventListener(SHOW_PANE_EVENT, onPane);
     window.addEventListener(OPEN_IN_BROWSER_EVENT, onOpen);
     window.addEventListener(OPEN_VIDEO_EVENT, onVideo);
     // "Edit in Video" on a file: the Video view takes the file from editVideoFile.ts.
@@ -239,6 +259,7 @@ export function useChatViews(activeId: string | null, workspace: string | null, 
     window.addEventListener(OPEN_PREVIEW_EVENT, onShow);
     window.addEventListener(OPEN_FILE_EVENT, onFile);
     return () => {
+      window.removeEventListener(SHOW_PANE_EVENT, onPane);
       window.removeEventListener(OPEN_IN_BROWSER_EVENT, onOpen);
       window.removeEventListener(OPEN_VIDEO_EVENT, onVideo);
       window.removeEventListener(EDIT_VIDEO_FILE_EVENT, onEditVideo);

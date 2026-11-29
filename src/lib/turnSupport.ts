@@ -244,6 +244,8 @@ export const DEFER_LOCAL_TOOLS = new Set<string>([
   "TaskStop",
   "Workflow",
   "SessionSearch",
+  // Seldom needed and never to finish a task: its catalog line is enough until it is.
+  "ShowPane",
   // Browser tools for what snapshot, click and fill don't reach; a call by name loads one for the next step.
   ...["click_at", "zoom", "upload", "eval"].map(builtinBrowserToolName),
   ...VIDEO_TOOLS.map((def) => builtinVideoToolName(def.name)),

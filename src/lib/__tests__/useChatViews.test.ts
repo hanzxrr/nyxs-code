@@ -3,6 +3,8 @@ import { beforeEach, describe, expect, it } from "vitest";
 import { act, renderHook } from "@testing-library/react";
 import { restoreChatViews, useChatViews, withView } from "@/lib/useChatViews";
 import { OPEN_PREVIEW_EVENT } from "@/lib/previewControl";
+import { OPEN_DIFF_EVENT } from "@/lib/diffComments";
+import { requestShowPane } from "@/lib/showPane";
 
 describe("useChatViews", () => {
   // Each hook saves its views for a reload, and the next one would restore them.
@@ -74,6 +76,23 @@ describe("useChatViews", () => {
     // The chat on screen shows its own.
     act(() => result.current.showPreviewOf("shown", "index.html"));
     expect(result.current.previewSlots.find((p) => p.slot === result.current.currentViews?.slot)?.previewFile).toBe("index.html");
+  });
+
+  it("shows the agent's pane in its own chat's panel, and Changes the way the user opens it", () => {
+    const { result, rerender } = renderHook(({ id }) => useChatViews(id, "D:/p", () => "D:/p"), { initialProps: { id: "pane-shown" as string | null } });
+    act(() => requestShowPane({ chat: "pane-busy", pane: "terminal" }));
+    // The chat on screen keeps its panel as it was.
+    expect(result.current.viewsOpen).toBe(false);
+    act(() => requestShowPane({ chat: "pane-shown", pane: "files" }));
+    expect(result.current.openViews).toEqual(["files"]);
+    const diffs: (string | undefined)[] = [];
+    const onDiff = (e: Event) => diffs.push((e as CustomEvent<string | undefined>).detail);
+    window.addEventListener(OPEN_DIFF_EVENT, onDiff);
+    act(() => requestShowPane({ chat: "pane-shown", pane: "diff", path: "D:/p/a.ts" }));
+    window.removeEventListener(OPEN_DIFF_EVENT, onDiff);
+    expect(diffs).toEqual(["D:/p/a.ts"]);
+    rerender({ id: "pane-busy" });
+    expect(result.current.openViews).toEqual(["terminal"]);
   });
 
   it("doesn't give a new chat the slot of a deleted chat whose tabs are still saved", () => {
