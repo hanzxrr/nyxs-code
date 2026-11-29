@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { describeLongFrame, describeStartup, longFrameLogger, type LongFrame } from "@/lib/perfWatch";
+import { blockCause, describeLongFrame, describeStartup, longFrameLogger, noteUiBlock, recentUiBlocks, type LongFrame } from "@/lib/perfWatch";
 
 const frame = (duration: number, startTime = 12_300): LongFrame => ({
   startTime,
@@ -34,6 +34,17 @@ describe("frames that block the interface", () => {
     take(frame(250));
     expect(lines).toHaveLength(2);
     expect(lines[1]).toMatch(/^\[ui-block\] 250 ms frame .* \(\+2 more before it, longest 900 ms\)$/);
+  });
+  it("keep the latest five for Diagnostics, newest first, with what ran longest", () => {
+    expect(blockCause(frame(340))).toBe("280 ms · TimerHandler:setTimeout (chat-def.js:10)");
+    expect(blockCause({ startTime: 0, duration: 250 })).toBe("");
+    noteUiBlock(frame(150), 1_000);
+    expect(recentUiBlocks()).toEqual({ count: 0, latest: [] });
+    for (let i = 1; i <= 7; i++) noteUiBlock(frame(200 + i, i * 1000), 1_000);
+    const { count, latest } = recentUiBlocks();
+    expect(count).toBe(7);
+    expect(latest.map((b) => b.duration)).toEqual([207, 206, 205, 204, 203]);
+    expect(latest[0]).toMatchObject({ at: 8_000, blocking: 157 });
   });
 });
 

@@ -1452,6 +1452,10 @@ export interface Translations {
     inContainer: string;
     inContainerRuntime: string;
     onHost: string;
+    uiTitle: string;
+    uiBlocks: string;
+    uiBlocksCount: string;
+    uiBlockUnknown: string;
     modalTitle: string;
     refresh: string;
     close: string;

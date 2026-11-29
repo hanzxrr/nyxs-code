@@ -63,12 +63,52 @@ export function longFrameLogger(log: (line: string) => void, now = () => Date.no
   };
 }
 
+/** A frame that blocked the interface, for Help › Diagnostics. */
+export interface UiBlock {
+  /** When it started, in ms since the epoch. */
+  at: number;
+  duration: number;
+  blocking?: number;
+  /** The script that ran longest in it, as the log names it, or "" when none was named. */
+  cause: string;
+}
+
+/** How many of the latest blocks Diagnostics lists. */
+const KEEP_BLOCKS = 5;
+const blocks: UiBlock[] = [];
+let blockCount = 0;
+
+/** The latest frames that blocked the interface (newest first) and how many there were since
+ *  start-up, logged or not. */
+export const recentUiBlocks = (): { count: number; latest: UiBlock[] } => ({ count: blockCount, latest: [...blocks].reverse() });
+
+/** What ran longest in a frame, as one short line: `420 ms · click (handleSend index-abc.js:1234)`. */
+export function blockCause(f: LongFrame): string {
+  const s = [...(f.scripts ?? [])].sort((a, b) => b.duration - a.duration)[0];
+  if (!s) return "";
+  const fn = s.sourceFunctionName ? `${s.sourceFunctionName} ` : "";
+  const at = s.sourceURL ? `${fileOf(s.sourceURL)}:${s.sourceCharPosition ?? 0}` : "";
+  return `${Math.round(s.duration)} ms · ${s.invoker || s.invokerType || "script"} (${fn}${at})`.replace(" ()", "");
+}
+
+/** Keeps the frame for Diagnostics when it blocked; `origin` is when the page's clock started. */
+export function noteUiBlock(f: LongFrame, origin = performance.timeOrigin): void {
+  if (f.duration < BLOCK_MS) return;
+  blockCount++;
+  blocks.push({ at: origin + f.startTime, duration: f.duration, blocking: f.blockingDuration, cause: blockCause(f) });
+  if (blocks.length > KEEP_BLOCKS) blocks.shift();
+}
+
 const info = (message: string) => void invoke("nyxs_log_frontend", { level: "info", message }).catch(() => undefined);
 const warn = (message: string) => void invoke("nyxs_log_frontend", { level: "warn", message }).catch(() => undefined);
 
 function watchLongFrames(): void {
   if (typeof PerformanceObserver === "undefined" || !PerformanceObserver.supportedEntryTypes?.includes("long-animation-frame")) return;
-  const take = longFrameLogger(warn);
+  const log = longFrameLogger(warn);
+  const take = (f: LongFrame) => {
+    noteUiBlock(f);
+    log(f);
+  };
   try {
     // `buffered`: the frames of the start-up too, before this ran.
     new PerformanceObserver((list) => list.getEntries().forEach((e) => take(e as unknown as LongFrame))).observe({ type: "long-animation-frame", buffered: true });
