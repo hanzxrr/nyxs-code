@@ -56,8 +56,14 @@ export async function buildTurnInjections(o: {
   const gitNow = o.gitContext.trim();
   if (gitNow && gitNow !== promptState.lastGit) injected.push(gitSnapshotMessage(gitNow));
 
+  // The note only when the language changes: the one in the history still holds while the user
+  // keeps writing in it. A message in between that named no language may have moved the replies
+  // to another one, so the note comes back after it.
   const replyLang = lastUser ? detectReplyLanguage(lastUser) : null;
-  if (replyLang) injected.push({ role: "user", content: languageCheckNote(replyLang) });
+  const users = history.filter((t) => t.role === "user");
+  const previousUser = users.length > 1 ? users[users.length - 2].content : "";
+  const unchanged = replyLang === promptState.lastLanguage && detectReplyLanguage(previousUser) === replyLang;
+  if (replyLang && !unchanged) injected.push({ role: "user", content: languageCheckNote(replyLang) });
 
   return injected;
 }

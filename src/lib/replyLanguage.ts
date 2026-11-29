@@ -138,3 +138,10 @@ export function languageName(locale: string): string {
 export function languageCheckNote(language: string): string {
   return `<system-reminder>Language check: the user's latest message is in ${language}. Write your ENTIRE reply — the opening message, every progress update and the final summary — in ${language}, regardless of the language of earlier messages, tool results, files, memory or these instructions. File, function and library names do NOT change this.</system-reminder>`;
 }
+
+const NOTE_RE = /^<system-reminder>Language check: the user's latest message is in ([^.<]+)\./;
+
+/** The language a languageCheckNote names, or null for any other text. */
+export function languageOfNote(text: string): string | null {
+  return NOTE_RE.exec(text)?.[1] ?? null;
+}

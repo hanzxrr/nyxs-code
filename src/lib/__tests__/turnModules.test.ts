@@ -152,6 +152,25 @@ describe("buildTurnInjections", () => {
     expect(JSON.stringify(out)).not.toMatch(/plan mode is on|On branch main|Session start/);
     expect((hooks.fire as ReturnType<typeof vi.fn>).mock.calls.map((c) => c[0].hook_event_name)).toEqual(["UserPromptSubmit"]);
   });
+
+  it("sends the language check only when the language changes", async () => {
+    const spanish = "¿Por qué falla la función cuando el usuario no tiene sesión?";
+    const english = "Why does the function fail when the user has no session?";
+    const run = (history: { role: "user" | "assistant"; content: string }[], lastLanguage?: string) =>
+      buildTurnInjections({
+        history,
+        hooks: silentHooks(),
+        workspace: "ws",
+        modelId: "m",
+        promptState: { reminders: new Map(), activatedTools: new Set(), lastLanguage },
+        reminders: [],
+        gitContext: "",
+      }).then((out) => JSON.stringify(out));
+    const turns = (a: string, b: string) => [{ role: "user" as const, content: a }, { role: "assistant" as const, content: "ok" }, { role: "user" as const, content: b }];
+    expect(await run(turns(spanish, spanish), "Spanish")).not.toContain("Language check");
+    expect(await run(turns(english, spanish), "Spanish")).toContain("Language check");
+    expect(await run(turns(spanish, spanish))).toContain("Language check");
+  });
 });
 
 describe("TurnContext", () => {
