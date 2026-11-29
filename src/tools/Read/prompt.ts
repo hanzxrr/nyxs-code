@@ -3,7 +3,7 @@ import { LIST_DIR_TOOL_NAME, READ_PDF_TOOL_NAME, WATCH_VIDEO_TOOL_NAME } from ".
 export const MAX_LINES_TO_READ = 2000;
 
 export function getReadDescription(): string {
-  return `Reads a file from the local filesystem. You can read any text file on the machine.
+  return `Reads a file from the project folder. Outside it, only the folders Nyxs opens to you can be read (the user's skills, attached files, saved memories, a project's context files); any other path returns an error.
 
 Usage:
 - The file_path parameter can be absolute or relative to the working folder. If the user gives a path, assume it is valid; reading a file that does not exist returns an error.

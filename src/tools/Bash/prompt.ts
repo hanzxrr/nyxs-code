@@ -8,9 +8,27 @@ import {
   WRITE_TOOL_NAME,
 } from "../toolNames";
 
-function gitInstructions(): string {
+function multilineMessage(shell: string): string {
+  return shell.startsWith("PowerShell")
+    ? "a single-quoted here-string, with the closing `'@` at the start of its own line: `git commit -m @'` newline, the message, newline, `'@`"
+    : "a heredoc: `git commit -m \"$(cat <<'EOF'` newline, the message, newline, `EOF` newline, `)\"`";
+}
+
+function gitInstructions(shell: string): string {
   return `# Git operations
 
+## Committing
+When the user asks for a commit:
+1. In parallel, run \`git status\` (never with \`-uall\`), \`git diff\` and \`git diff --staged\` to see what changes, and \`git log -n 5 --oneline\` to follow the repository's message style.
+2. Stage only the files that belong to this change, by name. Leave out files that may hold secrets (.env, credentials, keys) and warn the user if they asked for them.
+3. Write a concise message that says why more than what (one summary line, a body only when it helps). Pass a multi-line message with ${multilineMessage(shell)}.
+4. Run \`git status\` after the commit to check it went through. If a hook rejected it or changed files, fix the cause, re-stage and make a NEW commit.
+Don't push unless the user asks.
+
+## Pull requests
+Open one only when the user asks, or when the system prompt says Auto-PR is on. First check the branch with \`git status\`, \`git log\` and \`git diff <base>...HEAD\` so the description covers every commit on it, not just the latest; push with \`-u\` if the branch has no upstream; then run \`gh pr create --title "…" --body "…"\` (a short summary and how it was tested) and give the user the PR's URL.
+
+## Safety
 Only create commits when the user asks for one. If unclear, ask first. Follow this safety protocol:
 - NEVER update the git config.
 - NEVER run destructive git commands (push --force, reset --hard, checkout ., restore ., clean -f, branch -D) unless the user explicitly requests them — they can lose work.
@@ -82,5 +100,5 @@ ${toolPreference}
   - Do NOT use newlines to separate commands (newlines are fine inside quoted strings).
 - Avoid unnecessary sleeps: don't sleep between commands that can run immediately; if a command is long-running and you want to be notified, use \`run_in_background\`; don't retry failing commands in a sleep loop — diagnose the root cause.
 ${sandboxSection(env)}
-${env.git ? `\n${gitInstructions()}` : ""}`.trim();
+${env.git ? `\n${gitInstructions(env.shell)}` : ""}`.trim();
 }

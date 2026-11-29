@@ -6,7 +6,6 @@ export function getEditDescription(): string {
 Usage:
 - You must use the ${READ_TOOL_NAME} tool on the file at least once in this conversation before editing it. This tool errors if you attempt an edit without having read the file.
 - Preserve the exact indentation (tabs/spaces) as it appears AFTER the line-number prefix in Read output. The prefix is "line number + tab"; everything after the tab is the actual file content to match. NEVER include any part of the line-number prefix in old_string or new_string.
-- ALWAYS prefer editing an existing file over creating a new one. NEVER write new files unless explicitly required.
 - The edit FAILS if old_string is not unique in the file. Either provide more surrounding context to make it unique, or use replace_all to change every instance.
 - Use the smallest old_string that's clearly unique — usually 2-4 adjacent lines. Avoid pasting 10+ lines of context when less identifies the target uniquely.
 - Use replace_all to rename a variable or string throughout the file.
