@@ -25,6 +25,7 @@ mod pty;
 mod quick_window;
 mod rag;
 mod remote;
+mod startup;
 #[cfg(test)]
 mod security_config;
 mod test_data_dir;
@@ -71,6 +72,7 @@ fn exit_after_main_closed(app: &tauri::AppHandle) {
 pub fn run() {
     // First: a test run (NYXS_DATA_DIR) points every data folder at its own before anything
     // reads them.
+    startup::process_started();
     test_data_dir::isolate();
     // Before the builder: its plugins and the main window's WebView open their data folders.
     identifier::migrate_folders();
@@ -466,6 +468,7 @@ pub fn run() {
             video::video_stage_file,
             update_prep::nyxs_prepare_update,
             update_prep::nyxs_update_install_failed,
+            startup::nyxs_startup_marks,
         ])
         .setup(|app| {
             test_data_dir::check_identifier(&app.config().identifier);
@@ -505,6 +508,7 @@ pub fn run() {
                     quick_window::register_shortcut(app.handle());
                 }
             }
+            startup::setup_done();
             Ok(())
         })
         .build(tauri::generate_context!())

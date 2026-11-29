@@ -8,6 +8,7 @@ import { useTranslations } from "@/lib/i18n";
 import { userNyxsDir } from "@/lib/paths";
 import { useUpdater } from "@/lib/updater";
 import { takeUpdateCheckRequest, UPDATE_CHECK_EVENT } from "@/lib/updateCheckRequest";
+import { startupMarks } from "@/lib/perfWatch";
 
 /** What `device_info` reports about this computer (snake_case, as the backend sends it). */
 interface DeviceDetails {
@@ -86,6 +87,8 @@ export function AboutPage({ onWhatsNew }: { onWhatsNew?: () => void }) {
   const webView = /Edg\/([\d.]+)/.exec(navigator.userAgent)?.[1] ?? null;
   const system = device?.os ? [device.os, device.os_version, device.arch].filter(Boolean).join(" ") : null;
   const startedAt = new Date(performance.timeOrigin).toLocaleString();
+  // From the process starting to the chat box taking text (perfWatch).
+  const startup = startupMarks();
   const rows = ([
     ["Tauri", tauriVersion],
     ["WebView2", webView],
@@ -93,6 +96,7 @@ export function AboutPage({ onWhatsNew }: { onWhatsNew?: () => void }) {
     [a.techCpu, device?.cpu ?? null],
     [a.techMemory, device?.total_memory ?? null],
     [a.techStarted, startedAt],
+    [a.techStartup, startup ? `${(startup.ready / 1000).toLocaleString(undefined, { maximumFractionDigits: 1 })} s` : null],
   ] as [string, string | null][]).filter((r): r is [string, string] => Boolean(r[1]));
 
   const copyDetails = () => {

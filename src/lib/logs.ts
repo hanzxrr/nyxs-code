@@ -1,5 +1,6 @@
 import { save } from "@tauri-apps/plugin-dialog";
 import { invoke } from "@/lib/ipc";
+import { installPerfWatch } from "@/lib/perfWatch";
 
 const isTauri = typeof window !== "undefined" && "__TAURI_INTERNALS__" in window;
 
@@ -23,9 +24,10 @@ const describe = (e: unknown) =>
   e instanceof Error ? `${e.name}: ${e.message}${e.stack ? `\n${e.stack}` : ""}` : typeof e === "string" ? e : JSON.stringify(e);
 
 /** Uncaught errors and failed promises of the interface go to Nyxs' log, so a saved zip has
- *  them next to the backend's. */
+ *  them next to the backend's, with frames that blocked it and how the start-up went. */
 export function installFrontendLogging(): void {
   if (!isTauri) return;
+  installPerfWatch();
   window.addEventListener("error", (e) => send("error", `${describe(e.error ?? e.message)} (${e.filename}:${e.lineno})`));
   window.addEventListener("unhandledrejection", (e) => send("error", `Unhandled rejection: ${describe(e.reason)}`));
 }

@@ -1056,6 +1056,7 @@ export interface Translations {
       techMemory: string;
       techStarted: string;
       techStartup: string;
+      techStartup: string;
       copyDetails: string;
       copied: string;
       copyHint: string;

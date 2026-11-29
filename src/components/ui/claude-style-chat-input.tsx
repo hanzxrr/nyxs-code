@@ -421,6 +421,7 @@ export const ClaudeChatInput: React.FC<ClaudeChatInputProps> = ({
                                 )}
                                 <textarea
                                     ref={textareaRef}
+                                    data-composer
                                     value={message}
                                     onChange={(e) => { setMessage(e.target.value); refreshSuggestions(e.target.value, e.target.selectionStart ?? e.target.value.length); }}
                                     onSelect={(e) => refreshSuggestions(e.currentTarget.value, e.currentTarget.selectionStart ?? 0)}
