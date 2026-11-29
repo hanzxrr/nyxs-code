@@ -295,7 +295,7 @@ export async function streamCodexCli(t: AgentCliTurn): Promise<string> {
     }
 
     if (cancelled) throw new DOMException("Aborted", "AbortError");
-    const input: Json[] = [{ type: "text", text: promptText(current, priorContext(since, PRIOR_CONTEXT_CHAR_BUDGET)) }];
+    const input: Json[] = [{ type: "text", text: promptText(current, priorContext(since, PRIOR_CONTEXT_CHAR_BUDGET), prior) }];
     for (const img of current.images ?? []) input.push({ type: "image", url: img.dataUrl });
     const effort = cliEffortFor(t.model, t.effort);
     prompted = true;

@@ -355,9 +355,9 @@ export async function streamClaudeCode(t: ClaudeCodeTurn): Promise<string> {
   }
 
   const proc = await acquireProcess(t, resume, cut ? resumeAt : undefined);
-  const first = await runTurn(t, proc, userContent(current, priorContext(prior.slice(resumeIndex + 1))), resume);
+  const first = await runTurn(t, proc, userContent(current, priorContext(prior.slice(resumeIndex + 1)), prior), resume);
   if (!first.resumeMissing) return first.output;
-  const retry = await runTurn(t, await acquireProcess(t, undefined), userContent(current, priorContext(prior)), undefined);
+  const retry = await runTurn(t, await acquireProcess(t, undefined), userContent(current, priorContext(prior), prior), undefined);
   return first.output + retry.output;
 }
 

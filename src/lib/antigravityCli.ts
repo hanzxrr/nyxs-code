@@ -153,7 +153,7 @@ export async function streamAntigravityCli(t: AgentCliTurn): Promise<string> {
   const settings = hostedToolsSettings(served, userPermissions);
   // The servers' entries are global; this tells the proxies agy starts this Nyxs and chat.
   const env = served.browser || served.chatTools ? await antigravityMcpEnv(t.chatKey) : undefined;
-  const prompt = promptText(current, guide + priorContext(resume.since, PRIOR_CONTEXT_CHAR_BUDGET));
+  const prompt = promptText(current, guide + priorContext(resume.since, PRIOR_CONTEXT_CHAR_BUDGET), prior);
   let proc: Awaited<ReturnType<typeof startCliProcess>>;
   try {
     proc = await startCliProcess(

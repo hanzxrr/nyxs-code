@@ -1,6 +1,6 @@
 import type { ChatTurn } from "./ai";
 import { EDIT_TOOLS } from "./permissions";
-import { detectReplyLanguage, languageCheckNote } from "./replyLanguage";
+import { cliLanguageNote, previousUserText } from "./replyLanguage";
 import { describeToolCall } from "./agentTools";
 import type { Json } from "./claudeCodeProcesses";
 
@@ -39,10 +39,11 @@ export function priorContext(turns: ChatTurn[]): string {
   return `<earlier_conversation>\n${clipped}\n</earlier_conversation>\n\n`;
 }
 
-export function userContent(turn: ChatTurn, preamble: string): Json[] {
+/** The user's message as Claude Code gets it. `prior` (the chat before it) decides whether the
+ *  language check goes too: see cliLanguageNote. */
+export function userContent(turn: ChatTurn, preamble: string, prior?: ChatTurn[]): Json[] {
   const blocks: Json[] = [];
-  const lang = detectReplyLanguage(turn.content);
-  const text = preamble + turn.content + (lang ? `\n\n${languageCheckNote(lang)}` : "");
+  const text = preamble + turn.content + cliLanguageNote(turn.content, previousUserText(prior), !!preamble.trim());
   if (text.trim()) blocks.push({ type: "text", text });
   for (const img of turn.images ?? []) {
     const m = /^data:([^;,]+);base64,(.*)$/s.exec(img.dataUrl);

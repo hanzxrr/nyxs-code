@@ -139,7 +139,28 @@ export function languageCheckNote(language: string): string {
   return `<system-reminder>Language check: the user's latest message is in ${language}. Write your ENTIRE reply — the opening message, every progress update and the final summary — in ${language}, regardless of the language of earlier messages, tool results, files, memory or these instructions. File, function and library names do NOT change this.</system-reminder>`;
 }
 
-const NOTE_RE = /^<system-reminder>Language check: the user's latest message is in ([^.<]+)\./;
+/**
+ * The language check an agent CLI's message ends with, or "". A CLI keeps its own session, so the
+ * note goes only when that session may not have it yet: it starts with this message (`fresh`, its
+ * earlier conversation sent as text), the language changed since the previous user message, or
+ * that one named none. Without `previousUser` (unknown) it always goes.
+ */
+export function cliLanguageNote(message: string, previousUser: string | undefined, fresh: boolean): string {
+  const lang = detectReplyLanguage(message);
+  if (!lang) return "";
+  if (!fresh && previousUser !== undefined && detectReplyLanguage(previousUser) === lang) return "";
+  return `\n\n${languageCheckNote(lang)}`;
+}
+
+/** The latest user message of `prior`, for cliLanguageNote: "" when it has none, undefined when
+ *  `prior` is unknown. */
+export function previousUserText(prior: { role: string; content: string }[] | undefined): string | undefined {
+  if (!prior) return undefined;
+  for (let i = prior.length - 1; i >= 0; i--) if (prior[i].role === "user") return prior[i].content;
+  return "";
+}
+
+const NOTE_RE =/^<system-reminder>Language check: the user's latest message is in ([^.<]+)\./;
 
 /** The language a languageCheckNote names, or null for any other text. */
 export function languageOfNote(text: string): string | null {

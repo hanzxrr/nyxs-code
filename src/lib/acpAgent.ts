@@ -594,7 +594,7 @@ export async function streamAcpAgent(spec: AcpSpec, t: AgentCliTurn): Promise<st
     }
 
     if (cancelled) throw new DOMException("Aborted", "AbortError");
-    const prompt: Json[] = [{ type: "text", text: promptText(current, priorContext(since, PRIOR_CONTEXT_CHAR_BUDGET)) }];
+    const prompt: Json[] = [{ type: "text", text: promptText(current, priorContext(since, PRIOR_CONTEXT_CHAR_BUDGET), prior) }];
     if (images) {
       for (const img of current.images ?? []) {
         const m = /^data:([^;,]+);base64,(.*)$/s.exec(img.dataUrl);
