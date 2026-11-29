@@ -65,7 +65,8 @@ mod imp {
                 let due = UNIX_EPOCH_AS_FILETIME + (at as i64).saturating_mul(10_000);
                 let ok = unsafe { SetWaitableTimer(h as _, &due, 0, None, std::ptr::null(), 1) };
                 if ok == 0 {
-                    return Err(format!("SetWaitableTimer failed ({})", unsafe { GetLastError() }));
+                    let code = unsafe { GetLastError() };
+                    return Err(format!("SetWaitableTimer failed ({code})"));
                 }
                 if unsafe { GetLastError() } == ERROR_NOT_SUPPORTED {
                     log::warn!("this PC can't be woken by a timer; the routine runs when it wakes");
