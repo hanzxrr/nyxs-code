@@ -1,6 +1,6 @@
-import { useEffect, useMemo, useRef, useState } from "react";
+import { memo, useDeferredValue, useEffect, useMemo, useRef, useState } from "react";
 import { invoke } from "@/lib/ipc";
-import { tokenize, langFromPath } from "@/lib/highlight";
+import { tokenize, langFromPath, type Token } from "@/lib/highlight";
 import { localizedError, useTranslations } from "@/lib/i18n";
 import { indentLines, indentUnit, toLines } from "@/lib/fileEditing";
 import { autoSaveFiles } from "@/lib/featureSettings";
@@ -11,6 +11,22 @@ const AUTO_SAVE_MS = 800;
 const CHANGED_ON_DISK = /changed on disk/i;
 
 type Status = { kind: "idle" } | { kind: "saving" } | { kind: "conflict" } | { kind: "error"; message: string };
+
+const sameTokens = (a: Token[], b: Token[]) => a.length === b.length && a.every((t, i) => t.text === b[i].text && t.cls === b[i].cls);
+
+/** One row of the highlighted code under the text box. Memoized by what it shows: a keystroke
+ *  tokenizes the file again, and only the rows whose tokens changed are drawn again. */
+const CodeLine = memo(
+  function CodeLine({ n, tokens }: { n: number; tokens: Token[] }) {
+    return (
+      <div className="relative">
+        <span className="absolute right-full w-12 select-none pr-4 text-right tabular-nums text-text-500">{n}</span>
+        {tokens.length === 0 ? " " : tokens.map((tok, j) => <span key={j} className={tok.cls}>{tok.text}</span>)}
+      </div>
+    );
+  },
+  (a, b) => a.n === b.n && sameTokens(a.tokens, b.tokens),
+);
 
 /** What the Files panel needs to ask before leaving the file: changes that would be lost (auto
  *  save off), and a save that says whether it landed. */
@@ -122,7 +138,10 @@ export function FileEditor({ path, diskText, diskMtime, readOnly, onLeaveGuard }
     setStatus({ kind: "idle" });
   };
 
-  const lines = useMemo(() => toLines(tokenize(text, langFromPath(path))), [text, path]);
+  // Highlighted a step behind the typing: a keystroke in a long file shows at once, and the
+  // colours follow when React has time.
+  const shownText = useDeferredValue(text);
+  const lines = useMemo(() => toLines(tokenize(shownText, langFromPath(path))), [shownText, path]);
 
   // The text box is as tall as the file and the panel scrolls, so the panel follows the caret.
   const scrollRef = useRef<HTMLDivElement>(null);
@@ -190,12 +209,7 @@ export function FileEditor({ path, diskText, diskMtime, readOnly, onLeaveGuard }
             {/* Long lines wrap, like the chat, so there is no sideways scroll. The text box wraps
                 the same way over it, and each number sits beside its row, however tall it gets. */}
             <pre ref={preRef} aria-hidden className={`m-0 whitespace-pre-wrap break-words pr-6 ${LINE}`}>
-              {lines.map((line, i) => (
-                <div key={i} className="relative">
-                  <span className="absolute right-full w-12 select-none pr-4 text-right tabular-nums text-text-500">{i + 1}</span>
-                  {line.length === 0 ? " " : line.map((tok, j) => <span key={j} className={tok.cls}>{tok.text}</span>)}
-                </div>
-              ))}
+              {lines.map((line, i) => <CodeLine key={i} n={i + 1} tokens={line} />)}
             </pre>
             <textarea
               ref={areaRef}
