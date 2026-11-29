@@ -32,6 +32,7 @@ mod remote;
 mod security_config;
 mod startup;
 mod system_memory;
+mod system_memory;
 mod test_data_dir;
 mod update_prep;
 mod video;
@@ -425,6 +426,7 @@ pub fn run() {
             quick_window::quick_submit,
             wake_timer::routine_wake_at,
             system_memory::system_memory_load,
+            system_memory::system_memory_load,
             mcp_host::mcp_stdio_start,
             mcp_host::mcp_stdio_request,
             mcp_host::mcp_stdio_stop,
@@ -437,6 +439,10 @@ pub fn run() {
             remote::node::remote_project_check,
             remote::node::remote_node_install_command,
             remote::commands::remote_config_hosts,
+            remote::commands::remote_wsl_distros,
+            remote::commands::remote_command_host_save,
+            remote::commands::remote_command_host_remove,
+            remote::commands::remote_command_hosts,
             remote::commands::remote_connect,
             remote::commands::remote_disconnect,
             remote::commands::remote_forward,
