@@ -17,7 +17,7 @@ import { setCloudRoute } from "./cloudRoute";
 import { deleteCloudCopies } from "./cloudDelete";
 import { removeDeletedSessionsWorktrees } from "./threadWorktrees";
 import { showFileNotice } from "@/lib/fileNotices";
-import { buildProjectDirectory, findThread, noteProjectRole, projectRoleOf, setProjectDirectory } from "./projectDirectory";
+import { buildProjectDirectory, findThread, noteProjectRole, projectRoleOf, setProjectDirectory, type ProjectSessionSource } from "./projectDirectory";
 import { setProjectHost, type StartThreadOutcome } from "./projectHost";
 import { addProjectFiles, deleteProject, ensureProjectHubDir, loadProjects, memoryPathOf, newProjectId, projectById, projectFolder, projectHubDir, projectsSnapshot, saveProject, useProjectHubs } from "./projectStore";
 import { trustWorkspace } from "@/lib/globalConfig";
@@ -102,15 +102,37 @@ export function useProjects(deps: Deps) {
   const now = useNow();
   const blockedKey = deps.blockedIds.join(" ");
   const { chats, streamingIds } = deps;
+  // The project chats as the directory reads them, without their text: a streaming tick changes
+  // the messages, not this, and the directory isn't built again for it.
+  const liveKey = JSON.stringify(
+    chats.filter((c) => c.projectId).map((c): ProjectSessionSource => ({
+      id: c.id,
+      title: c.title,
+      parentId: c.parentId,
+      workspace: c.workspace,
+      worktree: c.worktree,
+      projectId: c.projectId,
+      projectRole: c.projectRole,
+      threadStatus: c.threadStatus,
+      threadTitle: c.threadTitle,
+      threadLocation: c.threadLocation,
+      parentMessageId: c.parentMessageId,
+      threadPreview: c.threadPreview,
+      threadUpdatedAt: c.threadUpdatedAt,
+      threadPrUrl: c.threadPrUrl,
+      threadSettings: c.threadSettings,
+      messages: c.messages.map((m) => ({ role: m.role })),
+    })),
+  );
   useEffect(() => {
     const blocked = new Set(blockedKey.split(" ").filter(Boolean));
-    const live = chats.filter((c) => c.projectId).map((c) => ({ ...c, modifiedAt: undefined }));
+    const live = JSON.parse(liveKey) as ProjectSessionSource[];
     const entries = buildProjectDirectory(projects, saved, live, streamingIds, blocked, now);
-    const roles: [string, { projectId: string; role: ProjectRole }][] = [...saved, ...chats]
+    const roles: [string, { projectId: string; role: ProjectRole }][] = [...saved, ...live]
       .filter((s): s is typeof s & { projectId: string; projectRole: ProjectRole } => !!s.projectId && !!s.projectRole)
       .map((s) => [s.id, { projectId: s.projectId, role: s.projectRole }]);
     setProjectDirectory(entries, roles);
-  }, [projects, saved, chats, streamingIds, blockedKey, now]);
+  }, [projects, saved, liveKey, streamingIds, blockedKey, now]);
 
   // The project tools' side in the app.
   useEffect(() => {

@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { memo, useState } from "react";
 import { ChevronRight, MessagesSquare } from "lucide-react";
 import { cn } from "@/lib/utils";
 import { useTranslations } from "@/lib/i18n";
@@ -20,7 +20,7 @@ function quotedBody(content: string): string {
 
 /** A session an agent created (CreateSession), as Claude Code Desktop shows it: its title,
  *  whether it is at work, and a click opens it. */
-export function CreatedSessionCard({ chatId, title }: { chatId?: string; title: string }) {
+function CreatedSessionCardView({ chatId, title }: { chatId?: string; title: string }) {
   const t = useTranslations().chatUi;
   const session = findCreatedSession(useSessionDirectory(), chatId, title);
   return (
@@ -46,7 +46,7 @@ export function CreatedSessionCard({ chatId, title }: { chatId?: string; title: 
 
 /** A message another session sent here: "Message received from <session>", folded, with the
  *  text it sent underneath. */
-export function SessionMessageCard({ from, content }: { from: { id: string; title: string; reply?: boolean }; content: string }) {
+function SessionMessageCardView({ from, content }: { from: { id: string; title: string; reply?: boolean }; content: string }) {
   const t = useTranslations().chatUi;
   const [open, setOpen] = useState(false);
   const live = useSessionDirectory().find((e) => e.id === from.id);
@@ -84,3 +84,7 @@ export function SessionMessageCard({ from, content }: { from: { id: string; titl
     </div>
   );
 }
+
+// Memoized: the streaming message draws its cards again on every tick, with the same props.
+export const CreatedSessionCard = memo(CreatedSessionCardView);
+export const SessionMessageCard = memo(SessionMessageCardView);

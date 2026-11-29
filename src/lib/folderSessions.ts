@@ -13,6 +13,9 @@ interface FolderSessionsSnapshot {
 }
 
 let snapshot: FolderSessionsSnapshot = { working: new Set(), using: new Map() };
+/** What `snapshot` holds, as text: App publishes on every streaming tick, and the picker only
+ *  hears of it when this changes. */
+let snapshotKey = "";
 const listeners = new Set<() => void>();
 
 const key = (folder: string) => folder.replace(/[\\/]+$/, "").replace(/\\/g, "/").toLowerCase();
@@ -63,6 +66,9 @@ export function usePublishFolderSessions(
       const folder = s.worktree ? null : s.workspace ?? workspace;
       if (folder) using.set(key(folder), (using.get(key(folder)) ?? 0) + 1);
     }
+    const nextKey = JSON.stringify([[...working].sort(), [...using].sort()]);
+    if (nextKey === snapshotKey) return;
+    snapshotKey = nextKey;
     snapshot = { working, using };
     for (const l of listeners) l();
   }, [chats, sessions, busyIds, workspace]);

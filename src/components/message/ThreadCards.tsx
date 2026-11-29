@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { memo, useState } from "react";
 import { Check, ChevronRight } from "lucide-react";
 import { cn } from "@/lib/utils";
 import { useTranslations } from "@/lib/i18n";
@@ -15,7 +15,7 @@ import { MarkdownText } from "./markdown";
 
 /** A thread the coordinator opened (StartThread), as in the approved design: its dot, title and
  *  state, and "N respuestas" under it. A click opens the thread. */
-export function ThreadCard({ coordinatorId, title }: { coordinatorId?: string; title: string }) {
+function ThreadCardView({ coordinatorId, title }: { coordinatorId?: string; title: string }) {
   const t = useTranslations().projects;
   useProjectDirectory();
   const thread = findThreadByTitle(coordinatorId, title);
@@ -60,7 +60,7 @@ const REPORT_GROUP: Record<ThreadStatus, ThreadEntry["group"]> = {
 
 /** A thread's report in the project conversation: the thread's card with the report under it,
  *  folded when long. */
-export function ThreadReportCard({ from, report }: { from: { id: string; title: string }; report: { status: ThreadStatus; text: string } }) {
+function ThreadReportCardView({ from, report }: { from: { id: string; title: string }; report: { status: ThreadStatus; text: string } }) {
   const t = useTranslations().projects;
   useProjectDirectory();
   const thread = findThread(from.id);
@@ -105,7 +105,7 @@ export function ThreadReportCard({ from, report }: { from: { id: string; title: 
 
 /** The coordinator's AskDecision: the question and its 2 to 4 options. A click answers it in the
  *  conversation; then the card keeps the choice. */
-export function DecisionCard({ chatId, messageId, toolId, decision, disabled }: { chatId?: string; messageId: string; toolId: string; decision: NonNullable<ToolDetail["decision"]>; disabled?: boolean }) {
+function DecisionCardView({ chatId, messageId, toolId, decision, disabled }: { chatId?: string; messageId: string; toolId: string; decision: NonNullable<ToolDetail["decision"]>; disabled?: boolean }) {
   const t = useTranslations().projects;
   const working = useSessionDirectory().find((e) => e.id === chatId)?.working ?? false;
   const chosen = decision.chosen;
@@ -143,3 +143,8 @@ export function DecisionCard({ chatId, messageId, toolId, decision, disabled }: 
     </div>
   );
 }
+
+// Memoized: the streaming message draws its cards again on every tick, with the same props.
+export const ThreadCard = memo(ThreadCardView);
+export const ThreadReportCard = memo(ThreadReportCardView);
+export const DecisionCard = memo(DecisionCardView);
