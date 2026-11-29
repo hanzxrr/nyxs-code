@@ -41,6 +41,8 @@ interface Run {
 }
 
 const sleep = (ms: number) => new Promise((r) => setTimeout(r, ms));
+// For the run loop: the compiler's lint takes a Date.now in the component for one in render.
+const clock = () => Date.now();
 
 function ShellCode({ code }: { code: string }) {
   const tokens = useMemo(() => tokenizeShell(code), [code]);
@@ -163,37 +165,42 @@ export function RunnableCommand({
     }
     // The shell's own channel: it starts printing (its prompt, the echo of the command) before
     // term_open even returns its id, so that first output waits in `early`.
+    // An object, not `let`s the callbacks reassign, and a promise chain, not try/catch: the
+    // React Compiler can't compile those yet.
     const decoder = new TextDecoder();
-    let early = "";
-    let termId: string | null = null;
+    const shell: { id: string | null; early: string } = { id: null, early: "" };
     const onOutput = terminalChannel((bytes) => {
       const chunk = decoder.decode(bytes, { stream: true });
-      if (termId === null) early += chunk;
-      else update(row, termId, (r) => ({ ...r, raw: (r.raw + chunk).slice(-OUTPUT_KEEP) }));
+      const shellId = shell.id;
+      if (shellId === null) shell.early += chunk;
+      else update(row, shellId, (r) => ({ ...r, raw: (r.raw + chunk).slice(-OUTPUT_KEEP) }));
     });
-    try {
-      const id = await invoke<string>("term_open", { cwd: workspace, ...PTY_SIZE, onOutput });
-      termId = id;
-      shellsRef.current.add(id);
-      setRuns((prev) => ({ ...prev, [row]: { termId: id, command, raw: early, status: "running" } }));
+    const open = async () => {
+      const opened = await invoke<string>("term_open", { cwd: workspace, ...PTY_SIZE, onOutput });
+      shell.id = opened;
+      shellsRef.current.add(opened);
+      setRuns((prev) => ({ ...prev, [row]: { termId: opened, command, raw: shell.early, status: "running" } }));
       // Typed as if by hand, each line entered in turn.
-      await invoke("term_write", { id, data: `${command.replace(/\r?\n/g, "\r")}\r` });
-    } catch (err) {
-      if (termId) void invoke("term_detach", { id: termId, channel: onOutput.id }).catch(() => {});
-      setRuns((prev) => ({ ...prev, [row]: { termId: termId ?? "", command, raw: String(err), status: "error" } }));
-      return;
-    }
-    const id = termId;
+      await invoke("term_write", { id: opened, data: `${command.replace(/\r?\n/g, "\r")}\r` });
+      return opened;
+    };
+    const id = await open().catch((err: unknown) => {
+      const failed = shell.id;
+      if (failed) void invoke("term_detach", { id: failed, channel: onOutput.id }).catch(() => {});
+      setRuns((prev) => ({ ...prev, [row]: { termId: failed ?? "", command, raw: String(err), status: "error" } }));
+      return null;
+    });
+    if (id === null) return;
 
     // The terminal can't say "this command finished", but it can say whether the shell has a
     // child process: busy while it runs, idle again once the prompt is back.
-    const startedAt = Date.now();
+    const startedAt = clock();
     let seenBusy = false;
     while (aliveRef.current) {
       await sleep(BUSY_POLL_MS);
       const busy = await invoke<string | null>("term_busy", { id }).catch(() => null);
       if (busy) seenBusy = true;
-      else if (seenBusy || Date.now() - startedAt > BUILTIN_GRACE_MS) break;
+      else if (seenBusy || clock() - startedAt > BUILTIN_GRACE_MS) break;
     }
     // Give the shell a moment to print the rest and its prompt before marking it done.
     await sleep(150);
