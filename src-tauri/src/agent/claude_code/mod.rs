@@ -7,6 +7,7 @@ mod install;
 mod probe;
 mod remote;
 mod runs;
+mod sandbox;
 mod sink;
 mod task_output;
 
@@ -16,4 +17,5 @@ pub(crate) use probe::with_login_refresh_held;
 pub use probe::*;
 pub use remote::*;
 pub use runs::*;
+pub use sandbox::*;
 pub use task_output::*;

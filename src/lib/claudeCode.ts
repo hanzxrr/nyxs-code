@@ -98,6 +98,7 @@ export {
   type ClaudeCodeStatus,
 } from "./claudeCodeCli";
 import { remoteHostOf } from "./remote";
+import { claudeCodeSandboxMode } from "./claudeCodeSandbox";
 import { ensureRemoteClaude, ensureRemoteClaudeUnattended, forgetRemoteClaude } from "./remoteClaude";
 export {
   onClaudeCodeUnattendedPermission,
@@ -412,6 +413,8 @@ async function acquireProcess(t: ClaudeCodeTurn, resumeId: string | undefined, r
   // rules, MCP servers): until the user trusts the folder, or when that can't be told, it runs
   // with the user's own settings only.
   const untrustedProject = !!workspace && folder?.projectTrusted !== true;
+  // Windows' sandbox is this PC's: a session on another machine runs with that machine's settings.
+  const sandbox = remoteHostOf(workspace) ? "off" : claudeCodeSandboxMode(settings);
   // The built-in browser, under the same setting as for the other models.
   const allowPreview = (settings as { allowPreview?: boolean }).allowPreview !== false;
   // The user's sessions too, as Claude Code Desktop has them: without them, Claude answered "create
@@ -455,7 +458,7 @@ async function acquireProcess(t: ClaudeCodeTurn, resumeId: string | undefined, r
   // So do the variables: `config` is kept in sessionStorage to find the process after a reload,
   // and a saved environment's values are often keys.
   // Trusting the folder, or its config changing, starts a fresh process the same way.
-  const config = JSON.stringify([workspace ?? "", t.model.apiModel, permissionMode, effort, noTools, hostedMcp, appendSystemPrompt && fingerprint(appendSystemPrompt), envFingerprint(env), t.maxTurns ?? null, untrustedProject, promptSuggestions]);
+  const config = JSON.stringify([workspace ?? "", t.model.apiModel, permissionMode, effort, noTools, hostedMcp, appendSystemPrompt && fingerprint(appendSystemPrompt), envFingerprint(env), t.maxTurns ?? null, untrustedProject, promptSuggestions, sandbox]);
 
   const existing = resumeId && !ephemeral && !resumeAt ? live.get(resumeId) : undefined;
   // Closing a process ends the background commands it runs. One running some takes the new
@@ -473,7 +476,7 @@ async function acquireProcess(t: ClaudeCodeTurn, resumeId: string | undefined, r
     // One that couldn't switch is left to finish its tasks; its idle timer lets it go after.
     if (existing && !existing.sink && !busy) retire(existing);
     await readyRemoteMachine(t);
-    proc = await spawnLive({ config, cwd: workspace, model: t.model.apiModel, resume: resumeId, resumeAt, permissionMode, effort, noTools, ephemeral, hostedMcp, appendSystemPrompt, env, maxTurns: t.maxTurns, untrustedProject, promptSuggestions });
+    proc = await spawnLive({ config, cwd: workspace, model: t.model.apiModel, resume: resumeId, resumeAt, permissionMode, effort, noTools, ephemeral, hostedMcp, appendSystemPrompt, env, maxTurns: t.maxTurns, untrustedProject, promptSuggestions, sandbox });
   }
   if (t.chatKey && proc.chatKey !== t.chatKey) {
     proc.chatKey = t.chatKey;

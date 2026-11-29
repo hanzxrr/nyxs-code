@@ -42,6 +42,10 @@ pub struct ClaudeCodeRunRequest {
     /// helper commands) nor its `.mcp.json` servers, which print mode would run without asking.
     #[serde(default)]
     pub(super) untrusted_project: bool,
+    /// Claude Code's own sandbox for its commands, as Nyxs' setting has it: `on` or `strict`
+    /// (`sandbox.rs`); unset leaves the user's Claude Code settings alone.
+    #[serde(default)]
+    pub(super) sandbox: Option<String>,
 }
 
 fn is_cli_token(value: &str) -> bool {
@@ -139,6 +143,10 @@ pub(super) fn run_args(req: &ClaudeCodeRunRequest) -> Vec<String> {
     }
     if let Some(n) = req.max_turns.filter(|n| (1..=1000).contains(n)) {
         args.push(format!("--max-turns={n}"));
+    }
+    if let Some(settings) = super::sandbox::settings_arg(req.sandbox.as_deref()) {
+        args.push("--settings".into());
+        args.push(settings);
     }
     if let Some(text) = req
         .append_system_prompt

@@ -349,6 +349,8 @@ pub fn run() {
             agent::claude_code_default_effort,
             agent::claude_code_context_baseline,
             agent::claude_code_open_terminal,
+            agent::claude_code_sandbox_status,
+            agent::claude_code_sandbox_install,
             agent::claude_code_start,
             agent::claude_code_send,
             agent::claude_code_close_input,

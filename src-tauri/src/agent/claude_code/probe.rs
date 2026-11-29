@@ -321,6 +321,7 @@ pub async fn claude_code_context_baseline(
             env: Default::default(),
             max_turns: None,
             untrusted_project: untrusted_project.unwrap_or(false),
+            sandbox: None,
         };
         control_probe(
             CONTEXT_REQUEST_ID,

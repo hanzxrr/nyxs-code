@@ -1,5 +1,6 @@
 import { Channel } from "@tauri-apps/api/core";
 import { invoke } from "@/lib/ipc";
+import type { ClaudeCodeSandboxMode } from "@/lib/claudeCodeSandbox";
 import { observeClaudeCodeMessage, runningClaudeCodeTasks, setRunCwd, stopClaudeCodeTasksOfRun } from "./claudeCodeTasks";
 import { hostedMcpHandler } from "./browserMcp";
 import { sweepAcpRuns } from "./acpProcesses";
@@ -138,6 +139,8 @@ export interface SpawnOptions {
   maxTurns?: number;
   /** The folder's own Claude Code config isn't trusted: the CLI loads only the user's. */
   untrustedProject?: boolean;
+  /** Claude Code's own sandbox for its commands (Settings > Claude Code): "on" or "strict". */
+  sandbox?: ClaudeCodeSandboxMode;
   /** Claude Code guesses the user's next message after each turn (see onClaudeCodeSuggestion). */
   promptSuggestions?: boolean;
 }
@@ -390,6 +393,7 @@ export async function spawnLive(o: SpawnOptions): Promise<LiveProcess> {
       env: o.env ?? {},
       maxTurns: o.maxTurns ?? null,
       untrustedProject: o.untrustedProject ?? false,
+      sandbox: o.sandbox && o.sandbox !== "off" ? o.sandbox : null,
     },
     onEvent: channel,
   });
