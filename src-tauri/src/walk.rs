@@ -71,15 +71,23 @@ fn is_ignored_dir(entry: &DirEntry) -> bool {
             .unwrap_or(false)
 }
 
-pub fn project_files(root: impl AsRef<Path>) -> impl Iterator<Item = DirEntry> {
-    WalkBuilder::new(root)
+/// The walker behind `project_files`, for a caller that walks in parallel (`build_parallel`).
+/// It yields folders too: keep only files.
+pub fn project_walker(root: impl AsRef<Path>) -> WalkBuilder {
+    let mut walker = WalkBuilder::new(root);
+    walker
         .hidden(false)
         .git_ignore(true)
         .git_global(true)
         .git_exclude(true)
         .require_git(false)
         .parents(true)
-        .filter_entry(|e| !is_ignored_dir(e))
+        .filter_entry(|e| !is_ignored_dir(e));
+    walker
+}
+
+pub fn project_files(root: impl AsRef<Path>) -> impl Iterator<Item = DirEntry> {
+    project_walker(root)
         .build()
         .filter_map(|e| e.ok())
         .filter(|e| e.file_type().map(|t| t.is_file()).unwrap_or(false))

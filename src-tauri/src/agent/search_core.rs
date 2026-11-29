@@ -1,6 +1,6 @@
 //! Glob and Grep over a project, shared by the app and the remote helper (`remote/`), so a
 //! search on a remote machine prints exactly what a local one does. Only std, `globset`,
-//! `regex` and `crate::walk` here: the helper compiles this file on its own.
+//! `ignore`, `regex` and `crate::walk` here: the helper compiles this file on its own.
 
 use std::time::UNIX_EPOCH;
 
@@ -86,10 +86,118 @@ pub struct GrepOptions {
     pub multiline: Option<bool>,
 }
 
+/// Like `str::lines` on bytes: split at `\n`, a trailing `\r` dropped, no empty last line.
+fn split_lines(bytes: &[u8]) -> Vec<&[u8]> {
+    if bytes.is_empty() {
+        return Vec::new();
+    }
+    let mut lines: Vec<&[u8]> = bytes
+        .split(|&b| b == b'\n')
+        .map(|l| l.strip_suffix(b"\r").unwrap_or(l))
+        .collect();
+    if bytes.ends_with(b"\n") {
+        lines.pop();
+    }
+    lines
+}
+
+/// Same rule as the semantic index: a NUL early on means a binary file.
+fn looks_binary(bytes: &[u8]) -> bool {
+    bytes.iter().take(8192).any(|&b| b == 0)
+}
+
+/// A line shown in content mode: whether it matched (`:`) or is context (`-`), its number and
+/// its text.
+type ShownLine = (bool, usize, String);
+
+/// What one file gave: in content mode, for each match the lines it shows and whether they
+/// start a new group (`--` before it); otherwise just whether it matched.
+struct FileHits {
+    path: String,
+    spans: Vec<(bool, Vec<ShownLine>)>,
+}
+
+/// The matching lines of one file as (first line, last line) pairs, at most `cap`. In
+/// multiline mode a match's lines come from where its ends fall among the file's line breaks
+/// (a binary search each, not a recount from the start for every match).
+fn match_spans(
+    bytes: &[u8],
+    lines: &[&[u8]],
+    re: &regex::bytes::Regex,
+    multiline: bool,
+    cap: usize,
+) -> Vec<(usize, usize)> {
+    if !multiline {
+        return lines
+            .iter()
+            .enumerate()
+            .filter(|(_, l)| re.is_match(l))
+            .map(|(i, _)| (i, i))
+            .take(cap)
+            .collect();
+    }
+    let breaks: Vec<usize> = bytes
+        .iter()
+        .enumerate()
+        .filter(|(_, &b)| b == b'\n')
+        .map(|(i, _)| i)
+        .collect();
+    let last = lines.len().saturating_sub(1);
+    re.find_iter(bytes)
+        .take(cap)
+        .map(|m| {
+            let start = breaks.partition_point(|&p| p < m.start());
+            let end = breaks.partition_point(|&p| p < m.end());
+            (start, end.min(last))
+        })
+        .collect()
+}
+
+/// Content mode for one file: each match's window of `ctx` lines, merged with the one before
+/// when they touch, as `grep -C` prints them.
+fn content_spans(
+    lines: &[&[u8]],
+    spans: &[(usize, usize)],
+    ctx: usize,
+) -> Vec<(bool, Vec<ShownLine>)> {
+    let mut is_match_line = vec![false; lines.len()];
+    for &(s, e) in spans {
+        for flag in is_match_line.iter_mut().take(e + 1).skip(s) {
+            *flag = true;
+        }
+    }
+    let last = lines.len().saturating_sub(1);
+    let mut out = Vec::with_capacity(spans.len());
+    let mut last_emitted: Option<usize> = None;
+    for &(s, e) in spans {
+        let win_start = s.saturating_sub(ctx);
+        let win_end = (e + ctx).min(last);
+        let (new_group, group_start) = match last_emitted {
+            Some(le) if win_start <= le + 1 => (false, le + 1),
+            _ => (true, win_start),
+        };
+        let shown = (group_start..=win_end)
+            .map(|li| {
+                let text = truncate_grep_line(&String::from_utf8_lossy(lines[li]));
+                (is_match_line[li], li + 1, text)
+            })
+            .collect();
+        out.push((new_group, shown));
+        last_emitted = Some(win_end.max(last_emitted.unwrap_or(win_end)));
+    }
+    out
+}
+
+/// Searches the project's files on several threads. Files are read as bytes, so one that
+/// isn't UTF-8 (Latin-1, a stray byte) is still searched; binary ones are skipped. Results come
+/// in path order, and the walk stops once more than `head_limit` hits are found.
 pub fn grep(o: &GrepOptions, display: Display) -> Result<String, SearchError> {
+    use std::sync::atomic::{AtomicUsize, Ordering};
+    use std::sync::Mutex;
+
     let cwd = o.cwd.as_str();
     let multiline = o.multiline.unwrap_or(false);
-    let re = regex::RegexBuilder::new(&o.pattern)
+    let re = regex::bytes::RegexBuilder::new(&o.pattern)
         .case_insensitive(o.case_insensitive.unwrap_or(false))
         .dot_matches_new_line(multiline)
         .multi_line(multiline)
@@ -117,114 +225,112 @@ pub fn grep(o: &GrepOptions, display: Display) -> Result<String, SearchError> {
         .unwrap_or_else(|| "files_with_matches".into());
     let ctx = o.context_lines.unwrap_or(0);
     let cap = o.head_limit.unwrap_or(500).max(1);
+    let content_mode = mode == "content";
+    // `count` reports every file, so it never stops early.
+    let stop_after = if mode == "count" { usize::MAX } else { cap };
+
+    let found = AtomicUsize::new(0);
+    let hits: Mutex<Vec<FileHits>> = Mutex::new(Vec::new());
+    let search_file = |entry: &ignore::DirEntry| -> Option<FileHits> {
+        let full = entry.path();
+        if entry.metadata().is_ok_and(|m| m.len() > GREP_MAX_FILE) {
+            return None;
+        }
+        if let Some(fm) = &file_matcher {
+            let rel = full.strip_prefix(cwd).unwrap_or(full);
+            let rel_str = rel.to_string_lossy().replace('\\', "/");
+            if !(fm.is_match(&rel_str) || fm.is_match(entry.file_name())) {
+                return None;
+            }
+        }
+        let bytes = std::fs::read(full).ok()?;
+        if looks_binary(&bytes) {
+            return None;
+        }
+        let lines = split_lines(&bytes);
+        let path = full.to_string_lossy().into_owned();
+        if content_mode {
+            if lines.is_empty() {
+                return None;
+            }
+            // One file never needs more than one past the cap: that one already truncates.
+            let spans = match_spans(&bytes, &lines, &re, multiline, cap.saturating_add(1));
+            if spans.is_empty() {
+                return None;
+            }
+            found.fetch_add(spans.len(), Ordering::Relaxed);
+            return Some(FileHits {
+                path,
+                spans: content_spans(&lines, &spans, ctx),
+            });
+        }
+        let matched = if multiline {
+            re.is_match(&bytes)
+        } else {
+            lines.iter().any(|l| re.is_match(l))
+        };
+        if !matched {
+            return None;
+        }
+        found.fetch_add(1, Ordering::Relaxed);
+        Some(FileHits {
+            path,
+            spans: Vec::new(),
+        })
+    };
+    let (search_file, hits_ref, found_ref) = (&search_file, &hits, &found);
+    crate::walk::project_walker(cwd)
+        .build_parallel()
+        .run(move || {
+            Box::new(move |entry| {
+                use ignore::WalkState;
+                let Ok(entry) = entry else {
+                    return WalkState::Continue;
+                };
+                if !entry.file_type().is_some_and(|t| t.is_file()) {
+                    return WalkState::Continue;
+                }
+                if let Some(h) = search_file(&entry) {
+                    hits_ref.lock().unwrap_or_else(|e| e.into_inner()).push(h);
+                }
+                // More than the cap is enough to know the answer is truncated.
+                if found_ref.load(Ordering::Relaxed) > stop_after {
+                    WalkState::Quit
+                } else {
+                    WalkState::Continue
+                }
+            })
+        });
+    let mut hits = hits.into_inner().unwrap_or_else(|e| e.into_inner());
+    hits.sort_by(|a, b| a.path.cmp(&b.path));
 
     let mut out_lines: Vec<String> = Vec::new();
     let mut files_with_hits: Vec<String> = Vec::new();
     let mut total_matches = 0usize;
     let mut truncated = false;
-
-    'files: for entry in crate::walk::project_files(cwd) {
-        let full = entry.path();
-        if entry
-            .metadata()
-            .map(|m| m.len() > GREP_MAX_FILE)
-            .unwrap_or(false)
-        {
+    'files: for h in hits {
+        let file_str = display(&h.path);
+        if !content_mode {
+            if mode != "count" && files_with_hits.len() >= cap {
+                truncated = true;
+                break;
+            }
+            files_with_hits.push(file_str);
             continue;
         }
-        if let Some(fm) = &file_matcher {
-            let rel = full.strip_prefix(cwd).unwrap_or(full);
-            let rel_str = rel.to_string_lossy().replace('\\', "/");
-            let name = entry.file_name().to_string_lossy().to_string();
-            if !(fm.is_match(&rel_str) || fm.is_match(&name)) {
-                continue;
+        for (new_group, shown) in h.spans {
+            if total_matches >= cap {
+                truncated = true;
+                break 'files;
             }
-        }
-
-        let content = match std::fs::read_to_string(full) {
-            Ok(c) => c,
-            Err(_) => continue,
-        };
-        let file_str = display(&full.to_string_lossy());
-
-        if mode == "content" {
-            let lines: Vec<&str> = content.lines().collect();
-
-            let mut spans: Vec<(usize, usize)> = Vec::new();
-            if multiline {
-                for m in re.find_iter(&content) {
-                    let sl = content[..m.start()].matches('\n').count();
-                    let el =
-                        (sl + m.as_str().matches('\n').count()).min(lines.len().saturating_sub(1));
-                    spans.push((sl, el));
-                }
-            } else {
-                for (i, l) in lines.iter().enumerate() {
-                    if re.is_match(l) {
-                        spans.push((i, i));
-                    }
-                }
+            if new_group && !out_lines.is_empty() {
+                out_lines.push("--".to_string());
             }
-            if spans.is_empty() {
-                continue;
+            for (is_match, line_no, text) in shown {
+                let sep = if is_match { ':' } else { '-' };
+                out_lines.push(format!("{file_str}{sep}{line_no}{sep}{text}"));
             }
-
-            let mut is_match_line = vec![false; lines.len()];
-            for &(s, e) in &spans {
-                for li in s..=e {
-                    if li < is_match_line.len() {
-                        is_match_line[li] = true;
-                    }
-                }
-            }
-
-            let mut last_emitted: Option<usize> = None;
-            for &(s, e) in &spans {
-                if total_matches >= cap {
-                    truncated = true;
-                    break 'files;
-                }
-                let win_start = s.saturating_sub(ctx);
-                let win_end = (e + ctx).min(lines.len().saturating_sub(1));
-                let group_start = match last_emitted {
-                    Some(le) if win_start <= le + 1 => le + 1,
-                    _ => {
-                        if !out_lines.is_empty() {
-                            out_lines.push("--".to_string());
-                        }
-                        win_start
-                    }
-                };
-                if group_start <= win_end {
-                    for li in group_start..=win_end {
-                        let raw = lines[li];
-                        let sep = if is_match_line[li] { ':' } else { '-' };
-                        out_lines.push(format!(
-                            "{}{}{}{}{}",
-                            file_str,
-                            sep,
-                            li + 1,
-                            sep,
-                            truncate_grep_line(raw)
-                        ));
-                    }
-                }
-                last_emitted = Some(win_end.max(last_emitted.unwrap_or(win_end)));
-                total_matches += 1;
-            }
-        } else {
-            let matched = if multiline {
-                re.is_match(&content)
-            } else {
-                content.lines().any(|l| re.is_match(l))
-            };
-            if matched {
-                files_with_hits.push(file_str);
-                if mode != "count" && files_with_hits.len() >= cap {
-                    truncated = true;
-                    break 'files;
-                }
-            }
+            total_matches += 1;
         }
     }
 
@@ -272,4 +378,127 @@ pub fn list_files(root: &str, limit: usize) -> Vec<String> {
     }
     hits.sort_by_key(|h| std::cmp::Reverse(h.1));
     hits.into_iter().map(|(p, _)| p).take(limit).collect()
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use std::fs;
+    use std::path::PathBuf;
+
+    struct Dir(PathBuf);
+
+    impl Drop for Dir {
+        fn drop(&mut self) {
+            let _ = fs::remove_dir_all(&self.0);
+        }
+    }
+
+    fn project(tag: &str, files: &[(&str, &[u8])]) -> Dir {
+        let dir = std::env::temp_dir().join(format!("nyxs-grep-{tag}-{}", std::process::id()));
+        let _ = fs::remove_dir_all(&dir);
+        for (name, bytes) in files {
+            let p = dir.join(name);
+            fs::create_dir_all(p.parent().unwrap()).unwrap();
+            fs::write(p, bytes).unwrap();
+        }
+        Dir(dir)
+    }
+
+    fn run(dir: &Dir, pattern: &str, f: impl FnOnce(&mut GrepOptions)) -> String {
+        let root = dir.0.to_string_lossy().to_string();
+        let mut o = GrepOptions {
+            pattern: pattern.into(),
+            cwd: root.clone(),
+            ..Default::default()
+        };
+        f(&mut o);
+        let shown = |p: &str| {
+            p.strip_prefix(&root)
+                .unwrap_or(p)
+                .trim_start_matches(['/', '\\'])
+                .replace('\\', "/")
+        };
+        match grep(&o, &shown) {
+            Ok(out) => out,
+            Err(e) => e.message(),
+        }
+    }
+
+    #[test]
+    fn finds_text_in_files_that_arent_utf8_and_skips_binaries() {
+        let dir = project(
+            "latin1",
+            &[
+                ("latin1.txt", b"caf\xe9 needle\r\nother\r\n"),
+                ("bin.dat", b"needle\0\0\0"),
+            ],
+        );
+        assert_eq!(run(&dir, "needle", |_| {}), "latin1.txt");
+        assert_eq!(
+            run(&dir, "needle$", |o| o.output_mode = Some("content".into())),
+            "latin1.txt:1:caf\u{fffd} needle"
+        );
+    }
+
+    #[test]
+    fn multiline_matches_report_the_lines_they_span() {
+        let dir = project(
+            "multi",
+            &[("a.rs", b"one\ntwo {\nthree\n}\nfour\nx {\n}\n")],
+        );
+        let out = run(&dir, r"\{\n[^}]*\}", |o| {
+            o.output_mode = Some("content".into());
+            o.multiline = Some(true);
+        });
+        assert_eq!(
+            out,
+            "a.rs:2:two {\na.rs:3:three\na.rs:4:}\n--\na.rs:6:x {\na.rs:7:}"
+        );
+    }
+
+    #[test]
+    fn context_windows_merge_and_files_come_in_path_order() {
+        let dir = project(
+            "ctx",
+            &[
+                ("b.txt", b"hit\n"),
+                ("a.txt", b"1\nhit\n3\nhit\n5\n6\n7\nhit\n"),
+            ],
+        );
+        let out = run(&dir, "hit", |o| {
+            o.output_mode = Some("content".into());
+            o.context_lines = Some(1);
+        });
+        assert_eq!(
+            out,
+            "a.txt-1-1\na.txt:2:hit\na.txt-3-3\na.txt:4:hit\na.txt-5-5\n--\na.txt-7-7\na.txt:8:hit\n--\nb.txt:1:hit"
+        );
+    }
+
+    #[test]
+    fn stops_at_the_head_limit_and_says_so() {
+        let files: Vec<(String, Vec<u8>)> = (0..30)
+            .map(|i| (format!("f{i:02}.txt"), b"needle\nneedle\n".to_vec()))
+            .collect();
+        let refs: Vec<(&str, &[u8])> = files
+            .iter()
+            .map(|(n, b)| (n.as_str(), b.as_slice()))
+            .collect();
+        let dir = project("cap", &refs);
+        let content = run(&dir, "needle", |o| {
+            o.output_mode = Some("content".into());
+            o.head_limit = Some(3);
+        });
+        assert_eq!(content.lines().filter(|l| l.contains(":needle")).count(), 3);
+        assert!(content.contains("[Truncated at 3 matches."), "{content}");
+        let files = run(&dir, "needle", |o| o.head_limit = Some(5));
+        assert_eq!(files.lines().filter(|l| l.ends_with(".txt")).count(), 5);
+        assert!(files.contains("[Truncated at 5 files."));
+        let count = run(&dir, "needle", |o| {
+            o.output_mode = Some("count".into());
+            o.head_limit = Some(5);
+        });
+        assert_eq!(count, "30 file(s) with matches");
+    }
 }
