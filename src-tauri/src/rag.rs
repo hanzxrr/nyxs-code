@@ -290,6 +290,8 @@ fn collect(
         return Err(format!("The workspace doesn't exist: {workspace}"));
     }
     let max_bytes = max_file_bytes.unwrap_or(DEFAULT_MAX_FILE_BYTES);
+    let seen = load_seen_files(workspace, LOCAL_SEEN);
+    let mut next = SeenFiles::new();
     let mut chunks: Vec<Chunk> = Vec::new();
 
     for entry in crate::walk::project_files(root) {
@@ -297,33 +299,65 @@ fn collect(
         if has_ignored_ext(path) || crate::walk::is_secret_file(path) {
             continue;
         }
-        if let Ok(meta) = entry.metadata() {
-            if meta.len() > max_bytes || meta.len() == 0 {
+        let stamp = entry.metadata().ok().map(|m| (mtime_nanos(&m), m.len()));
+        if let Some((_, len)) = stamp {
+            if len > max_bytes || len == 0 {
                 continue;
             }
         }
-        let bytes = match fs::read(path) {
-            Ok(b) => b,
-            Err(_) => continue,
-        };
-        if looks_binary(&bytes) {
-            continue;
-        }
-        let content = match String::from_utf8(bytes) {
-            Ok(c) => c,
-            Err(_) => continue,
-        };
         let rel = path
             .strip_prefix(root)
             .unwrap_or(path)
             .to_string_lossy()
             .replace('\\', "/");
-        chunk_file(&rel, &content, &mut chunks);
+        // Unchanged since the last pass and every chunk already embedded: its chunks are the
+        // ones kept, without reading or cutting the file again.
+        if let (Some((mtime, size)), Some(prev)) = (stamp, seen.get(&rel)) {
+            if prev.mtime == mtime
+                && prev.size == size
+                && prev.chunks.iter().all(|c| known.contains(&c.hash))
+            {
+                chunks.extend(prev.chunks.iter().map(|c| c.to_chunk(&rel)));
+                next.insert(rel, prev.clone());
+                continue;
+            }
+        }
+        let first = chunks.len();
+        // A binary or non-UTF-8 file is kept with no chunks, so it isn't read again either.
+        if let Ok(bytes) = fs::read(path) {
+            if !looks_binary(&bytes) {
+                if let Ok(content) = String::from_utf8(bytes) {
+                    chunk_file(&rel, &content, &mut chunks);
+                }
+            }
+        } else {
+            continue;
+        }
+        if let Some((mtime, size)) = stamp {
+            next.insert(
+                rel,
+                SeenFile {
+                    mtime,
+                    size,
+                    chunks: chunks[first..].iter().map(SeenChunk::from).collect(),
+                },
+            );
+        }
+    }
+    if next != seen {
+        save_seen_files(workspace, LOCAL_SEEN, &next);
     }
     Ok(chunks)
 }
 
-/// A chunk of a remote file as kept between passes: where it is in the file and its hash.
+fn mtime_nanos(meta: &fs::Metadata) -> u64 {
+    meta.modified()
+        .ok()
+        .and_then(|t| t.duration_since(std::time::UNIX_EPOCH).ok())
+        .map_or(0, |d| d.as_nanos() as u64)
+}
+
+/// A chunk of a file as kept between passes: where it is in the file and its hash.
 #[derive(Serialize, Deserialize, Clone, Debug, PartialEq)]
 #[serde(rename_all = "camelCase")]
 struct SeenChunk {
@@ -332,40 +366,68 @@ struct SeenChunk {
     hash: String,
 }
 
-/// A remote file as this side last saw it: its modification time and size there, and its
-/// chunks without their text.
+impl SeenChunk {
+    /// The chunk again, without its text (its vector is in the index).
+    fn to_chunk(&self, rel: &str) -> Chunk {
+        Chunk {
+            path: rel.to_string(),
+            start_line: self.start_line,
+            end_line: self.end_line,
+            hash: self.hash.clone(),
+            text: String::new(),
+            known: false,
+        }
+    }
+}
+
+impl From<&Chunk> for SeenChunk {
+    fn from(c: &Chunk) -> Self {
+        SeenChunk {
+            start_line: c.start_line,
+            end_line: c.end_line,
+            hash: c.hash.clone(),
+        }
+    }
+}
+
+/// A file as the last pass saw it: its modification time and size, and its chunks without
+/// their text.
 #[derive(Serialize, Deserialize, Clone, Debug, PartialEq)]
-struct RemoteFile {
+struct SeenFile {
     mtime: u64,
     size: u64,
     chunks: Vec<SeenChunk>,
 }
 
-/// A remote project's files by their path on the machine.
-type RemoteFiles = HashMap<String, RemoteFile>;
+/// A project's files: by their path on the machine for a remote one (`remote-files.json`), by
+/// their path in the project for a local one (`local-files.json`).
+type SeenFiles = HashMap<String, SeenFile>;
+
+const REMOTE_SEEN: &str = "remote-files.json";
+const LOCAL_SEEN: &str = "local-files.json";
 
 /// Kept next to the index: machine state, never in the project.
-fn remote_files_path(workspace: &str) -> Option<PathBuf> {
-    crate::project_paths::project_feature_dir(workspace, "rag").map(|d| d.join("remote-files.json"))
+fn seen_files_path(workspace: &str, name: &str) -> Option<PathBuf> {
+    crate::project_paths::project_feature_dir(workspace, "rag").map(|d| d.join(name))
 }
 
-/// What the last pass kept. It only saves bringing files over again, so one that can't be read
-/// is started over, which costs one full pass.
-fn load_remote_files(workspace: &str) -> RemoteFiles {
-    let Some(p) = remote_files_path(workspace) else {
-        return RemoteFiles::new();
+/// What the last pass kept. It only saves reading (or bringing over) files again, so one that
+/// can't be read is started over, which costs one full pass.
+fn load_seen_files(workspace: &str, name: &str) -> SeenFiles {
+    let Some(p) = seen_files_path(workspace, name) else {
+        return SeenFiles::new();
     };
     let Ok(raw) = fs::read(&p) else {
-        return RemoteFiles::new();
+        return SeenFiles::new();
     };
     serde_json::from_slice(&raw).unwrap_or_else(|e| {
         log::warn!("{}: {e}; the next pass reads every file", p.display());
-        RemoteFiles::new()
+        SeenFiles::new()
     })
 }
 
-fn save_remote_files(workspace: &str, files: &RemoteFiles) {
-    let Some(p) = remote_files_path(workspace) else {
+fn save_seen_files(workspace: &str, name: &str, files: &SeenFiles) {
+    let Some(p) = seen_files_path(workspace, name) else {
         return;
     };
     if let Some(dir) = p.parent() {
@@ -381,7 +443,7 @@ fn save_remote_files(workspace: &str, files: &RemoteFiles) {
 /// The files to tell the helper the app already has: those whose every chunk has its vector.
 /// One with a chunk not embedded yet comes with its text again, which that chunk still needs.
 fn known_for_helper(
-    files: &RemoteFiles,
+    files: &SeenFiles,
     indexed: &std::collections::HashSet<String>,
 ) -> Vec<serde_json::Value> {
     files
@@ -398,10 +460,10 @@ fn known_for_helper(
 fn chunks_from_walk(
     files: &[serde_json::Value],
     root: &str,
-    seen: &RemoteFiles,
-) -> (Vec<Chunk>, RemoteFiles) {
+    seen: &SeenFiles,
+) -> (Vec<Chunk>, SeenFiles) {
     let mut chunks: Vec<Chunk> = Vec::new();
-    let mut next = RemoteFiles::new();
+    let mut next = SeenFiles::new();
     for f in files {
         let Some(path) = f["path"].as_str() else {
             continue;
@@ -412,14 +474,7 @@ fn chunks_from_walk(
             let Some(prev) = seen.get(path) else {
                 continue;
             };
-            chunks.extend(prev.chunks.iter().map(|c| Chunk {
-                path: rel.to_string(),
-                start_line: c.start_line,
-                end_line: c.end_line,
-                hash: c.hash.clone(),
-                text: String::new(),
-                known: false,
-            }));
+            chunks.extend(prev.chunks.iter().map(|c| c.to_chunk(rel)));
             next.insert(path.to_string(), prev.clone());
             continue;
         }
@@ -432,20 +487,12 @@ fn chunks_from_walk(
         let first = chunks.len();
         chunk_file(rel, text, &mut chunks);
         if let (Some(mtime), Some(size)) = (f["mtime"].as_u64(), f["size"].as_u64()) {
-            let kept = chunks[first..]
-                .iter()
-                .map(|c| SeenChunk {
-                    start_line: c.start_line,
-                    end_line: c.end_line,
-                    hash: c.hash.clone(),
-                })
-                .collect();
             next.insert(
                 path.to_string(),
-                RemoteFile {
+                SeenFile {
                     mtime,
                     size,
-                    chunks: kept,
+                    chunks: chunks[first..].iter().map(SeenChunk::from).collect(),
                 },
             );
         }
@@ -462,7 +509,7 @@ fn remote_chunks(
     max_bytes: u64,
     indexed: &std::collections::HashSet<String>,
 ) -> Result<Vec<Chunk>, String> {
-    let seen = load_remote_files(workspace);
+    let seen = load_seen_files(workspace, REMOTE_SEEN);
     let files = crate::remote::call_with(
         &r.host,
         "walkText",
@@ -476,7 +523,7 @@ fn remote_chunks(
     .map_err(String::from)?;
     let root = format!("{}/", r.path.trim_end_matches('/'));
     let (chunks, next) = chunks_from_walk(files.as_array().map_or(&[], |v| v), &root, &seen);
-    save_remote_files(workspace, &next);
+    save_seen_files(workspace, REMOTE_SEEN, &next);
     Ok(chunks)
 }
 
@@ -571,6 +618,9 @@ fn rag_clear(workspace: String) -> Result<(), String> {
     if p.exists() {
         fs::remove_file(&p).map_err(|e| format!("Couldn't delete the index: {e}"))?;
     }
+    if let Some(seen) = seen_files_path(&workspace, LOCAL_SEEN) {
+        let _ = fs::remove_file(seen);
+    }
     Ok(())
 }
 
@@ -601,8 +651,13 @@ pub fn rag_search(
             (dot, e)
         })
         .collect();
-    scored.sort_by(|a, b| b.0.partial_cmp(&a.0).unwrap_or(std::cmp::Ordering::Equal));
-    scored.truncate(k);
+    // Only the best `k` are ordered: picking them is linear, sorting all would be n log n.
+    let best_first = |a: &(f32, &IndexEntry), b: &(f32, &IndexEntry)| b.0.total_cmp(&a.0);
+    if scored.len() > k {
+        scored.select_nth_unstable_by(k - 1, best_first);
+        scored.truncate(k);
+    }
+    scored.sort_by(best_first);
 
     let root = Path::new(&workspace);
     let mut hits = Vec::with_capacity(scored.len());
@@ -945,6 +1000,42 @@ mod tests {
     }
 
     #[test]
+    fn an_unchanged_local_file_isnt_read_again() {
+        let ws = tmp_ws("local-seen");
+        let ws_str = ws.to_string_lossy().to_string();
+        let file = ws.join("a.rs");
+        fs::write(&file, "fn a() {}\n").unwrap();
+        let first = rag_collect_chunks(ws_str.clone(), None, Some("m".into())).unwrap();
+        let refs: Vec<ChunkRef> = first
+            .iter()
+            .map(|c| at(&c.path, c.start_line, c.end_line, &c.hash))
+            .collect();
+        let vectors = first
+            .iter()
+            .map(|c| vector(&c.hash, vec![1.0, 0.0]))
+            .collect();
+        rag_store(ws_str.clone(), "m".into(), vectors, refs).unwrap();
+
+        // Same size and modification time: the kept chunks are used, so the new text isn't seen.
+        let mtime = fs::metadata(&file).unwrap().modified().unwrap();
+        fs::write(&file, "fn b() {}\n").unwrap();
+        fs::File::options()
+            .write(true)
+            .open(&file)
+            .unwrap()
+            .set_modified(mtime)
+            .unwrap();
+        let cached = rag_collect_chunks(ws_str.clone(), None, Some("m".into())).unwrap();
+        // Another model has none of those vectors: the file is read again.
+        let other = rag_collect_chunks(ws_str.clone(), None, Some("other".into())).unwrap();
+        rag_clear(ws_str).unwrap();
+        let _ = fs::remove_dir_all(&ws);
+        assert_eq!(cached.len(), 1);
+        assert!(cached[0].known && cached[0].hash == first[0].hash);
+        assert_eq!(other[0].text, "fn b() {}");
+    }
+
+    #[test]
     fn search_rejects_dim_mismatch() {
         let ws = tmp_ws("dim");
         let ws_str = ws.to_string_lossy().to_string();
@@ -980,7 +1071,7 @@ mod tests {
     fn a_remote_file_that_didnt_change_isnt_sent_again() {
         let a = "export const a = 1;\n".repeat(70);
         let first = [text_file("src/a.ts", 10, &a), text_file("b.ts", 20, "b\n")];
-        let (chunks, seen) = chunks_from_walk(&first, ROOT, &RemoteFiles::new());
+        let (chunks, seen) = chunks_from_walk(&first, ROOT, &SeenFiles::new());
         assert_eq!(chunks.len(), 3, "a.ts in two chunks and b.ts in one");
         assert_eq!(seen.len(), 2);
 
@@ -1029,14 +1120,14 @@ mod tests {
     fn an_older_helper_still_indexes_everything() {
         // It ignores `known` and sends every text, with no size: nothing is kept to offer later.
         let old = [json!({ "path": format!("{ROOT}a.ts"), "mtime": 10, "text": "a\n" })];
-        let (chunks, seen) = chunks_from_walk(&old, ROOT, &RemoteFiles::new());
+        let (chunks, seen) = chunks_from_walk(&old, ROOT, &SeenFiles::new());
         assert_eq!(chunks.len(), 1);
         assert_eq!(chunks[0].text, "a");
         assert!(seen.is_empty());
         // An `unchanged` for a file this side never kept can't be cut: it's skipped.
         let odd =
             [json!({ "path": format!("{ROOT}x.ts"), "mtime": 1, "size": 1, "unchanged": true })];
-        assert!(chunks_from_walk(&odd, ROOT, &RemoteFiles::new())
+        assert!(chunks_from_walk(&odd, ROOT, &SeenFiles::new())
             .0
             .is_empty());
     }
