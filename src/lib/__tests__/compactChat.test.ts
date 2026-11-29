@@ -8,11 +8,18 @@ const fake = vi.hoisted(() => ({
   summary: "Resumen de la conversación",
   claudeSession: undefined as string | undefined,
   claudeCompacted: [] as string[],
+  turnPrefix: false,
+  prefixCalls: [] as Array<{ history: Array<{ content: string }>; keep: number; confirmBeforeWrite: boolean }>,
 }));
 
 vi.mock("@/lib/ai", () => ({
   summarizeConversation: async (_model: string, _settings: unknown, turns: Array<{ role: string; content: string }>) => {
     fake.summarized.push(turns);
+    return fake.summary;
+  },
+  summarizesWithTurnPrefix: () => fake.turnPrefix,
+  summarizeChatPrefix: async (o: { history: Array<{ content: string }>; keep: number; confirmBeforeWrite: boolean }) => {
+    fake.prefixCalls.push(o);
     return fake.summary;
   },
 }));
@@ -48,6 +55,8 @@ beforeEach(() => {
   fake.summary = "Resumen de la conversación";
   fake.claudeSession = undefined;
   fake.claudeCompacted = [];
+  fake.turnPrefix = false;
+  fake.prefixCalls = [];
 });
 
 describe("compactChat", () => {
@@ -71,6 +80,17 @@ describe("compactChat", () => {
     expect(fake.summarized[0][0].content).toContain("Antes");
     expect(patch).toMatchObject({ compactedUpTo: 6 });
     expect(patch !== "tooShort" && "contextTokens" in patch).toBe(false);
+  });
+
+  it("sends a model Nyxs runs the chat as its turn would, keeping the latest messages out", async () => {
+    fake.turnPrefix = true;
+    const patch = await run(chatWith(12, { summary: "Antes", compactedUpTo: 4 })).result;
+    expect(fake.summarized).toEqual([]);
+    const call = fake.prefixCalls[0];
+    expect(call.history[0].content).toContain("Antes");
+    expect(call.history.slice(1).map((t) => t.content)).toEqual(Array.from({ length: 8 }, (_, i) => `mensaje ${i + 4}`));
+    expect(call.keep).toBe(6);
+    expect(patch).toMatchObject({ summary: "Resumen de la conversación", compactedUpTo: 6 });
   });
 
   it("fails on an empty summary so the chat stays as it was", async () => {

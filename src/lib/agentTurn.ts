@@ -1,23 +1,13 @@
 import { stepCountIs, type LanguageModel, type ModelMessage, type ToolSet } from "ai";
-import { invoke } from "@/lib/ipc";
-import { userSkillsDir, userAttachmentsDir, userForeignSkillsDirs } from "@/lib/paths";
-import { getModel, getContextWindow, getActiveModels, supportsImages, supportsPdf, supportsVideo, videoModelKey, PROVIDERS, type ModelInfo } from "./models";
+import { getContextWindow, type ModelInfo } from "./models";
 import { type Settings } from "./settings";
 import { type EffortLevel } from "./effort";
 import type { PublishedChange } from "./prDetect";
 import type { PermissionMode } from "@/components/ui/claude-style-chat-input";
-import { buildTools, usesApplyPatch, type AgentPathScope, type ToolDetail, type PermissionGate, type Todo, type FileEditTracker, type AskUserFn } from "./agentTools";
+import type { ToolDetail, PermissionGate, Todo, FileEditTracker, AskUserFn } from "./agentTools";
 import { getDiagnosticsRuntime } from "./diagnostics";
-import { detectReplyLanguage } from "./replyLanguage";
-import { buildSystemPromptCacheBlocks, modelFamilyOf } from "./systemPrompt";
-import { projectFilesDirFor, projectPromptFor } from "./projects/projectPrompt";
-import { scanInjectedState, stripProviderExecutedParts } from "./promptPrefix";
-import { getMergedSnapshot, setSettingsPollPaused, settingsFor } from "./settingsRuntime";
-import { getOutputStyle } from "./outputStyles";
-import { sessionSettingsFor } from "./sessionSettings";
-import { buildSkillsListing } from "./skills";
-import { loadMergedMcpServers, loadMcpTools, isMcpServerConfigured } from "./mcp";
-import { cachedGitContext, cachedPreflight, EMPTY_PREFLIGHT } from "./preflight";
+import { scanInjectedState } from "./promptPrefix";
+import { setSettingsPollPaused } from "./settingsRuntime";
 import { applyToolResultPruning, liveToolResultFingerprints, PRUNE_TRIGGER_RATIO, type PruneMap } from "./microcompact";
 import { compactionBudget } from "./contextBudget";
 import { trackShellChanges, type ShellChange } from "./shellChanges";
@@ -25,11 +15,9 @@ import { trackBackgroundShells, type BackgroundShellEvent } from "./backgroundWa
 import { callModel, type CallModelResult } from "./callModel";
 import { newTurnStreamState, processTurnStream, streamErrorMessage, type TurnStreamSinks } from "./turnStream";
 import { seenNestedDirs } from "../tools/Read/nested";
-import { loadShellInfo } from "../tools/env";
-import { FileStateCache, fileStateFor, type ToolSession } from "./fileStateCache";
 import { recordPromptState } from "./promptCacheDebug";
 import { emitEvent } from "./events";
-import { isTauri, httpFetch, MAX_API_RETRIES, COMPAT_MAX_OUTPUT_TOKENS, warmModelRegistry, thinkingOptions, withPromptCacheKey, buildModel as defaultBuildModel } from "./modelClient";
+import { isTauri, warmModelRegistry, buildModel as defaultBuildModel } from "./modelClient";
 import {
   timingEnabled,
   reportTurnTiming,
@@ -43,22 +31,19 @@ import {
   toolPromptChars,
   inertTools,
   withCacheBreakpoint,
-  buildSystemMessages,
   buildAutoFixPrompt,
   turnCacheStats,
   STEP_LIMIT_PROMPT,
   buildOutputLimitRetryPrompt,
   withoutThoughtOnlyTail,
 } from "./turnSupport";
-import { toModelMessage, describeAttachedImages, type ChatTurn, type CacheStats } from "./turnInput";
-import { TurnContext, createCompactor, type Compacted, type TurnCallOptions } from "./turnContext";
-import { collectExtraAgents, createSubagentRunner } from "./turnSubagents";
-import { askAboutLoop, connectMcpTools, createExtractor, createWorkflowTool, deferTools, guardDoomLoops, sortToolsInPlace } from "./turnTools";
+import { toModelMessage, type ChatTurn, type CacheStats } from "./turnInput";
+import { TurnContext, createCompactor, type Compacted } from "./turnContext";
+import { askAboutLoop, guardDoomLoops } from "./turnTools";
 import { createTurnHooks, guardWithPreToolUse } from "./turnHooks";
 import { buildTurnInjections } from "./turnInjections";
 import type { TurnInbox } from "./turnInbox";
-import { branchOfGitContext, prAutoFixOn } from "./prAutoFix";
-import { envForSession } from "./environments";
+import { prepareTurnRequest } from "./turnRequest";
 
 /** How many times one turn recovers from the provider rejecting a request as too long. A long
  *  turn can fill the window again after it was relieved once. */
@@ -156,7 +141,6 @@ async function agentTurn(
   const {
     modelId,
     history,
-    settings,
     onChunk,
     signal,
     workspace,
@@ -164,13 +148,9 @@ async function agentTurn(
     onUsage,
     onContext,
     planMode = false,
-    gate,
     onTodos,
-    outputStylePrompt = "",
     onPlan,
     onPreview,
-    onFileEdit,
-    confirmBeforeWrite = false,
     askUser,
     thinking = false,
     onReasoning,
@@ -178,20 +158,14 @@ async function agentTurn(
     onCacheStats,
     onOutputLimit,
     effort = "medium",
-    sessionKey,
     onCompacted,
     onCompacting,
     onPruneToolResults,
-    recallSession,
     onShellChange,
     onBackgroundShell,
-    onSubagentEdit,
     inbox,
   } = chatOptions;
-  const model = getModel(modelId, settings);
-  if (!model) throw new Error(`Unknown model: ${modelId}`);
   const isTauri = deps.isTauri;
-  const buildModel = deps.buildModel;
   const maxSteps = deps.maxSteps ?? chatOptions.maxSteps ?? MAX_AGENT_STEPS;
 
   void warmModelRegistry();
@@ -201,216 +175,19 @@ async function agentTurn(
     if (marks[name] === undefined) marks[name] = Date.now() - turnStart;
   };
 
-  const languageModel = buildModel(model, settings);
-
-  // ── History as model messages ────────────────────────────────────────────
-  const allowImages = supportsImages(model);
-  const allowPdf = supportsPdf(model);
-  const nativeToolImages = PROVIDERS[model.provider].kind !== "openai-compatible";
-  const nativeVideo = supportsVideo(model) ? videoModelKey(model) : undefined;
-  const visionDescriptions = allowImages ? undefined : await describeAttachedImages(history);
-  const keepProviderParts = PROVIDERS[model.provider]?.kind === "anthropic";
-  const turnStarts: number[] = [];
-  let messages: ModelMessage[] = [];
-  for (const t of history) {
-    turnStarts.push(messages.length);
-    const raw = t.messages && t.messages.length ? t.messages : [toModelMessage(t, allowImages, visionDescriptions)];
-    messages.push(...(keepProviderParts ? raw : stripProviderExecutedParts(raw)));
-  }
-  const injectedState = scanInjectedState(messages);
-
-  const reasoningOpts = withPromptCacheKey(thinkingOptions(model, effort, thinking), model, sessionKey);
-
-  // ── Workspace, project config and MCP, loaded in parallel ────────────────
-  const toolsEnabled = isTauri && !!workspace;
-
-  if (toolsEnabled) await loadShellInfo();
-  // The settings of the turn's own folder: a chat of another project (a session woken in the
-  // background) runs with its own MCP servers and options, not those of the folder open in the app.
-  const turnSettings = (await settingsFor(workspace ?? undefined).catch(() => null))?.merged ?? getMergedSnapshot();
-  // Only a session started from a saved environment runs its commands with its variables.
-  const sessionEnv = await envForSession(sessionKey).catch(() => undefined);
-  const pathScope: AgentPathScope = { id: workspace ?? "", extraRoots: [] };
-  const toolSession: ToolSession = {
-    fileState: sessionKey ? fileStateFor(sessionKey) : new FileStateCache(),
-    visibleReads: liveToolResultFingerprints(messages, "Read"),
-    nestedInstructions: seenNestedDirs(toolResultTexts(messages, "Read")),
-  };
-
-  const setupPathScope = async (): Promise<void> => {
-    if (!toolsEnabled) return;
-    try {
-      const foreign = await userForeignSkillsDirs();
-      // A project's sessions also read its context files, kept in the app's data.
-      const projectFilesDir = projectFilesDirFor(sessionKey);
-      pathScope.extraRoots = [await userSkillsDir(), await userAttachmentsDir(), ...foreign, ...(projectFilesDir ? [projectFilesDir] : [])].map((p) => p.replace(/\//g, "\\"));
-    } catch {
-      pathScope.extraRoots = [];
-    }
-    await invoke("agent_set_path_scope", { scope: pathScope.id, roots: [workspace!, ...pathScope.extraRoots] });
-  };
-
-  const enabledMcpServers = isTauri ? loadMergedMcpServers(workspace ?? undefined).filter((s) => s.enabled && isMcpServerConfigured(s)) : [];
-  // OpenAI-compatible endpoints get a tool's images too, moved into a user message (withToolMedia).
-  const mcpToolImages = allowImages;
-
-  const [preflight, gitContext, mcpLoaded] = await Promise.all([
-    toolsEnabled ? cachedPreflight(workspace!) : Promise.resolve(EMPTY_PREFLIGHT),
-    isTauri && workspace ? cachedGitContext(workspace) : Promise.resolve(""),
-    isTauri && enabledMcpServers.length > 0
-      ? // A server slower than this keeps connecting in the background for the next turn.
-        loadMcpTools(enabledMcpServers, { fetchImpl: (httpFetch ?? fetch) as typeof fetch, toolImages: mcpToolImages }, { waitMs: 10_000 })
-      : Promise.resolve({ tools: {} as ToolSet, errors: [] as string[] }),
-    setupPathScope(),
-  ]);
-
-  mark("preflight");
-
-  const { skills: allSkills, plugins: pluginComps, agents: fileAgents, memory: projectMemory, claudeMemory } = preflight;
-
-  const wfCfg = (turnSettings as { workflow?: { enabled?: boolean; maxAgents?: number } }).workflow;
-  const wfEnabled = toolsEnabled && Boolean(wfCfg?.enabled);
-
-  const skills = wfEnabled ? allSkills.filter((s) => s.name !== "review") : allSkills;
-  const extraAgents = collectExtraAgents(fileAgents, pluginComps);
-
-  // ── System prompt ────────────────────────────────────────────────────────
-  const mcpInstructions = enabledMcpServers.length
-    ? `# MCP servers (external tools)
-You are connected to these MCP servers. Their tools are named \`mcp__<server>__<tool>\`; use them when relevant to the task:
-${enabledMcpServers.map((s) => `- ${s.name}`).join("\n")}`
-    : "";
-
-  const workflowInstructions = wfEnabled
-    ? `# Workflow tool
-For a multi-dimension code review, or whenever the user asks to "use Workflow", call the \`Workflow\` tool DIRECTLY in one step (mode "review" for reviews, "parallel" for fan-out over items). Do NOT first explore the project manually and do NOT run a separate "review" skill — that duplicates the sub-agent fan-out. Each workflow agent inspects the code it needs on its own; just pass the target as \`task\`.`
-    : "";
-
-  const mergedSettings = turnSettings;
-  const replyLanguage = (mergedSettings.language ?? "").toString();
-  const today = new Date().toISOString().slice(0, 10);
-  const sessionSettings = sessionSettingsFor(sessionKey, mergedSettings);
-  const effectiveOutputStylePrompt = getOutputStyle(sessionSettings.outputStyle).prompt || outputStylePrompt;
-
-  const compatMaxOutputTokens =
-    (mergedSettings as { generation?: { maxOutputTokens?: number } }).generation?.maxOutputTokens ??
-    COMPAT_MAX_OUTPUT_TOKENS;
-
-  const patchEdits = toolsEnabled && usesApplyPatch(model.apiModel);
-  const { blocks: systemBlocks, cacheIndex, reminders: systemReminders } = buildSystemPromptCacheBlocks({
-    workspace: workspace ?? null,
-    skillsListing: buildSkillsListing(skills),
-    planMode,
-    projectMemory,
-    projectHub: projectPromptFor(sessionKey),
-    claudeMemory,
-    outputStylePrompt: effectiveOutputStylePrompt,
-    language: replyLanguage,
-    gitRepo: Boolean(gitContext.trim()),
-    confirmBeforeWrite,
-    mcpInstructions,
-    workflowInstructions,
-    autoPullRequest:
-      (mergedSettings as { pullRequests?: { autoCreate?: boolean } }).pullRequests?.autoCreate ?? false,
-    autoFixPullRequest:
-      ((mergedSettings as { pullRequests?: { autoFix?: boolean } }).pullRequests?.autoFix ?? false) ||
-      prAutoFixOn(workspace ?? null, branchOfGitContext(gitContext)),
-    date: today,
-    leanReasoning: model.provider === "minimax-anthropic",
-    modelFamily: modelFamilyOf(model.provider, model.apiModel),
-    patchEdits,
-  });
-  const mainSystem = systemBlocks.join("\n\n");
-
-  // ── Tools ────────────────────────────────────────────────────────────────
-  const extract = createExtractor({
-    model,
-    languageModel,
-    settings,
-    buildModel,
-    helperModelId: (mergedSettings as { helperModel?: string }).helperModel,
-    signal,
-  });
-
-  const runSubagent = toolsEnabled
-    ? createSubagentRunner({
-        isTauri,
-        workspace: workspace!,
-        model,
-        languageModel,
-        settings,
-        buildModel,
-        mainSystem,
-        // What this turn did too: the pass's history and its finished steps, not the step calling the fork.
-        getMessages: () => [...convo, ...withInjections(passSteps, 0)],
-        extraAgents,
-        toolSession,
-        tools: { planMode, gate, onFileEdit, confirmBeforeWrite, allowPdf, allowImages, nativeToolImages, nativeVideo, pathScope, extract, env: sessionEnv, browserChat: sessionKey },
-        compatMaxOutputTokens,
-        maxSteps: (mergedSettings as { generation?: { subagentMaxSteps?: number } }).generation?.subagentMaxSteps,
-        isolateSubagents:
-          (turnSettings as { worktree?: { isolateSubagents?: boolean } }).worktree?.isolateSubagents ?? false,
-        onSubagentEdit,
-        signal,
-        chatId: sessionKey,
-        parentContext: {
-          projectInstructions: projectMemory,
-          date: today,
-          language: detectReplyLanguage([...history].reverse().find((t) => t.role === "user")?.content ?? ""),
-        },
-      })
-    : undefined;
-
-  const localTools = toolsEnabled
-    ? buildTools({
-        workspace: workspace!,
-        skills,
-        planMode,
-        gate,
-        onFileEdit,
-        runSubagent,
-        subagentModels: getActiveModels(settings).map((m) => m.id),
-        askUser,
-        confirmBeforeWrite,
-        extraAgents,
-        allowPdf,
-        allowImages,
-        nativeToolImages,
-        nativeVideo,
-        pathScope,
-        session: toolSession,
-        extract,
-        recall: recallSession,
-        env: sessionEnv,
-        sessionKey,
-        patchEdits,
-      })
-    : {};
-
-  const mcpTools = isTauri && enabledMcpServers.length > 0 ? connectMcpTools(mcpLoaded, gate, onChunk, askUser) : {};
-
-  const tools: ToolSet = { ...localTools, ...mcpTools, ...(deps.extraTools ?? {}) };
-
-  if (wfEnabled && runSubagent) {
-    tools.Workflow = createWorkflowTool(
-      runSubagent,
-      { modelId, settings, workspace: workspace ?? null, gate, effort, onUsage },
-      wfCfg?.maxAgents ?? 12,
-      signal,
-      sessionKey,
-    );
-  }
-
-  const { deferredNames, activeToolNames, deferActive } = deferTools(
-    tools,
-    Object.keys(mcpTools),
-    model,
-    injectedState.activatedTools,
-    sessionSettings.toolAccessMode,
+  const req = await prepareTurnRequest(
+    {
+      ...chatOptions,
+      // What this turn did too: the pass's history and its finished steps, not the step calling the fork.
+      getMessages: () => [...convo, ...withInjections(passSteps, 0)],
+      mark,
+    },
+    deps,
   );
-  sortToolsInPlace(tools);
-
-  const hasTools = Object.keys(tools).length > 0;
+  const { model, languageModel, turnStarts, injectedState, allowImages, reasoningOpts, toolSession, gitContext } = req;
+  const { systemBlocks, cacheIndex, systemReminders, mainSystem, systemMessages, tools, hasTools } = req;
+  const { deferredNames, activeToolNames, deferActive, isAnthropic, compatMaxOutputTokens, needsExplicitMaxOutput, callOptions } = req;
+  let messages = req.messages;
 
   // ── Output to the UI ─────────────────────────────────────────────────────
   let full = "";
@@ -446,13 +223,6 @@ For a multi-dimension code review, or whenever the user asks to "use Workflow", 
   guardWithPreToolUse(tools, hooks, workspace);
 
   // ── Context budget ───────────────────────────────────────────────────────
-  const isAnthropic = PROVIDERS[model.provider]?.kind === "anthropic";
-  const systemMessages = buildSystemMessages(systemBlocks, cacheIndex, isAnthropic);
-
-  const needsExplicitMaxOutput = PROVIDERS[model.provider]?.kind === "openai-compatible" || model.provider === "minimax-anthropic";
-  const compatMaxOutput = needsExplicitMaxOutput ? { maxOutputTokens: compatMaxOutputTokens } : {};
-  const callOptions: TurnCallOptions = { maxRetries: MAX_API_RETRIES, ...compatMaxOutput, abortSignal: signal, ...reasoningOpts };
-
   const refreshVisibleReads = (msgs: ModelMessage[]) => {
     toolSession.visibleReads.clear();
     for (const print of liveToolResultFingerprints(msgs, "Read")) toolSession.visibleReads.add(print);

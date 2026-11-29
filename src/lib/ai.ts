@@ -5,9 +5,10 @@ import { type Settings } from "./settings";
 import { effortRank, type EffortLevel } from "./effort";
 import { compactPromptWithFocus, formatCompactSummary } from "./compact";
 import { streamClaudeCode, ClaudeCodeAuthError } from "./claudeCode";
-import { MissingKeyError, buildModel, thinkingOptions } from "./modelClient";
+import { MissingKeyError, buildModel, isTauri, thinkingOptions } from "./modelClient";
 import { serializeTurnsForSummary, type ChatTurn } from "./turnInput";
-import { dropOldest } from "./turnContext";
+import { createCompactor, dropOldest } from "./turnContext";
+import { prepareTurnRequest } from "./turnRequest";
 import { collectText } from "./turnStream";
 import { isContextOverflowError } from "./turnSupport";
 import { runAgentTurn, defaultAgentTurnDeps, type StreamChatOptions } from "./agentTurn";
@@ -108,6 +109,67 @@ export async function summarizeConversation(
       parts = shorter;
     }
   }
+}
+
+/** Whether `/compact` summarizes with `summarizeChatPrefix`: a model Nyxs runs itself, not
+ *  Claude Code or another agent CLI, which keep their own sessions. */
+export function summarizesWithTurnPrefix(modelId: string, settings: Settings): boolean {
+  const model = getModel(modelId, settings);
+  return !!model && model.provider !== "claude-code" && !agentCliOf(model.provider);
+}
+
+/** What a chat's turn would start with, for `/compact` to summarize. */
+export interface ChatPrefixSummary {
+  modelId: string;
+  settings: Settings;
+  /** The chat as its next turn would send it (`chatHistory`). */
+  history: ChatTurn[];
+  /** How many history turns at the end stay verbatim, out of the summary. */
+  keep: number;
+  workspace: string | null;
+  planMode: boolean;
+  confirmBeforeWrite: boolean;
+  effort: EffortLevel;
+  sessionKey?: string;
+  signal?: AbortSignal;
+  /** What the user asked the summary to keep (`/compact <focus>`). */
+  focus?: string;
+}
+
+/** `/compact` for a model Nyxs runs itself. The request carries the turn's own system prompt,
+ *  its tools (inert) and the history as model messages, as the automatic compaction does, so it
+ *  reads that prefix from the prompt cache instead of paying for the whole chat again. */
+export async function summarizeChatPrefix(o: ChatPrefixSummary): Promise<string> {
+  const req = await prepareTurnRequest(
+    {
+      modelId: o.modelId,
+      history: o.history,
+      settings: o.settings,
+      signal: o.signal,
+      workspace: o.workspace,
+      planMode: o.planMode,
+      confirmBeforeWrite: o.confirmBeforeWrite,
+      effort: o.effort,
+      sessionKey: o.sessionKey,
+      // Never called (the tools go inert): they're here so the tool set is the turn's.
+      gate: async () => false,
+      askUser: async () => null,
+      recallSession: async () => "",
+      onChunk: () => {},
+      getMessages: () => [],
+    },
+    { isTauri, buildModel },
+  );
+  const end = req.turnStarts[o.history.length - o.keep] ?? req.messages.length;
+  const compact = createCompactor({
+    model: req.languageModel,
+    systemMessages: req.systemMessages,
+    isAnthropic: req.isAnthropic,
+    tools: req.hasTools ? req.tools : undefined,
+    activeTools: req.deferActive ? () => Array.from(req.activeToolNames) : undefined,
+    callOptions: req.callOptions,
+  });
+  return compact(req.messages.slice(0, end > 0 ? end : req.messages.length), compactPromptWithFocus(o.focus));
 }
 
 /** One question to the chat's own model, whatever runs it (an API, Claude Code or another agent

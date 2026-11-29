@@ -1,5 +1,6 @@
 import type { ModelMessage } from "ai";
-import { summarizeConversation, type ChatTurn } from "@/lib/ai";
+import { summarizeChatPrefix, summarizeConversation, summarizesWithTurnPrefix, type ChatTurn } from "@/lib/ai";
+import { chatHistory } from "@/lib/chatHistory";
 import type { Chat } from "@/lib/chatStore";
 import { claudeCodeSessionOf, compactClaudeCodeSession } from "@/lib/claudeCode";
 import { getContinuationMessage } from "@/lib/compact";
@@ -19,6 +20,8 @@ interface CompactOptions {
   settings: Settings;
   workspace: string | null;
   planMode: boolean;
+  /** The chat asks before each change ("ask" mode): part of the turn's system prompt and tools. */
+  confirmBeforeWrite?: boolean;
   effort: EffortLevel;
   signal?: AbortSignal;
   /** What the user asked the summary to keep: the text after `/compact`. */
@@ -60,13 +63,31 @@ export async function compactChat(o: CompactOptions): Promise<ChatPatch | "tooSh
   if (upTo === compactedUpTo) upTo = msgs.length;
   o.onStart();
   clearSystemPromptCache();
-  const toSummarize: ChatTurn[] = [];
-  if (chat.summary) toSummarize.push({ role: "user", content: `Previous conversation summary:\n${chat.summary}` });
   const summarized = msgs.slice(compactedUpTo, upTo);
-  for (const m of summarized) toSummarize.push({ role: m.role, content: m.content, messages: m.responseMessages });
-  const summary = await summarizeConversation(modelId, settings, toSummarize, signal, o.focus);
+  let summary: string;
+  if (summarizesWithTurnPrefix(modelId, settings)) {
+    // The chat as its next turn sends it, so the request hits the cache the last turn wrote.
+    summary = await summarizeChatPrefix({
+      modelId,
+      settings,
+      history: chatHistory(msgs, chat.summary, compactedUpTo).history,
+      keep: chatHistory(msgs.slice(upTo)).history.length,
+      workspace: o.workspace,
+      planMode: o.planMode,
+      confirmBeforeWrite: o.confirmBeforeWrite ?? false,
+      effort: o.effort,
+      sessionKey: chat.id,
+      signal,
+      focus: o.focus,
+    });
+  } else {
+    const toSummarize: ChatTurn[] = [];
+    if (chat.summary) toSummarize.push({ role: "user", content: `Previous conversation summary:\n${chat.summary}` });
+    for (const m of summarized) toSummarize.push({ role: m.role, content: m.content, messages: m.responseMessages });
+    summary = await summarizeConversation(modelId, settings, toSummarize, signal, o.focus);
+    emitEvent({ type: "compaction.triggered", kind: "summary" });
+  }
   if (!summary.trim()) throw new Error("el modelo devolvió un resumen vacío.");
-  emitEvent({ type: "compaction.triggered", kind: "summary" });
   // An estimate until the next reply reports the exact size: what was summarized
   // (and the old summary) leaves the context, the new summary enters it.
   const freed = estimateMessageTokens([

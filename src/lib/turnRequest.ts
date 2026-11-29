@@ -1,0 +1,338 @@
+import type { LanguageModel, ModelMessage, ToolSet } from "ai";
+import { invoke } from "@/lib/ipc";
+import { userSkillsDir, userAttachmentsDir, userForeignSkillsDirs } from "@/lib/paths";
+import { getModel, getActiveModels, supportsImages, supportsPdf, supportsVideo, videoModelKey, PROVIDERS, type ModelInfo } from "./models";
+import { buildTools, usesApplyPatch, type AgentPathScope } from "./agentTools";
+import { detectReplyLanguage } from "./replyLanguage";
+import { buildSystemPromptCacheBlocks, modelFamilyOf } from "./systemPrompt";
+import { projectFilesDirFor, projectPromptFor } from "./projects/projectPrompt";
+import { scanInjectedState, stripProviderExecutedParts, type InjectedState } from "./promptPrefix";
+import { getMergedSnapshot, settingsFor } from "./settingsRuntime";
+import { getOutputStyle } from "./outputStyles";
+import { sessionSettingsFor, type SessionSettings } from "./sessionSettings";
+import { buildSkillsListing } from "./skills";
+import { loadMergedMcpServers, loadMcpTools, isMcpServerConfigured } from "./mcp";
+import { cachedGitContext, cachedPreflight, EMPTY_PREFLIGHT } from "./preflight";
+import { liveToolResultFingerprints } from "./microcompact";
+import { seenNestedDirs } from "../tools/Read/nested";
+import { loadShellInfo } from "../tools/env";
+import { FileStateCache, fileStateFor, type ToolSession } from "./fileStateCache";
+import { httpFetch, MAX_API_RETRIES, COMPAT_MAX_OUTPUT_TOKENS, thinkingOptions, withPromptCacheKey } from "./modelClient";
+import { toolResultTexts, buildSystemMessages } from "./turnSupport";
+import { toModelMessage, describeAttachedImages } from "./turnInput";
+import type { TurnCallOptions } from "./turnContext";
+import { collectExtraAgents, createSubagentRunner } from "./turnSubagents";
+import { connectMcpTools, createExtractor, createWorkflowTool, deferTools, sortToolsInPlace } from "./turnTools";
+import { branchOfGitContext, prAutoFixOn } from "./prAutoFix";
+import { envForSession } from "./environments";
+import type { AgentTurnDeps, StreamChatOptions } from "./agentTurn";
+
+/** What the request's prefix depends on: the options a turn is started with that change the
+ *  system prompt or the tools. */
+export type TurnRequestOptions = Pick<
+  StreamChatOptions,
+  | "modelId"
+  | "history"
+  | "settings"
+  | "signal"
+  | "workspace"
+  | "planMode"
+  | "gate"
+  | "onFileEdit"
+  | "confirmBeforeWrite"
+  | "askUser"
+  | "outputStylePrompt"
+  | "thinking"
+  | "effort"
+  | "sessionKey"
+  | "recallSession"
+  | "onChunk"
+  | "onUsage"
+  | "onSubagentEdit"
+> & {
+  /** The messages a fork of the turn sees: the turn's history and its finished steps. */
+  getMessages: () => ModelMessage[];
+  mark?: (name: string) => void;
+};
+
+/** Everything a turn's requests start with: the system prompt, the tools and the history as
+ *  model messages. A request built from it has the same prefix as the turn's, so it hits the
+ *  prompt cache the turn wrote. */
+export interface TurnRequest {
+  model: ModelInfo;
+  languageModel: LanguageModel;
+  /** The history as model messages; `turnStarts` indexes each history turn's first one. */
+  messages: ModelMessage[];
+  turnStarts: number[];
+  injectedState: InjectedState;
+  allowImages: boolean;
+  reasoningOpts: ReturnType<typeof thinkingOptions>;
+  toolSession: ToolSession;
+  gitContext: string;
+  sessionSettings: SessionSettings;
+  systemBlocks: string[];
+  cacheIndex: number;
+  systemReminders: ReturnType<typeof buildSystemPromptCacheBlocks>["reminders"];
+  mainSystem: string;
+  systemMessages: ModelMessage[];
+  tools: ToolSet;
+  hasTools: boolean;
+  deferredNames: Set<string>;
+  activeToolNames: Set<string>;
+  deferActive: boolean;
+  isAnthropic: boolean;
+  compatMaxOutputTokens: number;
+  needsExplicitMaxOutput: boolean;
+  callOptions: TurnCallOptions;
+}
+
+/** Builds a turn's request prefix. Shared by the turn itself and by `/compact`, which sends the
+ *  same system prompt and the same (inert) tools so its summary request reads them from cache. */
+export async function prepareTurnRequest(o: TurnRequestOptions, deps: AgentTurnDeps): Promise<TurnRequest> {
+  const { modelId, history, settings, signal, workspace, planMode = false, gate, onFileEdit, askUser, sessionKey } = o;
+  const { confirmBeforeWrite = false, outputStylePrompt = "", thinking = false, effort = "medium" } = o;
+  const model = getModel(modelId, settings);
+  if (!model) throw new Error(`Unknown model: ${modelId}`);
+  const { isTauri, buildModel } = deps;
+
+  const languageModel = buildModel(model, settings);
+
+  // ── History as model messages ────────────────────────────────────────────
+  const allowImages = supportsImages(model);
+  const allowPdf = supportsPdf(model);
+  const nativeToolImages = PROVIDERS[model.provider].kind !== "openai-compatible";
+  const nativeVideo = supportsVideo(model) ? videoModelKey(model) : undefined;
+  const visionDescriptions = allowImages ? undefined : await describeAttachedImages(history);
+  const keepProviderParts = PROVIDERS[model.provider]?.kind === "anthropic";
+  const turnStarts: number[] = [];
+  const messages: ModelMessage[] = [];
+  for (const t of history) {
+    turnStarts.push(messages.length);
+    const raw = t.messages && t.messages.length ? t.messages : [toModelMessage(t, allowImages, visionDescriptions)];
+    messages.push(...(keepProviderParts ? raw : stripProviderExecutedParts(raw)));
+  }
+  const injectedState = scanInjectedState(messages);
+
+  const reasoningOpts = withPromptCacheKey(thinkingOptions(model, effort, thinking), model, sessionKey);
+
+  // ── Workspace, project config and MCP, loaded in parallel ────────────────
+  const toolsEnabled = isTauri && !!workspace;
+
+  if (toolsEnabled) await loadShellInfo();
+  // The settings of the turn's own folder: a chat of another project (a session woken in the
+  // background) runs with its own MCP servers and options, not those of the folder open in the app.
+  const turnSettings = (await settingsFor(workspace ?? undefined).catch(() => null))?.merged ?? getMergedSnapshot();
+  // Only a session started from a saved environment runs its commands with its variables.
+  const sessionEnv = await envForSession(sessionKey).catch(() => undefined);
+  const pathScope: AgentPathScope = { id: workspace ?? "", extraRoots: [] };
+  const toolSession: ToolSession = {
+    fileState: sessionKey ? fileStateFor(sessionKey) : new FileStateCache(),
+    visibleReads: liveToolResultFingerprints(messages, "Read"),
+    nestedInstructions: seenNestedDirs(toolResultTexts(messages, "Read")),
+  };
+
+  const setupPathScope = async (): Promise<void> => {
+    if (!toolsEnabled) return;
+    try {
+      const foreign = await userForeignSkillsDirs();
+      // A project's sessions also read its context files, kept in the app's data.
+      const projectFilesDir = projectFilesDirFor(sessionKey);
+      pathScope.extraRoots = [await userSkillsDir(), await userAttachmentsDir(), ...foreign, ...(projectFilesDir ? [projectFilesDir] : [])].map((p) => p.replace(/\//g, "\\"));
+    } catch {
+      pathScope.extraRoots = [];
+    }
+    await invoke("agent_set_path_scope", { scope: pathScope.id, roots: [workspace!, ...pathScope.extraRoots] });
+  };
+
+  const enabledMcpServers = isTauri ? loadMergedMcpServers(workspace ?? undefined).filter((s) => s.enabled && isMcpServerConfigured(s)) : [];
+  // OpenAI-compatible endpoints get a tool's images too, moved into a user message (withToolMedia).
+  const mcpToolImages = allowImages;
+
+  const [preflight, gitContext, mcpLoaded] = await Promise.all([
+    toolsEnabled ? cachedPreflight(workspace!) : Promise.resolve(EMPTY_PREFLIGHT),
+    isTauri && workspace ? cachedGitContext(workspace) : Promise.resolve(""),
+    isTauri && enabledMcpServers.length > 0
+      ? // A server slower than this keeps connecting in the background for the next turn.
+        loadMcpTools(enabledMcpServers, { fetchImpl: (httpFetch ?? fetch) as typeof fetch, toolImages: mcpToolImages }, { waitMs: 10_000 })
+      : Promise.resolve({ tools: {} as ToolSet, errors: [] as string[] }),
+    setupPathScope(),
+  ]);
+
+  o.mark?.("preflight");
+
+  const { skills: allSkills, plugins: pluginComps, agents: fileAgents, memory: projectMemory, claudeMemory } = preflight;
+
+  const wfCfg = (turnSettings as { workflow?: { enabled?: boolean; maxAgents?: number } }).workflow;
+  const wfEnabled = toolsEnabled && Boolean(wfCfg?.enabled);
+
+  const skills = wfEnabled ? allSkills.filter((s) => s.name !== "review") : allSkills;
+  const extraAgents = collectExtraAgents(fileAgents, pluginComps);
+
+  // ── System prompt ────────────────────────────────────────────────────────
+  const mcpInstructions = enabledMcpServers.length
+    ? `# MCP servers (external tools)
+You are connected to these MCP servers. Their tools are named \`mcp__<server>__<tool>\`; use them when relevant to the task:
+${enabledMcpServers.map((s) => `- ${s.name}`).join("\n")}`
+    : "";
+
+  const workflowInstructions = wfEnabled
+    ? `# Workflow tool
+For a multi-dimension code review, or whenever the user asks to "use Workflow", call the \`Workflow\` tool DIRECTLY in one step (mode "review" for reviews, "parallel" for fan-out over items). Do NOT first explore the project manually and do NOT run a separate "review" skill — that duplicates the sub-agent fan-out. Each workflow agent inspects the code it needs on its own; just pass the target as \`task\`.`
+    : "";
+
+  const mergedSettings = turnSettings;
+  const replyLanguage = (mergedSettings.language ?? "").toString();
+  const today = new Date().toISOString().slice(0, 10);
+  const sessionSettings = sessionSettingsFor(sessionKey, mergedSettings);
+  const effectiveOutputStylePrompt = getOutputStyle(sessionSettings.outputStyle).prompt || outputStylePrompt;
+
+  const compatMaxOutputTokens =
+    (mergedSettings as { generation?: { maxOutputTokens?: number } }).generation?.maxOutputTokens ??
+    COMPAT_MAX_OUTPUT_TOKENS;
+
+  const patchEdits = toolsEnabled && usesApplyPatch(model.apiModel);
+  const { blocks: systemBlocks, cacheIndex, reminders: systemReminders } = buildSystemPromptCacheBlocks({
+    workspace: workspace ?? null,
+    skillsListing: buildSkillsListing(skills),
+    planMode,
+    projectMemory,
+    projectHub: projectPromptFor(sessionKey),
+    claudeMemory,
+    outputStylePrompt: effectiveOutputStylePrompt,
+    language: replyLanguage,
+    gitRepo: Boolean(gitContext.trim()),
+    confirmBeforeWrite,
+    mcpInstructions,
+    workflowInstructions,
+    autoPullRequest:
+      (mergedSettings as { pullRequests?: { autoCreate?: boolean } }).pullRequests?.autoCreate ?? false,
+    autoFixPullRequest:
+      ((mergedSettings as { pullRequests?: { autoFix?: boolean } }).pullRequests?.autoFix ?? false) ||
+      prAutoFixOn(workspace ?? null, branchOfGitContext(gitContext)),
+    date: today,
+    leanReasoning: model.provider === "minimax-anthropic",
+    modelFamily: modelFamilyOf(model.provider, model.apiModel),
+    patchEdits,
+  });
+  const mainSystem = systemBlocks.join("\n\n");
+
+  // ── Tools ────────────────────────────────────────────────────────────────
+  const extract = createExtractor({
+    model,
+    languageModel,
+    settings,
+    buildModel,
+    helperModelId: (mergedSettings as { helperModel?: string }).helperModel,
+    signal,
+  });
+
+  const runSubagent = toolsEnabled
+    ? createSubagentRunner({
+        isTauri,
+        workspace: workspace!,
+        model,
+        languageModel,
+        settings,
+        buildModel,
+        mainSystem,
+        getMessages: o.getMessages,
+        extraAgents,
+        toolSession,
+        tools: { planMode, gate, onFileEdit, confirmBeforeWrite, allowPdf, allowImages, nativeToolImages, nativeVideo, pathScope, extract, env: sessionEnv, browserChat: sessionKey },
+        compatMaxOutputTokens,
+        maxSteps: (mergedSettings as { generation?: { subagentMaxSteps?: number } }).generation?.subagentMaxSteps,
+        isolateSubagents:
+          (turnSettings as { worktree?: { isolateSubagents?: boolean } }).worktree?.isolateSubagents ?? false,
+        onSubagentEdit: o.onSubagentEdit,
+        signal,
+        chatId: sessionKey,
+        parentContext: {
+          projectInstructions: projectMemory,
+          date: today,
+          language: detectReplyLanguage([...history].reverse().find((t) => t.role === "user")?.content ?? ""),
+        },
+      })
+    : undefined;
+
+  const localTools = toolsEnabled
+    ? buildTools({
+        workspace: workspace!,
+        skills,
+        planMode,
+        gate,
+        onFileEdit,
+        runSubagent,
+        subagentModels: getActiveModels(settings).map((m) => m.id),
+        askUser,
+        confirmBeforeWrite,
+        extraAgents,
+        allowPdf,
+        allowImages,
+        nativeToolImages,
+        nativeVideo,
+        pathScope,
+        session: toolSession,
+        extract,
+        recall: o.recallSession,
+        env: sessionEnv,
+        sessionKey,
+        patchEdits,
+      })
+    : {};
+
+  const mcpTools = isTauri && enabledMcpServers.length > 0 ? connectMcpTools(mcpLoaded, gate, o.onChunk, askUser) : {};
+
+  const tools: ToolSet = { ...localTools, ...mcpTools, ...(deps.extraTools ?? {}) };
+
+  if (wfEnabled && runSubagent) {
+    tools.Workflow = createWorkflowTool(
+      runSubagent,
+      { modelId, settings, workspace: workspace ?? null, gate, effort, onUsage: o.onUsage },
+      wfCfg?.maxAgents ?? 12,
+      signal,
+      sessionKey,
+    );
+  }
+
+  const { deferredNames, activeToolNames, deferActive } = deferTools(
+    tools,
+    Object.keys(mcpTools),
+    model,
+    injectedState.activatedTools,
+    sessionSettings.toolAccessMode,
+  );
+  sortToolsInPlace(tools);
+
+  const isAnthropic = PROVIDERS[model.provider]?.kind === "anthropic";
+  const systemMessages = buildSystemMessages(systemBlocks, cacheIndex, isAnthropic);
+  const needsExplicitMaxOutput = PROVIDERS[model.provider]?.kind === "openai-compatible" || model.provider === "minimax-anthropic";
+  const compatMaxOutput = needsExplicitMaxOutput ? { maxOutputTokens: compatMaxOutputTokens } : {};
+  const callOptions: TurnCallOptions = { maxRetries: MAX_API_RETRIES, ...compatMaxOutput, abortSignal: signal, ...reasoningOpts };
+
+  return {
+    model,
+    languageModel,
+    messages,
+    turnStarts,
+    injectedState,
+    allowImages,
+    reasoningOpts,
+    toolSession,
+    gitContext,
+    sessionSettings,
+    systemBlocks,
+    cacheIndex,
+    systemReminders,
+    mainSystem,
+    systemMessages,
+    tools,
+    hasTools: Object.keys(tools).length > 0,
+    deferredNames,
+    activeToolNames,
+    deferActive,
+    isAnthropic,
+    compatMaxOutputTokens,
+    needsExplicitMaxOutput,
+    callOptions,
+  };
+}

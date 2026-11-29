@@ -206,6 +206,7 @@ async function compact(ctx: BuiltinContext, focus: string): Promise<void> {
       settings: ctx.settings,
       workspace: ctx.workspace,
       planMode: ctx.permissionMode === "plan",
+      confirmBeforeWrite: ctx.permissionMode === "ask",
       effort: ctx.effort,
       signal,
       focus: focus.trim() || undefined,
