@@ -15,6 +15,7 @@ import { setSessionOrder } from "@/lib/sessionOrder";
 import type { PrStatus } from "@/lib/prArchive";
 import type { SessionSummary } from "@/lib/sessionStorage";
 import { SESSION_STATE_META, type SessionState } from "@/lib/sessionState";
+import { useWrapUpStatuses } from "@/lib/turnWrapUp";
 import { RecentsFilterMenu } from "@/components/RecentsFilterMenu";
 import { buildRecentsGroups, recentsProjects, isRecentsFilterActive, DEFAULT_RECENTS_FILTER, type RecentsFilter } from "@/lib/recentsFilter";
 import { workspaceName } from "@/lib/workspace";
@@ -373,6 +374,8 @@ function SidebarView({
 
   const t = useTranslations().sidebar;
   const tm = useTranslations().sidebarMenu;
+  const tw = useTranslations().wrapUp;
+  const wrapUpStatuses = useWrapUpStatuses(streamingChatIds);
   const tProjects = useTranslations().projects;
   // A row dragged onto the chat area opens there next to the open session (see SessionDropZone).
   const dragToSide = (e: DragEvent, id: string) => {
@@ -762,8 +765,12 @@ function SidebarView({
             const isActive = session.id === activeChatId;
             const menuOpen = chatMenu?.id === session.id;
             const working = streamingChatIds?.has(session.id) ?? false;
-            const needsAttention =
+            const askingNow =
               (awaitingPermissionChatIds?.has(session.id) ?? false) || (awaitingQuestionChatIds?.has(session.id) ?? false);
+            // Where the session stands, from its last turn's wrap-up (turnWrapUp.ts); a turn at
+            // work shows itself instead.
+            const wrapStatus = working ? undefined : wrapUpStatuses[session.id];
+            const needsAttention = askingNow || !!wrapStatus?.blocked;
             if (renamingId === session.id) {
               return (
                 <div key={session.id}>
@@ -831,7 +838,7 @@ function SidebarView({
                   <ChatStatus
                     working={working}
                     needsAttention={needsAttention}
-                    attentionLabel={t.needsPermission}
+                    attentionLabel={askingNow ? t.needsPermission : tw.blocked}
                     idleLabel={t.inactive}
                     pr={pr}
                     prLabel={pr ? prLabels[pr.status] : undefined}
@@ -870,6 +877,7 @@ function SidebarView({
                     ) : (
                       <span className="italic text-text-400">{working ? "…" : tm.untitled}</span>
                     )}
+                    {wrapStatus && <span className="block text-[11.5px] font-normal leading-4 text-text-400">{wrapStatus.line}</span>}
                   </span>
                   {descendants > 0 && (
                     // Inside the row's button, so it is a span: a click folds the nested sessions

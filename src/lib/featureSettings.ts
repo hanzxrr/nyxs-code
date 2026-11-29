@@ -6,7 +6,7 @@ import { desktopOs } from "@/lib/desktopOs";
  *  each with its default (all on: the behaviors work out of the box). */
 export interface FeatureSettings {
   browser?: { followTheme?: boolean; reloadOnTheme?: boolean; searchEngine?: string; customSearchUrl?: string; customSuggestUrl?: string };
-  chat?: { clickablePaths?: boolean; planLimitWarning?: boolean; splitView?: boolean; sessionRecap?: boolean };
+  chat?: { clickablePaths?: boolean; planLimitWarning?: boolean; splitView?: boolean; sessionRecap?: boolean; turnWrapUp?: boolean };
   files?: { autoSave?: boolean };
   /** `archiveInactiveDays`: archive sessions unused this many days (0 or unset: never). */
   sessions?: { warnUncommittedArchive?: boolean; archiveInactiveDays?: number; keepAwakeWhileWorking?: boolean };
@@ -33,6 +33,8 @@ export const planLimitWarning = () => snap().chat?.planLimitWarning ?? true;
 export const splitView = () => snap().chat?.splitView ?? true;
 /** A session the user comes back to after a while shows where it stands (SessionRecap.tsx). */
 export const sessionRecap = () => snap().chat?.sessionRecap ?? true;
+/** The agent ends a turn that did work with a recap card and the session's status (turnWrapUp.ts). */
+export const turnWrapUp = () => snap().chat?.turnWrapUp ?? true;
 /** The Files panel saves edits on its own after a pause (Desktop's Auto save, on by default). */
 export const autoSaveFiles = () => snap().files?.autoSave ?? true;
 /** Archiving a session with uncommitted files asks first. */

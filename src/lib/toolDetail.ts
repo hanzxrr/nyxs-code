@@ -4,6 +4,7 @@ import { stripAnsi } from "@/lib/ansi";
 import { browserToolFor, describeBrowserCall } from "@/lib/browserTools";
 import { sessionToolFor } from "@/lib/sessionTools";
 import { decisionOf, type Decision } from "@/lib/projects/projectTools";
+import { statusLine, wrapUpOf, type WrapUp } from "@/lib/turnWrapUp";
 import { describeVideoCall, videoToolFor } from "@/lib/videoTools";
 import { parseMcpToolName } from "@/lib/mcp";
 import { parsePatch, patchPaths, type PatchOp } from "@/tools/ApplyPatch/parse";
@@ -56,6 +57,8 @@ export interface ToolDetail {
   background?: { shellId: string; limitMs?: number };
   /** AskDecision: the question and its options, and the one the user picked once they did. */
   decision?: Decision & { chosen?: string };
+  /** WrapUp: the turn's recap, question and next-step buttons, drawn as a card under the reply. */
+  wrapUp?: WrapUp;
 }
 
 export const OUTPUT_PREVIEW_TOOLS = new Set(["Bash", "BashOutput", "Grep", "Glob"]);
@@ -302,6 +305,10 @@ export async function buildToolDetail(
     const decision = decisionOf(input);
     if (decision) return { name, detail, decision };
   }
+  if (name === "WrapUp") {
+    const wrapUp = wrapUpOf(input);
+    if (wrapUp) return { name, detail, wrapUp };
+  }
 
   return { name, detail };
 }
@@ -439,6 +446,9 @@ export function describeToolCall(toolName: string, input: unknown): ToolCallLabe
       return { name: "AskDecision", detail: str(i.question).trim() };
     case "Report":
       return { name: "Report", detail: str(i.status) || "review" };
+    // The chat draws it as a card under the reply (WrapUpCard), not in the work trace.
+    case "WrapUp":
+      return { name: "WrapUp", detail: statusLine(str(i.recap)) };
     case "SendToSession":
     case "ReadSession":
     case "RenameSession":

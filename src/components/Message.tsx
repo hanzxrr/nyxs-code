@@ -36,6 +36,8 @@ import { livePhaseOf, tokensLabel, withTurnStatus, type ReasoningTimes, type Wor
 import { TurnChanges } from "./message/TurnChanges";
 import { CreatedSessionCard, SessionMessageCard } from "./message/SessionCards";
 import { DecisionCard, ThreadCard, ThreadReportCard } from "./message/ThreadCards";
+import { WrapUpCard } from "./message/WrapUpCard";
+import { isWrapUpTool } from "@/lib/turnWrapUp";
 import type { ThreadStatus } from "@/lib/projects/types";
 import { CutOffNotice } from "./message/CutOffNotice";
 import { OutputLimitNotice } from "./message/OutputLimitNotice";
@@ -396,10 +398,14 @@ function renderSegments(
       const notices = pendingNotices;
       pendingNotices = [];
       const items: WorkItem[] = [];
+      // The turn's wrap-up shows as its own card, not as a step of the work.
+      const wrapUps: string[] = [];
       let j = i;
       while (j < segments.length) {
         const s = segments[j];
-        if (s.type === "tool") {
+        if (s.type === "tool" && isWrapUpTool(s.name)) {
+          wrapUps.push(s.id);
+        } else if (s.type === "tool") {
           items.push({ kind: "tool", id: s.id, name: s.name, detail: s.detail });
         } else if (s.type === "reasoning") {
           items.push({ kind: "reasoning", id: s.id, active: streaming && j === lastMeaningfulIdx });
@@ -408,20 +414,22 @@ function renderSegments(
         }
         j++;
       }
-      out.push(
-        <WorkTrace
-          key={`work-${i}`}
-          items={items}
-          endMap={endMap}
-          streaming={streaming}
-          toolData={toolData}
-          awaitingPermission={awaitingPermission}
-          reasoningData={reasoningData}
-          reasoningTimes={reasoningTimes}
-          notices={notices}
-          onOpenView={onOpenView}
-        />,
-      );
+      if (items.length || notices.length) {
+        out.push(
+          <WorkTrace
+            key={`work-${i}`}
+            items={items}
+            endMap={endMap}
+            streaming={streaming}
+            toolData={toolData}
+            awaitingPermission={awaitingPermission}
+            reasoningData={reasoningData}
+            reasoningTimes={reasoningTimes}
+            notices={notices}
+            onOpenView={onOpenView}
+          />,
+        );
+      }
       // Each session the agent created gets its card under the work, as in Claude Code Desktop:
       // one per title, and none for a call that failed (the session wasn't created).
       const carded = new Set<string>();
@@ -437,6 +445,10 @@ function renderSegments(
         if (it.name === "StartThread" && it.detail) out.push(<ThreadCard key={`thread-${it.id}`} coordinatorId={chatId} title={it.detail} />);
         const decision = it.name === "AskDecision" ? toolData[it.id]?.decision : undefined;
         if (decision && messageId) out.push(<DecisionCard key={`decision-${it.id}`} chatId={chatId} messageId={messageId} toolId={it.id} decision={decision} disabled={streaming} />);
+      }
+      for (const id of wrapUps) {
+        const wrapUp = endMap.get(id)?.status === "err" ? undefined : toolData[id]?.wrapUp;
+        if (wrapUp) out.push(<WrapUpCard key={`wrapup-${id}`} chatId={chatId} wrapUp={wrapUp} disabled={streaming} />);
       }
       i = j;
       continue;

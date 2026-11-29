@@ -3159,6 +3159,15 @@ const t: Translations = {
     settingTitle: "돌아왔을 때 요약",
     settingDesc: "5분 이상 자리를 비운 뒤 세션을 열면 작은 모델이 현재 상황을 두세 문장으로 요약합니다. 요약은 세션에 저장되지 않습니다.",
   },
+  wrapUp: {
+    settingTitle: "턴마다 마무리 요약",
+    settingDesc: "작업을 한 턴이 끝나면 에이전트가 답변 아래에 짧은 요약을 보여 주고, 필요하면 질문과 다음 단계 버튼을 최대 두 개까지 표시합니다. 첫 문장은 사이드바에서 세션의 상태가 됩니다.",
+    blocked: "응답 대기 중",
+    commit: "커밋",
+    createPr: "PR 만들기",
+    verify: "검증",
+    verifyPrompt: "변경 사항이 제대로 동작하는지 검증해 줘. 관련 테스트나 검사를 실행하고 결과를 알려 줘.",
+  },
 };
 
 export default t;

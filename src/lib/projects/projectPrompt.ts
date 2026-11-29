@@ -1,5 +1,6 @@
 import { projectById, projectFiles, projectFilesDir, projectMemory } from "./projectStore";
 import { findThread, projectRoleOf } from "./projectDirectory";
+import { wrapUpAvailable } from "@/lib/turnWrapUp";
 import type { Project, ProjectRole, ThreadSettings } from "./types";
 
 /** The project tools by their MCP name, with the built-in models' name. */
@@ -12,6 +13,8 @@ export const PROJECT_TOOL_NAMES = {
   ask_decision: "AskDecision",
   update_memory: "UpdateMemory",
   report: "Report",
+  // Every session's but a project's (turnWrapUp.ts); here so the prompts name it the same way.
+  wrap_up: "WrapUp",
 } as const;
 
 export type ProjectToolMcpName = keyof typeof PROJECT_TOOL_NAMES;
@@ -127,11 +130,19 @@ ${folders(p)}
 ${[threadOwn(settings), shared(p)].filter(Boolean).join("\n\n")}`;
 }
 
-/** The part of a project session's system prompt about its project, or "" outside a project. */
+/** How a session outside a project ends a turn that did work (turnWrapUp.ts); a project's
+ *  threads report to their coordinator instead. */
+export function wrapUpPrompt(name: ToolNamer): string {
+  return `# Ending a turn
+When a turn did work (you changed files, ran commands, or finished or got stuck on a task), end it by calling ${name("wrap_up")}: a 2-3 sentence recap whose first sentence says where the task stands, a question only if you need an answer, blocked when you can't go on without the user, and up to 2 next-step buttons. The user reads the recap under your reply and its first sentence in their sidebar, so don't write the same summary again as a final message. Don't call it for a plain answer or a quick chat reply.`;
+}
+
+/** The part of a project session's system prompt about its project, or "" outside a project
+ *  (only how to wrap a turn up, when that is on). */
 export function projectPromptFor(chatId: string | undefined | null, name: ToolNamer = builtinNamer): string {
   const role = projectRoleOf(chatId);
   const project = projectById(role?.projectId);
-  if (!role || !project) return "";
+  if (!role || !project) return wrapUpAvailable(chatId) ? wrapUpPrompt(name) : "";
   return promptFor(project, role.role, name, role.role === "thread" ? findThread(chatId!)?.settings : undefined);
 }
 

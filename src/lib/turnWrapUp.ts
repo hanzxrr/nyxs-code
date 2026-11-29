@@ -1,0 +1,181 @@
+import { useEffect, useRef, useSyncExternalStore } from "react";
+import { accountKey } from "@/lib/accountScope";
+import { turnWrapUp } from "@/lib/featureSettings";
+import { projectRoleOf } from "@/lib/projects/projectDirectory";
+import type { SessionToolDef } from "@/lib/sessionTools";
+
+// The turn's wrap-up (Claude Desktop's `wrap_up`): at the end of a turn that did work, the agent
+// sums it up in two or three sentences, may ask one question, says whether it is blocked on the
+// user and offers one or two next steps as buttons. The chat draws it as a card under the reply
+// (WrapUpCard), and its first sentence becomes the session's status line in the sidebar, as a
+// project thread's `report` sets the thread's state.
+
+export const WRAP_UP_ACTIONS = ["commit", "create_pr", "verify"] as const;
+export type WrapUpAction = (typeof WRAP_UP_ACTIONS)[number];
+
+export interface WrapUp {
+  recap: string;
+  question?: string;
+  blocked?: boolean;
+  actions?: WrapUpAction[];
+}
+
+/** A session's status as the sidebar shows it, from its latest wrap-up. */
+export interface WrapUpStatus {
+  line: string;
+  blocked: boolean;
+  at: number;
+}
+
+const STATUS_CHARS = 90;
+const MAX_KEPT = 300;
+const KEY = "nyxs.wrapUpStatus.v1";
+
+const str = (v: unknown) => (typeof v === "string" ? v : v == null ? "" : String(v));
+
+/** A wrap_up call's input, checked: a recap, and at most two known actions. */
+export function wrapUpOf(input: unknown): WrapUp | null {
+  const i = (input ?? {}) as Record<string, unknown>;
+  const recap = str(i.recap).replace(/\s+/g, " ").trim();
+  if (!recap) return null;
+  const question = str(i.question).trim();
+  const actions = [...new Set((Array.isArray(i.actions) ? i.actions : []).map(str))]
+    .filter((a): a is WrapUpAction => (WRAP_UP_ACTIONS as readonly string[]).includes(a))
+    .slice(0, 2);
+  return {
+    recap,
+    ...(question ? { question } : {}),
+    ...(i.blocked === true ? { blocked: true } : {}),
+    ...(actions.length ? { actions } : {}),
+  };
+}
+
+/** The wrap-up's call in a reply, by the built-in models' name or the MCP one a CLI agent uses. */
+export function isWrapUpTool(name: string): boolean {
+  return name === "WrapUp" || name.endsWith("__wrap_up");
+}
+
+/** The recap's first sentence, cut to fit a sidebar row. */
+export function statusLine(recap: string): string {
+  const text = recap.replace(/\s+/g, " ").trim();
+  const end = text.search(/[.!?。！？](\s|$)/);
+  const first = end >= 0 ? text.slice(0, end + 1) : text;
+  const line = first.replace(/[.。]$/, "");
+  if (line.length <= STATUS_CHARS) return line;
+  const cut = line.slice(0, STATUS_CHARS);
+  const sp = cut.lastIndexOf(" ");
+  return `${(sp > STATUS_CHARS / 2 ? cut.slice(0, sp) : cut).trimEnd()}…`;
+}
+
+let statuses: Record<string, WrapUpStatus> | null = null;
+let statusesKey = "";
+const listeners = new Set<() => void>();
+
+function load(): Record<string, WrapUpStatus> {
+  if (statuses && statusesKey === accountKey(KEY)) return statuses;
+  statusesKey = accountKey(KEY);
+  try {
+    const raw = JSON.parse(localStorage.getItem(statusesKey) || "{}") as Record<string, WrapUpStatus>;
+    statuses = raw && typeof raw === "object" ? raw : {};
+  } catch {
+    statuses = {};
+  }
+  return statuses;
+}
+
+function save(next: Record<string, WrapUpStatus>): void {
+  // The newest ones are kept: a status nobody will see again isn't worth the storage.
+  const kept = Object.entries(next).sort((a, b) => b[1].at - a[1].at).slice(0, MAX_KEPT);
+  statuses = Object.fromEntries(kept);
+  try {
+    localStorage.setItem(accountKey(KEY), JSON.stringify(statuses));
+  } catch {
+    /* storage full: the status still shows until the app closes */
+  }
+  for (const l of listeners) l();
+}
+
+export function noteWrapUp(chatId: string, wrapUp: WrapUp, now = Date.now()): void {
+  save({ ...load(), [chatId]: { line: statusLine(wrapUp.recap), blocked: !!wrapUp.blocked, at: now } });
+}
+
+/** A new turn started in the session: its last wrap-up no longer says where it stands. */
+export function clearWrapUp(chatId: string, before = Date.now()): void {
+  const cur = load()[chatId];
+  if (!cur || cur.at >= before) return;
+  const next = { ...load() };
+  delete next[chatId];
+  save(next);
+}
+
+export function wrapUpStatus(chatId: string): WrapUpStatus | undefined {
+  return load()[chatId];
+}
+
+function subscribe(listener: () => void): () => void {
+  listeners.add(listener);
+  return () => listeners.delete(listener);
+}
+
+/**
+ * Every session's status from its latest wrap-up, for the sidebar. A session that starts a turn
+ * (it shows in `working` and didn't before) drops its old one; the wrap-up of the new turn then
+ * sets it again.
+ */
+export function useWrapUpStatuses(working: ReadonlySet<string> | undefined): Record<string, WrapUpStatus> {
+  const all = useSyncExternalStore(subscribe, load);
+  const prev = useRef<ReadonlySet<string>>(new Set());
+  useEffect(() => {
+    const now = Date.now();
+    for (const id of working ?? []) if (!prev.current.has(id)) clearWrapUp(id, now);
+    prev.current = new Set(working ?? []);
+  }, [working]);
+  return all;
+}
+
+export const WRAP_UP_TOOL: SessionToolDef = {
+  name: "WrapUp",
+  mcpName: "wrap_up",
+  description:
+    "Close a turn in which you did work (changed files, ran commands, finished or got stuck on a task): the user sees a short recap card under your reply, and its first sentence becomes this session's status in their sidebar. " +
+    "Call it once, as the last thing in the turn; put the summary in it instead of repeating it in a final message. Skip it for a plain answer to a question or a quick chat reply.",
+  inputSchema: {
+    type: "object",
+    properties: {
+      recap: {
+        type: "string",
+        description:
+          "2 or 3 short sentences in the user's language. The first is the status line: where the task stands, under 80 characters (\"Login fixed, tests pass\"). Then what was done and what is left.",
+      },
+      question: { type: "string", description: "One question, only when you need the user's answer to go on." },
+      blocked: { type: "boolean", description: "True when you can't go on without the user (an answer, an approval, a credential)." },
+      actions: {
+        type: "array",
+        items: { type: "string", enum: [...WRAP_UP_ACTIONS] },
+        maxItems: 2,
+        description:
+          'Up to 2 buttons for the obvious next step: "commit" (uncommitted changes worth keeping), "create_pr" (a branch ready for review), "verify" (changes not checked yet). Leave it out when none fits.',
+      },
+    },
+    required: ["recap"],
+    additionalProperties: false,
+  },
+  readOnly: true,
+  run: async (input, ctx) => {
+    const wrapUp = wrapUpOf(input);
+    if (!wrapUp) throw new Error("Pass the recap.");
+    if (ctx.chat) noteWrapUp(ctx.chat, wrapUp);
+    return "Shown to the user. End your turn now, without another message.";
+  },
+};
+
+/** Whether the session gets the tool: on in Settings, and not a project's coordinator or thread
+ *  (a thread's `report` already says where it stands). */
+export function wrapUpAvailable(chatId: string | undefined | null): boolean {
+  return turnWrapUp() && !projectRoleOf(chatId);
+}
+
+/** The wrap-up tool, in the sessions that get it. */
+export function wrapUpToolsFor(chatId: string | undefined | null): SessionToolDef[] {
+  return wrapUpAvailable(chatId) ? [WRAP_UP_TOOL] : [];
+}

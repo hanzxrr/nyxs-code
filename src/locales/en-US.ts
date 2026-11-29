@@ -3159,6 +3159,15 @@ const t: Translations = {
     settingTitle: "Recap when you come back",
     settingDesc: "When you open a session after 5 minutes or more away, a small model sums up in two or three sentences where it stands. The recap isn't saved in the session.",
   },
+  wrapUp: {
+    settingTitle: "Wrap up each turn",
+    settingDesc: "After a turn that did work, the agent shows a short recap under its reply, with a question if it needs you and up to two next steps as buttons. Its first sentence becomes the session's status in the sidebar.",
+    blocked: "Waiting on you",
+    commit: "Commit",
+    createPr: "Create PR",
+    verify: "Verify",
+    verifyPrompt: "Verify that the changes work: run the relevant tests or checks and tell me what you find.",
+  },
 };
 
 export default t;

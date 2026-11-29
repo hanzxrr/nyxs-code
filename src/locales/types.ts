@@ -3152,4 +3152,13 @@ export interface Translations {
     settingTitle: string;
     settingDesc: string;
   };
+  wrapUp: {
+    settingTitle: string;
+    settingDesc: string;
+    blocked: string;
+    commit: string;
+    createPr: string;
+    verify: string;
+    verifyPrompt: string;
+  };
 }

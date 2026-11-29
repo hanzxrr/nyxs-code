@@ -3159,6 +3159,15 @@ const t: Translations = {
     settingTitle: "Ringkasan saat kembali",
     settingDesc: "Saat Anda membuka sesi setelah pergi 5 menit atau lebih, model kecil merangkum dalam dua atau tiga kalimat sejauh mana sesi itu. Ringkasan tidak disimpan di sesi.",
   },
+  wrapUp: {
+    settingTitle: "Tutup setiap giliran",
+    settingDesc: "Setelah giliran yang mengerjakan sesuatu, agen menampilkan ringkasan singkat di bawah balasannya, dengan pertanyaan jika membutuhkan Anda dan hingga dua langkah berikutnya sebagai tombol. Kalimat pertamanya menjadi status sesi di bilah samping.",
+    blocked: "Menunggu Anda",
+    commit: "Commit",
+    createPr: "Buat PR",
+    verify: "Verifikasi",
+    verifyPrompt: "Verifikasi bahwa perubahannya berfungsi: jalankan tes atau pemeriksaan yang relevan dan beri tahu saya hasilnya.",
+  },
 };
 
 export default t;

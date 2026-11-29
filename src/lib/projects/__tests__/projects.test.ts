@@ -154,7 +154,10 @@ describe("project prompts and the sessions MCP server", () => {
     expect(coord).toContain("- The API is in server/");
     const thread = projectPromptFor("t1", mcpNamer("mcp__nyxs-sessions__"));
     expect(thread).toContain("mcp__nyxs-sessions__report");
-    expect(projectPromptFor("nobody")).toBe("");
+    // Outside a project only how to end a turn is said, and not in a project's sessions.
+    expect(projectPromptFor("nobody")).toContain("by calling WrapUp");
+    expect(coord).not.toContain("WrapUp");
+    expect(thread).not.toContain("wrap_up");
   });
 
   it("lists the project tools only to a project's session", async () => {

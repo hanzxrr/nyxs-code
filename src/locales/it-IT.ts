@@ -3159,6 +3159,15 @@ const t: Translations = {
     settingTitle: "Riepilogo al ritorno",
     settingDesc: "Quando apri una sessione dopo 5 minuti o più di assenza, un modello piccolo riassume in due o tre frasi a che punto è. Il riepilogo non viene salvato nella sessione.",
   },
+  wrapUp: {
+    settingTitle: "Chiudi ogni turno",
+    settingDesc: "Dopo un turno con del lavoro, l'agente mostra un breve riepilogo sotto la risposta, con una domanda se ha bisogno di te e fino a due passi successivi come pulsanti. La prima frase diventa lo stato della sessione nella barra laterale.",
+    blocked: "Ti aspetta",
+    commit: "Commit",
+    createPr: "Crea PR",
+    verify: "Verifica",
+    verifyPrompt: "Verifica che le modifiche funzionino: esegui i test o i controlli pertinenti e dimmi cosa trovi.",
+  },
 };
 
 export default t;

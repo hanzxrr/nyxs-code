@@ -3159,6 +3159,15 @@ const t: Translations = {
     settingTitle: "Zusammenfassung bei der Rückkehr",
     settingDesc: "Wenn du eine Sitzung nach 5 Minuten oder mehr Abwesenheit öffnest, fasst ein kleines Modell in zwei oder drei Sätzen zusammen, wo sie steht. Die Zusammenfassung wird nicht in der Sitzung gespeichert.",
   },
+  wrapUp: {
+    settingTitle: "Jeden Durchgang abschließen",
+    settingDesc: "Nach einem Durchgang mit Arbeit zeigt der Agent unter seiner Antwort eine kurze Zusammenfassung, mit einer Frage, falls er dich braucht, und bis zu zwei nächsten Schritten als Schaltflächen. Der erste Satz wird zum Status der Sitzung in der Seitenleiste.",
+    blocked: "Wartet auf dich",
+    commit: "Committen",
+    createPr: "PR erstellen",
+    verify: "Prüfen",
+    verifyPrompt: "Prüfe, ob die Änderungen funktionieren: Führe die passenden Tests oder Prüfungen aus und sag mir, was du findest.",
+  },
 };
 
 export default t;

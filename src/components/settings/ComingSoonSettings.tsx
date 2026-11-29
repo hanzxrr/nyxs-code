@@ -18,6 +18,7 @@ export function ComingSoonSettings() {
   const cs = useTranslations().codeSettings;
   const ka = useTranslations().keepAwakeWork;
   const rc = useTranslations().sessionRecap;
+  const wu = useTranslations().wrapUp;
   const appearance = useAppearance();
   const { settings, update } = useSettings();
   const pr = (settings as { pullRequests?: { autoCreate?: boolean; autoFix?: boolean; autoArchive?: boolean } }).pullRequests ?? {};
@@ -227,6 +228,13 @@ export function ComingSoonSettings() {
             checked={fs.chat?.sessionRecap ?? true}
             onChange={(v) => setFeature("chat", { sessionRecap: v })}
             label={rc.settingTitle}
+          />
+        </SettingRow>
+        <SettingRow title={wu.settingTitle} desc={wu.settingDesc}>
+          <SettingsToggle
+            checked={fs.chat?.turnWrapUp ?? true}
+            onChange={(v) => setFeature("chat", { turnWrapUp: v })}
+            label={wu.settingTitle}
           />
         </SettingRow>
       </SettingGroup>

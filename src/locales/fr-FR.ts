@@ -3159,6 +3159,15 @@ const t: Translations = {
     settingTitle: "Récap à votre retour",
     settingDesc: "Quand vous ouvrez une session après 5 minutes ou plus d'absence, un petit modèle résume en deux ou trois phrases où elle en est. Le récap n'est pas enregistré dans la session.",
   },
+  wrapUp: {
+    settingTitle: "Conclure chaque tour",
+    settingDesc: "Après un tour qui a produit du travail, l'agent affiche un court récap sous sa réponse, avec une question s'il a besoin de vous et jusqu'à deux étapes suivantes en boutons. Sa première phrase devient le statut de la session dans la barre latérale.",
+    blocked: "Vous attend",
+    commit: "Commit",
+    createPr: "Créer une PR",
+    verify: "Vérifier",
+    verifyPrompt: "Vérifie que les changements fonctionnent : lance les tests ou vérifications pertinents et dis-moi ce que tu trouves.",
+  },
 };
 
 export default t;
