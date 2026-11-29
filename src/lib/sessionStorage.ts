@@ -352,29 +352,22 @@ async function readSessionMeta(
   return read.status === "ok" ? read.meta : null;
 }
 
-/** Throws, and tells the user, when the session's files are there but couldn't be read, rather
- *  than answering with an empty session that the next save would write over the real one. */
-export async function readSession(
-  workspace: string | null,
-  sessionId: string,
-): Promise<Chat | null> {
-  if (!isTauri || !workspace) return null;
-  let read: SessionFiles;
-  try {
-    read = await invoke<SessionFiles>("nyxs_session_read", { workspace, sessionId });
-  } catch (e) {
-    showFileNotice({ kind: "unreadableSession", folder: null });
-    throw e;
-  }
-  if (read.error) {
-    showFileNotice({ kind: "unreadableSession", folder: read.dir ?? null });
-    throw new Error(read.error);
-  }
-  const { transcript, meta } = read;
-  if (!transcript.trim() && !meta.trim()) return null;
+/** What `nyxs_session_read_tail` and `nyxs_session_read_before` answer: lines of the transcript
+ *  in file order, the cursor of the page before them (0 at the start), and the file they're from. */
+interface TranscriptPage {
+  lines: string[];
+  start: number;
+  len: number;
+  mtime: number;
+}
 
+/** Messages per page: the last page shows first, so the chat a user opens is at its end. */
+const TAIL_MESSAGES = 200;
+const PAGE_MESSAGES = 500;
+
+function parseLines(lines: string[]): ChatMessage[] {
   const messages: ChatMessage[] = [];
-  for (const line of transcript.split(/\r?\n/)) {
+  for (const line of lines) {
     if (!line.trim()) continue;
     try {
       messages.push({ ...(JSON.parse(line) as ChatMessage), streaming: false });
@@ -382,6 +375,63 @@ export async function readSession(
       // Skip a corrupt line rather than losing the whole transcript.
     }
   }
+  return messages;
+}
+
+const yieldToUi = () => new Promise<void>((r) => setTimeout(r, 0));
+
+/** The transcript's messages, read and parsed a page at a time from its end, with the window
+ *  free to draw between pages: in one piece, a long session froze it while it came over IPC and
+ *  was parsed. `null` when it can't be read that way (the file changed between pages, an older
+ *  backend): the caller reads it whole. */
+async function readTranscriptPaged(workspace: string, sessionId: string): Promise<ChatMessage[] | null> {
+  try {
+    let page = await invoke<TranscriptPage>("nyxs_session_read_tail", { workspace, sessionId, limit: TAIL_MESSAGES });
+    const pages = [parseLines(page.lines)];
+    while (page.start > 0) {
+      await yieldToUi();
+      const { start: cursor, len, mtime } = page;
+      page = await invoke<TranscriptPage>("nyxs_session_read_before", { workspace, sessionId, cursor, len, mtime, limit: PAGE_MESSAGES });
+      pages.unshift(parseLines(page.lines));
+    }
+    return pages.flat();
+  } catch {
+    return null;
+  }
+}
+
+/** Throws, and tells the user, when the session's files are there but couldn't be read, rather
+ *  than answering with an empty session that the next save would write over the real one. */
+export async function readSession(
+  workspace: string | null,
+  sessionId: string,
+): Promise<Chat | null> {
+  if (!isTauri || !workspace) return null;
+  const unreadable = (folder: string | null, e: unknown): never => {
+    showFileNotice({ kind: "unreadableSession", folder });
+    throw e;
+  };
+  let read: SessionFiles;
+  try {
+    read = await invoke<SessionFiles>("nyxs_session_read_meta", { workspace, sessionId });
+  } catch (e) {
+    return unreadable(null, e);
+  }
+  if (read.error) return unreadable(read.dir ?? null, new Error(read.error));
+  const { meta } = read;
+
+  let messages = await readTranscriptPaged(workspace, sessionId);
+  if (!messages) {
+    let whole: SessionFiles;
+    try {
+      whole = await invoke<SessionFiles>("nyxs_session_read", { workspace, sessionId });
+    } catch (e) {
+      return unreadable(null, e);
+    }
+    if (whole.error) return unreadable(whole.dir ?? null, new Error(whole.error));
+    messages = parseLines(whole.transcript.split(/\r?\n/));
+  }
+  if (!messages.length && !meta.trim()) return null;
 
   let m: SessionMeta | null = null;
   if (meta.trim()) {

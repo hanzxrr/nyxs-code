@@ -11,10 +11,19 @@ const fake = vi.hoisted(() => ({
   writes: [] as string[],
   /** The read commands asked for, in order. */
   reads: [] as string[],
+  /** The transcript's pages by the cursor they end at (`tail` for the last one); none for a
+   *  backend without paged reads. */
+  pages: null as Record<string, { lines: string[]; start: number; len: number; mtime: number }> | null,
 }));
 
 vi.mock("@/lib/ipc", () => ({
-  invoke: async (cmd: string, a: { json?: string; content?: string }) => {
+  invoke: async (cmd: string, a: { json?: string; content?: string; cursor?: number }) => {
+    if (cmd === "nyxs_session_read_tail" || cmd === "nyxs_session_read_before") {
+      fake.reads.push(cmd);
+      const page = fake.pages?.[cmd === "nyxs_session_read_tail" ? "tail" : String(a.cursor)];
+      if (!page) throw new Error("The session changed while it was read");
+      return page;
+    }
     if (cmd === "nyxs_session_read" || cmd === "nyxs_session_read_meta") {
       fake.reads.push(cmd);
       const transcript = cmd === "nyxs_session_read" ? fake.transcript : "";
@@ -55,6 +64,7 @@ beforeEach(() => {
   fake.dir = "C:/Users/me/.nyxs/projects/E--repo";
   fake.writes = [];
   fake.reads = [];
+  fake.pages = null;
   vi.spyOn(console, "warn").mockImplementation(() => {});
 });
 
@@ -124,5 +134,31 @@ describe("sessions that can't be read", () => {
   it("start a meta for a session that has none", async () => {
     await storage.saveSession("E:/repo", chat, 100);
     expect(JSON.parse(fake.meta)).toMatchObject({ title: "PR", createdAt: 100 });
+  });
+});
+
+describe("sessions read in pages", () => {
+  const line = (n: number) => JSON.stringify({ id: `m${n}`, role: "user", content: String(n) });
+
+  it("come back whole and in order, from the last page to the first", async () => {
+    fake.meta = META;
+    fake.pages = {
+      tail: { lines: [line(3), line(4)], start: 20, len: 40, mtime: 1 },
+      "20": { lines: [line(1), "{broken", line(2)], start: 5, len: 40, mtime: 1 },
+      "5": { lines: [line(0)], start: 0, len: 40, mtime: 1 },
+    };
+    const read = await storage.readSession("E:/repo", "s1");
+    expect(read?.messages.map((m) => m.id)).toEqual(["m0", "m1", "m2", "m3", "m4"]);
+    expect(read?.title).toBe("PR");
+    expect(fake.reads).not.toContain("nyxs_session_read");
+  });
+
+  it("are read whole when the file changes between pages", async () => {
+    fake.meta = META;
+    fake.transcript = [0, 1, 2].map(line).join("\n") + "\n";
+    fake.pages = { tail: { lines: [line(2)], start: 10, len: 30, mtime: 1 } };
+    const read = await storage.readSession("E:/repo", "s1");
+    expect(read?.messages.map((m) => m.id)).toEqual(["m0", "m1", "m2"]);
+    expect(fake.reads.at(-1)).toBe("nyxs_session_read");
   });
 });

@@ -338,6 +338,194 @@ pub fn nyxs_session_read_meta(
     ))
 }
 
+/// A run of a transcript's lines. A session is read from its end towards its start
+/// (`nyxs_session_read_tail`, then `nyxs_session_read_before`), so a long one doesn't come over IPC
+/// and get parsed in the window as one piece.
+#[derive(Serialize, Debug, PartialEq)]
+#[serde(rename_all = "camelCase")]
+pub struct TranscriptPage {
+    /// The lines, in file order, without empty ones.
+    lines: Vec<String>,
+    /// Where the first line starts, the cursor of the page before it: 0 once the start is reached.
+    start: u64,
+    /// The file's size and time when it was read. The pages before are read only from this same
+    /// file: one changed in between answers an error, and the app reads it whole instead.
+    len: u64,
+    mtime: u64,
+}
+
+/// A page stops at this many bytes (once it has a line) or lines, whichever comes first.
+const PAGE_BYTES: u64 = 2 * 1024 * 1024;
+const MAX_PAGE_LINES: usize = 2000;
+
+#[tauri::command(async)]
+pub fn nyxs_session_read_tail(
+    workspace: String,
+    session_id: String,
+    limit: usize,
+) -> Result<TranscriptPage, String> {
+    read_page(&session_jsonl(&workspace, &session_id)?, None, limit)
+}
+
+#[tauri::command(async)]
+pub fn nyxs_session_read_before(
+    workspace: String,
+    session_id: String,
+    cursor: u64,
+    len: u64,
+    mtime: u64,
+    limit: usize,
+) -> Result<TranscriptPage, String> {
+    read_page(
+        &session_jsonl(&workspace, &session_id)?,
+        Some((cursor, len, mtime)),
+        limit,
+    )
+}
+
+/// The page that ends at the end of the file, or at `before`'s cursor in the file of that size and
+/// time. A remote transcript comes whole in the first page: each page would read it all over SSH.
+fn read_page(
+    path: &str,
+    before: Option<(u64, u64, u64)>,
+    limit: usize,
+) -> Result<TranscriptPage, String> {
+    const CHANGED: &str = "The session changed while it was read";
+    let limit = limit.clamp(1, MAX_PAGE_LINES);
+    let on_disk = match vfs::metadata(path) {
+        Ok(m) => m,
+        Err(e) if e.kind() == std::io::ErrorKind::NotFound && before.is_none() => {
+            return Ok(TranscriptPage {
+                lines: Vec::new(),
+                start: 0,
+                len: 0,
+                mtime: 0,
+            })
+        }
+        Err(e) if e.kind() == std::io::ErrorKind::NotFound => return Err(CHANGED.to_string()),
+        Err(e) => return Err(format!("Couldn't read the session ({path}): {e}")),
+    };
+    let end = match before {
+        Some((cursor, len, mtime)) => {
+            if on_disk.len != len || on_disk.mtime != mtime || cursor > len {
+                return Err(CHANGED.to_string());
+            }
+            cursor
+        }
+        None => on_disk.len,
+    };
+    let read_err = |e: std::io::Error| format!("Couldn't read the session ({path}): {e}");
+    if crate::remote::is_remote(path) {
+        let bytes = vfs::read(path).map_err(read_err)?;
+        let end = (end as usize).min(bytes.len());
+        return Ok(TranscriptPage {
+            lines: split_lines(&bytes[..end]),
+            start: 0,
+            len: bytes.len() as u64,
+            mtime: on_disk.mtime,
+        });
+    }
+    use std::io::{Read, Seek, SeekFrom};
+    let mut f = fs::File::open(path).map_err(read_err)?;
+    let start = page_start(&mut f, end, limit, PAGE_BYTES).map_err(read_err)?;
+    let mut bytes = vec![0u8; (end - start) as usize];
+    f.seek(SeekFrom::Start(start)).map_err(read_err)?;
+    f.read_exact(&mut bytes).map_err(read_err)?;
+    Ok(TranscriptPage {
+        lines: split_lines(&bytes),
+        start,
+        len: on_disk.len,
+        mtime: on_disk.mtime,
+    })
+}
+
+/// Where the page that ends at `end` starts: after the newline `limit` lines back, or the first
+/// line start at which the page reaches `budget` bytes, or the start of the file. The byte before
+/// `end` is the last line's own newline, so the scan begins before it.
+fn page_start(f: &mut fs::File, end: u64, limit: usize, budget: u64) -> std::io::Result<u64> {
+    use std::io::{Read, Seek, SeekFrom};
+    let mut buf = vec![0u8; 64 * 1024];
+    let mut found = 0;
+    let mut pos = end.saturating_sub(1);
+    while pos > 0 {
+        let from = pos.saturating_sub(buf.len() as u64);
+        let n = (pos - from) as usize;
+        f.seek(SeekFrom::Start(from))?;
+        f.read_exact(&mut buf[..n])?;
+        for i in (0..n).rev() {
+            if buf[i] != b'\n' {
+                continue;
+            }
+            let line_start = from + i as u64 + 1;
+            found += 1;
+            if found >= limit || end - line_start >= budget {
+                return Ok(line_start);
+            }
+        }
+        pos = from;
+    }
+    Ok(0)
+}
+
+/// A transcript's lines, without empty ones or a `\r` before the newline. Bad UTF-8 costs only
+/// the bad bytes, as when the whole file is read.
+fn split_lines(bytes: &[u8]) -> Vec<String> {
+    bytes
+        .split(|&b| b == b'\n')
+        .map(|l| l.strip_suffix(b"\r").unwrap_or(l))
+        .filter(|l| l.iter().any(|b| !b.is_ascii_whitespace()))
+        .map(|l| String::from_utf8_lossy(l).into_owned())
+        .collect()
+}
+
+#[cfg(test)]
+mod page_tests {
+    use super::*;
+
+    #[test]
+    fn a_transcript_is_read_in_pages_from_its_end() {
+        let path =
+            std::env::temp_dir().join(format!("nyxs-session-page-{}.jsonl", std::process::id()));
+        let p = path.to_string_lossy().to_string();
+        let lines: Vec<String> = (0..10).map(|i| format!("{{\"n\":{i}}}")).collect();
+        fs::write(&path, lines.join("\n") + "\n\n").unwrap();
+        let mut pages = vec![read_page(&p, None, 4).unwrap()];
+        while pages[0].start > 0 {
+            let last = &pages[0];
+            let before = (last.start, last.len, last.mtime);
+            pages.insert(0, read_page(&p, Some(before), 4).unwrap());
+        }
+        let first = &pages[0];
+        let stale = read_page(&p, Some((first.start, first.len + 1, first.mtime)), 4);
+        let _ = fs::remove_file(&path);
+        let missing = read_page(&p, None, 4).unwrap();
+        let counts: Vec<usize> = pages.iter().map(|pg| pg.lines.len()).collect();
+        let all: Vec<String> = pages.into_iter().flat_map(|pg| pg.lines).collect();
+        // The blank line at the end counts as a line of the last page, but isn't returned.
+        assert_eq!(counts, vec![3, 4, 3]);
+        assert_eq!(all, lines);
+        assert!(stale.is_err());
+        assert_eq!((missing.lines.len(), missing.start, missing.len), (0, 0, 0));
+    }
+
+    #[test]
+    fn a_page_stops_at_its_byte_budget_but_keeps_a_line_bigger_than_it() {
+        let path =
+            std::env::temp_dir().join(format!("nyxs-session-budget-{}.jsonl", std::process::id()));
+        fs::write(&path, "aaaa\nbbbbbbbbbb\ncc\r\n").unwrap();
+        let mut f = fs::File::open(&path).unwrap();
+        let end = fs::metadata(&path).unwrap().len();
+        let small = page_start(&mut f, end, 100, 4).unwrap();
+        let tiny = page_start(&mut f, small, 100, 4).unwrap();
+        let _ = fs::remove_file(&path);
+        assert_eq!((small, tiny), (16, 5));
+        assert_eq!(
+            split_lines(b"x\r\n \n\ny"),
+            vec!["x".to_string(), "y".to_string()]
+        );
+    }
+}
+
 fn read_meta_data(dir: String, meta: &str) -> SessionData {
     let dir = (!crate::remote::is_remote(&dir)).then_some(dir);
     match read_session_file(meta) {
