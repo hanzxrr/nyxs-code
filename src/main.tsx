@@ -80,7 +80,8 @@ function mount(): void {
   // The quick-prompt window (its own entry, quick.html) is built once this one is drawn and
   // idle, not alongside it at start-up; the shortcut builds it if it comes first.
   const prewarmQuick = () => void invoke("quick_prewarm").catch(() => undefined);
-  if ("requestIdleCallback" in window) window.requestIdleCallback(prewarmQuick, { timeout: 5000 });
+  // A typeof check: with `in`, TypeScript narrows `window` to never in the else branch.
+  if (typeof window.requestIdleCallback === "function") window.requestIdleCallback(prewarmQuick, { timeout: 5000 });
   else window.setTimeout(prewarmQuick, 2000);
 })();
 
