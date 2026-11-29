@@ -53,6 +53,9 @@ export function usePreviewController({
   const loading = useRef<Promise<unknown> | null>(null);
   /** The screen size the agent set for a local page (`viewport`), or null for the panel's own. */
   const viewport = useRef<{ width: number; height: number } | null>(null);
+  /** How much `fitViewport` shrank the page: a point of the panel (a screenshot's) is this times
+   *  the page's own. */
+  const viewportScale = useRef(1);
   /** Sizes the page's iframe to `viewport`, scaled down to fit the panel. Done again after each
    *  render: a reload is a new iframe. */
   const fitViewport = useRef(() => {
@@ -61,6 +64,7 @@ export function usePreviewController({
     const v = viewport.current;
     const box = el.parentElement;
     const scale = v && box ? Math.min(1, box.clientWidth / v.width, box.clientHeight / v.height) : 1;
+    viewportScale.current = scale > 0 ? scale : 1;
     el.style.width = v ? `${v.width}px` : "";
     el.style.height = v ? `${v.height}px` : "";
     el.style.transform = v && scale < 1 ? `scale(${scale})` : "";
@@ -197,6 +201,14 @@ export function usePreviewController({
         }
         const win = iframeRef.current?.contentWindow;
         if (!win) throw new Error("The page isn't loaded yet.");
+        // click_at's point is the panel's (the screenshot's); the page under a viewport that
+        // doesn't fit is drawn smaller, from the top left. Fitted again first: the panel may
+        // have changed size since the last render.
+        if (cmd === "click_at") fitViewport.current();
+        if (cmd === "click_at" && viewportScale.current !== 1) {
+          const s = viewportScale.current;
+          args = { ...args, x: Number(args.x) / s, y: Number(args.y) / s };
+        }
         const id = `${tabId}-${Math.random().toString(36).slice(2, 10)}`;
         const navigated = nextReady(timeoutMs);
         const reply = new Promise<{ ok: boolean; result?: unknown; error?: string } | null>((resolve) => {

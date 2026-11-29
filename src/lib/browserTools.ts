@@ -473,8 +473,8 @@ export const BROWSER_TOOLS: BrowserToolDef[] = [
     description:
       "Lays the page in the built-in browser out as on another screen, to check a responsive design: \"mobile\" (375x812, touch), " +
       "\"tablet\" (768x1024, touch) or a width and height of your own; \"reset\" goes back to the panel's size. " +
-      "It stays for the tab until reset. The user agent stays the desktop one. On a local page that doesn't fit the panel it is shown scaled down, " +
-      "so use refs rather than click_at there.",
+      "It stays for the tab until reset. The user agent stays the desktop one. On a local page that doesn't fit the panel it is shown scaled down; " +
+      "click_at still takes the screenshot's pixels.",
     inputSchema: {
       type: "object",
       properties: {
