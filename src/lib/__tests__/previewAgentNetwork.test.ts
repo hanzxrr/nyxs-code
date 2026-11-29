@@ -28,7 +28,10 @@ const timings: Record<string, (entries: unknown[]) => void> = {};
 
 beforeAll(() => {
   (window as unknown as { PerformanceObserver: unknown }).PerformanceObserver = class {
-    constructor(private cb: (list: { getEntries: () => unknown[] }) => void) {}
+    cb: (list: { getEntries: () => unknown[] }) => void;
+    constructor(cb: (list: { getEntries: () => unknown[] }) => void) {
+      this.cb = cb;
+    }
     observe(o: { type: string }) {
       timings[o.type] = (entries) => this.cb({ getEntries: () => entries });
     }
