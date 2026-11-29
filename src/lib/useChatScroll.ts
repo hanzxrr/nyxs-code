@@ -1,8 +1,13 @@
 import { useCallback, useEffect, useLayoutEffect, useRef, useState } from "react";
 import type { ChatMessage } from "@/components/Message";
 
-/** Messages rendered at first, and how many more each "show earlier" adds. */
-const MESSAGE_RENDER_CAP = 60;
+/** Messages rendered when a chat opens: about a screen and a half of a long session, so it opens
+ *  at once. Scrolling up to the top draws more. */
+const MESSAGE_RENDER_FIRST = 20;
+/** How many more each "show earlier" (or reaching the top) adds. */
+const MESSAGE_RENDER_STEP = 40;
+/** This close to the top, scrolling up draws the earlier messages by itself. */
+const LOAD_EARLIER_PX = 300;
 
 /** How many messages, counted from the end, Find in chat has to draw to reach the first one whose
  *  text holds `query` (any case); 0 when none does. */
@@ -26,6 +31,9 @@ export function useChatScroll(activeId: string | null, messages: ChatMessage[] |
   // Set before the app scrolls by itself, so that scroll event doesn't count as the user's.
   const programmaticScrollRef = useRef(false);
   const lastUserActionRef = useRef(Number.NEGATIVE_INFINITY);
+  // Older messages wait behind "show earlier" (filled in after each render).
+  const hasEarlierRef = useRef(false);
+  const showEarlierRef = useRef<() => void>(() => {});
 
   const pinToEnd = useCallback(() => {
     const el = scrollRef.current;
@@ -52,21 +60,28 @@ export function useChatScroll(activeId: string | null, messages: ChatMessage[] |
     } else if (distanceFromBottom < 80) {
       stickToBottomRef.current = true;
     }
+    if (scrolledUp && el.scrollTop < LOAD_EARLIER_PX && hasEarlierRef.current) showEarlierRef.current();
   }, []);
 
-  const [visibleCount, setVisibleCount] = useState(MESSAGE_RENDER_CAP);
+  const [visibleCount, setVisibleCount] = useState(MESSAGE_RENDER_FIRST);
   // Another chat starts with the usual number drawn, not with what the previous one grew to.
   const [countedChat, setCountedChat] = useState(activeId);
   if (countedChat !== activeId) {
     setCountedChat(activeId);
-    setVisibleCount(MESSAGE_RENDER_CAP);
+    setVisibleCount(MESSAGE_RENDER_FIRST);
   }
   const restoreScrollRef = useRef<number | null>(null);
   const showEarlierMessages = useCallback(() => {
+    // Already growing: the scroll that asked again came before the earlier ones were drawn.
+    if (restoreScrollRef.current != null) return;
     const el = scrollRef.current;
     if (el) restoreScrollRef.current = el.scrollHeight - el.scrollTop;
-    setVisibleCount((c) => c + MESSAGE_RENDER_CAP);
+    setVisibleCount((c) => c + MESSAGE_RENDER_STEP);
   }, []);
+  useEffect(() => {
+    hasEarlierRef.current = (messages?.length ?? 0) > visibleCount;
+    showEarlierRef.current = showEarlierMessages;
+  });
   /** Draws at least the last `count` messages, keeping the scroll where it is. */
   const showAtLeast = useCallback((count: number) => {
     setVisibleCount((c) => Math.max(c, count));
@@ -76,8 +91,8 @@ export function useChatScroll(activeId: string | null, messages: ChatMessage[] |
     if (el && restoreScrollRef.current != null) {
       programmaticScrollRef.current = true;
       el.scrollTop = el.scrollHeight - restoreScrollRef.current;
-      restoreScrollRef.current = null;
     }
+    restoreScrollRef.current = null;
   }, [visibleCount]);
 
   // Another chat opens at its end.

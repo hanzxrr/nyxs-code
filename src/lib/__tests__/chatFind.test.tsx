@@ -53,6 +53,6 @@ describe("Find in a long chat", () => {
     act(() => result.current.showAtLeast(250));
     expect(result.current.visibleCount).toBe(250);
     rerender({ id: "b" });
-    expect(result.current.visibleCount).toBe(60);
+    expect(result.current.visibleCount).toBe(20);
   });
 });

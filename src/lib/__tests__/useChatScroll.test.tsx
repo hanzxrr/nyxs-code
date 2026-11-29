@@ -26,6 +26,17 @@ function Chat({ id }: { id: string }) {
   );
 }
 
+const LONG: ChatMessage[] = Array.from({ length: 100 }, (_, i) => ({ id: `m${i}`, role: i % 2 ? "assistant" : "user", content: `message ${i}` }) as ChatMessage);
+
+function LongChat() {
+  const { scrollRef, handleChatScroll, visibleCount } = useChatScroll("long", LONG);
+  return (
+    <div ref={scrollRef} data-testid="scroller" data-count={visibleCount} onScroll={handleChatScroll}>
+      <div />
+    </div>
+  );
+}
+
 function openChat() {
   const view = render(<Chat id="a" />);
   const el = view.getByTestId("scroller");
@@ -116,5 +127,18 @@ describe("useChatScroll", () => {
     rerender(<Chat id="b" />);
     contentResizes(el, 1900);
     expect(el.scrollTop).toBe(1900);
+  });
+
+  it("opens a long chat with its last messages and draws more when the user scrolls to the top", () => {
+    const view = render(<LongChat />);
+    const el = view.getByTestId("scroller");
+    Object.defineProperty(el, "clientHeight", { configurable: true, value: CLIENT_HEIGHT });
+    setContentHeight(el, 3000);
+    expect(el.dataset.count).toBe("20");
+    userScrollsTo(el, 2000);
+    userScrollsTo(el, 1200);
+    expect(el.dataset.count).toBe("20");
+    userScrollsTo(el, 100);
+    expect(el.dataset.count).toBe("60");
   });
 });
