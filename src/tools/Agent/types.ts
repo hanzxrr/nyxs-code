@@ -18,14 +18,15 @@ export const SUBAGENT_TYPES: SubagentDef[] = [
     whenToUse:
       "General-purpose agent for researching complex questions, searching for code, and executing multi-step tasks. When you are searching for a keyword or file and are not confident that you will find the right match in the first few tries use this agent to perform the search for you.",
     readOnly: false,
-    toolsLabel: "Read, Write, Edit, MultiEdit, Glob, Grep, Bash, ListDir",
+    // What turnSubagents.ts' fullSubToolsFor leaves out of the main agent's tools.
+    toolsLabel: "All tools except Agent, AskUserQuestion, Skill, TodoWrite, WritePlan and Preview",
   },
   {
     type: "Explore",
     whenToUse:
       'Fast, read-only agent specialized for exploring codebases. Use it to quickly find files by pattern ("src/**/*.tsx"), search code for keywords ("API endpoints"), or answer questions about the codebase ("how do API endpoints work?"). Specify the desired thoroughness: "quick", "medium" or "very thorough".',
     readOnly: true,
-    toolsLabel: "Read, Glob, Grep, ListDir, WebFetch, WebSearch",
+    toolsLabel: "Read, ReadPdf, WatchVideo, Glob, Grep, ListDir, WebFetch, WebSearch",
   },
   {
     type: "verify",

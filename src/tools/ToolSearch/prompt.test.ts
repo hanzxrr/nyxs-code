@@ -1,5 +1,5 @@
 import { describe, it, expect } from "vitest";
-import { rankDeferredTools, getToolSearchDescription, DEFER_THRESHOLD, type DeferredToolInfo } from "./prompt";
+import { catalogSummary, rankDeferredTools, getToolSearchDescription, DEFER_THRESHOLD, type DeferredToolInfo } from "./prompt";
 
 const CATALOG: DeferredToolInfo[] = [
   { name: "mcp__Linear__create_issue", summary: "Create a Linear issue" },
@@ -36,6 +36,23 @@ describe("getToolSearchDescription", () => {
     const desc = getToolSearchDescription(CATALOG);
     for (const c of CATALOG) expect(desc).toContain(c.name);
     expect(desc).toContain(String(CATALOG.length));
+  });
+
+  it("lists a group of tools on one line, by name only", () => {
+    const desc = getToolSearchDescription([
+      ...CATALOG,
+      { name: "VideoAddClip", summary: "Adds a clip to the timeline.", group: "Video editor" },
+      { name: "VideoSplitClips", summary: "Splits clips.", group: "Video editor" },
+    ]);
+    expect(desc).toContain("- Video editor (2 tools): VideoAddClip, VideoSplitClips");
+    expect(desc).not.toContain("Adds a clip");
+  });
+});
+
+describe("catalogSummary", () => {
+  it("keeps the first sentence and caps its length", () => {
+    expect(catalogSummary("Launch a new agent.  It runs   alone.")).toBe("Launch a new agent.");
+    expect(catalogSummary("x".repeat(300), 20)).toHaveLength(20);
   });
 });
 

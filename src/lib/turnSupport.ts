@@ -225,6 +225,7 @@ const repairToolInput = async (
 
 // WebSearch and WebFetch stay loaded: the system prompt sends the model straight to them, and
 // models without Anthropic's native tool search called them before ToolSearch and failed.
+// Agent stays loaded too: deferred, the model only saw its name and rarely delegated.
 export const DEFER_LOCAL_TOOLS = new Set<string>([
   "Preview",
   "ReadPdf",
@@ -236,7 +237,6 @@ export const DEFER_LOCAL_TOOLS = new Set<string>([
   "GitLog",
   "GitBlame",
   "Lsp",
-  "Agent",
   "TaskCreate",
   "TaskList",
   "TaskOutput",

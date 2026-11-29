@@ -3,6 +3,15 @@ export const DEFER_THRESHOLD = 8;
 export interface DeferredToolInfo {
   name: string;
   summary: string;
+  /** Tools of one family (the video editor's) are listed together on one line, by name only. */
+  group?: string;
+}
+
+/** A tool's description cut to its first sentence, for the deferred-tools list. */
+export function catalogSummary(description: string, max = 160): string {
+  const flat = description.replace(/\s+/g, " ").trim();
+  const sentence = /^(.+?[.!?])(?:\s|$)/.exec(flat)?.[1] ?? flat;
+  return sentence.length > max ? `${sentence.slice(0, max - 1).trimEnd()}…` : sentence;
 }
 
 function tokenize(s: string): string[] {
@@ -39,10 +48,22 @@ export function rankDeferredTools(catalog: DeferredToolInfo[], query: string, ma
 }
 
 export function getToolSearchDescription(catalog: DeferredToolInfo[]): string {
-  const list = catalog.map((c) => `- ${c.name}${c.summary ? `: ${c.summary}` : ""}`).join("\n");
+  const lines: string[] = [];
+  const groups = new Map<string, string[]>();
+  for (const c of catalog) {
+    if (!c.group) {
+      lines.push(`- ${c.name}${c.summary ? `: ${c.summary}` : ""}`);
+      continue;
+    }
+    const names = groups.get(c.group);
+    if (names) names.push(c.name);
+    else groups.set(c.group, [c.name]);
+  }
+  for (const [group, names] of groups) lines.push(`- ${group} (${names.length} tools): ${names.join(", ")}`);
+  const list = lines.join("\n");
   return (
     `Search and ACTIVATE deferred tools on demand. To save context, the ${catalog.length} tools ` +
-    `below (less common built-in tools and MCP tools) are listed by name only — their input schemas ` +
+    `below (less common built-in tools and MCP tools) are listed by name and a short summary — their input schemas ` +
     `are NOT loaded up front, so calling one before activating it fails. Call ToolSearch with ` +
     `keywords for what you need (or "select:Name1,Name2" for exact names); the matching tools stay ` +
     `callable for the rest of the conversation.\n\n` +

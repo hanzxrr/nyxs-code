@@ -18,7 +18,13 @@ import type { Settings } from "./settings";
 import { collectText } from "./turnStream";
 import { DEFER_LOCAL_TOOLS, EXTRACT_SYSTEM } from "./turnSupport";
 import { buildWorkflowTool } from "./workflowTool";
-import { getToolSearchDescription, rankDeferredTools, DEFER_THRESHOLD, type DeferredToolInfo } from "../tools/ToolSearch/prompt";
+import { builtinVideoToolName, VIDEO_TOOLS } from "./videoTools";
+import { catalogSummary, getToolSearchDescription, rankDeferredTools, DEFER_THRESHOLD, type DeferredToolInfo } from "../tools/ToolSearch/prompt";
+
+// The video editor has ~50 tools: one line of names instead of a summary each keeps ~1K tokens
+// out of every request. Their summaries still rank keyword searches.
+const VIDEO_TOOL_NAMES = new Set(VIDEO_TOOLS.map((def) => builtinVideoToolName(def.name)));
+const VIDEO_GROUP = 'Video editor, the Video view (search "video" plus the action, e.g. "video add clip")';
 
 /** Reads long content (a fetched page) with a small helper model and returns only what was asked. */
 export function createExtractor(o: {
@@ -124,10 +130,11 @@ export function deferTools(
     }
     tools.ToolSearch = anthropicTools.toolSearchBm25_20251119();
   } else if (deferActive) {
-    const catalog: DeferredToolInfo[] = [...deferredNames].map((name) => ({
-      name,
-      summary: ((tools[name] as { description?: string }).description ?? "").replace(/\s+/g, " ").trim().slice(0, 80),
-    }));
+    const catalog: DeferredToolInfo[] = [...deferredNames].map((name) =>
+      VIDEO_TOOL_NAMES.has(name)
+        ? { name, summary: catalogSummary((tools[name] as { description?: string }).description ?? ""), group: VIDEO_GROUP }
+        : { name, summary: catalogSummary((tools[name] as { description?: string }).description ?? "") },
+    );
     tools.ToolSearch = tool({
       description: getToolSearchDescription(catalog),
       inputSchema: z.object({
