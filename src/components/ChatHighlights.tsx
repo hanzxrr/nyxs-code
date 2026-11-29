@@ -12,6 +12,7 @@ export function ChatHighlights({
 }) {
   const latest = useRef(highlights);
   const signature = JSON.stringify(highlights);
+  const any = Object.values(highlights).some((list) => !!list?.length);
 
   useEffect(() => {
     latest.current = highlights;
@@ -19,7 +20,9 @@ export function ChatHighlights({
 
   useEffect(() => {
     const el = containerRef.current;
-    if (!el) return;
+    // Nothing to keep in place: no observer re-painting on every streamed token. Removing the last
+    // highlight clears the paint in the cleanup of the run that had it.
+    if (!el || !any) return;
     let frame = 0;
     const paint = () => {
       cancelAnimationFrame(frame);
@@ -34,7 +37,7 @@ export function ChatHighlights({
       mo.disconnect();
       clearHighlights(el);
     };
-  }, [containerRef, signature]);
+  }, [containerRef, signature, any]);
 
   return null;
 }

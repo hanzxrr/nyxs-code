@@ -58,18 +58,25 @@ export function MessageScroller({
     const viewport = containerRef.current;
     if (!viewport || ids.length < MIN_MESSAGES) return;
     let frame = 0;
+    // Found once per set of messages: the transcript keeps each message's element while it
+    // streams, and looking all of them up on every tick was most of the minimap's cost.
+    const found: { id: string; el: HTMLElement }[] = [];
+    for (const id of ids) {
+      const el = viewport.querySelector<HTMLElement>(`[data-message-id="${CSS.escape(id)}"]`);
+      if (el) found.push({ id, el });
+    }
+    const onScreen = new Set<string>();
 
+    // The tick to light up: the message nearest the middle, among those on screen when there are
+    // some (a few rects), else among all of them.
     const update = () => {
       const bounds = viewport.getBoundingClientRect();
       const center = bounds.top + bounds.height / 2;
-      const visible: string[] = [];
+      const candidates = onScreen.size ? found.filter((f) => onScreen.has(f.id)) : found;
       let nearest: string | undefined;
       let nearestDistance = Infinity;
-      for (const id of ids) {
-        const el = viewport.querySelector<HTMLElement>(`[data-message-id="${CSS.escape(id)}"]`);
-        if (!el) continue;
+      for (const { id, el } of candidates) {
         const rect = el.getBoundingClientRect();
-        if (rect.bottom > bounds.top && rect.top < bounds.bottom) visible.push(id);
         const distance = Math.abs(rect.top + rect.height / 2 - center);
         if (distance < nearestDistance) {
           nearestDistance = distance;
@@ -78,6 +85,7 @@ export function MessageScroller({
       }
       setActiveId(nearest);
       setViewportHeight(bounds.height);
+      const visible = found.filter((f) => onScreen.has(f.id)).map((f) => f.id);
       setVisibleIds((prev) =>
         prev.length === visible.length && prev.every((id, i) => id === visible[i]) ? prev : visible,
       );
@@ -87,14 +95,29 @@ export function MessageScroller({
       frame = requestAnimationFrame(update);
     };
 
-    // A reply streaming in moves the messages without a scroll event, hence the content observer.
+    // A reply streaming in moves the messages without a scroll event: the intersection observer
+    // reports those that come on or go off screen, without measuring every message on each tick.
+    const byEl = new Map(found.map((f) => [f.el, f.id]));
+    const io = new IntersectionObserver(
+      (entries) => {
+        for (const e of entries) {
+          const id = byEl.get(e.target as HTMLElement);
+          if (!id) continue;
+          if (e.isIntersecting) onScreen.add(id);
+          else onScreen.delete(id);
+        }
+        schedule();
+      },
+      { root: viewport },
+    );
+    for (const f of found) io.observe(f.el);
     const ro = new ResizeObserver(schedule);
     ro.observe(viewport);
-    if (viewport.firstElementChild) ro.observe(viewport.firstElementChild);
     viewport.addEventListener("scroll", schedule, { passive: true });
     update();
     return () => {
       cancelAnimationFrame(frame);
+      io.disconnect();
       ro.disconnect();
       viewport.removeEventListener("scroll", schedule);
     };
