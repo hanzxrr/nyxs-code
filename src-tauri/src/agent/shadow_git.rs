@@ -576,7 +576,7 @@ const ARGS_BUDGET: usize = 16_000;
 
 /// Of `files`, those `tree` has, with one `ls-tree` per `ARGS_BUDGET` of paths (usually one).
 fn listed_in_tree(
-    git: &dyn Fn(&[&str]) -> Result<Vec<u8>, String>,
+    git: impl Fn(&[&str]) -> Result<Vec<u8>, String>,
     tree: &str,
     files: &[&str],
 ) -> Result<HashSet<String>, String> {
@@ -608,7 +608,7 @@ fn restore_blocking(workspace: &str, tree: &str, files: &[String]) -> Result<usi
     // read as "the file didn't exist then" and deleted it from the project.
     has_tree(&|args| run(&dir, workspace, args), tree)?;
     let wanted: Vec<&str> = files.iter().filter_map(|f| safe_relative(f)).collect();
-    let listed = listed_in_tree(&git, tree, &wanted)?;
+    let listed = listed_in_tree(git, tree, &wanted)?;
     let (present, gone): (Vec<&str>, Vec<&str>) = wanted
         .iter()
         .copied()
