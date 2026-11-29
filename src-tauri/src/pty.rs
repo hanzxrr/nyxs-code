@@ -7,7 +7,23 @@ use std::time::{Duration, Instant};
 use base64::Engine;
 use portable_pty::{native_pty_system, Child, CommandBuilder, MasterPty, PtySize};
 use serde::Serialize;
+use tauri::ipc::{Channel, InvokeResponseBody, JavaScriptChannelId};
 use tauri::{AppHandle, Emitter};
+
+/// The page's end of a terminal: its output as raw bytes, then `{"exit": code}` once it ends.
+type OutputChannel = Channel<InvokeResponseBody>;
+
+/// What a terminal printed, behind one lock so a page attaching gets each byte exactly once:
+/// either in the scrollback it is sent or in a later batch.
+#[derive(Default)]
+struct Output {
+    /// The latest output, so a terminal the app's page lost on a reload can be shown again.
+    scrollback: VecDeque<u8>,
+    /// Output not sent yet (also at the end of `scrollback`).
+    pending: Vec<u8>,
+    /// The pages' channels listening to this terminal.
+    channels: Vec<OutputChannel>,
+}
 
 struct PtySession {
     master: Box<dyn MasterPty + Send>,
@@ -16,8 +32,11 @@ struct PtySession {
     /// program runs) would wait there and freeze the window.
     input: std::sync::mpsc::Sender<Vec<u8>>,
     child: Box<dyn Child + Send + Sync>,
-    /// The latest output, so a terminal the app's page lost on a reload can be shown again.
-    scrollback: Arc<Mutex<VecDeque<u8>>>,
+    output: Arc<Mutex<Output>>,
+}
+
+fn lock(output: &Mutex<Output>) -> std::sync::MutexGuard<'_, Output> {
+    output.lock().unwrap_or_else(|e| e.into_inner())
 }
 
 const SCROLLBACK_BYTES: usize = 512 * 1024;
@@ -62,13 +81,18 @@ pub(crate) fn windows_shell() -> String {
     "powershell.exe".into()
 }
 
+/// Starts a shell. With `on_output` its output goes there from the first byte (the prompt can
+/// come before this returns), as well as in the `term-output` events.
 #[tauri::command(async)]
 pub fn term_open(
     app: AppHandle,
+    webview: tauri::Webview,
     cwd: Option<String>,
     rows: Option<u16>,
     cols: Option<u16>,
+    on_output: Option<JavaScriptChannelId>,
 ) -> Result<String, String> {
+    let on_output: Option<OutputChannel> = on_output.map(|c| c.channel_on(webview));
     let pty_system = native_pty_system();
     let pair = pty_system
         .openpty(PtySize {
@@ -134,14 +158,17 @@ pub fn term_open(
     });
 
     let id = format!("term_{}", COUNTER.fetch_add(1, Ordering::Relaxed));
-    let scrollback = Arc::new(Mutex::new(VecDeque::new()));
+    let output = Arc::new(Mutex::new(Output {
+        channels: on_output.into_iter().collect(),
+        ..Default::default()
+    }));
     sessions().lock().unwrap_or_else(|e| e.into_inner()).insert(
         id.clone(),
         PtySession {
             master: pair.master,
             input,
             child,
-            scrollback: scrollback.clone(),
+            output: output.clone(),
         },
     );
 
@@ -149,23 +176,20 @@ pub fn term_open(
     let reader_id = id.clone();
     let id_for_sender = id.clone();
     std::thread::spawn(move || {
-        let pending = Arc::new(Mutex::new(Vec::new()));
         let (wake, woken) = std::sync::mpsc::channel();
-        let sender = spawn_output_sender(app, id_for_sender, pending.clone(), woken);
+        let sender = spawn_output_sender(app, id_for_sender, output.clone(), woken);
         let mut buf = vec![0u8; 32 * 1024];
         loop {
             match reader.read(&mut buf) {
                 Ok(0) | Err(_) => break,
                 Ok(n) => {
-                    if let Ok(mut kept) = scrollback.lock() {
-                        kept.extend(&buf[..n]);
-                        let excess = kept.len().saturating_sub(SCROLLBACK_BYTES);
-                        kept.drain(..excess);
-                    }
                     let first = {
-                        let mut p = pending.lock().unwrap_or_else(|e| e.into_inner());
-                        p.extend_from_slice(&buf[..n]);
-                        p.len() == n
+                        let mut out = lock(&output);
+                        out.scrollback.extend(&buf[..n]);
+                        let excess = out.scrollback.len().saturating_sub(SCROLLBACK_BYTES);
+                        out.scrollback.drain(..excess);
+                        out.pending.extend_from_slice(&buf[..n]);
+                        out.pending.len() == n
                     };
                     if first {
                         let _ = wake.send(());
@@ -190,6 +214,11 @@ pub fn term_open(
                 code = Some(status.exit_code());
             }
         }
+        // On the channels, after the last output: the channel keeps its messages in order.
+        let exit = serde_json::json!({ "exit": code }).to_string();
+        for c in std::mem::take(&mut lock(&output).channels) {
+            let _ = c.send(InvokeResponseBody::Json(exit.clone()));
+        }
         let _ = reader_app.emit(
             "term-exit",
             TermExit {
@@ -206,22 +235,30 @@ pub fn term_open(
 /// `cat` of a big file) writes thousands of small chunks a second, and each was an event.
 const OUTPUT_EVERY: Duration = Duration::from_millis(12);
 
-/// Sends a terminal's output as `term-output` events, at most one per `OUTPUT_EVERY`: woken
-/// when `pending` gets its first bytes, it sends at once if the last event is that old, else
-/// once it is. Ends, sending what's left, when the reader drops the other end of `wake`.
+/// Sends a terminal's output to its channels as raw bytes (and as `term-output` events), at
+/// most once per `OUTPUT_EVERY`: woken when `pending` gets its first bytes, it sends at once if
+/// the last batch is that old, else once it is. Ends, sending what's left, when the reader drops
+/// the other end of `wake`.
 fn spawn_output_sender(
     app: AppHandle,
     id: String,
-    pending: Arc<Mutex<Vec<u8>>>,
+    output: Arc<Mutex<Output>>,
     wake: std::sync::mpsc::Receiver<()>,
 ) -> std::thread::JoinHandle<()> {
     std::thread::spawn(move || {
         let send = |last: &mut Option<Instant>| {
-            let data = std::mem::take(&mut *pending.lock().unwrap_or_else(|e| e.into_inner()));
+            // Taken together: a page attaching meanwhile has these bytes in its scrollback.
+            let (data, channels) = {
+                let mut out = lock(&output);
+                (std::mem::take(&mut out.pending), out.channels.clone())
+            };
             if data.is_empty() {
                 return;
             }
             *last = Some(Instant::now());
+            for c in &channels {
+                let _ = c.send(InvokeResponseBody::Raw(data.clone()));
+            }
             let _ = app.emit(
                 "term-output",
                 TermOutput {
@@ -241,15 +278,50 @@ fn spawn_output_sender(
     })
 }
 
-/// Picks up a terminal that is still running after the app's page reloaded: its recent output
-/// (base64), or None when it has exited.
+/// Picks up a terminal that is still running (after the app's page reloaded, or a Run's shell
+/// moved to the Terminal panel), or None when it has exited. With `on_output`, the recent output
+/// is that channel's first message and later output follows on it, and this answers `""`;
+/// without, it answers the recent output (base64) and later output comes as events.
 #[tauri::command]
-pub fn term_attach(id: String) -> Option<String> {
+pub fn term_attach(
+    webview: tauri::Webview,
+    id: String,
+    on_output: Option<JavaScriptChannelId>,
+) -> Option<String> {
+    let on_output: Option<OutputChannel> = on_output.map(|c| c.channel_on(webview));
     let map = sessions().lock().unwrap_or_else(|e| e.into_inner());
     let sess = map.get(&id)?;
-    let kept = sess.scrollback.lock().ok()?;
-    let (a, b) = kept.as_slices();
-    Some(base64::engine::general_purpose::STANDARD.encode([a, b].concat()))
+    let mut out = lock(&sess.output);
+    let Some(channel) = on_output else {
+        let (a, b) = out.scrollback.as_slices();
+        return Some(base64::engine::general_purpose::STANDARD.encode([a, b].concat()));
+    };
+    // What's pending goes to every channel, this one included, with the next batch.
+    let sent = out.scrollback.len().saturating_sub(out.pending.len());
+    let recent: Vec<u8> = out.scrollback.iter().take(sent).copied().collect();
+    if !recent.is_empty() {
+        let _ = channel.send(InvokeResponseBody::Raw(recent));
+    }
+    out.channels.push(channel);
+    Some(String::new())
+}
+
+/// Stops sending a terminal's output to a channel (by its id) the page no longer listens to.
+#[tauri::command]
+pub fn term_detach(id: String, channel: u32) {
+    let map = sessions().lock().unwrap_or_else(|e| e.into_inner());
+    if let Some(sess) = map.get(&id) {
+        lock(&sess.output).channels.retain(|c| c.id() != channel);
+    }
+}
+
+/// The app's page is reloading: its channels are gone. The terminals keep running until it
+/// attaches again.
+pub fn term_detach_all() {
+    let map = sessions().lock().unwrap_or_else(|e| e.into_inner());
+    for sess in map.values() {
+        lock(&sess.output).channels.clear();
+    }
 }
 
 #[tauri::command]

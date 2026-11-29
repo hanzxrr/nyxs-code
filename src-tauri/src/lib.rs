@@ -158,6 +158,7 @@ pub fn run() {
                     agent::drop_pending_requests();
                     agent::claude_code_detach_all();
                     agent::agent_cli_detach_all();
+                    pty::term_detach_all();
                     video::player_mark_all_idle();
                 });
             }
@@ -372,6 +373,7 @@ pub fn run() {
             device::device_info,
             pty::term_open,
             pty::term_attach,
+            pty::term_detach,
             pty::term_write,
             pty::term_resize,
             pty::term_close,
