@@ -5,6 +5,9 @@ import type { FileMatch } from "@/lib/fileMention";
 
 const invoke = vi.fn();
 vi.mock("@/lib/ipc", () => ({ invoke: (cmd: string, args: unknown) => invoke(cmd, args) }));
+const unwatch = vi.fn();
+const watch = vi.fn((_dir: string, _cb: () => void) => unwatch);
+vi.mock("@/lib/fsWatch", () => ({ subscribeFsChange: (dir: string, cb: () => void) => watch(dir, cb) }));
 
 const { useComposerSuggestions } = await import("@/components/ui/chat-input/useComposerSuggestions");
 const { useProjectCommands } = await import("@/lib/useProjectCommands");
@@ -58,6 +61,23 @@ describe("@ file mentions", () => {
       return [match("project.ts")];
     });
     expect(await result.current.searchProjectFiles("E:/wt", "x")).toEqual([match("project.ts")]);
+  });
+
+  it("keep the worktree being searched watched, and only that one", async () => {
+    watch.mockClear();
+    unwatch.mockClear();
+    invoke.mockImplementation(async () => [match("a.ts")]);
+    const { result, unmount } = renderHook(() => useProjectCommands("E:/ws"));
+    await result.current.searchProjectFiles("E:/wt", "a");
+    await result.current.searchProjectFiles("E:/wt", "ab");
+    expect(watch.mock.calls.map((c) => c[0])).toEqual(["E:/wt"]);
+    await result.current.searchProjectFiles(null, "a");
+    expect(unwatch).toHaveBeenCalledTimes(1);
+    expect(watch).toHaveBeenCalledTimes(1);
+    await result.current.searchProjectFiles("E:/wt2", "a");
+    unmount();
+    expect(watch.mock.calls.map((c) => c[0])).toEqual(["E:/wt", "E:/wt2"]);
+    expect(unwatch).toHaveBeenCalledTimes(2);
   });
 
   it("cut the path into matched and unmatched runs by character", () => {

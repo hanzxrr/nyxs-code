@@ -4,10 +4,22 @@ import { loadSkills } from "@/lib/skills";
 import { loadCommands, type CommandDef } from "@/lib/commands";
 import type { SlashCommand } from "@/lib/slashCommand";
 import { MAX_FILE_SUGGESTIONS, type FileMatch } from "@/lib/fileMention";
+import { subscribeFsChange } from "@/lib/fsWatch";
 
 /** What the open folder adds to the chat box: its skills and `/` commands (reloaded when the
  *  folder changes), and its files for `@` mentions. */
 export function useProjectCommands(workspace: string | null) {
+  /** The chat's worktree last searched, kept watched so its index hears each change at once
+   *  instead of being built again every 10 s (`file_index.rs`). Nothing else watches it: the Git
+   *  bar and the Files panel watch the project. */
+  const worktreeWatch = useRef<{ dir: string; stop: () => void } | null>(null);
+  const watchWorktree = useCallback((dir: string | null) => {
+    if ((worktreeWatch.current?.dir ?? null) === dir) return;
+    worktreeWatch.current?.stop();
+    worktreeWatch.current = dir ? { dir, stop: subscribeFsChange(dir, () => {}) } : null;
+  }, []);
+  useEffect(() => () => watchWorktree(null), [watchWorktree]);
+
   /** The files that best match `query` for `@` mentions, from the backend's index: of `dir` (the
    *  chat's worktree) when given, else of the folder; the folder's too when the worktree can't
    *  be read. */
@@ -15,13 +27,15 @@ export function useProjectCommands(workspace: string | null) {
     for (const root of [dir, workspace]) {
       if (!root) continue;
       try {
-        return await invoke<FileMatch[]>("file_index_search", { workspace: root, query, limit: MAX_FILE_SUGGESTIONS });
+        const found = await invoke<FileMatch[]>("file_index_search", { workspace: root, query, limit: MAX_FILE_SUGGESTIONS });
+        watchWorktree(root === workspace ? null : root);
+        return found;
       } catch {
         // Try the next one.
       }
     }
     return [];
-  }, [workspace]);
+  }, [workspace, watchWorktree]);
 
   const [skillCommands, setSkillCommands] = useState<SlashCommand[]>([]);
   useEffect(() => {
