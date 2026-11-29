@@ -1370,6 +1370,8 @@ const t: Translations = {
     computerPermOpen: "Apri Impostazioni di Sistema",
     computerPermRestartNote: "Dopo aver consentito la registrazione dello schermo, macOS potrebbe richiedere il riavvio di Nyxs perché abbia effetto.",
     computerUseOverlay: "Nyxs sta usando il tuo computer · Premi Esc per fermarlo",
+    computerTeachNext: "Avanti",
+    computerTeachEnd: "Termina",
     pullRequestsTitle: "Pull requests",
     prCreateTitle: "Crea automaticamente le pull request",
     prCreateDesc: "Quando l'agente invia le modifiche a un ramo, apri una pull request senza chiedere prima.",

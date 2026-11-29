@@ -277,6 +277,8 @@ pub fn run() {
             computer::computer_element,
             computer::computer_set_label,
             computer::computer_release,
+            computer::computer_teach_step,
+            computer::computer_teach_cancel,
             computer::permissions::computer_permissions,
             computer::permissions::computer_request_permission,
             agent::agent_read_video,

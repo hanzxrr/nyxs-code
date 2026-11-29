@@ -24,12 +24,15 @@ export const COMPUTER_ACTIONS = [
   "hold_key",
   "wait",
   "cursor_position",
+  // Last, so the list the model has cached keeps its order.
+  "teach_step",
 ] as const;
 
 export type ComputerAction = (typeof COMPUTER_ACTIONS)[number];
 
-/** Actions that only look: they run without asking, like the browser's snapshot. */
-export const COMPUTER_LOOK_ACTIONS = new Set<string>(["screenshot", "zoom", "wait", "cursor_position", "list_windows", "get_window_state"]);
+/** Actions that only look: they run without asking, like the browser's snapshot. A teach step
+ *  only shows a guide and waits: the user is the one who acts. */
+export const COMPUTER_LOOK_ACTIONS = new Set<string>(["screenshot", "zoom", "wait", "cursor_position", "list_windows", "get_window_state", "teach_step"]);
 
 /** The Computer tool's MCP server, for the CLI agents (Claude Code, Codex...). */
 export const COMPUTER_MCP_SERVER = "nyxs-computer";

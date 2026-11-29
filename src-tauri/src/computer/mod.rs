@@ -22,6 +22,7 @@ mod control;
 mod keymap;
 mod overlay;
 pub mod permissions;
+mod teach;
 pub mod uia;
 
 /// The largest screenshot sent to the model. Bigger costs more tokens without helping it read
@@ -479,6 +480,104 @@ pub(crate) fn act_on_element(
     }
 }
 
+/// Teach mode: rings control `index` of window `window`'s latest read (or the point `point` of
+/// display `display`'s screenshot) with a guide balloon saying `text`, and waits for the user to
+/// do the step and press Next ("next") or End ("end"); "gone" when the turn stopped
+/// (`computer_teach_cancel`) or nobody answered. `next` and `end` are the buttons' labels.
+#[tauri::command]
+#[allow(clippy::too_many_arguments)]
+pub async fn computer_teach_step(
+    app: AppHandle,
+    chat: Option<String>,
+    window: Option<i64>,
+    index: Option<usize>,
+    display: Option<usize>,
+    point: Option<[f64; 2]>,
+    text: String,
+    next: String,
+    end: String,
+) -> Result<String, String> {
+    blocking(move || {
+        let displays = imp::displays()?;
+        let (target, on) = teach_target(&app, &displays, window, index, display, point)?;
+        overlay::teach_begin(&app, chat.as_deref())?;
+        let scale = units_per_css_px(&app, &target);
+        let answer = teach::show_step(&app, target, on, scale, &text, &next, &end);
+        overlay::teach_end();
+        answer.map(|a| a.as_str().to_string())
+    })
+    .await
+}
+
+/// The turn that showed a teach step stopped: the guide goes.
+#[tauri::command]
+pub fn computer_teach_cancel(app: AppHandle) {
+    teach::cancel(&app);
+}
+
+/// The rectangle a teach step rings and the display it's on.
+fn teach_target(
+    app: &AppHandle,
+    displays: &[Display],
+    window: Option<i64>,
+    index: Option<usize>,
+    display: Option<usize>,
+    point: Option<[f64; 2]>,
+) -> Result<(teach::Rect, teach::Rect), String> {
+    let rect_of = |d: &Display| teach::Rect {
+        x: d.x,
+        y: d.y,
+        w: d.width as i32,
+        h: d.height as i32,
+    };
+    let containing = |x: i32, y: i32| {
+        displays
+            .iter()
+            .find(|d| x >= d.x && y >= d.y && x < d.x + d.width as i32 && y < d.y + d.height as i32)
+            .or_else(|| displays.iter().find(|d| d.primary))
+            .or(displays.first())
+            .map(rect_of)
+            .ok_or_else(|| "No display found.".to_string())
+    };
+    if let (Some(window), Some(index)) = (window, index) {
+        let b = uia::bounds(window, index)?;
+        let (cx, cy) = b.center().ok_or(format!(
+            "Element {index} isn't on screen: scroll it into view and read the window again."
+        ))?;
+        let target = teach::Rect {
+            x: b.left,
+            y: b.top,
+            w: b.right - b.left,
+            h: b.bottom - b.top,
+        };
+        return Ok((target, containing(cx, cy)?));
+    }
+    let [px, py] = point.ok_or(
+        "teach_step needs window_id and element_index (from get_window_state), or a coordinate.",
+    )?;
+    let index = display.unwrap_or(0);
+    let d = displays
+        .iter()
+        .find(|d| d.index == index)
+        .ok_or(format!("There is no display {index}."))?;
+    let x = d.x + (px * d.width as f64 / d.shot_width.max(1) as f64).round() as i32;
+    let y = d.y + (py * d.height as f64 / d.shot_height.max(1) as f64).round() as i32;
+    let scale = units_per_css_px(app, &teach::Rect { x, y, w: 0, h: 0 });
+    Ok((teach::point_rect(x, y, scale), rect_of(d)))
+}
+
+/// Display units per CSS pixel where `r` is: the monitor's scale on Windows (physical pixels),
+/// 1 on macOS (points).
+fn units_per_css_px(app: &AppHandle, r: &teach::Rect) -> f64 {
+    if !cfg!(windows) {
+        return 1.0;
+    }
+    app.monitor_from_point((r.x + r.w / 2) as f64, (r.y + r.h / 2) as f64)
+        .ok()
+        .flatten()
+        .map_or(1.0, |m| m.scale_factor())
+}
+
 /// The frame's label in the app's language.
 #[tauri::command]
 pub fn computer_set_label(label: String) {
@@ -489,6 +588,22 @@ pub fn computer_set_label(label: String) {
 #[tauri::command]
 pub fn computer_release(chat: Option<String>) {
     overlay::release(Some(chat.as_deref().unwrap_or("")));
+}
+
+/// The user's own screen, for a demonstration they record (`demos.rs`): without the overlay and
+/// the lock that mark the agent at work.
+pub(crate) fn user_screenshot(display: usize) -> Result<Shot, String> {
+    imp::screenshot(display, None)
+}
+
+/// The desktop's windows, the one in front marked `focused`, for a demonstration.
+pub(crate) fn user_windows() -> Result<Vec<WindowInfo>, String> {
+    imp::windows()
+}
+
+/// The displays, for a demonstration to shoot the one its window in front is on.
+pub(crate) fn user_displays() -> Result<Vec<Display>, String> {
+    imp::displays()
 }
 
 #[cfg(target_os = "macos")]

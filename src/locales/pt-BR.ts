@@ -1370,6 +1370,8 @@ const t: Translations = {
     computerPermOpen: "Abrir Ajustes do Sistema",
     computerPermRestartNote: "Depois de permitir a Gravação de Tela, o macOS pode exigir que o Nyxs seja reiniciado para valer.",
     computerUseOverlay: "O Nyxs está usando seu computador · Pressione Esc para parar",
+    computerTeachNext: "Próximo",
+    computerTeachEnd: "Encerrar",
     pullRequestsTitle: "Pull requests",
     prCreateTitle: "Criar pull requests automaticamente",
     prCreateDesc: "Quando o agente enviar alterações para uma branch, abre um pull request sem perguntar antes.",

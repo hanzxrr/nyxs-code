@@ -72,12 +72,12 @@ export const computerInputSchema = z.object({
   coordinate: point.optional().describe("[x, y] in the latest screenshot's pixels."),
   start_coordinate: point.optional().describe("Where left_click_drag starts."),
   region: z.tuple([z.number(), z.number(), z.number(), z.number()]).optional().describe("zoom: [x1, y1, x2, y2] in the screenshot's pixels."),
-  text: z.string().optional().describe("type/set_value: the text. key/hold_key: the keys. Clicks and scroll: modifier keys to hold."),
+  text: z.string().optional().describe("type/set_value: the text. key/hold_key: the keys. Clicks and scroll: modifier keys to hold. teach_step: what the guide tells the user."),
   scroll_direction: z.enum(["up", "down", "left", "right"]).optional(),
   scroll_amount: z.number().optional().describe("Wheel clicks to scroll (default 3)."),
   duration: z.number().optional().describe("Seconds, for wait and hold_key."),
-  window_id: z.number().optional().describe("focus_window, get_window_state, click_element, set_value: the window_id from list_windows."),
-  element_index: z.number().int().min(0).optional().describe("click_element, set_value: the [number] from get_window_state."),
+  window_id: z.number().optional().describe("focus_window, get_window_state, click_element, set_value, teach_step: the window_id from list_windows."),
+  element_index: z.number().int().min(0).optional().describe("click_element, set_value, teach_step: the [number] from get_window_state."),
   button: z.enum(["left", "right"]).optional().describe("click_element: which button (default left)."),
   click_count: z.number().int().min(1).max(2).optional().describe("click_element: 2 for a double click."),
   display: z.number().int().min(0).optional().describe("Which monitor (0 = main). Default 0."),
@@ -285,6 +285,8 @@ export async function runComputer(input: ComputerInput, opts: ComputerRunOptions
         await sleep(SETTLE_MS, signal);
         return await look(done);
       }
+      case "teach_step":
+        return await teachStep(input, chat, signal, look);
       case "wait": {
         const s = Math.min(MAX_WAIT_S, Math.max(0, input.duration ?? 1));
         await sleep(s * 1000, signal);
@@ -301,6 +303,46 @@ export async function runComputer(input: ComputerInput, opts: ComputerRunOptions
     }
   } catch (e) {
     return { kind: "error", message: e instanceof Error ? e.message : String(e) };
+  }
+}
+
+/** What the user did with a teach step, for the model. */
+const TEACH_ANSWERS: Record<string, string> = {
+  next: "The user pressed Next: they did this step (check the screenshot) and are ready for the next one.",
+  end: "The user pressed End: they want to stop the guide. Don't show more steps unless they ask.",
+  gone: "The guide was closed without an answer (the turn stopped or nobody answered).",
+};
+
+/** Teach mode: a guide balloon beside a control (or a point) and the user's answer. */
+async function teachStep(
+  input: ComputerInput,
+  chat: string | null,
+  signal: AbortSignal | undefined,
+  look: (lead: string) => Promise<ComputerOutput>,
+): Promise<ComputerOutput> {
+  if (!input.text?.trim()) return { kind: "error", message: "teach_step needs text: what the guide tells the user to do." };
+  const onControl = input.window_id !== undefined && input.element_index !== undefined;
+  if (!onControl && !input.coordinate) {
+    return { kind: "error", message: "teach_step needs window_id and element_index (from get_window_state), or a coordinate." };
+  }
+  if (signal?.aborted) return { kind: "error", message: "Stopped before showing the guide." };
+  const t = getTranslations(getLanguage()).codeSettings;
+  const cancel = () => void invoke("computer_teach_cancel").catch(() => undefined);
+  signal?.addEventListener("abort", cancel, { once: true });
+  try {
+    const answer = await invoke<string>("computer_teach_step", {
+      chat,
+      window: onControl ? input.window_id : null,
+      index: onControl ? input.element_index : null,
+      display: input.display ?? null,
+      point: onControl ? null : input.coordinate,
+      text: input.text.trim(),
+      next: t.computerTeachNext,
+      end: t.computerTeachEnd,
+    });
+    return await look(TEACH_ANSWERS[answer] ?? TEACH_ANSWERS.gone);
+  } finally {
+    signal?.removeEventListener("abort", cancel);
   }
 }
 

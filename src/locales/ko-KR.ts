@@ -1370,6 +1370,8 @@ const t: Translations = {
     computerPermOpen: "시스템 설정 열기",
     computerPermRestartNote: "화면 기록을 허용한 뒤 적용하려면 macOS에서 Nyxs를 다시 시작해야 할 수 있습니다.",
     computerUseOverlay: "Nyxs가 컴퓨터를 사용 중입니다 · 중지하려면 Esc",
+    computerTeachNext: "다음",
+    computerTeachEnd: "종료",
     pullRequestsTitle: "Pull requests",
     prCreateTitle: "Pull request 자동 생성",
     prCreateDesc: "에이전트가 브랜치에 변경 사항을 푸시할 때 먼저 묻지 않고 pull request를 엽니다.",

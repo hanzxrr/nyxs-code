@@ -1370,6 +1370,8 @@ const t: Translations = {
     computerPermOpen: "システム設定を開く",
     computerPermRestartNote: "画面収録を許可したあと、反映するには Nyxs の再起動が必要な場合があります。",
     computerUseOverlay: "Nyxs がコンピューターを操作中 · Esc で停止",
+    computerTeachNext: "次へ",
+    computerTeachEnd: "終了",
     pullRequestsTitle: "Pull requests",
     prCreateTitle: "プルリクエストを自動作成",
     prCreateDesc: "エージェントがブランチに変更をプッシュしたとき、確認せずに pull request を開きます。",

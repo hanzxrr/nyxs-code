@@ -1370,6 +1370,8 @@ const t: Translations = {
     computerPermOpen: "Ouvrir Réglages Système",
     computerPermRestartNote: "Après avoir autorisé l'enregistrement de l'écran, macOS peut demander de redémarrer Nyxs pour que ce soit pris en compte.",
     computerUseOverlay: "Nyxs utilise votre ordinateur · Appuyez sur Esc pour l'arrêter",
+    computerTeachNext: "Suivant",
+    computerTeachEnd: "Terminer",
     pullRequestsTitle: "Pull requests",
     prCreateTitle: "Créer les pull requests automatiquement",
     prCreateDesc: "Lorsque l'agent pousse des modifications vers une branche, ouvrir une pull request sans demander d'abord.",

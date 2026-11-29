@@ -1370,6 +1370,8 @@ const t: Translations = {
     computerPermOpen: "Open System Settings",
     computerPermRestartNote: "After you allow Screen Recording, macOS may need Nyxs restarted before it takes effect.",
     computerUseOverlay: "Nyxs is using your computer · Press Esc to stop",
+    computerTeachNext: "Next",
+    computerTeachEnd: "End",
     pullRequestsTitle: "Pull requests",
     prCreateTitle: "Create pull requests automatically",
     prCreateDesc: "When the agent pushes changes to a branch, open a pull request without asking first.",

@@ -1370,6 +1370,8 @@ const t: Translations = {
     computerPermOpen: "Buka Pengaturan Sistem",
     computerPermRestartNote: "Setelah mengizinkan Rekaman Layar, macOS mungkin perlu Nyxs dimulai ulang agar berlaku.",
     computerUseOverlay: "Nyxs sedang memakai komputer Anda · Tekan Esc untuk berhenti",
+    computerTeachNext: "Berikutnya",
+    computerTeachEnd: "Selesai",
     pullRequestsTitle: "Pull requests",
     prCreateTitle: "Buat pull request secara otomatis",
     prCreateDesc: "Saat agen mendorong perubahan ke sebuah branch, buka pull request tanpa bertanya terlebih dahulu.",

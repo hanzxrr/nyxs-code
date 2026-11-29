@@ -42,11 +42,13 @@ Actions:
 - scroll at coordinate with scroll_direction (up, down, left, right) and scroll_amount (wheel clicks, 3 by default).
 - type: text into whatever has focus. key: text holds the keys, xdotool style (${w.examples}; several separated by spaces are pressed in turn). hold_key: text held for duration seconds.
 - wait: duration seconds (up to 30), then a screenshot. cursor_position: where the pointer is.
+- teach_step: teach mode. Rings control element_index of window_id (or coordinate) with a guide balloon saying text, and waits until the user does the step and presses Next, or End to stop.
 
 How to work:
 1. list_windows, then focus_window the app (${w.launch(shell)}).
 2. get_window_state and act on controls by number with click_element and set_value. This is the reliable way: it hits the control itself, wherever it is. Read the window again after it changes; old numbers go stale.
 3. Use coordinates from a screenshot only for what the controls list doesn't show (canvases, games, custom-drawn apps). Coordinates are pixels of the latest screenshot of that display; never guess them.
+- When the user wants to learn how to do something in an app rather than have it done, guide them with teach_step, one short step at a time (what to click or type and why), reading the window again after each Next. Don't click or type for them in a guide.
 - Every action that changes the screen answers with a fresh screenshot.
 - Prefer keyboard shortcuts when an app has them: they don't miss.
 - With several monitors, pass display (0 is the main one); the screenshot lists them.

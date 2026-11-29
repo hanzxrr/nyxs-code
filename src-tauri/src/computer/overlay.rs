@@ -24,6 +24,19 @@ struct Control {
     stopped_at: Option<Instant>,
     label: String,
     overlays: usize,
+    /// A teach step is waiting for the user (`teach.rs`): the computer stays this chat's, but
+    /// the user is the one using it, so it isn't let go of for being idle.
+    teaching: bool,
+    /// The frame and the Esc hook are off while the computer is still held (a teach step):
+    /// the next call that acts brings them back.
+    frame_off: bool,
+}
+
+impl Control {
+    /// Whether the frame should be on screen.
+    fn frame_wanted(&self) -> bool {
+        self.active && !self.frame_off
+    }
 }
 
 fn state() -> &'static Mutex<Control> {
@@ -36,6 +49,8 @@ fn state() -> &'static Mutex<Control> {
             stopped_at: None,
             label: "Nyxs is using your computer · Press Esc to stop".into(),
             overlays: 0,
+            teaching: false,
+            frame_off: false,
         })
     })
 }
@@ -60,6 +75,11 @@ pub fn set_label(label: String) {
 
 /// Takes (or keeps) the computer for `chat` before one of its actions, showing the frame.
 pub fn begin(app: &AppHandle, chat: Option<&str>) -> Result<(), String> {
+    take(app, chat, false)
+}
+
+/// `begin`, or with `teaching` the same hold without the frame (see `teach_begin`).
+fn take(app: &AppHandle, chat: Option<&str>, teaching: bool) -> Result<(), String> {
     super::permissions::ensure_supported()?;
     let _ = app_handle().set(app.clone());
     let chat = chat.unwrap_or("").to_string();
@@ -72,10 +92,23 @@ pub fn begin(app: &AppHandle, chat: Option<&str>) -> Result<(), String> {
         if s.active && s.owner != chat && s.last.elapsed() < IDLE_RELEASE {
             return Err("Computer use is in use by another Nyxs session. Wait for it to finish, or ask the user.".into());
         }
-        show = !s.active;
+        let held = s.active;
+        show = !s.frame_wanted();
         s.active = true;
         s.owner = chat;
         s.last = Instant::now();
+        s.frame_off = teaching;
+        s.teaching = teaching;
+        if teaching {
+            drop(s);
+            watch_idle();
+            if !held {
+                super::compact::step_aside(app);
+            }
+            imp::stop_hook();
+            hide_overlays(app);
+            return Ok(());
+        }
     }
     watch_idle();
     if show {
@@ -99,6 +132,8 @@ pub fn release(chat: Option<&str>) {
         }
         s.active = false;
         s.owner.clear();
+        s.teaching = false;
+        s.frame_off = false;
         app_handle().get().cloned()
     };
     let_go_of_input(&super::imp::Releaser);
@@ -114,6 +149,21 @@ pub fn release(chat: Option<&str>) {
 fn let_go_of_input(out: &dyn super::control::Release) {
     super::control::stop_all();
     super::control::let_go(out);
+}
+
+/// A teach step shows its guide and waits for the user: the computer stays `chat`'s and Nyxs
+/// stays aside, but the frame and the Esc hook go, since the user now uses the computer (and
+/// may need Esc in their app). Their answer, or the turn's stop, ends it with `teach_end`.
+pub fn teach_begin(app: &AppHandle, chat: Option<&str>) -> Result<(), String> {
+    take(app, chat, true)
+}
+
+/// The teach step is over: the computer is let go of after `IDLE_RELEASE` unless the agent
+/// goes on.
+pub fn teach_end() {
+    let mut s = state().lock().unwrap();
+    s.teaching = false;
+    s.last = Instant::now();
 }
 
 /// The user pressed Esc: stop now and tell the frontend whose turn to end.
@@ -139,7 +189,7 @@ fn watch_idle() {
             std::thread::sleep(Duration::from_secs(1));
             let idle = {
                 let s = state().lock().unwrap();
-                s.active && s.last.elapsed() >= IDLE_RELEASE
+                s.active && !s.teaching && s.last.elapsed() >= IDLE_RELEASE
             };
             if idle {
                 release(None);
@@ -148,9 +198,10 @@ fn watch_idle() {
     });
 }
 
-fn overlay_url(label: &str) -> WebviewUrl {
+/// `text` for a URL's query.
+pub(super) fn url_encode(text: &str) -> String {
     let mut encoded = String::new();
-    for b in label.as_bytes() {
+    for b in text.as_bytes() {
         match b {
             b'A'..=b'Z' | b'a'..=b'z' | b'0'..=b'9' | b'-' | b'_' | b'.' | b'~' => {
                 encoded.push(*b as char)
@@ -158,7 +209,35 @@ fn overlay_url(label: &str) -> WebviewUrl {
             _ => encoded.push_str(&format!("%{b:02X}")),
         }
     }
-    WebviewUrl::App(format!("computer-overlay.html?label={encoded}").into())
+    encoded
+}
+
+fn overlay_url(label: &str) -> WebviewUrl {
+    WebviewUrl::App(format!("computer-overlay.html?label={}", url_encode(label)).into())
+}
+
+/// Puts one of Nyxs' own windows over the desktop at a rect in the displays' units (physical
+/// pixels on Windows, points on macOS): above everything, without taking the focus, and on
+/// Windows out of screenshots, as the frames are.
+pub(super) fn place_window(w: &tauri::WebviewWindow, x: i32, y: i32, width: i32, height: i32) {
+    #[cfg(windows)]
+    if let Ok(hwnd) = w.hwnd() {
+        imp::place(hwnd.0 as isize, x, y, width, height);
+        return;
+    }
+    let _ = w.set_size(tauri::LogicalSize::new(width as f64, height as f64));
+    let _ = w.set_position(tauri::LogicalPosition::new(x as f64, y as f64));
+    let _ = w.show();
+}
+
+/// Hides a window `place_window` showed.
+pub(super) fn hide_window(w: &tauri::WebviewWindow) {
+    #[cfg(windows)]
+    if let Ok(hwnd) = w.hwnd() {
+        imp::hide(hwnd.0 as isize);
+        return;
+    }
+    let _ = w.hide();
 }
 
 fn show_overlays(app: &AppHandle) {
@@ -268,7 +347,7 @@ fn hide_overlays(app: &AppHandle) {
     let app = app.clone();
     std::thread::spawn(move || {
         std::thread::sleep(FADE_OUT);
-        if state().lock().unwrap().active {
+        if state().lock().unwrap().frame_wanted() {
             return;
         }
         for i in 0..count {
@@ -506,7 +585,7 @@ mod imp {
                 && super::state()
                     .lock()
                     .unwrap_or_else(|e| e.into_inner())
-                    .active
+                    .frame_wanted()
             {
                 return;
             }

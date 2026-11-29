@@ -1353,6 +1353,8 @@ export interface Translations {
     computerPermOpen: string;
     computerPermRestartNote: string;
     computerUseOverlay: string;
+    computerTeachNext: string;
+    computerTeachEnd: string;
     pullRequestsTitle: string;
     prCreateTitle: string;
     prCreateDesc: string;

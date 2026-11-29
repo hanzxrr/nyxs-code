@@ -127,6 +127,35 @@ describe("Computer tool", () => {
     expect(await exec({ action: "screenshot" })).toMatchObject({ kind: "shot" });
   });
 
+  it("guides the user through a step and says what they answered", async () => {
+    invoke.mockImplementation(async (cmd: string) => (cmd === "computer_screenshot" ? shot : cmd === "computer_teach_step" ? "next" : undefined));
+    const out = await run({ action: "teach_step", window_id: 7, element_index: 2, text: " Pulsa Guardar " });
+    expect(invoke).toHaveBeenCalledWith("computer_teach_step", {
+      chat: "chat-1", window: 7, index: 2, display: null, point: null, text: "Pulsa Guardar", next: "Next", end: "End",
+    });
+    expect(out).toMatchObject({ kind: "shot" });
+    expect((out as { text: string }).text).toContain("The user pressed Next");
+    expect(await run({ action: "teach_step", window_id: 7, element_index: 2 })).toMatchObject({ kind: "error", message: expect.stringMatching(/needs text/) });
+    expect(await run({ action: "teach_step", text: "Aquí" })).toMatchObject({ kind: "error", message: expect.stringMatching(/coordinate/) });
+  });
+
+  it("takes the guide down when the turn stops", async () => {
+    let answer: (a: string) => void = () => {};
+    invoke.mockImplementation(async (cmd: string) => {
+      if (cmd === "computer_teach_step") return new Promise((r) => { answer = r; });
+      if (cmd === "computer_teach_cancel") answer("gone");
+      return cmd === "computer_screenshot" ? shot : undefined;
+    });
+    const stop = new AbortController();
+    const t = createComputerTool({ allowImages: true, nativeToolImages: true, sessionKey: "chat-1", planMode: true } as unknown as ToolContext);
+    const pending = t.execute!({ action: "teach_step", coordinate: [100, 50], text: "Aquí" } as never, { toolCallId: "c4", messages: [], abortSignal: stop.signal });
+    await new Promise((r) => setTimeout(r, 0));
+    expect(invoke).toHaveBeenCalledWith("computer_teach_step", expect.objectContaining({ window: null, index: null, point: [100, 50] }));
+    stop.abort();
+    expect(((await pending) as { text: string }).text).toContain("closed without an answer");
+    expect(invoke).toHaveBeenCalledWith("computer_teach_cancel");
+  });
+
   it("sends the screenshot to the model as an image", () => {
     const o = computerModelOutput({ kind: "shot", text: "Screenshot", data: "AAAA", mediaType: "image/jpeg" }, true);
     expect(o).toEqual({ type: "content", value: [{ type: "text", text: "Screenshot" }, { type: "image-data", data: "AAAA", mediaType: "image/jpeg" }] });

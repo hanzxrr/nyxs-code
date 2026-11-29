@@ -1,0 +1,122 @@
+<!doctype html>
+<html>
+<head>
+<meta charset="utf-8" />
+<title>Nyxs guide</title>
+<!--
+  Teach mode (src-tauri/src/computer/teach.rs): with ?ring=1 the ring around the control the
+  step is about (its window lets clicks through); otherwise the guide balloon beside it, with the
+  agent's text and the Next and End buttons. Dark like the computer-use frame's notice, so it reads
+  over any app.
+
+  The page has no access to the app's commands: it answers by navigating to teach.nyxs.invalid
+  (/next, /end, and /size?h= with its card's height), which the window refuses and Nyxs reads.
+  Nyxs then calls nyxsTeachPlace to put the arrow on the side and at the point it chose.
+-->
+<style>
+  html, body { margin: 0; height: 100%; background: transparent; overflow: hidden; }
+  body { font: 400 13px/1.45 "Segoe UI Variable Text", "Segoe UI", system-ui, -apple-system, sans-serif; color: #fff; }
+
+  /* Matches PAD, ARROW and CARD_W in teach.rs. */
+  .wrap { position: absolute; left: 12px; top: 20px; width: 300px; }
+  .wrap.above { top: 12px; }
+  .card {
+    box-sizing: border-box; width: 300px; padding: 12px 14px 10px;
+    border-radius: 8px; background: rgba(18, 19, 23, 0.96);
+    border: 0.5px solid rgba(255, 255, 255, 0.14);
+    box-shadow: 0 6px 14px rgba(0, 0, 0, 0.35);
+  }
+  .text { margin: 0; white-space: pre-wrap; overflow-wrap: anywhere; }
+  .foot { display: flex; align-items: center; gap: 8px; margin-top: 12px; }
+  .brand { display: flex; align-items: center; gap: 6px; margin-right: auto; font-size: 12px; color: rgba(255, 255, 255, 0.6); }
+  .dot {
+    width: 8px; height: 8px; border-radius: 50%;
+    background: conic-gradient(#8e42e9, #47abe1, #68def3, #5d57ee, #c75976, #eab748, #d875a1, #8e42e9);
+  }
+  button {
+    font: inherit; font-size: 12.5px; line-height: 1; height: 28px; padding: 0 12px;
+    border-radius: 6px; border: 0; cursor: pointer;
+  }
+  button.end { background: transparent; color: rgba(255, 255, 255, 0.72); }
+  button.end:hover { background: rgba(255, 255, 255, 0.08); color: #fff; }
+  button.next { background: #4a8fe4; color: #fff; font-weight: 500; }
+  button.next:hover { background: #6aa4ec; }
+
+  /* The arrow: a rotated square under the card's edge, toward the control. */
+  .arrow {
+    position: absolute; left: 150px; width: 12px; height: 12px; margin-left: -6px;
+    background: rgba(18, 19, 23, 0.96); transform: rotate(45deg);
+    border: 0.5px solid rgba(255, 255, 255, 0.14);
+  }
+  .wrap:not(.above) .arrow { top: -6px; border-right: 0; border-bottom: 0; }
+  .wrap.above .arrow { bottom: -6px; border-left: 0; border-top: 0; }
+
+  .wrap { animation: pop 0.16s ease-out; }
+  @keyframes pop { from { opacity: 0; transform: translateY(var(--from, 4px)); } }
+  .wrap.above { --from: -4px; }
+
+  /* The ring around the control. */
+  .ring {
+    position: fixed; inset: 0; box-sizing: border-box; border-radius: 6px;
+    border: 2px solid #4a8fe4; box-shadow: 0 0 0 3px rgba(74, 143, 228, 0.28);
+    animation: breathe 1.6s ease-in-out infinite alternate;
+  }
+  @keyframes breathe { to { box-shadow: 0 0 0 5px rgba(74, 143, 228, 0.12); } }
+
+  @media (prefers-reduced-motion: reduce) {
+    .wrap, .ring { animation: none; }
+  }
+</style>
+</head>
+<body>
+  <script>
+    const ANSWER = "https://teach.nyxs.invalid/";
+    const params = new URLSearchParams(location.search);
+
+    if (params.get("ring")) {
+      const ring = document.createElement("div");
+      ring.className = "ring";
+      document.body.appendChild(ring);
+    } else {
+      const wrap = document.createElement("div");
+      wrap.className = "wrap";
+      wrap.innerHTML =
+        '<div class="arrow"></div><div class="card"><p class="text"></p>' +
+        '<div class="foot"><span class="brand"><span class="dot"></span>Nyxs</span>' +
+        '<button class="end" type="button"></button><button class="next" type="button"></button></div></div>';
+      document.body.appendChild(wrap);
+      const card = wrap.querySelector(".card");
+      const text = wrap.querySelector(".text");
+      const next = wrap.querySelector(".next");
+      const end = wrap.querySelector(".end");
+      next.addEventListener("click", () => { location.href = ANSWER + "next"; });
+      end.addEventListener("click", () => { location.href = ANSWER + "end"; });
+
+      // A step to show: its text and the buttons' labels, then the card's height for Nyxs to
+      // place the window.
+      window.nyxsTeach = (step) => {
+        text.textContent = String(step.text || "");
+        next.textContent = String(step.next || "Next");
+        end.textContent = String(step.end || "End");
+        // Drawn again, so it pops in for each step.
+        wrap.style.animation = "none";
+        void wrap.offsetWidth;
+        wrap.style.animation = "";
+        requestAnimationFrame(() => {
+          location.href = ANSWER + "size?h=" + Math.ceil(card.getBoundingClientRect().height);
+        });
+      };
+      // Where Nyxs put the window: the card below the control (arrow on top) or above it, and
+      // the arrow's center from the card's left edge.
+      window.nyxsTeachPlace = (below, arrow) => {
+        wrap.classList.toggle("above", !below);
+        wrap.querySelector(".arrow").style.left = arrow + "px";
+      };
+
+      let first = {};
+      try { first = JSON.parse(params.get("step") || "{}"); } catch { /* shown empty */ }
+      window.nyxsTeach(first);
+    }
+  </script>
+</body>
+</html>
