@@ -277,8 +277,27 @@ enum Change {
     Rebuild,
 }
 
-/// `path` relative to `root`, with `/`; `None` outside it.
+/// `path` relative to `root`, with `/`; `None` outside it. On macOS `/var`, `/tmp` and `/etc` are
+/// links to `/private/...`, and FSEvents names the real path: `/private/var/x` is under `/var`.
 fn rel_under(path: &str, root: &str) -> Option<String> {
+    rel_under_with(path, root, cfg!(target_os = "macos"))
+}
+
+fn rel_under_with(path: &str, root: &str, private_alias: bool) -> Option<String> {
+    let found = rel_under_exact(path, root);
+    if found.is_some() || !private_alias {
+        return found;
+    }
+    let p = path.replace('\\', "/");
+    let r = root.replace('\\', "/");
+    match (p.strip_prefix("/private/"), r.strip_prefix("/private/")) {
+        (Some(p), None) => rel_under_exact(&format!("/{p}"), &r),
+        (None, Some(r)) => rel_under_exact(&p, &format!("/{r}")),
+        _ => None,
+    }
+}
+
+fn rel_under_exact(path: &str, root: &str) -> Option<String> {
     let p = path.replace('\\', "/");
     let p = p.strip_prefix("//?/").unwrap_or(&p);
     let r = root.replace('\\', "/");
@@ -653,6 +672,28 @@ mod tests {
         if cfg!(windows) {
             assert_eq!(rel_under(r"E:\WS\a.ts", "e:/ws"), Some("a.ts".into()));
         }
+    }
+
+    #[test]
+    fn a_macos_private_path_is_under_its_link() {
+        let under = |p, r| rel_under_with(p, r, true);
+        assert_eq!(
+            under("/private/var/ws/a.ts", "/var/ws"),
+            Some("a.ts".into())
+        );
+        assert_eq!(
+            under("/var/ws/a.ts", "/private/var/ws/"),
+            Some("a.ts".into())
+        );
+        assert_eq!(
+            under("/private/var/ws/a.ts", "/private/var/ws"),
+            Some("a.ts".into())
+        );
+        assert_eq!(under("/private/var/other/a.ts", "/var/ws"), None);
+        assert_eq!(
+            rel_under_with("/private/var/ws/a.ts", "/var/ws", false),
+            None
+        );
     }
 
     #[test]
