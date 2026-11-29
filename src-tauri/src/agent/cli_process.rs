@@ -136,6 +136,50 @@ pub(crate) fn spawn_stdin_writer<W: Write + Send + 'static>(
     tx
 }
 
+/// `read_until(b'\n')` that stops at `max` bytes: a line longer than that comes in pieces of
+/// `max` (each without its newline but the last), so output without newlines can't grow the
+/// buffer without end. Returns the bytes read, 0 at the end of the stream.
+pub(crate) fn read_line_capped<R: std::io::BufRead + ?Sized>(
+    reader: &mut R,
+    buf: &mut Vec<u8>,
+    max: usize,
+) -> std::io::Result<usize> {
+    let mut read = 0;
+    loop {
+        let (used, done) = {
+            let available = match reader.fill_buf() {
+                Ok(a) => a,
+                Err(e) if e.kind() == std::io::ErrorKind::Interrupted => continue,
+                Err(e) => return Err(e),
+            };
+            if available.is_empty() {
+                return Ok(read);
+            }
+            let room = max.saturating_sub(read).max(1);
+            let window = &available[..available.len().min(room)];
+            match window.iter().position(|&b| b == b'\n') {
+                Some(i) => {
+                    buf.extend_from_slice(&window[..=i]);
+                    (i + 1, true)
+                }
+                None => {
+                    buf.extend_from_slice(window);
+                    (window.len(), window.len() == room)
+                }
+            }
+        };
+        reader.consume(used);
+        read += used;
+        if done {
+            return Ok(read);
+        }
+    }
+}
+
+/// A CLI's line longer than this (a stream-json event with a huge tool result) is dropped
+/// rather than kept growing in memory: cut in pieces it would be invalid JSON all the same.
+const MAX_CLI_LINE: usize = 64 * 1024 * 1024;
+
 /// Hands each non-empty line to `on_line` until the process closes the stream. Keeps reading
 /// even when nobody is listening: a CLI whose output nobody drains would block mid-turn.
 pub(super) fn spawn_line_reader<R: Read + Send + 'static>(
@@ -145,11 +189,21 @@ pub(super) fn spawn_line_reader<R: Read + Send + 'static>(
     std::thread::spawn(move || {
         let mut buf = BufReader::new(reader);
         let mut raw: Vec<u8> = Vec::new();
+        // Inside a line over the limit: its pieces are dropped up to its newline.
+        let mut skipping = false;
         loop {
             raw.clear();
-            match buf.read_until(b'\n', &mut raw) {
+            match read_line_capped(&mut buf, &mut raw, MAX_CLI_LINE) {
                 Ok(0) | Err(_) => break,
                 Ok(_) => {}
+            }
+            let whole = raw.ends_with(b"\n");
+            if skipping || !whole && raw.len() >= MAX_CLI_LINE {
+                if !skipping {
+                    log::warn!("cli: dropped an output line over {MAX_CLI_LINE} bytes");
+                }
+                skipping = !whole;
+                continue;
             }
             let line = String::from_utf8_lossy(&raw)
                 .trim_end_matches(['\n', '\r'])
@@ -285,6 +339,21 @@ pub(super) const GRANDCHILD_LIMIT: std::time::Duration = std::time::Duration::fr
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn a_capped_line_read_comes_in_pieces_without_losing_bytes() {
+        let text = b"short\nabcdefghij\nend";
+        let mut reader = std::io::BufReader::with_capacity(4, &text[..]);
+        let mut pieces = Vec::new();
+        loop {
+            let mut buf = Vec::new();
+            if read_line_capped(&mut reader, &mut buf, 6).unwrap() == 0 {
+                break;
+            }
+            pieces.push(String::from_utf8(buf).unwrap());
+        }
+        assert_eq!(pieces, ["short\n", "abcdef", "ghij\n", "end"]);
+    }
 
     #[test]
     fn powershell_quote_doubles_every_single_quote_kind() {

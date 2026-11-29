@@ -219,7 +219,8 @@ fn spawn_reader<R: Read + Send + 'static>(
         let mut raw: Vec<u8> = Vec::new();
         loop {
             raw.clear();
-            match buf.read_until(b'\n', &mut raw) {
+            // A long run without a newline comes in pieces, each kept as a line.
+            match crate::agent::cli_process::read_line_capped(&mut buf, &mut raw, 64 * 1024) {
                 Ok(0) | Err(_) => break,
                 Ok(_) => {}
             }

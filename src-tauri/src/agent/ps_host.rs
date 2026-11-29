@@ -309,12 +309,17 @@ fn request(tag: &str, cwd: &str, command: &str) -> String {
     )
 }
 
+/// The most one chunk of a host's output holds: a command printing without newlines is passed
+/// on in pieces of this size instead of growing one buffer without end. The pieces keep their
+/// bytes, so the text joined back is the same.
+const MAX_CHUNK: usize = 1024 * 1024;
+
 fn pump<R: Read + Send + 'static>(reader: R, tx: mpsc::Sender<Chunk>, out: bool) {
     std::thread::spawn(move || {
         let mut buf = BufReader::new(reader);
         loop {
             let mut line = Vec::new();
-            match buf.read_until(b'\n', &mut line) {
+            match super::cli_process::read_line_capped(&mut buf, &mut line, MAX_CHUNK) {
                 Ok(0) | Err(_) => break,
                 Ok(_) => {
                     let chunk = if out {
@@ -479,17 +484,36 @@ pub(crate) fn warm() {
     }
 }
 
+/// Whether the host's process still runs: one that died while pooled (closed by the system,
+/// killed from outside, its own crash) would fail the next command handed to it.
+fn alive(host: &Host) -> bool {
+    matches!(
+        host.child
+            .lock()
+            .unwrap_or_else(|e| e.into_inner())
+            .try_wait(),
+        Ok(None)
+    )
+}
+
 pub(crate) fn acquire() -> Result<Host, String> {
-    let popped = idle().lock().ok().and_then(|mut v| v.pop());
-    let host = match popped {
-        Some(h) => h,
-        None => spawn_host()?,
+    let host = loop {
+        let popped = idle().lock().ok().and_then(|mut v| v.pop());
+        match popped {
+            Some(h) if alive(&h) => break h,
+            // Dropped: a dead host is never handed out.
+            Some(_) => continue,
+            None => break spawn_host()?,
+        }
     };
     warm();
     Ok(host)
 }
 
 pub(crate) fn release(host: Host) {
+    if !alive(&host) {
+        return;
+    }
     if let Ok(mut v) = idle().lock() {
         if v.len() < MAX_IDLE {
             v.push(host);
