@@ -1,7 +1,8 @@
 import { useState } from "react";
 import { motion } from "motion/react";
-import { Loader2, CheckCircle2, XCircle, ListTree, ChevronDown, ChevronRight, CircleSlash, Square } from "lucide-react";
+import { Loader2, CheckCircle2, XCircle, ListTree, ChevronDown, ChevronRight, CircleSlash, CornerDownRight, Square } from "lucide-react";
 import { cn } from "@/lib/utils";
+import { TextShimmer } from "@/components/ui/text-shimmer";
 import { useTranslations } from "@/lib/i18n";
 import { useWorkflowProgress, groupByPhase, type WorkflowStore, type AgentNode } from "@/lib/orchestratorStore";
 import { AgentActivityLog } from "@/components/AgentActivityLog";
@@ -67,9 +68,21 @@ function AgentRow({ a, onStop }: { a: AgentNode; onStop: () => void }) {
         )}
         <Chevron className="w-3.5 h-3.5 shrink-0 text-text-400" />
       </div>
-      {/* Under the label, in line with it (icon and gap): what a long agent is doing now. */}
+      {/* Under the label, in line with it (icon and gap): what a long agent is doing now, with the
+          same shimmer as a working session's title; each new line slides in. */}
       {!open && a.status === "running" && a.progress && (
-        <div className="pl-[22px] pb-0.5 text-[12px] text-text-400 truncate">{a.progress}</div>
+        <div className="flex items-center gap-1.5 pl-[22px] pb-0.5 text-[12px]">
+          <CornerDownRight className="w-3 h-3 shrink-0 text-text-500" aria-hidden />
+          <motion.span
+            key={a.progress}
+            initial={{ opacity: 0, y: 3 }}
+            animate={{ opacity: 1, y: 0 }}
+            transition={{ duration: 0.35, ease: "easeOut" }}
+            className="flex min-w-0"
+          >
+            <TextShimmer className="max-w-full truncate">{a.progress}</TextShimmer>
+          </motion.span>
+        </div>
       )}
       {open && (
         <div className="pt-1 pb-2">
