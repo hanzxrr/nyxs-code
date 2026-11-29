@@ -51,6 +51,7 @@ vi.mock("@/lib/sessionStorage", () => ({
     if (fake.failDelete) throw new Error("disk");
   },
   readSession: async () => ({ fileHistory: { snapshots: [] } }),
+  sessionFileHistory: async () => ({ snapshots: [] }),
   canRewindSession: () => fake.rewindable,
   sessionRewindPoints: () => [{ fileCount: 3 }],
   rewindSessionFiles: async () => (fake.changed === null ? null : { changed: fake.changed, kept: fake.kept }),

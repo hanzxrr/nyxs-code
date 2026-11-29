@@ -16,6 +16,7 @@ import {
   rewindSessionFiles,
   saveSession,
   sessionFamilyIds,
+  sessionFileHistory,
   sessionRewindPoints,
   setSessionArchived,
   type SessionSummary,
@@ -89,7 +90,8 @@ export async function rewindSavedSession(sessionId: string, env: SessionActionsE
   const tApp = env.t.app;
   const ws = env.sessions.find((s) => s.id === sessionId)?.workspace ?? env.workspace;
   if (!ws) return;
-  const fh = (await readSession(ws, sessionId))?.fileHistory ?? null;
+  // Only the meta: the file history is there, and a long transcript took seconds to read.
+  const fh = await sessionFileHistory(ws, sessionId);
   if (!canRewindSession(fh)) {
     await env.confirm({ title: tApp.revertSessionNone, confirmLabel: tApp.ok });
     return;

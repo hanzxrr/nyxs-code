@@ -308,6 +308,12 @@ export async function sessionTrackedFiles(workspace: string, sessionId: string):
   return meta?.fileHistory?.trackedFiles ?? [];
 }
 
+/** A saved session's file history, read from its meta alone (the transcript isn't needed). */
+export async function sessionFileHistory(workspace: string, sessionId: string): Promise<Chat["fileHistory"] | null> {
+  const meta = await readSessionMeta(workspace, sessionId).catch(() => null);
+  return meta?.fileHistory ?? null;
+}
+
 type MetaRead =
   | { status: "missing" }
   | { status: "ok"; meta: SessionMeta }
