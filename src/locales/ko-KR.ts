@@ -3147,6 +3147,10 @@ const t: Translations = {
     continueAt: "{t}에 계속",
     resumed: "사용 한도가 초기화되어 계속 진행함",
   },
+  keepAwakeWork: {
+    title: "작업 중에는 컴퓨터 절전 모드 방지",
+    desc: "세션이나 루틴이 실행되는 동안 컴퓨터가 절전 모드로 들어가지 않으며, 모두 끝나면 다시 들어갈 수 있습니다. 제목 표시줄 메뉴의 스위치는 상관없이 깨어 있게 합니다.",
+  },
 };
 
 export default t;

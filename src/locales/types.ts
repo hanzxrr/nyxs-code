@@ -3140,4 +3140,8 @@ export interface Translations {
     continueAt: string;
     resumed: string;
   };
+  keepAwakeWork: {
+    title: string;
+    desc: string;
+  };
 }

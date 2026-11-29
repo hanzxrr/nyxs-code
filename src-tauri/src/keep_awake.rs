@@ -1,9 +1,33 @@
-//! "Keep the computer awake": stops the system from going to sleep while Nyxs works, until it
-//! is switched off or the app quits. Nothing is saved, so every run starts with it off.
+//! "Keep the computer awake": stops the system from going to sleep. Two reasons hold it: the
+//! switch in the title bar's menu (until it is switched off or the app quits; nothing is saved,
+//! so every run starts with it off), and work in progress (turns or routines running, which the
+//! app reports with `keep_awake_working` and lets go once it is idle). Either one keeps it on.
 
 use std::sync::Mutex;
 
-static GUARD: Mutex<Option<Guard>> = Mutex::new(None);
+struct State {
+    /// The title bar's switch.
+    manual: bool,
+    /// Turns or routines are running.
+    working: bool,
+    guard: Option<Guard>,
+}
+
+static STATE: Mutex<State> = Mutex::new(State {
+    manual: false,
+    working: false,
+    guard: None,
+});
+
+/// Takes or lets go of the request so it matches the two reasons.
+fn sync(state: &mut State) -> Result<(), String> {
+    if !(state.manual || state.working) {
+        state.guard = None;
+    } else if state.guard.is_none() {
+        state.guard = Some(Guard::acquire()?);
+    }
+    Ok(())
+}
 
 /// Windows: a thread of its own holds the request, since `SetThreadExecutionState` belongs to
 /// the thread that set it. Dropping the sender lets that thread clear it and end.
@@ -78,36 +102,66 @@ impl Drop for Guard {
     }
 }
 
-/// Turns it on or off and returns whether it is on now.
+/// The title bar's switch: turns it on or off and returns whether it is on now.
 #[tauri::command]
 pub fn keep_awake_set(on: bool) -> Result<bool, String> {
-    let mut guard = GUARD.lock().unwrap_or_else(|e| e.into_inner());
-    if !on {
-        *guard = None;
-        return Ok(false);
+    let mut state = STATE.lock().unwrap_or_else(|e| e.into_inner());
+    state.manual = on;
+    if let Err(e) = sync(&mut state) {
+        state.manual = false;
+        return Err(e);
     }
-    if guard.is_none() {
-        *guard = Some(Guard::acquire()?);
-    }
-    Ok(true)
+    Ok(state.manual)
 }
 
+/// Whether the switch is on (work in progress doesn't count: the switch shows the user's choice).
 #[tauri::command]
 pub fn keep_awake_get() -> bool {
-    GUARD.lock().unwrap_or_else(|e| e.into_inner()).is_some()
+    STATE.lock().unwrap_or_else(|e| e.into_inner()).manual
+}
+
+/// Work started or ended: turns or routines are running (`true`) or none is (`false`).
+/// Returns whether the computer is kept awake now, for either reason.
+#[tauri::command]
+pub fn keep_awake_working(on: bool) -> Result<bool, String> {
+    let mut state = STATE.lock().unwrap_or_else(|e| e.into_inner());
+    state.working = on;
+    if let Err(e) = sync(&mut state) {
+        state.working = false;
+        return Err(e);
+    }
+    Ok(state.guard.is_some())
 }
 
 #[cfg(test)]
 mod tests {
     use super::*;
 
+    fn held() -> bool {
+        STATE.lock().unwrap_or_else(|e| e.into_inner()).guard.is_some()
+    }
+
+    // One test, since both reasons share the process-wide state.
     #[test]
-    fn turns_on_and_off() {
+    fn either_reason_keeps_it_awake() {
         assert!(!keep_awake_get());
         assert_eq!(keep_awake_set(true), Ok(true));
         assert_eq!(keep_awake_set(true), Ok(true));
         assert!(keep_awake_get());
         assert_eq!(keep_awake_set(false), Ok(false));
-        assert!(!keep_awake_get());
+        assert!(!keep_awake_get() && !held());
+
+        assert_eq!(keep_awake_working(true), Ok(true));
+        assert!(held() && !keep_awake_get());
+        // Switching it off by hand doesn't end the hold that work in progress asked for.
+        assert_eq!(keep_awake_set(true), Ok(true));
+        assert_eq!(keep_awake_set(false), Ok(false));
+        assert!(held());
+        // Nor does the work ending end the switch.
+        assert_eq!(keep_awake_set(true), Ok(true));
+        assert_eq!(keep_awake_working(false), Ok(true));
+        assert!(held());
+        assert_eq!(keep_awake_set(false), Ok(false));
+        assert!(!held());
     }
 }

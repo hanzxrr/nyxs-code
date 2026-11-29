@@ -3147,6 +3147,10 @@ const t: Translations = {
     continueAt: "Continua alle {t}",
     resumed: "Ripreso dopo il ripristino del limite di utilizzo",
   },
+  keepAwakeWork: {
+    title: "Tieni il computer attivo durante il lavoro",
+    desc: "Il computer non va in sospensione mentre una sessione o una routine è in corso, e può farlo di nuovo quando sono tutte inattive. L'interruttore nel menu della barra del titolo lo tiene attivo in ogni caso.",
+  },
 };
 
 export default t;

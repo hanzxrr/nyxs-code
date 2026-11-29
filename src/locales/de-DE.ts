@@ -3147,6 +3147,10 @@ const t: Translations = {
     continueAt: "Um {t} fortsetzen",
     resumed: "Nach dem Zurücksetzen des Nutzungslimits fortgesetzt",
   },
+  keepAwakeWork: {
+    title: "Computer während der Arbeit wach halten",
+    desc: "Der Computer geht nicht in den Ruhezustand, solange eine Sitzung oder Routine läuft, und darf es wieder, sobald alle untätig sind. Der Schalter im Menü der Titelleiste hält ihn in jedem Fall wach.",
+  },
 };
 
 export default t;

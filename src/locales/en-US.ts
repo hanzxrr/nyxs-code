@@ -3147,6 +3147,10 @@ const t: Translations = {
     continueAt: "Continue at {t}",
     resumed: "Continued after the usage limit reset",
   },
+  keepAwakeWork: {
+    title: "Keep the computer awake while working",
+    desc: "The computer doesn't go to sleep while a session or a routine is running, and can again once all are idle. The switch in the title bar's menu keeps it awake regardless.",
+  },
 };
 
 export default t;

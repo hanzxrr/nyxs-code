@@ -3147,6 +3147,10 @@ const t: Translations = {
     continueAt: "Continuar às {t}",
     resumed: "Continuado após o limite de uso ser redefinido",
   },
+  keepAwakeWork: {
+    title: "Manter o computador ativo enquanto trabalha",
+    desc: "O computador não entra em suspensão enquanto uma sessão ou rotina está em execução, e volta a poder quando todas ficam ociosas. O interruptor no menu da barra de título o mantém ativo de qualquer forma.",
+  },
 };
 
 export default t;

@@ -16,6 +16,7 @@ import { setTranscriptView, useTranscriptView, type TranscriptView } from "@/lib
 
 export function ComingSoonSettings() {
   const cs = useTranslations().codeSettings;
+  const ka = useTranslations().keepAwakeWork;
   const appearance = useAppearance();
   const { settings, update } = useSettings();
   const pr = (settings as { pullRequests?: { autoCreate?: boolean; autoFix?: boolean; autoArchive?: boolean } }).pullRequests ?? {};
@@ -148,6 +149,13 @@ export function ComingSoonSettings() {
             checked={fs.sessions?.warnUncommittedArchive ?? true}
             onChange={(v) => setFeature("sessions", { warnUncommittedArchive: v })}
             label={cs.archiveWarnTitle}
+          />
+        </SettingRow>
+        <SettingRow title={ka.title} desc={ka.desc}>
+          <SettingsToggle
+            checked={fs.sessions?.keepAwakeWhileWorking ?? true}
+            onChange={(v) => setFeature("sessions", { keepAwakeWhileWorking: v })}
+            label={ka.title}
           />
         </SettingRow>
         <SettingRow title={cs.modePerFolderTitle} desc={cs.modePerFolderDesc}>

@@ -53,6 +53,7 @@ import { TranscriptViewNotice } from "@/components/TranscriptViewNotice";
 import { SideChatCard, SideChatPane, type SideChatInputBase } from "@/components/SideChat";
 import { closeSideChat, openSideChatFor, setSideChatAvailable, setSideChatDocked, setSideChatFor, setSideChatHost, sideKey, toggleSideChat, useSideChat } from "@/lib/sideChat";
 import { useSessionBridge } from "@/lib/useSessionBridge";
+import { useKeepAwakeWhileWorking } from "@/lib/useKeepAwakeWhileWorking";
 import { useSessionDirectoryHost } from "@/lib/sessionDirectory";
 import { CliResumeDialog } from "@/components/CliResumeDialog";
 import { chatFromCliSession, type CliMessage, type CliSessionSummary } from "@/lib/cliSessions";
@@ -180,6 +181,7 @@ export default function App() {
 
   const { streamingIds, streamingIdsRef, startStreaming, stopStreaming, turnSide, patchTurnSide, compactingIds, busyIds, setCompacting, startCompact, abortCompact } =
     useStreamingChats();
+  useKeepAwakeWhileWorking(busyIds.size > 0);
   const streaming = activeId != null && streamingIds.has(activeId);
   // Also while `/compact` runs outside a turn: the chat box shows Stop, Esc stops it, and new
   // messages wait in the queue for the compacted conversation.
@@ -287,7 +289,7 @@ export default function App() {
 
 
 
-  const { listProjectFiles, skillCommands, fileCommands, commandsRef } = useProjectCommands(workspace);
+  const { searchProjectFiles, skillCommands, fileCommands, commandsRef } = useProjectCommands(workspace);
 
   const { sessions, sessionsLoaded, setSessions, orderedSessions, archivedSessions, archivedOpen, setArchivedOpen, refreshSessions, dropSessions, bumpRecent } =
     useSessionList(workspace, streamingIds.size === 0, (id) => id === liveActiveIdRef.current || streamingIdsRef.current.has(id));
@@ -1139,7 +1141,7 @@ export default function App() {
     onSelectWorkspace: (p) => void selectWorkspace(p),
     onCloseWorkspace: closeWorkspace,
     // The chat's own files: its worktree's when it has one.
-    onListFiles: () => listProjectFiles(workDir),
+    onSearchFiles: (query) => searchProjectFiles(workDir, query),
     commands: allCommands,
     onSteer: steer,
     fillRef: fillInputRef,

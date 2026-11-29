@@ -3147,6 +3147,10 @@ const t: Translations = {
     continueAt: "Lanjutkan pukul {t}",
     resumed: "Dilanjutkan setelah batas penggunaan direset",
   },
+  keepAwakeWork: {
+    title: "Jaga komputer tetap menyala saat bekerja",
+    desc: "Komputer tidak masuk mode tidur selama sesi atau rutinitas berjalan, dan bisa lagi setelah semuanya diam. Sakelar di menu bilah judul tetap membuatnya menyala apa pun keadaannya.",
+  },
 };
 
 export default t;

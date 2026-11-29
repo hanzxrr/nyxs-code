@@ -3147,6 +3147,10 @@ const t: Translations = {
     continueAt: "Continuer à {t}",
     resumed: "Repris après la réinitialisation de la limite d'utilisation",
   },
+  keepAwakeWork: {
+    title: "Garder l'ordinateur éveillé pendant le travail",
+    desc: "L'ordinateur ne se met pas en veille tant qu'une session ou une routine tourne, et le peut de nouveau quand toutes sont inactives. L'interrupteur du menu de la barre de titre le garde éveillé dans tous les cas.",
+  },
 };
 
 export default t;
