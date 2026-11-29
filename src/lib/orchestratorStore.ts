@@ -16,6 +16,8 @@ export interface AgentNode {
   /** It can be stopped on its own while it runs. */
   stoppable: boolean;
   activity: ActivityEntry[];
+  /** What it is doing now, for a long agent (see subagentProgress.ts). */
+  progress?: string;
 }
 
 export interface WorkflowState {
@@ -65,6 +67,14 @@ export function reduceEvent(state: WorkflowState, e: OrchestratorEvent): Workflo
       if (i < 0 || state.agents[i].status !== "running") return state;
       const agents = state.agents.slice();
       agents[i] = { ...agents[i], activity: appendActivity(agents[i].activity, e.activity) };
+      return { ...state, agents };
+    }
+
+    case "agent:progress": {
+      const i = state.agents.findIndex((a) => a.id === e.id);
+      if (i < 0 || state.agents[i].status !== "running") return state;
+      const agents = state.agents.slice();
+      agents[i] = { ...agents[i], progress: e.summary };
       return { ...state, agents };
     }
 

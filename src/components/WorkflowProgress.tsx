@@ -67,6 +67,10 @@ function AgentRow({ a, onStop }: { a: AgentNode; onStop: () => void }) {
         )}
         <Chevron className="w-3.5 h-3.5 shrink-0 text-text-400" />
       </div>
+      {/* Under the label, in line with it (icon and gap): what a long agent is doing now. */}
+      {!open && a.status === "running" && a.progress && (
+        <div className="pl-[22px] pb-0.5 text-[12px] text-text-400 truncate">{a.progress}</div>
+      )}
       {open && (
         <div className="pt-1 pb-2">
           <AgentActivityLog activity={a.activity} running={a.status === "running"} />

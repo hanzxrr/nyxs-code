@@ -19,6 +19,7 @@ import { newAgentId, withStoppedNote } from "./orchestrator";
 import { getWorkflowStore } from "./workflowSession";
 import { BROWSER_TOOLS, builtinBrowserToolName } from "./browserTools";
 import { builtinVideoToolName, VIDEO_TOOLS } from "./videoTools";
+import { helperProgressSummarizer, trackSubagentProgress, type ProgressTracker } from "./subagentProgress";
 import { withWorktree, worktreeSupported } from "./worktree";
 import { isInside, normalizePath, resolvePath } from "@/tools/paths";
 
@@ -198,9 +199,11 @@ export function createSubagentRunner(ctx: SubagentContext): SubagentRunner {
     if (parentSignal?.aborted) own.abort();
     // Stopped from the background tasks view (or TaskStop) while the turn itself goes on.
     const stoppedByUser = () => own.signal.aborted && !ctx.signal?.aborted;
+    let progress: ProgressTracker | null = null;
     const reportActivity = (activity: ActivityEvent) => {
       onActivity?.(activity);
       if (reflect) wfStore.dispatch({ kind: "agent:activity", id: wfId, activity });
+      progress?.note(activity);
     };
 
     const def = fork ? null : resolveSubagentType(subagentType, ctx.extraAgents);
@@ -427,6 +430,15 @@ export function createSubagentRunner(ctx: SubagentContext): SubagentRunner {
     if (reflect) {
       if (wfStore.getSnapshot().running === 0) wfStore.reset();
       wfStore.dispatch({ kind: "agent:start", id: wfId, label: wfLabel, phase: "Sub-agents", stop: relay });
+      const summarize = helperProgressSummarizer(model, settings);
+      progress = summarize
+        ? trackSubagentProgress({
+            task: prompt,
+            language: ctx.parentContext?.language ?? undefined,
+            summarize,
+            onSummary: (summary) => wfStore.dispatch({ kind: "agent:progress", id: wfId, summary }),
+          })
+        : null;
     }
     let wfOk = false;
     try {
@@ -480,6 +492,7 @@ export function createSubagentRunner(ctx: SubagentContext): SubagentRunner {
       return result;
     } finally {
       parentSignal?.removeEventListener("abort", relay);
+      progress?.stop();
       if (reflect) {
         wfStore.dispatch({
           kind: "agent:end",

@@ -34,6 +34,8 @@ export type OrchestratorEvent =
   | { kind: "agent:end"; id: number; label: string; phase?: string; ok: boolean; ms: number; usage?: AgentUsage; stopped?: boolean }
   | { kind: "agent:retry"; id: number; label: string; attempt: number; reason: string }
   | { kind: "agent:activity"; id: number; activity: ActivityEvent }
+  /** A long agent's status line: what it is doing now, summarized by the helper model. */
+  | { kind: "agent:progress"; id: number; summary: string }
   | { kind: "phase"; title: string }
   | { kind: "log"; message: string };
 
