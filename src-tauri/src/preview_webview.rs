@@ -1712,8 +1712,9 @@ fn decode_rgba(png_bytes: &[u8]) -> Result<(Vec<u8>, u32, u32), String> {
 /// itself, so another window over Nyxs or a panel partly off the screen doesn't show in it:
 /// the tab's own webview when `tab` has a website open, else the app's webview (a local page,
 /// with the drawings the annotation bar adds to it, is an iframe there). Only WebView2 can
-/// draw a webview this way here; elsewhere, and if it fails, the area is copied from the
-/// screen as before.
+/// draw a webview this way here; elsewhere the area is copied from the screen. If WebView2's
+/// picture fails, the screen is used only while Nyxs is the focused window: otherwise another
+/// app's window over it could end up in the picture.
 async fn capture_png(
     app: &AppHandle,
     x: f64,
@@ -1741,8 +1742,13 @@ async fn capture_png(
         if let Some(view) = view {
             match capture_view(&view, (x, y, width, height), scale).await {
                 Ok(png) => return Ok(png),
-                Err(e) => {
+                Err(e) if window.is_focused().unwrap_or(false) => {
                     log::warn!("preview capture from the webview failed, using the screen: {e}")
+                }
+                Err(e) => {
+                    return Err(format!(
+                        "Couldn't take the picture from the browser ({e}), and Nyxs isn't the                          focused window, so the screen may show another app over it."
+                    ))
                 }
             }
         }
@@ -1754,8 +1760,13 @@ async fn capture_png(
     let top = origin.y + (y * scale).round() as i32;
     let w = (width * scale).round() as i32;
     let h = (height * scale).round() as i32;
-    let rgba = capture_screen(left, top, w, h)?;
-    encode_png(&rgba, w as u32, h as u32)
+    // Copying and encoding the pixels is CPU work: off the async runtime's threads.
+    tauri::async_runtime::spawn_blocking(move || {
+        let rgba = capture_screen(left, top, w, h)?;
+        encode_png(&rgba, w as u32, h as u32)
+    })
+    .await
+    .map_err(|e| e.to_string())?
 }
 
 /// The window area `rect` (CSS pixels) as WebView2 draws it in `view` (`CapturePreview`).
@@ -1774,22 +1785,25 @@ async fn capture_view(
         }
     })
     .map_err(|e| e.to_string())?;
-    let shot = tauri::async_runtime::spawn_blocking(move || {
-        rx.recv_timeout(Duration::from_secs(5))
-            .map_err(|_| "The webview didn't draw its picture in time.".to_string())?
+    // Waiting for the picture, decoding, cropping and encoding it again all run on a blocking
+    // thread: a full-window PNG is tens of milliseconds of CPU.
+    tauri::async_runtime::spawn_blocking(move || {
+        let shot = rx
+            .recv_timeout(Duration::from_secs(5))
+            .map_err(|_| "The webview didn't draw its picture in time.".to_string())??;
+        let (rgba, iw, ih) = decode_rgba(&shot)?;
+        let crop = crop_in_view(
+            rect,
+            scale,
+            (pos.x, pos.y),
+            (size.width, size.height),
+            (iw, ih),
+        )
+        .ok_or("Nothing of the page is in that area.")?;
+        encode_png(&crop_rgba(&rgba, iw, crop), crop.width, crop.height)
     })
     .await
-    .map_err(|e| e.to_string())??;
-    let (rgba, iw, ih) = decode_rgba(&shot)?;
-    let crop = crop_in_view(
-        rect,
-        scale,
-        (pos.x, pos.y),
-        (size.width, size.height),
-        (iw, ih),
-    )
-    .ok_or("Nothing of the page is in that area.")?;
-    encode_png(&crop_rgba(&rgba, iw, crop), crop.width, crop.height)
+    .map_err(|e| e.to_string())?
 }
 
 /// Asks WebView2 for a PNG of everything the webview shows; it arrives through `tx`.

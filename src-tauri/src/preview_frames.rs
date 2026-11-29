@@ -424,21 +424,32 @@ pub fn read_with_frames(
         .as_str()
         .unwrap_or("")
         .to_string();
-    let infos: Vec<FrameInfo> = listed
-        .into_iter()
-        .filter_map(|(id, parent, name)| {
-            // One that doesn't answer (still loading, or gone) is left out.
-            let v = registry::eval(&wv, id, PROBE_JS.into(), short).ok()?;
-            Some(FrameInfo {
-                id,
-                parent,
-                name,
-                url: v["url"].as_str()?.to_string(),
-                width: v["width"].as_f64().unwrap_or(0.0),
-                height: v["height"].as_f64().unwrap_or(0.0),
+    // All frames are asked at once: one after another, each frame that doesn't answer cost
+    // its whole 3 s before the next was asked.
+    let infos: Vec<FrameInfo> = std::thread::scope(|scope| {
+        let probes: Vec<_> = listed
+            .into_iter()
+            .map(|(id, parent, name)| {
+                let wv = &wv;
+                scope.spawn(move || {
+                    // One that doesn't answer (still loading, or gone) is left out.
+                    let v = registry::eval(wv, id, PROBE_JS.into(), short).ok()?;
+                    Some(FrameInfo {
+                        id,
+                        parent,
+                        name,
+                        url: v["url"].as_str()?.to_string(),
+                        width: v["width"].as_f64().unwrap_or(0.0),
+                        height: v["height"].as_f64().unwrap_or(0.0),
+                    })
+                })
             })
-        })
-        .collect();
+            .collect();
+        probes
+            .into_iter()
+            .filter_map(|p| p.join().ok().flatten())
+            .collect()
+    });
     let readers = readers(&infos, &page_url);
     if readers.is_empty() {
         return Ok(None);

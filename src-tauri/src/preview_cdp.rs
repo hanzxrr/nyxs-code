@@ -18,7 +18,7 @@
 // WebView2 calls them.
 #![cfg_attr(not(windows), allow(dead_code))]
 
-use std::collections::HashMap;
+use std::collections::{HashMap, VecDeque};
 use std::sync::Mutex;
 use std::time::Instant;
 
@@ -207,9 +207,9 @@ pub struct NetState {
     /// Requests still running, with when they started.
     running: HashMap<String, (Instant, String)>,
     /// Failures not yet handed to the page's bridge.
-    failures: Vec<String>,
+    failures: VecDeque<String>,
     /// The page's console messages not yet handed to its bridge, as `{level, text}`.
-    console: Vec<Value>,
+    console: VecDeque<Value>,
 }
 
 /// Keeps at most this many failures waiting for the bridge.
@@ -219,7 +219,27 @@ const MAX_CONSOLE: usize = 500;
 /// A message longer than this is cut, as the bridge cuts its own.
 const MAX_CONSOLE_CHARS: usize = 2000;
 
+/// Whether the event `name` with this JSON can matter to `NetState`, judged from the text
+/// before parsing it: the browser reports every image, script and font, often with large
+/// headers, and parsing each one in full on the UI thread cost CPU for events dropped right
+/// after. A yes may still be dropped by `on_event`; a no never would have mattered.
+pub fn worth_parsing(name: &str, json: &str, running: bool) -> bool {
+    match name {
+        "Network.requestWillBeSent" | "Network.responseReceived" => {
+            json.contains("\"Fetch\"") || json.contains("\"XHR\"")
+        }
+        "Network.loadingFinished" | "Network.loadingFailed" => running,
+        "Console.messageAdded" => json.contains("\"console-api\""),
+        _ => true,
+    }
+}
+
 impl NetState {
+    /// Whether any counted request is running (what `loadingFinished`/`loadingFailed` need).
+    pub fn has_running(&self) -> bool {
+        !self.running.is_empty()
+    }
+
     /// Takes in one `Network.*` or `Console.messageAdded` event.
     pub fn on_event(&mut self, name: &str, params: &Value, now: Instant) {
         if name == "Console.messageAdded" {
@@ -287,20 +307,21 @@ impl NetState {
             text = text.chars().take(MAX_CONSOLE_CHARS).collect::<String>() + "...";
         }
         if self.console.len() >= MAX_CONSOLE {
-            self.console.remove(0);
+            self.console.pop_front();
         }
-        self.console.push(json!({ "level": level, "text": text }));
+        self.console
+            .push_back(json!({ "level": level, "text": text }));
     }
 
     pub fn take_console(&mut self) -> Vec<Value> {
-        std::mem::take(&mut self.console)
+        std::mem::take(&mut self.console).into()
     }
 
     fn fail(&mut self, line: String) {
         if self.failures.len() >= MAX_FAILURES {
-            self.failures.remove(0);
+            self.failures.pop_front();
         }
-        self.failures.push(line);
+        self.failures.push_back(line);
     }
 
     /// How many requests that started at `since` or later are still running.
@@ -309,7 +330,7 @@ impl NetState {
     }
 
     pub fn take_failures(&mut self) -> Vec<String> {
-        std::mem::take(&mut self.failures)
+        std::mem::take(&mut self.failures).into()
     }
 
     /// A new document: what the old one had running won't finish, and what it logged and its
@@ -405,6 +426,11 @@ pub fn watch_network(wv: &tauri::Webview) {
                     let mut raw = windows_core::PWSTR::null();
                     if args.ParameterObjectAsJson(&mut raw).is_ok() {
                         let json = webview2_com::take_pwstr(raw);
+                        let running = name.starts_with("Network.loading")
+                            && with_net(&label, |net| net.has_running());
+                        if !worth_parsing(name, &json, running) {
+                            return Ok(());
+                        }
                         if let Ok(params) = serde_json::from_str::<Value>(&json) {
                             with_net(&label, |net| net.on_event(name, &params, Instant::now()));
                         }
@@ -525,6 +551,20 @@ mod tests {
         // No key of its own, but it still types.
         assert_eq!(key_info("ñ", false).text.as_deref(), Some("ñ"));
         assert_eq!(key_info("Hyper", false).vk, 0);
+    }
+
+    #[test]
+    fn skips_events_that_cant_matter_before_parsing_them() {
+        let image = r#"{"requestId":"1","type":"Image","request":{"url":"a.png"}}"#;
+        let fetch = r#"{"requestId":"2","type":"Fetch","request":{"url":"/api"}}"#;
+        assert!(!worth_parsing("Network.requestWillBeSent", image, false));
+        assert!(worth_parsing("Network.requestWillBeSent", fetch, false));
+        assert!(!worth_parsing("Network.loadingFinished", fetch, false));
+        assert!(worth_parsing("Network.loadingFinished", fetch, true));
+        let note = r#"{"message":{"source":"network","text":"404"}}"#;
+        assert!(!worth_parsing("Console.messageAdded", note, false));
+        let log = r#"{"message":{"source":"console-api","text":"hi"}}"#;
+        assert!(worth_parsing("Console.messageAdded", log, false));
     }
 
     #[test]
