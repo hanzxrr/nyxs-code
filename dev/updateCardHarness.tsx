@@ -56,11 +56,12 @@ export function Harness() {
   const [progress, setProgress] = useState(0.47);
   const cardRef = useRef<HTMLDivElement>(null);
 
-  useEffect(() => setLanguage(view.lang), [view.lang]);
+  useEffect(() => { void setLanguage(view.lang); }, [view.lang]);
 
   useEffect(() => {
     const draw = async (v: View) => {
-      setLanguage(v.lang);
+      // The app's texts load per language: measured before they arrive, it would be English.
+      await setLanguage(v.lang);
       setView(v);
       await frames();
       await document.fonts.ready;

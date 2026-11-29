@@ -20,6 +20,7 @@ import { runMigrations } from "./lib/migrations";
 import { refreshNotificationPrefs } from "./lib/notificationPrefs";
 import { config as configureZod } from "zod";
 import { runHeadless, type HeadlessArgs } from "./headless";
+import { getLanguage, loadLanguage } from "./lib/i18n";
 
 configureZod({ jitless: true });
 installFrontendLogging();
@@ -42,7 +43,10 @@ function mount(): void {
 }
 
 (async () => {
+  // Only the language shown is loaded; everything drawn reads it synchronously.
+  const language = loadLanguage(getLanguage());
   if (isQuickWindow) {
+    await language;
     createRoot(document.getElementById("root")!).render(
       <StrictMode>
         <QuickWindow />
@@ -72,6 +76,7 @@ function mount(): void {
   } catch (err) {
     console.error("No se pudieron cargar las preferencias de notificación", err);
   }
+  await language;
   const headless = await invoke<HeadlessArgs | null>("nyxs_headless_args").catch(() => null);
   if (headless) {
     await runHeadless(headless);

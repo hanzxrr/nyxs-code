@@ -9,6 +9,7 @@ export default defineConfig({
     environment: "node",
     // Component tests (*.test.tsx) ask for jsdom with a `@vitest-environment jsdom` comment.
     include: ["src/**/*.test.ts", "src/**/*.test.tsx"],
+    setupFiles: ["src/testSetup.ts"],
     globals: false,
   },
 });
