@@ -328,9 +328,11 @@ pub async fn preview_open(
                 }
             });
             if hidden {
+                crate::preview_memory::opened_hidden(&wv);
                 return Ok(());
             }
             place(&wv, x, y, width, height)?;
+            crate::preview_memory::shown(&wv);
             wv.show().map_err(|e| e.to_string())?;
             return Ok(());
         }
@@ -441,6 +443,7 @@ window.__nyxsNative = {};
         })?;
     if hidden {
         let _ = wv.hide();
+        crate::preview_memory::opened_hidden(&wv);
     }
     // Both go through the event loop in order, so the scheme is in place before the request.
     apply_scheme(&wv);
@@ -939,11 +942,13 @@ fn dim_of(label: &str) -> f64 {
     })
 }
 
-/// Puts a tab's page in the background: hidden, but still loaded.
+/// Puts a tab's page in the background: hidden, but still loaded (with less memory, and
+/// suspended after a while: `preview_memory.rs`).
 #[tauri::command]
 pub async fn preview_hide(app: AppHandle, tab: String) -> Result<(), String> {
     if let Some(wv) = find(&app, &tab) {
         wv.hide().map_err(|e| e.to_string())?;
+        crate::preview_memory::hidden(&wv);
     }
     Ok(())
 }
@@ -1032,6 +1037,7 @@ pub async fn preview_close(app: AppHandle, tab: String) -> Result<(), String> {
         #[cfg(windows)]
         crate::preview_frames::forget(&app, wv.label());
         crate::preview_frames::forget_places(wv.label());
+        crate::preview_memory::forget(wv.label());
         wv.close().map_err(|e| e.to_string())?;
     }
     with_pages(|pages| pages.remove(&tab));
@@ -1047,6 +1053,7 @@ pub(crate) fn eval_in(
     wait: Duration,
 ) -> Result<serde_json::Value, String> {
     let wv = find(app, tab).ok_or("This tab has no website open.")?;
+    let _awake = crate::preview_memory::in_use(&wv);
     let (tx, rx) = std::sync::mpsc::channel();
     wv.eval_with_callback(js, move |out| {
         let _ = tx.send(out);
@@ -1123,6 +1130,7 @@ fn run_agent(
     args: &serde_json::Value,
     timeout: Duration,
 ) -> Result<String, String> {
+    let _awake = find(app, tab).map(|wv| crate::preview_memory::in_use(&wv));
     // The network log and the screen size are the browser's, not the page's.
     if let Some(out) = crate::preview_tools::run(app, tab, cmd, args) {
         return out;
@@ -1753,6 +1761,7 @@ async fn capture_png(
             .and_then(|t| find(app, t))
             .or_else(|| app.get_webview("main"));
         if let Some(view) = view {
+            let _awake = tab.is_some().then(|| crate::preview_memory::in_use(&view));
             match capture_view(&view, (x, y, width, height), scale).await {
                 Ok(png) => return Ok(png),
                 Err(e) if window.is_focused().unwrap_or(false) => {
