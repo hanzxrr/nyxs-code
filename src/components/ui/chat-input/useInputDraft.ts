@@ -1,5 +1,6 @@
 import { useState, useRef, useEffect } from "react";
 import type { PickedElement } from "@/lib/pickedElement";
+import { noteComposerTyping } from "@/lib/claudeCodePrewarm";
 import type { AttachedFile, PastedSnippet } from "./types";
 import { loadDraft, saveDraft, type InputDraft } from "./storage";
 
@@ -30,5 +31,12 @@ export function useInputDraft(draftKey: string) {
         draftRef.current = { message, files, pastedContent, elements: attachedElements };
         saveDraft(draftKeyRef.current, draftRef.current);
     }, [message, files, pastedContent, attachedElements]);
+    // The first character in an empty box: a Claude Code session's process can start meanwhile.
+    const typedRef = useRef(message.trim() !== "");
+    useEffect(() => {
+        const typed = message.trim() !== "";
+        if (typed && !typedRef.current) noteComposerTyping(draftKey);
+        typedRef.current = typed;
+    }, [message, draftKey]);
     return { message, setMessage, files, setFiles, pastedContent, setPastedContent, attachedElements, setAttachedElements };
 }

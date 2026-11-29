@@ -29,6 +29,8 @@ const fake = vi.hoisted(() => ({
   untrustedFolders: new Set<string>(),
   sessionEnv: undefined as Record<string, string> | undefined,
   storage: new Map<string, string>(),
+  /** What `system_memory_load` answers: the share of the PC's memory in use. */
+  memoryLoad: 50 as number | null,
 }));
 
 vi.mock("@/lib/environments", async (importOriginal) => ({
@@ -92,6 +94,7 @@ vi.mock("@tauri-apps/api/core", () => {
         return args.model === "claude-haiku-4-5-20251001" ? null : args.model === "opus" ? "xhigh" : "medium";
       }
       if (cmd === "agent_read_file") return "(not found)";
+      if (cmd === "system_memory_load") return fake.memoryLoad;
       if (cmd === "claude_code_status") return { installed: true, version: fake.version, loggedIn: true };
       if (cmd === "claude_code_update") {
         fake.updates++;
@@ -137,7 +140,8 @@ const {
 const { resumePointOf } = await import("@/lib/claudeCodeText");
 const { closeClaudeCodeChat } = await import("@/lib/claudeCode");
 const { sessionHead } = await import("@/lib/claudeCodeHeads");
-const { onClaudeCodeSuggestion } = await import("@/lib/claudeCodeProcesses");
+const { onClaudeCodeSuggestion, live, retire, checkMemory } = await import("@/lib/claudeCodeProcesses");
+const { prewarmClaudeCode } = await import("@/lib/claudeCode");
 
 const opus = CLAUDE_CODE_MODELS.find((m) => m.apiModel === "opus")!;
 
@@ -1260,5 +1264,66 @@ describe("streamClaudeCode", () => {
     };
     await streamClaudeCode({ model: opus, history: [userTurn("hola")], workspace: null, planMode: false, effort: "extra", onChunk: () => {} });
     expect(fake.starts[0]).toMatchObject({ cwd: null, noTools: true, effort: "xhigh" });
+  });
+});
+
+describe("Claude Code's process ahead of the turn and under memory pressure", () => {
+  const base = { model: opus, workspace: "C:/ws-warm", planMode: false, effort: "medium" as const, chatKey: "chat-warm" };
+  // A chat with a folder hosts the sessions' MCP server: the CLI is told in an initialize request.
+  beforeEach(() => {
+    fake.onInterrupt = (msg) => out({ type: "control_response", response: { subtype: "success", request_id: msg.request_id, response: {} } });
+  });
+
+  /** A first turn in session `sessionId`, whose process is then let go as its idle time would. */
+  const firstTurn = async (sessionId: string) => {
+    let saved: ModelMessage[] = [];
+    fake.onUser = () => {
+      init(sessionId);
+      result(sessionId);
+    };
+    await streamClaudeCode({ ...base, history: [userTurn("uno")], onChunk: () => {}, onMessages: (m) => (saved = m) });
+    const proc = live.get(sessionId);
+    if (proc) retire(proc);
+    return [userTurn("uno"), { role: "assistant", content: "ok", messages: saved }] as ChatTurn[];
+  };
+
+  it("starts the session's process while the user types, and the turn takes it", async () => {
+    const prior = await firstTurn("sess-warm");
+    prewarmClaudeCode({ ...base, history: prior });
+    await vi.waitFor(() => expect(live.has("sess-warm")).toBe(true));
+    const starts = fake.starts.length;
+    expect(fake.starts.at(-1)!.resume).toBe("sess-warm");
+
+    await streamClaudeCode({ ...base, history: [...prior, userTurn("dos")], onChunk: () => {} });
+    expect(fake.starts.length).toBe(starts);
+  });
+
+  it("starts nothing for a session with a live process or without a folder", async () => {
+    const prior = await firstTurn("sess-cold");
+    prewarmClaudeCode({ ...base, workspace: null, history: prior });
+    await Promise.resolve();
+    expect(live.has("sess-cold")).toBe(false);
+    prewarmClaudeCode({ ...base, history: prior });
+    await vi.waitFor(() => expect(live.has("sess-cold")).toBe(true));
+    const starts = fake.starts.length;
+    prewarmClaudeCode({ ...base, history: prior });
+    await Promise.resolve();
+    expect(fake.starts.length).toBe(starts);
+  });
+
+  it("lets go of idle parked processes when the PC's memory runs short", async () => {
+    fake.onUser = () => {
+      init("sess-mem");
+      result("sess-mem");
+    };
+    await streamClaudeCode({ ...base, chatKey: "chat-mem", history: [userTurn("uno")], onChunk: () => {} });
+    expect(live.has("sess-mem")).toBe(true);
+    fake.memoryLoad = 60;
+    await checkMemory();
+    expect(live.has("sess-mem")).toBe(true);
+    fake.memoryLoad = 92;
+    await checkMemory();
+    expect(live.has("sess-mem")).toBe(false);
+    fake.memoryLoad = 50;
   });
 });

@@ -1,4 +1,4 @@
-import { useState, type ComponentProps, type CSSProperties, type DragEvent, type ReactNode } from "react";
+import { useEffect, useRef, useState, type ComponentProps, type CSSProperties, type DragEvent, type ReactNode } from "react";
 import { Loader2, X } from "lucide-react";
 import FindBar from "@/components/FindBar";
 import { ChatTranscript } from "@/components/ChatTranscript";
@@ -15,6 +15,7 @@ import { SESSION_DRAG_TYPE } from "@/lib/useSplitView";
 import { useTranslations } from "@/lib/i18n";
 import { chatColumnMeasure } from "@/lib/appearance";
 import { cn } from "@/lib/utils";
+import { onComposerTyping, prewarmChat } from "@/lib/claudeCodePrewarm";
 
 /** What both panes share: the open chat's handlers. The per-chat state comes as ChatPane props. */
 type TranscriptProps = Omit<
@@ -93,6 +94,21 @@ export function ChatPane({
   const sentHistory = useJsonStable(
     chat.messages.filter((m) => m.role === "user" && !m.notice && !m.fromSession && m.content.trim()).map((m) => m.content),
   );
+  const paneInput = focused ? input : unfocusedInput(input, chat, streaming || compacting, onStop);
+  // Starting to type in a Claude Code session with no live process starts one meanwhile.
+  const prewarmRef = useRef<() => void>(() => {});
+  useEffect(() => {
+    prewarmRef.current = () => {
+      if (streaming || compacting) return;
+      void prewarmChat(chat, {
+        modelId: paneInput.selectedModel,
+        effort: paneInput.effort ?? "medium",
+        planMode: paneInput.permissionMode === "plan",
+        workspace: chat.workspace ?? paneInput.workspace ?? null,
+      });
+    };
+  });
+  useEffect(() => onComposerTyping((key) => key === chat.id && prewarmRef.current()), [chat.id]);
   return (
     <section
       aria-label={chat.title}
@@ -163,7 +179,7 @@ export function ChatPane({
       )}
       <div className="px-4 pb-2 pt-2">
         <ClaudeChatInput
-          {...(focused ? input : unfocusedInput(input, chat, streaming || compacting, onStop))}
+          {...paneInput}
           topBar={topBar}
           draftKey={chat.id}
           lockWorkspace={chat.messages.length > 0}

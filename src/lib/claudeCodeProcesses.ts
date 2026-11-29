@@ -205,10 +205,43 @@ export function park(proc: LiveProcess): void {
     else retire(proc);
   };
   proc.idleTimer = setTimeout(expire, proc.expectsWake ? WAKE_IDLE_MS : LIVE_IDLE_MS);
-  const idle = [...live.values()]
+  const idle = idleParked();
+  while (live.size > MAX_LIVE_PROCESSES && idle.length) retire(idle.shift()!);
+  watchMemory();
+}
+
+/** Parked processes nothing is using now (no turn, nothing waiting to be shown, no background
+ *  task), the first to let go first. */
+function idleParked(): LiveProcess[] {
+  return [...live.values()]
     .filter((p) => !p.sink && !p.backlog && !p.resumed && runningClaudeCodeTasks(p.runId) === 0)
     .sort((a, b) => Number(a.expectsWake) - Number(b.expectsWake) || a.lastUsed - b.lastUsed);
-  while (live.size > MAX_LIVE_PROCESSES && idle.length) retire(idle.shift()!);
+}
+
+/** Above this share of the PC's memory in use, the idle parked processes are let go: each is a
+ *  Node process of a few hundred MB kept only to save the next turn's start-up. */
+const MEMORY_HIGH_PERCENT = 85;
+const MEMORY_CHECK_MS = 60_000;
+let memoryTimer: ReturnType<typeof setInterval> | null = null;
+
+/** Looks at the PC's memory every minute while any process is parked. */
+function watchMemory(): void {
+  if (memoryTimer || !live.size) return;
+  memoryTimer = setInterval(() => void checkMemory(), MEMORY_CHECK_MS);
+}
+
+export async function checkMemory(): Promise<void> {
+  if (!live.size) {
+    if (memoryTimer) clearInterval(memoryTimer);
+    memoryTimer = null;
+    return;
+  }
+  const load = await invoke<number | null>("system_memory_load").catch(() => null);
+  if (load == null || load < MEMORY_HIGH_PERCENT) return;
+  const idle = idleParked();
+  if (!idle.length) return;
+  console.info(`memory at ${load}%: letting go of ${idle.length} idle Claude Code process(es)`);
+  for (const p of idle) retire(p);
 }
 
 /** A message that arrives while no turn of ours is running. When Claude Code starts a turn on

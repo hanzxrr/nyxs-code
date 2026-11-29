@@ -361,10 +361,44 @@ export async function streamClaudeCode(t: ClaudeCodeTurn): Promise<string> {
   return first.output + retry.output;
 }
 
+/** Processes being started ahead of a turn (prewarmClaudeCode), by the session they resume. */
+const prewarming = new Map<string, Promise<void>>();
+
+/**
+ * Starts the Claude Code process a chat's next turn will take while the user is still typing, so
+ * the CLI's start-up (a second or two, more on a cold disk) doesn't wait for Enter. `t` is the turn
+ * as it would go, its history without the new message. Only for a chat on this PC that resumes a
+ * session with no live process (a new chat has no session to park it under); when the real turn's
+ * settings turn out different, it starts its own process and this one is let go.
+ */
+export function prewarmClaudeCode(t: Pick<ClaudeCodeTurn, "model" | "history" | "workspace" | "planMode" | "effort" | "chatKey">): void {
+  if (!t.workspace || remoteHostOf(t.workspace)) return;
+  let point: { sessionId: string; at?: string } | undefined;
+  for (let i = t.history.length - 1; i >= 0 && !point; i--) point = resumePointOf(t.history[i]);
+  if (!point || live.has(point.sessionId) || prewarming.has(point.sessionId)) return;
+  if (sessionMovedOn(point.sessionId, point.at, t.chatKey)) return;
+  const sessionId = point.sessionId;
+  const run = (async () => {
+    try {
+      const proc = await acquireProcess({ ...t, onChunk: () => undefined }, sessionId, undefined, true);
+      // The CLI names its session only once a message arrives: parked under the one it resumes.
+      proc.sessionId ??= sessionId;
+      park(proc);
+    } catch (e) {
+      console.warn("starting Claude Code ahead of the turn failed", e);
+    } finally {
+      prewarming.delete(sessionId);
+    }
+  })();
+  prewarming.set(sessionId, run);
+}
+
 /** The session's live process when it runs with this turn's settings; otherwise a new one resuming
  *  it. With `resumeAt`, always a new one, forking the session at that message: the live process
  *  stays with the history it has, which another chat may still be using. */
-async function acquireProcess(t: ClaudeCodeTurn, resumeId: string | undefined, resumeAt?: string): Promise<LiveProcess> {
+async function acquireProcess(t: ClaudeCodeTurn, resumeId: string | undefined, resumeAt?: string, ahead = false): Promise<LiveProcess> {
+  // A turn sent while its process is being started ahead takes that one instead of a second.
+  if (resumeId && !ahead) await prewarming.get(resumeId);
   const workspace = t.workspace || undefined;
   const permissionMode = t.planMode ? "plan" : null;
   const effort = effortFor(t.model, t.effort);
