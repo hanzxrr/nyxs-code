@@ -11,7 +11,6 @@ import { cachedPreflight, EMPTY_PREFLIGHT, type PreflightBundle } from "./prefli
 import { getMergedSnapshot } from "./settingsRuntime";
 import { buildSkillsListing, type SkillDef } from "./skills";
 import { buildSystemPromptBlocks, modelFamilyOf } from "./systemPrompt";
-import { promptModelOf } from "./prompts/modelIdentity";
 import { DEFER_THRESHOLD } from "../tools/ToolSearch/prompt";
 import { DEFER_LOCAL_TOOLS, toolSchemaChars } from "./turnSupport";
 
@@ -239,7 +238,6 @@ ${mcpServers.map((s) => `- ${s.name}`).join("\n")}`
     leanReasoning: model.provider === "minimax-anthropic",
     modelFamily: modelFamilyOf(model.provider, model.apiModel),
     patchEdits,
-    model: promptModelOf(model),
   };
   const withoutExtras = { ...common, projectMemory: "", claudeMemory: "", mcpInstructions: "" };
   const base = buildSystemPromptBlocks({ ...withoutExtras, skillsListing: "" });

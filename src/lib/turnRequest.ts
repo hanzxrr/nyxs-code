@@ -5,7 +5,6 @@ import { getModel, getActiveModels, supportsImages, supportsPdf, supportsVideo, 
 import { buildTools, usesApplyPatch, type AgentPathScope } from "./agentTools";
 import { detectReplyLanguage } from "./replyLanguage";
 import { buildSystemPromptCacheBlocks, modelFamilyOf } from "./systemPrompt";
-import { promptModelOf } from "./prompts/modelIdentity";
 import { projectFilesDirFor, projectPromptFor } from "./projects/projectPrompt";
 import { scanInjectedState, stripProviderExecutedParts, type InjectedState } from "./promptPrefix";
 import { getMergedSnapshot, settingsFor } from "./settingsRuntime";
@@ -215,7 +214,6 @@ For a multi-dimension code review, or whenever the user asks to "use Workflow", 
     leanReasoning: model.provider === "minimax-anthropic",
     modelFamily: modelFamilyOf(model.provider, model.apiModel),
     patchEdits,
-    model: promptModelOf(model),
   });
   const mainSystem = systemBlocks.join("\n\n");
 

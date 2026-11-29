@@ -3,7 +3,6 @@ import { callModel } from "./callModel";
 import { streamClaudeCode } from "./claudeCode";
 import { buildModel } from "./modelClient";
 import { getModel, PROVIDERS } from "./models";
-import { modelIdentitySection, promptModelOf } from "./prompts/modelIdentity";
 import type { Settings } from "./settings";
 
 /** The side chat, like Claude Code Desktop's /btw: a quick question that reads the open chat
@@ -233,7 +232,7 @@ export async function askSideQuestion(opts: {
 
   const result = callModel({
     model: buildModel(model, opts.settings),
-    system: `${SIDE_SYSTEM}\n\n${modelIdentitySection(promptModelOf(model))}`,
+    system: SIDE_SYSTEM,
     messages: [{ role: "user", content: prompt }],
     maxOutputTokens: 4000,
     maxRetries: 1,
