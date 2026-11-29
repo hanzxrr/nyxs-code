@@ -3,6 +3,7 @@ import { Monitor, Sun, Moon, Heart, Play } from "lucide-react";
 import { loadGlobalConfig, updateGeneralPreferences, type GeneralPreferences } from "@/lib/globalConfig";
 import { NOTIFICATION_DEFAULTS, resolveNotificationSound, type NotificationKind } from "@/lib/notificationPrefs";
 import { NOTIFICATION_SOUND_IDS, playNotificationSound } from "@/lib/notificationSounds";
+import { SystemNotifyWarning } from "./SystemNotifyWarning";
 import { useTranslations, type Translations } from "@/lib/i18n";
 import { getMe, updateName, userInitials, type AuthUser } from "@/lib/auth";
 import { useTheme, type ThemePreference } from "@/lib/theme";
@@ -228,6 +229,7 @@ export function GeneralSettingsSection() {
 
       <section>
         <h3 className="text-sm font-semibold text-text-100 mb-2">{g.notifications}</h3>
+        <SystemNotifyWarning />
         <ul className="divide-y divide-bg-300 border-t border-bg-300">
           {NOTIF_ITEMS.map(({ key, title, desc }) => (
             <li key={key} className="flex items-start justify-between gap-4 py-4">

@@ -3,7 +3,8 @@ import type { PermissionDecision } from "@/components/PermissionCard";
 import type { PermissionMode } from "@/components/ui/claude-style-chat-input";
 import { accountKey } from "@/lib/accountScope";
 import type { AskAnswer, AskQuestion } from "@/lib/agentTools";
-import { notifyPermissionRequest, notifyQuestion } from "@/lib/notify";
+import { listen } from "@tauri-apps/api/event";
+import { notifyPermissionRequest, notifyQuestion, PERMISSION_ACTIONS } from "@/lib/notify";
 import {
   checkPermission,
   describePermission,
@@ -137,6 +138,23 @@ export function usePermissionPrompts(
   useEffect(() => {
     if (pendingQuestionId) void notifyQuestion(pendingQuestionText ?? "", pendingQuestionChat);
   }, [pendingQuestionId, pendingQuestionText, pendingQuestionChat]);
+
+  // Allow or Deny on a permission's system notification (notify.ts) answers that session's
+  // oldest request, without the window coming to the front.
+  useEffect(() => {
+    if (typeof window === "undefined" || !("__TAURI_INTERNALS__" in window)) return;
+    const off = listen<{ chatId: string; action: string }>("notification-action", (e) => {
+      const { chatId, action } = e.payload ?? {};
+      if (action !== PERMISSION_ACTIONS.approve && action !== PERMISSION_ACTIONS.deny) return;
+      setPending((prev) => {
+        const idx = prev.findIndex((p) => p.chatId === chatId);
+        if (idx === -1) return prev;
+        prev[idx].resolve({ allow: action === PERMISSION_ACTIONS.approve, rule: null });
+        return prev.filter((_, i) => i !== idx);
+      });
+    });
+    return () => { void off.then((fn) => fn()); };
+  }, []);
 
   /** Answers the open chat's oldest permission request. */
   const respondPermission = (decision: PermissionDecision) => {

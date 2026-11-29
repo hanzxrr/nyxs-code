@@ -56,6 +56,7 @@ import { SideChatCard, SideChatPane, type SideChatInputBase } from "@/components
 import { closeSideChat, openSideChatFor, setSideChatAvailable, setSideChatDocked, setSideChatFor, setSideChatHost, sideKey, toggleSideChat, useSideChat } from "@/lib/sideChat";
 import { useSessionBridge } from "@/lib/useSessionBridge";
 import { useKeepAwakeWhileWorking } from "@/lib/useKeepAwakeWhileWorking";
+import { useAttentionBadge } from "@/lib/attentionBadge";
 import { useSessionDirectoryHost } from "@/lib/sessionDirectory";
 import { CliResumeDialog } from "@/components/CliResumeDialog";
 import { chatFromCliSession, type CliMessage, type CliSessionSummary } from "@/lib/cliSessions";
@@ -1444,6 +1445,7 @@ export default function App() {
   });
   const awaitingPermissionIds = useStableSet(pending.map((p) => p.chatId));
   const awaitingQuestionIds = useStableSet(pendingQuestion ? [pendingQuestion.chatId] : []);
+  useAttentionBadge(streamingIds, awaitingPermissionIds, awaitingQuestionIds);
   // A project's sessions are reached from its page, not from Recents.
   const recentsSessions = useMemo(() => orderedSessions.filter((s) => !s.projectId), [orderedSessions]);
   const recentsArchived = useMemo(() => archivedSessions.filter((s) => !s.projectId), [archivedSessions]);

@@ -139,6 +139,7 @@ dependencies = [
  "urlpattern 0.3.0",
  "walkdir",
  "webview2-com",
+ "windows 0.61.3",
  "windows 0.62.2",
  "windows-core 0.62.2",
  "windows-sys 0.59.0",

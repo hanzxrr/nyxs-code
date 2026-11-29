@@ -1,4 +1,4 @@
-import { useEffect, useRef, useSyncExternalStore } from "react";
+import { useSyncExternalStore } from "react";
 import { accountKey } from "@/lib/accountScope";
 import { turnWrapUp } from "@/lib/featureSettings";
 import { projectRoleOf } from "@/lib/projects/projectDirectory";
@@ -112,25 +112,18 @@ export function wrapUpStatus(chatId: string): WrapUpStatus | undefined {
   return load()[chatId];
 }
 
-function subscribe(listener: () => void): () => void {
+/** Every session's status from its latest wrap-up (the same object until one changes). */
+export const wrapUpStatuses = (): Record<string, WrapUpStatus> => load();
+
+export function subscribeWrapUps(listener: () => void): () => void {
   listeners.add(listener);
   return () => listeners.delete(listener);
 }
 
-/**
- * Every session's status from its latest wrap-up, for the sidebar. A session that starts a turn
- * (it shows in `working` and didn't before) drops its old one; the wrap-up of the new turn then
- * sets it again.
- */
-export function useWrapUpStatuses(working: ReadonlySet<string> | undefined): Record<string, WrapUpStatus> {
-  const all = useSyncExternalStore(subscribe, load);
-  const prev = useRef<ReadonlySet<string>>(new Set());
-  useEffect(() => {
-    const now = Date.now();
-    for (const id of working ?? []) if (!prev.current.has(id)) clearWrapUp(id, now);
-    prev.current = new Set(working ?? []);
-  }, [working]);
-  return all;
+/** Every session's status from its latest wrap-up, for the sidebar. A session's old one goes
+ *  when it starts a new turn (useAttentionBadge, in App). */
+export function useWrapUpStatuses(): Record<string, WrapUpStatus> {
+  return useSyncExternalStore(subscribeWrapUps, wrapUpStatuses);
 }
 
 export const WRAP_UP_TOOL: SessionToolDef = {

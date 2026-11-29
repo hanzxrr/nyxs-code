@@ -21,10 +21,17 @@ async function requestWindowAttention(): Promise<void> {
   }
 }
 
-async function systemNotify(title: string, body: string, chatId?: string): Promise<void> {
+/** A button on a system notification (Windows): the app hears which was clicked (`notification-action`,
+ *  usePermissionPrompts) without coming to the front. */
+export interface NotifyButton {
+  id: string;
+  label: string;
+}
+
+async function systemNotify(title: string, body: string, chatId?: string, actions?: NotifyButton[]): Promise<void> {
   if (!isTauri) return;
   try {
-    const handled = await invoke<boolean>("nyxs_notify", { title, body, chatId: chatId ?? null }).catch(() => false);
+    const handled = await invoke<boolean>("nyxs_notify", { title, body, chatId: chatId ?? null, actions: actions ?? null }).catch(() => false);
     if (handled) return;
     let granted = await isPermissionGranted();
     if (!granted) granted = (await requestPermission()) === "granted";
@@ -39,8 +46,35 @@ let activeChatId: string | null = null;
 let titleOf: (chatId: string) => string | undefined = () => undefined;
 
 export function setNotifyContext(active: string | null, lookup: (chatId: string) => string | undefined): void {
+  const opened = active !== activeChatId;
   activeChatId = active;
   titleOf = lookup;
+  hookFocus();
+  if (opened) clearShown(active);
+}
+
+/** Removes the session's notification once the user has it on screen (Windows; elsewhere the
+ *  system keeps its own). */
+function clearShown(chatId: string | null): void {
+  if (!isTauri || !chatId || typeof document === "undefined" || document.hidden || !document.hasFocus()) return;
+  void invoke("nyxs_notify_clear", { chatId }).catch(() => {});
+}
+
+let focusHooked = false;
+/** Coming back to the window shows the open session again: its notification has been seen. */
+function hookFocus(): void {
+  if (focusHooked || typeof window === "undefined") return;
+  focusHooked = true;
+  window.addEventListener("focus", () => clearShown(activeChatId));
+}
+
+/** Whether the system shows Nyxs' notifications: "enabled", "disabledForApp", "disabledForUser",
+ *  "disabledByPolicy", or "unknown" (not Windows, or it didn't say). */
+export type NotifySetting = "enabled" | "disabledForApp" | "disabledForUser" | "disabledByPolicy" | "unknown";
+
+export async function systemNotifySetting(): Promise<NotifySetting> {
+  if (!isTauri) return "unknown";
+  return invoke<NotifySetting>("nyxs_notify_setting").catch(() => "unknown" as const);
 }
 
 /** Whether the user is looking at this session: the window is in front and shows it. */
@@ -56,13 +90,13 @@ const clip = (s: string) => (s.length > 120 ? `${s.slice(0, 117)}…` : s);
 /** Like Claude Code Desktop: a session that finishes or needs you while you aren't looking at it
  *  (the window in the background, or another session on screen) sends a system notification
  *  titled with its name. One you're looking at only chimes. */
-async function alertUser(kind: NotificationKind, body: string, chatId?: string): Promise<void> {
+async function alertUser(kind: NotificationKind, body: string, chatId?: string, actions?: NotifyButton[]): Promise<void> {
   if (!isNotificationEnabled(kind)) return;
   playNotificationSound(getNotificationSound());
   if (lookingAt(chatId)) return;
   if (typeof document !== "undefined" && !document.hasFocus()) await requestWindowAttention();
   const title = (chatId && titleOf(chatId)?.trim()) || "Nyxs";
-  await systemNotify(title, clip(body), chatId);
+  await systemNotify(title, clip(body), chatId, actions);
 }
 
 const tr = () => getTranslations(getLanguage()).notify;
@@ -79,6 +113,16 @@ export async function notifyQuestion(question: string, chatId?: string): Promise
   await alertUser("codePermissionRequests", question.trim() || tr().question, chatId);
 }
 
+/** The buttons of a permission's notification, and what usePermissionPrompts does with each. */
+export const PERMISSION_ACTIONS = { approve: "approve", deny: "deny" } as const;
+
 export async function notifyPermissionRequest(label: string, chatId?: string): Promise<void> {
-  await alertUser("codePermissionRequests", tr().permission.replace("{action}", label), chatId);
+  const tb = getTranslations(getLanguage()).systemNotify;
+  const actions = chatId
+    ? [
+        { id: PERMISSION_ACTIONS.approve, label: tb.approve },
+        { id: PERMISSION_ACTIONS.deny, label: tb.deny },
+      ]
+    : undefined;
+  await alertUser("codePermissionRequests", tr().permission.replace("{action}", label), chatId, actions);
 }

@@ -375,7 +375,7 @@ function SidebarView({
   const t = useTranslations().sidebar;
   const tm = useTranslations().sidebarMenu;
   const tw = useTranslations().wrapUp;
-  const wrapUpStatuses = useWrapUpStatuses(streamingChatIds);
+  const wrapUpStatuses = useWrapUpStatuses();
   const tProjects = useTranslations().projects;
   // A row dragged onto the chat area opens there next to the open session (see SessionDropZone).
   const dragToSide = (e: DragEvent, id: string) => {

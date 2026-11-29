@@ -1069,6 +1069,7 @@ const t: Translations = {
       techCpu: "Processor",
       techMemory: "Memory",
       techStarted: "Started",
+      techStartup: "Start-up",
       copyDetails: "Copy details",
       copied: "Copied",
       copyHint: "To attach them if you report a bug.",
@@ -3167,6 +3168,14 @@ const t: Translations = {
     createPr: "Create PR",
     verify: "Verify",
     verifyPrompt: "Verify that the changes work: run the relevant tests or checks and tell me what you find.",
+  },
+  systemNotify: {
+    approve: "Allow",
+    deny: "Deny",
+    offForApp: "Windows has notifications from Nyxs turned off, so you won't hear when a session finishes or needs you.",
+    offForAll: "Windows has all notifications turned off, so Nyxs can't tell you when a session finishes or needs you.",
+    offByPolicy: "Your organization's policy turns off notifications on this computer, so Nyxs can't show them.",
+    openSettings: "Open settings",
   },
 };
 

@@ -1069,6 +1069,7 @@ const t: Translations = {
       techCpu: "프로세서",
       techMemory: "메모리",
       techStarted: "시작 시간",
+      techStartup: "시작 소요 시간",
       copyDetails: "세부 정보 복사",
       copied: "복사됨",
       copyHint: "문제를 신고할 때 첨부하세요.",
@@ -3167,6 +3168,14 @@ const t: Translations = {
     createPr: "PR 만들기",
     verify: "검증",
     verifyPrompt: "변경 사항이 제대로 동작하는지 검증해 줘. 관련 테스트나 검사를 실행하고 결과를 알려 줘.",
+  },
+  systemNotify: {
+    approve: "허용",
+    deny: "거부",
+    offForApp: "Windows에서 Nyxs 알림이 꺼져 있어 세션이 끝나거나 응답이 필요할 때 알 수 없습니다.",
+    offForAll: "Windows에서 모든 알림이 꺼져 있어 Nyxs가 세션이 끝나거나 응답이 필요할 때 알려 줄 수 없습니다.",
+    offByPolicy: "조직 정책으로 이 컴퓨터의 알림이 꺼져 있어 Nyxs가 알림을 표시할 수 없습니다.",
+    openSettings: "설정 열기",
   },
 };
 

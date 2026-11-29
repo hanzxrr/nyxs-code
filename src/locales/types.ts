@@ -1055,6 +1055,7 @@ export interface Translations {
       techCpu: string;
       techMemory: string;
       techStarted: string;
+      techStartup: string;
       copyDetails: string;
       copied: string;
       copyHint: string;
@@ -3160,5 +3161,13 @@ export interface Translations {
     createPr: string;
     verify: string;
     verifyPrompt: string;
+  };
+  systemNotify: {
+    approve: string;
+    deny: string;
+    offForApp: string;
+    offForAll: string;
+    offByPolicy: string;
+    openSettings: string;
   };
 }

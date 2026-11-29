@@ -1069,6 +1069,7 @@ const t: Translations = {
       techCpu: "Processore",
       techMemory: "Memoria",
       techStarted: "Avviato",
+      techStartup: "Avvio",
       copyDetails: "Copia dettagli",
       copied: "Copiato",
       copyHint: "Da allegare se segnali un problema.",
@@ -3167,6 +3168,14 @@ const t: Translations = {
     createPr: "Crea PR",
     verify: "Verifica",
     verifyPrompt: "Verifica che le modifiche funzionino: esegui i test o i controlli pertinenti e dimmi cosa trovi.",
+  },
+  systemNotify: {
+    approve: "Consenti",
+    deny: "Nega",
+    offForApp: "Windows ha disattivato le notifiche di Nyxs, quindi non saprai quando una sessione finisce o ha bisogno di te.",
+    offForAll: "Windows ha disattivato tutte le notifiche, quindi Nyxs non può avvisarti quando una sessione finisce o ha bisogno di te.",
+    offByPolicy: "Un criterio della tua organizzazione disattiva le notifiche su questo computer, quindi Nyxs non può mostrarle.",
+    openSettings: "Apri impostazioni",
   },
 };
 

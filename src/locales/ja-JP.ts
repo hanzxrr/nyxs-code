@@ -1069,6 +1069,7 @@ const t: Translations = {
       techCpu: "プロセッサ",
       techMemory: "メモリ",
       techStarted: "起動",
+      techStartup: "起動時間",
       copyDetails: "詳細をコピー",
       copied: "コピーしました",
       copyHint: "不具合を報告するときに添付してください。",
@@ -3167,6 +3168,14 @@ const t: Translations = {
     createPr: "PR を作成",
     verify: "検証",
     verifyPrompt: "変更が動作するか検証してください。関連するテストやチェックを実行し、結果を教えてください。",
+  },
+  systemNotify: {
+    approve: "許可",
+    deny: "拒否",
+    offForApp: "Windows で Nyxs の通知がオフになっているため、セッションの完了や対応が必要なときに通知されません。",
+    offForAll: "Windows ですべての通知がオフになっているため、Nyxs はセッションの完了や対応が必要なときに通知できません。",
+    offByPolicy: "組織のポリシーによりこのコンピューターでは通知がオフになっているため、Nyxs は通知を表示できません。",
+    openSettings: "設定を開く",
   },
 };
 

@@ -95,6 +95,10 @@ keyring = { version = "3", features = ["windows-native"] }
 # Send Windows toasts under our own AppUserModelID (registered in the registry)
 # so notifications show "Nyxs" + icon instead of the host process even in dev.
 tauri-winrt-notification = "0.7"
+# The windows crate that tauri-winrt-notification builds, with features it already turns on (so
+# nothing more compiles): our toasts need a tag and group per session, which it can't set, to be
+# removed when the session is opened, and the app's notification setting.
+windows-toast = { package = "windows", version = "0.61", features = ["Data_Xml_Dom", "Foundation_Collections", "UI_Notifications"] }
 winreg = "0.52"
 # Same versions wry uses: lets the built-in browser's pages switch color scheme live.
 webview2-com = "0.39"

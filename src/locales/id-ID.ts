@@ -1069,6 +1069,7 @@ const t: Translations = {
       techCpu: "Prosesor",
       techMemory: "Memori",
       techStarted: "Dimulai",
+      techStartup: "Waktu mulai",
       copyDetails: "Salin detail",
       copied: "Tersalin",
       copyHint: "Lampirkan saat kamu melaporkan masalah.",
@@ -3167,6 +3168,14 @@ const t: Translations = {
     createPr: "Buat PR",
     verify: "Verifikasi",
     verifyPrompt: "Verifikasi bahwa perubahannya berfungsi: jalankan tes atau pemeriksaan yang relevan dan beri tahu saya hasilnya.",
+  },
+  systemNotify: {
+    approve: "Izinkan",
+    deny: "Tolak",
+    offForApp: "Windows mematikan notifikasi dari Nyxs, jadi Anda tidak akan tahu saat sesi selesai atau membutuhkan Anda.",
+    offForAll: "Windows mematikan semua notifikasi, jadi Nyxs tidak bisa memberi tahu Anda saat sesi selesai atau membutuhkan Anda.",
+    offByPolicy: "Kebijakan organisasi Anda mematikan notifikasi di komputer ini, jadi Nyxs tidak bisa menampilkannya.",
+    openSettings: "Buka pengaturan",
   },
 };
 
