@@ -226,6 +226,7 @@ pub fn run() {
             preview_webview::preview_agent_run,
             keep_awake::keep_awake_set,
             keep_awake::keep_awake_get,
+            keep_awake::keep_awake_working,
             preview_webview::default_browser_name,
             agent::agent_set_path_scope,
             agent::agent_add_path_scope,
