@@ -269,12 +269,13 @@ export function GitBar({
   const load = useCallback(
     async (withPr: boolean) => {
       if (!workspace) return;
-      if (running.current) { again.current = true; againPr.current ||= withPr; return; }
+      if (running.current) { again.current = true; if (withPr) againPr.current = true; return; }
       running.current = true;
-      try {
+      // A promise's finally, not try/finally (nor ||=): the React Compiler can't compile those yet.
+      const run = async () => {
         let checkPr = withPr;
         do {
-          checkPr ||= againPr.current;
+          checkPr = checkPr || againPr.current;
           again.current = false;
           againPr.current = false;
           const next = await loadGitState(workspace, diffMode).catch(() => null);
@@ -307,9 +308,10 @@ export function GitBar({
           }
           checkPr = false;
         } while (again.current);
-      } finally {
+      };
+      await run().finally(() => {
         running.current = false;
-      }
+      });
     },
     [workspace, diffMode],
   );

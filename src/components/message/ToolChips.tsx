@@ -209,18 +209,22 @@ export function ToolChip({
   );
 }
 
+/** Out of the component: the React Compiler can't compile a conditional inside try/catch. */
+function thumbnailSrc(path: string, stamp: number | undefined): string | null {
+  try {
+    return `${convertFileSrc(path)}${stamp ? `?v=${stamp}` : ""}`;
+  } catch {
+    return null;
+  }
+}
+
 /** The frame a VideoStill / VideoRender call produced. Stills reuse their file name per frame,
  *  so `stamp` keeps an old row from showing a newer render of the same frame from cache. */
 function ToolThumbnail({ path, stamp }: { path: string; stamp?: number }) {
   const t = useTranslations().videoAgent;
   const [broken, setBroken] = useState(false);
-  if (broken) return null;
-  let src: string;
-  try {
-    src = `${convertFileSrc(path)}${stamp ? `?v=${stamp}` : ""}`;
-  } catch {
-    return null;
-  }
+  const src = broken ? null : thumbnailSrc(path, stamp);
+  if (!src) return null;
   return (
     <img
       src={src}

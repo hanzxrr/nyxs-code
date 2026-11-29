@@ -21,6 +21,21 @@ import type { Settings } from "@/lib/settings";
 /** The real context window Claude Code reported per model, so it survives a reload. */
 const CLAUDE_WINDOWS_KEY = "nyxs.claudeCodeWindows.v1";
 
+// Out of the hook: the React Compiler can't compile a function with `import()` in it.
+const loadContextEstimate = () => import("./contextEstimate");
+
+function readClaudeWindows(): Record<string, number> {
+  try {
+    return JSON.parse(localStorage.getItem(accountKey(CLAUDE_WINDOWS_KEY)) || "{}") as Record<string, number>;
+  } catch {
+    return {};
+  }
+}
+
+function saveClaudeWindows(windows: Record<string, number>): void {
+  try { localStorage.setItem(accountKey(CLAUDE_WINDOWS_KEY), JSON.stringify(windows)); } catch { /* storage full: re-measured next time */ }
+}
+
 interface ModelContextInput {
   model: string;
   settings: Settings;
@@ -101,7 +116,7 @@ export function useModelContext({ model, settings, workspace, effort, messages, 
   const withEstimatedRows = useCallback(
     async (measured: ContextBreakdown | null) => {
       if (!measured || !currentModel) return measured;
-      const { enrichMeasuredContext } = await import("./contextEstimate");
+      const { enrichMeasuredContext } = await loadContextEstimate();
       return enrichMeasuredContext(measured, { model: currentModel, workspace });
     },
     [currentModel, workspace],
@@ -123,7 +138,7 @@ export function useModelContext({ model, settings, workspace, effort, messages, 
           ? async () => withEstimatedRows(await fetchClaudeCodeBaseline(claudeApiModel, workspace))
           : currentModel
             ? () =>
-                import("./contextEstimate").then(({ estimateProviderContext }) =>
+                loadContextEstimate().then(({ estimateProviderContext }) =>
                   estimateProviderContext({ model: currentModel, workspace, used: streamed.current.contextUsed, messages: streamed.current.messages }),
                 )
             : undefined,
@@ -143,16 +158,8 @@ export function useModelContext({ model, settings, workspace, effort, messages, 
   // its model list, so after each reply ask the CLI and remember it per model. Kept across
   // reloads: a chat whose process has already exited has nobody to ask, and the list's 200k
   // would show a 1M chat as overflowing.
-  const [claudeWindows, setClaudeWindows] = useState<Record<string, number>>(() => {
-    try {
-      return JSON.parse(localStorage.getItem(accountKey(CLAUDE_WINDOWS_KEY)) || "{}") as Record<string, number>;
-    } catch {
-      return {};
-    }
-  });
-  useEffect(() => {
-    try { localStorage.setItem(accountKey(CLAUDE_WINDOWS_KEY), JSON.stringify(claudeWindows)); } catch { /* storage full: re-measured next time */ }
-  }, [claudeWindows]);
+  const [claudeWindows, setClaudeWindows] = useState(readClaudeWindows);
+  useEffect(() => saveClaudeWindows(claudeWindows), [claudeWindows]);
   useEffect(() => {
     if (!claudeSession || streaming) return;
     let alive = true;

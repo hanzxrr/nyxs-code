@@ -62,6 +62,13 @@ export function chatViewsWorkspace(
 }
 
 let viewSlotSeq = 0;
+/** `obj` without `key`. Not `const { [key]: _, ...rest }`: the React Compiler can't compile that. */
+function withoutKey<T>(obj: Record<string, T>, key: string): Record<string, T> {
+  const rest = { ...obj };
+  delete rest[key];
+  return rest;
+}
+
 const slotNumber = (slot: string) => Number(/^views-(\d+)$/.exec(slot)?.[1]) || 0;
 /** A slot no chat holds. Two chats on one slot share one browser (the same tabs and native
  *  pages), so each switch between them closed the page of the other; the counter alone isn't
@@ -156,15 +163,13 @@ export function useChatViews(activeId: string | null, workspace: string | null, 
     setViewsByChat((prev) => {
       const draft = prev[DRAFT_VIEWS];
       if (!draft) return prev;
-      const { [DRAFT_VIEWS]: _, ...rest } = prev;
-      return { ...rest, [id]: draft };
+      return { ...withoutKey(prev, DRAFT_VIEWS), [id]: draft };
     });
   }, []);
   const dropChatViews = useCallback((id: string) => {
     setViewsByChat((prev) => {
       if (!prev[id]) return prev;
-      const { [id]: _, ...rest } = prev;
-      return rest;
+      return withoutKey(prev, id);
     });
   }, []);
 
@@ -239,10 +244,11 @@ export function useChatViews(activeId: string | null, workspace: string | null, 
     const onPane = (e: Event) => {
       const req = (e as CustomEvent<ShowPaneRequest | undefined>).detail;
       if (!req) return;
-      if (req.chat && req.chat !== viewKeyRef.current) {
+      const chat = req.chat;
+      if (chat && chat !== viewKeyRef.current) {
         setViewsByChat((prev) => {
-          const cur = prev[req.chat!] ?? freshChatViews(prev);
-          return { ...prev, [req.chat!]: { ...cur, ...withView(cur, req.pane) } };
+          const cur = prev[chat] ?? freshChatViews(prev);
+          return { ...prev, [chat]: { ...cur, ...withView(cur, req.pane) } };
         });
         return;
       }

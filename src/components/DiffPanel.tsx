@@ -94,28 +94,31 @@ function DiffPanelView({
       // With the last result on screen already, it's brought up to date without the spinner.
       const silent = opts?.silent ?? lastLoaded.has(`${workspace}|${diffMode}`);
       if (!silent) setLoading(true);
-      try {
-        const read = await readChangesShared(workspace, diffMode, settings.hideWhitespace);
-        if (!read.ok) {
-          setFailure(read.failure);
-          setFiles([]);
-          setBranch("");
-          return;
-        }
-        const { loaded } = read;
-        setBranch(loaded.branch);
-        setBaseRef(loaded.baseRef);
-        setShownMode(loaded.mode);
-        setFailure(null);
-        setFiles((prev) => reuseUnchanged(prev, loaded.files));
-      } catch (e) {
-        if (!silent) {
-          setFailure(classifyGitFailure(e instanceof Error ? e.message : String(e)));
-          setFiles([]);
-        }
-      } finally {
-        if (!silent) setLoading(false);
-      }
+      // A promise chain, not try/finally: the React Compiler can't compile those yet.
+      await readChangesShared(workspace, diffMode, settings.hideWhitespace)
+        .then((read) => {
+          if (!read.ok) {
+            setFailure(read.failure);
+            setFiles([]);
+            setBranch("");
+            return;
+          }
+          const { loaded } = read;
+          setBranch(loaded.branch);
+          setBaseRef(loaded.baseRef);
+          setShownMode(loaded.mode);
+          setFailure(null);
+          setFiles((prev) => reuseUnchanged(prev, loaded.files));
+        })
+        .catch((e: unknown) => {
+          if (!silent) {
+            setFailure(classifyGitFailure(e instanceof Error ? e.message : String(e)));
+            setFiles([]);
+          }
+        })
+        .finally(() => {
+          if (!silent) setLoading(false);
+        });
     },
     [workspace, settings.hideWhitespace, diffMode],
   );
@@ -156,13 +159,12 @@ function DiffPanelView({
 
   const trust = async (path: string) => {
     setTrusting(true);
-    try {
-      const res = await trustRepository(path);
-      if (res.code !== 0) setFailure({ kind: "other", message: res.stderr.trim() || `git config exit ${res.code}` });
-      else await load();
-    } finally {
-      setTrusting(false);
-    }
+    await trustRepository(path)
+      .then((res) => {
+        if (res.code !== 0) setFailure({ kind: "other", message: res.stderr.trim() || `git config exit ${res.code}` });
+        else return load();
+      })
+      .finally(() => setTrusting(false));
   };
 
   // The whole change, whatever the search shows: the same +N −M as the Git bar.

@@ -93,9 +93,9 @@ export function useChatStore() {
     }
     const existing = hydratingRef.current.get(id);
     if (existing) return existing;
-    const p = (async () => {
-      try {
-        const { messages, fileHistory, failed } = await loadChatMessages(id);
+    // Promise chains here, not try/finally: the React Compiler can't compile those yet.
+    const p = loadChatMessages(id)
+      .then(({ messages, fileHistory, failed }) => {
         // Left unhydrated, its file isn't saved over with no messages; the next open retries.
         if (failed) return [];
         if (fileHistory) adoptFileHistory(id, fileHistory);
@@ -105,10 +105,10 @@ export function useChatStore() {
         liveChatsRef.current = liveChatsRef.current.map((c) => (c.id === id ? { ...c, messages, fileHistory } : c));
         hydratedRef.current.add(id);
         return messages;
-      } finally {
+      })
+      .finally(() => {
         hydratingRef.current.delete(id);
-      }
-    })();
+      });
     hydratingRef.current.set(id, p);
     return p;
   }, [adoptFileHistory]);
@@ -141,38 +141,40 @@ export function useChatStore() {
         liveChatsRef.current = liveChatsRef.current.filter((c) => c.id !== sessionId);
         if (liveActiveIdRef.current === sessionId) setActiveId(null);
       };
-      try {
-        const loaded = await readSession(workspace, sessionId, (tail) => {
-          release = holdSessionSaves(sessionId);
-          shown = { ...tail, workspace };
-          markChatAsOnDisk(shown);
-          put(shown);
+      return readSession(workspace, sessionId, (tail) => {
+        release = holdSessionSaves(sessionId);
+        shown = { ...tail, workspace };
+        markChatAsOnDisk(shown);
+        put(shown);
+        setActiveId(sessionId);
+      })
+        .then((loaded) => {
+          if (!loaded) {
+            takeBack();
+            done([]);
+            return false;
+          }
+          const current = liveChatsRef.current.find((c) => c.id === sessionId);
+          // What changed while the rest was read (its model, its mode) stays, and is saved now.
+          const changed = !!current && current !== shown;
+          const chat: Chat = changed ? { ...current, messages: loaded.messages, fileHistory: loaded.fileHistory } : { ...loaded, workspace };
+          if (!changed) markChatAsOnDisk(chat);
+          if (chat.fileHistory) adoptFileHistory(sessionId, chat.fileHistory);
+          hydratedRef.current.add(sessionId);
+          put(chat);
+          done(chat.messages);
           setActiveId(sessionId);
-        });
-        if (!loaded) {
+          return true;
+        })
+        .catch((e: unknown) => {
           takeBack();
           done([]);
-          return false;
-        }
-        const current = liveChatsRef.current.find((c) => c.id === sessionId);
-        // What changed while the rest was read (its model, its mode) stays, and is saved now.
-        const changed = !!current && current !== shown;
-        const chat: Chat = changed ? { ...current, messages: loaded.messages, fileHistory: loaded.fileHistory } : { ...loaded, workspace };
-        if (!changed) markChatAsOnDisk(chat);
-        if (chat.fileHistory) adoptFileHistory(sessionId, chat.fileHistory);
-        hydratedRef.current.add(sessionId);
-        put(chat);
-        done(chat.messages);
-        setActiveId(sessionId);
-        return true;
-      } catch (e) {
-        takeBack();
-        done([]);
-        throw e;
-      } finally {
-        release();
-        hydratingRef.current.delete(sessionId);
-      }
+          throw e;
+        })
+        .finally(() => {
+          release();
+          hydratingRef.current.delete(sessionId);
+        });
     },
     [adoptFileHistory],
   );
@@ -301,7 +303,7 @@ export function useChatStore() {
   useEffect(() => {
     if (!chatsReady) return;
     const now = Date.now();
-    pendingSinceRef.current ??= now;
+    if (pendingSinceRef.current === null) pendingSinceRef.current = now;
     const wait = Math.max(0, Math.min(SAVE_DELAY_MS, pendingSinceRef.current + MAX_SAVE_WAIT_MS - now));
     const t = setTimeout(() => {
       pendingSinceRef.current = null;
