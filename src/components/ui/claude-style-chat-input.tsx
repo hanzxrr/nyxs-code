@@ -1,5 +1,6 @@
 import React, { useCallback, useState, useRef, useEffect } from "react";
 import type { SlashCommand } from "@/lib/slashCommand";
+import type { FileMatch } from "@/lib/fileMention";
 import { NyxsMascot } from "@/components/NyxsMascot";
 import type { MascotMood } from "@/lib/mascotMood";
 import { addPickedElement, type PickedElement } from "@/lib/pickedElement";
@@ -73,7 +74,8 @@ interface ClaudeChatInputProps {
     recentWorkspaces?: string[];
     onSelectWorkspace?: (path: string) => void;
     onCloseWorkspace?: (path: string) => void;
-    onListFiles?: () => Promise<string[]>;
+    /** The folder's files that best match the text after `@`, for the mention menu. */
+    onSearchFiles?: (query: string) => Promise<FileMatch[]>;
     commands?: SlashCommand[];
     /** Fills the box: with text, or with a whole message the app didn't send (attachments too). */
     fillRef?: React.RefObject<((value: string | SendPayload) => void) | null>;
@@ -129,7 +131,7 @@ export const ClaudeChatInput: React.FC<ClaudeChatInputProps> = ({
     recentWorkspaces = [],
     onSelectWorkspace,
     onCloseWorkspace,
-    onListFiles,
+    onSearchFiles,
     commands = [],
     fillRef,
     attachRef,
@@ -153,7 +155,7 @@ export const ClaudeChatInput: React.FC<ClaudeChatInputProps> = ({
         mentionOpen, setMentionOpen, mentionItems, mentionIndex, setMentionIndex, selectMention,
         slashOpen, setSlashOpen, slashItems, slashIndex, setSlashIndex, slashHovering, setSlashHovering, selectSlash,
         refreshSuggestions, handleMenuKey,
-    } = useComposerSuggestions({ textareaRef, setMessage, pendingCursorRef, workspace, onListFiles, commands, primary });
+    } = useComposerSuggestions({ textareaRef, setMessage, pendingCursorRef, onSearchFiles, commands, primary });
 
     /** Puts a message back in the box as it was: its text, files, pasted text and picked elements. */
     const restore = useCallback((value: string | SendPayload) => {

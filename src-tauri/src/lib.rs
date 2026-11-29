@@ -4,6 +4,7 @@ mod computer;
 mod cookie_import;
 mod device;
 mod error;
+mod file_index;
 mod fswatch;
 mod headless;
 mod identifier;
@@ -235,6 +236,7 @@ pub fn run() {
             fswatch::fs_watch_stop,
             agent::path_is_dir,
             agent::agent_list_files,
+            file_index::file_index_search,
             agent::agent_list_skills,
             agent::agent_read_memory,
             agent::agent_read_claude_memory,
@@ -478,6 +480,7 @@ pub fn run() {
 
             lsp::init_paths(app.handle());
             remote::init(app.handle());
+            file_index::init(app.handle());
             agent::init_path_roots(app.handle());
             if headless::is_headless() {
                 if let Some(w) = tauri::Manager::get_webview_window(app, "main") {

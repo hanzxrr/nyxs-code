@@ -41,6 +41,17 @@ fn watches() -> &'static Mutex<HashMap<String, Watch>> {
     WATCHES.get_or_init(Default::default)
 }
 
+/// The folders watched now, as the app gave them: their `fs-change` events can be trusted to
+/// say when something in them changed (`file_index.rs`).
+pub(crate) fn watched_roots() -> Vec<String> {
+    watches()
+        .lock()
+        .unwrap_or_else(|e| e.into_inner())
+        .keys()
+        .cloned()
+        .collect()
+}
+
 /// Folders whose changes the Files panel doesn't show.
 fn is_ignored_name(name: &str) -> bool {
     matches!(name, ".git" | "node_modules" | "target" | "dist" | ".next")

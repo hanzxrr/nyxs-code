@@ -1,5 +1,5 @@
 import React, { useState, useRef, useEffect, useCallback } from "react";
-import { getAtToken, applyAtSuggestion, rankFiles, type AtToken } from "@/lib/fileMention";
+import { getAtToken, applyAtSuggestion, type AtToken, type FileMatch } from "@/lib/fileMention";
 import { COMPOSER_INSERT_EVENT } from "@/lib/filePaths";
 import { focusInWebview } from "@/lib/webviewFocus";
 import { getSlashToken, applySlashSuggestion, rankCommands, type SlashToken, type SlashCommand } from "@/lib/slashCommand";
@@ -10,22 +10,21 @@ interface ComposerSuggestionsOptions {
     setMessage: React.Dispatch<React.SetStateAction<string>>;
     /** Where the caret goes once the picked suggestion is in the box. */
     pendingCursorRef: React.RefObject<number | null>;
-    workspace?: string | null;
-    onListFiles?: () => Promise<string[]>;
+    /** The folder's files that best match the text after `@`. */
+    onSearchFiles?: (query: string) => Promise<FileMatch[]>;
     commands: SlashCommand[];
     /** "Attach as context" lands here; off for the unfocused pane of a split view. */
     primary?: boolean;
 }
 
 /** The `@` file and `/` command suggestions for the word at the caret, and their keys. */
-export function useComposerSuggestions({ textareaRef, setMessage, pendingCursorRef, workspace, onListFiles, commands, primary = true }: ComposerSuggestionsOptions) {
+export function useComposerSuggestions({ textareaRef, setMessage, pendingCursorRef, onSearchFiles, commands, primary = true }: ComposerSuggestionsOptions) {
     const [mentionOpen, setMentionOpen] = useState(false);
-    const [mentionItems, setMentionItems] = useState<string[]>([]);
+    const [mentionItems, setMentionItems] = useState<FileMatch[]>([]);
     const [mentionIndex, setMentionIndex] = useState(0);
     const mentionTokenRef = useRef<AtToken | null>(null);
-    const fileListRef = useRef<string[] | null>(null);
-
-    useEffect(() => { fileListRef.current = null; }, [workspace]);
+    // Each keystroke searches again; only the latest answer is shown.
+    const mentionSeqRef = useRef(0);
 
     // "Attach as context" on a file path in the chat: its `@mention` goes in at the caret.
     useEffect(() => {
@@ -46,32 +45,26 @@ export function useComposerSuggestions({ textareaRef, setMessage, pendingCursorR
     }, [textareaRef, setMessage, pendingCursorRef, primary]);
 
     const refreshMentions = useCallback(async (value: string, cursor: number) => {
+        const seq = ++mentionSeqRef.current;
         const token = getAtToken(value, cursor);
-        if (!token || !onListFiles) {
+        if (!token || !onSearchFiles) {
             mentionTokenRef.current = null;
             setMentionOpen(false);
             return;
         }
-        // A new `@` lists the files again: ones created since the last one must show up.
-        if (mentionTokenRef.current == null) fileListRef.current = null;
         mentionTokenRef.current = token;
-        if (fileListRef.current == null) {
-            try {
-                fileListRef.current = await onListFiles();
-            } catch {
-                fileListRef.current = [];
-            }
-            const fresh = textareaRef.current
-                ? getAtToken(textareaRef.current.value, textareaRef.current.selectionStart ?? 0)
-                : null;
-            if (!fresh) { setMentionOpen(false); return; }
-            mentionTokenRef.current = fresh;
+        // The backend keeps the folder's files current, so files created since show up.
+        let items: FileMatch[];
+        try {
+            items = await onSearchFiles(token.query);
+        } catch {
+            items = [];
         }
-        const items = rankFiles(fileListRef.current ?? [], mentionTokenRef.current.query);
+        if (seq !== mentionSeqRef.current) return;
         setMentionItems(items);
         setMentionIndex(0);
         setMentionOpen(items.length > 0);
-    }, [onListFiles, textareaRef]);
+    }, [onSearchFiles]);
 
     const selectMention = useCallback((filePath: string) => {
         const token = mentionTokenRef.current;
@@ -159,7 +152,7 @@ export function useComposerSuggestions({ textareaRef, setMessage, pendingCursorR
             }
             if (e.key === "Enter" || e.key === "Tab") {
                 e.preventDefault();
-                selectMention(mentionItems[mentionIndex]);
+                selectMention(mentionItems[mentionIndex].path);
                 return true;
             }
             if (e.key === "Escape") {

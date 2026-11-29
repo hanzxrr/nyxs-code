@@ -1,6 +1,7 @@
 import React, { useState, useRef, useLayoutEffect } from "react";
 import { FileText } from "lucide-react";
 import type { SlashCommand } from "@/lib/slashCommand";
+import { matchSegments, type FileMatch } from "@/lib/fileMention";
 
 /** The `/` command list; hovering a row shows its description beside it. */
 export const SlashMenu: React.FC<{
@@ -65,25 +66,42 @@ export const SlashMenu: React.FC<{
     );
 };
 
-/** The `@` file list. */
+/** The `@` file list, the characters that matched the query highlighted. */
 export const MentionMenu: React.FC<{
-    mentionItems: string[];
+    mentionItems: FileMatch[];
     mentionIndex: number;
     setMentionIndex: (i: number) => void;
     selectMention: (path: string) => void;
-}> = ({ mentionItems, mentionIndex, setMentionIndex, selectMention }) => (
-    <div data-mod-menu className="absolute bottom-full left-0 right-0 mb-1.5 z-30 max-h-72 overflow-y-auto custom-scrollbar rounded-[8px] border border-bg-300 bg-bg-100 shadow-lg py-1">
-        {mentionItems.map((path, i) => (
-            <button
-                key={path}
-                type="button"
-                onMouseDown={(e) => { e.preventDefault(); selectMention(path); }}
-                onMouseEnter={() => setMentionIndex(i)}
-                className={`flex items-center gap-2 w-full text-left px-3 py-1.5 text-[13px] ${i === mentionIndex ? "bg-bg-300 text-text-100" : "text-text-200 hover:bg-bg-200"}`}
-            >
-                <FileText className="w-3.5 h-3.5 shrink-0 text-accent" />
-                <span className="truncate font-mono">{path}</span>
-            </button>
-        ))}
-    </div>
-);
+}> = ({ mentionItems, mentionIndex, setMentionIndex, selectMention }) => {
+    const listRef = useRef<HTMLDivElement>(null);
+    const activeRowRef = useRef<HTMLButtonElement | null>(null);
+    useLayoutEffect(() => {
+        const row = activeRowRef.current;
+        const list = listRef.current;
+        if (!row || !list) return;
+        // Only the list scrolls to the row, as in the `/` menu.
+        if (row.offsetTop < list.scrollTop) list.scrollTop = row.offsetTop;
+        else if (row.offsetTop + row.offsetHeight > list.scrollTop + list.clientHeight) list.scrollTop = row.offsetTop + row.offsetHeight - list.clientHeight;
+    }, [mentionIndex, mentionItems]);
+    return (
+        <div ref={listRef} data-mod-menu className="absolute bottom-full left-0 right-0 mb-1.5 z-30 max-h-72 overflow-y-auto custom-scrollbar rounded-[8px] border border-bg-300 bg-bg-100 shadow-lg py-1">
+            {mentionItems.map((item, i) => (
+                <button
+                    key={item.path}
+                    type="button"
+                    ref={i === mentionIndex ? (el) => { activeRowRef.current = el; } : undefined}
+                    onMouseDown={(e) => { e.preventDefault(); selectMention(item.path); }}
+                    onMouseEnter={() => setMentionIndex(i)}
+                    className={`flex items-center gap-2 w-full text-left px-3 py-1.5 text-[13px] ${i === mentionIndex ? "bg-bg-300 text-text-100" : "text-text-200 hover:bg-bg-200"}`}
+                >
+                    <FileText className="w-3.5 h-3.5 shrink-0 text-accent" />
+                    <span className="truncate font-mono">
+                        {matchSegments(item.path, item.positions).map((seg, j) => (
+                            seg.hit ? <span key={j} className="text-accent font-semibold">{seg.text}</span> : seg.text
+                        ))}
+                    </span>
+                </button>
+            ))}
+        </div>
+    );
+};

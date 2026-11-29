@@ -3,17 +3,19 @@ import { invoke } from "@/lib/ipc";
 import { loadSkills } from "@/lib/skills";
 import { loadCommands, type CommandDef } from "@/lib/commands";
 import type { SlashCommand } from "@/lib/slashCommand";
+import { MAX_FILE_SUGGESTIONS, type FileMatch } from "@/lib/fileMention";
 
 /** What the open folder adds to the chat box: its skills and `/` commands (reloaded when the
- *  folder changes), and its file list for `@` mentions. */
+ *  folder changes), and its files for `@` mentions. */
 export function useProjectCommands(workspace: string | null) {
-  /** The files for `@` mentions: of `dir` (the chat's worktree) when given, else of the folder;
-   *  the folder's too when the worktree can't be listed. */
-  const listProjectFiles = useCallback(async (dir?: string | null): Promise<string[]> => {
+  /** The files that best match `query` for `@` mentions, from the backend's index: of `dir` (the
+   *  chat's worktree) when given, else of the folder; the folder's too when the worktree can't
+   *  be read. */
+  const searchProjectFiles = useCallback(async (dir: string | null | undefined, query: string): Promise<FileMatch[]> => {
     for (const root of [dir, workspace]) {
       if (!root) continue;
       try {
-        return await invoke<string[]>("agent_list_files", { workspace: root });
+        return await invoke<FileMatch[]>("file_index_search", { workspace: root, query, limit: MAX_FILE_SUGGESTIONS });
       } catch {
         // Try the next one.
       }
@@ -40,5 +42,5 @@ export function useProjectCommands(workspace: string | null) {
     return () => { alive = false; };
   }, [workspace]);
 
-  return { listProjectFiles, skillCommands, fileCommands, commandsRef };
+  return { searchProjectFiles, skillCommands, fileCommands, commandsRef };
 }
