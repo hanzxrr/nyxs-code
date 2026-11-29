@@ -262,16 +262,22 @@ impl Conn {
         req.insert("op".into(), json!(op));
         let line = Value::Object(req).to_string();
         let (tx, rx) = mpsc::channel();
-        self.pending.lock().unwrap().insert(id, tx);
+        self.pending
+            .lock()
+            .unwrap_or_else(|e| e.into_inner())
+            .insert(id, tx);
         {
-            let mut stdin = self.stdin.lock().unwrap();
+            let mut stdin = self.stdin.lock().unwrap_or_else(|e| e.into_inner());
             if stdin
                 .write_all(line.as_bytes())
                 .and_then(|_| stdin.write_all(b"\n"))
                 .and_then(|_| stdin.flush())
                 .is_err()
             {
-                self.pending.lock().unwrap().remove(&id);
+                self.pending
+                    .lock()
+                    .unwrap_or_else(|e| e.into_inner())
+                    .remove(&id);
                 return Err(RemoteError::new(
                     "disconnected",
                     "The connection to the remote machine was lost.",
@@ -285,7 +291,10 @@ impl Conn {
         match answer {
             Ok(reply) => reply,
             Err(()) => {
-                self.pending.lock().unwrap().remove(&id);
+                self.pending
+                    .lock()
+                    .unwrap_or_else(|e| e.into_inner())
+                    .remove(&id);
                 Err(RemoteError::new(
                     "timeout",
                     format!("The remote machine didn't answer `{op}` in time."),
@@ -302,7 +311,10 @@ impl Conn {
     }
 
     pub fn drop_proc(&self, proc_id: &str) {
-        self.procs.lock().unwrap().remove(proc_id);
+        self.procs
+            .lock()
+            .unwrap_or_else(|e| e.into_inner())
+            .remove(proc_id);
     }
 
     pub fn on_watch(&self, watch_id: &str, handler: WatchHandler) {
@@ -313,7 +325,10 @@ impl Conn {
     }
 
     pub fn drop_watch(&self, watch_id: &str) {
-        self.watches.lock().unwrap().remove(watch_id);
+        self.watches
+            .lock()
+            .unwrap_or_else(|e| e.into_inner())
+            .remove(watch_id);
     }
 
     pub fn close(&self) {
@@ -353,7 +368,10 @@ fn read_loop<R: Read>(
             continue;
         };
         if let Some(id) = v.get("id").and_then(Value::as_u64) {
-            let tx = pending.lock().unwrap().remove(&id);
+            let tx = pending
+                .lock()
+                .unwrap_or_else(|e| e.into_inner())
+                .remove(&id);
             if let Some(tx) = tx {
                 let reply = match v.get("err").and_then(Value::as_str) {
                     Some(msg) => Err(RemoteError::new(
@@ -382,7 +400,7 @@ fn read_loop<R: Read>(
                     .and_then(|d| base64::engine::general_purpose::STANDARD.decode(d).ok())
                     .unwrap_or_default();
                 let stderr = v.get("stream").and_then(Value::as_str) == Some("stderr");
-                if let Some(h) = procs.lock().unwrap().get_mut(id) {
+                if let Some(h) = procs.lock().unwrap_or_else(|e| e.into_inner()).get_mut(id) {
                     h(ProcEvent::Out { stderr, data });
                 }
             }
@@ -391,7 +409,7 @@ fn read_loop<R: Read>(
                     continue;
                 };
                 let code = v.get("code").and_then(Value::as_i64).map(|c| c as i32);
-                let handler = procs.lock().unwrap().remove(id);
+                let handler = procs.lock().unwrap_or_else(|e| e.into_inner()).remove(id);
                 if let Some(mut h) = handler {
                     h(ProcEvent::Exit { code });
                 }
@@ -400,7 +418,11 @@ fn read_loop<R: Read>(
                 let Some(id) = v.get("watch").and_then(Value::as_str) else {
                     continue;
                 };
-                let h = watches.lock().unwrap().get(id).cloned();
+                let h = watches
+                    .lock()
+                    .unwrap_or_else(|e| e.into_inner())
+                    .get(id)
+                    .cloned();
                 if let Some(h) = h {
                     h();
                 }
@@ -428,8 +450,14 @@ mod tests {
         let pending: Mutex<HashMap<u64, mpsc::Sender<Reply>>> = Default::default();
         let (tx7, rx7) = mpsc::channel();
         let (tx8, rx8) = mpsc::channel();
-        pending.lock().unwrap().insert(7, tx7);
-        pending.lock().unwrap().insert(8, tx8);
+        pending
+            .lock()
+            .unwrap_or_else(|e| e.into_inner())
+            .insert(7, tx7);
+        pending
+            .lock()
+            .unwrap_or_else(|e| e.into_inner())
+            .insert(8, tx8);
         read_loop(
             std::io::Cursor::new(wire),
             ready_tx,

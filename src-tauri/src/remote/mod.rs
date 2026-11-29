@@ -18,8 +18,8 @@ pub mod tunnel;
 pub mod uri;
 
 use std::collections::HashMap;
-use std::sync::{Arc, Mutex, OnceLock};
-use std::time::Duration;
+use std::sync::{Arc, Condvar, Mutex, OnceLock};
+use std::time::{Duration, Instant};
 
 use serde::Serialize;
 use serde_json::Value;
@@ -70,7 +70,36 @@ fn emit_status(host: &str, state: &str, message: Option<String>, info: Option<Ho
     }
 }
 
-type Slot = Arc<Mutex<Option<Arc<Conn>>>>;
+/// The state of the connection to one machine. Dialing runs outside the lock, so status
+/// checks (`existing`) and `disconnect` never wait for a dial.
+#[derive(Default)]
+enum State {
+    #[default]
+    Idle,
+    /// A dial is under way; other callers wait for its result instead of dialing again.
+    Connecting,
+    Connected(Arc<Conn>),
+    /// The last dial failed: until `RETRY_AFTER` passes, callers get the same error at once
+    /// instead of each one waiting for ssh to fail again.
+    Failed(Instant, RemoteError),
+}
+
+#[derive(Default)]
+struct SlotState {
+    state: State,
+    /// Bumped by `disconnect`: a dial that finishes after it is closed instead of kept.
+    generation: u64,
+}
+
+#[derive(Default)]
+struct SlotInner {
+    state: Mutex<SlotState>,
+    changed: Condvar,
+}
+
+type Slot = Arc<SlotInner>;
+
+const RETRY_AFTER: Duration = Duration::from_secs(10);
 
 fn slots() -> &'static Mutex<HashMap<String, Slot>> {
     static SLOTS: OnceLock<Mutex<HashMap<String, Slot>>> = OnceLock::new();
@@ -80,15 +109,25 @@ fn slots() -> &'static Mutex<HashMap<String, Slot>> {
 fn slot(host: &str) -> Slot {
     slots()
         .lock()
-        .unwrap()
+        .unwrap_or_else(|e| e.into_inner())
         .entry(host.to_string())
         .or_default()
         .clone()
 }
 
+fn lock(slot: &SlotInner) -> std::sync::MutexGuard<'_, SlotState> {
+    slot.state.lock().unwrap_or_else(|e| e.into_inner())
+}
+
 /// The live connection to `host`, opening it (and installing the helper there) if needed.
 /// Opening takes a few seconds; every later call reuses it.
 pub(crate) fn conn(host: &str) -> Result<Arc<Conn>, RemoteError> {
+    connect(host, false)
+}
+
+/// `conn`, or a fresh dial when `retry_now` even if the last one failed a moment ago: the user
+/// pressing "connect" shouldn't get the cached error.
+fn connect(host: &str, retry_now: bool) -> Result<Arc<Conn>, RemoteError> {
     // Checked before anything reaches ssh (or scp, to install the helper).
     if !uri::valid_host(host) {
         return Err(RemoteError::new(
@@ -97,19 +136,55 @@ pub(crate) fn conn(host: &str) -> Result<Arc<Conn>, RemoteError> {
         ));
     }
     let slot = slot(host);
-    let mut guard = slot.lock().unwrap();
-    if let Some(c) = guard.as_ref() {
-        if c.is_alive() {
-            return Ok(c.clone());
+    let mut guard = lock(&slot);
+    let mut retry_now = retry_now;
+    loop {
+        match &guard.state {
+            State::Connected(c) if c.is_alive() => return Ok(c.clone()),
+            State::Connecting => {
+                guard = slot.changed.wait(guard).unwrap_or_else(|e| e.into_inner());
+                // The dial we waited for is the retry the caller asked for.
+                retry_now = false;
+                continue;
+            }
+            State::Failed(at, e) if !retry_now && at.elapsed() < RETRY_AFTER => {
+                return Err(e.clone())
+            }
+            _ => break,
         }
     }
-    *guard = None;
+    guard.state = State::Connecting;
+    let generation = guard.generation;
+    drop(guard);
     emit_status(host, "connecting", None, None);
-    let c =
-        open(host).inspect_err(|e| emit_status(host, "error", Some(e.message.clone()), None))?;
-    emit_status(host, "connected", None, Some(c.info.clone()));
-    *guard = Some(c.clone());
-    Ok(c)
+    let opened = open(host);
+    let mut guard = lock(&slot);
+    let result = if guard.generation != generation {
+        // Disconnected while dialing: the user (or shutdown) no longer wants it.
+        if let Ok(c) = &opened {
+            c.close();
+        }
+        guard.state = State::Idle;
+        Err(RemoteError::new(
+            "disconnected",
+            format!("The connection to {host} was closed while it opened."),
+        ))
+    } else {
+        match &opened {
+            Ok(c) => {
+                guard.state = State::Connected(c.clone());
+                emit_status(host, "connected", None, Some(c.info.clone()));
+            }
+            Err(e) => {
+                guard.state = State::Failed(Instant::now(), e.clone());
+                emit_status(host, "error", Some(e.message.clone()), None);
+            }
+        }
+        opened
+    };
+    drop(guard);
+    slot.changed.notify_all();
+    result
 }
 
 fn open(host: &str) -> Result<Arc<Conn>, RemoteError> {
@@ -150,9 +225,16 @@ fn open(host: &str) -> Result<Arc<Conn>, RemoteError> {
 
 /// The connection only if it is already open: for status checks that must not dial.
 pub(crate) fn existing(host: &str) -> Option<Arc<Conn>> {
-    let slot = slots().lock().unwrap().get(host).cloned()?;
-    let guard = slot.lock().unwrap();
-    guard.as_ref().filter(|c| c.is_alive()).cloned()
+    let slot = slots()
+        .lock()
+        .unwrap_or_else(|e| e.into_inner())
+        .get(host)
+        .cloned()?;
+    let guard = lock(&slot);
+    match &guard.state {
+        State::Connected(c) if c.is_alive() => Some(c.clone()),
+        _ => None,
+    }
 }
 
 /// The open connection to `host`, if any, for code outside this module that registers for
@@ -166,26 +248,48 @@ pub(crate) fn conn_for(host: &str) -> Result<Arc<Conn>, RemoteError> {
     conn(host)
 }
 
+/// The connection to `host`, dialing again now even if the last attempt just failed.
+pub(crate) fn reconnect(host: &str) -> Result<Arc<Conn>, RemoteError> {
+    connect(host, true)
+}
+
+/// Forgets `slot`'s connection (closing it) and any cached failure; a dial under way is
+/// dropped when it finishes.
+fn reset(slot: &SlotInner) {
+    let mut guard = lock(slot);
+    guard.generation += 1;
+    if let State::Connected(c) = std::mem::take(&mut guard.state) {
+        c.close();
+    }
+    drop(guard);
+    slot.changed.notify_all();
+}
+
 pub(crate) fn existing_info(host: &str) -> Option<HostInfo> {
     existing(host).map(|c| c.info.clone())
 }
 
 pub fn disconnect(host: &str) {
-    let slot = slots().lock().unwrap().get(host).cloned();
+    let slot = slots()
+        .lock()
+        .unwrap_or_else(|e| e.into_inner())
+        .get(host)
+        .cloned();
     if let Some(slot) = slot {
-        if let Some(c) = slot.lock().unwrap().take() {
-            c.close();
-        }
+        reset(&slot);
     }
     tunnel::close_host(host);
 }
 
 pub fn shutdown_all() {
-    let all: Vec<Slot> = slots().lock().unwrap().values().cloned().collect();
+    let all: Vec<Slot> = slots()
+        .lock()
+        .unwrap_or_else(|e| e.into_inner())
+        .values()
+        .cloned()
+        .collect();
     for slot in all {
-        if let Some(c) = slot.lock().unwrap().take() {
-            c.close();
-        }
+        reset(&slot);
     }
     tunnel::close_all();
     procs::shutdown_all();

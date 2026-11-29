@@ -16,7 +16,7 @@ pub async fn remote_connect(host: String) -> Result<HostInfo, String> {
         return Err("Write the machine as ssh takes it: an alias from ~/.ssh/config, user@server or user@server:port.".into());
     }
     tauri::async_runtime::spawn_blocking(move || {
-        super::conn(&host)
+        super::reconnect(&host)
             .map(|c| c.info.clone())
             .map_err(String::from)
     })
