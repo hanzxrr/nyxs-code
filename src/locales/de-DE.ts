@@ -3151,6 +3151,12 @@ const t: Translations = {
     title: "Computer während der Arbeit wach halten",
     desc: "Der Computer geht nicht in den Ruhezustand, solange eine Sitzung oder Routine läuft, und darf es wieder, sobald alle untätig sind. Der Schalter im Menü der Titelleiste hält ihn in jedem Fall wach.",
   },
+  sessionRecap: {
+    title: "Zusammenfassung",
+    close: "Zusammenfassung schließen",
+    settingTitle: "Zusammenfassung bei der Rückkehr",
+    settingDesc: "Wenn du eine Sitzung nach 5 Minuten oder mehr Abwesenheit öffnest, fasst ein kleines Modell in zwei oder drei Sätzen zusammen, wo sie steht. Die Zusammenfassung wird nicht in der Sitzung gespeichert.",
+  },
 };
 
 export default t;

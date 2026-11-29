@@ -3151,6 +3151,12 @@ const t: Translations = {
     title: "Tieni il computer attivo durante il lavoro",
     desc: "Il computer non va in sospensione mentre una sessione o una routine è in corso, e può farlo di nuovo quando sono tutte inattive. L'interruttore nel menu della barra del titolo lo tiene attivo in ogni caso.",
   },
+  sessionRecap: {
+    title: "Riepilogo",
+    close: "Chiudi riepilogo",
+    settingTitle: "Riepilogo al ritorno",
+    settingDesc: "Quando apri una sessione dopo 5 minuti o più di assenza, un modello piccolo riassume in due o tre frasi a che punto è. Il riepilogo non viene salvato nella sessione.",
+  },
 };
 
 export default t;

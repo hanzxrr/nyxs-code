@@ -3151,6 +3151,12 @@ const t: Translations = {
     title: "Garder l'ordinateur éveillé pendant le travail",
     desc: "L'ordinateur ne se met pas en veille tant qu'une session ou une routine tourne, et le peut de nouveau quand toutes sont inactives. L'interrupteur du menu de la barre de titre le garde éveillé dans tous les cas.",
   },
+  sessionRecap: {
+    title: "Récap",
+    close: "Fermer le récap",
+    settingTitle: "Récap à votre retour",
+    settingDesc: "Quand vous ouvrez une session après 5 minutes ou plus d'absence, un petit modèle résume en deux ou trois phrases où elle en est. Le récap n'est pas enregistré dans la session.",
+  },
 };
 
 export default t;

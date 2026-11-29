@@ -17,6 +17,7 @@ import { setTranscriptView, useTranscriptView, type TranscriptView } from "@/lib
 export function ComingSoonSettings() {
   const cs = useTranslations().codeSettings;
   const ka = useTranslations().keepAwakeWork;
+  const rc = useTranslations().sessionRecap;
   const appearance = useAppearance();
   const { settings, update } = useSettings();
   const pr = (settings as { pullRequests?: { autoCreate?: boolean; autoFix?: boolean; autoArchive?: boolean } }).pullRequests ?? {};
@@ -219,6 +220,13 @@ export function ComingSoonSettings() {
             checked={fs.chat?.splitView ?? true}
             onChange={(v) => setFeature("chat", { splitView: v })}
             label={cs.splitViewTitle}
+          />
+        </SettingRow>
+        <SettingRow title={rc.settingTitle} desc={rc.settingDesc}>
+          <SettingsToggle
+            checked={fs.chat?.sessionRecap ?? true}
+            onChange={(v) => setFeature("chat", { sessionRecap: v })}
+            label={rc.settingTitle}
           />
         </SettingRow>
       </SettingGroup>

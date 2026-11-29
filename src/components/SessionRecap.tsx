@@ -1,0 +1,102 @@
+import { useEffect, useLayoutEffect, useRef, useState, useSyncExternalStore } from "react";
+import { History, X } from "lucide-react";
+import type { ChatMessage } from "@/components/Message";
+import { useTranslations } from "@/lib/i18n";
+import { sessionRecap as sessionRecapOn } from "@/lib/featureSettings";
+import { subscribeSettings } from "@/lib/settingsRuntime";
+import { AWAY_MS, recapSession } from "@/lib/sessionRecap";
+import type { Settings } from "@/lib/settings";
+
+// In memory only, for this run of the app: none of it goes in the session, so opening one never
+// saves it.
+/** When each session was last on screen. */
+const lastSeen = new Map<string, number>();
+/** Each session's recap, for the reply it was written after. */
+const recaps = new Map<string, { replyId: string; text: string }>();
+/** The replies whose recap the user closed. */
+const closed = new Set<string>();
+const asking = new Set<string>();
+
+interface Props {
+  chatId: string;
+  messages: ChatMessage[];
+  modelId: string;
+  settings: Settings;
+  streaming: boolean;
+}
+
+/** "Where this session stands", over the composer of a session the user comes back to after five
+ *  minutes or more away (sessionRecap.ts). It goes once the conversation moves on or it's closed. */
+export function SessionRecap({ chatId, messages, modelId, settings, streaming }: Props) {
+  const t = useTranslations().sessionRecap;
+  const enabled = useSyncExternalStore(subscribeSettings, sessionRecapOn);
+  // The recaps live in the maps above; this only redraws when one comes or goes.
+  const [, redraw] = useState(0);
+  const ctxRef = useRef({ messages, modelId, settings, streaming });
+  useLayoutEffect(() => { ctxRef.current = { messages, modelId, settings, streaming }; });
+
+  useEffect(() => {
+    if (!enabled) return;
+    const ctrl = new AbortController();
+    const onScreen = () => document.visibilityState === "visible" && document.hasFocus();
+    const check = () => {
+      const { messages, modelId, settings, streaming } = ctxRef.current;
+      const last = messages[messages.length - 1];
+      const seen = lastSeen.get(chatId) ?? last?.createdAt ?? Date.now();
+      lastSeen.set(chatId, Date.now());
+      if (!last || streaming || Date.now() - seen < AWAY_MS) return;
+      if (recaps.get(chatId)?.replyId === last.id || closed.has(last.id) || asking.has(chatId)) return;
+      asking.add(chatId);
+      void recapSession(modelId, settings, messages, ctrl.signal)
+        .then((text) => {
+          if (!text || ctrl.signal.aborted) return;
+          recaps.set(chatId, { replyId: last.id, text });
+          redraw((n) => n + 1);
+        })
+        .catch(() => {})
+        .finally(() => asking.delete(chatId));
+    };
+    const away = () => lastSeen.set(chatId, Date.now());
+    const back = () => { if (onScreen()) check(); };
+    if (onScreen()) check();
+    window.addEventListener("focus", back);
+    window.addEventListener("blur", away);
+    document.addEventListener("visibilitychange", back);
+    return () => {
+      ctrl.abort();
+      away();
+      window.removeEventListener("focus", back);
+      window.removeEventListener("blur", away);
+      document.removeEventListener("visibilitychange", back);
+    };
+  }, [chatId, enabled]);
+
+  const recap = recaps.get(chatId);
+  const last = messages[messages.length - 1];
+  if (!enabled || !recap || streaming || recap.replyId !== last?.id) return null;
+
+  const close = () => {
+    closed.add(recap.replyId);
+    recaps.delete(chatId);
+    redraw((n) => n + 1);
+  };
+
+  return (
+    <div role="status" className="relative z-0 mx-2 md:mx-0 mb-2 flex items-start gap-2 rounded-[8px] border border-bg-300 bg-bg-100 py-2 pl-3.5 pr-1.5 text-[13px] text-text-200">
+      <History className="mt-0.5 h-4 w-4 shrink-0 text-text-400" aria-hidden />
+      <p className="min-w-0 flex-1 leading-5">
+        <span className="font-medium text-text-100">{t.title}</span>
+        <span className="text-text-400"> · </span>
+        {recap.text}
+      </p>
+      <button
+        type="button"
+        onClick={close}
+        aria-label={t.close}
+        className="shrink-0 rounded-[6px] p-1 text-text-400 hover:bg-bg-200 hover:text-text-200"
+      >
+        <X className="h-3.5 w-3.5" />
+      </button>
+    </div>
+  );
+}

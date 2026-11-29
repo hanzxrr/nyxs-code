@@ -3151,6 +3151,12 @@ const t: Translations = {
     title: "Jaga komputer tetap menyala saat bekerja",
     desc: "Komputer tidak masuk mode tidur selama sesi atau rutinitas berjalan, dan bisa lagi setelah semuanya diam. Sakelar di menu bilah judul tetap membuatnya menyala apa pun keadaannya.",
   },
+  sessionRecap: {
+    title: "Ringkasan",
+    close: "Tutup ringkasan",
+    settingTitle: "Ringkasan saat kembali",
+    settingDesc: "Saat Anda membuka sesi setelah pergi 5 menit atau lebih, model kecil merangkum dalam dua atau tiga kalimat sejauh mana sesi itu. Ringkasan tidak disimpan di sesi.",
+  },
 };
 
 export default t;

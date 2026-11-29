@@ -3144,4 +3144,10 @@ export interface Translations {
     title: string;
     desc: string;
   };
+  sessionRecap: {
+    title: string;
+    close: string;
+    settingTitle: string;
+    settingDesc: string;
+  };
 }

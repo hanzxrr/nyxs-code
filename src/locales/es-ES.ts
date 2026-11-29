@@ -3183,6 +3183,12 @@ const t: Translations = {
     title: "Mantener el ordenador despierto mientras trabaja",
     desc: "El ordenador no entra en suspensión mientras una sesión o una rutina está en marcha, y vuelve a poder hacerlo cuando todas terminan. El interruptor del menú de la barra de título lo mantiene despierto de todos modos.",
   },
+  sessionRecap: {
+    title: "Resumen",
+    close: "Cerrar resumen",
+    settingTitle: "Resumen al volver",
+    settingDesc: "Al abrir una sesión tras 5 minutos o más fuera, un modelo pequeño resume en dos o tres frases en qué punto está. El resumen no se guarda en la sesión.",
+  },
 };
 
 export default t;

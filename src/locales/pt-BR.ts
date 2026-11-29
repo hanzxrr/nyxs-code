@@ -3151,6 +3151,12 @@ const t: Translations = {
     title: "Manter o computador ativo enquanto trabalha",
     desc: "O computador não entra em suspensão enquanto uma sessão ou rotina está em execução, e volta a poder quando todas ficam ociosas. O interruptor no menu da barra de título o mantém ativo de qualquer forma.",
   },
+  sessionRecap: {
+    title: "Resumo",
+    close: "Fechar resumo",
+    settingTitle: "Resumo ao voltar",
+    settingDesc: "Ao abrir uma sessão após 5 minutos ou mais fora, um modelo pequeno resume em duas ou três frases em que ponto ela está. O resumo não é salvo na sessão.",
+  },
 };
 
 export default t;

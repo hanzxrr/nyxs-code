@@ -3151,6 +3151,12 @@ const t: Translations = {
     title: "Keep the computer awake while working",
     desc: "The computer doesn't go to sleep while a session or a routine is running, and can again once all are idle. The switch in the title bar's menu keeps it awake regardless.",
   },
+  sessionRecap: {
+    title: "Recap",
+    close: "Close recap",
+    settingTitle: "Recap when you come back",
+    settingDesc: "When you open a session after 5 minutes or more away, a small model sums up in two or three sentences where it stands. The recap isn't saved in the session.",
+  },
 };
 
 export default t;
