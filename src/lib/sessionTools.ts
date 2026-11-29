@@ -34,6 +34,10 @@ export interface SessionToolDef {
   description: string;
   inputSchema: { type: "object"; properties: Record<string, unknown>; required?: string[]; additionalProperties: false };
   readOnly: boolean;
+  /** Always in the prompt of an agent with its own CLI: Claude Code otherwise defers MCP tools
+   *  behind its tool search (`_meta["anthropic/alwaysLoad"]`, browserMcp.ts). For the few that
+   *  must be used unprompted. */
+  alwaysLoad?: boolean;
   /** Resolves with what to tell the model; throws when nothing was done, so the chat shows the
    *  call as failed (and no card for a session that wasn't created). */
   run(input: Record<string, unknown>, ctx: SessionToolRun): Promise<string>;

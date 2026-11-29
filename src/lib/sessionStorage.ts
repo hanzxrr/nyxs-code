@@ -9,6 +9,7 @@ import { messageLine } from "@/lib/messageLine";
 import type { ChatMessage } from "@/components/Message";
 import type { ProjectSessionFields } from "@/lib/projects/types";
 import { projectFieldsOf } from "@/lib/projects/sessionFields";
+import { savedWrapUp, wrapUpStatusOf, type WrapUpStatus } from "@/lib/turnWrapUp";
 import {
   deserializeFileHistory,
   fileHistoryCanRestore,
@@ -47,6 +48,9 @@ export interface SessionMeta extends ProjectSessionFields {
   /** The session itself pushed `prBranch` (or opened its PR). Older sessions recorded the
    *  branch they merely ran on, so without this their PR link has to be double-checked. */
   prPushed?: boolean;
+  /** Where the session stands, from its last turn's wrap-up (turnWrapUp.ts), so the sidebar of
+   *  another computer, or of a remote folder's, shows it too. */
+  wrapUp?: WrapUpStatus;
 }
 
 export interface SessionSummary extends ProjectSessionFields {
@@ -65,6 +69,7 @@ export interface SessionSummary extends ProjectSessionFields {
   worktree?: Chat["worktree"];
   /** The session that started this one (see Chat.parentId). */
   parentId?: string;
+  wrapUp?: WrapUpStatus;
 }
 
 /** Sessions deleted while the app runs. A save already on its way when the delete ran (the
@@ -184,6 +189,7 @@ export async function saveSession(
       prs: existing?.prs,
       prBranch: existing?.prBranch,
       prPushed: existing?.prPushed,
+      wrapUp: savedWrapUp(chat.id, existing?.wrapUp),
     });
   });
 }
@@ -502,6 +508,7 @@ export async function listSessions(workspace: string | null): Promise<SessionSum
     let archivedAt: number | undefined;
     let worktree: Chat["worktree"];
     let parentId: string | undefined;
+    let wrapUp: WrapUpStatus | undefined;
     let project: ProjectSessionFields = {};
     if (s.meta) {
       try {
@@ -515,6 +522,7 @@ export async function listSessions(workspace: string | null): Promise<SessionSum
         archivedAt = m.archivedAt;
         worktree = m.worktree;
         parentId = m.parentId;
+        wrapUp = wrapUpStatusOf(m.wrapUp);
         project = projectFieldsOf(m);
       } catch {
         /* keep fallbacks */
@@ -534,6 +542,7 @@ export async function listSessions(workspace: string | null): Promise<SessionSum
       archivedAt,
       worktree,
       parentId,
+      wrapUp,
       ...project,
     };
   });

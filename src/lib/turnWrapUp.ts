@@ -116,17 +116,39 @@ export function wrapUpLabel(action: WrapUpAction, t = getTranslations(getLanguag
   return action === "commit" ? t.commit : action === "create_pr" ? t.createPr : t.verify;
 }
 
-/** A new turn started in the session: its last wrap-up no longer says where it stands. */
+/** A new turn started in the session: its last wrap-up no longer says where it stands. It stays
+ *  as an empty line with the time, so a status saved in the session's meta before (on another
+ *  computer, see newestWrapUp) doesn't show again, and the next save drops it from there. */
 export function clearWrapUp(chatId: string, before = Date.now()): void {
   const cur = load()[chatId];
-  if (!cur || cur.at >= before) return;
-  const next = { ...load() };
-  delete next[chatId];
-  save(next);
+  if (cur && (cur.at >= before || !cur.line)) return;
+  save({ ...load(), [chatId]: { line: "", blocked: false, at: before } });
 }
 
 export function wrapUpStatus(chatId: string): WrapUpStatus | undefined {
-  return load()[chatId];
+  const s = load()[chatId];
+  return s?.line ? s : undefined;
+}
+
+/** A status read from a session's meta, checked. */
+export function wrapUpStatusOf(v: unknown): WrapUpStatus | undefined {
+  const o = (v ?? {}) as Record<string, unknown>;
+  if (typeof o.line !== "string" || typeof o.at !== "number" || !Number.isFinite(o.at)) return undefined;
+  const actions = (Array.isArray(o.actions) ? o.actions : []).filter((a): a is WrapUpAction => (WRAP_UP_ACTIONS as readonly string[]).includes(String(a)));
+  return { line: o.line.slice(0, STATUS_CHARS + 1), blocked: o.blocked === true, at: o.at, ...(actions.length ? { actions } : {}) };
+}
+
+/** The later of this app's status and the one in the session's meta (written where the session
+ *  last ran: another computer, or the same one before its storage was cleared). None when the
+ *  later one is a new turn's empty line. */
+export function newestWrapUp(local: WrapUpStatus | undefined, saved: WrapUpStatus | undefined): WrapUpStatus | undefined {
+  const s = !saved || (local && local.at >= saved.at) ? local : saved;
+  return s?.line ? s : undefined;
+}
+
+/** What a session's save writes in its meta: the newer of its status here and the one there. */
+export function savedWrapUp(chatId: string, saved: unknown): WrapUpStatus | undefined {
+  return newestWrapUp(load()[chatId], wrapUpStatusOf(saved));
 }
 
 /** Every session's status from its latest wrap-up (the same object until one changes). */
@@ -171,6 +193,9 @@ export const WRAP_UP_TOOL: SessionToolDef = {
     additionalProperties: false,
   },
   readOnly: true,
+  // Claude Code defers MCP tools behind its tool search; deferred, the model only sees the name
+  // and rarely closes its turns with it.
+  alwaysLoad: true,
   run: async (input, ctx) => {
     const wrapUp = wrapUpOf(input);
     if (!wrapUp) throw new Error("Pass the recap.");

@@ -117,6 +117,7 @@ export async function handleSessionsMcp(message: Json, chat?: string): Promise<J
           description: def.description,
           inputSchema: def.inputSchema,
           annotations: { readOnlyHint: def.readOnly },
+          ...(def.alwaysLoad ? { _meta: { "anthropic/alwaysLoad": true } } : {}),
         })),
       });
     case "tools/call": {

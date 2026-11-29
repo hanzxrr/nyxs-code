@@ -15,7 +15,7 @@ import { setSessionOrder } from "@/lib/sessionOrder";
 import type { PrStatus } from "@/lib/prArchive";
 import type { SessionSummary } from "@/lib/sessionStorage";
 import { SESSION_STATE_META, type SessionState } from "@/lib/sessionState";
-import { useWrapUpStatuses } from "@/lib/turnWrapUp";
+import { newestWrapUp, useWrapUpStatuses } from "@/lib/turnWrapUp";
 import { RecentsFilterMenu } from "@/components/RecentsFilterMenu";
 import { buildRecentsGroups, recentsProjects, isRecentsFilterActive, DEFAULT_RECENTS_FILTER, type RecentsFilter } from "@/lib/recentsFilter";
 import { workspaceName } from "@/lib/workspace";
@@ -769,7 +769,7 @@ function SidebarView({
               (awaitingPermissionChatIds?.has(session.id) ?? false) || (awaitingQuestionChatIds?.has(session.id) ?? false);
             // Where the session stands, from its last turn's wrap-up (turnWrapUp.ts); a turn at
             // work shows itself instead.
-            const wrapStatus = working ? undefined : wrapUpStatuses[session.id];
+            const wrapStatus = working ? undefined : newestWrapUp(wrapUpStatuses[session.id], session.wrapUp);
             const needsAttention = askingNow || !!wrapStatus?.blocked;
             if (renamingId === session.id) {
               return (

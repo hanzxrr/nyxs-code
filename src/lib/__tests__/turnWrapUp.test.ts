@@ -4,7 +4,7 @@ vi.mock("@/lib/featureSettings", () => ({ turnWrapUp: () => true }));
 vi.mock("@/lib/projects/projectDirectory", () => ({ projectRoleOf: (id: string) => (id === "thread" ? { role: "thread" } : null) }));
 vi.mock("@/lib/accountScope", () => ({ accountKey: (k: string) => k }));
 
-import { isWrapUpTool, statusLine, wrapUpOf, wrapUpToolsFor } from "@/lib/turnWrapUp";
+import { clearWrapUp, isWrapUpTool, newestWrapUp, noteWrapUp, savedWrapUp, statusLine, wrapUpOf, wrapUpStatus, wrapUpStatusOf, wrapUpToolsFor } from "@/lib/turnWrapUp";
 
 describe("wrapUpOf", () => {
   it("keeps a recap and at most two known actions", () => {
@@ -45,5 +45,30 @@ describe("isWrapUpTool", () => {
     expect(isWrapUpTool("WrapUp")).toBe(true);
     expect(isWrapUpTool("mcp__nyxs-sessions__wrap_up")).toBe(true);
     expect(isWrapUpTool("Report")).toBe(false);
+  });
+});
+
+describe("the status in the session's meta", () => {
+  it("keeps the later one, and a new turn hides an older saved one", () => {
+    const saved = { line: "Saved elsewhere", blocked: true, at: 100 };
+    expect(newestWrapUp(undefined, saved)).toBe(saved);
+    expect(newestWrapUp({ line: "Here", blocked: false, at: 200 }, saved)?.line).toBe("Here");
+    expect(newestWrapUp({ line: "", blocked: false, at: 200 }, saved)).toBeUndefined();
+    expect(newestWrapUp({ line: "Old here", blocked: false, at: 50 }, saved)).toBe(saved);
+  });
+
+  it("is what a save writes, and goes once a new turn starts", () => {
+    noteWrapUp("s1", { recap: "Login fixed. Tests pass.", actions: ["commit"] }, 1000);
+    expect(savedWrapUp("s1", undefined)).toEqual({ line: "Login fixed", blocked: false, at: 1000, actions: ["commit"] });
+    clearWrapUp("s1", 2000);
+    expect(wrapUpStatus("s1")).toBeUndefined();
+    expect(savedWrapUp("s1", { line: "Login fixed", blocked: false, at: 1000 })).toBeUndefined();
+    expect(savedWrapUp("s1", { line: "Later, elsewhere", blocked: false, at: 3000 })?.line).toBe("Later, elsewhere");
+  });
+
+  it("reads only a well-formed status from disk", () => {
+    expect(wrapUpStatusOf({ line: "x", at: 1, blocked: true, actions: ["verify", "deploy"] })).toEqual({ line: "x", at: 1, blocked: true, actions: ["verify"] });
+    expect(wrapUpStatusOf({ line: "x" })).toBeUndefined();
+    expect(wrapUpStatusOf("nope")).toBeUndefined();
   });
 });
