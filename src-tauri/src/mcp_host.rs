@@ -237,10 +237,36 @@ fn answer_server_request(method: &str, id: Value) -> Value {
     }
 }
 
-fn dispatch(message: Value, pending: &Pending, stdin: &Mutex<Option<Sender<Vec<u8>>>>) {
+/// The app, to tell the interface when a server's tools change; set by `mcp_stdio_start`.
+static APP: OnceLock<tauri::AppHandle> = OnceLock::new();
+
+/// Payload of `mcp-tools-changed`: the server whose tool list the interface must read again.
+#[derive(Clone, Serialize)]
+struct ToolsChanged {
+    id: String,
+}
+
+fn dispatch(
+    server_id: &str,
+    message: Value,
+    pending: &Pending,
+    stdin: &Mutex<Option<Sender<Vec<u8>>>>,
+) {
     let method = message.get("method").and_then(Value::as_str);
     let id = message.get("id").filter(|v| !v.is_null()).cloned();
     match (method, id) {
+        // The interface keeps each server's tools while it runs; this says they changed.
+        (Some("notifications/tools/list_changed"), None) => {
+            if let Some(app) = APP.get() {
+                use tauri::Emitter;
+                let _ = app.emit(
+                    "mcp-tools-changed",
+                    ToolsChanged {
+                        id: server_id.to_string(),
+                    },
+                );
+            }
+        }
         (Some(method), Some(id)) => {
             let _ = write_line(stdin, &answer_server_request(method, id));
         }
@@ -264,7 +290,13 @@ fn dispatch(message: Value, pending: &Pending, stdin: &Mutex<Option<Sender<Vec<u
     }
 }
 
-fn read_stdout<R: Read>(stdout: R, pending: &Pending, stdin: &Stdin, shared: &Mutex<Shared>) {
+fn read_stdout<R: Read>(
+    server_id: &str,
+    stdout: R,
+    pending: &Pending,
+    stdin: &Stdin,
+    shared: &Mutex<Shared>,
+) {
     let mut reader = BufReader::new(stdout);
     let mut raw = Vec::new();
     loop {
@@ -281,10 +313,10 @@ fn read_stdout<R: Read>(stdout: R, pending: &Pending, stdin: &Stdin, shared: &Mu
         match serde_json::from_str::<Value>(line) {
             Ok(Value::Array(batch)) => {
                 for message in batch {
-                    dispatch(message, pending, stdin);
+                    dispatch(server_id, message, pending, stdin);
                 }
             }
-            Ok(message) => dispatch(message, pending, stdin),
+            Ok(message) => dispatch(server_id, message, pending, stdin),
             Err(_) => push_stderr(shared, line),
         }
     }
@@ -391,9 +423,10 @@ impl StdioServer {
         let stdin = server.stdin.clone();
         let pending = server.pending.clone();
         let shared = server.shared.clone();
+        let server_id = id.to_string();
         std::thread::spawn(move || {
             if let Some(stdout) = stdout {
-                read_stdout(stdout, &pending, &stdin, &shared);
+                read_stdout(&server_id, stdout, &pending, &stdin, &shared);
             }
             lock(&stdin).take();
             settle_exit(&child, &shared, &pending, &stderr_done);
@@ -614,10 +647,12 @@ pub fn shutdown_all() {
 
 #[tauri::command]
 pub async fn mcp_stdio_start(
+    app: tauri::AppHandle,
     id: String,
     config: StdioConfig,
     timeout_ms: Option<u64>,
 ) -> Result<StdioStatus, String> {
+    let _ = APP.set(app);
     tauri::async_runtime::spawn_blocking(move || start_blocking(id, config, timeout_ms))
         .await
         .map_err(|e| format!("Couldn't start the MCP server: {e}"))?

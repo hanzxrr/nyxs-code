@@ -3,6 +3,7 @@ import type { ToolSet } from "ai";
 import {
   MCP_TIMEOUTS,
   clearMcpToolsCache,
+  forgetMcpTools,
   configToServer,
   convertMcpResult,
   formatMcpOutput,
@@ -300,5 +301,73 @@ describe("command parsing", () => {
     expect(parseEnvLines("A=1\n\n# note\nB = two=2\r\n")).toEqual({ A: "1", B: "two=2" });
     expect(parseEnvLines("")).toEqual({});
     expect(parseEnvLines("NOVALUE")).toBeNull();
+  });
+});
+
+describe("tool cache", () => {
+  it("keeps a server's tools across turns until the server says they changed", async () => {
+    const { impl, calls } = fakeInvoke(stdioHandler());
+    const server = stdioServer("cache-stdio");
+    await loadMcpTools([server], { invokeImpl: impl });
+    await loadMcpTools([server], { invokeImpl: impl });
+    expect(calls.filter((c) => c.cmd === "mcp_stdio_start")).toHaveLength(1);
+    forgetMcpTools("cache-stdio");
+    await loadMcpTools([server], { invokeImpl: impl });
+    expect(calls.filter((c) => c.cmd === "mcp_stdio_start")).toHaveLength(2);
+  });
+
+  it("shares one connection between turns that start together", async () => {
+    const { impl, calls } = fakeInvoke(stdioHandler());
+    const server = stdioServer("shared-stdio");
+    await Promise.all([loadMcpTools([server], { invokeImpl: impl }), loadMcpTools([server], { invokeImpl: impl })]);
+    expect(calls.filter((c) => c.cmd === "mcp_stdio_start")).toHaveLength(1);
+  });
+
+  it("lets a turn go on without a slow server, whose tools come with the next one", async () => {
+    let release = () => {};
+    const gate = new Promise<void>((resolve) => (release = resolve));
+    const { impl } = fakeInvoke(stdioHandler({ "tools/list": () => gate.then(() => TOOL_LIST) }));
+    const server = stdioServer("slow-stdio");
+    const first = await loadMcpTools([server], { invokeImpl: impl }, { waitMs: 10 });
+    expect(Object.keys(first.tools)).toEqual([]);
+    expect(first.errors[0]).toMatch(/still connecting/);
+    release();
+    await new Promise((r) => setTimeout(r, 0));
+    const next = await loadMcpTools([server], { invokeImpl: impl }, { waitMs: 10 });
+    expect(Object.keys(next.tools)).toEqual(["mcp__fs__read_file"]);
+    expect(next.errors).toEqual([]);
+  });
+
+  it("doesn't try a failed server again on every turn", async () => {
+    const { impl, calls } = fakeInvoke(stdioHandler({ "tools/list": () => Promise.reject("boom") }));
+    const server = stdioServer("down-stdio");
+    const first = await loadMcpTools([server], { invokeImpl: impl });
+    const again = await loadMcpTools([server], { invokeImpl: impl });
+    expect(again.errors).toEqual(first.errors);
+    expect(calls.filter((c) => c.cmd === "mcp_stdio_start")).toHaveLength(1);
+  });
+
+  it("reads an HTTP server's tools again after it announces a change", async () => {
+    const { fetchImpl, calls } = fakeHttpServer();
+    const sse = (async (url: string | URL | Request, init?: RequestInit) => {
+      const body = JSON.parse(String(init?.body));
+      if (body.method !== "tools/list") return fetchImpl(url, init);
+      calls.push({ method: body.method, session: null });
+      const events = [
+        { jsonrpc: "2.0", method: "notifications/tools/list_changed" },
+        { jsonrpc: "2.0", id: body.id, result: TOOL_LIST },
+      ];
+      return new Response(events.map((e) => `data: ${JSON.stringify(e)}
+
+`).join(""), {
+        status: 200,
+        headers: { "content-type": "text/event-stream" },
+      });
+    }) as typeof fetch;
+    const server = httpServer("changed-http");
+    await loadMcpTools([server], { fetchImpl: sse, invokeImpl: noInvoke });
+    await new Promise((r) => setTimeout(r, 0));
+    await loadMcpTools([server], { fetchImpl: sse, invokeImpl: noInvoke });
+    expect(calls.filter((c) => c.method === "initialize")).toHaveLength(2);
   });
 });

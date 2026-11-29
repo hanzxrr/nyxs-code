@@ -258,7 +258,8 @@ async function agentTurn(
     toolsEnabled ? cachedPreflight(workspace!) : Promise.resolve(EMPTY_PREFLIGHT),
     isTauri && workspace ? cachedGitContext(workspace) : Promise.resolve(""),
     isTauri && enabledMcpServers.length > 0
-      ? loadMcpTools(enabledMcpServers, { fetchImpl: (httpFetch ?? fetch) as typeof fetch, toolImages: mcpToolImages })
+      ? // A server slower than this keeps connecting in the background for the next turn.
+        loadMcpTools(enabledMcpServers, { fetchImpl: (httpFetch ?? fetch) as typeof fetch, toolImages: mcpToolImages }, { waitMs: 10_000 })
       : Promise.resolve({ tools: {} as ToolSet, errors: [] as string[] }),
     setupPathScope(),
   ]);

@@ -410,14 +410,17 @@ class McpHttpClient implements McpClient {
   /** Google Workspace's stateless servers: they're told on each tools call that Nyxs can show
    *  their confirmations, in the protocol they speak. Other servers get what they always got. */
   private readonly workspace: boolean;
+  /** Called when a response carries `notifications/tools/list_changed`. */
+  private readonly onToolsChanged: (() => void) | undefined;
 
-  constructor(url: string, headers: Record<string, string>, fetchImpl: FetchImpl, auth?: McpHttpAuth, serverName = "") {
+  constructor(url: string, headers: Record<string, string>, fetchImpl: FetchImpl, auth?: McpHttpAuth, serverName = "", onToolsChanged?: () => void) {
     this.url = url;
     this.headers = headers;
     this.fetchImpl = fetchImpl;
     this.auth = auth;
     this.serverName = serverName;
     this.workspace = isGoogleWorkspaceMcp(url);
+    this.onToolsChanged = onToolsChanged;
   }
 
   /** `params` with the confirmation support a Workspace server needs to see. */
@@ -465,9 +468,15 @@ class McpHttpClient implements McpClient {
     }
 
     const contentType = res.headers.get("content-type") ?? "";
-    const message = contentType.includes("text/event-stream")
-      ? parseSseForId(await res.text(), id)
-      : ((await res.json()) as JsonRpcMessage);
+    let message: JsonRpcMessage | null;
+    if (contentType.includes("text/event-stream")) {
+      const text = await res.text();
+      // The server may send notifications in the same stream as the answer.
+      if (text.includes("notifications/tools/list_changed")) this.onToolsChanged?.();
+      message = parseSseForId(text, id);
+    } else {
+      message = (await res.json()) as JsonRpcMessage;
+    }
 
     if (!message) throw new Error("no JSON-RPC response from server");
     if (message.error) throw new Error(`${message.error.message} (code ${message.error.code})`);
@@ -578,11 +587,12 @@ export function createMcpClient(server: McpServer, deps: McpDeps = {}): McpClien
     return new McpStdioClient(server, deps.invokeImpl ?? invoke);
   }
   const auth = server.oauth ? { token: () => connectorAccessToken(server.id), renew: () => renewConnectorToken(server.id) } : undefined;
-  return new McpHttpClient(server.url, server.headers ?? {}, deps.fetchImpl ?? fetch, auth, server.name);
+  return new McpHttpClient(server.url, server.headers ?? {}, deps.fetchImpl ?? fetch, auth, server.name, () => forgetMcpTools(server.id));
 }
 
 export async function stopMcpServer(server: McpServer, deps: McpDeps = {}): Promise<void> {
   if (!isStdioServer(server)) return;
+  forgetMcpTools(server.id);
   await (deps.invokeImpl ?? invoke)<boolean>("mcp_stdio_stop", { id: server.id }).catch(() => false);
 }
 
@@ -715,15 +725,53 @@ export function subscribeMcpStatuses(listener: () => void): () => void {
   };
 }
 
-const MCP_TOOLS_TTL_MS = 60_000;
+/** A failed server is tried again after this, doubling with each failure in a row up to
+ *  {@link MCP_RETRY_MAX_MS}, so a server that's down doesn't hold every turn. */
+const MCP_RETRY_BASE_MS = 5_000;
+const MCP_RETRY_MAX_MS = 5 * 60_000;
 
+/** A server's tools, kept while its connection lives: until the server says its list changed
+ *  (`notifications/tools/list_changed`), it's stopped, or its config changes (another key). */
 interface McpCacheEntry {
+  serverId: string;
   at: number;
   tools: ToolSet;
   error?: string;
+  /** Failures in a row, for the retry delay. */
+  failures?: number;
 }
 
 const mcpToolsCache = new Map<string, McpCacheEntry>();
+/** Loads under way, so two turns starting together share one connection. */
+const mcpLoading = new Map<string, Promise<McpCacheEntry>>();
+
+function retryDelay(failures: number): number {
+  return Math.min(MCP_RETRY_MAX_MS, MCP_RETRY_BASE_MS * 2 ** Math.max(0, failures - 1));
+}
+
+/** Forgets the tools read from `serverId`, so the next turn lists them again. */
+export function forgetMcpTools(serverId: string): void {
+  for (const [key, entry] of mcpToolsCache) {
+    if (entry.serverId === serverId) mcpToolsCache.delete(key);
+  }
+  // A load under way may have listed the old tools: its result isn't kept.
+  for (const key of mcpLoading.keys()) {
+    if ((JSON.parse(key) as unknown[])[0] === serverId) mcpLoading.delete(key);
+  }
+}
+
+let toolsChangedListening = false;
+
+/** Listens once for the stdio host's `mcp-tools-changed` (see `mcp_host.rs`). */
+function listenForToolChanges(): void {
+  if (toolsChangedListening || typeof window === "undefined" || !("__TAURI_INTERNALS__" in window)) return;
+  toolsChangedListening = true;
+  void import("@tauri-apps/api/event")
+    .then(({ listen }) => listen<{ id: string }>("mcp-tools-changed", (e) => forgetMcpTools(e.payload.id)))
+    .catch(() => {
+      toolsChangedListening = false;
+    });
+}
 
 function mcpCacheKey(server: McpServer, deps: McpDeps): string {
   return JSON.stringify([
@@ -741,6 +789,7 @@ function mcpCacheKey(server: McpServer, deps: McpDeps): string {
 
 export function clearMcpToolsCache(): void {
   mcpToolsCache.clear();
+  mcpLoading.clear();
 }
 
 /** Same measure as turnSupport's toolSchemaChars, kept local so mcp.ts doesn't pull the tool
@@ -800,43 +849,84 @@ function buildMcpTool(server: McpServer, def: McpToolDef, client: McpClient, too
   return Object.assign(tool, { [MCP_CALL]: call });
 }
 
+/** Connects to `server` and lists its tools, once at a time per key; the result is cached. */
+function loadServer(server: McpServer, deps: McpDeps, cacheKey: string): Promise<McpCacheEntry> {
+  const running = mcpLoading.get(cacheKey);
+  if (running) return running;
+  const failures = mcpToolsCache.get(cacheKey)?.failures ?? 0;
+  if (statusSnapshot[server.id]?.state !== "connected") {
+    setMcpStatus(server.id, { state: "connecting", toolCount: 0, at: Date.now() });
+  }
+  const load = (async (): Promise<McpCacheEntry> => {
+    const serverTools: ToolSet = {};
+    try {
+      const client = createMcpClient(server, deps);
+      await client.initialize();
+      const defs = await client.listTools();
+      for (const def of defs) {
+        serverTools[mcpToolName(server.name, def.name)] = buildMcpTool(server, def, client, !!deps.toolImages);
+      }
+      setMcpStatus(server.id, { state: "connected", toolCount: defs.length, at: Date.now() });
+      return { serverId: server.id, at: Date.now(), tools: serverTools };
+    } catch (e) {
+      const reason = errorText(e);
+      setMcpStatus(server.id, { state: "error", toolCount: 0, error: reason, at: Date.now() });
+      return { serverId: server.id, at: Date.now(), tools: {}, error: `${server.name}: ${reason}`, failures: failures + 1 };
+    }
+  })();
+  mcpLoading.set(cacheKey, load);
+  void load.then((entry) => {
+    // A cache cleared (or a list changed) while it loaded drops this result with it.
+    if (mcpLoading.get(cacheKey) !== load) return;
+    mcpLoading.delete(cacheKey);
+    mcpToolsCache.set(cacheKey, entry);
+  });
+  return load;
+}
+
+export interface LoadMcpOptions {
+  /** How long to wait for servers not connected yet. One that takes longer keeps connecting in
+   *  the background, and its tools come with the next turn. Without it, all are awaited. */
+  waitMs?: number;
+}
+
 export async function loadMcpTools(
   servers: McpServer[],
   deps: McpDeps = {},
+  opts: LoadMcpOptions = {},
 ): Promise<{ tools: ToolSet; errors: string[] }> {
+  listenForToolChanges();
   const tools: ToolSet = {};
   const errors: string[] = [];
+  const LATE = Symbol("late");
 
   await Promise.all(
     servers.map(async (server) => {
       const cacheKey = mcpCacheKey(server, deps);
       const cached = mcpToolsCache.get(cacheKey);
-      if (cached && Date.now() - cached.at < MCP_TOOLS_TTL_MS) {
+      const retryDue = cached?.error ? Date.now() - cached.at >= retryDelay(cached.failures ?? 1) : false;
+      if (cached && !retryDue) {
         Object.assign(tools, cached.tools);
         if (cached.error) errors.push(cached.error);
         return;
       }
-      if (statusSnapshot[server.id]?.state !== "connected") {
-        setMcpStatus(server.id, { state: "connecting", toolCount: 0, at: Date.now() });
+      const load = loadServer(server, deps, cacheKey);
+      let timer: ReturnType<typeof setTimeout> | undefined;
+      const entry =
+        opts.waitMs === undefined
+          ? await load
+          : await Promise.race([
+              load,
+              new Promise<typeof LATE>((resolve) => {
+                timer = setTimeout(() => resolve(LATE), opts.waitMs);
+              }),
+            ]).finally(() => clearTimeout(timer));
+      if (entry === LATE) {
+        errors.push(`${server.name}: still connecting; its tools will be available from the next message`);
+        return;
       }
-      const serverTools: ToolSet = {};
-      try {
-        const client = createMcpClient(server, deps);
-        await client.initialize();
-        const defs = await client.listTools();
-        for (const def of defs) {
-          serverTools[mcpToolName(server.name, def.name)] = buildMcpTool(server, def, client, !!deps.toolImages);
-        }
-        Object.assign(tools, serverTools);
-        mcpToolsCache.set(cacheKey, { at: Date.now(), tools: serverTools });
-        setMcpStatus(server.id, { state: "connected", toolCount: defs.length, at: Date.now() });
-      } catch (e) {
-        const reason = errorText(e);
-        const message = `${server.name}: ${reason}`;
-        errors.push(message);
-        mcpToolsCache.set(cacheKey, { at: Date.now(), tools: {}, error: message });
-        setMcpStatus(server.id, { state: "error", toolCount: 0, error: reason, at: Date.now() });
-      }
+      Object.assign(tools, entry.tools);
+      if (entry.error) errors.push(entry.error);
     }),
   );
 
