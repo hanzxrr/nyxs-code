@@ -1,4 +1,4 @@
-import { useMemo, useState, type ReactNode } from "react";
+import { memo, useMemo, useState, type ReactNode } from "react";
 import { Copy, Check } from "lucide-react";
 import { cn } from "@/lib/utils";
 import { openChatLink } from "@/lib/openExternal";
@@ -126,10 +126,33 @@ function parseRow(line: string): string[] {
   return cells.map((c) => c.trim());
 }
 
-/** `streaming`: the model is still writing this text, so its new words animate in. */
-export function MarkdownText({ text, streaming = false }: { text: string; streaming?: boolean }) {
+/** The stretches of `text` between blank lines. No block (paragraph, list, table, quote) spans
+ *  a blank line, so each one parses on its own. */
+function chunksOf(text: string): string[] {
+  const out: string[] = [];
+  let cur: string[] = [];
+  for (const line of text.split("\n")) {
+    if (line.trim()) cur.push(line);
+    else if (cur.length) {
+      out.push(cur.join("\n"));
+      cur = [];
+    }
+  }
+  if (cur.length) out.push(cur.join("\n"));
+  return out;
+}
+
+/** One stretch of a message. Memoized: while a reply streams, only its last stretch changes,
+ *  and the ones above aren't parsed again on every tick. */
+const MarkdownChunk = memo(function MarkdownChunk({ text, streaming }: { text: string; streaming: boolean }) {
   const parsed = useMemo(() => buildBlocks(text, streaming), [text, streaming]);
   return <>{parsed}</>;
+});
+
+/** `streaming`: the model is still writing this text, so its new words animate in. */
+export function MarkdownText({ text, streaming = false }: { text: string; streaming?: boolean }) {
+  const chunks = useMemo(() => chunksOf(text), [text]);
+  return <>{chunks.map((c, i) => <MarkdownChunk key={i} text={c} streaming={streaming && i === chunks.length - 1} />)}</>;
 }
 
 /** With `streaming`, only the last block is split into word spans: new words only land there,

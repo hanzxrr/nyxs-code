@@ -649,7 +649,9 @@ function MessageBody({
   const tUi = useTranslations().chatUi;
   const tMsg = useTranslations().message;
   const [editing, setEditing] = useState(false);
-  const { segments, endMap } = useMemo(() => parseMessage(message.content), [message.content]);
+  // While it streams, each parse goes on from where the last one settled (see parseMessage).
+  const parseKey = message.streaming ? message.id : undefined;
+  const { segments, endMap } = useMemo(() => parseMessage(message.content, parseKey), [message.content, parseKey]);
   const slashCommand = isUser ? slashCommandOf(message.content) : null;
   const streaming = !!message.streaming;
   const toolData = message.toolData ?? {};

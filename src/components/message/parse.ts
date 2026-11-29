@@ -23,7 +23,20 @@ const END_TOKEN =
 const TOKEN =
   /(`{3,})(\w*)\n?([\s\S]*?)\1(?!`)|⟦TOOL⟧([^⟦]*?)⟦SEP⟧([\s\S]*?)⟦SEP⟧([\s\S]*?)⟦\/TOOL⟧|⟦TODO⟧|⟦PLAN⟧|⟦REASONING⟧([^⟦]*?)⟦\/REASONING⟧/g;
 
-export function parseMessage(text: string): { segments: Segment[]; endMap: Map<string, ToolEnd> } {
+/** What a parse of a streaming message can hand the next one: the segments up to `prefix`,
+ *  which more text at the end can't change. */
+interface ParsePrefix {
+  prefix: string;
+  segments: Segment[];
+}
+
+/** By message id, for the few messages streaming at a time. */
+const prefixes = new Map<string, ParsePrefix>();
+const MAX_PREFIXES = 16;
+
+/** `cacheKey` (the id of a message being streamed): the parse starts after the part of the text
+ *  the previous call for that key had settled, instead of the whole reply on every tick. */
+export function parseMessage(text: string, cacheKey?: string): { segments: Segment[]; endMap: Map<string, ToolEnd> } {
   const endMap = new Map<string, ToolEnd>();
   let e: RegExpExecArray | null;
   END_TOKEN.lastIndex = 0;
@@ -32,13 +45,29 @@ export function parseMessage(text: string): { segments: Segment[]; endMap: Map<s
   }
   const stripped = text.replace(END_TOKEN, "");
 
-  const segments: Segment[] = [];
-  let last = 0;
+  const reuse = cacheKey ? prefixes.get(cacheKey) : undefined;
+  const fromPrefix = !!reuse && stripped.startsWith(reuse.prefix);
+  const segments: Segment[] = fromPrefix ? reuse.segments.slice() : [];
+  let last = fromPrefix ? reuse.prefix.length : 0;
+  // Segments from here on are new to this call and still need their text cleaned.
+  const fresh = segments.length;
+  // Settled: no text before it holds the start of a fence or a token that later text could close
+  // (it would then swallow what follows), and its last token doesn't end the text (one more
+  // backtick changes where a fence ends).
+  let settled = last;
+  let settledCount = segments.length;
+  let unsettled = false;
   let m: RegExpExecArray | null;
-  TOKEN.lastIndex = 0;
+  TOKEN.lastIndex = last;
   while ((m = TOKEN.exec(stripped)) !== null) {
-    if (m.index > last) segments.push({ type: "text", content: stripped.slice(last, m.index) });
+    if (m.index > last) {
+      const between = stripped.slice(last, m.index);
+      if (between.includes("```") || between.includes("⟦")) unsettled = true;
+      segments.push({ type: "text", content: between });
+    }
     if (m[0].startsWith("```")) {
+      // Opened with more backticks than it matched with: a longer closing fence may still come.
+      if (stripped[m.index + m[1].length] === "`") unsettled = true;
       segments.push({ type: "code", lang: m[2] || "code", content: m[3].replace(/\n$/, ""), closed: true });
     } else if (m[0] === "⟦TODO⟧") {
       segments.push({ type: "todo" });
@@ -50,6 +79,10 @@ export function parseMessage(text: string): { segments: Segment[]; endMap: Map<s
       segments.push({ type: "tool", id: m[4], name: m[5], detail: m[6] ?? "" });
     }
     last = TOKEN.lastIndex;
+    if (!unsettled && last < stripped.length) {
+      settled = last;
+      settledCount = segments.length;
+    }
   }
   if (last < stripped.length) {
     const tail = stripped.slice(last);
@@ -63,7 +96,7 @@ export function parseMessage(text: string): { segments: Segment[]; endMap: Map<s
     }
   }
 
-  for (const seg of segments) {
+  for (const seg of segments.slice(fresh)) {
     if (seg.type === "text") {
       // `<pr-created>` is for Nyxs (it links the PR to the session), not for the reader.
       seg.content = stripPrCreatedTags(
@@ -74,5 +107,10 @@ export function parseMessage(text: string): { segments: Segment[]; endMap: Map<s
     }
   }
 
+  if (cacheKey) {
+    prefixes.delete(cacheKey);
+    prefixes.set(cacheKey, { prefix: stripped.slice(0, settled), segments: segments.slice(0, settledCount) });
+    if (prefixes.size > MAX_PREFIXES) prefixes.delete(prefixes.keys().next().value!);
+  }
   return { segments, endMap };
 }

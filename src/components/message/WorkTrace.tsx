@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from "react";
+import { memo, useEffect, useRef, useState } from "react";
 import { ChevronRight } from "lucide-react";
 import { cn } from "@/lib/utils";
 import { useTranslations } from "@/lib/i18n";
@@ -163,17 +163,7 @@ function NoticeRow({ notice, onOpen }: { notice: TraceNotice; onOpen?: () => voi
   );
 }
 
-export function WorkTrace({
-  items,
-  endMap,
-  streaming,
-  toolData,
-  awaitingPermission,
-  reasoningData,
-  reasoningTimes,
-  notices = [],
-  onOpenView,
-}: {
+type WorkTraceProps = {
   items: WorkItem[];
   endMap: Map<string, ToolEnd>;
   streaming: boolean;
@@ -183,7 +173,19 @@ export function WorkTrace({
   reasoningTimes: ReasoningTimes;
   notices?: TraceNotice[];
   onOpenView?: (view: string) => void;
-}) {
+};
+
+function WorkTraceView({
+  items,
+  endMap,
+  streaming,
+  toolData,
+  awaitingPermission,
+  reasoningData,
+  reasoningTimes,
+  notices = [],
+  onOpenView,
+}: WorkTraceProps) {
   const tMsg = useTranslations().message;
   const view = useTranscriptView();
   const [open, toggle] = useViewOpen(view === "verbose");
@@ -294,3 +296,33 @@ export function WorkTrace({
     </div>
   );
 }
+
+const sameRecord = (a: object, b: object) => a === b || (Object.keys(a).length === 0 && Object.keys(b).length === 0);
+
+const sameEnd = (a: ToolEnd | undefined, b: ToolEnd | undefined) =>
+  a === b || (!!a && !!b && a.status === b.status && (a.status !== "err" || a.message === (b as typeof a).message));
+
+/** The streaming message builds its steps, ends and empty records anew on every tick; a step
+ *  block above the one being written stays the same, and comparing what it shows skips it. */
+function sameTrace(prev: WorkTraceProps, next: WorkTraceProps): boolean {
+  if (
+    prev.streaming !== next.streaming ||
+    prev.awaitingPermission !== next.awaitingPermission ||
+    prev.onOpenView !== next.onOpenView ||
+    !sameRecord(prev.toolData, next.toolData) ||
+    !sameRecord(prev.reasoningData, next.reasoningData) ||
+    !sameRecord(prev.reasoningTimes, next.reasoningTimes) ||
+    (prev.notices ?? []).length !== (next.notices ?? []).length ||
+    (prev.notices ?? []).some((n, i) => n !== next.notices?.[i]) ||
+    prev.items.length !== next.items.length
+  ) return false;
+  return prev.items.every((a, i) => {
+    const b = next.items[i];
+    if (a.kind !== b.kind || a.id !== b.id) return false;
+    if (a.kind === "reasoning") return a.active === (b as typeof a).active;
+    const bt = b as typeof a;
+    return a.name === bt.name && a.detail === bt.detail && sameEnd(prev.endMap.get(a.id), next.endMap.get(a.id));
+  });
+}
+
+export const WorkTrace = memo(WorkTraceView, sameTrace);
