@@ -3193,6 +3193,20 @@ const t: Translations = {
     waitingUpdate: "Nyxs will update when the turns in progress end ({count}).",
     quitNow: "Quit now",
   },
+  missedRuns: {
+    title: "Routines that didn't run",
+    body: "Their time came while Nyxs was closed or the PC was asleep: {list}.",
+    runNow: "Run them now",
+    skip: "Skip",
+    sectionTitle: "When they run",
+    settingTitle: "If their time went by",
+    settingDesc: "Routines whose time came while Nyxs was closed or the PC was asleep.",
+    ask: "Ask me",
+    run: "Run them on their own",
+    skipAll: "Skip them",
+    wakeTitle: "Wake the PC for routines",
+    wakeDesc: "If the PC is asleep with Nyxs open, Windows wakes it a minute before the next routine. Wake timers must be allowed in the power options.",
+  },
 };
 
 export default t;

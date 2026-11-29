@@ -3193,6 +3193,20 @@ const t: Translations = {
     waitingUpdate: "चल रहे टर्न ख़त्म होने पर Nyxs अपडेट हो जाएगा ({count})।",
     quitNow: "अभी बाहर निकलें",
   },
+  missedRuns: {
+    title: "रूटीन जो नहीं चले",
+    body: "उनका समय तब आया जब Nyxs बंद था या PC स्लीप में था: {list}।",
+    runNow: "अभी चलाएँ",
+    skip: "छोड़ें",
+    sectionTitle: "कब चलते हैं",
+    settingTitle: "अगर उनका समय निकल गया",
+    settingDesc: "रूटीन जिनका समय Nyxs बंद होने या PC के स्लीप में होने पर आया।",
+    ask: "मुझसे पूछें",
+    run: "अपने-आप चलाएँ",
+    skipAll: "छोड़ दें",
+    wakeTitle: "रूटीन के लिए PC जगाएँ",
+    wakeDesc: "अगर Nyxs खुला रहते PC स्लीप में है, तो Windows अगले रूटीन से एक मिनट पहले उसे जगा देता है। पावर विकल्पों में वेक टाइमर की अनुमति होनी चाहिए।",
+  },
 };
 
 export default t;

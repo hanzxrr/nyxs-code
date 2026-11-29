@@ -3193,6 +3193,20 @@ const t: Translations = {
     waitingUpdate: "진행 중인 턴이 끝나면 Nyxs가 업데이트됩니다 ({count}).",
     quitNow: "지금 종료",
   },
+  missedRuns: {
+    title: "실행되지 않은 루틴",
+    body: "Nyxs가 닫혀 있거나 PC가 절전 중일 때 시간이 되었습니다: {list}.",
+    runNow: "지금 실행",
+    skip: "건너뛰기",
+    sectionTitle: "실행 시점",
+    settingTitle: "시간이 지나갔다면",
+    settingDesc: "Nyxs가 닫혀 있거나 PC가 절전 중일 때 시간이 된 루틴.",
+    ask: "물어보기",
+    run: "알아서 실행",
+    skipAll: "건너뛰기",
+    wakeTitle: "루틴을 위해 PC 깨우기",
+    wakeDesc: "Nyxs가 열린 채 PC가 절전 중이면 Windows가 다음 루틴 1분 전에 PC를 깨웁니다. 전원 옵션에서 절전 모드 해제 타이머가 허용되어 있어야 합니다.",
+  },
 };
 
 export default t;

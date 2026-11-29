@@ -3193,6 +3193,20 @@ const t: Translations = {
     waitingUpdate: "実行中のターンが終わると Nyxs はアップデートします ({count})。",
     quitNow: "今すぐ終了",
   },
+  missedRuns: {
+    title: "実行されなかったルーティン",
+    body: "Nyxs が閉じていたか PC がスリープ中に時刻が来ました: {list}。",
+    runNow: "今すぐ実行",
+    skip: "スキップ",
+    sectionTitle: "実行のタイミング",
+    settingTitle: "時刻が過ぎていた場合",
+    settingDesc: "Nyxs が閉じていたか PC がスリープ中に時刻が来たルーティン。",
+    ask: "確認する",
+    run: "自動で実行",
+    skipAll: "スキップする",
+    wakeTitle: "ルーティンのために PC を起こす",
+    wakeDesc: "Nyxs を開いたまま PC がスリープしている場合、次のルーティンの 1 分前に Windows が PC を起こします。電源オプションでスリープ解除タイマーを許可する必要があります。",
+  },
 };
 
 export default t;

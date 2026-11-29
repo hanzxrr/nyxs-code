@@ -3193,6 +3193,20 @@ const t: Translations = {
     waitingUpdate: "Nyxs wird aktualisiert, sobald die laufenden Turns fertig sind ({count}).",
     quitNow: "Jetzt beenden",
   },
+  missedRuns: {
+    title: "Routinen, die nicht liefen",
+    body: "Ihre Zeit kam, während Nyxs geschlossen war oder der PC im Ruhezustand: {list}.",
+    runNow: "Jetzt ausführen",
+    skip: "Überspringen",
+    sectionTitle: "Wann sie laufen",
+    settingTitle: "Wenn ihre Zeit verstrichen ist",
+    settingDesc: "Routinen, deren Zeit kam, während Nyxs geschlossen war oder der PC im Ruhezustand.",
+    ask: "Mich fragen",
+    run: "Selbst ausführen",
+    skipAll: "Überspringen",
+    wakeTitle: "PC für Routinen aufwecken",
+    wakeDesc: "Ist der PC bei geöffnetem Nyxs im Ruhezustand, weckt Windows ihn eine Minute vor der nächsten Routine. Zeitgeber zur Aktivierung müssen in den Energieoptionen erlaubt sein.",
+  },
 };
 
 export default t;

@@ -3187,4 +3187,20 @@ export interface Translations {
     waitingUpdate: string;
     quitNow: string;
   };
+  /** Routines whose time went by with the app closed or the PC asleep (MissedRoutines, RoutinesPanel). */
+  missedRuns: {
+    title: string;
+    /** `{list}`: the routines, each with when it should have run. */
+    body: string;
+    runNow: string;
+    skip: string;
+    sectionTitle: string;
+    settingTitle: string;
+    settingDesc: string;
+    ask: string;
+    run: string;
+    skipAll: string;
+    wakeTitle: string;
+    wakeDesc: string;
+  };
 }

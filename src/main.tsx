@@ -6,6 +6,7 @@ import App from "./App";
 import { AuthGate } from "./components/AuthGate";
 import { ErrorBoundary } from "./components/ErrorBoundary";
 import { WorkGuard } from "./components/WorkGuard";
+import { MissedRoutines } from "./components/scheduled/MissedRoutines";
 import { invoke } from "@/lib/ipc";
 import { initTheme, restorePersistedTheme } from "./lib/theme";
 import { installFrontendLogging } from "./lib/logs";
@@ -34,6 +35,7 @@ function mount(): void {
         <AuthGate>
           <App />
           <WorkGuard />
+          <MissedRoutines />
         </AuthGate>
       </ErrorBoundary>
     </StrictMode>,

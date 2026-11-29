@@ -3193,6 +3193,20 @@ const t: Translations = {
     waitingUpdate: "O Nyxs vai atualizar quando os turnos em andamento terminarem ({count}).",
     quitNow: "Sair agora",
   },
+  missedRuns: {
+    title: "Rotinas que não foram executadas",
+    body: "A hora delas chegou com o Nyxs fechado ou o PC suspenso: {list}.",
+    runNow: "Executar agora",
+    skip: "Pular",
+    sectionTitle: "Quando são executadas",
+    settingTitle: "Se a hora delas passou",
+    settingDesc: "Rotinas cuja hora chegou com o Nyxs fechado ou o PC suspenso.",
+    ask: "Perguntar",
+    run: "Executar sozinhas",
+    skipAll: "Pular",
+    wakeTitle: "Acordar o PC para as rotinas",
+    wakeDesc: "Se o PC estiver suspenso com o Nyxs aberto, o Windows o acorda um minuto antes da próxima rotina. Os temporizadores de ativação precisam estar permitidos nas opções de energia.",
+  },
 };
 
 export default t;

@@ -3193,6 +3193,20 @@ const t: Translations = {
     waitingUpdate: "Nyxs si aggiornerà al termine dei turni in corso ({count}).",
     quitNow: "Esci ora",
   },
+  missedRuns: {
+    title: "Routine non eseguite",
+    body: "La loro ora è arrivata con Nyxs chiuso o il PC in sospensione: {list}.",
+    runNow: "Eseguile ora",
+    skip: "Salta",
+    sectionTitle: "Quando vengono eseguite",
+    settingTitle: "Se la loro ora è passata",
+    settingDesc: "Routine la cui ora è arrivata con Nyxs chiuso o il PC in sospensione.",
+    ask: "Chiedimelo",
+    run: "Eseguile da sole",
+    skipAll: "Saltale",
+    wakeTitle: "Riattiva il PC per le routine",
+    wakeDesc: "Se il PC è in sospensione con Nyxs aperto, Windows lo riattiva un minuto prima della routine successiva. I timer di riattivazione devono essere consentiti nelle opzioni risparmio energia.",
+  },
 };
 
 export default t;

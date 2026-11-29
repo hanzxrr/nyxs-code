@@ -17,9 +17,13 @@ import {
   computeNextRun,
   taskCrons,
   newId,
+  MISSED_RUNS_POLICIES,
+  type MissedRunsPolicy,
   type RoutinesData,
   type ScheduledTask,
 } from "@/lib/scheduledTasks";
+import { SettingSelect } from "@/components/settings/SettingSelect";
+import { SelectRow, SettingGroup, SettingsToggle } from "@/components/settings/settingsControls";
 import { describeTrigger, fromCron } from "@/lib/scheduleTriggers";
 import { Dropdown, MenuItem, MenuSeparator, PillTabs, SearchBox } from "@/components/customize/ui";
 import { ScheduledTaskDialog, type TaskFields } from "@/components/scheduled/ScheduledTaskDialog";
@@ -94,6 +98,34 @@ function TemplateGrid({ onUse }: { onUse: (tpl: TaskTemplate) => void }) {
           </span>
         </button>
       ))}
+    </div>
+  );
+}
+
+const isWindows = typeof navigator !== "undefined" && /Win/i.test(navigator.platform || navigator.userAgent);
+
+/** What happens when a routine's time goes by with the app closed or the PC asleep, and whether
+ *  the PC wakes for them (Windows). */
+function RunSettings({ data, onChange }: { data: RoutinesData; onChange: (p: Partial<RoutinesData>) => void }) {
+  const tm = useTranslations().missedRuns;
+  const labels: Record<MissedRunsPolicy, string> = { ask: tm.ask, run: tm.run, skip: tm.skipAll };
+  return (
+    <div className="mt-12">
+      <SettingGroup title={tm.sectionTitle}>
+        <SelectRow title={tm.settingTitle} desc={tm.settingDesc}>
+          <SettingSelect<MissedRunsPolicy>
+            ariaLabel={tm.settingTitle}
+            value={data.missedRuns ?? "ask"}
+            options={MISSED_RUNS_POLICIES.map((id) => ({ id, label: labels[id] }))}
+            onChange={(missedRuns) => onChange({ missedRuns })}
+          />
+        </SelectRow>
+        {isWindows && (
+          <SelectRow title={tm.wakeTitle} desc={tm.wakeDesc}>
+            <SettingsToggle checked={!!data.wakeToRun} label={tm.wakeTitle} onChange={(on) => onChange({ wakeToRun: on || undefined })} />
+          </SelectRow>
+        )}
+      </SettingGroup>
     </div>
   );
 }
@@ -444,6 +476,7 @@ export function RoutinesPanel({
             })}
           </div>
         )}
+        {!loading && tab === "yours" && hasTasks && <RunSettings data={data} onChange={(p) => void persist({ ...data, ...p })} />}
       </div>
 
       {dialog && (

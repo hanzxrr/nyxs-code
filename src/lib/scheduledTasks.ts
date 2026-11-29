@@ -77,9 +77,17 @@ export function onRoutineDraft(fn: () => void): () => void {
   return () => window.removeEventListener(DRAFT_EVENT, fn);
 }
 
+/** What happens to a run whose time went by with the app closed or the PC asleep. */
+export type MissedRunsPolicy = "ask" | "run" | "skip";
+export const MISSED_RUNS_POLICIES: MissedRunsPolicy[] = ["ask", "run", "skip"];
+
 export interface RoutinesData {
   teams: Team[];
   tasks: ScheduledTask[];
+  /** Unset: "ask". */
+  missedRuns?: MissedRunsPolicy;
+  /** Wake the PC from sleep for the next run (Windows, with the app open). */
+  wakeToRun?: boolean;
 }
 
 const EMPTY: RoutinesData = { teams: [], tasks: [] };
@@ -102,9 +110,12 @@ export async function loadRoutines(): Promise<RoutinesData> {
   if (!isTauri) return { ...EMPTY };
   const read = await readJsonFile<Partial<RoutinesData> | null>(await routinesPath(), { backup: true });
   if (read.status !== "ok" || !read.value) return { ...EMPTY };
+  const { missedRuns, wakeToRun } = read.value;
   return {
     teams: Array.isArray(read.value.teams) ? read.value.teams : [],
     tasks: Array.isArray(read.value.tasks) ? read.value.tasks : [],
+    ...(missedRuns && MISSED_RUNS_POLICIES.includes(missedRuns) ? { missedRuns } : {}),
+    ...(wakeToRun === true ? { wakeToRun } : {}),
   };
 }
 
@@ -126,6 +137,31 @@ export function dueTasks(tasks: ScheduledTask[], now: Date): ScheduledTask[] {
     if (t.lastRunAt && Math.floor(t.lastRunAt / 60_000) === thisMinute) return false;
     return true;
   });
+}
+
+/** A run this late (a tick lost to a busy or throttled window, a short sleep) still just runs;
+ *  later than this it counts as missed. */
+export const LATE_GRACE_MS = 10 * 60_000;
+
+/** Enabled tasks whose next run went by without running, before this minute: the app was
+ *  closed, the PC asleep, or the minute's tick never came. `late`: within LATE_GRACE_MS. */
+export function overdueTasks(tasks: ScheduledTask[], now: Date): { late: ScheduledTask[]; missed: ScheduledTask[] } {
+  const thisMinute = Math.floor(now.getTime() / 60_000) * 60_000;
+  const late: ScheduledTask[] = [];
+  const missed: ScheduledTask[] = [];
+  for (const t of tasks) {
+    if (!t.enabled || t.nextRunAt == null || t.nextRunAt >= thisMinute) continue;
+    if (t.lastRunAt != null && t.lastRunAt >= t.nextRunAt) continue;
+    (now.getTime() - t.nextRunAt <= LATE_GRACE_MS ? late : missed).push(t);
+  }
+  return { late, missed };
+}
+
+/** The soonest next run among the enabled tasks. */
+export function soonestRun(tasks: ScheduledTask[]): number | null {
+  let best: number | null = null;
+  for (const t of tasks) if (t.enabled && t.nextRunAt != null && (best === null || t.nextRunAt < best)) best = t.nextRunAt;
+  return best;
 }
 
 /** The soonest of the task's schedules. */

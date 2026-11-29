@@ -31,6 +31,7 @@ mod security_config;
 mod test_data_dir;
 mod update_prep;
 mod video;
+mod wake_timer;
 mod walk;
 mod worktree;
 
@@ -406,6 +407,7 @@ pub fn run() {
             quick_window::quick_prewarm,
             quick_window::quick_hide,
             quick_window::quick_submit,
+            wake_timer::routine_wake_at,
             mcp_host::mcp_stdio_start,
             mcp_host::mcp_stdio_request,
             mcp_host::mcp_stdio_stop,

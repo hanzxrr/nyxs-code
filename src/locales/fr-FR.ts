@@ -3193,6 +3193,20 @@ const t: Translations = {
     waitingUpdate: "Nyxs se mettra à jour à la fin des tours en cours ({count}).",
     quitNow: "Quitter maintenant",
   },
+  missedRuns: {
+    title: "Routines qui ne se sont pas exécutées",
+    body: "Leur heure est arrivée pendant que Nyxs était fermé ou le PC en veille : {list}.",
+    runNow: "Les exécuter maintenant",
+    skip: "Ignorer",
+    sectionTitle: "Quand elles s'exécutent",
+    settingTitle: "Si leur heure est passée",
+    settingDesc: "Routines dont l'heure est arrivée pendant que Nyxs était fermé ou le PC en veille.",
+    ask: "Me demander",
+    run: "Les exécuter d'elles-mêmes",
+    skipAll: "Les ignorer",
+    wakeTitle: "Réveiller le PC pour les routines",
+    wakeDesc: "Si le PC est en veille avec Nyxs ouvert, Windows le réveille une minute avant la routine suivante. Les minuteurs de réveil doivent être autorisés dans les options d'alimentation.",
+  },
 };
 
 export default t;

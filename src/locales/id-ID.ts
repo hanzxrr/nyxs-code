@@ -3193,6 +3193,20 @@ const t: Translations = {
     waitingUpdate: "Nyxs akan diperbarui saat giliran yang berjalan selesai ({count}).",
     quitNow: "Keluar sekarang",
   },
+  missedRuns: {
+    title: "Rutinitas yang tidak berjalan",
+    body: "Waktunya tiba saat Nyxs tertutup atau PC tidur: {list}.",
+    runNow: "Jalankan sekarang",
+    skip: "Lewati",
+    sectionTitle: "Kapan dijalankan",
+    settingTitle: "Jika waktunya terlewat",
+    settingDesc: "Rutinitas yang waktunya tiba saat Nyxs tertutup atau PC tidur.",
+    ask: "Tanya saya",
+    run: "Jalankan sendiri",
+    skipAll: "Lewati",
+    wakeTitle: "Bangunkan PC untuk rutinitas",
+    wakeDesc: "Jika PC tidur dengan Nyxs terbuka, Windows membangunkannya satu menit sebelum rutinitas berikutnya. Pewaktu bangun harus diizinkan di opsi daya.",
+  },
 };
 
 export default t;
