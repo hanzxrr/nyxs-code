@@ -96,8 +96,8 @@ import { createScheduler } from "@/lib/scheduler";
 import { startRoutineDraft, type ScheduledTask } from "@/lib/scheduledTasks";
 import type { PermissionMode } from "@/lib/configSchema";
 import { matchCommand } from "@/lib/commands";
-import { readSession, saveSession, renameSession } from "@/lib/sessionStorage";
-import { markChatAsOnDisk, useSessionAutosave } from "@/lib/useSessionAutosave";
+import { saveSession, renameSession } from "@/lib/sessionStorage";
+import { useSessionAutosave } from "@/lib/useSessionAutosave";
 import { ArchivedSessionsModal } from "@/components/ArchivedSessionsModal";
 import { clearSystemPromptCache } from "@/lib/systemPrompt";
 import { BackgroundWaker, type FinishedShell } from "@/lib/backgroundWake";
@@ -200,10 +200,11 @@ export default function App() {
     chatsReady,
     hydratedRef,
     ensureHydrated,
+    openSession,
+    keepShown,
     fhRef,
     restorableMsgIds,
     fhUpdater,
-    adoptFileHistory,
     withFileHistory,
   } = useChatStore();
   const [effort, setEffort] = useState<EffortLevel>(() => loadEffort());
@@ -419,18 +420,10 @@ export default function App() {
         setActiveId(sessionId);
         return;
       }
-      const loaded = await readSession(target, sessionId);
-      if (!loaded) return;
-
-      const chat: Chat = { ...loaded, workspace: target };
-      markChatAsOnDisk(chat);
-
-      if (chat.fileHistory) adoptFileHistory(chat.id, chat.fileHistory);
-      hydratedRef.current.add(chat.id);
-      setChats((prev) => (prev.some((c) => c.id === chat.id) ? prev : [chat, ...prev]));
-      setActiveId(chat.id);
+      // A long session shows its last page first; it isn't saved or sent to until it's all in.
+      if (target) await openSession(target, sessionId);
     },
-    [ensureWorkspaceActive, adoptFileHistory, hydratedRef, liveChatsRef, setActiveId, setChats],
+    [ensureWorkspaceActive, openSession, liveChatsRef, setActiveId],
   );
 
   const [confirm, confirmElement] = useConfirm();
@@ -1243,7 +1236,12 @@ export default function App() {
     ? [split.left, split.right].flatMap((id) => chats.filter((c) => c.id === id))
     : activeChat ? [activeChat] : [];
   const shownIds = paneChats.map((c) => c.id).join("\n");
-  useEffect(() => { setShownChats(shownIds ? shownIds.split("\n") : []); }, [shownIds]);
+  useEffect(() => {
+    const ids = shownIds ? shownIds.split("\n") : [];
+    setShownChats(ids);
+    // Both panes of a split view keep their messages in memory, whatever was opened since.
+    keepShown(ids);
+  }, [shownIds, keepShown]);
 
   // What both panes of a split view share; the per-chat state goes to each ChatPane.
   const zoom = transcriptZoom(appearance.transcriptTextSize);

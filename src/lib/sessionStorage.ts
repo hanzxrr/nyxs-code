@@ -390,10 +390,15 @@ const yieldToUi = () => new Promise<void>((r) => setTimeout(r, 0));
  *  free to draw between pages: in one piece, a long session froze it while it came over IPC and
  *  was parsed. `null` when it can't be read that way (the file changed between pages, an older
  *  backend): the caller reads it whole. */
-async function readTranscriptPaged(workspace: string, sessionId: string): Promise<ChatMessage[] | null> {
+async function readTranscriptPaged(
+  workspace: string,
+  sessionId: string,
+  onTail?: (messages: ChatMessage[]) => void,
+): Promise<ChatMessage[] | null> {
   try {
     let page = await invoke<TranscriptPage>("nyxs_session_read_tail", { workspace, sessionId, limit: TAIL_MESSAGES });
     const pages = [parseLines(page.lines)];
+    if (page.start > 0) onTail?.(pages[0]);
     while (page.start > 0) {
       await yieldToUi();
       const { start: cursor, len, mtime } = page;
@@ -407,10 +412,13 @@ async function readTranscriptPaged(workspace: string, sessionId: string): Promis
 }
 
 /** Throws, and tells the user, when the session's files are there but couldn't be read, rather
- *  than answering with an empty session that the next save would write over the real one. */
+ *  than answering with an empty session that the next save would write over the real one.
+ *  `onTail`: a long transcript is read a page at a time from its end, and this gets the session
+ *  with its last page as soon as that's read (not called when one page holds it all). */
 export async function readSession(
   workspace: string | null,
   sessionId: string,
+  onTail?: (partial: Chat) => void,
 ): Promise<Chat | null> {
   if (!isTauri || !workspace) return null;
   const unreadable = (folder: string | null, e: unknown): never => {
@@ -426,19 +434,6 @@ export async function readSession(
   if (read.error) return unreadable(read.dir ?? null, new Error(read.error));
   const { meta } = read;
 
-  let messages = await readTranscriptPaged(workspace, sessionId);
-  if (!messages) {
-    let whole: SessionFiles;
-    try {
-      whole = await invoke<SessionFiles>("nyxs_session_read", { workspace, sessionId });
-    } catch (e) {
-      return unreadable(null, e);
-    }
-    if (whole.error) return unreadable(whole.dir ?? null, new Error(whole.error));
-    messages = parseLines(whole.transcript.split(/\r?\n/));
-  }
-  if (!messages.length && !meta.trim()) return null;
-
   let m: SessionMeta | null = null;
   if (meta.trim()) {
     try {
@@ -447,8 +442,7 @@ export async function readSession(
       m = null;
     }
   }
-
-  return {
+  const chatWith = (messages: ChatMessage[]): Chat => ({
     id: sessionId,
     title: m?.title ?? "",
     messages,
@@ -466,7 +460,21 @@ export async function readSession(
     effort: m?.effort,
     goal: m?.goal,
     ...projectFieldsOf(m),
-  };
+  });
+
+  let messages = await readTranscriptPaged(workspace, sessionId, onTail && ((tail) => onTail(chatWith(tail))));
+  if (!messages) {
+    let whole: SessionFiles;
+    try {
+      whole = await invoke<SessionFiles>("nyxs_session_read", { workspace, sessionId });
+    } catch (e) {
+      return unreadable(null, e);
+    }
+    if (whole.error) return unreadable(whole.dir ?? null, new Error(whole.error));
+    messages = parseLines(whole.transcript.split(/\r?\n/));
+  }
+  if (!messages.length && !meta.trim()) return null;
+  return chatWith(messages);
 }
 
 export async function listSessions(workspace: string | null): Promise<SessionSummary[]> {

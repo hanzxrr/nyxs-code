@@ -8,6 +8,8 @@ import {
   type FileHistoryState,
   type SerializedFileHistory,
 } from "@/lib/fileHistory";
+import { readSession } from "@/lib/sessionStorage";
+import { holdSessionSaves, markChatAsOnDisk } from "@/lib/useSessionAutosave";
 import { loadWorkspace } from "@/lib/workspace";
 
 const SAVE_DELAY_MS = 800;
@@ -111,6 +113,76 @@ export function useChatStore() {
     return p;
   }, [adoptFileHistory]);
 
+  /** Opens a saved session read from disk as the open chat. A long one shows with its last page
+   *  as soon as that's read, instead of after the whole transcript; until the rest is in, it isn't
+   *  saved (a save would drop its older messages) and `ensureHydrated`, which sends and wakes
+   *  await, waits for it. False when there's no such session. */
+  const openSession = useCallback(
+    async (workspace: string, sessionId: string): Promise<boolean> => {
+      const pending = hydratingRef.current.get(sessionId);
+      if (pending) {
+        await pending;
+        if (!liveChatsRef.current.some((c) => c.id === sessionId)) return false;
+        setActiveId(sessionId);
+        return true;
+      }
+      const put = (chat: Chat) => {
+        const swap = (cs: Chat[]) => (cs.some((c) => c.id === chat.id) ? cs.map((c) => (c.id === chat.id ? chat : c)) : [chat, ...cs]);
+        setChats(swap);
+        liveChatsRef.current = swap(liveChatsRef.current);
+      };
+      let shown: Chat | null = null;
+      let release = () => {};
+      let done!: (messages: ChatMessage[]) => void;
+      hydratingRef.current.set(sessionId, new Promise<ChatMessage[]>((r) => { done = r; }));
+      const takeBack = () => {
+        if (!shown) return;
+        setChats((cs) => cs.filter((c) => c.id !== sessionId));
+        liveChatsRef.current = liveChatsRef.current.filter((c) => c.id !== sessionId);
+        if (liveActiveIdRef.current === sessionId) setActiveId(null);
+      };
+      try {
+        const loaded = await readSession(workspace, sessionId, (tail) => {
+          release = holdSessionSaves(sessionId);
+          shown = { ...tail, workspace };
+          markChatAsOnDisk(shown);
+          put(shown);
+          setActiveId(sessionId);
+        });
+        if (!loaded) {
+          takeBack();
+          done([]);
+          return false;
+        }
+        const current = liveChatsRef.current.find((c) => c.id === sessionId);
+        // What changed while the rest was read (its model, its mode) stays, and is saved now.
+        const changed = !!current && current !== shown;
+        const chat: Chat = changed ? { ...current, messages: loaded.messages, fileHistory: loaded.fileHistory } : { ...loaded, workspace };
+        if (!changed) markChatAsOnDisk(chat);
+        if (chat.fileHistory) adoptFileHistory(sessionId, chat.fileHistory);
+        hydratedRef.current.add(sessionId);
+        put(chat);
+        done(chat.messages);
+        setActiveId(sessionId);
+        return true;
+      } catch (e) {
+        takeBack();
+        done([]);
+        throw e;
+      } finally {
+        release();
+        hydratingRef.current.delete(sessionId);
+      }
+    },
+    [adoptFileHistory],
+  );
+
+  // The chats shown in a pane (both of a split view), which keep their messages in memory.
+  const shownRef = useRef<string[]>([]);
+  const keepShown = useCallback((ids: string[]) => {
+    shownRef.current = ids;
+  }, []);
+
   // The saved chats, and the open one if it belongs to the open folder.
   const [chatsReady, setChatsReady] = useState(false);
   // The index on disk couldn't be read: this run doesn't save one, or the list would be lost.
@@ -199,7 +271,7 @@ export function useChatStore() {
     if (!activeId) return;
     recentRef.current = [activeId, ...recentRef.current.filter((id) => id !== activeId)].slice(0, KEEP_LOADED);
     const t = setTimeout(() => {
-      const keep = new Set(recentRef.current);
+      const keep = new Set([...recentRef.current, ...shownRef.current]);
       const now = Date.now();
       const drop = new Set<string>();
       for (const c of liveChatsRef.current) {
@@ -259,6 +331,8 @@ export function useChatStore() {
     chatsReady,
     hydratedRef,
     ensureHydrated,
+    openSession,
+    keepShown,
     fhRef,
     restorableMsgIds,
     fhUpdater,

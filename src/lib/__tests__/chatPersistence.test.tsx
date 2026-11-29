@@ -8,6 +8,8 @@ const disk = {
   /** Commands that fail like a file another process holds open. */
   failing: new Set<string>(),
   saves: [] as string[],
+  /** A session's transcript pages, the last one first, and what holds the older ones back. */
+  session: null as { meta: string; tail: string[]; before: string[]; gate: Promise<void> } | null,
 };
 
 vi.mock("@tauri-apps/api/core", () => ({
@@ -24,6 +26,13 @@ vi.mock("@tauri-apps/api/core", () => ({
         disk.saves.push("index");
         disk.index = String(args.json);
         return null;
+      case "nyxs_session_read_meta":
+        return { transcript: "", meta: disk.session?.meta ?? "" };
+      case "nyxs_session_read_tail":
+        return { lines: disk.session?.tail ?? [], start: disk.session?.before.length ? 10 : 0, len: 20, mtime: 1 };
+      case "nyxs_session_read_before":
+        await disk.session?.gate;
+        return { lines: disk.session?.before ?? [], start: 0, len: 20, mtime: 1 };
       case "nyxs_save_chat":
         disk.saves.push(`chat ${String(args.id)}`);
         disk.chats.set(String(args.id), String(args.json));
@@ -57,6 +66,7 @@ beforeEach(() => {
   disk.chats.clear();
   disk.failing.clear();
   disk.saves = [];
+  disk.session = null;
   vi.spyOn(console, "error").mockImplementation(() => {});
 });
 
@@ -181,5 +191,31 @@ describe("chat persistence", () => {
     expect(disk.saves).toContain("index");
     expect(JSON.parse(disk.index!).chats).toHaveLength(2);
     expect(JSON.parse(disk.chats.get("c1")!).messages).toHaveLength(1);
+  });
+
+  it("shows a long session's last page first and waits for the rest before anything reads it", async () => {
+    let letGo = () => {};
+    const line = (id: string) => JSON.stringify({ id, role: "user", content: id });
+    disk.session = {
+      meta: JSON.stringify({ title: "Larga" }),
+      tail: [line("m3")],
+      before: [line("m1"), line("m2")],
+      gate: new Promise<void>((r) => { letGo = r; }),
+    };
+    const { result } = renderHook(() => useChatStore());
+    await waitFor(() => expect(result.current.chatsReady).toBe(true));
+    let opened: Promise<boolean> = Promise.resolve(false);
+    act(() => { opened = result.current.openSession("/proj", "s1"); });
+    await waitFor(() => expect(result.current.activeId).toBe("s1"));
+    expect(result.current.chats.find((c) => c.id === "s1")?.messages.map((m) => m.id)).toEqual(["m3"]);
+    expect(result.current.hydratedRef.current.has("s1")).toBe(false);
+    const whole = result.current.ensureHydrated("s1");
+    await act(async () => {
+      letGo();
+      expect(await opened).toBe(true);
+    });
+    expect((await whole).map((m) => m.id)).toEqual(["m1", "m2", "m3"]);
+    expect(result.current.chats.find((c) => c.id === "s1")?.messages).toHaveLength(3);
+    expect(result.current.hydratedRef.current.has("s1")).toBe(true);
   });
 });

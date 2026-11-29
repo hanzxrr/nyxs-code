@@ -15,6 +15,17 @@ export function markChatAsOnDisk(chat: Chat): void {
   asOnDisk.add(chat);
 }
 
+/** Sessions shown with only the end of their transcript while the rest is read: a save then
+ *  would write the session back without its older messages. */
+const partlyLoaded = new Set<string>();
+
+/** Holds the saves of a session shown before its whole transcript is read; the returned
+ *  function lets them go again. */
+export function holdSessionSaves(sessionId: string): () => void {
+  partlyLoaded.add(sessionId);
+  return () => partlyLoaded.delete(sessionId);
+}
+
 /** Saves the open chat as its project's session a moment after it changes, and at least every
  *  few seconds while it keeps changing: each chunk of a reply is a change, and a long one put the
  *  save off until it ended. `onSaved` runs after a save, except those in the middle of a reply. */
@@ -43,7 +54,8 @@ export function useSessionAutosave({
       !workspace ||
       !activeChat?.messages.length ||
       (activeChat.workspace ?? null) !== workspace ||
-      asOnDisk.has(activeChat)
+      asOnDisk.has(activeChat) ||
+      partlyLoaded.has(activeChat.id)
     ) {
       pendingSinceRef.current = null;
       return;
