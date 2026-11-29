@@ -1,5 +1,6 @@
 import { defineConfig, type Plugin } from "vite";
-import react from "@vitejs/plugin-react";
+import react, { reactCompilerPreset } from "@vitejs/plugin-react";
+import babel from "@rolldown/plugin-babel";
 import tailwindcss from "@tailwindcss/vite";
 import path from "node:path";
 import fs from "node:fs";
@@ -43,7 +44,9 @@ function devCspPlugin(): Plugin {
 }
 
 export default defineConfig({
-  plugins: [react(), tailwindcss(), devCspPlugin()],
+  // The React Compiler memoizes components and hooks in the build, so a streaming tick only
+  // re-renders what its data reaches. Opt a file out with "use no memo" if it misbehaves.
+  plugins: [react(), babel({ presets: [reactCompilerPreset()] }), tailwindcss(), devCspPlugin()],
   resolve: {
     alias: {
       "@": path.resolve(__dirname, "./src"),
