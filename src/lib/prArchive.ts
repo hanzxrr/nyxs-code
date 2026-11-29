@@ -55,7 +55,7 @@ const NO_ACCOUNT_RETRY_MS = 10 * 60_000;
 
 /** gh with the active account; a repo it can't see is tried with the user's other accounts,
  *  without switching the active one. */
-async function gh(args: string[], cwd: string, timeoutMs = 20_000): Promise<RunResult | null> {
+export async function gh(args: string[], cwd: string, timeoutMs = 20_000): Promise<RunResult | null> {
   const known = accountFor.get(cwd);
   if (known?.token) {
     const r = await runGh(args, cwd, timeoutMs, known.token);

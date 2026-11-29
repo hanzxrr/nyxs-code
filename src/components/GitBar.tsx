@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useRef, useState, type RefObject } from "react";
 import { ArrowRight, Check, ChevronDown, CircleDashed, GitPullRequest, Loader2, Minus, MoreVertical, X } from "lucide-react";
 import { VISUAL_PROMPT_EVENT } from "@/lib/visualBridge";
-import { ciFixAlreadyAsked, ciFixKey, noteCiFixAsked, setPrAutoFix, usePrAutoFix } from "@/lib/prAutoFix";
+import { checkPrFeedback, ciFixAlreadyAsked, ciFixKey, noteCiFixAsked, prFeedbackPrompt, setPrAutoFix, usePrAutoFix } from "@/lib/prAutoFix";
 import { cn } from "@/lib/utils";
 import { useTranslations } from "@/lib/i18n";
 import { subscribeFsChange, subscribeGitChange } from "@/lib/fsWatch";
@@ -404,16 +404,33 @@ export function GitBar({
     } else setMergeNote(res.reason === "notAllowed" ? t.autoMergeNotAllowed : t.autoMergeFailed.replace("{message}", res.message || "gh"));
   };
 
+  // The session on screen, for answers that come after it may have changed.
+  const shownSession = useRef(sessionId);
+  useEffect(() => {
+    shownSession.current = sessionId;
+    return () => { shownSession.current = undefined; };
+  }, [sessionId]);
+
   // Auto-fix: once checks have finished with failures, the agent is asked to fix them, once per
   // pushed commit (a new push that fails again asks again), and only in the chat of the session
-  // that opened the PR: the prompt goes to the chat on screen.
+  // that opened the PR: the prompt goes to the chat on screen. Merge conflicts and new review
+  // comments wake it too (`checkPrFeedback`).
   useEffect(() => {
     if (!pr) return;
-    const key = ciFixKey({ workspace, sessionId, autoFix, pr, linked: linked.current });
-    if (!key || ciFixAlreadyAsked(key)) return;
-    noteCiFixAsked(key);
-    window.dispatchEvent(new CustomEvent<string>(VISUAL_PROMPT_EVENT, { detail: t.ciFixPrompt.replace(/\{n\}/g, String(pr.number)) }));
-  }, [workspace, sessionId, autoFix, pr, hasLinks, t]);
+    const candidate = { workspace, sessionId, autoFix, pr, linked: linked.current };
+    const key = ciFixKey(candidate);
+    if (key && !ciFixAlreadyAsked(key)) {
+      noteCiFixAsked(key);
+      window.dispatchEvent(new CustomEvent<string>(VISUAL_PROMPT_EVENT, { detail: t.ciFixPrompt.replace(/\{n\}/g, String(pr.number)) }));
+    }
+    if (!branch) return;
+    // Not dropped when the next poll re-runs this: what it found is already marked as told.
+    void checkPrFeedback(candidate, branch).then((ask) => {
+      if (!ask || shownSession.current !== candidate.sessionId) return;
+      const detail = prFeedbackPrompt(ask, { conflict: t.conflictFixPrompt, review: t.reviewFixPrompt });
+      window.dispatchEvent(new CustomEvent<string>(VISUAL_PROMPT_EVENT, { detail }));
+    });
+  }, [workspace, sessionId, autoFix, pr, branch, hasLinks, t]);
 
   // The bar's PR got merged (here, on GitHub or by a teammate): its purple card. PRs the agent
   // merged itself are added by the turn (assistantTurn).

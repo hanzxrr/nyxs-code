@@ -2303,6 +2303,8 @@ export interface Translations {
     dismissMergedPr: string;
     dismissAllMergedPrs: string;
     ciFixPrompt: string;
+    conflictFixPrompt: string;
+    reviewFixPrompt: string;
     ci: string;
     ciMonitoring: string;
     ciInProgress: string;
