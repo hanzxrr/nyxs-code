@@ -52,6 +52,15 @@ export default defineConfig({
       "@": path.resolve(__dirname, "./src"),
     },
   },
+  build: {
+    // The quick-prompt window has its own page, so it doesn't load the whole app.
+    rolldownOptions: {
+      input: {
+        main: path.resolve(__dirname, "index.html"),
+        quick: path.resolve(__dirname, "quick.html"),
+      },
+    },
+  },
   clearScreen: false,
   server: {
     port: 1420,

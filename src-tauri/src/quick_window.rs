@@ -4,7 +4,8 @@ pub const QUICK_LABEL: &str = "quick";
 const MAIN_LABEL: &str = "main";
 
 fn build<R: Runtime>(app: &AppHandle<R>) -> tauri::Result<()> {
-    WebviewWindowBuilder::new(app, QUICK_LABEL, WebviewUrl::default())
+    // Its own page (quick.html), not the app's: only the prompt box loads.
+    WebviewWindowBuilder::new(app, QUICK_LABEL, WebviewUrl::App("quick.html".into()))
         .title("Nyxs")
         .inner_size(680.0, 168.0)
         .resizable(false)
@@ -17,7 +18,7 @@ fn build<R: Runtime>(app: &AppHandle<R>) -> tauri::Result<()> {
         .skip_taskbar(true)
         .center()
         .visible(false)
-        // Built hidden at start-up: taking focus here made this invisible window the
+        // Built hidden ahead of time: taking focus here made this invisible window the
         // foreground one, so the main window lost the keyboard. `reveal` focuses it.
         .focused(false)
         .build()?;
@@ -53,6 +54,17 @@ pub fn toggle<R: Runtime>(app: &AppHandle<R>) {
             prewarm(app);
             reveal(app);
         }
+    }
+}
+
+/// Builds the hidden quick window ahead of its first use. The main window asks once it's drawn,
+/// so the second WebView doesn't load while the app starts. A test run (NYXS_DATA_DIR) has no
+/// quick window: its shortcut isn't registered either. Async: building a window from a command
+/// on the main thread can deadlock on Windows.
+#[tauri::command(async)]
+pub fn quick_prewarm<R: Runtime>(app: AppHandle<R>) {
+    if !crate::test_data_dir::active() {
+        prewarm(&app);
     }
 }
 

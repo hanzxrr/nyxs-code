@@ -6,8 +6,6 @@ import App from "./App";
 import { AuthGate } from "./components/AuthGate";
 import { ErrorBoundary } from "./components/ErrorBoundary";
 import { invoke } from "@/lib/ipc";
-import { getCurrentWindow } from "@tauri-apps/api/window";
-import { QuickWindow } from "./components/QuickWindow";
 import { initTheme, restorePersistedTheme } from "./lib/theme";
 import { installFrontendLogging } from "./lib/logs";
 import { splashGone } from "./lib/splash";
@@ -28,8 +26,6 @@ initTheme();
 initAppearance();
 if (/Mac/i.test(navigator.platform || navigator.userAgent)) installMacKeyGuard();
 
-const isQuickWindow = "__TAURI_INTERNALS__" in window && getCurrentWindow().label === "quick";
-
 function mount(): void {
   createRoot(document.getElementById("root")!).render(
     <StrictMode>
@@ -45,15 +41,6 @@ function mount(): void {
 (async () => {
   // Only the language shown is loaded; everything drawn reads it synchronously.
   const language = loadLanguage(getLanguage());
-  if (isQuickWindow) {
-    await language;
-    createRoot(document.getElementById("root")!).render(
-      <StrictMode>
-        <QuickWindow />
-      </StrictMode>,
-    );
-    return;
-  }
   // Asked now, answered by the time the rest is ready.
   const headlessArgs = invoke<HeadlessArgs | null>("nyxs_headless_args").catch(() => null);
   // First, alone: 001 moves the API keys to the keychain the next step reads, and 002 has always
@@ -90,6 +77,11 @@ function mount(): void {
     return;
   }
   mount();
+  // The quick-prompt window (its own entry, quick.html) is built once this one is drawn and
+  // idle, not alongside it at start-up; the shortcut builds it if it comes first.
+  const prewarmQuick = () => void invoke("quick_prewarm").catch(() => undefined);
+  if ("requestIdleCallback" in window) window.requestIdleCallback(prewarmQuick, { timeout: 5000 });
+  else window.setTimeout(prewarmQuick, 2000);
 })();
 
 const SPLASH_MIN_MS = 1900;

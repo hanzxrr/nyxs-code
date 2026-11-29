@@ -53,10 +53,10 @@ const MAIN_LABEL: &str = "main";
 const EXIT_GRACE: std::time::Duration = std::time::Duration::from_secs(8);
 
 /// Closing the main window is closing Nyxs. Tauri only exits once every window is gone, and the
-/// quick-prompt window lives hidden for the whole session (built at start-up so the shortcut
-/// opens it instantly), so on its own the process stayed alive with no window at all. Ask for
-/// the normal exit, which runs the cleanup below and saves the window state, and keep a watchdog
-/// in case something still holds the process.
+/// quick-prompt window lives hidden for the whole session (built once the main one is drawn, so
+/// the shortcut opens it instantly), so on its own the process stayed alive with no window at
+/// all. Ask for the normal exit, which runs the cleanup below and saves the window state, and
+/// keep a watchdog in case something still holds the process.
 fn exit_after_main_closed(app: &tauri::AppHandle) {
     std::thread::spawn(|| {
         std::thread::sleep(EXIT_GRACE);
@@ -396,6 +396,7 @@ pub fn run() {
             worktree::worktree_check_patch,
             worktree::worktree_apply_patch,
             worktree::worktree_supported,
+            quick_window::quick_prewarm,
             quick_window::quick_hide,
             quick_window::quick_submit,
             mcp_host::mcp_stdio_start,
@@ -493,11 +494,10 @@ pub fn run() {
             }
             #[cfg(desktop)]
             {
-                // A test run (NYXS_DATA_DIR) leaves the desktop's shortcuts alone, and so has no
-                // use for the quick window, whose start-up build took the foreground.
+                // A test run (NYXS_DATA_DIR) leaves the desktop's shortcuts alone. The quick
+                // window is built once the main one is drawn (`quick_prewarm`).
                 if !test_data_dir::active() {
                     quick_window::register_shortcut(app.handle());
-                    quick_window::prewarm(app.handle());
                 }
             }
             Ok(())
