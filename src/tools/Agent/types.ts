@@ -16,7 +16,7 @@ export const SUBAGENT_TYPES: SubagentDef[] = [
   {
     type: "general-purpose",
     whenToUse:
-      "General-purpose agent for researching complex questions, searching for code, and executing multi-step tasks. When you are searching for a keyword or file and are not confident that you will find the right match in the first few tries use this agent to perform the search for you.",
+      "Researches complex questions, searches code and carries out multi-step tasks. Use it for a search you aren't confident will find the match in the first few tries.",
     readOnly: false,
     // What turnSubagents.ts' fullSubToolsFor leaves out of the main agent's tools.
     toolsLabel: "All tools except Agent, AskUserQuestion, Skill, TodoWrite, WritePlan and Preview",
@@ -24,14 +24,14 @@ export const SUBAGENT_TYPES: SubagentDef[] = [
   {
     type: "Explore",
     whenToUse:
-      'Fast, read-only agent specialized for exploring codebases. Use it to quickly find files by pattern ("src/**/*.tsx"), search code for keywords ("API endpoints"), or answer questions about the codebase ("how do API endpoints work?"). Specify the desired thoroughness: "quick", "medium" or "very thorough".',
+      'Fast, read-only codebase explorer: finds files by pattern ("src/**/*.tsx"), searches code ("API endpoints") and answers questions about it ("how do API endpoints work?"). Say how thorough: "quick", "medium" or "very thorough".',
     readOnly: true,
     toolsLabel: "Read, ReadPdf, WatchVideo, Glob, Grep, ListDir, WebFetch, WebSearch",
   },
   {
     type: "verify",
     whenToUse:
-      "Checks that the project still builds and its tests pass after a change. It finds the right install/lint/typecheck/test commands (and saves them to .nyxs/environment.json for next time), runs them, and reports what failed with the relevant output. It does not fix code. Use it after a non-trivial change, before telling the user the work is done.",
+      "Checks that the project still builds and its tests pass: finds and runs the typecheck, lint and test commands (saved in .nyxs/environment.json for next time) and reports what failed. It doesn't fix code. Use it after a non-trivial change, before saying the work is done.",
     readOnly: false,
     toolsLabel: "Read, Glob, Grep, ListDir, Bash, BashOutput, KillShell, Write",
     tools: ["Read", "Glob", "Grep", "ListDir", "Bash", "BashOutput", "KillShell", "Write"],
