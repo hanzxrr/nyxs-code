@@ -13,6 +13,113 @@ export interface ChangelogEntry {
 
 export const CHANGELOG: ChangelogEntry[] = [
   {
+    version: "0.8.65",
+    date: "November 29, 2026",
+    added: [
+      "Each project thread has its own fuzzy mascot that breathes, blinks and follows your pointer in the thread list, the coordinator's cards and the thread's header; change its shape, color and eyes whenever you like.",
+      "Thread settings give a thread its title, a focus tag next to it, its own instructions, its model and effort, and the folders it may change: the agent can't write outside them.",
+    ],
+    improved: [
+      "Deleting a project or a thread also removes its worktrees; one with uncommitted changes is kept, and Nyxs tells you which.",
+    ],
+    card: {
+      v: 1,
+      slides: [
+        {
+          title: {
+            "en-US": "A mascot for each thread", "es-ES": "Una mascota por hilo", "fr-FR": "Une mascotte par fil", "de-DE": "Maskottchen je Thread",
+            "it-IT": "Una mascotte per thread", "pt-BR": "Um mascote por thread", "id-ID": "Maskot untuk tiap utas", "ja-JP": "スレッドごとのマスコット",
+            "ko-KR": "스레드마다 마스코트", "hi-IN": "हर थ्रेड का मैस्कॉट",
+          },
+          desc: {
+            "en-US": "Each thread has a fuzzy mascot that blinks. Pick its shape, color and eyes.",
+            "es-ES": "Cada hilo tiene una mascota peluda que parpadea. Elige su forma, color y ojos.",
+            "fr-FR": "Chaque fil a sa mascotte poilue animée. Choisis sa forme, sa couleur et ses yeux.",
+            "de-DE": "Jeder Thread hat ein flauschiges Maskottchen. Wähle Form, Farbe und Augen.",
+            "it-IT": "Ogni thread ha una mascotte pelosa animata. Scegli forma, colore e occhi.",
+            "pt-BR": "Cada thread tem um mascote peludo que pisca. Escolha forma, cor e olhos.",
+            "id-ID": "Tiap utas punya maskot berbulu yang berkedip. Pilih bentuk, warna, dan mata.",
+            "ja-JP": "スレッドごとに、まばたきするふわふわのマスコット。形・色・目を選べます。",
+            "ko-KR": "스레드마다 눈을 깜빡이는 털복숭이 마스코트가 있어요. 모양, 색, 눈을 골라요.",
+            "hi-IN": "हर थ्रेड का रोएँदार मैस्कॉट पलक झपकाता है। आकार, रंग, आँखें चुनें।",
+          },
+          scene: { kind: "icon", icon: "palette" },
+        },
+        {
+          title: {
+            "en-US": "Settings for each thread", "es-ES": "Ajustes de cada hilo", "fr-FR": "Réglages de chaque fil", "de-DE": "Einstellungen pro Thread",
+            "it-IT": "Impostazioni del thread", "pt-BR": "Ajustes de cada thread", "id-ID": "Pengaturan tiap utas", "ja-JP": "スレッドごとの設定",
+            "ko-KR": "스레드별 설정", "hi-IN": "हर थ्रेड की सेटिंग",
+          },
+          desc: {
+            "en-US": "Give each thread its own instructions and model, and only the folders you pick.",
+            "es-ES": "Cada hilo con sus instrucciones y su modelo, y solo las carpetas que elijas.",
+            "fr-FR": "Un fil peut avoir ses instructions, son modèle et ses dossiers autorisés.",
+            "de-DE": "Eigene Anweisungen und Modell pro Thread, nur in Ordnern, die du erlaubst.",
+            "it-IT": "Istruzioni e modello per ogni thread, e solo le cartelle che scegli tu.",
+            "pt-BR": "Instruções e modelo por thread, e só as pastas que você escolher.",
+            "id-ID": "Instruksi dan model sendiri per utas, dan hanya folder yang kamu pilih.",
+            "ja-JP": "スレッドごとに指示とモデルを設定し、変更できるフォルダーも選べます。",
+            "ko-KR": "스레드마다 지침과 모델을 정하고, 바꿀 수 있는 폴더도 골라요.",
+            "hi-IN": "हर थ्रेड के अपने निर्देश और मॉडल, और सिर्फ़ आपके चुने फ़ोल्डर।",
+          },
+          scene: {
+            kind: "mascot",
+            steps: [
+              {
+                pose: "code",
+                label: {
+                  "en-US": "Editing src/app.ts", "es-ES": "Editando src/app.ts", "fr-FR": "Modifie src/app.ts", "de-DE": "Bearbeite src/app.ts",
+                  "it-IT": "Modifico src/app.ts", "pt-BR": "Editando src/app.ts", "id-ID": "Mengedit src/app.ts", "ja-JP": "src/app.ts を編集中",
+                  "ko-KR": "src/app.ts 수정 중", "hi-IN": "src/app.ts बदल रहा है",
+                },
+              },
+              {
+                pose: "shy",
+                label: {
+                  "en-US": "docs/ is off limits", "es-ES": "docs/ no se toca", "fr-FR": "docs/ est interdit", "de-DE": "docs/ ist tabu",
+                  "it-IT": "docs/ è vietato", "pt-BR": "Sem acesso a docs/", "id-ID": "docs/ tidak boleh", "ja-JP": "docs/ は対象外",
+                  "ko-KR": "docs/는 제외", "hi-IN": "docs/ की अनुमति नहीं",
+                },
+              },
+            ],
+          },
+        },
+        {
+          title: {
+            "en-US": "And also", "es-ES": "Y además", "fr-FR": "Et aussi", "de-DE": "Außerdem", "it-IT": "E inoltre",
+            "pt-BR": "E também", "id-ID": "Selain itu", "ja-JP": "そのほか", "ko-KR": "그 밖에", "hi-IN": "और भी",
+          },
+          desc: {
+            "en-US": "1 more change in this version.", "es-ES": "1 cambio más en esta versión.", "fr-FR": "Un autre changement dans cette version.",
+            "de-DE": "Eine weitere Änderung in dieser Version.", "it-IT": "Un'altra modifica in questa versione.", "pt-BR": "Mais 1 mudança nesta versão.",
+            "id-ID": "1 perubahan lain di versi ini.", "ja-JP": "このバージョンのその他の変更は1つ。", "ko-KR": "이번 버전의 다른 변경 사항 1가지.", "hi-IN": "इस संस्करण में 1 और बदलाव।",
+          },
+          scene: {
+            kind: "list",
+            items: [
+              {
+                tag: "improved",
+                text: {
+                  "en-US": "Deleting a project or thread also removes its worktrees.",
+                  "es-ES": "Borrar un proyecto o un hilo también quita sus worktrees.",
+                  "fr-FR": "Supprimer un projet ou un fil retire aussi ses worktrees.",
+                  "de-DE": "Gelöschte Projekte und Threads räumen ihre Worktrees auf.",
+                  "it-IT": "Eliminare un progetto o un thread rimuove anche i worktree.",
+                  "pt-BR": "Apagar um projeto ou thread também remove seus worktrees.",
+                  "id-ID": "Menghapus proyek atau utas juga menghapus worktree-nya.",
+                  "ja-JP": "プロジェクトやスレッドを削除すると worktree も消えます。",
+                  "ko-KR": "프로젝트나 스레드를 지우면 worktree도 함께 지워져요.",
+                  "hi-IN": "प्रोजेक्ट या थ्रेड हटाने पर उसके worktree भी हटते हैं।",
+                },
+              },
+            ],
+          },
+        },
+      ],
+    },
+  },
+  {
     version: "0.8.64",
     date: "November 26, 2026",
     added: [
