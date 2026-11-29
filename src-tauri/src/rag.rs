@@ -52,7 +52,8 @@ pub struct Chunk {
 }
 
 /// Where a chunk is now, so the index can follow a file that moved or a text found in two.
-#[derive(Deserialize, Clone)]
+/// Also what `meta.json` keeps of each indexed chunk.
+#[derive(Serialize, Deserialize, Clone)]
 #[serde(rename_all = "camelCase")]
 pub struct ChunkRef {
     pub path: String,
@@ -69,22 +70,74 @@ pub struct StoredInput {
     pub vector: Vec<f32>,
 }
 
-#[derive(Serialize, Deserialize, Clone)]
-#[serde(rename_all = "camelCase")]
+/// An indexed chunk and the slot of its vector in `Index::vectors`.
+#[derive(Clone)]
 struct IndexEntry {
     path: String,
     start_line: usize,
     end_line: usize,
     hash: String,
-    vector: Vec<f32>,
+    slot: usize,
 }
 
-#[derive(Serialize, Deserialize, Default, Clone)]
-#[serde(rename_all = "camelCase")]
+/// The index in memory. On disk it is two files in the project's `rag/` folder:
+/// - `vectors.bin`: a header (`VECTORS_MAGIC`, dim and model) and then one record per vector
+///   (hash length as `u16`, the hash, `dim` little-endian `f32`). New vectors are appended, so a
+///   save writes only what's new; it is rewritten whole only for another model or when most of
+///   it is no longer used.
+/// - `meta.json`: the model, dim and where each chunk is with the hash of its vector.
+///
+/// A crash between the two writes leaves vectors no entry uses (harmless) or entries whose
+/// vector isn't there (dropped on load, embedded again on the next pass).
+#[derive(Default, Clone)]
 struct Index {
     model: String,
     dim: usize,
     entries: Vec<IndexEntry>,
+    /// Every vector in `vectors.bin`, used or not, one after another (`dim` floats each).
+    vectors: Vec<f32>,
+    /// The slot of each hash's vector.
+    slots: HashMap<String, usize>,
+    /// How many vectors `vectors` has (a hash written twice takes two slots).
+    count: usize,
+    /// Length of `vectors.bin` up to its last whole record: an append goes there.
+    bin_len: u64,
+    /// `vectors.bin` matches this model and dim, so new vectors can be appended to it.
+    bin_ok: bool,
+}
+
+impl Index {
+    fn vector(&self, slot: usize) -> &[f32] {
+        &self.vectors[slot * self.dim..(slot + 1) * self.dim]
+    }
+}
+
+#[derive(Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+struct Meta {
+    version: u32,
+    model: String,
+    dim: usize,
+    entries: Vec<ChunkRef>,
+}
+
+/// The index before `vectors.bin`: one JSON with every vector, rewritten whole on each save.
+#[derive(Deserialize)]
+#[serde(rename_all = "camelCase")]
+struct LegacyIndex {
+    model: String,
+    dim: usize,
+    entries: Vec<LegacyEntry>,
+}
+
+#[derive(Deserialize)]
+#[serde(rename_all = "camelCase")]
+struct LegacyEntry {
+    path: String,
+    start_line: usize,
+    end_line: usize,
+    hash: String,
+    vector: Vec<f32>,
 }
 
 #[derive(Serialize)]
@@ -107,22 +160,33 @@ pub struct Stats {
     pub exists: bool,
 }
 
-fn index_path(workspace: &str) -> PathBuf {
-    if let Some(dir) = crate::project_paths::project_feature_dir(workspace, "rag") {
-        return dir.join("index.json");
-    }
-    Path::new(workspace)
-        .join(".nyxs")
-        .join("rag")
-        .join("index.json")
+const META_FILE: &str = "meta.json";
+const VECTORS_FILE: &str = "vectors.bin";
+/// The index before `vectors.bin`, migrated on first load.
+const LEGACY_FILE: &str = "index.json";
+const META_VERSION: u32 = 2;
+const VECTORS_MAGIC: &[u8; 8] = b"NYXSVEC1";
+/// Below this many vectors `vectors.bin` is never compacted: rewriting it would cost more than
+/// the space it frees.
+const COMPACT_MIN: usize = 1024;
+
+fn rag_dir(workspace: &str) -> PathBuf {
+    crate::project_paths::project_feature_dir(workspace, "rag")
+        .unwrap_or_else(|| Path::new(workspace).join(".nyxs").join("rag"))
 }
 
-/// Parsed indexes kept in memory, keyed by file and checked against its size and mtime, so a
-/// search doesn't re-read and re-parse every vector. A file changed by someone else (another
-/// Nyxs window) no longer matches and is read again.
+fn meta_path(workspace: &str) -> PathBuf {
+    rag_dir(workspace).join(META_FILE)
+}
+
+type Stamp = (u64, Option<SystemTime>);
+
+/// Parsed indexes kept in memory, keyed by `meta.json` and checked against its size and mtime
+/// and those of `vectors.bin`, so a search doesn't re-read every vector. Files changed by
+/// someone else (another Nyxs window) no longer match and are read again.
 struct Cached {
-    len: u64,
-    modified: Option<SystemTime>,
+    meta: Stamp,
+    bin: Option<Stamp>,
     index: Arc<Index>,
 }
 
@@ -135,76 +199,269 @@ fn cache() -> std::sync::MutexGuard<'static, HashMap<PathBuf, Cached>> {
         .unwrap_or_else(|e| e.into_inner())
 }
 
-fn file_stamp(p: &Path) -> Option<(u64, Option<SystemTime>)> {
+fn file_stamp(p: &Path) -> Option<Stamp> {
     let meta = fs::metadata(p).ok()?;
     Some((meta.len(), meta.modified().ok()))
 }
 
+fn vectors_header(model: &str, dim: usize) -> Vec<u8> {
+    let mut h = VECTORS_MAGIC.to_vec();
+    h.extend_from_slice(&(dim as u32).to_le_bytes());
+    h.extend_from_slice(&(model.len() as u32).to_le_bytes());
+    h.extend_from_slice(model.as_bytes());
+    h
+}
+
+fn push_record(buf: &mut Vec<u8>, hash: &str, v: &[f32]) {
+    buf.extend_from_slice(&(hash.len() as u16).to_le_bytes());
+    buf.extend_from_slice(hash.as_bytes());
+    for x in v {
+        buf.extend_from_slice(&x.to_le_bytes());
+    }
+}
+
+/// Reads the vectors of a `vectors.bin` into `idx` if its header is for `idx`'s model and dim.
+/// A record a crash cut short at the end is left out (and overwritten by the next append).
+fn read_vectors(bytes: &[u8], idx: &mut Index) {
+    let header = vectors_header(&idx.model, idx.dim);
+    if !bytes.starts_with(&header) {
+        return;
+    }
+    let size = idx.dim * 4;
+    let mut at = header.len();
+    while let Some(len) = bytes.get(at..at + 2) {
+        let hash_len = u16::from_le_bytes([len[0], len[1]]) as usize;
+        let Some(record) = bytes.get(at + 2..at + 2 + hash_len + size) else {
+            break;
+        };
+        let Ok(hash) = std::str::from_utf8(&record[..hash_len]) else {
+            break;
+        };
+        idx.vectors.extend(
+            record[hash_len..]
+                .chunks_exact(4)
+                .map(|b| f32::from_le_bytes([b[0], b[1], b[2], b[3]])),
+        );
+        let slot = idx.count;
+        idx.slots.entry(hash.to_string()).or_insert(slot);
+        idx.count += 1;
+        at += 2 + hash_len + size;
+    }
+    idx.bin_len = at as u64;
+    idx.bin_ok = true;
+}
+
+/// The entries for `current` that have a vector in `slots`, once per place.
+fn entries_for(current: Vec<ChunkRef>, slots: &HashMap<String, usize>) -> Vec<IndexEntry> {
+    let mut seen = std::collections::HashSet::new();
+    current
+        .into_iter()
+        .filter_map(|c| {
+            let slot = *slots.get(&c.hash)?;
+            if !seen.insert((c.path.clone(), c.start_line)) {
+                return None;
+            }
+            Some(IndexEntry {
+                path: c.path,
+                start_line: c.start_line,
+                end_line: c.end_line,
+                hash: c.hash,
+                slot,
+            })
+        })
+        .collect()
+}
+
+/// A damaged file is moved aside instead of being silently replaced: the index counts as
+/// empty, so the next indexing rebuilds it, and the bad file stays for inspection.
+fn move_aside(p: &Path, e: &serde_json::Error) {
+    let aside = p.with_extension("json.corrupt");
+    let _ = fs::rename(p, &aside);
+    log::warn!(
+        "[rag] damaged index at {}: {e}; moved to {}",
+        p.display(),
+        aside.display()
+    );
+}
+
 fn load_index(workspace: &str) -> Arc<Index> {
-    let p = index_path(workspace);
-    let Some((len, modified)) = file_stamp(&p) else {
-        cache().remove(&p);
-        return Arc::new(Index::default());
+    let dir = rag_dir(workspace);
+    let meta_p = dir.join(META_FILE);
+    let Some(meta_stamp) = file_stamp(&meta_p) else {
+        cache().remove(&meta_p);
+        return migrate_legacy(&dir).unwrap_or_default();
     };
-    if let Some(c) = cache().get(&p) {
-        if c.len == len && c.modified == modified {
+    let bin_p = dir.join(VECTORS_FILE);
+    let bin_stamp = file_stamp(&bin_p);
+    if let Some(c) = cache().get(&meta_p) {
+        if c.meta == meta_stamp && c.bin == bin_stamp {
             return c.index.clone();
         }
     }
-    let index = match fs::read_to_string(&p).map(|s| serde_json::from_str::<Index>(&s)) {
-        Ok(Ok(idx)) => idx,
+    let meta = match fs::read(&meta_p).map(|raw| serde_json::from_slice::<Meta>(&raw)) {
+        Ok(Ok(m)) => m,
         Ok(Err(e)) => {
-            // A damaged index is moved aside instead of being silently replaced: it counts as
-            // empty, so the next indexing rebuilds it, and the bad file stays for inspection.
-            let aside = p.with_extension("json.corrupt");
-            let _ = fs::rename(&p, &aside);
-            eprintln!(
-                "[rag] damaged index at {}: {e}; moved to {}",
-                p.display(),
-                aside.display()
-            );
-            cache().remove(&p);
-            return Arc::new(Index::default());
+            move_aside(&meta_p, &e);
+            cache().remove(&meta_p);
+            return Default::default();
         }
-        Err(_) => return Arc::new(Index::default()),
+        Err(_) => return Default::default(),
     };
-    let index = Arc::new(index);
+    let mut idx = Index {
+        model: meta.model,
+        dim: meta.dim,
+        ..Default::default()
+    };
+    match fs::read(&bin_p) {
+        Ok(bytes) => read_vectors(&bytes, &mut idx),
+        Err(e) if e.kind() == std::io::ErrorKind::NotFound => {}
+        Err(_) => return Default::default(),
+    }
+    idx.entries = entries_for(meta.entries, &idx.slots);
+    let index = Arc::new(idx);
     cache().insert(
-        p,
+        meta_p,
         Cached {
-            len,
-            modified,
+            meta: meta_stamp,
+            bin: bin_stamp,
             index: index.clone(),
         },
     );
     index
 }
 
-fn save_index(workspace: &str, idx: Index) -> Result<Arc<Index>, String> {
-    let p = index_path(workspace);
-    if let Some(parent) = p.parent() {
-        fs::create_dir_all(parent).map_err(|e| format!("Couldn't create {parent:?}: {e}"))?;
-    }
-    let json =
-        serde_json::to_string(&idx).map_err(|e| format!("Couldn't serialize the index: {e}"))?;
-    write_atomic(&p, json.as_bytes()).map_err(|e| format!("Couldn't write the index: {e}"))?;
+/// Keeps a just-written index in the cache, with the stamps its files have now.
+fn remember(dir: &Path, idx: Index) -> Arc<Index> {
+    let meta_p = dir.join(META_FILE);
     let index = Arc::new(idx);
-    match file_stamp(&p) {
-        Some((len, modified)) => {
+    match file_stamp(&meta_p) {
+        Some(meta) => {
             cache().insert(
-                p,
+                meta_p,
                 Cached {
-                    len,
-                    modified,
+                    meta,
+                    bin: file_stamp(&dir.join(VECTORS_FILE)),
                     index: index.clone(),
                 },
             );
         }
         None => {
-            cache().remove(&p);
+            cache().remove(&meta_p);
         }
     }
-    Ok(index)
+    index
+}
+
+/// An index with only the vectors `current` uses, and the `vectors.bin` that holds them.
+fn build_whole<'a>(
+    model: &str,
+    dim: usize,
+    current: Vec<ChunkRef>,
+    lookup: impl Fn(&str) -> Option<&'a [f32]>,
+) -> (Index, Vec<u8>) {
+    let mut idx = Index {
+        model: model.to_string(),
+        dim,
+        bin_ok: true,
+        ..Default::default()
+    };
+    let mut bin = vectors_header(model, dim);
+    for c in &current {
+        if idx.slots.contains_key(&c.hash) {
+            continue;
+        }
+        let Some(v) = lookup(&c.hash).filter(|v| v.len() == dim) else {
+            continue;
+        };
+        push_record(&mut bin, &c.hash, v);
+        idx.vectors.extend_from_slice(v);
+        idx.slots.insert(c.hash.clone(), idx.count);
+        idx.count += 1;
+    }
+    idx.bin_len = bin.len() as u64;
+    idx.entries = entries_for(current, &idx.slots);
+    (idx, bin)
+}
+
+fn write_meta(dir: &Path, idx: &Index) -> Result<(), String> {
+    let meta = Meta {
+        version: META_VERSION,
+        model: idx.model.clone(),
+        dim: idx.dim,
+        entries: idx
+            .entries
+            .iter()
+            .map(|e| ChunkRef {
+                path: e.path.clone(),
+                start_line: e.start_line,
+                end_line: e.end_line,
+                hash: e.hash.clone(),
+            })
+            .collect(),
+    };
+    let json =
+        serde_json::to_vec(&meta).map_err(|e| format!("Couldn't serialize the index: {e}"))?;
+    write_atomic(&dir.join(META_FILE), &json).map_err(|e| format!("Couldn't write the index: {e}"))
+}
+
+/// Writes `vectors.bin` whole and then `meta.json`.
+fn persist_whole(dir: &Path, idx: &Index, bin: &[u8]) -> Result<(), String> {
+    fs::create_dir_all(dir).map_err(|e| format!("Couldn't create {}: {e}", dir.display()))?;
+    write_atomic(&dir.join(VECTORS_FILE), bin)
+        .map_err(|e| format!("Couldn't write the index vectors: {e}"))?;
+    write_meta(dir, idx)?;
+    let _ = fs::remove_file(dir.join(LEGACY_FILE));
+    Ok(())
+}
+
+/// Adds records at the end of `vectors.bin`, after its last whole one.
+fn append_vectors(dir: &Path, at: u64, records: &[u8]) -> Result<(), String> {
+    use std::io::{Seek, SeekFrom, Write};
+    let p = dir.join(VECTORS_FILE);
+    let fail = |e: std::io::Error| format!("Couldn't append to {}: {e}", p.display());
+    let mut f = fs::OpenOptions::new().write(true).open(&p).map_err(fail)?;
+    f.set_len(at).map_err(fail)?;
+    f.seek(SeekFrom::Start(at)).map_err(fail)?;
+    f.write_all(records).map_err(fail)?;
+    f.sync_data().map_err(fail)
+}
+
+/// Turns an `index.json` from before `vectors.bin` into the two files, once, keeping every
+/// vector so nothing has to be embedded again. A damaged one is moved aside (empty index).
+fn migrate_legacy(dir: &Path) -> Option<Arc<Index>> {
+    let p = dir.join(LEGACY_FILE);
+    let raw = fs::read(&p).ok()?;
+    let old = match serde_json::from_slice::<LegacyIndex>(&raw) {
+        Ok(old) => old,
+        Err(e) => {
+            move_aside(&p, &e);
+            return None;
+        }
+    };
+    let mut vectors: HashMap<&str, &[f32]> = HashMap::new();
+    for e in &old.entries {
+        vectors.entry(e.hash.as_str()).or_insert(&e.vector);
+    }
+    let current = old
+        .entries
+        .iter()
+        .map(|e| ChunkRef {
+            path: e.path.clone(),
+            start_line: e.start_line,
+            end_line: e.end_line,
+            hash: e.hash.clone(),
+        })
+        .collect();
+    let (mut idx, bin) = build_whole(&old.model, old.dim, current, |h| vectors.get(h).copied());
+    match persist_whole(dir, &idx, &bin) {
+        Ok(()) => Some(remember(dir, idx)),
+        Err(e) => {
+            // Still usable in memory; the migration is tried again on the next load.
+            log::warn!("[rag] couldn't migrate {}: {e}", p.display());
+            idx.bin_ok = false;
+            Some(Arc::new(idx))
+        }
+    }
 }
 
 fn normalize(mut v: Vec<f32>) -> Vec<f32> {
@@ -248,7 +505,7 @@ fn chunk_file(rel: &str, content: &str, out: &mut Vec<Chunk>) {
 fn known_hashes(workspace: &str, model: Option<&str>) -> std::collections::HashSet<String> {
     let idx = load_index(workspace);
     match model {
-        Some(m) if idx.model == m => idx.entries.iter().map(|e| e.hash.clone()).collect(),
+        Some(m) if idx.model == m => idx.slots.keys().cloned().collect(),
         _ => Default::default(),
     }
 }
@@ -532,6 +789,9 @@ fn remote_chunks(
 /// its vector under the new path, a text in two files is found in both, and a deleted file's
 /// chunks leave. A chunk with no vector yet (not embedded so far) is left for the next call.
 /// Another embeddings model's vectors don't count, and the index takes the new model's size.
+///
+/// Only the new vectors are written (appended to `vectors.bin`) plus `meta.json`; the vectors
+/// file is rewritten whole for another model or when less than half of it is still used.
 #[tauri::command(async)]
 pub fn rag_store(
     workspace: String,
@@ -539,57 +799,84 @@ pub fn rag_store(
     new_entries: Vec<StoredInput>,
     current: Vec<ChunkRef>,
 ) -> Result<Stats, String> {
+    // Two saves at once would append at the same offset.
+    static ONE_AT_A_TIME: Mutex<()> = Mutex::new(());
+    let _guard = ONE_AT_A_TIME.lock().unwrap_or_else(|e| e.into_inner());
+    let dir = rag_dir(&workspace);
     let old = load_index(&workspace);
     let same_model = old.model == model;
-    let mut vectors: HashMap<&str, &[f32]> = HashMap::new();
-    if same_model {
-        for e in &old.entries {
-            vectors.entry(e.hash.as_str()).or_insert(&e.vector);
+    let in_old = |h: &str| {
+        if same_model {
+            old.slots.get(h).copied()
+        } else {
+            None
         }
-    }
-    let fresh: Vec<(String, Vec<f32>)> = new_entries
-        .into_iter()
-        .map(|e| (e.hash, normalize(e.vector)))
-        .collect();
-    for (hash, v) in &fresh {
-        vectors.insert(hash.as_str(), v);
-    }
-
+    };
     let mut dim = if same_model { old.dim } else { 0 };
-    let mut seen = std::collections::HashSet::new();
-    let mut entries = Vec::new();
-    for c in current {
-        let Some(v) = vectors.get(c.hash.as_str()) else {
-            continue;
-        };
-        if !seen.insert((c.path.clone(), c.start_line)) {
+    let mut fresh: Vec<(String, Vec<f32>)> = Vec::new();
+    let mut fresh_at: HashMap<String, usize> = HashMap::new();
+    for e in new_entries {
+        if e.hash.len() > u16::MAX as usize
+            || in_old(&e.hash).is_some()
+            || fresh_at.contains_key(&e.hash)
+        {
             continue;
         }
+        let v = normalize(e.vector);
         if dim == 0 {
             dim = v.len();
         }
         if v.len() != dim {
             continue;
         }
-        entries.push(IndexEntry {
-            path: c.path,
-            start_line: c.start_line,
-            end_line: c.end_line,
-            hash: c.hash,
-            vector: v.to_vec(),
-        });
+        fresh_at.insert(e.hash.clone(), fresh.len());
+        fresh.push((e.hash, v));
     }
-    if entries.is_empty() {
-        dim = 0;
-    }
-    let idx = save_index(
-        &workspace,
-        Index {
-            model,
-            dim,
-            entries,
-        },
-    )?;
+
+    let used: std::collections::HashSet<&str> = current
+        .iter()
+        .map(|c| c.hash.as_str())
+        .filter(|h| in_old(h).is_some() || fresh_at.contains_key(*h))
+        .collect();
+    let total = old.count + fresh.len();
+    let can_append = same_model && old.bin_ok && old.dim == dim && !used.is_empty();
+    let compact = total > COMPACT_MIN && used.len() * 2 < total;
+
+    let idx = if !can_append || compact {
+        if used.is_empty() {
+            dim = 0;
+        }
+        let lookup = |h: &str| {
+            in_old(h)
+                .map(|s| old.vector(s))
+                .or_else(|| fresh_at.get(h).map(|&i| fresh[i].1.as_slice()))
+        };
+        let (idx, bin) = build_whole(&model, dim, current, lookup);
+        persist_whole(&dir, &idx, &bin)?;
+        idx
+    } else {
+        let mut records = Vec::new();
+        for (h, v) in &fresh {
+            push_record(&mut records, h, v);
+        }
+        if !records.is_empty() {
+            append_vectors(&dir, old.bin_len, &records)?;
+        }
+        // Take the cached index to extend it instead of copying every vector.
+        cache().remove(&dir.join(META_FILE));
+        let mut idx = Arc::try_unwrap(old).unwrap_or_else(|shared| (*shared).clone());
+        for (h, v) in fresh {
+            idx.vectors.extend_from_slice(&v);
+            let slot = idx.count;
+            idx.slots.entry(h).or_insert(slot);
+            idx.count += 1;
+        }
+        idx.bin_len += records.len() as u64;
+        idx.entries = entries_for(current, &idx.slots);
+        write_meta(&dir, &idx)?;
+        idx
+    };
+    let idx = remember(&dir, idx);
     stats_from(&workspace, &idx)
 }
 
@@ -601,7 +888,7 @@ fn stats_from(workspace: &str, idx: &Index) -> Result<Stats, String> {
         files: files.len(),
         model: idx.model.clone(),
         dim: idx.dim,
-        exists: index_path(workspace).exists(),
+        exists: meta_path(workspace).exists(),
     })
 }
 
@@ -613,10 +900,13 @@ pub fn rag_stats(workspace: String) -> Result<Stats, String> {
 
 #[cfg(test)]
 fn rag_clear(workspace: String) -> Result<(), String> {
-    let p = index_path(&workspace);
-    cache().remove(&p);
-    if p.exists() {
-        fs::remove_file(&p).map_err(|e| format!("Couldn't delete the index: {e}"))?;
+    let dir = rag_dir(&workspace);
+    cache().remove(&dir.join(META_FILE));
+    for name in [META_FILE, VECTORS_FILE, LEGACY_FILE] {
+        let p = dir.join(name);
+        if p.exists() {
+            fs::remove_file(&p).map_err(|e| format!("Couldn't delete the index: {e}"))?;
+        }
     }
     if let Some(seen) = seen_files_path(&workspace, LOCAL_SEEN) {
         let _ = fs::remove_file(seen);
@@ -647,7 +937,12 @@ pub fn rag_search(
         .entries
         .iter()
         .map(|e| {
-            let dot: f32 = e.vector.iter().zip(q.iter()).map(|(a, b)| a * b).sum();
+            let dot: f32 = idx
+                .vector(e.slot)
+                .iter()
+                .zip(q.iter())
+                .map(|(a, b)| a * b)
+                .sum();
             (dot, e)
         })
         .collect();
@@ -777,7 +1072,7 @@ mod tests {
     fn a_damaged_index_is_moved_aside_and_rebuilt() {
         let ws = tmp_ws("corrupt");
         let ws_str = ws.to_string_lossy().to_string();
-        let p = index_path(&ws_str);
+        let p = meta_path(&ws_str);
         fs::create_dir_all(p.parent().unwrap()).unwrap();
         fs::write(&p, "{\"model\": \"m\", \"entr").unwrap();
 
@@ -828,16 +1123,14 @@ mod tests {
             "with no changes the in-memory index is reused"
         );
 
-        // Another window rewrites the file: the size changes, so it is read again.
-        let mut other = Index::clone(&first);
-        other.entries.push(IndexEntry {
-            path: "b.rs".into(),
-            start_line: 1,
-            end_line: 1,
-            hash: "h2".into(),
-            vector: vec![0.0, 1.0],
-        });
-        fs::write(index_path(&ws_str), serde_json::to_string(&other).unwrap()).unwrap();
+        // Another window rewrites meta.json: the size changes, so it is read again.
+        let other = Meta {
+            version: META_VERSION,
+            model: "m".into(),
+            dim: 2,
+            entries: vec![at("a.rs", 1, 1, "h1"), at("b.rs", 1, 1, "h1")],
+        };
+        fs::write(meta_path(&ws_str), serde_json::to_vec(&other).unwrap()).unwrap();
         assert_eq!(load_index(&ws_str).entries.len(), 2);
 
         rag_clear(ws_str.clone()).unwrap();
@@ -997,6 +1290,100 @@ mod tests {
         );
         assert!(!b2.known && b2.text.contains("b2"));
         assert!(other_model.iter().all(|c| !c.known && !c.text.is_empty()));
+    }
+
+    #[test]
+    fn an_old_json_index_is_migrated_keeping_its_vectors() {
+        let ws = tmp_ws("legacy");
+        let ws_str = ws.to_string_lossy().to_string();
+        fs::write(ws.join("a.rs"), "fn login() {}\n").unwrap();
+        let dir = rag_dir(&ws_str);
+        fs::create_dir_all(&dir).unwrap();
+        let legacy = json!({
+            "model": "m",
+            "dim": 2,
+            "entries": [
+                { "path": "a.rs", "startLine": 1, "endLine": 1, "hash": "h1", "vector": [1.0, 0.0] },
+                { "path": "b.rs", "startLine": 1, "endLine": 1, "hash": "h2", "vector": [0.0, 1.0] },
+            ],
+        });
+        fs::write(dir.join(LEGACY_FILE), legacy.to_string()).unwrap();
+
+        let stats = rag_stats(ws_str.clone()).unwrap();
+        let migrated = !dir.join(LEGACY_FILE).exists() && dir.join(VECTORS_FILE).exists();
+        let hits = rag_search(ws_str.clone(), vec![1.0, 0.0], Some(1)).unwrap();
+        rag_clear(ws_str).unwrap();
+        let _ = fs::remove_dir_all(&ws);
+        assert_eq!((stats.chunks, stats.files, stats.dim), (2, 2, 2));
+        assert!(stats.exists && migrated);
+        assert_eq!(hits[0].path, "a.rs");
+    }
+
+    #[test]
+    fn a_save_appends_only_the_new_vectors() {
+        let ws = tmp_ws("append");
+        let ws_str = ws.to_string_lossy().to_string();
+        let bin = rag_dir(&ws_str).join(VECTORS_FILE);
+        rag_store(
+            ws_str.clone(),
+            "m".into(),
+            vec![vector("h1", vec![1.0, 0.0])],
+            vec![at("a.rs", 1, 1, "h1")],
+        )
+        .unwrap();
+        let before = fs::read(&bin).unwrap();
+        let stats = rag_store(
+            ws_str.clone(),
+            "m".into(),
+            vec![vector("h1", vec![1.0, 0.0]), vector("h2", vec![0.0, 1.0])],
+            vec![at("a.rs", 1, 1, "h1"), at("b.rs", 1, 1, "h2")],
+        )
+        .unwrap();
+        let after = fs::read(&bin).unwrap();
+        // A record cut short at the end (a crash mid-append) is ignored and then overwritten.
+        let mut torn = after.clone();
+        torn.extend_from_slice(&[2, 0, b'h']);
+        fs::write(&bin, &torn).unwrap();
+        let reread = load_index(&ws_str);
+        let again = rag_store(
+            ws_str.clone(),
+            "m".into(),
+            vec![vector("h3", vec![1.0, 1.0])],
+            vec![at("c.rs", 1, 1, "h3")],
+        );
+        let last = fs::read(&bin).unwrap();
+        rag_clear(ws_str).unwrap();
+        let _ = fs::remove_dir_all(&ws);
+        assert_eq!(stats.chunks, 2);
+        assert!(after.starts_with(&before));
+        assert_eq!(after.len() - before.len(), 2 + 2 + 2 * 4, "only h2 was added");
+        assert_eq!((reread.count, reread.bin_len), (2, after.len() as u64));
+        assert_eq!(again.unwrap().chunks, 1);
+        assert!(last.starts_with(&after) && last.len() == after.len() + 2 + 2 + 2 * 4);
+    }
+
+    #[test]
+    fn a_mostly_unused_vectors_file_is_compacted() {
+        let ws = tmp_ws("compact");
+        let ws_str = ws.to_string_lossy().to_string();
+        let many = COMPACT_MIN + 10;
+        let vectors = (0..many)
+            .map(|i| vector(&format!("h{i}"), vec![1.0, i as f32]))
+            .collect();
+        let refs = (0..many).map(|i| at("a.rs", i + 1, i + 1, &format!("h{i}"))).collect();
+        rag_store(ws_str.clone(), "m".into(), vectors, refs).unwrap();
+        let stats = rag_store(
+            ws_str.clone(),
+            "m".into(),
+            vec![],
+            vec![at("a.rs", 1, 1, "h0")],
+        )
+        .unwrap();
+        let idx = load_index(&ws_str);
+        rag_clear(ws_str).unwrap();
+        let _ = fs::remove_dir_all(&ws);
+        assert_eq!(stats.chunks, 1);
+        assert_eq!(idx.count, 1, "the unused vectors were dropped");
     }
 
     #[test]
