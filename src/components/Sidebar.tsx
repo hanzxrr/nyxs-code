@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState, type DragEvent } from "react";
+import { memo, useEffect, useRef, useState, type DragEvent } from "react";
 import { useCloseOnBlur } from "@/lib/useCloseOnBlur";
 import { createPortal } from "react-dom";
 import { Plus, Search, Settings, Code2, Clock, Plug, Copy, ChevronDown, ChevronRight, Check, Languages, LifeBuoy, History, LogOut, EllipsisVertical, MessageSquareHeart, GitPullRequest, GitPullRequestDraft, GitPullRequestClosed, GitMerge, Folder, FolderOpen, Layers, Pin, Pencil, Trash2, X } from "lucide-react";
@@ -176,9 +176,9 @@ const OPTIONAL_ITEMS: {
 interface SidebarProps {
   chats: ChatSummary[];
   activeChatId: string | null;
-  streamingChatIds?: Set<string>;
-  awaitingPermissionChatIds?: Set<string>;
-  awaitingQuestionChatIds?: Set<string>;
+  streamingChatIds?: ReadonlySet<string>;
+  awaitingPermissionChatIds?: ReadonlySet<string>;
+  awaitingQuestionChatIds?: ReadonlySet<string>;
   section: Section;
   onSectionChange: (s: Section) => void;
   onNewChat: () => void;
@@ -324,7 +324,7 @@ function loadCollapsed(): Set<string> {
   }
 }
 
-export function Sidebar({
+function SidebarView({
   chats,
   activeChatId,
   streamingChatIds,
@@ -1292,5 +1292,8 @@ export function Sidebar({
     </aside>
   );
 }
+
+/** Memoized: App re-renders on every streaming tick, and its props to the sidebar stay the same then. */
+export const Sidebar = memo(SidebarView);
 
 export default Sidebar;

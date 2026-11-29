@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState, type CSSProperties, type ReactNode } from "react";
+import { memo, useEffect, useRef, useState, type CSSProperties, type ReactNode } from "react";
 import {
   X,
   ScrollText,
@@ -177,7 +177,7 @@ type Drag = "panel" | "col" | 0 | 1;
 
 const OFF = { on: false, solo: null as ViewId | null };
 
-export function ViewsPanel({ open, views, onCloseView, onMinimizeView, plan, workspace, previews, activePreviewSlot, diffNonce, diffFocus, onRequestDevServer, onAddServer, onPickElement, onAttachImage, chatId, onMaximizedChange, sideChat }: ViewsPanelProps) {
+function ViewsPanelView({ open, views, onCloseView, onMinimizeView, plan, workspace, previews, activePreviewSlot, diffNonce, diffFocus, onRequestDevServer, onAddServer, onPickElement, onAttachImage, chatId, onMaximizedChange, sideChat }: ViewsPanelProps) {
   const tViews = useTranslations().views;
   const panelVisual = usePanelVisual();
   const asideRef = useRef<HTMLElement>(null);
@@ -539,5 +539,9 @@ export function ViewsPanel({ open, views, onCloseView, onMinimizeView, plan, wor
     </aside>
   );
 }
+
+/** Memoized: its views (video, terminals, pages) stay mounted while hidden, and App passes the
+ *  same props on each streaming tick. */
+export const ViewsPanel = memo(ViewsPanelView);
 
 export default ViewsPanel;

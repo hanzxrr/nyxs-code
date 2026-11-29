@@ -1,4 +1,4 @@
-import { useMemo, useState, type ComponentProps, type CSSProperties, type DragEvent, type ReactNode } from "react";
+import { useState, type ComponentProps, type CSSProperties, type DragEvent, type ReactNode } from "react";
 import { Loader2, X } from "lucide-react";
 import FindBar from "@/components/FindBar";
 import { ChatTranscript } from "@/components/ChatTranscript";
@@ -10,6 +10,7 @@ import type { TurnSide } from "@/lib/useStreamingChats";
 import type { PendingApproval, PendingQuestion } from "@/lib/usePermissionPrompts";
 import { messagesToShowFor, useChatScroll } from "@/lib/useChatScroll";
 import { useMascotMood } from "@/lib/mascotMood";
+import { useJsonStable } from "@/lib/stableProps";
 import { SESSION_DRAG_TYPE } from "@/lib/useSplitView";
 import { useTranslations } from "@/lib/i18n";
 import { chatColumnMeasure } from "@/lib/appearance";
@@ -88,9 +89,9 @@ export function ChatPane({
   const { scrollRef, handleChatScroll, visibleCount, showEarlierMessages, showAtLeast, followOutput } = useChatScroll(chat.id, chat.messages);
   const mascot = useMascotMood({ messages: chat.messages, busy: streaming || compacting, waiting: pending.length > 0 || !!question });
   // What the user wrote, for ↑ in the empty box: not the turns the app or another session sent.
-  const sentHistory = useMemo(
-    () => chat.messages.filter((m) => m.role === "user" && !m.notice && !m.fromSession && m.content.trim()).map((m) => m.content),
-    [chat.messages],
+  // Kept while the list is the same, so a streaming tick doesn't hand the composer a new array.
+  const sentHistory = useJsonStable(
+    chat.messages.filter((m) => m.role === "user" && !m.notice && !m.fromSession && m.content.trim()).map((m) => m.content),
   );
   return (
     <section
