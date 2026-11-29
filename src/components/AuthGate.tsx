@@ -16,7 +16,7 @@ function devBrowserTab(): boolean {
   const internals = (window as { __TAURI_INTERNALS__?: { metadata?: { currentWebview?: { label?: string } } } }).__TAURI_INTERNALS__;
   if (!internals) return true;
   const label = internals.metadata?.currentWebview?.label;
-  return label !== "main" && label !== "quick";
+  return label !== "main";
 }
 
 const DEV_USER: AuthUser = { id: 0, email: "dev@localhost", name: "Dev" };

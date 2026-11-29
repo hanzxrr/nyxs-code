@@ -9,8 +9,6 @@
     <style>
       /* Fondo oscuro inmediato para evitar el flash blanco del WebView al abrir */
       html, body { margin: 0; background: #1f1e1d; }
-      html.nyxs-quick, html.nyxs-quick body { background: transparent; }
-      html.nyxs-quick #nyxs-splash { display: none; }
 
       /* ===== Splash "Ensamblar": el spinner barre detrás y las 2 mitades forman el favicon ===== */
       @property --deg { syntax: "<angle>";      initial-value: 0deg; inherits: true; }
@@ -79,9 +77,6 @@
     </style>
   </head>
   <body>
-    <script>
-      if (window.__TAURI_INTERNALS__?.metadata?.currentWindow?.label === "quick") document.documentElement.classList.add("nyxs-quick");
-    </script>
     <div id="nyxs-splash">
       <div class="stage">
         <div class="spin-wrap"><div class="spinner"></div></div>
