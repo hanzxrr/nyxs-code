@@ -523,9 +523,12 @@ fn mark_known(chunks: &mut [Chunk], known: &std::collections::HashSet<String>) {
 /// Where the chunks of each project's pass in progress are, by workspace, with the model the
 /// pass embeds for: `rag_store` reads them from here instead of receiving them on every save.
 /// A newer pass on the same project replaces them; the pass's last save drops them.
-static PASSES: OnceLock<Mutex<HashMap<String, (String, Arc<Vec<ChunkRef>>)>>> = OnceLock::new();
+static PASSES: OnceLock<Mutex<Passes>> = OnceLock::new();
 
-fn passes() -> std::sync::MutexGuard<'static, HashMap<String, (String, Arc<Vec<ChunkRef>>)>> {
+/// By workspace: the model the pass embeds for, and where its chunks are.
+type Passes = HashMap<String, (String, Arc<Vec<ChunkRef>>)>;
+
+fn passes() -> std::sync::MutexGuard<'static, Passes> {
     PASSES
         .get_or_init(|| Mutex::new(HashMap::new()))
         .lock()
