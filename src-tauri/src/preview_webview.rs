@@ -1283,13 +1283,21 @@ pub(crate) fn run_in(
         });
     }
 
-    let deadline = Instant::now() + timeout;
+    let begun = Instant::now();
+    let deadline = begun + timeout;
     // Most commands finish within a few milliseconds (a snapshot) or once the page settles
-    // (an action, ~100 ms), so ask soon and then less often.
+    // (an action, ~100 ms), so ask soon and then less often. Each ask also runs the bridge's
+    // settle check, which a hidden page's timers would run only once a second; that wait ends
+    // within 2 s, so past it (a wait_for, a long eval) asking every 250 ms is enough.
     let mut wait = Duration::from_millis(8);
     loop {
         std::thread::sleep(wait);
-        wait = (wait * 2).min(Duration::from_millis(80));
+        let most = if begun.elapsed() < Duration::from_secs(2) {
+            Duration::from_millis(80)
+        } else {
+            Duration::from_millis(250)
+        };
+        wait = (wait * 2).min(most);
         let take = format!(
             "{} ? {obj}.__nyxsAgentTake({id}, {}) : {{missing: true, url: location.href}}",
             has("__nyxsAgentTake"),
