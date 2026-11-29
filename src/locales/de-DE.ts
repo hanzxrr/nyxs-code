@@ -3177,6 +3177,18 @@ const t: Translations = {
     offByPolicy: "Eine Richtlinie deiner Organisation schaltet Benachrichtigungen auf diesem Computer aus, daher kann Nyxs sie nicht anzeigen.",
     openSettings: "Einstellungen öffnen",
   },
+  workGuard: {
+    title: "Es laufen noch Turns",
+    quitBody: "Sitzungen, die gerade arbeiten: {count}. Wenn du beendest, werden ihre Turns abgebrochen.",
+    quitAnyway: "Trotzdem beenden",
+    waitAndQuit: "Warten, bis es fertig ist",
+    updateBody: "Sitzungen, die gerade arbeiten: {count}. Beim Aktualisieren startet Nyxs neu und bricht ihre Turns ab.",
+    updateNow: "Jetzt aktualisieren",
+    updateWhenFree: "Aktualisieren, sobald frei",
+    waitingQuit: "Nyxs wird beendet, sobald die laufenden Turns fertig sind ({count}).",
+    waitingUpdate: "Nyxs wird aktualisiert, sobald die laufenden Turns fertig sind ({count}).",
+    quitNow: "Jetzt beenden",
+  },
 };
 
 export default t;

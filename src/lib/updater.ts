@@ -1,5 +1,6 @@
 import { useEffect, useSyncExternalStore } from "react";
 import { invoke } from "@/lib/ipc";
+import { guardWork } from "@/lib/workGuard";
 import type { Update } from "@tauri-apps/plugin-updater";
 
 // One updater state for the whole window, shared by everyone who reads it, and kept current
@@ -168,7 +169,12 @@ export function useUpdater() {
   return {
     ...s,
     visible,
-    install,
+    // The restart cuts the turns in progress: with any, the user picks now, once they end
+    // ("Update when free") or not yet (workGuard).
+    install: async () => {
+      if (pending && state.status === "available") guardWork("update", () => void install());
+      else await install();
+    },
     dismiss: () => patch({ dismissedKey: alertKey }),
     recheck: check,
   };

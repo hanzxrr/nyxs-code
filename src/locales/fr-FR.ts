@@ -3177,6 +3177,18 @@ const t: Translations = {
     offByPolicy: "La stratégie de votre organisation désactive les notifications sur cet ordinateur : Nyxs ne peut pas les afficher.",
     openSettings: "Ouvrir les paramètres",
   },
+  workGuard: {
+    title: "Des tours sont en cours",
+    quitBody: "Sessions en train de travailler : {count}. Si vous quittez, leurs tours sont interrompus.",
+    quitAnyway: "Quitter quand même",
+    waitAndQuit: "Attendre la fin",
+    updateBody: "Sessions en train de travailler : {count}. La mise à jour redémarre Nyxs et interrompt leurs tours.",
+    updateNow: "Mettre à jour maintenant",
+    updateWhenFree: "Mettre à jour une fois libre",
+    waitingQuit: "Nyxs se fermera à la fin des tours en cours ({count}).",
+    waitingUpdate: "Nyxs se mettra à jour à la fin des tours en cours ({count}).",
+    quitNow: "Quitter maintenant",
+  },
 };
 
 export default t;

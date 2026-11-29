@@ -3170,4 +3170,17 @@ export interface Translations {
     offByPolicy: string;
     openSettings: string;
   };
+  /** Closing the app or updating it with turns in progress (WorkGuard). `{count}`: sessions working. */
+  workGuard: {
+    title: string;
+    quitBody: string;
+    quitAnyway: string;
+    waitAndQuit: string;
+    updateBody: string;
+    updateNow: string;
+    updateWhenFree: string;
+    waitingQuit: string;
+    waitingUpdate: string;
+    quitNow: string;
+  };
 }

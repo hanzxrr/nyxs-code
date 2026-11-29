@@ -3177,6 +3177,18 @@ const t: Translations = {
     offByPolicy: "आपके संगठन की नीति इस कंप्यूटर पर सूचनाएँ बंद करती है, इसलिए Nyxs उन्हें नहीं दिखा सकता।",
     openSettings: "सेटिंग्स खोलें",
   },
+  workGuard: {
+    title: "टर्न अभी चल रहे हैं",
+    quitBody: "अभी काम कर रहे सेशन: {count}. बाहर निकलने पर उनके टर्न बीच में रुक जाएँगे।",
+    quitAnyway: "फिर भी बाहर निकलें",
+    waitAndQuit: "पूरा होने तक रुकें",
+    updateBody: "अभी काम कर रहे सेशन: {count}. अपडेट करने पर Nyxs फिर से शुरू होगा और उनके टर्न रुक जाएँगे।",
+    updateNow: "अभी अपडेट करें",
+    updateWhenFree: "खाली होने पर अपडेट करें",
+    waitingQuit: "चल रहे टर्न ख़त्म होने पर Nyxs बंद हो जाएगा ({count})।",
+    waitingUpdate: "चल रहे टर्न ख़त्म होने पर Nyxs अपडेट हो जाएगा ({count})।",
+    quitNow: "अभी बाहर निकलें",
+  },
 };
 
 export default t;

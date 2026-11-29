@@ -3177,6 +3177,18 @@ const t: Translations = {
     offByPolicy: "Your organization's policy turns off notifications on this computer, so Nyxs can't show them.",
     openSettings: "Open settings",
   },
+  workGuard: {
+    title: "Turns still in progress",
+    quitBody: "Sessions working now: {count}. If you quit, their turns are cut off.",
+    quitAnyway: "Quit anyway",
+    waitAndQuit: "Wait until it's done",
+    updateBody: "Sessions working now: {count}. Updating restarts Nyxs and cuts their turns off.",
+    updateNow: "Update now",
+    updateWhenFree: "Update when free",
+    waitingQuit: "Nyxs will close when the turns in progress end ({count}).",
+    waitingUpdate: "Nyxs will update when the turns in progress end ({count}).",
+    quitNow: "Quit now",
+  },
 };
 
 export default t;

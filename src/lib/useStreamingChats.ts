@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { createCompactAborts } from "@/lib/compactAborts";
+import { setBusyCount } from "@/lib/workGuard";
 
 /** A turn waiting to send a failed request again: over the usage limit or after an error, and
  *  when the next try goes (epoch ms) if the agent said. */
@@ -57,6 +58,8 @@ export function useStreamingChats() {
     () => (compactingIds.size ? new Set([...streamingIds, ...compactingIds]) : streamingIds),
     [streamingIds, compactingIds],
   );
+  // What closing or updating the app asks about first (WorkGuard).
+  useEffect(() => setBusyCount(busyIds.size), [busyIds]);
 
   /** `/compact`'s own controllers: `startCompact` goes to the command, `abortCompact` to stopping the chat. */
   const [compactAborts] = useState(createCompactAborts);

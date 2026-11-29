@@ -3177,6 +3177,18 @@ const t: Translations = {
     offByPolicy: "Un criterio della tua organizzazione disattiva le notifiche su questo computer, quindi Nyxs non può mostrarle.",
     openSettings: "Apri impostazioni",
   },
+  workGuard: {
+    title: "Ci sono turni in corso",
+    quitBody: "Sessioni al lavoro ora: {count}. Se esci, i loro turni si interrompono.",
+    quitAnyway: "Esci comunque",
+    waitAndQuit: "Aspetta che finisca",
+    updateBody: "Sessioni al lavoro ora: {count}. L'aggiornamento riavvia Nyxs e interrompe i loro turni.",
+    updateNow: "Aggiorna ora",
+    updateWhenFree: "Aggiorna quando è libero",
+    waitingQuit: "Nyxs si chiuderà al termine dei turni in corso ({count}).",
+    waitingUpdate: "Nyxs si aggiornerà al termine dei turni in corso ({count}).",
+    quitNow: "Esci ora",
+  },
 };
 
 export default t;

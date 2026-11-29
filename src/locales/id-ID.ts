@@ -3177,6 +3177,18 @@ const t: Translations = {
     offByPolicy: "Kebijakan organisasi Anda mematikan notifikasi di komputer ini, jadi Nyxs tidak bisa menampilkannya.",
     openSettings: "Buka pengaturan",
   },
+  workGuard: {
+    title: "Masih ada giliran yang berjalan",
+    quitBody: "Sesi yang sedang bekerja: {count}. Jika keluar, giliran mereka akan terputus.",
+    quitAnyway: "Tetap keluar",
+    waitAndQuit: "Tunggu sampai selesai",
+    updateBody: "Sesi yang sedang bekerja: {count}. Pembaruan memulai ulang Nyxs dan memutus giliran mereka.",
+    updateNow: "Perbarui sekarang",
+    updateWhenFree: "Perbarui saat senggang",
+    waitingQuit: "Nyxs akan ditutup saat giliran yang berjalan selesai ({count}).",
+    waitingUpdate: "Nyxs akan diperbarui saat giliran yang berjalan selesai ({count}).",
+    quitNow: "Keluar sekarang",
+  },
 };
 
 export default t;

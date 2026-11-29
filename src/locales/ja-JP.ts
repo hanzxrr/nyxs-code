@@ -3177,6 +3177,18 @@ const t: Translations = {
     offByPolicy: "組織のポリシーによりこのコンピューターでは通知がオフになっているため、Nyxs は通知を表示できません。",
     openSettings: "設定を開く",
   },
+  workGuard: {
+    title: "実行中のターンがあります",
+    quitBody: "作業中のセッション: {count}。終了するとターンが中断されます。",
+    quitAnyway: "それでも終了",
+    waitAndQuit: "終わるまで待つ",
+    updateBody: "作業中のセッション: {count}。アップデートすると Nyxs が再起動し、ターンが中断されます。",
+    updateNow: "今すぐアップデート",
+    updateWhenFree: "空いたらアップデート",
+    waitingQuit: "実行中のターンが終わると Nyxs は終了します ({count})。",
+    waitingUpdate: "実行中のターンが終わると Nyxs はアップデートします ({count})。",
+    quitNow: "今すぐ終了",
+  },
 };
 
 export default t;

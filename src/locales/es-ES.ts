@@ -3209,6 +3209,18 @@ const t: Translations = {
     offByPolicy: "La política de tu organización desactiva las notificaciones en este equipo, así que Nyxs no puede mostrarlas.",
     openSettings: "Abrir ajustes",
   },
+  workGuard: {
+    title: "Hay turnos en marcha",
+    quitBody: "Sesiones trabajando ahora: {count}. Si sales, sus turnos se cortan.",
+    quitAnyway: "Salir igualmente",
+    waitAndQuit: "Esperar a que termine",
+    updateBody: "Sesiones trabajando ahora: {count}. Al actualizar, Nyxs se reinicia y corta sus turnos.",
+    updateNow: "Actualizar ahora",
+    updateWhenFree: "Actualizar cuando quede libre",
+    waitingQuit: "Nyxs se cerrará cuando terminen los turnos en marcha ({count}).",
+    waitingUpdate: "Nyxs se actualizará cuando terminen los turnos en marcha ({count}).",
+    quitNow: "Salir ya",
+  },
 };
 
 export default t;

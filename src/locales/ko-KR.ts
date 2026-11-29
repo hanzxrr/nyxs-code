@@ -3177,6 +3177,18 @@ const t: Translations = {
     offByPolicy: "조직 정책으로 이 컴퓨터의 알림이 꺼져 있어 Nyxs가 알림을 표시할 수 없습니다.",
     openSettings: "설정 열기",
   },
+  workGuard: {
+    title: "진행 중인 턴이 있습니다",
+    quitBody: "지금 작업 중인 세션: {count}. 종료하면 해당 턴이 중단됩니다.",
+    quitAnyway: "그래도 종료",
+    waitAndQuit: "끝날 때까지 기다리기",
+    updateBody: "지금 작업 중인 세션: {count}. 업데이트하면 Nyxs가 다시 시작되어 해당 턴이 중단됩니다.",
+    updateNow: "지금 업데이트",
+    updateWhenFree: "한가할 때 업데이트",
+    waitingQuit: "진행 중인 턴이 끝나면 Nyxs가 종료됩니다 ({count}).",
+    waitingUpdate: "진행 중인 턴이 끝나면 Nyxs가 업데이트됩니다 ({count}).",
+    quitNow: "지금 종료",
+  },
 };
 
 export default t;
