@@ -84,23 +84,32 @@ export function sanitizeProjectSettings(settings: NyxsSettings): NyxsSettings {
   return clone;
 }
 
+/**
+ * One settings layer. Only a missing or empty file reads as `{}`; a file that can't be read or
+ * isn't a JSON object throws, so a read-modify-write caller never saves over settings it never
+ * saw.
+ */
 export async function getSettingsForSource(
   source: SettingsSource,
   workspace: string | null,
 ): Promise<NyxsSettings> {
   if (source !== "user" && !workspace) return {};
-  try {
-    const raw = await invoke<string>("nyxs_read_settings", {
-      source,
-      workspace: workspace ?? null,
-    });
-    if (!raw.trim()) return {};
-    const parsed = JSON.parse(raw);
-    return isPlainObject(parsed) ? (parsed as NyxsSettings) : {};
-  } catch (err) {
-    console.warn(`No se pudo leer settings (${source}):`, err);
+  const raw = await invoke<string>("nyxs_read_settings", {
+    source,
+    workspace: workspace ?? null,
+  });
+  if (!raw.trim()) return {};
+  const parsed: unknown = JSON.parse(raw);
+  if (!isPlainObject(parsed)) throw new Error(`settings (${source}) is not a JSON object`);
+  return parsed as NyxsSettings;
+}
+
+/** A layer for reading only: one that can't be read counts as empty, with a warning. */
+function readLayer(source: SettingsSource, workspace: string | null): Promise<NyxsSettings> {
+  return getSettingsForSource(source, workspace).catch((err: unknown) => {
+    console.warn(`Couldn't read settings (${source}):`, err);
     return {};
-  }
+  });
 }
 
 export async function saveSettingsForSource(
@@ -119,9 +128,9 @@ export async function loadMergedSettings(
   workspace: string | null,
 ): Promise<NyxsSettings> {
   const [user, project, local] = await Promise.all([
-    getSettingsForSource("user", workspace),
-    getSettingsForSource("project", workspace),
-    getSettingsForSource("local", workspace),
+    readLayer("user", workspace),
+    readLayer("project", workspace),
+    readLayer("local", workspace),
   ]);
 
   let merged = deepMerge<NyxsSettings>({}, user);

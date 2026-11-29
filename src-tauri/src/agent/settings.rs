@@ -24,7 +24,13 @@ fn settings_path(source: &str, workspace: Option<&str>) -> Result<String, String
 #[tauri::command(async)]
 pub fn nyxs_read_settings(source: String, workspace: Option<String>) -> Result<String, String> {
     let path = settings_path(&source, workspace.as_deref())?;
-    Ok(vfs::read_to_string(&path).unwrap_or_default())
+    // Only a missing file reads as empty: a locked or unreadable one returned as "" would be
+    // saved over by the next write, losing the user's settings.
+    match vfs::read_to_string(&path) {
+        Ok(text) => Ok(text),
+        Err(e) if e.kind() == std::io::ErrorKind::NotFound => Ok(String::new()),
+        Err(e) => Err(format!("Couldn't read {path}: {e}")),
+    }
 }
 
 #[tauri::command(async)]
