@@ -549,15 +549,52 @@ fn snapshot_blocking(workspace: &str) -> Result<String, String> {
     take_snapshot(&LocalRepo { dir, workspace })
 }
 
+/// The snapshots repository for reading what's already in it. Reads take no lock: objects never
+/// change once written, and a snapshot running meanwhile only adds new ones. With no repository
+/// yet there is no snapshot to read.
+fn existing_repo(workspace: &str) -> Result<PathBuf, String> {
+    let dir = shadow_dir(workspace);
+    if dir.join("HEAD").is_file() {
+        Ok(dir)
+    } else {
+        Err("there are no snapshots of this folder yet".into())
+    }
+}
+
 fn changed_blocking(workspace: &str, from: &str, to: &str) -> Result<Vec<String>, String> {
     if let Some(r) = crate::remote::parse(workspace) {
         return remote::changed(&r, from, to);
     }
-    let _guard = local_lock(workspace);
-    let dir = ensure_repo(workspace)?;
+    let dir = existing_repo(workspace)?;
     let mut args = CHANGED_ARGS.to_vec();
     args.extend([from, to]);
     Ok(changed_files(&run_bytes(&dir, workspace, &args, None)?))
+}
+
+/// Keeps each `ls-tree` command line well under Windows' 32K limit.
+const ARGS_BUDGET: usize = 16_000;
+
+/// Of `files`, those `tree` has, with one `ls-tree` per `ARGS_BUDGET` of paths (usually one).
+fn listed_in_tree(
+    git: &dyn Fn(&[&str]) -> Result<Vec<u8>, String>,
+    tree: &str,
+    files: &[&str],
+) -> Result<HashSet<String>, String> {
+    let mut listed = HashSet::new();
+    let mut start = 0;
+    while start < files.len() {
+        let mut end = start;
+        let mut len = 0;
+        while end < files.len() && (end == start || len + files[end].len() < ARGS_BUDGET) {
+            len += files[end].len() + 1;
+            end += 1;
+        }
+        let mut args = vec![LITERAL, "ls-tree", "-z", "--name-only", tree, "--"];
+        args.extend(&files[start..end]);
+        listed.extend(split_nul(&git(&args)?));
+        start = end;
+    }
+    Ok(listed)
 }
 
 fn restore_blocking(workspace: &str, tree: &str, files: &[String]) -> Result<usize, String> {
@@ -566,29 +603,45 @@ fn restore_blocking(workspace: &str, tree: &str, files: &[String]) -> Result<usi
     }
     let _guard = local_lock(workspace);
     let dir = ensure_repo(workspace)?;
-    let ls_tree = |rel: &str| {
-        run(
-            &dir,
-            workspace,
-            &[LITERAL, "ls-tree", "--name-only", tree, "--", rel],
-        )
-    };
+    let git = |args: &[&str]| run_bytes(&dir, workspace, args, None);
     // A tree the snapshots repository doesn't have (lost, or made again) lists nothing, which
     // read as "the file didn't exist then" and deleted it from the project.
     has_tree(&|args| run(&dir, workspace, args), tree)?;
+    let wanted: Vec<&str> = files.iter().filter_map(|f| safe_relative(f)).collect();
+    let listed = listed_in_tree(&git, tree, &wanted)?;
+    let (present, gone): (Vec<&str>, Vec<&str>) = wanted
+        .iter()
+        .copied()
+        .partition(|f| listed.contains(&f.replace('\\', "/")));
     let mut changed = 0usize;
-    for file in files {
-        let Some(rel) = safe_relative(file) else {
-            continue;
-        };
-        let listed = ls_tree(rel)?;
+    for rel in gone {
         let target = Path::new(workspace).join(rel);
-        if listed.trim().is_empty() {
-            if target.is_file() && fs::remove_file(&target).is_ok() {
-                changed += 1;
-            }
-            continue;
+        if target.is_file() && fs::remove_file(&target).is_ok() {
+            changed += 1;
         }
+    }
+    if present.is_empty() {
+        return Ok(changed);
+    }
+    let specs: Vec<String> = present.iter().map(|f| f.to_string()).collect();
+    let all_at_once = run_bytes(
+        &dir,
+        workspace,
+        &[
+            LITERAL,
+            "checkout",
+            tree,
+            "--pathspec-from-file=-",
+            "--pathspec-file-nul",
+        ],
+        Some(&join_nul(&specs)),
+    );
+    if all_at_once.is_ok() {
+        return Ok(changed + present.len());
+    }
+    // One of them couldn't be written (open in another program): the rest one by one, so the
+    // count says how many came back.
+    for rel in present {
         if run(&dir, workspace, &[LITERAL, "checkout", tree, "--", rel]).is_ok() {
             changed += 1;
         }
@@ -613,18 +666,52 @@ fn read_blocking(workspace: &str, tree: &str, file: &str) -> Result<Option<Strin
         return remote::read(&r, tree, file);
     }
     let rel = safe_relative(file).ok_or_else(|| format!("path outside the workspace: {file}"))?;
-    let _guard = local_lock(workspace);
-    let dir = ensure_repo(workspace)?;
-    let listed = run(
+    let dir = existing_repo(workspace)?;
+    let spec = format!("{tree}:{}", rel.replace('\\', "/"));
+    if spec.contains('\n') {
+        // `--batch` reads one name per line; such a name can't be asked that way.
+        let listed = run(
+            &dir,
+            workspace,
+            &[LITERAL, "ls-tree", "--name-only", tree, "--", rel],
+        )?;
+        if listed.trim().is_empty() {
+            return Ok(None);
+        }
+        return run(&dir, workspace, &["cat-file", "blob", &spec]).map(Some);
+    }
+    // One git run instead of `ls-tree` and then `cat-file blob`.
+    let out = run_bytes(
         &dir,
         workspace,
-        &[LITERAL, "ls-tree", "--name-only", tree, "--", rel],
+        &["cat-file", "--batch"],
+        Some(format!("{spec}\n").as_bytes()),
     )?;
-    if listed.trim().is_empty() {
-        return Ok(None);
+    match batch_blob(&out) {
+        Some(text) => Ok(Some(String::from_utf8_lossy(text).into_owned())),
+        None => {
+            // Missing: the file wasn't in the tree, unless the tree itself is gone.
+            has_tree(&|args| run(&dir, workspace, args), tree)?;
+            if out.ends_with(b" missing\n") {
+                Ok(None)
+            } else {
+                Err(format!("{rel} isn't a file in the snapshot {tree}"))
+            }
+        }
     }
-    let spec = format!("{tree}:{}", rel.replace('\\', "/"));
-    run(&dir, workspace, &["cat-file", "blob", &spec]).map(Some)
+}
+
+/// The content of the one object `cat-file --batch` answered with, if it's a blob.
+fn batch_blob(out: &[u8]) -> Option<&[u8]> {
+    let nl = out.iter().position(|&b| b == b'\n')?;
+    let header = std::str::from_utf8(&out[..nl]).ok()?;
+    let mut parts = header.split(' ');
+    let (_oid, kind, size) = (parts.next()?, parts.next()?, parts.next()?);
+    if kind != "blob" {
+        return None;
+    }
+    let size: usize = size.parse().ok()?;
+    out.get(nl + 1..nl + 1 + size)
 }
 
 #[tauri::command]
