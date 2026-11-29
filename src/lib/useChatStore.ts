@@ -12,6 +12,8 @@ import { loadWorkspace } from "@/lib/workspace";
 
 const SAVE_DELAY_MS = 800;
 const MAX_SAVE_WAIT_MS = 5000;
+/** How often a chat with a reply in progress is saved here. */
+const STREAMING_SAVE_EVERY_MS = 15_000;
 
 /** The chats in memory and the open one, saved to disk as they change. A chat's messages are
  *  loaded from disk only when first needed (`ensureHydrated`); until then only its entry in
@@ -128,10 +130,13 @@ export function useChatStore() {
 
   // What was last sent to disk: a chat (the object and its file history, both replaced on every
   // change) and the index. Writing every loaded chat on each change rewrote them all.
-  const savedChatsRef = useRef<Map<string, { chat: Chat; fh: FileHistoryState | undefined }>>(new Map());
+  const savedChatsRef = useRef<Map<string, { chat: Chat; fh: FileHistoryState | undefined; at: number }>>(new Map());
   const savedIndexRef = useRef<string | null>(null);
+  // A chat put off because it's streaming is saved by this timer if no change comes to save it.
+  const streamingRetryRef = useRef<ReturnType<typeof setTimeout> | null>(null);
+  const persistChatsRef = useRef<(cs: Chat[], aid: string | null) => void>(() => {});
   const persistChats = useCallback(
-    (cs: Chat[], aid: string | null) => {
+    (cs: Chat[], aid: string | null, force = false) => {
       if (!indexLoadFailedRef.current) {
         const json = chatIndexJson(cs, aid);
         if (json !== savedIndexRef.current) {
@@ -141,21 +146,40 @@ export function useChatStore() {
           });
         }
       }
+      const now = Date.now();
+      let retryIn = Infinity;
       for (const c of cs) {
         if (!hydratedRef.current.has(c.id)) continue;
         const fh = fhRef.current.get(c.id);
         const last = savedChatsRef.current.get(c.id);
         if (last && last.chat === c && last.fh === fh) continue;
-        const sent = { chat: c, fh };
+        // A reply in progress changes the chat with every chunk, and its session is saved too
+        // (useSessionAutosave): this copy goes less often until the reply ends.
+        if (!force && last && c.messages.some((m) => m.streaming)) {
+          const wait = last.at + STREAMING_SAVE_EVERY_MS - now;
+          if (wait > 0) {
+            retryIn = Math.min(retryIn, wait);
+            continue;
+          }
+        }
+        const sent = { chat: c, fh, at: now };
         savedChatsRef.current.set(c.id, sent);
         // A write that failed is tried again on the next save.
         void saveChatFile(withFileHistory([c])[0]).then((ok) => {
           if (!ok && savedChatsRef.current.get(c.id) === sent) savedChatsRef.current.delete(c.id);
         });
       }
+      if (streamingRetryRef.current) clearTimeout(streamingRetryRef.current);
+      streamingRetryRef.current = Number.isFinite(retryIn)
+        ? setTimeout(() => {
+            streamingRetryRef.current = null;
+            persistChatsRef.current(liveChatsRef.current, liveActiveIdRef.current);
+          }, retryIn)
+        : null;
     },
     [withFileHistory],
   );
+  useLayoutEffect(() => { persistChatsRef.current = persistChats; }, [persistChats]);
   // Saved once changes stop for a moment, and at least every few seconds while they don't: each
   // chunk of a reply is a change, and a long one put the save off until it ended.
   const pendingSinceRef = useRef<number | null>(null);
@@ -175,7 +199,7 @@ export function useChatStore() {
   useEffect(() => {
     const flush = () => {
       if (!chatsReadyRef.current) return;
-      persistChats(liveChatsRef.current, liveActiveIdRef.current);
+      persistChats(liveChatsRef.current, liveActiveIdRef.current, true);
     };
     window.addEventListener("beforeunload", flush);
     return () => window.removeEventListener("beforeunload", flush);

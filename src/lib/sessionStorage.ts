@@ -5,6 +5,7 @@ import type { SessionPrLink } from "@/lib/sessionPrLinks";
 import type { Chat } from "@/lib/chatStore";
 import { showFileNotice } from "@/lib/fileNotices";
 import { withoutOldToolImages } from "@/lib/toolImageHistory";
+import { messageLine } from "@/lib/messageLine";
 import type { ChatMessage } from "@/components/Message";
 import type { ProjectSessionFields } from "@/lib/projects/types";
 import { projectFieldsOf } from "@/lib/projects/sessionFields";
@@ -79,11 +80,6 @@ export function newSessionId(existing: Iterable<string> = []): string {
   return generateUniqueWordSlug(new Set([...existing, ...deletedSessions]));
 }
 
-function persistable(message: ChatMessage): ChatMessage {
-  const { streaming: _streaming, ...rest } = message as ChatMessage & { streaming?: boolean };
-  return rest as ChatMessage;
-}
-
 export async function appendMessage(
   workspace: string | null,
   sessionId: string,
@@ -93,7 +89,7 @@ export async function appendMessage(
   await invoke("nyxs_session_append", {
     workspace,
     sessionId,
-    line: JSON.stringify(persistable(message)),
+    line: messageLine(message),
   });
 }
 
@@ -167,7 +163,7 @@ export async function saveSession(
 ): Promise<void> {
   if (!isTauri || !workspace || deletedSessions.has(chat.id)) return;
   const messages = withoutOldToolImages(chat.messages);
-  const content = messages.map((m) => JSON.stringify(persistable(m))).join("\n") + (messages.length ? "\n" : "");
+  const content = messages.map(messageLine).join("\n") + (messages.length ? "\n" : "");
 
   // The transcript is written under the lock too, so a delete queued behind it removes it and a
   // save queued behind a delete writes nothing.

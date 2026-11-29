@@ -17,7 +17,7 @@ export function markChatAsOnDisk(chat: Chat): void {
 
 /** Saves the open chat as its project's session a moment after it changes, and at least every
  *  few seconds while it keeps changing: each chunk of a reply is a change, and a long one put the
- *  save off until it ended. */
+ *  save off until it ended. `onSaved` runs after a save, except those in the middle of a reply. */
 export function useSessionAutosave({
   ready,
   workspace,
@@ -35,6 +35,8 @@ export function useSessionAutosave({
   onSaved: () => void;
 }) {
   const pendingSinceRef = useRef<number | null>(null);
+  // Sessions saved in this run, so already listed (or about to be) in Recents.
+  const listedRef = useRef<Set<string>>(new Set());
   useEffect(() => {
     if (
       !ready ||
@@ -46,13 +48,21 @@ export function useSessionAutosave({
       pendingSinceRef.current = null;
       return;
     }
-    const chat = withFileHistory([activeChat])[0];
     const now = Date.now();
     pendingSinceRef.current ??= now;
     const wait = Math.max(0, Math.min(SAVE_DELAY_MS, pendingSinceRef.current + MAX_SAVE_WAIT_MS - now));
     const t = setTimeout(() => {
       pendingSinceRef.current = null;
-      void saveSession(workspace, chat, Date.now()).then(() => onSaved());
+      // Here, not on every chunk of a reply: it serializes the whole file history.
+      const chat = withFileHistory([activeChat])[0];
+      // A save mid-reply doesn't list the sessions again (every folder, then the projects' and
+      // the PR badges after it): the reply's end does. A new session's first save does, so it
+      // shows up in Recents.
+      const relist = !activeChat.messages.some((m) => m.streaming) || !listedRef.current.has(chat.id);
+      listedRef.current.add(chat.id);
+      void saveSession(workspace, chat, Date.now()).then(() => {
+        if (relist) onSaved();
+      });
     }, wait);
     return () => clearTimeout(t);
   }, [ready, activeChat, workspace, restorableMsgIds, withFileHistory, onSaved]);

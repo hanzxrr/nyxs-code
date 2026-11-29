@@ -51,4 +51,24 @@ describe("useSessionAutosave", () => {
     const saved = saveSession.mock.calls[0][1] as Chat;
     expect(saved.messages[0].content.length).toBeGreaterThan(20);
   });
+
+  it("lists the sessions again after a save mid-reply only for a new session", async () => {
+    vi.useFakeTimers();
+    const streaming = (content: string): Chat => {
+      const c = chatWith(content);
+      return { ...c, messages: c.messages.map((m) => ({ ...m, streaming: true })) };
+    };
+    const { rerender, onSaved } = setup();
+    await act(() => vi.advanceTimersByTimeAsync(1000));
+    expect(onSaved).toHaveBeenCalledTimes(1);
+    for (const text of ["a", "ab"]) {
+      rerender({ chat: streaming(text) });
+      await act(() => vi.advanceTimersByTimeAsync(1000));
+    }
+    expect(saveSession).toHaveBeenCalledTimes(3);
+    expect(onSaved).toHaveBeenCalledTimes(1);
+    rerender({ chat: chatWith("abc") });
+    await act(() => vi.advanceTimersByTimeAsync(1000));
+    expect(onSaved).toHaveBeenCalledTimes(2);
+  });
 });

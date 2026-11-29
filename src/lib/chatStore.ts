@@ -1,6 +1,7 @@
 import { invoke } from "@/lib/ipc";
 import { folderOf, showFileNotice } from "@/lib/fileNotices";
 import { withoutOldToolImages } from "@/lib/toolImageHistory";
+import { messageLine } from "@/lib/messageLine";
 import type { ChatMessage } from "@/components/Message";
 import type { SerializedFileHistory } from "@/lib/fileHistory";
 import type { PermissionMode } from "@/components/ui/claude-style-chat-input";
@@ -175,8 +176,10 @@ function queued<T>(file: string, write: () => Promise<T>): Promise<T> {
 /** Whether the chat's file was written. */
 export async function saveChatFile(chat: Chat): Promise<boolean> {
   if (!isTauri) return true;
-  const file: ChatFile = { messages: withoutOldToolImages(chat.messages), fileHistory: chat.fileHistory };
-  const json = JSON.stringify(file);
+  // `JSON.stringify` of a `ChatFile`, with each message's JSON reused from earlier saves.
+  const messages = withoutOldToolImages(chat.messages).map(messageLine).join(",");
+  const fh = chat.fileHistory === undefined ? "" : `,"fileHistory":${JSON.stringify(chat.fileHistory)}`;
+  const json = `{"messages":[${messages}]${fh}}`;
   return queued(`chat ${chat.id}`, async () => {
     try {
       await invoke("nyxs_save_chat", { id: chat.id, json });
