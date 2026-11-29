@@ -727,32 +727,172 @@ pub fn session_worktree_create(
         ],
     )
     .is_ok();
-    if exists {
-        git(ws, &["worktree", "add", &path_str, branch])?;
+    let base = if exists {
+        None
     } else {
-        let base = match base.as_deref().map(str::trim).filter(|b| !b.is_empty()) {
-            // Only a local branch: a name git takes as an option or a revision expression is refused.
-            Some(b)
-                if git(
-                    ws,
-                    &[
-                        "rev-parse",
-                        "--verify",
-                        "--quiet",
-                        &format!("refs/heads/{b}"),
-                    ],
-                )
-                .is_ok() =>
-            {
-                b.to_string()
-            }
-            Some(b) => return Err(format!("\"{b}\" isn't a branch of this repository.")),
-            None => "HEAD".to_string(),
+        Some(
+            match base.as_deref().map(str::trim).filter(|b| !b.is_empty()) {
+                // Only a local branch: a name git takes as an option or a revision expression is refused.
+                Some(b)
+                    if git(
+                        ws,
+                        &[
+                            "rev-parse",
+                            "--verify",
+                            "--quiet",
+                            &format!("refs/heads/{b}"),
+                        ],
+                    )
+                    .is_ok() =>
+                {
+                    b.to_string()
+                }
+                Some(b) => return Err(format!("\"{b}\" isn't a branch of this repository.")),
+                None => "HEAD".to_string(),
+            },
+        )
+    };
+    // A clean worktree another session let go is moved here and switched to the branch: its
+    // checkout (and its ignored build output) is mostly there already, unlike a new one's.
+    if !take_pooled_worktree(ws, &path, branch, base.as_deref(), location.as_deref()) {
+        match &base {
+            None => git(ws, &["worktree", "add", &path_str, branch])?,
+            Some(base) => git(ws, &["worktree", "add", "-b", branch, &path_str, base])?,
         };
-        git(ws, &["worktree", "add", "-b", branch, &path_str, &base])?;
     }
     copy_worktree_includes(ws, &path);
     Ok(path_str)
+}
+
+/// How many clean worktrees a project keeps for its next sessions, and for how long.
+const WORKTREE_POOL_MAX: usize = 2;
+const WORKTREE_POOL_TTL: Duration = Duration::from_secs(7 * 24 * 60 * 60);
+const POOL_PREFIX: &str = "pool-";
+
+/// One pool change at a time, so two sessions starting together don't take the same worktree.
+static WORKTREE_POOL: std::sync::Mutex<()> = std::sync::Mutex::new(());
+
+/// The project's pooled worktrees (folders `pool-*` beside the sessions' that git lists), the
+/// newest first, after removing those kept longer than `WORKTREE_POOL_TTL`.
+fn pooled_worktrees(ws: &Path, location: Option<&str>) -> Vec<PathBuf> {
+    let probe = worktree_path(&ws.to_string_lossy(), "probe", location);
+    let Some(root) = probe.parent() else {
+        return Vec::new();
+    };
+    let Ok(entries) = fs::read_dir(root) else {
+        return Vec::new();
+    };
+    let mut found: Vec<(std::time::SystemTime, PathBuf)> = Vec::new();
+    for entry in entries.flatten() {
+        let path = entry.path();
+        if !entry.file_name().to_string_lossy().starts_with(POOL_PREFIX) || !path.is_dir() {
+            continue;
+        }
+        // Its `.git` file was touched when it was pooled (`pool_worktree`).
+        let at = fs::metadata(path.join(".git"))
+            .and_then(|m| m.modified())
+            .unwrap_or(std::time::UNIX_EPOCH);
+        if at.elapsed().is_ok_and(|age| age > WORKTREE_POOL_TTL) {
+            drop_worktree(ws, &path);
+            continue;
+        }
+        found.push((at, path));
+    }
+    found.sort_by(|a, b| b.0.cmp(&a.0));
+    found
+        .into_iter()
+        .map(|(_, p)| p)
+        .filter(|p| is_listed_worktree(ws, p))
+        .collect()
+}
+
+fn drop_worktree(ws: &Path, path: &Path) {
+    let path_str = path.to_string_lossy().to_string();
+    if git(ws, &["worktree", "remove", "--force", &path_str]).is_err() && path.exists() {
+        let _ = remove_leftover(path);
+    }
+}
+
+/// Moves a pooled worktree to `path` and checks out `branch` there: the existing branch, or a
+/// new one from `base`. False (with nothing left half done) when there's none or it didn't go.
+fn take_pooled_worktree(
+    ws: &Path,
+    path: &Path,
+    branch: &str,
+    base: Option<&str>,
+    location: Option<&str>,
+) -> bool {
+    // The base as the project means it: in the pooled tree `HEAD` is the last session's commit.
+    let base = match base {
+        Some(b) => match git(ws, &["rev-parse", "--verify", &format!("{b}^{{commit}}")]) {
+            Ok(commit) => Some(commit),
+            Err(_) => return false,
+        },
+        None => None,
+    };
+    let _pool = WORKTREE_POOL.lock().unwrap_or_else(|e| e.into_inner());
+    let path_str = path.to_string_lossy().to_string();
+    for pooled in pooled_worktrees(ws, location) {
+        let from = pooled.to_string_lossy().to_string();
+        if git(ws, &["worktree", "move", &from, &path_str]).is_err() {
+            drop_worktree(ws, &pooled);
+            continue;
+        }
+        // Forced: the tree is ours and was clean when pooled, so nothing of a user's is lost.
+        let switched = match &base {
+            None => git(path, &["checkout", "--force", branch]),
+            Some(base) => git(path, &["checkout", "--force", "-b", branch, base]),
+        };
+        if switched.is_ok() {
+            return true;
+        }
+        drop_worktree(ws, path);
+    }
+    false
+}
+
+/// Keeps a session's worktree for a later session instead of removing it, when it has nothing
+/// uncommitted (untracked files included; ignored ones like node_modules stay, which is the
+/// point) and the pool has room. Its branch is let go (detached), so it stays as it was.
+fn pool_worktree(ws: &Path, path: &Path) -> bool {
+    let name = path.file_name().map(|n| n.to_string_lossy().to_string());
+    if !name.is_some_and(|n| n.starts_with("session-")) {
+        return false;
+    }
+    let clean = git(path, &["status", "--porcelain"]).is_ok_and(|out| out.trim().is_empty());
+    if !clean {
+        return false;
+    }
+    let _pool = WORKTREE_POOL.lock().unwrap_or_else(|e| e.into_inner());
+    let Some(root) = path.parent() else {
+        return false;
+    };
+    let kept = fs::read_dir(root)
+        .map(|entries| {
+            entries
+                .flatten()
+                .filter(|e| e.file_name().to_string_lossy().starts_with(POOL_PREFIX))
+                .count()
+        })
+        .unwrap_or(0);
+    if kept >= WORKTREE_POOL_MAX || git(path, &["checkout", "--detach"]).is_err() {
+        return false;
+    }
+    let to = root.join(format!(
+        "{POOL_PREFIX}{}",
+        unique_name("wt", "d").replace('.', "-")
+    ));
+    let to_str = to.to_string_lossy().to_string();
+    let from = path.to_string_lossy().to_string();
+    if git(ws, &["worktree", "move", &from, &to_str]).is_err() {
+        return false;
+    }
+    // The pool's age counts from now (`pooled_worktrees`), not from when the session began.
+    let _ = fs::File::options()
+        .write(true)
+        .open(to.join(".git"))
+        .and_then(|f| f.set_modified(std::time::SystemTime::now()));
+    true
 }
 
 /// Takes a session's worktree away and keeps its branch (it may have a PR). Without `force`,
@@ -767,6 +907,11 @@ pub fn session_worktree_remove(
         return remote::session_remove(&r, &path, force.unwrap_or(false));
     }
     let ws = Path::new(&workspace);
+    // A clean one is kept for the next session (`pool_worktree`); its branch stays either way.
+    if Path::new(&path).exists() && pool_worktree(ws, Path::new(&path)) {
+        let _ = git(ws, &["worktree", "prune"]);
+        return Ok(());
+    }
     if Path::new(&path).exists() {
         let mut args = vec!["worktree", "remove"];
         if force.unwrap_or(false) {
@@ -1393,6 +1538,85 @@ mod tests {
                 uncommitted: Some(0)
             }
         );
+    }
+
+    #[test]
+    fn a_clean_session_worktree_let_go_is_reused_by_the_next_session() {
+        let repo = tmp_repo("pool");
+        let ws = repo.to_string_lossy().to_string();
+        let loc = tmp_location("pool");
+        let location = Some(loc.to_string_lossy().to_string());
+        let create = |id: &str| {
+            session_worktree_create(
+                ws.clone(),
+                format!("session-{id}"),
+                format!("Nyxs/{id}"),
+                location.clone(),
+                None,
+            )
+            .unwrap()
+        };
+        let commit = |dir: &Path, msg: &str| {
+            git(dir, &["add", "-A"]).unwrap();
+            git_with_config(
+                dir,
+                &[
+                    "user.email=t@t.dev",
+                    "user.name=Test",
+                    "commit.gpgsign=false",
+                ],
+                &["commit", "-q", "-m", msg],
+            )
+            .unwrap();
+        };
+        fs::write(
+            repo.join(".gitignore"),
+            "build/
+",
+        )
+        .unwrap();
+        commit(&repo, "ignore build");
+        let first = create("one");
+        // Ignored output stays with the tree: that's what makes reusing it worth it.
+        fs::create_dir_all(Path::new(&first).join("build")).unwrap();
+        fs::write(Path::new(&first).join("build").join("out.bin"), "x").unwrap();
+        fs::write(
+            Path::new(&first).join("one.txt"),
+            "1
+",
+        )
+        .unwrap();
+        commit(Path::new(&first), "session one");
+        session_worktree_remove(ws.clone(), first.clone(), None).unwrap();
+        assert!(!Path::new(&first).exists());
+        assert_eq!(pooled_worktrees(&repo, location.as_deref()).len(), 1);
+
+        let second = create("two");
+        let wt = Path::new(&second);
+        assert!(
+            wt.join("build").join("out.bin").exists(),
+            "the pooled tree was reused"
+        );
+        assert_eq!(
+            git(wt, &["rev-parse", "--abbrev-ref", "HEAD"]).unwrap(),
+            "Nyxs/two"
+        );
+        // From the project's HEAD, not from the first session's commit.
+        assert!(!wt.join("one.txt").exists());
+        assert!(pooled_worktrees(&repo, location.as_deref()).is_empty());
+        // The first session's branch and commit stay.
+        assert!(git(&repo, &["rev-parse", "--verify", "refs/heads/Nyxs/one"]).is_ok());
+
+        // One with uncommitted work isn't kept: removing it needs force, as before.
+        fs::write(
+            wt.join("a.txt"),
+            "changed
+",
+        )
+        .unwrap();
+        assert!(session_worktree_remove(ws.clone(), second.clone(), None).is_err());
+        session_worktree_remove(ws, second.clone(), Some(true)).unwrap();
+        assert!(pooled_worktrees(&repo, location.as_deref()).is_empty());
     }
 
     #[test]
