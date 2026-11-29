@@ -571,8 +571,9 @@ fn resolve_preview_file(root: &Path, url_path: &str) -> Result<PathBuf, (u16, St
     Ok(canon)
 }
 
-/// The most an open-ended `Range` (`bytes=N-`, what a `<video>` asks first) gets in one answer:
-/// the player asks for the rest as it plays, instead of the whole file arriving at once.
+/// The most a `Range` gets in one answer (an open-ended `bytes=N-` is what a `<video>` asks
+/// first): the player asks for the rest as it plays, instead of the whole file arriving at once
+/// and sitting in memory. Content-Range says how much went, as HTTP allows.
 const RANGE_CHUNK: u64 = 8 * 1024 * 1024;
 
 /// The bytes a `Range` header asks of a file of `total` bytes, first and last included.
@@ -603,7 +604,7 @@ fn parse_range(header: &str, total: u64) -> Option<Result<(u64, u64), ()>> {
         if end < start {
             return None;
         }
-        end.min(total - 1)
+        end.min(start + RANGE_CHUNK - 1).min(total - 1)
     };
     Some(Ok((start, end)))
 }
@@ -684,6 +685,82 @@ fn serve_local_preview(root: &Path, url_path: &str, range: Option<&str>) -> Prev
     })
 }
 
+/// Where a remote site's address points before any symlink is followed (`root/<path>`, and the
+/// path as asked), or the answer to give when that path may not be asked.
+fn remote_preview_start(
+    root: &str,
+    url_path: &str,
+) -> Result<(String, crate::remote::RemotePath, String), (u16, String)> {
+    let decoded = percent_decode(url_path);
+    let rel = decoded.trim_start_matches(['/', '\\']);
+    let rel = if rel.is_empty() { "index.html" } else { rel };
+    if rel.split(['/', '\\']).any(|seg| seg == "..") || rel.contains(':') {
+        return Err((403, "Path not allowed".into()));
+    }
+    let Some(root_path) = crate::remote::parse(root) else {
+        return Err((404, format!("Not found: {rel}")));
+    };
+    let target = format!("{}/{}", root.trim_end_matches('/'), rel.replace('\\', "/"));
+    Ok((rel.to_string(), root_path, target))
+}
+
+/// The file a remote site's address stands for and its size (a folder's being its index.html),
+/// under the rules of `serve_remote_preview_file`; `None` when there's no file to serve a part of.
+fn remote_preview_target(
+    root: &str,
+    url_path: &str,
+    real: &dyn Fn(&str) -> Result<String, String>,
+    meta: &dyn Fn(&str) -> std::io::Result<super::vfs::Meta>,
+) -> Option<(String, u64)> {
+    let (_, root_path, mut target) = remote_preview_start(root, url_path).ok()?;
+    for first in [true, false] {
+        let resolved = real(&target).ok()?;
+        if !crate::remote::parse(&resolved).is_some_and(|p| p.is_within(&root_path)) {
+            return None;
+        }
+        let m = meta(&resolved).ok()?;
+        if m.is_file {
+            return Some((resolved, m.len));
+        }
+        if !(first && m.is_dir) {
+            return None;
+        }
+        target = format!("{resolved}/index.html");
+    }
+    None
+}
+
+/// A remote site's file. A `Range` asks the machine's helper for only those bytes, so a
+/// `<video>` jumps without the whole file crossing the connection for each of its requests.
+/// Without one, or when the file can't be found that way, the whole file goes (with its 404 or
+/// 403 when it isn't there or may not be read). HTML always goes whole, with the bridge.
+fn serve_remote_preview(root: &str, url_path: &str, range: Option<&str>) -> PreviewResponse {
+    use super::vfs;
+    let real = &super::scope::remote_real_path;
+    if range.is_some() {
+        if let Some((file, total)) = remote_preview_target(root, url_path, real, &vfs::metadata) {
+            let mime = preview_mime(Path::new(&file));
+            if !mime.starts_with("text/html") {
+                return ranged_response(200, mime, total, range, |part| match part {
+                    Some((start, end)) => vfs::read_range(&file, start, end - start + 1),
+                    None => vfs::read(&file),
+                });
+            }
+        }
+    }
+    let (status, ct, body) = serve_remote_preview_file(root, url_path, real);
+    if status != 200 || ct.starts_with("text/html") {
+        return plain_response(status, &ct, body);
+    }
+    let total = body.len() as u64;
+    ranged_response(200, &ct, total, range, |part| {
+        Ok(match part {
+            Some((start, end)) => body[start as usize..=end as usize].to_vec(),
+            None => body,
+        })
+    })
+}
+
 /// A file of a remote project's folder (`root`, already resolved), read through the machine's
 /// helper, under the same rules as `serve_preview_file`: nothing above the folder, through `..`
 /// or a symlink. `real` resolves a path on the machine; the reads are passed in for the tests.
@@ -709,16 +786,10 @@ fn serve_remote_preview_with(
             msg.into_bytes(),
         )
     };
-    let decoded = percent_decode(url_path);
-    let rel = decoded.trim_start_matches(['/', '\\']);
-    let rel = if rel.is_empty() { "index.html" } else { rel };
-    if rel.split(['/', '\\']).any(|seg| seg == "..") || rel.contains(':') {
-        return text(403, "Path not allowed".into());
-    }
-    let Some(root_path) = crate::remote::parse(root) else {
-        return text(404, format!("Not found: {rel}"));
+    let (rel, root_path, mut target) = match remote_preview_start(root, url_path) {
+        Ok(start) => start,
+        Err((status, msg)) => return text(status, msg),
     };
-    let mut target = format!("{}/{}", root.trim_end_matches('/'), rel.replace('\\', "/"));
     // A folder's address serves its index.html: tried only when reading the path fails.
     for first in [true, false] {
         let Ok(resolved) = real(&target) else {
@@ -931,26 +1002,15 @@ pub async fn proxy_preview(
                 make(500, "text/plain; charset=utf-8", e.to_string().into_bytes())
             })
         }
-        // Reading on the machine waits for the network: off the proxy's own thread. Its helper
-        // reads whole files, so a `Range` is cut out of the whole file here.
+        // Reading on the machine waits for the network: off the proxy's own thread.
         Some(Site::RemoteRoot(root)) => {
             let served = tauri::async_runtime::spawn_blocking(move || {
-                serve_remote_preview_file(&root, &path, &super::scope::remote_real_path)
+                serve_remote_preview(&root, &path, range.as_deref())
             })
             .await;
-            match served {
-                Ok((200, ct, body)) if !ct.starts_with("text/html") => {
-                    let total = body.len() as u64;
-                    ranged_response(200, &ct, total, range.as_deref(), |part| {
-                        Ok(match part {
-                            Some((start, end)) => body[start as usize..=end as usize].to_vec(),
-                            None => body,
-                        })
-                    })
-                }
-                Ok((status, ct, body)) => make(status, &ct, body),
-                Err(e) => make(502, "text/plain; charset=utf-8", e.to_string().into_bytes()),
-            }
+            served.unwrap_or_else(|e| {
+                make(502, "text/plain; charset=utf-8", e.to_string().into_bytes())
+            })
         }
         // A port from an earlier run: its tab opens the page again, which brings the site back.
         None => make(
@@ -1453,6 +1513,45 @@ mod tests {
         assert_eq!(
             get("/leak/secret.txt").0,
             403,
+            "a symlink out of the folder"
+        );
+    }
+
+    #[test]
+    fn finds_the_remote_file_a_range_is_read_from() {
+        let path_of = |uri: &str| crate::remote::parse(uri).unwrap().path;
+        let real = |uri: &str| -> Result<String, String> {
+            let p = path_of(uri).replace("/home/me/site/leak", "/home/me");
+            Ok(format!("ssh://vps{p}"))
+        };
+        let meta = |uri: &str| {
+            let (is_dir, len) = match path_of(uri).as_str() {
+                "/home/me/site/clip.mp4" => (false, 4096),
+                "/home/me/site/docs/index.html" => (false, 12),
+                "/home/me/site/docs" | "/home/me/site/empty" => (true, 0),
+                "/home/me/secret.mp4" => (false, 10),
+                _ => return Err(std::io::Error::from(std::io::ErrorKind::NotFound)),
+            };
+            Ok(crate::agent::vfs::Meta {
+                is_dir,
+                is_file: !is_dir,
+                len,
+                mtime: 0,
+            })
+        };
+        let root = "ssh://vps/home/me/site";
+        let find = |p: &str| remote_preview_target(root, p, &real, &meta);
+        assert_eq!(
+            find("/clip.mp4"),
+            Some(("ssh://vps/home/me/site/clip.mp4".into(), 4096))
+        );
+        assert_eq!(find("/docs").map(|t| t.1), Some(12), "a folder's index");
+        assert_eq!(find("/empty"), None);
+        assert_eq!(find("/missing.mp4"), None);
+        assert_eq!(find("/../secret.mp4"), None);
+        assert_eq!(
+            find("/leak/secret.mp4"),
+            None,
             "a symlink out of the folder"
         );
     }

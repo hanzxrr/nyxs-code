@@ -79,6 +79,22 @@ pub(crate) fn read(path: &str) -> io::Result<Vec<u8>> {
     std::fs::read(path)
 }
 
+/// Up to `len` bytes of the file from `offset`, without reading the rest (on a remote machine,
+/// without the rest crossing the connection).
+pub(crate) fn read_range(path: &str, offset: u64, len: u64) -> io::Result<Vec<u8>> {
+    if let Some(r) = remote(path) {
+        return remote::fs::read_range(&r, offset, len)
+            .map(|(bytes, _)| bytes)
+            .map_err(to_io);
+    }
+    use std::io::{Read, Seek, SeekFrom};
+    let mut f = std::fs::File::open(path)?;
+    f.seek(SeekFrom::Start(offset))?;
+    let mut buf = Vec::new();
+    f.take(len).read_to_end(&mut buf)?;
+    Ok(buf)
+}
+
 pub(crate) fn read_to_string(path: &str) -> io::Result<String> {
     let bytes = read(path)?;
     String::from_utf8(bytes).map_err(|e| io::Error::new(io::ErrorKind::InvalidData, e))

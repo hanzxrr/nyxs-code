@@ -649,6 +649,23 @@ fn read(req: &Value) -> Answer {
     if m.is_dir() {
         return Err(fail("isDir", format!("{path} is a folder")));
     }
+    // A part of the file (`offset`, then up to `len` bytes): a video the preview plays jumps to
+    // where it's asked without the whole file crossing the connection. `size` says the file's.
+    if let Some(offset) = u(req, "offset") {
+        use std::io::{Read, Seek, SeekFrom};
+        let len = u(req, "len").unwrap_or(MAX_READ).min(MAX_READ);
+        let mut f = fs::File::open(path).map_err(|e| io_fail(path, e))?;
+        let mut bytes = Vec::new();
+        f.seek(SeekFrom::Start(offset))
+            .and_then(|_| f.take(len).read_to_end(&mut bytes))
+            .map_err(|e| io_fail(path, e))?;
+        return Ok(json!({
+            "data": b64().encode(&bytes),
+            "mtime": mtime(&m),
+            "size": m.len(),
+            "offset": offset,
+        }));
+    }
     if m.len() > max {
         return Err(fail(
             "tooLarge",

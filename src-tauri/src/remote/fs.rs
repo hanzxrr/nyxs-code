@@ -49,6 +49,29 @@ pub fn read(p: &RemotePath, max: u64) -> Result<Vec<u8>, RemoteError> {
         .map_err(|e| RemoteError::new("protocol", e.to_string()))
 }
 
+/// Up to `len` bytes of the file from `offset`, and the file's whole size. A helper from before
+/// ranges answers with the whole file (no `size`): the part is cut out of it here.
+pub fn read_range(p: &RemotePath, offset: u64, len: u64) -> Result<(Vec<u8>, u64), RemoteError> {
+    let v = super::call(
+        &p.host,
+        "read",
+        json!({ "path": p.path, "offset": offset, "len": len }),
+    )?;
+    let data = v.get("data").and_then(Value::as_str).unwrap_or("");
+    let bytes = b64()
+        .decode(data)
+        .map_err(|e| RemoteError::new("protocol", e.to_string()))?;
+    match v.get("size").and_then(Value::as_u64) {
+        Some(size) => Ok((bytes, size)),
+        None => {
+            let size = bytes.len() as u64;
+            let start = offset.min(size) as usize;
+            let end = offset.saturating_add(len).min(size) as usize;
+            Ok((bytes[start..end].to_vec(), size))
+        }
+    }
+}
+
 /// Writes the whole file (atomically, creating its folders) and returns its new mtime.
 pub fn write(p: &RemotePath, bytes: &[u8]) -> Result<u64, RemoteError> {
     let v = super::call(
