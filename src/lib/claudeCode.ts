@@ -523,6 +523,8 @@ const COMPACT_TIMEOUT_MS = 10 * 60_000;
 export async function compactClaudeCodeSession(
   o: Pick<ClaudeCodeTurn, "model" | "workspace" | "planMode" | "effort" | "signal" | "chatKey">,
   sessionId: string,
+  /** What the user asked the summary to keep (`/compact <focus>`). */
+  focus?: string,
 ): Promise<ContextBreakdown | null> {
   const timeout = AbortSignal.timeout(COMPACT_TIMEOUT_MS);
   const t: ClaudeCodeTurn = {
@@ -532,7 +534,7 @@ export async function compactClaudeCodeSession(
     signal: o.signal ? AbortSignal.any([o.signal, timeout]) : timeout,
   };
   const proc = await acquireProcess(t, sessionId);
-  const outcome = await runTurn(t, proc, [{ type: "text", text: "/compact" }], sessionId);
+  const outcome = await runTurn(t, proc, [{ type: "text", text: focus?.trim() ? `/compact ${focus.trim()}` : "/compact" }], sessionId);
   if (outcome.resumeMissing) throw new Error("Claude Code ya no tiene esta sesión, así que no hay nada que compactar.");
   return fetchClaudeCodeContext(proc.sessionId ?? sessionId);
 }

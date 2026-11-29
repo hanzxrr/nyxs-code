@@ -3,7 +3,7 @@ import { callModel } from "./callModel";
 import { getModel, PROVIDERS, type ProviderId } from "./models";
 import { type Settings } from "./settings";
 import { effortRank, type EffortLevel } from "./effort";
-import { COMPACT_PROMPT, formatCompactSummary } from "./compact";
+import { compactPromptWithFocus, formatCompactSummary } from "./compact";
 import { streamClaudeCode, ClaudeCodeAuthError } from "./claudeCode";
 import { MissingKeyError, buildModel, thinkingOptions } from "./modelClient";
 import { serializeTurnsForSummary, type ChatTurn } from "./turnInput";
@@ -46,15 +46,18 @@ export async function summarizeConversation(
   settings: Settings,
   turns: ChatTurn[],
   signal?: AbortSignal,
+  /** What the user asked the summary to keep (`/compact <focus>`). */
+  focus?: string,
 ): Promise<string> {
   const model = getModel(modelId, settings);
   if (!model) return "";
+  const prompt = compactPromptWithFocus(focus);
   if (model.provider === "claude-code") {
     const transcript = serializeTurnsForSummary(turns);
     let text = "";
     await streamClaudeCode({
       model,
-      history: [{ role: "user", content: `<conversation>\n${transcript}\n</conversation>\n\n${COMPACT_PROMPT}` }],
+      history: [{ role: "user", content: `<conversation>\n${transcript}\n</conversation>\n\n${prompt}` }],
       workspace: null,
       signal,
       planMode: false,
@@ -71,7 +74,7 @@ export async function summarizeConversation(
     let text = "";
     await streamAgentCli(cli, {
       model,
-      history: [{ role: "user", content: `<conversation>\n${serializeTurnsForSummary(turns)}\n</conversation>\n\n${COMPACT_PROMPT}` }],
+      history: [{ role: "user", content: `<conversation>\n${serializeTurnsForSummary(turns)}\n</conversation>\n\n${prompt}` }],
       workspace: null,
       signal,
       env: cliEnv(model.provider, settings),
@@ -95,7 +98,7 @@ export async function summarizeConversation(
     try {
       const result = callModel({
         model: languageModel,
-        messages: [{ role: "user", content: `<conversation>\n${transcript}\n</conversation>\n\n${COMPACT_PROMPT}` }],
+        messages: [{ role: "user", content: `<conversation>\n${transcript}\n</conversation>\n\n${prompt}` }],
         abortSignal: signal,
       });
       return formatCompactSummary(await collectText(result.fullStream));

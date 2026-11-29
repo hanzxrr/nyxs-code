@@ -127,14 +127,27 @@ Structure your output like this:
    [Next step]
 </summary>${NO_TOOLS_TRAILER}`;
 
+/** COMPACT_PROMPT with what the user asked the summary to keep (`/compact <focus>`). */
+export function compactPromptWithFocus(focus?: string): string {
+  const f = focus?.trim();
+  if (!f) return COMPACT_PROMPT;
+  return `${COMPACT_PROMPT}\n\nThe user asked this summary to focus on: ${f}\nKeep everything about that in full detail (files, code, decisions, open questions); the rest can be shorter.`;
+}
+
 /** What replaces the summarized first steps of the current turn. */
 export function getTurnPrefixMessage(summary: string): string {
   return `The earlier steps of this turn ran out of context, so they were summarized. The summary below covers your work since the user's request above; your most recent steps follow it verbatim.
 
 ${formatCompactSummary(summary)}
 
+${RECALL_NOTE}
+
 Continue the task from where those steps left off, without repeating work the summary says is done.`;
 }
+
+/** The summarized part is still on disk: SessionSearch reads it back word for word. */
+const RECALL_NOTE =
+  "The full text of the summarized part is still searchable: when you need an exact detail the summary only mentions (code, an error message, a command's output, the user's exact words), look it up with the SessionSearch tool (activate it through ToolSearch if it isn't loaded) instead of guessing.";
 
 export function formatCompactSummary(summary: string): string {
   let out = summary.replace(/<analysis>[\s\S]*?<\/analysis>/, "");
@@ -161,7 +174,9 @@ export function getContinuationMessage(
   const { recentPreserved = true, suppressFollowUps = false } = opts;
   let msg = `${CONTINUATION_LEAD} The summary below covers the earlier portion of the conversation.
 
-${formatCompactSummary(summary)}`;
+${formatCompactSummary(summary)}
+
+${RECALL_NOTE}`;
 
   if (recentPreserved) {
     msg += `\n\nRecent messages are preserved verbatim below.`;

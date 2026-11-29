@@ -138,6 +138,9 @@ export async function describeAttachedImages(history: ChatTurn[]): Promise<Map<s
 
 const SUMMARY_RESULT_CHARS = 2000;
 const SUMMARY_INPUT_CHARS = 600;
+/** An edit's input is the change itself: cut at 600 characters, the summary lost what was edited. */
+const SUMMARY_EDIT_INPUT_CHARS = 4000;
+const EDIT_TOOLS = new Set(["Edit", "MultiEdit", "Write", "apply_patch"]);
 
 function clip(text: string, max: number): string {
   return text.length > max ? `${text.slice(0, max)}… [${text.length - max} more chars]` : text;
@@ -164,7 +167,10 @@ export function serializeModelMessages(messages: ModelMessage[]): string {
     if (!Array.isArray(content)) continue;
     for (const part of content as { type?: string; text?: string; toolName?: string; input?: unknown; output?: { value?: unknown } }[]) {
       if (part?.type === "text" && part.text?.trim()) out.push(`[${label}]: ${part.text}`);
-      else if (part?.type === "tool-call") out.push(`[Assistant tool call]: ${part.toolName}(${clip(stringifyPart(part.input), SUMMARY_INPUT_CHARS)})`);
+      else if (part?.type === "tool-call") {
+        const max = EDIT_TOOLS.has(part.toolName ?? "") ? SUMMARY_EDIT_INPUT_CHARS : SUMMARY_INPUT_CHARS;
+        out.push(`[Assistant tool call]: ${part.toolName}(${clip(stringifyPart(part.input), max)})`);
+      }
       else if (part?.type === "tool-result") out.push(`[Tool result ${part.toolName ?? ""}]: ${clip(stringifyPart(part.output?.value), SUMMARY_RESULT_CHARS)}`);
       else if (part?.type === "image" || part?.type === "file") out.push(`[${label}]: (attachment)`);
     }

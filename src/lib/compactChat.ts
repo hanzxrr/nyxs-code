@@ -21,6 +21,8 @@ interface CompactOptions {
   planMode: boolean;
   effort: EffortLevel;
   signal?: AbortSignal;
+  /** What the user asked the summary to keep: the text after `/compact`. */
+  focus?: string;
   /** Called once compacting really starts (not when there is too little to compact). */
   onStart: () => void;
 }
@@ -44,6 +46,7 @@ export async function compactChat(o: CompactOptions): Promise<ChatPatch | "tooSh
     const after = await compactClaudeCodeSession(
       { model, workspace: o.workspace, planMode: o.planMode, effort: o.effort, signal, chatKey: chat.id },
       claudeSessionId,
+      o.focus,
     );
     emitEvent({ type: "compaction.triggered", kind: "summary" });
     return after?.totalTokens ? { contextTokens: after.totalTokens } : {};
@@ -61,7 +64,7 @@ export async function compactChat(o: CompactOptions): Promise<ChatPatch | "tooSh
   if (chat.summary) toSummarize.push({ role: "user", content: `Previous conversation summary:\n${chat.summary}` });
   const summarized = msgs.slice(compactedUpTo, upTo);
   for (const m of summarized) toSummarize.push({ role: m.role, content: m.content, messages: m.responseMessages });
-  const summary = await summarizeConversation(modelId, settings, toSummarize, signal);
+  const summary = await summarizeConversation(modelId, settings, toSummarize, signal, o.focus);
   if (!summary.trim()) throw new Error("el modelo devolvió un resumen vacío.");
   emitEvent({ type: "compaction.triggered", kind: "summary" });
   // An estimate until the next reply reports the exact size: what was summarized

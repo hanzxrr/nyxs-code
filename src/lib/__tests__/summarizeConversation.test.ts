@@ -54,4 +54,20 @@ describe("summarizeConversation with an API model", () => {
     expect(prompts[1]).not.toContain("OLDEST question");
     expect(prompts[1]).toContain("NEWEST question");
   });
+
+  it("asks the summary to keep what `/compact <focus>` names, and keeps an edit whole", async () => {
+    const prompts = scripted(() => text("<summary>ok</summary>"));
+    const edit = `new_string ${"x".repeat(1500)} END_OF_EDIT`;
+    const withEdit = [
+      ...turns.slice(2),
+      {
+        role: "assistant" as const,
+        content: "",
+        messages: [{ role: "assistant" as const, content: [{ type: "tool-call" as const, toolCallId: "e", toolName: "Edit", input: { file_path: "a.ts", new_string: edit } }] }],
+      },
+    ];
+    await summarizeConversation(MODEL_ID, settings, withEdit, undefined, "the auth refactor");
+    expect(prompts[0]).toContain("focus on: the auth refactor");
+    expect(prompts[0]).toContain("END_OF_EDIT");
+  });
 });

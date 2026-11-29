@@ -146,7 +146,7 @@ export async function runBuiltinCommand(name: string, args: string, ctx: Builtin
       return;
     }
     case "compact":
-      await compact(ctx);
+      await compact(ctx, args);
       return;
     case "plan":
       if (ctx.permissionMode === "plan" && !ctx.allowPermissionBypass) {
@@ -190,7 +190,8 @@ export async function runBuiltinCommand(name: string, args: string, ctx: Builtin
   }
 }
 
-async function compact(ctx: BuiltinContext): Promise<void> {
+/** `/compact [focus]`: the text after the command tells the summary what to keep in detail. */
+async function compact(ctx: BuiltinContext, focus: string): Promise<void> {
   const { chat } = ctx;
   if (!chat) {
     ctx.reply("No hay suficiente conversación para compactar todavía.");
@@ -207,6 +208,7 @@ async function compact(ctx: BuiltinContext): Promise<void> {
       planMode: ctx.permissionMode === "plan",
       effort: ctx.effort,
       signal,
+      focus: focus.trim() || undefined,
       onStart: () => {
         startedAt = Date.now();
         ctx.setCompacting(chat.id, true);
