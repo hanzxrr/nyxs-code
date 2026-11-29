@@ -508,6 +508,32 @@ fn preview_mime(path: &Path) -> &'static str {
 /// The file at `url_path` in the folder `root`. Each folder is served at its own site's root,
 /// so the page's relative addresses and `#anchors` resolve against it without a `<base>`.
 pub(crate) fn serve_preview_file(root: &Path, url_path: &str) -> (u16, String, Vec<u8>) {
+    let canon = match resolve_preview_file(root, url_path) {
+        Ok(canon) => canon,
+        Err(answer) => return answer,
+    };
+    let Ok(bytes) = fs::read(&canon) else {
+        return (
+            404,
+            "text/plain; charset=utf-8".to_string(),
+            format!(
+                "Not found: {}",
+                percent_decode(url_path).trim_start_matches(['/', '\\'])
+            )
+            .into_bytes(),
+        );
+    };
+    let mime = preview_mime(&canon);
+    if mime.starts_with("text/html") {
+        let (html, ct) = inject_preview(&bytes);
+        return (200, ct, html);
+    }
+    (200, mime.to_string(), bytes)
+}
+
+/// The file of `root` that `url_path` names, checked as `serve_preview_file` serves it, or the
+/// answer to give instead.
+fn resolve_preview_file(root: &Path, url_path: &str) -> Result<PathBuf, (u16, String, Vec<u8>)> {
     let not_found = |what: &str| {
         (
             404,
@@ -522,35 +548,140 @@ pub(crate) fn serve_preview_file(root: &Path, url_path: &str) -> (u16, String, V
         || Path::new(rel).is_absolute()
         || rel.contains(':')
     {
-        return (
+        return Err((
             403,
             "text/plain; charset=utf-8".to_string(),
             b"Path not allowed".to_vec(),
-        );
+        ));
     }
     let mut target = root.join(rel);
     if target.is_dir() {
         target = target.join("index.html");
     }
     let Ok(canon) = fs::canonicalize(&target) else {
-        return not_found(rel);
+        return Err(not_found(rel));
     };
     if !canon.starts_with(root) {
-        return (
+        return Err((
             403,
             "text/plain; charset=utf-8".to_string(),
             b"Path outside the preview".to_vec(),
-        );
+        ));
     }
-    let Ok(bytes) = fs::read(&canon) else {
-        return not_found(rel);
+    Ok(canon)
+}
+
+/// The most an open-ended `Range` (`bytes=N-`, what a `<video>` asks first) gets in one answer:
+/// the player asks for the rest as it plays, instead of the whole file arriving at once.
+const RANGE_CHUNK: u64 = 8 * 1024 * 1024;
+
+/// The bytes a `Range` header asks of a file of `total` bytes, first and last included.
+/// `None` when the header is to be ignored (not one plain byte range: the whole file goes, as
+/// HTTP allows); `Some(Err)` when it asks for nothing the file has (416).
+fn parse_range(header: &str, total: u64) -> Option<Result<(u64, u64), ()>> {
+    let spec = header.trim().strip_prefix("bytes=")?.trim();
+    if spec.contains(',') {
+        return None;
+    }
+    let (first, last) = spec.split_once('-')?;
+    let (first, last) = (first.trim(), last.trim());
+    if first.is_empty() {
+        let suffix: u64 = last.parse().ok()?;
+        if suffix == 0 || total == 0 {
+            return Some(Err(()));
+        }
+        return Some(Ok((total.saturating_sub(suffix), total - 1)));
+    }
+    let start: u64 = first.parse().ok()?;
+    if start >= total {
+        return Some(Err(()));
+    }
+    let end = if last.is_empty() {
+        (start + RANGE_CHUNK - 1).min(total - 1)
+    } else {
+        let end: u64 = last.parse().ok()?;
+        if end < start {
+            return None;
+        }
+        end.min(total - 1)
     };
-    let mime = preview_mime(&canon);
-    if mime.starts_with("text/html") {
-        let (html, ct) = inject_preview(&bytes);
-        return (200, ct, html);
+    Some(Ok((start, end)))
+}
+
+/// A file's answer with ranges: `206` with only the bytes `range` asks (got from `read`),
+/// `416` when it asks for none of them, else the whole file with `status`.
+fn ranged_response(
+    status: u16,
+    ct: &str,
+    total: u64,
+    range: Option<&str>,
+    read: impl FnOnce(Option<(u64, u64)>) -> std::io::Result<Vec<u8>>,
+) -> PreviewResponse {
+    let builder = || {
+        tauri::http::Response::builder()
+            .header("content-type", ct)
+            .header("accept-ranges", "bytes")
+    };
+    let failed = |e: std::io::Error| {
+        plain_response(500, "text/plain; charset=utf-8", e.to_string().into_bytes())
+    };
+    match range.and_then(|r| parse_range(r, total)) {
+        Some(Err(())) => builder()
+            .status(416)
+            .header("content-range", format!("bytes */{total}"))
+            .body(std::borrow::Cow::Owned(Vec::new()))
+            .unwrap(),
+        Some(Ok((start, end))) => match read(Some((start, end))) {
+            Ok(bytes) => builder()
+                .status(206)
+                .header("content-range", format!("bytes {start}-{end}/{total}"))
+                .body(std::borrow::Cow::Owned(bytes))
+                .unwrap(),
+            Err(e) => failed(e),
+        },
+        None => match read(None) {
+            Ok(bytes) => builder()
+                .status(status)
+                .body(std::borrow::Cow::Owned(bytes))
+                .unwrap(),
+            Err(e) => failed(e),
+        },
     }
-    (200, mime.to_string(), bytes)
+}
+
+/// A local site's file. A `Range` is read from the file itself, seeking to it: without one a
+/// `<video>` couldn't jump, and each of its requests read the whole file. HTML always goes
+/// whole, since the bridge is added to it.
+fn serve_local_preview(root: &Path, url_path: &str, range: Option<&str>) -> PreviewResponse {
+    let whole = || {
+        let (status, ct, body) = serve_preview_file(root, url_path);
+        plain_response(status, &ct, body)
+    };
+    let Ok(file) = resolve_preview_file(root, url_path) else {
+        return whole();
+    };
+    let mime = preview_mime(&file);
+    let Ok(total) = fs::metadata(&file).map(|m| m.len()) else {
+        return whole();
+    };
+    if mime.starts_with("text/html") {
+        return whole();
+    }
+    ranged_response(200, mime, total, range, |part| {
+        use std::io::{Read, Seek, SeekFrom};
+        let mut f = fs::File::open(&file)?;
+        let mut buf = Vec::new();
+        match part {
+            Some((start, end)) => {
+                f.seek(SeekFrom::Start(start))?;
+                f.take(end - start + 1).read_to_end(&mut buf)?;
+            }
+            None => {
+                f.read_to_end(&mut buf)?;
+            }
+        }
+        Ok(buf)
+    })
 }
 
 /// A file of a remote project's folder (`root`, already resolved), read through the machine's
@@ -784,18 +915,39 @@ pub async fn proxy_preview(
     // The port-less address serves no folder: any page could guess it.
     let port = request.uri().port_u16();
     let site = port.and_then(|p| sites().by_port.get(&p).cloned());
+    let range = request
+        .headers()
+        .get("range")
+        .and_then(|v| v.to_str().ok())
+        .map(str::to_string);
     match site {
+        // Reading the file: off the proxy's own thread.
         Some(Site::Root(root)) => {
-            let (status, ct, body) = serve_preview_file(&root, &path);
-            make(status, &ct, body)
+            let served = tauri::async_runtime::spawn_blocking(move || {
+                serve_local_preview(&root, &path, range.as_deref())
+            })
+            .await;
+            served.unwrap_or_else(|e| {
+                make(500, "text/plain; charset=utf-8", e.to_string().into_bytes())
+            })
         }
-        // Reading on the machine waits for the network: off the proxy's own thread.
+        // Reading on the machine waits for the network: off the proxy's own thread. Its helper
+        // reads whole files, so a `Range` is cut out of the whole file here.
         Some(Site::RemoteRoot(root)) => {
             let served = tauri::async_runtime::spawn_blocking(move || {
                 serve_remote_preview_file(&root, &path, &super::scope::remote_real_path)
             })
             .await;
             match served {
+                Ok((200, ct, body)) if !ct.starts_with("text/html") => {
+                    let total = body.len() as u64;
+                    ranged_response(200, &ct, total, range.as_deref(), |part| {
+                        Ok(match part {
+                            Some((start, end)) => body[start as usize..=end as usize].to_vec(),
+                            None => body,
+                        })
+                    })
+                }
                 Ok((status, ct, body)) => make(status, &ct, body),
                 Err(e) => make(502, "text/plain; charset=utf-8", e.to_string().into_bytes()),
             }
@@ -1080,6 +1232,40 @@ mod tests {
         assert_eq!(res.status(), 503);
         let _ = fs::remove_dir_all(&first);
         let _ = fs::remove_dir_all(&second);
+    }
+
+    #[test]
+    fn reads_the_byte_ranges_a_player_asks() {
+        assert_eq!(parse_range("bytes=0-99", 1000), Some(Ok((0, 99))));
+        assert_eq!(parse_range("bytes=900-5000", 1000), Some(Ok((900, 999))));
+        assert_eq!(parse_range("bytes=-100", 1000), Some(Ok((900, 999))));
+        assert_eq!(parse_range("bytes=10-", 1000), Some(Ok((10, 999))));
+        assert_eq!(
+            parse_range("bytes=0-", 3 * RANGE_CHUNK),
+            Some(Ok((0, RANGE_CHUNK - 1)))
+        );
+        assert_eq!(parse_range("bytes=1000-", 1000), Some(Err(())));
+        assert_eq!(parse_range("bytes=0-1,5-9", 1000), None);
+        assert_eq!(parse_range("items=0-1", 1000), None);
+
+        let root = temp_root("ranges");
+        let video: Vec<u8> = (0..=255u8).cycle().take(4096).collect();
+        fs::write(root.join("clip.mp4"), &video).unwrap();
+        let site = Site::Root(root.clone());
+        let key = site_key(&site, None);
+        let port = site_port(&mut sites(), site, key);
+        let own = site_base(Some(port)).trim_end_matches('/').to_string();
+        let res = ask("main", &own, "/clip.mp4", &[("range", "bytes=100-199")]);
+        assert_eq!(res.status(), 206);
+        assert_eq!(res.headers()["content-range"], "bytes 100-199/4096");
+        assert_eq!(&res.body()[..], &video[100..200]);
+        let res = ask("main", &own, "/clip.mp4", &[("range", "bytes=5000-")]);
+        assert_eq!(res.status(), 416);
+        let res = ask("main", &own, "/clip.mp4", &[]);
+        assert_eq!(res.status(), 200);
+        assert_eq!(res.headers()["accept-ranges"], "bytes");
+        assert_eq!(res.body().len(), 4096);
+        let _ = fs::remove_dir_all(&root);
     }
 
     /// A request for `path` on `site` with the given headers, made in the webview `webview`.
