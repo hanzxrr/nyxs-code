@@ -58,7 +58,9 @@ export function SettingsPanel({
   };
   // Opening on a given section picks it (again on every open), set while rendering, not in an effect.
   const wanted = open ? initialSection : undefined;
-  const [shownFor, setShownFor] = useState(wanted);
+  // Starts empty, not at `wanted`: mounted already open (App loads it on first open), it still
+  // picks the section it was opened on.
+  const [shownFor, setShownFor] = useState<string | undefined>(undefined);
   if (wanted !== shownFor) {
     setShownFor(wanted);
     if (wanted) setActive(wanted as SectionId);

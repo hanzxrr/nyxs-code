@@ -1,4 +1,4 @@
-import { memo, useEffect, useRef, useState, type CSSProperties, type ReactNode } from "react";
+import { lazy, memo, Suspense, useEffect, useRef, useState, type CSSProperties, type ReactNode } from "react";
 import {
   X,
   ScrollText,
@@ -20,23 +20,23 @@ import { loadReloadState, saveReloadState } from "@/lib/reloadState";
 import type { PickedElement } from "@/components/ui/claude-style-chat-input";
 import { useTranslations, type Translations } from "@/lib/i18n";
 import { DiffPanel, type DiffFocus } from "@/components/DiffPanel";
-import { TaskRegistryPanel } from "@/components/TaskRegistryPanel";
 import { getTaskRegistry } from "@/lib/taskRegistrySingleton";
-import { BackgroundTasksView } from "./views/BackgroundTasksView";
-import { TerminalView as TerminalViewBase } from "./views/TerminalView";
 import { PlanView } from "./views/PlanView";
-import { FilesView } from "./views/FilesView";
-import { PreviewView as PreviewViewBase } from "./views/PreviewView";
-import { VideoView as VideoViewBase } from "./video/VideoView";
 import { setPanelVisual, usePanelVisual } from "@/lib/visualPanel";
 import { closeViewGuarded } from "@/lib/viewCloseGuard";
-import { VisualCanvas } from "./views/VisualCanvas";
 
-// The views that stay mounted while hidden (a project's terminal, each page, the video editor):
-// memoized, so the panel re-rendering for another view, or for the chat, doesn't re-render them.
-const TerminalView = memo(TerminalViewBase);
-const PreviewView = memo(PreviewViewBase);
-const VideoView = memo(VideoViewBase);
+// Loaded the first time they open, not at start-up (the terminal brings xterm, Files the 3D
+// viewer, the video editor its player). Changes stays in the main bundle: it must open at once.
+// The views that stay mounted while hidden (a project's terminal, each page, the video editor)
+// are memoized too, so the panel re-rendering for another view, or for the chat, doesn't
+// re-render them.
+const TerminalView = lazy(() => import("./views/TerminalView").then((m) => ({ default: memo(m.TerminalView) })));
+const PreviewView = lazy(() => import("./views/PreviewView").then((m) => ({ default: memo(m.PreviewView) })));
+const VideoView = lazy(() => import("./video/VideoView").then((m) => ({ default: memo(m.VideoView) })));
+const FilesView = lazy(() => import("./views/FilesView").then((m) => ({ default: m.FilesView })));
+const BackgroundTasksView = lazy(() => import("./views/BackgroundTasksView").then((m) => ({ default: m.BackgroundTasksView })));
+const TaskRegistryPanel = lazy(() => import("@/components/TaskRegistryPanel").then((m) => ({ default: m.TaskRegistryPanel })));
+const VisualCanvas = lazy(() => import("./views/VisualCanvas").then((m) => ({ default: m.VisualCanvas })));
 
 export type ViewId = "preview" | "terminal" | "files" | "background" | "diff" | "plan" | "fleet" | "visual" | "video" | "sidechat";
 
@@ -424,19 +424,20 @@ function ViewsPanelView({ open, views, onCloseView, onMinimizeView, plan, worksp
   const content = (v: ViewId): ReactNode => {
     switch (v) {
       case "files":
-        return withHeader(v, <FilesView workspace={workspace} />);
+        return withHeader(v, <Suspense fallback={null}><FilesView workspace={workspace} /></Suspense>);
       case "background":
-        return <BackgroundTasksView sessionId={chatId} workspace={workspace} onClose={() => onCloseView(v)} onToggleMaximize={paneMaximize(v)} maximized={paneMaximized(v)} />;
+        return <Suspense fallback={null}><BackgroundTasksView sessionId={chatId} workspace={workspace} onClose={() => onCloseView(v)} onToggleMaximize={paneMaximize(v)} maximized={paneMaximized(v)} /></Suspense>;
       case "diff":
         return <DiffPanel workspace={workspace} refreshKey={diffNonce ?? 0} focus={diffFocus} onClose={() => onCloseView(v)} onToggleMaximize={paneMaximize(v)} maximized={paneMaximized(v)} />;
       case "fleet":
-        return withHeader(v, <TaskRegistryPanel registry={getTaskRegistry()} />);
+        return withHeader(v, <Suspense fallback={null}><TaskRegistryPanel registry={getTaskRegistry()} /></Suspense>);
       case "plan":
         return withHeader(v, <PlanView plan={plan} />);
       case "sidechat":
         return sideChat?.({ onToggleMaximize: paneMaximize(v), maximized: paneMaximized(v) }) ?? null;
       case "visual":
         return panelVisual ? (
+          <Suspense fallback={null}>
           <VisualCanvas
             visual={panelVisual}
             active={!showPreview}
@@ -446,6 +447,7 @@ function ViewsPanelView({ open, views, onCloseView, onMinimizeView, plan, worksp
             onPickElement={onPickElement}
             onAttachImage={onAttachImage}
           />
+          </Suspense>
         ) : null;
       default:
         return null;
@@ -496,6 +498,7 @@ function ViewsPanelView({ open, views, onCloseView, onMinimizeView, plan, worksp
           const style = showTerminal && ws === wsKey ? place("terminal") : null;
           return (
             <div key={`terminal:${ws}`} className={style ? paneClass("terminal") : "hidden"} style={style ?? undefined}>
+              <Suspense fallback={null}>
               <TerminalView
                 workspace={ws || null}
                 onClose={() => onCloseView("terminal")}
@@ -504,6 +507,7 @@ function ViewsPanelView({ open, views, onCloseView, onMinimizeView, plan, worksp
                 onToggleMaximize={paneMaximize("terminal")}
                 maximized={paneMaximized("terminal")}
               />
+              </Suspense>
             </div>
           );
         })}
@@ -511,6 +515,7 @@ function ViewsPanelView({ open, views, onCloseView, onMinimizeView, plan, worksp
           const style = showPreview && p.slot === activePreviewSlot ? place("preview") : null;
           return (
             <div key={`preview:${p.slot}`} className={style ? paneClass("preview") : "hidden"} style={style ?? undefined}>
+              <Suspense fallback={null}>
               <PreviewView
                 persistKey={p.slot}
                 workspace={p.workspace}
@@ -525,12 +530,15 @@ function ViewsPanelView({ open, views, onCloseView, onMinimizeView, plan, worksp
                 onAttachImage={onAttachImage}
                 visible={!!style}
               />
+              </Suspense>
             </div>
           );
         })}
         {videoKept && (
           <div key="video" className={showVideo ? paneClass("video") : "hidden"} style={place("video") ?? undefined}>
-            <VideoView workspace={videoKept.workspace} chatId={chatId} onClose={() => onCloseView("video")} onToggleMaximize={paneMaximize("video")} maximized={paneMaximized("video")} visible={showVideo} />
+            <Suspense fallback={null}>
+              <VideoView workspace={videoKept.workspace} chatId={chatId} onClose={() => onCloseView("video")} onToggleMaximize={paneMaximize("video")} maximized={paneMaximized("video")} visible={showVideo} />
+            </Suspense>
           </div>
         )}
         {panes

@@ -1,14 +1,8 @@
-import { memo, useCallback, useEffect, useMemo, useRef, useState, type ComponentProps } from "react";
+import { lazy, memo, Suspense, useCallback, useEffect, useMemo, useRef, useState, type ComponentProps } from "react";
 import { invoke } from "@/lib/ipc";
 import { listen } from "@tauri-apps/api/event";
 import { Sidebar, type ChatSummary } from "@/components/Sidebar";
 import { sectionLabel, type Section } from "@/lib/sections";
-import { SettingsPanel } from "@/components/SettingsPanel";
-import { ManageModelsModal } from "@/components/ManageModelsModal";
-import { DoctorModal } from "@/components/DoctorModal";
-import { HelpModal } from "@/components/HelpModal";
-import { ShortcutsModal } from "@/components/ShortcutsModal";
-import { SessionSearchModal } from "@/components/SessionSearchModal";
 import { type ChatMessage } from "@/components/Message";
 import type { AttachedFile, PastedSnippet } from "@/components/ui/chat-input/types";
 import { ViewsPanel, type ViewId } from "@/components/ViewsPanel";
@@ -86,22 +80,15 @@ import { ThemeSound } from "@/components/ThemeSound";
 import { setComposerAttach } from "@/lib/composerAttach";
 import { forgetMinimized, minimizeView } from "@/lib/minimizedViews";
 import { MinimizedViews } from "@/components/MinimizedViews";
-import { TrustWorkspaceModal } from "@/components/TrustWorkspaceModal";
-import { OpenProjectModal } from "@/components/OpenProjectModal";
-import { ProjectOnboardingModal } from "@/components/ProjectOnboardingModal";
-import { CustomizePanel } from "@/components/CustomizePanel";
 import { BUILTIN_COMMANDS, BUILTIN_PROMPT_COMMANDS, parseBuiltinCommand, matchBuiltinPromptCommand, localizeCommandDescription, type SlashCommand } from "@/lib/slashCommand";
-import { RoutinesPanel } from "@/components/RoutinesPanel";
 import { createScheduler } from "@/lib/scheduler";
 import { startRoutineDraft, type ScheduledTask } from "@/lib/scheduledTasks";
 import type { PermissionMode } from "@/lib/configSchema";
 import { matchCommand } from "@/lib/commands";
 import { saveSession, renameSession } from "@/lib/sessionStorage";
 import { useSessionAutosave } from "@/lib/useSessionAutosave";
-import { ArchivedSessionsModal } from "@/components/ArchivedSessionsModal";
 import { clearSystemPromptCache } from "@/lib/systemPrompt";
 import { BackgroundWaker, type FinishedShell } from "@/lib/backgroundWake";
-import { RewindDialog } from "@/components/RewindDialog";
 import { useConfirm } from "@/lib/useConfirm";
 import { useStreamingChats } from "@/lib/useStreamingChats";
 import { useProjectCommands } from "@/lib/useProjectCommands";
@@ -136,15 +123,31 @@ import { useComputerControlLayout } from "@/lib/useComputerControlLayout";
 import { modHost } from "@/lib/mods/io";
 import { ModBackdrop } from "@/components/mods/ModBackdrop";
 import { ModBand } from "@/components/mods/ModBand";
-import { ProjectsPage } from "@/components/projects/ProjectsPage";
 import { ProjectFrame } from "@/components/projects/ProjectFrame";
 import { useProjects, type ProjectAppActions } from "@/lib/projects/useProjects";
 import { projectTurnEnded } from "@/lib/projects/projectHost";
 import { isProjectHubDir } from "@/lib/projects/projectStore";
 import { findThread } from "@/lib/projects/projectDirectory";
 import { useJsonStable, useStableHandlers, useStableSet } from "@/lib/stableProps";
+import { MountWhenOpened } from "@/components/MountWhenOpened";
 
 const uid = () => Math.random().toString(36).slice(2, 11);
+
+// Loaded the first time they show, not at start-up: Settings, the full pages and the dialogs.
+const SettingsPanel = lazy(() => import("@/components/SettingsPanel").then((m) => ({ default: m.SettingsPanel })));
+const ManageModelsModal = lazy(() => import("@/components/ManageModelsModal").then((m) => ({ default: m.ManageModelsModal })));
+const DoctorModal = lazy(() => import("@/components/DoctorModal").then((m) => ({ default: m.DoctorModal })));
+const HelpModal = lazy(() => import("@/components/HelpModal").then((m) => ({ default: m.HelpModal })));
+const ShortcutsModal = lazy(() => import("@/components/ShortcutsModal").then((m) => ({ default: m.ShortcutsModal })));
+const SessionSearchModal = lazy(() => import("@/components/SessionSearchModal").then((m) => ({ default: m.SessionSearchModal })));
+const TrustWorkspaceModal = lazy(() => import("@/components/TrustWorkspaceModal").then((m) => ({ default: m.TrustWorkspaceModal })));
+const OpenProjectModal = lazy(() => import("@/components/OpenProjectModal").then((m) => ({ default: m.OpenProjectModal })));
+const ProjectOnboardingModal = lazy(() => import("@/components/ProjectOnboardingModal").then((m) => ({ default: m.ProjectOnboardingModal })));
+const CustomizePanel = lazy(() => import("@/components/CustomizePanel").then((m) => ({ default: m.CustomizePanel })));
+const RoutinesPanel = lazy(() => import("@/components/RoutinesPanel").then((m) => ({ default: m.RoutinesPanel })));
+const ArchivedSessionsModal = lazy(() => import("@/components/ArchivedSessionsModal").then((m) => ({ default: m.ArchivedSessionsModal })));
+const RewindDialog = lazy(() => import("@/components/RewindDialog").then((m) => ({ default: m.RewindDialog })));
+const ProjectsPage = lazy(() => import("@/components/projects/ProjectsPage").then((m) => ({ default: m.ProjectsPage })));
 
 // Memoized here: App re-renders on every streaming tick and passes them the same props then.
 const TitleBar = memo(TitleBarBase);
@@ -1524,6 +1527,7 @@ export default function App() {
       />
       )}
 
+      <MountWhenOpened open={archivedOpen}>
       <ArchivedSessionsModal
         open={archivedOpen}
         onClose={() => setArchivedOpen(false)}
@@ -1536,24 +1540,29 @@ export default function App() {
         }}
         onUnarchive={(s) => { void sessionActions.unarchiveSession(s, { refreshSessions }); }}
       />
+      </MountWhenOpened>
 
       <main data-side-chat-area className={cn("flex-1 flex flex-col min-w-0", panelMaximized && panelShown && "hidden")}>
         {section === "customize" ? (
-          <CustomizePanel workspace={workspace} onStartChat={startChatWithPrompt} />
+          <Suspense fallback={null}><CustomizePanel workspace={workspace} onStartChat={startChatWithPrompt} /></Suspense>
         ) : section === "projects" ? (
-          <ProjectsPage
-            loaded={projectsApi.loaded}
-            recentFolders={[workspace, ...recentWorkspaces].filter((w): w is string => !!w)}
-            onOpen={projectsApi.openProject}
-            onCreate={projectsApi.createProject}
-          />
+          <Suspense fallback={null}>
+            <ProjectsPage
+              loaded={projectsApi.loaded}
+              recentFolders={[workspace, ...recentWorkspaces].filter((w): w is string => !!w)}
+              onOpen={projectsApi.openProject}
+              onCreate={projectsApi.createProject}
+            />
+          </Suspense>
         ) : section === "routines" ? (
-          <RoutinesPanel
-            onRun={runRoutine}
-            onStartChat={startChatWithPrompt}
-            models={modelOptions}
-            defaultModel={effectiveModel}
-          />
+          <Suspense fallback={null}>
+            <RoutinesPanel
+              onRun={runRoutine}
+              onStartChat={startChatWithPrompt}
+              models={modelOptions}
+              defaultModel={effectiveModel}
+            />
+          </Suspense>
         ) : section !== "code" ? (
           <div className="flex-1 flex flex-col items-center justify-center text-center px-4">
             <h2 className="text-2xl font-serif font-light text-text-200 mb-2">
@@ -1660,6 +1669,7 @@ export default function App() {
       />
       </div>
 
+      <MountWhenOpened open={settingsOpen}>
       <SettingsPanel
         open={settingsOpen}
         settings={settings}
@@ -1673,7 +1683,9 @@ export default function App() {
         onWhatsNew={() => { closeSettings(); setWhatsNewOpen(true); }}
         initialSection={settingsSection}
       />
+      </MountWhenOpened>
 
+      <MountWhenOpened open={manageModelsOpen}>
       <ManageModelsModal
         open={manageModelsOpen}
         settings={settings}
@@ -1681,7 +1693,9 @@ export default function App() {
         onClose={() => setManageModelsOpen(false)}
         onConnectProvider={() => navigate(navSnapshot({ settingsOpen: true, settingsSection: "providers" }))}
       />
+      </MountWhenOpened>
 
+      <MountWhenOpened open={doctorOpen}>
       <DoctorModal
         open={doctorOpen}
         onClose={() => setDoctorOpen(false)}
@@ -1690,15 +1704,21 @@ export default function App() {
         permissionMode={permissionMode}
         selectedModel={effectiveModel}
       />
+      </MountWhenOpened>
 
+      <MountWhenOpened open={helpOpen}>
       <HelpModal
         open={helpOpen}
         onClose={() => setHelpOpen(false)}
         skillCommands={skillCommands}
         fileCommands={fileCommands}
       />
+      </MountWhenOpened>
 
-      <ShortcutsModal open={shortcutsOpen} onClose={() => setShortcutsOpen(false)} />
+      <MountWhenOpened open={shortcutsOpen}>
+        <ShortcutsModal open={shortcutsOpen} onClose={() => setShortcutsOpen(false)} />
+      </MountWhenOpened>
+      <Suspense fallback={null}>
       {sessionSearchOpen && (
         <SessionSearchModal
           onClose={() => setSessionSearchOpen(false)}
@@ -1706,7 +1726,9 @@ export default function App() {
           onOpen={(hit) => { void resumeSession(hit.sessionId, hit.workspace); }}
         />
       )}
+      </Suspense>
 
+      <Suspense fallback={null}>
       {pendingOpenProject && (
         <OpenProjectModal
           onOpen={() => respondOpenProject(true)}
@@ -1722,7 +1744,9 @@ export default function App() {
           onCancel={cancelRewind}
         />
       )}
+      </Suspense>
       {confirmElement}
+      <Suspense fallback={null}>
       {pendingTrust && (
         <TrustWorkspaceModal
           path={pendingTrust.path}
@@ -1741,6 +1765,7 @@ export default function App() {
           onDismiss={dismissProjectOnboarding}
         />
       )}
+      </Suspense>
 
       <TooltipLayer />
     </div>
