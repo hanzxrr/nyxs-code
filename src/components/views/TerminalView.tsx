@@ -1,6 +1,5 @@
 import { useEffect, useRef, useState } from "react";
 import { invoke } from "@/lib/ipc";
-import { listen } from "@tauri-apps/api/event";
 import { Terminal as XTerm, type ITheme } from "@xterm/xterm";
 import { FitAddon } from "@xterm/addon-fit";
 import "@xterm/xterm/css/xterm.css";
@@ -12,7 +11,7 @@ import { useTranslations } from "@/lib/i18n";
 import { cn } from "@/lib/utils";
 import { ConfirmDialog } from "@/components/ConfirmDialog";
 import { subscribeTerminalAdoptions, takeTerminalAdoptions } from "@/lib/terminalRun";
-import { keepUnless, openTerminal, TerminalOutputGate } from "./terminalSession";
+import { openTerminal, terminalChannel } from "./terminalSession";
 
 // ANSI colors tuned for a light background (VS Code Light+), so yellow/white output stays readable.
 const LIGHT_ANSI: ITheme = {
@@ -55,13 +54,6 @@ function terminalTheme(): { theme: ITheme; minimumContrastRatio: number } {
     theme: { ...LIGHT_ANSI, ...scrollbar, background: v("--bg-100", "#ffffff"), foreground: fg, cursor: fg, selectionBackground: v("--bg-300", "#dddddd") },
     minimumContrastRatio: 4.5,
   };
-}
-
-function b64ToBytes(b64: string): Uint8Array {
-  const bin = atob(b64);
-  const bytes = new Uint8Array(bin.length);
-  for (let i = 0; i < bin.length; i++) bytes[i] = bin.charCodeAt(i);
-  return bytes;
 }
 
 // Where a tab keeps its shell's id: lets a reload pick the shell up, and closing ask about it.
@@ -143,41 +135,42 @@ function TerminalPane({ workspace, tabId, active }: { workspace: string | null; 
       try { fit.fit(); } catch {  }
       void (async () => {
         const isDisposed = () => disposed;
-        const output = new TerminalOutputGate((data) => term.write(b64ToBytes(data)));
-        keepUnless(
-          isDisposed,
-          unlisteners,
-          await listen<{ id: string; data: string }>("term-output", (e) => {
-            if (!disposed) output.receive(e.payload.id, e.payload.data);
-          }),
-        );
-        keepUnless(
-          isDisposed,
-          unlisteners,
-          await listen<{ id: string; code: number | null }>("term-exit", (e) => {
-            if (e.payload.id === termId && !disposed) {
-              term.write(`\r\n\x1b[90m[process exited${e.payload.code != null ? ` (${e.payload.code})` : ""}]\x1b[0m\r\n`);
-            }
-          }),
-        );
-        if (disposed) return;
+        // The shell's own channel: its scrollback (when attaching) and output, then its exit.
+        const channel = () =>
+          terminalChannel(
+            (bytes) => {
+              if (!disposed) term.write(bytes);
+            },
+            (code) => {
+              if (!disposed) term.write(`\r\n\x1b[90m[process exited${code != null ? ` (${code})` : ""}]\x1b[0m\r\n`);
+            },
+          );
         try {
           lastRows = term.rows;
           lastCols = term.cols;
           // After a reload the shell (and a dev server in it) is still running: pick it up.
           const saved = loadReloadState<string>(reloadKey);
-          const scrollback = saved ? await invoke<string | null>("term_attach", { id: saved }).catch(() => null) : null;
-          if (disposed) return;
-          if (saved && scrollback !== null) {
+          // Opening a shell takes a channel of its own: one passed to a shell that is gone ends.
+          const onOutput = saved ? channel() : null;
+          const attached = saved && onOutput
+            ? await invoke<boolean>("term_attach", { id: saved, onOutput }).catch(() => false)
+            : false;
+          if (disposed) {
+            // Closed while attaching: the shell stays as it was, without this page listening.
+            if (saved && onOutput && attached) void invoke("term_detach", { id: saved, channel: onOutput.id }).catch(() => {});
+            return;
+          }
+          if (saved && attached) {
             termId = saved;
-            term.write(b64ToBytes(scrollback));
-            output.start(termId);
             void invoke("term_resize", { id: termId, rows: term.rows, cols: term.cols });
           } else {
-            const opened = await openTerminal(invoke, { cwd: workspace ?? null, rows: term.rows, cols: term.cols }, isDisposed);
+            const opened = await openTerminal(
+              invoke,
+              { cwd: workspace ?? null, rows: term.rows, cols: term.cols, onOutput: channel() },
+              isDisposed,
+            );
             if (!opened) return;
             termId = opened;
-            output.start(termId);
           }
           saveReloadState(reloadKey, termId);
         } catch (err) {

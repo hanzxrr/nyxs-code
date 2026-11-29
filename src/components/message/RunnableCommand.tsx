@@ -1,7 +1,7 @@
 import { Fragment, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 import { invoke } from "@/lib/ipc";
-import { listen } from "@tauri-apps/api/event";
 import { Check, Copy, Play, Square, Terminal } from "lucide-react";
+import { terminalChannel } from "@/components/views/terminalSession";
 import { ansiRuns, type AnsiColor } from "@/lib/ansi";
 import { tokenizeShell } from "@/lib/highlight";
 import { useTranslations } from "@/lib/i18n";
@@ -41,13 +41,6 @@ interface Run {
 }
 
 const sleep = (ms: number) => new Promise((r) => setTimeout(r, ms));
-
-function b64ToBytes(b64: string): Uint8Array {
-  const bin = atob(b64);
-  const bytes = new Uint8Array(bin.length);
-  for (let i = 0; i < bin.length; i++) bytes[i] = bin.charCodeAt(i);
-  return bytes;
-}
 
 function ShellCode({ code }: { code: string }) {
   const tokens = useMemo(() => tokenizeShell(code), [code]);
@@ -168,31 +161,25 @@ export function RunnableCommand({
       shellsRef.current.delete(previous.termId);
       void invoke("term_close", { id: previous.termId }).catch(() => {});
     }
-    // Listen before the shell exists: it starts printing (its prompt, the echo of the command)
-    // before term_open even returns its id.
+    // The shell's own channel: it starts printing (its prompt, the echo of the command) before
+    // term_open even returns its id, so that first output waits in `early`.
     const decoder = new TextDecoder();
-    const early: { id: string; data: string }[] = [];
+    let early = "";
     let termId: string | null = null;
-    const unlisten = await listen<{ id: string; data: string }>("term-output", (e) => {
-      if (termId === null) early.push(e.payload);
-      else if (e.payload.id === termId) {
-        const chunk = decoder.decode(b64ToBytes(e.payload.data), { stream: true });
-        update(row, termId, (r) => ({ ...r, raw: (r.raw + chunk).slice(-OUTPUT_KEEP) }));
-      }
+    const onOutput = terminalChannel((bytes) => {
+      const chunk = decoder.decode(bytes, { stream: true });
+      if (termId === null) early += chunk;
+      else update(row, termId, (r) => ({ ...r, raw: (r.raw + chunk).slice(-OUTPUT_KEEP) }));
     });
     try {
-      const id = await invoke<string>("term_open", { cwd: workspace, ...PTY_SIZE });
+      const id = await invoke<string>("term_open", { cwd: workspace, ...PTY_SIZE, onOutput });
       termId = id;
       shellsRef.current.add(id);
-      const first = early
-        .filter((e) => e.id === id)
-        .map((e) => decoder.decode(b64ToBytes(e.data), { stream: true }))
-        .join("");
-      setRuns((prev) => ({ ...prev, [row]: { termId: id, command, raw: first, status: "running" } }));
+      setRuns((prev) => ({ ...prev, [row]: { termId: id, command, raw: early, status: "running" } }));
       // Typed as if by hand, each line entered in turn.
       await invoke("term_write", { id, data: `${command.replace(/\r?\n/g, "\r")}\r` });
     } catch (err) {
-      unlisten();
+      if (termId) void invoke("term_detach", { id: termId, channel: onOutput.id }).catch(() => {});
       setRuns((prev) => ({ ...prev, [row]: { termId: termId ?? "", command, raw: String(err), status: "error" } }));
       return;
     }
@@ -210,7 +197,7 @@ export function RunnableCommand({
     }
     // Give the shell a moment to print the rest and its prompt before marking it done.
     await sleep(150);
-    unlisten();
+    void invoke("term_detach", { id, channel: onOutput.id }).catch(() => {});
     update(row, id, (r) => ({ ...r, status: "done" }));
   };
 

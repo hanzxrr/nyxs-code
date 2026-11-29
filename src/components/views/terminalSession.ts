@@ -1,30 +1,20 @@
-/** A terminal's output around the moment its id becomes known: the shell can print (its prompt)
- *  before term_open answers, and that output would be dropped as nobody's. It is kept until the
- *  id is known, then only that terminal's output goes through. */
-export class TerminalOutputGate {
-  private id = "";
-  private early: { id: string; data: string }[] = [];
-  private readonly write: (data: string) => void;
-  private readonly max: number;
+import { Channel } from "@tauri-apps/api/core";
 
-  constructor(write: (data: string) => void, max = 256) {
-    this.write = write;
-    this.max = max;
-  }
+/** What a terminal's channel carries (pty.rs): its output as bytes, then its exit code. */
+export type TerminalMessage = ArrayBuffer | { exit: number | null };
 
-  receive(id: string, data: string): void {
-    if (this.id) {
-      if (id === this.id) this.write(data);
-      return;
-    }
-    if (this.early.length < this.max) this.early.push({ id, data });
-  }
-
-  start(id: string): void {
-    this.id = id;
-    for (const e of this.early) if (e.id === id) this.write(e.data);
-    this.early = [];
-  }
+/** A channel for one terminal, to pass to term_open or term_attach as `onOutput`. Only that
+ *  terminal's output comes on it, from its first byte, and in order: the exit after the last
+ *  output. */
+export function terminalChannel(
+  onData: (bytes: Uint8Array) => void,
+  onExit: (code: number | null) => void = () => {},
+): Channel<TerminalMessage> {
+  return new Channel<TerminalMessage>((m) => {
+    if (m instanceof ArrayBuffer) onData(new Uint8Array(m));
+    else if (ArrayBuffer.isView(m)) onData(new Uint8Array(m.buffer, m.byteOffset, m.byteLength));
+    else if (m && typeof m === "object" && "exit" in m) onExit(m.exit);
+  });
 }
 
 type Invoke = (cmd: string, args?: Record<string, unknown>) => Promise<unknown>;
@@ -33,18 +23,11 @@ type Invoke = (cmd: string, args?: Record<string, unknown>) => Promise<unknown>;
  *  opened: nothing would close it later, and it would run on unseen. */
 export async function openTerminal(
   invoke: Invoke,
-  args: { cwd: string | null; rows: number; cols: number },
+  args: { cwd: string | null; rows: number; cols: number; onOutput?: Channel<TerminalMessage> },
   isDisposed: () => boolean,
 ): Promise<string | null> {
   const id = (await invoke("term_open", args)) as string;
   if (!isDisposed()) return id;
   void invoke("term_close", { id });
   return null;
-}
-
-/** Keeps a listener to drop at cleanup, or drops it now when cleanup already ran (it was still
- *  being registered then). */
-export function keepUnless(isDisposed: () => boolean, kept: (() => void)[], unlisten: () => void): void {
-  if (isDisposed()) unlisten();
-  else kept.push(unlisten);
 }

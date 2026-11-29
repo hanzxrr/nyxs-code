@@ -4,11 +4,8 @@ use std::sync::atomic::{AtomicU64, Ordering};
 use std::sync::{Arc, Mutex, OnceLock};
 use std::time::{Duration, Instant};
 
-use base64::Engine;
 use portable_pty::{native_pty_system, Child, CommandBuilder, MasterPty, PtySize};
-use serde::Serialize;
 use tauri::ipc::{Channel, InvokeResponseBody, JavaScriptChannelId};
-use tauri::{AppHandle, Emitter};
 
 /// The page's end of a terminal: its output as raw bytes, then `{"exit": code}` once it ends.
 type OutputChannel = Channel<InvokeResponseBody>;
@@ -48,18 +45,6 @@ fn sessions() -> &'static Mutex<HashMap<String, PtySession>> {
     SESSIONS.get_or_init(|| Mutex::new(HashMap::new()))
 }
 
-#[derive(Clone, Serialize)]
-struct TermOutput {
-    id: String,
-    data: String,
-}
-
-#[derive(Clone, Serialize)]
-struct TermExit {
-    id: String,
-    code: Option<u32>,
-}
-
 #[cfg(target_os = "windows")]
 pub(crate) fn windows_shell() -> String {
     if let Ok(path) = std::env::var("PATH") {
@@ -81,18 +66,16 @@ pub(crate) fn windows_shell() -> String {
     "powershell.exe".into()
 }
 
-/// Starts a shell. With `on_output` its output goes there from the first byte (the prompt can
-/// come before this returns), as well as in the `term-output` events.
+/// Starts a shell. Its output goes to `on_output` from the first byte (the prompt can come
+/// before this returns).
 #[tauri::command(async)]
 pub fn term_open(
-    app: AppHandle,
     webview: tauri::Webview,
     cwd: Option<String>,
     rows: Option<u16>,
     cols: Option<u16>,
-    on_output: Option<JavaScriptChannelId>,
+    on_output: JavaScriptChannelId,
 ) -> Result<String, String> {
-    let on_output: Option<OutputChannel> = on_output.map(|c| c.channel_on(webview));
     let pty_system = native_pty_system();
     let pair = pty_system
         .openpty(PtySize {
@@ -159,7 +142,7 @@ pub fn term_open(
 
     let id = format!("term_{}", COUNTER.fetch_add(1, Ordering::Relaxed));
     let output = Arc::new(Mutex::new(Output {
-        channels: on_output.into_iter().collect(),
+        channels: vec![on_output.channel_on(webview)],
         ..Default::default()
     }));
     sessions().lock().unwrap_or_else(|e| e.into_inner()).insert(
@@ -172,12 +155,10 @@ pub fn term_open(
         },
     );
 
-    let reader_app = app.clone();
     let reader_id = id.clone();
-    let id_for_sender = id.clone();
     std::thread::spawn(move || {
         let (wake, woken) = std::sync::mpsc::channel();
-        let sender = spawn_output_sender(app, id_for_sender, output.clone(), woken);
+        let sender = spawn_output_sender(output.clone(), woken);
         let mut buf = vec![0u8; 32 * 1024];
         loop {
             match reader.read(&mut buf) {
@@ -219,29 +200,19 @@ pub fn term_open(
         for c in std::mem::take(&mut lock(&output).channels) {
             let _ = c.send(InvokeResponseBody::Json(exit.clone()));
         }
-        let _ = reader_app.emit(
-            "term-exit",
-            TermExit {
-                id: reader_id,
-                code,
-            },
-        );
     });
 
     Ok(id)
 }
 
-/// Output waits this long after the last event for more to come: a busy program (a build, a
-/// `cat` of a big file) writes thousands of small chunks a second, and each was an event.
+/// Output waits this long after the last batch for more to come: a busy program (a build, a
+/// `cat` of a big file) writes thousands of small chunks a second, and each was a message.
 const OUTPUT_EVERY: Duration = Duration::from_millis(12);
 
-/// Sends a terminal's output to its channels as raw bytes (and as `term-output` events), at
-/// most once per `OUTPUT_EVERY`: woken when `pending` gets its first bytes, it sends at once if
+/// Sends a terminal's output to its channels as raw bytes, at most once per `OUTPUT_EVERY`: woken when `pending` gets its first bytes, it sends at once if
 /// the last batch is that old, else once it is. Ends, sending what's left, when the reader drops
 /// the other end of `wake`.
 fn spawn_output_sender(
-    app: AppHandle,
-    id: String,
     output: Arc<Mutex<Output>>,
     wake: std::sync::mpsc::Receiver<()>,
 ) -> std::thread::JoinHandle<()> {
@@ -256,16 +227,12 @@ fn spawn_output_sender(
                 return;
             }
             *last = Some(Instant::now());
-            for c in &channels {
-                let _ = c.send(InvokeResponseBody::Raw(data.clone()));
+            if let Some((last_one, others)) = channels.split_last() {
+                for c in others {
+                    let _ = c.send(InvokeResponseBody::Raw(data.clone()));
+                }
+                let _ = last_one.send(InvokeResponseBody::Raw(data));
             }
-            let _ = app.emit(
-                "term-output",
-                TermOutput {
-                    id: id.clone(),
-                    data: base64::engine::general_purpose::STANDARD.encode(data),
-                },
-            );
         };
         let mut last: Option<Instant> = None;
         while wake.recv().is_ok() {
@@ -279,23 +246,18 @@ fn spawn_output_sender(
 }
 
 /// Picks up a terminal that is still running (after the app's page reloaded, or a Run's shell
-/// moved to the Terminal panel), or None when it has exited. With `on_output`, the recent output
-/// is that channel's first message and later output follows on it, and this answers `""`;
-/// without, it answers the recent output (base64) and later output comes as events.
+/// moved to the Terminal panel): false when it has exited. Its recent output is the first
+/// message on `on_output`, and later output follows on it.
 #[tauri::command]
-pub fn term_attach(
-    webview: tauri::Webview,
-    id: String,
-    on_output: Option<JavaScriptChannelId>,
-) -> Option<String> {
-    let on_output: Option<OutputChannel> = on_output.map(|c| c.channel_on(webview));
+pub fn term_attach(webview: tauri::Webview, id: String, on_output: JavaScriptChannelId) -> bool {
+    // Made first, also for a terminal that is gone: dropped unused, it tells the page it ended,
+    // which lets the page's end go.
+    let channel: OutputChannel = on_output.channel_on(webview);
     let map = sessions().lock().unwrap_or_else(|e| e.into_inner());
-    let sess = map.get(&id)?;
-    let mut out = lock(&sess.output);
-    let Some(channel) = on_output else {
-        let (a, b) = out.scrollback.as_slices();
-        return Some(base64::engine::general_purpose::STANDARD.encode([a, b].concat()));
+    let Some(sess) = map.get(&id) else {
+        return false;
     };
+    let mut out = lock(&sess.output);
     // What's pending goes to every channel, this one included, with the next batch.
     let sent = out.scrollback.len().saturating_sub(out.pending.len());
     let recent: Vec<u8> = out.scrollback.iter().take(sent).copied().collect();
@@ -303,7 +265,7 @@ pub fn term_attach(
         let _ = channel.send(InvokeResponseBody::Raw(recent));
     }
     out.channels.push(channel);
-    Some(String::new())
+    true
 }
 
 /// Stops sending a terminal's output to a channel (by its id) the page no longer listens to.
