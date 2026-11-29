@@ -1,5 +1,5 @@
 use std::collections::{HashMap, VecDeque};
-use std::io::{BufRead, BufReader, Read};
+use std::io::{BufReader, Read};
 use std::path::PathBuf;
 use std::process::{Child, Command, Stdio};
 use std::sync::atomic::{AtomicBool, AtomicI64, Ordering};
@@ -10,7 +10,7 @@ use std::time::{Duration, Instant, SystemTime, UNIX_EPOCH};
 use serde::{Deserialize, Serialize};
 use serde_json::{json, Value};
 
-use crate::agent::cli_process::{spawn_contained, spawn_stdin_writer};
+use crate::agent::cli_process::{read_line_capped, spawn_contained, spawn_stdin_writer};
 use crate::agent::{apply_login_env, hide_console, kill_tree};
 
 const PROTOCOL_VERSION: &str = "2025-06-18";
@@ -290,20 +290,37 @@ fn dispatch(
     }
 }
 
+/// A JSON-RPC message longer than this is dropped rather than kept growing in memory; cut in
+/// pieces it wouldn't parse anyway.
+const MAX_MESSAGE: usize = 64 * 1024 * 1024;
+const MAX_STDERR_LINE: usize = 64 * 1024;
+
 fn read_stdout<R: Read>(
     server_id: &str,
     stdout: R,
+    max: usize,
     pending: &Pending,
     stdin: &Stdin,
     shared: &Mutex<Shared>,
 ) {
     let mut reader = BufReader::new(stdout);
     let mut raw = Vec::new();
+    // Inside a message over the limit: its pieces are dropped up to its newline. The request it
+    // answered, if any, then fails on its timeout.
+    let mut skipping = false;
     loop {
         raw.clear();
-        match reader.read_until(b'\n', &mut raw) {
+        match read_line_capped(&mut reader, &mut raw, max) {
             Ok(0) | Err(_) => break,
             Ok(_) => {}
+        }
+        let whole = raw.ends_with(b"\n");
+        if skipping || !whole && raw.len() >= max {
+            if !skipping {
+                log::warn!("[mcp:{server_id}] dropped a message over {max} bytes");
+            }
+            skipping = !whole;
+            continue;
         }
         let text = String::from_utf8_lossy(&raw);
         let line = text.trim();
@@ -327,7 +344,8 @@ fn read_stderr<R: Read>(stderr: R, label: &str, shared: &Mutex<Shared>) {
     let mut raw = Vec::new();
     loop {
         raw.clear();
-        match reader.read_until(b'\n', &mut raw) {
+        // A long run without newlines comes in pieces rather than as one growing buffer.
+        match read_line_capped(&mut reader, &mut raw, MAX_STDERR_LINE) {
             Ok(0) | Err(_) => break,
             Ok(_) => {}
         }
@@ -426,7 +444,7 @@ impl StdioServer {
         let server_id = id.to_string();
         std::thread::spawn(move || {
             if let Some(stdout) = stdout {
-                read_stdout(&server_id, stdout, &pending, &stdin, &shared);
+                read_stdout(&server_id, stdout, MAX_MESSAGE, &pending, &stdin, &shared);
             }
             lock(&stdin).take();
             settle_exit(&child, &shared, &pending, &stderr_done);
@@ -790,6 +808,32 @@ mod tests {
             "shutdown waited on the stuck write"
         );
         assert!(wait_until(|| !process_alive(pid)));
+    }
+
+    #[test]
+    fn a_message_over_the_limit_is_dropped_and_the_next_one_still_arrives() {
+        let pending: Pending = Arc::new(Mutex::new(HashMap::new()));
+        let (tx, rx) = channel();
+        lock(&pending).insert(1, tx);
+        let stdin: Stdin = Arc::new(Mutex::new(None));
+        let shared = Mutex::new(Shared {
+            phase: Phase::Ready,
+            error: None,
+            stderr: VecDeque::new(),
+            initialize: None,
+            exit_code: None,
+            stopping: false,
+        });
+        let input = format!(
+            "{}
+{{\"id\":1,\"result\":7}}
+",
+            "x".repeat(200)
+        );
+        read_stdout("t", input.as_bytes(), 40, &pending, &stdin, &shared);
+        assert_eq!(rx.try_recv().unwrap(), Ok(json!(7)));
+        // The dropped line's pieces don't end up as stderr text either.
+        assert!(lock(&shared).stderr.is_empty());
     }
 
     #[test]
