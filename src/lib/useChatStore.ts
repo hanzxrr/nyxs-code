@@ -1,5 +1,13 @@
-import { useCallback, useEffect, useLayoutEffect, useRef, useState } from "react";
+import { useCallback, useEffect, useLayoutEffect, useRef, useState, type RefObject, type SetStateAction } from "react";
 import type { ChatMessage } from "@/components/Message";
+import {
+  clearLiveMessages,
+  liveMessageOf,
+  liveMessagesVersion,
+  setLiveMessage,
+  snapshotLiveMessages,
+  withLiveMessages,
+} from "@/lib/liveMessages";
 import { chatIndexJson, loadChatIndex, loadChatMessages, saveChatFile, saveChatIndex, type Chat } from "@/lib/chatStore";
 import {
   deserializeFileHistory,
@@ -21,26 +29,92 @@ const KEEP_LOADED = 4;
 /** How long a chat must be unchanged on disk before its messages leave memory. */
 const UNLOAD_IDLE_MS = 2 * 60_000;
 
+/** How often a reply being written reaches the chats' state (its row gets every tick). */
+const LIVE_COMMIT_MS = 1000;
+
+/** A ref whose `current` is the chats with the replies being written folded in: what async code
+ *  and stable callbacks read. Setting it sets the chats underneath. */
+function liveChatsHolder(): RefObject<Chat[]> {
+  let base: Chat[] = [];
+  let cached: { base: Chat[]; version: number; merged: Chat[] } | null = null;
+  return {
+    get current() {
+      const version = liveMessagesVersion();
+      if (!cached || cached.base !== base || cached.version !== version) cached = { base, version, merged: withLiveMessages(base) };
+      return cached.merged;
+    },
+    set current(next: Chat[]) {
+      base = next;
+    },
+  };
+}
+
 /** The chats in memory and the open one, saved to disk as they change. A chat's messages are
  *  loaded from disk only when first needed (`ensureHydrated`); until then only its entry in
  *  the index is in memory. Also keeps each chat's file history, which says which messages can
  *  be reverted. */
 export function useChatStore() {
-  const [chats, setChats] = useState<Chat[]>([]);
+  const [chats, setChatsState] = useState<Chat[]>([]);
   const [activeId, setActiveId] = useState<string | null>(null);
-  // The latest values, for async code and stable callbacks.
-  const liveChatsRef = useRef(chats);
+  // The latest values, for async code and stable callbacks. The chats one reads the replies
+  // being written too (liveMessages.ts), which the state gets only now and then.
+  const [liveChatsRef] = useState(liveChatsHolder);
   const liveActiveIdRef = useRef(activeId);
+
+  // Every change to the chats folds the live replies in first, from a snapshot taken now (the
+  // updater must stay pure). Each one is numbered: once a commit holds the last one asked for,
+  // the state has every live reply and the live store empties. Until then a reply's ticks go
+  // through the state too, so none is applied to a copy the state is about to replace.
+  const asked = useRef({ last: 0, held: 0, by: new WeakMap<Chat[], number>() });
+  const setChats = useCallback((action: SetStateAction<Chat[]>) => {
+    const replies = snapshotLiveMessages();
+    const n = ++asked.current.last;
+    const by = asked.current.by;
+    setChatsState((prev) => {
+      const current = withLiveMessages(prev, replies);
+      const next = typeof action === "function" ? action(current) : action;
+      by.set(next, n);
+      return next;
+    });
+  }, []);
   useLayoutEffect(() => {
     liveChatsRef.current = chats;
     liveActiveIdRef.current = activeId;
+    const n = asked.current.by.get(chats);
+    if (n !== undefined && n > asked.current.held) {
+      asked.current.held = n;
+      if (n === asked.current.last) clearLiveMessages();
+    }
   });
 
+  // While a reply streams, its ticks reach only its row; the app gets them every
+  // LIVE_COMMIT_MS, and at once when it stops streaming or anything else changes.
+  const commitTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
+  useEffect(() => () => {
+    if (commitTimer.current) clearTimeout(commitTimer.current);
+  }, []);
   const patchMessage = useCallback((chatId: string, msgId: string, fn: (m: ChatMessage) => ChatMessage) => {
+    const settled = asked.current.held === asked.current.last;
+    const cur = settled
+      ? liveMessageOf(chatId, msgId) ?? liveChatsRef.current.find((c) => c.id === chatId)?.messages.find((m) => m.id === msgId)
+      : undefined;
+    if (cur?.streaming) {
+      const next = fn(cur);
+      if (next.streaming) {
+        setLiveMessage(chatId, msgId, next);
+        if (!commitTimer.current) {
+          commitTimer.current = setTimeout(() => {
+            commitTimer.current = null;
+            if (snapshotLiveMessages().size) setChats((cs) => cs);
+          }, LIVE_COMMIT_MS);
+        }
+        return;
+      }
+    }
     setChats((prev) =>
       prev.map((c) => (c.id === chatId ? { ...c, messages: c.messages.map((m) => (m.id === msgId ? fn(m) : m)) } : c)),
     );
-  }, []);
+  }, [liveChatsRef, setChats]);
 
   const fhRef = useRef<Map<string, FileHistoryState>>(new Map());
   const [restorableMsgIds, setRestorableMsgIds] = useState<Set<string>>(() => new Set());
@@ -111,7 +185,7 @@ export function useChatStore() {
       });
     hydratingRef.current.set(id, p);
     return p;
-  }, [adoptFileHistory]);
+  }, [adoptFileHistory, liveChatsRef, setChats]);
 
   /** Opens a saved session read from disk as the open chat. A long one shows with its last page
    *  as soon as that's read, instead of after the whole transcript; until the rest is in, it isn't
@@ -176,7 +250,7 @@ export function useChatStore() {
           hydratingRef.current.delete(sessionId);
         });
     },
-    [adoptFileHistory],
+    [adoptFileHistory, liveChatsRef, setChats],
   );
 
   // The chats shown in a pane (both of a split view), which keep their messages in memory.
@@ -204,7 +278,7 @@ export function useChatStore() {
       }
       setChatsReady(true);
     })();
-  }, [ensureHydrated]);
+  }, [ensureHydrated, setChats]);
 
   // What was last sent to disk: a chat (the object and its file history, both replaced on every
   // change) and the index. Writing every loaded chat on each change rewrote them all.
@@ -258,7 +332,7 @@ export function useChatStore() {
           }, retryIn)
         : null;
     },
-    [withFileHistory],
+    [withFileHistory, liveChatsRef],
   );
   useLayoutEffect(() => { persistChatsRef.current = persistChats; }, [persistChats]);
 
@@ -296,7 +370,7 @@ export function useChatStore() {
       liveChatsRef.current = liveChatsRef.current.map(unload);
     }, 1000);
     return () => clearTimeout(t);
-  }, [activeId]);
+  }, [activeId, liveChatsRef, setChats]);
   // Saved once changes stop for a moment, and at least every few seconds while they don't: each
   // chunk of a reply is a change, and a long one put the save off until it ended.
   const pendingSinceRef = useRef<number | null>(null);
@@ -310,7 +384,7 @@ export function useChatStore() {
       persistChats(liveChatsRef.current, liveActiveIdRef.current);
     }, wait);
     return () => clearTimeout(t);
-  }, [chatsReady, chats, activeId, restorableMsgIds, persistChats]);
+  }, [chatsReady, chats, activeId, restorableMsgIds, persistChats, liveChatsRef]);
   const chatsReadyRef = useRef(chatsReady);
   useLayoutEffect(() => { chatsReadyRef.current = chatsReady; }, [chatsReady]);
   useEffect(() => {
@@ -320,7 +394,7 @@ export function useChatStore() {
     };
     window.addEventListener("beforeunload", flush);
     return () => window.removeEventListener("beforeunload", flush);
-  }, [persistChats]);
+  }, [persistChats, liveChatsRef]);
 
   return {
     chats,

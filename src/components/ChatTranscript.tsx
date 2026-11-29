@@ -18,6 +18,14 @@ import { useAppearance } from "@/lib/appearance";
 import { useTranslations } from "@/lib/i18n";
 import type { RetryState } from "@/lib/useStreamingChats";
 import { cn } from "@/lib/utils";
+import { useLiveMessage } from "@/lib/liveMessages";
+
+/** A row's message, read live while it streams (liveMessages.ts): a tick re-renders this row,
+ *  not the app above it. */
+function LiveMessage(props: ComponentProps<typeof Message>) {
+  const message = useLiveMessage(props.chatId, props.message);
+  return <Message {...props} message={message} />;
+}
 
 interface ChatTranscriptProps {
   chat: Chat;
@@ -141,7 +149,7 @@ export function ChatTranscript({
                       screen, an older one isn't drawn (Dynamic conversations, `.chat-row-lazy`). */}
                   <div className={cn(dynamic && !m.streaming && i < shown.length - LIVE_ROWS && "chat-row-lazy")}>
                   <MessageErrorBoundary text={m.content}>
-                    <Message
+                    <LiveMessage
                       message={m}
                       leadNotices={m.role === "assistant" && shown[i - 1]?.notice?.kind === "background" ? shown[i - 1]?.notice?.items : undefined}
                       absorbed={m.notice?.kind === "background" && shown[i + 1]?.role === "assistant"}
