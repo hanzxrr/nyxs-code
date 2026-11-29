@@ -1070,7 +1070,6 @@ const t: Translations = {
       techMemory: "Memoria",
       techStarted: "Avviato",
       techStartup: "Avvio",
-      techStartup: "Avvio",
       copyDetails: "Copia dettagli",
       copied: "Copiato",
       copyHint: "Da allegare se segnali un problema.",

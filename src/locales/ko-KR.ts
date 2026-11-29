@@ -1070,7 +1070,6 @@ const t: Translations = {
       techMemory: "메모리",
       techStarted: "시작 시간",
       techStartup: "시작 소요 시간",
-      techStartup: "시작 소요 시간",
       copyDetails: "세부 정보 복사",
       copied: "복사됨",
       copyHint: "문제를 신고할 때 첨부하세요.",
