@@ -9,7 +9,7 @@ import { MarkdownTable } from "./MarkdownTable";
 import { InlineCode } from "./FilePathCode";
 import { currentWorkspace, openPathRef, parsePathRef, pathKind } from "@/lib/filePaths";
 
-export function Highlighted({ code, lang }: { code: string; lang: string }) {
+export const Highlighted = memo(function Highlighted({ code, lang }: { code: string; lang: string }) {
   const tokens = useMemo(() => tokenize(code, lang), [code, lang]);
   return (
     <>
@@ -20,6 +20,34 @@ export function Highlighted({ code, lang }: { code: string; lang: string }) {
       ))}
     </>
   );
+});
+
+const LIVE_CHUNK_LINES = 40;
+
+/** A block still being written, cut every LIVE_CHUNK_LINES lines (each piece ends with its
+ *  newline, so they join back into `code`). */
+function liveChunks(code: string): string[] {
+  const out: string[] = [];
+  let start = 0;
+  let lines = 0;
+  for (let i = 0; i < code.length; i++) {
+    if (code.charCodeAt(i) === 10 && ++lines === LIVE_CHUNK_LINES) {
+      out.push(code.slice(start, i + 1));
+      start = i + 1;
+      lines = 0;
+    }
+  }
+  out.push(code.slice(start));
+  return out;
+}
+
+/** The code of a block. While it's being written, each piece of it is highlighted on its own and
+ *  memoized, so a tick re-highlights only the last piece instead of the whole block. A comment or
+ *  string that spans two pieces may colour differently until the block closes and is highlighted
+ *  whole. */
+function BlockCode({ code, lang, closed }: { code: string; lang: string; closed: boolean }) {
+  if (closed) return <Highlighted code={code} lang={lang} />;
+  return <>{liveChunks(code).map((c, i) => <Highlighted key={i} code={c} lang={lang} />)}</>;
 }
 
 // The last one is a bare http(s) URL, without the punctuation that usually follows a link in
@@ -311,7 +339,9 @@ function looksLikeMarkdown(s: string): boolean {
   return signals >= 2;
 }
 
-export function CodeBlock({ lang, content }: { lang: string; content: string }) {
+/** `closed`: false while the fence is still being written. Memoized: a streaming reply re-renders
+ *  its segments on every tick, and a finished block above doesn't change. */
+export const CodeBlock = memo(function CodeBlock({ lang, content, closed = true }: { lang: string; content: string; closed?: boolean }) {
   const tx = useTranslations().messageExtra;
   const [copied, setCopied] = useState(false);
   const copy = () => {
@@ -343,10 +373,10 @@ export function CodeBlock({ lang, content }: { lang: string; content: string }) 
       ) : (
         <pre className="text-[13px] leading-relaxed">
           <code className="font-mono whitespace-pre-wrap [overflow-wrap:anywhere]">
-            <Highlighted code={content} lang={langFromPath(lang)} />
+            <BlockCode code={content} lang={langFromPath(lang)} closed={closed} />
           </code>
         </pre>
       )}
     </div>
   );
-}
+});

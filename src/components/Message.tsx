@@ -335,7 +335,7 @@ function renderSegment(
       if (seg.lang.toLowerCase() === "preview") return <InlinePreview key={i} html={seg.content} closed={seg.closed} />;
       if (seg.lang.toLowerCase() === "nyxs-review") return <ReviewCard key={i} content={seg.content} closed={seg.closed} />;
       if (isShellLang(seg.lang)) return <RunnableCommand key={i} lang={seg.lang} content={seg.content} closed={seg.closed} />;
-      return <CodeBlock key={i} lang={seg.lang} content={seg.content} />;
+      return <CodeBlock key={i} lang={seg.lang} content={seg.content} closed={seg.closed} />;
     case "todo":
       return <TodoList key={i} todos={todos} />;
     case "plan":
