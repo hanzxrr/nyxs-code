@@ -85,8 +85,88 @@ pub fn nyxs_session_append(
     vfs::append(&path, buf.as_bytes()).map_err(|e| format!("Couldn't write to the session: {e}"))
 }
 
-fn unchanged(path: &str, content: &str) -> bool {
-    vfs::read(path).is_ok_and(|existing| existing == content.as_bytes())
+fn unchanged(path: &str, content: impl AsRef<[u8]>) -> bool {
+    vfs::read(path).is_ok_and(|existing| existing == content.as_ref())
+}
+
+/// What this process last wrote to a transcript: its size and time on disk then, and a hash of
+/// the content. While the file still has that size and time, the next save knows what's in it
+/// without reading it back (a trip over SSH for a remote project, and transcripts grow large).
+#[derive(Clone, Copy)]
+struct Written {
+    len: u64,
+    mtime: u64,
+    hash: u64,
+}
+
+static WRITTEN: OnceLock<Mutex<HashMap<String, Written>>> = OnceLock::new();
+
+fn written() -> std::sync::MutexGuard<'static, HashMap<String, Written>> {
+    WRITTEN
+        .get_or_init(|| Mutex::new(HashMap::new()))
+        .lock()
+        .unwrap_or_else(|e| e.into_inner())
+}
+
+fn content_hash(bytes: &[u8]) -> u64 {
+    use std::hash::{Hash, Hasher};
+    let mut h = std::collections::hash_map::DefaultHasher::new();
+    bytes.hash(&mut h);
+    h.finish()
+}
+
+/// How a save changes the transcript, from what is known of the file now.
+#[derive(Debug, PartialEq)]
+enum TranscriptWrite {
+    Unchanged,
+    /// The file holds the first `n` bytes of the new content: only the rest goes.
+    Append(usize),
+    Replace,
+}
+
+fn plan_transcript_write(path: &str, content: &[u8]) -> TranscriptWrite {
+    let on_disk = match vfs::metadata(path) {
+        Ok(m) => m,
+        Err(e) if e.kind() == std::io::ErrorKind::NotFound => return TranscriptWrite::Replace,
+        // Unknown: written whole, as before this was tracked.
+        Err(_) => return TranscriptWrite::Replace,
+    };
+    let last = written().get(path).copied();
+    if let Some(w) = last.filter(|w| w.len == on_disk.len && w.mtime == on_disk.mtime) {
+        let len = w.len as usize;
+        if content.len() == len && content_hash(content) == w.hash {
+            return TranscriptWrite::Unchanged;
+        }
+        if content.len() > len && content_hash(&content[..len]) == w.hash {
+            return TranscriptWrite::Append(len);
+        }
+        return TranscriptWrite::Replace;
+    }
+    // Written by someone else, or before this run: only content of the same size can be the same.
+    if on_disk.len == content.len() as u64 && unchanged(path, content) {
+        TranscriptWrite::Unchanged
+    } else {
+        TranscriptWrite::Replace
+    }
+}
+
+/// Notes what the transcript holds after a write: for the next save, and for the listing's
+/// message count, which then doesn't read the file again.
+fn record_transcript(path: &str, content: &[u8]) {
+    let Ok(m) = vfs::metadata(path) else {
+        written().remove(path);
+        return;
+    };
+    written().insert(
+        path.to_string(),
+        Written {
+            len: m.len,
+            mtime: m.mtime,
+            hash: content_hash(content),
+        },
+    );
+    let count = content.iter().filter(|&&c| c == b'\n').count();
+    remember(&COUNTS, path, m.len, m.mtime, count);
 }
 
 #[cfg(test)]
@@ -120,6 +200,59 @@ b
         ));
         let _ = fs::remove_file(&path);
     }
+
+    #[test]
+    fn a_save_knows_what_it_wrote_without_reading_it_back() {
+        let path =
+            std::env::temp_dir().join(format!("nyxs-session-plan-{}.jsonl", std::process::id()));
+        let p = path.to_string_lossy().to_string();
+        let _ = fs::remove_file(&path);
+        assert_eq!(plan_transcript_write(&p, b"a\n"), TranscriptWrite::Replace);
+        fs::write(&path, "a\n").unwrap();
+        record_transcript(&p, b"a\n");
+        let same = plan_transcript_write(&p, b"a\n");
+        let grown = plan_transcript_write(&p, b"a\nb\n");
+        let other = plan_transcript_write(&p, b"c\nd\n");
+        let meta = vfs::metadata(&p).unwrap();
+        // The count comes from the write: gone from disk, it's still known at that size and time.
+        fs::remove_file(&path).unwrap();
+        let count = message_count(&p, meta.len, meta.mtime);
+        // Changed by someone else: compared with what's on disk, not with what was written.
+        fs::write(&path, "a\nb\nc\n").unwrap();
+        let foreign_same = plan_transcript_write(&p, b"a\nb\nc\n");
+        let foreign_grown = plan_transcript_write(&p, b"a\nb\nc\nd\n");
+        let _ = fs::remove_file(&path);
+        assert_eq!(
+            (same, grown, other, count),
+            (
+                TranscriptWrite::Unchanged,
+                TranscriptWrite::Append(2),
+                TranscriptWrite::Replace,
+                1
+            )
+        );
+        assert_eq!(foreign_same, TranscriptWrite::Unchanged);
+        assert_eq!(foreign_grown, TranscriptWrite::Replace);
+    }
+
+    #[test]
+    fn a_grown_transcript_is_appended_to_and_ends_up_whole() {
+        std::env::set_var(
+            "NYXS_PROJECTS_ROOT",
+            std::env::temp_dir().join("nyxs-test-projects"),
+        );
+        let ws = format!(r"C:\nyxs-append-{}\App", std::process::id());
+        let id = "grown-session".to_string();
+        let write = |c: &str| nyxs_session_write_transcript(ws.clone(), id.clone(), c.into());
+        write("{\"a\":1}\n").unwrap();
+        write("{\"a\":1}\n{\"b\":2}\n").unwrap();
+        let after_append = fs::read_to_string(session_jsonl(&ws, &id).unwrap()).unwrap();
+        write("{\"c\":3}\n").unwrap();
+        let after_replace = fs::read_to_string(session_jsonl(&ws, &id).unwrap()).unwrap();
+        let _ = fs::remove_dir_all(sessions_dir(&ws).unwrap());
+        assert_eq!(after_append, "{\"a\":1}\n{\"b\":2}\n");
+        assert_eq!(after_replace, "{\"c\":3}\n");
+    }
 }
 
 #[tauri::command(async)]
@@ -132,14 +265,29 @@ pub fn nyxs_session_write_transcript(
         return Ok(());
     }
     let path = session_jsonl(&workspace, &session_id)?;
+    let bytes = content.as_bytes();
     // The transcript's mtime orders Recents, so only real changes may touch it: opening a
     // session saves it again with the same content, which used to bump it to the top.
-    if unchanged(&path, &content) {
-        return Ok(());
+    let result = match plan_transcript_write(&path, bytes) {
+        TranscriptWrite::Unchanged => return Ok(()),
+        // Messages added after the ones on disk. A crash mid-append leaves a partial last line,
+        // which reading skips, and the next save (the file no longer as written) replaces it.
+        TranscriptWrite::Append(from) => vfs::append(&path, &bytes[from..]),
+        TranscriptWrite::Replace => {
+            ensure_dir_of(&path)?;
+            vfs::write_atomic(&path, bytes)
+        }
+    };
+    match result {
+        Ok(()) => {
+            record_transcript(&path, bytes);
+            Ok(())
+        }
+        Err(e) => {
+            written().remove(&path);
+            Err(format!("Couldn't save the session: {e}"))
+        }
     }
-    ensure_dir_of(&path)?;
-    vfs::write_atomic(&path, content.as_bytes())
-        .map_err(|e| format!("Couldn't save the session: {e}"))
 }
 
 #[tauri::command(async)]
@@ -357,7 +505,9 @@ pub fn nyxs_session_delete(workspace: String, session_id: String) -> Result<(), 
     let mark = deleted_mark(&workspace, &session_id)?;
     ensure_dir_of(&mark)?;
     vfs::write(&mark, b"").map_err(|e| format!("Couldn't delete the session: {e}"))?;
-    let _ = vfs::remove_file(&session_jsonl(&workspace, &session_id)?);
+    let transcript = session_jsonl(&workspace, &session_id)?;
+    written().remove(&transcript);
+    let _ = vfs::remove_file(&transcript);
     let _ = vfs::remove_file(&session_meta_path(&workspace, &session_id)?);
     Ok(())
 }
@@ -389,45 +539,54 @@ struct Seen<T> {
 
 type SeenMap<T> = Mutex<HashMap<String, Seen<T>>>;
 
-fn seen<T: Clone>(
+/// The value known for the file at this size and time, else `read`'s. A read that failed (`None`)
+/// answers the default and isn't kept, so the next listing tries again: kept, a file locked for
+/// a moment or a dropped SSH link listed the session untitled until the file changed.
+fn seen<T: Clone + Default>(
     map: &'static OnceLock<SeenMap<T>>,
     path: &str,
     len: u64,
     mtime: u64,
-    read: impl FnOnce() -> T,
+    read: impl FnOnce() -> Option<T>,
 ) -> T {
-    let map = map.get_or_init(|| Mutex::new(HashMap::new()));
-    if let Some(s) = map.lock().unwrap_or_else(|e| e.into_inner()).get(path) {
+    let cache = map.get_or_init(|| Mutex::new(HashMap::new()));
+    if let Some(s) = cache.lock().unwrap_or_else(|e| e.into_inner()).get(path) {
         if s.len == len && s.mtime == mtime {
             return s.value.clone();
         }
     }
-    let value = read();
-    map.lock().unwrap_or_else(|e| e.into_inner()).insert(
-        path.to_string(),
-        Seen {
-            len,
-            mtime,
-            value: value.clone(),
-        },
-    );
+    let Some(value) = read() else {
+        return T::default();
+    };
+    remember(map, path, len, mtime, value.clone());
     value
 }
 
+fn remember<T>(map: &'static OnceLock<SeenMap<T>>, path: &str, len: u64, mtime: u64, value: T) {
+    map.get_or_init(|| Mutex::new(HashMap::new()))
+        .lock()
+        .unwrap_or_else(|e| e.into_inner())
+        .insert(path.to_string(), Seen { len, mtime, value });
+}
+
+/// Each transcript's message count, also filled by the save that wrote it.
+static COUNTS: OnceLock<SeenMap<usize>> = OnceLock::new();
+
 /// A transcript's message count: one per line.
 fn message_count(path: &str, len: u64, mtime: u64) -> usize {
-    static COUNTS: OnceLock<SeenMap<usize>> = OnceLock::new();
     seen(&COUNTS, path, len, mtime, || {
         vfs::read(path)
+            .ok()
             .map(|b| b.iter().filter(|&&c| c == b'\n').count())
-            .unwrap_or(0)
     })
 }
 
 fn listed_meta(path: &str, len: u64, mtime: u64) -> String {
     static METAS: OnceLock<SeenMap<String>> = OnceLock::new();
     seen(&METAS, path, len, mtime, || {
-        vfs::read_to_string(path).unwrap_or_default()
+        vfs::read(path)
+            .ok()
+            .map(|b| String::from_utf8_lossy(&b).into_owned())
     })
 }
 
