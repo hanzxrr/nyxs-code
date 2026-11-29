@@ -103,6 +103,12 @@ work around them on your own; if a task seems to need it, ask the user first.
   default branch is cached per folder; and hovering the Changes button prefetches
   (`onPrepareView` → `prefetchChanges`). Don't make these reads sequential again.
 
+### Startup
+
+- **The splash stays at least 1.9 s** (`SPLASH_MIN_MS` in `src/main.tsx`), the length of the logo
+  animation in `index.html`, so the animation is always seen whole. Don't shorten or remove it to
+  speed up startup.
+
 ### Releases
 
 - **No Linux desktop build** in `.github/workflows/release.yml` (nobody uses it). The Linux SSH
