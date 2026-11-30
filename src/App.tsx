@@ -150,7 +150,7 @@ const OpenProjectModal = lazyRetry(() => import("@/components/OpenProjectModal")
 const ProjectOnboardingModal = lazyRetry(() => import("@/components/ProjectOnboardingModal").then((m) => ({ default: m.ProjectOnboardingModal })));
 const CustomizePanel = lazyRetry(() => import("@/components/CustomizePanel").then((m) => ({ default: m.CustomizePanel })));
 const RoutinesPanel = lazyRetry(() => import("@/components/RoutinesPanel").then((m) => ({ default: m.RoutinesPanel })));
-const ArchivedSessionsModal = lazyRetry(() => import("@/components/ArchivedSessionsModal").then((m) => ({ default: m.ArchivedSessionsModal })));
+const SessionsPage = lazyRetry(() => import("@/components/SessionsPage").then((m) => ({ default: m.SessionsPage })));
 const RewindDialog = lazyRetry(() => import("@/components/RewindDialog").then((m) => ({ default: m.RewindDialog })));
 const ProjectsPage = lazyRetry(() => import("@/components/projects/ProjectsPage").then((m) => ({ default: m.ProjectsPage })));
 
@@ -342,7 +342,7 @@ export default function App() {
 
   const { searchProjectFiles, skillCommands, fileCommands, commandsRef } = useProjectCommands(workspace);
 
-  const { sessions, sessionsLoaded, setSessions, orderedSessions, archivedSessions, archivedOpen, setArchivedOpen, refreshSessions, dropSessions, bumpRecent } =
+  const { sessions, sessionsLoaded, setSessions, orderedSessions, archivedSessions, refreshSessions, dropSessions, bumpRecent } =
     useSessionList(workspace, streamingIds.size === 0, (id) => id === liveActiveIdRef.current || streamingIdsRef.current.has(id));
 
 
@@ -1450,7 +1450,8 @@ export default function App() {
     },
     uncommittedFilesOf,
     onOpenHelp: () => setHelpOpen(true),
-    onOpenArchived: () => { refreshSessions(); setArchivedOpen(true); },
+    // "View all" in the organize menu: every session, archived ones included, on their own page.
+    onOpenArchived: () => { refreshSessions(); navigate(navSnapshot({ section: "sessions", settingsOpen: false, settingsSection: undefined })); },
     onNewSessionIn: (ws) => {
       void ensureWorkspaceActive(ws).then((ok) => {
         if (!ok) return;
@@ -1547,20 +1548,6 @@ export default function App() {
       />
       )}
 
-      <MountWhenOpened open={archivedOpen}>
-      <ArchivedSessionsModal
-        open={archivedOpen}
-        onClose={() => setArchivedOpen(false)}
-        sessions={archivedSessions}
-        onOpen={(s) => {
-          void sessionActions.unarchiveSession(s, { refreshSessions }).then(() => {
-            setArchivedOpen(false);
-            void resumeSession(s.id, s.workspace);
-          });
-        }}
-        onUnarchive={(s) => { void sessionActions.unarchiveSession(s, { refreshSessions }); }}
-      />
-      </MountWhenOpened>
 
       <main data-side-chat-area className={cn("flex-1 flex flex-col min-w-0", panelMaximized && panelShown && "hidden")}>
         {section === "customize" ? (
@@ -1572,6 +1559,21 @@ export default function App() {
               recentFolders={[workspace, ...recentWorkspaces].filter((w): w is string => !!w)}
               onOpen={projectsApi.openProject}
               onCreate={projectsApi.createProject}
+            />
+          </Suspense>
+        ) : section === "sessions" ? (
+          <Suspense fallback={null}>
+            <SessionsPage
+              sessions={recentsSessions}
+              archived={recentsArchived}
+              onOpen={(s) => { void resumeSession(s.id, s.workspace); }}
+              onOpenArchived={(s) => { void sessionActions.unarchiveSession(s, { refreshSessions }).then(() => resumeSession(s.id, s.workspace)); }}
+              onNewSession={() => { newChat(); navToCode(); }}
+              onRename={(id, title) => { void renameSavedSession(id, title); }}
+              onFork={sidebarHandlers.onForkSession}
+              onArchive={sidebarHandlers.onArchiveSession}
+              onUnarchive={(s) => { void sessionActions.unarchiveSession(s, { refreshSessions }); }}
+              onDelete={(id) => sidebarHandlers.onDeleteSession(id, false)}
             />
           </Suspense>
         ) : section === "routines" ? (

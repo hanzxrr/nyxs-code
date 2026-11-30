@@ -29,7 +29,6 @@ function sameList(a: SessionSummary[], b: SessionSummary[]): boolean {
 export function useSessionList(workspace: string | null, idle: boolean, keepOpen?: (id: string) => boolean) {
   const [sessions, setSessions] = useState<SessionSummary[]>([]);
   const [archivedSessions, setArchivedSessions] = useState<SessionSummary[]>([]);
-  const [archivedOpen, setArchivedOpen] = useState(false);
   /** The first listing has arrived: before it, an empty project isn't known to be empty. */
   const [sessionsLoaded, setSessionsLoaded] = useState(false);
 
@@ -133,8 +132,6 @@ export function useSessionList(workspace: string | null, idle: boolean, keepOpen
     setSessions,
     orderedSessions,
     archivedSessions,
-    archivedOpen,
-    setArchivedOpen,
     refreshSessions,
     dropSessions,
     bumpRecent,

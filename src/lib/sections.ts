@@ -1,4 +1,4 @@
-export type Section = "chat" | "code" | "projects" | "routines" | "artifacts" | "customize" | "feedback";
+export type Section = "chat" | "code" | "projects" | "routines" | "artifacts" | "customize" | "feedback" | "sessions";
 
 const SECTION_LABELS: Record<Section, string> = {
   chat: "Chat",
@@ -8,6 +8,7 @@ const SECTION_LABELS: Record<Section, string> = {
   artifacts: "Artifacts",
   customize: "Plugins",
   feedback: "Feedback",
+  sessions: "Sessions",
 };
 
 export function sectionLabel(id: Section): string {

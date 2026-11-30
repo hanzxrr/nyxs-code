@@ -3267,6 +3267,28 @@ export interface Translations {
     reset: string;
     viewAll: string;
   };
+  sessionsPage: {
+    title: string;
+    active: string;
+    archived: string;
+    search: string;
+    newSession: string;
+    untitled: string;
+    noMatches: string;
+    emptyActive: string;
+    emptyArchived: string;
+    options: string;
+    markUnread: string;
+    markRead: string;
+    rename: string;
+    fork: string;
+    archive: string;
+    unarchive: string;
+    delete: string;
+    cancel: string;
+    deleteTitle: string;
+    deleteMessage: string;
+  };
   wrapUp: {
     title: string;
     close: string;

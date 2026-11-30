@@ -377,7 +377,7 @@ function SidebarView({
   activeProjectId,
 }: SidebarProps) {
   const inCode =
-    section === "code" || section === "projects" || section === "routines" || section === "artifacts" || section === "customize" || section === "feedback";
+    section === "code" || section === "projects" || section === "routines" || section === "artifacts" || section === "customize" || section === "feedback" || section === "sessions";
 
   const t = useTranslations().sidebar;
   const tm = useTranslations().sidebarMenu;
