@@ -1,6 +1,7 @@
 import type { ChatMessage } from "@/components/Message";
 import type { CloudEvent, CloudThreadStatus } from "@/lib/cloud/cloudApi";
 import type { ThreadStatus } from "./types";
+import { toolEndMarker, toolStartMarker } from "@/lib/toolMarkers";
 
 // A cloud thread is a Nyxs session whose replies come from the events API instead of a local
 // turn (docs/proyectos-nube-spec.md, Phase 3). These turn the worker's events into the chat's
@@ -94,7 +95,7 @@ export function applyCloudEvents(
         const name = str(d.name) || "Tool";
         const m = reply(ev);
         patch(m, {
-          content: `${m.content}\n\n⟦TOOL⟧${id}⟦SEP⟧${name}⟦SEP⟧${str(d.detail)}⟦/TOOL⟧\n\n`,
+          content: `${m.content}${toolStartMarker(id, name, str(d.detail))}`,
           toolData: { ...m.toolData, [id]: { name, detail: str(d.detail) } },
         });
         break;
@@ -108,7 +109,7 @@ export function applyCloudEvents(
           ...(str(d.output) ? { output: str(d.output) } : {}),
           ...(typeof d.added === "number" ? { added: d.added, removed: typeof d.removed === "number" ? d.removed : 0 } : {}),
         };
-        patch(m, { content: `${m.content}⟦TOOLEND⟧${id}⟦SEP⟧ok⟦/TOOLEND⟧`, toolData: { ...m.toolData, [id]: { ...before, ...extra } } });
+        patch(m, { content: `${m.content}${toolEndMarker(id)}`, toolData: { ...m.toolData, [id]: { ...before, ...extra } } });
         break;
       }
       case "error": {

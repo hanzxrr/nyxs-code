@@ -7,7 +7,7 @@ import type { CacheStats, ChatTurn } from "./turnInput";
 import type { PermissionMode } from "@/components/ui/claude-style-chat-input";
 import type { PlanLimit, PlanUsage } from "./claudeCode";
 import { EDIT_TOOLS } from "./permissions";
-import { stoppedToolMarker } from "./toolMarkers";
+import { stoppedToolMarker, toolEndMarker, toolStartMarker } from "./toolMarkers";
 import { cliLanguageNote, previousUserText } from "./replyLanguage";
 import { stripAnsi } from "./ansi";
 import { persistedCache } from "./swrCache";
@@ -652,7 +652,7 @@ export function createTurnOutput(t: AgentCliTurn) {
       if (!id || placed.has(id)) return;
       const label = describeToolCall(name, input);
       if (reply && !reply.endsWith("\n")) reply += "\n\n";
-      emit(`\n\n⟦TOOL⟧${id}⟦SEP⟧${label.name}⟦SEP⟧${label.detail}⟦/TOOL⟧\n\n`);
+      emit(toolStartMarker(id, label.name, label.detail));
       const entry = { name, detail: { name: label.name, detail: label.detail, startedAt: Date.now() } as ToolDetail };
       placed.set(id, entry);
       t.onTool?.(id, entry.detail);
@@ -667,9 +667,9 @@ export function createTurnOutput(t: AgentCliTurn) {
       const entry = placed.get(id);
       if (!entry || entry.detail.endedAt) return;
       let detail: ToolDetail = { ...entry.detail, endedAt: Date.now() };
-      if (!ok) emit(`⟦TOOLEND⟧${id}⟦SEP⟧err⟦SEP⟧${shortError(output || "Error")}⟦/TOOLEND⟧`);
+      if (!ok) emit(toolEndMarker(id, shortError(output || "Error")));
       else {
-        emit(`⟦TOOLEND⟧${id}⟦SEP⟧ok⟦/TOOLEND⟧`);
+        emit(toolEndMarker(id));
         if (OUTPUT_PREVIEW_TOOLS.has(entry.name) && output.trim()) detail = { ...detail, ...previewToolOutput(output) };
       }
       entry.detail = detail;

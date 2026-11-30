@@ -1,3 +1,4 @@
+import { toolEndMarker, toolStartMarker } from "./toolMarkers";
 import type { TextStreamPart, ToolSet } from "ai";
 import { createReasoningRouter } from "./reasoningStream";
 import { subscribeToolProgress } from "./toolProgress";
@@ -255,7 +256,7 @@ export async function processTurnStream(
         if (!sc.placed && (sc.path || sc.buf.length > REPORT_EVERY_BYTES)) {
           sc.placed = true;
           const { name } = describeToolCall(sc.name, { file_path: sc.path });
-          emit(`\n\n⟦TOOL⟧${part.id}⟦SEP⟧${name}⟦SEP⟧${sc.path}⟦/TOOL⟧\n\n`);
+          emit(toolStartMarker(part.id, name, sc.path));
           reportStreamProgress(part.id, sc);
           sc.lastReport = sc.buf.length;
         } else if (sc.placed && sc.buf.length - sc.lastReport >= REPORT_EVERY_BYTES) {
@@ -326,7 +327,7 @@ export async function processTurnStream(
         const { name, detail } = describeToolCall(part.toolName, part.input);
         const streamed = streamingCalls.get(part.toolCallId);
         if (!streamed?.placed) {
-          emit(`\n\n⟦TOOL⟧${part.toolCallId}⟦SEP⟧${name}⟦SEP⟧${detail}⟦/TOOL⟧\n\n`);
+          emit(toolStartMarker(part.toolCallId, name, detail));
         }
         streamingCalls.delete(part.toolCallId);
         const builtDetail = {
@@ -339,7 +340,7 @@ export async function processTurnStream(
       }
       case "tool-result": {
         stampToolEnd(state, sinks, part.toolCallId);
-        emit(`⟦TOOLEND⟧${part.toolCallId}⟦SEP⟧ok⟦/TOOLEND⟧`);
+        emit(toolEndMarker(part.toolCallId));
         const call = state.toolCalls.get(part.toolCallId);
         if (call) sinks.emitEvent({ type: "tool.executed", tool: call.name, ok: true });
         const out = (part as { output?: unknown }).output;
@@ -385,7 +386,7 @@ export async function processTurnStream(
       }
       case "tool-error":
         stampToolEnd(state, sinks, part.toolCallId);
-        emit(`⟦TOOLEND⟧${part.toolCallId}⟦SEP⟧err⟦SEP⟧${compactToolError(String(part.error))}⟦/TOOLEND⟧`);
+        emit(toolEndMarker(part.toolCallId, compactToolError(String(part.error))));
         sinks.emitEvent({ type: "tool.executed", tool: state.toolCalls.get(part.toolCallId)?.name ?? "unknown", ok: false });
         break;
       case "finish":

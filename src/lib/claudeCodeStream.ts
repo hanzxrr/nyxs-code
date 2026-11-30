@@ -19,6 +19,7 @@ import {
 import { diffFromStructuredPatch, diffStatsOf, editStatsOfResult } from "./toolDetail";
 import { INBOX_SETTLE_MS, sendTo, type Json, type LiveProcess } from "./claudeCodeProcesses";
 import { editedPath, resultText, shortError, toolLabel, userContent } from "./claudeCodeText";
+import { toolEndMarker, toolStartMarker } from "./toolMarkers";
 
 // What one Claude Code turn does with each message the CLI streams back: the turn's state in one
 // object (TurnState) and a handler per message type. runTurn in claudeCode.ts owns the process
@@ -281,7 +282,7 @@ export async function onToolUse(c: StreamTurn, block: ContentBlock): Promise<voi
     return;
   }
   const label = toolLabel(name, input);
-  emit(c, `\n\n⟦TOOL⟧${id}⟦SEP⟧${label.name}⟦SEP⟧${label.detail}⟦/TOOL⟧\n\n`);
+  emit(c, toolStartMarker(id, label.name, label.detail));
   const built = await buildToolDetail(name, input, c.workspace).catch(() => ({ name: label.name, detail: label.detail }));
   const detail: ToolDetail = { ...built, name: label.name, detail: label.detail, startedAt: Date.now() };
   c.s.placed.set(id, { name, detail });
@@ -296,9 +297,9 @@ export function onToolResult(c: StreamTurn, block: ContentBlock, toolResult: unk
   const text = resultText(block.content);
   let detail: ToolDetail = { ...entry.detail, endedAt: Date.now() };
   if (block.is_error) {
-    emit(c, `⟦TOOLEND⟧${id}⟦SEP⟧err⟦SEP⟧${shortError(text)}⟦/TOOLEND⟧`);
+    emit(c, toolEndMarker(id, shortError(text)));
   } else {
-    emit(c, `⟦TOOLEND⟧${id}⟦SEP⟧ok⟦/TOOLEND⟧`);
+    emit(c, toolEndMarker(id));
     if ((OUTPUT_PREVIEW_TOOLS.has(entry.name) || entry.name === "PowerShell") && text.trim()) {
       detail = { ...detail, ...previewToolOutput(text) };
     }
