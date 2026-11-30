@@ -63,7 +63,11 @@ export function withLiveMessages(chats: Chat[], replies: LiveMessages = live): C
     let touched = false;
     const messages = c.messages.map((m) => {
       const lm = msgs.get(m.id);
-      if (!lm || lm === m) return m;
+      // A reply the state already holds as finished keeps that: its live copy is a leftover
+      // from before it finished. An update asked for in the same moment as the one that ended
+      // the turn carries a snapshot taken before the store emptied, and folding that copy in
+      // put the reply back to "Working…" for good.
+      if (!lm || lm === m || !m.streaming) return m;
       touched = true;
       return lm;
     });
@@ -101,5 +105,6 @@ export function useLiveMessage(chatId: string | undefined, message: ChatMessage)
     [key],
   );
   const current = useSyncExternalStore(subscribe, () => (key ? live.get(key) : undefined));
-  return current ?? message;
+  // Finished in the state: a live copy left over from before is never shown over it.
+  return current && message.streaming ? current : message;
 }

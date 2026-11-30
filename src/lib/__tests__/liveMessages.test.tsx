@@ -77,6 +77,30 @@ describe("a reply being written", () => {
     hook.unmount();
   });
 
+  it("stays finished when another change is asked for in the same moment as the end", async () => {
+    const { hook } = await streamingStore();
+    act(() => hook.result.current.patchMessage("c1", "a1", append("casi")));
+    // The turn ends and, before React applies it, something else changes the chats too (its
+    // usage, its status): that second update's snapshot still has the live copy.
+    await act(async () => {
+      hook.result.current.patchMessage("c1", "a1", (m) => ({ ...append(" listo")(m), streaming: false }));
+      hook.result.current.setChats((prev) => prev.map((c) => ({ ...c, title: "Hecho" })));
+    });
+    const done = hook.result.current.chats[0].messages.find((m) => m.id === "a1");
+    expect(done?.streaming).toBe(false);
+    expect(done?.content).toBe("casi listo");
+    expect(hook.result.current.chats[0].title).toBe("Hecho");
+    hook.unmount();
+  });
+
+  it("never shows a leftover live copy over a finished reply", () => {
+    live.setLiveMessage("c1", "a1", reply("viejo", true));
+    const { result } = renderHook(() => live.useLiveMessage("c1", reply("final", false)));
+    expect(result.current.content).toBe("final");
+    expect(live.withLiveMessages([chat([reply("final", false)])])[0].messages[0].content).toBe("final");
+    live.clearLiveMessages();
+  });
+
   it("is kept by any other change to the chats", async () => {
     const { hook } = await streamingStore();
     act(() => hook.result.current.patchMessage("c1", "a1", append("texto")));
