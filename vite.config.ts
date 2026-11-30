@@ -43,16 +43,75 @@ function devCspPlugin(): Plugin {
   };
 }
 
+/** Served by the dev server and loaded before the app's modules (see devResiliencePlugin). */
+const DEV_BOOT_PATH = "/@nyxs/dev-boot.js";
+
+/** A start-up module that fails to load leaves the window on the splash, as nothing retries it:
+ *  reload, at most three times a minute so a real error still shows. */
+const DEV_BOOT_SCRIPT = `(() => {
+  const KEY = "nyxs.devBootReloads";
+  addEventListener("error", (event) => {
+    const el = event.target;
+    if (!(el instanceof HTMLScriptElement) || el.type !== "module") return;
+    let state = { n: 0, first: Date.now() };
+    try {
+      const saved = JSON.parse(sessionStorage.getItem(KEY) || "null");
+      if (saved && Date.now() - saved.first < 60000) state = saved;
+      if (state.n >= 3) return;
+      sessionStorage.setItem(KEY, JSON.stringify({ n: state.n + 1, first: state.first }));
+    } catch {
+      return;
+    }
+    console.warn("[nyxs dev] a start-up module failed to load; reloading");
+    setTimeout(() => location.reload(), 500);
+  }, true);
+})();
+`;
+
+/**
+ * Dev only. Some Windows machines drop a share of new loopback connections (a packet-capture
+ * driver on loopback does it), and the window then fails to load a module with
+ * ERR_CONNECTION_TIMED_OUT. Node closes idle connections after 5 s, so the window kept opening
+ * new ones: keep them open for two minutes instead, and reload when a start-up module still fails.
+ */
+function devResiliencePlugin(): Plugin {
+  return {
+    name: "nyxs-dev-resilience",
+    apply: "serve",
+    configureServer(server) {
+      const http = server.httpServer;
+      if (http && "keepAliveTimeout" in http) {
+        http.keepAliveTimeout = 120_000;
+        http.headersTimeout = 125_000;
+      }
+      server.middlewares.use((req, res, next) => {
+        if (req.url !== DEV_BOOT_PATH) return next();
+        res.setHeader("Content-Type", "text/javascript");
+        res.end(DEV_BOOT_SCRIPT);
+      });
+    },
+    transformIndexHtml() {
+      return [{ tag: "script", attrs: { src: DEV_BOOT_PATH }, injectTo: "head-prepend" }];
+    },
+  };
+}
+
 export default defineConfig({
   // The React Compiler memoizes components and hooks in the build, so a streaming tick only
   // re-renders what its data reaches. Opt a file out with "use no memo" if it misbehaves.
-  // App.tsx opts out already, and Babel took ~16 s on it in dev, blocking the dev server until
-  // the window's requests timed out, so it skips Babel altogether.
+  // Build only: Babel runs on Vite's main thread, and in dev it blocked the server for seconds
+  // per file, long enough for Windows to drop the window's new connections
+  // (ERR_CONNECTION_TIMED_OUT) and for Settings or Plugins to take seconds to open. App.tsx
+  // opts out already, so it skips Babel altogether.
   plugins: [
     react(),
-    babel({ presets: [reactCompilerPreset()], exclude: [/[\\/]src[\\/]App\.tsx$/] }),
+    babel({ presets: [reactCompilerPreset()], exclude: [/[\\/]src[\\/]App\.tsx$/] }).then((plugin) => ({
+      ...plugin,
+      apply: "build" as const,
+    })),
     tailwindcss(),
     devCspPlugin(),
+    devResiliencePlugin(),
   ],
   resolve: {
     alias: {
