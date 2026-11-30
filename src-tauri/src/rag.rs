@@ -857,7 +857,11 @@ pub fn rag_store(
     let _guard = ONE_AT_A_TIME.lock().unwrap_or_else(|e| e.into_inner());
     let dir = rag_dir(&workspace);
     let old = load_index(&workspace);
-    let same_model = old.model == model;
+    // Vectors of another size under the same name mean the service changed models: they start
+    // a new index instead of being dropped against the old size, which left it stuck forever.
+    let incoming_dim = new_entries.first().map(|e| e.vector.len());
+    let same_model =
+        old.model == model && incoming_dim.is_none_or(|d| old.dim == 0 || d == old.dim);
     let in_old = |h: &str| {
         if same_model {
             old.slots.get(h).copied()
@@ -1335,6 +1339,32 @@ mod tests {
             (stats.model.as_str(), stats.dim, stats.chunks),
             ("new", 3, 1)
         );
+        assert_eq!(found.unwrap().len(), 1);
+    }
+
+    #[test]
+    fn vectors_of_another_size_under_the_same_name_start_a_new_index() {
+        let ws = tmp_ws("resized");
+        let ws_str = ws.to_string_lossy().to_string();
+        store(
+            ws_str.clone(),
+            "m".into(),
+            vec![vector("h1", vec![1.0, 0.0]), vector("h2", vec![0.0, 1.0])],
+            vec![at("a.rs", 1, 1, "h1"), at("b.rs", 1, 1, "h2")],
+        )
+        .unwrap();
+        let stats = store(
+            ws_str.clone(),
+            "m".into(),
+            vec![vector("h1", vec![0.0, 0.0, 1.0])],
+            vec![at("a.rs", 1, 1, "h1"), at("b.rs", 1, 1, "h2")],
+        )
+        .unwrap();
+        let found = rag_search(ws_str.clone(), vec![0.0, 0.0, 1.0], None);
+        rag_clear(ws_str).unwrap();
+        let _ = fs::remove_dir_all(&ws);
+        // b.rs has no vector of the new size yet: the next pass sends its text again.
+        assert_eq!((stats.dim, stats.chunks), (3, 1));
         assert_eq!(found.unwrap().len(), 1);
     }
 

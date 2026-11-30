@@ -101,7 +101,9 @@ export const ragSchema = z
 
     enabled: z.boolean().default(true),
 
-    embeddingModel: z.string().min(1).default("nvidia/nv-embedqa-e5-v5"),
+    // Names the index the vectors belong to: the service embeds with this model (nyxs-backend
+    // /api/embeddings), so a new name starts a new index instead of mixing vector sizes.
+    embeddingModel: z.string().min(1).default("qwen3-embedding-4b"),
 
     topK: z.number().int().positive().max(50).default(8),
 
@@ -113,7 +115,7 @@ export const ragSchema = z
   })
   .default({
     enabled: true,
-    embeddingModel: "text-embedding-3-small",
+    embeddingModel: "qwen3-embedding-4b",
     topK: 8,
     maxFileSize: 1_500_000,
     autoIndex: true,
