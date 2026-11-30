@@ -13,13 +13,14 @@ test("/compact shows its divider only in the session it runs in", async ({ page,
   await sendPrompt(page, "Segunda pregunta");
   await expect(page.getByText("Respuesta dos.")).toBeVisible();
 
-  // The summary is a request without tools; hold it so the compaction stays running.
+  // Hold the summary request so the compaction stays running. It carries the turn's tools (so it
+  // can reuse the prompt cache), so it's told apart by the summary instructions it ends with.
   let release!: () => void;
   const held = new Promise<void>((r) => (release = r));
   let holding = true;
   await page.route("**/chat/completions", async (route) => {
-    const body = route.request().postDataJSON();
-    if (holding && !(Array.isArray(body?.tools) && body.tools.length > 0)) await held;
+    const body = route.request().postData() ?? "";
+    if (holding && body.includes("create a detailed summary of the conversation")) await held;
     await route.fallback();
   });
 
