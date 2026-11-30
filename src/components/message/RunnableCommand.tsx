@@ -1,4 +1,4 @@
-import { Fragment, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
+import { Fragment, useEffect, useLayoutEffect, useMemo, useRef, useState, useSyncExternalStore } from "react";
 import { invoke } from "@/lib/ipc";
 import { Check, Copy, Play, Square, Terminal } from "lucide-react";
 import { terminalChannel } from "@/components/views/terminalSession";
@@ -7,8 +7,11 @@ import { tokenizeShell } from "@/lib/highlight";
 import { useTranslations } from "@/lib/i18n";
 import { showInTerminal, terminalRunOutput } from "@/lib/terminalRun";
 import { cn } from "@/lib/utils";
-import { defaultToolPromptEnv } from "@/tools/env";
+import { defaultToolPromptEnv, subscribeShellInfo } from "@/tools/env";
 import { commandRows, useCommandRunEnv, type CommandRow } from "./commandRun";
+
+/** The shell a Run uses on this PC, for the button's label. */
+const localShellName = () => defaultToolPromptEnv().shell;
 
 /** Only the tail of a chatty command is kept on screen; the terminal has the rest. */
 const OUTPUT_KEEP = 200_000;
@@ -216,7 +219,9 @@ export function RunnableCommand({
     showInTerminal(termId);
   };
 
-  const runLabel = tx.runIn.replace("{shell}", defaultToolPromptEnv().shell);
+  // Subscribed: the shell is only known after the first turn, and a plain call would keep the first answer.
+  const shellName = useSyncExternalStore(subscribeShellInfo, localShellName);
+  const runLabel = tx.runIn.replace("{shell}", shellName);
   // Boxes without output share the width of the longest line, so their buttons stay in one column.
   const widthCh = Math.max(...rows.flatMap((r) => r.text.split("\n").map((l) => l.length)));
 

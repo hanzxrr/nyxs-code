@@ -33,6 +33,7 @@ export function hostPlatform(workspace?: string | null): HostPlatform {
 }
 
 let detectedShell: string | null = null;
+const shellListeners = new Set<() => void>();
 
 export async function loadShellInfo(): Promise<void> {
   if (detectedShell !== null) return;
@@ -42,6 +43,14 @@ export async function loadShellInfo(): Promise<void> {
   } catch {
     detectedShell = "";
   }
+  for (const listener of shellListeners) listener();
+}
+
+/** Calls `onChange` once the local shell is known (`loadShellInfo`), for a `useSyncExternalStore`
+ *  over `defaultToolPromptEnv().shell`. */
+export function subscribeShellInfo(onChange: () => void): () => void {
+  shellListeners.add(onChange);
+  return () => shellListeners.delete(onChange);
 }
 
 export function defaultToolPromptEnv(workspace?: string | null): ToolPromptEnv {

@@ -1,6 +1,6 @@
 /** @license MIT — thinking-orbs by Yogesh, https://github.com/yogesharc/thinking-orbs */
 import { useEffect, useRef } from "react";
-import { reducedMotion } from "@/lib/appearance";
+import { reducedMotion, useReducedMotion } from "@/lib/appearance";
 
 const VARIANTS = {
   base: ["default"],
@@ -411,14 +411,16 @@ export function Orb({
 }: OrbOptions & { paused?: boolean; className?: string }) {
   const ref = useRef<SVGSVGElement>(null);
   const orb = useRef<ReturnType<typeof mountOrb>>(null);
+  // Mounted again when Reduce motion changes: `mountOrb` reads it once.
+  const still = useReducedMotion();
   useEffect(() => {
     const o = (orb.current = mountOrb(ref.current!, { state, variant, size, speed, label, shape, render, density, dotSize, tilt } as OrbOptions));
     return o.destroy;
-  }, [state, variant, size, speed, label, shape, render, density, dotSize, tilt]);
+  }, [state, variant, size, speed, label, shape, render, density, dotSize, tilt, still]);
   useEffect(() => {
     if (paused) orb.current!.pause();
     else orb.current!.play();
-  }, [paused, state, variant, size, speed, label, shape, render, density, dotSize, tilt]);
+  }, [paused, state, variant, size, speed, label, shape, render, density, dotSize, tilt, still]);
   const a11y = label ? { role: "img", "aria-label": label } : { "aria-hidden": true };
   return <svg ref={ref} width={size} height={size} viewBox={`0 0 ${size} ${size}`} fill="currentColor" className={className} {...a11y} />;
 }

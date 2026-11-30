@@ -1,5 +1,5 @@
 import type { AmbientKind, AmbientVolume } from "@/lib/ambientSound";
-import { useEffect, useState } from "react";
+import { useEffect, useState, useSyncExternalStore } from "react";
 
 export type InterfaceFont = "sans" | "system";
 export type TranscriptTextSize = "small" | "medium" | "large";
@@ -219,11 +219,31 @@ export function applyCodePalette(mode: "light" | "dark"): void {
   }
 }
 
+const REDUCE_MOTION_QUERY = "(prefers-reduced-motion: reduce)";
+
 /** Whether the app should keep still: the Reduce motion setting, or the system's when it follows it. */
 export function reducedMotion(): boolean {
   const pref = getAppearance().reduceMotion;
   if (pref !== "system") return pref === "on";
-  return typeof matchMedia === "function" && matchMedia("(prefers-reduced-motion: reduce)").matches;
+  return typeof matchMedia === "function" && matchMedia(REDUCE_MOTION_QUERY).matches;
+}
+
+function subscribeReducedMotion(onChange: () => void): () => void {
+  window.addEventListener(APPEARANCE_EVENT, onChange);
+  window.addEventListener("storage", onChange);
+  const system = typeof matchMedia === "function" ? matchMedia(REDUCE_MOTION_QUERY) : null;
+  system?.addEventListener?.("change", onChange);
+  return () => {
+    window.removeEventListener(APPEARANCE_EVENT, onChange);
+    window.removeEventListener("storage", onChange);
+    system?.removeEventListener?.("change", onChange);
+  };
+}
+
+/** `reducedMotion()` for a render: the React Compiler would keep a plain call's first answer, so
+ *  this follows the setting and the system's preference as they change. */
+export function useReducedMotion(): boolean {
+  return useSyncExternalStore(subscribeReducedMotion, reducedMotion, () => false);
 }
 
 export function setAppearance(patch: Partial<AppearancePrefs>): void {

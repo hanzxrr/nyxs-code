@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from "react";
 import type { ThreadMascot } from "@/lib/projects/types";
-import { reducedMotion } from "@/lib/appearance";
+import { useReducedMotion } from "@/lib/appearance";
 import type { LiveCritter } from "./critter";
 import { Mascot } from "./Mascot";
 
@@ -15,6 +15,7 @@ export function LiveMascot({ mascot, size }: { mascot: ThreadMascot; size: numbe
   const liveRef = useRef<LiveCritter | null>(null);
   const mascotRef = useRef(mascot);
   const [ready, setReady] = useState(false);
+  const still = useReducedMotion();
   const { shape, eyes } = mascot;
   const [root, tip] = mascot.colors;
 
@@ -32,7 +33,6 @@ export function LiveMascot({ mascot, size }: { mascot: ThreadMascot; size: numbe
     canvas.style.width = `${size}px`;
     canvas.style.height = `${size}px`;
     canvas.className = "absolute inset-0 block";
-    const still = reducedMotion();
     void loadCritter()
       .then((m) => {
         if (!alive) return;
@@ -51,7 +51,7 @@ export function LiveMascot({ mascot, size }: { mascot: ThreadMascot; size: numbe
       canvas.remove();
       setReady(false);
     };
-  }, [size]);
+  }, [size, still]);
 
   return (
     <span ref={hostRef} aria-hidden className="relative inline-block shrink-0" style={{ width: size, height: size }}>

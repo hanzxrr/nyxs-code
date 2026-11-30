@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from "react";
 import { cn } from "@/lib/utils";
-import { reducedMotion, useAppearance } from "@/lib/appearance";
+import { useReducedMotion } from "@/lib/appearance";
 import type { MascotEyes, ThreadMascot } from "@/lib/projects/types";
 import { EYES, EYE_LINE } from "./critterSpec";
 import { useMascotImage } from "./mascotImages";
@@ -66,9 +66,7 @@ function seedOf(s: string): number {
 export function AnimatedMascot({ mascot, size, id = "", className }: { mascot: ThreadMascot; size: number; id?: string; className?: string }) {
   const canvasRef = useRef<HTMLCanvasElement>(null);
   const [ready, setReady] = useState(false);
-  // From the appearance state, not only a call: the React Compiler would keep the first answer.
-  const motionPref = useAppearance().reduceMotion;
-  const still = motionPref === "system" ? reducedMotion() : motionPref === "on";
+  const still = useReducedMotion();
   const { shape, eyes } = mascot;
   const [root, tip] = mascot.colors;
   useEffect(() => {

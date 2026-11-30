@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState, type CSSProperties } from "react";
 import type { MascotMood } from "@/lib/mascotMood";
-import { reducedMotion } from "@/lib/appearance";
+import { useReducedMotion } from "@/lib/appearance";
 
 /** Every clip, a lossless animated WebP with alpha, by file name. Lossless keeps every pixel's
  *  colour (VP9 video halves the colour resolution, which shows as steps on the edges), and WebKit
@@ -50,21 +50,22 @@ function Layer({ mood, size, hidden, onReady, onEnded }: LayerProps) {
   const once = THEN[mood] ? look.ms : 0;
   const [url] = useState(() => `${look.src(Math.round(size * (window.devicePixelRatio || 1)))}?play=${Date.now()}`);
   const [loaded, setLoaded] = useState(false);
+  const still = useReducedMotion();
   // Timed from the load only: `onEnded` is a new function every render.
   const endedRef = useRef(onEnded);
   useEffect(() => { endedRef.current = onEnded; });
   useEffect(() => {
     if (!loaded || !once) return;
-    const t = setTimeout(() => endedRef.current(), reducedMotion() ? 0 : once);
+    const t = setTimeout(() => endedRef.current(), still ? 0 : once);
     return () => clearTimeout(t);
-  }, [loaded, once]);
+  }, [loaded, once, still]);
   const style: CSSProperties = {
     position: "absolute",
     inset: 0,
     width: size,
     height: size,
     opacity: hidden ? 0 : 1,
-    transition: reducedMotion() ? undefined : hidden ? `opacity ${FADE_OUT_MS}ms ease-out` : `opacity ${FADE_MS}ms ease-in-out`,
+    transition: still ? undefined : hidden ? `opacity ${FADE_OUT_MS}ms ease-out` : `opacity ${FADE_MS}ms ease-in-out`,
   };
   return <img src={url} alt="" draggable={false} style={style} onLoad={() => { setLoaded(true); onReady(); }} />;
 }
