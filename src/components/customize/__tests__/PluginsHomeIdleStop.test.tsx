@@ -13,7 +13,7 @@ const t = getTranslations("en-US");
 const idle = t.settings.connectorDetail.mcpStatus;
 afterEach(cleanup);
 
-const local: McpServer = { id: "fs", name: "Files server", command: "npx", args: ["-y", "server-files"], enabled: true };
+const local: McpServer = { id: "fs", name: "Files server", transport: "stdio", url: "", command: "npx", args: ["-y", "server-files"], enabled: true };
 const remote: McpServer = { id: "web", name: "Web server", url: "https://mcp.example.com/mcp", enabled: true };
 
 function setup(servers: McpServer[], statuses: Record<string, McpServerStatus> = {}) {
