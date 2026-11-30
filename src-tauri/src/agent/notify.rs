@@ -178,7 +178,10 @@ pub fn nyxs_notify(
         let click_app = app.clone();
         let click_chat = chat_id.clone();
         toast.Activated(&TypedEventHandler::new(move |_, args| {
-            match activated_arguments(&args).as_deref().and_then(|a| a.strip_prefix("action:")) {
+            match activated_arguments(&args)
+                .as_deref()
+                .and_then(|a| a.strip_prefix("action:"))
+            {
                 Some(action) => {
                     if let Some(id) = click_chat.clone().filter(|id| !id.is_empty()) {
                         let _ = click_app.emit(
@@ -250,14 +253,14 @@ pub fn nyxs_notify_setting(app: AppHandle) -> String {
         let aumid = app.config().identifier.clone();
         let setting = ToastNotificationManager::CreateToastNotifierWithId(&HSTRING::from(&aumid))
             .and_then(|n| n.Setting());
-        return match setting {
+        match setting {
             Ok(NotificationSetting::Enabled) => "enabled",
             Ok(NotificationSetting::DisabledForApplication) => "disabledForApp",
             Ok(NotificationSetting::DisabledForUser) => "disabledForUser",
             Ok(NotificationSetting::DisabledByGroupPolicy) => "disabledByPolicy",
             _ => "unknown",
         }
-        .to_string();
+        .to_string()
     }
     #[cfg(not(windows))]
     {
@@ -298,7 +301,9 @@ pub fn nyxs_set_badge(
     {
         let _ = count;
         let icon = match (rgba, size) {
-            (Some(rgba), Some(size)) if rgba.len() as u64 == u64::from(size) * u64::from(size) * 4 => {
+            (Some(rgba), Some(size))
+                if rgba.len() as u64 == u64::from(size) * u64::from(size) * 4 =>
+            {
                 Some(tauri::image::Image::new_owned(rgba, size, size))
             }
             _ => None,

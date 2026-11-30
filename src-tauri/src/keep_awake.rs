@@ -138,7 +138,11 @@ mod tests {
     use super::*;
 
     fn held() -> bool {
-        STATE.lock().unwrap_or_else(|e| e.into_inner()).guard.is_some()
+        STATE
+            .lock()
+            .unwrap_or_else(|e| e.into_inner())
+            .guard
+            .is_some()
     }
 
     // One test, since both reasons share the process-wide state.
