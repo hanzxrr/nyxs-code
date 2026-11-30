@@ -2146,6 +2146,7 @@ const t: Translations = {
     proposedTask: "सुझाया गया काम",
     proposalNewSession: "नया सत्र",
     proposalDoHere: "यहीं करें",
+    proposalDoHereShown: "यह काम करो: {title}",
     proposalStarted: "नए सत्र में शुरू किया",
     proposalHere: "इस सत्र को भेजा गया",
     proposalDismissed: "हटा दिया गया",

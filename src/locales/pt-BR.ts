@@ -2146,6 +2146,7 @@ const t: Translations = {
     proposedTask: "Tarefa proposta",
     proposalNewSession: "Nova sessão",
     proposalDoHere: "Fazer aqui",
+    proposalDoHereShown: "Faça esta tarefa: {title}",
     proposalStarted: "Iniciada em uma nova sessão",
     proposalHere: "Enviada para esta sessão",
     proposalDismissed: "Descartada",

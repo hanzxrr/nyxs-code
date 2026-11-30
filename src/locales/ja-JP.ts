@@ -2146,6 +2146,7 @@ const t: Translations = {
     proposedTask: "提案されたタスク",
     proposalNewSession: "新しいセッション",
     proposalDoHere: "ここで実行",
+    proposalDoHereShown: "このタスクを実行: {title}",
     proposalStarted: "新しいセッションで開始しました",
     proposalHere: "このセッションに送信しました",
     proposalDismissed: "却下しました",

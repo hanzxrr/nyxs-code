@@ -1,12 +1,20 @@
 // @vitest-environment jsdom
 import { cleanup, fireEvent, render, screen } from "@testing-library/react";
-import { afterEach, describe, expect, it } from "vitest";
+import { afterEach, describe, expect, it, vi } from "vitest";
 import { WrapUpTray } from "@/components/WrapUpTray";
 import { Message, type ChatMessage } from "@/components/Message";
 import { getTranslations } from "@/lib/i18n";
-import { lastWrapUpOf } from "@/lib/turnWrapUp";
+import { lastWrapUpOf, noteWrapUp, wrapUpStatus } from "@/lib/turnWrapUp";
+import { proposalsOf } from "@/lib/proposeTask";
+
+const host = vi.hoisted(() => ({ sent: [] as { chatId: string; text: string; shown?: string }[] }));
+vi.mock("@/lib/sessionHost", () => ({
+  sendAsUser: (chatId: string, text: string, shown?: string) => (host.sent.push({ chatId, text, shown }), true),
+  startSessionWith: () => true,
+}));
 
 const t = getTranslations("en-US").wrapUp;
+const tc = getTranslations("en-US").chatUi;
 afterEach(cleanup);
 
 const reply = {
@@ -40,5 +48,39 @@ describe("the turn's wrap-up", () => {
   it("is read from the reply's last wrap-up call", () => {
     expect(lastWrapUpOf(reply)?.recap).toBe("Cards done, tests pass.");
     expect(lastWrapUpOf({ role: "user" })).toBeUndefined();
+  });
+});
+
+describe("the tasks a turn proposed", () => {
+  const proposing = {
+    id: "a2",
+    role: "assistant",
+    content: "Done.\n\n⟦TOOL⟧p1⟦SEP⟧ProposeTask⟦SEP⟧Update the site pictures⟦/TOOL⟧\n\n⟦TOOLEND⟧p1⟦SEP⟧ok⟦/TOOLEND⟧",
+    toolData: { p1: { name: "ProposeTask", detail: "Update the site pictures", proposal: { title: "Update the site pictures", message: "Long brief: audit 70 pictures, then update them in 10 languages." } } },
+  } as unknown as ChatMessage;
+
+  it("show in the turn's card, not between the reply's texts", () => {
+    const { container } = render(<Message message={proposing} chatId="c2" />);
+    expect(container.textContent).not.toContain(tc.proposalNewSession);
+    cleanup();
+    render(<WrapUpTray chatId="c2" replyId="a2" proposals={proposalsOf(proposing)} />);
+    expect(screen.getByText("Update the site pictures")).toBeTruthy();
+    expect(screen.getByRole("button", { name: tc.proposalNewSession })).toBeTruthy();
+  });
+
+  it("Do it here shows a short line in the chat and sends the whole task", () => {
+    render(<WrapUpTray chatId="c3" replyId="a3" proposals={proposalsOf(proposing)} />);
+    fireEvent.click(screen.getByRole("button", { name: tc.proposalDoHere }));
+    expect(host.sent.at(-1)).toEqual({ chatId: "c3", text: "Long brief: audit 70 pictures, then update them in 10 languages.", shown: tc.proposalDoHereShown.replace("{title}", "Update the site pictures") });
+  });
+});
+
+describe("closing the turn's card", () => {
+  it("takes the recap off the session's row in the sidebar", () => {
+    noteWrapUp("c4", { recap: "Site pictures updated. Pushed." });
+    expect(wrapUpStatus("c4")?.line).toBe("Site pictures updated");
+    render(<WrapUpTray chatId="c4" replyId="a4" wrapUp={{ recap: "Site pictures updated. Pushed." }} />);
+    fireEvent.click(screen.getByRole("button", { name: t.close }));
+    expect(wrapUpStatus("c4")).toBeUndefined();
   });
 });

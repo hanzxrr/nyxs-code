@@ -2133,6 +2133,7 @@ export interface Translations {
     proposedTask: string;
     proposalNewSession: string;
     proposalDoHere: string;
+    proposalDoHereShown: string;
     proposalStarted: string;
     proposalHere: string;
     proposalDismissed: string;

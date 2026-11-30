@@ -2146,6 +2146,7 @@ const t: Translations = {
     proposedTask: "제안된 작업",
     proposalNewSession: "새 세션",
     proposalDoHere: "여기서 하기",
+    proposalDoHereShown: "이 작업을 해 줘: {title}",
     proposalStarted: "새 세션에서 시작했습니다",
     proposalHere: "이 세션으로 보냈습니다",
     proposalDismissed: "닫았습니다",

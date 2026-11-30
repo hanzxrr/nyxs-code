@@ -36,7 +36,6 @@ import { livePhaseOf, tokensLabel, withTurnStatus, type ReasoningTimes, type Wor
 import { TurnChanges } from "./message/TurnChanges";
 import { CreatedSessionsCard, SessionMessageCard } from "./message/SessionCards";
 import { AgentsCard } from "./message/AgentsCard";
-import { ProposedTaskCard } from "./message/ProposedTaskCard";
 import { ChapterDivider } from "./message/ChapterDivider";
 import { isChapterTool } from "@/lib/chapters";
 import { DecisionCard, ThreadCard, ThreadReportCard } from "./message/ThreadCards";
@@ -450,12 +449,7 @@ function renderSegments(
         created.push(it.detail.replace(/\s*\n\s*/g, " "));
       }
       if (created.length) out.push(<CreatedSessionsCard key={`sessions-${i}`} chatId={chatId} titles={created.join("\n")} />);
-      // A task the agent proposed, with "New session" and "Do it here" (ProposedTaskCard).
-      for (const it of items) {
-        if (it.kind !== "tool" || endMap.get(it.id)?.status === "err") continue;
-        const proposal = toolData[it.id]?.proposal;
-        if (proposal) out.push(<ProposedTaskCard key={`task-${it.id}`} chatId={chatId} title={proposal.title} message={proposal.message} />);
-      }
+      // A task the agent proposed shows in the turn's card over the composer (WrapUpTray).
       // A project coordinator's threads and questions, as cards under the work.
       for (const it of items) {
         if (it.kind !== "tool" || endMap.get(it.id)?.status === "err") continue;

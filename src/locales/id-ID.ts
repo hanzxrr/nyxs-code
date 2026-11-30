@@ -2146,6 +2146,7 @@ const t: Translations = {
     proposedTask: "Tugas yang diusulkan",
     proposalNewSession: "Sesi baru",
     proposalDoHere: "Kerjakan di sini",
+    proposalDoHereShown: "Kerjakan tugas ini: {title}",
     proposalStarted: "Dimulai di sesi baru",
     proposalHere: "Dikirim ke sesi ini",
     proposalDismissed: "Diabaikan",

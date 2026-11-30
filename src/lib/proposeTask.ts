@@ -57,3 +57,13 @@ export const PROPOSE_TASK_TOOL: SessionToolDef = {
 export function proposeTaskToolsFor(chatId: string | undefined | null): SessionToolDef[] {
   return projectRoleOf(chatId) ? [] : [PROPOSE_TASK_TOOL];
 }
+
+/** The tasks a reply proposed, from its tool details, in the order it proposed them (one per title). */
+export function proposalsOf(message: { role: string; toolData?: Record<string, { proposal?: { title: string; message: string } }> } | undefined): { title: string; message: string }[] {
+  if (message?.role !== "assistant" || !message.toolData) return [];
+  const out: { title: string; message: string }[] = [];
+  for (const d of Object.values(message.toolData)) {
+    if (d?.proposal && !out.some((p) => p.title === d.proposal!.title)) out.push(d.proposal);
+  }
+  return out;
+}

@@ -123,6 +123,7 @@ import { goalTurnEnded, type GoalEnv } from "@/lib/goalMode";
 import { GoalCard } from "@/components/goal/GoalCard";
 import { WrapUpTray } from "@/components/WrapUpTray";
 import { lastWrapUpOf, type WrapUp } from "@/lib/turnWrapUp";
+import { proposalsOf } from "@/lib/proposeTask";
 import { draftModKey, matchModCommand, modKeyOf, useMods } from "@/lib/mods/useMods";
 import { useComputerControlLayout } from "@/lib/useComputerControlLayout";
 import { modHost } from "@/lib/mods/io";
@@ -182,8 +183,9 @@ interface PaneTopBar {
   sessionWorkspace: string | null;
   /** The chat's last message, which its recap belongs to (SessionRecap). */
   lastId: string | null;
-  /** The wrap-up its last reply ended with (WrapUpTray). */
+  /** The wrap-up its last reply ended with, and the tasks it proposed (WrapUpTray). */
   wrapUp: WrapUp | null;
+  proposals: { title: string; message: string }[];
 }
 const NO_VIEWS: ViewId[] = [];
 const NO_PENDING: never[] = [];
@@ -939,11 +941,11 @@ export default function App() {
   const sessionHostRef = useRef<SessionHost | null>(null);
   useEffect(() => {
     sessionHostRef.current = {
-      sendAsUser: (chatId, text) => {
+      sendAsUser: (chatId, text, shown) => {
         const model = liveChatsRef.current.find((c) => c.id === chatId)?.model ?? effectiveModel;
         const payload = { message: text, files: [], pastedContent: [], model, isThinkingEnabled: false };
-        if (busyIds.has(chatId)) queue.enqueue(payload, undefined, chatId);
-        else void handleSendRef.current?.(payload, undefined, chatId);
+        if (busyIds.has(chatId)) queue.enqueue(payload, shown, chatId);
+        else void handleSendRef.current?.(payload, shown, chatId);
       },
       markCutBySleep: (chatId, turn) => markCutBySleep(chatId, turn, wakeEnv()),
       continueCut: (chatId) => void continueCutTurn(chatId, wakeEnv()),
@@ -1327,6 +1329,7 @@ export default function App() {
     sessionWorkspace: c.workspace ?? workspace,
     lastId: c.messages[c.messages.length - 1]?.id ?? null,
     wrapUp: lastWrapUpOf(c.messages[c.messages.length - 1]) ?? null,
+    proposals: proposalsOf(c.messages[c.messages.length - 1]),
   })))}`;
   const paneTopBars = useMemo(() => {
     const bars = JSON.parse(topBarKey) as PaneTopBar[];
@@ -1335,7 +1338,7 @@ export default function App() {
         <ModBand sessionKey={b.id} isWorking={b.working} />
         {b.claudeCode && <PlanLimitBar chatId={b.id} />}
         <SessionRecap chatId={b.id} lastId={b.lastId} streaming={b.working} read={h.recapInput} />
-        {b.wrapUp && b.lastId && !b.working && <WrapUpTray key={b.lastId} chatId={b.id} replyId={b.lastId} wrapUp={b.wrapUp} />}
+        {(b.wrapUp || b.proposals.length > 0) && b.lastId && !b.working && <WrapUpTray key={b.lastId} chatId={b.id} replyId={b.lastId} wrapUp={b.wrapUp} proposals={b.proposals} />}
         {b.goal && (
           <GoalCard
             chatId={b.id}

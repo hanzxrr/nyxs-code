@@ -7,7 +7,8 @@ import { WRAP_UP_ACTIONS, wrapUpPrompt, type WrapUpAction } from "@/lib/turnWrap
 export interface SessionHost {
   /** Sends `text` to the session as if the user had typed it there: right away, or once its
    *  running turn ends. */
-  sendAsUser(chatId: string, text: string): void;
+  /** `shown`, when given, is what the chat shows for it (the agent still gets all of `text`). */
+  sendAsUser(chatId: string, text: string, shown?: string): void;
   /** Marks the session's last reply as cut by the computer going to sleep, so it offers to
    *  continue (chatWake.markCutBySleep). */
   markCutBySleep(chatId: string, turn: { modelId: string; thinking: boolean }): void;
@@ -26,10 +27,10 @@ let host: RefObject<SessionHost | null> | null = null;
 
 /** Sends `text` to session `chatId` as the user's next message. False when the app can't (it
  *  isn't up yet, or there is nothing to send). */
-export function sendAsUser(chatId: string, text: string): boolean {
+export function sendAsUser(chatId: string, text: string, shown?: string): boolean {
   const h = host?.current;
   if (!h || !chatId || !text.trim()) return false;
-  h.sendAsUser(chatId, text);
+  h.sendAsUser(chatId, text, shown);
   return true;
 }
 
