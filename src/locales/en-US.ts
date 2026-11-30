@@ -3254,8 +3254,10 @@ const t: Translations = {
     settingDesc: "When you open a session after 5 minutes or more away, a small model sums up in two or three sentences where it stands. The recap isn't saved in the session.",
   },
   wrapUp: {
+    title: "Turn finished",
+    close: "Close turn summary",
     settingTitle: "Wrap up each turn",
-    settingDesc: "After a turn that did work, the agent shows a short recap under its reply, with a question if it needs you and up to two next steps as buttons. Its first sentence becomes the session's status in the sidebar.",
+    settingDesc: "After a turn that did work, the agent shows a short recap above the chat box, with a question if it needs you and up to two next steps as buttons. Its first sentence becomes the session's status in the sidebar.",
     blocked: "Waiting on you",
     commit: "Commit",
     createPr: "Create PR",

@@ -3254,8 +3254,10 @@ const t: Translations = {
     settingDesc: "Saat Anda membuka sesi setelah pergi 5 menit atau lebih, model kecil merangkum dalam dua atau tiga kalimat sejauh mana sesi itu. Ringkasan tidak disimpan di sesi.",
   },
   wrapUp: {
+    title: "Giliran selesai",
+    close: "Tutup ringkasan giliran",
     settingTitle: "Tutup setiap giliran",
-    settingDesc: "Setelah giliran yang mengerjakan sesuatu, agen menampilkan ringkasan singkat di bawah balasannya, dengan pertanyaan jika membutuhkan Anda dan hingga dua langkah berikutnya sebagai tombol. Kalimat pertamanya menjadi status sesi di bilah samping.",
+    settingDesc: "Setelah giliran yang mengerjakan sesuatu, agen menampilkan ringkasan singkat di atas kotak pesan, dengan pertanyaan jika membutuhkan Anda dan hingga dua langkah berikutnya sebagai tombol. Kalimat pertamanya menjadi status sesi di bilah samping.",
     blocked: "Menunggu Anda",
     commit: "Commit",
     createPr: "Buat PR",

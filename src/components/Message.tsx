@@ -40,7 +40,6 @@ import { ProposedTaskCard } from "./message/ProposedTaskCard";
 import { ChapterDivider } from "./message/ChapterDivider";
 import { isChapterTool } from "@/lib/chapters";
 import { DecisionCard, ThreadCard, ThreadReportCard } from "./message/ThreadCards";
-import { WrapUpCard } from "./message/WrapUpCard";
 import { isWrapUpTool } from "@/lib/turnWrapUp";
 import type { ThreadStatus } from "@/lib/projects/types";
 import { CutOffNotice } from "./message/CutOffNotice";
@@ -409,16 +408,13 @@ function renderSegments(
       const notices = pendingNotices;
       pendingNotices = [];
       const items: WorkItem[] = [];
-      // The turn's wrap-up shows as its own card, not as a step of the work.
-      const wrapUps: string[] = [];
       let j = i;
       while (j < segments.length) {
         const s = segments[j];
         if (s.type === "tool" && isChapterTool(s.name)) break;
-        if (s.type === "tool" && isWrapUpTool(s.name)) {
-          wrapUps.push(s.id);
-        } else if (s.type === "tool") {
-          items.push({ kind: "tool", id: s.id, name: s.name, detail: s.detail });
+        // The turn's wrap-up isn't a step of the work: it shows over the composer (WrapUpTray).
+        if (s.type === "tool") {
+          if (!isWrapUpTool(s.name)) items.push({ kind: "tool", id: s.id, name: s.name, detail: s.detail });
         } else if (s.type === "reasoning") {
           items.push({ kind: "reasoning", id: s.id, active: streaming && j === lastMeaningfulIdx });
         } else if (!(s.type === "text" && !s.content.trim())) {
@@ -466,10 +462,6 @@ function renderSegments(
         if (it.name === "StartThread" && it.detail) out.push(<ThreadCard key={`thread-${it.id}`} coordinatorId={chatId} title={it.detail} />);
         const decision = it.name === "AskDecision" ? toolData[it.id]?.decision : undefined;
         if (decision && messageId) out.push(<DecisionCard key={`decision-${it.id}`} chatId={chatId} messageId={messageId} toolId={it.id} decision={decision} disabled={streaming} />);
-      }
-      for (const id of wrapUps) {
-        const wrapUp = endMap.get(id)?.status === "err" ? undefined : toolData[id]?.wrapUp;
-        if (wrapUp) out.push(<WrapUpCard key={`wrapup-${id}`} chatId={chatId} wrapUp={wrapUp} disabled={streaming} />);
       }
       i = j;
       continue;

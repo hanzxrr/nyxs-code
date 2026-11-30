@@ -7,9 +7,9 @@ import type { SessionToolDef } from "@/lib/sessionTools";
 
 // The turn's wrap-up (Claude Desktop's `wrap_up`): at the end of a turn that did work, the agent
 // sums it up in two or three sentences, may ask one question, says whether it is blocked on the
-// user and offers one or two next steps as buttons. The chat draws it as a card under the reply
-// (WrapUpCard), and its first sentence becomes the session's status line in the sidebar, as a
-// project thread's `report` sets the thread's state.
+// user and offers one or two next steps as buttons. The chat draws it over the composer
+// (WrapUpTray) until the next message, and its first sentence becomes the session's status line
+// in the sidebar, as a project thread's `report` sets the thread's state.
 
 export const WRAP_UP_ACTIONS = ["commit", "create_pr", "verify"] as const;
 export type WrapUpAction = (typeof WRAP_UP_ACTIONS)[number];
@@ -151,6 +151,44 @@ export function savedWrapUp(chatId: string, saved: unknown): WrapUpStatus | unde
   return newestWrapUp(load()[chatId], wrapUpStatusOf(saved));
 }
 
+/** The wrap-up a reply ended with, from its tool details: the last one it called. */
+export function lastWrapUpOf(message: { role: string; toolData?: Record<string, { wrapUp?: WrapUp }> } | undefined): WrapUp | undefined {
+  if (message?.role !== "assistant" || !message.toolData) return undefined;
+  let found: WrapUp | undefined;
+  for (const d of Object.values(message.toolData)) if (d?.wrapUp) found = d.wrapUp;
+  return found;
+}
+
+const CLOSED_KEY = "nyxs.wrapUpClosed.v1";
+const MAX_CLOSED = 300;
+let closedReplies: string[] | null = null;
+
+function closedList(): string[] {
+  if (closedReplies) return closedReplies;
+  try {
+    const raw = JSON.parse(localStorage.getItem(accountKey(CLOSED_KEY)) || "[]") as unknown;
+    closedReplies = Array.isArray(raw) ? raw.filter((v): v is string => typeof v === "string") : [];
+  } catch {
+    closedReplies = [];
+  }
+  return closedReplies;
+}
+
+/** Whether the user closed the wrap-up card of this reply. */
+export function wrapUpClosed(replyId: string): boolean {
+  return closedList().includes(replyId);
+}
+
+/** The card over the composer closed: it doesn't come back for this reply, not even after a restart. */
+export function closeWrapUp(replyId: string): void {
+  closedReplies = [...closedList().filter((id) => id !== replyId), replyId].slice(-MAX_CLOSED);
+  try {
+    localStorage.setItem(accountKey(CLOSED_KEY), JSON.stringify(closedReplies));
+  } catch {
+    /* storage full: it stays closed until the app closes */
+  }
+}
+
 /** Every session's status from its latest wrap-up (the same object until one changes). */
 export const wrapUpStatuses = (): Record<string, WrapUpStatus> => load();
 
@@ -169,7 +207,7 @@ export const WRAP_UP_TOOL: SessionToolDef = {
   name: "WrapUp",
   mcpName: "wrap_up",
   description:
-    "Close a turn in which you did work (changed files, ran commands, finished or got stuck on a task): the user sees a short recap card under your reply, and its first sentence becomes this session's status in their sidebar. " +
+    "Close a turn in which you did work (changed files, ran commands, finished or got stuck on a task): the user sees a short recap card above the chat box, and its first sentence becomes this session's status in their sidebar. " +
     "Call it once, as the last thing in the turn; put the summary in it instead of repeating it in a final message. Skip it for a plain answer to a question or a quick chat reply.",
   inputSchema: {
     type: "object",

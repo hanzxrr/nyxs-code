@@ -3254,8 +3254,10 @@ const t: Translations = {
     settingDesc: "Ao abrir uma sessão após 5 minutos ou mais fora, um modelo pequeno resume em duas ou três frases em que ponto ela está. O resumo não é salvo na sessão.",
   },
   wrapUp: {
+    title: "Turno concluído",
+    close: "Fechar resumo do turno",
     settingTitle: "Encerrar cada turno",
-    settingDesc: "Após um turno com trabalho, o agente mostra um resumo curto abaixo da resposta, com uma pergunta se precisar de você e até dois próximos passos como botões. A primeira frase vira o status da sessão na barra lateral.",
+    settingDesc: "Após um turno com trabalho, o agente mostra um resumo curto acima da caixa de mensagem, com uma pergunta se precisar de você e até dois próximos passos como botões. A primeira frase vira o status da sessão na barra lateral.",
     blocked: "Aguardando você",
     commit: "Fazer commit",
     createPr: "Criar PR",

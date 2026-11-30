@@ -121,6 +121,8 @@ import type { SessionActionsEnv } from "@/lib/sessionActions";
 import { continueCutTurn, markCutBySleep, resumeInterruptedTurns, wakeChatForShells, wakeClaudeCodeChat, type WakeEnv } from "@/lib/chatWake";
 import { goalTurnEnded, type GoalEnv } from "@/lib/goalMode";
 import { GoalCard } from "@/components/goal/GoalCard";
+import { WrapUpTray } from "@/components/WrapUpTray";
+import { lastWrapUpOf, type WrapUp } from "@/lib/turnWrapUp";
 import { draftModKey, matchModCommand, modKeyOf, useMods } from "@/lib/mods/useMods";
 import { useComputerControlLayout } from "@/lib/useComputerControlLayout";
 import { modHost } from "@/lib/mods/io";
@@ -180,6 +182,8 @@ interface PaneTopBar {
   sessionWorkspace: string | null;
   /** The chat's last message, which its recap belongs to (SessionRecap). */
   lastId: string | null;
+  /** The wrap-up its last reply ended with (WrapUpTray). */
+  wrapUp: WrapUp | null;
 }
 const NO_VIEWS: ViewId[] = [];
 const NO_PENDING: never[] = [];
@@ -1322,6 +1326,7 @@ export default function App() {
     gitDir: c.worktree?.path ?? workspace,
     sessionWorkspace: c.workspace ?? workspace,
     lastId: c.messages[c.messages.length - 1]?.id ?? null,
+    wrapUp: lastWrapUpOf(c.messages[c.messages.length - 1]) ?? null,
   })))}`;
   const paneTopBars = useMemo(() => {
     const bars = JSON.parse(topBarKey) as PaneTopBar[];
@@ -1330,6 +1335,7 @@ export default function App() {
         <ModBand sessionKey={b.id} isWorking={b.working} />
         {b.claudeCode && <PlanLimitBar chatId={b.id} />}
         <SessionRecap chatId={b.id} lastId={b.lastId} streaming={b.working} read={h.recapInput} />
+        {b.wrapUp && b.lastId && !b.working && <WrapUpTray key={b.lastId} chatId={b.id} replyId={b.lastId} wrapUp={b.wrapUp} />}
         {b.goal && (
           <GoalCard
             chatId={b.id}

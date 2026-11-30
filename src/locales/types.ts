@@ -3247,6 +3247,8 @@ export interface Translations {
     settingDesc: string;
   };
   wrapUp: {
+    title: string;
+    close: string;
     settingTitle: string;
     settingDesc: string;
     blocked: string;
