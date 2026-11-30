@@ -108,6 +108,16 @@ describe("sendMessage", () => {
     expect(env.resend).toHaveBeenCalledWith(expect.objectContaining({ message: expect.stringContaining("solo los tests") }), "/commit solo los tests", "b");
   });
 
+  it("asks for the reply in the user's language when a command is written in English", async () => {
+    const { env } = setup();
+    env.fileCommands = () => [{ name: "review", description: "", body: "Review the current diff.", path: "", source: "user" }];
+    await sendMessage(payload("/commit"), undefined, env, "b");
+    await sendMessage(payload("/review"), undefined, env, "b");
+    const sent = vi.mocked(env.resend).mock.calls.map((c) => c[0].message);
+    expect(sent).toHaveLength(2);
+    for (const message of sent) expect(message).toMatch(/Reply in the language the user writes in this conversation/);
+  });
+
   it("adds the message to the chat it names and starts its turn there", async () => {
     const { env, chats } = setup();
     await sendMessage(payload("hola"), undefined, env, "b");

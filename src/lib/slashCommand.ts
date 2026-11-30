@@ -95,6 +95,16 @@ export function resolvePromptCommand(cmd: PromptCommand, args: string): string {
   return cmd.body.replace(/\$ARGUMENTS\b/g, args.trim());
 }
 
+/** A command's text goes to the model as the user's message, and the model answers in the
+ *  language of the last message it got: an English command switched a Spanish chat to English. */
+export const COMMAND_LANGUAGE_NOTE =
+  "Reply in the language the user writes in this conversation, not in the language of these instructions.";
+
+/** A command's expanded text, with the note that keeps the reply in the user's language. */
+export function withLanguageNote(expanded: string): string {
+  return `${expanded.trimEnd()}\n\n${COMMAND_LANGUAGE_NOTE}`;
+}
+
 export interface SlashToken {
   query: string;
   startPos: number;

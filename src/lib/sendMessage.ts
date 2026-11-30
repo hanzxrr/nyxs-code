@@ -15,7 +15,7 @@ import { outgoingMessage } from "@/lib/outgoingMessage";
 import { renameSession, saveSession } from "@/lib/sessionStorage";
 import { hasKey, type Settings } from "@/lib/settings";
 import { sessionWorktreeOn } from "@/lib/sessionWorktree";
-import { matchBuiltinPromptCommand, parseBuiltinCommand, resolvePromptCommand } from "@/lib/slashCommand";
+import { matchBuiltinPromptCommand, parseBuiltinCommand, resolvePromptCommand, withLanguageNote } from "@/lib/slashCommand";
 import { clampTitle, generateChatTitle } from "@/lib/titles";
 import { generateUniqueWordSlug } from "@/lib/words";
 import { takePendingGoal } from "@/lib/goalMode";
@@ -106,14 +106,14 @@ export async function sendMessage(
     }
     const promptCmd = matchBuiltinPromptCommand(text);
     if (promptCmd) {
-      const expanded = resolvePromptCommand(promptCmd.cmd, promptCmd.args);
+      const expanded = withLanguageNote(resolvePromptCommand(promptCmd.cmd, promptCmd.args));
       await nextTick();
       return env.resend({ ...payload, message: expanded }, text, chatId);
     }
     if (await env.runModCommand?.(text, chatId)) return;
     const matched = matchCommand(text, env.fileCommands());
     if (matched) {
-      const expanded = resolveCommandContent(matched.cmd, matched.args);
+      const expanded = withLanguageNote(resolveCommandContent(matched.cmd, matched.args));
       const model = matched.cmd.model && getModel(matched.cmd.model, settings) ? matched.cmd.model : payload.model;
       await nextTick();
       return env.resend({ ...payload, message: expanded, model }, text, chatId);

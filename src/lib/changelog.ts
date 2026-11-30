@@ -29,6 +29,7 @@ export const CHANGELOG: ChangelogEntry[] = [
       "A session whose subagents keep working in the background no longer shows \"Working…\": the sidebar says how many are in the background.",
       "The context bar of a finished compaction no longer replays every time you open the session.",
       "The music player no longer takes the keyboard away from the chat when it starts.",
+      "Commands like /commit no longer make the agent switch to English: it replies in the language of the conversation.",
     ],
     card: {
       v: 1,
