@@ -228,7 +228,6 @@ interface SidebarProps {
   sessionsLoaded?: boolean;
   onOpenArchived?: () => void;
   onOpenHelp?: () => void;
-  archivedCount?: number;
   /** The project folders the user works in, listed even before they have a session. */
   projects?: string[];
   /** The folder the app is working in right now, marked in the list. */
@@ -369,7 +368,6 @@ function SidebarView({
   sessionsLoaded = true,
   onOpenArchived,
   onOpenHelp,
-  archivedCount = 0,
   projects = [],
   currentWorkspace,
   onNewSessionIn,
@@ -417,6 +415,18 @@ function SidebarView({
   const recentProjects = recentsProjects([...sessions, ...archivedSessions]);
   const recentTotal = recentGroups.reduce((n, g) => n + g.items.length, 0);
   const byProject = recentsFilter.groupBy === "project";
+  /** The project row that holds the organize button: the first one, or none when not grouped by project. */
+  const filterRowKey = byProject ? (recentGroups.find((g) => !g.kind && g.workspace)?.key ?? null) : null;
+  const organizeMenu = (className?: string) => (
+    <RecentsFilterMenu
+      value={recentsFilter}
+      onChange={setRecentsFilter}
+      projects={recentProjects}
+      onNewSection={() => setNewSection({ ids: [], name: "" })}
+      onViewAll={onOpenArchived}
+      className={className}
+    />
+  );
   // Groups with a header that folds: projects, and the user's pinned sessions and sections.
   const foldable = (g: { kind?: string }) => byProject || !!g.kind;
   // An unread mark goes once the session is opened.
@@ -638,24 +648,16 @@ function SidebarView({
       <div className="flex-1 overflow-y-auto custom-scrollbar px-2 pt-5 pb-3">
         {onOpenProject && <ProjectsList activeProjectId={activeProjectId} onOpen={onOpenProject} />}
         <PendingTasksList workspace={currentWorkspace ?? null} />
-        <div className="flex items-center justify-between px-2">
-          <p className="text-[13px] text-text-400 truncate max-w-[160px]" data-tooltip={recentsFilter.project !== "all" ? recentsFilter.project : undefined}>
-            {recentsFilter.project !== "all" ? workspaceName(recentsFilter.project) : t.recents}
-          </p>
-          <div className="flex items-center gap-1">
-            {archivedCount > 0 && onOpenArchived && (
-              <button
-                type="button"
-                onClick={onOpenArchived}
-                className="text-[11px] font-medium text-text-500 hover:text-text-300 transition-colors"
-                data-tooltip={tm.archivedTooltip}
-              >
-                {tm.archivedCount.replace("{count}", String(archivedCount))}
-              </button>
-            )}
-            <RecentsFilterMenu value={recentsFilter} onChange={setRecentsFilter} projects={recentProjects} />
+        {/* As in Claude's desktop app, the organize button sits in the first project's row; a
+            list without project rows keeps a small header to hold it. */}
+        {filterRowKey === null && (
+          <div className="flex items-center justify-between px-2">
+            <p className="text-[13px] text-text-400 truncate max-w-[160px]" data-tooltip={recentsFilter.project !== "all" ? recentsFilter.project : undefined}>
+              {recentsFilter.project !== "all" ? workspaceName(recentsFilter.project) : t.recents}
+            </p>
+            {organizeMenu()}
           </div>
-        </div>
+        )}
 
         {recentTotal > 0 || (byProject && recentGroups.length > 0) ? (
           recentGroups.map((group, gi) => {
@@ -722,7 +724,14 @@ function SidebarView({
                   )}
                 </div>
               ) : byProject ? (
-                <div className="group/project relative flex items-center">
+                <div
+                  className="group/project relative flex items-center"
+                  // The project's options (new session here, open folder, remove) on a right click.
+                  onContextMenu={group.workspace ? (e) => {
+                    e.preventDefault();
+                    setProjectMenu({ workspace: group.workspace!, x: e.clientX, y: e.clientY });
+                  } : undefined}
+                >
                   <button
                     type="button"
                     onClick={() => toggleCollapsed(group.key)}
@@ -735,26 +744,18 @@ function SidebarView({
                     <FolderIcon className={cn("w-4 h-4 shrink-0", current ? "text-accent" : "text-text-400")} />
                     <span className="min-w-0 truncate">{group.label}</span>
                     {current && <span className="w-1.5 h-1.5 rounded-full bg-accent shrink-0" data-tooltip={t.currentProject} />}
+                    <ChevronDown className={cn("w-3 h-3 shrink-0 text-text-500 transition-transform", folded && "-rotate-90")} />
                   </button>
                   {group.workspace && (
                     <div
                       className={cn(
                         "absolute right-1 flex items-center gap-0.5 transition-opacity",
-                        projectMenu?.workspace === group.workspace ? "opacity-100" : "opacity-0 group-hover/project:opacity-100",
+                        projectMenu?.workspace === group.workspace || (group.key === filterRowKey && isRecentsFilterActive(recentsFilter))
+                          ? "opacity-100"
+                          : "opacity-0 group-hover/project:opacity-100 focus-within:opacity-100",
                       )}
                     >
-                      <button
-                        type="button"
-                        aria-label={t.projectOptions}
-                        data-tooltip={t.projectOptions}
-                        onClick={(e) => {
-                          const r = e.currentTarget.getBoundingClientRect();
-                          setProjectMenu({ workspace: group.workspace!, x: r.left, y: r.bottom + 4 });
-                        }}
-                        className="p-0.5 rounded text-text-400 hover:text-text-100 hover:bg-bg-300"
-                      >
-                        <Ellipsis className="w-3.5 h-3.5" />
-                      </button>
+                      {group.key === filterRowKey && organizeMenu()}
                       {onNewSessionIn && (
                         <button
                           type="button"

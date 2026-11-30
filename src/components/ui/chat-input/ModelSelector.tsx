@@ -1,5 +1,5 @@
 import React, { useState, useRef, useEffect, useLayoutEffect } from "react";
-import { ChevronLeft, ChevronRight, Plus, Search, Server, SlidersHorizontal } from "lucide-react";
+import { ChevronLeft, ChevronRight, Plus, Search, Server, ListFilter } from "lucide-react";
 import { useCycleEffort, useMenuKeys, useOpenComposerMenu } from "@/lib/composerMenus";
 import { useTranslations, type Translations } from "@/lib/i18n";
 import type { EffortLevel } from "@/lib/effort";
@@ -223,7 +223,7 @@ export const ModelSelector: React.FC<{
                             data-tooltip={t.manageModels}
                             className="shrink-0 w-7 h-7 mb-1 flex items-center justify-center rounded-[5px] text-text-300 hover:text-text-100 hover:bg-bg-200 dark:hover:bg-[#30302E]"
                         >
-                            <SlidersHorizontal className="w-4 h-4" />
+                            <ListFilter className="w-4 h-4" />
                         </button>
                     </div>
 

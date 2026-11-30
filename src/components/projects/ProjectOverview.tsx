@@ -1,5 +1,5 @@
 import { useEffect, useState } from "react";
-import { Clock, ExternalLink, FilePlus, FileText, Folder, FolderPlus, GitFork, SlidersHorizontal, Trash2, X } from "lucide-react";
+import { Clock, ExternalLink, FilePlus, FileText, Folder, FolderPlus, GitFork, ListFilter, Trash2, X } from "lucide-react";
 import { open } from "@tauri-apps/plugin-dialog";
 import { Button } from "@/components/ui/button";
 import { getLanguage, localizedError, useTranslations } from "@/lib/i18n";
@@ -119,7 +119,7 @@ function ThreadsTab({ entry, activeId, onDelete, onSettings }: { entry: ProjectE
                       onClick={() => onSettings(x.id)}
                       className="row-action flex h-6 w-6 items-center justify-center rounded-[6px] text-text-400 hover:bg-bg-300 hover:text-text-100"
                     >
-                      <SlidersHorizontal className="h-3.5 w-3.5" />
+                      <ListFilter className="h-3.5 w-3.5" />
                     </button>
                     <button
                       type="button"

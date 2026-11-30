@@ -3262,6 +3262,10 @@ export interface Translations {
     alphabetical: string;
     created: string;
     recency: string;
+    show: string;
+    newSection: string;
+    reset: string;
+    viewAll: string;
   };
   wrapUp: {
     title: string;

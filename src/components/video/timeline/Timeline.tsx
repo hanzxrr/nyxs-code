@@ -23,7 +23,7 @@ import {
   Pencil,
   Plus,
   Scissors,
-  SlidersHorizontal,
+  ListFilter,
   Snowflake,
   Trash2,
   ZoomIn,
@@ -426,7 +426,7 @@ export function Timeline({ className }: TimelineProps) {
           loc?.clip.transitionIn
             ? { label: t.removeTransition, disabled: locked, onSelect: () => removeTransition(m.clipId) }
             : { label: t.addTransition, disabled: locked || !prev, onSelect: () => defaultTransition(m.clipId) },
-          { label: t.properties, icon: SlidersHorizontal, onSelect: () => timelineActions.showProperties(m.clipId) },
+          { label: t.properties, icon: ListFilter, onSelect: () => timelineActions.showProperties(m.clipId) },
           null,
           { label: t.delete, icon: Trash2, kbd: "Del", danger: true, disabled: locked, onSelect: () => timelineActions.deleteSelected(false) },
           { label: t.rippleDelete, kbd: "Shift+Del", danger: true, disabled: locked, onSelect: () => timelineActions.deleteSelected(true) },

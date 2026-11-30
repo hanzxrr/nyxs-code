@@ -7,18 +7,33 @@ import { workspaceName } from "@/lib/workspace";
 import { DEFAULT_RECENTS_FILTER, isRecentsFilterActive, type RecentsFilter } from "@/lib/recentsFilter";
 
 type Opt = { value: string; label: string };
+/** A submenu's block: the filter key its options set, under an optional small heading. */
+type Block = { key: keyof RecentsFilter; heading?: string; opts: Opt[]; divided?: boolean };
+type Row = { id: string; label: string; blocks: Block[]; showsValue: boolean };
 
-const MAIN_W = 224;
-const SUB_W = 192;
+const MAIN_W = 236;
+const SUB_W = 200;
+const itemCls = "w-full flex items-center justify-between gap-2 px-2.5 py-1.5 rounded-[5px] text-[13px] transition-colors";
 
+/**
+ * Organizes the session list, laid out as Claude's desktop app does: group by and sort by, what to
+ * show (the project and last-activity filters), a new section, back to the defaults, and "View
+ * all" for every session, archived ones included. Its button sits in the first project row.
+ */
 export function RecentsFilterMenu({
   value,
   onChange,
   projects,
+  onNewSection,
+  onViewAll,
+  className,
 }: {
   value: RecentsFilter;
   onChange: (next: RecentsFilter) => void;
   projects: string[];
+  onNewSection?: () => void;
+  onViewAll?: () => void;
+  className?: string;
 }) {
   const t = useTranslations().recentsFilter;
   const [open, setOpen] = useState(false);
@@ -27,6 +42,7 @@ export function RecentsFilterMenu({
   const [rect, setRect] = useState<DOMRect | null>(null);
   const btnRef = useRef<HTMLButtonElement>(null);
   const panelRef = useRef<HTMLDivElement>(null);
+  const close = () => { setOpen(false); setSub(null); };
 
   useEffect(() => {
     if (!open) return;
@@ -36,76 +52,88 @@ export function RecentsFilterMenu({
       setOpen(false);
       setSub(null);
     };
-    const onScroll = () => { setOpen(false); setSub(null); };
+    const onResize = () => { setOpen(false); setSub(null); };
     document.addEventListener("mousedown", h);
-    window.addEventListener("resize", onScroll);
+    window.addEventListener("resize", onResize);
     return () => {
       document.removeEventListener("mousedown", h);
-      window.removeEventListener("resize", onScroll);
+      window.removeEventListener("resize", onResize);
     };
   }, [open]);
 
-  const projectOpts: Opt[] = [
-    { value: "all", label: t.allProjects },
-    ...projects.map((p) => ({ value: p, label: workspaceName(p) })),
-  ];
-
-  const ROWS: { key: keyof RecentsFilter; label: string; opts: Opt[] }[] = [
+  const ROWS: Row[] = [
     {
-      key: "status",
-      label: t.status,
-      opts: [
-        { value: "active", label: t.active },
-        { value: "archived", label: t.archived },
-        { value: "all", label: t.all },
-      ],
-    },
-    { key: "project", label: t.project, opts: projectOpts },
-    {
-      key: "activity",
-      label: t.lastActivity,
-      opts: [
-        { value: "1d", label: "1d" },
-        { value: "3d", label: "3d" },
-        { value: "7d", label: "7d" },
-        { value: "30d", label: "30d" },
-        { value: "all", label: t.all },
-      ],
-    },
-    {
-      key: "groupBy",
+      id: "groupBy",
       label: t.groupBy,
-      opts: [
-        { value: "project", label: t.project },
-        { value: "date", label: t.date },
-        { value: "state", label: t.state },
-        { value: "prStatus", label: t.prStatus },
-        { value: "none", label: t.none },
+      showsValue: true,
+      blocks: [
+        {
+          key: "groupBy",
+          opts: [
+            { value: "date", label: t.date },
+            { value: "project", label: t.project },
+            { value: "state", label: t.state },
+            { value: "prStatus", label: t.prStatus },
+          ],
+        },
+        { key: "groupBy", divided: true, opts: [{ value: "none", label: t.none }] },
       ],
     },
     {
-      key: "sort",
+      id: "sort",
       label: t.sortBy,
-      opts: [
-        { value: "alphabetical", label: t.alphabetical },
-        { value: "created", label: t.created },
-        { value: "recency", label: t.recency },
+      showsValue: true,
+      blocks: [
+        {
+          key: "sort",
+          opts: [
+            { value: "recency", label: t.recency },
+            { value: "created", label: t.created },
+            { value: "alphabetical", label: t.alphabetical },
+          ],
+        },
+      ],
+    },
+    {
+      id: "show",
+      label: t.show,
+      showsValue: false,
+      blocks: [
+        {
+          key: "project",
+          heading: t.project,
+          opts: [{ value: "all", label: t.allProjects }, ...projects.map((p) => ({ value: p, label: workspaceName(p) }))],
+        },
+        {
+          key: "activity",
+          heading: t.lastActivity,
+          divided: true,
+          opts: [
+            { value: "1d", label: "1d" },
+            { value: "3d", label: "3d" },
+            { value: "7d", label: "7d" },
+            { value: "30d", label: "30d" },
+            { value: "all", label: t.all },
+          ],
+        },
       ],
     },
   ];
 
-  const labelFor = (key: keyof RecentsFilter) => {
-    const row = ROWS.find((r) => r.key === key)!;
-    return row.opts.find((o) => o.value === value[key])?.label ?? String(value[key]);
+  const valueLabel = (row: Row) => {
+    const key = row.blocks[0].key;
+    return row.blocks.flatMap((b) => b.opts).find((o) => o.value === value[key])?.label ?? "";
   };
+  const changed = (row: Row) => row.blocks.some((b) => value[b.key] !== DEFAULT_RECENTS_FILTER[b.key]);
 
   const toggle = () => {
-    if (open) { setOpen(false); setSub(null); return; }
+    if (open) { close(); return; }
     setRect(btnRef.current?.getBoundingClientRect() ?? null);
     setOpen(true);
   };
 
-  const activeRow = ROWS.find((r) => r.key === sub) ?? null;
+  const activeRow = ROWS.find((r) => r.id === sub) ?? null;
+  const subItems = activeRow ? activeRow.blocks.reduce((n, b) => n + b.opts.length + (b.heading ? 1 : 0), 0) : 0;
 
   let mainLeft = 8;
   let top = 8;
@@ -115,6 +143,7 @@ export function RecentsFilterMenu({
     mainLeft = Math.max(8, Math.min(rect.left, window.innerWidth - MAIN_W - 8));
   }
   const subLeft = Math.min(mainLeft + MAIN_W + 4, window.innerWidth - SUB_W - 8);
+  const openSub = (row: Row, el: HTMLElement) => { setSubTop(el.getBoundingClientRect().top); setSub(row.id); };
 
   return (
     <>
@@ -124,9 +153,11 @@ export function RecentsFilterMenu({
         onClick={toggle}
         data-tooltip={t.organize}
         aria-label={t.organize}
+        aria-expanded={open}
         className={cn(
-          "relative p-1 rounded-md transition-colors",
-          open ? "text-text-100 bg-bg-200" : "text-text-400 hover:text-text-200 hover:bg-bg-200",
+          "relative p-0.5 rounded transition-colors",
+          open ? "text-text-100 bg-bg-300" : "text-text-400 hover:text-text-100 hover:bg-bg-300",
+          className,
         )}
       >
         <ListFilter className="w-3.5 h-3.5" />
@@ -139,53 +170,90 @@ export function RecentsFilterMenu({
         <div ref={panelRef} className="fixed inset-0 z-[200] pointer-events-none">
           <div
             data-mod-menu
+            role="menu"
             className="absolute pointer-events-auto bg-bg-100 border border-bg-300 rounded-[5px] shadow-2xl p-1"
             style={{ top, left: mainLeft, width: MAIN_W }}
           >
             {ROWS.map((row) => (
               <button
-                key={row.key}
+                key={row.id}
                 type="button"
-                onClick={(e) => { setSubTop(e.currentTarget.getBoundingClientRect().top); setSub((s) => (s === row.key ? null : row.key)); }}
-                onMouseEnter={(e) => { setSubTop(e.currentTarget.getBoundingClientRect().top); setSub(row.key); }}
-                className={cn(
-                  "w-full flex items-center justify-between gap-2 px-2.5 py-2 rounded-[5px] text-[13px] transition-colors",
-                  sub === row.key ? "bg-bg-200 text-text-100" : "text-text-200 hover:bg-bg-200",
-                )}
+                role="menuitem"
+                aria-haspopup="menu"
+                onClick={(e) => (sub === row.id ? setSub(null) : openSub(row, e.currentTarget))}
+                onMouseEnter={(e) => openSub(row, e.currentTarget)}
+                className={cn(itemCls, sub === row.id ? "bg-bg-200 text-text-100" : "text-text-200 hover:bg-bg-200")}
               >
                 <span>{row.label}</span>
-                <span className="flex items-center gap-1 text-text-400">
-                  <span className={cn("text-[12px]", value[row.key] !== defaultOf(row.key) && "text-accent")}>{labelFor(row.key)}</span>
-                  <ChevronRight className="w-3.5 h-3.5" />
+                <span className="flex min-w-0 items-center gap-1 text-text-400">
+                  {row.showsValue && <span className={cn("truncate text-[12px]", changed(row) && "text-accent")}>{valueLabel(row)}</span>}
+                  {!row.showsValue && changed(row) && <span className="h-1.5 w-1.5 rounded-full bg-accent" />}
+                  <ChevronRight className="w-3.5 h-3.5 shrink-0" />
                 </span>
               </button>
             ))}
+            <div className="my-1 mx-1.5 h-px bg-bg-300" />
+            <button
+              type="button"
+              role="menuitem"
+              onMouseEnter={() => setSub(null)}
+              onClick={() => { close(); onNewSection?.(); }}
+              className={cn(itemCls, "text-text-200 hover:bg-bg-200")}
+            >
+              {t.newSection}
+            </button>
+            <div className="my-1 mx-1.5 h-px bg-bg-300" />
+            <button
+              type="button"
+              role="menuitem"
+              disabled={!isRecentsFilterActive(value)}
+              onMouseEnter={() => setSub(null)}
+              onClick={() => { onChange(DEFAULT_RECENTS_FILTER); close(); }}
+              className={cn(itemCls, "text-text-200 enabled:hover:bg-bg-200 disabled:text-text-500")}
+            >
+              {t.reset}
+            </button>
+            <button
+              type="button"
+              role="menuitem"
+              onMouseEnter={() => setSub(null)}
+              onClick={() => { close(); onViewAll?.(); }}
+              className={cn(itemCls, "text-text-200 hover:bg-bg-200")}
+            >
+              {t.viewAll}
+            </button>
           </div>
 
           {activeRow && (
             <div
               data-mod-menu
-              className="absolute pointer-events-auto max-h-72 overflow-y-auto custom-scrollbar bg-bg-100 border border-bg-300 rounded-[5px] shadow-2xl p-1"
+              role="menu"
+              className="absolute pointer-events-auto max-h-80 overflow-y-auto custom-scrollbar bg-bg-100 border border-bg-300 rounded-[5px] shadow-2xl p-1"
               style={{
-                top: Math.max(8, Math.min(subTop, window.innerHeight - Math.min(activeRow.opts.length * 38 + 16, 296) - 8)),
+                top: Math.max(8, Math.min(subTop, window.innerHeight - Math.min(subItems * 32 + 24, 320) - 8)),
                 left: subLeft,
                 width: SUB_W,
               }}
             >
-              {activeRow.opts.map((o) => {
-                const selected = value[activeRow.key] === o.value;
-                return (
-                  <button
-                    key={o.value}
-                    type="button"
-                    onClick={() => { onChange({ ...value, [activeRow.key]: o.value }); setOpen(false); setSub(null); }}
-                    className="w-full flex items-center justify-between gap-2 px-2.5 py-2 rounded-[5px] text-[13px] text-text-200 hover:bg-bg-200 transition-colors"
-                  >
-                    <span className="truncate">{o.label}</span>
-                    {selected && <Check className="w-4 h-4 text-accent shrink-0" />}
-                  </button>
-                );
-              })}
+              {activeRow.blocks.map((block, bi) => (
+                <div key={bi}>
+                  {block.divided && <div className="my-1 mx-1.5 h-px bg-bg-300" />}
+                  {block.heading && <p className="px-2.5 pt-1 pb-0.5 text-[11px] text-text-400">{block.heading}</p>}
+                  {block.opts.map((o) => (
+                    <button
+                      key={o.value}
+                      type="button"
+                      role="menuitemradio"
+                      aria-checked={value[block.key] === o.value}
+                      onClick={() => { onChange({ ...value, [block.key]: o.value }); close(); }}
+                      className={cn(itemCls, "text-text-200 hover:bg-bg-200")}
+                    >
+                      <span className="truncate">{o.label}</span>
+                      {value[block.key] === o.value && <Check className="w-4 h-4 text-accent shrink-0" />}
+                    </button>
+                  ))}
+                </div>
+              ))}
             </div>
           )}
         </div>,
@@ -193,8 +261,4 @@ export function RecentsFilterMenu({
       )}
     </>
   );
-}
-
-function defaultOf(key: keyof RecentsFilter): string {
-  return DEFAULT_RECENTS_FILTER[key];
 }

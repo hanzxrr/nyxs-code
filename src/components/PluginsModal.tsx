@@ -4,7 +4,7 @@ import {
   X,
   Power,
   Trash2,
-  SlidersHorizontal,
+  ListFilter,
   ShieldAlert,
   CheckCircle2,
   AlertTriangle,
@@ -222,7 +222,7 @@ export function PluginsModal({ open, onClose }: PluginsModalProps) {
                             }}
                             className="rounded-md p-1.5 text-zinc-400 hover:bg-zinc-800 hover:text-zinc-100"
                           >
-                            <SlidersHorizontal className="h-4 w-4" />
+                            <ListFilter className="h-4 w-4" />
                           </button>
                         )}
                         <button

@@ -1,5 +1,5 @@
 import { useState, type ReactNode } from "react";
-import { ChevronRight, Cloud, Folder, GitPullRequest, Laptop, PanelRight, Settings2, SlidersHorizontal, Square } from "lucide-react";
+import { ChevronRight, Cloud, Folder, GitPullRequest, Laptop, PanelRight, Settings2, ListFilter, Square } from "lucide-react";
 import { openExternalUrl } from "@/lib/openExternal";
 import { projectHost } from "@/lib/projects/projectHost";
 import { Button } from "@/components/ui/button";
@@ -158,7 +158,7 @@ export function ProjectFrame({
           )}
           {thread && (
             <Button variant="ghost" icon aria-label={t.threadSettings} onClick={() => setThreadSettingsId(thread.id)}>
-              <SlidersHorizontal className="h-4 w-4" />
+              <ListFilter className="h-4 w-4" />
             </Button>
           )}
           <Button variant="ghost" icon aria-label={t.settings} onClick={() => setEditing(true)}>

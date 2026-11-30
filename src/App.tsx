@@ -1542,7 +1542,6 @@ export default function App() {
         activeProjectId={activeChat?.projectId}
         onOpenToSide={splitViewOn && activeChat ? h.openSessionToSide : undefined}
         sessionsLoaded={sessionsLoaded}
-        archivedCount={archivedSessions.length}
         projects={sidebarProjects}
         currentWorkspace={workspace}
       />
