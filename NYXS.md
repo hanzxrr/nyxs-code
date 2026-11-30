@@ -54,6 +54,15 @@ Keep at most one consecutive blank line, no blank line at the start of a file,
 and a single trailing newline; never alter whitespace inside template literals
 or multi-line strings.
 
+### The website draws the app — update it with every visual change
+
+nyxs.dev (`E:\nyxs-backend\landing`) shows the app in about 70 pictures rebuilt in HTML: the
+landing hero and rows, the docs figures, blog covers and changelog figures, in ten languages.
+Any change in `src/` that a user can see (layout, a label or its translation, an icon, a button,
+menu item, setting or view added, renamed or removed) also updates every picture that shows it,
+in the same task. How to find and update them: skill `nyxs-site-pictures`. If it can't be done
+then, the final message says so and lists the pictures left out of date.
+
 ## User decisions — do not change unless the user asks
 
 The user asked for each of these after a bug or a deliberate choice. Don't revert, "improve" or
