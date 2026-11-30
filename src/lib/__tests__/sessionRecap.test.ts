@@ -1,3 +1,4 @@
+// @vitest-environment jsdom
 import { describe, expect, it, vi } from "vitest";
 
 vi.mock("@/lib/callModel", () => ({ callModel: vi.fn() }));
@@ -6,9 +7,20 @@ vi.mock("@/lib/modelClient", () => ({ buildModel: vi.fn(), pickHelperModel: vi.f
 vi.mock("@/lib/settingsRuntime", () => ({ getMergedSnapshot: () => ({}) }));
 vi.mock("@/lib/promptSuggestion", () => ({ replyText: (s: string) => s.trim() }));
 
-import { cleanRecap, recapTranscript, worthRecapping, type RecapTurn } from "@/lib/sessionRecap";
+import { cleanRecap, closeRecap, recapClosed, recapTranscript, worthRecapping, type RecapTurn } from "@/lib/sessionRecap";
 
 const long = "x".repeat(800);
+
+describe("closeRecap", () => {
+  it("keeps a closed recap closed after a reload", async () => {
+    closeRecap("reply-1");
+    expect(recapClosed("reply-1")).toBe(true);
+    expect(recapClosed("reply-2")).toBe(false);
+    vi.resetModules();
+    const fresh = await import("@/lib/sessionRecap");
+    expect(fresh.recapClosed("reply-1")).toBe(true);
+  });
+});
 
 describe("worthRecapping", () => {
   it("needs a finished reply after a real conversation", () => {

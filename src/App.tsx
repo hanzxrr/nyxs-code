@@ -1337,7 +1337,7 @@ export default function App() {
       <>
         <ModBand sessionKey={b.id} isWorking={b.working} />
         {b.claudeCode && <PlanLimitBar chatId={b.id} />}
-        <SessionRecap chatId={b.id} lastId={b.lastId} streaming={b.working} read={h.recapInput} />
+        <SessionRecap chatId={b.id} lastId={b.lastId} streaming={b.working} wrappedUp={!!b.wrapUp} read={h.recapInput} />
         {(b.wrapUp || b.proposals.length > 0) && b.lastId && !b.working && <WrapUpTray key={b.lastId} chatId={b.id} replyId={b.lastId} wrapUp={b.wrapUp} proposals={b.proposals} />}
         {b.goal && (
           <GoalCard

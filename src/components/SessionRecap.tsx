@@ -4,17 +4,16 @@ import type { ChatMessage } from "@/components/Message";
 import { useTranslations } from "@/lib/i18n";
 import { sessionRecap as sessionRecapOn } from "@/lib/featureSettings";
 import { subscribeSettings } from "@/lib/settingsRuntime";
-import { AWAY_MS, recapSession } from "@/lib/sessionRecap";
+import { AWAY_MS, closeRecap, recapClosed, recapSession } from "@/lib/sessionRecap";
+import { lastWrapUpOf } from "@/lib/turnWrapUp";
 import type { Settings } from "@/lib/settings";
 
 // In memory only, for this run of the app: none of it goes in the session, so opening one never
-// saves it.
+// saves it. Which recaps were closed is kept apart (closeRecap), so they stay closed.
 /** When each session was last on screen. */
 const lastSeen = new Map<string, number>();
 /** Each session's recap, for the reply it was written after. */
 const recaps = new Map<string, { replyId: string; text: string }>();
-/** The replies whose recap the user closed. */
-const closed = new Set<string>();
 const asking = new Set<string>();
 const recapListeners = new Set<() => void>();
 
@@ -41,13 +40,15 @@ interface Props {
   /** The session's last message: the recap belongs to it and goes once another comes. */
   lastId: string | null;
   streaming: boolean;
+  /** Its last reply closed with a wrap-up, whose card takes the recap's place. */
+  wrappedUp: boolean;
   /** The session as it is now (its messages are read only when a recap is asked for). */
   read: (chatId: string) => RecapInput | null;
 }
 
 /** "Where this session stands", over the composer of a session the user comes back to after five
  *  minutes or more away (sessionRecap.ts). It goes once the conversation moves on or it's closed. */
-export function SessionRecap({ chatId, lastId, streaming, read }: Props) {
+export function SessionRecap({ chatId, lastId, streaming, wrappedUp, read }: Props) {
   const t = useTranslations().sessionRecap;
   const enabled = useSyncExternalStore(subscribeSettings, sessionRecapOn);
   // A snapshot of the map above: the React Compiler would keep a plain read's first answer.
@@ -67,7 +68,10 @@ export function SessionRecap({ chatId, lastId, streaming, read }: Props) {
       const seen = lastSeen.get(chatId) ?? last?.createdAt ?? Date.now();
       lastSeen.set(chatId, Date.now());
       if (!input || !last || streaming || Date.now() - seen < AWAY_MS) return;
-      if (recaps.get(chatId)?.replyId === last.id || closed.has(last.id) || asking.has(chatId)) return;
+      // A reply that closed with a wrap-up already says where the session stands (WrapUpTray),
+      // even once that card is closed: one summary over the composer, not two.
+      if (lastWrapUpOf(last)) return;
+      if (recaps.get(chatId)?.replyId === last.id || recapClosed(last.id) || asking.has(chatId)) return;
       asking.add(chatId);
       void recapSession(input.modelId, input.settings, messages, ctrl.signal)
         .then((text) => {
@@ -92,10 +96,10 @@ export function SessionRecap({ chatId, lastId, streaming, read }: Props) {
     };
   }, [chatId, enabled]);
 
-  if (!enabled || !recap || streaming || recap.replyId !== lastId) return null;
+  if (!enabled || !recap || streaming || wrappedUp || recap.replyId !== lastId) return null;
 
   const close = () => {
-    closed.add(recap.replyId);
+    closeRecap(recap.replyId);
     setRecap(chatId, null);
   };
 

@@ -1,3 +1,4 @@
+import { accountKey } from "./accountScope";
 import { callModel } from "./callModel";
 import { chatUsedGoogleData } from "./connectorsMcp";
 import { buildModel, pickHelperModel } from "./modelClient";
@@ -19,6 +20,38 @@ const USER_CHARS = 1500;
 const REPLY_CHARS = 3000;
 const LAST_REPLY_CHARS = 6000;
 const MAX_RECAP_CHARS = 600;
+
+const CLOSED_KEY = "nyxs.sessionRecapClosed.v1";
+const MAX_CLOSED = 300;
+let closedReplies: string[] | null = null;
+
+function closedList(): string[] {
+  if (closedReplies) return closedReplies;
+  try {
+    const raw = JSON.parse(localStorage.getItem(accountKey(CLOSED_KEY)) || "[]") as unknown;
+    closedReplies = Array.isArray(raw) ? raw.filter((v): v is string => typeof v === "string") : [];
+  } catch {
+    closedReplies = [];
+  }
+  return closedReplies;
+}
+
+/** Whether the user closed the recap written after this reply. */
+export function recapClosed(replyId: string): boolean {
+  return closedList().includes(replyId);
+}
+
+/** A closed recap doesn't come back for that reply, not even after a restart or reload, which
+ *  used to forget it and ask for the same recap again (the session looked "away" since its last
+ *  message). Kept outside the session's files, so closing it never saves the session. */
+export function closeRecap(replyId: string): void {
+  closedReplies = [...closedList().filter((id) => id !== replyId), replyId].slice(-MAX_CLOSED);
+  try {
+    localStorage.setItem(accountKey(CLOSED_KEY), JSON.stringify(closedReplies));
+  } catch {
+    /* storage full: it stays closed until the app closes */
+  }
+}
 
 export interface RecapTurn {
   role: "user" | "assistant";
