@@ -23,7 +23,7 @@ describe("the cloud link on the empty Projects page", () => {
     expect(link.getAttribute("aria-expanded")).toBe("true");
     expect(card.querySelectorAll("li")).toHaveLength(3);
     fireEvent.click(screen.getAllByRole("button").at(-1)!);
-    expect(opened).toEqual(["https://nyxs.dev/docs/cloud"]);
+    expect(opened).toEqual(["https://nyxs.dev/docs/cloud/"]);
   });
 
   it("stays open while the pointer goes over to the card, and closes after it leaves", () => {

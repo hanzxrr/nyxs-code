@@ -3,7 +3,8 @@ import { ArrowUpRight } from "lucide-react";
 import { useTranslations } from "@/lib/i18n";
 import { openExternalUrl } from "@/lib/openExternal";
 
-const CLOUD_DOCS_URL = "https://nyxs.dev/docs/cloud";
+// With the trailing slash: without it nginx answers a 301, which Search Console reports.
+const CLOUD_DOCS_URL = "https://nyxs.dev/docs/cloud/";
 
 /** How long the pointer can be between the link and the card before it closes. */
 const CLOSE_DELAY_MS = 150;
