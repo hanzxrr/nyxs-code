@@ -14,6 +14,8 @@ vi.mock("@/lib/ipc", () => ({
     switch (cmd) {
       case "remote_config_hosts":
         return ["vps"];
+      case "remote_wsl_distros":
+        return [];
       case "remote_connect":
         if (args.host === "nope") throw new Error("The machine didn't answer.");
         return { version: "1", protocol: 1, os: "linux", arch: "x86_64", home: "/home/me", shell: "bash", hostname: "vps", user: "me" };
