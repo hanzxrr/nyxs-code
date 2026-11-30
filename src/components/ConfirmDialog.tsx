@@ -12,6 +12,8 @@ interface ConfirmDialogProps {
   /** A second way to go ahead, between cancel and confirm ("Delete 3 sessions" beside "Delete
    *  this session"). */
   alternative?: { label: string; onClick: () => void };
+  /** `false` for a choice the user must make: a click outside or Escape don't count as cancel. */
+  dismissible?: boolean;
   onConfirm: () => void;
   onCancel: () => void;
 }
@@ -23,6 +25,7 @@ export function ConfirmDialog({
   cancelLabel,
   danger = false,
   alternative,
+  dismissible = true,
   onConfirm,
   onCancel,
 }: ConfirmDialogProps) {
@@ -32,6 +35,7 @@ export function ConfirmDialog({
     <Dialog
       open
       onClose={onCancel}
+      dismissible={dismissible}
       role="alertdialog"
       describedBy={message ? messageId : undefined}
       initialFocus={confirmRef}

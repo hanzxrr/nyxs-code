@@ -18,6 +18,8 @@ export function MissedRoutines() {
       message={tm.body.replace("{list}", list)}
       cancelLabel={tm.skip}
       confirmLabel={tm.runNow}
+      // Skipping lets the runs go for good: only the button does it, not a stray click outside.
+      dismissible={false}
       onConfirm={() => void answerMissedRuns(true)}
       onCancel={() => void answerMissedRuns(false)}
     />
