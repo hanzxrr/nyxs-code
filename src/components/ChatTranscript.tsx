@@ -145,6 +145,9 @@ export function ChatTranscript({
               )}
               {shown.map((m, i) => (
                 <Fragment key={m.id}>
+                  {/* A compaction during a turn (an automatic one, or Claude Code's own) is drawn
+                      where its finished divider will land: before the reply. */}
+                  {m.streaming && compacting && <CompactingDivider />}
                   {/* A message that fails to render shows a notice; the rest of the chat stays. Off
                       screen, an older one isn't drawn (Dynamic conversations, `.chat-row-lazy`). */}
                   <div className={cn(dynamic && !m.streaming && i < shown.length - LIVE_ROWS && "chat-row-lazy")}>

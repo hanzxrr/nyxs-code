@@ -53,6 +53,9 @@ export function CompactingDivider() {
   );
 }
 
+/** Compactions whose bar already emptied: opening the session again draws it where it ended. */
+const animated = new Set<string>();
+
 /** A finished compaction (`/compact` or an automatic one): from here on the model sees a summary
  *  of what came before. */
 export function CompactionDivider({ mark }: { mark: CompactionMark }) {
@@ -60,12 +63,14 @@ export function CompactionDivider({ mark }: { mark: CompactionMark }) {
   const { beforeTokens: before, afterTokens: after } = mark;
   const sized = !!before && !!after;
   const kept = sized ? Math.min(100, (after / before) * 100) : 100;
-  // The bar starts full and empties to what is left, once, when the divider appears.
-  const [width, setWidth] = useState(100);
+  const key = `${mark.afterId}:${before ?? ""}:${after ?? ""}:${mark.ms}`;
+  // The bar starts full and empties to what is left, once, the first time the divider appears.
+  const [width, setWidth] = useState(() => (animated.has(key) ? kept : 100));
   useEffect(() => {
+    animated.add(key);
     const id = requestAnimationFrame(() => setWidth(kept));
     return () => cancelAnimationFrame(id);
-  }, [kept]);
+  }, [kept, key]);
 
   return (
     <div className="my-5">
