@@ -1,8 +1,9 @@
 /** How long text and reasoning deltas are gathered before they reach the chat, so a fast
  *  stream re-renders the message a dozen times a second instead of once per token. */
 const MIN_FLUSH_MS = 80;
-/** The same for a chat nobody is looking at: each update re-renders the whole app, and several
- *  sessions streaming at once in the background made the visible animations stutter. */
+/** The same for a chat nobody is looking at: none of its rows is on screen (a tick only re-renders
+ *  its reply's row, `liveMessages.ts`), but each update still builds the new message,
+ *  so several sessions streaming in the background would take time from the visible one. */
 const HIDDEN_FLUSH_MS = 500;
 
 export interface StreamBufferSink {
