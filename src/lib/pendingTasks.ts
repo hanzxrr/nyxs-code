@@ -1,4 +1,4 @@
-import { useEffect, useSyncExternalStore } from "react";
+import { useEffect, useMemo, useSyncExternalStore } from "react";
 import { invoke } from "@/lib/ipc";
 
 // The tasks an agent proposed instead of starting them (ProposeTask), per folder. The chat shows
@@ -26,11 +26,9 @@ const NO_TASKS: PendingTask[] = [];
 const lists = new Map<string, PendingTask[]>();
 const loading = new Map<string, Promise<void>>();
 const listeners = new Set<() => void>();
-let version = 0;
 
 function publish(workspace: string, list: PendingTask[]): void {
   lists.set(workspace, list);
-  version++;
   for (const l of [...listeners]) l();
 }
 
@@ -80,8 +78,12 @@ function subscribe(listener: () => void): () => void {
 }
 
 /** Changes whenever any folder's list does (for cards that look a proposal up by title). */
-export function usePendingTasksVersion(): number {
-  return useSyncExternalStore(subscribe, () => version);
+/** `findProposal`, kept up to date. The task and its folder are the snapshots (a task is replaced
+ *  when it changes), since the React Compiler would keep a plain call's first answer. */
+export function useProposal(fromSession: string | undefined, title: string): { workspace: string; task: PendingTask } | null {
+  const task = useSyncExternalStore(subscribe, () => findProposal(fromSession, title)?.task ?? null);
+  const workspace = useSyncExternalStore(subscribe, () => findProposal(fromSession, title)?.workspace ?? null);
+  return useMemo(() => (task && workspace !== null ? { workspace, task } : null), [task, workspace]);
 }
 
 /** The folder's proposals, newest first, read from disk when the folder changes. */

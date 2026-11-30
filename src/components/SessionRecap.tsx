@@ -1,4 +1,4 @@
-import { useEffect, useLayoutEffect, useRef, useState, useSyncExternalStore } from "react";
+import { useEffect, useLayoutEffect, useRef, useSyncExternalStore } from "react";
 import { History, X } from "lucide-react";
 import type { ChatMessage } from "@/components/Message";
 import { useTranslations } from "@/lib/i18n";
@@ -16,6 +16,18 @@ const recaps = new Map<string, { replyId: string; text: string }>();
 /** The replies whose recap the user closed. */
 const closed = new Set<string>();
 const asking = new Set<string>();
+const recapListeners = new Set<() => void>();
+
+function setRecap(chatId: string, recap: { replyId: string; text: string } | null): void {
+  if (recap) recaps.set(chatId, recap);
+  else recaps.delete(chatId);
+  for (const l of [...recapListeners]) l();
+}
+
+function subscribeRecaps(listener: () => void): () => void {
+  recapListeners.add(listener);
+  return () => recapListeners.delete(listener);
+}
 
 /** What the recap reads from the session when it's asked for. */
 export interface RecapInput {
@@ -38,8 +50,8 @@ interface Props {
 export function SessionRecap({ chatId, lastId, streaming, read }: Props) {
   const t = useTranslations().sessionRecap;
   const enabled = useSyncExternalStore(subscribeSettings, sessionRecapOn);
-  // The recaps live in the maps above; this only redraws when one comes or goes.
-  const [, redraw] = useState(0);
+  // A snapshot of the map above: the React Compiler would keep a plain read's first answer.
+  const recap = useSyncExternalStore(subscribeRecaps, () => recaps.get(chatId));
   const ctxRef = useRef({ read, streaming });
   useLayoutEffect(() => { ctxRef.current = { read, streaming }; });
 
@@ -60,8 +72,7 @@ export function SessionRecap({ chatId, lastId, streaming, read }: Props) {
       void recapSession(input.modelId, input.settings, messages, ctrl.signal)
         .then((text) => {
           if (!text || ctrl.signal.aborted) return;
-          recaps.set(chatId, { replyId: last.id, text });
-          redraw((n) => n + 1);
+          setRecap(chatId, { replyId: last.id, text });
         })
         .catch(() => {})
         .finally(() => asking.delete(chatId));
@@ -81,13 +92,11 @@ export function SessionRecap({ chatId, lastId, streaming, read }: Props) {
     };
   }, [chatId, enabled]);
 
-  const recap = recaps.get(chatId);
   if (!enabled || !recap || streaming || recap.replyId !== lastId) return null;
 
   const close = () => {
     closed.add(recap.replyId);
-    recaps.delete(chatId);
-    redraw((n) => n + 1);
+    setRecap(chatId, null);
   };
 
   return (

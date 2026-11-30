@@ -2,7 +2,7 @@ import { memo, useState } from "react";
 import { ListPlus, MessageSquarePlus, Play } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { useTranslations } from "@/lib/i18n";
-import { findProposal, setPendingTaskStatus, usePendingTasksVersion, type PendingTaskStatus } from "@/lib/pendingTasks";
+import { setPendingTaskStatus, useProposal, type PendingTaskStatus } from "@/lib/pendingTasks";
 import { sendAsUser, startSessionWith } from "@/lib/sessionHost";
 
 /** A task the agent proposed (ProposeTask, proposeTask.ts): its title and what it would do, with
@@ -10,8 +10,7 @@ import { sendAsUser, startSessionWith } from "@/lib/sessionHost";
  *  or dismissed (here or there) the card says so instead of offering it again. */
 function ProposedTaskCardView({ chatId, title, message }: { chatId?: string; title: string; message: string }) {
   const t = useTranslations().chatUi;
-  usePendingTasksVersion();
-  const found = findProposal(chatId, title);
+  const found = useProposal(chatId, title);
   // Taken here before its folder's list was read (or after it expired): the card still says so.
   const [taken, setTaken] = useState<"started" | "here" | null>(null);
   const status: PendingTaskStatus = taken ?? found?.task.status ?? "pending";
