@@ -89,7 +89,7 @@ export function ConnectorDetail({
   const needsClient = !!entry.oauthManualClient && !entry.oauthClientId?.trim();
 
   // Once connected, the server's own list; before, the one its makers publish.
-  const liveTools = server && status?.state === "connected" ? cachedMcpTools([server], false).map((x) => x.name) : [];
+  const liveTools = server && (status?.state === "connected" || status?.state === "asleep") ?cachedMcpTools([server], false).map((x) => x.name) : [];
   const tools = liveTools.length > 0 ? liveTools : (entry.tools ?? []);
   const error = connectors.error?.startsWith(`${entry.name}:`) ? connectors.error : null;
   const failed = !!server?.enabled && status?.state === "error";

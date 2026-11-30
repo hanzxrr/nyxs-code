@@ -52,7 +52,7 @@ describe("WorkspaceChips with remote machines", () => {
     render(<WorkspaceChips workspace="E:\\code\\local" recentWorkspaces={["E:\\code\\local"]} onSelect={onSelect} />);
 
     await user.click(screen.getByRole("button", { name: /Local/ }));
-    await user.click(screen.getByText("Add SSH machine…"));
+    await user.click(screen.getByText("Add remote machine…"));
     await settle();
     // The hosts of ~/.ssh/config are offered.
     await user.click(await screen.findByRole("button", { name: "vps" }));
@@ -72,7 +72,7 @@ describe("WorkspaceChips with remote machines", () => {
     const user = userEvent.setup();
     render(<WorkspaceChips workspace={null} recentWorkspaces={[]} />);
     await user.click(screen.getByRole("button", { name: /Local/ }));
-    await user.click(screen.getByText("Add SSH machine…"));
+    await user.click(screen.getByText("Add remote machine…"));
     await settle();
     await user.type(screen.getByPlaceholderText(/user@server/), "nope");
     await user.click(screen.getByRole("button", { name: "Connect" }));

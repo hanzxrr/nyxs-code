@@ -297,6 +297,14 @@ function McpStatusLine({
       </span>
     );
   }
+  if (status.state === "asleep") {
+    return (
+      <span className="flex items-center gap-1.5 text-[11px] text-text-400 mt-0.5">
+        <span className="w-1.5 h-1.5 rounded-full bg-text-500" />
+        {m.asleep.replace("{count}", String(status.toolCount))}
+      </span>
+    );
+  }
   return (
     <span className="flex items-center gap-1.5 text-[11px] text-red-400 mt-0.5">
       <span className="w-1.5 h-1.5 rounded-full bg-red-400" />

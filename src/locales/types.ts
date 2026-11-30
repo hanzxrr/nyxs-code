@@ -1210,6 +1210,7 @@ export interface Translations {
         idle: string;
         connecting: string;
         connected: string;
+        asleep: string;
         error: string;
         disabled: string;
         retry: string;

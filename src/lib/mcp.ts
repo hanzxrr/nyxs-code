@@ -579,6 +579,7 @@ class McpStdioClient implements McpClient {
     } catch (e) {
       throw hostError(e);
     }
+    setMcpAsleep(this.server.id, false);
   }
 
   private async request(method: string, params: unknown, timeoutMs: number, retried = false): Promise<unknown> {
@@ -715,7 +716,8 @@ export function mcpToolModelOutput(output: unknown) {
   };
 }
 
-export type McpServerState = "connecting" | "connected" | "error";
+/** `asleep`: a stdio server stopped after going unused (`idleStopMinutes`); its next use starts it again. */
+export type McpServerState = "connecting" | "connected" | "asleep" | "error";
 
 export interface McpServerStatus {
   state: McpServerState;
@@ -730,6 +732,13 @@ const statusListeners = new Set<() => void>();
 function setMcpStatus(id: string, status: McpServerStatus): void {
   statusSnapshot = { ...statusSnapshot, [id]: status };
   for (const listener of statusListeners) listener();
+}
+
+/** Between a connected server and asleep, as the stdio host stops it or starts it again. */
+function setMcpAsleep(id: string, asleep: boolean): void {
+  const current = statusSnapshot[id];
+  if (current?.state !== (asleep ? "connected" : "asleep")) return;
+  setMcpStatus(id, { ...current, state: asleep ? "asleep" : "connected", at: Date.now() });
 }
 
 export function getMcpStatuses(): Record<string, McpServerStatus> {
@@ -780,12 +789,15 @@ export function forgetMcpTools(serverId: string): void {
 
 let toolsChangedListening = false;
 
-/** Listens once for the stdio host's `mcp-tools-changed` (see `mcp_host.rs`). */
+/** Listens once for the stdio host's `mcp-tools-changed` and `mcp-server-idle` (see `mcp_host.rs`). */
 function listenForToolChanges(): void {
   if (toolsChangedListening || typeof window === "undefined" || !("__TAURI_INTERNALS__" in window)) return;
   toolsChangedListening = true;
   void import("@tauri-apps/api/event")
-    .then(({ listen }) => listen<{ id: string }>("mcp-tools-changed", (e) => forgetMcpTools(e.payload.id)))
+    .then(({ listen }) => Promise.all([
+      listen<{ id: string }>("mcp-tools-changed", (e) => forgetMcpTools(e.payload.id)),
+      listen<{ id: string }>("mcp-server-idle", (e) => setMcpAsleep(e.payload.id, true)),
+    ]))
     .catch(() => {
       toolsChangedListening = false;
     });

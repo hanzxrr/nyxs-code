@@ -241,10 +241,12 @@ fn answer_server_request(method: &str, id: Value) -> Value {
     }
 }
 
-/// The app, to tell the interface when a server's tools change; set by `mcp_stdio_start`.
+/// The app, to tell the interface when a server's tools change or it was stopped for going
+/// unused; set by `mcp_stdio_start`.
 static APP: OnceLock<tauri::AppHandle> = OnceLock::new();
 
-/// Payload of `mcp-tools-changed`: the server whose tool list the interface must read again.
+/// Payload of `mcp-tools-changed` (the server whose tool list the interface must read again)
+/// and of `mcp-server-idle` (the server `reap_idle` stopped).
 #[derive(Clone, Serialize)]
 struct ToolsChanged {
     id: String,
@@ -688,7 +690,14 @@ fn start_reaper() {
     STARTED.get_or_init(|| {
         std::thread::spawn(|| loop {
             std::thread::sleep(REAP_EVERY);
-            reap_idle(now_ms());
+            let stopped = reap_idle(now_ms());
+            // So its row says it's asleep instead of still connected.
+            if let Some(app) = APP.get() {
+                use tauri::Emitter;
+                for id in stopped {
+                    let _ = app.emit("mcp-server-idle", ToolsChanged { id });
+                }
+            }
         });
     });
 }
