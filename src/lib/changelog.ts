@@ -58,9 +58,9 @@ export const CHANGELOG: ChangelogEntry[] = [
           },
           desc: {
             "en-US": "The summary and the tasks an agent proposes share one card above the chat box.",
-            "es-ES": "El resumen y las tareas que propone el agente van en una tarjeta sobre el cuadro de escribir.",
+            "es-ES": "Resumen y tareas propuestas, juntos en una tarjeta encima del chat.",
             "fr-FR": "Le résumé et les tâches proposées partagent une carte au-dessus de la saisie.",
-            "de-DE": "Zusammenfassung und vorgeschlagene Aufgaben stehen in einer Karte über dem Eingabefeld.",
+            "de-DE": "Zusammenfassung und Vorschläge stehen in einer Karte über der Eingabe.",
             "it-IT": "Riepilogo e attività proposte in una scheda sopra la casella di testo.",
             "pt-BR": "O resumo e as tarefas propostas ficam num cartão acima da caixa de texto.",
             "id-ID": "Ringkasan dan tugas yang diusulkan ada di satu kartu di atas kotak pesan.",
@@ -74,8 +74,8 @@ export const CHANGELOG: ChangelogEntry[] = [
               {
                 pose: "code",
                 label: {
-                  "en-US": "Proposing a task", "es-ES": "Proponiendo una tarea", "fr-FR": "Propose une tâche", "de-DE": "Schlägt Aufgabe vor", "it-IT": "Propone un'attività",
-                  "pt-BR": "Propondo uma tarefa", "id-ID": "Mengusulkan tugas", "ja-JP": "タスクを提案中", "ko-KR": "작업 제안 중", "hi-IN": "काम सुझा रहा है",
+                  "en-US": "Proposing a task", "es-ES": "Propone una tarea", "fr-FR": "Propose une tâche", "de-DE": "Schlägt Aufgabe vor", "it-IT": "Propone un'attività",
+                  "pt-BR": "Propõe uma tarefa", "id-ID": "Mengusulkan tugas", "ja-JP": "タスクを提案中", "ko-KR": "작업 제안 중", "hi-IN": "काम सुझा रहा है",
                 },
               },
               {
@@ -236,7 +236,7 @@ export const CHANGELOG: ChangelogEntry[] = [
               {
                 pose: "code",
                 label: {
-                  "en-US": "Splitting the work", "es-ES": "Repartiendo el trabajo", "fr-FR": "Répartit le travail", "de-DE": "Verteilt die Arbeit", "it-IT": "Divide il lavoro",
+                  "en-US": "Splitting the work", "es-ES": "Reparte el trabajo", "fr-FR": "Répartit le travail", "de-DE": "Verteilt die Arbeit", "it-IT": "Divide il lavoro",
                   "pt-BR": "Dividindo o trabalho", "id-ID": "Membagi pekerjaan", "ja-JP": "作業を分担中", "ko-KR": "작업 나누는 중", "hi-IN": "काम बाँट रहा है",
                 },
               },
