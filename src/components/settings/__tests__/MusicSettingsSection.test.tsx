@@ -26,9 +26,11 @@ describe("MusicSettingsSection", () => {
     expect(container.querySelector('path[fill="#1db954"]')).toBeTruthy();
   });
 
-  it("marks YouTube Music as connected after connecting it", async () => {
+  it("has YouTube Music connected from the start, and lets the user turn it off and on", async () => {
     const { container } = render(<MusicSettingsSection />);
     await act(async () => {});
+    expect(screen.getByText(t.connected)).toBeTruthy();
+    await act(async () => { fireEvent.click(screen.getByRole("button", { name: t.disconnect })); });
     expect(container.querySelector(".bg-green-500")).toBeNull();
     await act(async () => { fireEvent.click(screen.getByRole("button", { name: t.connect })); });
     expect(screen.getByText(t.connected)).toBeTruthy();
