@@ -173,14 +173,14 @@ export async function writeProjectMemory(id: string, text: string): Promise<stri
 /** Memories change without the project list changing: this re-renders whoever reads them. */
 export function useProjectMemory(id: string | undefined | null): string {
   useProjectHubs();
-  useSyncExternalStore(
+  // The value itself as the snapshot: the React Compiler would keep a getter's first answer.
+  return useSyncExternalStore(
     (l) => {
       listeners.add(l);
       return () => listeners.delete(l);
     },
     () => projectMemory(id),
   );
-  return projectMemory(id);
 }
 
 /** A context file of a project (copied into its own folder), with its text when small. */

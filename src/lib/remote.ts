@@ -178,23 +178,23 @@ export function defaultMachineName(host: string, wslLabel: string): string | und
 }
 
 const statuses = new Map<string, RemoteStatus>();
-let statusVersion = 0;
+/** One object for every machine not seen yet, so it can be a `useSyncExternalStore` snapshot. */
+const IDLE: RemoteStatus = { state: "idle" };
 
 function setStatus(host: string, status: RemoteStatus): void {
   const prev = statuses.get(host);
   // The details stay known after a drop: the machine is still the same one.
   statuses.set(host, { ...status, info: status.info ?? prev?.info });
-  statusVersion++;
   emit();
 }
 
 export function machineStatus(host: string): RemoteStatus {
-  return statuses.get(host) ?? { state: "idle" };
+  return statuses.get(host) ?? IDLE;
 }
 
 export function useMachineStatus(host: string | null): RemoteStatus {
-  useSyncExternalStore(subscribe, () => statusVersion);
-  return host ? machineStatus(host) : { state: "idle" };
+  // The status itself as the snapshot: the React Compiler would keep a getter's first answer.
+  return useSyncExternalStore(subscribe, () => (host ? machineStatus(host) : IDLE));
 }
 
 /** The machine's details once it has connected in this run, for prompts that must be built

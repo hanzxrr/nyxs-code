@@ -7,7 +7,6 @@ import { useSyncExternalStore } from "react";
  */
 const bases = new Map<string, string>();
 const listeners = new Set<() => void>();
-let version = 0;
 
 const key = (folder: string) => folder.replace(/[\\/]+$/, "").replace(/\\/g, "/").toLowerCase();
 
@@ -18,17 +17,16 @@ export function worktreeBaseOf(folder: string | null | undefined): string | unde
 export function setWorktreeBase(folder: string, branch: string | undefined): void {
   if (branch) bases.set(key(folder), branch);
   else bases.delete(key(folder));
-  version++;
   for (const l of listeners) l();
 }
 
 export function useWorktreeBase(folder: string | null | undefined): string | undefined {
-  useSyncExternalStore(
+  // The branch itself as the snapshot: the React Compiler would keep a getter's first answer.
+  return useSyncExternalStore(
     (l) => {
       listeners.add(l);
       return () => listeners.delete(l);
     },
-    () => version,
+    () => worktreeBaseOf(folder),
   );
-  return worktreeBaseOf(folder);
 }
