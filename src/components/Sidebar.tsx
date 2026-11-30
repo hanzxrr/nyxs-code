@@ -415,7 +415,8 @@ function SidebarView({
   const recentProjects = recentsProjects([...sessions, ...archivedSessions]);
   const recentTotal = recentGroups.reduce((n, g) => n + g.items.length, 0);
   const byProject = recentsFilter.groupBy === "project";
-  /** The project row that holds the organize button: the first one, or none when not grouped by project. */
+  /** The first project row, whose organize button stays visible while a filter is on (every
+   *  project row has one, showing on hover); none when not grouped by project. */
   const filterRowKey = byProject ? (recentGroups.find((g) => !g.kind && g.workspace)?.key ?? null) : null;
   const organizeMenu = (className?: string) => (
     <RecentsFilterMenu
@@ -648,8 +649,9 @@ function SidebarView({
       <div className="flex-1 overflow-y-auto custom-scrollbar px-2 pt-5 pb-3">
         {onOpenProject && <ProjectsList activeProjectId={activeProjectId} onOpen={onOpenProject} />}
         <PendingTasksList workspace={currentWorkspace ?? null} />
-        {/* As in Claude's desktop app, the organize button sits in the first project's row; a
-            list without project rows keeps a small header to hold it. */}
+        {/* The organize button sits in every project's row (the user asked for it in each, not
+            only the first as in Claude's desktop app); a list without project rows keeps a small
+            header to hold it. */}
         {filterRowKey === null && (
           <div className="flex items-center justify-between px-2">
             <p className="text-[13px] text-text-400 truncate max-w-[160px]" data-tooltip={recentsFilter.project !== "all" ? recentsFilter.project : undefined}>
@@ -755,7 +757,7 @@ function SidebarView({
                           : "opacity-0 group-hover/project:opacity-100 focus-within:opacity-100",
                       )}
                     >
-                      {group.key === filterRowKey && organizeMenu()}
+                      {organizeMenu()}
                       {onNewSessionIn && (
                         <button
                           type="button"
