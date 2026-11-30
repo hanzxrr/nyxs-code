@@ -11,9 +11,9 @@ type Opt = { value: string; label: string };
 type Block = { key: keyof RecentsFilter; heading?: string; opts: Opt[]; divided?: boolean };
 type Row = { id: string; label: string; blocks: Block[]; showsValue: boolean };
 
-const MAIN_W = 236;
+const MAIN_W = 280;
 const SUB_W = 200;
-const itemCls = "w-full flex items-center justify-between gap-2 px-2.5 py-1.5 rounded-[5px] text-[13px] transition-colors";
+const itemCls = "w-full flex items-center justify-between gap-3 px-2.5 py-1.5 rounded-[5px] text-left text-[13px] whitespace-nowrap transition-colors";
 
 /**
  * Organizes the session list, laid out as Claude's desktop app does: group by and sort by, what to
@@ -184,8 +184,8 @@ export function RecentsFilterMenu({
                 onMouseEnter={(e) => openSub(row, e.currentTarget)}
                 className={cn(itemCls, sub === row.id ? "bg-bg-200 text-text-100" : "text-text-200 hover:bg-bg-200")}
               >
-                <span>{row.label}</span>
-                <span className="flex min-w-0 items-center gap-1 text-text-400">
+                <span className="shrink-0">{row.label}</span>
+                <span className="flex min-w-0 items-center justify-end gap-1 text-text-400">
                   {row.showsValue && <span className={cn("truncate text-[12px]", changed(row) && "text-accent")}>{valueLabel(row)}</span>}
                   {!row.showsValue && changed(row) && <span className="h-1.5 w-1.5 rounded-full bg-accent" />}
                   <ChevronRight className="w-3.5 h-3.5 shrink-0" />
@@ -200,7 +200,7 @@ export function RecentsFilterMenu({
               onClick={() => { close(); onNewSection?.(); }}
               className={cn(itemCls, "text-text-200 hover:bg-bg-200")}
             >
-              {t.newSection}
+              <span className="min-w-0 truncate">{t.newSection}</span>
             </button>
             <div className="my-1 mx-1.5 h-px bg-bg-300" />
             <button
@@ -211,7 +211,7 @@ export function RecentsFilterMenu({
               onClick={() => { onChange(DEFAULT_RECENTS_FILTER); close(); }}
               className={cn(itemCls, "text-text-200 enabled:hover:bg-bg-200 disabled:text-text-500")}
             >
-              {t.reset}
+              <span className="min-w-0 truncate">{t.reset}</span>
             </button>
             <button
               type="button"
@@ -220,7 +220,7 @@ export function RecentsFilterMenu({
               onClick={() => { close(); onViewAll?.(); }}
               className={cn(itemCls, "text-text-200 hover:bg-bg-200")}
             >
-              {t.viewAll}
+              <span className="min-w-0 truncate">{t.viewAll}</span>
             </button>
           </div>
 
@@ -248,7 +248,7 @@ export function RecentsFilterMenu({
                       onClick={() => { onChange({ ...value, [block.key]: o.value }); close(); }}
                       className={cn(itemCls, "text-text-200 hover:bg-bg-200")}
                     >
-                      <span className="truncate">{o.label}</span>
+                      <span className="min-w-0 truncate">{o.label}</span>
                       {value[block.key] === o.value && <Check className="w-4 h-4 text-accent shrink-0" />}
                     </button>
                   ))}
