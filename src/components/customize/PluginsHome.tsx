@@ -4,7 +4,7 @@ import {
   FileText, FlaskConical, Globe, Headphones, Info, ListChecks, Loader2, Mail, Megaphone, MoreHorizontal,
   Palette, Plus, Power, Shield, Sparkles, Tag, Trash2, Workflow, type LucideIcon,
 } from "lucide-react";
-import { CONNECTOR_CATALOG, type ConnectorCatalogEntry, type McpServer } from "@/lib/mcp";
+import { CONNECTOR_CATALOG, isStdioServer, MCP_IDLE_STOP_MINUTES, type ConnectorCatalogEntry, type McpServer } from "@/lib/mcp";
 import { getLanguage, localizedError, useTranslations } from "@/lib/i18n";
 import { handleExternalLinkClick } from "@/lib/openExternal";
 import { useConfirm } from "@/lib/useConfirm";
@@ -18,7 +18,7 @@ import {
 import { ConnectorLogo, GithubMark, PluginLogo } from "./logos";
 import { PluginMenu } from "./PluginMenu";
 import { partsLine } from "./pluginText";
-import { Dropdown, MenuItem } from "./ui";
+import { Dropdown, MenuItem, MenuLabel, MenuSeparator } from "./ui";
 import type { CatalogEntry } from "./usePluginCatalog";
 import { usePluginActions } from "./usePluginActions";
 import { notifyPluginsChanged, type PluginItem } from "./usePluginsData";
@@ -227,9 +227,14 @@ function YourConnector({ server, connectors, readOnly, onOpen }: {
   readOnly?: boolean;
   onOpen: (entry: ConnectorCatalogEntry) => void;
 }) {
-  const t = useTranslations().customizePage;
+  const tr = useTranslations();
+  const t = tr.customizePage;
+  const idle = tr.settings.connectorDetail.mcpStatus;
   const entry = catalogEntryFor(server);
   const status = connectors.statuses[server.id];
+  // A local server can stop after going unused (mcp_host.rs); its next use starts it again.
+  const idleChoices = !readOnly && isStdioServer(server) ? MCP_IDLE_STOP_MINUTES : [];
+  const idleMinutes = server.idleStopMinutes ?? 0;
   const kind = readOnly
     ? server.url ? t.connectorKind : capitalize(t.kindLocalMcp)
     : entry ? t.connectorKind : t.badgeCustom;
@@ -255,6 +260,12 @@ function YourConnector({ server, connectors, readOnly, onOpen }: {
           {t.reconnect}
         </button>
       </>
+    );
+  } else if (!readOnly && status?.state === "asleep") {
+    state = (
+      <span className="max-w-[200px] truncate h-5 inline-flex items-center px-1.5 rounded-[4px] bg-bg-200 text-[11px] text-text-400">
+        {idle.asleep.replace("{count}", String(status.toolCount))}
+      </span>
     );
   }
 
@@ -284,6 +295,21 @@ function YourConnector({ server, connectors, readOnly, onOpen }: {
                     label={t.removeConnector}
                     onClick={() => { close(); connectors.remove(server.id); }}
                   />
+                  {idleChoices.length > 0 && (
+                    <>
+                      <MenuSeparator />
+                      <MenuLabel>{idle.idleStopLabel}</MenuLabel>
+                      {idleChoices.map((minutes) => (
+                        <MenuItem
+                          key={minutes}
+                          label={minutes ? idle.idleStopAfter.replace("{minutes}", String(minutes)) : idle.idleStopNever}
+                          checked={idleMinutes === minutes}
+                          onClick={() => { close(); connectors.setIdleStop(server.id, minutes); }}
+                        />
+                      ))}
+                      <p className="max-w-[240px] px-2.5 pt-1 pb-1.5 text-[12px] leading-snug text-text-500">{idle.idleStopNote}</p>
+                    </>
+                  )}
                 </>
               )}
             </MoreButton>

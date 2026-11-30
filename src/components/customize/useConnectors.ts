@@ -7,6 +7,7 @@ import {
   loadMergedMcpServers,
   probeMcpServers,
   stopMcpServer,
+  applyMcpIdleStop,
   getMcpStatuses,
   subscribeMcpStatuses,
   setOAuthClient,
@@ -105,6 +106,15 @@ export function useConnectors() {
 
   const enable = (id: string) => {
     persist(state.servers.map((x) => (x.id === id ? { ...x, enabled: true } : x)));
+  };
+
+  /** How long a local (stdio) server may go unused before it stops; 0 keeps it running. Applies
+   *  at once to a server that's running. */
+  const setIdleStop = (id: string, minutes: number) => {
+    const next = state.servers.map((x) => (x.id === id ? { ...x, idleStopMinutes: minutes || undefined } : x));
+    persist(next);
+    const changed = next.find((x) => x.id === id);
+    if (isTauri && changed) void applyMcpIdleStop(changed);
   };
 
   const remove = (id: string) => {
@@ -210,6 +220,7 @@ export function useConnectors() {
     serverFor,
     toggle,
     enable,
+    setIdleStop,
     remove,
     retry,
     connect,
