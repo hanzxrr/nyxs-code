@@ -63,15 +63,27 @@ pub fn claude_code_sandbox_install() -> Result<Value, String> {
     }
 }
 
-/// The `--settings` JSON for the sandbox mode Nyxs' setting names: `on` turns it on, `strict`
-/// also forbids commands from running outside it; anything else leaves the user's own settings.
-pub(super) fn settings_arg(mode: Option<&str>) -> Option<String> {
-    let sandbox = match mode? {
-        "on" => json!({ "enabled": true }),
-        "strict" => json!({ "enabled": true, "allowUnsandboxedCommands": false }),
-        _ => return None,
-    };
-    Some(json!({ "sandbox": sandbox }).to_string())
+/// The `--settings` JSON: the sandbox mode Nyxs' setting names (`on` turns it on, `strict` also
+/// forbids commands from running outside it; anything else leaves the user's own settings), and
+/// Ultracode when the session has it on.
+pub(super) fn settings_arg(mode: Option<&str>, ultracode: bool) -> Option<String> {
+    let mut settings = serde_json::Map::new();
+    match mode {
+        Some("on") => {
+            settings.insert("sandbox".into(), json!({ "enabled": true }));
+        }
+        Some("strict") => {
+            settings.insert(
+                "sandbox".into(),
+                json!({ "enabled": true, "allowUnsandboxedCommands": false }),
+            );
+        }
+        _ => {}
+    }
+    if ultracode {
+        settings.insert("ultracode".into(), json!(true));
+    }
+    (!settings.is_empty()).then(|| Value::Object(settings).to_string())
 }
 
 #[cfg(test)]
@@ -88,12 +100,16 @@ mod tests {
     #[test]
     fn the_mode_becomes_the_cli_settings() {
         assert_eq!(
-            settings_arg(Some("on")).unwrap(),
+            settings_arg(Some("on"), false).unwrap(),
             r#"{"sandbox":{"enabled":true}}"#
         );
-        let strict: Value = serde_json::from_str(&settings_arg(Some("strict")).unwrap()).unwrap();
+        let strict: Value =
+            serde_json::from_str(&settings_arg(Some("strict"), false).unwrap()).unwrap();
         assert_eq!(strict["sandbox"]["allowUnsandboxedCommands"], false);
-        assert_eq!(settings_arg(Some("off")), None);
-        assert_eq!(settings_arg(None), None);
+        assert_eq!(settings_arg(Some("off"), false), None);
+        assert_eq!(settings_arg(None, false), None);
+        let both: Value = serde_json::from_str(&settings_arg(Some("on"), true).unwrap()).unwrap();
+        assert_eq!(both["ultracode"], true);
+        assert_eq!(both["sandbox"]["enabled"], true);
     }
 }

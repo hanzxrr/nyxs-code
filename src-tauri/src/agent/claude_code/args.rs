@@ -46,6 +46,10 @@ pub struct ClaudeCodeRunRequest {
     /// (`sandbox.rs`); unset leaves the user's Claude Code settings alone.
     #[serde(default)]
     pub(super) sandbox: Option<String>,
+    /// Claude Code's Ultracode for the session (standing dynamic-workflow orchestration): its
+    /// `ultracode` settings key. Changed on a live process with `apply_flag_settings`.
+    #[serde(default)]
+    pub(super) ultracode: bool,
 }
 
 fn is_cli_token(value: &str) -> bool {
@@ -144,7 +148,7 @@ pub(super) fn run_args(req: &ClaudeCodeRunRequest) -> Vec<String> {
     if let Some(n) = req.max_turns.filter(|n| (1..=1000).contains(n)) {
         args.push(format!("--max-turns={n}"));
     }
-    if let Some(settings) = super::sandbox::settings_arg(req.sandbox.as_deref()) {
+    if let Some(settings) = super::sandbox::settings_arg(req.sandbox.as_deref(), req.ultracode) {
         args.push("--settings".into());
         args.push(settings);
     }
@@ -234,6 +238,16 @@ mod tests {
             "appendSystemPrompt": append,
         }))
         .unwrap()
+    }
+
+    #[test]
+    fn ultracode_goes_in_the_settings() {
+        let mut req = request(None);
+        req.ultracode = true;
+        let args = run_args(&req);
+        let i = args.iter().position(|a| a == "--settings").unwrap();
+        assert_eq!(args[i + 1], r#"{"ultracode":true}"#);
+        assert!(!run_args(&request(None)).iter().any(|a| a == "--settings"));
     }
 
     #[test]

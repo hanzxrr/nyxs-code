@@ -3,6 +3,7 @@ import { ChevronLeft, ChevronRight, Plus, Search, Server, SlidersHorizontal } fr
 import { useCycleEffort, useMenuKeys, useOpenComposerMenu } from "@/lib/composerMenus";
 import { useTranslations, type Translations } from "@/lib/i18n";
 import type { EffortLevel } from "@/lib/effort";
+import { setUltracode, useUltracode } from "@/lib/ultracode";
 import { Icons } from "./icons";
 import { ModelLogo } from "./ModelLogo";
 import type { Model } from "./types";
@@ -64,7 +65,9 @@ export const ModelSelector: React.FC<{
     /** The levels the selected model offers; null when it has none. */
     effortLevels: EffortLevel[] | null;
     recommendedEffort?: EffortLevel;
-}> = ({ models, selectedModel, onSelect, onConnectProvider, onManageModels, effort, onEffortChange, effortLevels, recommendedEffort }) => {
+    /** Offers Claude Code's Ultracode for its models (not in the side chat, which runs no tools). */
+    allowUltracode?: boolean;
+}> = ({ models, selectedModel, onSelect, onConnectProvider, onManageModels, effort, onEffortChange, effortLevels, recommendedEffort, allowUltracode = true }) => {
     const t = useTranslations().chatInput;
     const tMenu = useTranslations().menu;
     const [isOpen, setIsOpen] = useState(false);
@@ -74,6 +77,9 @@ export const ModelSelector: React.FC<{
     const tabsRef = useRef<HTMLDivElement>(null);
     const [edges, setEdges] = useState({ left: false, right: false });
     const currentModel = models.find((m) => m.id === selectedModel) || models[0];
+    const claudeCodeModel = allowUltracode && currentModel?.provider === "claude-code" ? currentModel.id.slice("claude-code:".length) : null;
+    const ultracode = useUltracode(claudeCodeModel);
+    const ultracodeShown = !!claudeCodeModel && ultracode.available;
 
     useEffect(() => {
         const handleClickOutside = (event: MouseEvent) => {
@@ -139,6 +145,9 @@ export const ModelSelector: React.FC<{
                         </div>
                         {effortLevels && (
                             <div className="whitespace-nowrap select-none text-text-400">{t[EFFORT_LABEL_KEY[effort]]}</div>
+                        )}
+                        {ultracodeShown && ultracode.on && (
+                            <div className="whitespace-nowrap select-none font-medium text-accent">· Ultracode</div>
                         )}
                     </div>
                 </div>
@@ -282,6 +291,20 @@ export const ModelSelector: React.FC<{
                             </div>
                         ) : (
                             <p className="px-2 pb-1 text-[12px] text-text-400">{t.noReasoningLevels}</p>
+                        )}
+                        {ultracodeShown && (
+                            <button
+                                type="button"
+                                role="switch"
+                                aria-checked={ultracode.on}
+                                onClick={() => setUltracode(!ultracode.on)}
+                                className="mt-0.5 w-full flex items-center gap-3 px-2 py-1 rounded-[6px] text-left transition-colors hover:bg-bg-200"
+                            >
+                                <span className="flex-1 min-w-0 text-[13px] leading-5 font-medium text-text-100">Ultracode</span>
+                                <span className={`w-8 h-[18px] shrink-0 rounded-full transition-colors relative ${ultracode.on ? "bg-accent" : "bg-bg-300"}`}>
+                                    <span className={`absolute top-[2px] w-[14px] h-[14px] rounded-full bg-bg-0 transition-all ${ultracode.on ? "left-4" : "left-[2px]"}`} />
+                                </span>
+                            </button>
                         )}
                     </div>
                 </div>

@@ -506,6 +506,7 @@ export const ClaudeChatInput: React.FC<ClaudeChatInputProps> = ({
                         onEffortChange={(e) => onEffortChange?.(e)}
                         effortLevels={effortLevels}
                         recommendedEffort={recommendedEffort}
+                        allowUltracode={!sideChat}
                     />
                     {!sideChat && <ContextMeter used={contextUsed} total={contextTotal} loadDetails={onLoadContextDetails} loadPlanUsage={onLoadPlanUsage} cachedPlanUsage={cachedPlanUsage} sessionUsage={sessionUsage} />}
                 </div>

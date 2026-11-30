@@ -322,6 +322,7 @@ pub async fn claude_code_context_baseline(
             max_turns: None,
             untrusted_project: untrusted_project.unwrap_or(false),
             sandbox: None,
+            ultracode: false,
         };
         control_probe(
             CONTEXT_REQUEST_ID,
