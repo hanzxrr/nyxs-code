@@ -228,6 +228,8 @@ describe("describeComputerCall", () => {
     expect(describeComputerCall({ action: "left_click", coordinate: [3, 4] })).toBe("left_click (3, 4)");
     expect(describeComputerCall({ action: "type", text: "hola" })).toBe('type "hola"');
     expect(describeComputerCall({ action: "scroll", scroll_direction: "up", coordinate: [1, 2] })).toBe("scroll up (1, 2)");
+    expect(describeComputerCall({ action: "teach_step", window_id: 7, element_index: 2, text: "Pulsa Guardar" })).toBe('teach_step [2] "Pulsa Guardar"');
+    expect(describeComputerCall({ action: "teach_step", coordinate: [100, 50], text: "Aquí" })).toBe('teach_step "Aquí" (100, 50)');
   });
 });
 

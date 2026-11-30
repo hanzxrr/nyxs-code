@@ -337,6 +337,8 @@ export function describeComputerCall(i: Record<string, unknown>): string {
   if (action === "scroll") return `scroll ${String(i.scroll_direction ?? "down")}${xy}`;
   if (action === "focus_window" || action === "get_window_state") return `${action} ${String(i.window_id ?? "")}`.trim();
   if (action === "click_element" || action === "set_value") return `${action} [${String(i.element_index ?? "")}]${text}`;
+  // A guide step rings a control when it has one, or else a point.
+  if (action === "teach_step" && i.element_index != null) return `${action} [${String(i.element_index)}]${text}`;
   return `${action}${text}${xy}`;
 }
 

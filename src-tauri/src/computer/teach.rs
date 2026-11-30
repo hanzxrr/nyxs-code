@@ -17,7 +17,9 @@ const BALLOON: &str = "computer-teach";
 const RING: &str = "computer-teach-ring";
 /// Where the balloon's page sends the user's answer and its own size.
 const ANSWER_HOST: &str = "teach.nyxs.invalid";
-/// The longest a step waits for the user.
+/// The longest a step waits for the user. Claude Code doesn't cut it sooner: Nyxs' computer
+/// server is an `sdk` one, which has no idle timeout there, and its per-call limit defaults to
+/// `1e8` ms unless the user sets `MCP_TOOL_TIMEOUT`.
 const MAX_WAIT: Duration = Duration::from_secs(30 * 60);
 
 /// The balloon's layout in CSS pixels, as `computer-teach.html` draws it: the card's width, the
