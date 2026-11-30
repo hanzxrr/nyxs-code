@@ -1,3 +1,4 @@
+import "./lib/zodSetup";
 import { StrictMode } from "react";
 import { createRoot } from "react-dom/client";
 import "@fontsource-variable/inter/index.css";
@@ -18,11 +19,9 @@ import { getCurrentUserId, getToken } from "./lib/auth";
 import { adoptLegacyAccountData } from "./lib/accountScope";
 import { runMigrations } from "./lib/migrations";
 import { refreshNotificationPrefs } from "./lib/notificationPrefs";
-import { config as configureZod } from "zod";
 import { runHeadless, type HeadlessArgs } from "./headless";
 import { getLanguage, loadLanguage } from "./lib/i18n";
 
-configureZod({ jitless: true });
 installFrontendLogging();
 initTheme();
 initAppearance();
