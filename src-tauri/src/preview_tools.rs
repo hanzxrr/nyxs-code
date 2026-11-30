@@ -11,7 +11,10 @@ use std::sync::Mutex;
 use std::time::Instant;
 
 use serde::Deserialize;
-use serde_json::{json, Value};
+// `json!` builds DevTools requests, which only WebView2 takes (and the tests' events).
+#[cfg(any(windows, test))]
+use serde_json::json;
+use serde_json::Value;
 
 /// Requests kept per tab, oldest dropped first.
 const MAX_REQUESTS: usize = 300;

@@ -14,8 +14,10 @@ const OPEN_ARGUMENT: &str = "open";
 #[cfg(windows)]
 const GROUP: &str = "nyxs-sessions";
 
-/// A button on a notification: what the app is told (`id`) and what it says.
+/// A button on a notification: what the app is told (`id`) and what it says. Only Windows'
+/// toasts show buttons; elsewhere they're accepted and left out.
 #[derive(serde::Deserialize)]
+#[cfg_attr(not(windows), allow(dead_code))]
 pub struct NotifyAction {
     pub id: String,
     pub label: String,
