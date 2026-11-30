@@ -71,6 +71,27 @@ describe("CreateSession", () => {
   });
 });
 
+describe("this session's own id", () => {
+  const call = (name: string, args: Record<string, unknown>) =>
+    handleSessionsMcp({ jsonrpc: "2.0", id: 3, method: "tools/call", params: { name, arguments: args } }, "async-orbiting-globe") as Promise<{
+      result: { content: { text: string }[]; isError?: boolean };
+    }>;
+
+  it("renames the calling session when no session_id is passed", async () => {
+    const rename = vi.fn(async () => true);
+    setSessionBridge(bridge({ rename }));
+    const res = await call("rename_session", { title: "Deploy y release 0.3.13" });
+    expect(res.result.isError).toBeFalsy();
+    expect(rename).toHaveBeenCalledWith("async-orbiting-globe", "Deploy y release 0.3.13");
+  });
+
+  it("gives it in list_sessions' first line", async () => {
+    setSessionBridge(bridge());
+    const res = await call("list_sessions", {});
+    expect(res.result.content[0].text).toMatch(/^This session: async-orbiting-globe\n/);
+  });
+});
+
 describe("resolveSessionModel", () => {
   const m = (id: string, name: string, provider = "anthropic"): ModelInfo =>
     ({ id, apiModel: id.split(":")[1], name, description: "", provider }) as ModelInfo;

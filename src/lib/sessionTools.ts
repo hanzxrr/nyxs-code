@@ -70,13 +70,14 @@ export const SESSION_TOOLS: SessionToolDef[] = [
   {
     name: "ListSessions",
     mcpName: "list_sessions",
-    description: `List the user's ${MAX_LISTED} most recent other sessions in Nyxs (conversations with an agent, listed in Recents; not this one, not archived), newest first: id, title, project, when it last changed, and whether a turn is running there. Use it to find a session to read, message, rename or archive.`,
+    description: `List the user's ${MAX_LISTED} most recent other sessions in Nyxs (conversations with an agent, listed in Recents; not archived), newest first: id, title, project, when it last changed, and whether a turn is running there. Its first line gives this session's own id. Use it to find a session to read, message, rename or archive.`,
     inputSchema: { type: "object", properties: {}, additionalProperties: false },
     readOnly: true,
     run: async (_input, ctx) => {
+      const self = ctx.chat ? `This session: ${ctx.chat}\n\n` : "";
       const list = bridge().list(ctx.chat).slice(0, MAX_LISTED);
-      if (!list.length) return "No other sessions.";
-      return list
+      if (!list.length) return `${self}No other sessions.`;
+      return self + list
         .map((s) => `${s.id} · ${s.title || "(untitled)"} · ${s.project} · ${new Date(s.modifiedAt).toISOString().slice(0, 16).replace("T", " ")}${s.working ? " · working" : ""}`)
         .join("\n");
     },
@@ -190,18 +191,24 @@ export const SESSION_TOOLS: SessionToolDef[] = [
   {
     name: "RenameSession",
     mcpName: "rename_session",
-    description: "Rename one of the user's sessions (or this one).",
+    description: "Rename this session (leave session_id out) or another of the user's sessions.",
     inputSchema: {
       type: "object",
-      properties: { session_id: sessionId, title: { type: "string", description: "The new title (at most 80 characters)." } },
-      required: ["session_id", "title"],
+      properties: {
+        session_id: { type: "string", description: "Another session's id, from list_sessions. Leave it out to rename this session." },
+        title: { type: "string", description: "The new title (at most 80 characters)." },
+      },
+      required: ["title"],
       additionalProperties: false,
     },
     readOnly: false,
     run: async (input, ctx) => {
-      const id = str(input.session_id);
+      // The agent doesn't know this session's id on its own (a CLI agent only knows its own
+      // session id, which isn't Nyxs's), and renaming "this session" is the usual ask.
+      const id = str(input.session_id).trim() || ctx.chat || "";
       const title = str(input.title).trim().slice(0, 80);
       if (!title) throw new Error("Pass the new title.");
+      if (!id) throw new Error("Pass the session_id: there's no session of your own here.");
       await gated(ctx, "RenameSession", { session_id: id, title });
       if (!(await bridge().rename(id, title))) throw new Error(`No session ${id}.`);
       return `Renamed ${id} to "${title}".`;
