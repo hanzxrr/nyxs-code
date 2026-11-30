@@ -169,7 +169,7 @@ const OPTIONAL_ITEMS: {
   section: Section;
   badge?: string;
 }[] = [
-  { id: "projects", label: "Projects", icon: ProjectIcon, section: "projects", badge: "Beta" },
+  { id: "projects", label: "Projects", icon: ProjectIcon, section: "projects" },
   { id: "routines", label: "Scheduled", icon: Clock, section: "routines" },
   { id: "artifacts", label: "Artifacts", icon: ArtifactsIcon, section: "artifacts" },
   { id: "customize", label: "Plugins", icon: PluginsIcon, section: "customize" },
@@ -617,7 +617,7 @@ function SidebarView({
               label: it.id === "projects" ? tProjects.navLabel : it.id === "routines" ? tm.routines : it.id === "artifacts" ? tm.artifacts : it.id === "customize" ? tm.customize : it.label,
               onClick: () => onSectionChange(it.section),
               active: section === it.section,
-              badge: it.id === "projects" ? tProjects.beta : it.badge,
+              badge: it.badge,
             })),
           ]}
         />

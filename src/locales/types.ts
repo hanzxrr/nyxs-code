@@ -3085,7 +3085,6 @@ export interface Translations {
   /** Projects: a coordinator conversation with threads (src/lib/projects). */
   projects: {
     navLabel: string;
-    beta: string;
     sidebarSection: string;
     newProject: string;
     emptyTitle: string;

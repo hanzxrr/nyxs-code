@@ -3092,7 +3092,6 @@ const t: Translations = {
   },
   projects: {
     navLabel: "Projets",
-    beta: "Bêta",
     sidebarSection: "Projets",
     newProject: "Nouveau projet",
     emptyTitle: "Un projet est désormais une conversation avec Nyxs",
