@@ -28,8 +28,9 @@ the end of a long post.
 
 1. Pick from the release's `changelog.ts` entry (and its update card) **the one novelty a user
    notices most**: it gets the post and the image.
-2. Write the thread in **English** (the account's language), each post **≤ 280 characters**
-   (the account isn't verified):
+2. Write the thread in **English** (the account's language), each post **≤ 280 characters**: the
+   account is verified and could post longer, but X folds a post behind "Show more" past about
+   280, and people should read it all at a glance:
    - Post 1: first line "Nyxs 0.8.68 is out: https://nyxs.dev/changelog/0-8-68/", then the
      headline feature in two short paragraphs.
    - Post 2 (reply): "Also in 0.8.68:" with 2-3 more novelties, one line each, and how to get it
