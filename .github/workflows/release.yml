@@ -10,7 +10,7 @@ name: Release
 #
 # Targets built (all on real OS runners — GitHub provides macOS/Linux/Windows):
 #   - windows-x86_64  (NSIS installer)              runs-on: windows-latest
-#   - darwin-aarch64  (Apple Silicon .app/.dmg)     runs-on: macos-15
+#   - darwin-aarch64  (Apple Silicon .app/.dmg)     runs-on: macos-15-xlarge (paid, larger)
 #   - darwin-x86_64   (Intel .app/.dmg)             runs-on: macos-15 (cross-compiled)
 #   - linux-x86_64    (AppImage + .deb)             off for now (see the build matrix)
 #
@@ -148,7 +148,10 @@ jobs:
             key: windows-x86_64
             target: x86_64-pc-windows-msvc
             kind: windows
-          - os: macos-15
+          # A paid larger runner (GitHub Team): the standard macos-15 pool cancelled this job
+          # four times in a row on v0.8.70 ("not acquired… capacity constraints"), while the
+          # larger runners have their own capacity. About 2–3 $ per release.
+          - os: macos-15-xlarge
             key: darwin-aarch64
             target: aarch64-apple-darwin
             kind: macos

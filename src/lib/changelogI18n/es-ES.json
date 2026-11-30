@@ -4,7 +4,8 @@
    "Cuando termina un turno, el último mensaje del agente se queda en el chat y cuenta lo que hizo y lo que falta; la tarjeta del turno encima del cuadro de texto solo lo resume.",
    "Los agentes pueden renombrar la sesión en la que están cuando se lo pides, sin preguntarte su id.",
    "Cada proyecto de la lista de sesiones muestra el botón Organizar recientes al pasar el ratón, no solo el primero.",
-   "Ajustes › Privacidad dice que un proyecto está indexado solo cuando su índice semántico existe, muestra una pasada en curso y ofrece Reintentar cuando una falla."
+   "Ajustes › Privacidad dice que un proyecto está indexado solo cuando su índice semántico existe, muestra una pasada en curso y ofrece Reintentar cuando una falla.",
+   "Novedades muestra cada versión en tu idioma, con las fechas escritas como las escribe tu idioma."
   ],
   "fixed": [
    "Un resumen que cierras ya no vuelve al reiniciar o recargar Nyxs, y no aparece ninguno junto a la tarjeta de un turno.",

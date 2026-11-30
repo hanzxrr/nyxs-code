@@ -4,7 +4,8 @@
    "Am Ende einer Antwort bleibt die letzte Nachricht des Agenten im Chat und sagt, was er getan hat und was noch fehlt; die Karte über dem Eingabefeld fasst das nur zusammen.",
    "Agenten können die Sitzung, in der sie laufen, auf Wunsch umbenennen, ohne dich nach ihrer ID zu fragen.",
    "Jedes Projekt in der Sitzungsliste zeigt beim Überfahren die Schaltfläche Zuletzt verwendet ordnen, nicht nur das erste.",
-   "Einstellungen › Datenschutz meldet ein Projekt erst als indexiert, wenn sein semantischer Index existiert, zeigt einen laufenden Durchgang und bietet Erneut versuchen an, wenn einer fehlschlägt."
+   "Einstellungen › Datenschutz meldet ein Projekt erst als indexiert, wenn sein semantischer Index existiert, zeigt einen laufenden Durchgang und bietet Erneut versuchen an, wenn einer fehlschlägt.",
+   "Neuigkeiten zeigt jede Version in deiner Sprache, mit Datumsangaben im Format deiner Sprache."
   ],
   "fixed": [
    "Eine geschlossene Zusammenfassung kommt nach einem Neustart oder Neuladen von Nyxs nicht wieder, und neben der Karte einer Antwort erscheint keine mehr.",

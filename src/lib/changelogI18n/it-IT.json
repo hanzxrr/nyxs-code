@@ -4,7 +4,8 @@
    "A fine turno l'ultimo messaggio dell'agente resta nella chat e dice cosa ha fatto e cosa manca; la scheda del turno sopra la casella di testo lo riassume soltanto.",
    "Gli agenti possono rinominare la sessione in cui si trovano quando lo chiedi, senza chiederti il suo id.",
    "Ogni progetto dell'elenco delle sessioni mostra il pulsante Organizza recenti al passaggio del mouse, non solo il primo.",
-   "Impostazioni › Privacy indica che un progetto è indicizzato solo quando il suo indice semantico esiste, mostra un passaggio in corso e offre Riprova quando uno non riesce."
+   "Impostazioni › Privacy indica che un progetto è indicizzato solo quando il suo indice semantico esiste, mostra un passaggio in corso e offre Riprova quando uno non riesce.",
+   "Novità mostra ogni versione nella tua lingua, con le date scritte come nella tua lingua."
   ],
   "fixed": [
    "Un riepilogo che chiudi non torna più dopo un riavvio o un ricaricamento di Nyxs, e nessuno compare accanto alla scheda di un turno.",

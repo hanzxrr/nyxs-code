@@ -20,6 +20,7 @@ export const CHANGELOG: ChangelogEntry[] = [
       "Agents can rename the session they're in when you ask, without asking you for its id.",
       "Every project in the session list shows the Organize recents button when you hover it, not only the first one.",
       "Settings › Privacy says a project is indexed only once its semantic index exists, shows a pass in progress, and offers Retry when one fails.",
+      "What's new shows every version in your language, with dates written the way your language writes them.",
     ],
     fixed: [
       "A recap you close no longer comes back after restarting or reloading Nyxs, and none shows next to a turn's own card.",

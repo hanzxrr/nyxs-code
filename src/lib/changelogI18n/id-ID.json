@@ -4,7 +4,8 @@
    "Saat giliran selesai, pesan terakhir agen tetap ada di obrolan dan menjelaskan apa yang dikerjakan dan apa yang tersisa; kartu giliran di atas kotak pesan hanya meringkasnya.",
    "Agen bisa mengganti nama sesi tempatnya berada saat Anda minta, tanpa menanyakan id-nya.",
    "Setiap proyek di daftar sesi menampilkan tombol Atur terbaru saat disorot, bukan hanya yang pertama.",
-   "Pengaturan › Privasi baru menyebut proyek terindeks setelah indeks semantiknya ada, menampilkan proses yang sedang berjalan, dan menawarkan Coba lagi jika gagal."
+   "Pengaturan › Privasi baru menyebut proyek terindeks setelah indeks semantiknya ada, menampilkan proses yang sedang berjalan, dan menawarkan Coba lagi jika gagal.",
+   "Yang baru menampilkan setiap versi dalam bahasa Anda, dengan tanggal yang ditulis sesuai bahasa Anda."
   ],
   "fixed": [
    "Ringkasan yang Anda tutup tidak muncul lagi setelah Nyxs dimulai ulang atau dimuat ulang, dan tidak ada yang tampil di samping kartu giliran.",

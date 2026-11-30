@@ -4,7 +4,8 @@
    "À la fin d'un tour, le dernier message de l'agent reste dans la conversation et dit ce qu'il a fait et ce qu'il reste ; la carte du tour au-dessus de la zone de saisie ne fait que le résumer.",
    "Les agents peuvent renommer la session dans laquelle ils se trouvent quand vous le demandez, sans vous demander son id.",
    "Chaque projet de la liste des sessions affiche le bouton Organiser les récents au survol, pas seulement le premier.",
-   "Paramètres › Confidentialité n'indique qu'un projet est indexé qu'une fois son index sémantique créé, montre une passe en cours et propose Réessayer quand l'une échoue."
+   "Paramètres › Confidentialité n'indique qu'un projet est indexé qu'une fois son index sémantique créé, montre une passe en cours et propose Réessayer quand l'une échoue.",
+   "Nouveautés affiche chaque version dans votre langue, avec les dates écrites comme dans votre langue."
   ],
   "fixed": [
    "Un résumé que vous fermez ne revient plus après un redémarrage ou un rechargement de Nyxs, et aucun ne s'affiche à côté de la carte d'un tour.",
