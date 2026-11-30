@@ -1,6 +1,9 @@
+import { useEffect, useState } from "react";
 import { Dialog, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { CHANGELOG, type ChangelogEntry } from "@/lib/changelog";
-import { useTranslations } from "@/lib/i18n";
+import { formatChangelogDate, loadChangelogTranslation, localizeEntry, type ChangelogTranslation } from "@/lib/changelogTranslations";
+import { useLanguageSetting, useTranslations } from "@/lib/i18n";
+import { DEFAULT_LANG, isLangCode } from "@/lib/i18nLocales";
 
 function SectionList({ title, color, items }: { title: string; color: string; items?: string[] }) {
   if (!items || items.length === 0) return null;
@@ -19,12 +22,12 @@ function SectionList({ title, color, items }: { title: string; color: string; it
   );
 }
 
-function Entry({ entry }: { entry: ChangelogEntry }) {
+function Entry({ entry, lang }: { entry: ChangelogEntry; lang: string }) {
   const t = useTranslations().changelog;
   return (
     <div className="border-t border-bg-300 pt-4 first:border-t-0 first:pt-0">
       <div className="flex items-baseline justify-between">
-        <h4 className="text-[13px] font-semibold text-text-100">{entry.date}</h4>
+        <h4 className="text-[13px] font-semibold text-text-100">{formatChangelogDate(entry.date, lang)}</h4>
         <span className="text-[11px] font-mono text-text-500">{entry.version}</span>
       </div>
       <div className="mt-2">
@@ -38,6 +41,23 @@ function Entry({ entry }: { entry: ChangelogEntry }) {
 
 export function ChangelogModal({ open, onClose }: { open: boolean; onClose: () => void }) {
   const t = useTranslations().changelog;
+  // From the subscribed setting, not getLanguage(): the React Compiler would keep a plain read of
+  // storage from the first render.
+  const stored = useLanguageSetting();
+  const lang = stored && isLangCode(stored) ? stored : DEFAULT_LANG;
+  const [translation, setTranslation] = useState<{ lang: string; data: ChangelogTranslation | null } | null>(null);
+  useEffect(() => {
+    if (!open) return;
+    let live = true;
+    void loadChangelogTranslation(lang).then((data) => {
+      if (live) setTranslation({ lang, data });
+    });
+    return () => {
+      live = false;
+    };
+  }, [open, lang]);
+  // Until this language's file is here the English shows, so the list never waits on it.
+  const data = translation?.lang === lang ? translation.data : null;
   return (
     <Dialog open={open} onClose={onClose} className="max-w-2xl max-h-[80vh]">
       <DialogHeader className="px-5 pt-4 pb-3">
@@ -45,7 +65,7 @@ export function ChangelogModal({ open, onClose }: { open: boolean; onClose: () =
       </DialogHeader>
       <div className="overflow-y-auto custom-scrollbar px-5 pb-5 space-y-4">
         {CHANGELOG.map((entry) => (
-          <Entry key={entry.version} entry={entry} />
+          <Entry key={entry.version} entry={localizeEntry(entry, data)} lang={lang} />
         ))}
       </div>
     </Dialog>

@@ -1,0 +1,1419 @@
+{
+ "0.8.70": {
+  "improved": [
+   "À la fin d'un tour, le dernier message de l'agent reste dans la conversation et dit ce qu'il a fait et ce qu'il reste ; la carte du tour au-dessus de la zone de saisie ne fait que le résumer.",
+   "Les agents peuvent renommer la session dans laquelle ils se trouvent quand vous le demandez, sans vous demander son id.",
+   "Chaque projet de la liste des sessions affiche le bouton Organiser les récents au survol, pas seulement le premier.",
+   "Paramètres › Confidentialité n'indique qu'un projet est indexé qu'une fois son index sémantique créé, montre une passe en cours et propose Réessayer quand l'une échoue."
+  ],
+  "fixed": [
+   "Un résumé que vous fermez ne revient plus après un redémarrage ou un rechargement de Nyxs, et aucun ne s'affiche à côté de la carte d'un tour.",
+   "La recherche sémantique indexe de nouveau les projets, avec le nouveau modèle d'embeddings du service Nyxs."
+  ]
+ },
+ "0.8.69": {
+  "added": [
+   "Une page Sessions, ouverte depuis Tout voir dans le menu d'organisation de la liste des sessions : les sessions actives et archivées dans deux onglets, avec une recherche, Nouvelle session, et le projet et la dernière activité de chacune. Le menu d'une ligne la marque comme non lue, la renomme, la duplique, l'archive ou la supprime."
+  ],
+  "improved": [
+   "Les tâches proposées par un agent apparaissent dans la carte du tour au-dessus de la zone de saisie, avec Nouvelle session et Le faire ici, au lieu d'être entre les textes de la réponse.",
+   "Le faire ici affiche une ligne courte dans le chat, tandis que l'agent reçoit toujours la tâche entière.",
+   "Fermer la carte du tour retire aussi son résumé de la ligne de la session dans la barre latérale.",
+   "Les confirmations de Gmail et de Google Calendar arrivent dans votre langue."
+  ],
+  "fixed": [
+   "Une commande qui contenait les marqueurs d'étape de Nyxs ne déborde plus dans la réponse sous forme de texte."
+  ]
+ },
+ "0.8.68": {
+  "added": [
+   "L'Ultracode de Claude Code peut être activé dans le menu des modèles, pour que l'agent répartisse les grosses tâches entre plusieurs agents coordonnés.",
+   "YouTube Music fonctionne sans se connecter à un compte Google, et il est activé dès le départ.",
+   "Les sous-agents en arrière-plan s'affichent dans une carte Agents dans le chat, avec ce que fait chacun, depuis combien de temps il tourne et un bouton pour l'arrêter.",
+   "Les sessions créées par un agent partagent une seule carte Nouvelles sessions, chacune marquée En cours, Vous attend ou Terminée."
+  ],
+  "improved": [
+   "Le résumé du tour s'affiche au-dessus de la zone de message, avec un bouton pour le fermer, au lieu de dans la réponse.",
+   "Une compaction automatique affiche la même animation que /compact pendant qu'elle s'exécute.",
+   "La liste des sessions s'organise comme dans l'application de bureau de Claude : un bouton de filtre sur la ligne du projet ouvre Grouper par, Trier par, Afficher, Nouvelle section et Tout voir, dans votre langue.",
+   "Les menus sur un thème personnalisé sont presque opaques : le texte derrière eux ne transparaît plus."
+  ],
+  "fixed": [
+   "Une session dont les sous-agents continuent de travailler en arrière-plan n'affiche plus « Au travail… » : la barre latérale indique combien sont en arrière-plan.",
+   "La barre de contexte d'une compaction terminée ne se rejoue plus chaque fois que vous ouvrez la session.",
+   "Le lecteur de musique ne prend plus le clavier au chat quand il démarre.",
+   "Les commandes comme /commit ne font plus passer l'agent à l'anglais : il répond dans la langue de la conversation."
+  ]
+ },
+ "0.8.67": {
+  "improved": [
+   "Les serveurs MCP locaux de Plugins › Vos plugins peuvent s'arrêter après 10, 30 ou 60 minutes d'inactivité, depuis leur menu, et leur ligne indique quand ils sont au repos."
+  ],
+  "fixed": [
+   "Une longue réponse ne reste plus sur « Au travail… » une fois que l'agent a terminé."
+  ]
+ },
+ "0.8.66": {
+  "added": [
+   "Un tour qui a produit du travail se termine par un court récap sous la réponse, une question quand l'agent a besoin de toi et jusqu'à deux étapes suivantes (Commit, Créer une PR, Vérifier) ; sa première phrase s'affiche sous la session dans la barre latérale.",
+   "Quand tu reviens à une session après cinq minutes ou plus, deux ou trois phrases résument où elle en est.",
+   "Quand Claude Code atteint sa limite de 5 heures, coche « Continuer à » et la session reprend toute seule dès que la limite se réinitialise.",
+   "L'agent peut proposer un travail à part sous forme de carte (Nouvelle session ou Le faire ici), et les propositions que tu ne prends pas attendent dans Tâches en attente, dans la barre latérale.",
+   "Les longues sessions ont des chapitres, avec un sommaire flottant pour passer de l'un à l'autre.",
+   "/demo enregistre une tâche que tu fais dans tes apps pendant que tu la racontes, te laisse revoir les captures d'écran et demande à l'agent d'en tirer un brouillon de skill.",
+   "Mode guidé : l'agent peut montrer un contrôle dans n'importe quelle app et te guider pas à pas.",
+   "Les machines distantes peuvent aussi être des distributions WSL de ce PC ou des hôtes qu'ouvre une commande (docker exec, coder ssh).",
+   "Les notifications de permission ont des boutons Autoriser et Refuser, et l'icône de la barre des tâches indique combien de sessions t'attendent.",
+   "Fermer Nyxs ou installer une mise à jour pendant que des sessions travaillent demande d'abord confirmation, et peut attendre qu'elles finissent.",
+   "Les routines qui ont manqué leur heure pendant que Nyxs était fermé ou que le PC était en veille sont rattrapées à l'ouverture de Nyxs, et Nyxs peut réveiller le PC pour la suivante.",
+   "De nouveaux paramètres gardent le PC éveillé pendant que des sessions travaillent, arrêtent au bout d'un moment les serveurs MCP locaux inutilisés et lancent les commandes de Claude Code dans son propre bac à sable là où la CLI le propose.",
+   "Diagnostics liste les derniers blocages de l'interface, et À propos indique combien de temps le démarrage a pris."
+  ],
+  "improved": [
+   "Pendant que l'agent écrit, seule sa réponse se redessine au lieu de toute l'app : les longues sessions restent fluides.",
+   "Nyxs démarre plus léger : Paramètres, Terminal, Vidéo et d'autres vues se chargent la première fois que tu les ouvres, et seule ta langue est chargée.",
+   "Les longues sessions s'ouvrent directement sur leurs derniers messages et chargent les précédents quand tu remontes.",
+   "Les mentions @ cherchent dans tout le projet, surlignent les lettres trouvées et suivent les fichiers quand ils changent.",
+   "Enregistrer une session n'écrit que ce qui est nouveau, donc les longs chats ne se figent plus pendant que l'agent travaille.",
+   "La recherche sémantique indexe plus vite avec un index bien plus petit, et Grep et la recherche dans les sessions sont plus rapides et trouvent du texte dans les fichiers qui ne sont pas en UTF-8.",
+   "Le worktree d'une session est créé à sa première écriture et réutilisé s'il reste propre, et une session qui en a un ne peut pas écrire dans la copie principale.",
+   "Les serveurs MCP gardent leurs outils tant qu'ils sont connectés, et un tour n'attend jamais plus de 10 secondes un serveur lent.",
+   "Les sous-agents longs affichent une ligne en direct avec ce qu'ils font.",
+   "Les instructions de l'agent sont plus resserrées et moins chères, et il traite le texte des pages web, des fichiers et des outils comme des données, pas comme des instructions.",
+   "Projets n'a plus de badge Beta."
+  ],
+  "fixed": [
+   "Un fichier de paramètres illisible n'est plus écrasé quand tu modifies un paramètre, un plugin ou une tâche cloud.",
+   "Un worktree ou une connexion SSH occupés ne bloquent plus les autres projets.",
+   "Une réponse coupée par la mise en veille de l'ordinateur est signalée, avec un bouton pour la poursuivre.",
+   "Autoriser dans cette session, les commandes en arrière-plan, les vérifications d'objectif et l'état de livraison se mettent de nouveau à jour quand ils changent."
+  ]
+ },
+ "0.8.65": {
+  "added": [
+   "Chaque fil de projet a sa propre mascotte poilue, qui respire, cligne des yeux et suit votre pointeur dans la liste des fils, les cartes du coordinateur et l'en-tête du fil ; changez sa forme, sa couleur et ses yeux quand vous voulez.",
+   "Les réglages du fil lui donnent son titre, une étiquette de focus à côté, ses propres instructions, son modèle et son effort, et les dossiers qu'il peut modifier : l'agent ne peut pas écrire en dehors."
+  ],
+  "improved": [
+   "Supprimer un projet ou un fil retire aussi ses worktrees ; un worktree avec des modifications non commitées est conservé, et Nyxs vous dit lequel."
+  ]
+ },
+ "0.8.64": {
+  "added": [
+   "Projets (bêta) : une conversation avec un coordinateur qui répond lui-même aux questions rapides et ouvre un fil pour chaque vraie tâche, avec une vue d'ensemble de ce qui t'attend, de ce qui avance et de ce qui est prêt à relire.",
+   "Les fils peuvent tourner dans le cloud Nyxs (bêta privée) : un conteneur isolé continue de travailler ordinateur éteint, pousse une branche et ouvre une pull request en brouillon.",
+   "Paramètres › Cloud choisit les clés de fournisseurs que le cloud peut utiliser et prend tes jetons Claude Code et GitHub.",
+   "Chaque plugin a sa propre page avec ce qu'il ajoute, ses fichiers et sa version, comme dans Claude.",
+   "GitHub se connecte en un clic avec l'app de Nyxs."
+  ],
+  "improved": [
+   "Connecter un service affiche un petit indicateur pendant que le navigateur s'ouvre, et ne reste jamais sur « Connexion ».",
+   "Confidentialité indique ce qui va sur les serveurs de Nyxs quand un fil tourne dans le cloud."
+  ],
+  "fixed": [
+   "L'agent peut envoyer des fichiers dans le navigateur intégré sans qu'il se bloque."
+  ]
+ },
+ "0.8.63": {
+  "added": [
+   "Les chats Codex, Grok, Cursor et Antigravity suggèrent aussi ton prochain message."
+  ],
+  "improved": [
+   "Le prochain message suggéré lit toute la conversation, y compris ce que l'agent a fait : avec Claude Code, il vient de Claude Code lui-même, comme dans son app de bureau.",
+   "Les suggestions ne proposent plus d'options que la réponse n'a jamais données ni d'étapes déjà faites, comme ouvrir une pull request qui vient d'être ouverte.",
+   "Plugins, Planifiées et Artefacts masquent le navigateur, les aperçus et le terminal ; de retour dans le chat, ils sont comme tu les as laissés.",
+   "La connexion est plus sûre : ta session ne passe plus par la barre d'adresse ni par l'historique du navigateur.",
+   "La page que le navigateur affiche après une connexion ou l'ajout d'un service montre Nyxs à côté de ce service."
+  ],
+  "fixed": [
+   "La connexion ne se termine plus par « connexion refusée » dans le navigateur alors qu'elle a réussi."
+  ]
+ },
+ "0.8.62": {
+  "added": [
+   "Gmail et Google Calendar se connectent en un clic : Connecter, choisis ton compte Google, et l'agent peut chercher et lire tes e-mails, rédiger des brouillons de réponse, appliquer des libellés, lire tes événements et en créer.",
+   "Quand Gmail ou Google Calendar demande de confirmer une action, la question apparaît dans le chat avec Autoriser une fois et Ne pas autoriser.",
+   "Les modèles Claude Code peuvent utiliser les connecteurs que tu as ajoutés dans Nyxs, comme Gmail et Google Calendar.",
+   "La page d'un connecteur affiche son état, son adresse, ses outils (avec Tout afficher et une recherche), sa méthode de connexion et son éditeur.",
+   "Un seul bouton de menu en haut à gauche regroupe Fichier, Édition, Affichage, Aller et Aide."
+  ],
+  "improved": [
+   "Les connecteurs ne demandent à Google que les autorisations qu'ils utilisent.",
+   "La visionneuse d'images place ses boutons crayon et fermer à côté de l'image, sur un fond plus clair, et annoter une image jointe l'enregistre par-dessus au lieu d'en ajouter une nouvelle.",
+   "Les thèmes des plugins ne changent que le chat : Planifiées, Artefacts, Plugins, la barre latérale et la barre de titre gardent l'apparence de l'app.",
+   "Dans un chat qui a utilisé Gmail ou Google Calendar, Nyxs ne suggère pas ton prochain message, pour que rien de ce chat ne parte vers un modèle auxiliaire."
+  ],
+  "fixed": [
+   "Gmail n'échoue plus avec « Header mismatch » quand l'agent l'utilise."
+  ]
+ },
+ "0.8.61": {
+  "added": [
+   "Le panneau Fichiers ouvre les modèles 3D (glb, gltf, stl et obj) dans une vue 3D : fais-les glisser ou utilise les flèches pour les faire pivoter, Shift avec une flèche pour les déplacer, et vois leurs triangles et leur taille.",
+   "Dessine sur une image avant de l'envoyer : la visionneuse d'images a un crayon, des flèches, des formes, des étapes numérotées, des couleurs et l'annulation, et Ajouter au message joint la copie annotée.",
+   "Le navigateur et le terminal peuvent être réduits en une petite carte dans un coin du chat ; fais-la glisser ou déplace-la avec les flèches, et rouvre le panneau à partir de celle-ci.",
+   "Transformer en skill, dans le menu d'une session, demande à son agent d'écrire ce que la session a fait sous forme de skill réutilisable.",
+   "Paramètres › Nyxs Code › Apparence propose Son du thème (pluie, feu de camp ou une ambiance douce), Réduire les animations, Garder les notifications à l’écran et Conversations dynamiques, qui garde les longs chats fluides.",
+   "Fais glisser un message en file d'attente, ou déplace-le avec les flèches, pour changer son ordre d'envoi.",
+   "Fais un clic droit sur une ligne de la barre latérale pour la ranger dans un menu Plus, et épingle-la de nouveau depuis là."
+  ],
+  "improved": [
+   "Un message que l'agent envoie à une autre session affiche En file d’attente, Remis, Lu ou Répondu au fil de son parcours, et n'est pas remis quand deux sessions se répondent en boucle ou qu'une en envoie trop."
+  ],
+  "fixed": [
+   "Avec /goal, l'agent répond dans la langue dans laquelle l'objectif est écrit."
+  ]
+ },
+ "0.8.60": {
+  "added": [
+   "Mode objectif : tape /goal et une condition, et l'agent continue tour après tour jusqu'à ce qu'une vérification la juge atteinte. Une carte au-dessus de la zone de message affiche l'objectif, ses tours et la dernière vérification, et tu peux le modifier ou l'effacer.",
+   "Les raccourcis clavier se modifient : dans la liste des raccourcis (Ctrl+/), clique sur un crayon et appuie sur les nouvelles touches. Si un autre raccourci utilise ces touches, on te demande avant de le remplacer, les touches réservées sont refusées et Tout réinitialiser remet ceux d'origine.",
+   "Paramètres › Nyxs Code › Worktrees des sessions montre la place que prennent les worktrees de tes sessions et retire ceux inutilisés ; les sessions, les conversations et les branches restent.",
+   "Archiver les sessions inactives, dans Paramètres › Nyxs Code, archive les sessions sans activité depuis 1 à 30 jours. Celles ouvertes, en cours ou avec quelque chose en arrière-plan ne sont jamais archivées."
+  ],
+  "improved": [
+   "Les infobulles et les menus affichent les touches de raccourci que tu as choisies."
+  ]
+ },
+ "0.8.59": {
+  "added": [
+   "Une page Plugins repensée, avec les onglets Plugins et Connecteurs, et un Répertoire pour parcourir et installer des connecteurs, des plugins et des skills.",
+   "28 nouveaux connecteurs avec leurs logos, dont Atlassian, Canva, Supabase, Zapier, Context7, Airtable, Dropbox, PayPal, Neon et Netlify.",
+   "Une vue Découvrir pour les connecteurs, avec des listes à la une, populaires et tendances, des catégories et une page pour chaque connecteur.",
+   "Ajoute une marketplace de plugins depuis un dépôt GitHub ou une URL Git, ou importe un dossier de plugin local ; le menu de chaque plugin peut rechercher des mises à jour.",
+   "Une nouvelle page Planifiées avec tes tâches, huit modèles prêts à l'emploi et une fenêtre Nouvelle tâche planifiée ; une tâche peut suivre plusieurs horaires, avec son propre modèle et son propre mode d'autorisation.",
+   "Dans le menu de dossier d'une nouvelle session, choisis la branche : le dossier bascule dessus ou, avec Worktree activé, la session part de cette branche. Les modifications non commitées peuvent d'abord être mises de côté, commitées en WIP ou abandonnées.",
+   "Ctrl+B, ou Exécuter en arrière-plan dans la réponse, envoie une commande en cours en arrière-plan pour que l'agent puisse continuer ; une commande qui atteint sa limite de temps y passe au lieu d'être arrêtée.",
+   "Un outil Monitor permet à l'agent de surveiller une commande, comme un journal, et de réagir aux nouvelles lignes qu'elle affiche.",
+   "Le navigateur intégré peut importer les cookies de Firefox, et sur macOS ceux de Chrome, Edge et Brave, pour que tes sites s'ouvrent en étant déjà connecté.",
+   "Le menu des serveurs du navigateur ouvre les journaux de ton serveur de développement dans un panneau sous la page.",
+   "Paramètres › Général propose Entrée crée une nouvelle ligne, et ↑ dans une zone de message vide fait revenir tes messages précédents.",
+   "Une commande lancée par l'agent est arrêtée si elle utilise plus du double de la mémoire de ton ordinateur, avec un message pour l'autoriser pendant la session.",
+   "Indexer maintenant et Arrêter l'indexation, dans Paramètres › Confidentialité, activent ou désactivent à tout moment la recherche sémantique pour le projet ouvert."
+  ],
+  "improved": [
+   "Les horaires se choisissent parmi Toutes les heures, Tous les jours, En semaine, Toutes les semaines ou Tous les mois à une heure donnée, au lieu de taper une expression cron.",
+   "La barre latérale affiche Planifiées, Artefacts et Plugins, et Rechercher est une ligne simple comme les autres.",
+   "Sur le décor d'un thème, la colonne du chat est givrée pour que le texte reste facile à lire.",
+   "Les plugins affichent des icônes grises qui suggèrent ce que fait chacun."
+  ],
+  "fixed": [
+   "La fenêtre de consentement de la recherche sémantique ne s'ouvre plus derrière les Paramètres, et répondre Pas maintenant te permet toujours d'indexer le projet plus tard.",
+   "Mettre à jour un plugin ne le réactive plus si tu l'avais désactivé.",
+   "Fermer le panneau du navigateur ou confier l'ordinateur à l'agent ne laisse plus une page web affichée par-dessus le chat ou en dehors de la fenêtre."
+  ]
+ },
+ "0.8.58": {
+  "added": [
+   "Le menu du compte a un sous-menu En savoir plus avec la documentation, le démarrage rapide, les raccourcis clavier, le blog et GitHub, ouverts dans ta langue."
+  ],
+  "improved": [
+   "Quand la dictée échoue, la zone de message dit pourquoi : pas d'accès au micro, pas connecté ou rien entendu.",
+   "Un thème avec un décor givre désormais aussi les menus, les listes déroulantes et les fenêtres contextuelles, pas seulement la barre de titre et la barre latérale.",
+   "Les maquettes que l'agent montre dans le chat ressemblent au résultat final, avec les vraies couleurs, polices et contenus de ton produit.",
+   "L'écran de connexion affiche la vraie erreur quand la connexion échoue."
+  ],
+  "fixed": [
+   "Le lecteur vidéo et les aperçus se chargent sur macOS.",
+   "Changer de session ne fait plus clignoter les couleurs de l'app et ne retire plus un instant le décor du thème.",
+   "Avec le navigateur intégré ouvert, l'utilisation de l'ordinateur réduit de nouveau Nyxs dans un coin et la fenêtre de lancement rapide transmet de nouveau son message."
+  ]
+ },
+ "0.8.57": {
+  "added": [
+   "Nyxs est open source sous licence MIT : le code, les tickets et les versions sont sur github.com/nyxs-code/nyxs-code.",
+   "Chaque session des Récents a un menu : l'épingler, la marquer comme non lue, la ranger dans des sections, la déplacer vers un autre projet, la copier en Markdown ou pour un autre modèle, planifier une tâche à partir d'elle, ou en sélectionner plusieurs pour les archiver ou les supprimer."
+  ],
+  "improved": [
+   "Les réglages Claude Code d'un projet cloné (hooks, règles d'autorisation, variables d'environnement) et ses serveurs MCP restent désactivés tant que tu ne fais pas confiance au dossier, comme c'était déjà le cas pour les réglages de projet de Nyxs.",
+   "Un thème modifié dans une session est maintenant appliqué aux autres sessions ouvertes.",
+   "Cliquer sur le chemin d'un programme dans le chat ne l'exécute plus, et les chemins réseau d'une réponse ne sont jamais consultés.",
+   "Les catalogues de plugins et de skills sont téléchargés en vérifiant leurs certificats.",
+   "Le programme d'installation affiche Nyxs Code comme éditeur."
+  ],
+  "fixed": [
+   "Déplacer ou supprimer un projet vidéo n'échoue plus sous Windows pendant que son lecteur tourne.",
+   "Plusieurs agents qui démarrent en même temps n'échouent plus à créer leurs worktrees."
+  ]
+ },
+ "0.8.56": {
+  "added": [
+   "Thèmes personnalisés : décris le style que tu veux et l'agent écrit un thème avec ses propres couleurs et un fond animé, au format des mods de Claude Code.",
+   "Vingt fonds animés sont installés avec le plugin theme-examples d'Anthropic : tape /custom-theme pour en choisir un pour un projet ou pour une seule session.",
+   "Paramètres › Général › Génération des titres choisit qui nomme les nouvelles sessions : automatiquement, Codex, Claude Haiku ou personne, avec un bouton pour le tester.",
+   "Paramètres › À propos affiche ta version et ses mises à jour, l'emplacement de tes données et les informations à joindre à un rapport de bug."
+  ],
+  "improved": [
+   "Pendant que l'agent utilise ton ordinateur, un cadre arc-en-ciel lumineux éclaire les bords de l'écran et se concentre là où il clique.",
+   "Pendant que l'agent utilise ton ordinateur, Nyxs passe dans une petite fenêtre en bas à droite pour que tu le voies travailler, puis reprend sa place quand il a fini.",
+   "Les listes déroulantes des Paramètres ouvrent le menu de l'app au lieu de la liste du système.",
+   "Dans une fenêtre étroite, la barre de titre masque le lecteur de musique et les flèches d'historique au lieu d'afficher des barres de défilement."
+  ],
+  "fixed": [
+   "La description d'une commande / reste à l'écran et ne fait plus bouger le chat.",
+   "Une skill qui porte le nom d'une commande intégrée, comme commit, n'apparaît qu'une fois."
+  ]
+ },
+ "0.8.55": {
+  "added": [
+   "Une nouvelle mascotte orang-outan remplace le raton laveur, avec une animation pour chaque chose que fait l'agent : réfléchir, lire, modifier, fêter, faire la sieste, et plus encore.",
+   "Dicte et regarde tes mots apparaître dans la zone de message au fil de ta voix, dans n'importe quelle langue ; la transcription finale les remplace quand tu t'arrêtes."
+  ],
+  "improved": [
+   "La mascotte est plus nette et un peu plus grande, et passe d'une animation à l'autre par un fondu doux plutôt qu'une coupure.",
+   "Quand la dictée en direct n'est pas disponible, le micro enregistre ton message et le transcrit comme avant.",
+   "La suggestion du prochain message n'affiche plus de pastille Tab ; Tab l'accepte toujours."
+  ]
+ },
+ "0.8.54": {
+  "added": [
+   "Choisis le son des notifications dans Paramètres › Général : 14 sons ou aucun, et chacun se joue quand tu le sélectionnes.",
+   "La carte qui propose une nouvelle version présente chaque nouveauté avec une petite démo animée dans ta langue, à partir de la prochaine mise à jour."
+  ],
+  "improved": [
+   "Pendant que le modèle écrit, chaque nouveau mot arrive flou puis se précise, au lieu d'apparaître à côté d'une barre qui clignote.",
+   "Le message de redémarrage après une mise à jour est plus court et tient sur une ligne dans toutes les langues."
+  ]
+ },
+ "0.8.53": {
+  "added": [
+   "Une nouvelle mascotte raton laveur au crochet s'installe sur la zone de message dans toutes les sessions, pas seulement les nouvelles.",
+   "La mascotte montre ce que fait l'agent : elle réfléchit, cherche à la loupe pendant qu'il lit du code, et tape sur un portable pendant qu'il modifie des fichiers ou lance des commandes.",
+   "La mascotte réagit à ce que tu écris : elle fête un merci, prend un air triste quand quelque chose ne marche pas, et se cache les yeux face à des excuses.",
+   "Une nouvelle session s'ouvre avec la mascotte qui sort son portable, tape un instant, puis se pose.",
+   "Répondre au texte sélectionné dispose maintenant du micro de la zone de message principale, pour dicter la réponse.",
+   "Joins des images et des fichiers à une réponse sur du texte sélectionné, avec le bouton + ou en collant une capture d'écran.",
+   "Pendant une réponse au texte sélectionné, les éléments choisis dans le navigateur et ses captures annotées vont dans cette réponse."
+  ],
+  "improved": [
+   "La mascotte fait un signe de la main quand l'agent attend ta réponse, s'endort après quelques minutes de calme, et s'étonne quand une réponse se termine sur une erreur.",
+   "Cliquer dans le panneau du navigateur ne ferme plus une réponse au texte sélectionné, pour que tu puisses y choisir des éléments."
+  ]
+ },
+ "0.8.52": {
+  "added": [
+   "Le chat latéral s'ouvre dans le panneau latéral depuis le menu ⋮, ressemble au chat principal, défile comme lui et utilise la même zone de message.",
+   "Réduis le chat latéral en une carte que tu peux faire glisser dans n'importe quel coin de la zone de chat, à l'écart de la barre latérale et du panneau latéral."
+  ],
+  "improved": [
+   "Chaque session garde son propre chat latéral : changer de session le masque, et y revenir le réaffiche.",
+   "Le chat latéral apparaît dès qu'une session contient des messages, pour qu'il y ait toujours de quoi poser une question.",
+   "La vue Modifications s'ouvre plus vite : elle affiche tout de suite le dernier résultat, lit git en parallèle et commence à charger dès que tu survoles son bouton.",
+   "Passer d'un fichier à l'autre dans la vue Modifications y mène directement, sans animation de défilement."
+  ],
+  "fixed": [
+   "Les sessions supprimées revenaient après un rechargement ou un enregistrement.",
+   "Les projets ne copient plus leur ancien dossier de données toutes les 10 secondes, ce qui ralentissait l'ouverture des sessions."
+  ]
+ },
+ "0.8.51": {
+  "improved": [
+   "Les sessions chargent de nouveau tout de suite : copier ce qu'une ancienne version de Nyxs écrit dans l'ancien dossier de données d'un projet ne bloque plus leur lecture.",
+   "Une session supprimée quitte aussitôt Récents.",
+   "Ouvrir une session ne la fait plus remonter en tête de Récents comme si elle venait de servir.",
+   "La barre Git et Récents affichent la même PR quand une session en a plusieurs."
+  ],
+  "fixed": [
+   "Une session supprimée pendant son enregistrement, ou pendant la suppression d'une autre, revenait dans Récents.",
+   "Au démarrage, les projets affichaient « Aucune conversation pour l'instant » jusqu'au chargement de leurs sessions."
+  ]
+ },
+ "0.8.50": {
+  "added": [
+   "Paramètres › Confidentialité liste tout ce qui passe par le service Nyxs, avec des interrupteurs pour les titres des chats, les descriptions d'images, la recherche sémantique et les informations sur l'appareil.",
+   "La recherche sémantique demande une fois par projet avant d'envoyer ses fichiers au service Nyxs.",
+   "Les routines peuvent être modifiées.",
+   "Dans Gérer les modèles, tu peux définir à la main la fenêtre de contexte d'un modèle local ou personnalisé.",
+   "Les fichiers en UTF-16 ou Latin-1 s'ouvrent en lecture seule avec leur encodage affiché, au lieu d'être convertis à l'enregistrement.",
+   "Avec l'enregistrement automatique désactivé, quitter un fichier aux modifications non enregistrées demande s'il faut enregistrer, abandonner ou rester.",
+   "Les liens qui ouvrent une nouvelle fenêtre sur un site s'ouvrent dans un nouvel onglet du navigateur intégré.",
+   "Un avis te prévient quand Nyxs a laissé de côté un fichier de données illisible, ou quand un retour en arrière n'a pas pu restaurer certains fichiers."
+  ],
+  "improved": [
+   "Le navigateur intégré et l'utilisation de l'ordinateur demandent l'autorisation en modes Manuel et Plan, comme les autres actions.",
+   "Les commandes shell dangereuses sont reconnues derrière .exe, des guillemets, des chemins, sudo et bash -c, et enchaîner des commandes ne contourne plus une règle « ask ».",
+   "Les paramètres de projet qui lancent des commandes ou assouplissent les autorisations attendent que tu fasses confiance au projet.",
+   "Les plugins et les skills s'installent sans commandes shell, au commit vérifié par leur catalogue, et les plugins au format Claude chargent leurs hooks et leurs serveurs MCP.",
+   "Chaque tour utilise les autorisations, les hooks et les serveurs MCP de son propre projet, même quand un autre projet est ouvert.",
+   "L'effort fonctionne désormais avec Claude 4.6 et ultérieurs, Claude 5 et les modèles Gemini 3.",
+   "Les serveurs de langage s'installent à la première utilisation, ignorent les binaires défectueux et remontent les vrais diagnostics du fichier modifié.",
+   "Les chats n'enregistrent que ce qui a changé, continuent d'enregistrer pendant les longues réponses et ne figent plus la fenêtre.",
+   "Sous Windows, les processus lancés par Nyxs se ferment avec lui, même quand l'app s'arrête brutalement.",
+   "Chaque projet a son propre dossier de données, pour que deux projets ne partagent jamais sessions ni historique ; l'ancien dossier est copié, jamais supprimé.",
+   "Les listes numérotées, le code en gras, les liens bruts et les liens vers des fichiers du projet s'affichent correctement dans le chat.",
+   "Récents, Routines, le navigateur et les erreurs des plugins suivent la langue de l'app.",
+   "Esc arrête aussitôt une action d'utilisation de l'ordinateur et relâche toute touche ou tout bouton qu'elle maintenait."
+  ],
+  "fixed": [
+   "Rouvrir une session qui a son propre worktree pouvait supprimer ce dossier et son travail non commité.",
+   "Annuler des modifications pouvait supprimer des fichiers quand un instantané antérieur manquait.",
+   "Un fichier de paramètres contenant une faute de frappe était ignoré puis écrasé, et une liste de chats ou une session illisible était réenregistrée vide.",
+   "Une page dans l'aperçu pouvait prendre le contrôle de la fenêtre de Nyxs, et d'autres sites pouvaient lire des fichiers du dossier prévisualisé.",
+   "Taper \\, @, # ou | avec AltGr sur un clavier espagnol, allemand ou français déclenchait des raccourcis.",
+   "Une carte d'autorisation ne prend plus le clavier pendant que tu tapes.",
+   "Arrêter un tour n'enregistre plus ses étapes en double, et un tour qui échoue en cours de route affiche son erreur.",
+   "Les messages en file d'attente partent quand leur chat se termine, même si tu regardes un autre chat.",
+   "Les réponses ne sont plus forcées en espagnol quand tu écris en portugais, en français ou en italien.",
+   "Claude Code ne se met plus à jour tout seul pendant qu'un tour est en cours.",
+   "Les diffs de fichiers dont le nom contient des accents ou un ñ affichent leurs modifications.",
+   "Les outils de fichiers, l'aperçu et les serveurs de langage fonctionnent dans les projets locaux sous macOS et Linux, et les serveurs de langage fonctionnent dans les projets SSH.",
+   "Modifier, relancer ou dupliquer un chat avec Grok, Cursor, Codex ou Antigravity ne poursuit plus l'ancienne conversation.",
+   "La zone de chat garde ton message et tes pièces jointes quand l'envoi échoue.",
+   "La recherche dans le chat parcourt aussi les anciens messages.",
+   "Effacer les données du navigateur ne supprime plus les mots de passe enregistrés.",
+   "Les commandes sur une machine distante ne restent plus bloquées quand elles laissent quelque chose en cours d'exécution, et leur sortie n'est plus tronquée."
+  ]
+ },
+ "0.8.49": {
+  "added": [
+   "Sous Windows, le navigateur intégré propose d'enregistrer les mots de passe que tu saisis sur les sites et les remplit la fois suivante."
+  ],
+  "improved": [
+   "Nyxs a un nouvel identifiant d'application ; tes paramètres, tes chats, tes connexions du navigateur et tes API keys sont transférés d'eux-mêmes au premier lancement. Sous macOS, Accessibilité et Enregistrement de l'écran doivent être autorisés une dernière fois, et restent ensuite autorisés d'une mise à jour à l'autre."
+  ],
+  "fixed": [
+   "Installer une mise à jour sous Windows n'échoue plus parce que l'app ou l'un de ses processus tourne encore."
+  ]
+ },
+ "0.8.48": {
+  "improved": [
+   "L'app Mac est désormais signée et notariée par Apple : elle s'installe et s'ouvre sans avertissement, et les Mac Apple Silicon ne signalent plus le téléchargement comme endommagé."
+  ]
+ },
+ "0.8.47": {
+  "added": [
+   "Sur une machine distante, Claude Code s'installe ou se met à jour au premier tour : tu n'as plus qu'à te connecter.",
+   "Les serveurs de dev démarrent sur des machines distantes Linux et macOS, en installant Node et les dépendances manquantes si besoin.",
+   "Une session affiche désormais chaque pull request qu'elle ouvre, y compris celles ouvertes depuis un autre dossier ou worktree, via les outils GitHub, ou sur le web après que l'agent a poussé la branche."
+  ],
+  "improved": [
+   "La pull request d'une session garde son statut après la suppression de sa branche ou de son worktree, et la barre Git affiche cette pull request au lieu de proposer d'en créer une.",
+   "Quand GitHub est inaccessible (gh non connecté ou pas d'accès au dépôt), la session affiche une icône de pull request grise qui explique pourquoi.",
+   "Une session n'est archivée qu'une fois toutes ses pull requests fusionnées ou fermées.",
+   "Le panneau des tâches en arrière-plan n'affiche que les tâches du projet ouvert, et effacer les tâches terminées n'efface que celles-là.",
+   "Les titres des sessions sont rédigés dans la langue de ton premier message plutôt que dans celle de l'app.",
+   "Le nom d'une session dans Récents n'affiche une infobulle que s'il est tronqué."
+  ],
+  "fixed": [
+   "Une pull request ouverte par l'agent depuis un worktree temporaire apparaît désormais dans Récents.",
+   "La page du navigateur intégré reste dans son panneau quand tu le déplaces ou le redimensionnes rapidement.",
+   "Le défilement du chat pendant l'écriture d'une réponse est plus stable."
+  ]
+ },
+ "0.8.46": {
+  "added": [
+   "L'agent peut piloter l'éditeur vidéo en direct, comme il pilote le navigateur : il ouvre des projets, modifie des clips, vérifie des images et lance des rendus sous tes yeux, et chaque changement peut être annulé.",
+   "Claude Code et les autres agents CLI peuvent eux aussi utiliser l'éditeur vidéo, et créent ou modifient des vidéos en beaucoup moins d'étapes.",
+   "L'agent peut modifier de nombreux clips en une seule étape, passer une vidéo en revue sur une seule planche d'images, enregistrer une app web et composer un fond musical original."
+  ],
+  "improved": [
+   "Les rendus sont encodés sur un GPU NVIDIA quand il y en a un, ou sur l'encodeur vidéo du Mac, ce qui consomme beaucoup moins de CPU et garde ton ordinateur réactif ; la file de rendu indique lequel a servi.",
+   "Relancer un rendu après avoir modifié uniquement la timeline démarre plus tôt.",
+   "La liste des projets vidéo se met à jour toute seule, et les nouveaux fichiers du dossier média d'un projet y apparaissent."
+  ],
+  "fixed": [
+   "Ouvrir une vidéo qui se trouve déjà dans un projet ouvre ce projet au lieu de copier le fichier dans un nouveau.",
+   "Ouvrir puis fermer un projet sans le modifier ne réécrit plus sa timeline."
+  ]
+ },
+ "0.8.45": {
+  "added": [
+   "Un lecteur de musique dans la barre de titre affiche le titre, l'artiste, la pochette et la progression, avec des boutons pour passer au suivant, mettre en pause, régler le volume et couper le son.",
+   "Connecte YouTube Music dans Paramètres > Musique et la lecture se fait avec ton compte, sans ouvrir aucune page.",
+   "L'icône de musique de la barre de titre cherche au fil de la frappe, sur YouTube Music et dans ton propre dossier de musique, sans couper le morceau en cours.",
+   "Demande à l'agent de lancer un morceau, de mettre en pause, de passer au suivant ou de régler le volume.",
+   "Sous Windows, le lecteur peut aussi afficher et contrôler ce qui joue dans d'autres apps, comme Spotify ou ton navigateur.",
+   "Un visuel affiché dans un autre panneau fonctionne désormais comme un canevas : sélectionne des éléments et envoie-les au chat, dessine dessus, recharge-le, essaie les tailles téléphone, tablette et ordinateur, copie-le en image ou télécharge-le.",
+   "Paramètres > Général affiche la version installée et permet de rechercher des mises à jour."
+  ],
+  "improved": [
+   "L'agent respecte les onglets ouverts dans le navigateur intégré : il réutilise l'onglet du projet qu'il teste et ouvre tout autre site dans un onglet à lui.",
+   "Quand l'agent écrit un nouveau visuel, il remplace celui ouvert dans le panneau, si bien que demander une modification y affiche le résultat."
+  ],
+  "fixed": [
+   "Ce que fait l'agent dans le navigateur intégré d'une session n'apparaît plus dans celui d'une autre session et ne le modifie plus.",
+   "Une page ouverte par un agent apparaît désormais dans le chat de cet agent, et non dans celui que tu regardes à ce moment-là.",
+   "Une page ne peut plus envoyer un élément au chat quand le sélecteur d'éléments est désactivé."
+  ]
+ },
+ "0.8.44": {
+  "added": [
+   "Une nouvelle vue Vidéo te permet de créer et de monter des vidéos dans Nyxs, avec un lecteur en direct, une timeline multipiste, un inspecteur et une médiathèque.",
+   "Ouvre un fichier vidéo que tu as déjà, ou un projet Remotion existant, et monte-le : couper, scinder, changer la vitesse, détacher l'audio, figer une image ou supprimer les silences.",
+   "Exporte en MP4, WebM, ProRes ou GIF depuis une file qui affiche la progression et continue de tourner quand tu fermes la boîte de dialogue.",
+   "Demande à l'agent une vidéo ou une modification : il crée le projet, regarde les images qu'il a produites, ajoute des sous-titres, coupe les silences ou les mots parasites, et exporte le résultat.",
+   "Renomme, duplique ou supprime des projets vidéo depuis leur menu ; la suppression envoie le dossier à la corbeille.",
+   "Le rouge est une nouvelle couleur pour surligner du texte dans le chat."
+  ],
+  "improved": [
+   "La liste des étapes d'un agent affiche désormais des lignes de liaison qui se ramifient vers chaque étape.",
+   "Les couleurs de surlignage du chat sont plus vives et plus visibles."
+  ],
+  "fixed": [
+   "Le cadre lumineux affiché pendant l'utilisation de l'ordinateur ne ralentit plus tout le PC."
+  ]
+ },
+ "0.8.43": {
+  "added": [
+   "Utilisation de l'ordinateur sous macOS 14 ou ultérieur : l'agent peut voir ton écran, utiliser la souris et le clavier, et lire par leur nom les boutons et les champs des fenêtres, avec le même cadre lumineux et Esc pour l'arrêter.",
+   "Sur Mac, les Paramètres indiquent si Nyxs dispose des autorisations Accessibilité et Enregistrement de l'écran nécessaires à l'utilisation de l'ordinateur, avec un bouton qui ouvre le bon volet des Réglages Système.",
+   "Une nouvelle session affiche, derrière l'écran vide, un champ de lettres flottantes qui s'illumine sous le pointeur et ondule là où tu cliques."
+  ],
+  "improved": [
+   "Les suggestions de prompts proposent la prochaine étape concrète ou une réponse à la question de l'agent, et jamais une question de leur cru."
+  ]
+ },
+ "0.8.42": {
+  "improved": [
+   "Quand le sélecteur de modèles compte plus de fournisseurs qu'il n'en peut afficher, des flèches et des bords estompés le signalent, et la molette de la souris les fait défiler.",
+   "Le bouton du mode d'autorisation a le même aspect dans tous les modes, y compris Ignorer les autorisations, ce qui le rend plus lisible."
+  ],
+  "fixed": [
+   "Les infobulles et les menus s'affichent devant la page du navigateur au lieu de derrière, sans figer une vidéo en cours de lecture.",
+   "Une boîte de dialogue qui s'agrandit après son ouverture, comme la suppression d'une session avec des fichiers non commités, n'est plus en partie cachée derrière la page du navigateur."
+  ]
+ },
+ "0.8.41": {
+  "added": [
+   "Utilisation de l'ordinateur sous Windows : active-la dans les Paramètres et l'agent peut voir ton écran et se servir de la souris, du clavier et de tes fenêtres ouvertes pour travailler dans des apps de bureau.",
+   "L'agent lit par leur nom les boutons et les champs d'une fenêtre et agit directement dessus, ce qui vise bien plus juste que de cliquer à des coordonnées.",
+   "Pendant que l'agent utilise ton ordinateur, un cadre lumineux accompagné d'un avis entoure l'écran, et Esc l'arrête depuis n'importe où.",
+   "Claude Code, Codex et les autres agents CLI ont eux aussi accès à l'utilisation de l'ordinateur, avec le même cadre, Esc et les mêmes autorisations."
+  ],
+  "improved": [
+   "La sortie d'une commande dans le chat s'affiche sans encadré sous sa ligne, comme un bloc de code, avec un bouton de copie, et les longues lignes reviennent à la ligne.",
+   "Une commande qui se termine avec un code non nul n'affiche plus de signe d'avertissement, car c'est souvent le cas sans que rien ne cloche."
+  ],
+  "fixed": [
+   "Cliquer dans la barre d'adresse du navigateur affiche aussitôt l'adresse complète."
+  ]
+ },
+ "0.8.40": {
+  "added": [
+   "Une réponse d'un modèle API interrompue par la fermeture, le plantage ou le redémarrage de l'app reprend d'elle-même si l'app revient dans les minutes qui suivent, ou affiche un bouton Continuer."
+  ],
+  "improved": [
+   "Les animations restent fluides quand plusieurs sessions travaillent en même temps : les sessions que tu ne regardes pas mettent leur texte à jour moins souvent.",
+   "L'outil Write conserve la fin de ligne propre à chaque ligne inchangée dans les fichiers qui mélangent fins de ligne Windows et Unix."
+  ],
+  "fixed": [
+   "Sous Windows, deux modifications simultanées du même fichier pouvaient s'annuler l'une l'autre, ou une modification pouvait être refusée comme hors du projet.",
+   "Taper dans la barre d'adresse du navigateur juste après avoir ouvert une page pouvait coller le nouveau texte à l'ancienne adresse."
+  ]
+ },
+ "0.8.39": {
+  "added": [
+   "Le panneau de contexte montre comment la fenêtre se répartit pour tous les fournisseurs, pas seulement Claude Code, avec une estimation calculée à partir du prompt, des outils, de la mémoire, des skills et de la conversation que Nyxs envoie.",
+   "Le panneau de contexte détaille chaque catégorie en ses éléments, comme chaque serveur MCP, fichier de mémoire ou skill, signale les outils différés et explique chaque ligne.",
+   "Une API key Anthropic limitée à une organisation peut indiquer l'espace de travail dans lequel elle opère, dans Paramètres › Fournisseurs."
+  ],
+  "fixed": [
+   "Les API keys Anthropic des organisations qui restreignent l'accès depuis le navigateur ne parvenaient ni à charger les modèles ni à répondre.",
+   "Quand plusieurs messages d'autres sessions arrivaient pendant qu'une session était occupée, elle pouvait lancer deux tours à la fois ; désormais, ils partent tous ensemble dans son tour suivant.",
+   "La lecture des modèles d'un fournisseur ne reste plus sur « Chargement… » après un changement de fournisseur en cours de route, et une lecture échouée est retentée la fois suivante."
+  ]
+ },
+ "0.8.38": {
+  "added": [
+   "La barre d'adresse du navigateur suggère des recherches de ton moteur au fil de la frappe, comme Chrome, et un moteur de recherche personnalisé peut avoir sa propre adresse de suggestions dans les Paramètres.",
+   "Sous Windows, l'agent peut lire et utiliser le contenu des cadres intégrés aux sites, comme les vidéos, les formulaires de paiement et les publicités.",
+   "Les sous-agents lancés par Codex, Grok et Antigravity apparaissent dans Tâches en arrière-plan avec leur activité.",
+   "Un paramètre empêche l'approbation automatique des commandes en lecture seule en mode « Accepter les modifications »."
+  ],
+  "improved": [
+   "Les diffs de modifications dans le chat surlignent les mots modifiés et replient les longues séries de lignes inchangées.",
+   "Quand un tour épuise ses jetons de sortie, le chat l'indique, et si le modèle ne faisait que réfléchir, il réessaie une fois.",
+   "/compact peut être arrêté avec Esc ou le bouton d'arrêt, et le compactage automatique laisse lui aussi un séparateur dans la conversation.",
+   "Le retour en arrière ne touche pas aux fichiers modifiés par une autre session ou par toi, et les liste, au lieu d'annuler ce travail.",
+   "Les programmes console que l'agent lance sous Windows ne font plus clignoter de fenêtre.",
+   "Les fichiers sur des machines distantes Windows et macOS se mettent à jour immédiatement au lieu de toutes les deux secondes.",
+   "Le fournisseur personnalisé affiche sa propre icône et son nom traduit dans le menu des modèles et dans Gérer les modèles, et Antigravity CLI a sa propre icône.",
+   "L'avis « API key manquante » est entièrement traduit."
+  ],
+  "fixed": [
+   "Deux modifications faites en même temps par l'agent sur le même fichier pouvaient s'annuler l'une l'autre.",
+   "Les modifications de fichiers aux fins de ligne Windows pouvaient laisser un saut de ligne parasite qui faisait traiter le fichier comme binaire par Git.",
+   "Des commandes comme `ffprobe -show_entries format=duration` ou `git log --format=…` étaient bloquées comme si elles formataient un disque."
+  ]
+ },
+ "0.8.37": {
+  "added": [
+   "L'agent peut regarder des vidéos : les modèles qui acceptent la vidéo, comme Gemini, Qwen ou MiniMax, reçoivent le clip entier, et tous les autres modèles qui voient les images reçoivent des images horodatées. Joins une vidéo ou indique-lui-en une dans ton projet."
+  ],
+  "improved": [
+   "Les images renvoyées par un outil, comme une capture d'écran ou une image que l'agent lit, arrivent désormais à Qwen, MiniMax et aux autres modèles compatibles OpenAI sous forme d'images et non de texte.",
+   "Quand le serveur d'un modèle limite le nombre d'images par requête, l'agent garde les plus récentes au lieu d'échouer.",
+   "La réflexion de MiniMax s'affiche comme raisonnement au lieu d'apparaître en texte dans la réponse.",
+   "Le bouton pour aller à la fin affiche une vague de points pendant que l'agent travaille, et un bloc de raisonnement ouvert se limite à une fenêtre de huit lignes.",
+   "Les changements de PR apparaissent en quelques secondes dans la barre Git et dans Récents."
+  ],
+  "fixed": [
+   "Certaines erreurs de fournisseur s'affichaient en « [object Object] » au lieu du message du fournisseur.",
+   "Une adresse tapée dans le navigateur pendant le chargement de la page précédente pouvait être écrasée."
+  ]
+ },
+ "0.8.36": {
+  "added": [
+   "Une PR fusionnée affiche une carte violette au-dessus de la barre Git, qu'elle ait été fusionnée ici, sur GitHub ou par l'agent ; plusieurs PR fusionnées s'empilent dans une seule carte que tu peux déplier.",
+   "Les fichiers ont les mêmes icônes que dans VS Code, dans le panneau Fichiers et dans les diffs.",
+   "Chaque mode d'autorisation a son icône, et le bouton du mode passe au rouge quand les autorisations sont ignorées."
+  ],
+  "improved": [
+   "Le code dans le chat ressemble à celui de Claude Code : pas d'encadré, une icône de copie juste à côté, et les longues lignes reviennent à la ligne au lieu de défiler.",
+   "Les e-mails et les messages que l'agent rédige pour toi arrivent dans un bloc à part avec un bouton de copie.",
+   "La barre Git retrouve ta PR et sa CI où qu'elle ait été ouverte : depuis le site de GitHub, un terminal, un coéquipier, un fork, un autre worktree ou une branche poussée sous un autre nom. Les vérifications d'une nouvelle PR apparaissent en quelques secondes."
+  ]
+ },
+ "0.8.35": {
+  "improved": [
+   "Une session affiche son icône de PR verte dans Récents, et la PR dans la barre Git, quelques secondes après que l'agent l'a ouverte, y compris les PR ouvertes depuis un worktree ou au milieu d'un long tour.",
+   "Les boîtes de dialogue et les menus affichés au-dessus d'un site dans le navigateur projettent leur ombre sur la page, et s'accordent ainsi avec le reste de l'app."
+  ],
+  "fixed": [
+   "Supprimer une session archivée ou imbriquée depuis Récents ne faisait rien.",
+   "Les longs liens dans les messages débordaient du chat au lieu de revenir à la ligne.",
+   "Lire une page web ou faire une recherche sur le web pouvait bloquer un tour sur « Au travail… » : chaque lecture web a désormais un délai limite et s'arrête quand tu interromps le tour."
+  ]
+ },
+ "0.8.34": {
+  "improved": [
+   "La carte de mise à jour est repensée : parcours les nouveautés une à une, et le bouton d'installation affiche la progression du téléchargement.",
+   "/compact trace un séparateur dans la conversation pendant qu'il tourne, et en laisse un qui indique combien de contexte il a libéré."
+  ],
+  "fixed": [
+   "Sur les écrans peu hauts, la carte de mise à jour masquait ses boutons d'installation."
+  ]
+ },
+ "0.8.33": {
+  "added": [
+   "Choisis le moteur de recherche du navigateur (Google, DuckDuckGo, Bing, Brave ou le tien) et reçois au fil de la frappe des suggestions tirées des pages visitées et des serveurs de ton projet.",
+   "Le panneau des modifications peut afficher les modifications non commitées ou toutes celles de la branche, et son décompte correspond à celui de la barre Git.",
+   "Machines distantes : connecte-toi avec un mot de passe ou la phrase secrète d'une clé, et utilise des worktrees par session et l'annulation des modifications sur les projets en SSH.",
+   "Les modèles GPT modifient les fichiers avec apply_patch, le format qu'ils maîtrisent le mieux.",
+   "Grok et Claude Code affichent un compte à rebours quand ils attendent la fin d'une limite d'utilisation avant de réessayer."
+  ],
+  "improved": [
+   "Sous Windows, les clics et les frappes de l'agent sur les sites sont de vraies saisies : le plein écran, le presse-papiers et les nouvelles fenêtres fonctionnent, et il peut cliquer dans les cadres intégrés.",
+   "Les captures d'écran du navigateur capturent la page elle-même, même si une autre fenêtre se trouve par-dessus.",
+   "Les raccourcis de l'app fonctionnent quand le focus est dans une page du navigateur.",
+   "Chaque page locale du navigateur a son propre stockage et ses propres cookies, et suit le paramètre Conserver les cookies.",
+   "Les annotations restent sur la page quand tu fais défiler, et l'agent attend les courts minuteurs de la page après une action.",
+   "Les longues tâches tiennent la route : les sous-agents allègent leur contexte, et un tour très long résume son début au lieu d'échouer.",
+   "L'annulation des modifications défait aussi ce qu'un build ou un test en arrière-plan a changé après la fin du tour.",
+   "Le premier instantané d'un gros dossier est environ deux fois plus rapide et ignore les gros fichiers non suivis.",
+   "Antigravity peut utiliser le navigateur intégré dans tous les modes d'autorisation, conserve tes propres règles d'autorisation, et deux fenêtres Nyxs ne mélangent plus leurs outils.",
+   "Les projets distants sous Linux voient les changements de fichiers instantanément, peuvent ouvrir leurs fichiers HTML dans le navigateur, et les liens ne peuvent pas mener hors du projet.",
+   "Les outils arrêtés affichent une icône d'arrêt neutre au lieu d'une erreur rouge."
+  ],
+  "fixed": [
+   "L'avis « Compactage » s'affichait dans toutes les sessions et pas seulement dans celle en cours de compactage.",
+   "Un message en file d'attente pouvait atterrir dans un autre chat si tu changeais de session au moment de son envoi.",
+   "Les boutons Précédent et Suivant et la barre d'adresse du navigateur suivent désormais la navigation à l'intérieur d'un site.",
+   "Chaque onglet du navigateur avec une page locale communique avec son propre serveur, même en arrière-plan.",
+   "Les pages des Paramètres utilisent toute la largeur, comme Fournisseurs.",
+   "L'hôte PowerShell n'utilise plus de socket réseau local, que les antivirus pouvaient signaler.",
+   "Les commandes lancées par l'agent ne peuvent plus démarrer de processus enfants qui échappent au nettoyage à la fermeture de Nyxs."
+  ]
+ },
+ "0.8.32": {
+  "added": [
+   "Vue partagée : ouvre deux sessions côte à côte depuis le menu d'une session (« Ouvrir à côté ») ou en la faisant glisser sur le chat, chacune avec sa conversation et sa zone de message.",
+   "Un avertissement au-dessus de la zone de message quand une limite de l'offre Claude Code dépasse 75 % et 90 %, et un avis rouge avec l'heure de réinitialisation quand l'offre est épuisée.",
+   "Un bouton « Push » dans la barre Git quand une pull request est ouverte et que des commits n'ont pas encore été poussés, avec « Pull puis push » si la branche distante a bougé.",
+   "Lire un lien YouTube rapporte ce qui est dit dans la vidéo, horodaté, et pas seulement son titre et sa description.",
+   "Grok et Antigravity peuvent te poser des questions à choix et soumettre leur plan pour relecture, et reçoivent le guide d'aperçu visuel et NYXS.md comme Claude Code.",
+   "En mode « Manuel », un agent qui répète trois fois le même appel te demande s'il doit continuer au lieu de tourner en boucle."
+  ],
+  "improved": [
+   "La suggestion du prochain prompt de Claude Code ne lance plus de processus en arrière-plan après chaque réponse.",
+   "Les commits, changements de branche et pulls faits en dehors de Nyxs apparaissent dans la barre Git en moins d'une seconde.",
+   "Les formulaires, les connexions et les appels d'API fonctionnent dans l'aperçu de ton app locale dans le navigateur intégré, et la barre d'adresse ainsi que Précédent/Suivant suivent les clics à l'intérieur d'un site.",
+   "Pendant le démarrage d'un serveur de dev, sa dernière ligne de sortie s'affiche en direct, avec un bouton pour l'annuler.",
+   "La boîte de dialogue de retour en arrière compte et liste les fichiers modifiés par une commande, et pas seulement ceux que l'agent a édités.",
+   "Les pages des Paramètres utilisent toute la largeur de la fenêtre, et la liste des fournisseurs se parcourt avec les flèches du clavier.",
+   "Les coins sont un peu plus serrés et homogènes dans toute l'app.",
+   "Les longs prompts arrivent entiers à Antigravity au lieu d'être coupés à 24 000 caractères."
+  ],
+  "fixed": [
+   "Fermer Nyxs pouvait laisser son processus tourner en arrière-plan sans fenêtre.",
+   "Après avoir modifié, relancé ou dupliqué un message, Claude Code reprenait l'ancienne conversation au lieu de celle affichée à l'écran.",
+   "Cliquer en dehors d'une boîte de dialogue ouverte au-dessus d'un site la ferme désormais au lieu de cliquer sur la page.",
+   "Paramètres › Compte pouvait planter sur une réponse inattendue du serveur.",
+   "Une seule lecture de page était résumée en « A fait une recherche »."
+  ]
+ },
+ "0.8.31": {
+  "improved": [
+   "Nyxs tourne sur Tauri 2.12 avec des plugins à jour, dont un nouvel outil de mise à jour automatique, les notifications et les boîtes de dialogue de fichiers.",
+   "React, Vite et l'AI SDK passent à leurs dernières versions compatibles, avec leurs correctifs."
+  ]
+ },
+ "0.8.30": {
+  "added": [
+   "Les agents peuvent créer de nouvelles sessions, comme dans Claude Code Desktop : demandes-en une et elle s'ouvre imbriquée sous la session actuelle dans Récents, avec le même modèle et le même effort sauf si tu en précises d'autres (« avec Haiku 5.5, effort faible »), et sa première réponse revient à la session qui l'a créée.",
+   "Claude Code, Codex et les autres agents de code peuvent eux aussi lister, lire, créer, renommer et archiver tes sessions, et leur envoyer des messages.",
+   "Une session créée par un agent apparaît comme une carte dans le chat, avec son état, et s'ouvre d'un clic ; les messages d'une autre session s'affichent comme « Message reçu de… »."
+  ],
+  "improved": [
+   "Récents imbrique les sessions créées sous leur parente avec une flèche de repli, et supprimer une parente demande s'il faut aussi supprimer ses sessions imbriquées ou les remonter d'un niveau.",
+   "Une session créée avec son propre effort le conserve : le sélecteur l'affiche, et le changer à cet endroit ne modifie que cette session.",
+   "Les modèles savent qu'une « session » désigne une conversation Nyxs, même écrite « secion », au lieu de la chercher dans le code du projet.",
+   "L'app reste fluide pendant qu'un long build tourne en arrière-plan."
+  ],
+  "fixed": [
+   "La fenêtre pouvait cesser de répondre quand un programme lancé dans un terminal se terminait ou redémarrait de lui-même, par exemple lors de la mise à jour d'une app.",
+   "Changer de projet, supprimer un worktree, générer un PDF ou se connecter à une machine distante ne fige plus la fenêtre pendant l'opération.",
+   "Joindre un très gros fichier ne fait plus planter l'app : les fichiers de plus de 50 Mo ne sont pas lus, et l'agent en est informé.",
+   "Les sessions sont enregistrées même quand Windows verrouille brièvement leur fichier, au lieu d'échouer avec « Accès refusé ».",
+   "Les messages envoyés à une session occupée sont remis à la fin de son tour au lieu d'être perdus."
+  ]
+ },
+ "0.8.29": {
+  "added": [
+   "Machines distantes : un projet peut se trouver sur un autre ordinateur via SSH (un VPS, le PC de la maison), et Nyxs y lit, modifie, cherche, lance des commandes et ouvre ses serveurs de dev, avec les mêmes sessions sur chaque PC.",
+   "Des raccourcis clavier pour changer de session (Ctrl+Tab), changer de mode d'autorisation, de modèle et d'effort, et choisir les entrées de menu avec 1–9.",
+   "Les chemins de fichiers dans le chat sont cliquables, avec un menu pour les ouvrir, les afficher dans le dossier ou les copier.",
+   "Un chat latéral (/btw ou Ctrl+J) pour les questions rapides qui n'interrompent pas la session.",
+   "Des commentaires sur les lignes de diff, envoyés ensemble avec Ctrl+Enter, et une carte de revue avec « Corriger celui-ci » et « Parcourir dans le diff ».",
+   "Fusion automatique et correction automatique pour chaque pull request.",
+   "Des sessions dans leur propre worktree, avec copie des fichiers listés dans .worktreeinclude.",
+   "Un éditeur dans le panneau Fichiers qui enregistre au fil de la frappe.",
+   "Des environnements enregistrés avec des variables pour chaque session.",
+   "Importe une session de la CLI Claude Code avec /resume.",
+   "Exporte les journaux de l'app dans un zip pour le support.",
+   "Les agents peuvent lister, lire, renommer et archiver tes autres sessions, et leur envoyer des messages."
+  ],
+  "improved": [
+   "Les notifications nomment la session et l'ouvrent quand tu cliques dessus.",
+   "Le mode d'autorisation est mémorisé pour chaque dossier de projet.",
+   "Ctrl+O fait passer la transcription entre les vues normale, raisonnement et détaillée.",
+   "launch.json prend en charge env, autoPort et ${workspaceFolder}.",
+   "L'aide liste chaque commande une seule fois, avec des descriptions plus courtes.",
+   "Les infobulles restent dans la fenêtre."
+  ],
+  "fixed": [
+   "Le navigateur intégré appartient à chaque session seule : un modèle qui utilise le navigateur dans une session n'affiche plus ses pages (ta messagerie, par exemple) dans une autre session ou un autre projet.",
+   "Supprimer ou archiver une session aux modifications non commitées nomme ces fichiers avant que tu confirmes.",
+   "Windows affiche le logo actuel de Nyxs dans les notifications au lieu d'un ancien logo en cache."
+  ]
+ },
+ "0.8.28": {
+  "improved": [
+   "Les sites dans le navigateur intégré suivent le thème clair ou sombre de l'app, basculent en direct quand tu le changes et s'ouvrent d'emblée dans le bon.",
+   "Chaque chat garde sa page de navigateur active quand tu passes d'une session à l'autre.",
+   "Le navigateur ne propose que les serveurs de dev du projet actuel."
+  ],
+  "fixed": [
+   "Une session qui fusionne ou relit la pull request de quelqu'un d'autre affiche de nouveau l'icône de cette PR dans Récents.",
+   "Les commandes qui se contentent de mentionner « git push », comme une recherche, ne lient plus une session à une branche.",
+   "Le menu de la barre de titre s'affiche en entier au-dessus d'une page ouverte dans le navigateur."
+  ]
+ },
+ "0.8.27": {
+  "improved": [
+   "Sélectionner un élément dans le navigateur intégré rend ses clics à la page ; le bouton flèche ou Ctrl+Shift+S permet d'en choisir un autre."
+  ],
+  "fixed": [
+   "Appuyer sur Tab sur un message suggéré tape le message entier, et non l'aperçu raccourci qui finit par « … ».",
+   "Deux éléments d'une page qui se ressemblent, comme deux champs d'une boîte de dialogue, peuvent tous deux être ajoutés au même message."
+  ]
+ },
+ "0.8.26": {
+  "added": [
+   "Plusieurs comptes par agent : Claude Code, Codex CLI et Grok CLI gardent tous les comptes auxquels tu te connectes, et tu passes de l'un à l'autre depuis Paramètres › Fournisseurs. Ajouter un compte te connecte sans toucher à celui en cours d'utilisation.",
+   "Devin et OpenCode rejoignent les agents de code que tu peux connecter et utiliser avec ton propre compte.",
+   "Les agents de code s'installent en arrière-plan en un clic, sans fenêtre de terminal, et une installation peut être annulée.",
+   "Le compte de chaque agent affiche son e-mail, son offre et la part de ses limites déjà utilisée, y compris les limites de Grok et d'Antigravity.",
+   "Le navigateur intégré a des favoris : une étoile dans la barre d'adresse enregistre la page, et une barre en dessous ouvre celles que tu as enregistrées.",
+   "Un serveur local que Nyxs n'a pas lancé (depuis un terminal ou une autre app) peut être arrêté depuis la liste des serveurs du navigateur.",
+   "Les tableaux dans le chat s'affichent en tableau, en comparaison côte à côte ou en liste, selon ce qui se lit le mieux pour leur contenu."
+  ],
+  "improved": [
+   "Paramètres › Fournisseurs liste d'abord les agents de code, chacun avec sa version et un interrupteur qui le connecte.",
+   "Les fournisseurs s'ouvrent instantanément avec ce que Nyxs savait d'eux en dernier et se mettent à jour discrètement, sans indicateurs de chargement à chaque fois.",
+   "La fenêtre des Paramètres est plus grande, et la liste des fournisseurs plus large.",
+   "Une page ouverte dans le navigateur intégré s'assombrit sous une boîte de dialogue comme le reste de l'app, barre de titre comprise.",
+   "Le bouton de fermeture de la fenêtre va jusqu'au coin, sans la fine bordure autour de la fenêtre (Windows)."
+  ],
+  "fixed": [
+   "Une CLI d'agent installée ou connectée depuis un terminal pendant que Nyxs était ouvert est reconnue sans redémarrer Nyxs."
+  ]
+ },
+ "0.8.25": {
+  "improved": [
+   "Paramètres › Fournisseurs liste tous les fournisseurs à gauche avec un champ de recherche, et affiche à droite celui que tu choisis avec son compte, ses modèles et le bouton pour le connecter ou le déconnecter.",
+   "Les modèles d'un fournisseur s'activent et se désactivent avec les mêmes interrupteurs que dans Gérer les modèles, s'affichent par leur seul nom et se rafraîchissent d'eux-mêmes : plus besoin de bouton de rechargement.",
+   "Revenir à un fournisseur dans les Paramètres affiche aussitôt son statut, sans revérifier à chaque fois sa CLI ni la dernière version de Claude Code.",
+   "Les messages d'erreur de Nyxs lui-même, comme une CLI non installée, un fichier impossible à ouvrir ou un serveur qui ne répond pas, s'affichent dans ta langue.",
+   "Toutes les boîtes de dialogue fonctionnent de la même façon : Esc ne ferme que celle du dessus, le clavier reste à l'intérieur, et elle s'affiche correctement au-dessus d'une page ouverte dans le navigateur intégré.",
+   "Annuler les modifications de toute une session demande confirmation et rend compte dans une boîte de dialogue Nyxs, dans ta langue, au lieu d'une fenêtre du système.",
+   "Les liens ouverts depuis le chat vont directement dans le navigateur intégré, sans liste de sites autorisés à gérer."
+  ]
+ },
+ "0.8.24": {
+  "added": [
+   "Le panneau des tâches en arrière-plan montre en direct ce que chaque sous-agent écrit et quels outils il utilise, et tu peux en arrêter un ou tous sans arrêter la conversation."
+  ],
+  "improved": [
+   "Gérer les modèles a un onglet par fournisseur, comme le sélecteur de modèles, et rafraîchit de lui-même les modèles de chaque fournisseur à l'ouverture.",
+   "Une vidéo dans le navigateur intégré continue de jouer autour des Paramètres au lieu de se figer tant qu'ils sont ouverts (Windows).",
+   "Le menu des dossiers et les boîtes de confirmation sont plus compacts, avec des coins plus serrés.",
+   "Antigravity ouvre les pages dans le navigateur intégré de Nyxs au lieu du navigateur du système, et ne propose que les niveaux de raisonnement acceptés par chacun de ses modèles."
+  ],
+  "fixed": [
+   "Une fenêtre de terminal ne surgit plus à l'ouverture de Nyxs ou au changement de fournisseur : l'outil de mise à jour d'Antigravity CLI tourne désormais en arrière-plan, masqué (Windows).",
+   "Antigravity garde le navigateur intégré quand une version installée de Nyxs et une version de développement sont ouvertes en même temps.",
+   "La recherche du sélecteur de modèles accepte la saisie juste après une utilisation du navigateur intégré."
+  ]
+ },
+ "0.8.23": {
+  "added": [
+   "Connecte Grok CLI, Antigravity CLI, Cursor CLI et Codex CLI dans Paramètres › Fournisseurs et discute avec eux sur ton propre compte, comme avec Claude Code.",
+   "Connecte DeepSeek Harness, l'agent de code de DeepSeek, avec ton API key DeepSeek.",
+   "Nyxs trouve ces CLI quand elles sont déjà installées, et en installe une ou ouvre sa connexion depuis les Paramètres quand ce n'est pas le cas.",
+   "Ces agents peuvent utiliser le navigateur intégré, demander avant de lancer des commandes ou de modifier des fichiers selon tes règles d'autorisation, et te poser des questions à choix.",
+   "L'indicateur de contexte affiche les limites d'offre que remontent Antigravity et Codex.",
+   "Les onglets du navigateur affichent l'icône de chaque page dès le début de son chargement.",
+   "Revenir à un message demande quoi restaurer : le code, la conversation ou les deux, et indique combien de fichiers changeraient."
+  ],
+  "improved": [
+   "Le sélecteur de modèles regroupe les modèles par fournisseur, et sa recherche reste limitée au fournisseur affiché.",
+   "L'effort de raisonnement se choisit juste sous le modèle dans le sélecteur, avec uniquement les niveaux que ce modèle propose.",
+   "Les noms de modèles qui arrivent avec un préfixe de laboratoire, comme minimaxai/minimax-m3.1-flash, s'affichent sans lui.",
+   "Le navigateur intégré est activé par défaut.",
+   "Les commandes qui utilisent npm, npx ou pnpm s'exécutent même quand Windows bloque les scripts PowerShell."
+  ],
+  "fixed": [
+   "Codex CLI s'installe depuis les Paramètres même quand Windows bloque les scripts PowerShell."
+  ]
+ },
+ "0.8.22": {
+  "added": [
+   "L'agent peut trouver des éléments d'une page par leur texte, remplir un formulaire entier d'un coup, enchaîner plusieurs étapes du navigateur en un seul appel, cliquer sur un point d'une capture d'écran (un canevas, une carte) et zoomer sur une partie de celle-ci."
+  ],
+  "improved": [
+   "L'agent manie le navigateur intégré en moins d'étapes : chaque clic ou frappe lui indique ce qui a changé sur la page, et ouvrir une page lui renvoie ce qu'elle affiche.",
+   "Les références de l'agent aux éléments d'une page restent valides quand la page les redessine, et ses lectures de page restent courtes en montrant ce qui est à l'écran.",
+   "Avant de cliquer, l'agent vérifie que rien ne recouvre l'élément, comme une bannière de cookies, et dit ce qui gêne.",
+   "L'agent pilote plus vite les sites dans le navigateur intégré.",
+   "Les sous-agents qui tournent en parallèle réintègrent leur travail un par un, sans marqueurs de conflit, et une exécution impossible à fusionner garde ses modifications de côté.",
+   "Les sous-agents démarrent même quand le projet a des hooks git, comme husky ou lint-staged.",
+   "La recherche web fonctionne avec tous les fournisseurs, gratuitement et sans clé.",
+   "Poser une question sur un lien ou une vidéo YouTube lit directement cette page au lieu de chercher son adresse.",
+   "Les Paramètres sont plus simples : Hooks disparaît, et Facturation et Utilisation sont masqués pour l'instant."
+  ],
+  "fixed": [
+   "Le panneau des vues garde sa largeur après avoir réduit puis restauré la fenêtre.",
+   "La page du navigateur reprend sa place quand tu quittes le panneau agrandi, au lieu de rester par-dessus le chat."
+  ]
+ },
+ "0.8.21": {
+  "added": [
+   "Des thèmes prédéfinis dans Paramètres › Général, sous Apparence : Par défaut, Catppuccin, Gruvbox Material, One Light et Solarized pour le mode clair ; Par défaut, Catppuccin, Dracula, Gruvbox Material, Monokai, One Dark Pro, Tokyo Night, Solarized et Vesper pour le mode sombre.",
+   "Ajuste les couleurs de fond, de texte et d'accent de n'importe quel thème avec un sélecteur de couleur ou un code hexadécimal ; toute l'app suit, et chaque mode garde son propre choix."
+  ],
+  "improved": [
+   "Une session en cours de travail dans la barre latérale affiche un indicateur à points façon terminal, et son titre scintille.",
+   "La minimap et le bouton pour aller à la fin t'y amènent immédiatement au lieu de faire défiler le chat.",
+   "Le texte du chat garde un peu d'espace par rapport à la minimap quand la fenêtre est étroite."
+  ]
+ },
+ "0.8.20": {
+  "added": [
+   "Surligne du texte dans le chat : sélectionne-le et choisis une couleur à côté de Répondre. Les surlignages restent avec le chat, et resélectionner un texte surligné permet de retirer le surlignage.",
+   "Une minimap de tes messages le long du bord droit du chat : survole un repère pour prévisualiser le message, clique dessus pour y aller. Un tour qui contient un surlignage affiche son repère dans cette couleur.",
+   "Les commandes shell d'une réponse ont des boutons Exécuter et Copier : Exécuter lance la commande dans un shell à part et affiche sa sortie juste en dessous, et « Ouvrir dans le terminal » déplace ce shell dans le panneau Terminal."
+  ],
+  "improved": [
+   "La ligne d'état sous une réponse en cours a sa propre animation pour les sous-agents, les recherches web, les commandes shell, le travail en arrière-plan, le compactage et les nouvelles tentatives.",
+   "La ligne d'état indique quand Claude Code compacte sa session ou attend pour relancer une requête, y compris pendant qu'il attend la fin de la limite d'utilisation.",
+   "Les blocs de commande dans le chat sont colorés comme dans un terminal, le programme de chaque commande se détachant de ses arguments, et la sortie des commandes garde ses couleurs.",
+   "L'horloge de la ligne d'état compte les dixièmes de seconde."
+  ]
+ },
+ "0.8.19": {
+  "added": [
+   "Un bouton rond au-dessus de la zone de message ramène à la fin du chat ; il apparaît dès que tu remontes un peu.",
+   "Sélectionne plusieurs éléments dans le navigateur pour le même message : le sélecteur reste actif après chaque clic et chaque élément a sa propre pastille."
+  ],
+  "improved": [
+   "Une réponse qui a modifié des fichiers se termine par une carte listant chaque fichier, son dossier et son propre décompte +/-, plus « Tout voir » avec les totaux ; clique sur un fichier pour ouvrir le panneau des modifications directement sur lui.",
+   "Chaque session garde son propre message non envoyé : changer de session ne transporte plus ce que tu tapais dans l'autre, et il est toujours là à ton retour.",
+   "La liste des sessions repère plus tôt qu'une pull request a été fusionnée ou fermée, et revérifie dès que tu reviens dans l'app."
+  ],
+  "fixed": [
+   "Les décomptes de lignes du chat correspondent au panneau des modifications : les lignes inchangées que le modèle cite autour d'une modification ne comptent plus comme ajoutées et supprimées, et la carte des fichiers n'additionne plus les tours précédents."
+  ]
+ },
+ "0.8.18": {
+  "added": [
+   "Un visuel dans le chat a un menu ⋯ pour le copier en image ou le télécharger en HTML, et un bouton pour l'afficher dans un panneau latéral.",
+   "Les boutons d'un visuel peuvent envoyer un message au chat à ta place, comme « Applique celui-ci »."
+  ],
+  "improved": [
+   "Les visuels du chat font partie intégrante de l'app : ils en reprennent les couleurs, la police et le mode sombre, et arrivent en un seul visuel avec chaque option étiquetée et les explications dans la réponse.",
+   "La barre Git trouve ta pull request même quand le dépôt appartient à un autre de tes comptes GitHub CLI, sans changer de compte.",
+   "La barre Git remarque d'elle-même quand les vérifications d'une pull request sont relancées ou quand la pull request est fusionnée ou fermée.",
+   "Des coins plus serrés sur la barre Git, les vues du panneau latéral, les boutons du terminal et les visuels du chat.",
+   "Les pastilles d'outils du chat n'affichent plus d'infobulle avec le chemin du fichier ou la commande."
+  ],
+  "fixed": [
+   "La barre Git disparaît une fois tout poussé : les fichiers simplement touchés ou dont les fins de ligne ont été converties ne comptent plus comme des modifications et ne gonflent plus le décompte +/-."
+  ]
+ },
+ "0.8.17": {
+  "added": [
+   "Une barre au-dessus de la zone de message affiche le projet, la branche et le nombre de lignes ajoutées et supprimées ; clique sur les chiffres pour ouvrir le panneau des modifications.",
+   "Un bouton « Créer la PR » dans cette barre commite ce qui est en attente, pousse la branche et ouvre la pull request.",
+   "Avec une pull request ouverte, la barre affiche base → branche, une pastille CI avec les vérifications en cours, réussies, échouées et ignorées, et un bouton « Voir la PR ».",
+   "Plusieurs vues latérales peuvent être ouvertes à la fois : deux s'empilent, une troisième ouvre une deuxième colonne et une quatrième forme une grille 2×2, avec des séparateurs déplaçables et un bouton d'agrandissement sur chaque vue.",
+   "Demande à voir à quoi ressemblerait quelque chose, ou des idées de design, et l'agent dessine des maquettes interactives directement dans le chat, avec un sélecteur Aperçu / Code. Les modèles Claude Code le font aussi."
+  ],
+  "improved": [
+   "La commande de pull request s'appelle désormais /create-pr.",
+   "Les commandes slash s'affichent dans la couleur des liens, dans la zone de message pendant la frappe comme dans le chat."
+  ]
+ },
+ "0.8.16": {
+  "improved": [
+   "Les menus sont plus compacts, avec des coins plus serrés : mode d'autorisation, effort, sélecteur de modèles, contexte et utilisation, options du panneau des modifications, serveurs et options du navigateur, et menu ⋮ de la barre de titre.",
+   "Les limites de l'offre Claude Code s'affichent tout de suite : elles sont récupérées dès qu'un modèle Claude Code est utilisé, et la dernière lecture est conservée d'un redémarrage à l'autre.",
+   "Nyxs 2.0 n'est plus proposé dans le sélecteur de modèles."
+  ],
+  "fixed": [
+   "Les modèles d'autres fournisseurs peuvent désormais ouvrir les mémoires Claude Code listées dans leur prompt, et pas seulement en voir l'index. Le dossier des mémoires est lisible mais jamais modifiable.",
+   "Le panneau de contexte affiche la vraie fenêtre d'un modèle Claude Code (1M quand c'est le cas) au lieu de 200k, y compris après la fin du processus du chat ou un rechargement de l'app.",
+   "Le détail du contexte apparaît pour tous les chats Claude Code : quand leur processus s'est terminé, la session est mesurée en lecture seule, sans rien envoyer ni enregistrer.",
+   "Le coût estimé s'affiche pour les chats Claude Code, calculé aux tarifs API du modèle derrière l'alias."
+  ]
+ },
+ "0.8.15": {
+  "added": [
+   "Les modèles d'autres fournisseurs suivent désormais les mémoires que Claude Code enregistre pour le projet : ils reçoivent l'index des mémoires et ouvrent chacune quand elle est pertinente."
+  ],
+  "fixed": [
+   "Les modèles à vision native reçoivent de nouveau tes images au lieu d'une description textuelle : Nyxs vérifie maintenant les vraies capacités de chaque modèle (d'après models.dev) au lieu de les deviner d'après son nom, si bien que des modèles comme DeepSeek V4.1 Flash, Kimi K2.5, Gemma 3, Mistral Medium et Qwen 3.5 Plus voient les pièces jointes, les captures d'écran et les images qu'ils lisent."
+  ]
+ },
+ "0.8.14": {
+  "improved": [
+   "Le statut d'une session revient au début de sa ligne : le point gris au repos, la vague pendant le travail, le point orange quand elle a besoin de toi, ou l'icône de sa pull request."
+  ],
+  "fixed": [
+   "Le trait de séparation de la barre latérale ne traverse plus la carte de mise à jour ni les menus de la barre latérale."
+  ]
+ },
+ "0.8.13": {
+  "improved": [
+   "La barre latérale est collée au bord de la fenêtre, avec un seul trait de séparation sur toute la hauteur de la fenêtre.",
+   "La recherche devient un champ de recherche en haut de la barre latérale.",
+   "Les lignes de la barre latérale ont la même hauteur et le même bord gauche, et le statut d'une session (au travail, en attente de toi, pull request) s'affiche à droite, à côté de son heure.",
+   "Moins d'espace entre Récents et les dossiers de projet.",
+   "Les menus de la barre latérale sont d'un blanc uni avec des coins plus serrés, et le menu d'organisation des Récents s'ouvre vers l'extérieur comme les menus des dossiers et des sessions.",
+   "Le sélecteur d'éléments du navigateur surligne en bleu au lieu d'orange.",
+   "Le sélecteur Chat / Code disparaît de la barre de titre : Nyxs est entièrement Code pour l'instant.",
+   "Répartition n'a plus d'étiquette Beta, et survoler un dossier de projet n'affiche plus son chemin."
+  ]
+ },
+ "0.8.12": {
+  "added": [
+   "Annote les pages dans le navigateur : avec le sélecteur d'éléments actif, une barre d'outils te permet de dessiner au crayon, avec des formes (ligne, flèche, rectangle, ellipse, étapes numérotées) et du texte, puis d'ajouter la capture d'écran au chat.",
+   "Un élément sélectionné affiche une carte au survol : une capture de sa zone, sa balise et son texte, et à la demande son sélecteur, ses styles calculés, son HTML et ses éléments voisins. Tout cela est aussi transmis au modèle.",
+   "Suggestions de prompts : après chaque réponse, la zone de message suggère ce que tu pourrais envoyer ensuite ; appuie sur Tab pour l'utiliser (Paramètres → Général).",
+   "Ctrl+Shift+S active et désactive le sélecteur d'éléments."
+  ],
+  "improved": [
+   "Les Paramètres s'ouvrent dans une boîte de dialogue au-dessus de l'app, avec un champ de recherche et une icône pour chaque section.",
+   "La liste des serveurs du navigateur indique lesquels tournent : clique sur l'un pour l'ouvrir, ou arrête-le avec son bouton rouge. Un nouvel onglet repère aussi les serveurs lancés depuis un terminal.",
+   "Démarrer un serveur de dev depuis le navigateur est bien plus rapide, et en cas d'échec tu vois pourquoi, avec ses dernières lignes de sortie.",
+   "Les agents passent dans le menu ⋮ de la barre de titre, et le bouton de panneau au-dessus du chat disparaît.",
+   "Les panneaux ouverts sont surlignés en bleu dans la barre de titre.",
+   "Les Nouveautés ne s'affichent que dans les sessions sans messages.",
+   "La barre d'adresse est alignée à gauche, et le sélecteur d'éléments a une nouvelle icône de curseur et une infobulle qui l'explique.",
+   "Le bouton Dupliquer explique ce qu'il fait."
+  ],
+  "fixed": [
+   "Démarrer un serveur depuis le navigateur ne reste plus bloqué quand son port est pris ou qu'il plante.",
+   "Recharger l'app n'affiche plus un site ouvert par-dessus l'écran de démarrage.",
+   "Les Paramètres n'apparaissent plus un instant derrière un site ouvert."
+  ]
+ },
+ "0.8.11": {
+  "added": [
+   "Mode d'accès aux outils (Paramètres → Nyxs Code) : charge les outils des connecteurs seulement quand c'est nécessaire, ou charge-les tous dès le départ.",
+   "Un style de sortie Proactif : l'agent travaille de façon autonome et pose moins de questions."
+  ],
+  "improved": [
+   "Le bouton Agrandir des panneaux d'aperçu, de modifications et de tâches en arrière-plan masque le chat pour que le panneau prenne toute la largeur ; le même bouton fait revenir le chat.",
+   "Le panneau d'aperçu peut être élargi : le chat descend désormais jusqu'à 380 px.",
+   "Le style de sortie est une liste déroulante en haut de Paramètres → Nyxs Code et, comme le mode d'accès aux outils, il s'applique aux nouvelles sessions, si bien qu'une session en cours garde son cache de prompt."
+  ],
+  "fixed": [
+   "/compact compacte vraiment les sessions Claude Code désormais, en utilisant le propre /compact de Claude Code.",
+   "L'anneau de contexte se met à jour dès que /compact se termine, et baisse après un compactage automatique au milieu d'une réponse.",
+   "/compact signale ses échecs au lieu d'échouer en silence, et ne se contente plus de résumer à nouveau le résumé précédent dans les conversations courtes.",
+   "Sous macOS, les flèches, Home, End et Delete ne tapent plus de caractères étranges dans les champs de texte, par exemple en renommant une session.",
+   "Option+Left/Right déplace de nouveau le curseur mot par mot dans les champs de texte, au lieu de reculer et d'avancer dans l'app."
+  ]
+ },
+ "0.8.10": {
+  "added": [
+   "La barre latérale peut être redimensionnée : fais glisser son bord droit, double-clique dessus pour revenir à la largeur par défaut."
+  ],
+  "improved": [
+   "Chaque projet garde ses propres terminaux : passer à une session d'un autre projet n'arrête plus un serveur de dev qui tourne dans le terminal.",
+   "Les messages en file d'attente affichent leurs images et leurs noms de fichiers au lieu d'un simple nombre de pièces jointes."
+  ],
+  "fixed": [
+   "Une session Claude Code pouvait rester « au travail » indéfiniment après un message en file d'attente qui n'était qu'une image ; elle continue désormais, et n'attend jamais plus de 20 secondes un message que Claude Code ne prend pas.",
+   "La fenêtre rapide ne s'ouvre plus d'elle-même après une mise à jour.",
+   "Les sessions n'affichent plus une pull request fusionnée ou ouverte qu'elles n'ont jamais poussée, et ne sont plus archivées à cause d'elle.",
+   "Les titres des sessions sont de nouveau générés."
+  ]
+ },
+ "0.8.9": {
+  "added": [
+   "Les Récents sont regroupés par dossier de projet : tu vois d'un coup d'œil où tu travailles, les dossiers peuvent être repliés, et chacun a un + pour démarrer une session sur place."
+  ],
+  "improved": [
+   "Les nouvelles versions apparaissent pendant que l'app est ouverte : Nyxs vérifie toutes les demi-heures et quand tu reviens à la fenêtre, et plus seulement au démarrage.",
+   "Après une mise à jour, Nyxs se rouvre sur l'écran où il se trouvait, avec la même taille et la même position."
+  ],
+  "fixed": [
+   "Nyxs pouvait se figer pendant qu'une session Claude Code était occupée : les messages à Claude Code et les frappes au terminal n'attendent plus que l'autre côté les lise.",
+   "Fermer un terminal ou arrêter une réponse ne bloque plus la fenêtre pendant l'arrêt de leurs processus."
+  ]
+ },
+ "0.8.8": {
+  "added": [
+   "Recharger l'app n'interrompt plus ton travail : les terminaux et les serveurs qu'ils font tourner continuent, le navigateur garde ses pages telles quelles, les sessions Claude Code poursuivent et leur réponse est reconstruite, et les sessions avec d'autres modèles reprennent la tâche d'elles-mêmes.",
+   "Plusieurs terminaux en onglets : Ctrl+Shift+` en ouvre un nouveau, et fermer un terminal où quelque chose tourne encore demande d'abord confirmation.",
+   "Nyxs garde de lui-même la CLI Claude Code à jour."
+  ],
+  "improved": [
+   "Les Workflows apparaissent désormais dans Tâches en arrière-plan, avec le reste du travail en cours.",
+   "Les menus Serveurs et paramètres du navigateur s'ouvrent instantanément, sans que la page clignote.",
+   "Les commentaires sont désormais autorisés dans le guide de style du code."
+  ],
+  "fixed": [
+   "La connexion Claude Code n'expire plus chaque jour : Nyxs la renouvelle depuis un seul processus et n'en arrête jamais un en plein renouvellement.",
+   "Ouvrir une session dans Récents ne la fait plus remonter en tête ; seule une nouvelle activité le fait.",
+   "La sortie des commandes dans Tâches en arrière-plan et dans le chat n'affiche plus de codes couleur bruts.",
+   "Fermer un terminal arrête désormais aussi les programmes lancés depuis celui-ci, au lieu de les laisser occuper leur port."
+  ]
+ },
+ "0.8.7": {
+  "added": [
+   "Les documents que tu joins arrivent désormais au modèle : les fichiers texte sont lus en entier, et les PDF et autres fichiers sont enregistrés pour que l'agent puisse les ouvrir. La carte du document reste sur ton message d'une session et d'un redémarrage à l'autre."
+  ],
+  "improved": [
+   "Sous Windows, Nyxs est désormais signé par un éditeur vérifié.",
+   "Les sous-agents peuvent faire jusqu'à 40 étapes pour les tâches plus lourdes (réglable avec generation.subagentMaxSteps), et rendent toujours un rapport final."
+  ],
+  "fixed": [
+   "Windows Defender ne signale plus Nyxs comme une menace à cause de la façon dont il démarrait son hôte PowerShell et lançait des programmes détachés.",
+   "Un Workflow parallèle traite désormais chaque élément au lieu d'abandonner en silence ceux au-delà de la limite d'agents, et ne se bloque plus quand il y a plus d'éléments que d'agents.",
+   "Après avoir joint un fichier, tu peux taper tout de suite, sans cliquer d'abord dans la zone de message."
+  ]
+ },
+ "0.8.6": {
+  "fixed": [
+   "Sur Mac, Nyxs ne te demande plus sans cesse ton mot de passe du trousseau au démarrage : tous ses secrets se trouvent désormais dans un seul élément du trousseau, et il ne demande donc qu'une fois par lancement au maximum. Choisis « Toujours autoriser » pour ne plus voir la demande jusqu'à la prochaine mise à jour."
+  ]
+ },
+ "0.8.5": {
+  "added": [
+   "Les messages que tu envoies pendant que l'agent travaille s'affichent désormais dans le chat sous forme de bulles en file d'attente, et arrivent au modèle à la prochaine pause naturelle au lieu d'attendre la fin de la réponse. « Envoyer maintenant » le fait lire au plus vite.",
+   "Tes messages affichent un accusé de lecture une fois que le modèle les a lus.",
+   "Chaque session de la liste des récents affiche le statut de sa pull request avec une icône colorée : ouverte, brouillon, fusionnée ou fermée."
+  ],
+  "improved": [
+   "La zone de saisie n'affiche plus de boutons supplémentaires de file d'attente et d'interruption pendant que l'agent travaille : appuie sur Enter pour mettre un message en file d'attente, Ctrl+Enter pour interrompre et envoyer."
+  ],
+  "fixed": [
+   "La boîte de dialogue de commentaire ne se ferme plus, en perdant ce que tu avais tapé, quand tu cliques en dehors."
+  ]
+ },
+ "0.8.4": {
+  "added": [
+   "L'agent de Nyxs se réveille désormais quand une commande qu'il a laissée tourner en arrière-plan se termine, même si tu es dans un autre chat, et poursuit ce qu'il avait prévu.",
+   "Le panneau Tâches en arrière-plan fait peau neuve : des lignes compactes indiquant la durée de chaque tâche, des groupes repliables, et la commande et sa sortie à un clic."
+  ],
+  "improved": [
+   "Une tâche en arrière-plan terminée apparaît désormais dans le résumé d'activité de la réponse, et son titre ouvre cette tâche dans le panneau.",
+   "Les tâches terminées sont repliées par défaut, et chaque session se souvient si tu les as dépliées."
+  ]
+ },
+ "0.8.3": {
+  "added": [
+   "Les tâches en arrière-plan de Claude Code (commandes laissées en cours, moniteurs) apparaissent désormais dans le panneau Tâches en arrière-plan, avec leur statut et leur sortie."
+  ],
+  "fixed": [
+   "Quand une tâche en arrière-plan se termine, la suite donnée par Claude Code apparaît désormais dans son chat et peut continuer à travailler, au lieu d'être bloquée comme si personne n'était là.",
+   "Si aucun chat ne peut afficher cette suite, ses actions suivent le mode d'autorisation de la session au lieu d'être refusées.",
+   "Claude Code reste actif tant qu'il a des tâches en arrière-plan en cours, et il est donc prévenu de leur fin même si la session reste inactive pendant des heures."
+  ]
+ },
+ "0.8.2": {
+  "added": [
+   "Voici le raton laveur de Nyxs : il attend sur la zone de message de chaque nouvelle session, sort son portable pour taper un instant, et s'écarte dès que tu envoies ton premier message.",
+   "Une nouvelle icône d'app et un nouveau logo."
+  ],
+  "improved": [
+   "La liste des sessions récentes est plus compacte, pour voir plus de sessions d'un coup d'œil."
+  ],
+  "fixed": [
+   "Annuler un tour défait désormais chaque commande lancée par l'agent, même quand il en a lancé plusieurs en même temps.",
+   "Annuler un tour ne défait plus ce que toi ou un autre agent avez modifié pendant qu'une commande tournait en arrière-plan."
+  ]
+ },
+ "0.8.1": {
+  "improved": [
+   "La page du navigateur intégré reste visible pendant que tu redimensionnes le panneau, et affiche une image fixe quand un menu ou la liste des serveurs est ouvert, au lieu de devenir blanche.",
+   "Les sessions longues sont plus stables : quand l'agent résume le travail précédent en plein tour, il ne considère plus les fichiers résumés comme toujours visibles."
+  ],
+  "fixed": [
+   "Annuler un tour ne défait plus les modifications faites entre-temps par toi ou par un autre agent dans le même dossier ; seul ce qu'ont changé les propres commandes de l'agent est annulé."
+  ]
+ },
+ "0.8.0": {
+  "added": [
+   "Duplique une conversation à partir de n'importe quelle réponse pour essayer une autre direction sans perdre l'originale.",
+   "L'indicateur de contexte affiche ce que la session a coûté jusqu'ici et la part lue depuis le cache.",
+   "Annuler un tour restaure désormais aussi les fichiers modifiés par des commandes, et pas seulement par des modifications.",
+   "L'agent peut chercher dans toute la conversation, y compris les parties résumées pour gagner de la place.",
+   "Un nouvel agent de vérification détermine comment compiler et tester ton projet, et contrôle une modification avant qu'elle soit considérée comme terminée.",
+   "Formatage automatique facultatif après chaque modification (prettier, biome, ruff, gofmt…) avec format.enabled dans les paramètres.",
+   "Lance Nyxs depuis un terminal : app -p \"tâche\" --format json diffuse le travail de l'agent en lignes JSON."
+  ],
+  "improved": [
+   "Bien meilleure utilisation du cache de prompt : les longues sessions renvoient beaucoup moins de jetons, elles sont donc moins chères et plus rapides.",
+   "Les longues conversations sont résumées pendant que l'agent travaille, et le résumé conserve les résultats d'outils, les chemins de fichiers et les décisions.",
+   "Des tailles de fenêtre de contexte et des prix réels pour beaucoup plus de modèles.",
+   "Les longues pages web sont lues par un modèle plus petit qui ne renvoie que ce qui a été demandé.",
+   "Les modifications réussissent plus souvent quand l'indentation ou les espaces de la requête ne correspondent pas exactement au fichier.",
+   "Les instructions de AGENTS.md ou NYXS.md dans les sous-dossiers sont prises en compte quand l'agent y travaille, ainsi qu'un ~/.nyxs/NYXS.md personnel.",
+   "Le mode Plan garde les commandes shell en lecture seule disponibles."
+  ],
+  "fixed": [
+   "L'agent ne répète plus sans fin le même appel d'outil.",
+   "Les appels d'outils mal formés ou mal nommés sont réparés au lieu d'échouer.",
+   "Une réponse arrêtée garde le travail déjà fait, et le message suivant repart de là.",
+   "Les règles d'autorisation de permissions.ask sont appliquées."
+  ]
+ },
+ "0.7.8": {
+  "added": [
+   "Glisse-dépose des fichiers n'importe où dans la fenêtre pour les joindre à ton message."
+  ],
+  "improved": [
+   "Chaque session garde son propre panneau latéral et ses propres onglets de navigateur : passer d'un projet à l'autre ne reprend plus l'aperçu d'une autre session."
+  ],
+  "fixed": [
+   "Sous macOS, la dictée vocale demande désormais l'accès au micro au lieu d'échouer en silence."
+  ]
+ },
+ "0.7.7": {
+  "added": [
+   "Thème Rose : choisis-le dans Paramètres › Général › Apparence, à côté de Clair et Sombre."
+  ]
+ },
+ "0.7.6": {
+  "added": [
+   "Claude Code te tient au courant : quand une tâche qu'il a laissée tourner en arrière-plan se termine (un déploiement, un passage de CI, une longue commande), sa suite apparaît dans le chat au lieu de se perdre."
+  ],
+  "fixed": [
+   "Le modèle répond désormais dans la langue de ton dernier message, même quand l'app est réglée sur une autre langue."
+  ]
+ },
+ "0.7.5": {
+  "fixed": [
+   "Les Paramètres, les boîtes de dialogue et les menus ne sont plus cachés derrière une page ouverte dans le navigateur : la page s'efface tant qu'ils sont ouverts."
+  ]
+ },
+ "0.7.4": {
+  "fixed": [
+   "Cliquer sur Répondre sur du texte sélectionné ouvre la zone de réponse au lieu de la refermer aussitôt.",
+   "Recharger l'app ne laisse plus une ancienne page du navigateur flotter au-dessus du chat."
+  ]
+ },
+ "0.7.3": {
+  "added": [
+   "Réponds à une partie d'un message : sélectionne du texte dans le chat, clique sur Répondre et envoie un message qui le cite.",
+   "Le sélecteur d'éléments fonctionne désormais sur les sites et les serveurs locaux ouverts dans le navigateur."
+  ],
+  "fixed": [
+   "Chaque session garde son propre modèle et son propre mode d'autorisation : passer d'une session à l'autre ne les change plus, et les nouvelles sessions démarrent avec le dernier mode d'autorisation choisi.",
+   "Les serveurs locaux du navigateur s'ouvrent à leur véritable adresse, si bien que les apps dont le serveur n'accepte que sa propre origine (CORS) peuvent de nouveau se connecter.",
+   "Quand tu arrêtes un serveur, sa page se ferme et le navigateur réaffiche la liste des serveurs."
+  ]
+ },
+ "0.7.2": {
+  "added": [
+   "Claude Code propose désormais tous les modèles que ton offre permet de choisir, y compris des générations précédentes comme Opus 5, Opus 4.8 et Sonnet 4.6, et pas seulement les quatre actuels.",
+   "Les Paramètres t'indiquent quand ta CLI Claude Code n'est plus à jour et la mettent à jour pour toi, pour que les nouveaux modèles apparaissent dès qu'Anthropic les publie."
+  ],
+  "fixed": [
+   "Gérer les modèles : quand plusieurs fournisseurs sont connectés, chacun garde sa propre liste de modèles au lieu d'écraser celles des autres pendant leur chargement."
+  ]
+ },
+ "0.7.1": {
+  "fixed": [
+   "Sous macOS et Linux, l'aperçu charge désormais ton serveur de dev et tes fichiers HTML.",
+   "Taper une adresse comme localhost:3000 dans le navigateur ouvre ton serveur local au lieu de chercher un fichier.",
+   "Sous macOS, la fenêtre a les boutons natifs de fermeture, de réduction et de plein écran, et le vert passe en plein écran."
+  ]
+ },
+ "0.7.0": {
+  "added": [
+   "L'agent dans le navigateur : l'agent peut ouvrir des pages dans le navigateur intégré, les lire, cliquer, taper, faire défiler et prendre des captures d'écran, aussi bien sur ton serveur de dev que sur des sites web.",
+   "Garder l'ordinateur éveillé : un interrupteur dans le menu ⋮ de la barre de titre empêche ton ordinateur de se mettre en veille pendant que Nyxs travaille, jusqu'à ce que tu le désactives ou fermes l'app.",
+   "Logos des modèles : les modèles d'un fournisseur personnalisé affichent le logo de leur laboratoire, comme Qwen, DeepSeek, Llama, GLM ou Kimi."
+  ],
+  "improved": [
+   "Effort pour Claude Code : le menu d'effort ne propose que les niveaux pris en charge par chaque modèle, signale celui que recommande Claude Code et se masque pour les modèles sans effort.",
+   "Tâches en arrière-plan et vue du plan : elles s'ouvrent désormais depuis le bouton ⋮ de la barre de titre.",
+   "Des menus plus rapides : chaque menu s'ouvre instantanément, et le menu des modèles n'affiche que leurs noms.",
+   "Panneau du navigateur : les sites restent visibles pendant que tu redimensionnes le panneau, et chaque onglet garde sa page chargée en arrière-plan."
+  ]
+ },
+ "0.6.0": {
+  "added": [
+   "Des onglets dans le navigateur intégré : ouvres-en un nouveau avec + ou Ctrl+T. Chaque onglet garde sa propre adresse et son propre historique de navigation.",
+   "Un menu de paramètres du navigateur (⋮) : ouvre la page dans ton navigateur par défaut, copie son URL, enregistre une capture d'écran, ouvre un fichier HTML, prévisualise en taille mobile, tablette ou ordinateur, choisis comment conserver les cookies, gère les sites autorisés et efface les données de navigation.",
+   "Des serveurs depuis .claude/launch.json : le navigateur les liste et les démarre dans le bon dossier. Un nouveau menu des serveurs indique lesquels tournent et permet de les arrêter.",
+   "Un nouveau panneau Modifications remplace l'onglet Réviser. Il liste chaque fichier modifié avec des barres de modification colorées et une arborescence de fichiers, et s'ouvre vite même pour les gros diffs.",
+   "Des boutons Terminal, Navigateur, Fichiers et Nouveautés dans la barre de titre, avec des raccourcis : Ctrl+` pour le terminal, Ctrl+Shift+B pour le navigateur et Alt+←/→ pour reculer et avancer."
+  ],
+  "improved": [
+   "Plusieurs modifications d'un même fichier s'affichent dans une seule carte, et le chat adopte de nouvelles couleurs avec une bulle plus douce et plus compacte pour tes messages.",
+   "Le terminal et le navigateur continuent de tourner en arrière-plan quand tu changes de vue ou fermes le panneau.",
+   "Les liens du chat s'ouvrent dans le navigateur intégré. Tu peux désactiver ce comportement depuis le menu du navigateur.",
+   "Le sélecteur Code / Chat passe dans la barre de titre, et la section Cowork disparaît.",
+   "Les infobulles affichent les raccourcis clavier et ont des coins plus doux."
+  ],
+  "fixed": [
+   "Le panneau Modifications ne manque plus de fichiers quand le diff est gros.",
+   "Ctrl+` ouvre le terminal sur les claviers espagnols et autres dispositions.",
+   "Les serveurs de lancement dont le chemin du programme est entre guillemets ou qui ont leur propre dossier de travail démarrent désormais."
+  ]
+ },
+ "0.5.0": {
+  "added": [
+   "Consulte l'utilisation de ton offre Claude : clique sur l'anneau de contexte pour voir ce qui remplit la fenêtre de contexte et, avec le fournisseur Claude Code, les limites sur 5 heures et hebdomadaires de ton compte et quand elles se réinitialisent.",
+   "Un explorateur de fichiers dans le panneau Fichiers : parcours l'arborescence du projet avec une icône par type de fichier et lis n'importe quel fichier avec numéros de ligne et coloration syntaxique.",
+   "Dicte avec le micro : touche pour démarrer et touche de nouveau pour transcrire, ou maintiens-le pendant que tu parles. Un indicateur de niveau en direct montre qu'il écoute, Enter envoie ce que tu as dit, et un clic droit permet de choisir le micro.",
+   "Les commandes shell gardent leur sortie complète dans un journal que l'assistant peut lire, et les programmes qu'il lance en arrière-plan sont nettoyés au bon moment."
+  ],
+  "improved": [
+   "Une zone de saisie épurée : dossier, mode d'autorisation, modèle, effort et contexte se trouvent sous la saisie, le bouton d'envoi n'apparaît que s'il y a quelque chose à envoyer, et le bouton d'arrêt affiche son raccourci Esc.",
+   "Les questions et les demandes d'autorisation utilisent une nouvelle carte compacte à laquelle tu peux répondre au clavier.",
+   "Les modes d'autorisation sont désormais Auto, Manuel, Accepter les modifications, Plan et Ignorer les autorisations, dans cet ordre.",
+   "Les noms de modèles affichent le logo de leur fournisseur, et l'anneau de contexte connaît la vraie fenêtre de chaque modèle Claude Code dès le début d'un chat.",
+   "Un accent bleu, la police Inter intégrée, et des infobulles sombres dans toute l'app en mode clair.",
+   "Les commandes s'exécutent dans une session PowerShell persistante : elles démarrent plus vite et signalent les erreurs en texte brut."
+  ],
+  "fixed": [
+   "Les échecs de Git affichent leur vraie cause, et les nouveaux fichiers apparaissent dans le panneau des diffs.",
+   "Les sessions fermées ou plantées ne laissent plus de processus PowerShell qui relancent leur dernière commande.",
+   "Les étiquettes sous la zone de saisie sont alignées entre elles."
+  ]
+ },
+ "0.4.0": {
+  "added": [
+   "Utilise ta propre offre Claude Pro ou Max : le nouveau fournisseur Claude Code exécute la CLI officielle de Claude Code avec ton compte. Connecte-le en un clic depuis Paramètres → Fournisseurs (il installe Claude Code ou te connecte via la page d'Anthropic si besoin), puis choisis n'importe quel modèle de ton offre, y compris des versions précises comme Opus 4.8.",
+   "Passe en revue les modifications de l'assistant avant de les garder : accepte ou rejette chaque fichier, ou chaque changement dans un fichier, depuis le nouvel onglet Réviser.",
+   "Mets des messages en file d'attente pendant que l'assistant travaille : ils partent dans l'ordre quand il a fini, et Ctrl+Enter interrompt et envoie aussitôt.",
+   "Les serveurs MCP locaux (ceux qui démarrent avec une commande, comme les serveurs npx) tournent désormais dans Nyxs au lieu d'être ignorés, avec un statut en direct pour chaque connecteur.",
+   "Fenêtre rapide, recherche dans les sessions passées et recherche dans le chat."
+  ],
+  "improved": [
+   "Une ligne d'état en direct montre ce que fait l'assistant (réflexion, recherche, écriture), et les étapes terminées se replient en une seule ligne « A travaillé Xs ».",
+   "Des projets plus sûrs : les paramètres, hooks et serveurs MCP fournis avec un projet ne s'appliquent qu'une fois que tu leur fais confiance, et l'accès aux fichiers reste limité aux dossiers que tu as ouverts.",
+   "Des commandes shell plus fiables : les grosses sorties ne bloquent plus, l'arrêt tue tout ce que la commande a lancé, et la sortie partielle est conservée en cas de délai dépassé.",
+   "La recherche et l'indexation du projet respectent .gitignore, et les fichiers secrets comme .env ne sont jamais envoyés à l'indexation."
+  ],
+  "fixed": [
+   "Les modèles Claude voient vraiment les images que l'assistant ouvre depuis ton projet.",
+   "Esc n'arrête plus l'assistant quand tu voulais seulement fermer un menu ou une boîte de dialogue.",
+   "Les titres, les citations et les listes imbriquées des réponses s'affichent correctement."
+  ]
+ },
+ "0.3.7": {
+  "added": [
+   "MiniMax via le protocole Anthropic est disponible comme fournisseur à part entière, avec mise en cache du prompt pour des tours suivants moins chers et plus rapides.",
+   "Chaque compte Google garde désormais ses propres conversations et paramètres : changer de compte ne mélange plus ton travail."
+  ],
+  "improved": [
+   "Des réponses nettement plus rapides : le contexte du projet, les outils MCP et l'état git sont mis en cache et rafraîchis en arrière-plan au lieu d'être reconstruits avant chaque message.",
+   "Les conversations sont enregistrées dans un fichier par chat et chargées à la demande, si bien qu'un long historique ne ralentit plus le démarrage ni chaque enregistrement."
+  ],
+  "fixed": [
+   "Les fournisseurs personnalisés à une adresse du réseau local (par exemple un serveur vLLM à http://10.0.0.5:8000) n'échouent plus à charger les modèles avec « url not allowed on the configured scope »."
+  ]
+ },
+ "0.3.5": {
+  "improved": [
+   "Un chat plus épuré : le raisonnement d'un modèle s'affiche pendant qu'il réfléchit et se range de lui-même quand il passe à la suite, pour que les étapes terminées ne s'accumulent pas.",
+   "Une rafale de lectures de fichiers se replie désormais en une seule ligne au lieu d'inonder la conversation.",
+   "Un curseur de saisie suit le texte en direct et un état « Génération… » bien visible s'affiche pendant que le modèle écrit un fichier, pour qu'un modèle lent n'ait plus l'air figé en pleine phrase."
+  ],
+  "fixed": [
+   "Les gros fichiers ne sont plus coupés en cours d'écriture : la limite de jetons de sortie est plus élevée par défaut et réglable (settings.json → generation.maxOutputTokens) pour les modèles qui écrivent de gros fichiers d'un seul coup."
+  ]
+ },
+ "0.3.4": {
+  "added": [
+   "L'assistant peut désormais ouvrir des fichiers image (captures d'écran, maquettes, diagrammes) et vraiment les voir avec les modèles dotés de vision : il suffit de lui indiquer l'image."
+  ],
+  "improved": [
+   "Les modèles dotés de vision de davantage de fournisseurs (MiniMax-M3, Qwen-VL, Llama 4 et d'autres) voient désormais nativement tes images jointes au lieu d'une description textuelle.",
+   "Un travail sur les fichiers plus précis et plus sûr : les recherches peuvent renvoyer le contexte autour en une seule étape, et l'assistant n'écrase pas un fichier qu'il n'a pas lu ou qui a changé sur le disque entre-temps.",
+   "Un aperçu en direct plus propre : les projets Next.js ne provoquent plus d'erreur d'hydratation dans l'aperçu intégré."
+  ],
+  "fixed": [
+   "Fini les fausses erreurs « Cannot find module » : l'assistant cesse de signaler (et de vouloir « corriger » en installant des paquets ou en changeant des versions) les modules simplement pas encore installés, et rafraîchit ses vérifications après une installation."
+  ]
+ },
+ "0.3.3": {
+  "added": [
+   "Fournisseur MiniMax : connecte MiniMax directement avec ton API key et choisis parmi ses modèles de raisonnement de la série M (M3, M2.5 et d'autres).",
+   "Raisonnement en direct : la réflexion d'un modèle s'affiche désormais au fil de l'eau dans son propre bloc repliable, avec un bloc distinct pour chaque phase de réflexion au lieu d'un seul gros pavé."
+  ],
+  "improved": [
+   "Le sélecteur d'effort règle désormais la profondeur de raisonnement des modèles MiniMax, comme pour les autres modèles de raisonnement.",
+   "Des réponses plus fluides : une fois la réflexion terminée, la réponse du modèle s'affiche progressivement au lieu d'apparaître d'un bloc.",
+   "Des questions plus soignées : la question à choix multiples est plus compacte et s'aligne sur le chat au lieu de s'étirer sur tout l'écran.",
+   "Des avis plus discrets : un accroc récupérable d'un outil s'affiche en simple note plutôt qu'en alarmante boîte d'erreur rouge."
+  ],
+  "fixed": [
+   "La lecture des PDF fonctionne désormais avec les modèles sans prise en charge native des PDF : le texte est extrait localement, et l'assistant ne se bloque plus après avoir ouvert un PDF."
+  ]
+ },
+ "0.3.1": {
+  "added": [
+   "Indicateur de vitesse : chaque réponse affiche désormais les jetons par seconde, pour voir d'un coup d'œil à quelle vitesse un modèle ou un fournisseur diffuse réellement.",
+   "Progression d'écriture en direct : créer un gros fichier affiche sa taille, son nombre de lignes et le temps écoulé au fil de l'écriture ; le chat n'a jamais l'air figé."
+  ],
+  "improved": [
+   "Sélecteur d'effort : il règle désormais le raisonnement des modèles GLM et Kimi ; réglé sur Faible, ils répondent immédiatement au lieu de réfléchir d'abord, et paraissent bien plus rapides.",
+   "Une diffusion plus fluide : les modèles puissants qui livraient le texte par à-coups le font désormais couler régulièrement.",
+   "Une sortie web plus propre : les grosses pages sont réparties en fichiers index.html, styles.css et script.js distincts au lieu d'un seul fichier géant tout en ligne."
+  ],
+  "fixed": [
+   "Les caractères accentués et le ñ ne sont plus corrompus en � quand un modèle écrit des fichiers via le shell sous Windows.",
+   "Le raisonnement interne d'un modèle ne fuit plus dans le chat : il reste dans la zone de raisonnement repliable, même pour les modèles qui le formatent de manière approximative.",
+   "Les écritures de gros fichiers n'échouent plus et ne tournent plus en boucle sur des erreurs de JSON mal formé ou de chemin manquant.",
+   "Les erreurs de crédit épuisé et de quota dépassé s'arrêtent désormais immédiatement avec un message clair au lieu de réessayer pour rien."
+  ]
+ },
+ "0.3.0": {
+  "added": [
+   "Sessions archivées : les sessions dont la pull request a été fusionnée ou fermée se rangent d'elles-mêmes, et tu peux les rouvrir ou les désarchiver à tout moment depuis une liste dédiée.",
+   "Un aperçu plus riche : les vrais sites qui refusaient de se charger (YouTube et d'autres) s'ouvrent désormais dans un aperçu natif, et plus seulement les fichiers locaux et les serveurs de dev.",
+   "Filtre tes Récents pour retrouver vite la session que tu cherches."
+  ],
+  "improved": [
+   "Des réponses plus rapides : l'app charge désormais le contexte d'une session en parallèle, et le modèle commence à répondre nettement plus tôt à chaque tour.",
+   "Une sortie d'une fluidité parfaite : les grosses générations (une page HTML complète, de gros fichiers) s'affichent sans le décalage ni les saccades qu'elles provoquaient.",
+   "Les panneaux Modifications et Fichiers se rafraîchissent d'eux-mêmes dès qu'un fichier change, que ce soit par toi ou par l'agent, sans avoir à recharger.",
+   "La barre latérale reflète d'un coup d'œil l'état de chaque session (en cours, en attente de toi, inactive)."
+  ],
+  "fixed": [
+   "Les modèles servis par des fournisseurs compatibles OpenAI (Llama, Qwen et similaires) n'échouent plus en pleine tâche avec une erreur « single tool-calls ».",
+   "Un problème dans un panneau ne vide plus toute l'app : elle se rétablit proprement et t'explique ce qui s'est passé."
+  ]
+ },
+ "0.2.9": {
+  "added": [
+   "Workflows : l'agent peut orchestrer de nombreux sous-agents pour mener de grosses tâches en parallèle, avec une progression en direct dans une vue dédiée.",
+   "Outils git : l'agent lit désormais ton dépôt directement (status, diff, log et blame) pour une aide plus précise, qui connaît le dépôt.",
+   "Raccourcis clavier : appuie sur Ctrl+/ pour les voir tous, ainsi que Ctrl+, pour les paramètres, Ctrl+N pour une nouvelle session, et des bascules rapides de panneaux."
+  ],
+  "improved": [
+   "La liste des commandes (/help) s'ouvre désormais dans une fenêtre modale soignée au lieu d'encombrer le chat.",
+   "Connecter un fournisseur est plus simple : l'URL de base est préremplie pour les fournisseurs connus et modifiable seulement pour les personnalisés."
+  ],
+  "fixed": [
+   "Les champs d'API key n'affichent plus un œil « afficher » en double sous Windows.",
+   "Suppression d'une entrée « Général » en double dans la barre latérale des paramètres."
+  ]
+ },
+ "0.2.8": {
+  "added": [
+   "Terminal : un vrai shell PowerShell interactif dans l'app, avec couleurs, édition de ligne et CLI interactives.",
+   "Doctor : un écran de diagnostic /doctor qui affiche d'un coup d'œil ta version, ton espace de travail, tes modèles, tes API keys et tes serveurs MCP."
+  ],
+  "improved": [
+   "Diagnostics : après avoir modifié un fichier, l'agent lance ton linter et récupère les vraies erreurs pour se corriger lui-même.",
+   "Vues groupées : les rafales de lectures, de recherches, d'agents ou de commandes se replient désormais en une seule vue soignée dans le chat.",
+   "Les longues conversations restent rapides : les anciennes sorties d'outils sont allégées automatiquement avant qu'un compactage complet soit nécessaire.",
+   "Les commandes destructrices (rm -rf, formatage de disque, git reset --hard…) demandent désormais toujours confirmation avant de s'exécuter.",
+   "Recherche : filtre les fichiers par nom dans le panneau des fichiers.",
+   "Passe une question de l'agent au lieu d'être obligé d'y répondre."
+  ]
+ },
+ "0.2.7": {
+  "added": [
+   "Saisie vocale : maintiens le bouton du micro pour parler, et tes mots sont transcrits directement dans le chat.",
+   "Sélecteur d'effort : choisis à quel point le modèle réfléchit avant de répondre, de Faible à Max."
+  ],
+  "fixed": [
+   "Remonter pendant que le modèle écrit ne te ramène plus de force en bas.",
+   "Le bandeau « Appliquer le plan » n'apparaît désormais qu'une fois un vrai plan rédigé, et non sur n'importe quelle réponse en mode plan."
+  ]
+ },
+ "0.2.6": {
+  "improved": [
+   "Nouvelle publication de maintenance de la version Windows signée, pour une mise à jour automatique plus fluide."
+  ]
+ },
+ "0.2.5": {
+  "added": [
+   "Compte-tours overclock : une jauge en direct qui affiche la vitesse de sortie du modèle."
+  ],
+  "improved": [
+   "Le programme d'installation Windows est désormais signé, et ne déclenche donc plus d'avertissement « éditeur inconnu »."
+  ]
+ },
+ "0.2.4": {
+  "added": [
+   "Envoie un commentaire directement depuis l'app : signale un bug, demande une fonctionnalité ou pose une question sur la facturation, avec une capture d'écran facultative.",
+   "Titres de chat automatiques : les conversations reçoivent désormais un nom court et descriptif.",
+   "Page de compte : consulte tes sessions actives, déconnecte-toi de tous les appareils et supprime ton compte.",
+   "Filtre et trie les connecteurs par type, catégorie et popularité."
+  ]
+ },
+ "0.2.2": {
+  "added": [
+   "Panneau Plugins : parcours et installe des plugins depuis des marketplaces.",
+   "Annuaire de skills : découvre et installe des skills de l'écosystème skills.sh.",
+   "Tableau de bord d'utilisation : consulte la consommation de jetons par modèle avec une carte thermique d'activité.",
+   "Un espace Personnaliser dans la barre latérale pour gérer skills, connecteurs et plugins au même endroit.",
+   "Prise en charge multilingue : l'app parle désormais 10 langues.",
+   "Sélecteur de thème clair / sombre / système.",
+   "Des sessions par projet avec historique des chats et retour à un instantané antérieur."
+  ],
+  "improved": [
+   "Les connecteurs affichent désormais logos, catégories et tendances ; connexion à Google Workspace via OAuth."
+  ]
+ },
+ "0.2.1": {
+  "added": [
+   "Visualiseur du journal des modifications : consulte les nouveautés depuis le menu du compte."
+  ],
+  "fixed": [
+   "Démarrer un serveur de dev n'ouvre plus de fenêtre de terminal séparée ; sa sortie reste dans le Terminal de l'app."
+  ]
+ },
+ "0.2.0": {
+  "added": [
+   "Mises à jour automatiques : Nyxs recherche les nouvelles versions et affiche une alerte dans la barre latérale pour les installer.",
+   "Joins un élément de l'aperçu en direct à ton message sous forme de pastille compacte : clique dessus, puis décris le changement voulu.",
+   "Serveur de dev en un clic : Nyxs retient comment démarrer ton projet et le relance depuis le volet d'aperçu."
+  ],
+  "fixed": [
+   "L'aperçu en direct ne reste plus bloqué sur l'écran de chargement quand un serveur de dev utilise le rechargement à chaud."
+  ]
+ }
+}

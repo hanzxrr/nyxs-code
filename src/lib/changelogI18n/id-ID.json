@@ -1,0 +1,1419 @@
+{
+ "0.8.70": {
+  "improved": [
+   "Saat giliran selesai, pesan terakhir agen tetap ada di obrolan dan menjelaskan apa yang dikerjakan dan apa yang tersisa; kartu giliran di atas kotak pesan hanya meringkasnya.",
+   "Agen bisa mengganti nama sesi tempatnya berada saat Anda minta, tanpa menanyakan id-nya.",
+   "Setiap proyek di daftar sesi menampilkan tombol Atur terbaru saat disorot, bukan hanya yang pertama.",
+   "Pengaturan › Privasi baru menyebut proyek terindeks setelah indeks semantiknya ada, menampilkan proses yang sedang berjalan, dan menawarkan Coba lagi jika gagal."
+  ],
+  "fixed": [
+   "Ringkasan yang Anda tutup tidak muncul lagi setelah Nyxs dimulai ulang atau dimuat ulang, dan tidak ada yang tampil di samping kartu giliran.",
+   "Pencarian semantik kembali mengindeks proyek, dengan model embedding baru dari layanan Nyxs."
+  ]
+ },
+ "0.8.69": {
+  "added": [
+   "Halaman Sesi, dibuka dari Lihat semua di menu atur daftar sesi: sesi aktif dan diarsipkan dalam dua tab, dengan pencarian, Sesi baru, serta proyek dan aktivitas terakhir masing-masing. Menu sebuah baris menandainya belum dibaca, mengganti namanya, mem-fork, mengarsipkan, atau menghapusnya."
+  ],
+  "improved": [
+   "Tugas yang diusulkan agen muncul di kartu giliran di atas kotak pesan, dengan Sesi baru dan Kerjakan di sini, bukan di antara teks balasan.",
+   "Kerjakan di sini menampilkan baris pendek di chat, sementara agen tetap menerima tugas lengkapnya.",
+   "Menutup kartu giliran juga menghapus ringkasannya dari baris sesi di bilah samping.",
+   "Konfirmasi Gmail dan Google Calendar kini datang dalam bahasa Anda."
+  ],
+  "fixed": [
+   "Perintah yang berisi penanda langkah Nyxs tidak lagi bocor ke balasan sebagai teks."
+  ]
+ },
+ "0.8.68": {
+  "added": [
+   "Ultracode milik Claude Code bisa dinyalakan di menu model, sehingga agen membagi tugas besar ke beberapa agen yang saling berkoordinasi.",
+   "YouTube Music bisa diputar tanpa masuk ke akun Google, dan aktif sejak awal.",
+   "Subagen latar belakang tampil di kartu Agen di chat, dengan apa yang sedang dikerjakan masing-masing, berapa lama sudah berjalan, dan tombol untuk menghentikannya.",
+   "Sesi-sesi yang dibuat agen berbagi satu kartu Sesi baru, masing-masing ditandai Sedang bekerja, Menunggu Anda, atau Selesai."
+  ],
+  "improved": [
+   "Ringkasan giliran tampil di atas kotak chat, dengan tombol untuk menutupnya, alih-alih di dalam balasan.",
+   "Pemadatan otomatis menampilkan animasi yang sama seperti /compact selama berjalan.",
+   "Daftar sesi diatur seperti di aplikasi desktop Claude: tombol filter di baris proyek membuka Kelompokkan menurut, Urutkan menurut, Tampilkan, Bagian baru, dan Lihat semua, dalam bahasa Anda.",
+   "Menu di atas tema kustom kini hampir tidak tembus pandang, sehingga teks di belakangnya tidak lagi terlihat."
+  ],
+  "fixed": [
+   "Sesi yang subagennya masih bekerja di latar belakang tidak lagi menampilkan “Bekerja…”: bilah samping menunjukkan berapa yang ada di latar belakang.",
+   "Bilah konteks dari pemadatan yang sudah selesai tidak lagi diputar ulang setiap kali Anda membuka sesi.",
+   "Pemutar musik tidak lagi mengambil alih keyboard dari chat saat mulai diputar.",
+   "Perintah seperti /commit tidak lagi membuat agen beralih ke bahasa Inggris: agen membalas dalam bahasa percakapan."
+  ]
+ },
+ "0.8.67": {
+  "improved": [
+   "Server MCP lokal di Plugin › Plugin Anda bisa berhenti setelah 10, 30, atau 60 menit tidak dipakai, dari menunya, dan barisnya menunjukkan saat sedang beristirahat."
+  ],
+  "fixed": [
+   "Balasan panjang tidak lagi tertahan di “Bekerja…” setelah agen selesai."
+  ]
+ },
+ "0.8.66": {
+  "added": [
+   "Giliran yang mengerjakan sesuatu diakhiri ringkasan singkat di bawah balasan, pertanyaan saat agen membutuhkan Anda, dan hingga dua langkah berikutnya (Commit, Buat PR, Verifikasi); kalimat pertamanya tampil di bawah sesi di sidebar.",
+   "Kembali ke sesi setelah lima menit atau lebih menampilkan dua atau tiga kalimat tentang sejauh mana sesi itu berjalan.",
+   "Saat Claude Code mencapai batas 5 jamnya, centang \"Lanjutkan pukul\" dan sesi berlanjut sendiri begitu batasnya direset.",
+   "Agen bisa mengusulkan pekerjaan terpisah sebagai kartu (Sesi baru atau Kerjakan di sini), dan usulan yang tidak Anda ambil menunggu di Tugas tertunda di sidebar.",
+   "Sesi panjang punya bab, dengan indeks mengambang untuk berpindah di antaranya.",
+   "/demo merekam tugas yang Anda kerjakan di aplikasi sambil Anda menjelaskannya, memungkinkan Anda meninjau tangkapan layarnya, lalu meminta agen menyusun skill darinya.",
+   "Mode mengajar: agen bisa menunjuk kontrol di aplikasi apa pun dan memandu Anda langkah demi langkah.",
+   "Mesin jarak jauh kini juga bisa berupa distro WSL di PC ini atau host yang dibuka lewat perintah (docker exec, coder ssh).",
+   "Notifikasi izin punya tombol Izinkan dan Tolak, dan ikon di taskbar menampilkan berapa sesi yang menunggu Anda.",
+   "Menutup Nyxs atau memasang pembaruan saat sesi sedang bekerja kini bertanya dulu, dan bisa menunggu sampai sesi selesai.",
+   "Rutinitas yang terlewat saat Nyxs tertutup atau PC tidur dijalankan begitu Nyxs dibuka, dan Nyxs bisa membangunkan PC untuk rutinitas berikutnya.",
+   "Pengaturan baru menjaga PC tetap menyala selama sesi bekerja, menghentikan server MCP lokal yang tidak dipakai setelah beberapa saat, dan menjalankan perintah Claude Code di sandbox-nya sendiri bila CLI menyediakannya.",
+   "Diagnostik menampilkan macet terbaru pada antarmuka, dan Tentang menampilkan berapa lama waktu mulai."
+  ],
+  "improved": [
+   "Saat agen menulis, hanya balasannya yang digambar ulang, bukan seluruh aplikasi, sehingga sesi panjang tetap mulus.",
+   "Nyxs dimulai lebih ringan: Pengaturan, Terminal, Video, dan tampilan lain dimuat saat pertama kali Anda membukanya, dan hanya bahasa Anda yang dimuat.",
+   "Sesi panjang langsung terbuka di pesan terbarunya dan memuat pesan sebelumnya saat Anda menggulir ke atas.",
+   "Sebutan @ mencari di seluruh proyek, menyorot huruf yang cocok, dan tetap mutakhir saat berkas berubah.",
+   "Menyimpan sesi hanya menulis bagian yang baru, sehingga chat panjang tidak lagi tersendat saat agen bekerja.",
+   "Pencarian semantik mengindeks lebih cepat dengan indeks yang jauh lebih kecil, serta Grep dan pencarian sesi lebih cepat dan menemukan teks di berkas yang bukan UTF-8.",
+   "Worktree sesi dibuat saat penulisan pertamanya dan dipakai ulang bila ditinggalkan bersih, dan sesi yang punya worktree tidak bisa menulis ke salinan utama.",
+   "Server MCP mempertahankan tool-nya selama tersambung, dan satu giliran tidak pernah menunggu lebih dari 10 detik untuk server yang lambat.",
+   "Sub-agen yang berjalan lama menampilkan baris langsung tentang apa yang sedang dikerjakannya.",
+   "Instruksi agen lebih ringkas dan lebih hemat, dan agen memperlakukan teks dari halaman web, berkas, dan tool sebagai data, bukan sebagai instruksi.",
+   "Proyek tidak lagi memakai lencana Beta."
+  ],
+  "fixed": [
+   "Berkas pengaturan yang tidak bisa dibaca tidak lagi ditimpa saat Anda mengubah pengaturan, plugin, atau tugas cloud.",
+   "Worktree atau koneksi SSH yang sibuk tidak lagi menahan proyek lain.",
+   "Balasan yang terpotong karena komputer masuk mode tidur kini ditandai, dengan tombol untuk melanjutkannya.",
+   "Izinkan untuk sesi ini, perintah latar belakang, pemeriksaan tujuan, dan status pengiriman kembali diperbarui saat berubah."
+  ]
+ },
+ "0.8.65": {
+  "added": [
+   "Setiap utas proyek punya maskot berbulu sendiri yang bernapas, berkedip, dan mengikuti pointer Anda di daftar utas, kartu koordinator, dan header utas; ubah bentuk, warna, dan matanya kapan saja.",
+   "Pengaturan utas memberi utas judulnya, label fokus di sampingnya, instruksinya sendiri, model dan upayanya, serta folder yang boleh ia ubah: agen tidak bisa menulis di luar folder itu."
+  ],
+  "improved": [
+   "Menghapus proyek atau utas juga menghapus worktree-nya; worktree yang punya perubahan belum di-commit tetap disimpan, dan Nyxs memberi tahu Anda yang mana."
+  ]
+ },
+ "0.8.64": {
+  "added": [
+   "Proyek (beta): satu percakapan dengan koordinator yang menjawab sendiri pertanyaan singkat dan membuka utas untuk setiap tugas sungguhan, dengan ringkasan apa yang menunggumu, apa yang sedang dikerjakan, dan apa yang siap ditinjau.",
+   "Utas bisa berjalan di cloud Nyxs (beta privat): kontainer terisolasi tetap bekerja saat komputermu mati, mendorong cabang, dan membuka pull request draf.",
+   "Pengaturan › Cloud memilih kunci penyedia yang boleh dipakai cloud dan menyimpan token Claude Code serta GitHub milikmu.",
+   "Setiap plugin punya halaman sendiri berisi apa yang ditambahkannya, berkasnya, dan versinya, seperti di Claude.",
+   "GitHub tersambung sekali klik lewat aplikasi Nyxs sendiri."
+  ],
+  "improved": [
+   "Menyambungkan layanan menampilkan indikator singkat saat browser terbuka, dan tidak pernah tertahan di \"Menyambungkan\".",
+   "Privasi menjelaskan apa yang dikirim ke server Nyxs saat utas berjalan di cloud."
+  ],
+  "fixed": [
+   "Agen bisa mengunggah berkas di browser bawaan tanpa macet."
+  ]
+ },
+ "0.8.63": {
+  "added": [
+   "Obrolan Codex, Grok, Cursor, dan Antigravity kini juga menyarankan pesan berikutnya."
+  ],
+  "improved": [
+   "Saran pesan berikutnya membaca seluruh percakapan, termasuk apa yang dilakukan agen: dengan Claude Code, saran datang dari Claude Code sendiri, seperti di aplikasi desktopnya.",
+   "Saran tidak lagi menawarkan opsi yang tidak pernah diberikan balasan atau langkah yang sudah dilakukan, seperti membuka pull request yang baru saja dibuka.",
+   "Plugin, Terjadwal, dan Artefak menyembunyikan browser, pratinjau, dan terminal; saat kembali ke obrolan, semuanya seperti yang Anda tinggalkan.",
+   "Masuk kini lebih aman: sesi Anda tidak lagi melewati bilah alamat atau riwayat browser.",
+   "Halaman yang ditampilkan browser setelah masuk atau menghubungkan layanan menampilkan Nyxs di samping layanan itu."
+  ],
+  "fixed": [
+   "Masuk tidak lagi berakhir dengan \"koneksi ditolak\" di browser padahal berhasil."
+  ]
+ },
+ "0.8.62": {
+  "added": [
+   "Gmail dan Google Calendar terhubung dengan sekali klik: klik Hubungkan, pilih akun Google-mu, dan agen bisa mencari serta membaca emailmu, menulis draf balasan, memasang label, membaca acaramu, dan membuat acara baru.",
+   "Saat Gmail atau Google Calendar meminta konfirmasi suatu tindakan, pertanyaannya muncul di chat dengan Izinkan sekali dan Jangan izinkan.",
+   "Model Claude Code bisa memakai konektor yang kamu tambahkan di Nyxs, seperti Gmail dan Google Calendar.",
+   "Halaman sebuah konektor menampilkan status, alamat, alat (dengan Tampilkan semua dan kolom pencarian), cara masuknya, dan siapa penerbitnya.",
+   "Satu tombol menu di kiri atas berisi File, Edit, Tampilan, Buka, dan Bantuan."
+  ],
+  "improved": [
+   "Konektor hanya meminta izin Google yang mereka pakai.",
+   "Penampil gambar kini punya tombol pensil dan tutup di samping gambar serta latar yang lebih terang, dan menandai gambar lampiran menimpa gambar itu alih-alih menambahkan yang baru.",
+   "Tema plugin hanya mengubah chat: Terjadwal, Artefak, Plugin, sidebar, dan bilah judul tetap memakai tampilan aplikasi.",
+   "Di chat yang memakai Gmail atau Google Calendar, Nyxs tidak menyarankan pesanmu berikutnya, jadi tak ada isi chat itu yang dikirim ke model pembantu."
+  ],
+  "fixed": [
+   "Gmail tak lagi gagal dengan \"Header mismatch\" saat dipakai agen."
+  ]
+ },
+ "0.8.61": {
+  "added": [
+   "Panel Berkas membuka model 3D (glb, gltf, stl, dan obj) di tampilan 3D: seret atau pakai tombol panah untuk memutarnya, Shift dengan panah untuk menggesernya, dan lihat jumlah segitiga serta ukurannya.",
+   "Beri tanda pada gambar sebelum mengirimnya: penampil gambar punya pensil, panah, bentuk, langkah bernomor, warna, dan urungkan, lalu Tambahkan ke pesan melampirkan salinan yang sudah ditandai.",
+   "Browser dan terminal bisa diminimalkan menjadi kartu kecil di sudut chat; seret atau pakai tombol panah untuk memindahkannya, dan buka lagi panelnya dari kartu itu.",
+   "Jadikan skill, di menu sesi, meminta agennya menuliskan apa yang dilakukan sesi itu sebagai skill yang bisa kamu pakai lagi.",
+   "Pengaturan › Nyxs Code › Tampilan kini punya Suara tema (hujan, api unggun, atau suasana yang lembut), Kurangi gerakan, Biarkan pemberitahuan di layar, dan Percakapan dinamis, yang menjaga chat panjang tetap lancar.",
+   "Seret pesan dalam antrean, atau pindahkan dengan tombol panah, untuk mengubah urutan pengirimannya.",
+   "Klik kanan baris di sidebar untuk menyembunyikannya di menu Lainnya, dan sematkan kembali dari sana."
+  ],
+  "improved": [
+   "Pesan yang dikirim agen ke sesi lain menampilkan Dalam antrean, Terkirim, Dibaca, atau Dibalas seiring prosesnya, dan tidak dikirim saat dua sesi saling membalas tanpa henti atau satu sesi mengirim terlalu banyak."
+  ],
+  "fixed": [
+   "Dengan /goal, agen membalas dalam bahasa yang dipakai untuk menulis tujuannya."
+  ]
+ },
+ "0.8.60": {
+  "added": [
+   "Mode tujuan: ketik /goal dan sebuah syarat, lalu agen terus bekerja giliran demi giliran sampai pemeriksaan menyatakannya tercapai. Kartu di atas kotak pesan menampilkan tujuan, gilirannya, dan pemeriksaan terakhir, dan kamu bisa mengedit atau menghapusnya.",
+   "Pintasan keyboard bisa diubah: di daftar pintasan (Ctrl+/), klik pensil lalu tekan tombol barunya. Jika pintasan lain memakai tombol itu, kamu ditanya dulu sebelum menggantinya, tombol yang dicadangkan ditolak, dan Atur ulang semua mengembalikan bawaannya.",
+   "Pengaturan › Nyxs Code › Worktree sesi menampilkan seberapa banyak ruang yang dipakai worktree sesimu dan menghapus yang tidak dipakai; sesi, percakapan, dan branch tetap ada.",
+   "Arsipkan sesi tidak aktif, di Pengaturan › Nyxs Code, mengarsipkan sesi tanpa aktivitas selama 1 sampai 30 hari. Sesi yang terbuka, sedang bekerja, atau menjalankan sesuatu di latar belakang tidak pernah diarsipkan."
+  ],
+  "improved": [
+   "Tooltip dan menu menampilkan tombol pintasan yang kamu pilih."
+  ]
+ },
+ "0.8.59": {
+  "added": [
+   "Halaman Plugin didesain ulang dengan tab Plugin dan Konektor, serta Direktori untuk menjelajah dan memasang konektor, plugin, dan skill.",
+   "28 konektor baru lengkap dengan logonya, termasuk Atlassian, Canva, Supabase, Zapier, Context7, Airtable, Dropbox, PayPal, Neon, dan Netlify.",
+   "Tampilan Temukan untuk konektor, dengan daftar unggulan, populer, dan sedang tren, kategori, serta halaman untuk setiap konektor.",
+   "Tambahkan marketplace plugin dari repositori GitHub atau URL Git, atau unggah folder plugin lokal; menu setiap plugin bisa memeriksa pembaruan.",
+   "Halaman Terjadwal baru berisi tugas-tugasmu, delapan templat siap pakai, dan dialog Tugas terjadwal baru; satu tugas bisa berjalan dengan beberapa jadwal, dengan model dan mode izinnya sendiri.",
+   "Di menu folder sesi baru, pilih branch-nya: folder berpindah ke branch itu, atau dengan Worktree aktif, sesi dimulai darinya. Perubahan yang belum di-commit bisa di-stash, di-commit sebagai WIP, atau dibuang terlebih dahulu.",
+   "Ctrl+B, atau Jalankan di latar belakang pada balasan, memindahkan perintah yang sedang berjalan ke latar belakang agar agen bisa melanjutkan; perintah yang mencapai batas waktunya dipindahkan ke sana alih-alih dihentikan.",
+   "Alat Monitor memungkinkan agen mengamati sebuah perintah, seperti log, dan menanggapi baris baru yang dicetaknya.",
+   "Browser bawaan bisa mengimpor cookie dari Firefox, dan di macOS dari Chrome, Edge, dan Brave, sehingga situsmu terbuka dalam keadaan sudah masuk.",
+   "Menu server di browser membuka log server dev-mu di panel di bawah halaman.",
+   "Pengaturan › Umum punya Enter membuat baris baru, dan ↑ di kotak pesan yang kosong memunculkan kembali pesan-pesanmu sebelumnya.",
+   "Perintah yang dijalankan agen dihentikan jika memakai lebih dari dua kali memori komputermu, dengan catatan untuk mengizinkannya selama sesi.",
+   "Indeks sekarang dan Berhenti mengindeks di Pengaturan › Privasi menyalakan atau mematikan pencarian semantik untuk proyek yang terbuka kapan saja."
+  ],
+  "improved": [
+   "Jadwal dipilih sebagai Setiap jam, Setiap hari, Hari kerja, Setiap minggu, atau Setiap bulan pada jam tertentu, tanpa perlu mengetik ekspresi cron.",
+   "Sidebar kini bertuliskan Terjadwal, Artefak, dan Plugin, dan Cari menjadi baris biasa seperti yang lain.",
+   "Di atas latar tema, kolom chat dibuat buram agar teksnya tetap mudah dibaca.",
+   "Plugin menampilkan ikon abu-abu yang memberi petunjuk tentang fungsi masing-masing."
+  ],
+  "fixed": [
+   "Dialog persetujuan pencarian semantik tidak lagi terbuka di belakang Pengaturan, dan menjawab Jangan sekarang tetap memungkinkanmu mengindeks proyek nanti.",
+   "Memperbarui plugin tidak lagi menyalakannya kembali jika sebelumnya sudah kamu matikan.",
+   "Menutup panel browser atau menyerahkan komputer ke agen tidak lagi membiarkan halaman web tampil di atas chat atau keluar dari batas jendela."
+  ]
+ },
+ "0.8.58": {
+  "added": [
+   "Menu akun punya submenu Pelajari lebih lanjut berisi dokumentasi, panduan cepat, pintasan keyboard, blog, dan GitHub, dibuka dalam bahasamu."
+  ],
+  "improved": [
+   "Saat dikte gagal, kotak pesan memberi tahu sebabnya: tanpa akses mikrofon, belum masuk, atau tak ada yang terdengar.",
+   "Tema dengan latar kini juga memburamkan menu, dropdown, dan popover, bukan hanya bilah judul dan sidebar.",
+   "Mockup desain yang ditampilkan agen di chat terlihat seperti hasil jadinya, dengan warna, font, dan konten asli produkmu.",
+   "Layar masuk menampilkan galat sebenarnya saat gagal masuk."
+  ],
+  "fixed": [
+   "Pemutar video dan pratinjau termuat di macOS.",
+   "Berpindah sesi tak lagi memunculkan sekilas warna bawaan aplikasi atau menghilangkan latar tema sesaat.",
+   "Dengan browser bawaan terbuka, penggunaan komputer kembali mengecilkan Nyxs ke sudut dan jendela peluncuran cepat kembali meneruskan prompt-nya."
+  ]
+ },
+ "0.8.57": {
+  "added": [
+   "Nyxs kini open source dengan lisensi MIT: kode, issue, dan rilisnya ada di github.com/nyxs-code/nyxs-code.",
+   "Setiap sesi di Terbaru punya menu: sematkan, tandai belum dibaca, kelompokkan dalam bagian, pindahkan ke proyek lain, salin sebagai Markdown atau untuk model lain, jadwalkan tugas darinya, atau pilih beberapa untuk diarsipkan atau dihapus."
+  ],
+  "improved": [
+   "Pengaturan Claude Code dari proyek yang di-clone (hook, aturan izin, variabel lingkungan) dan server MCP-nya tetap nonaktif sampai Anda memercayai foldernya, seperti yang sudah berlaku untuk pengaturan proyek Nyxs sendiri.",
+   "Tema yang diubah di satu sesi kini juga diperbarui di sesi lain yang terbuka.",
+   "Mengklik path ke sebuah program di chat tidak lagi menjalankannya, dan path jaringan dalam balasan tidak pernah dibuka.",
+   "Katalog plugin dan skill diunduh dengan sertifikat yang diperiksa.",
+   "Penginstal menampilkan Nyxs Code sebagai penerbit."
+  ],
+  "fixed": [
+   "Memindahkan atau menghapus proyek video tidak lagi gagal di Windows saat pemutarnya berjalan.",
+   "Beberapa agen yang mulai bersamaan tidak lagi gagal membuat worktree mereka."
+  ]
+ },
+ "0.8.56": {
+  "added": [
+   "Tema kustom: jelaskan tampilan yang kamu inginkan dan agen akan menulis tema dengan warnanya sendiri serta latar animasi, dalam format mod Claude Code.",
+   "Dua puluh latar animasi sudah terpasang lewat plugin theme-examples dari Anthropic: ketik /custom-theme untuk memilih satu untuk proyek atau untuk satu sesi.",
+   "Pengaturan › Umum › Pembuatan judul menentukan siapa yang memberi nama sesi baru: Otomatis, Codex, Claude Haiku atau tidak ada, dengan tombol untuk mengujinya.",
+   "Pengaturan › Tentang menampilkan versimu dan pembaruannya, lokasi datamu, serta detail yang perlu dilampirkan pada laporan bug."
+  ],
+  "improved": [
+   "Saat agen memakai komputermu, bingkai pelangi yang berpendar menerangi tepi layar dan berkumpul di titik yang diklik.",
+   "Saat agen memakai komputermu, Nyxs pindah ke jendela kecil di pojok kanan bawah agar kamu bisa melihatnya bekerja, lalu kembali saat selesai.",
+   "Dropdown di Pengaturan kini membuka menu milik aplikasi, bukan daftar bawaan sistem.",
+   "Di jendela yang sempit, bilah judul menyembunyikan pemutar musik dan panah riwayat alih-alih menampilkan bilah gulir."
+  ],
+  "fixed": [
+   "Deskripsi perintah / tetap di layar dan tidak lagi menggeser chat.",
+   "Skill yang namanya sama dengan perintah bawaan, seperti commit, hanya tercantum sekali."
+  ]
+ },
+ "0.8.55": {
+  "added": [
+   "Maskot orangutan baru menggantikan rakun, dengan animasi tersendiri untuk setiap hal yang dilakukan agen: berpikir, membaca, menyunting, merayakan, tidur siang, dan lainnya.",
+   "Diktekan pesan dan lihat kata-katamu muncul di kotak pesan saat kamu berbicara, dalam bahasa apa pun; transkrip akhir menggantikannya saat kamu berhenti."
+  ],
+  "improved": [
+   "Maskot kini lebih tajam dan sedikit lebih besar, dan berpindah dari satu animasi ke animasi berikutnya dengan transisi halus, bukan potongan langsung.",
+   "Jika dikte langsung tidak tersedia, mikrofon merekam pesanmu dan mentranskripsikannya seperti sebelumnya.",
+   "Saran pesan berikutnya tidak lagi menampilkan chip Tab; Tab tetap bisa dipakai untuk menerimanya."
+  ]
+ },
+ "0.8.54": {
+  "added": [
+   "Pilih suara notifikasi di Pengaturan › Umum: 14 suara atau tanpa suara, dan setiap suara langsung diputar saat kamu memilihnya.",
+   "Kartu yang menawarkan versi baru menampilkan setiap hal baru dengan demo animasi kecil dalam bahasamu, mulai dari pembaruan berikutnya."
+  ],
+  "improved": [
+   "Saat model menulis, setiap kata baru muncul buram lalu menjadi jelas, alih-alih muncul di samping bilah yang berdenyut.",
+   "Pesan mulai ulang setelah pembaruan kini lebih pendek dan muat dalam satu baris di semua bahasa."
+  ]
+ },
+ "0.8.53": {
+  "added": [
+   "Maskot rakun rajut baru duduk di kotak pesan di setiap sesi, bukan hanya di sesi baru.",
+   "Maskot menunjukkan apa yang sedang dilakukan agen: ia berpikir, mencari dengan kaca pembesar saat membaca kode, dan mengetik di laptop saat menyunting atau menjalankan perintah.",
+   "Maskot bereaksi terhadap apa yang kamu tulis: ia merayakan ucapan terima kasih, terlihat sedih saat ada yang tidak berfungsi, dan menutup matanya saat ada permintaan maaf.",
+   "Sesi baru dibuka dengan maskot yang mengeluarkan laptopnya dan mengetik sekali, lalu duduk tenang.",
+   "Membalas teks terpilih kini punya mikrofon dari kotak pesan utama, untuk mendiktekan balasan.",
+   "Lampirkan gambar dan file ke balasan tentang teks terpilih, dengan tombol + atau dengan menempelkan tangkapan layar.",
+   "Saat membalas teks terpilih, elemen yang dipilih di browser beserta tangkapan layar beranotasinya masuk ke balasan tersebut."
+  ],
+  "improved": [
+   "Maskot melambai sekali saat agen membutuhkan jawabanmu, tertidur setelah beberapa menit tanpa aktivitas, dan terkejut saat balasan berakhir dengan kesalahan.",
+   "Mengklik panel browser tidak lagi menutup balasan untuk teks terpilih, jadi kamu bisa memilih elemen untuknya."
+  ]
+ },
+ "0.8.52": {
+  "added": [
+   "Chat samping dibuka di panel samping dari menu ⋮, tampil dan bergulir seperti chat utama, serta memakai kotak pesan yang sama.",
+   "Perkecil chat samping menjadi kartu yang bisa kamu seret ke pojok mana pun di area chat, tanpa menutupi bilah samping dan panel samping."
+  ],
+  "improved": [
+   "Setiap sesi punya chat sampingnya sendiri: berpindah sesi menyembunyikannya dan kembali ke sesi itu menampilkannya lagi.",
+   "Chat samping muncul setelah sesi memiliki pesan, jadi selalu ada sesuatu untuk ditanyakan.",
+   "Tampilan Perubahan terbuka lebih cepat: langsung menampilkan hasil terakhir, membaca git secara paralel, dan mulai memuat saat kamu mengarahkan kursor ke tombolnya.",
+   "Berpindah antar-file di tampilan Perubahan langsung melompat ke file tersebut, tanpa animasi gulir."
+  ],
+  "fixed": [
+   "Sesi yang dihapus muncul kembali setelah memuat ulang atau menyimpan.",
+   "Proyek tidak lagi menyalin folder data lamanya setiap 10 detik, yang sebelumnya memperlambat pembukaan sesi."
+  ]
+ },
+ "0.8.51": {
+  "improved": [
+   "Sesi kembali langsung dimuat: menyalin apa yang ditulis Nyxs versi lama di folder data lama proyek tidak lagi menghambat pembacaannya.",
+   "Sesi yang dihapus langsung hilang dari Terbaru.",
+   "Membuka sesi tidak lagi memindahkannya ke atas Terbaru seolah baru dipakai.",
+   "Bilah Git dan Terbaru menampilkan PR yang sama saat sesi memiliki beberapa PR."
+  ],
+  "fixed": [
+   "Sesi yang dihapus saat sedang disimpan, atau saat sesi lain sedang dihapus, muncul kembali di Terbaru.",
+   "Saat aplikasi dimulai, proyek menampilkan \"Belum ada percakapan\" sampai sesinya selesai dimuat."
+  ]
+ },
+ "0.8.50": {
+  "added": [
+   "Pengaturan › Privasi mencantumkan semua yang melewati layanan Nyxs, dengan sakelar untuk judul chat, deskripsi gambar, pencarian semantik, dan detail perangkat.",
+   "Pencarian semantik meminta izin sekali per proyek sebelum mengirim file-nya ke layanan Nyxs.",
+   "Rutinitas kini bisa disunting.",
+   "Di Kelola model, kamu bisa mengatur jendela konteks model lokal atau kustom secara manual.",
+   "File berformat UTF-16 atau Latin-1 dibuka dalam mode hanya-baca dengan encoding-nya ditampilkan, alih-alih dikonversi saat disimpan.",
+   "Saat Simpan otomatis nonaktif, meninggalkan file dengan perubahan yang belum disimpan akan menanyakan apakah ingin menyimpan, membuang, atau tetap di sana.",
+   "Tautan yang membuka jendela baru di situs web kini terbuka di tab baru browser bawaan.",
+   "Pemberitahuan muncul saat Nyxs membiarkan file data yang tidak terbaca, atau saat pemutaran balik tidak bisa memulihkan sebagian file."
+  ],
+  "improved": [
+   "Browser bawaan dan penggunaan komputer meminta izin di mode Manual dan Rencana, seperti tindakan lainnya.",
+   "Perintah shell berbahaya kini dikenali meski di balik .exe, tanda kutip, path, sudo, dan bash -c, dan merangkai perintah tidak lagi lolos dari aturan \"ask\".",
+   "Pengaturan proyek yang menjalankan perintah atau melonggarkan izin menunggu sampai kamu memercayai proyek tersebut.",
+   "Plugin dan skill terpasang tanpa perintah shell, pada commit yang telah ditinjau katalognya, dan plugin berformat Claude memuat hook dan server MCP-nya.",
+   "Setiap giliran memakai izin, hook, dan server MCP dari proyeknya sendiri, meski proyek lain sedang terbuka.",
+   "Upaya kini berfungsi di model Claude 4.6 ke atas, Claude 5, dan Gemini 3.",
+   "Server bahasa terpasang saat pertama kali dipakai, melewati binary yang rusak, dan melaporkan diagnostik nyata dari file yang disunting.",
+   "Chat hanya menyimpan bagian yang berubah, terus menyimpan selama balasan panjang, dan tidak lagi membuat jendela tersendat.",
+   "Di Windows, proses yang dijalankan Nyxs ikut tertutup bersamanya, bahkan saat aplikasi berhenti mendadak.",
+   "Setiap proyek mendapat folder datanya sendiri, sehingga dua proyek tidak pernah berbagi sesi atau riwayat; folder lama disalin, tidak pernah dihapus.",
+   "Daftar bernomor, kode tebal, tautan polos, dan tautan ke file proyek tampil dengan benar di chat.",
+   "Terbaru, Rutinitas, browser, dan pesan kesalahan plugin mengikuti bahasa aplikasi.",
+   "Esc langsung menghentikan tindakan penggunaan komputer dan melepas tombol keyboard atau mouse yang sedang ditahan."
+  ],
+  "fixed": [
+   "Membuka kembali sesi yang punya worktree sendiri bisa menghapus folder itu beserta pekerjaan yang belum di-commit.",
+   "Mengembalikan perubahan bisa menghapus file saat snapshot sebelumnya hilang.",
+   "File pengaturan dengan salah ketik diabaikan lalu ditimpa, dan daftar chat atau sesi yang tidak terbaca disimpan ulang sebagai kosong.",
+   "Halaman di pratinjau bisa mengambil alih jendela Nyxs, dan situs web lain bisa membaca file dari folder yang dipratinjau.",
+   "Mengetik \\, @, # atau | dengan AltGr di keyboard Spanyol, Jerman, atau Prancis malah memicu pintasan.",
+   "Kartu izin tidak lagi merebut keyboard saat kamu sedang mengetik.",
+   "Menghentikan giliran tidak lagi menyimpan langkahnya dua kali, dan giliran yang gagal di tengah jalan menampilkan kesalahannya.",
+   "Pesan dalam antrean dikirim saat chat-nya selesai, meski kamu sedang melihat chat lain.",
+   "Balasan tidak lagi dipaksa berbahasa Spanyol saat kamu menulis dalam bahasa Portugis, Prancis, atau Italia.",
+   "Claude Code tidak lagi memperbarui dirinya sendiri saat giliran sedang berjalan.",
+   "Diff file yang namanya mengandung aksen atau ñ kini menampilkan perubahannya.",
+   "Alat file, pratinjau, dan server bahasa berfungsi di proyek lokal di macOS dan Linux, dan server bahasa berfungsi di proyek SSH.",
+   "Menyunting, mencoba ulang, atau membuat fork chat dengan Grok, Cursor, Codex, atau Antigravity tidak lagi melanjutkan percakapan lama.",
+   "Kotak chat mempertahankan pesan dan lampiranmu saat pengiriman gagal.",
+   "Cari di chat kini juga mencari pesan-pesan lama.",
+   "Menghapus data browser tidak lagi menghapus kata sandi yang tersimpan.",
+   "Perintah di mesin remote tidak lagi macet saat meninggalkan sesuatu yang masih berjalan, dan output-nya tidak lagi terpotong."
+  ]
+ },
+ "0.8.49": {
+  "added": [
+   "Di Windows, browser bawaan menawarkan untuk menyimpan kata sandi yang kamu ketik di situs web dan mengisinya otomatis di lain waktu."
+  ],
+  "improved": [
+   "Nyxs punya pengenal aplikasi baru; pengaturan, chat, login browser, dan API key-mu berpindah dengan sendirinya saat pertama kali dibuka. Di macOS, Aksesibilitas dan Rekaman Layar perlu diizinkan sekali lagi, dan mulai sekarang izinnya tetap berlaku di setiap pembaruan."
+  ],
+  "fixed": [
+   "Memasang pembaruan di Windows tidak lagi gagal karena aplikasi atau salah satu prosesnya masih berjalan."
+  ]
+ },
+ "0.8.48": {
+  "improved": [
+   "Aplikasi Mac kini ditandatangani dan dinotarisasi oleh Apple, jadi bisa dipasang dan dibuka tanpa peringatan, dan Mac Apple Silicon tidak lagi melaporkan unduhan sebagai rusak."
+  ]
+ },
+ "0.8.47": {
+  "added": [
+   "Di mesin remote, Claude Code memasang atau memperbarui dirinya sendiri pada giliran pertama, jadi kamu cukup login.",
+   "Server dev bisa dijalankan di mesin remote Linux dan macOS, sambil memasang Node dan dependensi yang kurang bila perlu.",
+   "Sesi kini menampilkan setiap pull request yang dibukanya, termasuk yang dibuka dari folder atau worktree lain, lewat alat GitHub, atau di web setelah agen melakukan push branch."
+  ],
+  "improved": [
+   "Pull request sebuah sesi tetap menyimpan statusnya setelah branch atau worktree-nya dihapus, dan bilah Git menampilkan pull request itu alih-alih menawarkan untuk membuatnya.",
+   "Saat GitHub tidak bisa dibaca (gh belum login atau tidak punya akses ke repositori), sesi menampilkan ikon pull request abu-abu yang menjelaskan alasannya.",
+   "Sesi baru diarsipkan setelah semua pull request-nya digabungkan atau ditutup.",
+   "Panel tugas latar belakang hanya menampilkan tugas proyek yang terbuka, dan membersihkan tugas yang selesai hanya membersihkan tugas tersebut.",
+   "Judul sesi ditulis dalam bahasa pesan pertamamu, bukan bahasa aplikasi.",
+   "Nama sesi di Terbaru hanya menampilkan tooltip saat namanya terpotong."
+  ],
+  "fixed": [
+   "Pull request yang dibuka agen dari worktree sementara kini tampil di Terbaru.",
+   "Halaman browser bawaan tetap berada di dalam panelnya saat kamu menyeret atau mengubah ukurannya dengan cepat.",
+   "Pengguliran chat saat balasan sedang ditulis kini lebih stabil."
+  ]
+ },
+ "0.8.46": {
+  "added": [
+   "Agen bisa mengendalikan editor video secara langsung, seperti saat mengendalikan browser: membuka proyek, menyunting klip, memeriksa frame, dan me-render sementara kamu menonton, dan setiap perubahan bisa dibatalkan.",
+   "Claude Code dan agen CLI lainnya kini juga bisa memakai editor video, sehingga membuat dan mengubah video dengan jauh lebih sedikit langkah.",
+   "Agen bisa mengubah banyak klip dalam satu langkah, meninjau video dalam satu lembar frame, merekam aplikasi web, dan membuat musik latar orisinal."
+  ],
+  "improved": [
+   "Render di-encode dengan GPU NVIDIA jika tersedia, atau dengan encoder video Mac, sehingga jauh lebih hemat CPU dan komputermu tetap responsif; antrean render menunjukkan mana yang dipakai.",
+   "Me-render ulang setelah hanya mengubah timeline kini dimulai lebih cepat.",
+   "Daftar proyek video diperbarui dengan sendirinya, dan file baru di folder media proyek muncul di dalamnya."
+  ],
+  "fixed": [
+   "Membuka video yang sudah ada di dalam proyek kini membuka proyek tersebut, alih-alih menyalin file ke proyek baru.",
+   "Membuka dan menutup proyek tanpa menyuntingnya tidak lagi menulis ulang timeline-nya."
+  ]
+ },
+ "0.8.45": {
+  "added": [
+   "Pemutar musik di bilah judul menampilkan lagu, artis, sampul, dan progres, dengan tombol untuk melewati, menjeda, mengubah volume, dan membisukan.",
+   "Hubungkan YouTube Music di Pengaturan > Musik dan musik diputar dengan akunmu tanpa membuka halaman apa pun.",
+   "Ikon musik di bilah judul langsung mencari saat kamu mengetik, di YouTube Music dan di folder musikmu sendiri, tanpa menghentikan lagu yang sedang diputar.",
+   "Minta agen memutar lagu, menjeda, melewatinya, atau mengubah volume.",
+   "Di Windows, pemutar juga bisa menampilkan dan mengendalikan apa yang diputar di aplikasi lain, seperti Spotify atau browsermu.",
+   "Visual yang ditampilkan di panel lain kini berfungsi seperti kanvas: pilih elemen dan kirim ke chat, gambar di atasnya, muat ulang, coba ukuran ponsel, tablet, dan desktop, salin sebagai gambar, atau unduh.",
+   "Pengaturan > Umum menampilkan versi yang terpasang dan memungkinkanmu memeriksa pembaruan."
+  ],
+  "improved": [
+   "Agen menghormati tab yang kamu buka di browser bawaan: ia memakai ulang tab proyek yang sedang diujinya dan membuka situs lain di tab tersendiri.",
+   "Saat agen menulis visual baru, visual itu menggantikan yang sedang terbuka di panel, jadi meminta perubahan langsung menampilkan hasilnya di sana."
+  ],
+  "fixed": [
+   "Apa yang dilakukan agen di browser bawaan dalam satu sesi tidak lagi tampil di atau mengubah browser sesi lain.",
+   "Halaman yang dibuka agen kini muncul di chat agen itu, bukan di chat yang kebetulan sedang kamu lihat.",
+   "Halaman tidak lagi bisa mengirim elemen ke chat saat pemilih elemen nonaktif."
+  ]
+ },
+ "0.8.44": {
+  "added": [
+   "Tampilan Video baru memungkinkanmu membuat dan menyunting video di dalam Nyxs, dengan pemutar langsung, timeline multi-track, inspektur, dan wadah media.",
+   "Buka file video yang sudah kamu punya, atau proyek Remotion yang ada, lalu sunting: pangkas, potong, ubah kecepatan, pisahkan audio, bekukan frame, atau hapus bagian hening.",
+   "Render ke MP4, WebM, ProRes, atau GIF dari antrean yang menampilkan progres dan tetap berjalan saat kamu menutup dialog.",
+   "Minta agen membuat video atau mengubahnya: ia membuat proyek, melihat frame yang dihasilkannya, menambahkan teks, memotong bagian hening atau kata pengisi, lalu me-render hasilnya.",
+   "Ganti nama, duplikasi, atau hapus proyek video dari menunya; menghapus memindahkan folder ke tempat sampah.",
+   "Merah kini menjadi warna baru untuk menyorot teks di chat."
+  ],
+  "improved": [
+   "Daftar langkah agen kini menampilkan garis penghubung yang bercabang ke setiap langkah.",
+   "Warna sorotan di chat lebih cerah dan lebih mudah dilihat."
+  ],
+  "fixed": [
+   "Bingkai berpendar yang muncul saat penggunaan komputer tidak lagi memperlambat seluruh PC."
+  ]
+ },
+ "0.8.43": {
+  "added": [
+   "Penggunaan komputer di macOS 14 ke atas: agen bisa melihat layarmu, memakai mouse dan keyboard, serta membaca tombol dan kolom jendela berdasarkan namanya, dengan bingkai berpendar yang sama dan Esc untuk berhenti.",
+   "Di Mac, Pengaturan menunjukkan apakah Nyxs punya izin Aksesibilitas dan Rekaman Layar yang dibutuhkan penggunaan komputer, dengan tombol yang membuka panel yang tepat di System Settings.",
+   "Sesi baru menampilkan bidang huruf yang melayang di balik layar kosong, yang makin terang di bawah kursor dan beriak di tempat kamu mengklik."
+  ],
+  "improved": [
+   "Saran prompt mengusulkan langkah konkret berikutnya atau jawaban atas pertanyaan agen, dan tidak pernah mengajukan pertanyaan sendiri."
+  ]
+ },
+ "0.8.42": {
+  "improved": [
+   "Saat pemilih model memiliki lebih banyak penyedia daripada yang muat, panah dan tepi yang memudar menandakan masih ada lagi, dan roda mouse bisa menggulirnya.",
+   "Tombol mode izin terlihat sama di setiap mode, termasuk Lewati izin, sehingga lebih mudah dibaca."
+  ],
+  "fixed": [
+   "Tooltip dan menu tampil di depan halaman browser, bukan di belakangnya, tanpa membekukan video yang sedang diputar.",
+   "Dialog yang membesar setelah dibuka, seperti menghapus sesi dengan file yang belum di-commit, tidak lagi sebagian tertutup halaman browser."
+  ]
+ },
+ "0.8.41": {
+  "added": [
+   "Penggunaan komputer di Windows: aktifkan di Pengaturan dan agen bisa melihat layarmu serta memakai mouse, keyboard, dan jendela yang terbuka untuk bekerja di aplikasi desktop.",
+   "Agen membaca tombol dan kolom jendela berdasarkan namanya dan langsung bertindak atasnya, yang jauh lebih akurat daripada mengklik berdasarkan koordinat.",
+   "Saat agen memakai komputermu, bingkai berpendar dengan pemberitahuan mengelilingi layar, dan menekan Esc menghentikannya dari mana saja.",
+   "Claude Code, Codex, dan agen CLI lainnya juga mendapat penggunaan komputer, dengan bingkai, Esc, dan izin yang sama."
+  ],
+  "improved": [
+   "Output perintah di chat kini tampil tanpa kotak di bawah barisnya seperti blok kode, dengan tombol salin, dan baris panjang dilipat.",
+   "Perintah yang berakhir dengan kode bukan nol tidak lagi menampilkan tanda peringatan, karena banyak perintah begitu tanpa ada yang salah."
+  ],
+  "fixed": [
+   "Mengklik bilah alamat browser langsung menampilkan alamat lengkapnya."
+  ]
+ },
+ "0.8.40": {
+  "added": [
+   "Balasan dari model API yang terpotong karena aplikasi ditutup, crash, atau dimulai ulang kini berlanjut dengan sendirinya saat aplikasi kembali dalam beberapa menit, atau menampilkan tombol Lanjutkan."
+  ],
+  "improved": [
+   "Animasi tetap mulus saat beberapa sesi bekerja bersamaan: sesi yang tidak sedang kamu lihat memperbarui teksnya lebih jarang.",
+   "Write mempertahankan akhir baris asli setiap baris yang tidak berubah di file yang mencampur akhir baris Windows dan Unix."
+  ],
+  "fixed": [
+   "Di Windows, dua suntingan pada file yang sama di saat bersamaan bisa saling membatalkan, atau suntingan bisa ditolak karena dianggap di luar proyek.",
+   "Mengetik di bilah alamat browser tepat setelah membuka halaman bisa menempelkan teks baru ke alamat lama."
+  ]
+ },
+ "0.8.39": {
+  "added": [
+   "Panel konteks menunjukkan pembagian jendela konteks untuk setiap penyedia, bukan hanya Claude Code, dengan perkiraan yang dihitung dari prompt, alat, memori, skill, dan percakapan yang dikirim Nyxs.",
+   "Panel konteks merinci setiap kategori menjadi item-itemnya, seperti setiap server MCP, file memori, atau skill, menandai alat yang ditunda, dan menjelaskan setiap baris.",
+   "API key Anthropic yang dibatasi ke sebuah organisasi bisa menyebutkan workspace tempatnya bekerja, di Pengaturan › Penyedia."
+  ],
+  "fixed": [
+   "API key Anthropic dari organisasi yang membatasi akses browser gagal memuat model atau menjawab.",
+   "Saat beberapa pesan dari sesi lain datang selagi sebuah sesi sibuk, sesi itu bisa menjalankan dua giliran sekaligus; kini semuanya masuk bersama ke giliran berikutnya.",
+   "Membaca model penyedia tidak lagi tertahan di \"Memuat…\" setelah berganti penyedia di tengah jalan, dan pembacaan yang gagal dicoba ulang lain kali."
+  ]
+ },
+ "0.8.38": {
+  "added": [
+   "Bilah alamat browser menyarankan pencarian dari mesin pencarimu saat kamu mengetik, seperti Chrome, dan mesin pencari kustom bisa punya alamat sarannya sendiri di Pengaturan.",
+   "Di Windows, agen bisa membaca dan memakai isi frame tertanam di situs web, seperti video, formulir pembayaran, dan iklan.",
+   "Subagen yang dijalankan Codex, Grok, dan Antigravity muncul di Tugas latar belakang beserta aktivitasnya.",
+   "Pengaturan untuk mencegah perintah hanya-baca disetujui otomatis di mode \"Terima suntingan\"."
+  ],
+  "improved": [
+   "Diff suntingan di chat menyorot kata yang berubah dan melipat bagian panjang berisi baris yang tidak berubah.",
+   "Saat sebuah giliran kehabisan token output, chat memberitahukannya, dan jika model hanya sedang berpikir, ia mencoba ulang sekali.",
+   "/compact bisa dihentikan dengan Esc atau tombol berhenti, dan pemadatan otomatis juga meninggalkan pembatas di percakapan.",
+   "Pemutaran balik tidak menyentuh file yang diubah oleh sesi lain atau olehmu, dan mencantumkannya, alih-alih membatalkan pekerjaan itu.",
+   "Program konsol yang dijalankan agen di Windows tidak lagi memunculkan jendela sekilas.",
+   "File di mesin remote Windows dan macOS langsung diperbarui, bukan setiap dua detik.",
+   "Penyedia kustom menampilkan ikon dan nama terjemahannya sendiri di menu model dan di Kelola model, dan Antigravity CLI punya ikonnya sendiri.",
+   "Pemberitahuan \"API key tidak ada\" kini sepenuhnya diterjemahkan."
+  ],
+  "fixed": [
+   "Dua suntingan yang dibuat agen pada file yang sama di saat bersamaan bisa saling membatalkan.",
+   "Suntingan pada file dengan akhir baris Windows bisa meninggalkan baris baru nyasar yang membuat Git menganggap file itu biner.",
+   "Perintah seperti `ffprobe -show_entries format=duration` atau `git log --format=…` diblokir seolah-olah memformat disk."
+  ]
+ },
+ "0.8.37": {
+  "added": [
+   "Agen bisa menonton video: model yang menerima video, seperti Gemini, Qwen, atau MiniMax, mendapat klip utuh, dan setiap model lain yang bisa melihat gambar mendapat frame beserta stempel waktunya. Lampirkan video atau arahkan agen ke video di proyekmu."
+  ],
+  "improved": [
+   "Gambar yang dikembalikan alat, seperti tangkapan layar atau gambar yang dibaca agen, kini sampai ke Qwen, MiniMax, dan model lain yang kompatibel dengan OpenAI sebagai gambar, bukan teks.",
+   "Saat server model membatasi jumlah gambar dalam satu permintaan, agen menyimpan yang terbaru alih-alih gagal.",
+   "Pemikiran MiniMax tampil sebagai penalaran, bukan sebagai teks di dalam jawaban.",
+   "Tombol lompat ke akhir menampilkan gelombang titik saat agen bekerja, dan blok penalaran yang dibuka tetap dalam jendela delapan baris.",
+   "Perubahan PR muncul dalam hitungan detik di bilah Git dan di Terbaru."
+  ],
+  "fixed": [
+   "Beberapa kesalahan penyedia tampil sebagai \"[object Object]\" alih-alih pesan dari penyedia.",
+   "Alamat yang diketik di browser selagi halaman sebelumnya masih dimuat bisa tertimpa."
+  ]
+ },
+ "0.8.36": {
+  "added": [
+   "PR yang digabungkan menampilkan kartu ungu di atas bilah Git, baik digabungkan di sini, di GitHub, maupun oleh agen; beberapa PR yang digabungkan ditumpuk menjadi satu kartu yang bisa kamu bentangkan.",
+   "File menampilkan ikon yang sama seperti di VS Code, di panel Berkas dan di diff.",
+   "Setiap mode izin punya ikon, dan tombol mode berubah merah saat izin dilewati."
+  ],
+  "improved": [
+   "Kode di chat tampil seperti di Claude Code: tanpa kotak, ikon salin tepat di sebelahnya, dan baris panjang dilipat alih-alih digulir.",
+   "Email dan pesan yang dibuatkan agen untukmu tampil di bloknya sendiri dengan tombol salin.",
+   "Bilah Git menemukan PR-mu dan CI-nya di mana pun PR itu dibuka: dari situs GitHub, terminal, rekan tim, fork, worktree lain, atau branch yang di-push dengan nama lain. Pemeriksaan PR baru muncul dalam hitungan detik."
+  ]
+ },
+ "0.8.35": {
+  "improved": [
+   "Sesi menampilkan ikon PR hijaunya di Terbaru, dan PR-nya di bilah Git, beberapa detik setelah agen membukanya, termasuk PR yang dibuka dari worktree atau di tengah giliran yang panjang.",
+   "Dialog dan menu di atas situs web di browser memberi bayangan pada halaman, sehingga tampil seperti bagian lain aplikasi."
+  ],
+  "fixed": [
+   "Menghapus sesi yang diarsipkan atau bersarang dari Terbaru tidak berbuat apa-apa.",
+   "Tautan panjang di pesan meluap keluar dari chat alih-alih dilipat.",
+   "Membaca halaman web atau mencari di web bisa membuat giliran macet di \"Bekerja…\": setiap pembacaan web kini punya batas waktu dan berhenti saat kamu menghentikan giliran."
+  ]
+ },
+ "0.8.34": {
+  "improved": [
+   "Kartu pembaruan didesain ulang: telusuri hal-hal baru satu per satu, dan tombol pasang menampilkan progres unduhan.",
+   "/compact menggambar pembatas di percakapan selama berjalan, dan meninggalkan pembatas yang menunjukkan berapa banyak konteks yang dibebaskan."
+  ],
+  "fixed": [
+   "Di layar yang pendek, kartu pembaruan menyembunyikan tombol pasangnya."
+  ]
+ },
+ "0.8.33": {
+  "added": [
+   "Pilih mesin pencari browser (Google, DuckDuckGo, Bing, Brave, atau milikmu sendiri) dan dapatkan saran dari halaman yang pernah kamu kunjungi dan server proyekmu saat mengetik.",
+   "Panel perubahan bisa menampilkan perubahan yang belum di-commit atau semua perubahan branch, dan jumlahnya sesuai dengan bilah Git.",
+   "Mesin remote: login dengan kata sandi atau passphrase kunci, dan pakai worktree per sesi serta Kembalikan di proyek lewat SSH.",
+   "Model GPT menyunting file dengan apply_patch, format yang paling baik mereka tangani.",
+   "Grok dan Claude Code menampilkan hitung mundur saat menunggu batas penggunaan sebelum mencoba ulang."
+  ],
+  "improved": [
+   "Klik dan penekanan tombol agen di situs web kini menjadi input nyata di Windows, sehingga layar penuh, papan klip, dan jendela baru berfungsi, dan agen bisa mengklik di dalam frame tertanam.",
+   "Tangkapan layar browser menangkap halamannya sendiri, meski ada jendela lain di atasnya.",
+   "Pintasan aplikasi berfungsi saat fokus berada di dalam halaman di browser.",
+   "Setiap halaman lokal di browser menyimpan penyimpanan dan cookie-nya sendiri, dan mengikuti pengaturan Simpan cookie.",
+   "Gambar anotasi tetap menempel di halaman saat kamu menggulir, dan agen menunggu timer singkat halaman setelah sebuah tindakan.",
+   "Tugas panjang terus berjalan: subagen memangkas konteksnya, dan giliran yang sangat panjang merangkum bagian awalnya alih-alih gagal.",
+   "Kembalikan juga membatalkan apa yang diubah build atau tes latar belakang setelah giliran berakhir.",
+   "Snapshot pertama folder besar sekitar dua kali lebih cepat dan melewati file besar yang tidak dilacak.",
+   "Antigravity bisa memakai browser bawaan di setiap mode izin, mempertahankan aturan izinmu sendiri, dan dua jendela Nyxs tidak lagi mencampuradukkan alatnya.",
+   "Proyek remote di Linux langsung melihat perubahan file, bisa membuka file HTML-nya di browser, dan tautan tidak bisa mengarah ke luar proyek.",
+   "Alat yang dihentikan menampilkan ikon berhenti netral, bukan kesalahan merah."
+  ],
+  "fixed": [
+   "Pemberitahuan \"Memadatkan\" tampil di setiap sesi, bukan hanya di sesi yang sedang dipadatkan.",
+   "Pesan dalam antrean bisa masuk ke chat lain jika kamu berpindah sesi saat pesan itu dikirim.",
+   "Tombol kembali dan maju serta bilah alamat browser kini mengikuti navigasi di dalam situs web.",
+   "Setiap tab browser dengan halaman lokal berkomunikasi dengan servernya sendiri, bahkan di latar belakang.",
+   "Halaman pengaturan memakai lebar penuh, seperti Penyedia.",
+   "Host PowerShell tidak lagi memakai soket jaringan lokal, yang bisa ditandai oleh perangkat lunak antivirus.",
+   "Perintah yang dijalankan agen tidak lagi bisa meluncurkan proses anak yang lolos dari pembersihan saat Nyxs ditutup."
+  ]
+ },
+ "0.8.32": {
+  "added": [
+   "Tampilan terpisah: buka dua sesi berdampingan dari menu sesi (\"Buka di samping\") atau dengan menyeretnya ke chat, masing-masing dengan percakapan dan kotak pesannya sendiri.",
+   "Peringatan di atas kotak pesan saat batas paket Claude Code melewati 75% dan 90%, dan pemberitahuan merah dengan waktu reset saat kuota paket habis.",
+   "Tombol \"Push\" di bilah Git saat pull request terbuka dan ada commit yang belum di-push, dengan \"Tarik dan dorong\" jika remote sudah berubah.",
+   "Membaca tautan YouTube mengembalikan apa yang diucapkan dalam video, lengkap dengan stempel waktu, bukan hanya judul dan deskripsinya.",
+   "Grok dan Antigravity bisa mengajukan pertanyaan dengan pilihan dan mengirim rencananya untuk ditinjau, serta mendapat panduan pratinjau visual dan NYXS.md seperti Claude Code.",
+   "Di mode \"Manual\", agen yang mengulangi panggilan yang sama tiga kali akan bertanya apakah perlu dilanjutkan alih-alih berputar terus."
+  ],
+  "improved": [
+   "Saran prompt berikutnya dari Claude Code tidak lagi memulai proses latar belakang setelah setiap balasan.",
+   "Commit, perubahan branch, dan pull yang dilakukan di luar Nyxs tampil di bilah Git dalam satu detik.",
+   "Formulir, login, dan panggilan API berfungsi di pratinjau aplikasi lokalmu di browser bawaan, dan bilah alamat serta kembali/maju mengikuti klik di dalam situs web.",
+   "Saat server dev dimulai, baris output terbarunya tampil langsung, dengan tombol untuk membatalkannya.",
+   "Dialog pemutaran balik menghitung dan mencantumkan file yang diubah oleh perintah, bukan hanya yang disunting agen.",
+   "Halaman pengaturan memakai lebar penuh jendela, dan daftar Penyedia bisa dijelajahi dengan tombol panah.",
+   "Sudut-sudut di seluruh aplikasi sedikit lebih rapat dan seragam.",
+   "Prompt panjang sampai ke Antigravity secara utuh alih-alih dipotong di 24.000 karakter."
+  ],
+  "fixed": [
+   "Menutup Nyxs bisa meninggalkan prosesnya berjalan di latar belakang tanpa jendela.",
+   "Setelah menyunting, mencoba ulang, atau membuat fork pesan, Claude Code melanjutkan percakapan lama, bukan yang ada di layar.",
+   "Mengklik di luar dialog yang terbuka di atas situs web kini menutupnya, alih-alih mengklik halaman.",
+   "Pengaturan › Akun bisa crash karena jawaban tak terduga dari server.",
+   "Satu kali pembacaan halaman diringkas sebagai \"Mencari sekali\"."
+  ]
+ },
+ "0.8.31": {
+  "improved": [
+   "Nyxs berjalan di Tauri 2.12 dengan plugin terbaru, termasuk auto-updater, notifikasi, dan dialog file yang lebih baru.",
+   "React, Vite, dan AI SDK diperbarui ke versi kompatibel terbarunya, beserta perbaikannya."
+  ]
+ },
+ "0.8.30": {
+  "added": [
+   "Agen bisa membuat sesi baru, seperti di Claude Code Desktop: minta satu dan sesi itu terbuka bersarang di bawah sesi saat ini di Terbaru, dengan model dan upaya yang sama kecuali kamu menyebut yang lain (\"dengan Haiku 5.5, upaya rendah\"), dan balasan pertamanya kembali ke sesi yang membuatnya.",
+   "Claude Code, Codex, dan agen coding lainnya juga bisa mencantumkan, membaca, mengirimi pesan, membuat, mengganti nama, dan mengarsipkan sesimu.",
+   "Sesi yang dibuat agen tampil sebagai kartu di chat, dengan statusnya dan bisa diklik untuk membukanya, dan pesan dari sesi lain tampil sebagai \"Pesan diterima dari…\"."
+  ],
+  "improved": [
+   "Terbaru menyarangkan sesi yang dibuat di bawah induknya dengan panah lipat, dan menghapus induk akan menanyakan apakah sesi bersarangnya juga dihapus atau dinaikkan satu tingkat.",
+   "Sesi yang dibuat dengan upayanya sendiri tetap mempertahankannya: pemilih menampilkannya dan mengubahnya di sana hanya mengubah sesi itu.",
+   "Model tahu bahwa \"sesi\" berarti percakapan Nyxs, bahkan jika diketik \"secion\", alih-alih mencarinya di kode proyek.",
+   "Aplikasi tetap mulus saat build panjang berjalan di latar belakang."
+  ],
+  "fixed": [
+   "Jendela bisa berhenti merespons saat program yang berjalan di terminal berakhir atau memulai ulang dirinya, misalnya saat sebuah aplikasi diperbarui.",
+   "Berpindah proyek, menghapus worktree, membuat PDF, atau terhubung ke mesin remote tidak lagi membekukan jendela selama prosesnya berjalan.",
+   "Melampirkan file yang sangat besar tidak lagi membuat aplikasi crash: file di atas 50 MB tidak dibaca, dan agen diberi tahu alasannya.",
+   "Sesi tetap tersimpan meski Windows sesaat mengunci file-nya, alih-alih gagal dengan \"Access denied\".",
+   "Pesan yang dikirim ke sesi yang sedang sibuk diantarkan saat gilirannya berakhir, alih-alih hilang."
+  ]
+ },
+ "0.8.29": {
+  "added": [
+   "Mesin remote: proyek bisa berada di komputer lain lewat SSH (VPS, PC di rumah), dan Nyxs membaca, menyunting, mencari, menjalankan perintah, serta membuka server dev-nya di sana, dengan sesi yang sama di setiap PC.",
+   "Pintasan keyboard untuk berpindah sesi (Ctrl+Tab), mengubah mode izin, model, dan upaya, serta memilih item menu dengan 1–9.",
+   "Path file di chat bisa diklik, dengan menu untuk membuka, menampilkan di folder, atau menyalinnya.",
+   "Chat samping (/btw atau Ctrl+J) untuk pertanyaan cepat yang tidak mengganggu sesi.",
+   "Komentar di baris diff, dikirim bersamaan dengan Ctrl+Enter, dan kartu tinjauan dengan \"Perbaiki ini\" dan \"Telusuri di diff\".",
+   "Auto-merge dan auto-fix untuk setiap pull request.",
+   "Sesi di worktree-nya sendiri, dengan menyalin file yang tercantum di .worktreeinclude.",
+   "Editor di panel Berkas yang menyimpan saat kamu mengetik.",
+   "Lingkungan tersimpan dengan variabel untuk setiap sesi.",
+   "Impor sesi Claude Code CLI dengan /resume.",
+   "Ekspor log aplikasi ke zip untuk dukungan.",
+   "Agen bisa mencantumkan, membaca, mengirimi pesan, mengganti nama, dan mengarsipkan sesi-sesimu yang lain."
+  ],
+  "improved": [
+   "Notifikasi menyebut nama sesi dan membukanya saat diklik.",
+   "Mode izin diingat untuk setiap folder proyek.",
+   "Ctrl+O mengganti transkrip antara tampilan normal, penalaran, dan terperinci.",
+   "launch.json mendukung env, autoPort, dan ${workspaceFolder}.",
+   "Bantuan mencantumkan setiap perintah sekali, dengan deskripsi yang lebih singkat.",
+   "Tooltip tetap berada di dalam jendela."
+  ],
+  "fixed": [
+   "Browser bawaan kini milik masing-masing sesi: model yang memakai browser di satu sesi tidak lagi menampilkan halamannya (misalnya email-mu) di sesi atau proyek lain.",
+   "Menghapus atau mengarsipkan sesi dengan perubahan yang belum di-commit menyebutkan file-file itu sebelum kamu mengonfirmasi.",
+   "Windows menampilkan logo Nyxs terbaru di notifikasi, bukan logo lama dari cache."
+  ]
+ },
+ "0.8.28": {
+  "improved": [
+   "Situs web di browser bawaan mengikuti tema terang atau gelap aplikasi, berganti langsung saat kamu mengubahnya dan terbuka dengan tema yang tepat sejak awal.",
+   "Setiap chat menjaga halaman browsernya tetap hidup saat kamu berpindah antar-sesi.",
+   "Browser hanya menawarkan server dev dari proyek saat ini."
+  ],
+  "fixed": [
+   "Sesi yang menggabungkan atau meninjau pull request milik orang lain kembali menampilkan ikon PR itu di Terbaru.",
+   "Perintah yang hanya menyebut \"git push\", seperti pencarian, tidak lagi menautkan sesi ke sebuah branch.",
+   "Menu bilah judul tampil utuh di atas halaman yang terbuka di browser."
+  ]
+ },
+ "0.8.27": {
+  "improved": [
+   "Memilih elemen di browser bawaan mengembalikan klik ke halaman; tombol panah atau Ctrl+Shift+S memilih elemen berikutnya."
+  ],
+  "fixed": [
+   "Menekan Tab pada saran pesan mengetik seluruh pesan, bukan pratinjau singkat yang diakhiri \"…\".",
+   "Dua elemen halaman yang mirip, seperti dua kolom di kotak dialog, kini bisa sama-sama ditambahkan ke pesan yang sama."
+  ]
+ },
+ "0.8.26": {
+  "added": [
+   "Beberapa akun per agen: Claude Code, Codex CLI, dan Grok CLI menyimpan setiap akun yang kamu pakai untuk login, dan kamu bisa berpindah di antaranya dari Pengaturan › Penyedia. Tambah akun melakukan login tanpa mengganggu akun yang sedang dipakai.",
+   "Devin dan OpenCode bergabung dengan agen coding yang bisa kamu hubungkan dan ajak chat dengan akunmu sendiri.",
+   "Agen coding terpasang di latar belakang dengan satu klik, tanpa jendela terminal, dan kamu bisa membatalkan pemasangan.",
+   "Akun setiap agen menampilkan email, paket, dan seberapa banyak batasnya yang sudah kamu pakai, termasuk batas Grok dan Antigravity.",
+   "Browser bawaan punya favorit: bintang di bilah alamat menyimpan halaman, dan bilah di bawahnya membuka halaman yang kamu simpan.",
+   "Server lokal yang tidak dijalankan Nyxs (dari terminal atau aplikasi lain) bisa dihentikan dari daftar server browser.",
+   "Tabel di chat digambar sebagai tabel, perbandingan berdampingan, atau daftar, mana pun yang paling mudah dibaca untuk isinya."
+  ],
+  "improved": [
+   "Pengaturan › Penyedia menampilkan agen coding di urutan pertama, masing-masing dengan versinya dan sakelar untuk menghubungkannya.",
+   "Penyedia langsung terbuka dengan informasi terakhir yang diketahui Nyxs dan diperbarui diam-diam, tanpa indikator memuat setiap kali.",
+   "Jendela Pengaturan lebih besar, dan daftar penyedia lebih lebar.",
+   "Halaman yang terbuka di browser bawaan menjadi gelap di bawah dialog seperti bagian lain aplikasi, termasuk bilah judul.",
+   "Tombol tutup jendela mencapai sudut, tanpa garis tepi tipis di sekeliling jendela (Windows)."
+  ],
+  "fixed": [
+   "CLI agen yang dipasang atau di-login dari terminal saat Nyxs terbuka kini dikenali tanpa perlu memulai ulang Nyxs."
+  ]
+ },
+ "0.8.25": {
+  "improved": [
+   "Pengaturan › Penyedia mencantumkan setiap penyedia di kiri dengan kotak pencarian, dan menampilkan penyedia yang kamu pilih di kanan beserta akun, model, dan tombol untuk menghubungkan atau memutuskannya.",
+   "Model penyedia diaktifkan dan dinonaktifkan dengan sakelar yang sama seperti di Kelola model, hanya ditampilkan dengan namanya, dan diperbarui dengan sendirinya, jadi tidak ada lagi tombol muat ulang.",
+   "Kembali ke penyedia di Pengaturan langsung menampilkan statusnya, alih-alih memeriksa CLI-nya dan versi terbaru Claude Code setiap kali.",
+   "Pesan kesalahan dari Nyxs sendiri, seperti CLI yang belum terpasang, file yang tidak bisa dibuka, atau server yang tidak menjawab, tampil dalam bahasamu.",
+   "Setiap dialog bekerja dengan cara yang sama: Escape hanya menutup yang paling atas, keyboard tetap di dalamnya, dan dialog tampil dengan benar di atas halaman yang terbuka di browser bawaan.",
+   "Mengembalikan seluruh sesi menanyakan dan melaporkan hasilnya dalam dialog Nyxs, dalam bahasamu, bukan pop-up sistem.",
+   "Tautan yang kamu buka dari chat langsung masuk ke browser bawaan, tanpa daftar situs yang diizinkan untuk dikelola."
+  ]
+ },
+ "0.8.24": {
+  "added": [
+   "Panel tugas latar belakang menampilkan apa yang sedang ditulis setiap subagen dan alat apa yang dipakainya, secara langsung, dan kamu bisa menghentikan satu atau semuanya tanpa menghentikan percakapan."
+  ],
+  "improved": [
+   "Kelola model punya tab per penyedia, seperti pemilih model, dan memperbarui model setiap penyedia dengan sendirinya saat dibuka.",
+   "Video di browser bawaan tetap diputar di sekitar Pengaturan, alih-alih membeku saat Pengaturan terbuka (Windows).",
+   "Menu folder dan dialog konfirmasi lebih ringkas, dengan sudut yang lebih rapat.",
+   "Antigravity membuka halaman di browser bawaan Nyxs, bukan browser sistemmu, dan hanya menawarkan tingkat penalaran yang diterima setiap modelnya."
+  ],
+  "fixed": [
+   "Jendela terminal tidak lagi muncul sekilas saat Nyxs dibuka atau kamu berganti penyedia: updater Antigravity CLI kini berjalan tersembunyi (Windows).",
+   "Antigravity tetap memakai browser bawaan saat Nyxs yang terpasang dan build pengembangan terbuka bersamaan.",
+   "Mengetik di pencarian pemilih model langsung berfungsi setelah memakai browser bawaan."
+  ]
+ },
+ "0.8.23": {
+  "added": [
+   "Hubungkan Grok CLI, Antigravity CLI, Cursor CLI, dan Codex CLI di Pengaturan › Penyedia dan chat dengan mereka memakai akunmu sendiri, sama seperti Claude Code.",
+   "Hubungkan DeepSeek Harness, agen coding milik DeepSeek, dengan API key DeepSeek-mu.",
+   "Nyxs menemukan CLI ini jika sudah terpasang, dan memasangnya atau membuka halaman login-nya dari Pengaturan jika belum.",
+   "Agen-agen ini bisa memakai browser bawaan, meminta izin sebelum menjalankan perintah atau mengubah file sesuai aturan izinmu, dan mengajukan pertanyaan dengan pilihan.",
+   "Meteran konteks menampilkan batas paket yang dilaporkan Antigravity dan Codex.",
+   "Tab browser menampilkan ikon setiap halaman begitu mulai dimuat.",
+   "Kembali ke sebuah pesan menanyakan apa yang ingin dipulihkan: kode, percakapan, atau keduanya, dan menunjukkan berapa file yang akan berubah."
+  ],
+  "improved": [
+   "Pemilih model mengelompokkan model berdasarkan penyedia, dan pencariannya tetap di dalam penyedia yang sedang dipilih.",
+   "Tingkat penalaran dipilih tepat di bawah model di pemilih, hanya dengan tingkat yang ditawarkan model itu.",
+   "Nama model yang memakai prefiks lab, seperti minimaxai/minimax-m3.1-flash, tampil tanpa prefiks itu.",
+   "Browser bawaan aktif secara default.",
+   "Perintah yang memakai npm, npx, atau pnpm tetap berjalan meski Windows memblokir skrip PowerShell."
+  ],
+  "fixed": [
+   "Codex CLI bisa dipasang dari Pengaturan meski Windows memblokir skrip PowerShell."
+  ]
+ },
+ "0.8.22": {
+  "added": [
+   "Agen bisa menemukan sesuatu di halaman berdasarkan teksnya, mengisi seluruh formulir sekaligus, merangkai beberapa langkah browser dalam satu panggilan, mengklik titik di tangkapan layar (kanvas, peta), dan memperbesar sebagian darinya."
+  ],
+  "improved": [
+   "Agen menjalankan browser bawaan dengan lebih sedikit langkah: setiap klik atau ketukan tombol memberitahunya apa yang berubah di halaman, dan membuka halaman langsung mengembalikan apa yang ditampilkannya.",
+   "Referensi agen ke elemen halaman tetap berfungsi saat halaman menggambar ulang elemen itu, dan pembacaan halamannya tetap singkat dengan hanya menampilkan apa yang ada di layar.",
+   "Sebelum mengklik, agen memeriksa bahwa tidak ada yang menutupi elemen, seperti banner cookie, dan menyebutkan apa yang menghalangi.",
+   "Agen mengendalikan situs web di browser bawaan dengan lebih cepat.",
+   "Subagen yang berjalan paralel menggabungkan kembali pekerjaannya satu per satu, tanpa penanda konflik, dan proses yang tidak bisa digabungkan menyimpan perubahannya secara terpisah.",
+   "Subagen tetap bisa dimulai meski proyek punya git hook, seperti husky atau lint-staged.",
+   "Pencarian web berfungsi dengan setiap penyedia, gratis dan tanpa key.",
+   "Bertanya tentang tautan atau video YouTube langsung membaca halaman itu alih-alih mencari alamatnya.",
+   "Pengaturan lebih sederhana: Hooks dihapus, dan Penagihan serta Penggunaan disembunyikan untuk sementara."
+  ],
+  "fixed": [
+   "Panel tampilan mempertahankan lebarnya setelah kamu meminimalkan dan memulihkan jendela.",
+   "Halaman browser kembali ke tempatnya saat kamu keluar dari panel yang dimaksimalkan, alih-alih tetap berada di atas chat."
+  ]
+ },
+ "0.8.21": {
+  "added": [
+   "Preset tema di Pengaturan › Umum, di bagian Tampilan: Default, Catppuccin, Gruvbox Material, One Light, dan Solarized untuk mode terang; Default, Catppuccin, Dracula, Gruvbox Material, Monokai, One Dark Pro, Tokyo Night, Solarized, dan Vesper untuk mode gelap.",
+   "Atur warna latar, teks, dan aksen tema mana pun dengan pemilih warna atau kode hex; seluruh aplikasi mengikutinya, dan setiap mode menyimpan pilihannya sendiri."
+  ],
+  "improved": [
+   "Sesi yang sedang bekerja di bilah samping menampilkan spinner titik bergaya terminal, dan judulnya berkilau.",
+   "Minimap dan tombol lompat ke akhir langsung membawamu ke sana alih-alih menggulir chat.",
+   "Teks chat tetap memberi sedikit ruang dari minimap saat jendela sempit."
+  ]
+ },
+ "0.8.20": {
+  "added": [
+   "Sorot teks di chat: pilih teksnya lalu pilih warna di sebelah Balas. Sorotan tetap tersimpan di chat, dan memilih lagi teks yang disorot memungkinkanmu menghapusnya.",
+   "Minimap pesanmu di sepanjang tepi kanan chat: arahkan kursor ke sebuah tanda untuk melihat pratinjau pesan, klik untuk melompat ke sana. Giliran yang punya sorotan menampilkan tandanya dengan warna itu.",
+   "Perintah shell di balasan mendapat tombol Jalankan dan Salin: Jalankan memulai perintah di shell-nya sendiri dan menampilkan output-nya tepat di bawahnya, dan \"Buka di terminal\" memindahkan shell itu ke panel Terminal."
+  ],
+  "improved": [
+   "Baris status di bawah balasan yang sedang berjalan punya animasi tersendiri untuk subagen, pencarian web, perintah shell, pekerjaan latar belakang, pemadatan, dan percobaan ulang.",
+   "Baris status menunjukkan saat Claude Code sedang memadatkan sesinya atau menunggu untuk mencoba ulang permintaan, termasuk saat menunggu batas penggunaan berakhir.",
+   "Blok perintah di chat diwarnai seperti terminal, dengan program di setiap perintah tampil menonjol dari argumennya, dan output perintah mempertahankan warnanya.",
+   "Jam di baris status menghitung sepersepuluh detik."
+  ]
+ },
+ "0.8.19": {
+  "added": [
+   "Tombol bulat di atas kotak pesan membawamu kembali ke akhir chat; tombol ini muncul begitu kamu menggulir sedikit ke atas.",
+   "Pilih beberapa elemen di browser untuk pesan yang sama: pemilih tetap aktif setelah setiap klik dan setiap elemen mendapat chip-nya sendiri."
+  ],
+  "improved": [
+   "Balasan yang menyunting file diakhiri dengan kartu yang mencantumkan setiap file, foldernya, dan jumlah +/- masing-masing, plus \"Lihat semua\" dengan totalnya; klik sebuah file untuk membuka panel perubahan tepat di file itu.",
+   "Setiap sesi menyimpan pesannya yang belum terkirim: berpindah sesi tidak lagi membawa apa yang sedang kamu ketik ke sesi lain, dan pesan itu masih ada saat kamu kembali.",
+   "Daftar sesi lebih cepat menyadari saat pull request digabungkan atau ditutup, dan memeriksa lagi begitu kamu kembali ke aplikasi."
+  ],
+  "fixed": [
+   "Jumlah baris di chat sesuai dengan panel perubahan: baris tak berubah yang dikutip model di sekitar suntingan tidak lagi dihitung sebagai ditambah dan dihapus, dan kartu file tidak lagi menjumlahkan giliran sebelumnya."
+  ]
+ },
+ "0.8.18": {
+  "added": [
+   "Visual di chat punya menu ⋯ untuk menyalinnya sebagai gambar atau mengunduhnya sebagai HTML, dan tombol untuk menampilkannya di panel samping.",
+   "Tombol di dalam visual bisa mengirimkan pesan ke chat untukmu, seperti \"Terapkan yang ini\"."
+  ],
+  "improved": [
+   "Visual di chat tampil seperti bagian dari aplikasi: memakai warna, font, dan mode gelapnya, dan hadir sebagai satu visual dengan setiap opsi diberi label serta penjelasannya ada di balasan.",
+   "Bilah Git menemukan pull request-mu meski repo-nya milik akun GitHub CLI-mu yang lain, tanpa berpindah akun.",
+   "Bilah Git dengan sendirinya menyadari saat pemeriksaan pull request berjalan lagi atau pull request digabungkan atau ditutup.",
+   "Sudut yang lebih rapat di bilah Git, tampilan panel samping, tombol terminal, dan visual chat.",
+   "Chip alat di chat tidak lagi menampilkan tooltip dengan path file atau perintah."
+  ],
+  "fixed": [
+   "Bilah Git hilang begitu semuanya sudah di-push: file yang hanya disentuh atau akhir barisnya dikonversi tidak lagi dihitung sebagai perubahan, dan tidak lagi menggelembungkan jumlah +/-."
+  ]
+ },
+ "0.8.17": {
+  "added": [
+   "Bilah di atas kotak pesan menampilkan proyek, branch, dan berapa baris yang ditambah dan dihapus; klik angkanya untuk membuka panel perubahan.",
+   "Tombol \"Buat PR\" di bilah itu meng-commit apa yang tertunda, melakukan push branch, dan membuka pull request.",
+   "Dengan pull request terbuka, bilah menampilkan base → branch, chip CI dengan pemeriksaan yang sedang berjalan, lolos, gagal, dan dilewati, serta tombol \"Lihat PR\".",
+   "Beberapa tampilan samping bisa terbuka sekaligus: dua bertumpuk, yang ketiga membuka kolom kedua, dan yang keempat membentuk kisi 2×2, dengan pembatas yang bisa diseret dan tombol maksimalkan di setiap tampilan.",
+   "Minta untuk melihat bagaimana sesuatu akan terlihat, atau minta ide desain, dan agen menggambar mockup langsung di chat, dengan sakelar Pratinjau / Code. Model Claude Code juga bisa melakukannya."
+  ],
+  "improved": [
+   "Perintah pull request kini menjadi /create-pr.",
+   "Perintah slash tampil dengan warna tautan, baik di kotak pesan saat kamu mengetik maupun di chat."
+  ]
+ },
+ "0.8.16": {
+  "improved": [
+   "Menu kini lebih ringkas, dengan sudut yang lebih rapat: mode izin, upaya, pemilih model, konteks dan penggunaan, opsi panel perubahan, server dan opsi browser, serta menu ⋮ di bilah judul.",
+   "Batas paket Claude Code langsung tampil: batas itu diambil begitu model Claude Code dipakai, dan pembacaan terakhir disimpan antar-mulai ulang.",
+   "Nyxs 2.0 tidak lagi ditawarkan di pemilih model."
+  ],
+  "fixed": [
+   "Model dari penyedia lain kini bisa membuka memori Claude Code yang tercantum di prompt-nya, bukan hanya melihat indeksnya. Folder memori bisa dibaca tetapi tidak pernah bisa ditulisi.",
+   "Panel konteks menampilkan jendela nyata model Claude Code (1M jika berlaku) alih-alih 200k, juga setelah proses chat berhenti atau aplikasi dimuat ulang.",
+   "Rincian konteks terperinci tampil untuk setiap chat Claude Code: saat prosesnya sudah berhenti, sesi diukur dalam mode hanya-baca, tanpa mengirim atau menyimpan apa pun.",
+   "Perkiraan biaya tampil untuk chat Claude Code, dihitung dengan tarif API model di balik alias."
+  ]
+ },
+ "0.8.15": {
+  "added": [
+   "Model dari penyedia lain kini mengikuti memori yang disimpan Claude Code untuk proyek: mereka mendapat indeks memori dan membuka setiap memori saat relevan."
+  ],
+  "fixed": [
+   "Model dengan penglihatan bawaan kembali menerima gambarmu, bukan deskripsi teks: Nyxs kini memeriksa kemampuan nyata setiap model (dari models.dev) alih-alih menebak dari namanya, sehingga model seperti DeepSeek V4.1 Flash, Kimi K2.5, Gemma 3, Mistral Medium, dan Qwen 3.5 Plus bisa melihat lampiran, tangkapan layar, dan gambar yang dibacanya."
+  ]
+ },
+ "0.8.14": {
+  "improved": [
+   "Status sesi kembali di awal barisnya: titik abu-abu saat diam, gelombang saat bekerja, titik oranye saat membutuhkanmu, atau ikon pull request-nya."
+  ],
+  "fixed": [
+   "Garis pembatas bilah samping tidak lagi melintasi kartu pembaruan atau menu bilah samping."
+  ]
+ },
+ "0.8.13": {
+  "improved": [
+   "Bilah samping menempel rata ke tepi jendela, dengan satu garis pembatas yang membentang setinggi jendela.",
+   "Pencarian kini berupa kotak pencarian di bagian atas bilah samping.",
+   "Baris bilah samping punya tinggi dan tepi kiri yang sama, dan status sesi (bekerja, menunggumu, pull request) tampil di kanan, di samping waktunya.",
+   "Jarak antara Terbaru dan folder proyek lebih kecil.",
+   "Menu bilah samping berwarna putih solid dengan sudut yang lebih rapat, dan menu Atur terbaru terbuka ke luar seperti menu folder dan sesi.",
+   "Pemilih elemen di browser menyorot dengan warna biru, bukan oranye.",
+   "Sakelar Chat / Code dihapus dari bilah judul: untuk saat ini Nyxs sepenuhnya Code.",
+   "Dispatch tidak lagi berlabel Beta, dan mengarahkan kursor ke folder proyek tidak lagi menampilkan path-nya."
+  ]
+ },
+ "0.8.12": {
+  "added": [
+   "Anotasi halaman di browser: dengan pemilih elemen aktif, bilah alat memungkinkanmu menggambar dengan pensil, bentuk (garis, panah, persegi panjang, elips, langkah bernomor), dan teks, lalu menambahkan tangkapan layarnya ke chat.",
+   "Elemen yang dipilih menampilkan kartu saat kamu mengarahkan kursor ke atasnya: tangkapan layar areanya, tag dan teksnya, serta bila diminta selector, gaya terhitung, HTML, dan elemen saudaranya. Semuanya juga dikirim ke model.",
+   "Saran prompt: setelah setiap balasan, kotak pesan menyarankan apa yang mungkin kamu kirim berikutnya; tekan Tab untuk memakainya (Pengaturan → Umum).",
+   "Ctrl+Shift+S mengaktifkan dan menonaktifkan pemilih elemen."
+  ],
+  "improved": [
+   "Pengaturan terbuka sebagai dialog di atas aplikasi, dengan kotak pencarian dan ikon untuk setiap bagian.",
+   "Daftar server browser menunjukkan server mana yang sedang berjalan: klik salah satu untuk membukanya, atau hentikan dengan tombol merahnya. Tab baru juga mendeteksi server yang dijalankan dari terminal.",
+   "Memulai server dev dari browser jauh lebih cepat, dan saat gagal kamu bisa melihat alasannya, beserta baris output terakhirnya.",
+   "Agen dipindahkan ke menu ⋮ di bilah judul, dan tombol panel di atas chat dihapus.",
+   "Panel yang terbuka disorot biru di bilah judul.",
+   "Yang baru hanya tampil di sesi tanpa pesan.",
+   "Bilah alamat rata kiri, dan pemilih elemen punya ikon kursor baru serta tooltip yang menjelaskannya.",
+   "Tombol Fork menjelaskan apa fungsinya."
+  ],
+  "fixed": [
+   "Memulai server dari browser tidak lagi macet saat port-nya sudah dipakai atau server-nya crash.",
+   "Memuat ulang aplikasi tidak lagi menampilkan situs web yang terbuka di atas layar pembuka.",
+   "Pengaturan tidak lagi sesaat muncul di belakang situs web yang terbuka."
+  ]
+ },
+ "0.8.11": {
+  "added": [
+   "Mode akses alat (Pengaturan → Nyxs Code): muat alat konektor hanya saat dibutuhkan, atau muat semuanya sejak awal.",
+   "Gaya keluaran Proaktif: agen bekerja secara mandiri dan lebih sedikit bertanya."
+  ],
+  "improved": [
+   "Tombol Perbesar di panel pratinjau, perubahan, dan tugas latar belakang menyembunyikan chat sehingga panel memakai seluruh lebar; tombol yang sama memunculkan chat kembali.",
+   "Panel pratinjau bisa diseret lebih lebar: chat kini bisa menyempit hingga 380 px.",
+   "Gaya keluaran kini berupa dropdown di bagian atas Pengaturan → Nyxs Code, dan seperti mode akses alat, berlaku untuk sesi baru, sehingga sesi yang sedang berjalan mempertahankan cache prompt-nya."
+  ],
+  "fixed": [
+   "/compact kini benar-benar memadatkan sesi Claude Code, dengan memakai /compact milik Claude Code sendiri.",
+   "Cincin konteks langsung diperbarui begitu /compact selesai, dan turun setelah pemadatan otomatis di tengah balasan.",
+   "/compact memberi tahu saat gagal alih-alih gagal diam-diam, dan tidak lagi hanya merangkum ulang ringkasan sebelumnya di percakapan pendek.",
+   "Di macOS, tombol panah, Home, End, dan Delete tidak lagi mengetik karakter aneh di kolom teks, misalnya saat mengganti nama sesi.",
+   "Option+Left/Right kembali memindahkan kursor per kata di dalam kolom teks, alih-alih mundur dan maju di aplikasi."
+  ]
+ },
+ "0.8.10": {
+  "added": [
+   "Ukuran bilah samping bisa diubah: seret tepi kanannya, atau klik dua kali untuk lebar default."
+  ],
+  "improved": [
+   "Setiap proyek menyimpan terminalnya sendiri: berpindah ke sesi di proyek lain tidak lagi menghentikan server dev yang berjalan di terminal.",
+   "Pesan dalam antrean menampilkan gambar dan nama file-nya, bukan sekadar jumlah lampiran."
+  ],
+  "fixed": [
+   "Sesi Claude Code bisa terus \"bekerja\" tanpa henti setelah pesan dalam antrean yang hanya berisi gambar; kini sesi berlanjut, dan tidak pernah menunggu lebih dari 20 detik untuk pesan yang tidak diterima Claude Code.",
+   "Jendela prompt cepat tidak lagi terbuka dengan sendirinya setelah pembaruan.",
+   "Sesi tidak lagi menampilkan pull request yang digabungkan atau terbuka yang tidak pernah di-push-nya, dan tidak lagi diarsipkan karenanya.",
+   "Judul sesi kembali dibuat."
+  ]
+ },
+ "0.8.9": {
+  "added": [
+   "Terbaru dikelompokkan per folder proyek: kamu bisa langsung melihat tempatmu bekerja, folder bisa diciutkan, dan masing-masing punya + untuk memulai sesi tepat di sana."
+  ],
+  "improved": [
+   "Versi baru muncul saat aplikasi terbuka: Nyxs memeriksa setiap setengah jam dan saat kamu kembali ke jendela, bukan hanya saat dimulai.",
+   "Setelah pembaruan, Nyxs terbuka kembali di monitor tempatnya semula, dengan ukuran dan posisi yang sama."
+  ],
+  "fixed": [
+   "Nyxs bisa membeku saat sesi Claude Code sedang sibuk: pesan ke Claude Code dan ketukan tombol ke terminal tidak lagi menunggu pihak lain membacanya.",
+   "Menutup terminal atau menghentikan balasan tidak lagi menahan jendela selama prosesnya diakhiri."
+  ]
+ },
+ "0.8.8": {
+  "added": [
+   "Memuat ulang aplikasi tidak lagi menghentikan pekerjaanmu: terminal dan server di dalamnya tetap berjalan, browser mempertahankan halamannya seperti semula, sesi Claude Code berlanjut dan balasannya disusun kembali, dan sesi dengan model lain melanjutkan tugasnya dengan sendirinya.",
+   "Beberapa terminal sebagai tab: Ctrl+Shift+` membuka yang baru, dan menutup terminal yang masih menjalankan sesuatu akan bertanya dulu.",
+   "Nyxs memperbarui Claude Code CLI dengan sendirinya."
+  ],
+  "improved": [
+   "Workflow kini tampil di Tugas latar belakang, bersama pekerjaan lain yang sedang berjalan.",
+   "Menu Server dan pengaturan browser langsung terbuka, tanpa halaman berkedip.",
+   "Panduan gaya basis kode kini mengizinkan komentar."
+  ],
+  "fixed": [
+   "Login Claude Code tidak lagi kedaluwarsa setiap hari: Nyxs memperbaruinya dari satu proses saja dan tidak pernah menghentikan proses di tengah pembaruan.",
+   "Membuka sesi di Terbaru tidak lagi memindahkannya ke atas; hanya aktivitas baru yang melakukannya.",
+   "Output perintah di Tugas latar belakang dan di chat tidak lagi menampilkan kode warna mentah.",
+   "Menutup terminal kini juga menghentikan program yang dijalankan darinya, alih-alih membiarkannya tetap menahan port-nya."
+  ]
+ },
+ "0.8.7": {
+  "added": [
+   "Dokumen yang kamu lampirkan kini sampai ke model: file teks dibaca utuh, dan PDF serta file lain disimpan agar agen bisa membukanya. Kartu dokumen tetap ada di pesanmu antar-sesi dan antar-mulai ulang."
+  ],
+  "improved": [
+   "Di Windows, Nyxs kini ditandatangani oleh penerbit terverifikasi.",
+   "Subagen bisa mengambil hingga 40 langkah untuk tugas yang lebih besar (bisa diatur dengan generation.subagentMaxSteps), dan selalu menyerahkan laporan akhir."
+  ],
+  "fixed": [
+   "Windows Defender tidak lagi menandai Nyxs sebagai ancaman karena cara Nyxs memulai host PowerShell-nya dan meluncurkan program terpisah.",
+   "Workflow paralel kini menjalankan setiap item alih-alih diam-diam membuang item yang melebihi batas agen, dan tidak lagi macet saat item lebih banyak daripada agen.",
+   "Setelah melampirkan file, kamu bisa langsung mengetik tanpa harus mengklik kotak pesan dulu."
+  ]
+ },
+ "0.8.6": {
+  "fixed": [
+   "Di Mac, Nyxs tidak lagi berulang kali meminta kata sandi Keychain-mu saat dimulai: semua rahasianya kini disimpan dalam satu item Keychain, jadi paling banyak hanya meminta sekali per peluncuran. Pilih \"Selalu Izinkan\" agar permintaan itu tidak muncul lagi sampai pembaruan berikutnya."
+  ]
+ },
+ "0.8.5": {
+  "added": [
+   "Pesan yang kamu kirim saat agen bekerja kini tampil di chat sebagai gelembung antrean, dan sampai ke model pada jeda alami berikutnya alih-alih menunggu seluruh balasan. \"Kirim sekarang\" membuatnya dibaca secepat mungkin.",
+   "Pesanmu menampilkan tanda dibaca begitu model sudah membacanya.",
+   "Setiap sesi di daftar terbaru menampilkan status pull request-nya dengan ikon berwarna: terbuka, draf, digabungkan, atau ditutup."
+  ],
+  "improved": [
+   "Kotak pesan tidak lagi menampilkan tombol antrean dan interupsi tambahan saat agen bekerja: tekan Enter untuk mengantrekan pesan, Ctrl+Enter untuk menginterupsi dan mengirim."
+  ],
+  "fixed": [
+   "Dialog masukan tidak lagi tertutup, dan menghilangkan apa yang kamu ketik, saat kamu mengklik di luarnya."
+  ]
+ },
+ "0.8.4": {
+  "added": [
+   "Agen milik Nyxs kini terbangun saat perintah yang ditinggalkannya berjalan di latar belakang selesai, meski kamu sedang di chat lain, dan melanjutkan apa yang sudah direncanakannya.",
+   "Panel Tugas latar belakang tampil baru: baris ringkas yang menunjukkan berapa lama setiap tugas berjalan, grup yang bisa diciutkan, serta perintah dan output-nya cukup satu klik."
+  ],
+  "improved": [
+   "Tugas latar belakang yang selesai kini tampil di dalam ringkasan aktivitas balasan, dan judulnya membuka tugas itu di panel.",
+   "Tugas yang selesai dilipat secara default, dan setiap sesi mengingat apakah kamu membukanya."
+  ]
+ },
+ "0.8.3": {
+  "added": [
+   "Tugas latar belakang Claude Code (perintah yang dibiarkan berjalan, monitor) kini tampil di panel Tugas latar belakang, beserta status dan output-nya."
+  ],
+  "fixed": [
+   "Saat tugas latar belakang selesai, tindak lanjut Claude Code kini muncul di chat-nya dan bisa terus bekerja, alih-alih diblokir seolah tidak ada siapa pun.",
+   "Jika tidak ada chat yang bisa menampilkan tindak lanjut itu, tindakannya mengikuti mode izin sesi alih-alih ditolak.",
+   "Claude Code tetap berjalan selama masih ada tugas latar belakang yang berlangsung, sehingga ia tahu saat tugas itu selesai meski sesi diam berjam-jam."
+  ]
+ },
+ "0.8.2": {
+  "added": [
+   "Kenalan dengan rakun Nyxs: ia menunggu di kotak pesan setiap sesi baru, mengeluarkan laptopnya untuk mengetik sebentar, lalu menyingkir begitu kamu mengirim pesan pertama.",
+   "Ikon aplikasi dan logo baru."
+  ],
+  "improved": [
+   "Daftar sesi terbaru lebih ringkas, sehingga lebih banyak sesimu terlihat sekilas."
+  ],
+  "fixed": [
+   "Membatalkan giliran kini mengembalikan setiap perintah yang dijalankan agen, meski ia menjalankan beberapa sekaligus.",
+   "Membatalkan giliran tidak lagi mengembalikan apa yang diubah olehmu atau agen lain saat sebuah perintah berjalan di latar belakang."
+  ]
+ },
+ "0.8.1": {
+  "improved": [
+   "Halaman di browser bawaan tetap terlihat saat kamu mengubah ukuran panel, dan menampilkan gambar diam saat menu atau daftar server terbuka, alih-alih menjadi kosong.",
+   "Sesi panjang lebih stabil: saat agen merangkum pekerjaan sebelumnya di tengah giliran, ia tidak lagi menganggap file yang sudah dirangkum masih terlihat."
+  ],
+  "fixed": [
+   "Membatalkan giliran tidak lagi mengembalikan perubahan yang dibuat sementara itu olehmu atau agen lain di folder yang sama; hanya membatalkan apa yang diubah perintah agen itu sendiri."
+  ]
+ },
+ "0.8.0": {
+  "added": [
+   "Buat fork percakapan dari balasan mana pun untuk mencoba arah lain tanpa kehilangan yang asli.",
+   "Meteran konteks menunjukkan biaya sesi sejauh ini dan berapa banyak yang dibaca dari cache.",
+   "Membatalkan giliran kini juga memulihkan file yang diubah oleh perintah, bukan hanya oleh suntingan.",
+   "Agen bisa mencari di seluruh percakapan, termasuk bagian yang dirangkum untuk menghemat ruang.",
+   "Agen verifikasi baru mencari tahu cara membangun dan menguji proyekmu, lalu memeriksa perubahan sebelum dinyatakan selesai.",
+   "Pemformatan otomatis opsional setelah setiap suntingan (prettier, biome, ruff, gofmt…) dengan format.enabled di pengaturan.",
+   "Jalankan Nyxs dari terminal: app -p \"task\" --format json mengalirkan pekerjaan agen sebagai baris JSON."
+  ],
+  "improved": [
+   "Pemakaian cache prompt jauh lebih baik: sesi panjang mengirim ulang jauh lebih sedikit token, sehingga lebih murah dan lebih cepat.",
+   "Percakapan panjang dirangkum selagi agen bekerja, dan ringkasannya mempertahankan hasil alat, path file, dan keputusan.",
+   "Ukuran jendela konteks dan harga yang akurat untuk lebih banyak model.",
+   "Halaman web yang panjang dibaca oleh model yang lebih kecil yang hanya mengembalikan apa yang diminta.",
+   "Suntingan lebih sering berhasil saat indentasi atau spasi dalam permintaan tidak persis sama dengan file.",
+   "Instruksi di AGENTS.md atau NYXS.md dalam subfolder dipakai saat agen bekerja di sana, plus ~/.nyxs/NYXS.md pribadi.",
+   "Mode Rencana tetap menyediakan perintah shell hanya-baca."
+  ],
+  "fixed": [
+   "Agen tidak lagi mengulangi panggilan alat yang sama berkali-kali.",
+   "Panggilan alat yang rusak atau salah nama diperbaiki alih-alih gagal.",
+   "Balasan yang dihentikan mempertahankan pekerjaan yang sudah dilakukannya, sehingga pesan berikutnya melanjutkan dari sana.",
+   "Aturan izin di permissions.ask kini diterapkan."
+  ]
+ },
+ "0.7.8": {
+  "added": [
+   "Seret dan lepas file di mana saja di jendela untuk melampirkannya ke pesanmu."
+  ],
+  "improved": [
+   "Setiap sesi menyimpan panel samping dan tab browsernya sendiri, sehingga berpindah antar-proyek tidak lagi membawa pratinjau sesi lain."
+  ],
+  "fixed": [
+   "Di macOS, dikte suara kini meminta akses mikrofon alih-alih gagal diam-diam."
+  ]
+ },
+ "0.7.7": {
+  "added": [
+   "Tema Merah muda: pilih di Pengaturan › Umum › Tampilan, di samping Terang dan Gelap."
+  ]
+ },
+ "0.7.6": {
+  "added": [
+   "Claude Code terus memberimu kabar: saat tugas latar belakang yang ditinggalkannya berjalan selesai (deploy, proses CI, perintah panjang), tindak lanjutnya tampil di chat alih-alih hilang."
+  ],
+  "fixed": [
+   "Model kini menjawab dalam bahasa pesan terakhirmu, meski aplikasi diatur ke bahasa lain."
+  ]
+ },
+ "0.7.5": {
+  "fixed": [
+   "Pengaturan, dialog, dan menu tidak lagi tersembunyi di balik halaman yang terbuka di browser: halaman menyingkir selama semuanya terbuka."
+  ]
+ },
+ "0.7.4": {
+  "fixed": [
+   "Mengklik Balas pada teks terpilih membuka kotak balasan alih-alih langsung menutupnya.",
+   "Memuat ulang aplikasi tidak lagi meninggalkan halaman browser lama yang mengambang di atas chat."
+  ]
+ },
+ "0.7.3": {
+  "added": [
+   "Balas sebagian pesan: pilih teks di chat, klik Balas, lalu kirim pesan yang mengutipnya.",
+   "Pemilih elemen kini berfungsi di situs web dan server lokal yang terbuka di browser."
+  ],
+  "fixed": [
+   "Setiap sesi menyimpan model dan mode izinnya sendiri, sehingga berpindah sesi tidak lagi mengubahnya, dan sesi baru dimulai dengan mode izin yang terakhir kamu pilih.",
+   "Server lokal di browser terbuka di alamat aslinya, sehingga aplikasi yang server-nya hanya menerima origin-nya sendiri (CORS) bisa terhubung lagi.",
+   "Saat kamu menghentikan server, halamannya tertutup dan browser kembali menampilkan daftar server."
+  ]
+ },
+ "0.7.2": {
+  "added": [
+   "Claude Code kini menawarkan setiap model yang bisa dipilih paketmu, termasuk generasi sebelumnya seperti Opus 5, Opus 4.8, dan Sonnet 4.6, bukan hanya empat model saat ini.",
+   "Pengaturan memberi tahu saat Claude Code CLI-mu sudah usang dan memperbaruinya untukmu, sehingga model baru langsung muncul begitu Anthropic merilisnya."
+  ],
+  "fixed": [
+   "Kelola model: saat beberapa penyedia terhubung, masing-masing mempertahankan daftar modelnya sendiri alih-alih saling menimpa saat dimuat."
+  ]
+ },
+ "0.7.1": {
+  "fixed": [
+   "Di macOS dan Linux, pratinjau kini memuat server dev dan file HTML-mu.",
+   "Mengetik alamat seperti localhost:3000 di browser membuka server lokalmu alih-alih mencari file.",
+   "Di macOS, jendela punya tombol tutup, minimalkan, dan layar penuh bawaan, dan tombol hijau masuk ke layar penuh."
+  ]
+ },
+ "0.7.0": {
+  "added": [
+   "Agen di browser: agen bisa membuka halaman di browser bawaan, membacanya, mengklik, mengetik, menggulir, dan mengambil tangkapan layar, baik di server dev-mu maupun di situs web.",
+   "Biarkan komputer tetap aktif: sakelar di menu ⋮ bilah judul mencegah komputermu tidur selama Nyxs bekerja, sampai kamu mematikannya atau menutup aplikasi.",
+   "Logo model: model dari penyedia kustom menampilkan logo lab-nya, seperti Qwen, DeepSeek, Llama, GLM, atau Kimi."
+  ],
+  "improved": [
+   "Upaya untuk Claude Code: menu upaya hanya menawarkan tingkat yang didukung setiap model, menandai yang direkomendasikan Claude Code, dan tersembunyi untuk model tanpa upaya.",
+   "Tugas latar belakang dan tampilan rencana: kini dibuka dari tombol ⋮ di bilah judul.",
+   "Menu lebih cepat: setiap menu langsung terbuka, dan menu model hanya menampilkan nama model.",
+   "Panel browser: situs web tetap terlihat saat kamu mengubah ukuran panel, dan setiap tab tetap memuat halamannya di latar belakang."
+  ]
+ },
+ "0.6.0": {
+  "added": [
+   "Tab di browser bawaan: buka tab baru dengan + atau Ctrl+T. Setiap tab menyimpan alamat dan riwayat kembali/maju-nya sendiri.",
+   "Menu pengaturan browser (⋮): buka halaman di browser default-mu, salin URL-nya, simpan tangkapan layar, buka file HTML, pratinjau dalam ukuran ponsel, tablet, atau desktop, pilih cara cookie disimpan, kelola situs yang diizinkan, dan hapus data penjelajahan.",
+   "Server dari .claude/launch.json: browser mencantumkannya dan menjalankannya di folder yang tepat. Menu server baru menunjukkan mana yang sedang berjalan dan menghentikannya.",
+   "Panel Perubahan baru menggantikan tab Tinjau. Panel ini mencantumkan setiap file yang berubah dengan bilah perubahan berwarna dan pohon file, dan terbuka cepat bahkan untuk diff besar.",
+   "Tombol Terminal, browser, berkas, dan Yang baru di bilah judul, dengan pintasan: Ctrl+` untuk terminal, Ctrl+Shift+B untuk browser, dan Alt+←/→ untuk mundur dan maju."
+  ],
+  "improved": [
+   "Beberapa suntingan pada file yang sama tampil sebagai satu kartu, dan chat memakai warna baru dengan gelembung yang lebih lembut dan ringkas untuk pesanmu.",
+   "Terminal dan browser tetap berjalan di latar belakang saat kamu berpindah tampilan atau menutup panel.",
+   "Tautan di chat terbuka di browser bawaan. Kamu bisa mematikannya dari menu browser.",
+   "Sakelar Code / Chat pindah ke bilah judul, dan bagian Cowork dihapus.",
+   "Tooltip menampilkan pintasan keyboard dan punya sudut yang lebih lembut."
+  ],
+  "fixed": [
+   "Panel Perubahan tidak lagi melewatkan file saat diff-nya besar.",
+   "Ctrl+` membuka terminal di tata letak keyboard Spanyol dan lainnya.",
+   "Server launch dengan path program yang diberi tanda kutip atau folder kerjanya sendiri kini bisa dimulai."
+  ]
+ },
+ "0.5.0": {
+  "added": [
+   "Lihat penggunaan paket Claude-mu: klik cincin konteks untuk melihat apa yang mengisi jendela konteks dan, dengan penyedia Claude Code, batas 5 jam dan mingguan akunmu serta kapan batas itu direset.",
+   "Penjelajah file di panel Berkas: jelajahi pohon proyek dengan ikon untuk setiap jenis file dan baca file apa pun dengan nomor baris dan penyorotan sintaks.",
+   "Dikte dengan mikrofon: ketuk untuk mulai dan ketuk lagi untuk mentranskripsikan, atau tahan selama kamu berbicara. Meteran level langsung menunjukkan bahwa mikrofon sedang mendengarkan, Enter mengirim apa yang kamu ucapkan, dan klik kanan memilih mikrofon.",
+   "Perintah shell menyimpan output lengkapnya di log yang bisa dibaca asisten, dan program yang dijalankannya di latar belakang dibersihkan saat memang seharusnya."
+  ],
+  "improved": [
+   "Kotak pesan yang lebih rapi: folder, mode izin, model, upaya, dan konteks berada di bawah kolom input, tombol kirim hanya muncul saat ada yang bisa dikirim, dan tombol berhenti menampilkan pintasan Esc-nya.",
+   "Pertanyaan dan permintaan izin memakai kartu ringkas baru yang bisa kamu jawab dari keyboard.",
+   "Mode izin kini adalah Auto, Manual, Terima suntingan, Rencana, dan Lewati izin, dengan urutan tersebut.",
+   "Nama model menampilkan logo penyedianya, dan cincin konteks mengetahui jendela nyata setiap model Claude Code sejak awal chat.",
+   "Aksen biru, font Inter bawaan, dan tooltip gelap di seluruh aplikasi dalam mode terang.",
+   "Perintah berjalan di sesi PowerShell yang persisten, sehingga lebih cepat dimulai dan melaporkan kesalahan sebagai teks biasa."
+  ],
+  "fixed": [
+   "Kegagalan Git menampilkan penyebab sebenarnya, dan file baru muncul di panel diff.",
+   "Sesi yang ditutup atau crash tidak lagi meninggalkan proses PowerShell yang menjalankan ulang perintah terakhirnya.",
+   "Label di bawah kolom input kini sejajar satu sama lain."
+  ]
+ },
+ "0.4.0": {
+  "added": [
+   "Pakai paket Claude Pro atau Max milikmu: penyedia Claude Code yang baru menjalankan Claude Code CLI resmi dengan akunmu. Hubungkan dengan satu klik dari Pengaturan → Penyedia (bila perlu, ia memasang Claude Code atau membuatmu login lewat halaman Anthropic sendiri), lalu pilih model apa pun yang ditawarkan paketmu, termasuk versi tertentu seperti Opus 4.8.",
+   "Tinjau suntingan asisten sebelum menyimpannya: terima atau tolak setiap file, atau setiap perubahan di dalam file, dari tab Tinjau yang baru.",
+   "Antrekan pesan saat asisten bekerja: pesan dikirim berurutan saat ia selesai, dan Ctrl+Enter langsung menginterupsi dan mengirim.",
+   "Server MCP lokal (yang dijalankan dengan perintah, seperti server npx) kini berjalan di dalam Nyxs alih-alih dilewati, dengan status langsung untuk setiap konektor.",
+   "Jendela cepat, pencarian di sesi-sesi sebelumnya, dan cari di chat."
+  ],
+  "improved": [
+   "Baris status langsung menunjukkan apa yang sedang dilakukan asisten (berpikir, mencari, menulis), dan langkah yang selesai dilipat menjadi satu baris \"Bekerja selama Xs\".",
+   "Proyek lebih aman: pengaturan, hook, dan server MCP yang disertakan proyek baru berlaku setelah kamu memercayainya, dan akses file tetap di dalam folder yang kamu buka.",
+   "Perintah shell lebih andal: output besar tidak lagi membuat macet, menghentikan perintah mematikan semua yang dijalankannya, dan output parsial disimpan saat waktu habis.",
+   "Pencarian dan pengindeksan proyek mematuhi .gitignore, dan file rahasia seperti .env tidak pernah dikirim untuk diindeks."
+  ],
+  "fixed": [
+   "Model Claude kini benar-benar melihat gambar yang dibuka asisten dari proyekmu.",
+   "Esc tidak lagi menghentikan asisten saat kamu hanya bermaksud menutup menu atau dialog.",
+   "Judul, kutipan, dan daftar bersarang di balasan tampil dengan benar."
+  ]
+ },
+ "0.3.7": {
+  "added": [
+   "MiniMax lewat protokol Anthropic tersedia sebagai penyedia tersendiri, dengan prompt caching untuk giliran lanjutan yang lebih murah dan cepat.",
+   "Setiap akun Google kini menyimpan percakapan dan pengaturannya sendiri, sehingga berpindah akun tidak lagi mencampuradukkan pekerjaanmu."
+  ],
+  "improved": [
+   "Balasan terasa jauh lebih cepat: konteks proyek, alat MCP, dan status git disimpan di cache dan diperbarui di latar belakang alih-alih disusun ulang sebelum setiap pesan.",
+   "Percakapan disimpan satu file per chat dan dimuat saat dibutuhkan, sehingga riwayat panjang tidak lagi memperlambat startup atau setiap penyimpanan."
+  ],
+  "fixed": [
+   "Penyedia kustom di alamat jaringan lokal (misalnya server vLLM di http://10.0.0.5:8000) tidak lagi gagal memuat model dengan \"url not allowed on the configured scope\"."
+  ]
+ },
+ "0.3.5": {
+  "improved": [
+   "Chat lebih rapi: penalaran model tampil selama ia berpikir dan menyingkir sendiri begitu ia beralih ke langkah berikutnya, sehingga langkah yang selesai tidak menumpuk.",
+   "Rentetan pembacaan file kini diciutkan menjadi satu baris alih-alih membanjiri percakapan.",
+   "Kursor ketik mengikuti teks yang sedang muncul dan status \"Membuat…\" yang jelas tampil saat model sedang menulis file, sehingga model yang lambat tidak lagi terlihat membeku di tengah kalimat."
+  ],
+  "fixed": [
+   "File besar tidak lagi terpotong di tengah penulisan: batas token output kini lebih tinggi secara default dan bisa diatur (settings.json → generation.maxOutputTokens) untuk model yang menulis file besar sekaligus."
+  ]
+ },
+ "0.3.4": {
+  "added": [
+   "Asisten kini bisa membuka file gambar (tangkapan layar, mockup, diagram) dan benar-benar melihatnya di model yang mendukung penglihatan — cukup arahkan ke gambarnya."
+  ],
+  "improved": [
+   "Model berkemampuan penglihatan dari lebih banyak penyedia (MiniMax-M3, Qwen-VL, Llama 4, dan lainnya) kini melihat gambar lampiranmu secara langsung, bukan lewat deskripsi teks.",
+   "Kerja file yang lebih tajam dan aman: pencarian bisa mengembalikan konteks sekitarnya dalam satu langkah, dan asisten tidak akan menimpa file yang belum dibacanya atau yang berubah di disk tanpa sepengetahuannya.",
+   "Pratinjau langsung yang lebih bersih: proyek Next.js tidak lagi memunculkan hydration error di pratinjau dalam aplikasi."
+  ],
+  "fixed": [
+   "Tak ada lagi kesalahan hantu \"Cannot find module\": asisten berhenti menandai — dan mencoba \"memperbaiki\" dengan memasang paket atau menaikkan versi — modul yang memang belum terpasang, dan memperbarui pemeriksaannya setelah kamu menjalankan instalasi."
+  ]
+ },
+ "0.3.3": {
+  "added": [
+   "Penyedia MiniMax: hubungkan MiniMax langsung dengan API key-mu dan pilih model penalaran seri M-nya (M3, M2.5, dan lainnya).",
+   "Penalaran langsung: pemikiran model kini dialirkan saat terjadi di bloknya sendiri yang bisa diciutkan — dengan blok terpisah untuk setiap fase berpikir, bukan satu gumpalan besar."
+  ],
+  "improved": [
+   "Pemilih upaya kini mengatur seberapa dalam model MiniMax bernalar, sama seperti untuk model penalaran lainnya.",
+   "Balasan lebih mulus: setelah model selesai berpikir, jawabannya kini mengalir bertahap alih-alih muncul sekaligus.",
+   "Pertanyaan lebih rapi: prompt pilihan ganda lebih ringkas dan sejajar dengan chat alih-alih membentang di seluruh layar.",
+   "Pemberitahuan lebih tenang: gangguan alat yang bisa dipulihkan kini tampil sebagai catatan halus, bukan kotak kesalahan merah yang mengkhawatirkan."
+  ],
+  "fixed": [
+   "Membaca PDF kini berfungsi di model tanpa dukungan PDF bawaan — teksnya diekstrak secara lokal, sehingga asisten tidak lagi macet setelah membuka PDF."
+  ]
+ },
+ "0.3.1": {
+  "added": [
+   "Meteran kecepatan: setiap balasan kini menampilkan token per detik, sehingga kamu bisa langsung tahu seberapa cepat model atau penyedia benar-benar mengalirkan teks.",
+   "Progres penulisan langsung: membuat file besar kini menampilkan ukuran, jumlah baris, dan waktu berjalannya selama dialirkan — chat tidak pernah terlihat membeku."
+  ],
+  "improved": [
+   "Pemilih upaya: kini mengatur penalaran untuk model GLM dan Kimi — setel ke Rendah dan model langsung menjawab tanpa berpikir dulu, sehingga terasa jauh lebih cepat.",
+   "Streaming lebih mulus: model kuat yang dulu mengirim teks secara tersendat kini mengalir merata.",
+   "Output web lebih rapi: halaman besar dipecah menjadi file index.html, styles.css, dan script.js terpisah alih-alih satu file inline raksasa."
+  ],
+  "fixed": [
+   "Karakter beraksen dan ñ tidak lagi rusak menjadi � saat model menulis file lewat shell di Windows.",
+   "Penalaran internal model tidak lagi bocor ke chat — tetap berada di area penalaran yang bisa diciutkan, bahkan untuk model yang memformatnya secara longgar.",
+   "Penulisan file besar tidak lagi gagal atau berputar karena kesalahan JSON rusak atau path yang hilang.",
+   "Kesalahan kredit habis dan kuota terlampaui kini langsung berhenti dengan pesan yang jelas alih-alih mencoba ulang tanpa guna."
+  ]
+ },
+ "0.3.0": {
+  "added": [
+   "Sesi yang diarsipkan: sesi yang pull request-nya digabungkan atau ditutup tersimpan dengan sendirinya, dan kamu bisa membukanya kembali atau membatalkan arsipnya kapan saja dari daftar khusus.",
+   "Pratinjau lebih lengkap: situs web sungguhan yang dulu menolak dimuat (YouTube dan lainnya) kini terbuka di pratinjau native, bukan hanya file lokal dan server dev.",
+   "Filter Terbaru untuk cepat menemukan sesi yang kamu cari."
+  ],
+  "improved": [
+   "Balasan lebih cepat: aplikasi kini memuat konteks sesi secara paralel, sehingga model mulai menjawab jauh lebih cepat di setiap giliran.",
+   "Output sangat mulus: hasil generasi besar (halaman HTML lengkap, file besar) mengalir tanpa lag dan tersendat seperti dulu.",
+   "Panel Perubahan dan Berkas diperbarui dengan sendirinya begitu sebuah file berubah — olehmu atau oleh agen — tanpa perlu menekan muat ulang.",
+   "Bilah samping kini menunjukkan status setiap sesi sekilas (berjalan, menunggumu, diam)."
+  ],
+  "fixed": [
+   "Model yang disajikan lewat penyedia yang kompatibel dengan OpenAI (Llama, Qwen, dan sejenisnya) tidak lagi gagal dengan kesalahan \"single tool-calls\" di tengah tugas.",
+   "Gangguan di satu panel tidak lagi membuat seluruh aplikasi kosong — kini pulih dengan baik dan memberitahumu apa yang terjadi."
+  ]
+ },
+ "0.2.9": {
+  "added": [
+   "Workflow: agen bisa mengatur banyak subagen untuk menangani tugas besar secara paralel, dengan progres langsung di tampilan khusus.",
+   "Alat git: agen kini membaca repo-mu secara langsung — status, diff, log, dan blame — untuk bantuan yang lebih tajam dan paham repo.",
+   "Pintasan keyboard: tekan Ctrl+/ untuk melihat semuanya, plus Ctrl+, untuk pengaturan, Ctrl+N untuk sesi baru, dan pengalih panel cepat."
+  ],
+  "improved": [
+   "Daftar perintah (/help) kini terbuka di modal yang rapi alih-alih memenuhi chat.",
+   "Menghubungkan penyedia lebih sederhana — base URL sudah diisi untuk penyedia yang dikenal dan hanya bisa disunting untuk penyedia kustom."
+  ],
+  "fixed": [
+   "Kolom API key tidak lagi menampilkan ikon mata \"tampilkan\" ganda di Windows.",
+   "Entri \"Umum\" ganda dihapus dari bilah samping pengaturan."
+  ]
+ },
+ "0.2.8": {
+  "added": [
+   "Terminal: shell PowerShell interaktif sungguhan di dalam aplikasi, dengan warna, penyuntingan baris, dan CLI interaktif.",
+   "Doctor: layar kesehatan /doctor yang menampilkan versi, workspace, model, API key, dan server MCP-mu sekilas."
+  ],
+  "improved": [
+   "Diagnostik: setelah agen menyunting file, ia menjalankan linter-mu dan mendapat kesalahan sebenarnya sehingga bisa memperbaiki diri sendiri.",
+   "Tampilan berkelompok: rentetan pembacaan, pencarian, agen, atau perintah kini diciutkan menjadi satu tampilan rapi di chat.",
+   "Percakapan panjang tetap cepat — output alat lama dipangkas otomatis sebelum pemadatan penuh diperlukan.",
+   "Perintah destruktif (rm -rf, format disk, git reset --hard…) kini selalu meminta konfirmasi sebelum dijalankan.",
+   "Pencarian: filter file berdasarkan nama di panel berkas.",
+   "Lewati pertanyaan agen alih-alih harus menjawabnya."
+  ]
+ },
+ "0.2.7": {
+  "added": [
+   "Input suara: tahan tombol mikrofon untuk berbicara dan kata-katamu langsung ditranskripsikan ke chat.",
+   "Pemilih upaya: pilih seberapa keras model berpikir sebelum menjawab, dari Rendah hingga Maks."
+  ],
+  "fixed": [
+   "Menggulir ke atas saat model sedang menulis tidak lagi menarikmu kembali ke bawah.",
+   "Banner \"Terapkan rencana\" kini hanya muncul setelah rencana sungguhan ditulis, bukan di sembarang balasan dalam mode rencana."
+  ]
+ },
+ "0.2.6": {
+  "improved": [
+   "Rilis ulang pemeliharaan build Windows yang ditandatangani agar pembaruan otomatis lebih lancar."
+  ]
+ },
+ "0.2.5": {
+  "added": [
+   "Takometer overclock: pengukur langsung yang menampilkan kecepatan output model."
+  ],
+  "improved": [
+   "Penginstal Windows kini ditandatangani kodenya, sehingga tidak lagi memicu peringatan \"penerbit tidak dikenal\"."
+  ]
+ },
+ "0.2.4": {
+  "added": [
+   "Kirim masukan langsung dari aplikasi — laporkan bug, minta fitur, atau tanyakan soal penagihan, dengan tangkapan layar opsional.",
+   "Judul chat otomatis: percakapan kini mendapat nama yang singkat dan deskriptif.",
+   "Halaman akun: lihat sesi aktifmu, keluar dari semua perangkat, dan hapus akunmu.",
+   "Filter dan urutkan konektor berdasarkan jenis, kategori, dan popularitas."
+  ]
+ },
+ "0.2.2": {
+  "added": [
+   "Panel plugin — jelajahi dan pasang plugin dari marketplace.",
+   "Direktori skill — temukan dan pasang skill dari ekosistem skills.sh.",
+   "Dasbor penggunaan — lihat pemakaian token per model dengan heatmap aktivitas.",
+   "Pusat Sesuaikan di bilah samping untuk mengelola skill, konektor, dan plugin di satu tempat.",
+   "Dukungan multibahasa — aplikasi kini tersedia dalam 10 bahasa.",
+   "Pengalih tema terang / gelap / sistem.",
+   "Sesi per proyek dengan riwayat chat dan pemutaran balik ke snapshot sebelumnya."
+  ],
+  "improved": [
+   "Konektor kini menampilkan logo, kategori, dan info tren; login Google Workspace lewat OAuth."
+  ]
+ },
+ "0.2.1": {
+  "added": [
+   "Penampil catatan perubahan — lihat yang baru dari menu akun."
+  ],
+  "fixed": [
+   "Memulai server dev tidak lagi membuka jendela terminal terpisah; output-nya tetap di Terminal dalam aplikasi."
+  ]
+ },
+ "0.2.0": {
+  "added": [
+   "Pembaruan otomatis: Nyxs memeriksa versi baru dan menampilkan pemberitahuan di bilah samping untuk memasangnya.",
+   "Lampirkan elemen dari pratinjau langsung ke pesanmu sebagai chip ringkas — klik elemennya, lalu jelaskan perubahan yang kamu inginkan.",
+   "Server dev sekali klik: Nyxs mengingat cara memulai proyekmu dan menjalankannya kembali dari panel pratinjau."
+  ],
+  "fixed": [
+   "Pratinjau langsung tidak lagi macet di layar memuat saat server dev memakai hot reload."
+  ]
+ }
+}

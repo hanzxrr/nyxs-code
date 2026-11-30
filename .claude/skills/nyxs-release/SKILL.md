@@ -61,6 +61,12 @@ All must pass. Fix failures before releasing.
   "Novedades". English, user-facing, one sentence per item, grouped in `added` / `improved` /
   `fixed`, date like `"October 22, 2026"`. Describe what the user notices, not the code.
   Read `git log <last tag>..HEAD` and the uncommitted diff to cover every session's work.
+- **Translate it before the release commit**, not after: What's new in the app shows each version
+  from `src/lib/changelogI18n/<lang>.json`, a copy of the website's translations. Translate the
+  entry with the website's `scripts/changelog/i18n-tool.mjs` (`todo` → translate → `merge` →
+  `check`, as in the website steps below), then `node scripts/sync-changelog-i18n.mjs` (it finds
+  the website at `$NYXS_SITE_DIR`, `../nyxsdev/landing` or `../nyxs-backend/landing`) and commit
+  the JSON files with the release. A version left untranslated shows in English there.
 - Give the entry its update card (`card`): the animated slides the installed app shows when it
   offers this version. Follow the `nyxs-update-card` skill, and don't tag until its unit test
   and its audit pass (CI runs both).
