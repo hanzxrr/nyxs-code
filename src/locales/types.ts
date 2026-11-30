@@ -1101,6 +1101,9 @@ export interface Translations {
       semanticNotIndexed: string;
       semanticIndexNow: string;
       semanticStop: string;
+      semanticIndexing: string;
+      semanticFailed: string;
+      semanticRetry: string;
       deviceTitle: string;
       deviceDesc: string;
       dictationTitle: string;

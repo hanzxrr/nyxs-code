@@ -5,6 +5,8 @@ import { save } from "@tauri-apps/plugin-dialog";
 import { userNyxsDir, userSettingsFile } from "@/lib/paths";
 import { getRagConsent, loadGlobalConfig, setRagConsent } from "@/lib/globalConfig";
 import { askRagConsent, notifyRagConsentChanged, onRagConsentChanged } from "@/lib/ragConsentAsk";
+import { ragStats } from "@/lib/rag";
+import { onRagRunStatusChanged, ragRunStatus, requestRagIndex, type RagRunStatus } from "@/lib/ragStatus";
 import { workspaceName } from "@/lib/workspace";
 import { useTranslations } from "@/lib/i18n";
 import { DEFAULT_SETTINGS } from "@/lib/configSchema";
@@ -40,13 +42,20 @@ function ServiceRow({ title, desc, extra, children }: { title: string; desc: str
   );
 }
 
+const lineButton =
+  "h-7 px-2.5 rounded-[6px] border border-bg-300 text-[12px] text-text-200 hover:bg-bg-200 hover:text-text-100";
+
 /**
  * Whether the open project is indexed, with the way to change it: "Not now" in the dialog keeps
  * the switch on (it's for every project) and leaves this one out, until "Index now" here.
+ * "Indexed" means the index is on disk (ragStats), not just that the user agreed: from
+ * 2026-08-25 to 2026-11-30 the service failed every pass while this line said "indexed".
  */
 function SemanticProjectLine({ workspace }: { workspace: string }) {
   const p = useTranslations().settings.privacyPage;
   const [consent, setConsent] = useState<"granted" | "declined" | undefined | null>(null);
+  const [run, setRun] = useState<RagRunStatus | undefined>(() => ragRunStatus(workspace));
+  const [hasIndex, setHasIndex] = useState<boolean | null>(null);
 
   useEffect(() => {
     let alive = true;
@@ -59,25 +68,71 @@ function SemanticProjectLine({ workspace }: { workspace: string }) {
     };
   }, [workspace]);
 
-  if (consent === null) return null;
+  useEffect(() => {
+    let alive = true;
+    const read = () => {
+      const now = ragRunStatus(workspace);
+      setRun(now);
+      // The index only changes size while indexing: its stats are read again once a pass ends.
+      if (now?.state !== "indexing") {
+        void ragStats(workspace)
+          .then((s) => { if (alive) setHasIndex(s.exists && s.chunks > 0); })
+          .catch(() => { if (alive) setHasIndex(false); });
+      }
+    };
+    read();
+    const off = onRagRunStatusChanged(read);
+    return () => {
+      alive = false;
+      off();
+    };
+  }, [workspace]);
+
+  if (consent === null || (consent === "granted" && hasIndex === null && !run)) return null;
   const name = workspaceName(workspace);
-  const indexed = consent === "granted";
+  const stop = () => void setRagConsent(workspace, "declined").then(notifyRagConsentChanged);
+
+  let dot = "bg-text-500";
+  let text = p.semanticNotIndexed.replace("{name}", name);
+  let action: ReactNode = (
+    <button type="button" onClick={() => askRagConsent(workspace)} className={lineButton}>
+      {p.semanticIndexNow}
+    </button>
+  );
+  if (consent === "granted") {
+    const stopButton = (
+      <button type="button" onClick={stop} className={lineButton}>
+        {p.semanticStop}
+      </button>
+    );
+    const indexNow = (label: string) => (
+      <button type="button" onClick={() => requestRagIndex(workspace)} className={lineButton}>
+        {label}
+      </button>
+    );
+    if (run?.state === "indexing") {
+      dot = "";
+      text = p.semanticIndexing.replace("{name}", name) + (run.total > 0 ? ` ${run.done}/${run.total}` : "");
+      action = stopButton;
+    } else if (run?.state === "failed") {
+      dot = "bg-red-400";
+      text = p.semanticFailed.replace("{name}", name);
+      action = <>{indexNow(p.semanticRetry)}{stopButton}</>;
+    } else if (hasIndex) {
+      dot = "bg-green-500";
+      text = p.semanticIndexed.replace("{name}", name);
+      action = stopButton;
+    } else {
+      action = <>{indexNow(p.semanticIndexNow)}{stopButton}</>;
+    }
+  }
   return (
     <div className="mt-2 flex items-center gap-3 flex-wrap">
       <span className="inline-flex items-center gap-1.5 text-[12px] text-text-300">
-        <span className={`w-1.5 h-1.5 rounded-full ${indexed ? "bg-green-500" : "bg-text-500"}`} />
-        {(indexed ? p.semanticIndexed : p.semanticNotIndexed).replace("{name}", name)}
+        {dot ? <span className={`w-1.5 h-1.5 rounded-full ${dot}`} /> : <Loader2 className="w-3 h-3 animate-spin" />}
+        {text}
       </span>
-      <button
-        type="button"
-        onClick={() => {
-          if (indexed) void setRagConsent(workspace, "declined").then(notifyRagConsentChanged);
-          else askRagConsent(workspace);
-        }}
-        className="h-7 px-2.5 rounded-[6px] border border-bg-300 text-[12px] text-text-200 hover:bg-bg-200 hover:text-text-100"
-      >
-        {indexed ? p.semanticStop : p.semanticIndexNow}
-      </button>
+      <span className="inline-flex items-center gap-2">{action}</span>
     </div>
   );
 }

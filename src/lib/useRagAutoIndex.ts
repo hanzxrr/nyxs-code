@@ -1,11 +1,13 @@
 import { useCallback, useEffect, useLayoutEffect, useRef } from "react";
 import { ragConfig, ragIndex, ragServiceAllowed } from "@/lib/rag";
+import { onRagIndexRequest, setRagRunStatus } from "@/lib/ragStatus";
 
 /** Keeps the semantic index of the open folder current when auto-indexing is on: shortly after
  *  the folder opens, and whenever `reindexRag` is called (after a turn that edited files). It
  *  never runs during a reply: a request made then waits until every reply has ended. Nothing is
  *  indexed for a project whose text may not go to the Nyxs service (ragServiceAllowed). With
- *  `explicit` (the user just said "Index"), it runs with auto-indexing off too. */
+ *  `explicit` (the user just said "Index", or asked from Settings), it runs with auto-indexing
+ *  off too. Each pass reports how it goes (ragStatus) so Settings shows it, failures included. */
 export function useRagAutoIndex(workspace: string | null, idle: boolean) {
   const inFlightRef = useRef(false);
   const pendingRef = useRef<{ ws: string; explicit: boolean } | null>(null);
@@ -22,8 +24,17 @@ export function useRagAutoIndex(workspace: string | null, idle: boolean) {
     }
     inFlightRef.current = true;
     void ragServiceAllowed(ws)
-      .then((allowed) => (allowed ? ragIndex(ws) : undefined))
-      .catch(() => { /* tried again on the next change */ })
+      .then(async (allowed) => {
+        if (!allowed) return;
+        setRagRunStatus(ws, { state: "indexing", done: 0, total: 0 });
+        await ragIndex(ws, (p) => setRagRunStatus(ws, { state: "indexing", done: p.embedded, total: p.total }));
+        setRagRunStatus(ws, undefined);
+      })
+      .catch((e) => {
+        // Tried again on the next change; Settings shows it failed until then.
+        console.warn("[rag] indexing failed:", e);
+        setRagRunStatus(ws, { state: "failed" });
+      })
       .finally(() => { inFlightRef.current = false; });
   }, []);
 
@@ -39,6 +50,8 @@ export function useRagAutoIndex(workspace: string | null, idle: boolean) {
     const id = setTimeout(() => reindexRag(workspace), 2000);
     return () => clearTimeout(id);
   }, [workspace, reindexRag]);
+
+  useEffect(() => onRagIndexRequest((ws) => reindexRag(ws, true)), [reindexRag]);
 
   return reindexRag;
 }
