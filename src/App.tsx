@@ -828,22 +828,6 @@ export default function App() {
     window.addEventListener(VISUAL_PROMPT_EVENT, onPrompt);
     return () => window.removeEventListener(VISUAL_PROMPT_EVENT, onPrompt);
   }, [latestUi]);
-  // A wrap-up card's or a notification's button: sent to its own session, open or not.
-  const sessionHostRef = useRef<SessionHost | null>(null);
-  useEffect(() => {
-    sessionHostRef.current = {
-      sendAsUser: (chatId, text) => {
-        const model = liveChatsRef.current.find((c) => c.id === chatId)?.model ?? effectiveModel;
-        const payload = { message: text, files: [], pastedContent: [], model, isThinkingEnabled: false };
-        if (busyIds.has(chatId)) queue.enqueue(payload, undefined, chatId);
-        else void handleSendRef.current?.(payload, undefined, chatId);
-      },
-      markCutBySleep: (chatId, turn) => markCutBySleep(chatId, turn, wakeEnv()),
-      continueCut: (chatId) => void continueCutTurn(chatId, wakeEnv()),
-      startSession: (title, prompt) => startChatWithPrompt(clampTitle(title), prompt),
-    };
-  });
-  useSessionHost(sessionHostRef);
 
   useEffect(() => {
     const waker = new BackgroundWaker({
@@ -932,6 +916,22 @@ export default function App() {
     streamTurn: streamAssistantTurn,
   });
   useEffect(() => { wakeChatRef.current = (chatId, shells) => wakeChatForShells(chatId, shells, wakeEnv()); });
+  // A wrap-up card's or a notification's button: sent to its own session, open or not.
+  const sessionHostRef = useRef<SessionHost | null>(null);
+  useEffect(() => {
+    sessionHostRef.current = {
+      sendAsUser: (chatId, text) => {
+        const model = liveChatsRef.current.find((c) => c.id === chatId)?.model ?? effectiveModel;
+        const payload = { message: text, files: [], pastedContent: [], model, isThinkingEnabled: false };
+        if (busyIds.has(chatId)) queue.enqueue(payload, undefined, chatId);
+        else void handleSendRef.current?.(payload, undefined, chatId);
+      },
+      markCutBySleep: (chatId, turn) => markCutBySleep(chatId, turn, wakeEnv()),
+      continueCut: (chatId) => void continueCutTurn(chatId, wakeEnv()),
+      startSession: (title, prompt) => startChatWithPrompt(clampTitle(title), prompt),
+    };
+  });
+  useSessionHost(sessionHostRef);
   useEffect(() => {
     goalEnvRef.current = () => ({
       ...wakeEnv(),
