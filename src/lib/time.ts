@@ -1,5 +1,32 @@
-export function relativeTime(ms: number, locale?: string): string {
-  const diffSec = Math.round((Date.now() - ms) / 1000);
+import { useSyncExternalStore } from "react";
+
+let minuteNow = Date.now();
+const clockListeners = new Set<() => void>();
+let clockTimer: ReturnType<typeof setInterval> | undefined;
+
+function subscribeClock(listener: () => void): () => void {
+  clockListeners.add(listener);
+  clockTimer ??= setInterval(() => {
+    minuteNow = Date.now();
+    for (const l of [...clockListeners]) l();
+  }, 60_000);
+  return () => {
+    clockListeners.delete(listener);
+    if (clockListeners.size === 0 && clockTimer !== undefined) {
+      clearInterval(clockTimer);
+      clockTimer = undefined;
+    }
+  };
+}
+
+/** The time, moving on once a minute: pass it to `relativeTime` in a render so a label ages (the
+ *  React Compiler would keep a label computed from `Date.now()` as it first was). */
+export function useMinuteClock(): number {
+  return useSyncExternalStore(subscribeClock, () => minuteNow);
+}
+
+export function relativeTime(ms: number, locale?: string, now = Date.now()): string {
+  const diffSec = Math.round((now - ms) / 1000);
   const rtf = new Intl.RelativeTimeFormat(locale, { numeric: "auto", style: "short" });
   const min = Math.round(diffSec / 60);
   const hr = Math.round(min / 60);

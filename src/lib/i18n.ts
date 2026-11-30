@@ -1,4 +1,4 @@
-import { useEffect, useState } from "react";
+import { useEffect, useState, useSyncExternalStore } from "react";
 import type { LangCode, Translations } from "../locales/types";
 import enUS from "../locales/en-US";
 import { DEFAULT_LANG, isLangCode, loaded, loadLanguage } from "./i18nLocales";
@@ -33,6 +33,20 @@ export async function setLanguage(code: LangCode): Promise<void> {
   localStorage.setItem(LANG_KEY, code);
   await loadLanguage(code);
   window.dispatchEvent(new CustomEvent(LANG_EVENT));
+}
+
+function subscribeLanguage(onChange: () => void): () => void {
+  window.addEventListener(LANG_EVENT, onChange);
+  window.addEventListener("storage", onChange);
+  return () => {
+    window.removeEventListener(LANG_EVENT, onChange);
+    window.removeEventListener("storage", onChange);
+  };
+}
+
+/** The language the user picked (none: the system's), for dates and numbers in a render. */
+export function useLanguageSetting(): string | undefined {
+  return useSyncExternalStore(subscribeLanguage, () => (typeof localStorage === "undefined" ? null : localStorage.getItem(LANG_KEY)) || undefined, () => undefined);
 }
 
 export function useTranslations(): Translations {

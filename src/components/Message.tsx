@@ -20,9 +20,9 @@ import { pickedElementsOf, type PickedElement } from "@/lib/pickedElement";
 import type { TextHighlight } from "@/lib/chatHighlights";
 import { ImageLightbox } from "@/components/ImageLightbox";
 import { ElementChip } from "@/components/ui/claude-style-chat-input";
-import { useTranslations, LANG_KEY } from "@/lib/i18n";
+import { useLanguageSetting, useTranslations } from "@/lib/i18n";
 import { moveCommandsToBackground, useHasMovableCommand } from "@/lib/commandBackground";
-import { relativeTime, fullDateTime } from "@/lib/time";
+import { relativeTime, fullDateTime, useMinuteClock } from "@/lib/time";
 import type { RetryState } from "@/lib/useStreamingChats";
 import { parseMessage, type Segment, type ToolEnd } from "./message/parse";
 import { MarkdownText, CodeBlock } from "./message/markdown";
@@ -705,7 +705,8 @@ function MessageBody({
   }, [streaming]);
 
   const messageTime = message.createdAt ?? message.startedAt ?? null;
-  const locale = (typeof localStorage !== "undefined" && localStorage.getItem(LANG_KEY)) || undefined;
+  const locale = useLanguageSetting();
+  const now = useMinuteClock();
 
   const copyText = useMemo(
     () =>
@@ -845,7 +846,7 @@ function MessageBody({
             )}
             {!isUser && messageTime != null && (
               <span className="text-[11px] text-text-500" data-tooltip={fullDateTime(messageTime, locale)}>
-                {relativeTime(messageTime, locale)}
+                {relativeTime(messageTime, locale, now)}
                 {message.tokens ? ` · ${tokensLabel(message.tokens)}` : ""}
               </span>
             )}
@@ -854,7 +855,7 @@ function MessageBody({
                 className="inline-flex items-center gap-1 text-[11px] text-text-500"
                 data-tooltip={fullDateTime(messageTime, locale)}
               >
-                {relativeTime(messageTime, locale)}
+                {relativeTime(messageTime, locale, now)}
                 <CheckCheck className="w-3.5 h-3.5 text-accent" aria-label={tMsg.read} />
               </span>
             )}
