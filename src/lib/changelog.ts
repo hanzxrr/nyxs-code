@@ -13,6 +13,131 @@ export interface ChangelogEntry {
 
 export const CHANGELOG: ChangelogEntry[] = [
   {
+    version: "0.8.69",
+    date: "November 30, 2026",
+    added: [
+      "A Sessions page, opened from View all in the session list's organize menu: active and archived sessions in two tabs, with a search, New session, and each one's project and last activity. A row's menu marks it unread, renames, forks, archives or deletes it.",
+    ],
+    improved: [
+      "The tasks an agent proposes show in the turn's card above the chat box, with New session and Do it here, instead of between the reply's texts.",
+      "Do it here shows a short line in the chat, while the agent still gets the whole task.",
+      "Closing the turn's card also takes its summary off the session's row in the sidebar.",
+      "Gmail's and Google Calendar's confirmations come in your language.",
+    ],
+    fixed: [
+      "A command that contained Nyxs' own step markers no longer spills into the reply as text.",
+    ],
+    card: {
+      v: 1,
+      slides: [
+        {
+          title: {
+            "en-US": "All your sessions", "es-ES": "Todas tus sesiones", "fr-FR": "Toutes vos sessions", "de-DE": "Alle Sitzungen",
+            "it-IT": "Tutte le sessioni", "pt-BR": "Todas as sessões", "id-ID": "Semua sesi Anda", "ja-JP": "すべてのセッション",
+            "ko-KR": "모든 세션", "hi-IN": "आपके सभी सत्र",
+          },
+          desc: {
+            "en-US": "View all opens a page with active and archived sessions, a search and New session.",
+            "es-ES": "«Ver todo» abre una página con sesiones activas y archivadas, buscador y nueva sesión.",
+            "fr-FR": "Tout voir ouvre une page : sessions actives et archivées, recherche, nouvelle session.",
+            "de-DE": "„Alle anzeigen“ öffnet aktive und archivierte Sitzungen mit Suche.",
+            "it-IT": "Vedi tutto apre una pagina con sessioni attive e archiviate e una ricerca.",
+            "pt-BR": "Ver tudo abre uma página com sessões ativas e arquivadas, busca e nova sessão.",
+            "id-ID": "Lihat semua membuka halaman sesi aktif dan diarsipkan, dengan pencarian.",
+            "ja-JP": "「すべて表示」で、アクティブとアーカイブ済みのセッションを検索付きで一覧できます。",
+            "ko-KR": "모두 보기를 누르면 활성·보관 세션을 검색과 함께 볼 수 있어요.",
+            "hi-IN": "सब देखें से सक्रिय और संग्रहीत सत्र, खोज के साथ एक पेज पर।",
+          },
+          scene: { kind: "icon", icon: "layers" },
+        },
+        {
+          title: {
+            "en-US": "One card per turn", "es-ES": "Una tarjeta por turno", "fr-FR": "Une carte par tour", "de-DE": "Eine Karte pro Antwort",
+            "it-IT": "Una scheda per turno", "pt-BR": "Um cartão por turno", "id-ID": "Satu kartu per giliran", "ja-JP": "ターンごとに1枚",
+            "ko-KR": "턴마다 카드 하나", "hi-IN": "हर टर्न का एक कार्ड",
+          },
+          desc: {
+            "en-US": "The summary and the tasks an agent proposes share one card above the chat box.",
+            "es-ES": "El resumen y las tareas que propone el agente van en una tarjeta sobre el cuadro de escribir.",
+            "fr-FR": "Le résumé et les tâches proposées partagent une carte au-dessus de la saisie.",
+            "de-DE": "Zusammenfassung und vorgeschlagene Aufgaben stehen in einer Karte über dem Eingabefeld.",
+            "it-IT": "Riepilogo e attività proposte in una scheda sopra la casella di testo.",
+            "pt-BR": "O resumo e as tarefas propostas ficam num cartão acima da caixa de texto.",
+            "id-ID": "Ringkasan dan tugas yang diusulkan ada di satu kartu di atas kotak pesan.",
+            "ja-JP": "要約と提案されたタスクを、入力欄の上の1枚のカードにまとめます。",
+            "ko-KR": "요약과 제안된 작업이 입력창 위 카드 하나에 모여요.",
+            "hi-IN": "सारांश और सुझाए गए काम संदेश बॉक्स के ऊपर एक कार्ड में।",
+          },
+          scene: {
+            kind: "mascot",
+            steps: [
+              {
+                pose: "code",
+                label: {
+                  "en-US": "Proposing a task", "es-ES": "Proponiendo una tarea", "fr-FR": "Propose une tâche", "de-DE": "Schlägt Aufgabe vor", "it-IT": "Propone un'attività",
+                  "pt-BR": "Propondo uma tarefa", "id-ID": "Mengusulkan tugas", "ja-JP": "タスクを提案中", "ko-KR": "작업 제안 중", "hi-IN": "काम सुझा रहा है",
+                },
+              },
+              {
+                pose: "celebrate",
+                label: {
+                  "en-US": "Turn finished", "es-ES": "Turno terminado", "fr-FR": "Tour terminé", "de-DE": "Zug beendet", "it-IT": "Turno terminato",
+                  "pt-BR": "Turno concluído", "id-ID": "Giliran selesai", "ja-JP": "ターン完了", "ko-KR": "턴 완료", "hi-IN": "टर्न पूरा हुआ",
+                },
+              },
+            ],
+          },
+        },
+        {
+          title: {
+            "en-US": "And also", "es-ES": "Y además", "fr-FR": "Et aussi", "de-DE": "Außerdem", "it-IT": "E inoltre",
+            "pt-BR": "E também", "id-ID": "Selain itu", "ja-JP": "そのほか", "ko-KR": "그 밖에", "hi-IN": "और भी",
+          },
+          desc: {
+            "en-US": "2 more changes in this version.", "es-ES": "2 cambios más en esta versión.", "fr-FR": "2 autres changements dans cette version.",
+            "de-DE": "2 weitere Änderungen in dieser Version.", "it-IT": "Altre 2 modifiche in questa versione.", "pt-BR": "Mais 2 mudanças nesta versão.",
+            "id-ID": "2 perubahan lain di versi ini.", "ja-JP": "このバージョンのその他の変更は2つ。", "ko-KR": "이번 버전의 다른 변경 사항 2가지.", "hi-IN": "इस संस्करण में 2 और बदलाव।",
+          },
+          scene: {
+            kind: "list",
+            items: [
+              {
+                tag: "improved",
+                text: {
+                  "en-US": "Gmail and Calendar ask for confirmation in your language.",
+                  "es-ES": "Gmail y Calendar piden confirmación en tu idioma.",
+                  "fr-FR": "Gmail et Agenda demandent confirmation dans votre langue.",
+                  "de-DE": "Gmail und Kalender fragen in deiner Sprache nach.",
+                  "it-IT": "Gmail e Calendar chiedono conferma nella tua lingua.",
+                  "pt-BR": "Gmail e Agenda pedem confirmação no seu idioma.",
+                  "id-ID": "Gmail dan Kalender meminta konfirmasi dalam bahasa Anda.",
+                  "ja-JP": "Gmail とカレンダーの確認があなたの言語で表示されます。",
+                  "ko-KR": "Gmail과 캘린더가 내 언어로 확인을 요청해요.",
+                  "hi-IN": "Gmail और Calendar आपकी भाषा में पुष्टि माँगते हैं।",
+                },
+              },
+              {
+                tag: "improved",
+                text: {
+                  "en-US": "Do it here shows a short line, not the whole task.",
+                  "es-ES": "«Hazlo aquí» muestra una línea corta, no el encargo entero.",
+                  "fr-FR": "Fais-le ici affiche une ligne courte, pas toute la tâche.",
+                  "de-DE": "„Hier erledigen“ zeigt eine kurze Zeile statt der Aufgabe.",
+                  "it-IT": "Fallo qui mostra una riga breve, non tutta l'attività.",
+                  "pt-BR": "Faça aqui mostra uma linha curta, não a tarefa inteira.",
+                  "id-ID": "Kerjakan di sini menampilkan baris singkat, bukan seluruh tugas.",
+                  "ja-JP": "「ここで実行」は短い1行だけを表示します。",
+                  "ko-KR": "여기서 하기는 작업 전체 대신 짧은 한 줄만 보여요.",
+                  "hi-IN": "यहीं करें अब पूरा काम नहीं, छोटी लाइन दिखाता है।",
+                },
+              },
+            ],
+          },
+        },
+      ],
+    },
+  },
+  {
     version: "0.8.68",
     date: "November 29, 2026",
     added: [
