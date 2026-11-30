@@ -24,7 +24,8 @@ export const CHANGELOG: ChangelogEntry[] = [
     improved: [
       "The turn's summary shows above the chat box, with a button to close it, instead of inside the reply.",
       "An automatic compaction shows the same animation as /compact while it runs.",
-      "The Organize recents menu is in your language, with a filter icon, and the sidebar's menu buttons show their dots side by side.",
+      "The session list is organized as in Claude's desktop app: a filter button in the project's row opens Group by, Sort by, Show, New section and View all, in your language.",
+      "Menus over a custom theme are almost solid, so the text behind them no longer shows through.",
     ],
     fixed: [
       "A session whose subagents keep working in the background no longer shows \"Working…\": the sidebar says how many are in the background.",
@@ -169,7 +170,7 @@ export const CHANGELOG: ChangelogEntry[] = [
                   "fr-FR": "Nouvelles sessions sur une carte : en cours, en attente, finie.",
                   "de-DE": "Neue Sitzungen auf einer Karte: arbeitet, wartet oder fertig.",
                   "it-IT": "Nuove sessioni in una scheda: al lavoro, in attesa o fatte.",
-                  "pt-BR": "Novas sessões num cartão: trabalhando, aguardando ou concluída.",
+                  "pt-BR": "Sessões novas num cartão: ativa, aguardando ou pronta.",
                   "id-ID": "Sesi baru dalam satu kartu: bekerja, menunggu, atau selesai.",
                   "ja-JP": "新しいセッションを1枚のカードで: 作業中・あなた待ち・完了。",
                   "ko-KR": "새 세션을 한 카드에서: 작업 중, 응답 대기, 완료.",
