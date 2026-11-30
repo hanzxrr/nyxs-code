@@ -3,7 +3,6 @@ import { convertFileSrc } from "@tauri-apps/api/core";
 import { accountKey } from "@/lib/accountScope";
 import { desktopOs } from "@/lib/desktopOs";
 import { invoke } from "@/lib/ipc";
-import { openInBuiltInBrowser } from "@/lib/openExternal";
 import {
   closeYoutubeHost,
   readYoutube,
@@ -23,9 +22,9 @@ import {
 
 // One player for the whole window, outside React: the music has to keep going while panels open
 // and close and chats change. Three sources feed it: songs from a folder, played by an <audio>
-// here; YouTube Music, played by its own site in a webview out of sight (youtubeMusic.ts); and on
-// Windows whatever other apps report to the system, which the app reads and controls but doesn't
-// play itself.
+// here; YouTube Music, played by Nyxs' own engine in a webview out of sight (youtubeMusic.ts),
+// with no account and no ads; and on Windows whatever other apps report to the system, which the
+// app reads and controls but doesn't play itself.
 
 export interface MusicTrack {
   path: string;
@@ -94,7 +93,6 @@ export interface NowPlaying {
 }
 
 const PREFS_KEY = "nyxs.music";
-const YOUTUBE_MUSIC_URL = "https://music.youtube.com/";
 const SYSTEM_POLL_MS = 1500;
 const YOUTUBE_POLL_MS = 1000;
 /** Between two songs a source reports nothing for a moment: the player keeps showing the last
@@ -122,7 +120,8 @@ const INITIAL: MusicState = {
   muted: false,
   systemEnabled: false,
   system: null,
-  youtubeConnected: false,
+  // On for everyone: it needs no account, and its hidden page only opens at the first search.
+  youtubeConnected: true,
   youtube: null,
   cover: null,
 };
@@ -253,7 +252,7 @@ function subscribe(l: () => void) {
 function savePrefs() {
   const { folder, volume, muted, systemEnabled, youtubeConnected } = state;
   try {
-    localStorage.setItem(accountKey(PREFS_KEY), JSON.stringify({ folder, volume, muted, systemEnabled, youtubeConnected }));
+    localStorage.setItem(accountKey(PREFS_KEY), JSON.stringify({ folder, volume, muted, systemEnabled, youtubeOff: !youtubeConnected }));
   } catch { /* storage full or denied: the choices just last this session */ }
 }
 
@@ -261,14 +260,16 @@ function loadPrefs() {
   if (prefsLoaded) return;
   prefsLoaded = true;
   try {
-    const p = JSON.parse(localStorage.getItem(accountKey(PREFS_KEY)) ?? "null") as { folder?: unknown; volume?: unknown; muted?: unknown; systemEnabled?: unknown; youtubeConnected?: unknown } | null;
+    // `youtubeOff` is only true after "Disconnect". The older `youtubeConnected: false` meant
+    // "never connected" too, back when it took an account, so it doesn't turn it off.
+    const p = JSON.parse(localStorage.getItem(accountKey(PREFS_KEY)) ?? "null") as { folder?: unknown; volume?: unknown; muted?: unknown; systemEnabled?: unknown; youtubeOff?: unknown } | null;
     if (!p) return;
     patch({
       folder: typeof p.folder === "string" ? p.folder : null,
       volume: typeof p.volume === "number" && p.volume >= 0 && p.volume <= 1 ? p.volume : INITIAL.volume,
       muted: p.muted === true,
       systemEnabled: p.systemEnabled === true && systemMusicSupported(),
-      youtubeConnected: p.youtubeConnected === true,
+      youtubeConnected: p.youtubeOff !== true,
     });
   } catch { /* unreadable: starts with the defaults, and the next change rewrites it */ }
 }
@@ -352,7 +353,7 @@ async function pollYoutube() {
   if (!state.youtubeConnected || !youtube) return;
   if (youtube.loaded && youtube.title) youtubeSeenAt = Date.now();
   else if (inSongGap(youtubeSeenAt, !!state.youtube?.title)) return;
-  // A song opened anew takes the volume the site remembers. Not while the user is moving it:
+  // An engine put back in the page starts at full volume. Not while the user is moving it:
   // this read may be older than their last change, and "correcting" it makes the sound jump.
   const settled = !volumeSending && Date.now() - volumeChangedAt > VOLUME_SETTLE_MS;
   if (youtube.loaded && settled) {
@@ -453,8 +454,8 @@ async function openHost() {
   hostOpen = true;
 }
 
-/** From Settings: from now on YouTube Music is a source, and its hidden page opens to see
- *  whether the browser's cookies have an account signed in. */
+/** From Settings: from now on YouTube Music is a source. Its hidden page opens now, so the first
+ *  search doesn't wait for the engine to load. */
 export async function connectYouTube(): Promise<void> {
   patch({ youtubeConnected: true });
   savePrefs();
@@ -470,25 +471,30 @@ export function disconnectYouTube(): void {
   if (wasOpen) void closeYoutubeHost().catch(() => {});
 }
 
-/** Signing in needs the real page once: Google's form can't work out of sight. */
-export function signInToYouTube(): void {
-  openInBuiltInBrowser(YOUTUBE_MUSIC_URL);
+/** The player's volume goes to the engine before a song starts, so it never sounds at another. */
+async function beforeYoutubeStarts() {
+  playSeq += 1;
+  audio?.pause();
+  await openHost();
+  await youtubeSetMuted(state.muted);
+  await pushYoutubeVolume();
 }
 
 /** Searches YouTube Music and plays the first song found; rejects with what went wrong. */
 export async function playOnYouTube(query: string): Promise<YoutubePlayback> {
-  playSeq += 1;
-  audio?.pause();
-  await openHost();
+  await beforeYoutubeStarts();
   return startedOnYouTube(await youtubePlay(query));
 }
 
 function startedOnYouTube(youtube: YoutubePlayback): YoutubePlayback {
-  void pushYoutubeVolume();
-  void youtubeSetMuted(state.muted);
   youtubeSeenAt = Date.now();
   patch({ youtube });
   return youtube;
+}
+
+/** Opens the hidden page ahead of a search, so the first one doesn't wait for the engine. */
+export function prepareYouTube(): void {
+  if (state.youtubeConnected) void openHost().catch(() => {});
 }
 
 /** The matches for what the user is typing, leaving the song that is playing alone. */
@@ -499,9 +505,7 @@ export async function searchYouTube(query: string): Promise<YoutubeResult[]> {
 
 /** Plays one of the results of `searchYouTube`. */
 export async function playYouTubeResult(id: string): Promise<YoutubePlayback> {
-  playSeq += 1;
-  audio?.pause();
-  await openHost();
+  await beforeYoutubeStarts();
   return startedOnYouTube(await youtubePlaySong(id));
 }
 

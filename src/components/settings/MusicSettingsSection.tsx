@@ -4,7 +4,7 @@ import { AppWindow, FolderOpen, Globe, Loader2, Music } from "lucide-react";
 import { SpotifyLogo, YouTubeMusicLogo } from "@/components/music/musicLogos";
 import { Button } from "@/components/ui/button";
 import { useTranslations } from "@/lib/i18n";
-import { chooseFolder, connectYouTube, disconnectYouTube, formatTime, playTrack, restoreFolder, setSystemEnabled, signInToYouTube, systemMusicSupported, useMusic } from "@/lib/music/player";
+import { chooseFolder, connectYouTube, disconnectYouTube, formatTime, playTrack, restoreFolder, setSystemEnabled, systemMusicSupported, useMusic } from "@/lib/music/player";
 import { cn } from "@/lib/utils";
 import { SettingsToggle } from "./settingsControls";
 
@@ -15,8 +15,6 @@ const tile = "flex h-8 w-8 shrink-0 items-center justify-center overflow-hidden 
 export function MusicSettingsSection() {
   const t = useTranslations().music;
   const music = useMusic();
-  // Only known once its page has answered.
-  const signedOut = music.youtubeConnected && music.youtube?.signedIn === false;
 
   useEffect(restoreFolder, [music.folder]);
 
@@ -37,12 +35,11 @@ export function MusicSettingsSection() {
             <div className="min-w-0 flex-1">
               <p className="text-sm font-medium text-text-100">YouTube Music</p>
               <p className="flex items-center gap-1.5 text-[12px] text-text-400 mt-0.5">
-                {music.youtubeConnected && !signedOut && <span className="w-1.5 h-1.5 rounded-full bg-green-500 shrink-0" />}
-                {signedOut ? t.signInNeeded : music.youtubeConnected ? t.connected : t.youtubeMusicDesc}
+                {music.youtubeConnected && <span className="w-1.5 h-1.5 rounded-full bg-green-500 shrink-0" />}
+                {music.youtubeConnected ? t.connected : t.youtubeMusicDesc}
               </p>
             </div>
             <div className="flex shrink-0 items-center gap-2">
-              {signedOut && <Button variant="primary" onClick={signInToYouTube}>{t.signIn}</Button>}
               {music.youtubeConnected ? (
                 <Button onClick={disconnectYouTube}>{t.disconnect}</Button>
               ) : (

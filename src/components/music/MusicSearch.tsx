@@ -2,7 +2,7 @@ import { useEffect, useId, useMemo, useRef, useState, type KeyboardEvent } from 
 import { Loader2, Music, Search, X } from "lucide-react";
 import { YouTubeMusicLogo } from "@/components/music/musicLogos";
 import { useTranslations } from "@/lib/i18n";
-import { formatTime, matchLocalTracks, playTrack, playYouTubeResult, restoreFolder, searchYouTube, useMusic } from "@/lib/music/player";
+import { formatTime, matchLocalTracks, playTrack, playYouTubeResult, prepareYouTube, restoreFolder, searchYouTube, useMusic } from "@/lib/music/player";
 import type { YoutubeResult } from "@/lib/music/youtubeMusic";
 import { cn } from "@/lib/utils";
 
@@ -38,7 +38,9 @@ export function MusicSearch() {
   const searching = typed && connected && found?.query !== q;
 
   useEffect(() => {
-    if (open) restoreFolder();
+    if (!open) return;
+    restoreFolder();
+    prepareYouTube();
   }, [open]);
 
   useEffect(() => {

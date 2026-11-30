@@ -298,6 +298,7 @@ pub async fn preview_open(
     profile: Option<String>,
     hidden: Option<bool>,
     nav: Option<u64>,
+    focus: Option<bool>,
 ) -> Result<(), String> {
     let parsed = Url::parse(&url).map_err(|e| e.to_string())?;
     let profile = profile_key(profile);
@@ -305,6 +306,10 @@ pub async fn preview_open(
     // A page the agent of a chat in the background opens: it loads out of sight, so it never
     // shows over the chat the user is looking at.
     let hidden = hidden.unwrap_or(false);
+    // A new webview takes the keyboard by default: the app's page gets `blur` and what the user
+    // is typing stops reaching it. A page nobody looks at (hidden, or the music player's, placed
+    // off the window) must leave it where it is.
+    let focus = focus.unwrap_or(!hidden);
     claim(&tab);
 
     if let Some(wv) = find(&app, &tab) {
@@ -356,6 +361,7 @@ pub async fn preview_open(
     // or dark on the server from the first request, which would otherwise carry the window's.
     let blank = Url::parse("about:blank").map_err(|e| e.to_string())?;
     let mut builder = WebviewBuilder::new(&label, WebviewUrl::External(blank))
+        .focused(focus)
         // Where the DevTools protocol follows the page's requests, the bridge leaves the
         // page's fetch and XMLHttpRequest alone (see preview_cdp.rs).
         .initialization_script(format!(

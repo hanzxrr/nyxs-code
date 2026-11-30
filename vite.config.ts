@@ -96,6 +96,37 @@ function devResiliencePlugin(): Plugin {
   };
 }
 
+const PAGE_SCRIPT = "?page-script";
+
+/**
+ * `import code from "./x.ts?page-script"`: x.ts and everything it imports, bundled into one
+ * script, as a string, for Nyxs to run in a webview's page, where the app's modules can't load
+ * (the YouTube Music engine, src/lib/music/youtubeEngine/page.ts). Names are kept: youtubei.js
+ * looks its parser classes up by name.
+ */
+function pageScriptPlugin(): Plugin {
+  return {
+    name: "nyxs-page-script",
+    enforce: "pre",
+    async load(id) {
+      if (!id.endsWith(PAGE_SCRIPT)) return null;
+      const { build } = await import("rolldown");
+      const out = await build({
+        input: id.slice(0, -PAGE_SCRIPT.length),
+        platform: "browser",
+        write: false,
+        logLevel: "warn",
+        output: { format: "iife", minify: true, keepNames: true },
+      });
+      const chunk = out.output[0];
+      for (const file of chunk.moduleIds) {
+        if (path.isAbsolute(file) && !file.includes("node_modules")) this.addWatchFile(file);
+      }
+      return `export default ${JSON.stringify(chunk.code)};`;
+    },
+  };
+}
+
 export default defineConfig({
   // The React Compiler memoizes components and hooks in the build, so a streaming tick only
   // re-renders what its data reaches. Opt a file out with "use no memo" if it misbehaves.
@@ -110,6 +141,7 @@ export default defineConfig({
       apply: "build" as const,
     })),
     tailwindcss(),
+    pageScriptPlugin(),
     devCspPlugin(),
     devResiliencePlugin(),
   ],

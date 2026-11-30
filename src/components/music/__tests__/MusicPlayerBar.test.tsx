@@ -8,6 +8,9 @@ vi.mock("@tauri-apps/api/core", () => ({ convertFileSrc: (p: string) => p }));
 vi.mock("@/lib/desktopOs", () => ({ desktopOs: () => "windows" }));
 vi.mock("@/lib/music/youtubeMusic", async (importOriginal) => ({
   ...(await importOriginal<typeof import("@/lib/music/youtubeMusic")>()),
+  youtubeHostOpen: async () => {},
+  youtubeSetVolume: async () => null,
+  youtubeSetMuted: async () => null,
   youtubeSearch: (query: string) => fake.search(query),
   youtubePlaySong: (id: string) => fake.playSong(id),
 }));
@@ -27,7 +30,7 @@ const { YoutubeMusicError } = await import("@/lib/music/youtubeMusic");
 const { getTranslations } = await import("@/lib/i18n");
 const t = getTranslations("en-US").music;
 
-const page = { title: "CARITA FELIZ", artist: "Myke Towers", cover: null, signedIn: true, loaded: true, playing: true, position: 1, duration: 200, volume: 0.8, muted: false };
+const page = { title: "CARITA FELIZ", artist: "Myke Towers", cover: null, loaded: true, playing: true, position: 1, duration: 200, volume: 0.8, muted: false };
 const SONGS = [
   { id: "a1", title: "CARITA FELIZ", subtitle: "Canción • Myke Towers", cover: "https://img/a.jpg" },
   { id: "b2", title: "Carita Feliz :)", subtitle: "Canción • danny polo", cover: null },
@@ -56,6 +59,7 @@ afterEach(cleanup);
 
 describe("the title bar's music search", () => {
   it("isn't there with nowhere to search", () => {
+    store.patch({ youtubeConnected: false });
     render(<MusicPlayerBar />);
     expect(screen.queryByRole("button", { name: t.search })).toBeNull();
   });
@@ -143,8 +147,8 @@ describe("the title bar's music search", () => {
     expect(fake.playSong).not.toHaveBeenCalled();
   });
 
-  it("doesn't ask YouTube Music when it isn't connected", async () => {
-    store.patch({ folder: "C:/m", tracks: [track("Carita triste")] });
+  it("doesn't ask YouTube Music when the user disconnected it", async () => {
+    store.patch({ youtubeConnected: false, folder: "C:/m", tracks: [track("Carita triste")] });
     render(<MusicPlayerBar />);
     await type("carita");
     await waitFor(() => expect(screen.getAllByRole("option")).toHaveLength(1));

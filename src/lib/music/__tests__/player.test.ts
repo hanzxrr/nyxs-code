@@ -3,12 +3,14 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 
 const fake = vi.hoisted(() => ({
   invoke: vi.fn(async (_cmd: string, _args?: unknown): Promise<unknown> => null),
-  opened: [] as string[],
 }));
 vi.mock("@/lib/ipc", () => ({ invoke: (cmd: string, args?: unknown) => fake.invoke(cmd, args) }));
 vi.mock("@tauri-apps/api/core", () => ({ convertFileSrc: (p: string) => `asset://${p}` }));
 vi.mock("@/lib/desktopOs", () => ({ desktopOs: () => "windows" }));
-vi.mock("@/lib/openExternal", () => ({ openInBuiltInBrowser: (url: string) => fake.opened.push(url) }));
+vi.mock("@/lib/music/youtubeEngine/source", async (importOriginal) => ({
+  ...(await importOriginal<typeof import("@/lib/music/youtubeEngine/source")>()),
+  loadEngineSource: async () => "window.__nyxsYt = window.__fakeYt;",
+}));
 
 /** An `<audio>` jsdom can't play: it only records what it is told and fires what a browser would. */
 class FakeAudio extends EventTarget {
@@ -39,7 +41,10 @@ class FakeAudio extends EventTarget {
 }
 vi.stubGlobal("Audio", FakeAudio);
 
-const { __musicForTests: store, chooseFolder, connectYouTube, disconnectYouTube, formatTime, next, nowPlaying, playTrack, previous, setMuted, setSystemEnabled, setVolume, signInToYouTube, toggle, toggleMuted } = await import("../player");
+const { accountKey } = await import("@/lib/accountScope");
+const { __musicForTests: store, chooseFolder, connectYouTube, disconnectYouTube, ensureLibrary, formatTime, next, nowPlaying, playTrack, playYouTubeResult, previous, setMuted, setSystemEnabled, setVolume, toggle, toggleMuted } = await import("../player");
+const { closeYoutubeHost } = await import("../youtubeMusic");
+const { FakeEngine, hiddenPage } = await import("./fakeEngine");
 type System = NonNullable<ReturnType<typeof store.get>["system"]>;
 
 const track = (n: number) => ({ path: `C:/m/${n}.mp3`, title: `Canción ${n}`, artist: "Artista", album: null, duration: 100 });
@@ -48,13 +53,13 @@ const youtube: System = { appId: "msedgewebview2.exe", inApp: true, title: "Tema
 const spotify: System = { ...youtube, appId: "Spotify.exe", inApp: false, title: "Tema de Spotify" };
 
 const commands = () => fake.invoke.mock.calls.map((c) => c[0]);
-const pageScripts = () => fake.invoke.mock.calls.filter((c) => c[0] === "music_page_run").map((c) => (c[1] as { script: string }).script);
 
-beforeEach(() => {
+beforeEach(async () => {
   store.reset();
   localStorage.clear();
   fake.invoke.mockReset().mockResolvedValue(null);
-  fake.opened = [];
+  // The engine is put in a page once per module: each case starts with no page.
+  await closeYoutubeHost();
 });
 
 describe("what the player shows", () => {
@@ -210,84 +215,103 @@ describe("other apps' music", () => {
 });
 
 describe("YouTube Music", () => {
-  const page = { title: "Nosotros", artist: "Anuel AA", cover: "https://img/x.jpg", signedIn: true, loaded: true, playing: true, position: 92, duration: 240, volume: 0.8, muted: false };
-  const answerPage = (data: unknown) => fake.invoke.mockImplementation(async (cmd: string) => (cmd === "music_page_run" ? JSON.stringify(data) : null));
+  const song = { id: "n1", title: "Nosotros", artist: "Anuel AA", cover: "https://img/x.jpg", duration: 240 };
+  let engine: InstanceType<typeof FakeEngine>;
+
+  /** The hidden page with the engine playing `song` at the player's volume, unless told otherwise. */
+  function answerPage(fields: Partial<InstanceType<typeof FakeEngine>> = {}) {
+    engine = Object.assign(new FakeEngine(), { track: song, loaded: true, playing: true, position: 92, duration: 240, volume: 0.8 }, fields);
+    const run = hiddenPage(engine);
+    fake.invoke.mockImplementation(async (cmd: string, args?: unknown) => (cmd === "music_page_run" ? run((args as { script: string }).script) : null));
+  }
 
   it("opens its page out of the window, never in the visible browser", async () => {
-    answerPage(page);
+    answerPage();
     await connectYouTube();
     const open = fake.invoke.mock.calls.find((c) => c[0] === "preview_open")?.[1] as { x: number; y: number; hidden: boolean };
     expect(open.x).toBeLessThan(0);
     expect(open.y).toBeLessThan(0);
     expect(open.hidden).toBe(false);
-    expect(fake.opened).toEqual([]);
   });
 
   it("shows the song with its picture, and the volume can be changed", async () => {
-    answerPage(page);
+    answerPage();
     await connectYouTube();
     expect(nowPlaying(store.get())).toMatchObject({ source: "youtube", title: "Nosotros", position: 92, adjustable: true });
     expect(store.get().cover).toBe("https://img/x.jpg");
   });
 
   it("doesn't count its own session in Windows as another app", async () => {
-    answerPage(page);
+    answerPage();
     await connectYouTube();
     store.patch({ systemEnabled: true, system: { ...youtube, title: "Nosotros" } });
     expect(nowPlaying(store.get())?.source).toBe("youtube");
   });
 
-  it("corrects a page whose volume drifted from the player's", async () => {
-    answerPage({ ...page, volume: 1 });
+  it("corrects an engine whose volume drifted from the player's", async () => {
+    answerPage({ volume: 1 });
     await connectYouTube();
-    await vi.waitFor(() => expect(pageScripts().some((s) => s.includes("p.setVolume(80)"))).toBe(true));
+    await vi.waitFor(() => expect(engine.calls).toContain("setVolume:0.8"));
+  });
+
+  it("sets the volume before a song starts, so it never sounds at another", async () => {
+    answerPage({ track: null, loaded: false, playing: false, volume: 1 });
+    setVolume(0.4);
+    await playYouTubeResult("n1");
+    const calls = engine.calls;
+    expect(calls.indexOf("setVolume:0.4")).toBeGreaterThanOrEqual(0);
+    expect(calls.indexOf("setVolume:0.4")).toBeLessThan(calls.indexOf("play:n1"));
+    expect(calls.indexOf("setMuted:false")).toBeLessThan(calls.indexOf("play:n1"));
   });
 
   it("doesn't fight the user while they move the volume", async () => {
-    answerPage({ ...page, volume: 0.8 });
+    answerPage({ volume: 0.8 });
     await connectYouTube();
     setVolume(0.3);
-    await vi.waitFor(() => expect(pageScripts().some((s) => s.includes("p.setVolume(30)"))).toBe(true));
+    await vi.waitFor(() => expect(engine.calls).toContain("setVolume:0.3"));
     // A read that still carries the old volume arrives right after the change.
-    fake.invoke.mockClear();
-    answerPage({ ...page, volume: 0.8 });
+    engine.volume = 0.8;
+    engine.calls = [];
     await store.pollYoutube();
-    expect(pageScripts().some((s) => s.includes("setVolume"))).toBe(false);
+    expect(engine.calls.some((c) => c.startsWith("setVolume"))).toBe(false);
     expect(store.get().volume).toBe(0.3);
   });
 
   it("sends only the latest volume while one is on its way", async () => {
+    answerPage();
+    await connectYouTube();
     let release = () => {};
     const gate = new Promise<void>((r) => { release = r; });
     const sent: string[] = [];
+    const run = hiddenPage(engine);
+    (window as unknown as Record<string, unknown>).__nyxsYt = engine;
     fake.invoke.mockImplementation(async (cmd: string, args?: unknown) => {
       if (cmd !== "music_page_run") return null;
       const { script } = args as { script: string };
-      const level = /p\.setVolume\((\d+)\)/.exec(script)?.[1];
+      const level = /setVolume\(([\d.]+)\)/.exec(script)?.[1];
       if (level) {
         sent.push(level);
         await gate;
       }
-      return JSON.stringify(page);
+      return run(script);
     });
-    await connectYouTube();
     setVolume(0.1);
     setVolume(0.2);
     setVolume(0.3);
     release();
-    await vi.waitFor(() => expect(sent.at(-1)).toBe("30"));
-    expect(sent).not.toContain("20");
+    await vi.waitFor(() => expect(sent.at(-1)).toBe("0.3"));
+    expect(sent).not.toContain("0.2");
   });
 
   it("mutes every source, and moving the volume takes the mute off", async () => {
-    answerPage(page);
+    answerPage();
     await connectYouTube();
     toggleMuted();
     expect(store.get().muted).toBe(true);
-    expect(pageScripts().some((s) => s.includes("p.mute()"))).toBe(true);
+    await vi.waitFor(() => expect(engine.calls).toContain("setMuted:true"));
     setVolume(0.4);
     expect(store.get().muted).toBe(false);
-    expect(pageScripts().some((s) => s.includes("p.unMute()"))).toBe(true);
+    await vi.waitFor(() => expect(engine.calls).toContain("setMuted:false"));
   });
 
   it("unmuting something at zero brings some sound back", () => {
@@ -298,7 +322,7 @@ describe("YouTube Music", () => {
   });
 
   it("closes its page and forgets the song when disconnected", async () => {
-    answerPage(page);
+    answerPage();
     await connectYouTube();
     disconnectYouTube();
     expect(commands()).toContain("preview_close");
@@ -306,28 +330,23 @@ describe("YouTube Music", () => {
     expect(store.get().youtubeConnected).toBe(false);
   });
 
-  it("doesn't vanish while the page moves on to the next song", async () => {
+  it("doesn't vanish while the engine moves on to the next song", async () => {
     const now = vi.spyOn(Date, "now").mockReturnValue(2_000_000);
     try {
-      answerPage(page);
+      answerPage();
       await connectYouTube();
 
-      answerPage({ ...page, title: null, loaded: false, playing: false });
+      Object.assign(engine, { track: null, loaded: false, playing: false });
       now.mockReturnValue(2_002_000);
       await store.pollYoutube();
       expect(nowPlaying(store.get())?.title).toBe("Nosotros");
 
-      answerPage({ ...page, title: "La siguiente" });
+      Object.assign(engine, { track: { ...song, id: "n2", title: "La siguiente" }, loaded: true, playing: true });
       await store.pollYoutube();
       expect(nowPlaying(store.get())?.title).toBe("La siguiente");
     } finally {
       now.mockRestore();
     }
-  });
-
-  it("uses the real page only to sign in", () => {
-    signInToYouTube();
-    expect(fake.opened).toEqual(["https://music.youtube.com/"]);
   });
 
   it("other apps' volume can't be changed", () => {
@@ -345,5 +364,29 @@ describe("the cover", () => {
     store.patch({ localPosition: 5 });
     store.patch({ localPosition: 6 });
     expect(commands().filter((c) => c === "music_track_cover")).toHaveLength(1);
+  });
+});
+
+describe("YouTube Music on by default", () => {
+  const saved = (prefs: object) => localStorage.setItem(accountKey("nyxs.music"), JSON.stringify(prefs));
+
+  it("is on for someone who never touched it, without opening its page", async () => {
+    await ensureLibrary();
+    expect(store.get().youtubeConnected).toBe(true);
+    expect(commands()).not.toContain("preview_open");
+  });
+
+  it("is on too for someone who never connected it back when it took an account", async () => {
+    saved({ volume: 0.5, youtubeConnected: false });
+    await ensureLibrary();
+    expect(store.get().youtubeConnected).toBe(true);
+    expect(store.get().volume).toBe(0.5);
+  });
+
+  it("stays off after the user disconnects it", async () => {
+    disconnectYouTube();
+    store.reset();
+    await ensureLibrary();
+    expect(store.get().youtubeConnected).toBe(false);
   });
 });

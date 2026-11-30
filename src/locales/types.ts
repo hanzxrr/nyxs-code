@@ -766,8 +766,6 @@ export interface Translations {
     connect: string;
     disconnect: string;
     connected: string;
-    signIn: string;
-    signInNeeded: string;
     mute: string;
     unmute: string;
     search: string;

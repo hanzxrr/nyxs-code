@@ -6,3 +6,9 @@ interface ImportMetaEnv {
   /** "1" in a dev build shows the update card with sample notes (src/components/UpdateAlert.tsx). */
   readonly VITE_DEV_UPDATE_CARD?: string;
 }
+
+/** A module bundled into one script for a webview's page (pageScriptPlugin in vite.config.ts). */
+declare module "*?page-script" {
+  const code: string;
+  export default code;
+}
