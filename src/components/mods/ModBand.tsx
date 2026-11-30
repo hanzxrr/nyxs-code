@@ -53,8 +53,9 @@ export function ModBand({ sessionKey, isWorking }: { sessionKey: string; isWorki
     };
   }, [sessionKey, isWorking, version]);
 
-  const status = modHost.status(sessionKey);
-  const asking = modHost.devConsentPending(sessionKey);
+  // Snapshots, not plain reads: the React Compiler would keep their first answer.
+  const status = useSyncExternalStore(modHost.subscribe, () => modHost.status(sessionKey));
+  const asking = useSyncExternalStore(modHost.subscribe, () => modHost.devConsentPending(sessionKey));
   if (!rows.length && !status.length && !asking) return null;
   return (
     <div className="mx-2 md:mx-0">

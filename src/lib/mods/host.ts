@@ -150,6 +150,8 @@ function checkTheme(args: unknown): ThemeArgs {
   return a;
 }
 
+const NO_STATUS: { plugin: string; text: string }[] = [];
+
 export class ModHost {
   private ctxs = new Map<string, Ctx>();
   private listeners = new Set<() => void>();
@@ -160,6 +162,8 @@ export class ModHost {
   version = 0;
   toasts: ModToast[] = [];
   activeKey: string | null = null;
+  /** `status()`'s last list per session, the same array until the next change. */
+  private statusLists = new Map<string, { version: number; list: { plugin: string; text: string }[] }>();
 
   private io: ModIo;
   private infoOf: (key: string) => SessionInfo;
@@ -334,6 +338,7 @@ export class ModHost {
     const c = this.ctxs.get(fromKey);
     if (!c || this.ctxs.has(toKey)) return;
     this.ctxs.delete(fromKey);
+    this.statusLists.delete(fromKey);
     c.key = toKey;
     this.ctxs.set(toKey, c);
     if (this.activeKey === fromKey) this.activeKey = toKey;
@@ -497,9 +502,16 @@ export class ModHost {
     return !!c && c.loaded && c.held === undefined;
   }
 
+  /** The session's status lines; the same array until something changes, so a component can
+   *  read it as a `useSyncExternalStore` snapshot. */
   status(key: string | null): { plugin: string; text: string }[] {
     const c = key ? this.ctxs.get(key) : undefined;
-    return c ? [...c.status].map(([plugin, text]) => ({ plugin, text })) : [];
+    if (!key || !c) return NO_STATUS;
+    const kept = this.statusLists.get(key);
+    if (kept?.version === this.version) return kept.list;
+    const list = [...c.status].map(([plugin, text]) => ({ plugin, text }));
+    this.statusLists.set(key, { version: this.version, list });
+    return list;
   }
 
   /** The drawing behind the chat: the `Backdrop` hooks' answer to the standing scene. */

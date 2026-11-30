@@ -30,11 +30,13 @@ function Toast({ toast, closeLabel }: { toast: ModToast; closeLabel: string }) {
 
 /** The toasts mods raise (`$.ui.toast`), newest last, in the corner stack. */
 export function ModToasts() {
-  useSyncExternalStore(modHost.subscribe, modHost.getVersion);
+  // The list itself as the snapshot (it's replaced on each change): the React Compiler would
+  // keep a plain read's first answer.
+  const toasts = useSyncExternalStore(modHost.subscribe, () => modHost.toasts);
   const closeLabel = useTranslations().mods.close;
   return (
     <>
-      {modHost.toasts.slice(-4).map((t) => (
+      {toasts.slice(-4).map((t) => (
         <Toast key={t.id} toast={t} closeLabel={closeLabel} />
       ))}
     </>

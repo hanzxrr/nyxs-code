@@ -115,10 +115,10 @@ function sceneSvg(tree: RenderNode | null): { source: string; alt: string } | nu
  * it off the app's own pages (Scheduled, Plugins…), which a theme doesn't dress.
  */
 export function ModBackdrop({ hidden = false }: { hidden?: boolean }) {
-  useSyncExternalStore(modHost.subscribe, modHost.getVersion);
-  const key = modHost.activeKey;
-  const theme = modHost.theme(key);
-  const settled = modHost.isSettled(key);
+  // Each value as its own snapshot: the React Compiler would keep a plain read's first answer.
+  const key = useSyncExternalStore(modHost.subscribe, () => modHost.activeKey);
+  const theme = useSyncExternalStore(modHost.subscribe, () => modHost.theme(modHost.activeKey));
+  const settled = useSyncExternalStore(modHost.subscribe, () => modHost.isSettled(modHost.activeKey));
   // Switching sessions used to drop the drawing until the new session's hook answered: a blank
   // frame on every switch. The theme shown now changes only once the session's mods have loaded,
   // and a scene's picture stays until the new one is in (the same scene is the same picture).
