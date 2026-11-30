@@ -46,7 +46,14 @@ function devCspPlugin(): Plugin {
 export default defineConfig({
   // The React Compiler memoizes components and hooks in the build, so a streaming tick only
   // re-renders what its data reaches. Opt a file out with "use no memo" if it misbehaves.
-  plugins: [react(), babel({ presets: [reactCompilerPreset()] }), tailwindcss(), devCspPlugin()],
+  // App.tsx opts out already, and Babel took ~16 s on it in dev, blocking the dev server until
+  // the window's requests timed out, so it skips Babel altogether.
+  plugins: [
+    react(),
+    babel({ presets: [reactCompilerPreset()], exclude: [/[\\/]src[\\/]App\.tsx$/] }),
+    tailwindcss(),
+    devCspPlugin(),
+  ],
   resolve: {
     alias: {
       "@": path.resolve(__dirname, "./src"),
