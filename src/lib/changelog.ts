@@ -13,6 +13,260 @@ export interface ChangelogEntry {
 
 export const CHANGELOG: ChangelogEntry[] = [
   {
+    version: "0.8.66",
+    date: "November 29, 2026",
+    added: [
+      "A turn that did work ends with a short recap under the reply, a question when the agent needs you and up to two next steps (Commit, Create PR, Verify); its first sentence shows under the session in the sidebar.",
+      "Coming back to a session after five minutes or more shows two or three sentences on where it stands.",
+      "When Claude Code hits its 5-hour limit, tick \"Continue at\" and the session picks up by itself once the limit resets.",
+      "The agent can propose separate work as a card (New session or Do it here), and proposals you don't take wait under Pending tasks in the sidebar.",
+      "Long sessions get chapters, with a floating index to jump between them.",
+      "/demo records a task you do in your apps while you narrate it, lets you review the screenshots and has the agent draft a skill from it.",
+      "Teach mode: the agent can point at a control in any app and walk you through it step by step.",
+      "Remote machines can also be WSL distros on this PC or hosts a command opens (docker exec, coder ssh).",
+      "Permission notifications have Allow and Deny buttons, and the taskbar icon shows how many sessions are waiting on you.",
+      "Closing Nyxs or installing an update while sessions are working asks first, and can wait until they finish.",
+      "Routines that missed their time while Nyxs was closed or the PC slept are caught when Nyxs opens, and Nyxs can wake the PC for the next one.",
+      "New settings keep the PC awake while sessions work, stop unused local MCP servers after a while, and run Claude Code's commands in its own sandbox where the CLI offers it.",
+      "Diagnostics lists the interface's latest freezes, and About shows how long start-up took.",
+    ],
+    improved: [
+      "While the agent writes, only its reply redraws instead of the whole app, so long sessions stay smooth.",
+      "Nyxs starts lighter: Settings, Terminal, Video and other views load when you first open them, and only your language is loaded.",
+      "Long sessions open at their latest messages straight away and load earlier ones as you scroll up.",
+      "@ mentions search the whole project, highlight the matching letters and keep up as files change.",
+      "Saving a session only writes what's new, so long chats no longer stall while the agent works.",
+      "Semantic search indexes faster with a much smaller index, and Grep and session search are faster and find text in files that aren't UTF-8.",
+      "A session's worktree is created on its first write and reused when left clean, and a session with one can't write to the main copy.",
+      "MCP servers keep their tools while connected, and a turn never waits more than 10 seconds for a slow one.",
+      "Long sub-agents show a live line with what they're doing.",
+      "The agent's instructions are tighter and cheaper, and it treats text from web pages, files and tools as data, not as instructions.",
+      "Projects no longer carries a Beta badge.",
+    ],
+    fixed: [
+      "A settings file that couldn't be read is no longer overwritten when you change a setting, a plugin or a cloud job.",
+      "A busy worktree or SSH connection no longer holds up other projects.",
+      "A reply cut short by the computer going to sleep is marked, with a button to continue it.",
+      "Allow for this session, background commands, goal checks and delivery status update again as they change.",
+    ],
+    card: {
+      v: 1,
+      slides: [
+        {
+          title: {
+            "en-US": "A recap when a turn ends", "es-ES": "Resumen al cerrar el turno", "fr-FR": "Un bilan en fin de tour", "de-DE": "Am Ende ein Fazit",
+            "it-IT": "Un riepilogo a fine turno", "pt-BR": "Um resumo ao fim do turno", "id-ID": "Ringkasan di akhir giliran", "ja-JP": "ターンの終わりにまとめ",
+            "ko-KR": "턴이 끝나면 요약", "hi-IN": "टर्न के अंत में सारांश",
+          },
+          desc: {
+            "en-US": "Under the reply: what it did, what it needs from you, and Commit or Create PR buttons.",
+            "es-ES": "Bajo la respuesta: qué hizo, qué necesita de ti y botones como Commit o Crear PR.",
+            "fr-FR": "Sous la réponse : ce qu'il a fait, ce qu'il attend de toi, et Commit ou Créer une PR.",
+            "de-DE": "Unter der Antwort: was er tat, was er von dir braucht, und Knöpfe wie Commit.",
+            "it-IT": "Sotto la risposta: cosa ha fatto, cosa gli serve e pulsanti come Commit o Crea PR.",
+            "pt-BR": "Sob a resposta: o que fez, o que precisa de você e botões como Commit ou Criar PR.",
+            "id-ID": "Di bawah balasan: apa yang dikerjakan, yang perlu darimu, dan tombol Commit atau PR.",
+            "ja-JP": "返信の下に、やったこと・あなたに必要なこと・Commit や PR 作成のボタン。",
+            "ko-KR": "답변 아래에 한 일, 필요한 것, 그리고 Commit·PR 만들기 버튼이 나와요.",
+            "hi-IN": "जवाब के नीचे: क्या किया, आपसे क्या चाहिए, और Commit या PR बनाने के बटन।",
+          },
+          scene: {
+            kind: "mascot",
+            steps: [
+              {
+                pose: "code",
+                label: {
+                  "en-US": "Editing login.ts", "es-ES": "Editando login.ts", "fr-FR": "Modifie login.ts", "de-DE": "Bearbeitet login.ts",
+                  "it-IT": "Modifica login.ts", "pt-BR": "Editando login.ts", "id-ID": "Mengedit login.ts", "ja-JP": "login.ts を編集中",
+                  "ko-KR": "login.ts 편집 중", "hi-IN": "एडिट: login.ts",
+                },
+              },
+              {
+                pose: "celebrate",
+                label: {
+                  "en-US": "Login bug fixed", "es-ES": "Login arreglado", "fr-FR": "Connexion réparée", "de-DE": "Fehler behoben",
+                  "it-IT": "Bug del login risolto", "pt-BR": "Login corrigido", "id-ID": "Bug login diperbaiki", "ja-JP": "ログインのバグを修正",
+                  "ko-KR": "로그인 버그 수정", "hi-IN": "लॉगिन बग ठीक हुआ",
+                },
+              },
+              {
+                pose: "wave",
+                label: {
+                  "en-US": "Next step: Commit", "es-ES": "Siguiente: Commit", "fr-FR": "Ensuite : Commit", "de-DE": "Weiter: Commit",
+                  "it-IT": "Poi: Commit", "pt-BR": "Próximo: Commit", "id-ID": "Berikutnya: Commit", "ja-JP": "次は Commit",
+                  "ko-KR": "다음: Commit", "hi-IN": "अगला: Commit",
+                },
+              },
+            ],
+          },
+        },
+        {
+          title: {
+            "en-US": "It proposes side tasks", "es-ES": "Te propone tareas aparte", "fr-FR": "Il propose des tâches", "de-DE": "Er schlägt Aufgaben vor",
+            "it-IT": "Ti propone altre attività", "pt-BR": "Ele propõe outras tarefas", "id-ID": "Agen mengusulkan tugas", "ja-JP": "別の作業を提案します",
+            "ko-KR": "다른 작업을 제안해요", "hi-IN": "अलग काम सुझाता है",
+          },
+          desc: {
+            "en-US": "Other work comes as a card: start it now or find it later under Pending tasks.",
+            "es-ES": "El trabajo aparte llega como tarjeta: empiézalo ya o búscalo en Tareas pendientes.",
+            "fr-FR": "Le reste arrive en carte : lance-le ou retrouve-le dans Tâches en attente.",
+            "de-DE": "Anderes kommt als Karte: Starte es gleich oder später unter Offene Aufgaben.",
+            "it-IT": "Il resto arriva come scheda: avvialo subito o trovalo in Attività in sospeso.",
+            "pt-BR": "O resto vem como cartão: comece já ou encontre depois em Tarefas pendentes.",
+            "id-ID": "Pekerjaan lain muncul sebagai kartu: mulai sekarang atau nanti di Tugas tertunda.",
+            "ja-JP": "別の作業はカードで届きます。すぐ始めるか、あとで保留中のタスクから。",
+            "ko-KR": "다른 작업은 카드로 와요. 바로 시작하거나 나중에 대기 중인 작업에서 찾아요.",
+            "hi-IN": "अलग काम कार्ड बनकर आता है: अभी शुरू करें या बाद में बाकी काम में देखें।",
+          },
+          scene: {
+            kind: "mascot",
+            steps: [
+              {
+                pose: "search",
+                label: {
+                  "en-US": "Found a slow query", "es-ES": "Consulta lenta", "fr-FR": "Requête lente", "de-DE": "Langsame Abfrage",
+                  "it-IT": "Query lenta trovata", "pt-BR": "Consulta lenta", "id-ID": "Kueri lambat", "ja-JP": "遅いクエリを発見",
+                  "ko-KR": "느린 쿼리 발견", "hi-IN": "धीमी क्वेरी मिली",
+                },
+              },
+              {
+                pose: "wave",
+                label: {
+                  "en-US": "New task proposed", "es-ES": "Tarea propuesta", "fr-FR": "Tâche proposée", "de-DE": "Neue Aufgabe",
+                  "it-IT": "Attività proposta", "pt-BR": "Tarefa proposta", "id-ID": "Usul tugas baru", "ja-JP": "新しいタスクを提案",
+                  "ko-KR": "새 작업 제안", "hi-IN": "नया काम सुझाया",
+                },
+              },
+            ],
+          },
+        },
+        {
+          title: {
+            "en-US": "Teach it by showing", "es-ES": "Enséñale con una demo", "fr-FR": "Montre-lui une tâche", "de-DE": "Zeig es ihm einfach",
+            "it-IT": "Insegnagli con una demo", "pt-BR": "Ensine mostrando", "id-ID": "Ajari dengan peragaan", "ja-JP": "やって見せて教える",
+            "ko-KR": "직접 보여주며 가르쳐요", "hi-IN": "करके दिखाएँ, सिखाएँ",
+          },
+          desc: {
+            "en-US": "/demo records a task while you narrate it, and the agent turns it into a skill.",
+            "es-ES": "/demo graba una tarea mientras la narras, y el agente la convierte en una skill.",
+            "fr-FR": "/demo enregistre une tâche pendant que tu la racontes, et l'agent en fait un skill.",
+            "de-DE": "/demo zeichnet eine Aufgabe mit deiner Stimme auf; der Agent macht einen Skill daraus.",
+            "it-IT": "/demo registra un'attività mentre la racconti e l'agente la trasforma in una skill.",
+            "pt-BR": "/demo grava uma tarefa enquanto você narra, e o agente a transforma em uma skill.",
+            "id-ID": "/demo merekam tugas sambil kamu menjelaskannya, lalu agen menjadikannya skill.",
+            "ja-JP": "/demo で作業をナレーション付きで記録し、エージェントがスキルにします。",
+            "ko-KR": "/demo가 설명하며 하는 작업을 녹화하고, 에이전트가 스킬로 만들어요.",
+            "hi-IN": "/demo आपके बोलते हुए काम रिकॉर्ड करता है, और एजेंट उससे स्किल बनाता है।",
+          },
+          scene: {
+            kind: "reply",
+            quote: {
+              "en-US": "First I open the invoices tab", "es-ES": "Primero abro las facturas", "fr-FR": "D'abord j'ouvre les factures",
+              "de-DE": "Zuerst öffne ich die Rechnungen", "it-IT": "Prima apro le fatture", "pt-BR": "Primeiro abro as faturas",
+              "id-ID": "Pertama, buka tab faktur", "ja-JP": "まず請求書タブを開いて", "ko-KR": "먼저 청구서 탭을 열고", "hi-IN": "पहले इनवॉइस खोलते हैं",
+            },
+            voice: true,
+            attach: [{ icon: "file", label: "SKILL.md" }],
+          },
+        },
+        {
+          title: {
+            "en-US": "Catch up when you return", "es-ES": "Al volver, un resumen", "fr-FR": "Un point à ton retour", "de-DE": "Kurzer Stand bei Rückkehr",
+            "it-IT": "Al ritorno, un riepilogo", "pt-BR": "Um resumo quando voltar", "id-ID": "Ringkasan saat kembali", "ja-JP": "戻ったら現状をひと言で",
+            "ko-KR": "돌아오면 상황 요약", "hi-IN": "लौटने पर सारांश",
+          },
+          desc: {
+            "en-US": "Away five minutes or more? Two or three sentences say where the session stands.",
+            "es-ES": "¿Fuera cinco minutos o más? Dos o tres frases te dicen cómo va la sesión.",
+            "fr-FR": "Absent cinq minutes ou plus ? Deux ou trois phrases te disent où en est la session.",
+            "de-DE": "Fünf Minuten oder länger weg? Zwei, drei Sätze sagen dir, wo die Sitzung steht.",
+            "it-IT": "Via da cinque minuti o più? Due o tre frasi ti dicono a che punto è la sessione.",
+            "pt-BR": "Ficou fora cinco minutos ou mais? Duas ou três frases dizem como está a sessão.",
+            "id-ID": "Pergi lima menit atau lebih? Dua atau tiga kalimat merangkum posisi sesi.",
+            "ja-JP": "5分以上離れていたら、セッションの現状を2〜3文で伝えます。",
+            "ko-KR": "5분 이상 자리를 비우면 세션 상황을 두세 문장으로 알려 줘요.",
+            "hi-IN": "पाँच मिनट या ज़्यादा दूर रहे? दो-तीन वाक्य बताते हैं कि सत्र कहाँ है।",
+          },
+          scene: {
+            kind: "mascot",
+            steps: [
+              {
+                pose: "sleep",
+                label: {
+                  "en-US": "Away for 20 min", "es-ES": "20 min fuera", "fr-FR": "Absent 20 min", "de-DE": "20 Min. weg",
+                  "it-IT": "Via da 20 min", "pt-BR": "Fora há 20 min", "id-ID": "Pergi 20 menit", "ja-JP": "20分離席中",
+                  "ko-KR": "20분 자리 비움", "hi-IN": "20 मिनट दूर",
+                },
+              },
+              {
+                pose: "wave",
+                label: {
+                  "en-US": "Welcome back!", "es-ES": "¡Hola de nuevo!", "fr-FR": "Re-bonjour !", "de-DE": "Willkommen zurück!",
+                  "it-IT": "Bentornato!", "pt-BR": "Bem-vindo de volta!", "id-ID": "Selamat datang lagi!", "ja-JP": "おかえりなさい！",
+                  "ko-KR": "다시 오셨네요!", "hi-IN": "फिर से स्वागत है!",
+                },
+              },
+              {
+                pose: "rest",
+                label: {
+                  "en-US": "2 of 3 steps done", "es-ES": "2 de 3 pasos hechos", "fr-FR": "2 étapes sur 3 faites", "de-DE": "2 von 3 fertig",
+                  "it-IT": "2 passi su 3 fatti", "pt-BR": "2 de 3 etapas feitas", "id-ID": "2 dari 3 selesai", "ja-JP": "3ステップ中2つ完了",
+                  "ko-KR": "3단계 중 2개 완료", "hi-IN": "3 में से 2 कदम पूरे",
+                },
+              },
+            ],
+          },
+        },
+        {
+          title: {
+            "en-US": "And also", "es-ES": "Y además", "fr-FR": "Et aussi", "de-DE": "Außerdem", "it-IT": "E inoltre",
+            "pt-BR": "E também", "id-ID": "Selain itu", "ja-JP": "そのほか", "ko-KR": "그 밖에", "hi-IN": "और भी",
+          },
+          desc: {
+            "en-US": "Two more highlights of this version.", "es-ES": "Dos novedades más de esta versión.", "fr-FR": "Deux autres nouveautés de cette version.",
+            "de-DE": "Zwei weitere Highlights dieser Version.", "it-IT": "Altre due novità di questa versione.", "pt-BR": "Mais duas novidades desta versão.",
+            "id-ID": "Dua sorotan lain di versi ini.", "ja-JP": "このバージョンのその他の注目点を2つ。", "ko-KR": "이번 버전의 다른 주요 변경 2가지.", "hi-IN": "इस संस्करण की 2 और खास बातें।",
+          },
+          scene: {
+            kind: "list",
+            items: [
+              {
+                tag: "new",
+                text: {
+                  "en-US": "Chapters in long sessions, with an index to jump between them.",
+                  "es-ES": "Capítulos en las sesiones largas, con un índice para saltar.",
+                  "fr-FR": "Des chapitres dans les longues sessions, avec un index.",
+                  "de-DE": "Kapitel in langen Sitzungen, mit Index zum Springen.",
+                  "it-IT": "Capitoli nelle sessioni lunghe, con un indice per saltare.",
+                  "pt-BR": "Capítulos em sessões longas, com um índice para navegar.",
+                  "id-ID": "Bab di sesi panjang, dengan indeks untuk berpindah.",
+                  "ja-JP": "長いセッションに章と、移動用の目次が付きます。",
+                  "ko-KR": "긴 세션에 챕터와 이동용 목차가 생겨요.",
+                  "hi-IN": "लंबे सत्रों में अध्याय, और उनमें जाने के लिए सूची।",
+                },
+              },
+              {
+                tag: "improved",
+                text: {
+                  "en-US": "Much lighter: only the reply redraws while the agent writes.",
+                  "es-ES": "Mucho más ligera: al escribir solo se redibuja la respuesta.",
+                  "fr-FR": "Bien plus légère : seule la réponse se redessine en direct.",
+                  "de-DE": "Viel leichter: Beim Schreiben ändert sich nur die Antwort.",
+                  "it-IT": "Molto più leggera: si ridisegna solo la risposta.",
+                  "pt-BR": "Bem mais leve: só a resposta se redesenha durante a escrita.",
+                  "id-ID": "Jauh lebih ringan: saat menulis, hanya balasan yang berubah.",
+                  "ja-JP": "大幅に軽量化。書き込み中は返信だけを再描画します。",
+                  "ko-KR": "훨씬 가벼워졌어요. 작성 중에는 답변만 다시 그려요.",
+                  "hi-IN": "कहीं हल्का: लिखते समय सिर्फ़ जवाब दोबारा बनता है।",
+                },
+              },
+            ],
+          },
+        },
+      ],
+    },
+  },
+  {
     version: "0.8.65",
     date: "November 29, 2026",
     added: [
