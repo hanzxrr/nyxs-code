@@ -13,6 +13,161 @@ export interface ChangelogEntry {
 
 export const CHANGELOG: ChangelogEntry[] = [
   {
+    version: "0.8.70",
+    date: "November 30, 2026",
+    improved: [
+      "When a turn ends, the agent's last message stays in the chat and says what it did and what is left; the turn's card above the chat box only sums it up.",
+      "Agents can rename the session they're in when you ask, without asking you for its id.",
+      "Every project in the session list shows the Organize recents button when you hover it, not only the first one.",
+      "Settings › Privacy says a project is indexed only once its semantic index exists, shows a pass in progress, and offers Retry when one fails.",
+    ],
+    fixed: [
+      "A recap you close no longer comes back after restarting or reloading Nyxs, and none shows next to a turn's own card.",
+      "Semantic search indexes projects again, on the Nyxs service's new embeddings model.",
+    ],
+    card: {
+      v: 1,
+      slides: [
+        {
+          title: {
+            "en-US": "Replies keep the details", "es-ES": "Respuestas con detalle", "fr-FR": "Des réponses détaillées", "de-DE": "Antworten mit Details",
+            "it-IT": "Risposte con i dettagli", "pt-BR": "Respostas com detalhes", "id-ID": "Balasan tetap rinci", "ja-JP": "返信に詳細が残ります",
+            "ko-KR": "답변에 내용이 남아요", "hi-IN": "जवाब में पूरा ब्योरा",
+          },
+          desc: {
+            "en-US": "When a turn ends, the agent tells you what it did; the card just sums it up.",
+            "es-ES": "Al terminar un turno, el agente cuenta lo que hizo; la tarjeta solo lo resume.",
+            "fr-FR": "À la fin d'un tour, l'agent dit ce qu'il a fait ; la carte le résume.",
+            "de-DE": "Der Agent schreibt am Ende, was er getan hat; die Karte fasst es nur zusammen.",
+            "it-IT": "A fine turno l'agente dice cosa ha fatto; la scheda lo riassume soltanto.",
+            "pt-BR": "Ao fim do turno, o agente conta o que fez; o cartão só resume.",
+            "id-ID": "Di akhir giliran, agen menjelaskan yang dikerjakan; kartu hanya meringkas.",
+            "ja-JP": "ターンの終わりにエージェントが何をしたかを書き、カードは要約だけを表示します。",
+            "ko-KR": "턴이 끝나면 에이전트가 한 일을 알려 주고, 카드는 요약만 보여요.",
+            "hi-IN": "टर्न के अंत में एजेंट बताता है क्या किया; कार्ड सिर्फ़ सार दिखाता है।",
+          },
+          scene: {
+            kind: "mascot",
+            steps: [
+              {
+                pose: "code",
+                label: {
+                  "en-US": "Editing App.tsx", "es-ES": "Editando App.tsx", "fr-FR": "Modifie App.tsx", "de-DE": "Bearbeitet App.tsx", "it-IT": "Modifica App.tsx",
+                  "pt-BR": "Editando App.tsx", "id-ID": "Mengedit App.tsx", "ja-JP": "App.tsx を編集中", "ko-KR": "App.tsx 편집 중", "hi-IN": "App.tsx बदल रहा है",
+                },
+              },
+              {
+                pose: "celebrate",
+                label: {
+                  "en-US": "Turn finished", "es-ES": "Turno terminado", "fr-FR": "Tour terminé", "de-DE": "Zug beendet", "it-IT": "Turno terminato",
+                  "pt-BR": "Turno concluído", "id-ID": "Giliran selesai", "ja-JP": "ターン完了", "ko-KR": "턴 완료", "hi-IN": "टर्न पूरा हुआ",
+                },
+              },
+            ],
+          },
+        },
+        {
+          title: {
+            "en-US": "Rename this session", "es-ES": "Renombra esta sesión", "fr-FR": "Renommer la session", "de-DE": "Sitzung umbenennen",
+            "it-IT": "Rinomina la sessione", "pt-BR": "Renomeie a sessão", "id-ID": "Ganti nama sesi ini", "ja-JP": "セッション名を変更",
+            "ko-KR": "이 세션 이름 바꾸기", "hi-IN": "सत्र का नाम बदलें",
+          },
+          desc: {
+            "en-US": "Ask the agent to rename the session it's in: it no longer asks you for its id.",
+            "es-ES": "Pide al agente que renombre la sesión en la que está: ya no te pide su id.",
+            "fr-FR": "Demandez à l'agent de renommer sa session : il ne vous demande plus son id.",
+            "de-DE": "Bitte den Agenten, seine Sitzung umzubenennen: Er fragt nicht mehr nach der ID.",
+            "it-IT": "Chiedi all'agente di rinominare la sua sessione: non ti chiede più l'id.",
+            "pt-BR": "Peça ao agente para renomear a sessão dele: ele não pede mais o id.",
+            "id-ID": "Minta agen mengganti nama sesinya: ia tak lagi menanyakan id-nya.",
+            "ja-JP": "エージェントに今のセッション名の変更を頼めます。IDを聞かれることはもうありません。",
+            "ko-KR": "에이전트에게 지금 세션의 이름을 바꿔 달라고 하세요. 더 이상 ID를 묻지 않아요.",
+            "hi-IN": "एजेंट से उसके सत्र का नाम बदलने को कहें: अब वह आईडी नहीं पूछता।",
+          },
+          scene: {
+            kind: "reactions",
+            steps: [
+              {
+                pose: "celebrate",
+                text: {
+                  "en-US": "rename this session", "es-ES": "renombra esta sesión", "fr-FR": "renomme cette session", "de-DE": "benenne die sitzung um",
+                  "it-IT": "rinomina la sessione", "pt-BR": "renomeie esta sessão", "id-ID": "ganti nama sesi ini", "ja-JP": "このセッション名を変えて",
+                  "ko-KR": "이 세션 이름 바꿔 줘", "hi-IN": "इस सत्र का नाम बदलो",
+                },
+              },
+            ],
+          },
+        },
+        {
+          title: {
+            "en-US": "Organize any project", "es-ES": "Organiza cada proyecto", "fr-FR": "Organisez chaque projet", "de-DE": "Jedes Projekt ordnen",
+            "it-IT": "Organizza ogni progetto", "pt-BR": "Organize cada projeto", "id-ID": "Atur setiap proyek", "ja-JP": "どのプロジェクトでも整理",
+            "ko-KR": "프로젝트마다 정리", "hi-IN": "हर प्रोजेक्ट पर फ़िल्टर",
+          },
+          desc: {
+            "en-US": "Every project in the session list has the Organize recents button on hover.",
+            "es-ES": "Cada proyecto de la lista muestra el botón Organizar recientes al pasar el ratón.",
+            "fr-FR": "Chaque projet de la liste affiche le bouton Organiser les récents au survol.",
+            "de-DE": "Jedes Projekt in der Liste zeigt beim Überfahren den Ordnen-Knopf.",
+            "it-IT": "Ogni progetto dell'elenco mostra il pulsante Organizza recenti al passaggio.",
+            "pt-BR": "Cada projeto da lista mostra o botão Organizar recentes ao passar o mouse.",
+            "id-ID": "Setiap proyek di daftar menampilkan tombol Atur terbaru saat disorot.",
+            "ja-JP": "一覧の各プロジェクトにマウスを重ねると「最近の項目を整理」が表示されます。",
+            "ko-KR": "목록의 모든 프로젝트에 마우스를 올리면 최근 항목 정리 버튼이 보여요.",
+            "hi-IN": "सूची के हर प्रोजेक्ट पर माउस ले जाने से व्यवस्थित करने का बटन दिखता है।",
+          },
+          scene: { kind: "icon", icon: "folder" },
+        },
+        {
+          title: {
+            "en-US": "And also", "es-ES": "Y además", "fr-FR": "Et aussi", "de-DE": "Außerdem", "it-IT": "E inoltre",
+            "pt-BR": "E também", "id-ID": "Selain itu", "ja-JP": "そのほか", "ko-KR": "그 밖에", "hi-IN": "और भी",
+          },
+          desc: {
+            "en-US": "2 more changes in this version.", "es-ES": "2 cambios más en esta versión.", "fr-FR": "2 autres changements dans cette version.",
+            "de-DE": "2 weitere Änderungen in dieser Version.", "it-IT": "Altre 2 modifiche in questa versione.", "pt-BR": "Mais 2 mudanças nesta versão.",
+            "id-ID": "2 perubahan lain di versi ini.", "ja-JP": "このバージョンのその他の変更は2つ。", "ko-KR": "이번 버전의 다른 변경 사항 2가지.", "hi-IN": "इस संस्करण में 2 और बदलाव।",
+          },
+          scene: {
+            kind: "list",
+            items: [
+              {
+                tag: "fixed",
+                text: {
+                  "en-US": "A recap you close stays closed, even after a restart.",
+                  "es-ES": "Un resumen que cierras ya no vuelve, ni al reiniciar.",
+                  "fr-FR": "Un résumé fermé ne revient plus, même après redémarrage.",
+                  "de-DE": "Geschlossene Zusammenfassung bleibt zu.",
+                  "it-IT": "Un riepilogo chiuso non torna più, neanche al riavvio.",
+                  "pt-BR": "Um resumo fechado não volta, nem ao reiniciar.",
+                  "id-ID": "Ringkasan yang ditutup tak muncul lagi setelah restart.",
+                  "ja-JP": "閉じた要約は、再起動後も再表示されません。",
+                  "ko-KR": "닫은 요약은 다시 시작해도 다시 나오지 않아요.",
+                  "hi-IN": "बंद किया सारांश दोबारा नहीं आता, रीस्टार्ट पर भी।",
+                },
+              },
+              {
+                tag: "improved",
+                text: {
+                  "en-US": "Privacy settings show whether a project is really indexed.",
+                  "es-ES": "Privacidad muestra si un proyecto está indexado de verdad.",
+                  "fr-FR": "Confidentialité indique si un projet est vraiment indexé.",
+                  "de-DE": "Datenschutz zeigt, ob ein Projekt wirklich indexiert ist.",
+                  "it-IT": "Privacy mostra se un progetto è davvero indicizzato.",
+                  "pt-BR": "Privacidade mostra se um projeto está mesmo indexado.",
+                  "id-ID": "Privasi menunjukkan apakah proyek benar-benar terindeks.",
+                  "ja-JP": "プライバシー設定で本当にインデックス済みか分かります。",
+                  "ko-KR": "개인정보 설정에서 실제 색인 여부를 보여요.",
+                  "hi-IN": "प्राइवेसी में दिखता है कि प्रोजेक्ट सच में इंडेक्स हुआ।",
+                },
+              },
+            ],
+          },
+        },
+      ],
+    },
+  },
+  {
     version: "0.8.69",
     date: "November 30, 2026",
     added: [
