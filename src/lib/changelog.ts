@@ -13,6 +13,90 @@ export interface ChangelogEntry {
 
 export const CHANGELOG: ChangelogEntry[] = [
   {
+    version: "0.8.67",
+    date: "November 29, 2026",
+    improved: [
+      "Local MCP servers in Plugins › Your plugins can stop after 10, 30 or 60 minutes unused, from their menu, and their row says when they're resting.",
+    ],
+    fixed: [
+      "A long reply no longer stays on \"Working…\" after the agent has finished.",
+    ],
+    card: {
+      v: 1,
+      slides: [
+        {
+          title: {
+            "en-US": "Turns end cleanly", "es-ES": "Los turnos acaban bien", "fr-FR": "Les tours finissent bien", "de-DE": "Antworten enden sauber",
+            "it-IT": "I turni finiscono bene", "pt-BR": "Turnos terminam certo", "id-ID": "Giliran selesai rapi", "ja-JP": "ターンがきちんと終わる",
+            "ko-KR": "턴이 제대로 끝나요", "hi-IN": "टर्न ठीक से खत्म होते हैं",
+          },
+          desc: {
+            "en-US": "A long reply no longer stays on \"Working…\" after the agent has finished.",
+            "es-ES": "Una respuesta larga ya no se queda en «Trabajando…» cuando el agente ha terminado.",
+            "fr-FR": "Une longue réponse ne reste plus « en cours » quand l'agent a fini.",
+            "de-DE": "Lange Antworten bleiben nicht mehr auf „Arbeitet…“, wenn der Agent fertig ist.",
+            "it-IT": "Una risposta lunga non resta più su «Al lavoro…» quando l'agente ha finito.",
+            "pt-BR": "Uma resposta longa não fica mais em “Trabalhando…” quando o agente termina.",
+            "id-ID": "Balasan panjang tak lagi tertahan di “Bekerja…” setelah agen selesai.",
+            "ja-JP": "長い返信でも、終わったあとに「作業中…」のまま残りません。",
+            "ko-KR": "긴 답변도 에이전트가 끝나면 '작업 중…'에 머물지 않아요.",
+            "hi-IN": "लंबा जवाब अब काम पूरा होने के बाद “काम जारी…” पर नहीं अटकता।",
+          },
+          scene: {
+            kind: "mascot",
+            steps: [
+              {
+                pose: "code",
+                label: {
+                  "en-US": "Working…", "es-ES": "Trabajando…", "fr-FR": "En cours…", "de-DE": "Arbeitet…", "it-IT": "Al lavoro…",
+                  "pt-BR": "Trabalhando…", "id-ID": "Bekerja…", "ja-JP": "作業中…", "ko-KR": "작업 중…", "hi-IN": "काम जारी…",
+                },
+              },
+              {
+                pose: "celebrate",
+                label: {
+                  "en-US": "Done", "es-ES": "Listo", "fr-FR": "Terminé", "de-DE": "Fertig", "it-IT": "Fatto",
+                  "pt-BR": "Pronto", "id-ID": "Selesai", "ja-JP": "完了", "ko-KR": "완료", "hi-IN": "हो गया",
+                },
+              },
+            ],
+          },
+        },
+        {
+          title: {
+            "en-US": "And also", "es-ES": "Y además", "fr-FR": "Et aussi", "de-DE": "Außerdem", "it-IT": "E inoltre",
+            "pt-BR": "E também", "id-ID": "Selain itu", "ja-JP": "そのほか", "ko-KR": "그 밖에", "hi-IN": "और भी",
+          },
+          desc: {
+            "en-US": "1 more change in this version.", "es-ES": "1 cambio más en esta versión.", "fr-FR": "Un autre changement dans cette version.",
+            "de-DE": "Eine weitere Änderung in dieser Version.", "it-IT": "Un'altra modifica in questa versione.", "pt-BR": "Mais 1 mudança nesta versão.",
+            "id-ID": "1 perubahan lain di versi ini.", "ja-JP": "このバージョンのその他の変更は1つ。", "ko-KR": "이번 버전의 다른 변경 사항 1가지.", "hi-IN": "इस संस्करण में 1 और बदलाव।",
+          },
+          scene: {
+            kind: "list",
+            items: [
+              {
+                tag: "improved",
+                text: {
+                  "en-US": "Stop unused local MCP servers from their menu in Plugins.",
+                  "es-ES": "Cierra los servidores MCP locales sin uso desde Plugins.",
+                  "fr-FR": "Arrête les serveurs MCP locaux inutilisés depuis Plugins.",
+                  "de-DE": "Ungenutzte lokale MCP-Server in Plugins beenden lassen.",
+                  "it-IT": "Chiudi i server MCP locali inutilizzati da Plugin.",
+                  "pt-BR": "Feche servidores MCP locais sem uso pelo menu em Plugins.",
+                  "id-ID": "Hentikan server MCP lokal yang tak dipakai dari Plugin.",
+                  "ja-JP": "使っていないローカル MCP サーバーを Plugins から停止できます。",
+                  "ko-KR": "쓰지 않는 로컬 MCP 서버를 Plugins에서 멈출 수 있어요.",
+                  "hi-IN": "बिना इस्तेमाल के लोकल MCP सर्वर Plugins से बंद करें।",
+                },
+              },
+            ],
+          },
+        },
+      ],
+    },
+  },
+  {
     version: "0.8.66",
     date: "November 29, 2026",
     added: [
