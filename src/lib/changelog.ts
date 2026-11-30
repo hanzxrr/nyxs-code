@@ -13,6 +13,189 @@ export interface ChangelogEntry {
 
 export const CHANGELOG: ChangelogEntry[] = [
   {
+    version: "0.8.68",
+    date: "November 29, 2026",
+    added: [
+      "Claude Code's Ultracode can be turned on in the model menu, so the agent splits big tasks among several coordinated agents.",
+      "YouTube Music plays without signing in to a Google account, and it's on from the start.",
+      "Background subagents show in an Agents card in the chat, with what each one is doing, how long it has run and a button to stop it.",
+      "The sessions an agent creates share one New sessions card, each marked Working, Waiting for you or Done.",
+    ],
+    improved: [
+      "The turn's summary shows above the chat box, with a button to close it, instead of inside the reply.",
+      "An automatic compaction shows the same animation as /compact while it runs.",
+    ],
+    fixed: [
+      "A session whose subagents keep working in the background no longer shows \"Working…\": the sidebar says how many are in the background.",
+      "The context bar of a finished compaction no longer replays every time you open the session.",
+      "The music player no longer takes the keyboard away from the chat when it starts.",
+    ],
+    card: {
+      v: 1,
+      slides: [
+        {
+          title: {
+            "en-US": "Agents in the background", "es-ES": "Agentes en segundo plano", "fr-FR": "Agents en arrière-plan", "de-DE": "Agenten im Hintergrund",
+            "it-IT": "Agenti in background", "pt-BR": "Agentes em segundo plano", "id-ID": "Agen di latar belakang", "ja-JP": "裏で動くエージェント",
+            "ko-KR": "백그라운드 에이전트", "hi-IN": "बैकग्राउंड में एजेंट",
+          },
+          desc: {
+            "en-US": "The turn ends and they keep working: a card shows what each one is doing.",
+            "es-ES": "El turno acaba y siguen trabajando: una tarjeta muestra qué hace cada uno.",
+            "fr-FR": "Le tour se termine et ils continuent : une carte montre ce que fait chacun.",
+            "de-DE": "Die Antwort endet, sie arbeiten weiter: Eine Karte zeigt, was jeder tut.",
+            "it-IT": "Il turno finisce e loro continuano: una scheda mostra cosa fa ognuno.",
+            "pt-BR": "O turno termina e eles continuam: um cartão mostra o que cada um faz.",
+            "id-ID": "Giliran selesai, mereka tetap bekerja: kartu menampilkan tugas masing-masing.",
+            "ja-JP": "ターンが終わっても作業は続き、カードで各エージェントの様子がわかります。",
+            "ko-KR": "턴이 끝나도 계속 일하고, 카드에서 각자 하는 일을 볼 수 있어요.",
+            "hi-IN": "टर्न खत्म होने पर भी वे काम करते हैं: कार्ड हर एक का काम दिखाता है।",
+          },
+          scene: {
+            kind: "mascot",
+            steps: [
+              {
+                pose: "code",
+                label: {
+                  "en-US": "Launching agents", "es-ES": "Lanzando agentes", "fr-FR": "Lance des agents", "de-DE": "Startet Agenten", "it-IT": "Avvio agenti",
+                  "pt-BR": "Lançando agentes", "id-ID": "Meluncurkan agen", "ja-JP": "エージェント起動中", "ko-KR": "에이전트 실행 중", "hi-IN": "एजेंट शुरू हो रहे",
+                },
+              },
+              {
+                pose: "rest",
+                label: {
+                  "en-US": "2 in background", "es-ES": "2 en segundo plano", "fr-FR": "2 en arrière-plan", "de-DE": "2 im Hintergrund", "it-IT": "2 in background",
+                  "pt-BR": "2 em segundo plano", "id-ID": "2 di latar belakang", "ja-JP": "裏で 2 件", "ko-KR": "백그라운드 2개", "hi-IN": "2 बैकग्राउंड में",
+                },
+              },
+              {
+                pose: "celebrate",
+                label: {
+                  "en-US": "Agents done", "es-ES": "Agentes listos", "fr-FR": "Agents terminés", "de-DE": "Agenten fertig", "it-IT": "Agenti finiti",
+                  "pt-BR": "Agentes prontos", "id-ID": "Agen selesai", "ja-JP": "エージェント完了", "ko-KR": "에이전트 완료", "hi-IN": "एजेंट पूरे",
+                },
+              },
+            ],
+          },
+        },
+        {
+          title: {
+            "en-US": "Ultracode", "es-ES": "Ultracode", "fr-FR": "Ultracode", "de-DE": "Ultracode", "it-IT": "Ultracode",
+            "pt-BR": "Ultracode", "id-ID": "Ultracode", "ja-JP": "Ultracode", "ko-KR": "Ultracode", "hi-IN": "Ultracode",
+          },
+          desc: {
+            "en-US": "Turn it on in the model menu and the agent splits big tasks among several agents.",
+            "es-ES": "Actívalo en el menú del modelo y el agente reparte las tareas grandes entre varios.",
+            "fr-FR": "Activez-le dans le menu du modèle : l'agent répartit les grosses tâches.",
+            "de-DE": "Im Modellmenü aktivieren: Große Aufgaben gehen an mehrere Agenten.",
+            "it-IT": "Attivalo nel menu del modello: l'agente divide i compiti grandi tra più agenti.",
+            "pt-BR": "Ative no menu do modelo e o agente divide tarefas grandes entre vários.",
+            "id-ID": "Aktifkan di menu model, agen membagi tugas besar ke beberapa agen.",
+            "ja-JP": "モデルメニューでオンにすると、大きな作業を複数のエージェントで分担します。",
+            "ko-KR": "모델 메뉴에서 켜면 큰 작업을 여러 에이전트가 나눠서 해요.",
+            "hi-IN": "मॉडल मेनू में चालू करें, एजेंट बड़े काम कई एजेंटों में बाँटता है।",
+          },
+          scene: {
+            kind: "mascot",
+            steps: [
+              {
+                pose: "think",
+                label: {
+                  "en-US": "Ultracode on", "es-ES": "Ultracode activo", "fr-FR": "Ultracode activé", "de-DE": "Ultracode an", "it-IT": "Ultracode attivo",
+                  "pt-BR": "Ultracode ativo", "id-ID": "Ultracode aktif", "ja-JP": "Ultracode オン", "ko-KR": "Ultracode 켜짐", "hi-IN": "Ultracode चालू",
+                },
+              },
+              {
+                pose: "code",
+                label: {
+                  "en-US": "Splitting the work", "es-ES": "Repartiendo el trabajo", "fr-FR": "Répartit le travail", "de-DE": "Verteilt die Arbeit", "it-IT": "Divide il lavoro",
+                  "pt-BR": "Dividindo o trabalho", "id-ID": "Membagi pekerjaan", "ja-JP": "作業を分担中", "ko-KR": "작업 나누는 중", "hi-IN": "काम बाँट रहा है",
+                },
+              },
+            ],
+          },
+        },
+        {
+          title: {
+            "en-US": "Music without an account", "es-ES": "Música sin cuenta", "fr-FR": "Musique sans compte", "de-DE": "Musik ohne Konto",
+            "it-IT": "Musica senza account", "pt-BR": "Música sem conta", "id-ID": "Musik tanpa akun", "ja-JP": "アカウントなしで音楽",
+            "ko-KR": "계정 없이 음악", "hi-IN": "बिना अकाउंट के संगीत",
+          },
+          desc: {
+            "en-US": "YouTube Music plays without signing in, and it's on from the start.",
+            "es-ES": "YouTube Music suena sin iniciar sesión y viene activado de serie.",
+            "fr-FR": "YouTube Music fonctionne sans connexion et est activé dès le départ.",
+            "de-DE": "YouTube Music läuft ohne Anmeldung und ist von Anfang an aktiv.",
+            "it-IT": "YouTube Music funziona senza accesso ed è attivo da subito.",
+            "pt-BR": "O YouTube Music toca sem login e já vem ativado.",
+            "id-ID": "YouTube Music diputar tanpa masuk akun dan langsung aktif.",
+            "ja-JP": "YouTube Music がログインなしで再生でき、最初から有効です。",
+            "ko-KR": "YouTube Music을 로그인 없이 듣고, 처음부터 켜져 있어요.",
+            "hi-IN": "YouTube Music बिना साइन-इन के चलता है और शुरू से चालू है।",
+          },
+          scene: {
+            kind: "reactions",
+            steps: [
+              {
+                pose: "celebrate",
+                text: {
+                  "en-US": "play some lo-fi", "es-ES": "pon algo de lo-fi", "fr-FR": "mets du lo-fi", "de-DE": "spiel etwas lo-fi", "it-IT": "metti un po' di lo-fi",
+                  "pt-BR": "toca um lo-fi", "id-ID": "putar lagu lo-fi", "ja-JP": "lo-fi をかけて", "ko-KR": "로파이 틀어줘", "hi-IN": "कुछ lo-fi चलाओ",
+                },
+              },
+            ],
+          },
+        },
+        {
+          title: {
+            "en-US": "And also", "es-ES": "Y además", "fr-FR": "Et aussi", "de-DE": "Außerdem", "it-IT": "E inoltre",
+            "pt-BR": "E também", "id-ID": "Selain itu", "ja-JP": "そのほか", "ko-KR": "그 밖에", "hi-IN": "और भी",
+          },
+          desc: {
+            "en-US": "2 more changes in this version.", "es-ES": "2 cambios más en esta versión.", "fr-FR": "2 autres changements dans cette version.",
+            "de-DE": "2 weitere Änderungen in dieser Version.", "it-IT": "Altre 2 modifiche in questa versione.", "pt-BR": "Mais 2 mudanças nesta versão.",
+            "id-ID": "2 perubahan lain di versi ini.", "ja-JP": "このバージョンのその他の変更は2つ。", "ko-KR": "이번 버전의 다른 변경 사항 2가지.", "hi-IN": "इस संस्करण में 2 और बदलाव।",
+          },
+          scene: {
+            kind: "list",
+            items: [
+              {
+                tag: "new",
+                text: {
+                  "en-US": "New sessions share one card: working, waiting for you or done.",
+                  "es-ES": "Sesiones nuevas en una tarjeta: trabajando, te espera o hecha.",
+                  "fr-FR": "Nouvelles sessions sur une carte : en cours, en attente, finie.",
+                  "de-DE": "Neue Sitzungen auf einer Karte: arbeitet, wartet oder fertig.",
+                  "it-IT": "Nuove sessioni in una scheda: al lavoro, in attesa o fatte.",
+                  "pt-BR": "Novas sessões num cartão: trabalhando, aguardando ou concluída.",
+                  "id-ID": "Sesi baru dalam satu kartu: bekerja, menunggu, atau selesai.",
+                  "ja-JP": "新しいセッションを1枚のカードで: 作業中・あなた待ち・完了。",
+                  "ko-KR": "새 세션을 한 카드에서: 작업 중, 응답 대기, 완료.",
+                  "hi-IN": "नए सत्र एक कार्ड में: काम जारी, इंतज़ार या पूरा।",
+                },
+              },
+              {
+                tag: "improved",
+                text: {
+                  "en-US": "The turn summary sits above the chat box, with an X.",
+                  "es-ES": "El resumen del turno va sobre el cuadro de escribir, con una X.",
+                  "fr-FR": "Le résumé du tour s'affiche au-dessus de la saisie, avec un X.",
+                  "de-DE": "Die Zusammenfassung steht über dem Eingabefeld, mit einem X.",
+                  "it-IT": "Il riepilogo del turno sta sopra la casella di testo, con una X.",
+                  "pt-BR": "O resumo do turno fica acima da caixa de texto, com um X.",
+                  "id-ID": "Ringkasan giliran ada di atas kotak pesan, dengan tombol X.",
+                  "ja-JP": "ターンの要約は入力欄の上に表示され、X で閉じられます。",
+                  "ko-KR": "턴 요약이 입력창 위에 나오고 X로 닫을 수 있어요.",
+                  "hi-IN": "टर्न का सारांश संदेश बॉक्स के ऊपर, X से बंद करें।",
+                },
+              },
+            ],
+          },
+        },
+      ],
+    },
+  },
+  {
     version: "0.8.67",
     date: "November 29, 2026",
     improved: [
