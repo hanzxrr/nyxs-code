@@ -1,7 +1,7 @@
 import { memo, useEffect, useMemo, useRef, useState, useSyncExternalStore, type DragEvent } from "react";
 import { useCloseOnBlur } from "@/lib/useCloseOnBlur";
 import { createPortal } from "react-dom";
-import { Plus, Search, Settings, Code2, Clock, Plug, Copy, ChevronDown, ChevronRight, Check, Languages, LifeBuoy, History, LogOut, EllipsisVertical, MessageSquareHeart, GitPullRequest, GitPullRequestDraft, GitPullRequestClosed, GitMerge, Folder, FolderOpen, Layers, Pin, Pencil, Trash2, X } from "lucide-react";
+import { Plus, Search, Settings, Code2, Clock, Plug, Copy, ChevronDown, ChevronRight, Check, Languages, LifeBuoy, History, LogOut, Ellipsis, MessageSquareHeart, GitPullRequest, GitPullRequestDraft, GitPullRequestClosed, GitMerge, Folder, FolderOpen, Layers, Pin, Pencil, Trash2, X } from "lucide-react";
 import { LearnMoreMenu } from "@/components/sidebar/LearnMoreMenu";
 import { NavRows } from "@/components/sidebar/NavRows";
 import { ProjectsList } from "@/components/sidebar/ProjectsList";
@@ -716,7 +716,7 @@ function SidebarView({
                         }}
                         className="p-0.5 rounded text-text-400 hover:text-text-100 hover:bg-bg-300"
                       >
-                        <EllipsisVertical className="w-3.5 h-3.5" />
+                        <Ellipsis className="w-3.5 h-3.5" />
                       </button>
                     </div>
                   )}
@@ -753,7 +753,7 @@ function SidebarView({
                         }}
                         className="p-0.5 rounded text-text-400 hover:text-text-100 hover:bg-bg-300"
                       >
-                        <EllipsisVertical className="w-3.5 h-3.5" />
+                        <Ellipsis className="w-3.5 h-3.5" />
                       </button>
                       {onNewSessionIn && (
                         <button
@@ -939,7 +939,7 @@ function SidebarView({
                       menuOpen ? "opacity-100" : "opacity-0 group-hover:opacity-100",
                     )}
                   >
-                    <EllipsisVertical className="w-4 h-4" />
+                    <Ellipsis className="w-4 h-4" />
                   </button>
                 )}
               </div>
@@ -1020,7 +1020,7 @@ function SidebarView({
                     menuOpen ? "opacity-100" : "opacity-0 group-hover:opacity-100",
                   )}
                 >
-                  <EllipsisVertical className="w-4 h-4" />
+                  <Ellipsis className="w-4 h-4" />
                 </button>
               </div>
             );

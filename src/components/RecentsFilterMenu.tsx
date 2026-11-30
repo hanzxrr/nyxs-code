@@ -1,7 +1,8 @@
 import { useEffect, useRef, useState } from "react";
 import { createPortal } from "react-dom";
-import { SlidersHorizontal, Check, ChevronRight } from "lucide-react";
+import { ListFilter, Check, ChevronRight } from "lucide-react";
 import { cn } from "@/lib/utils";
+import { useTranslations } from "@/lib/i18n";
 import { workspaceName } from "@/lib/workspace";
 import { DEFAULT_RECENTS_FILTER, isRecentsFilterActive, type RecentsFilter } from "@/lib/recentsFilter";
 
@@ -19,6 +20,7 @@ export function RecentsFilterMenu({
   onChange: (next: RecentsFilter) => void;
   projects: string[];
 }) {
+  const t = useTranslations().recentsFilter;
   const [open, setOpen] = useState(false);
   const [sub, setSub] = useState<string | null>(null);
   const [subTop, setSubTop] = useState(0);
@@ -44,50 +46,50 @@ export function RecentsFilterMenu({
   }, [open]);
 
   const projectOpts: Opt[] = [
-    { value: "all", label: "All projects" },
+    { value: "all", label: t.allProjects },
     ...projects.map((p) => ({ value: p, label: workspaceName(p) })),
   ];
 
   const ROWS: { key: keyof RecentsFilter; label: string; opts: Opt[] }[] = [
     {
       key: "status",
-      label: "Status",
+      label: t.status,
       opts: [
-        { value: "active", label: "Active" },
-        { value: "archived", label: "Archived" },
-        { value: "all", label: "All" },
+        { value: "active", label: t.active },
+        { value: "archived", label: t.archived },
+        { value: "all", label: t.all },
       ],
     },
-    { key: "project", label: "Project", opts: projectOpts },
+    { key: "project", label: t.project, opts: projectOpts },
     {
       key: "activity",
-      label: "Last activity",
+      label: t.lastActivity,
       opts: [
         { value: "1d", label: "1d" },
         { value: "3d", label: "3d" },
         { value: "7d", label: "7d" },
         { value: "30d", label: "30d" },
-        { value: "all", label: "All" },
+        { value: "all", label: t.all },
       ],
     },
     {
       key: "groupBy",
-      label: "Group by",
+      label: t.groupBy,
       opts: [
-        { value: "project", label: "Project" },
-        { value: "date", label: "Date" },
-        { value: "state", label: "State" },
-        { value: "prStatus", label: "PR status" },
-        { value: "none", label: "None" },
+        { value: "project", label: t.project },
+        { value: "date", label: t.date },
+        { value: "state", label: t.state },
+        { value: "prStatus", label: t.prStatus },
+        { value: "none", label: t.none },
       ],
     },
     {
       key: "sort",
-      label: "Sort by",
+      label: t.sortBy,
       opts: [
-        { value: "alphabetical", label: "Alphabetically" },
-        { value: "created", label: "Created time" },
-        { value: "recency", label: "Recency" },
+        { value: "alphabetical", label: t.alphabetical },
+        { value: "created", label: t.created },
+        { value: "recency", label: t.recency },
       ],
     },
   ];
@@ -120,13 +122,14 @@ export function RecentsFilterMenu({
         ref={btnRef}
         type="button"
         onClick={toggle}
-        data-tooltip="Organize recents"
+        data-tooltip={t.organize}
+        aria-label={t.organize}
         className={cn(
           "relative p-1 rounded-md transition-colors",
           open ? "text-text-100 bg-bg-200" : "text-text-400 hover:text-text-200 hover:bg-bg-200",
         )}
       >
-        <SlidersHorizontal className="w-3.5 h-3.5" />
+        <ListFilter className="w-3.5 h-3.5" />
         {isRecentsFilterActive(value) && (
           <span className="absolute -top-0.5 -right-0.5 w-1.5 h-1.5 rounded-full bg-accent" />
         )}

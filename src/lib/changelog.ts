@@ -24,6 +24,7 @@ export const CHANGELOG: ChangelogEntry[] = [
     improved: [
       "The turn's summary shows above the chat box, with a button to close it, instead of inside the reply.",
       "An automatic compaction shows the same animation as /compact while it runs.",
+      "The Organize recents menu is in your language, with a filter icon, and the sidebar's menu buttons show their dots side by side.",
     ],
     fixed: [
       "A session whose subagents keep working in the background no longer shows \"Working…\": the sidebar says how many are in the background.",

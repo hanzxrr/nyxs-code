@@ -3244,6 +3244,25 @@ export interface Translations {
     settingTitle: string;
     settingDesc: string;
   };
+  recentsFilter: {
+    organize: string;
+    status: string;
+    active: string;
+    archived: string;
+    all: string;
+    project: string;
+    allProjects: string;
+    lastActivity: string;
+    groupBy: string;
+    date: string;
+    state: string;
+    prStatus: string;
+    none: string;
+    sortBy: string;
+    alphabetical: string;
+    created: string;
+    recency: string;
+  };
   wrapUp: {
     title: string;
     close: string;
