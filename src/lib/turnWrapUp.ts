@@ -208,7 +208,7 @@ export const WRAP_UP_TOOL: SessionToolDef = {
   mcpName: "wrap_up",
   description:
     "Close a turn in which you did work (changed files, ran commands, finished or got stuck on a task): the user sees a short recap card above the chat box, and its first sentence becomes this session's status in their sidebar. " +
-    "Call it once, as the last thing in the turn; put the summary in it instead of repeating it in a final message. Skip it for a plain answer to a question or a quick chat reply.",
+    "The card goes away with the next message, so it doesn't replace your final message: write that first, as visible text, saying what you did and what is left, then call this once as the last thing in the turn. Skip it for a plain answer to a question or a quick chat reply.",
   inputSchema: {
     type: "object",
     properties: {
@@ -238,7 +238,7 @@ export const WRAP_UP_TOOL: SessionToolDef = {
     const wrapUp = wrapUpOf(input);
     if (!wrapUp) throw new Error("Pass the recap.");
     if (ctx.chat) noteWrapUp(ctx.chat, wrapUp);
-    return "Shown to the user. End your turn now, without another message.";
+    return "Shown to the user. End your turn now.";
   },
 };
 

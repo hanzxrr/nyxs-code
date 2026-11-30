@@ -134,7 +134,7 @@ ${[threadOwn(settings), shared(p)].filter(Boolean).join("\n\n")}`;
  *  threads report to their coordinator instead. */
 export function wrapUpPrompt(name: ToolNamer): string {
   return `# Ending a turn
-When a turn did work (you changed files, ran commands, or finished or got stuck on a task), end it by calling ${name("wrap_up")}: a 2-3 sentence recap whose first sentence says where the task stands, a question only if you need an answer, blocked when you can't go on without the user, and up to 2 next-step buttons. The user reads the recap under your reply and its first sentence in their sidebar, so don't write the same summary again as a final message. Don't call it for a plain answer or a quick chat reply.`;
+When a turn did work (you changed files, ran commands, or finished or got stuck on a task), first write your final message to the user as usual, as visible text (not in your reasoning): what you did, what you found and what is left. It stays in the chat. Then end the turn by calling ${name("wrap_up")}: a 2-3 sentence recap whose first sentence says where the task stands, a question only if you need an answer, blocked when you can't go on without the user, and up to 2 next-step buttons. The recap is a short card over the chat box that goes away with the next message, and its first sentence becomes the session's status in the sidebar: it doesn't replace your final message. Write nothing after the call. Don't call it for a plain answer or a quick chat reply.`;
 }
 
 /** The part of a project session's system prompt about its project, or "" outside a project
