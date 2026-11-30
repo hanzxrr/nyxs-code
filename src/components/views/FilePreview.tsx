@@ -1,4 +1,4 @@
-import { lazy, Suspense, useEffect, useMemo, useState } from "react";
+import { Suspense, useEffect, useMemo, useState } from "react";
 import { Loader2 } from "lucide-react";
 import { invoke } from "@/lib/ipc";
 import { tokenize, langFromPath } from "@/lib/highlight";
@@ -6,9 +6,10 @@ import { localizedError, useTranslations } from "@/lib/i18n";
 import { insideWorkspace, isViewOnlyConfig, toLines } from "@/lib/fileEditing";
 import { FileEditor, type LeaveGuard } from "./FileEditor";
 import { modelFormat, type ModelFormat } from "@/lib/model3d";
+import { lazyRetry } from "@/lib/lazyRetry";
 
 // three.js only loads when a 3D model is opened.
-const ModelView = lazy(() => import("./ModelView"));
+const ModelView = lazyRetry(() => import("./ModelView"));
 
 const MAX_LINES = 5000;
 const IMAGE_EXT = /\.(png|jpe?g|gif|webp|bmp)$/i;

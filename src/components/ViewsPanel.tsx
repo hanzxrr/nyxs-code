@@ -1,4 +1,5 @@
-import { lazy, memo, Suspense, useEffect, useRef, useState, type CSSProperties, type ReactNode } from "react";
+import { memo, Suspense, useEffect, useRef, useState, type CSSProperties, type ReactNode } from "react";
+import { lazyRetry } from "@/lib/lazyRetry";
 import {
   X,
   ScrollText,
@@ -30,13 +31,13 @@ import { closeViewGuarded } from "@/lib/viewCloseGuard";
 // The views that stay mounted while hidden (a project's terminal, each page, the video editor)
 // are memoized too, so the panel re-rendering for another view, or for the chat, doesn't
 // re-render them.
-const TerminalView = lazy(() => import("./views/TerminalView").then((m) => ({ default: memo(m.TerminalView) })));
-const PreviewView = lazy(() => import("./views/PreviewView").then((m) => ({ default: memo(m.PreviewView) })));
-const VideoView = lazy(() => import("./video/VideoView").then((m) => ({ default: memo(m.VideoView) })));
-const FilesView = lazy(() => import("./views/FilesView").then((m) => ({ default: m.FilesView })));
-const BackgroundTasksView = lazy(() => import("./views/BackgroundTasksView").then((m) => ({ default: m.BackgroundTasksView })));
-const TaskRegistryPanel = lazy(() => import("@/components/TaskRegistryPanel").then((m) => ({ default: m.TaskRegistryPanel })));
-const VisualCanvas = lazy(() => import("./views/VisualCanvas").then((m) => ({ default: m.VisualCanvas })));
+const TerminalView = lazyRetry(() => import("./views/TerminalView").then((m) => ({ default: memo(m.TerminalView) })));
+const PreviewView = lazyRetry(() => import("./views/PreviewView").then((m) => ({ default: memo(m.PreviewView) })));
+const VideoView = lazyRetry(() => import("./video/VideoView").then((m) => ({ default: memo(m.VideoView) })));
+const FilesView = lazyRetry(() => import("./views/FilesView").then((m) => ({ default: m.FilesView })));
+const BackgroundTasksView = lazyRetry(() => import("./views/BackgroundTasksView").then((m) => ({ default: m.BackgroundTasksView })));
+const TaskRegistryPanel = lazyRetry(() => import("@/components/TaskRegistryPanel").then((m) => ({ default: m.TaskRegistryPanel })));
+const VisualCanvas = lazyRetry(() => import("./views/VisualCanvas").then((m) => ({ default: m.VisualCanvas })));
 
 export type ViewId = "preview" | "terminal" | "files" | "background" | "diff" | "plan" | "fleet" | "visual" | "video" | "sidechat";
 

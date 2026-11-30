@@ -1,4 +1,5 @@
-import { lazy, memo, Suspense, useCallback, useEffect, useMemo, useRef, useState, type ComponentProps } from "react";
+import { memo, Suspense, useCallback, useEffect, useMemo, useRef, useState, type ComponentProps } from "react";
+import { lazyRetry } from "@/lib/lazyRetry";
 import { invoke } from "@/lib/ipc";
 import { listen } from "@tauri-apps/api/event";
 import { Sidebar, type ChatSummary } from "@/components/Sidebar";
@@ -136,20 +137,20 @@ import { MountWhenOpened } from "@/components/MountWhenOpened";
 const uid = () => Math.random().toString(36).slice(2, 11);
 
 // Loaded the first time they show, not at start-up: Settings, the full pages and the dialogs.
-const SettingsPanel = lazy(() => import("@/components/SettingsPanel").then((m) => ({ default: m.SettingsPanel })));
-const ManageModelsModal = lazy(() => import("@/components/ManageModelsModal").then((m) => ({ default: m.ManageModelsModal })));
-const DoctorModal = lazy(() => import("@/components/DoctorModal").then((m) => ({ default: m.DoctorModal })));
-const HelpModal = lazy(() => import("@/components/HelpModal").then((m) => ({ default: m.HelpModal })));
-const ShortcutsModal = lazy(() => import("@/components/ShortcutsModal").then((m) => ({ default: m.ShortcutsModal })));
-const SessionSearchModal = lazy(() => import("@/components/SessionSearchModal").then((m) => ({ default: m.SessionSearchModal })));
-const TrustWorkspaceModal = lazy(() => import("@/components/TrustWorkspaceModal").then((m) => ({ default: m.TrustWorkspaceModal })));
-const OpenProjectModal = lazy(() => import("@/components/OpenProjectModal").then((m) => ({ default: m.OpenProjectModal })));
-const ProjectOnboardingModal = lazy(() => import("@/components/ProjectOnboardingModal").then((m) => ({ default: m.ProjectOnboardingModal })));
-const CustomizePanel = lazy(() => import("@/components/CustomizePanel").then((m) => ({ default: m.CustomizePanel })));
-const RoutinesPanel = lazy(() => import("@/components/RoutinesPanel").then((m) => ({ default: m.RoutinesPanel })));
-const ArchivedSessionsModal = lazy(() => import("@/components/ArchivedSessionsModal").then((m) => ({ default: m.ArchivedSessionsModal })));
-const RewindDialog = lazy(() => import("@/components/RewindDialog").then((m) => ({ default: m.RewindDialog })));
-const ProjectsPage = lazy(() => import("@/components/projects/ProjectsPage").then((m) => ({ default: m.ProjectsPage })));
+const SettingsPanel = lazyRetry(() => import("@/components/SettingsPanel").then((m) => ({ default: m.SettingsPanel })));
+const ManageModelsModal = lazyRetry(() => import("@/components/ManageModelsModal").then((m) => ({ default: m.ManageModelsModal })));
+const DoctorModal = lazyRetry(() => import("@/components/DoctorModal").then((m) => ({ default: m.DoctorModal })));
+const HelpModal = lazyRetry(() => import("@/components/HelpModal").then((m) => ({ default: m.HelpModal })));
+const ShortcutsModal = lazyRetry(() => import("@/components/ShortcutsModal").then((m) => ({ default: m.ShortcutsModal })));
+const SessionSearchModal = lazyRetry(() => import("@/components/SessionSearchModal").then((m) => ({ default: m.SessionSearchModal })));
+const TrustWorkspaceModal = lazyRetry(() => import("@/components/TrustWorkspaceModal").then((m) => ({ default: m.TrustWorkspaceModal })));
+const OpenProjectModal = lazyRetry(() => import("@/components/OpenProjectModal").then((m) => ({ default: m.OpenProjectModal })));
+const ProjectOnboardingModal = lazyRetry(() => import("@/components/ProjectOnboardingModal").then((m) => ({ default: m.ProjectOnboardingModal })));
+const CustomizePanel = lazyRetry(() => import("@/components/CustomizePanel").then((m) => ({ default: m.CustomizePanel })));
+const RoutinesPanel = lazyRetry(() => import("@/components/RoutinesPanel").then((m) => ({ default: m.RoutinesPanel })));
+const ArchivedSessionsModal = lazyRetry(() => import("@/components/ArchivedSessionsModal").then((m) => ({ default: m.ArchivedSessionsModal })));
+const RewindDialog = lazyRetry(() => import("@/components/RewindDialog").then((m) => ({ default: m.RewindDialog })));
+const ProjectsPage = lazyRetry(() => import("@/components/projects/ProjectsPage").then((m) => ({ default: m.ProjectsPage })));
 
 // Memoized here: App re-renders on every streaming tick and passes them the same props then.
 const TitleBar = memo(TitleBarBase);
