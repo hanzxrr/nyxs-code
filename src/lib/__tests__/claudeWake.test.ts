@@ -104,6 +104,19 @@ describe("a turn Claude Code starts on its own", () => {
     expect(answerFor("p1")).toContain('"behavior":"allow"');
   });
 
+  it("isn't started by a background sub-agent's own messages", async () => {
+    await startWatcherTurn("s-sub", "w-sub");
+    const woke = vi.fn(() => false);
+    const stop = onClaudeCodeWake(woke);
+    out({ type: "assistant", parent_tool_use_id: "agent-1", message: { role: "assistant", model: "claude-haiku", content: [{ type: "text", text: "Counting files" }] } });
+    await settle();
+    expect(woke).not.toHaveBeenCalled();
+    textDelta("Both agents finished. ");
+    await settle();
+    stop();
+    expect(woke).toHaveBeenCalledTimes(1);
+  });
+
   it("follows the session's permission mode when the app can't show it", async () => {
     await startWatcherTurn("s-alone", "w2");
     const stopWake = onClaudeCodeWake(() => false);

@@ -34,6 +34,7 @@ export interface Translations {
     openFolder: string;
     removeFromList: string;
     inactive: string;
+    inBackground: string;
     prOpen: string;
     prDraft: string;
     prMerged: string;
@@ -2146,6 +2147,13 @@ export interface Translations {
     fixInSettings: string;
     openSession: string;
     sessionWorking: string;
+    sessionWaiting: string;
+    sessionDone: string;
+    newSessions: string;
+    sessionsDone: string;
+    agentsCard: string;
+    agentsRunning: string;
+    stopAgent: string;
     sessionMessageFrom: string;
     sessionReplyFrom: string;
     showSessionMessage: string;

@@ -34,7 +34,8 @@ import { WorkTrace, ReasoningSummary, type TraceNotice } from "./message/WorkTra
 import { LiveStatus } from "./message/LiveStatus";
 import { livePhaseOf, tokensLabel, withTurnStatus, type ReasoningTimes, type WorkItem } from "./message/liveFormat";
 import { TurnChanges } from "./message/TurnChanges";
-import { CreatedSessionCard, SessionMessageCard } from "./message/SessionCards";
+import { CreatedSessionsCard, SessionMessageCard } from "./message/SessionCards";
+import { AgentsCard } from "./message/AgentsCard";
 import { ProposedTaskCard } from "./message/ProposedTaskCard";
 import { ChapterDivider } from "./message/ChapterDivider";
 import { isChapterTool } from "@/lib/chapters";
@@ -441,15 +442,18 @@ function renderSegments(
           />,
         );
       }
-      // Each session the agent created gets its card under the work, as in Claude Code Desktop:
-      // one per title, and none for a call that failed (the session wasn't created).
-      const carded = new Set<string>();
+      // The sub-agents this stretch started, in one card that keeps following them after the turn.
+      const toolIds = items.filter((it) => it.kind === "tool").map((it) => it.id);
+      if (toolIds.length) out.push(<AgentsCard key={`agents-${i}`} toolIds={toolIds.join(" ")} />);
+      // The sessions the agent created, in one card under the work as in Claude Code Desktop: one
+      // row per title, and none for a call that failed (the session wasn't created).
+      const created: string[] = [];
       for (const it of items) {
         if (it.kind !== "tool" || it.name !== "CreateSession" || !it.detail) continue;
-        if (endMap.get(it.id)?.status === "err" || carded.has(it.detail.toLowerCase())) continue;
-        carded.add(it.detail.toLowerCase());
-        out.push(<CreatedSessionCard key={`session-${it.id}`} chatId={chatId} title={it.detail} />);
+        if (endMap.get(it.id)?.status === "err" || created.some((c) => c.toLowerCase() === it.detail!.toLowerCase())) continue;
+        created.push(it.detail.replace(/\s*\n\s*/g, " "));
       }
+      if (created.length) out.push(<CreatedSessionsCard key={`sessions-${i}`} chatId={chatId} titles={created.join("\n")} />);
       // A task the agent proposed, with "New session" and "Do it here" (ProposedTaskCard).
       for (const it of items) {
         if (it.kind !== "tool" || endMap.get(it.id)?.status === "err") continue;

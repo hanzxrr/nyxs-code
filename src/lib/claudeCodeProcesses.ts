@@ -255,7 +255,9 @@ function onUnattended(proc: LiveProcess, msg: Json): void {
     proc.backlog.push(msg);
     return;
   }
-  const starts = !proc.autonomous && (msg.type === "stream_event" || msg.type === "assistant");
+  // A background sub-agent's own messages (`parent_tool_use_id`) aren't Claude Code starting a
+  // turn: taken as one, the chat showed "working" until the sub-agent ended, with nothing to show.
+  const starts = !proc.autonomous && !msg.parent_tool_use_id && (msg.type === "stream_event" || msg.type === "assistant");
   if (starts && proc.sessionId && wakeListener) {
     proc.backlog = [msg];
     // A process picked up after a reload may only now have learned its session.
@@ -342,7 +344,8 @@ function unattendedDefault(proc: LiveProcess, msg: Json): void {
     proc.autonomous = null;
     return;
   }
-  if (!proc.autonomous && (msg.type === "stream_event" || msg.type === "assistant")) {
+  // A background sub-agent's messages don't make the session busy: the next message would wait.
+  if (!proc.autonomous && !msg.parent_tool_use_id && (msg.type === "stream_event" || msg.type === "assistant")) {
     proc.wakeScheduled = false;
     let resolve: () => void = () => undefined;
     const done = new Promise<void>((r) => {
@@ -498,7 +501,7 @@ function channelFor(proc: LiveProcess): Channel<ProcessEvent> {
       persistRuns();
     }
     if (msg.type === "system" && msg.subtype === "init" && typeof msg.cwd === "string") setRunCwd(proc.runId, msg.cwd);
-    observeClaudeCodeMessage(proc.runId, proc.sessionId, msg);
+    observeClaudeCodeMessage(proc.runId, proc.sessionId, msg, proc.chatKey);
     if (msg.type === "rate_limit_event") {
       noteClaudeRateLimit((msg.rate_limit_info ?? {}) as Json);
       return;

@@ -54,7 +54,7 @@ import { useSessionBridge } from "@/lib/useSessionBridge";
 import { useKeepAwakeWhileWorking } from "@/lib/useKeepAwakeWhileWorking";
 import { useAttentionBadge } from "@/lib/attentionBadge";
 import { useSessionHost, type SessionHost } from "@/lib/sessionHost";
-import { useSessionDirectoryHost } from "@/lib/sessionDirectory";
+import { latestStep, useSessionDirectoryHost } from "@/lib/sessionDirectory";
 import { CliResumeDialog } from "@/components/CliResumeDialog";
 import { chatFromCliSession, type CliMessage, type CliSessionSummary } from "@/lib/cliSessions";
 import { type PickedElement } from "@/lib/pickedElement";
@@ -642,13 +642,27 @@ export default function App() {
   }, [latest]);
 
   // The chat's session cards (a session an agent created, a message from another) read this.
+  const blockedKey = blockedIds.join("\n");
   const sessionDirectory = useMemo(() => {
     const saved = new Set(sessions.map((s) => s.id));
-    return [
-      ...sessions.map((s) => ({ id: s.id, title: s.title, parentId: s.parentId, working: streamingIds.has(s.id) })),
-      ...chats.filter((c) => !saved.has(c.id)).map((c) => ({ id: c.id, title: c.title, parentId: c.parentId, working: streamingIds.has(c.id) })),
-    ];
-  }, [sessions, chats, streamingIds]);
+    const blocked = new Set(blockedKey ? blockedKey.split("\n") : []);
+    // What each session at work is doing now, for the card of the sessions an agent created.
+    const activity = new Map<string, string>();
+    for (const c of chats) {
+      const last = streamingIds.has(c.id) ? c.messages[c.messages.length - 1] : undefined;
+      const step = last?.role === "assistant" ? latestStep(last.content) : undefined;
+      if (step) activity.set(c.id, step);
+    }
+    const entry = (e: { id: string; title: string; parentId?: string }) => ({
+      id: e.id,
+      title: e.title,
+      parentId: e.parentId,
+      working: streamingIds.has(e.id),
+      waiting: blocked.has(e.id),
+      activity: activity.get(e.id),
+    });
+    return [...sessions.map(entry), ...chats.filter((c) => !saved.has(c.id)).map(entry)];
+  }, [sessions, chats, streamingIds, blockedKey]);
   useSessionDirectoryHost(sessionDirectory, latest.openFromNotification);
   useEffect(() => {
     if (!("__TAURI_INTERNALS__" in window)) return;

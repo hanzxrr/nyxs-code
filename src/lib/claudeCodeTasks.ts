@@ -27,6 +27,15 @@ export interface ClaudeCodeTask {
   stopsTurn?: boolean;
   /** The folder its CLI run works in, so the panel shows each project's tasks apart. */
   cwd?: string;
+  /** The chat whose turn started it: once that turn ends, the chat shows it as background work. */
+  chatKey?: string;
+  /** Claude Code's own one-line summary of what a sub-agent is doing now (`task_progress`). */
+  progress?: string;
+  /** What a finished sub-agent found, in a line (`task_notification`'s `summary`). */
+  summary?: string;
+  /** Not sent to the background (`is_backgrounded: false`): part of the turn, or a step of a
+   *  background sub-agent, so it isn't counted as background work of its own. */
+  foreground?: boolean;
 }
 
 const tasks = new Map<string, ClaudeCodeTask>();
@@ -81,6 +90,13 @@ export function runningClaudeCodeTasks(runId: string): number {
   return n;
 }
 
+/** Running background work by chat: the sub-agents, commands and monitors its turns started. */
+export function runningTasksByChat(list: ClaudeCodeTask[] = snapshot): Map<string, number> {
+  const out = new Map<string, number>();
+  for (const t of list) if (t.chatKey && t.status === "running" && !t.foreground) out.set(t.chatKey, (out.get(t.chatKey) ?? 0) + 1);
+  return out;
+}
+
 export function stopClaudeCodeTasksOfRun(runId: string): void {
   let changed = false;
   for (const t of tasks.values()) {
@@ -111,6 +127,7 @@ function startTask(id: string, fields: Omit<ClaudeCodeTask, "id" | "status" | "s
     command: prev?.command || fields.command,
     outputFile: prev?.outputFile ?? fields.outputFile,
     cwd: prev?.cwd ?? fields.cwd ?? runCwds.get(fields.runId),
+    chatKey: prev?.chatKey ?? fields.chatKey,
     status: prev?.status ?? "running",
     startedAt: prev?.startedAt ?? Date.now(),
   });
@@ -202,7 +219,7 @@ function textOf(content: unknown): string {
     .join("\n");
 }
 
-export function observeClaudeCodeMessage(runId: string, sessionId: string | undefined, msg: Json): void {
+export function observeClaudeCodeMessage(runId: string, sessionId: string | undefined, msg: Json, chatKey?: string): void {
   let changed = recordSubagentMessage(runId, msg);
   const message = (msg.message ?? {}) as Json;
   const content = message.content;
@@ -240,7 +257,7 @@ export function observeClaudeCodeMessage(runId: string, sessionId: string | unde
         existing.command = use.command;
         existing.outputFile = existing.outputFile ?? OUTPUT_FILE_RE.exec(text)?.[1];
       } else {
-        startTask(id, { runId: use.runId, sessionId, tool: use.tool, title: use.title, command: use.command, outputFile: OUTPUT_FILE_RE.exec(text)?.[1] });
+        startTask(id, { runId: use.runId, sessionId, chatKey, tool: use.tool, title: use.title, command: use.command, outputFile: OUTPUT_FILE_RE.exec(text)?.[1] });
       }
       changed = true;
     }
@@ -254,18 +271,32 @@ export function observeClaudeCodeMessage(runId: string, sessionId: string | unde
       startTask(id, {
         runId,
         sessionId,
+        chatKey,
         tool: use?.tool ?? String(msg.task_type ?? "task"),
         title: description || use?.title || id,
         command: use?.command ?? description,
       });
       if (typeof msg.tool_use_id === "string" && msg.tool_use_id) tasks.get(id)!.toolUseId = msg.tool_use_id;
+      if (msg.is_backgrounded === false) tasks.get(id)!.foreground = true;
       changed = true;
+    } else if (msg.subtype === "task_progress") {
+      const t = tasks.get(id);
+      const line = String(msg.description ?? "").trim();
+      if (t && t.status === "running" && line && line !== t.progress) {
+        t.progress = line;
+        changed = true;
+      }
     } else if (msg.subtype === "task_updated") {
       const status = (msg.patch as Json | undefined)?.status;
       if (typeof status === "string" && TERMINAL.test(status) && finishTask(id, statusFrom(status))) changed = true;
     } else if (msg.subtype === "task_notification") {
       const t = tasks.get(id);
       if (t && typeof msg.output_file === "string" && msg.output_file) t.outputFile = msg.output_file;
+      const summary = String(msg.summary ?? "").trim();
+      if (t && summary && summary !== t.summary) {
+        t.summary = summary;
+        changed = true;
+      }
       if (finishTask(id, statusFrom(String(msg.status ?? "")))) changed = true;
     }
   } else {

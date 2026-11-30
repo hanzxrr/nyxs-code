@@ -8,6 +8,10 @@ export interface DirectoryEntry {
   title: string;
   parentId?: string;
   working: boolean;
+  /** Waiting on the user: a permission or a question. */
+  waiting?: boolean;
+  /** What it is doing now, while it works: its latest step. */
+  activity?: string;
 }
 
 let entries: DirectoryEntry[] = [];
@@ -16,7 +20,7 @@ const listeners = new Set<() => void>();
 export function setSessionDirectory(next: DirectoryEntry[]): void {
   const same = next.length === entries.length && next.every((e, i) => {
     const p = entries[i];
-    return p.id === e.id && p.title === e.title && p.parentId === e.parentId && p.working === e.working;
+    return p.id === e.id && p.title === e.title && p.parentId === e.parentId && p.working === e.working && p.waiting === e.waiting && p.activity === e.activity;
   });
   if (same) return;
   entries = next;
@@ -31,6 +35,18 @@ export function useSessionDirectory(): DirectoryEntry[] {
     },
     () => entries,
   );
+}
+
+const TOOL_RE = /^⟦TOOL⟧[^⟦]*⟦SEP⟧([^⟦]*)⟦SEP⟧([^⟦]*)⟦\/TOOL⟧/;
+
+/** A reply's latest step, from the tool markers in its text: "Read src/App.tsx". */
+export function latestStep(content: string): string | undefined {
+  const at = content.lastIndexOf("⟦TOOL⟧");
+  if (at < 0) return undefined;
+  const m = TOOL_RE.exec(content.slice(at));
+  if (!m) return undefined;
+  const step = `${m[1].trim()} ${m[2].replace(/\s+/g, " ").trim()}`.trim();
+  return step.length > 120 ? `${step.slice(0, 119)}…` : step || undefined;
 }
 
 /** The session `parentId` created with this title (the newest, if there are several). */

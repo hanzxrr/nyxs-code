@@ -1,4 +1,4 @@
-import { memo, useEffect, useRef, useState, type DragEvent } from "react";
+import { memo, useEffect, useMemo, useRef, useState, useSyncExternalStore, type DragEvent } from "react";
 import { useCloseOnBlur } from "@/lib/useCloseOnBlur";
 import { createPortal } from "react-dom";
 import { Plus, Search, Settings, Code2, Clock, Plug, Copy, ChevronDown, ChevronRight, Check, Languages, LifeBuoy, History, LogOut, EllipsisVertical, MessageSquareHeart, GitPullRequest, GitPullRequestDraft, GitPullRequestClosed, GitMerge, Folder, FolderOpen, Layers, Pin, Pencil, Trash2, X } from "lucide-react";
@@ -16,6 +16,7 @@ import type { PrStatus } from "@/lib/prArchive";
 import type { SessionSummary } from "@/lib/sessionStorage";
 import { SESSION_STATE_META, type SessionState } from "@/lib/sessionState";
 import { newestWrapUp, useWrapUpStatuses } from "@/lib/turnWrapUp";
+import { getClaudeCodeTasks, runningTasksByChat, subscribeClaudeCodeTasks } from "@/lib/claudeCodeTasks";
 import { PendingTasksList } from "@/components/sidebar/PendingTasksList";
 import { RecentsFilterMenu } from "@/components/RecentsFilterMenu";
 import { buildRecentsGroups, recentsProjects, isRecentsFilterActive, DEFAULT_RECENTS_FILTER, type RecentsFilter } from "@/lib/recentsFilter";
@@ -97,6 +98,8 @@ const PR_META: Record<PrStatus | "unknown", { icon: typeof GitPullRequest; cls: 
 
 function ChatStatus({
   working,
+  background,
+  backgroundLabel,
   needsAttention,
   attentionLabel,
   idleLabel,
@@ -108,6 +111,9 @@ function ChatStatus({
   selected,
 }: {
   working: boolean;
+  /** Its turn ended but work it started carries on (sub-agents, background commands). */
+  background?: boolean;
+  backgroundLabel?: string;
   needsAttention: boolean;
   attentionLabel: string;
   idleLabel: string;
@@ -137,6 +143,8 @@ function ChatStatus({
         <span className="w-1.5 h-1.5 rounded-full bg-orange-400 animate-pulse" data-tooltip={attentionLabel} />
       ) : working ? (
         <BrailleSpinner className="text-text-200" />
+      ) : background ? (
+        <span className="w-1.5 h-1.5 rounded-full bg-accent ring-[3px] ring-accent/20" aria-label={backgroundLabel} />
       ) : unread ? (
         <span className="w-2 h-2 rounded-full bg-accent" aria-label={unreadLabel} />
       ) : pr && prMeta ? (
@@ -377,6 +385,10 @@ function SidebarView({
   const tm = useTranslations().sidebarMenu;
   const tw = useTranslations().wrapUp;
   const wrapUpStatuses = useWrapUpStatuses();
+  // A session whose turn ended with work still going on (Claude Code's background sub-agents and
+  // commands) shows that instead of "working": nothing is waiting on it.
+  const claudeTasks = useSyncExternalStore(subscribeClaudeCodeTasks, getClaudeCodeTasks);
+  const backgroundByChat = useMemo(() => runningTasksByChat(claudeTasks), [claudeTasks]);
   const tProjects = useTranslations().projects;
   // A row dragged onto the chat area opens there next to the open session (see SessionDropZone).
   const dragToSide = (e: DragEvent, id: string) => {
@@ -772,6 +784,8 @@ function SidebarView({
             // Where the session stands, from its last turn's wrap-up (turnWrapUp.ts); a turn at
             // work shows itself instead.
             const wrapStatus = working ? undefined : newestWrapUp(wrapUpStatuses[session.id], session.wrapUp);
+            const background = working ? 0 : (backgroundByChat.get(session.id) ?? 0);
+            const backgroundLine = background ? t.inBackground.replace("{n}", String(background)) : undefined;
             const needsAttention = askingNow || !!wrapStatus?.blocked;
             if (renamingId === session.id) {
               return (
@@ -839,6 +853,8 @@ function SidebarView({
                 >
                   <ChatStatus
                     working={working}
+                    background={background > 0}
+                    backgroundLabel={backgroundLine}
                     needsAttention={needsAttention}
                     attentionLabel={askingNow ? t.needsPermission : tw.blocked}
                     idleLabel={t.inactive}
@@ -879,7 +895,9 @@ function SidebarView({
                     ) : (
                       <span className="italic text-text-400">{working ? "…" : tm.untitled}</span>
                     )}
-                    {wrapStatus && <span className="block text-[11.5px] font-normal leading-4 text-text-400">{wrapStatus.line}</span>}
+                    {(backgroundLine ?? wrapStatus?.line) && (
+                      <span className="block text-[11.5px] font-normal leading-4 text-text-400">{backgroundLine ?? wrapStatus?.line}</span>
+                    )}
                   </span>
                   {descendants > 0 && (
                     // Inside the row's button, so it is a span: a click folds the nested sessions
@@ -963,6 +981,7 @@ function SidebarView({
               );
             }
             const chatWorking = streamingChatIds?.has(chat.id) ?? false;
+            const chatBackground = chatWorking ? 0 : (backgroundByChat.get(chat.id) ?? 0);
             const chatAttention = (awaitingPermissionChatIds?.has(chat.id) ?? false) || (awaitingQuestionChatIds?.has(chat.id) ?? false);
             return (
               <div key={chat.id} className="group relative" onContextMenu={(e) => contextMenuAt(e, chat.id)} {...titleTooltip(chat.title, menuOpen)}>
@@ -975,7 +994,7 @@ function SidebarView({
                     isActive ? "bg-bg-200 text-text-100" : "text-text-300 hover:bg-bg-200 hover:text-text-200",
                   )}
                 >
-                  <ChatStatus working={chatWorking} needsAttention={chatAttention} attentionLabel={t.needsPermission} idleLabel={t.inactive} />
+                  <ChatStatus working={chatWorking} background={chatBackground > 0} backgroundLabel={t.inBackground.replace("{n}", String(chatBackground))} needsAttention={chatAttention} attentionLabel={t.needsPermission} idleLabel={t.inactive} />
                   <span
                     data-tooltip-clip-target
                     className={cn(
