@@ -94,7 +94,7 @@ All must pass. Fix failures before releasing.
 
 Afterwards switch gh back if it was on another account (`gh auth switch -u <that account>`).
 
-## The website (last step, don't skip it)
+## The website (don't skip it)
 
 A release isn't finished until nyxs.dev shows it: its changelog entry in every language, the
 landing's version and news line, and any docs or pictures the release changed. It is part of
@@ -112,3 +112,11 @@ How to update it:
 - If a `nyxs-website` skill is available to you, follow it now, all of it.
 - If it isn't, tell the user in your final summary that the website still has to be updated
   for this version. Don't report the release as done without one or the other.
+
+## The post on X (last step)
+
+Once nyxs.dev shows the new version, announce it on @nyxscode with the `nyxs-x-posts` skill:
+one post about the headline novelty with its image, and replies with the rest and the link.
+Prepare the text and the image while CI and the Release workflow run, **show the post to the
+user exactly as it will look and wait for their OK**, then publish. Never publish without it.
+A release isn't done until the post is out or the user said to skip it.
