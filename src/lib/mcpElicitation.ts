@@ -27,13 +27,16 @@ export function isGoogleWorkspaceMcp(url: string): boolean {
 }
 
 /** The headers such a server checks against the body: without them it answers "Header missing",
- *  and with a method or tool that doesn't match, "Header mismatch" (-32020). */
-export function workspaceHeaders(method: string, params: unknown): Record<string, string> {
+ *  and with a method or tool that doesn't match, "Header mismatch" (-32020). `language` (the app's,
+ *  a BCP 47 tag) makes the server write its confirmation question and choices in it; without it
+ *  they come in English. */
+export function workspaceHeaders(method: string, params: unknown, language?: string): Record<string, string> {
   const name = (params as { name?: unknown } | undefined)?.name;
   return {
     "MCP-Protocol-Version": GOOGLE_MCP_PROTOCOL,
     "Mcp-Method": method,
     ...(method === "tools/call" && typeof name === "string" ? { "Mcp-Name": name } : {}),
+    ...(language ? { "Accept-Language": language } : {}),
   };
 }
 

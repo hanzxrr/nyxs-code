@@ -2,6 +2,7 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 import type { ToolSet } from "ai";
 import { clearMcpToolsCache, loadMcpTools, type InvokeImpl, type McpServer } from "@/lib/mcp";
 import { askMcpApproval, withMcpApproval } from "@/lib/mcpElicitation";
+import { LANG_KEY } from "@/lib/i18n";
 
 const noInvoke: InvokeImpl = async () => {
   throw new Error("invoke must not be used for HTTP servers");
@@ -33,11 +34,11 @@ const APPROVAL = {
 
 /** Gmail's remote server as its elicitation guide describes it. */
 function fakeWorkspaceServer() {
-  const calls: { method: string; params: Record<string, unknown>; protocol: string | null; name: string | null }[] = [];
+  const calls: { method: string; params: Record<string, unknown>; protocol: string | null; name: string | null; language: string | null }[] = [];
   const fetchImpl = (async (_url: string | URL | Request, init?: RequestInit) => {
     const body = JSON.parse(String(init?.body));
     const headers = new Headers(init?.headers);
-    calls.push({ method: body.method, params: body.params ?? {}, protocol: headers.get("MCP-Protocol-Version"), name: headers.get("Mcp-Name") });
+    calls.push({ method: body.method, params: body.params ?? {}, protocol: headers.get("MCP-Protocol-Version"), name: headers.get("Mcp-Name"), language: headers.get("Accept-Language") });
     // As Google does: the headers must say what the body does.
     if (String(body.method).startsWith("tools/")) {
       const ok = headers.get("MCP-Protocol-Version") === "2026-07-28" && headers.get("Mcp-Method") === body.method && (body.method !== "tools/call" || headers.get("Mcp-Name") === body.params.name);
@@ -73,6 +74,17 @@ describe("confirmations a Google Workspace MCP server asks for", () => {
     const list = calls.find((c) => c.method === "tools/list")!;
     expect((list.params._meta as Record<string, unknown>)["io.modelcontextprotocol/clientCapabilities"]).toEqual({ elicitation: { form: {} } });
     expect(list.protocol).toBe("2026-07-28");
+  });
+
+  it("asks for its confirmations in the app's language", async () => {
+    vi.stubGlobal("localStorage", { getItem: (key: string) => (key === LANG_KEY ? "es-ES" : null) });
+    try {
+      const { fetchImpl, calls } = fakeWorkspaceServer();
+      await loadMcpTools([gmail], { fetchImpl, invokeImpl: noInvoke });
+      expect(calls.find((c) => c.method === "tools/list")!.language).toBe("es-ES");
+    } finally {
+      vi.unstubAllGlobals();
+    }
   });
 
   it("asks in the chat's question card and repeats the call with the answer", async () => {

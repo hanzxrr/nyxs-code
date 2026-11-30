@@ -1,6 +1,7 @@
 import { dynamicTool, jsonSchema, type ToolSet } from "ai";
 import { invoke } from "@/lib/ipc";
 import { accountKey } from "@/lib/accountScope";
+import { getLanguage } from "@/lib/i18n";
 import { SOURCE_PRECEDENCE, getPerSourceSnapshot, settingsSnapshotFor } from "@/lib/settingsRuntime";
 import { getCachedPluginComponents } from "@/lib/plugins/pluginLoader";
 import { connectorAccessToken, renewConnectorToken } from "@/lib/connectorTokens";
@@ -460,7 +461,7 @@ class McpHttpClient implements McpClient {
         "Content-Type": "application/json",
         Accept: "application/json, text/event-stream",
         ...(this.sessionId ? { "Mcp-Session-Id": this.sessionId } : {}),
-        ...(this.workspace && method.startsWith("tools/") ? workspaceHeaders(method, params) : {}),
+        ...(this.workspace && method.startsWith("tools/") ? workspaceHeaders(method, params, getLanguage()) : {}),
         ...this.headers,
         ...(token ? { Authorization: `Bearer ${token}` } : {}),
       },
