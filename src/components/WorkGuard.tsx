@@ -2,6 +2,7 @@ import { useEffect } from "react";
 import { Loader2 } from "lucide-react";
 import { ConfirmDialog } from "@/components/ConfirmDialog";
 import { Button } from "@/components/ui/button";
+import { TopCard } from "@/components/ui/top-card";
 import { useTranslations } from "@/lib/i18n";
 import { answerGuard, endWaiting, guardWork, isBusy, useWorkGuard } from "@/lib/workGuard";
 
@@ -61,11 +62,7 @@ export function WorkGuard() {
         />
       )}
       {g.waiting && (
-        <div
-          role="status"
-          data-webview-hole
-          className="fixed top-11 left-1/2 -translate-x-1/2 z-40 flex items-center gap-3 max-w-[calc(100vw-2rem)] rounded-[8px] border border-bg-300 bg-bg-200 shadow-lg pl-3 pr-2 py-2 animate-fade-in"
-        >
+        <TopCard role="status">
           <Loader2 className="w-4 h-4 shrink-0 text-accent animate-spin" aria-hidden />
           <span className="text-[12px] text-text-200 leading-snug">
             {(g.waiting === "quit" ? tw.waitingQuit : tw.waitingUpdate).replace("{count}", count)}
@@ -76,7 +73,7 @@ export function WorkGuard() {
             </Button>
             <Button onClick={() => endWaiting(true)}>{g.waiting === "quit" ? tw.quitNow : tw.updateNow}</Button>
           </div>
-        </div>
+        </TopCard>
       )}
     </>
   );

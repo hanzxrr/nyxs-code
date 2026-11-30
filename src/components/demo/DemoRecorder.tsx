@@ -3,6 +3,7 @@ import { AlertCircle, Loader2, Mic, MicOff, Video, X } from "lucide-react";
 import type { SendPayload } from "@/components/ui/claude-style-chat-input";
 import { Button } from "@/components/ui/button";
 import { Dialog, DialogFooter, DialogHeader, DialogTitle } from "@/components/ui/dialog";
+import { TopCard } from "@/components/ui/top-card";
 import { demoFrame } from "@/lib/demo/demoApi";
 import { clock } from "@/lib/demo/demoPrompt";
 import {
@@ -20,9 +21,6 @@ import { useTranslations } from "@/lib/i18n";
 import { cn } from "@/lib/utils";
 
 type Review = Extract<DemoState, { phase: "review" }>;
-
-const BAR =
-  "fixed top-11 left-1/2 -translate-x-1/2 z-40 flex items-center gap-3 max-w-[calc(100vw-2rem)] rounded-[8px] border border-bg-300 bg-bg-200 shadow-lg pl-3 pr-2 py-2 animate-fade-in";
 
 /** The time since the recording started, ticking each second. */
 function Elapsed({ since }: { since: number }) {
@@ -52,7 +50,7 @@ export function DemoRecorder({
   if (s.phase === "review") return <DemoReview state={s} model={model} onSend={onSend} />;
   if (s.phase === "error") {
     return (
-      <div role="alert" data-webview-hole className={BAR}>
+      <TopCard role="alert">
         <AlertCircle className="w-4 h-4 shrink-0 text-danger" aria-hidden />
         <span className="text-[12px] text-text-200 leading-snug">
           <span className="font-medium text-text-100">{td.errorTitle}</span> {s.message}
@@ -60,12 +58,12 @@ export function DemoRecorder({
         <Button variant="ghost" icon aria-label={t.modals.close} onClick={dismissDemoError}>
           <X className="w-4 h-4" />
         </Button>
-      </div>
+      </TopCard>
     );
   }
   if (s.phase === "recording") {
     return (
-      <div role="status" data-webview-hole className={BAR}>
+      <TopCard role="status">
         <span className="relative flex h-2.5 w-2.5 shrink-0" aria-hidden>
           <span className="absolute inline-flex h-full w-full rounded-full bg-red-500 opacity-60 animate-ping" />
           <span className="relative inline-flex h-2.5 w-2.5 rounded-full bg-red-500" />
@@ -89,12 +87,12 @@ export function DemoRecorder({
             {td.finish}
           </Button>
         </div>
-      </div>
+      </TopCard>
     );
   }
   const busy = s.phase === "starting" ? td.starting : s.step === "transcribing" ? td.transcribing : td.stopping;
   return (
-    <div role="status" data-webview-hole className={BAR}>
+    <TopCard role="status">
       <Loader2 className="w-4 h-4 shrink-0 text-accent animate-spin" aria-hidden />
       <span className="text-[12px] text-text-200 leading-snug">{busy}</span>
       {s.phase === "processing" && (
@@ -102,7 +100,7 @@ export function DemoRecorder({
           {td.discard}
         </Button>
       )}
-    </div>
+    </TopCard>
   );
 }
 
