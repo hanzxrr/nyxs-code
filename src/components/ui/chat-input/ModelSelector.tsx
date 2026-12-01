@@ -147,7 +147,7 @@ export const ModelSelector: React.FC<{
                             <div className="whitespace-nowrap select-none text-text-400">{t[EFFORT_LABEL_KEY[effort]]}</div>
                         )}
                         {ultracodeShown && ultracode.on && (
-                            <div className="whitespace-nowrap select-none font-medium text-accent">· Ultracode</div>
+                            <div className="whitespace-nowrap select-none font-medium text-[#6f4fe0] dark:text-[#a989f8]">· Ultracode</div>
                         )}
                     </div>
                 </div>
