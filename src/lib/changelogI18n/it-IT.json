@@ -1,4 +1,21 @@
 {
+ "0.8.72": {
+  "added": [
+   "La scheda Agenti nella chat parte chiusa su una riga: un quadrato per sub-agente che si riempie quando finisce, quanti lavorano ancora, e il loro tempo e i token in totale. Fai clic per vederli uno per uno.",
+   "Ogni sub-agente mostra i token che ha usato, lo stesso numero che mostra Claude Code."
+  ],
+  "improved": [
+   "I sub-agenti in background suonano una sola volta, quando finisce l'ultimo, invece che dopo ognuno.",
+   "L'etichetta Ultracode accanto al modello ora è viola.",
+   "I sub-agenti in corso usano lo stesso indicatore a puntini delle sessioni nella barra laterale."
+  ],
+  "fixed": [
+   "La musica continua quando l'audio di un brano si interrompe a metà: riprende da dove si era fermato, un brano che non si apre non blocca più il player, e il player non sparisce più dopo qualche brano.",
+   "Una copertina che non si carica mostra la nota musicale invece di un'immagine rotta.",
+   "Una domanda lunga, come la conferma di invio di Gmail, scorre dentro la sua scheda così le scelte restano sullo schermo.",
+   "Nella scheda Agenti, il pulsante di arresto compare solo sulla riga sotto il puntatore."
+  ]
+ },
  "0.8.71": {
   "added": [
    "Mentre detti, un cumulo di punti sale dalla casella di chat al ritmo della tua voce e ogni parola arriva nel testo appena viene riconosciuta.",

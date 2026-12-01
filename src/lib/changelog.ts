@@ -13,6 +13,172 @@ export interface ChangelogEntry {
 
 export const CHANGELOG: ChangelogEntry[] = [
   {
+    version: "0.8.72",
+    date: "December 1, 2026",
+    added: [
+      "The Agents card in the chat starts folded to one line: a square for each sub-agent that fills in as it finishes, how many are still at work, and their time and tokens together. Click it to see each one.",
+      "Each sub-agent shows the tokens it has used, the same count Claude Code shows.",
+    ],
+    improved: [
+      "Background sub-agents chime once, when the last one finishes, instead of after each one.",
+      "The Ultracode label next to the model is now violet.",
+      "Running sub-agents use the same dot spinner as the sessions in the sidebar.",
+    ],
+    fixed: [
+      "Music keeps playing when a song's audio stops halfway: it picks up where it stopped, a song that won't open no longer hangs the player, and the player no longer vanishes after a few songs.",
+      "A song cover that doesn't load shows the music note instead of a broken picture.",
+      "A long question, like a Gmail send confirmation, scrolls inside its card so its choices stay on screen.",
+      "In the Agents card, the stop button only shows on the row under the pointer.",
+    ],
+    card: {
+      v: 1,
+      slides: [
+        {
+          title: {
+            "en-US": "Agents at a glance", "es-ES": "Agentes de un vistazo", "fr-FR": "Agents d'un coup d'œil", "de-DE": "Agenten auf einen Blick",
+            "it-IT": "Agenti a colpo d'occhio", "pt-BR": "Agentes de relance", "id-ID": "Agen sekilas pandang", "ja-JP": "エージェントをひと目で",
+            "ko-KR": "에이전트를 한눈에", "hi-IN": "एजेंट एक नज़र में",
+          },
+          desc: {
+            "en-US": "A folded card with a square per agent that fills as it ends, plus time and tokens.",
+            "es-ES": "Tarjeta plegada con un cuadro por agente que se llena al acabar, más tiempo y tokens.",
+            "fr-FR": "Une carte repliée : un carré par agent qui se remplit à la fin, plus durée et tokens.",
+            "de-DE": "Kompakte Karte: ein Quadrat pro Agent, gefüllt wenn fertig, mit Zeit und Tokens.",
+            "it-IT": "Scheda chiusa con un quadrato per agente che si riempie alla fine, più tempo e token.",
+            "pt-BR": "Cartão recolhido: um quadrado por agente que se enche ao terminar, com tempo e tokens.",
+            "id-ID": "Kartu ringkas: satu kotak per agen yang terisi saat selesai, plus waktu dan token.",
+            "ja-JP": "折りたたんだカードに、終わると塗られる四角と時間・トークンを表示。",
+            "ko-KR": "접힌 카드에 에이전트마다 끝나면 채워지는 네모와 시간·토큰이 보여요.",
+            "hi-IN": "सिमटा कार्ड: हर एजेंट का वर्ग जो पूरा होने पर भरता है, साथ में समय व टोकन।",
+          },
+          scene: {
+            kind: "mascot",
+            steps: [
+              {
+                pose: "search",
+                label: {
+                  "en-US": "2 of 3 done", "es-ES": "2 de 3 listos", "fr-FR": "2 sur 3 finis", "de-DE": "2 von 3 fertig", "it-IT": "2 su 3 finiti",
+                  "pt-BR": "2 de 3 prontos", "id-ID": "2 dari 3 selesai", "ja-JP": "3件中2件完了", "ko-KR": "3개 중 2개 완료", "hi-IN": "3 में से 2 पूरे",
+                },
+              },
+              {
+                pose: "celebrate",
+                label: {
+                  "en-US": "All 3 done", "es-ES": "Los 3 listos", "fr-FR": "Les 3 ont fini", "de-DE": "Alle 3 fertig", "it-IT": "Tutti e 3 finiti",
+                  "pt-BR": "Os 3 prontos", "id-ID": "Ketiganya selesai", "ja-JP": "3件すべて完了", "ko-KR": "3개 모두 완료", "hi-IN": "तीनों पूरे",
+                },
+              },
+            ],
+          },
+        },
+        {
+          title: {
+            "en-US": "One chime at the end", "es-ES": "Un solo aviso al final", "fr-FR": "Un seul son à la fin", "de-DE": "Ein Ton am Ende",
+            "it-IT": "Un solo suono alla fine", "pt-BR": "Um só aviso no fim", "id-ID": "Satu bunyi di akhir", "ja-JP": "通知は最後に一度",
+            "ko-KR": "알림은 끝에 한 번", "hi-IN": "अंत में एक ही सूचना",
+          },
+          desc: {
+            "en-US": "Background sub-agents no longer chime as each one ends: only when the last one does.",
+            "es-ES": "Los subagentes en segundo plano ya no suenan uno a uno: solo cuando acaba el último.",
+            "fr-FR": "Les sous-agents ne sonnent plus un par un : seulement quand le dernier a fini.",
+            "de-DE": "Agenten im Hintergrund melden sich erst, wenn der letzte fertig ist.",
+            "it-IT": "I sub-agenti in background non suonano più uno a uno: solo quando finisce l'ultimo.",
+            "pt-BR": "Subagentes em segundo plano não tocam mais um a um: só quando o último termina.",
+            "id-ID": "Subagen tak lagi berbunyi satu per satu, hanya saat yang terakhir selesai.",
+            "ja-JP": "サブエージェントは一つずつ鳴らず、最後が終わった時だけ通知します。",
+            "ko-KR": "서브에이전트는 하나씩 울리지 않고 마지막이 끝날 때만 알려요.",
+            "hi-IN": "सब-एजेंट अब एक-एक कर नहीं बजते, सिर्फ़ आख़िरी के पूरा होने पर।",
+          },
+          scene: { kind: "icon", icon: "bell" },
+        },
+        {
+          title: {
+            "en-US": "Music keeps playing", "es-ES": "La música sigue sonando", "fr-FR": "La musique continue", "de-DE": "Musik spielt weiter",
+            "it-IT": "La musica continua", "pt-BR": "A música continua", "id-ID": "Musik terus diputar", "ja-JP": "音楽が止まらない",
+            "ko-KR": "음악이 계속 재생돼요", "hi-IN": "संगीत चलता रहता है",
+          },
+          desc: {
+            "en-US": "A song that goes silent picks up where it stopped, and the player no longer vanishes.",
+            "es-ES": "Una canción que se queda muda sigue donde paró, y el reproductor ya no desaparece.",
+            "fr-FR": "Un titre qui se tait reprend là où il s'est arrêté, et le lecteur ne disparaît plus.",
+            "de-DE": "Ein stummer Titel läuft dort weiter, wo er stoppte, und der Player bleibt da.",
+            "it-IT": "Un brano muto riprende da dove si era fermato e il player non sparisce più.",
+            "pt-BR": "Uma música que fica muda volta de onde parou, e o player não some mais.",
+            "id-ID": "Lagu yang tiba-tiba diam lanjut dari titik berhenti, dan pemutar tak lagi hilang.",
+            "ja-JP": "途中で無音になった曲は止まった所から再開し、プレーヤーも消えません。",
+            "ko-KR": "소리가 끊긴 곡은 멈춘 곳부터 이어지고, 플레이어도 사라지지 않아요.",
+            "hi-IN": "बीच में रुका गाना वहीं से चलता है, और प्लेयर अब गायब नहीं होता।",
+          },
+          scene: {
+            kind: "mascot",
+            steps: [
+              {
+                pose: "sad",
+                label: {
+                  "en-US": "Silent at 1:31", "es-ES": "Sin sonido en 1:31", "fr-FR": "Muet à 1:31", "de-DE": "Stumm bei 1:31", "it-IT": "Muto a 1:31",
+                  "pt-BR": "Mudo em 1:31", "id-ID": "Diam di 1:31", "ja-JP": "1:31 で無音", "ko-KR": "1:31에서 멈춤", "hi-IN": "1:31 पर चुप",
+                },
+              },
+              {
+                pose: "celebrate",
+                label: {
+                  "en-US": "Back from 1:31", "es-ES": "Sigue desde 1:31", "fr-FR": "Reprend à 1:31", "de-DE": "Weiter ab 1:31", "it-IT": "Riprende da 1:31",
+                  "pt-BR": "Volta de 1:31", "id-ID": "Lanjut dari 1:31", "ja-JP": "1:31 から再開", "ko-KR": "1:31부터 다시", "hi-IN": "1:31 से फिर चालू",
+                },
+              },
+            ],
+          },
+        },
+        {
+          title: {
+            "en-US": "And also", "es-ES": "Y además", "fr-FR": "Et aussi", "de-DE": "Außerdem", "it-IT": "E inoltre",
+            "pt-BR": "E também", "id-ID": "Selain itu", "ja-JP": "そのほか", "ko-KR": "그 밖에", "hi-IN": "और भी",
+          },
+          desc: {
+            "en-US": "2 more changes in this version.", "es-ES": "2 cambios más en esta versión.", "fr-FR": "2 autres changements dans cette version.",
+            "de-DE": "2 weitere Änderungen in dieser Version.", "it-IT": "Altre 2 modifiche in questa versione.", "pt-BR": "Mais 2 mudanças nesta versão.",
+            "id-ID": "2 perubahan lain di versi ini.", "ja-JP": "このバージョンのその他の変更は2つ。", "ko-KR": "이번 버전의 다른 변경 사항 2가지.", "hi-IN": "इस संस्करण में 2 और बदलाव।",
+          },
+          scene: {
+            kind: "list",
+            items: [
+              {
+                tag: "improved",
+                text: {
+                  "en-US": "The Ultracode label next to the model is now violet.",
+                  "es-ES": "La etiqueta Ultracode junto al modelo ahora es violeta.",
+                  "fr-FR": "L'étiquette Ultracode près du modèle est violette.",
+                  "de-DE": "Das Ultracode-Label am Modell ist jetzt violett.",
+                  "it-IT": "L'etichetta Ultracode accanto al modello è viola.",
+                  "pt-BR": "O rótulo Ultracode ao lado do modelo agora é violeta.",
+                  "id-ID": "Label Ultracode di samping model kini ungu.",
+                  "ja-JP": "モデル横の Ultracode 表示が紫になりました。",
+                  "ko-KR": "모델 옆 Ultracode 표시가 보라색이 됐어요.",
+                  "hi-IN": "मॉडल के पास Ultracode लेबल अब बैंगनी है।",
+                },
+              },
+              {
+                tag: "fixed",
+                text: {
+                  "en-US": "Long questions scroll in their card; the choices stay in view.",
+                  "es-ES": "Una pregunta larga se desplaza y sus opciones siguen a la vista.",
+                  "fr-FR": "Une question longue défile ; ses choix restent visibles.",
+                  "de-DE": "Lange Fragen scrollen, die Antworten bleiben sichtbar.",
+                  "it-IT": "Le domande lunghe scorrono; le scelte restano visibili.",
+                  "pt-BR": "Perguntas longas rolam no cartão e as opções ficam à vista.",
+                  "id-ID": "Pertanyaan panjang bisa digulir; pilihannya tetap terlihat.",
+                  "ja-JP": "長い質問はカード内でスクロールし、選択肢が見えたままに。",
+                  "ko-KR": "긴 질문은 카드 안에서 스크롤되어 선택지가 계속 보여요.",
+                  "hi-IN": "लंबे सवाल कार्ड में स्क्रॉल होते हैं, विकल्प दिखते रहते हैं।",
+                },
+              },
+            ],
+          },
+        },
+      ],
+    },
+  },
+  {
     version: "0.8.71",
     date: "November 30, 2026",
     added: [

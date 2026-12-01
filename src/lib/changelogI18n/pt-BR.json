@@ -1,4 +1,21 @@
 {
+ "0.8.72": {
+  "added": [
+   "O cartão Agentes do chat começa recolhido em uma linha: um quadrado por subagente que se preenche quando ele termina, quantos ainda estão trabalhando, e o tempo e os tokens deles no total. Clique para ver cada um.",
+   "Cada subagente mostra os tokens que usou, o mesmo número que o Claude Code mostra."
+  ],
+  "improved": [
+   "Subagentes em segundo plano avisam uma só vez, quando o último termina, em vez de depois de cada um.",
+   "O rótulo Ultracode ao lado do modelo agora é violeta.",
+   "Subagentes em andamento usam o mesmo indicador de pontos das sessões na barra lateral."
+  ],
+  "fixed": [
+   "A música continua tocando quando o áudio de uma faixa para no meio: ela volta de onde parou, uma faixa que não abre não trava mais o player, e o player não some mais depois de algumas faixas.",
+   "Uma capa que não carrega mostra o ícone de música em vez de uma imagem quebrada.",
+   "Uma pergunta longa, como a confirmação de envio do Gmail, rola dentro do cartão para que as opções fiquem na tela.",
+   "No cartão Agentes, o botão de parar só aparece na linha sob o ponteiro."
+  ]
+ },
  "0.8.71": {
   "added": [
    "Ao ditar, um monte de pontos sobe da caixa de chat no ritmo da sua voz, e cada palavra cai no texto assim que é reconhecida.",

@@ -1,4 +1,21 @@
 {
+ "0.8.72": {
+  "added": [
+   "Kartu Agen di chat kini mulai terlipat dalam satu baris: satu kotak per subagen yang terisi saat selesai, berapa yang masih bekerja, serta total waktu dan token mereka. Klik untuk melihat masing-masing.",
+   "Setiap subagen menampilkan token yang sudah dipakainya, angka yang sama dengan yang ditampilkan Claude Code."
+  ],
+  "improved": [
+   "Subagen di latar belakang berbunyi sekali saja, saat yang terakhir selesai, bukan setelah masing-masing.",
+   "Label Ultracode di samping model kini berwarna ungu.",
+   "Subagen yang berjalan memakai spinner titik yang sama dengan sesi di bilah samping."
+  ],
+  "fixed": [
+   "Musik terus diputar saat audio sebuah lagu berhenti di tengah: musik lanjut dari titik berhenti, lagu yang tak bisa dibuka tidak lagi membuat pemutar macet, dan pemutar tidak lagi hilang setelah beberapa lagu.",
+   "Sampul lagu yang gagal dimuat menampilkan ikon musik, bukan gambar rusak.",
+   "Pertanyaan panjang, seperti konfirmasi kirim Gmail, kini bisa digulir di dalam kartunya sehingga pilihannya tetap terlihat.",
+   "Di kartu Agen, tombol berhenti hanya muncul di baris yang sedang ditunjuk."
+  ]
+ },
  "0.8.71": {
   "added": [
    "Saat mendikte, gundukan titik naik dari kotak obrolan mengikuti suara Anda, dan setiap kata masuk ke teks begitu dikenali.",

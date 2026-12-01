@@ -1,4 +1,21 @@
 {
+ "0.8.72": {
+  "added": [
+   "La carte Agents du chat s'ouvre repliée sur une ligne : un carré par sous-agent qui se remplit quand il termine, combien travaillent encore, et leur durée et leurs tokens au total. Cliquez pour voir chacun.",
+   "Chaque sous-agent affiche les tokens qu'il a utilisés, le même chiffre que Claude Code."
+  ],
+  "improved": [
+   "Les sous-agents en arrière-plan sonnent une seule fois, quand le dernier termine, au lieu d'après chacun.",
+   "L'étiquette Ultracode à côté du modèle est désormais violette.",
+   "Les sous-agents en cours utilisent le même indicateur à points que les sessions de la barre latérale."
+  ],
+  "fixed": [
+   "La musique continue quand l'audio d'un titre s'arrête en cours de route : elle reprend là où elle s'est arrêtée, un titre qui ne s'ouvre pas ne bloque plus le lecteur, et le lecteur ne disparaît plus après quelques titres.",
+   "Une pochette qui ne se charge pas affiche la note de musique au lieu d'une image cassée.",
+   "Une longue question, comme la confirmation d'envoi de Gmail, défile dans sa carte pour que ses choix restent à l'écran.",
+   "Dans la carte Agents, le bouton d'arrêt n'apparaît que sur la ligne sous le pointeur."
+  ]
+ },
  "0.8.71": {
   "added": [
    "Pendant la dictée, un monticule de points monte de la zone de saisie au rythme de votre voix, et chaque mot se pose dans le texte dès qu'il est reconnu.",
