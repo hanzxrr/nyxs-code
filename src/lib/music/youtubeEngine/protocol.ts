@@ -38,6 +38,8 @@ export interface EngineState {
   playing: boolean;
   /** A song is on its way: found, its audio still downloading. */
   starting: boolean;
+  /** The song couldn't start: it stays shown, paused, and `resume` tries it again. */
+  failed: boolean;
   position: number;
   duration: number;
   volume: number;
@@ -59,7 +61,11 @@ export interface EngineApi {
   state(): EngineState;
   search(seq: number, query: string): true;
   searchState(): EngineSearch | null;
-  play(seq: number, id: string, meta: EngineTrack | null): true;
+  /** What went wrong or was mended since the last call, oldest first, for the app's log. No song
+   *  titles or ids: event kinds, error names and positions. */
+  log(): string[];
+  /** Plays a song, from `at` seconds when given; `paused` leaves it ready there, silent. */
+  play(seq: number, id: string, meta: EngineTrack | null, at?: number, paused?: boolean): true;
   playQuery(seq: number, query: string): true;
   pause(): true;
   resume(): true;

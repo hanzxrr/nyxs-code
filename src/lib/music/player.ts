@@ -16,6 +16,9 @@ import {
   youtubeSearch,
   youtubeSetMuted,
   youtubeSetVolume,
+  readYoutubeLog,
+  youtubeEngineLost,
+  youtubeRestore,
   type YoutubePlayback,
   type YoutubeResult,
 } from "./youtubeMusic";
@@ -104,6 +107,8 @@ const VOLUME_SETTLE_MS = 1500;
 const UNMUTE_VOLUME = 0.5;
 /** Past this, "previous" goes back to the start of the song instead of the song before. */
 const RESTART_AFTER_SECS = 3;
+/** Reads of the hidden page that find no engine before checking whether it lost it. */
+const LOST_AFTER_MISSES = 3;
 
 const INITIAL: MusicState = {
   folder: null,
@@ -152,7 +157,8 @@ function otherSource(s: MusicState): SystemPlayback | null {
 /** The source to show: what is sounding, and if nothing is, what is loaded here. */
 export function nowPlaying(s: MusicState): NowPlaying | null {
   const local = s.tracks[s.index];
-  const youtube = s.youtube?.loaded && s.youtube.title ? s.youtube : null;
+  // One that couldn't start stays shown, paused: play tries it again, next skips it.
+  const youtube = (s.youtube?.loaded || s.youtube?.failed) && s.youtube.title ? s.youtube : null;
   const system = otherSource(s);
   const youtubeFirst = youtube?.playing && !s.localPlaying;
   if (youtube && (youtubeFirst || (!local && !system?.playing))) {
@@ -214,6 +220,9 @@ let prefsLoaded = false;
 let hostOpen = false;
 let systemSeenAt = 0;
 let youtubeSeenAt = 0;
+/** Reads in a row that found no engine answering, and a restore on its way. */
+let youtubeMisses = 0;
+let restoringYoutube = false;
 let volumeSending = false;
 let volumeChangedAt = 0;
 let playSeq = 0;
@@ -350,8 +359,14 @@ function controlSystem(action: "toggle" | "next" | "previous") {
 async function pollYoutube() {
   if (!state.youtubeConnected || !hostOpen) return;
   const youtube = await readYoutube();
-  if (!state.youtubeConnected || !youtube) return;
-  if (youtube.loaded && youtube.title) youtubeSeenAt = Date.now();
+  if (!state.youtubeConnected) return;
+  if (!youtube) {
+    void noticeLostEngine();
+    return;
+  }
+  youtubeMisses = 0;
+  void forwardYoutubeLog();
+  if ((youtube.loaded || youtube.failed) && youtube.title) youtubeSeenAt = Date.now();
   // Opening the next song can take longer than the gap (a new session after hours of music):
   // the last one stays shown until it sounds.
   else if ((youtube.starting && state.youtube?.title) || inSongGap(youtubeSeenAt, !!state.youtube?.title)) return;
@@ -363,6 +378,38 @@ async function pollYoutube() {
     if (youtube.muted !== state.muted) void youtubeSetMuted(state.muted);
   }
   if (JSON.stringify(youtube) !== JSON.stringify(state.youtube)) patch({ youtube });
+}
+
+function logMusic(message: string) {
+  void invoke("nyxs_log_frontend", { level: "warn", message: `[music] ${message}` }).catch(() => {});
+}
+
+/** The engine swallows its errors to keep the music going: what went wrong or was mended goes to
+ *  Nyxs.log, so "the music stopped" can be traced on the user's machine. */
+async function forwardYoutubeLog() {
+  for (const entry of await readYoutubeLog()) logMusic(entry);
+}
+
+/** The page stopped answering for the engine while a song was on. If it lost the engine (the page
+ *  reloaded), the engine goes back in with that song where it was, playing or paused as it was:
+ *  otherwise the bar stays frozen, and the next click finds an empty engine and closes it. */
+async function noticeLostEngine() {
+  const was = state.youtube;
+  if (!was?.id || !was.title || restoringYoutube || ++youtubeMisses < LOST_AFTER_MISSES) return;
+  restoringYoutube = true;
+  try {
+    if (!(await youtubeEngineLost())) return;
+    logMusic(`the page lost the engine: putting the song back at ${Math.round(was.position)} s`);
+    youtubeMisses = 0;
+    youtubeSeenAt = Date.now();
+    const track = { id: was.id, title: was.title, artist: was.artist, cover: was.cover, duration: was.duration };
+    await youtubeRestore(track, was.position, !was.playing);
+    // The engine put back starts at full volume.
+    await youtubeSetMuted(state.muted);
+    await pushYoutubeVolume();
+  } finally {
+    restoringYoutube = false;
+  }
 }
 
 function afterYoutube(command: Promise<unknown>) {
@@ -609,6 +656,8 @@ export const __musicForTests = {
     hostOpen = false;
     systemSeenAt = 0;
     youtubeSeenAt = 0;
+    youtubeMisses = 0;
+    restoringYoutube = false;
     volumeSending = false;
     volumeChangedAt = 0;
     playSeq = 0;

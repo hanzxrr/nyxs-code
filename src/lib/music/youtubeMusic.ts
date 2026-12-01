@@ -1,5 +1,5 @@
 import { invoke } from "@/lib/ipc";
-import { ENGINE_GLOBAL, ENGINE_PAGE, type EngineErrorCode, type EngineSearch, type EngineState, type YoutubeResult } from "./youtubeEngine/protocol";
+import { ENGINE_GLOBAL, ENGINE_PAGE, type EngineErrorCode, type EngineSearch, type EngineState, type EngineTrack, type YoutubeResult } from "./youtubeEngine/protocol";
 import { fingerprint, loadEngineSource } from "./youtubeEngine/source";
 
 export type { YoutubeResult };
@@ -22,6 +22,8 @@ const SEARCH_WAIT_MS = 20_000;
 const START_WAIT_MS = 30_000;
 
 export interface YoutubePlayback {
+  /** The song's video id, to open it again if the page loses the engine. */
+  id: string | null;
   title: string | null;
   artist: string | null;
   cover: string | null;
@@ -29,6 +31,8 @@ export interface YoutubePlayback {
   loaded: boolean;
   /** The engine is opening a song: it isn't loaded yet, but one is on its way. */
   starting: boolean;
+  /** The song couldn't start: shown paused, and play tries it again. */
+  failed: boolean;
   playing: boolean;
   position: number;
   duration: number;
@@ -143,11 +147,13 @@ export async function closeYoutubeHost(): Promise<void> {
 
 export function toPlayback(state: EngineState): YoutubePlayback {
   return {
+    id: state.track?.id ?? null,
     title: state.track?.title || null,
     artist: state.track?.artist ?? null,
     cover: state.track?.cover ?? null,
     loaded: state.loaded,
     starting: state.starting,
+    failed: state.failed === true,
     playing: state.playing,
     position: state.position,
     duration: state.duration,
@@ -160,6 +166,28 @@ export function toPlayback(state: EngineState): YoutubePlayback {
 export async function readYoutube(): Promise<YoutubePlayback | null> {
   const state = await run<EngineState>(engineCall("state()")).catch(() => null);
   return state ? toPlayback(state) : null;
+}
+
+/** The engine's events since the last read (`log()`), for the app's log. An engine left in the
+ *  page by an older build has none. */
+export async function readYoutubeLog(): Promise<string[]> {
+  const entries = await run<unknown>(engineCall("log?.() ?? []")).catch(() => null);
+  return Array.isArray(entries) ? entries.filter((e): e is string => typeof e === "string") : [];
+}
+
+/** The page answers but holds no engine: it reloaded (or its process was replaced) and the song
+ *  that was on went with it. */
+export async function youtubeEngineLost(): Promise<boolean> {
+  const page = await run<{ version: string }>(PAGE_READY_SCRIPT).catch(() => null);
+  return !!page && !page.version;
+}
+
+/** Puts the engine back in the page and opens `track` at `at` seconds, playing or ready paused. */
+export async function youtubeRestore(track: EngineTrack, at: number, paused: boolean): Promise<void> {
+  engineReady = null;
+  const seq = ++playSeq;
+  const position = Math.max(0, Number(at) || 0);
+  await call(`play(${seq}, ${JSON.stringify(track.id)}, ${JSON.stringify(track)}, ${position}, ${paused === true})`).catch(() => null);
 }
 
 const command = (expression: string): Promise<unknown> => call(expression).catch(() => null);

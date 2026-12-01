@@ -30,7 +30,7 @@ const { YoutubeMusicError } = await import("@/lib/music/youtubeMusic");
 const { getTranslations } = await import("@/lib/i18n");
 const t = getTranslations("en-US").music;
 
-const page = { title: "CARITA FELIZ", artist: "Myke Towers", cover: null, loaded: true, starting: false, playing: true, position: 1, duration: 200, volume: 0.8, muted: false };
+const page = { id: "v1", title: "CARITA FELIZ", artist: "Myke Towers", cover: null, loaded: true, starting: false, failed: false, playing: true, position: 1, duration: 200, volume: 0.8, muted: false };
 const SONGS = [
   { id: "a1", title: "CARITA FELIZ", subtitle: "Canción • Myke Towers", cover: "https://img/a.jpg" },
   { id: "b2", title: "Carita Feliz :)", subtitle: "Canción • danny polo", cover: null },
@@ -181,6 +181,16 @@ describe("the title bar's music search", () => {
     await act(async () => { fireEvent.click(rows[0]); });
     expect(screen.getByRole("alert").textContent).toBe(t.notStarted);
     expect(screen.getByRole("combobox")).toBeTruthy();
+  });
+
+  it("shows the note instead of a cover that doesn't load", () => {
+    store.patch({ youtubeConnected: true, youtube: { ...page, cover: "https://img/broken.jpg" } });
+    const { container } = render(<MusicPlayerBar />);
+    const img = container.querySelector("img");
+    expect(img?.getAttribute("src")).toBe("https://img/broken.jpg");
+    act(() => { fireEvent.error(img!); });
+    expect(container.querySelector("img")).toBeNull();
+    expect(container.querySelector("svg.lucide-music")).toBeTruthy();
   });
 
   it("clears what was typed", async () => {

@@ -73,7 +73,21 @@ describe("the hidden page", () => {
     engine.track = { id: "a1", title: "CARITA FELIZ", artist: "Myke Towers", cover: "https://img/a", duration: 194 };
     Object.assign(engine, { loaded: true, playing: true, position: 12, duration: 193.9, volume: 0.5 });
     await yt.youtubeHostOpen();
-    expect(await yt.readYoutube()).toEqual({ title: "CARITA FELIZ", artist: "Myke Towers", cover: "https://img/a", loaded: true, starting: false, playing: true, position: 12, duration: 193.9, volume: 0.5, muted: false });
+    expect(await yt.readYoutube()).toEqual({ id: "a1", title: "CARITA FELIZ", artist: "Myke Towers", cover: "https://img/a", loaded: true, starting: false, failed: false, playing: true, position: 12, duration: 193.9, volume: 0.5, muted: false });
+  });
+
+  it("tells a page that lost its engine from one still holding it", async () => {
+    await yt.youtubeHostOpen();
+    expect(await yt.youtubeEngineLost()).toBe(false);
+    delete (window as unknown as Record<string, unknown>).__nyxsYt;
+    expect(await yt.youtubeEngineLost()).toBe(true);
+  });
+
+  it("puts the engine back with the song it lost, where it was", async () => {
+    await yt.youtubeHostOpen();
+    delete (window as unknown as Record<string, unknown>).__nyxsYt;
+    await yt.youtubeRestore({ id: "a1", title: "CARITA FELIZ", artist: null, cover: null, duration: 194 }, 81.5, true);
+    expect(engine.calls).toContain("play:a1@81.5:paused");
   });
 });
 

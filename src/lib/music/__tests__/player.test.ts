@@ -368,6 +368,55 @@ describe("YouTube Music", () => {
     }
   });
 
+  it("keeps showing a song that couldn't start, paused, and play tries it again", async () => {
+    const now = vi.spyOn(Date, "now").mockReturnValue(4_000_000);
+    try {
+      answerPage();
+      await connectYouTube();
+
+      Object.assign(engine, { track: { ...song, id: "n2", title: "La siguiente" }, loaded: false, starting: false, failed: true, playing: false });
+      now.mockReturnValue(4_060_000);
+      await store.pollYoutube();
+      expect(nowPlaying(store.get())).toMatchObject({ title: "La siguiente", playing: false });
+
+      toggle();
+      await vi.waitFor(() => expect(engine.calls).toContain("resume"));
+    } finally {
+      now.mockRestore();
+    }
+  });
+
+  it("puts back the song the page lost, where it was, instead of freezing and then vanishing", async () => {
+    answerPage();
+    await connectYouTube();
+    Object.assign(engine, { position: 91, playing: true, song });
+    await store.pollYoutube();
+
+    // The page reloads: the engine and its song are gone.
+    delete (window as unknown as Record<string, unknown>).__nyxsYt;
+    for (let i = 0; i < 3; i++) await store.pollYoutube();
+    await vi.waitFor(() => expect(engine.calls).toContain(`play:${song.id}@91`));
+    expect(nowPlaying(store.get())?.title).toBe("Nosotros");
+  });
+
+  it("passes what the engine noted to the app's log, once each", async () => {
+    answerPage();
+    await connectYouTube();
+    engine.events = ["song didn't start: TypeError: Failed to fetch", "session renewed"];
+    const logged = () => fake.invoke.mock.calls.filter(([cmd]) => cmd === "nyxs_log_frontend").map(([, args]) => args);
+
+    await store.pollYoutube();
+    await vi.waitFor(() => expect(logged()).toHaveLength(2));
+    expect(logged()).toEqual([
+      { level: "warn", message: "[music] song didn't start: TypeError: Failed to fetch" },
+      { level: "warn", message: "[music] session renewed" },
+    ]);
+
+    await store.pollYoutube();
+    await new Promise((r) => setTimeout(r, 20));
+    expect(logged()).toHaveLength(2);
+  });
+
   it("other apps' volume can't be changed", () => {
     store.patch({ systemEnabled: true, system: spotify });
     expect(nowPlaying(store.get())?.adjustable).toBe(false);

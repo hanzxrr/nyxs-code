@@ -41,6 +41,15 @@ const MAX_HISTORY = 50;
 const QUERY_TRIES = 3;
 /** Songs of the queue tried in turn by "next" when one can't be played, before it gives up. */
 const NEXT_TRIES = 5;
+/** A step of opening a song (the session, its token, the player's answer) that takes longer has
+ *  hung: it fails, so the next try can start instead of waiting for it forever. */
+const OPEN_TIMEOUT_MS = 20_000;
+/** A song whose first audio hasn't come in this long didn't start. */
+const FIRST_AUDIO_MS = 25_000;
+/** Seconds a song may stay silent while it should be sounding before it is opened again there. */
+const STALL_SECS = 10;
+/** Times a song is opened again from where its audio stopped, before "next" takes over. */
+const MAX_REOPENS = 2;
 const WEB_REMIX_ID = Number(Constants.CLIENT_NAME_IDS.WEB_REMIX);
 
 Log.setLevel(Log.Level.NONE);
@@ -59,6 +68,39 @@ class EngineError extends Error {
 const delay = (ms: number) => new Promise((r) => setTimeout(r, ms));
 const once = (target: EventTarget, type: string) => new Promise<void>((r) => target.addEventListener(type, () => r(), { once: true }));
 const aborted = () => new DOMException("Aborted", "AbortError");
+
+/** Events kept for the app's log, until it reads them (`log()`). The oldest go past this many. */
+const MAX_EVENTS = 50;
+const events: string[] = [];
+
+/** Notes what went wrong or was mended, for Nyxs.log: event kinds, error names and positions
+ *  only, never a song's title or id, as logs get shared. */
+function note(event: string) {
+  events.push(event);
+  if (events.length > MAX_EVENTS) events.splice(0, events.length - MAX_EVENTS);
+}
+
+/** An error as the log shows it: its name and message, addresses (which carry video ids and
+ *  tokens) left out. */
+function describe(e: unknown): string {
+  const name = e instanceof Error || e instanceof DOMException ? e.name : typeof e;
+  const message = e instanceof Error || e instanceof DOMException ? e.message : String(e);
+  return `${name}: ${message.replace(/\b[a-z][\w+.-]*:\/\/\S+/gi, "<url>")}`.slice(0, 200);
+}
+
+const secs = (s: number) => `${Math.round(s)} s`;
+
+/** Rejects once `ms` pass without an answer. Requests here have no deadline of their own, and one
+ *  that hangs would leave the player waiting with no song. */
+function timed<T>(work: Promise<T>, ms: number): Promise<T> {
+  return new Promise<T>((resolve, reject) => {
+    const timer = setTimeout(() => reject(new Error("Timed out")), ms);
+    work.then(
+      (value) => { clearTimeout(timer); resolve(value); },
+      (e: unknown) => { clearTimeout(timer); reject(e); },
+    );
+  });
+}
 
 // --- Session: the API client and the proof-of-origin tokens its media requests need ----------
 
@@ -127,7 +169,10 @@ function session(fresh = false): Promise<Session> {
   sessionPromise = made;
   sessionCreatedAt = Date.now();
   // A failed start is tried again on the next call, not kept.
-  made.catch(() => { if (sessionPromise === made) sessionPromise = null; });
+  made.catch((e: unknown) => {
+    note(`session failed to start: ${describe(e)}`);
+    if (sessionPromise === made) sessionPromise = null;
+  });
   return made;
 }
 
@@ -150,18 +195,18 @@ interface OpenedStream {
   details: EngineTrack;
 }
 
-/** Asks for a song and starts its audio at `startTimeMs`. */
-async function openStream(id: string, startTimeMs: number): Promise<OpenedStream> {
-  const s = await session();
-  const poToken = await s.minter.mintAsWebsafeString(id);
-  const res = await s.yt.actions.execute("/player", {
+/** Asks for a song and starts its audio at `startTimeMs`, with a new session when `fresh`. */
+async function openStream(id: string, startTimeMs: number, fresh = false): Promise<OpenedStream> {
+  const s = await timed(session(fresh), OPEN_TIMEOUT_MS);
+  const poToken = await timed(s.minter.mintAsWebsafeString(id), OPEN_TIMEOUT_MS);
+  const res = await timed(s.yt.actions.execute("/player", {
     videoId: id,
     racyCheckOk: true,
     contentCheckOk: true,
     playbackContext: { contentPlaybackContext: { vis: 0, splay: false, lactMilliseconds: "-1", signatureTimestamp: s.yt.session.player?.signature_timestamp } },
     serviceIntegrityDimensions: { poToken },
     client: "YTMUSIC",
-  });
+  }), OPEN_TIMEOUT_MS);
   const player = res.data as RawPlayer;
   if (player.playabilityStatus?.status !== "OK" || player.videoDetails?.isLive) throw new EngineError("unplayable");
   const streaming = player.streamingData;
@@ -171,7 +216,7 @@ async function openStream(id: string, startTimeMs: number): Promise<OpenedStream
   const stream = new SabrStream({
     videoId: id,
     formats: streaming.adaptiveFormats.map(buildSabrFormat),
-    serverAbrStreamingUrl: await s.yt.session.player.decipher(streaming.serverAbrStreamingUrl),
+    serverAbrStreamingUrl: await timed(s.yt.session.player.decipher(streaming.serverAbrStreamingUrl), OPEN_TIMEOUT_MS),
     videoPlaybackUstreamerConfig: ustreamer,
     poToken,
     fetchFunction: fetch.bind(window),
@@ -262,12 +307,17 @@ class Download {
       } catch (e) {
         if (this.cancelled) break;
         if (++resumes > MAX_RESUMES) {
+          note(`stream broke off ${MAX_RESUMES + 1} times, gave up: ${describe(e)}`);
           this.failure = e;
           break;
         }
+        const at = Math.max(0, Math.floor(this.resumeAt?.() ?? 0));
+        note(`stream broke off, picking up at ${secs(at / 1000)} (${resumes}/${MAX_RESUMES}): ${describe(e)}`);
         try {
-          this.opened = await openStream(this.id, Math.max(0, Math.floor(this.resumeAt?.() ?? 0)));
+          // A second break in a row may be the session's tokens gone stale: a new one then.
+          this.opened = await openStream(this.id, at, resumes > 1);
         } catch (again) {
+          note(`stream couldn't be picked up: ${describe(again)}`);
           this.failure = again;
           break;
         }
@@ -311,14 +361,22 @@ const ahead = new Map<string, Promise<Download>>();
 
 /** Opens a song's audio. A session that fails is remade once and tried again: its tokens may
  *  have gone stale. */
-async function openDownload(id: string): Promise<Download> {
+async function openDownload(id: string, startTimeMs = 0): Promise<Download> {
   try {
-    return new Download(id, await openStream(id, 0));
+    return new Download(id, await openStream(id, startTimeMs));
   } catch (e) {
     if (e instanceof EngineError) throw e;
-    await session(true);
-    return new Download(id, await openStream(id, 0));
+    note(`song didn't open, trying with a new session: ${describe(e)}`);
+    return new Download(id, await openStream(id, startTimeMs, true));
   }
+}
+
+/** Starts over with a new session. The songs fetched ahead came through the old one and go too. */
+async function renewSession(): Promise<void> {
+  note("session renewed");
+  for (const download of ahead.values()) void download.then((d) => d.cancel(), () => {});
+  ahead.clear();
+  await timed(session(true), OPEN_TIMEOUT_MS).catch(() => {});
 }
 
 function fetchAhead(id: string) {
@@ -351,6 +409,14 @@ let upcomingFor: string | null = null;
 let attached: { download: Download; url: string } | null = null;
 let loadedId: string | null = null;
 let starting = false;
+/** `current` couldn't start: the app shows it paused, and "resume" tries it again. */
+let failed = false;
+/** Times `current` was opened again from where its audio stopped. */
+let reopens = 0;
+/** Where the audio was last seen moving, and when, to notice a song gone silent. */
+let movedAt = { position: -1, time: 0 };
+/** A newer engine took the page: work still on its way here stops. */
+let disposed = false;
 let startSeq = 0;
 let start: EngineState["start"] = { seq: 0, done: true, error: null };
 /** Each song put in the player gets a new one; work for an older song stops when it sees it. */
@@ -398,15 +464,26 @@ async function append(buffer: SourceBuffer, chunk: Uint8Array, token: number) {
 }
 
 /** Plays a download through MediaSource, so a song sounds as soon as its first piece is in.
- *  Resolves once it does; the rest keeps coming in the background. */
-async function attach(download: Download, token: number): Promise<void> {
+ *  Resolves once it does (or once it is ready, when it starts `paused`); the rest keeps coming in
+ *  the background. A download that opened from `atSecs` plays from there. */
+async function attach(download: Download, token: number, atSecs = 0, paused = false): Promise<void> {
   detach();
   const media = new MediaSource();
   const url = URL.createObjectURL(media);
   attached = { download, url };
   audio.src = url;
-  await once(media, "sourceopen");
-  if (token !== playToken) throw aborted();
+  // No first audio in time: the download is let go, which ends the wait below with an error.
+  const deadline = setTimeout(() => download.cancel(), FIRST_AUDIO_MS);
+  try {
+    await timed(once(media, "sourceopen"), FIRST_AUDIO_MS);
+  } catch (e) {
+    clearTimeout(deadline);
+    throw e;
+  }
+  if (token !== playToken) {
+    clearTimeout(deadline);
+    throw aborted();
+  }
   const buffer = media.addSourceBuffer(download.mime);
   if (download.durationSecs) media.duration = download.durationSecs;
   // A couple of seconds of overlap: appending audio the buffer already has just replaces it.
@@ -426,16 +503,23 @@ async function attach(download: Download, token: number): Promise<void> {
           await append(buffer, chunk, token);
           if (first) {
             first = false;
+            clearTimeout(deadline);
+            if (atSecs > 0 && buffer.buffered.length) audio.currentTime = Math.max(atSecs, buffer.buffered.start(0));
             // Not awaited: playing waits for more audio than this first piece.
-            audio.play().then(resolve, reject);
+            if (paused) resolve();
+            else audio.play().then(resolve, reject);
           }
         }
         if (first) throw new EngineError("not_started");
       } catch (e) {
-        if (first) reject(e);
+        if (first) {
+          clearTimeout(deadline);
+          reject(e);
+        }
       }
-      // Whatever came in plays to its end, and "ended" moves on to the next song.
-      if (token === playToken && media.readyState === "open" && !buffer.updating) media.endOfStream();
+      // Whatever came in plays to its end, and "ended" moves on to the next song (or opens this
+      // one again where it stopped, when its audio broke off early).
+      if (!first && token === playToken && media.readyState === "open" && !buffer.updating) media.endOfStream();
     })();
   });
 }
@@ -445,13 +529,14 @@ async function lineUp(id: string): Promise<void> {
   if (upcomingFor === id) return;
   upcomingFor = id;
   try {
-    const s = await session();
-    const res = await s.yt.actions.execute("/next", { videoId: id, playlistId: `RDAMVM${id}`, isAudioOnly: true, client: "YTMUSIC" });
+    const s = await timed(session(), OPEN_TIMEOUT_MS);
+    const res = await timed(s.yt.actions.execute("/next", { videoId: id, playlistId: `RDAMVM${id}`, isAudioOnly: true, client: "YTMUSIC" }), OPEN_TIMEOUT_MS);
     if (upcomingFor !== id) return;
     upcoming = notPlayedYet(upNextTracks(res.data, id));
     // The next song is ready by the time this one ends.
     if (upcoming[0]) fetchAhead(upcoming[0].id);
-  } catch {
+  } catch (e) {
+    note(`up next couldn't be read: ${describe(e)}`);
     if (upcomingFor === id) upcomingFor = null;
   }
 }
@@ -467,13 +552,15 @@ function notPlayedYet(tracks: EngineTrack[]): EngineTrack[] {
 /** Puts a song in the player and starts it. A newer call wins: an older one still on its way
  *  leaves the player alone. The queue stays as it is: it is lined up only for a song chosen by
  *  hand, so moving through it doesn't replace it with each song's own radio. */
-async function startTrack(track: EngineTrack): Promise<void> {
+async function startTrack(track: EngineTrack, atSecs = 0, paused = false): Promise<void> {
   const token = ++playToken;
+  if (track.id !== current?.id) reopens = 0;
   current = track;
   starting = true;
+  failed = false;
   audio.pause();
   try {
-    const download = await takeDownload(track.id);
+    const download = atSecs > 0 ? await openDownload(track.id, Math.floor(atSecs * 1000)) : await takeDownload(track.id);
     if (token !== playToken) {
       download.cancel();
       return;
@@ -481,10 +568,67 @@ async function startTrack(track: EngineTrack): Promise<void> {
     const d = download.details;
     current = { ...d, title: track.title || d.title, artist: track.artist ?? d.artist, cover: track.cover ?? d.cover, duration: track.duration || d.duration };
     describeToSystem(current);
-    await attach(download, token);
+    await attach(download, token, atSecs, paused);
+  } catch (e) {
+    // A newer command took the player: not this song's failure.
+    if (token === playToken) {
+      failed = true;
+      note(`song didn't start${atSecs > 0 ? ` at ${secs(atSecs)}` : ""}: ${describe(e)}`);
+    }
+    throw e;
   } finally {
     if (token === playToken) starting = false;
   }
+}
+
+/** Opens the song again from `atSecs`, after its audio stopped there: a stream that broke off
+ *  for good, or one that stays silent. A few times per song; then it moves on. */
+async function reopen(atSecs: number): Promise<void> {
+  if (!current) return;
+  if (reopens >= MAX_REOPENS) {
+    note(`audio stopped at ${secs(atSecs)} again, after ${MAX_REOPENS} reopens: moving on`);
+    return next();
+  }
+  reopens += 1;
+  note(`opening the song again at ${secs(atSecs)} (${reopens}/${MAX_REOPENS})`);
+  // Already on its way: the stall watch leaves it alone meanwhile.
+  starting = true;
+  audio.pause();
+  if (reopens > 1) await renewSession();
+  if (disposed) return;
+  try {
+    await startTrack(current, atSecs);
+  } catch {
+    await next();
+  }
+}
+
+/** The song ended. One cut short (its audio stopped coming before the end) goes on from there. */
+function songEnded() {
+  const expected = attached?.download.durationSecs ?? 0;
+  const at = audio.currentTime;
+  if (current && expected && at < expected - 5) {
+    note(`song ended early, at ${secs(at)} of ${secs(expected)}`);
+    void reopen(at).catch(() => {});
+  } else {
+    void next().catch(() => {});
+  }
+}
+
+/** A song that should be sounding but hasn't moved for STALL_SECS (its audio stopped coming and
+ *  the download doesn't say so) is opened again where it stands. Run on every read of the state:
+ *  the app reads it each second, and a page out of sight runs its own timers far less often. */
+function watchStall() {
+  const sounding = !!current && !!attached && !starting && !audio.paused && !audio.ended;
+  const position = audio.currentTime;
+  if (!sounding || position !== movedAt.position) {
+    movedAt = { position, time: Date.now() };
+    return;
+  }
+  if (Date.now() - movedAt.time < STALL_SECS * 1000) return;
+  movedAt = { position, time: Date.now() };
+  note(`silent for ${STALL_SECS} s at ${secs(position)} while playing`);
+  void reopen(position).catch(() => {});
 }
 
 /** Runs a `play`-like command and leaves how it ended where `state().start` reads it. */
@@ -519,27 +663,40 @@ function remember(track: EngineTrack) {
   if (history.length > MAX_HISTORY) history = history.slice(-MAX_HISTORY);
 }
 
-async function playChosen(track: EngineTrack) {
-  if (current && current.id !== track.id) remember(current);
+async function playChosen(track: EngineTrack, atSecs = 0, paused = false) {
+  if (current && current.id !== track.id && !failed) remember(current);
   upcoming = [];
   upcomingFor = null;
-  await startTrack(track);
+  await startTrack(track, atSecs, paused);
   void lineUp(track.id);
 }
 
 async function next(): Promise<void> {
   if (!current) return;
+  const from = current;
   if (!upcoming.length) {
     upcomingFor = null;
-    await lineUp(current.id);
+    await lineUp(from.id);
   }
-  if (!upcoming.length) return;
-  remember(current);
+  if (!upcoming.length) {
+    note("next: nothing lined up");
+    return;
+  }
+  if (!failed) remember(from);
+  let renewed = false;
   // A song that can't be played here (blocked, or its stream won't open) is skipped: stopping on
-  // it would leave the player silent and, with no song loaded, gone from the title bar.
+  // it would leave the player silent. If none starts, the last one tried stays shown, paused.
   for (let tries = 0; tries < NEXT_TRIES; tries++) {
+    // Songs that wouldn't play used the queue up: the radio of the last one that did goes on.
+    if (!upcoming.length) {
+      upcomingFor = null;
+      await lineUp(from.id);
+    }
     const following = upcoming.shift();
-    if (!following) return;
+    if (!following) {
+      note("next: nothing lined up");
+      return;
+    }
     const token = playToken + 1;
     try {
       await startTrack(following);
@@ -548,8 +705,16 @@ async function next(): Promise<void> {
     } catch (e) {
       // A newer command took over: it isn't this song's failure.
       if (token !== playToken) throw e;
+      // Not a song YouTube refuses: the session's tokens may have gone stale or the network hung.
+      // A new session gives the same song another go before it is skipped.
+      if (!renewed && !(e instanceof EngineError && e.code === "unplayable")) {
+        renewed = true;
+        await renewSession();
+        upcoming.unshift(following);
+      }
     }
   }
+  note(`next: no song started after ${NEXT_TRIES} tries`);
 }
 
 async function previous(): Promise<void> {
@@ -566,7 +731,7 @@ async function previous(): Promise<void> {
   await startTrack(before);
 }
 
-audio.addEventListener("ended", () => void next().catch(() => {}));
+audio.addEventListener("ended", songEnded);
 if ("mediaSession" in navigator) {
   navigator.mediaSession.setActionHandler?.("nexttrack", () => void next().catch(() => {}));
   navigator.mediaSession.setActionHandler?.("previoustrack", () => void previous().catch(() => {}));
@@ -574,17 +739,21 @@ if ("mediaSession" in navigator) {
 
 const api: EngineApi = {
   version: "",
-  state: () => ({
-    track: current,
-    loaded: !!current && loadedId === current.id,
-    playing: !audio.paused && !audio.ended,
-    starting,
-    position: audio.currentTime,
-    duration: Number.isFinite(audio.duration) ? audio.duration : current?.duration ?? 0,
-    volume: audio.volume,
-    muted: audio.muted,
-    start,
-  }),
+  state: () => {
+    watchStall();
+    return {
+      track: current,
+      loaded: !!current && loadedId === current.id,
+      playing: !audio.paused && !audio.ended,
+      starting,
+      failed,
+      position: audio.currentTime,
+      duration: Number.isFinite(audio.duration) ? audio.duration : current?.duration ?? 0,
+      volume: audio.volume,
+      muted: audio.muted,
+      start,
+    };
+  },
   search(seq, query) {
     search = { seq, done: false, failed: false, results: [] };
     findSongs(query).then(
@@ -594,8 +763,10 @@ const api: EngineApi = {
     return true;
   },
   searchState: () => search,
-  play(seq, id, meta) {
-    tracked(seq, () => playChosen(meta ?? found.get(id) ?? { id, title: "", artist: null, cover: null, duration: 0 }));
+  log: () => events.splice(0),
+  play(seq, id, meta, at, paused) {
+    const atSecs = Math.max(0, Number(at) || 0);
+    tracked(seq, () => playChosen(meta ?? found.get(id) ?? { id, title: "", artist: null, cover: null, duration: 0 }, atSecs, paused === true));
     return true;
   },
   playQuery(seq, query) {
@@ -618,7 +789,9 @@ const api: EngineApi = {
     return true;
   },
   resume() {
-    if (attached) void audio.play().catch(() => {});
+    // A song that didn't start is tried again, with a new session.
+    if (current && failed && !starting) void renewSession().then(() => current && startTrack(current)).catch(() => {});
+    else if (attached) void audio.play().catch(() => {});
     return true;
   },
   next() {
@@ -638,6 +811,7 @@ const api: EngineApi = {
     return true;
   },
   dispose() {
+    disposed = true;
     playToken += 1;
     audio.pause();
     detach();

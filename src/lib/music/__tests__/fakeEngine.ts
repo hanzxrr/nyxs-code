@@ -11,6 +11,7 @@ export class FakeEngine implements EngineApi {
   loaded = false;
   playing = false;
   starting = false;
+  failed = false;
   position = 0;
   duration = 0;
   volume = 1;
@@ -25,8 +26,8 @@ export class FakeEngine implements EngineApi {
   private found: EngineSearch | null = null;
 
   state(): EngineState {
-    const { track, loaded, playing, starting, position, duration, volume, muted, start } = this;
-    return { track, loaded, playing, starting, position, duration, volume, muted, start };
+    const { track, loaded, playing, starting, failed, position, duration, volume, muted, start } = this;
+    return { track, loaded, playing, starting, failed, position, duration, volume, muted, start };
   }
 
   search(seq: number, query: string): true {
@@ -40,6 +41,13 @@ export class FakeEngine implements EngineApi {
     return this.found;
   }
 
+  /** Events `log()` hands over once, as the engine does. */
+  events: string[] = [];
+
+  log(): string[] {
+    return this.events.splice(0);
+  }
+
   private begin(seq: number, id: string | null) {
     const error = this.failWith;
     this.start = { seq, done: true, error };
@@ -50,9 +58,11 @@ export class FakeEngine implements EngineApi {
     this.playing = true;
   }
 
-  play(seq: number, id: string): true {
-    this.calls.push(`play:${id}`);
+  play(seq: number, id: string, _meta: EngineTrack | null = null, at?: number, paused?: boolean): true {
+    this.calls.push(at ? `play:${id}@${at}${paused ? ":paused" : ""}` : `play:${id}`);
     this.begin(seq, id);
+    if (at) this.position = at;
+    if (paused) this.playing = false;
     return true;
   }
 

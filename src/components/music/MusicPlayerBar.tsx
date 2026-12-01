@@ -1,3 +1,4 @@
+import { useState } from "react";
 import { Music, Pause, Play, SkipBack, SkipForward, Volume2, VolumeX } from "lucide-react";
 import { useTranslations } from "@/lib/i18n";
 import { formatTime, next, nowPlaying, previous, setVolume, toggle, toggleMuted, useMusic, useMusicPolling } from "@/lib/music/player";
@@ -12,8 +13,11 @@ const control = "inline-flex shrink-0 items-center justify-center w-6 h-6 rounde
 export function MusicPlayerBar() {
   const t = useTranslations().music;
   const music = useMusic();
+  // A cover that doesn't load leaves the note in its place, never a broken picture.
+  const [brokenCover, setBrokenCover] = useState<string | null>(null);
   useMusicPolling(music.systemEnabled, music.youtubeConnected);
   const now = nowPlaying(music);
+  const cover = music.cover && music.cover !== brokenCover ? music.cover : null;
   const search = (music.youtubeConnected || music.folder) && <MusicSearch />;
   // The empty part of the slot is still the bar: it moves the window.
   if (!now) {
@@ -58,7 +62,7 @@ export function MusicPlayerBar() {
       )}
       <div className="relative flex h-[30px] min-w-0 max-w-[280px] flex-1 items-center overflow-hidden rounded-[6px] border border-bg-300 bg-bg-100 text-left">
         <span className="flex h-full w-[30px] shrink-0 items-center justify-center border-r border-bg-300 bg-bg-200 text-text-500">
-          {music.cover ? <img src={music.cover} alt="" draggable={false} className="h-full w-full object-cover" /> : <Music className="w-3.5 h-3.5" />}
+          {cover ? <img src={cover} alt="" draggable={false} onError={() => setBrokenCover(cover)} className="h-full w-full object-cover" /> : <Music className="w-3.5 h-3.5" />}
         </span>
         {hasTimeline && <span className="w-8 shrink-0 text-center text-[11px] leading-[13px] tabular-nums text-text-500 max-[959px]:hidden">{formatTime(now.position)}</span>}
         <span className="min-w-0 flex-1 px-1 pb-0.5 text-center">
