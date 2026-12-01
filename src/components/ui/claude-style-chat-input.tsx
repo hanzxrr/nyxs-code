@@ -17,7 +17,9 @@ import { ContextMeter } from "./chat-input/ContextMeter";
 import { PermissionSelector } from "./chat-input/PermissionSelector";
 import { LockedMachineChip, WorkspaceChips } from "./chat-input/WorkspaceChips";
 import { SlashMenu, MentionMenu } from "./chat-input/SuggestionMenus";
-import { VoiceWaveform, MicButton } from "./chat-input/VoiceControls";
+import { MicButton } from "./chat-input/VoiceControls";
+import { DictationWords } from "./chat-input/DictationWords";
+import { useDictationDots } from "./chat-input/useDictationDots";
 import { useInputDraft } from "./chat-input/useInputDraft";
 import { useComposerSuggestions } from "./chat-input/useComposerSuggestions";
 import { useComposerAttachments } from "./chat-input/useComposerAttachments";
@@ -305,6 +307,7 @@ export const ClaudeChatInput: React.FC<ClaudeChatInputProps> = ({
 
     const voice = useVoiceInput({ textareaRef, onTranscript: handleTranscript, onLiveText: handleLiveText, onError: handleVoiceError });
     const { voiceState, stopVoice, getVoiceLevel } = voice;
+    const { boxRef: dotsBoxRef, regionRef: dotsRegionRef, canvasRef: dotsCanvasRef, overlayRef: dotsOverlayRef, showWords: showDictatedWords } = useDictationDots(voiceState, getVoiceLevel, message);
 
     const handleSend = () => {
         if (isStreaming) return;
@@ -386,7 +389,9 @@ export const ClaudeChatInput: React.FC<ClaudeChatInputProps> = ({
                 </div>
             )}
             {topBar}
-            <div className="!box-content flex flex-col mx-2 md:mx-0 items-stretch transition-[border-color,box-shadow] duration-[120ms] ease-[cubic-bezier(.32,.72,0,1)] relative z-10 rounded-[8px] cursor-text border border-black/[0.22] dark:border-white/[0.14] shadow-[0_2px_14px_0_rgba(0,0,0,0.05)] hover:border-text-500/50 focus-within:border-text-500/70 bg-bg-100 font-sans antialiased">
+            <div ref={dotsBoxRef}className="!box-content flex flex-col mx-2 md:mx-0 items-stretch transition-[border-color,box-shadow] duration-[120ms] ease-[cubic-bezier(.32,.72,0,1)] relative z-10 rounded-[8px] cursor-text border border-black/[0.22] dark:border-white/[0.14] shadow-[0_2px_14px_0_rgba(0,0,0,0.05)] hover:border-text-500/50 focus-within:border-text-500/70 bg-bg-100 font-sans antialiased">
+                {/* Under the text: the box is a stacking context (z-10), so -z-10 still paints over its background. */}
+                <canvas ref={dotsCanvasRef}aria-hidden className="pointer-events-none absolute left-0 top-0 -z-10 rounded-[8px]" />
                 {slashOpen && slashItems.length > 0 && (
                     <SlashMenu slashItems={slashItems} slashIndex={slashIndex} setSlashIndex={setSlashIndex} slashHovering={slashHovering} setSlashHovering={setSlashHovering} selectSlash={selectSlash} />
                 )}
@@ -409,8 +414,9 @@ export const ClaudeChatInput: React.FC<ClaudeChatInputProps> = ({
                                 <Icons.Plus className="w-4 h-4" />
                             </button>
                         )}
-                        <div className="relative flex-1 min-w-0 self-center">
+                        <div ref={dotsRegionRef}className="relative flex-1 min-w-0 self-center text-text-100">
                             <div className="relative max-h-96 w-full overflow-y-auto custom-scrollbar font-sans break-words transition-opacity duration-[120ms] min-h-[19px]">
+                                {showDictatedWords && !typedCommand && <DictationWords text={message} overlayRef={dotsOverlayRef} />}
                                 {typedCommand && (
                                     <div aria-hidden className="pointer-events-none absolute inset-x-0 top-0 whitespace-pre-wrap break-words text-[13px] leading-[19px] font-normal antialiased text-text-100">
                                         <span className="text-text-400">/</span>
@@ -429,14 +435,13 @@ export const ClaudeChatInput: React.FC<ClaudeChatInputProps> = ({
                                     onKeyDown={handleKeyDown}
                                     placeholder={voiceState === "recording" ? t.voiceRecording : showSuggestion ? previewSuggestion(suggestion!) : placeholder ?? t.placeholder}
                                     aria-label={placeholder ?? t.placeholder}
-                                    className={`relative w-full bg-transparent border-0 outline-none ${typedCommand ? "text-transparent caret-text-100" : "text-text-100"} text-[13px] placeholder:text-text-500 ${voiceState === "recording" ? "placeholder:italic" : ""} resize-none overflow-hidden py-0 leading-[19px] block font-normal antialiased`}
+                                    className={`relative w-full bg-transparent border-0 outline-none ${typedCommand || showDictatedWords ?"text-transparent caret-text-100" : "text-text-100"} text-[13px] placeholder:text-text-500 ${voiceState === "recording" ? "placeholder:italic" : ""} resize-none overflow-hidden py-0 leading-[19px] block font-normal antialiased`}
                                     rows={1}
                                     autoFocus
                                     style={{ minHeight: "19px" }}
                                 />
                             </div>
                         </div>
-                        {voiceState === "recording" && <VoiceWaveform getLevel={getVoiceLevel} />}
                         {!isStreaming && (hasContent || voiceState === "recording") && (
                             <button
                                 onClick={handleSend}
