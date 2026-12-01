@@ -16,7 +16,6 @@ import {
   Wrench,
   X,
   XCircle,
-  type LucideIcon,
 } from "lucide-react";
 import { cn } from "@/lib/utils";
 import { useTranslations } from "@/lib/i18n";
@@ -43,15 +42,16 @@ function currentStep(task: ClaudeCodeTask): { text: string; tool?: string } | un
   return undefined;
 }
 
-/** The icon of the kind of tool a step uses, read from its name. */
-function toolIcon(tool: string | undefined): LucideIcon | null {
+/** The icon of the kind of tool a step uses, read from its name; nothing without a tool. */
+function ToolIcon({ tool }: { tool: string | undefined }) {
   if (!tool) return null;
-  if (/^(read|notebookread|view)/i.test(tool)) return FileText;
-  if (/grep|glob|search|ls|listdir|find/i.test(tool)) return Search;
-  if (/bash|shell|powershell|terminal|command/i.test(tool)) return SquareTerminal;
-  if (/edit|write|patch/i.test(tool)) return FilePen;
-  if (/web|fetch|browse/i.test(tool)) return Globe;
-  return Wrench;
+  const cls = "w-3 h-3 shrink-0 text-text-400";
+  if (/^(read|notebookread|view)/i.test(tool)) return <FileText className={cls} aria-hidden />;
+  if (/grep|glob|search|ls|listdir|find/i.test(tool)) return <Search className={cls} aria-hidden />;
+  if (/bash|shell|powershell|terminal|command/i.test(tool)) return <SquareTerminal className={cls} aria-hidden />;
+  if (/edit|write|patch/i.test(tool)) return <FilePen className={cls} aria-hidden />;
+  if (/web|fetch|browse/i.test(tool)) return <Globe className={cls} aria-hidden />;
+  return <Wrench className={cls} aria-hidden />;
 }
 
 /** A one-line summary as plain text: its markdown marks (bold, code, headings, links) dropped. */
@@ -120,7 +120,6 @@ function AgentRow({ task, now, onHover }: { task: ClaudeCodeTask; now: number; o
     void (task.stop ? task.stop() : stopClaudeCodeTask(task.runId, task.id)).then((ok) => ok && markClaudeCodeTaskStopped(task.id));
   const summary = task.summary ? plainLine(task.summary) : undefined;
   const step = running ? currentStep(task) : undefined;
-  const ToolIcon = toolIcon(step?.tool);
   const line = running
     ? step?.text
     : task.status === "failed"
@@ -174,7 +173,7 @@ function AgentRow({ task, now, onHover }: { task: ClaudeCodeTask; now: number; o
               transition={{ duration: 0.35, ease: "easeOut" }}
               className="flex min-w-0 items-center gap-1.5"
             >
-              {ToolIcon && <ToolIcon className="w-3 h-3 shrink-0 text-text-400" aria-hidden />}
+              <ToolIcon tool={step?.tool} />
               <TextShimmer className="max-w-full truncate">{line}</TextShimmer>
             </motion.span>
           ) : (
