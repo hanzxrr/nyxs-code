@@ -31,12 +31,59 @@ describe("background work of a chat", () => {
   });
 });
 
+describe("sub-agents' tokens", () => {
+  it("come from the task events' own count, not from adding up the agent's messages", () => {
+    sys("r5", { subtype: "task_started", task_id: "k1", tool_use_id: "use-k1", description: "Read a.txt", task_type: "local_agent", is_backgrounded: true });
+    // Each block of one request repeats its usage: adding them up would count it twice.
+    const usage = { input_tokens: 2, cache_creation_input_tokens: 20532, cache_read_input_tokens: 0, output_tokens: 17 };
+    for (const part of [{ type: "thinking", thinking: "…" }, { type: "text", text: "Reading it." }]) {
+      observeClaudeCodeMessage("r5", "s1", { type: "assistant", parent_tool_use_id: "use-k1", message: { role: "assistant", content: [part], usage } }, "chat-1");
+    }
+    expect(getClaudeCodeTasks().find((x) => x.id === "k1")?.tokens).toBeUndefined();
+    sys("r5", { subtype: "task_progress", task_id: "k1", description: "Reading a.txt", last_tool_name: "Read", usage: { total_tokens: 20540, tool_uses: 1, duration_ms: 1055 } });
+    expect(getClaudeCodeTasks().find((x) => x.id === "k1")).toMatchObject({ tokens: 20540, lastTool: "Read" });
+    sys("r5", { subtype: "task_updated", task_id: "k1", patch: { status: "completed" } });
+    // The last count comes with the notification, after the task is already done.
+    sys("r5", { subtype: "task_notification", task_id: "k1", status: "completed", summary: "alpha", usage: { total_tokens: 22853, tool_uses: 1, duration_ms: 2875 } });
+    expect(getClaudeCodeTasks().find((x) => x.id === "k1")?.tokens).toBe(22853);
+  });
+
+  it("stay unknown when the CLI sends none or a bad one", () => {
+    sys("r6", { subtype: "task_started", task_id: "k2", tool_use_id: "use-k2", description: "Other CLI", task_type: "local_agent", is_backgrounded: true });
+    sys("r6", { subtype: "task_progress", task_id: "k2", description: "Working", usage: { total_tokens: "many" } });
+    sys("r6", { subtype: "task_progress", task_id: "k2", description: "Still working", usage: { total_tokens: -3 } });
+    expect(getClaudeCodeTasks().find((x) => x.id === "k2")?.tokens).toBeUndefined();
+  });
+});
+
 describe("AgentsCard", () => {
+  it("starts folded to its header, which counts the agents and opens on a click", () => {
+    sys("r7", { subtype: "task_started", task_id: "f1", tool_use_id: "use-f1", description: "Check the docs", task_type: "local_agent", is_backgrounded: true });
+    sys("r7", { subtype: "task_started", task_id: "f2", tool_use_id: "use-f2", description: "Check the tests", task_type: "local_agent", is_backgrounded: true });
+    sys("r7", { subtype: "task_progress", task_id: "f1", description: "Reading", usage: { total_tokens: 1500 } });
+    sys("r7", { subtype: "task_progress", task_id: "f2", description: "Reading", usage: { total_tokens: 2500 } });
+    render(<AgentsCard toolIds="use-f1 use-f2" />);
+    const header = screen.getByRole("button", { expanded: false });
+    expect(screen.queryByText("Check the docs")).toBeNull();
+    expect(header.textContent).toContain("0/2");
+    expect(header.textContent).toContain("4.0k tokens");
+    act(() => sys("r7", { subtype: "task_notification", task_id: "f2", status: "failed", summary: "No tests folder" }));
+    expect(header.textContent).toContain(t.chatUi.agentsFailedOne);
+    fireEvent.click(header);
+    expect(header.getAttribute("aria-expanded")).toBe("true");
+    expect(screen.getByText("Check the docs")).toBeTruthy();
+    expect(screen.getByText("No tests folder")).toBeTruthy();
+    expect(screen.getByText("1.5k tokens")).toBeTruthy();
+    fireEvent.click(header);
+    expect(screen.queryByText("Check the docs")).toBeNull();
+  });
+
   it("follows the reply's sub-agents: what each does now, then what it found", () => {
     sys("r2", { subtype: "task_started", task_id: "a2", tool_use_id: "use-2", description: "Find old API calls", task_type: "local_agent", is_backgrounded: true });
     sys("r2", { subtype: "task_started", task_id: "a3", tool_use_id: "use-3", description: "Measure checkout", task_type: "local_agent", is_backgrounded: true });
     render(<AgentsCard toolIds="use-2 use-3 use-other" />);
     expect(screen.getByText(t.chatUi.agentsCard)).toBeTruthy();
+    fireEvent.click(screen.getByRole("button", { expanded: false }));
     expect(screen.getByText("Find old API calls")).toBeTruthy();
     expect(screen.getByText(t.chatUi.agentsRunning.replace("{n}", "2"), { exact: false })).toBeTruthy();
     act(() => sys("r2", { subtype: "task_progress", task_id: "a2", description: "Searching /v1/charges" }));

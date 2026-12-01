@@ -31,8 +31,14 @@ export interface ClaudeCodeTask {
   chatKey?: string;
   /** Claude Code's own one-line summary of what a sub-agent is doing now (`task_progress`). */
   progress?: string;
+  /** The tool that line is about (`task_progress`'s `last_tool_name`). */
+  lastTool?: string;
   /** What a finished sub-agent found, in a line (`task_notification`'s `summary`). */
   summary?: string;
+  /** A sub-agent's tokens as Claude Code counts them (`usage.total_tokens` of `task_progress` and
+   *  `task_notification`): its context in its latest request plus what that request wrote, the
+   *  figure Claude Code's own panel shows. Unknown for CLIs that don't report it. */
+  tokens?: number;
   /** Not sent to the background (`is_backgrounded: false`): part of the turn, or a step of a
    *  background sub-agent, so it isn't counted as background work of its own. */
   foreground?: boolean;
@@ -95,6 +101,20 @@ export function runningTasksByChat(list: ClaudeCodeTask[] = snapshot): Map<strin
   const out = new Map<string, number>();
   for (const t of list) if (t.chatKey && t.status === "running" && !t.foreground) out.set(t.chatKey, (out.get(t.chatKey) ?? 0) + 1);
   return out;
+}
+
+/** A sub-agent, as opposed to a background command or monitor. */
+export function isSubagentTask(task: Pick<ClaudeCodeTask, "tool">): boolean {
+  return /agent|^task$/i.test(task.tool);
+}
+
+/** The sub-agents a chat sent to the background that are still at work. Each one wakes the chat
+ *  with a turn of its own when it ends, so until the last has, the work isn't done. Commands and
+ *  monitors don't count: a server left running would never end. */
+export function runningBackgroundAgents(chatKey: string): number {
+  let n = 0;
+  for (const t of tasks.values()) if (t.chatKey === chatKey && t.status === "running" && !t.foreground && isSubagentTask(t)) n++;
+  return n;
 }
 
 export function stopClaudeCodeTasksOfRun(runId: string): void {
@@ -172,6 +192,16 @@ export function setCliSubagentActivity(id: string, activity: ActivityEntry[]): v
 
 export function finishCliSubagent(id: string, status: ClaudeCodeTaskStatus): void {
   if (finishTask(id, status)) emit();
+}
+
+/** Takes a sub-agent's token count from a task event's `usage`. Only from there: its own
+ *  messages repeat one request's `usage` on every block (thinking, text, tool call), so adding
+ *  them up would count each request two or three times. */
+function noteTokens(task: ClaudeCodeTask, usage: unknown): boolean {
+  const total = (usage as Json | undefined)?.total_tokens;
+  if (typeof total !== "number" || !Number.isFinite(total) || total <= 0 || total === task.tokens) return false;
+  task.tokens = Math.round(total);
+  return true;
 }
 
 /** A sub-agent's message (it names the tool call that started it) added to that task's activity. */
@@ -284,8 +314,10 @@ export function observeClaudeCodeMessage(runId: string, sessionId: string | unde
       const line = String(msg.description ?? "").trim();
       if (t && t.status === "running" && line && line !== t.progress) {
         t.progress = line;
+        t.lastTool = typeof msg.last_tool_name === "string" && msg.last_tool_name ? msg.last_tool_name : undefined;
         changed = true;
       }
+      if (t && noteTokens(t, msg.usage)) changed = true;
     } else if (msg.subtype === "task_updated") {
       const status = (msg.patch as Json | undefined)?.status;
       if (typeof status === "string" && TERMINAL.test(status) && finishTask(id, statusFrom(status))) changed = true;
@@ -297,6 +329,8 @@ export function observeClaudeCodeMessage(runId: string, sessionId: string | unde
         t.summary = summary;
         changed = true;
       }
+      // Its last count, which may come after `task_updated` already marked it done.
+      if (t && noteTokens(t, msg.usage)) changed = true;
       if (finishTask(id, statusFrom(String(msg.status ?? "")))) changed = true;
     }
   } else {

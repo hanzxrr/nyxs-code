@@ -2156,6 +2156,10 @@ export interface Translations {
     sessionsDone: string;
     agentsCard: string;
     agentsRunning: string;
+    agentsFailedOne: string;
+    agentsFailed: string;
+    agentsStoppedOne: string;
+    agentsStopped: string;
     stopAgent: string;
     sessionMessageFrom: string;
     sessionReplyFrom: string;
