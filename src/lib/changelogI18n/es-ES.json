@@ -1,4 +1,16 @@
 {
+ "0.8.71": {
+  "added": [
+   "Al dictar, un montón de puntos sube desde el cuadro de chat al ritmo de tu voz, y cada palabra cae en el texto en cuanto se reconoce.",
+   "Filevine está en el directorio de conectores: conéctalo con el cliente OAuth que te da Filevine para trabajar con tus casos, contactos, documentos y tareas."
+  ],
+  "improved": [
+   "Gmail y Google Calendar solo llegan a modelos que no entrenan con lo que reciben: claves de API de Anthropic, OpenAI y proveedores parecidos, modelos locales y Claude Code con una clave de API o un plan Team o Enterprise. Los demás modelos no los reciben y te explican por qué."
+  ],
+  "fixed": [
+   "El reproductor de música salta una canción que no puede abrir en vez de quedarse en silencio, ya no rebota entre dos canciones de una radio y sigue mostrando la última canción mientras se abre la siguiente."
+  ]
+ },
  "0.8.70": {
   "improved": [
    "Cuando termina un turno, el último mensaje del agente se queda en el chat y cuenta lo que hizo y lo que falta; la tarjeta del turno encima del cuadro de texto solo lo resume.",

@@ -1,4 +1,16 @@
 {
+ "0.8.71": {
+  "added": [
+   "Beim Diktieren steigt ein Punktehügel im Takt deiner Stimme aus dem Eingabefeld, und jedes Wort landet im Text, sobald es erkannt ist.",
+   "Filevine ist im Connector-Verzeichnis: Verbinde es mit dem OAuth-Client, den dir Filevine gibt, um mit deinen Fällen, Kontakten, Dokumenten und Aufgaben zu arbeiten."
+  ],
+  "improved": [
+   "Gmail und Google Kalender gehen nur an Modelle, die mit dem Empfangenen nicht trainieren: API-Schlüssel von Anthropic, OpenAI und ähnlichen Anbietern, lokale Modelle und Claude Code mit API-Schlüssel oder Team- bzw. Enterprise-Plan. Andere Modelle bekommen sie nicht und sagen dir, warum."
+  ],
+  "fixed": [
+   "Der Musikplayer überspringt einen Titel, den er nicht öffnen kann, statt zu verstummen, springt nicht mehr zwischen zwei Titeln eines Radios hin und her und zeigt den letzten Titel weiter an, während der nächste öffnet."
+  ]
+ },
  "0.8.70": {
   "improved": [
    "Am Ende einer Antwort bleibt die letzte Nachricht des Agenten im Chat und sagt, was er getan hat und was noch fehlt; die Karte über dem Eingabefeld fasst das nur zusammen.",

@@ -1,4 +1,16 @@
 {
+ "0.8.71": {
+  "added": [
+   "Saat mendikte, gundukan titik naik dari kotak obrolan mengikuti suara Anda, dan setiap kata masuk ke teks begitu dikenali.",
+   "Filevine ada di direktori konektor: hubungkan dengan klien OAuth dari Filevine untuk bekerja dengan kasus, kontak, dokumen, dan tugas Anda."
+  ],
+  "improved": [
+   "Gmail dan Google Kalender hanya sampai ke model yang tidak berlatih dengan apa yang diterimanya: kunci API dari Anthropic, OpenAI, dan penyedia serupa, model lokal, serta Claude Code dengan kunci API atau paket Team atau Enterprise. Model lain tidak menerimanya dan menjelaskan alasannya."
+  ],
+  "fixed": [
+   "Pemutar musik melewati lagu yang tidak bisa dibuka alih-alih diam, tidak lagi bolak-balik di antara dua lagu radio, dan tetap menampilkan lagu terakhir selama lagu berikutnya dibuka."
+  ]
+ },
  "0.8.70": {
   "improved": [
    "Saat giliran selesai, pesan terakhir agen tetap ada di obrolan dan menjelaskan apa yang dikerjakan dan apa yang tersisa; kartu giliran di atas kotak pesan hanya meringkasnya.",

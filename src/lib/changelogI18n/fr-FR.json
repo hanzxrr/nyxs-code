@@ -1,4 +1,16 @@
 {
+ "0.8.71": {
+  "added": [
+   "Pendant la dictée, un monticule de points monte de la zone de saisie au rythme de votre voix, et chaque mot se pose dans le texte dès qu'il est reconnu.",
+   "Filevine figure dans l'annuaire des connecteurs : connectez-le avec le client OAuth fourni par Filevine pour travailler sur vos dossiers, contacts, documents et tâches."
+  ],
+  "improved": [
+   "Gmail et Google Agenda ne parviennent qu'aux modèles qui ne s'entraînent pas sur ce qu'ils reçoivent : clés API d'Anthropic, d'OpenAI et de fournisseurs similaires, modèles locaux, et Claude Code avec une clé API ou un forfait Team ou Enterprise. Les autres modèles ne les reçoivent pas et vous expliquent pourquoi."
+  ],
+  "fixed": [
+   "Le lecteur de musique passe un titre qu'il ne peut pas ouvrir au lieu de rester silencieux, ne fait plus d'allers-retours entre deux titres d'une radio et continue d'afficher le dernier titre pendant l'ouverture du suivant."
+  ]
+ },
  "0.8.70": {
   "improved": [
    "À la fin d'un tour, le dernier message de l'agent reste dans la conversation et dit ce qu'il a fait et ce qu'il reste ; la carte du tour au-dessus de la zone de saisie ne fait que le résumer.",

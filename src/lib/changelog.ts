@@ -13,6 +13,142 @@ export interface ChangelogEntry {
 
 export const CHANGELOG: ChangelogEntry[] = [
   {
+    version: "0.8.71",
+    date: "November 30, 2026",
+    added: [
+      "Dictating draws a mound of dots that rises from the chat box with your voice, and each word lands in the text as it's recognized.",
+      "Filevine is in the connector directory: connect it with the OAuth client Filevine gives you to work with your cases, contacts, documents and tasks.",
+    ],
+    improved: [
+      "Gmail and Google Calendar only reach models that don't train on what they receive: API keys from Anthropic, OpenAI and similar providers, local models, and Claude Code on an API key or a Team or Enterprise plan. Other models don't get them and tell you why.",
+    ],
+    fixed: [
+      "The music player skips a song it can't open instead of going silent, no longer bounces between two songs of a radio, and keeps showing the last song while the next one opens.",
+    ],
+    card: {
+      v: 1,
+      slides: [
+        {
+          title: {
+            "en-US": "Dictation you can see", "es-ES": "Dictado que se ve", "fr-FR": "Une dictée visible", "de-DE": "Diktat zum Zusehen",
+            "it-IT": "Dettatura visibile", "pt-BR": "Ditado que se vê", "id-ID": "Dikte yang terlihat", "ja-JP": "見える音声入力",
+            "ko-KR": "눈에 보이는 받아쓰기", "hi-IN": "दिखने वाला डिक्टेशन",
+          },
+          desc: {
+            "en-US": "While you dictate, dots rise from the chat box and each word lands in the text.",
+            "es-ES": "Al dictar, suben puntos del cuadro de chat y cada palabra cae en el texto.",
+            "fr-FR": "Pendant la dictée, des points montent de la zone de saisie et chaque mot s'y pose.",
+            "de-DE": "Beim Diktieren steigen Punkte aus dem Eingabefeld, jedes Wort landet im Text.",
+            "it-IT": "Mentre detti, salgono punti dalla casella e ogni parola arriva nel testo.",
+            "pt-BR": "Ao ditar, pontos sobem da caixa de chat e cada palavra cai no texto.",
+            "id-ID": "Saat mendikte, titik naik dari kotak obrolan dan tiap kata masuk ke teks.",
+            "ja-JP": "音声入力中は入力欄から点が立ち上り、言葉が一つずつテキストに入ります。",
+            "ko-KR": "받아쓰는 동안 입력창에서 점이 올라오고 단어가 하나씩 텍스트에 들어가요.",
+            "hi-IN": "बोलते समय चैट बॉक्स से बिंदु उठते हैं और हर शब्द टेक्स्ट में आता है।",
+          },
+          scene: {
+            kind: "reply",
+            quote: {
+              "en-US": "Should I fix the build?", "es-ES": "¿Arreglo el build?", "fr-FR": "Je corrige le build ?", "de-DE": "Soll ich den Build fixen?",
+              "it-IT": "Sistemo la build?", "pt-BR": "Corrijo o build?", "id-ID": "Perlu kuperbaiki build-nya?", "ja-JP": "ビルドを直しますか？",
+              "ko-KR": "빌드를 고칠까요?", "hi-IN": "क्या मैं बिल्ड ठीक करूँ?",
+            },
+            voice: true,
+          },
+        },
+        {
+          title: {
+            "en-US": "Gmail stays private", "es-ES": "Gmail, en privado", "fr-FR": "Gmail reste privé", "de-DE": "Gmail bleibt privat",
+            "it-IT": "Gmail resta privato", "pt-BR": "Gmail fica privado", "id-ID": "Gmail tetap privat", "ja-JP": "Gmail を守ります",
+            "ko-KR": "Gmail은 안전하게", "hi-IN": "Gmail निजी रहता है",
+          },
+          desc: {
+            "en-US": "Gmail and Calendar only go to models that don't train on what they read.",
+            "es-ES": "Gmail y Calendar solo llegan a modelos que no entrenan con lo que leen.",
+            "fr-FR": "Gmail et Agenda ne vont qu'aux modèles qui ne s'entraînent pas dessus.",
+            "de-DE": "Gmail und Kalender gehen nur an Modelle, die damit nicht trainieren.",
+            "it-IT": "Gmail e Calendar vanno solo a modelli che non si addestrano su ciò che leggono.",
+            "pt-BR": "Gmail e Agenda só vão para modelos que não treinam com o que leem.",
+            "id-ID": "Gmail dan Kalender hanya ke model yang tidak berlatih dari isinya.",
+            "ja-JP": "Gmail とカレンダーは、読んだ内容で学習しないモデルにだけ渡します。",
+            "ko-KR": "Gmail과 캘린더는 읽은 내용으로 학습하지 않는 모델에만 전달돼요.",
+            "hi-IN": "Gmail और कैलेंडर सिर्फ़ उन मॉडलों को मिलते हैं जो उनसे नहीं सीखते।",
+          },
+          scene: {
+            kind: "mascot",
+            steps: [
+              {
+                pose: "search",
+                label: {
+                  "en-US": "Checking the model", "es-ES": "Revisando el modelo", "fr-FR": "Vérifie le modèle", "de-DE": "Prüft das Modell", "it-IT": "Controlla il modello",
+                  "pt-BR": "Checando o modelo", "id-ID": "Memeriksa model", "ja-JP": "モデルを確認中", "ko-KR": "모델 확인 중", "hi-IN": "मॉडल जाँच रहा है",
+                },
+              },
+              {
+                pose: "shy",
+                label: {
+                  "en-US": "Gmail kept private", "es-ES": "Gmail protegido", "fr-FR": "Gmail protégé", "de-DE": "Gmail geschützt", "it-IT": "Gmail protetto",
+                  "pt-BR": "Gmail protegido", "id-ID": "Gmail terlindungi", "ja-JP": "Gmail を保護", "ko-KR": "Gmail 보호됨", "hi-IN": "Gmail सुरक्षित",
+                },
+              },
+            ],
+          },
+        },
+        {
+          title: {
+            "en-US": "Filevine connector", "es-ES": "Conector de Filevine", "fr-FR": "Connecteur Filevine", "de-DE": "Filevine-Connector",
+            "it-IT": "Connettore Filevine", "pt-BR": "Conector do Filevine", "id-ID": "Konektor Filevine", "ja-JP": "Filevine コネクター",
+            "ko-KR": "Filevine 커넥터", "hi-IN": "Filevine कनेक्टर",
+          },
+          desc: {
+            "en-US": "Connect Filevine to work with your cases, contacts, documents and tasks.",
+            "es-ES": "Conecta Filevine para trabajar con tus casos, contactos, documentos y tareas.",
+            "fr-FR": "Connectez Filevine pour gérer dossiers, contacts, documents et tâches.",
+            "de-DE": "Verbinde Filevine für Fälle, Kontakte, Dokumente und Aufgaben.",
+            "it-IT": "Collega Filevine per lavorare su casi, contatti, documenti e attività.",
+            "pt-BR": "Conecte o Filevine para trabalhar com casos, contatos, documentos e tarefas.",
+            "id-ID": "Hubungkan Filevine untuk kasus, kontak, dokumen, dan tugas Anda.",
+            "ja-JP": "Filevine を接続して、案件・連絡先・書類・タスクを扱えます。",
+            "ko-KR": "Filevine을 연결해 사건, 연락처, 문서, 할 일을 다룰 수 있어요.",
+            "hi-IN": "Filevine जोड़ें और अपने केस, संपर्क, दस्तावेज़ व काम संभालें।",
+          },
+          scene: { kind: "icon", icon: "folder" },
+        },
+        {
+          title: {
+            "en-US": "And also", "es-ES": "Y además", "fr-FR": "Et aussi", "de-DE": "Außerdem", "it-IT": "E inoltre",
+            "pt-BR": "E também", "id-ID": "Selain itu", "ja-JP": "そのほか", "ko-KR": "그 밖에", "hi-IN": "और भी",
+          },
+          desc: {
+            "en-US": "1 more change in this version.", "es-ES": "1 cambio más en esta versión.", "fr-FR": "1 autre changement dans cette version.",
+            "de-DE": "1 weitere Änderung in dieser Version.", "it-IT": "Un'altra modifica in questa versione.", "pt-BR": "Mais 1 mudança nesta versão.",
+            "id-ID": "1 perubahan lain di versi ini.", "ja-JP": "このバージョンのその他の変更は1つ。", "ko-KR": "이번 버전의 다른 변경 사항 1가지.", "hi-IN": "इस संस्करण में 1 और बदलाव।",
+          },
+          scene: {
+            kind: "list",
+            items: [
+              {
+                tag: "fixed",
+                text: {
+                  "en-US": "Music skips a song it can't open instead of going silent.",
+                  "es-ES": "La música salta la canción que no abre en vez de callarse.",
+                  "fr-FR": "La musique passe un titre illisible au lieu de se taire.",
+                  "de-DE": "Musik überspringt defekte Titel, statt zu verstummen.",
+                  "it-IT": "La musica salta il brano che non si apre invece di fermarsi.",
+                  "pt-BR": "A música pula a faixa que não abre em vez de ficar muda.",
+                  "id-ID": "Musik melewati lagu yang tak bisa dibuka, tak lagi diam.",
+                  "ja-JP": "開けない曲は止まらずに飛ばして再生を続けます。",
+                  "ko-KR": "열리지 않는 곡은 멈추지 않고 건너뛰어요.",
+                  "hi-IN": "जो गाना न खुले, संगीत उसे छोड़कर आगे बढ़ता है।",
+                },
+              },
+            ],
+          },
+        },
+      ],
+    },
+  },
+  {
     version: "0.8.70",
     date: "November 30, 2026",
     improved: [

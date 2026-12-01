@@ -1,4 +1,16 @@
 {
+ "0.8.71": {
+  "added": [
+   "Ao ditar, um monte de pontos sobe da caixa de chat no ritmo da sua voz, e cada palavra cai no texto assim que é reconhecida.",
+   "O Filevine está no diretório de conectores: conecte-o com o cliente OAuth que o Filevine te dá para trabalhar com seus casos, contatos, documentos e tarefas."
+  ],
+  "improved": [
+   "Gmail e Google Agenda só chegam a modelos que não treinam com o que recebem: chaves de API da Anthropic, OpenAI e provedores parecidos, modelos locais e o Claude Code com uma chave de API ou um plano Team ou Enterprise. Os outros modelos não os recebem e explicam por quê."
+  ],
+  "fixed": [
+   "O player de música pula uma faixa que não consegue abrir em vez de ficar em silêncio, não fica mais indo e voltando entre duas faixas de uma rádio e continua mostrando a última faixa enquanto a próxima abre."
+  ]
+ },
  "0.8.70": {
   "improved": [
    "Quando um turno termina, a última mensagem do agente fica no chat e diz o que ele fez e o que falta; o cartão do turno acima da caixa de texto só resume.",

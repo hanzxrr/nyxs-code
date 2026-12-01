@@ -1,4 +1,16 @@
 {
+ "0.8.71": {
+  "added": [
+   "Mentre detti, un cumulo di punti sale dalla casella di chat al ritmo della tua voce e ogni parola arriva nel testo appena viene riconosciuta.",
+   "Filevine è nella directory dei connettori: collegalo con il client OAuth che ti fornisce Filevine per lavorare su casi, contatti, documenti e attività."
+  ],
+  "improved": [
+   "Gmail e Google Calendar arrivano solo a modelli che non si addestrano su ciò che ricevono: chiavi API di Anthropic, OpenAI e fornitori simili, modelli locali e Claude Code con una chiave API o un piano Team o Enterprise. Gli altri modelli non li ricevono e ti spiegano perché."
+  ],
+  "fixed": [
+   "Il lettore musicale salta un brano che non riesce ad aprire invece di restare in silenzio, non rimbalza più tra due brani di una radio e continua a mostrare l'ultimo brano mentre si apre il successivo."
+  ]
+ },
  "0.8.70": {
   "improved": [
    "A fine turno l'ultimo messaggio dell'agente resta nella chat e dice cosa ha fatto e cosa manca; la scheda del turno sopra la casella di testo lo riassume soltanto.",
