@@ -30,7 +30,7 @@ const { YoutubeMusicError } = await import("@/lib/music/youtubeMusic");
 const { getTranslations } = await import("@/lib/i18n");
 const t = getTranslations("en-US").music;
 
-const page = { title: "CARITA FELIZ", artist: "Myke Towers", cover: null, loaded: true, playing: true, position: 1, duration: 200, volume: 0.8, muted: false };
+const page = { title: "CARITA FELIZ", artist: "Myke Towers", cover: null, loaded: true, starting: false, playing: true, position: 1, duration: 200, volume: 0.8, muted: false };
 const SONGS = [
   { id: "a1", title: "CARITA FELIZ", subtitle: "Canción • Myke Towers", cover: "https://img/a.jpg" },
   { id: "b2", title: "Carita Feliz :)", subtitle: "Canción • danny polo", cover: null },

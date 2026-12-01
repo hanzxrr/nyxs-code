@@ -73,7 +73,7 @@ describe("the hidden page", () => {
     engine.track = { id: "a1", title: "CARITA FELIZ", artist: "Myke Towers", cover: "https://img/a", duration: 194 };
     Object.assign(engine, { loaded: true, playing: true, position: 12, duration: 193.9, volume: 0.5 });
     await yt.youtubeHostOpen();
-    expect(await yt.readYoutube()).toEqual({ title: "CARITA FELIZ", artist: "Myke Towers", cover: "https://img/a", loaded: true, playing: true, position: 12, duration: 193.9, volume: 0.5, muted: false });
+    expect(await yt.readYoutube()).toEqual({ title: "CARITA FELIZ", artist: "Myke Towers", cover: "https://img/a", loaded: true, starting: false, playing: true, position: 12, duration: 193.9, volume: 0.5, muted: false });
   });
 });
 

@@ -349,6 +349,25 @@ describe("YouTube Music", () => {
     }
   });
 
+  it("keeps the last song while the next one takes longer than the gap to open", async () => {
+    const now = vi.spyOn(Date, "now").mockReturnValue(3_000_000);
+    try {
+      answerPage();
+      await connectYouTube();
+
+      Object.assign(engine, { track: { ...song, id: "n2", title: "La siguiente" }, loaded: false, starting: true, playing: false });
+      now.mockReturnValue(3_060_000);
+      await store.pollYoutube();
+      expect(nowPlaying(store.get())?.title).toBe("Nosotros");
+
+      Object.assign(engine, { loaded: true, starting: false, playing: true });
+      await store.pollYoutube();
+      expect(nowPlaying(store.get())?.title).toBe("La siguiente");
+    } finally {
+      now.mockRestore();
+    }
+  });
+
   it("other apps' volume can't be changed", () => {
     store.patch({ systemEnabled: true, system: spotify });
     expect(nowPlaying(store.get())?.adjustable).toBe(false);

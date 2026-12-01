@@ -352,7 +352,9 @@ async function pollYoutube() {
   const youtube = await readYoutube();
   if (!state.youtubeConnected || !youtube) return;
   if (youtube.loaded && youtube.title) youtubeSeenAt = Date.now();
-  else if (inSongGap(youtubeSeenAt, !!state.youtube?.title)) return;
+  // Opening the next song can take longer than the gap (a new session after hours of music):
+  // the last one stays shown until it sounds.
+  else if ((youtube.starting && state.youtube?.title) || inSongGap(youtubeSeenAt, !!state.youtube?.title)) return;
   // An engine put back in the page starts at full volume. Not while the user is moving it:
   // this read may be older than their last change, and "correcting" it makes the sound jump.
   const settled = !volumeSending && Date.now() - volumeChangedAt > VOLUME_SETTLE_MS;

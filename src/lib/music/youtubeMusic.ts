@@ -27,6 +27,8 @@ export interface YoutubePlayback {
   cover: string | null;
   /** A song is loaded in the page. */
   loaded: boolean;
+  /** The engine is opening a song: it isn't loaded yet, but one is on its way. */
+  starting: boolean;
   playing: boolean;
   position: number;
   duration: number;
@@ -145,6 +147,7 @@ export function toPlayback(state: EngineState): YoutubePlayback {
     artist: state.track?.artist ?? null,
     cover: state.track?.cover ?? null,
     loaded: state.loaded,
+    starting: state.starting,
     playing: state.playing,
     position: state.position,
     duration: state.duration,

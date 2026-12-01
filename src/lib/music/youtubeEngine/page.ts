@@ -39,6 +39,8 @@ const KEEP_AHEAD = 2;
 const MAX_HISTORY = 50;
 /** Results tried in turn by `playQuery` when one can't be played (a live stream, a blocked video). */
 const QUERY_TRIES = 3;
+/** Songs of the queue tried in turn by "next" when one can't be played, before it gives up. */
+const NEXT_TRIES = 5;
 const WEB_REMIX_ID = Number(Constants.CLIENT_NAME_IDS.WEB_REMIX);
 
 Log.setLevel(Log.Level.NONE);
@@ -446,7 +448,7 @@ async function lineUp(id: string): Promise<void> {
     const s = await session();
     const res = await s.yt.actions.execute("/next", { videoId: id, playlistId: `RDAMVM${id}`, isAudioOnly: true, client: "YTMUSIC" });
     if (upcomingFor !== id) return;
-    upcoming = upNextTracks(res.data, id);
+    upcoming = notPlayedYet(upNextTracks(res.data, id));
     // The next song is ready by the time this one ends.
     if (upcoming[0]) fetchAhead(upcoming[0].id);
   } catch {
@@ -454,8 +456,17 @@ async function lineUp(id: string): Promise<void> {
   }
 }
 
+/** A song's radio lists the songs it came from near the top: those already played are left out,
+ *  or "next" would go back and forth between two of them. */
+function notPlayedYet(tracks: EngineTrack[]): EngineTrack[] {
+  const played = new Set(history.map((t) => t.id));
+  const fresh = tracks.filter((t) => !played.has(t.id));
+  return fresh.length ? fresh : tracks;
+}
+
 /** Puts a song in the player and starts it. A newer call wins: an older one still on its way
- *  leaves the player alone. */
+ *  leaves the player alone. The queue stays as it is: it is lined up only for a song chosen by
+ *  hand, so moving through it doesn't replace it with each song's own radio. */
 async function startTrack(track: EngineTrack): Promise<void> {
   const token = ++playToken;
   current = track;
@@ -471,7 +482,6 @@ async function startTrack(track: EngineTrack): Promise<void> {
     current = { ...d, title: track.title || d.title, artist: track.artist ?? d.artist, cover: track.cover ?? d.cover, duration: track.duration || d.duration };
     describeToSystem(current);
     await attach(download, token);
-    void lineUp(track.id);
   } finally {
     if (token === playToken) starting = false;
   }
@@ -509,11 +519,12 @@ function remember(track: EngineTrack) {
   if (history.length > MAX_HISTORY) history = history.slice(-MAX_HISTORY);
 }
 
-function playChosen(track: EngineTrack) {
+async function playChosen(track: EngineTrack) {
   if (current && current.id !== track.id) remember(current);
   upcoming = [];
   upcomingFor = null;
-  return startTrack(track);
+  await startTrack(track);
+  void lineUp(track.id);
 }
 
 async function next(): Promise<void> {
@@ -522,11 +533,23 @@ async function next(): Promise<void> {
     upcomingFor = null;
     await lineUp(current.id);
   }
-  const following = upcoming.shift();
-  if (!following) return;
+  if (!upcoming.length) return;
   remember(current);
-  await startTrack(following);
-  if (upcoming[0]) fetchAhead(upcoming[0].id);
+  // A song that can't be played here (blocked, or its stream won't open) is skipped: stopping on
+  // it would leave the player silent and, with no song loaded, gone from the title bar.
+  for (let tries = 0; tries < NEXT_TRIES; tries++) {
+    const following = upcoming.shift();
+    if (!following) return;
+    const token = playToken + 1;
+    try {
+      await startTrack(following);
+      if (upcoming[0]) fetchAhead(upcoming[0].id);
+      return;
+    } catch (e) {
+      // A newer command took over: it isn't this song's failure.
+      if (token !== playToken) throw e;
+    }
+  }
 }
 
 async function previous(): Promise<void> {
