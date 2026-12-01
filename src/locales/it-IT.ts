@@ -2018,6 +2018,7 @@ const t: Translations = {
     unsafePluginPath: "Non installato: il plugin «{plugin}» ha un percorso non sicuro ({value}).",
     localFolderOnly: "Non installato: il plugin «{plugin}» punta a una cartella di questo computer, cosa che può fare solo un marketplace locale.",
     oauthNeedsClient: "{service} consente l'accesso solo alle app registrate e Nyxs non ha ancora un'app OAuth per questo servizio.",
+    googleDataBlocked: "Questa chat contiene dati di Gmail o Google Calendar e {model} può usare ciò che riceve per addestrare modelli di IA, cosa che Google non consente. Continua con un modello che non si addestra su di essi (Anthropic, OpenAI, un modello locale…) o inizia una nuova chat.",
     checkoutCommitFailed: "Impossibile ottenere il commit {sha} di {url}: {message}",
     checkoutRefFailed: "Impossibile ottenere «{ref}» di {url}: {message}",
     wrongCommit: "Non installato: {url} è al commit {head}, non al commit verificato {sha}.",

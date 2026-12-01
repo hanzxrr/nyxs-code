@@ -21,6 +21,7 @@ import { BROWSER_TOOLS, builtinBrowserToolName } from "./browserTools";
 import { builtinVideoToolName, VIDEO_TOOLS } from "./videoTools";
 import { helperProgressSummarizer, trackSubagentProgress, type ProgressTracker } from "./subagentProgress";
 import { withWorktree, worktreeSupported } from "./worktree";
+import { googleDataProviderOptions, keepsGoogleData } from "./googleDataPolicy";
 import { isInside, normalizePath, resolvePath } from "@/tools/paths";
 
 /** Worktree ids must be unique beyond this process: the counter starts over on every launch, and
@@ -98,6 +99,9 @@ export interface SubagentContext {
   signal?: AbortSignal;
   /** The parent's chat, whose Workflow view shows its sub-agents. */
   chatId?: string;
+  /** The parent's turn may carry Gmail or Calendar data: its sub-agents and their progress lines
+   *  stay on models that don't train on it (googleDataPolicy). */
+  googleData?: boolean;
   /** The project's instructions, the date and the user's language, for a sub-agent that doesn't
    *  inherit the parent's prompt (a fork does). */
   parentContext?: SubagentParentContext;
@@ -146,6 +150,7 @@ export function createSubagentRunner(ctx: SubagentContext): SubagentRunner {
     if (!id) return { lm: languageModel, info: model };
     const mi = getModel(id, settings);
     if (!mi) return { lm: languageModel, info: model };
+    if (ctx.googleData && !keepsGoogleData(mi, settings)) return { lm: languageModel, info: model };
     try {
       return { lm: ctx.buildModel(mi, settings), info: mi };
     } catch {
@@ -267,7 +272,9 @@ export function createSubagentRunner(ctx: SubagentContext): SubagentRunner {
       const subSystem = buildSubSystem(effectiveWs);
       const { tools: subTools, session: subSession } = buildSubTools(effectiveWs);
       const systemMessages: ModelMessage[] = [{ role: "system", content: subSystem }];
-      const callOptions = { maxRetries: MAX_API_RETRIES, ...subCompatMaxOutput, abortSignal: own.signal };
+      // A gateway carrying the parent's Gmail or Calendar data routes only to providers that don't train.
+      const gatewayOpts = ctx.googleData ? googleDataProviderOptions(subModelInfo) : undefined;
+      const callOptions = { maxRetries: MAX_API_RETRIES, ...subCompatMaxOutput, abortSignal: own.signal, ...(gatewayOpts ? { providerOptions: gatewayOpts } : {}) };
       // The main agent's context handling, sized to this agent's own model: old tool results are
       // pruned, and what still doesn't fit is summarized (a fork's inherited history first, then
       // this run's first steps).
@@ -430,7 +437,7 @@ export function createSubagentRunner(ctx: SubagentContext): SubagentRunner {
     if (reflect) {
       if (wfStore.getSnapshot().running === 0) wfStore.reset();
       wfStore.dispatch({ kind: "agent:start", id: wfId, label: wfLabel, phase: "Sub-agents", stop: relay });
-      const summarize = helperProgressSummarizer(model, settings);
+      const summarize = helperProgressSummarizer(model, settings, ctx.googleData);
       progress = summarize
         ? trackSubagentProgress({
             task: prompt,

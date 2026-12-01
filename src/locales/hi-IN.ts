@@ -2018,6 +2018,7 @@ const t: Translations = {
     unsafePluginPath: "इंस्टॉल नहीं हुआ: प्लगइन \"{plugin}\" का पाथ असुरक्षित है ({value})।",
     localFolderOnly: "इंस्टॉल नहीं हुआ: प्लगइन \"{plugin}\" इस कंप्यूटर के एक फ़ोल्डर की ओर इशारा करता है, जो केवल लोकल मार्केटप्लेस कर सकता है।",
     oauthNeedsClient: "{service} केवल पंजीकृत ऐप्स को साइन इन करने देता है, और Nyxs के पास अभी इसके लिए कोई OAuth ऐप नहीं है।",
+    googleDataBlocked: "इस चैट में Gmail या Google Calendar का डेटा है, और {model} मिली हुई जानकारी से AI मॉडल को प्रशिक्षित कर सकता है, जिसकी Google अनुमति नहीं देता। ऐसे मॉडल के साथ जारी रखें जो इससे प्रशिक्षण नहीं लेता (Anthropic, OpenAI, कोई लोकल मॉडल…) या नई चैट शुरू करें।",
     checkoutCommitFailed: "{url} का कमिट {sha} नहीं मिल सका: {message}",
     checkoutRefFailed: "{url} का \"{ref}\" नहीं मिल सका: {message}",
     wrongCommit: "इंस्टॉल नहीं हुआ: {url} कमिट {head} पर है, समीक्षित कमिट {sha} पर नहीं।",

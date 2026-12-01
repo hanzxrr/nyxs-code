@@ -10,6 +10,8 @@ import { computerUseEnabled, musicToolEnabled } from "./featureSettings";
 import { COMPUTER_MCP_SERVER } from "@/tools/Computer/actions";
 import { MUSIC_MCP_SERVER } from "@/tools/Music/tool";
 import { connectorsPrompt, hostedConnectors, lendConnectorAsk } from "./connectorsMcp";
+import { isGoogleWorkspaceMcp } from "./mcpElicitation";
+import { claudeCodeAuth, claudeCodeKeepsGoogleData, withheldGoogleNote } from "./googleDataPolicy";
 import { priceForModel, costFromPrice } from "./pricing";
 import { VISUAL_PREVIEW_PROMPT } from "./prompts/visualPreview";
 import { PR_CREATED_PROMPT } from "./prCreatedTag";
@@ -436,14 +438,19 @@ async function acquireProcess(t: ClaudeCodeTurn, resumeId: string | undefined, r
     ...(!ephemeral && musicToolEnabled() ? [MUSIC_MCP_SERVER] : []),
   ];
   // The connectors the user signed in to in Nyxs (Gmail, Calendar…), which the CLI can't see.
-  const nyxsConnectors = noTools || ephemeral ? [] : [...hostedConnectors(hostedMcp).keys()];
+  // Gmail and Calendar only when Claude Code runs under terms that don't train on them (an API
+  // key, a Team or Enterprise plan; googleDataPolicy).
+  const hosted = noTools || ephemeral ? [] : [...hostedConnectors(hostedMcp)];
+  const keepsGoogle = hosted.some(([, s]) => isGoogleWorkspaceMcp(s.url)) && claudeCodeKeepsGoogleData(await claudeCodeAuth());
+  const nyxsConnectors = hosted.filter(([, s]) => keepsGoogle || !isGoogleWorkspaceMcp(s.url)).map(([name]) => name);
+  const withheldGoogle = keepsGoogle ? [] : hosted.filter(([, s]) => isGoogleWorkspaceMcp(s.url)).map(([, s]) => s.name);
   hostedMcp.push(...nyxsConnectors);
   // Background helpers (titles, suggestions) don't answer the user, so they don't draw previews.
   // Claude Code loads CLAUDE.md and AGENTS.md itself, but not NYXS.md, so that goes in here too.
   const appendSystemPrompt = ephemeral
     ? null
     : appendPromptFor(
-        [VISUAL_PREVIEW_PROMPT, ...(sessions ? [CLAUDE_SESSIONS_PROMPT, projectPromptFor(t.chatKey, mcpNamer(`mcp__${SESSIONS_MCP_SERVER}__`))].filter(Boolean) : []), ...(video ? [CLI_VIDEO_PROMPT] : []), ...(nyxsConnectors.length ? [connectorsPrompt(nyxsConnectors)] : []), ...(noTools ? [] : [PR_CREATED_PROMPT])].join("\n\n"),
+        [VISUAL_PREVIEW_PROMPT, ...(sessions ? [CLAUDE_SESSIONS_PROMPT, projectPromptFor(t.chatKey, mcpNamer(`mcp__${SESSIONS_MCP_SERVER}__`))].filter(Boolean) : []), ...(video ? [CLI_VIDEO_PROMPT] : []), ...(nyxsConnectors.length ? [connectorsPrompt(nyxsConnectors)] : []), ...(withheldGoogle.length ? [withheldGoogleNote(withheldGoogle)] : []), ...(noTools ? [] : [PR_CREATED_PROMPT])].join("\n\n"),
         workspace ? await cachedNyxsMemory(workspace).catch(() => "") : "",
       );
   // A session started from a saved environment runs Claude Code with its variables; changing

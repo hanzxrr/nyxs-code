@@ -2005,6 +2005,7 @@ export interface Translations {
     unsafePluginPath: string;
     localFolderOnly: string;
     oauthNeedsClient: string;
+    googleDataBlocked: string;
     checkoutCommitFailed: string;
     checkoutRefFailed: string;
     wrongCommit: string;

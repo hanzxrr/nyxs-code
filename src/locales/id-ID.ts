@@ -2018,6 +2018,7 @@ const t: Translations = {
     unsafePluginPath: "Tidak dipasang: plugin \"{plugin}\" memiliki path yang tidak aman ({value}).",
     localFolderOnly: "Tidak dipasang: plugin \"{plugin}\" menunjuk ke folder di komputer ini, yang hanya boleh dilakukan marketplace lokal.",
     oauthNeedsClient: "{service} hanya mengizinkan aplikasi terdaftar untuk masuk, dan Nyxs belum memiliki aplikasi OAuth untuknya.",
+    googleDataBlocked: "Chat ini berisi data Gmail atau Google Kalender, dan {model} dapat memakai apa yang diterimanya untuk melatih model AI, yang tidak diizinkan Google. Lanjutkan dengan model yang tidak berlatih dengannya (Anthropic, OpenAI, model lokal…) atau mulai chat baru.",
     checkoutCommitFailed: "Tidak dapat mengambil commit {sha} dari {url}: {message}",
     checkoutRefFailed: "Tidak dapat mengambil \"{ref}\" dari {url}: {message}",
     wrongCommit: "Tidak dipasang: {url} berada di commit {head}, bukan commit yang ditinjau {sha}.",

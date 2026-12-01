@@ -20,6 +20,7 @@ import { streamCodexCli } from "./codexCli";
 import { deepseekEnv, streamDeepseekCli } from "./deepseekCli";
 import { streamDevinCli } from "./devinCli";
 import { streamOpenCodeCli } from "./opencodeCli";
+import { assertGoogleDataAllowed } from "./googleDataPolicy";
 
 const CLI_MARKER_RE = /⟦(TOOL|TOOLEND|REASONING)⟧[\s\S]*?⟦\/\1⟧|⟦(?:TODO|PLAN)⟧/g;
 
@@ -52,6 +53,7 @@ export async function summarizeConversation(
 ): Promise<string> {
   const model = getModel(modelId, settings);
   if (!model) return "";
+  await assertGoogleDataAllowed(model, settings, turns);
   const prompt = compactPromptWithFocus(focus);
   if (model.provider === "claude-code") {
     const transcript = serializeTurnsForSummary(turns);
@@ -234,6 +236,8 @@ export async function streamChat(chatOptions: StreamChatOptions): Promise<string
   } = chatOptions;
   const model = getModel(modelId, settings);
   if (!model) throw new Error(`Unknown model: ${modelId}`);
+  // A chat that read Gmail or Calendar never goes on with a model that may train on it.
+  await assertGoogleDataAllowed(model, settings, history);
 
   if (model.provider === "claude-code") {
     try {

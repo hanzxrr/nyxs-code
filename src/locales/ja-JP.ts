@@ -2018,6 +2018,7 @@ const t: Translations = {
     unsafePluginPath: "インストールしませんでした: プラグイン「{plugin}」のパスが安全ではありません ({value})。",
     localFolderOnly: "インストールしませんでした: プラグイン「{plugin}」はこのコンピューターのフォルダを指しています。これはローカルのマーケットプレイスにしか許されていません。",
     oauthNeedsClient: "{service} は登録済みのアプリしかサインインできず、Nyxs にはまだこのサービス用の OAuth アプリがありません。",
+    googleDataBlocked: "このチャットには Gmail または Google カレンダーのデータが含まれており、{model} は受け取った内容を AI モデルの学習に使う可能性があります。これは Google が認めていません。学習に使わないモデル（Anthropic、OpenAI、ローカルモデルなど）で続けるか、新しいチャットを始めてください。",
     checkoutCommitFailed: "{url} のコミット {sha} を取得できませんでした: {message}",
     checkoutRefFailed: "{url} の「{ref}」を取得できませんでした: {message}",
     wrongCommit: "インストールしませんでした: {url} はコミット {head} にあり、レビュー済みのコミット {sha} ではありません。",

@@ -22,6 +22,7 @@ import {
 } from "@/lib/fileHistory";
 import { applyToolResultPruning } from "@/lib/microcompact";
 import { getModel } from "@/lib/models";
+import { assertGoogleDataAllowed } from "@/lib/googleDataPolicy";
 import { notifyTurnDone, notifyTurnError } from "@/lib/notify";
 import { startPreviewTurn } from "@/lib/previewControl";
 import { createMergeCallTracker, linkOpenedPrs, createPrCallTracker, defaultBranch, fetchMergedPr, notifyPrChanged } from "@/lib/prArchive";
@@ -298,6 +299,9 @@ export async function runAssistantTurn(turn: AssistantTurn, env: TurnEnv): Promi
     const mode = env.permissionMode();
     noteVideoChatTurn(chatId, mode);
     const pendingTree = env.liveChat(chatId)?.worktreePending?.path;
+    // The whole chat, not just the history sent: a summary can hold what Gmail returned before it.
+    const turnModel = getModel(turn.modelId, env.settings);
+    if (turnModel) await assertGoogleDataAllowed(turnModel, env.settings, env.liveChat(chatId)?.messages ?? []);
     await streamChat({
       modelId: turn.modelId,
       history: turn.history,

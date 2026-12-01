@@ -2018,6 +2018,7 @@ const t: Translations = {
     unsafePluginPath: "설치하지 않음: 플러그인 \"{plugin}\"의 경로가 안전하지 않습니다 ({value}).",
     localFolderOnly: "설치하지 않음: 플러그인 \"{plugin}\"이(가) 이 컴퓨터의 폴더를 가리킵니다. 이는 로컬 마켓플레이스만 할 수 있습니다.",
     oauthNeedsClient: "{service}은(는) 등록된 앱만 로그인할 수 있으며, Nyxs에는 아직 이 서비스용 OAuth 앱이 없습니다.",
+    googleDataBlocked: "이 채팅에는 Gmail 또는 Google 캘린더 데이터가 있으며, {model}은(는) 받은 내용을 AI 모델 학습에 사용할 수 있습니다. Google은 이를 허용하지 않습니다. 이 데이터로 학습하지 않는 모델(Anthropic, OpenAI, 로컬 모델 등)로 계속하거나 새 채팅을 시작하세요.",
     checkoutCommitFailed: "{url}의 커밋 {sha}을(를) 가져올 수 없습니다: {message}",
     checkoutRefFailed: "{url}의 \"{ref}\"을(를) 가져올 수 없습니다: {message}",
     wrongCommit: "설치하지 않음: {url}이(가) 검토된 커밋 {sha}이(가) 아니라 커밋 {head}에 있습니다.",

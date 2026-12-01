@@ -4,6 +4,7 @@ import { buildModel, pickHelperModel } from "./modelClient";
 import { runsInCli, type ModelInfo } from "./models";
 import type { Settings } from "./settings";
 import { getMergedSnapshot } from "./settingsRuntime";
+import { keepsGoogleData } from "./googleDataPolicy";
 
 /** No status line before an agent has run this long: a short one's card needs none. */
 export const FIRST_SUMMARY_MS = 20_000;
@@ -115,10 +116,12 @@ export function trackSubagentProgress(o: {
 /** The status lines' model: the helper model (the user's choice, or a small one of the chat's
  *  provider). Null when there is no cheap one to use: an agent CLI would spend the user's plan,
  *  and the chat's own model is not cheap. */
-export function helperProgressSummarizer(model: ModelInfo, settings: Settings): ProgressSummarizer | null {
+export function helperProgressSummarizer(model: ModelInfo, settings: Settings, googleData = false): ProgressSummarizer | null {
   const preferred = (getMergedSnapshot() as { helperModel?: string }).helperModel;
   const helper = pickHelperModel(model, settings, preferred);
   if (runsInCli(helper.provider) || (helper.id === model.id && helper.id !== preferred)) return null;
+  // What a sub-agent read from Gmail or Calendar only goes to a helper that doesn't train on it.
+  if (googleData && !keepsGoogleData(helper, settings)) return null;
   return async (prompt, signal) => {
     const result = callModel({
       model: buildModel(helper, settings),

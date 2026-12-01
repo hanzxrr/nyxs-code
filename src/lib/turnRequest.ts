@@ -12,6 +12,8 @@ import { getOutputStyle } from "./outputStyles";
 import { sessionSettingsFor, type SessionSettings } from "./sessionSettings";
 import { buildSkillsListing } from "./skills";
 import { loadMergedMcpServers, loadMcpTools, isMcpServerConfigured } from "./mcp";
+import { isGoogleWorkspaceMcp } from "./mcpElicitation";
+import { googleDataProviderOptions, historyHasGoogleData, keepsGoogleData, withheldGoogleNote } from "./googleDataPolicy";
 import { cachedGitContext, cachedPreflight, EMPTY_PREFLIGHT } from "./preflight";
 import { liveToolResultFingerprints } from "./microcompact";
 import { seenNestedDirs } from "../tools/Read/nested";
@@ -114,7 +116,7 @@ export async function prepareTurnRequest(o: TurnRequestOptions, deps: AgentTurnD
   }
   const injectedState = scanInjectedState(messages);
 
-  const reasoningOpts = withPromptCacheKey(thinkingOptions(model, effort, thinking), model, sessionKey);
+  const baseReasoningOpts = withPromptCacheKey(thinkingOptions(model, effort, thinking), model, sessionKey);
 
   // ── Workspace, project config and MCP, loaded in parallel ────────────────
   const toolsEnabled = isTauri && !!workspace;
@@ -145,7 +147,25 @@ export async function prepareTurnRequest(o: TurnRequestOptions, deps: AgentTurnD
     await invoke("agent_set_path_scope", { scope: pathScope.id, roots: [workspace!, ...pathScope.extraRoots] });
   };
 
-  const enabledMcpServers = isTauri ? loadMergedMcpServers(workspace ?? undefined).filter((s) => s.enabled && isMcpServerConfigured(s)) : [];
+  // Gmail and Calendar only reach models that don't train on what they receive (googleDataPolicy).
+  const keepsGoogle = keepsGoogleData(model, settings);
+  const configuredMcpServers = isTauri ? loadMergedMcpServers(workspace ?? undefined).filter((s) => s.enabled && isMcpServerConfigured(s)) : [];
+  const enabledMcpServers = configuredMcpServers.filter((s) => keepsGoogle || !isGoogleWorkspaceMcp(s.url));
+  const withheldGoogle = keepsGoogle ? [] : configuredMcpServers.filter((s) => isGoogleWorkspaceMcp(s.url)).map((s) => s.name);
+  const googleData = keepsGoogle && (enabledMcpServers.some((s) => isGoogleWorkspaceMcp(s.url)) || historyHasGoogleData(history));
+  // A gateway carrying Google data is told to route only to providers that don't train.
+  const gatewayOpts = googleData ? googleDataProviderOptions(model) : undefined;
+  const reasoningOpts: typeof baseReasoningOpts = gatewayOpts
+    ? {
+        ...baseReasoningOpts,
+        providerOptions: Object.fromEntries(
+          [...new Set([...Object.keys(baseReasoningOpts.providerOptions ?? {}), ...Object.keys(gatewayOpts)])].map((k) => [
+            k,
+            { ...(baseReasoningOpts.providerOptions?.[k] ?? {}), ...(gatewayOpts[k] ?? {}) },
+          ]),
+        ),
+      }
+    : baseReasoningOpts;
   // OpenAI-compatible endpoints get a tool's images too, moved into a user message (withToolMedia).
   const mcpToolImages = allowImages;
 
@@ -170,11 +190,16 @@ export async function prepareTurnRequest(o: TurnRequestOptions, deps: AgentTurnD
   const extraAgents = collectExtraAgents(fileAgents, pluginComps);
 
   // ── System prompt ────────────────────────────────────────────────────────
-  const mcpInstructions = enabledMcpServers.length
-    ? `# MCP servers (external tools)
+  const mcpInstructions = [
+    enabledMcpServers.length
+      ? `# MCP servers (external tools)
 You are connected to these MCP servers. Their tools are named \`mcp__<server>__<tool>\`; use them when relevant to the task:
 ${enabledMcpServers.map((s) => `- ${s.name}`).join("\n")}`
-    : "";
+      : "",
+    withheldGoogleNote(withheldGoogle),
+  ]
+    .filter(Boolean)
+    .join("\n\n");
 
   const workflowInstructions = wfEnabled
     ? `# Workflow tool
@@ -247,6 +272,7 @@ For a multi-dimension code review, or whenever the user asks to "use Workflow", 
         onSubagentEdit: o.onSubagentEdit,
         signal,
         chatId: sessionKey,
+        googleData,
         parentContext: {
           projectInstructions: projectMemory,
           date: today,
