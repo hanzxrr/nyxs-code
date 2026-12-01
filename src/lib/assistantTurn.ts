@@ -24,6 +24,7 @@ import { applyToolResultPruning } from "@/lib/microcompact";
 import { getModel } from "@/lib/models";
 import { assertGoogleDataAllowed } from "@/lib/googleDataPolicy";
 import { notifyTurnDone, notifyTurnError } from "@/lib/notify";
+import { runningBackgroundAgents } from "@/lib/claudeCodeTasks";
 import { startPreviewTurn } from "@/lib/previewControl";
 import { createMergeCallTracker, linkOpenedPrs, createPrCallTracker, defaultBranch, fetchMergedPr, notifyPrChanged } from "@/lib/prArchive";
 import { addMergedPrCard } from "@/lib/mergedPrCards";
@@ -458,11 +459,13 @@ export async function runAssistantTurn(turn: AssistantTurn, env: TurnEnv): Promi
     if (!controller.signal.aborted && usage) {
       void reportUsage(turn.modelId, usage.inputTokens ?? 0, usage.outputTokens ?? 0);
     }
+    // Sub-agents still at work in the background each wake the chat with a turn when they end:
+    // only the turn after the last one says the work is done.
     if (!controller.signal.aborted) {
       if (turnErrorBody) {
         void notifyTurnError(turnErrorBody, chatId);
         env.queue.pause(chatId);
-      } else void notifyTurnDone(chatId);
+      } else if (!runningBackgroundAgents(chatId)) void notifyTurnDone(chatId);
     }
     // A stopped turn may have opened or merged a PR already.
     prCalls.flush();

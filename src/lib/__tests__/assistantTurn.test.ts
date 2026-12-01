@@ -129,6 +129,28 @@ describe("runAssistantTurn", () => {
     expect(fake.notified).toEqual(["done"]);
   });
 
+  it("says the work is done once, after the last background sub-agent's turn", async () => {
+    const { observeClaudeCodeMessage } = await import("@/lib/claudeCodeTasks");
+    const task = (msg: Record<string, unknown>) => observeClaudeCodeMessage("run-n", "s-n", { type: "system", ...msg }, "c1");
+    task({ subtype: "task_started", task_id: "n1", tool_use_id: "use-n1", description: "Read a.txt", task_type: "local_agent", is_backgrounded: true });
+    task({ subtype: "task_started", task_id: "n2", tool_use_id: "use-n2", description: "Read b.txt", task_type: "local_agent", is_backgrounded: true });
+    // A command left running in the background (a dev server) never ends: it doesn't hold the chime.
+    task({ subtype: "task_started", task_id: "n3", tool_use_id: "use-n3", description: "npm run dev", task_type: "local_bash", is_backgrounded: true });
+
+    // The turn that sent them off, and the one the first to finish wakes, stay silent.
+    const start = setup();
+    await runAssistantTurn(start.turn, start.env);
+    task({ subtype: "task_updated", task_id: "n1", patch: { status: "completed" } });
+    const first = setup();
+    await runAssistantTurn(first.turn, first.env);
+    expect(fake.notified).toEqual([]);
+
+    task({ subtype: "task_updated", task_id: "n2", patch: { status: "completed" } });
+    const last = setup();
+    await runAssistantTurn(last.turn, last.env);
+    expect(fake.notified).toEqual(["done"]);
+  });
+
   it("shows a failure in the reply and pauses the chat's queue", async () => {
     const { env, turn, messages } = setup();
     fake.run = async () => { throw new Error("sin conexión"); };
