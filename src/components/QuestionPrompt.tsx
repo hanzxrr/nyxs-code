@@ -154,7 +154,11 @@ export function QuestionPrompt({
               {q.header && (
                 <span className="text-[10.5px] font-semibold uppercase tracking-wide text-accent shrink-0">{q.header}</span>
               )}
-              <span className="text-[15px] text-text-100">{q.question}</span>
+              {/* A long question (Gmail's confirmation quotes the whole email) scrolls inside the
+                  card, so its answers stay on screen. */}
+              <span className="min-w-0 flex-1 max-h-[min(40vh,240px)] overflow-y-auto custom-scrollbar whitespace-pre-wrap break-words text-[15px] text-text-100">
+                {q.question}
+              </span>
             </div>
 
             <div className="flex flex-col">
