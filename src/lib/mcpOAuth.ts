@@ -32,6 +32,8 @@ export interface OAuthOptions {
   scopes?: string[];
   clientId?: string;
   clientSecret?: string;
+  /** The loopback port the service registered as the callback; any free port when not given. */
+  callbackPort?: number;
   /** The connector's logo and colour, for the page the browser shows when it comes back. */
   logo?: string;
   color?: string;
@@ -169,20 +171,46 @@ export async function runMcpOAuth(
   connectorName: string,
   opts: OAuthOptions = {},
 ): Promise<OAuthTokens & OAuthRenewal> {
-  const port = await invoke<number>("oauth_reserve");
+  const port = await reservePort(opts.callbackPort, opts.signal);
   const waiting = { started: false };
-  // A closed browser tab never comes back: calling the sign-in off stops the wait at once.
-  const cancel = () => void invoke("oauth_cancel", { port }).catch(() => undefined);
+  // A closed browser tab never comes back: calling the sign-in off stops the wait at once. Sent
+  // once: with a fixed port, a second one could reach the next sign-in's reservation.
+  let cancelled = false;
+  const cancel = () => {
+    if (cancelled) return;
+    cancelled = true;
+    void invoke("oauth_cancel", { port }).catch(() => undefined);
+  };
   opts.signal?.addEventListener("abort", cancel, { once: true });
   try {
     if (opts.signal?.aborted) throw new OAuthCancelledError();
     return await authorize(port, mcpUrl, connectorName, opts, waiting);
   } catch (e) {
-    // The wait closes the port itself; one that never started leaves it to be closed here.
-    if (!waiting.started) await closeOAuthPort(port);
+    // The wait closes the port itself; one that never started leaves it to be closed here. A
+    // called-off one was closed by its cancel, and closing it again could take the next
+    // sign-in's port.
+    if (!waiting.started) {
+      if (opts.signal?.aborted) cancel();
+      else await closeOAuthPort(port);
+    }
     throw opts.signal?.aborted ? new OAuthCancelledError() : e;
   } finally {
     opts.signal?.removeEventListener("abort", cancel);
+  }
+}
+
+/** A port for the callback. A fixed one is still held for a moment by a sign-in just called off
+ *  (its wait checks every 150 ms), so it's asked for again for up to two seconds. */
+async function reservePort(fixed: number | undefined, signal?: AbortSignal): Promise<number> {
+  if (!fixed) return invoke<number>("oauth_reserve");
+  for (let i = 0; ; i++) {
+    try {
+      return await invoke<number>("oauth_reserve", { port: fixed });
+    } catch (e) {
+      if (signal?.aborted) throw new OAuthCancelledError();
+      if (i >= 10) throw e;
+      await new Promise((r) => setTimeout(r, 200));
+    }
   }
 }
 

@@ -77,6 +77,9 @@ export interface ConnectorCatalogEntry {
   /** Where the user registers their own OAuth app when Nyxs has none for the service; Google's
    *  Cloud Console when not given. */
   oauthClientConsole?: string;
+  /** The loopback port registered with the service as the callback, for one that only accepts
+   *  the exact URL it registered; any free port when not given. */
+  oauthCallbackPort?: number;
   /** The tools its makers publish, shown before it's connected; the server's own list replaces them after. */
   tools?: string[];
   supportUrl?: string;
@@ -99,7 +102,16 @@ const GITHUB_OAUTH = {
   clientSecret: import.meta.env.VITE_GITHUB_OAUTH_CLIENT_SECRET ?? "",
 };
 
-const OAUTH_CLIENTS_KEY = "optimicer.oauthClients.v1";
+/** Nyxs's own Filevine OAuth client, the same way: Filevine issues clients by hand (no dynamic
+ *  registration) and only accepts the callback registered with it, `FILEVINE_CALLBACK_PORT`. A
+ *  public client has no secret. Without it the page asks for the user's own client. */
+const FILEVINE_OAUTH = {
+  clientId: import.meta.env.VITE_FILEVINE_OAUTH_CLIENT_ID ?? "",
+  clientSecret: import.meta.env.VITE_FILEVINE_OAUTH_CLIENT_SECRET ?? "",
+};
+const FILEVINE_CALLBACK_PORT = 47831;
+
+const OAUTH_CLIENTS_KEY ="optimicer.oauthClients.v1";
 
 /** A manual OAuth client's secret is kept in the keychain; its id stays in localStorage. */
 const clientSecretAccount = (name: string) => accountKey(`mcp-oauth-client:${name}`);
@@ -187,6 +199,7 @@ export const CONNECTOR_CATALOG: ConnectorCatalogEntry[] = [
   { name: "Sanity", url: "https://mcp.sanity.io", description: "Query and edit content in your Sanity projects.", auth: "oauth", logo: `${CN_ICON}/sanity.svg`, color: "#f03e2f", developer: "Sanity", developerUrl: "https://www.sanity.io", docsUrl: "https://www.sanity.io/docs/ai/mcp-server", longDescription: "Connect Sanity so the agent can query documents with GROQ, create and patch content, work with releases and inspect your schema. Manage structured content from the chat.", category: "Código", type: "web", popularity: 36, addedAt: "2025-09-09" },
   { name: "Jam", url: "https://mcp.jam.dev/mcp", description: "Debug bug reports with Jam's logs, network and replays.", auth: "oauth", logo: `${CN_ICON}/jam.svg`, color: "#ff4063", developer: "Jam", developerUrl: "https://jam.dev", docsUrl: "https://jam.dev/docs/jam-mcp", longDescription: "Connect Jam so the agent can open a bug report and read its console logs, network requests, user events and screen recording. Go from a Jam link to a fix without reproducing the bug by hand.", category: "Código", type: "web", popularity: 34, addedAt: "2025-06-12" },
   { name: "Ramp", url: "https://mcp.ramp.com/mcp", description: "Analyze spend, cards and bills in Ramp.", auth: "oauth", logo: `${CN_ICON}/ramp.svg`, color: "#e4f222", developer: "Ramp", developerUrl: "https://ramp.com", docsUrl: "https://docs.ramp.com/developer-api/v1/guides/ramp-mcp-remote", longDescription: "Connect Ramp so the agent can analyze company spend, transactions, cards, bills and reimbursements. Answer finance questions and spot trends without building reports.", category: "Servicios financieros", type: "web", popularity: 33, addedAt: "2026-04-14" },
+  { name: "Filevine", url: "https://api.filevineapp.com/mcp/api-v2", description: "Work with projects, contacts, documents and tasks in Filevine.", auth: "oauth", logo: `${CN_ICON}/filevine.svg`, color: "#161110", developer: "Filevine", developerUrl: "https://www.filevine.com", docsUrl: "https://developer.filevine.io/docs/v2", longDescription: "Connect Filevine so the agent can look up projects, contacts, documents, notes, tasks, appointments and deadlines, and create or update records in your case files. Official Filevine remote MCP server; it acts with the same permissions as your Filevine account.", category: "Legal", type: "web", popularity: 30, addedAt: "2026-09-01", oauthManualClient: true, oauthClientId: FILEVINE_OAUTH.clientId, oauthClientSecret: FILEVINE_OAUTH.clientSecret, oauthClientConsole: "https://support.filevine.com/hc/en-us/articles/49926044572059-Headed-3rd-Party-App-Integrations", oauthCallbackPort: FILEVINE_CALLBACK_PORT, privacyUrl: "https://www.filevine.com/legal/privacy-policy/" },
 ];
 
 const STORAGE_KEY = "optimicer.mcp.v1";

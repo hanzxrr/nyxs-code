@@ -6,8 +6,9 @@ import { handleExternalLinkClick } from "@/lib/openExternal";
 import { useTranslations } from "@/lib/i18n";
 import type { ManualClient } from "./useConnectors";
 
-/** What to register as the OAuth app's callback: the sign-in comes back here, on a free port. */
-const LOOPBACK_CALLBACK = "http://127.0.0.1/callback";
+/** What to register as the OAuth app's callback: the sign-in comes back here, on a free port
+ *  unless the connector has a fixed one. */
+const loopbackCallback = (port?: number) => `http://127.0.0.1${port ? `:${port}` : ""}/callback`;
 
 function hostOf(url: string): string {
   try {
@@ -81,7 +82,7 @@ export function OAuthClientDialog({
                   {hostOf(entry.oauthClientConsole!)}
                 </a>
               ) : part === "{callback}" ? (
-                <code key={i} className="font-mono text-[12px] text-text-100">{LOOPBACK_CALLBACK}</code>
+                <code key={i} className="font-mono text-[12px] text-text-100">{loopbackCallback(entry.oauthCallbackPort)}</code>
               ) : (
                 part
               ),

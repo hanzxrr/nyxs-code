@@ -43,11 +43,20 @@ const STALE_RESERVATION: Duration = Duration::from_secs(15 * 60);
 /// sends nothing can't hold the callback up.
 const READ_TIMEOUT: Duration = Duration::from_secs(3);
 
+/// Reserves a free port for an OAuth callback, or `port` itself for a service that only accepts
+/// the exact callback URL it registered (Filevine's). That one fails while an earlier sign-in still
+/// holds it; the caller tries again once its wait has closed.
 #[tauri::command]
-pub fn oauth_reserve() -> Result<u16, String> {
-    let listener = TcpListener::bind("127.0.0.1:0").map_err(|e| e.to_string())?;
+pub fn oauth_reserve(port: Option<u16>) -> Result<u16, String> {
+    let listener =
+        TcpListener::bind(("127.0.0.1", port.unwrap_or(0))).map_err(|e| e.to_string())?;
     let port = listener.local_addr().map_err(|e| e.to_string())?.port();
     listener.set_nonblocking(true).map_err(|e| e.to_string())?;
+    // A fixed port comes back: a cancel left for a wait that already ended must not stop this one.
+    oauth_cancelled()
+        .lock()
+        .unwrap_or_else(|e| e.into_inner())
+        .remove(&port);
     let mut listeners = oauth_listeners().lock().unwrap_or_else(|e| e.into_inner());
     listeners.retain(|_, r| r.at.elapsed() < STALE_RESERVATION);
     listeners.insert(
@@ -372,7 +381,7 @@ mod tests {
 
     #[test]
     fn only_the_callback_with_its_state_counts() {
-        let port = oauth_reserve().unwrap();
+        let port = oauth_reserve(None).unwrap();
         let wait = wait_in_background(port, Some("s3cret"));
         // A probe, a connection that sends nothing, and another flow's callback are ignored.
         assert!(visit(port, "/favicon.ico").starts_with("HTTP/1.1 404"));
@@ -388,7 +397,7 @@ mod tests {
 
     #[test]
     fn an_error_isnt_answered_as_connected() {
-        let port = oauth_reserve().unwrap();
+        let port = oauth_reserve(None).unwrap();
         let wait = wait_in_background(port, None);
         let page = visit(port, "/callback?error=access_denied");
         assert!(page.contains("Couldn't connect"), "{page}");
@@ -398,7 +407,7 @@ mod tests {
 
     #[test]
     fn the_page_speaks_the_apps_language_and_escapes_its_texts() {
-        let port = oauth_reserve().unwrap();
+        let port = oauth_reserve(None).unwrap();
         let page = CallbackPage {
             connected_title: "Conectado".into(),
             connected_text: "Puedes cerrar esta pestaña y volver a la app.".into(),
@@ -416,7 +425,7 @@ mod tests {
         assert!(!answer.contains("Couldn't connect"));
         wait.join().unwrap().unwrap();
 
-        let port = oauth_reserve().unwrap();
+        let port = oauth_reserve(None).unwrap();
         let wait = std::thread::spawn(move || oauth_wait_blocking(port, 20_000, None, None));
         assert!(visit(port, "/callback?code=1").contains("Connected"));
         wait.join().unwrap().unwrap();
@@ -424,7 +433,7 @@ mod tests {
 
     #[test]
     fn a_callback_with_nothing_on_it_is_named_when_the_wait_ends() {
-        let port = oauth_reserve().unwrap();
+        let port = oauth_reserve(None).unwrap();
         let wait = std::thread::spawn(move || oauth_wait_blocking(port, 1_000, None, None));
         assert!(visit(port, "/callback").starts_with("HTTP/1.1 404"));
         assert_eq!(wait.join().unwrap().unwrap_err().code, "oauthNoParams");
@@ -435,7 +444,7 @@ mod tests {
     /// and shows "connection refused" although sign-in worked.
     #[test]
     fn a_browser_with_many_headers_gets_the_page_not_a_reset() {
-        let port = oauth_reserve().unwrap();
+        let port = oauth_reserve(None).unwrap();
         let wait = wait_in_background(port, None);
         let mut s = TcpStream::connect(("127.0.0.1", port)).unwrap();
         let headers: String = (0..60)
@@ -494,7 +503,7 @@ mod tests {
 
     #[test]
     fn a_callback_with_a_done_key_sends_the_tab_to_the_servers_page() {
-        let port = oauth_reserve().unwrap();
+        let port = oauth_reserve(None).unwrap();
         let page = CallbackPage {
             done_url: Some("https://api.nyxs.dev/auth/done/".into()),
             ..CallbackPage::default()
@@ -524,7 +533,7 @@ mod tests {
 
     #[test]
     fn a_zero_wait_closes_a_reserved_port() {
-        let port = oauth_reserve().unwrap();
+        let port = oauth_reserve(None).unwrap();
         assert!(!released(port));
         assert!(oauth_wait_blocking(port, 0, None, None).is_err());
         assert!(released(port));
@@ -532,7 +541,7 @@ mod tests {
 
     #[test]
     fn cancelling_ends_a_wait_at_once_and_closes_its_port() {
-        let port = oauth_reserve().unwrap();
+        let port = oauth_reserve(None).unwrap();
         let started = Instant::now();
         let wait = std::thread::spawn(move || oauth_wait_blocking(port, 20_000, None, None));
         std::thread::sleep(Duration::from_millis(300));
@@ -542,9 +551,28 @@ mod tests {
         assert!(released(port));
 
         // Before its wait started, the reservation itself goes.
-        let port = oauth_reserve().unwrap();
+        let port = oauth_reserve(None).unwrap();
         oauth_cancel(port);
         assert!(released(port));
         assert!(oauth_wait_blocking(port, 20_000, None, None).is_err());
+    }
+
+    #[test]
+    fn a_fixed_port_is_reserved_again_without_an_old_cancel() {
+        let port = oauth_reserve(None).unwrap();
+        oauth_cancel(port);
+        // A cancel that came after its wait ended stays behind for this port.
+        oauth_cancel(port);
+        assert_eq!(oauth_reserve(Some(port)).unwrap(), port);
+        assert!(
+            oauth_reserve(Some(port)).is_err(),
+            "the port is held by the first reservation"
+        );
+        let wait = std::thread::spawn(move || oauth_wait_blocking(port, 400, None, None));
+        let err = wait.join().unwrap().unwrap_err();
+        assert!(
+            !format!("{err:?}").contains("cancelled"),
+            "the old cancel stopped the new wait"
+        );
     }
 }

@@ -47,6 +47,39 @@ describe("the OAuth callback port", () => {
     expect(waits()).toEqual([{ port: 4321, timeoutMs: 300_000, state: sent, page: expect.any(Object) }]);
   });
 
+  it("comes back to a connector's fixed port, asked for again while an earlier sign-in holds it", async () => {
+    let opened = "";
+    let tries = 0;
+    invoke.mockImplementation(async (cmd: string, args: Record<string, unknown>) => {
+      if (cmd === "oauth_reserve") {
+        expect(args).toEqual({ port: 47831 });
+        if (++tries < 3) throw new Error("address in use");
+        return 47831;
+      }
+      if (cmd === "agent_open_external") opened = String(args.url);
+      if (cmd === "oauth_wait") return "error=access_denied";
+      return "";
+    });
+    await expect(runMcpOAuth("https://mcp.example.com/mcp", "Example", { ...app, callbackPort: 47831 })).rejects.toThrow("access_denied");
+    expect(tries).toBe(3);
+    expect(new URL(opened).searchParams.get("redirect_uri")).toBe("http://127.0.0.1:47831/callback");
+  });
+
+  it("leaves the port to its cancel when a sign-in is called off before the browser opens", async () => {
+    const ctrl = new AbortController();
+    invoke.mockImplementation(async (cmd: string) => (cmd === "oauth_reserve" ? 47831 : ""));
+    httpFetch.mockImplementation(async () => {
+      ctrl.abort();
+      return new Response("", { status: 404 });
+    });
+    await expect(
+      runMcpOAuth("https://mcp.example.com/mcp", "Example", { ...app, callbackPort: 47831, signal: ctrl.signal }),
+    ).rejects.toThrow("cancelled");
+    // One cancel, and no second close that could take the next sign-in's reservation.
+    expect(invoke.mock.calls.filter(([cmd]) => cmd === "oauth_cancel")).toEqual([["oauth_cancel", { port: 47831 }]]);
+    expect(waits()).toEqual([]);
+  });
+
   it("tells the browser tab what to say in the app's language", async () => {
     const { getTranslations, LANG_KEY } = await import("@/lib/i18n");
     vi.stubGlobal("localStorage", { getItem: (k: string) => (k === LANG_KEY ? "es-ES" : null) });
