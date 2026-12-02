@@ -48,6 +48,9 @@ export interface LiveProcess {
   config: string;
   sessionId?: string;
   exited: boolean;
+  /** Its model has answered at least once: only then does Claude Code know the window it will
+   *  really compact at (see `windowPending`). */
+  requested?: boolean;
   stderrTail: string[];
   queue: Promise<void>;
   sink: TurnSink | null;
@@ -144,6 +147,8 @@ export interface SpawnOptions {
   sandbox?: ClaudeCodeSandboxMode;
   /** Claude Code's Ultracode for the session (ultracode.ts). */
   ultracode?: boolean;
+  /** The chat fills the model's whole window before it compacts (claudeCodeFullContext.ts). */
+  fullContext?: boolean;
   /** Claude Code guesses the user's next message after each turn (see onClaudeCodeSuggestion). */
   promptSuggestions?: boolean;
 }
@@ -379,6 +384,18 @@ function newProc(runId: string, config: string): LiveProcess {
   return proc;
 }
 
+/** Where `config` (claudeCode.ts) keeps whether the process uses the model's whole window. */
+export const FULL_CONTEXT_FIELD = 13;
+
+/** Whether a process was started, or switched, to use the model's whole window. */
+export function runsFullContext(proc: LiveProcess): boolean {
+  try {
+    return (JSON.parse(proc.config) as unknown[])[FULL_CONTEXT_FIELD] === true;
+  } catch {
+    return false;
+  }
+}
+
 export async function spawnLive(o: SpawnOptions): Promise<LiveProcess> {
   const proc = newProc(`cc-${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 8)}`, o.config);
   const channel = channelFor(proc);
@@ -401,6 +418,7 @@ export async function spawnLive(o: SpawnOptions): Promise<LiveProcess> {
       untrustedProject: o.untrustedProject ?? false,
       sandbox: o.sandbox && o.sandbox !== "off" ? o.sandbox : null,
       ultracode: o.ultracode === true,
+      fullContext: o.fullContext === true,
     },
     onEvent: channel,
   });

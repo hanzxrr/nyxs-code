@@ -126,6 +126,20 @@ export function withNextSegment(
   return [...kept, ...delivered, { id: nextId, role: "assistant", content: "", streaming: true, startedAt: now, createdAt: now }];
 }
 
+/** Claude Code compacted in the middle of a reply: the reply so far ends there, with the divider
+ *  after it, and goes on in `nextId`, whose clock keeps counting the whole turn. */
+export function withCompactionSplit(
+  messages: ChatMessage[],
+  prevId: string,
+  nextId: string,
+  mark: Omit<CompactionMark, "afterId">,
+  now: number,
+): { messages: ChatMessage[]; mark: CompactionMark } {
+  const startedAt = messages.find((m) => m.id === prevId)?.startedAt ?? now;
+  const split = withNextSegment(messages, prevId, [], nextId, now).map((m) => (m.id === nextId ? { ...m, startedAt } : m));
+  return { messages: split, mark: { afterId: split.at(-2)?.id ?? nextId, ...mark } };
+}
+
 /** The reply after the user stopped it: the tools it was still running show as stopped. */
 export function interruptedReply(m: ChatMessage): ChatMessage {
   const content = m.content ? closeOpenTools(m.content.trimEnd()) : "";

@@ -317,6 +317,7 @@ export function onStreamEvent(c: StreamTurn, event: Json): void {
   const s = c.s;
   switch (event.type) {
     case "message_start": {
+      c.proc.requested = true;
       s.messageOutput = 0;
       const usage = ((event.message as Json | undefined)?.usage ?? {}) as Record<string, number | undefined>;
       const context =

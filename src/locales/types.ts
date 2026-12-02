@@ -933,6 +933,9 @@ export interface Translations {
       connectorsSection: string;
       connectorsTitle: string;
       connectorsDesc: string;
+      compactSection: string;
+      compactTitle: string;
+      compactDesc: string;
       sandboxSection: string;
       sandboxTitle: string;
       sandboxDesc: string;

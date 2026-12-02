@@ -12,7 +12,8 @@ export interface RetryState {
 /** What a running turn reports besides its stream: Claude Code compacting its own session, or
  *  waiting to send a failed request again. */
 export interface TurnSide {
-  compacting?: boolean;
+  /** Since when Claude Code is compacting its session (epoch ms). */
+  compacting?: number;
   retrying?: RetryState;
   /** The machine Claude Code is being made ready on before the turn can start. */
   remoteSetup?: string;
@@ -42,12 +43,13 @@ export function useStreamingChats() {
 
   /** Chats Nyxs is summarising (`/compact` or auto-compaction mid-turn). Apart from `turnSide`
    *  because `/compact` runs outside a turn. */
-  const [compactingIds, setCompactingIds] = useState<Set<string>>(new Set());
+  const [compactingSince, setCompactingSince] = useState<ReadonlyMap<string, number>>(new Map());
+  const compactingIds = useMemo<ReadonlySet<string>>(() => new Set(compactingSince.keys()), [compactingSince]);
   const setCompacting = useCallback((chatId: string, on: boolean) => {
-    setCompactingIds((prev) => {
+    setCompactingSince((prev) => {
       if (prev.has(chatId) === on) return prev;
-      const n = new Set(prev);
-      if (on) n.add(chatId);
+      const n = new Map(prev);
+      if (on) n.set(chatId, Date.now());
       else n.delete(chatId);
       return n;
     });
@@ -74,6 +76,7 @@ export function useStreamingChats() {
     turnSide,
     patchTurnSide,
     compactingIds,
+    compactingSince,
     busyIds,
     setCompacting,
     startCompact,

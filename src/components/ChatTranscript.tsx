@@ -45,8 +45,8 @@ interface ChatTranscriptProps {
   awaitingAnswer: boolean;
   /** What the running reply is doing besides streaming. */
   compacting: "summary" | "native" | undefined;
-  /** `/compact` is running in this chat outside a reply. */
-  compactingChat: boolean;
+  /** When the compaction running started (epoch ms). */
+  compactingSince: number | undefined;
   retrying: RetryState | undefined;
   /** The machine Claude Code is being made ready on before this turn can start. */
   remoteSetup: string | undefined;
@@ -86,7 +86,7 @@ export function ChatTranscript({
   awaitingPermission,
   awaitingAnswer,
   compacting,
-  compactingChat,
+  compactingSince,
   retrying,
   remoteSetup,
   onCancelRemoteSetup,
@@ -145,9 +145,6 @@ export function ChatTranscript({
               )}
               {shown.map((m, i) => (
                 <Fragment key={m.id}>
-                  {/* A compaction during a turn (an automatic one, or Claude Code's own) is drawn
-                      where its finished divider will land: before the reply. */}
-                  {m.streaming && compacting && <CompactingDivider />}
                   {/* A message that fails to render shows a notice; the rest of the chat stays. Off
                       screen, an older one isn't drawn (Dynamic conversations, `.chat-row-lazy`). */}
                   <div className={cn(dynamic && !m.streaming && i < shown.length - LIVE_ROWS && "chat-row-lazy")}>
@@ -180,7 +177,8 @@ export function ChatTranscript({
                 </Fragment>
               ))}
               {remoteSetup && <RemoteClaudeSetup host={remoteSetup} onCancel={onCancelRemoteSetup} />}
-              {compactingChat && !busy && <CompactingDivider />}
+              {/* Under everything, where the conversation is now. */}
+              {compacting && <CompactingDivider since={compactingSince} />}
               <MessageQueue {...queue} />
             </div>
           </CommandRunContext.Provider>

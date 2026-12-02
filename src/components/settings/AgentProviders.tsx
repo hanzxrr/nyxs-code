@@ -7,7 +7,7 @@ import { isMultiAccountCli, type MultiAccountCli } from "@/lib/cliAccounts";
 import { useTranslations } from "@/lib/i18n";
 import { useAgentCliPlanUsage, useAgentCliStatus } from "@/lib/useAgentCliStatus";
 import { useClaudeCodeStatus, useClaudePlanUsage } from "@/lib/useClaudeCodeStatus";
-import { ClaudeCodeAccount, ClaudeCodeConnectors } from "./ClaudeCodeConnect";
+import { ClaudeCodeAccount, ClaudeCodeCompaction, ClaudeCodeConnectors } from "./ClaudeCodeConnect";
 import { ClaudeCodeSandbox } from "./ClaudeCodeSandbox";
 import { isWindows } from "@/lib/plugins/paths";
 import { AgentCliAccount } from "./AgentCliConnect";
@@ -305,6 +305,7 @@ export function AgentDetail({
                 </section>
               )}
               {on && id === "claude-code" && <ClaudeCodeConnectors />}
+              {on && id === "claude-code" && <ClaudeCodeCompaction />}
               {on && id === "claude-code" && isWindows() && <ClaudeCodeSandbox />}
             </div>
           </>

@@ -17,6 +17,7 @@ import {
   type ClaudeCodePhase as Phase,
   type ClaudeCodeWaiting as Waiting,
 } from "@/lib/useClaudeCodeStatus";
+import { claudeCodeFullContext } from "@/lib/claudeCodeFullContext";
 import { useSettings } from "@/lib/useSettings";
 import { AccountUsageCard } from "./AccountUsageCard";
 import { SettingRow, SettingsToggle } from "./settingsControls";
@@ -160,6 +161,24 @@ export function ClaudeCodeConnectors() {
           checked={on}
           onChange={(v) => update({ claudeAiConnectors: v } as Parameters<typeof update>[0], "user")}
           label={tc.connectorsTitle}
+        />
+      </SettingRow>
+    </section>
+  );
+}
+
+/** Whether Claude's chats use the model's whole window before they compact. */
+export function ClaudeCodeCompaction() {
+  const tc = useTranslations().settings.claudeCode;
+  const { settings, update } = useSettings();
+  return (
+    <section>
+      <h4 className="mb-1 text-[12px] text-text-400">{tc.compactSection}</h4>
+      <SettingRow title={tc.compactTitle} desc={tc.compactDesc}>
+        <SettingsToggle
+          checked={claudeCodeFullContext(settings)}
+          onChange={(v) => update({ claudeCodeFullContext: v } as Parameters<typeof update>[0], "user")}
+          label={tc.compactTitle}
         />
       </SettingRow>
     </section>

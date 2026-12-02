@@ -31,11 +31,13 @@ function Row({ sweep, children }: { sweep?: boolean; children: ReactNode }) {
   );
 }
 
-/** Where `/compact` is running: the divider the finished one leaves, still being drawn. */
-export function CompactingDivider() {
+/** A compaction running: the divider the finished one leaves, still being drawn. `since` comes
+ *  from the chat, so leaving the session and coming back doesn't start the clock again. */
+export function CompactingDivider({ since }: { since?: number }) {
   const t = useTranslations().app;
-  const [startedAt] = useState(() => Date.now());
-  const [now, setNow] = useState(startedAt);
+  const [mountedAt] = useState(() => Date.now());
+  const startedAt = since ?? mountedAt;
+  const [now, setNow] = useState(mountedAt);
   useEffect(() => {
     const id = setInterval(() => setNow(Date.now()), 1000);
     return () => clearInterval(id);
@@ -47,7 +49,7 @@ export function CompactingDivider() {
           <Orb state="compacting" size={16} dotSize={1.4} />
         </span>
         <span className="font-medium text-text-200">{t.compactingConversation}</span>
-        <span className="tabular-nums text-text-400">{elapsedLabel(now - startedAt)}</span>
+        <span className="tabular-nums text-text-400">{elapsedLabel(Math.max(0, now - startedAt))}</span>
       </Row>
     </div>
   );

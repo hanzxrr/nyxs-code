@@ -6,9 +6,9 @@ import type { PermissionMode } from "@/components/ui/claude-style-chat-input";
 import { MissingKeyError, streamChat, type CacheStats, type ChatTurn } from "@/lib/ai";
 import type { AskAnswer, AskQuestion } from "@/lib/agentTools";
 import type { BackgroundShellEvent } from "@/lib/backgroundWake";
-import { compactionBeforeReply, interruptedReply, withNextSegment, withoutEmptyReply } from "@/lib/chatMessages";
+import { compactionBeforeReply, interruptedReply, withCompactionSplit, withNextSegment, withoutEmptyReply } from "@/lib/chatMessages";
 import { closeOpenTools } from "@/lib/toolMarkers";
-import type { Chat, CompactionMark } from "@/lib/chatStore";
+import type { Chat } from "@/lib/chatStore";
 import type { EffortLevel } from "@/lib/effort";
 import { getLanguage, getTranslations, localizedError } from "@/lib/i18n";
 import { forgetApiTurn, rememberApiTurn } from "@/lib/interruptedTurns";
@@ -167,6 +167,7 @@ export async function runAssistantTurn(turn: AssistantTurn, env: TurnEnv): Promi
   const patchChat = (fn: (c: Chat) => Chat) => env.setChats((prev) => prev.map((c) => (c.id === chatId ? fn(c) : c)));
   let assistantId = uid();
   const segmentIds = [assistantId];
+  const toolOwners = new Map<string, string>();
   const patchReply = (fn: (m: ChatMessage) => ChatMessage) => env.patchMessage(chatId, assistantId, fn);
   patchChat((c) => ({
     ...c,
@@ -271,7 +272,7 @@ export async function runAssistantTurn(turn: AssistantTurn, env: TurnEnv): Promi
   // A compaction mid-turn leaves the same divider as `/compact`. Claude Code doesn't say the size
   // after it, so its divider takes the next context the turn reports.
   let compactingSince = 0;
-  let awaitingAfterTokens: CompactionMark | null = null;
+  let awaitingAfterTokens = false;
   const markCompaction = (tokens: { beforeTokens?: number; afterTokens?: number }) => {
     const ms = compactingSince ? Date.now() - compactingSince : 0;
     compactingSince = 0;
@@ -284,16 +285,36 @@ export async function runAssistantTurn(turn: AssistantTurn, env: TurnEnv): Promi
         afterTokens: tokens.afterTokens || undefined,
       });
     if (!mark) return;
-    awaitingAfterTokens = mark.afterTokens ? null : mark;
+    awaitingAfterTokens = !mark.afterTokens;
     patchChat((c) => ({ ...c, compactions: [...(c.compactions ?? []), mark] }));
   };
+  // Only Claude Code's own: its session keeps the turn. An API reply's messages belong to one
+  // message, which would reach the model twice if the reply were split.
+  const splitAtCompaction = (preTokens?: number) => {
+    const ms = compactingSince ? Date.now() - compactingSince : 0;
+    compactingSince = 0;
+    const chat = env.liveChat(chatId);
+    if (!chat?.messages.some((m) => m.id === assistantId)) return;
+    stream.flush();
+    const prevId = assistantId;
+    const nextId = uid();
+    const mark = { ms, beforeTokens: preTokens || chat.contextTokens || undefined, afterTokens: undefined };
+    const now = Date.now();
+    patchChat((c) => {
+      const split = withCompactionSplit(c.messages, prevId, nextId, mark, now);
+      return { ...c, messages: split.messages, compactions: [...(c.compactions ?? []), split.mark] };
+    });
+    for (const [i, id] of segmentIds.entries()) if (id === prevId) segmentIds[i] = nextId;
+    assistantId = nextId;
+    awaitingAfterTokens = true;
+  };
   const onContext = (used: number) => {
-    const mark = used ? awaitingAfterTokens : null;
-    if (mark) awaitingAfterTokens = null;
+    const fillMark = used > 0 && awaitingAfterTokens;
+    if (fillMark) awaitingAfterTokens = false;
     patchChat((c) => ({
       ...c,
       contextTokens: used,
-      ...(mark ? { compactions: c.compactions?.map((m) => (m === mark ? { ...m, afterTokens: used } : m)) } : {}),
+      ...(fillMark ? { compactions: c.compactions?.map((m, i, all) => (i === all.length - 1 ? { ...m, afterTokens: used } : m)) } : {}),
     }));
   };
   try {
@@ -320,7 +341,10 @@ export async function runAssistantTurn(turn: AssistantTurn, env: TurnEnv): Promi
         pushCalls?.(id, detail);
         noteToolActivity(fileActivity, chatId, id, detail);
         agentWrites?.tool(detail);
-        patchReply((m) => ({ ...m, toolData: { ...(m.toolData ?? {}), [id]: detail } }));
+        // A tool from before a split (a background sub-agent) keeps reporting to its own part.
+        const owner = toolOwners.get(id) ?? assistantId;
+        toolOwners.set(id, owner);
+        env.patchMessage(chatId, owner, (m) => ({ ...m, toolData: { ...(m.toolData ?? {}), [id]: detail } }));
       },
       onUsage: (tokens) => patchReply((m) => ({ ...m, tokens })),
       onContext,
@@ -370,10 +394,10 @@ export async function runAssistantTurn(turn: AssistantTurn, env: TurnEnv): Promi
       attachSession: turn.attachSession,
       onCompacting: (active, native) => {
         if (active) compactingSince = Date.now();
-        if (native) env.patchTurnSide(chatId, { compacting: active });
+        if (native) env.patchTurnSide(chatId, { compacting: active ? compactingSince : undefined });
         else env.setCompacting(chatId, active);
       },
-      onNativeCompacted: ({ preTokens }) => markCompaction({ beforeTokens: preTokens }),
+      onNativeCompacted: ({ preTokens }) => splitAtCompaction(preTokens),
       onSubagentEdit: (edit) =>
         patchReply((m) => {
           const prev = m.subagentEdits?.[edit.path];

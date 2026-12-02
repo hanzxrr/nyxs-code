@@ -1,13 +1,14 @@
 // @vitest-environment jsdom
 import { act, renderHook } from "@testing-library/react";
 import { describe, expect, it, vi } from "vitest";
+import { accountKey } from "@/lib/accountScope";
 import type { ContextBreakdown } from "@/lib/claudeCode";
 import type { EffortLevel } from "@/lib/effort";
 import type { ModelInfo } from "@/lib/models";
 import type { Settings } from "@/lib/settings";
 import { useModelContext } from "@/lib/useModelContext";
 
-const { measured, baseline } = vi.hoisted(() => {
+const { measured, baseline, session } = vi.hoisted(() => {
   const measured: ContextBreakdown = {
     categories: [
       { name: "System prompt", tokens: 4_000, kind: "used" },
@@ -16,20 +17,28 @@ const { measured, baseline } = vi.hoisted(() => {
     totalTokens: 4_300,
     maxTokens: 1_000_000,
   };
-  return { measured, baseline: vi.fn(async () => measured) };
+  const session = {
+    id: undefined as string | undefined,
+    live: vi.fn<(id: string) => Promise<ContextBreakdown | null>>(async () => null),
+    resumed: vi.fn<(id: string) => Promise<ContextBreakdown | null>>(async () => null),
+  };
+  return { measured, baseline: vi.fn(async () => measured), session };
 });
+
+const prefs = vi.hoisted(() => ({ settings: {} as Record<string, unknown> }));
+vi.mock("@/lib/useSettings", () => ({ useSettings: () => prefs }));
 
 vi.mock("@/lib/claudeCode", async (importOriginal) => {
   const actual = await importOriginal<typeof import("@/lib/claudeCode")>();
   return {
     ...actual,
-    claudeCodeSessionOf: () => undefined,
+    claudeCodeSessionOf: () => session.id,
     claudeCodeEffortLevels: () => ["low", "medium", "high"] as EffortLevel[],
     claudeCodeEffectiveEffort: (_model: ModelInfo, effort: EffortLevel) => effort,
     claudeCodeDefaultEffort: async () => "high" as EffortLevel,
     fetchClaudeCodeBaseline: baseline,
-    fetchClaudeCodeContext: async () => null,
-    fetchClaudeCodeSessionContext: async () => null,
+    fetchClaudeCodeContext: session.live,
+    fetchClaudeCodeSessionContext: session.resumed,
     fetchClaudePlanUsage: async () => null,
     cachedClaudePlanUsage: () => null,
   };
@@ -90,5 +99,99 @@ describe("useModelContext", () => {
     expect(baseline).toHaveBeenCalled();
     expect(details).toEqual(measured);
     expect(details?.estimated).toBeUndefined();
+  });
+
+  const sized = (totalTokens: number, maxTokens: number): ContextBreakdown => ({ categories: [], totalTokens, maxTokens });
+
+  it("shows on the ring what its panel measured", async () => {
+    session.id = "ring-1";
+    session.resumed.mockResolvedValue(sized(297_800, 1_000_000));
+    const { result } = renderHook(() => useModelContext({ ...options(claude), contextUsed: 289_900 }));
+    let details: ContextBreakdown | null | undefined;
+    await act(async () => {
+      details = await result.current.loadContextDetails?.();
+    });
+    expect(details).toMatchObject({ totalTokens: 297_800, maxTokens: 1_000_000 });
+    expect(result.current.contextShown).toBe(297_800);
+    expect(result.current.contextTotal).toBe(1_000_000);
+  });
+
+  it("doesn't take the model's own size for the one a chat compacts at", async () => {
+    session.id = "early";
+    session.live.mockResolvedValue(sized(355_000, 400_000));
+    const { result } = renderHook(() => useModelContext({ ...options(claude), contextUsed: 355_500 }));
+    let details: ContextBreakdown | null | undefined;
+    const load = () => act(async () => { details = await result.current.loadContextDetails?.(); });
+    await load();
+    expect(result.current.contextTotal).toBe(400_000);
+
+    // Its process closed: resumed without a message, Claude Code says 1M.
+    session.live.mockResolvedValue(null);
+    session.resumed.mockResolvedValue({ ...sized(355_500, 1_000_000), windowPending: true });
+    await load();
+    expect(details?.maxTokens).toBe(400_000);
+    expect(result.current.contextTotal).toBe(400_000);
+
+    // So does another chat of the model nobody measured yet.
+    session.id = "early-2";
+    const other = renderHook(() => useModelContext({ ...options(claude), contextUsed: 10 }));
+    expect(other.result.current.contextTotal).toBe(400_000);
+
+    // A window the user set is already the real one.
+    session.resumed.mockResolvedValue(sized(10, 1_000_000));
+    await act(async () => { details = await other.result.current.loadContextDetails?.(); });
+    expect(details?.maxTokens).toBe(1_000_000);
+    expect(other.result.current.contextTotal).toBe(1_000_000);
+  });
+
+  it("shows the whole window as soon as the setting is on, and the usual one when it's off again", async () => {
+    session.id = "flip";
+    session.live.mockResolvedValue(sized(100, 400_000));
+    localStorage.setItem(accountKey("nyxs.claudeCodeWindows.v1"), JSON.stringify({ [claude.id]: 1_000_000 }));
+    const { result, rerender } = renderHook(() => useModelContext({ ...options(claude), contextUsed: 100 }));
+    const load = () => act(async () => { await result.current.loadContextDetails?.(); });
+    await load();
+    expect(result.current.contextTotal).toBe(400_000);
+
+    // The process holds the smaller window until its next message.
+    session.live.mockResolvedValue({ ...sized(100, 400_000), windowPending: true });
+    prefs.settings = { claudeCodeFullContext: true };
+    rerender();
+    await load();
+    expect(result.current.contextTotal).toBe(1_000_000);
+
+    session.live.mockResolvedValue({ ...sized(100, 1_000_000), windowPending: true });
+    prefs.settings = {};
+    rerender();
+    await load();
+    expect(result.current.contextTotal).toBe(400_000);
+  });
+
+  it("measures a chat on opening it, and keeps each chat's own window", async () => {
+    vi.useFakeTimers();
+    try {
+      session.live.mockImplementation(async (id) => (id === "small" ? sized(100, 400_000) : null));
+      session.resumed.mockImplementation(async () => sized(60, 1_000_000));
+      session.id = "small";
+      const { result, rerender } = renderHook((used: number) => useModelContext({ ...options(claude), contextUsed: used }), { initialProps: 90 });
+      await act(() => vi.advanceTimersByTimeAsync(1_000));
+      expect(result.current.contextTotal).toBe(400_000);
+      expect(result.current.contextShown).toBe(100);
+
+      rerender(150);
+      expect(result.current.contextShown).toBe(150);
+
+      session.id = "other";
+      rerender(50);
+      await act(() => vi.advanceTimersByTimeAsync(1_000));
+      expect(result.current.contextTotal).toBe(1_000_000);
+      expect(result.current.contextShown).toBe(60);
+
+      session.id = "small";
+      rerender(150);
+      expect(result.current.contextTotal).toBe(400_000);
+    } finally {
+      vi.useRealTimers();
+    }
   });
 });

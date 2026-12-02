@@ -2,7 +2,7 @@ import { invoke } from "@/lib/ipc";
 import type { ModelMessage } from "ai";
 import { accountKey } from "./accountScope";
 import { claudeFolderUntrusted } from "./claudeCodeModels";
-import { controlRequest, live, type Json } from "./claudeCodeProcesses";
+import { controlRequest, live, runsFullContext, type Json } from "./claudeCodeProcesses";
 import { sessionIdOf } from "./claudeCodeText";
 
 // What fills a Claude Code chat's context, and the signed-in account's plan limits.
@@ -36,6 +36,9 @@ export interface ContextBreakdown {
   categories: ContextCategory[];
   totalTokens: number;
   maxTokens: number;
+  /** `maxTokens` is only the model's own size: Claude Code settles the size it compacts at (400k
+   *  on a 1M model, for some accounts) with its first request, and nothing was sent yet. */
+  windowPending?: boolean;
   /** Built from what Nyxs knows it will send, rather than measured by Claude Code. */
   estimated?: boolean;
 }
@@ -91,12 +94,21 @@ export function claudeCodeSessionOf(replies: (ModelMessage[] | undefined)[]): st
 
 /** What fills a chat's context window, asked of its still-running Claude Code process.
  *  Null when the process has gone idle and exited: nothing is spawned just to measure. */
-export async function fetchClaudeCodeContext(sessionId: string): Promise<ContextBreakdown | null> {
+export async function fetchClaudeCodeContext(sessionId: string, fullContext?: boolean): Promise<ContextBreakdown | null> {
   const proc = live.get(sessionId);
   if (!proc || proc.exited) return null;
   const res = await controlRequest(proc, { subtype: "get_context_usage", detail: "summary" });
   if (res?.subtype !== "success") return null;
-  return parseContext((res.response ?? {}) as Json);
+  const { windowPending, ...measured } = parseContext((res.response ?? {}) as Json);
+  // Its window also changes with the next message when the user just flipped the setting.
+  const flipped = fullContext !== undefined && runsFullContext(proc) !== fullContext;
+  return (windowPending && !proc.requested) || flipped ? { ...measured, windowPending: true } : measured;
+}
+
+/** Whether the chat's own process is alive. Busy (compacting, say), it may not answer. */
+export function hasLiveClaudeCodeProcess(sessionId: string): boolean {
+  const proc = live.get(sessionId);
+  return !!proc && !proc.exited;
 }
 
 const num = (value: unknown): number => Number(value) || 0;
@@ -174,7 +186,13 @@ function parseContext(body: Json): ContextBreakdown {
   attachChildren(categories, "memory-files", parseChildList(body.memoryFiles, (e) => String(e.path ?? e.name ?? "")));
   attachChildren(categories, "custom-agents", parseChildList(body.agents, (e) => String(e.agentType ?? e.name ?? "")));
   attachChildren(categories, "system-tools-deferred", parseChildList(body.deferredBuiltinTools, (e) => String(e.name ?? "")));
-  return { categories, totalTokens: num(body.totalTokens), maxTokens: num(body.maxTokens) };
+  return {
+    categories,
+    totalTokens: num(body.totalTokens),
+    maxTokens: num(body.maxTokens),
+    // Any other source (settings, environment, experiment) is already the real one.
+    ...(body.autocompactSource === "model-default" ? { windowPending: true } : {}),
+  };
 }
 
 const baselineCache = new Map<string, Promise<ContextBreakdown | null>>();
@@ -209,7 +227,7 @@ export async function fetchClaudeCodeSessionContext(
   stamp: number,
 ): Promise<ContextBreakdown | null> {
   const untrustedProject = await claudeFolderUntrusted(cwd);
-  const key = `${sessionId}|${stamp}|${untrustedProject}`;
+  const key = `${sessionId}|${model ?? ""}|${stamp}|${untrustedProject}`;
   let pending = sessionContextCache.get(key);
   if (!pending) {
     pending = invoke<Json>("claude_code_context_baseline", { model: model ?? null, cwd: cwd ?? null, session: sessionId, untrustedProject })

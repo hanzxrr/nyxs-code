@@ -50,6 +50,10 @@ pub struct ClaudeCodeRunRequest {
     /// `ultracode` settings key. Changed on a live process with `apply_flag_settings`.
     #[serde(default)]
     pub(super) ultracode: bool,
+    /// The chat fills the model's whole window before it compacts (`autoCompactWindow`); unset
+    /// leaves it to Claude Code and the user's settings. Also changed with `apply_flag_settings`.
+    #[serde(default)]
+    pub(super) full_context: bool,
 }
 
 fn is_cli_token(value: &str) -> bool {
@@ -148,7 +152,9 @@ pub(super) fn run_args(req: &ClaudeCodeRunRequest) -> Vec<String> {
     if let Some(n) = req.max_turns.filter(|n| (1..=1000).contains(n)) {
         args.push(format!("--max-turns={n}"));
     }
-    if let Some(settings) = super::sandbox::settings_arg(req.sandbox.as_deref(), req.ultracode) {
+    if let Some(settings) =
+        super::sandbox::settings_arg(req.sandbox.as_deref(), req.ultracode, req.full_context)
+    {
         args.push("--settings".into());
         args.push(settings);
     }
@@ -248,6 +254,16 @@ mod tests {
         let i = args.iter().position(|a| a == "--settings").unwrap();
         assert_eq!(args[i + 1], r#"{"ultracode":true}"#);
         assert!(!run_args(&request(None)).iter().any(|a| a == "--settings"));
+    }
+
+    #[test]
+    fn the_whole_window_goes_in_the_settings() {
+        let req: ClaudeCodeRunRequest =
+            serde_json::from_value(serde_json::json!({ "runId": "r1", "fullContext": true }))
+                .unwrap();
+        let args = run_args(&req);
+        let i = args.iter().position(|a| a == "--settings").unwrap();
+        assert_eq!(args[i + 1], r#"{"autoCompactWindow":1000000}"#);
     }
 
     #[test]

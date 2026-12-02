@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState, type ComponentProps, type CSSProperties, type DragEvent, type ReactNode } from "react";
+import { useEffect, useMemo, useRef, useState, type ComponentProps, type CSSProperties, type DragEvent, type ReactNode } from "react";
 import { Loader2, X } from "lucide-react";
 import FindBar from "@/components/FindBar";
 import { ChatTranscript } from "@/components/ChatTranscript";
@@ -15,13 +15,17 @@ import { SESSION_DRAG_TYPE } from "@/lib/useSplitView";
 import { useTranslations } from "@/lib/i18n";
 import { chatColumnMeasure } from "@/lib/appearance";
 import { cn } from "@/lib/utils";
+import { claudeCodeSessionOf } from "@/lib/claudeCodeUsage";
+import { claudeCodeFullContext } from "@/lib/claudeCodeFullContext";
+import { useSettings } from "@/lib/useSettings";
+import { contextModelKey, contextUsedOf, readClaudeWindows, useContextReading, useRealWindow, type ContextReading } from "@/lib/claudeContextReadings";
 import { onComposerTyping, prewarmChat } from "@/lib/claudeCodePrewarm";
 
 /** What both panes share: the open chat's handlers. The per-chat state comes as ChatPane props. */
 type TranscriptProps = Omit<
   ComponentProps<typeof ChatTranscript>,
   | "chat" | "scrollRef" | "onScroll" | "visibleCount" | "onShowEarlier" | "onJumpToEnd"
-  | "busy" | "awaitingPermission" | "awaitingAnswer" | "compacting" | "compactingChat" | "retrying" | "remoteSetup" | "onCancelRemoteSetup" | "onHighlightsChange"
+  | "busy" | "awaitingPermission" | "awaitingAnswer" | "compacting" | "compactingSince" | "retrying" | "remoteSetup" | "onCancelRemoteSetup" | "onHighlightsChange"
 >;
 type PromptsProps = Omit<ComponentProps<typeof TurnPrompts>, "pending" | "question">;
 
@@ -37,6 +41,8 @@ interface ChatPaneProps {
   /** Nyxs is summarising this chat (`/compact` or auto-compaction mid-turn): a divider in the
    *  conversation, or the reply's live status mid-turn. */
   compacting: boolean;
+  /** When that started. */
+  compactingSince?: number;
   pending: PendingApproval[];
   question: PendingQuestion | null;
   onFocus: () => void;
@@ -61,15 +67,15 @@ const NO_QUEUE: never[] = [];
 /** The composer of the pane without focus: its own model, effort, context and reply, and none
  *  of the open chat's hooks (refs the views panel fills, files dropped on the window, the
  *  guessed next message). A click makes it the open chat, and then it gets those back. */
-function unfocusedInput(input: ComponentProps<typeof ClaudeChatInput>, chat: Chat, streaming: boolean, onStop: () => void): ComponentProps<typeof ClaudeChatInput> {
-  const own = chat.model && input.models.some((m) => m.id === chat.model) ? chat.model : input.selectedModel;
+function unfocusedInput(input: ComponentProps<typeof ClaudeChatInput>, chat: Chat, own: string, reading: ContextReading | undefined, realWindow: number | undefined, streaming: boolean, onStop: () => void): ComponentProps<typeof ClaudeChatInput> {
+  const listed = input.models.find((m) => m.id === own);
   return {
     ...input,
     selectedModel: own,
     isStreaming: streaming,
     onStop,
-    contextUsed: chat.contextTokens ?? 0,
-    contextTotal: input.models.find((m) => m.id === own)?.context,
+    contextUsed: contextUsedOf(reading, chat.contextTokens ?? 0),
+    contextTotal: reading?.max || (listed?.provider === "claude-code" && (realWindow || readClaudeWindows()[own])) || listed?.context,
     onLoadContextDetails: undefined,
     effort: chat.effort ?? input.effort,
     suggestion: undefined,
@@ -83,7 +89,7 @@ function unfocusedInput(input: ComponentProps<typeof ClaudeChatInput>, chat: Cha
 /** One session's conversation and composer. Split view mounts two of these side by side; each
  *  keeps its own scroll place. */
 export function ChatPane({
-  chat, split, focused, streaming, side, compacting, pending, question, onFocus, onStop, onClose, onHighlightsChange,
+  chat, split, focused, streaming, side, compacting, compactingSince, pending, question, onFocus, onStop, onClose, onHighlightsChange,
   findOpen, onCloseFind, transcript, prompts, input, topBar,
 }: ChatPaneProps) {
   const t = useTranslations().app;
@@ -94,7 +100,15 @@ export function ChatPane({
   const sentHistory = useJsonStable(
     chat.messages.filter((m) => m.role === "user" && !m.notice && !m.fromSession && m.content.trim()).map((m) => m.content),
   );
-  const paneInput = focused ? input : unfocusedInput(input, chat, streaming || compacting, onStop);
+  const ownModel = chat.model && input.models.some((m) => m.id === chat.model) ? chat.model : input.selectedModel;
+  const claudeSession = useMemo(
+    () => (focused ? undefined : claudeCodeSessionOf(chat.messages.map((m) => m.responseMessages))),
+    [focused, chat.messages],
+  );
+  const contextKey = contextModelKey(ownModel, claudeCodeFullContext(useSettings().settings));
+  const reading = useContextReading(claudeSession, contextKey);
+  const realWindow = useRealWindow(contextKey);
+  const paneInput = focused ? input : unfocusedInput(input, chat, ownModel, reading, realWindow, streaming || compacting, onStop);
   // Starting to type in a Claude Code session with no live process starts one meanwhile.
   const prewarmRef = useRef<() => void>(() => {});
   useEffect(() => {
@@ -156,7 +170,7 @@ export function ChatPane({
         awaitingPermission={pending.length > 0}
         awaitingAnswer={!!question}
         compacting={side?.compacting ? "native" : compacting ? "summary" : undefined}
-        compactingChat={compacting}
+        compactingSince={side?.compacting ?? compactingSince}
         retrying={side?.retrying}
         remoteSetup={side?.remoteSetup}
         onCancelRemoteSetup={onStop}

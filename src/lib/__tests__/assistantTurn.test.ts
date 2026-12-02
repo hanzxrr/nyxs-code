@@ -35,7 +35,7 @@ vi.mock("@/lib/notify", () => ({
   notifyTurnError: async (body: string) => { fake.notified.push(`error: ${body}`); },
 }));
 vi.mock("@/lib/telemetry", () => ({ reportUsage: async () => {} }));
-vi.mock("@/lib/prArchive", () => ({
+vi.mock("@/lib/prArchive", () => ({ PR_OPENING_TOOL_RE: /^$/,
   linkOpenedPrs: async () => {},
   createPrCallTracker: () => ({ onTool: () => {}, flush: () => {} }),
   createMergeCallTracker: () => ({ onTool: () => {}, flush: () => {} }),
@@ -248,7 +248,7 @@ describe("runAssistantTurn", () => {
     };
     await runAssistantTurn(turn, env);
     expect(vi.mocked(env.setCompacting).mock.calls).toEqual([["c1", true], ["c1", false]]);
-    expect(env.patchTurnSide).toHaveBeenCalledWith("c1", { compacting: true });
+    expect(env.patchTurnSide).toHaveBeenCalledWith("c1", { compacting: expect.any(Number) });
   });
 
   it("leaves a divider before the reply when Nyxs compacts mid-turn", async () => {
@@ -293,6 +293,26 @@ describe("runAssistantTurn", () => {
     await runAssistantTurn(turn, env);
     expect(chat().contextTokens).toBe(31_000);
     expect(chat().compactions).toEqual([{ afterId: "u1", ms: expect.any(Number), beforeTokens: 160_000, afterTokens: 30_000 }]);
+  });
+
+  it("splits the reply where Claude Code compacted, with the divider between its two parts", async () => {
+    const { env, turn, messages, chat } = setup();
+    fake.run = async (o) => {
+      o.onChunk("antes");
+      (o.onTool as (id: string, d: object) => void)("t1", { kind: "a" });
+      (o.onNativeCompacted as (c: { preTokens?: number }) => void)({ preTokens: 370_000 });
+      o.onChunk("después");
+      // A background sub-agent of the first part reports again.
+      (o.onTool as (id: string, d: object) => void)("t1", { kind: "b" });
+    };
+    await runAssistantTurn(turn, env);
+    const [first, second] = messages().slice(-2);
+    expect([first.content, second.content]).toEqual(["antes", "después"]);
+    expect([first.streaming, second.streaming]).toEqual([false, false]);
+    expect(second.startedAt).toBe(first.startedAt);
+    expect(first.toolData).toEqual({ t1: { kind: "b" } });
+    expect(second.toolData).toBeUndefined();
+    expect(chat().compactions).toMatchObject([{ afterId: first.id, beforeTokens: 370_000 }]);
   });
 
   it("falls back to the chat's last context when Claude Code doesn't say the size before", async () => {

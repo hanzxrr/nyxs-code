@@ -64,9 +64,13 @@ pub fn claude_code_sandbox_install() -> Result<Value, String> {
 }
 
 /// The `--settings` JSON: the sandbox mode Nyxs' setting names (`on` turns it on, `strict` also
-/// forbids commands from running outside it; anything else leaves the user's own settings), and
-/// Ultracode when the session has it on.
-pub(super) fn settings_arg(mode: Option<&str>, ultracode: bool) -> Option<String> {
+/// forbids commands from running outside it; anything else leaves the user's own settings),
+/// Ultracode when the session has it on, and the model's whole window before it compacts.
+pub(super) fn settings_arg(
+    mode: Option<&str>,
+    ultracode: bool,
+    full_context: bool,
+) -> Option<String> {
     let mut settings = serde_json::Map::new();
     match mode {
         Some("on") => {
@@ -82,6 +86,10 @@ pub(super) fn settings_arg(mode: Option<&str>, ultracode: bool) -> Option<String
     }
     if ultracode {
         settings.insert("ultracode".into(), json!(true));
+    }
+    if full_context {
+        // The CLI caps it at the model's own window.
+        settings.insert("autoCompactWindow".into(), json!(1_000_000));
     }
     (!settings.is_empty()).then(|| Value::Object(settings).to_string())
 }
@@ -100,15 +108,20 @@ mod tests {
     #[test]
     fn the_mode_becomes_the_cli_settings() {
         assert_eq!(
-            settings_arg(Some("on"), false).unwrap(),
+            settings_arg(Some("on"), false, false).unwrap(),
             r#"{"sandbox":{"enabled":true}}"#
         );
         let strict: Value =
-            serde_json::from_str(&settings_arg(Some("strict"), false).unwrap()).unwrap();
+            serde_json::from_str(&settings_arg(Some("strict"), false, false).unwrap()).unwrap();
         assert_eq!(strict["sandbox"]["allowUnsandboxedCommands"], false);
-        assert_eq!(settings_arg(Some("off"), false), None);
-        assert_eq!(settings_arg(None, false), None);
-        let both: Value = serde_json::from_str(&settings_arg(Some("on"), true).unwrap()).unwrap();
+        assert_eq!(settings_arg(Some("off"), false, false), None);
+        assert_eq!(settings_arg(None, false, false), None);
+        assert_eq!(
+            settings_arg(None, false, true).unwrap(),
+            r#"{"autoCompactWindow":1000000}"#
+        );
+        let both: Value =
+            serde_json::from_str(&settings_arg(Some("on"), true, false).unwrap()).unwrap();
         assert_eq!(both["ultracode"], true);
         assert_eq!(both["sandbox"]["enabled"], true);
     }

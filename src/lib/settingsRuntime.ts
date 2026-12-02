@@ -50,6 +50,8 @@ export const PROJECT_TRUST_GATED_KEYS: readonly string[] = [
   "cleanupPeriodDays",
   // Loads the user's claude.ai connectors into a Claude Code run (claudeCode.ts).
   "claudeAiConnectors",
+  // Uses up more of the user's plan.
+  "claudeCodeFullContext",
   // Turn on the built-in browser and the video editor for the agent when the user turned them off.
   "allowPreview",
   "allowVideoTools",

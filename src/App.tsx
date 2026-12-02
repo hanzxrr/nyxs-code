@@ -232,7 +232,7 @@ export default function App() {
   const [panelMaximized, setPanelMaximized] = useState(false);
   const [sessionSearchOpen, setSessionSearchOpen] = useState(false);
 
-  const { streamingIds, streamingIdsRef, startStreaming, stopStreaming, turnSide, patchTurnSide, compactingIds, busyIds, setCompacting, startCompact, abortCompact } =
+  const { streamingIds, streamingIdsRef, startStreaming, stopStreaming, turnSide, patchTurnSide, compactingIds, compactingSince, busyIds, setCompacting, startCompact, abortCompact } =
     useStreamingChats();
   useKeepAwakeWhileWorking(busyIds.size > 0);
   const streaming = activeId != null && streamingIds.has(activeId);
@@ -1624,6 +1624,7 @@ export default function App() {
                   streaming={streamingIds.has(chat.id)}
                   side={turnSide[chat.id]}
                   compacting={compactingIds.has(chat.id)}
+                  compactingSince={compactingSince.get(chat.id)}
                   pending={pendingByChat.get(chat.id) ?? NO_PENDING}
                   question={pendingQuestion?.chatId === chat.id ? pendingQuestion : null}
                   onFocus={paneHandlers.get(chat.id)!.onFocus}

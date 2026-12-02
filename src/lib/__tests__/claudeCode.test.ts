@@ -360,6 +360,21 @@ describe("what Claude Code is started with", () => {
       ]);
     });
 
+    it("takes the whole window in place when the user turns it on", async () => {
+      withTask("sess-full");
+      const r1 = await turn([userTurn("arranca")], { planMode: false, effort: "medium" });
+      expect(fake.starts[0]).toMatchObject({ fullContext: false });
+      answerControls(true);
+      fake.folderSettings[""] = { claudeCodeFullContext: true };
+      try {
+        await turn([userTurn("arranca"), r1, userTurn("sigue")], { planMode: false, effort: "medium" });
+      } finally {
+        delete fake.folderSettings[""];
+      }
+      expect(fake.starts).toHaveLength(1);
+      expect(controls).toEqual([{ subtype: "apply_flag_settings", settings: { autoCompactWindow: 1_000_000 } }]);
+    });
+
     it("leaves the process and its task alone when the CLI won't switch, and starts another", async () => {
       withTask("sess-bg2");
       const r1 = await turn([userTurn("arranca")], { planMode: false, effort: "medium" });

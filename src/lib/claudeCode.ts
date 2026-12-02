@@ -18,9 +18,11 @@ import { PR_CREATED_PROMPT } from "./prCreatedTag";
 import { projectInstructionsSection } from "./systemPrompt";
 import { cachedNyxsMemory } from "./preflight";
 import { effortFor } from "./claudeCodeModels";
+import { claudeCodeFullContext, FULL_CONTEXT_TOKENS } from "./claudeCodeFullContext";
 import { ultracodeAvailableFor, ultracodeOn } from "./ultracode";
 import { runningClaudeCodeTasks } from "./claudeCodeTasks";
 import {
+  FULL_CONTEXT_FIELD,
   AUTONOMOUS_WAIT_MS,
   controlRequest,
   forget,
@@ -78,6 +80,7 @@ export {
   fetchClaudeCodeBaseline,
   fetchClaudeCodeContext,
   fetchClaudeCodeSessionContext,
+  hasLiveClaudeCodeProcess,
   fetchClaudePlanUsage,
   type ContextBreakdown,
   type ContextCategory,
@@ -420,6 +423,7 @@ async function acquireProcess(t: ClaudeCodeTurn, resumeId: string | undefined, r
   const untrustedProject = !!workspace && folder?.projectTrusted !== true;
   // Windows' sandbox is this PC's: a session on another machine runs with that machine's settings.
   const sandbox = remoteHostOf(workspace) ? "off" : claudeCodeSandboxMode(settings);
+  const fullContext = !ephemeral && claudeCodeFullContext(settings);
   // The built-in browser, under the same setting as for the other models.
   const allowPreview = (settings as { allowPreview?: boolean }).allowPreview !== false;
   // The user's sessions too, as Claude Code Desktop has them: without them, Claude answered "create
@@ -468,13 +472,13 @@ async function acquireProcess(t: ClaudeCodeTurn, resumeId: string | undefined, r
   // So do the variables: `config` is kept in sessionStorage to find the process after a reload,
   // and a saved environment's values are often keys.
   // Trusting the folder, or its config changing, starts a fresh process the same way.
-  const config = JSON.stringify([workspace ?? "", t.model.apiModel, permissionMode, effort, noTools, hostedMcp, appendSystemPrompt && fingerprint(appendSystemPrompt), envFingerprint(env), t.maxTurns ?? null, untrustedProject, promptSuggestions, sandbox, ultracode]);
+  const config = JSON.stringify([workspace ?? "", t.model.apiModel, permissionMode, effort, noTools, hostedMcp, appendSystemPrompt && fingerprint(appendSystemPrompt), envFingerprint(env), t.maxTurns ?? null, untrustedProject, promptSuggestions, sandbox, ultracode, fullContext]);
 
   const existing = resumeId && !ephemeral && !resumeAt ? live.get(resumeId) : undefined;
   // Closing a process ends the background commands it runs. One running some takes the new
   // model, mode and effort in place when those are all that changed.
   const busy = !!existing && !existing.exited && !existing.sink && runningClaudeCodeTasks(existing.runId) > 0;
-  if (busy && existing.config !== config && (await switchInPlace(existing, config, { model: t.model.apiModel, permissionMode, effort, ultracode }))) {
+  if (busy && existing.config !== config && (await switchInPlace(existing, config, { model: t.model.apiModel, permissionMode, effort, ultracode, fullContext }))) {
     existing.config = config;
     persistRuns();
   }
@@ -486,7 +490,7 @@ async function acquireProcess(t: ClaudeCodeTurn, resumeId: string | undefined, r
     // One that couldn't switch is left to finish its tasks; its idle timer lets it go after.
     if (existing && !existing.sink && !busy) retire(existing);
     await readyRemoteMachine(t);
-    proc = await spawnLive({ config, cwd: workspace, model: t.model.apiModel, resume: resumeId, resumeAt, permissionMode, effort, noTools, ephemeral, hostedMcp, appendSystemPrompt, env, maxTurns: t.maxTurns, untrustedProject, promptSuggestions, sandbox, ultracode });
+    proc = await spawnLive({ config, cwd: workspace, model: t.model.apiModel, resume: resumeId, resumeAt, permissionMode, effort, noTools, ephemeral, hostedMcp, appendSystemPrompt, env, maxTurns: t.maxTurns, untrustedProject, promptSuggestions, sandbox, ultracode, fullContext });
   }
   if (t.chatKey && proc.chatKey !== t.chatKey) {
     proc.chatKey = t.chatKey;
@@ -496,16 +500,16 @@ async function acquireProcess(t: ClaudeCodeTurn, resumeId: string | undefined, r
 }
 
 /** `config`'s fields Claude Code can change on a running process, by their place in it. */
-const SWITCHABLE = [1, 2, 3, 12];
+const SWITCHABLE = [1, 2, 3, 12, FULL_CONTEXT_FIELD];
 
 /**
- * Changes a live process's model, permission mode, effort and Ultracode with Claude Code's own control
+ * Changes a live process's model, permission mode, effort, Ultracode and window with Claude Code's own control
  * requests (set_model, set_permission_mode, apply_flag_settings: 2.1.322 has them), when nothing
  * else of its config differs. False when something else did or the CLI turned one down.
  * Without `--permission-mode` a process runs in the user's default mode, which Nyxs doesn't
  * know: leaving plan mode goes to "default", which asks before more, never less.
  */
-async function switchInPlace(proc: LiveProcess, config: string, to: { model: string; permissionMode: string | null; effort: string | null; ultracode: boolean }): Promise<boolean> {
+async function switchInPlace(proc: LiveProcess, config: string, to: { model: string; permissionMode: string | null; effort: string | null; ultracode: boolean; fullContext: boolean }): Promise<boolean> {
   let from: unknown[];
   let next: unknown[];
   try {
@@ -521,6 +525,9 @@ async function switchInPlace(proc: LiveProcess, config: string, to: { model: str
   if (from[2] !== next[2]) requests.push({ subtype: "set_permission_mode", mode: to.permissionMode ?? "default" });
   if (from[3] !== next[3]) requests.push({ subtype: "apply_flag_settings", settings: { effortLevel: to.effort } });
   if (from[12] !== next[12]) requests.push({ subtype: "apply_flag_settings", settings: { ultracode: to.ultracode } });
+  if (from[FULL_CONTEXT_FIELD] !== next[FULL_CONTEXT_FIELD]) {
+    requests.push({ subtype: "apply_flag_settings", settings: { autoCompactWindow: to.fullContext ? FULL_CONTEXT_TOKENS : null } });
+  }
   for (const request of requests) {
     const response = await controlRequest(proc, request);
     if (response?.subtype !== "success") return false;
