@@ -1,4 +1,17 @@
 {
+ "0.8.73": {
+  "added": [
+   "Gunakan seluruh konteks model, di halaman Claude Code di Pengaturan: chat Claude dipadatkan saat mendekati batas model (1M token pada model yang memilikinya), bukan pada ukuran pilihan Claude Code, sekitar 370k di beberapa akun. Mati secara bawaan, karena chat panjang memakai lebih banyak jatah paketmu."
+  ],
+  "improved": [
+   "Animasi pemadatan tampil di bagian paling bawah chat, dan pembatas akhirnya tetap di titik jawaban tempat Claude memadatkan."
+  ],
+  "fixed": [
+   "Cincin konteks dan panelnya menampilkan ukuran dan batas yang sama di setiap chat Claude, dengan batas tempat Claude benar-benar memadatkan.",
+   "Di tampilan terbagi, chat yang tidak fokus menampilkan konteks terukurnya sendiri.",
+   "Waktu pemadatan terus berjalan saat kamu keluar dari sesi dan kembali."
+  ]
+ },
  "0.8.72": {
   "added": [
    "Kartu Agen di chat kini mulai terlipat dalam satu baris: satu kotak per subagen yang terisi saat selesai, berapa yang masih bekerja, serta total waktu dan token mereka. Klik untuk melihat masing-masing.",

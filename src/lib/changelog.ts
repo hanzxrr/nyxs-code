@@ -13,6 +13,122 @@ export interface ChangelogEntry {
 
 export const CHANGELOG: ChangelogEntry[] = [
   {
+    version: "0.8.73",
+    date: "December 2, 2026",
+    added: [
+      "Use the model's whole context, in Claude Code's page in Settings: Claude's chats compact near the model's limit (1M tokens on the models that have it) instead of at the size Claude Code picks, about 370k on some accounts. It's off by default, since long chats use up more of your plan.",
+    ],
+    improved: [
+      "The compaction animation shows at the bottom of the chat, and the finished divider stays at the point of the reply where Claude compacted.",
+    ],
+    fixed: [
+      "The context ring and its panel show the same size and the same limit in each Claude chat, with the limit Claude really compacts at.",
+      "In split view, the chat without focus shows its own measured context.",
+      "The compaction clock keeps counting when you leave the session and come back.",
+    ],
+    card: {
+      v: 1,
+      slides: [
+        {
+          title: {
+            "en-US": "Claude's whole context", "es-ES": "Todo el contexto", "fr-FR": "Tout le contexte", "de-DE": "Der ganze Kontext",
+            "it-IT": "Tutto il contesto", "pt-BR": "Todo o contexto", "id-ID": "Seluruh konteks", "ja-JP": "コンテキストを全部",
+            "ko-KR": "전체 컨텍스트 사용", "hi-IN": "पूरा संदर्भ",
+          },
+          desc: {
+            "en-US": "A new setting lets Claude's chats reach the model's limit before they compact.",
+            "es-ES": "Un ajuste nuevo deja que Claude llegue al límite del modelo antes de compactar.",
+            "fr-FR": "Un nouveau réglage laisse Claude aller à la limite du modèle avant de compacter.",
+            "de-DE": "Neue Option: Claude komprimiert erst kurz vor der Grenze des Modells.",
+            "it-IT": "Una nuova opzione fa arrivare Claude al limite del modello prima di compattare.",
+            "pt-BR": "Uma nova opção deixa o Claude ir até o limite do modelo antes de compactar.",
+            "id-ID": "Setelan baru: Claude baru memadatkan chat saat mendekati batas model.",
+            "ja-JP": "新しい設定で、Claude はモデルの上限近くまで圧縮しません。",
+            "ko-KR": "새 설정을 켜면 Claude가 모델 한도 근처에서야 압축해요.",
+            "hi-IN": "नई सेटिंग: Claude मॉडल की सीमा के पास ही चैट संक्षिप्त करता है।",
+          },
+          scene: {
+            kind: "mascot",
+            steps: [
+              {
+                pose: "think",
+                label: {
+                  "en-US": "370k tokens…", "es-ES": "370k tokens…", "fr-FR": "370k tokens…", "de-DE": "370k Tokens…", "it-IT": "370k token…",
+                  "pt-BR": "370k tokens…", "id-ID": "370k token…", "ja-JP": "370k トークン…", "ko-KR": "370k 토큰…", "hi-IN": "370k टोकन…",
+                },
+              },
+              {
+                pose: "celebrate",
+                label: {
+                  "en-US": "Up to 1M", "es-ES": "Hasta 1M", "fr-FR": "Jusqu'à 1M", "de-DE": "Bis zu 1M", "it-IT": "Fino a 1M",
+                  "pt-BR": "Até 1M", "id-ID": "Hingga 1M", "ja-JP": "最大 1M", "ko-KR": "최대 1M", "hi-IN": "1M तक",
+                },
+              },
+            ],
+          },
+        },
+        {
+          title: {
+            "en-US": "One context size", "es-ES": "Un mismo contexto", "fr-FR": "Un seul chiffre", "de-DE": "Eine Kontextgröße",
+            "it-IT": "Un solo valore", "pt-BR": "Um só valor", "id-ID": "Satu angka konteks", "ja-JP": "同じ数字を表示",
+            "ko-KR": "하나의 컨텍스트 값", "hi-IN": "एक ही आंकड़ा",
+          },
+          desc: {
+            "en-US": "The context ring and its panel now match, with the limit Claude really uses.",
+            "es-ES": "El anillo de contexto y su panel coinciden, con el límite real de Claude.",
+            "fr-FR": "L'anneau de contexte et son panneau concordent, avec la vraie limite.",
+            "de-DE": "Kontextring und Panel stimmen überein, mit Claudes echter Grenze.",
+            "it-IT": "L'anello del contesto e il suo pannello coincidono, con il limite reale.",
+            "pt-BR": "O anel de contexto e o painel coincidem, com o limite real do Claude.",
+            "id-ID": "Cincin konteks dan panelnya kini sama, dengan batas Claude yang asli.",
+            "ja-JP": "コンテキストの円とパネルの数字が、実際の上限で一致します。",
+            "ko-KR": "컨텍스트 링과 패널이 실제 한도로 같은 값을 보여 줘요.",
+            "hi-IN": "संदर्भ रिंग और पैनल अब असली सीमा के साथ एक जैसे हैं।",
+          },
+          scene: { kind: "icon", icon: "gauge" },
+        },
+        {
+          title: {
+            "en-US": "Compaction, in view", "es-ES": "Compactación a la vista", "fr-FR": "Compactage visible", "de-DE": "Komprimierung im Blick",
+            "it-IT": "Compattazione visibile", "pt-BR": "Compactação à vista", "id-ID": "Pemadatan terlihat", "ja-JP": "圧縮が見やすく",
+            "ko-KR": "잘 보이는 압축", "hi-IN": "संक्षेपण सामने",
+          },
+          desc: {
+            "en-US": "Its animation is at the bottom of the chat, and its clock no longer restarts.",
+            "es-ES": "La animación sale abajo del chat y el tiempo ya no se reinicia.",
+            "fr-FR": "L'animation est en bas du chat et le chrono ne repart plus de zéro.",
+            "de-DE": "Die Animation ist unten im Chat, und die Uhr startet nicht mehr neu.",
+            "it-IT": "L'animazione è in fondo alla chat e il tempo non riparte più da zero.",
+            "pt-BR": "A animação fica no fim do chat e o tempo não recomeça mais.",
+            "id-ID": "Animasinya di bawah chat, dan waktunya tak lagi mulai dari nol.",
+            "ja-JP": "アニメーションはチャットの一番下に。時間もリセットされません。",
+            "ko-KR": "애니메이션이 채팅 맨 아래에 나오고 시간이 다시 시작되지 않아요.",
+            "hi-IN": "एनिमेशन चैट में सबसे नीचे है, और समय फिर से शुरू नहीं होता।",
+          },
+          scene: {
+            kind: "mascot",
+            steps: [
+              {
+                pose: "think",
+                label: {
+                  "en-US": "Compacting… 42s", "es-ES": "Compactando… 42s", "fr-FR": "Compactage… 42s", "de-DE": "Komprimiert… 42s", "it-IT": "Compatto… 42s",
+                  "pt-BR": "Compactando… 42s", "id-ID": "Memadatkan… 42s", "ja-JP": "圧縮中… 42秒", "ko-KR": "압축 중… 42초", "hi-IN": "संक्षेपण… 42s",
+                },
+              },
+              {
+                pose: "celebrate",
+                label: {
+                  "en-US": "Compacted", "es-ES": "Compactado", "fr-FR": "Compacté", "de-DE": "Komprimiert", "it-IT": "Compattato",
+                  "pt-BR": "Compactado", "id-ID": "Dipadatkan", "ja-JP": "圧縮完了", "ko-KR": "압축 완료", "hi-IN": "संक्षिप्त हुआ",
+                },
+              },
+            ],
+          },
+        },
+      ],
+    },
+  },
+  {
     version: "0.8.72",
     date: "December 1, 2026",
     added: [

@@ -1,4 +1,17 @@
 {
+ "0.8.73": {
+  "added": [
+   "Usar todo o contexto do modelo, na página do Claude Code nas Configurações: os chats do Claude são compactados perto do limite do modelo (1M de tokens nos que têm) em vez do tamanho que o Claude Code escolhe, cerca de 370k em algumas contas. Vem desativado, porque chats longos gastam mais do seu plano."
+  ],
+  "improved": [
+   "A animação da compactação aparece no fim do chat, e o divisor final fica no ponto da resposta em que o Claude compactou."
+  ],
+  "fixed": [
+   "O anel de contexto e o painel dele mostram o mesmo tamanho e o mesmo limite em cada chat do Claude, com o limite em que o Claude realmente compacta.",
+   "Na visualização dividida, o chat sem foco mostra o próprio contexto medido.",
+   "O tempo da compactação continua contando quando você sai da sessão e volta."
+  ]
+ },
  "0.8.72": {
   "added": [
    "O cartão Agentes do chat começa recolhido em uma linha: um quadrado por subagente que se preenche quando ele termina, quantos ainda estão trabalhando, e o tempo e os tokens deles no total. Clique para ver cada um.",

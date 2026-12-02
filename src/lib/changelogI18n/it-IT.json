@@ -1,4 +1,17 @@
 {
+ "0.8.73": {
+  "added": [
+   "Usa tutto il contesto del modello, nella pagina di Claude Code nelle Impostazioni: le chat di Claude si compattano vicino al limite del modello (1M di token per quelli che lo hanno) invece che alla dimensione scelta da Claude Code, circa 370k su alcuni account. È disattivato per impostazione predefinita, perché le chat lunghe consumano di più il tuo piano."
+  ],
+  "improved": [
+   "L'animazione della compattazione appare in fondo alla chat, e il separatore finale resta nel punto della risposta in cui Claude ha compattato."
+  ],
+  "fixed": [
+   "L'anello del contesto e il suo pannello mostrano la stessa dimensione e lo stesso limite in ogni chat di Claude, con il limite a cui Claude compatta davvero.",
+   "Nella vista divisa, la chat senza focus mostra il proprio contesto misurato.",
+   "Il tempo della compattazione continua a scorrere quando esci dalla sessione e ci torni."
+  ]
+ },
  "0.8.72": {
   "added": [
    "La scheda Agenti nella chat parte chiusa su una riga: un quadrato per sub-agente che si riempie quando finisce, quanti lavorano ancora, e il loro tempo e i token in totale. Fai clic per vederli uno per uno.",

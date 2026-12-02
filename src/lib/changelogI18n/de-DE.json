@@ -1,4 +1,17 @@
 {
+ "0.8.73": {
+  "added": [
+   "Den ganzen Kontext des Modells nutzen, auf der Claude-Code-Seite in den Einstellungen: Claudes Chats werden erst nahe der Grenze des Modells komprimiert (1M Tokens bei Modellen, die das haben) statt bei der Größe, die Claude Code wählt, bei manchen Konten etwa 370k. Standardmäßig aus, weil lange Chats mehr von deinem Plan verbrauchen."
+  ],
+  "improved": [
+   "Die Animation der Komprimierung erscheint ganz unten im Chat, und die fertige Trennlinie bleibt an der Stelle der Antwort, an der Claude komprimiert hat."
+  ],
+  "fixed": [
+   "Der Kontextring und sein Panel zeigen in jedem Claude-Chat dieselbe Größe und dieselbe Grenze: die, bei der Claude wirklich komprimiert.",
+   "In der geteilten Ansicht zeigt der Chat ohne Fokus seinen eigenen gemessenen Kontext.",
+   "Die Uhr der Komprimierung läuft weiter, wenn du die Sitzung verlässt und zurückkommst."
+  ]
+ },
  "0.8.72": {
   "added": [
    "Die Agenten-Karte im Chat startet eingeklappt in einer Zeile: ein Quadrat pro Subagent, das sich füllt, wenn er fertig ist, wie viele noch arbeiten, und ihre Zeit und Tokens zusammen. Klicke darauf, um jeden zu sehen.",
