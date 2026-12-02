@@ -5,6 +5,7 @@ const proc = vi.hoisted(() => ({ sent: [] as Record<string, unknown>[] }));
 vi.mock("@tauri-apps/api/core", () => ({ invoke: vi.fn(async () => null), Channel: class {} }));
 vi.mock("@/lib/claudeCodeProcesses", () => ({
   INBOX_SETTLE_MS: 20_000,
+  FULL_CONTEXT_FIELD: 13,
   sendTo: async (_p: unknown, msg: Record<string, unknown>) => {
     proc.sent.push(msg);
   },
