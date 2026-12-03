@@ -13,6 +13,181 @@ export interface ChangelogEntry {
 
 export const CHANGELOG: ChangelogEntry[] = [
   {
+    version: "0.8.74",
+    date: "December 3, 2026",
+    added: [
+      "Animated shorts in the Video view: ask the agent for one and it makes it with 3D characters and places drawn with ink outlines and long shadows, from the idea and its sources to the script, the voice, the captions and the sound.",
+      "Voices for your videos: a free English voice that runs on your computer, or ElevenLabs and Cartesia with your own key, in Settings > Voice. A paid voice says what it costs and waits for your OK.",
+      "Publish to YouTube, from a video's menu or a finished render: Nyxs checks the file, you read the title, the description and the sources, and only your click uploads it, private by default. You connect your own Google project once.",
+      "Channel memory: the agent remembers your channel's stories and its publishing plan, and shows what YouTube says about each video.",
+      "Sound effects made by the agent, and videos leveled to the volume YouTube plays at.",
+    ],
+    improved: [
+      "Renders draw the picture with the graphics card whenever they can, and the list of renders says when one falls back to the CPU and why.",
+      "In a dialog, Escape closes an open list of options first, and the dialog with the next press.",
+    ],
+    card: {
+      v: 1,
+      slides: [
+        {
+          title: {
+            "en-US": "Animated shorts", "es-ES": "Shorts animados", "fr-FR": "Shorts animés", "de-DE": "Animierte Shorts",
+            "it-IT": "Short animati", "pt-BR": "Shorts animados", "id-ID": "Short animasi", "ja-JP": "アニメのショート動画",
+            "ko-KR": "애니메이션 쇼츠", "hi-IN": "एनिमेटेड शॉर्ट्स",
+          },
+          desc: {
+            "en-US": "Ask for a story: the agent makes it with 3D characters, voice and sound.",
+            "es-ES": "Pide una historia: el agente la hace con personajes 3D, voz y sonido.",
+            "fr-FR": "Demande une histoire : l'agent la crée avec persos 3D, voix et son.",
+            "de-DE": "Frag nach einer Geschichte: mit 3D-Figuren, Stimme und Ton.",
+            "it-IT": "Chiedi una storia: l'agente la crea con personaggi 3D, voce e suono.",
+            "pt-BR": "Peça uma história: o agente a faz com personagens 3D, voz e som.",
+            "id-ID": "Minta sebuah cerita: agen membuatnya dengan tokoh 3D, suara, dan efek.",
+            "ja-JP": "物語を頼むと、3Dキャラ、声、音つきで作ります。",
+            "ko-KR": "이야기를 부탁하면 3D 캐릭터, 목소리, 소리로 만들어요.",
+            "hi-IN": "कहानी माँगें: एजेंट 3D पात्र, आवाज़ और ध्वनि के साथ बनाता है।",
+          },
+          scene: {
+            kind: "mascot",
+            steps: [
+              {
+                pose: "think",
+                label: {
+                  "en-US": "Writing the script", "es-ES": "Escribe el guion", "fr-FR": "Écrit le script", "de-DE": "Schreibt das Skript", "it-IT": "Scrive il copione",
+                  "pt-BR": "Escreve o roteiro", "id-ID": "Menulis naskah", "ja-JP": "台本を作成中", "ko-KR": "대본 쓰는 중", "hi-IN": "स्क्रिप्ट लिख रहा है",
+                },
+              },
+              {
+                pose: "code",
+                label: {
+                  "en-US": "Drawing shot 7", "es-ES": "Dibuja el plano 7", "fr-FR": "Dessine le plan 7", "de-DE": "Zeichnet Szene 7", "it-IT": "Disegna la scena 7",
+                  "pt-BR": "Desenha a cena 7", "id-ID": "Adegan 7", "ja-JP": "シーン7を作画中", "ko-KR": "장면 7 그리는 중", "hi-IN": "दृश्य 7 बना रहा है",
+                },
+              },
+              {
+                pose: "celebrate",
+                label: {
+                  "en-US": "Draft ready", "es-ES": "Borrador listo", "fr-FR": "Brouillon prêt", "de-DE": "Entwurf fertig", "it-IT": "Bozza pronta",
+                  "pt-BR": "Rascunho pronto", "id-ID": "Draf siap", "ja-JP": "下書き完成", "ko-KR": "초안 완성", "hi-IN": "ड्राफ़्ट तैयार",
+                },
+              },
+            ],
+          },
+        },
+        {
+          title: {
+            "en-US": "A voice for your videos", "es-ES": "Voz para tus videos", "fr-FR": "Une voix pour tes vidéos", "de-DE": "Stimmen für Videos",
+            "it-IT": "Una voce ai tuoi video", "pt-BR": "Voz para seus vídeos", "id-ID": "Suara untuk videomu", "ja-JP": "動画に声をつける",
+            "ko-KR": "영상에 목소리를", "hi-IN": "वीडियो के लिए आवाज़",
+          },
+          desc: {
+            "en-US": "A free English voice on your computer, or ElevenLabs and Cartesia with your key.",
+            "es-ES": "Una voz gratis en inglés en tu equipo, o ElevenLabs y Cartesia con tu clave.",
+            "fr-FR": "Une voix anglaise gratuite, ou ElevenLabs et Cartesia avec ta clé.",
+            "de-DE": "Gratis auf Englisch, oder ElevenLabs und Cartesia mit deinem Schlüssel.",
+            "it-IT": "Una voce inglese gratis, o ElevenLabs e Cartesia con la tua chiave.",
+            "pt-BR": "Uma voz grátis em inglês, ou ElevenLabs e Cartesia com sua chave.",
+            "id-ID": "Suara Inggris gratis di komputermu, atau ElevenLabs dan Cartesia.",
+            "ja-JP": "無料の英語音声か、自分のキーで ElevenLabs や Cartesia を使えます。",
+            "ko-KR": "무료 영어 목소리, 또는 내 키로 ElevenLabs와 Cartesia를 써요.",
+            "hi-IN": "मुफ़्त अंग्रेज़ी आवाज़, या अपनी कुंजी से ElevenLabs और Cartesia।",
+          },
+          scene: { kind: "icon", icon: "mic" },
+        },
+        {
+          title: {
+            "en-US": "Publish to YouTube", "es-ES": "Publica en YouTube", "fr-FR": "Publie sur YouTube", "de-DE": "Auf YouTube stellen",
+            "it-IT": "Pubblica su YouTube", "pt-BR": "Publique no YouTube", "id-ID": "Terbitkan ke YouTube", "ja-JP": "YouTube に公開",
+            "ko-KR": "YouTube에 게시", "hi-IN": "YouTube पर डालें",
+          },
+          desc: {
+            "en-US": "Nyxs checks the file and only your click uploads it, private by default.",
+            "es-ES": "Nyxs revisa el archivo y solo tu clic lo sube, en privado por defecto.",
+            "fr-FR": "Nyxs vérifie le fichier ; seul ton clic l'envoie, en privé par défaut.",
+            "de-DE": "Nyxs prüft die Datei; nur dein Klick lädt sie hoch, zuerst privat.",
+            "it-IT": "Nyxs controlla il file e solo il tuo clic lo carica, privato di base.",
+            "pt-BR": "O Nyxs confere o arquivo e só seu clique o envia, privado por padrão.",
+            "id-ID": "Nyxs memeriksa file; hanya klikmu yang mengunggah, awalnya privat.",
+            "ja-JP": "ファイルを確認し、クリックしたときだけ非公開でアップロードします。",
+            "ko-KR": "파일을 확인하고, 클릭할 때만 비공개로 올려요.",
+            "hi-IN": "Nyxs फ़ाइल जाँचता है; सिर्फ़ आपके क्लिक से, पहले निजी, अपलोड होती है।",
+          },
+          scene: {
+            kind: "mascot",
+            steps: [
+              {
+                pose: "search",
+                label: {
+                  "en-US": "Checking the file", "es-ES": "Revisa el archivo", "fr-FR": "Vérifie le fichier", "de-DE": "Prüft die Datei", "it-IT": "Controlla il file",
+                  "pt-BR": "Confere o arquivo", "id-ID": "Memeriksa file", "ja-JP": "ファイルを確認中", "ko-KR": "파일 확인 중", "hi-IN": "फ़ाइल जाँच रहा है",
+                },
+              },
+              {
+                pose: "code",
+                label: {
+                  "en-US": "Uploading 64%", "es-ES": "Subiendo 64 %", "fr-FR": "Envoi 64 %", "de-DE": "Lädt hoch 64 %", "it-IT": "Carica 64%",
+                  "pt-BR": "Enviando 64%", "id-ID": "Mengunggah 64%", "ja-JP": "アップロード 64%", "ko-KR": "업로드 64%", "hi-IN": "अपलोड 64%",
+                },
+              },
+              {
+                pose: "celebrate",
+                label: {
+                  "en-US": "It's on YouTube", "es-ES": "Está en YouTube", "fr-FR": "C'est sur YouTube", "de-DE": "Ist auf YouTube", "it-IT": "È su YouTube",
+                  "pt-BR": "Está no YouTube", "id-ID": "Ada di YouTube", "ja-JP": "YouTube に公開", "ko-KR": "YouTube에 올림", "hi-IN": "YouTube पर है",
+                },
+              },
+            ],
+          },
+        },
+        {
+          title: {
+            "en-US": "And also", "es-ES": "Y además", "fr-FR": "Et aussi", "de-DE": "Außerdem", "it-IT": "E inoltre",
+            "pt-BR": "E também", "id-ID": "Selain itu", "ja-JP": "そのほか", "ko-KR": "그 밖에", "hi-IN": "और भी",
+          },
+          desc: {
+            "en-US": "More for your videos.", "es-ES": "Más para tus videos.", "fr-FR": "Encore plus pour tes vidéos.", "de-DE": "Mehr für deine Videos.", "it-IT": "Altro per i tuoi video.",
+            "pt-BR": "Mais para seus vídeos.", "id-ID": "Lebih banyak untuk videomu.", "ja-JP": "動画づくりがさらに便利に。", "ko-KR": "영상을 위한 더 많은 기능.", "hi-IN": "आपके वीडियो के लिए और भी।",
+          },
+          scene: {
+            kind: "list",
+            items: [
+              {
+                tag: "new",
+                text: {
+                  "en-US": "The agent remembers your channel and its plan.",
+                  "es-ES": "El agente recuerda tu canal y su plan.",
+                  "fr-FR": "L'agent se souvient de ta chaîne et de son plan.",
+                  "de-DE": "Der Agent merkt sich deinen Kanal und den Plan.",
+                  "it-IT": "L'agente ricorda il tuo canale e il suo piano.",
+                  "pt-BR": "O agente lembra do seu canal e do plano.",
+                  "id-ID": "Agen mengingat kanalmu dan rencananya.",
+                  "ja-JP": "チャンネルと公開計画を覚えています。",
+                  "ko-KR": "에이전트가 채널과 계획을 기억해요.",
+                  "hi-IN": "एजेंट आपका चैनल और योजना याद रखता है।",
+                },
+              },
+              {
+                tag: "improved",
+                text: {
+                  "en-US": "Renders draw with your graphics card when they can.",
+                  "es-ES": "Los renders usan tu tarjeta gráfica si se puede.",
+                  "fr-FR": "Les rendus utilisent ta carte graphique si possible.",
+                  "de-DE": "Renders nutzen deine Grafikkarte, wenn es geht.",
+                  "it-IT": "I render usano la scheda grafica quando si può.",
+                  "pt-BR": "Os renders usam sua placa de vídeo se der.",
+                  "id-ID": "Render memakai kartu grafismu bila bisa.",
+                  "ja-JP": "レンダーは可能ならGPUで描画します。",
+                  "ko-KR": "렌더링은 가능하면 그래픽 카드를 써요.",
+                  "hi-IN": "रेंडर संभव हो तो ग्राफ़िक्स कार्ड से बनते हैं।",
+                },
+              },
+            ],
+          },
+        },
+      ],
+    },
+  },
+  {
     version: "0.8.73",
     date: "December 2, 2026",
     added: [

@@ -1,4 +1,17 @@
 {
+ "0.8.74": {
+  "added": [
+   "Short animasi di tampilan Video: minta satu kepada agen, dan ia membuatnya dengan tokoh serta tempat 3D bergaris tinta dan berbayangan panjang, dari ide dan sumbernya hingga naskah, suara, teks, dan efek suara.",
+   "Suara untuk videomu: suara bahasa Inggris gratis yang berjalan di komputermu, atau ElevenLabs dan Cartesia dengan kuncimu sendiri, di Pengaturan > Suara. Suara berbayar menyebutkan biayanya dan menunggu persetujuanmu.",
+   "Publikasikan ke YouTube, dari menu video atau render yang selesai: Nyxs memeriksa file, kamu membaca judul, deskripsi, dan sumbernya, dan hanya klikmu yang mengunggahnya, privat secara default. Proyek Google milikmu cukup dihubungkan sekali.",
+   "Memori kanal: agen mengingat cerita di kanalmu dan rencana publikasinya, serta menampilkan apa kata YouTube tentang tiap video.",
+   "Efek suara buatan agen, dan video yang disesuaikan dengan volume pemutaran YouTube."
+  ],
+  "improved": [
+   "Render menggambar dengan kartu grafis bila bisa, dan daftar render menjelaskan kapan sebuah render beralih ke CPU dan alasannya.",
+   "Di dialog, Escape menutup daftar pilihan yang terbuka lebih dulu, lalu dialognya pada tekanan berikutnya."
+  ]
+ },
  "0.8.73": {
   "added": [
    "Gunakan seluruh konteks model, di halaman Claude Code di Pengaturan: chat Claude dipadatkan saat mendekati batas model (1M token pada model yang memilikinya), bukan pada ukuran pilihan Claude Code, sekitar 370k di beberapa akun. Mati secara bawaan, karena chat panjang memakai lebih banyak jatah paketmu."

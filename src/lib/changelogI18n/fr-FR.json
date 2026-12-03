@@ -1,4 +1,17 @@
 {
+ "0.8.74": {
+  "added": [
+   "Shorts animés dans la vue Vidéo : demande-en un à l'agent et il le crée avec des personnages et des lieux en 3D, aux contours à l'encre et aux longues ombres, de l'idée et ses sources au script, à la voix, aux sous-titres et au son.",
+   "Des voix pour tes vidéos : une voix anglaise gratuite qui tourne sur ton ordinateur, ou ElevenLabs et Cartesia avec ta propre clé, dans Paramètres > Voix. Une voix payante annonce son prix et attend ton accord.",
+   "Publie sur YouTube, depuis le menu d'une vidéo ou un rendu terminé : Nyxs vérifie le fichier, tu relis le titre, la description et les sources, et seul ton clic l'envoie, en privé par défaut. Tu connectes ton propre projet Google une seule fois.",
+   "Mémoire de chaîne : l'agent se souvient des histoires de ta chaîne et de son plan de publication, et montre ce que YouTube dit de chaque vidéo.",
+   "Des effets sonores créés par l'agent, et des vidéos réglées au volume de lecture de YouTube."
+  ],
+  "improved": [
+   "Les rendus dessinent l'image avec la carte graphique dès que possible, et la liste des rendus dit quand l'un d'eux passe au processeur et pourquoi.",
+   "Dans une boîte de dialogue, Échap ferme d'abord la liste d'options ouverte, puis la boîte de dialogue à l'appui suivant."
+  ]
+ },
  "0.8.73": {
   "added": [
    "Utiliser tout le contexte du modèle, sur la page de Claude Code dans les Paramètres : les chats de Claude se compactent près de la limite du modèle (1M de tokens pour ceux qui l'ont) au lieu de la taille choisie par Claude Code, environ 370k sur certains comptes. Désactivé par défaut, car les longs chats consomment davantage votre forfait."

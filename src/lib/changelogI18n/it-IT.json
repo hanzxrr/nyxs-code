@@ -1,4 +1,17 @@
 {
+ "0.8.74": {
+  "added": [
+   "Short animati nella vista Video: chiedine uno all'agente e lo crea con personaggi e luoghi in 3D, con contorni a inchiostro e ombre lunghe, dall'idea e le sue fonti al copione, alla voce, ai sottotitoli e al suono.",
+   "Voci per i tuoi video: una voce inglese gratuita che gira sul tuo computer, oppure ElevenLabs e Cartesia con la tua chiave, in Impostazioni > Voce. Una voce a pagamento dice quanto costa e aspetta il tuo OK.",
+   "Pubblica su YouTube, dal menu di un video o da un render finito: Nyxs controlla il file, tu leggi titolo, descrizione e fonti, e solo il tuo clic lo carica, privato per impostazione predefinita. Colleghi il tuo progetto Google una volta sola.",
+   "Memoria del canale: l'agente ricorda le storie del tuo canale e il piano di pubblicazione, e mostra cosa dice YouTube di ogni video.",
+   "Effetti sonori creati dall'agente e video regolati al volume con cui YouTube li riproduce."
+  ],
+  "improved": [
+   "I render disegnano l'immagine con la scheda grafica ogni volta che possono, e la lista dei render dice quando uno passa alla CPU e perché.",
+   "In una finestra di dialogo, Esc chiude prima l'elenco di opzioni aperto e poi, premendo di nuovo, la finestra."
+  ]
+ },
  "0.8.73": {
   "added": [
    "Usa tutto il contesto del modello, nella pagina di Claude Code nelle Impostazioni: le chat di Claude si compattano vicino al limite del modello (1M di token per quelli che lo hanno) invece che alla dimensione scelta da Claude Code, circa 370k su alcuni account. È disattivato per impostazione predefinita, perché le chat lunghe consumano di più il tuo piano."
