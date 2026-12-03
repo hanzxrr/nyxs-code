@@ -1,4 +1,6 @@
 import React, { useMemo } from "react";
+import * as Remotion from "remotion";
+import { useVideoConfig } from "remotion";
 import { createTikTokStyleCaptions } from "@remotion/captions";
 import type { Caption as RemotionCaption, TikTokPage } from "@remotion/captions";
 import type { CaptionsClip } from "./schema";
@@ -38,7 +40,49 @@ function toPages(clip: CaptionsClip): TikTokPage[] {
   return createTikTokStyleCaptions({ captions, combineTokensWithinMilliseconds: combine }).pages;
 }
 
-export const CaptionsContent: React.FC<{ clip: CaptionsClip; frame: number; fps: number }> = ({ clip, frame, fps }) => {
+/** In an adopted project Remotion may be too old to have `getRemotionEnvironment`. */
+function isRendering(): boolean {
+  const get = (Remotion as unknown as Record<string, unknown>).getRemotionEnvironment as (() => { isRendering: boolean }) | undefined;
+  if (typeof get === "function") return get().isRendering;
+  return typeof window !== "undefined" && Boolean((window as { remotion_isRendering?: boolean }).remotion_isRendering);
+}
+
+/**
+ * Each page of a render draws one frame in every few (4 pages: 0, 4, 8…). A prime cycle never gives a
+ * page the same colour twice running; odd and even would, with 4 pages.
+ */
+const REPAINT_CYCLE = 251;
+
+/**
+ * Chrome repaints only what changed, and over a 3D canvas it sometimes left the outline and shadow of a
+ * two-line caption below the next one. This box covers the picture in the captions' own layer and changes
+ * colour, so that the whole layer is painted again. Too faint to change a single pixel.
+ */
+const Repaint: React.FC<{ frame: number }> = ({ frame }) => {
+  const { width, height } = useVideoConfig();
+  return (
+    <div
+      aria-hidden
+      style={{ position: "absolute", left: -width, right: -width, top: -height, bottom: -height, pointerEvents: "none", background: `rgba(0,0,${frame % REPAINT_CYCLE},0.001)` }}
+    />
+  );
+};
+
+interface CaptionsProps {
+  clip: CaptionsClip;
+  frame: number;
+  fps: number;
+}
+
+export const CaptionsContent: React.FC<CaptionsProps> = (props) => (
+  <>
+    {/* A flip draws its clip in 3D, where a layer this big comes out softer in a small picture. */}
+    {isRendering() && props.clip.transitionIn?.kind !== "flip" ? <Repaint frame={props.frame} /> : null}
+    <CaptionsText {...props} />
+  </>
+);
+
+const CaptionsText: React.FC<CaptionsProps> = ({ clip, frame, fps }) => {
   const pages = useMemo(() => toPages(clip), [clip]);
   const ms = (frame / fps) * 1000;
   const page = pages.find((p) => ms >= p.startMs && ms < p.startMs + p.durationMs);

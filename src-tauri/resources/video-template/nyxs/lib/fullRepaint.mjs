@@ -3,9 +3,10 @@ import childProcess from "node:child_process";
 import { syncBuiltinESMExports } from "node:module";
 
 /**
- * Chrome repaints only what changed, on a saved copy of the rest. Drawing with the graphics card it
- * sometimes takes an older copy: 1 render in 10 of a short left pieces of an old caption around the
- * new one, and no error. Repainted whole, none in 60.
+ * Chrome repaints only what changed, on a saved copy of the rest, and sometimes leaves pieces of an old
+ * caption around the new one, without any error. This makes the saved copy whole: the big pieces stopped
+ * showing, but a thin strip below the caption still comes back now and then (2 of 15 renders of a short at
+ * 1440x2560). Look at the frames of a final before calling it done.
  */
 export const FULL_REPAINT = "--disable-partial-raster";
 
