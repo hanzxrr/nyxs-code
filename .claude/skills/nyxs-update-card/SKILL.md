@@ -69,7 +69,7 @@ don't fight for the last pixel.
 3. **Measure it:** in that page run `await window.__updateCard.audit(["<version>"])` (with the
    browser tool's eval). It draws every language × both widths × every slide × every step ×
    every install state and returns what is cut or sticks out, with where. It must return `[]`.
-   CI runs the same audit for every card: `npx playwright test e2e/tests/updateCard.spec.ts --workers=1`.
+   CI runs the same audit for the sample and the six newest cards: `npx playwright test e2e/tests/updateCard.spec.ts --workers=1`.
 4. **Fixing:** shorten the text in the language that fails (another word, fewer details).
    Never change the card's layout or font sizes to make one release fit; a layout change is a
    code change for every card, and only reaches users from the next version.

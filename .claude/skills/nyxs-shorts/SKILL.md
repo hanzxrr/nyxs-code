@@ -45,6 +45,9 @@ description: How the animated-shorts parts of Nyxs Video work (3D kit, voice, so
   Measure the pace of what came out.
 - 3D packages that `require` React broke the player but not the render. Check every path: player,
   screenshot, contact_sheet, proxy, render, still and standalone export.
+- A render's tabs take one frame in every N: something that changes with `frame % 2` never changes inside
+  a tab. Test a fix per tab, and prove it paints (the captions' repaint box, 2026-12-03: 2 ghosts in 15
+  renders at 1440x2560 before, 0 in 20 after; captions that flip in have no box).
 - Measure speed with nothing else rendering: the same frame took 0.05 s or 0.24 s.
 - Deleting a copy whose `node_modules` is a link can delete the original's. Remove the link first.
 - The backend's file commands only read the project and the allowed folders: a file the user picks from

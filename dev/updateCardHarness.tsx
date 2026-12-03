@@ -70,6 +70,8 @@ export function Harness() {
       return el ? auditCard(el) : ["the card isn't on the page"];
     };
     (window as unknown as { __updateCard: unknown }).__updateCard = {
+      /** The versions that have a card, newest first. */
+      versions: () => Object.keys(cards).filter((n) => n !== "latest" && n !== "sample"),
       /** Every combination; each problem says where it was found. */
       async audit(only?: string[]) {
         const found: string[] = [];
