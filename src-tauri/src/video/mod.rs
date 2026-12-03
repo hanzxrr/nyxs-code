@@ -3,6 +3,7 @@
 //! Remotion projects. The contract with the frontend is `docs/video-editor-spec.md`; the typed
 //! wrappers are `src/lib/video/videoApi.ts`.
 
+mod channel;
 mod convert;
 #[cfg(test)]
 mod e2e_tests;
@@ -13,19 +14,32 @@ mod media;
 mod player;
 mod posters;
 mod project;
+mod publish;
+mod publish_check;
+mod publish_upload;
 mod render;
 mod runtime;
 mod sources;
 mod tools;
 #[cfg(test)]
 mod tools_e2e_tests;
+mod voice;
+mod voice_choices;
+#[cfg(test)]
+mod voice_e2e_tests;
+mod voice_engine;
+mod voice_keys;
+mod voice_plan;
+mod voice_services;
 
 use tauri::AppHandle;
 
+pub use channel::*;
 pub use env::VideoEnv;
 pub use media::Asset;
 pub use player::PlayerInfo;
 pub use project::{Preset, VideoProjectInfo};
+pub use publish::*;
 pub use render::RenderOpts;
 pub use runtime::RuntimeStatus;
 
@@ -454,16 +468,163 @@ pub async fn video_music(
     blocking(move || tools::run(&app, tools::Kind::Music, &workspace, &slug, request, job_id)).await
 }
 
+/// Writes sound effects into `media/`.
+#[tauri::command(async)]
+pub async fn video_sfx(
+    app: AppHandle,
+    workspace: String,
+    slug: String,
+    request: serde_json::Value,
+    job_id: Option<String>,
+) -> Result<serde_json::Value, String> {
+    blocking(move || tools::run(&app, tools::Kind::Sfx, &workspace, &slug, request, job_id)).await
+}
+
+/// Measures a finished render's loudness and brings it to a target, in place.
+#[tauri::command(async)]
+pub async fn video_loudness(
+    app: AppHandle,
+    workspace: String,
+    slug: String,
+    request: serde_json::Value,
+    job_id: Option<String>,
+) -> Result<serde_json::Value, String> {
+    blocking(move || {
+        tools::run(
+            &app,
+            tools::Kind::Loudness,
+            &workspace,
+            &slug,
+            request,
+            job_id,
+        )
+    })
+    .await
+}
+
+/// Says a narration into `media/` with the time of every word (see `voice.rs`).
+#[tauri::command(async)]
+pub async fn video_voice(
+    app: AppHandle,
+    workspace: String,
+    slug: String,
+    request: voice::VoiceRequest,
+    user_id: Option<String>,
+    job_id: Option<String>,
+) -> Result<serde_json::Value, String> {
+    blocking(move || voice::run(&app, &workspace, &slug, request, user_id.as_deref(), job_id)).await
+}
+
+/// What a narration was made from, to redo a line or caption it; null when it isn't known here.
+#[tauri::command(async)]
+pub async fn video_voice_recall(
+    workspace: String,
+    slug: String,
+    src: String,
+) -> Result<serde_json::Value, String> {
+    blocking(move || voice::recall(&workspace, &slug, &src)).await
+}
+
+#[tauri::command(async)]
+pub async fn video_voice_library(
+    app: AppHandle,
+    query: String,
+    gender: String,
+    language: String,
+    user_id: Option<String>,
+) -> Result<serde_json::Value, String> {
+    blocking(move || {
+        voice::library(&app, &query, &gender, &language, user_id.as_deref())
+            .map(|v| serde_json::json!(v))
+    })
+    .await
+}
+
+#[tauri::command(async)]
+pub async fn video_voice_add(
+    app: AppHandle,
+    voice: String,
+    query: String,
+    user_id: Option<String>,
+) -> Result<serde_json::Value, String> {
+    blocking(move || voice::add(&app, &voice, &query, user_id.as_deref())).await
+}
+
+/// The voice services that have a key saved.
+#[tauri::command(async)]
+pub async fn video_voice_connected(
+    app: AppHandle,
+    user_id: Option<String>,
+) -> Result<Vec<&'static str>, String> {
+    blocking(move || voice_keys::connected(&app, user_id.as_deref())).await
+}
+
+#[tauri::command(async)]
+pub fn video_voice_connect(
+    app: AppHandle,
+    service: String,
+    key: String,
+    user_id: Option<String>,
+) -> Result<(), crate::error::CmdError> {
+    voice_keys::connect(&app, user_id.as_deref(), &service, &key)
+}
+
+#[tauri::command(async)]
+pub fn video_voice_disconnect(
+    app: AppHandle,
+    service: String,
+    user_id: Option<String>,
+) -> Result<(), crate::error::CmdError> {
+    voice_keys::disconnect(&app, user_id.as_deref(), &service)
+}
+
+/// Keeps what the user decided about a voice they heard.
+#[tauri::command(async)]
+pub async fn video_voice_mark(
+    engine: String,
+    voice: String,
+    status: voice_choices::Status,
+    note: String,
+) -> Result<(), String> {
+    blocking(move || voice_choices::mark(&engine, &voice, status, &note)).await
+}
+
+#[tauri::command(async)]
+pub async fn video_voice_list(
+    app: AppHandle,
+    engine: String,
+    query: String,
+    gender: String,
+    language: String,
+    user_id: Option<String>,
+) -> Result<voice::VoiceList, String> {
+    blocking(move || {
+        voice::list(
+            &app,
+            &engine,
+            &query,
+            &gender,
+            &language,
+            user_id.as_deref(),
+        )
+    })
+    .await
+}
+
 #[tauri::command]
 pub fn video_tool_cancel(job_id: String) {
     // Killing a process tree can block for a moment: never on the main thread.
-    std::thread::spawn(move || tools::cancel(&job_id));
+    std::thread::spawn(move || {
+        voice::cancel(&job_id);
+        tools::cancel(&job_id);
+    });
 }
 
 /// Kills every player server, render and task: called when the app quits.
 pub fn shutdown_all() {
     player::shutdown_all();
     render::shutdown_all();
+    voice::shutdown_all();
     tools::shutdown_all();
 }
 

@@ -488,10 +488,32 @@ pub fn run() {
             video::video_proxy,
             video::video_record,
             video::video_music,
+            video::video_sfx,
+            video::video_loudness,
+            video::video_voice,
+            video::video_voice_recall,
+            video::video_voice_list,
+            video::video_voice_mark,
+            video::video_voice_library,
+            video::video_voice_add,
+            video::video_voice_connected,
+            video::video_voice_connect,
+            video::video_voice_disconnect,
             video::video_tool_cancel,
             video::video_export_standalone,
             video::video_convert_to_light,
             video::video_stage_file,
+            video::video_channel_read,
+            video::video_channel_write,
+            video::video_channel_forget_youtube,
+            video::video_publish_list,
+            video::video_publish_save,
+            video::video_publish_delete,
+            video::video_publish_check,
+            video::video_publish_exports,
+            video::video_publish_frame,
+            video::video_publish_upload,
+            video::video_publish_cancel,
             update_prep::nyxs_prepare_update,
             update_prep::nyxs_update_install_failed,
             startup::nyxs_startup_marks,
@@ -534,6 +556,7 @@ pub fn run() {
                     quick_window::register_shortcut(app.handle());
                 }
             }
+            video::sweep_channel_data();
             startup::setup_done();
             Ok(())
         })

@@ -47,6 +47,7 @@ import { CornerNotices } from "@/components/CornerNotices";
 import { DemoRecorder } from "@/components/demo/DemoRecorder";
 import { RagConsentDialog } from "@/components/RagConsentDialog";
 import { SshAskpassDialog } from "@/components/SshAskpassDialog";
+import { PublishHost } from "@/components/video/publish/PublishHost";
 import { TranscriptViewNotice } from "@/components/TranscriptViewNotice";
 import { SideChatCard, SideChatPane, type SideChatInputBase } from "@/components/SideChat";
 import { closeSideChat, openSideChatFor, setSideChatAvailable, setSideChatDocked, setSideChatFor, setSideChatHost, sideKey, toggleSideChat, useSideChat } from "@/lib/sideChat";
@@ -1793,6 +1794,7 @@ export default function App() {
       )}
       </Suspense>
 
+      <PublishHost />
       <TooltipLayer />
     </div>
   );

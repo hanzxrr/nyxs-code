@@ -10,6 +10,7 @@ import { AccountSection } from "./settings/AccountSection";
 import { GeneralSettingsSection } from "./settings/GeneralSettingsSection";
 import { AboutPage } from "./settings/AboutPage";
 import { MusicSettingsSection } from "./settings/MusicSettingsSection";
+import { VoiceSettingsSection } from "./settings/VoiceSettingsSection";
 import { PrivacySection } from "./settings/PrivacySection";
 import { CloudSettingsSection } from "./settings/CloudSettingsSection";
 import { WorkspaceSettingsSection } from "./settings/WorkspaceSettingsSection";
@@ -79,6 +80,9 @@ export function SettingsPanel({
 
       case "musica":
         return <MusicSettingsSection />;
+
+      case "voz":
+        return <VoiceSettingsSection />;
 
       case "cuenta":
         return <AccountSection title={t.account} />;

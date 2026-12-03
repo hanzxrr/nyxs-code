@@ -6,6 +6,18 @@ import { textStyleCss } from "./text";
 
 const DEFAULT_HIGHLIGHT = "#FFD60A";
 
+/** Ends a page every `maxWords` words, and at the end of a sentence so two never share one. */
+function breakPages(captions: RemotionCaption[], maxWords: number) {
+  let words = 0;
+  for (const c of captions) {
+    words += c.text.trim().split(/\s+/).length;
+    if (words >= maxWords || /[.!?…]["'”’)]*$/.test(c.text.trim())) {
+      c.pageBreakAfter = true;
+      words = 0;
+    }
+  }
+}
+
 /**
  * Word-level captions (one word per caption, as transcription returns them) are joined into
  * pages. TikTok-style tokens expect a leading space before every word but the first.
@@ -20,7 +32,9 @@ function toPages(clip: CaptionsClip): TikTokPage[] {
       timestampMs: c.timestampMs ?? null,
       confidence: c.confidence ?? null,
     }));
-  const combine = clip.mode === "line" ? 2400 : 1200;
+  if (clip.maxWords) breakPages(captions, clip.maxWords);
+  // With a word count the breaks decide, so time never does.
+  const combine = clip.maxWords ? Infinity : clip.mode === "line" ? 2400 : 1200;
   return createTikTokStyleCaptions({ captions, combineTokensWithinMilliseconds: combine }).pages;
 }
 

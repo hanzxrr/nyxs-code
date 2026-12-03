@@ -270,7 +270,7 @@ const isInside = (dir, file) => {
  * - `nyxs:project` is an adopted project's own Remotion entry; inside the project's code,
  *   imports of "remotion" go to nyxs/remotionShim.tsx so <Composition> records its props.
  * - One copy of react/remotion/@remotion/* for the whole bundle (from coreDir).
- * - `@project/...` resolves into the project folder.
+ * - `@project/...` resolves into the project folder, `@nyxs/3d` to the runtime's 3D kit.
  * - The engine's scene loader is generated from the files in scenes/ (project + built-in):
  *   esbuild can't glob through an alias and fails on a missing folder.
  * - timeline.json is read but not watched: Nyxs sends live timelines over postMessage, and a
@@ -291,6 +291,16 @@ const projectPlugin = {
   setup(build) {
     // With the prebuilt core, one instance of these lives in the page (see prebuild.mjs).
     const shared = new Set(usePrebuilt ? Object.keys(prebuilt?.imports ?? {}) : []);
+
+    // A CommonJS package (fiber's scheduler, for one) asks for React with require(), which an import
+    // map can't answer: it gets a module that imports the shared one.
+    build.onResolve({ filter: /.*/, namespace: "nyxs-shared" }, (a) => ({ path: a.path, external: true }));
+    build.onLoad({ filter: /.*/, namespace: "nyxs-shared" }, (a) => ({
+      contents: `export * from ${JSON.stringify(a.path)};
+${a.path.startsWith("remotion") ? "" : `export { default } from ${JSON.stringify(a.path)};
+`}`,
+      loader: "js",
+    }));
 
     build.onResolve({ filter: /^nyxs:project$/ }, () => ({ path: "project", namespace: "nyxs" }));
     build.onResolve({ filter: /^nyxs:scenes$/ }, () => ({ path: "scenes", namespace: "nyxs" }));
@@ -324,11 +334,19 @@ const projectPlugin = {
     // would split their contexts, and mixed versions don't even build. Packages coreDir lacks
     // (e.g. a @remotion/* only the project uses) resolve normally.
     build.onResolve({ filter: /^(react|react-dom|scheduler|remotion|@remotion\/[^/]+)(\/.*)?$/ }, async (a) => {
-      if (shared.has(a.path)) return { path: a.path, external: true };
+      if (shared.has(a.path)) return a.kind === "require-call" ? { path: a.path, namespace: "nyxs-shared" } : { path: a.path, external: true };
       if (a.pluginData?.nyxsCore || !a.importer) return undefined;
       const core = await build.resolve(a.path, { kind: a.kind, resolveDir: coreDir, pluginData: { nyxsCore: true } });
       return core.errors.length === 0 ? { path: core.path, sideEffects: core.sideEffects } : undefined;
     });
+
+    // The 3D kit's packages, for the same reason: a folder above a light project may have its own.
+    build.onResolve({ filter: /^(three|@react-three\/fiber)$/ }, async (a) => {
+      if (!light || a.pluginData?.nyxsCore) return undefined;
+      const core = await build.resolve(a.path, { kind: a.kind, resolveDir: runtimeDir, pluginData: { nyxsCore: true } });
+      return core.errors.length === 0 ? { path: core.path, sideEffects: core.sideEffects } : undefined;
+    });
+    build.onResolve({ filter: /^@nyxs\/3d$/ }, () => ({ path: path.join(nyxsDir, "kit3d", "index.ts") }));
 
     build.onResolve({ filter: /^@project(\/.*)?$/ }, (a) => ({ path: path.join(projectDir, a.path.slice("@project".length)) }));
 

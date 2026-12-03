@@ -99,6 +99,35 @@ describe("render encoder", () => {
     expect(calls).toBe(4);
   });
 
+  it("gives drawn pictures one quantizer, and footage its adaptive quality", async () => {
+    const dir = runtimeDir();
+    const drawn = await pick(dir, async () => {}, 1000, { drawn: true });
+    expect(drawn.args.slice(0, 4)).toEqual(["-rc", "constqp", "-qp", "18"]);
+    expect(drawn.args).toContain("high");
+    expect(drawn.args).not.toContain("-spatial-aq");
+    const footage = await pick(dir, async () => {}, 1000);
+    expect(footage.args).toContain("-spatial-aq");
+    const hevc = await pick(dir, async () => {}, 1000, { drawn: true, codec: "h265", crf: 25 });
+    expect(hevc.args).toContain("27");
+    expect(hevc.args).not.toContain("-profile:v");
+    expect(encoder.drawnQp("h264", undefined)).toBe(20);
+    expect(encoder.drawnQp("h264", 51)).toBe(51);
+  });
+
+  it("proves drawn and footage arguments apart, and forgets both after a failure", async () => {
+    const dir = runtimeDir();
+    let calls = 0;
+    const probe = async () => { calls++; };
+    await pick(dir, probe);
+    await pick(dir, probe, 1000, { drawn: true });
+    await pick(dir, probe, 1000, { drawn: true });
+    expect(calls).toBe(2);
+    encoder.forgetEncoder(fakeRenderer, dir, "h264_nvenc");
+    await pick(dir, probe);
+    await pick(dir, probe, 1000, { drawn: true });
+    expect(calls).toBe(4);
+  });
+
   it("skips codecs and Remotion versions without a hardware path", async () => {
     const dir = runtimeDir();
     const never = async () => { throw new Error("must not probe"); };
@@ -111,5 +140,39 @@ describe("render encoder", () => {
     expect(plan.encoder).toBe("h264_videotoolbox");
     expect(plan.args).toEqual([]);
     expect(plan.videoBitrate).toBe("22395k");
+  });
+
+  it("rounds the scale to a whole, even picture", () => {
+    const short = { width: 1080, height: 1920 };
+    for (const asked of [1.3333333333, 4 / 3, 1.33333, 0.6666666667, 0.333, 0.35, 0.1875, 2]) {
+      const scale = encoder.wholeScale(short, asked);
+      expect((short.width * scale) % 2).toBe(0);
+      expect((short.height * scale) % 2).toBe(0);
+      expect(Math.abs(scale / asked - 1)).toBeLessThan(0.04);
+    }
+    expect(encoder.wholeScale(short, 1.3333333333)).toBe(1440 / 1080);
+    expect(encoder.wholeScale(short, 1)).toBe(1);
+    // Nothing near fits: the render gets what was asked, as before.
+    expect(encoder.wholeScale({ width: 1081, height: 1919 }, 0.5)).toBe(0.5);
+  });
+});
+
+describe("full repaint", () => {
+  it("adds the flag to Remotion's Chrome, once, and to nothing else", async () => {
+    const url = pathToFileURL(path.join(repoRoot, "src-tauri/resources/video-template/nyxs/lib/fullRepaint.mjs")).href;
+    const { repaintWhole, FULL_REPAINT } = await import(/* @vite-ignore */ url);
+    const calls: unknown[][] = [];
+    const fake = { spawn: (...args: unknown[]) => calls.push(args) };
+    repaintWhole(fake);
+    repaintWhole(fake);
+    const chrome = ["--force-color-profile=srgb", "--remote-debugging-port=0"];
+    fake.spawn("chrome", chrome, { env: {} });
+    fake.spawn("ffmpeg", ["-i", "a.mp4"]);
+    fake.spawn("taskkill");
+    expect(calls).toEqual([
+      ["chrome", [FULL_REPAINT, ...chrome], { env: {} }],
+      ["ffmpeg", ["-i", "a.mp4"]],
+      ["taskkill", undefined],
+    ]);
   });
 });

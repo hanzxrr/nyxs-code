@@ -1,14 +1,15 @@
 import { useEffect, useRef } from "react";
-import { CheckCircle2, CircleSlash, ExternalLink, FolderOpen, Loader2, X, XCircle } from "lucide-react";
+import { CheckCircle2, CircleSlash, ExternalLink, FolderOpen, Loader2, Upload, X, XCircle } from "lucide-react";
 import { invoke } from "@/lib/ipc";
 import { useTranslations } from "@/lib/i18n";
 import { cn } from "@/lib/utils";
+import { openPublishReview } from "@/lib/video/publishReview";
 import { openOutput } from "@/lib/video/videoApi";
 import { formatEta } from "../timecode";
 import { cancelRender, clearFinished, isRenderActive, useRenderJobs, type RenderJob } from "./renderJobs";
 
 /** The renders popover under the top bar's Renders button. */
-export function RenderQueue({ workspace, slug, onClose, anchorRef }: { workspace: string; slug: string; onClose: () => void; anchorRef: React.RefObject<HTMLElement | null> }) {
+export function RenderQueue({ workspace, slug, projectName, onClose, anchorRef }: { workspace: string; slug: string; projectName?: string; onClose: () => void; anchorRef: React.RefObject<HTMLElement | null> }) {
   const t = useTranslations().videoPanel;
   const jobs = useRenderJobs().filter((j) => j.workspace === workspace && j.slug === slug);
   const boxRef = useRef<HTMLDivElement>(null);
@@ -45,7 +46,16 @@ export function RenderQueue({ workspace, slug, onClose, anchorRef }: { workspace
         {jobs.length === 0 ? (
           <p className="px-2 py-6 text-center text-[12px] text-text-400">{t.noRenders}</p>
         ) : (
-          jobs.map((j) => <JobRow key={j.id} job={j} />)
+          jobs.map((j) => (
+            <JobRow
+              key={j.id}
+              job={j}
+              onPublish={(videoPath) => {
+                onClose();
+                openPublishReview({ workspace, videoPath, project: slug, projectName: projectName ?? j.outputName });
+              }}
+            />
+          ))
         )}
       </div>
     </div>
@@ -58,8 +68,9 @@ function encoderLabel(encoder: string, t: { encoderGpu: string; encoderCpu: stri
   return t.encoderCpu;
 }
 
-function JobRow({ job }: { job: RenderJob }) {
-  const t = useTranslations().videoPanel;
+function JobRow({ job, onPublish }: { job: RenderJob; onPublish: (videoPath: string) => void }) {
+  const all = useTranslations();
+  const t = all.videoPanel;
   const active = isRenderActive(job);
   const pct = Math.round(job.progress * 100);
   const btn = "flex h-6 items-center gap-1 rounded-[6px] px-1.5 text-[11.5px] text-text-300 hover:bg-bg-200 hover:text-text-100";
@@ -102,11 +113,14 @@ function JobRow({ job }: { job: RenderJob }) {
           </div>
         </>
       )}
+      {job.notices?.map((code) => (
+        <p key={code} className={cn("mt-1 text-[11px] leading-snug", code === "graphicsPlain" || code === "graphicsFailed" || code === "encoderFailed" ? "text-amber-700 dark:text-amber-400" : "text-text-400")}>{t.renderNotices[code]}</p>
+      ))}
       {job.stage === "error" && job.error && (
         <p className="mt-1 line-clamp-4 whitespace-pre-wrap break-words text-[11.5px] leading-snug text-red-600 dark:text-red-400">{job.error}</p>
       )}
       {job.stage === "done" && job.outputPath && (
-        <div className="mt-1 flex items-center gap-1">
+        <div className="mt-1 flex flex-wrap items-center gap-1">
           <button type="button" className={btn} onClick={() => void invoke("agent_open_path", { path: job.outputPath }).catch(() => {})}>
             <ExternalLink className="h-3.5 w-3.5" />
             {t.open}
@@ -115,6 +129,12 @@ function JobRow({ job }: { job: RenderJob }) {
             <FolderOpen className="h-3.5 w-3.5" />
             {t.showInFolder}
           </button>
+          {/\.mp4$/i.test(job.outputPath) && (
+            <button type="button" className={btn} onClick={() => onPublish(job.outputPath!)}>
+              <Upload className="h-3.5 w-3.5" />
+              {all.videoPublish.title}
+            </button>
+          )}
         </div>
       )}
     </div>

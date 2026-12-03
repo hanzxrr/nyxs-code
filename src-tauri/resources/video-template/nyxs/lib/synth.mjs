@@ -46,7 +46,7 @@ export class Bus {
 }
 
 /** A state-variable lowpass with a fixed or per-sample cutoff, in place. */
-function lowpass(buf, cutoff, q = 0.7) {
+export function lowpass(buf, cutoff, q = 0.7) {
   let ic1 = 0;
   let ic2 = 0;
   const fixed = typeof cutoff === "number";
@@ -65,7 +65,7 @@ function lowpass(buf, cutoff, q = 0.7) {
   return buf;
 }
 
-function highpass(buf, cutoff) {
+export function highpass(buf, cutoff) {
   const a = Math.exp((-TAU * cutoff) / SR);
   let lp = 0;
   for (let i = 0; i < buf.length; i++) {
@@ -96,7 +96,7 @@ function addSaw(out, hz, gain, phase, drift = 0) {
 }
 
 /** A decaying sine by rotating a vector: two multiplications a sample, no Math.sin. */
-function addPartial(out, hz, gain, decayPerSec, offset = 0) {
+export function addPartial(out, hz, gain, decayPerSec, offset = 0) {
   if (hz >= SR * 0.45) return;
   const w = (TAU * hz) / SR;
   const cr = Math.cos(w);
@@ -113,7 +113,7 @@ function addPartial(out, hz, gain, decayPerSec, offset = 0) {
   }
 }
 
-function fadeEdges(buf, attackSecs, releaseSecs) {
+export function fadeEdges(buf, attackSecs, releaseSecs) {
   const a = Math.min(buf.length, Math.round(attackSecs * SR));
   for (let i = 0; i < a; i++) buf[i] *= i / a;
   const r = Math.min(buf.length, Math.round(releaseSecs * SR));
@@ -388,7 +388,7 @@ function compress(bus, thresholdDb = -16, ratio = 2, attackSecs = 0.03, releaseS
 }
 
 /** A lookahead limiter: gain drops before a peak arrives, so nothing clips and nothing distorts. */
-function limit(bus, ceiling) {
+export function limit(bus, ceiling) {
   const look = Math.round(0.003 * SR);
   const rel = Math.exp(-1 / (0.09 * SR));
   const n = bus.length;

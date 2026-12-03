@@ -13,7 +13,8 @@
     "forceConsistentCasingInFileNames": true,
     "isolatedModules": true,
     "paths": {
-      "@project/*": ["./*"]
+      "@project/*": ["./*"],
+      "@nyxs/3d": ["./nyxs/kit3d/index.ts"]
     }
   },
   "include": ["nyxs", "entry", "scenes", "remotion.config.ts"]

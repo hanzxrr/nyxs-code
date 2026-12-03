@@ -14,7 +14,8 @@
     "noUnusedLocals": true,
     "isolatedModules": true,
     "paths": {
-      "@project/*": ["./examples/demo/*"]
+      "@project/*": ["./examples/demo/*"],
+      "@nyxs/3d": ["./nyxs/kit3d/index.ts"]
     }
   },
   "include": ["nyxs", "entry", "examples"]

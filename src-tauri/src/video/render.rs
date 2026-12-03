@@ -51,6 +51,13 @@ pub struct RenderProgress {
     /// The ffmpeg encoder in use (`h264_nvenc`, `libx264`...), once it's known.
     #[serde(skip_serializing_if = "Option::is_none")]
     pub encoder: Option<String>,
+    /// What draws the frames, `gpu` or `cpu`, once it's known.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub graphics: Option<String>,
+    /// What isn't done on the graphics card, as codes the queue puts into words: `graphicsCpu`,
+    /// `graphicsOnePage`, `graphicsPlain`, `graphicsFailed`, `encoderCpu`, `encoderFailed`.
+    #[serde(skip_serializing_if = "Vec::is_empty")]
+    pub notices: Vec<String>,
     #[serde(skip_serializing_if = "Option::is_none")]
     pub output_path: Option<String>,
     #[serde(skip_serializing_if = "Option::is_none")]
@@ -160,6 +167,8 @@ pub enum ScriptEvent {
         total: u64,
     },
     Encoder(String),
+    Graphics(String),
+    Notice(String),
     Done(String),
     Error(String),
 }
@@ -184,6 +193,10 @@ pub fn parse_script_line(line: &str) -> Option<ScriptEvent> {
         "encoder" => Some(ScriptEvent::Encoder(
             v.get("encoder")?.as_str()?.to_string(),
         )),
+        "graphics" => Some(ScriptEvent::Graphics(
+            v.get("graphics")?.as_str()?.to_string(),
+        )),
+        "notice" => Some(ScriptEvent::Notice(v.get("code")?.as_str()?.to_string())),
         "done" => Some(ScriptEvent::Done(
             v.get("output")
                 .and_then(Value::as_str)
@@ -420,6 +433,8 @@ pub fn start(
                     total_frames: total,
                     eta_secs: frames_start.and_then(|s| eta(s.elapsed(), progress)),
                     encoder: last.encoder.clone(),
+                    graphics: last.graphics.clone(),
+                    notices: last.notices.clone(),
                     output_path: None,
                     error: None,
                 };
@@ -433,6 +448,17 @@ pub fn start(
                 frames_start = None;
                 last.encoder = Some(encoder);
                 emit(last.clone());
+            }
+            ScriptEvent::Graphics(graphics) => {
+                frames_start = None;
+                last.graphics = Some(graphics);
+                emit(last.clone());
+            }
+            ScriptEvent::Notice(code) => {
+                if !last.notices.contains(&code) {
+                    last.notices.push(code);
+                    emit(last.clone());
+                }
             }
             ScriptEvent::Done(out) => done_output = Some(out),
             ScriptEvent::Error(e) => script_error = Some(e),
@@ -461,6 +487,8 @@ pub fn start(
             total_frames: last.total_frames,
             rendered_frames: last.rendered_frames,
             encoder: last.encoder.clone(),
+            graphics: last.graphics.clone(),
+            notices: last.notices.clone(),
             ..base
         };
         if cancelled.load(Ordering::SeqCst) {
@@ -792,6 +820,15 @@ mod tests {
             parse_script_line(r#"{"type":"encoder","encoder":"h264_nvenc"}"#),
             Some(ScriptEvent::Encoder("h264_nvenc".into()))
         );
+        assert_eq!(
+            parse_script_line(r#"{"type":"graphics","graphics":"gpu","device":"RTX"}"#),
+            Some(ScriptEvent::Graphics("gpu".into()))
+        );
+        assert_eq!(
+            parse_script_line(r#"{"type":"notice","code":"graphicsFailed"}"#),
+            Some(ScriptEvent::Notice("graphicsFailed".into()))
+        );
+        assert_eq!(parse_script_line(r#"{"type":"notice"}"#), None);
         assert_eq!(parse_script_line("Downloading Chrome Headless Shell"), None);
     }
 

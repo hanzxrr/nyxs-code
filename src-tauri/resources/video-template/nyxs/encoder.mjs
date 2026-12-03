@@ -60,11 +60,23 @@ export function bitrateFor(codec, crf, pixelsPerSecond) {
  * quality, so the preset stays at p5. The arguments are passed through ffmpegOverride because
  * Remotion turns hardware encoding off whenever a CRF is set.
  */
-export function encoderProfiles(encoder, cq) {
+export function encoderProfiles(encoder, cq, drawn = null) {
   if (!encoder.endsWith("_nvenc")) return [[]];
+  if (drawn !== null) {
+    const steady = ["-rc", "constqp", "-qp", String(drawn), "-preset", "p5", ...(encoder.startsWith("h264") ? ["-profile:v", "high"] : [])];
+    return [[...steady, "-tune", "hq", "-bf", "3", "-b_ref_mode", "middle"], steady];
+  }
   const quality = ["-rc", "vbr", "-cq", String(cq), "-b:v", "0", "-preset", "p5", "-spatial-aq", "1"];
   return [[...quality, "-tune", "hq", "-rc-lookahead", "20", "-bf", "3", "-b_ref_mode", "middle"], quality];
 }
+
+/**
+ * Drawn pictures (ink lines, flat colour, gradients) get one quantizer for the whole picture: adaptive
+ * quantization takes bits from the lines to give them to areas that have nothing to show. Measured on
+ * a 1080x1920 cartoon against the lossless frames, with 8.4 Mb/s: lines 37.7 dB, where CQ with
+ * adaptive quantization spent 16.6 Mb/s for 37.4 and x264 at CRF 16 9.8 Mb/s for 35.8.
+ */
+export const drawnQp = (codec, crf) => Math.min(51, Math.max(1, Math.round((crf ?? DEFAULT_CRF[codec]) + 2)));
 
 /** The encoder an ffmpeg command line uses; `copy` is the stitching step, which encodes nothing. */
 export function encoderIn(args) {
@@ -137,14 +149,15 @@ function cacheKey(renderer, encoder) {
  * The hardware plan for a render, or null for the CPU encoder. `probe` is replaceable for tests.
  * An adopted project's older Remotion may lack these internals, which simply means no plan.
  */
-export async function pickEncoder({ renderer, runtimeDir, codec, crf, pixelsPerSecond, platform = process.platform, probe = ffmpegProbe, now = Date.now() }) {
+export async function pickEncoder({ renderer, runtimeDir, codec, crf, pixelsPerSecond, drawn = false, platform = process.platform, probe = ffmpegProbe, now = Date.now() }) {
   const encoder = hardwareEncoder(codec, platform);
   if (!encoder || typeof renderer.RenderInternals?.callFf !== "function") return null;
   const cq = crfToCq(codec, crf);
-  const profiles = encoderProfiles(encoder, cq);
+  const profiles = encoderProfiles(encoder, cq, drawn ? drawnQp(codec, crf) : null);
   const file = path.join(runtimeDir, CACHE_FILE);
   const cache = readCache(file);
-  const key = cacheKey(renderer, encoder);
+  // Each set of arguments is proved by itself: a GPU may take one and not the other.
+  const key = `${cacheKey(renderer, encoder)}${drawn ? "|drawn" : ""}`;
   const known = cache[key];
   let profile = null;
   if (known && (known.profile !== null || now - known.at < FAILED_PROBE_TTL_MS)) {
@@ -174,5 +187,24 @@ export function forgetEncoder(renderer, runtimeDir, encoder) {
   const file = path.join(runtimeDir, CACHE_FILE);
   const cache = readCache(file);
   delete cache[cacheKey(renderer, encoder)];
+  delete cache[`${cacheKey(renderer, encoder)}|drawn`];
   writeCache(file, cache);
+}
+
+/**
+ * The scale nearest to the asked one that makes the picture a whole, even number of pixels. Remotion
+ * multiplies without rounding, and 1.3333333333 of 1920 stopped the render with "height must be an integer".
+ */
+export function wholeScale({ width, height }, scale) {
+  // Exactly, as Remotion checks it: 2559.9999999999995 fails too.
+  const whole = (n) => n % 1 === 0;
+  if (whole(width * scale) && whole(height * scale)) return scale;
+  const wanted = Math.round((width * scale) / 2) * 2;
+  for (let off = 0; off <= Math.max(2, wanted * 0.02); off += 2) {
+    for (const w of [wanted + off, wanted - off]) {
+      const near = w / width;
+      if (w >= 2 && whole(width * near) && (height * near) % 2 === 0) return near;
+    }
+  }
+  return scale;
 }

@@ -321,7 +321,7 @@ export function VideoEditor({ workspace, project, start, onBack, viewButtons, pr
                 </span>
               )}
             </button>
-            {queueOpen && <RenderQueue workspace={workspace} slug={slug} onClose={() => setQueueOpen(false)} anchorRef={queueBtnRef} />}
+            {queueOpen && <RenderQueue workspace={workspace} slug={slug} projectName={project.name} onClose={() => setQueueOpen(false)} anchorRef={queueBtnRef} />}
           </div>
           <Button variant="primary" className="ml-1 h-7" onClick={() => setRenderOpen(true)} disabled={!comp}>
             {t.render}

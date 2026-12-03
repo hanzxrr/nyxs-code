@@ -280,3 +280,92 @@ fn cancelling_stops_a_task_and_cleans_up() {
         .join("work-cancel-me");
     assert!(!work.exists(), "the work folder stayed");
 }
+
+#[test]
+#[ignore]
+fn makes_sounds_and_levels_a_render() {
+    let (ws, dir, rt) = fixture("sound");
+    let report = |_: tools::ToolProgress| {};
+    let made = tools::sfx(
+        &rt,
+        &ws,
+        "demo",
+        "s1",
+        json!({"outputDir": "C:/evil", "sounds": [
+            {"key": "a", "kind": "splash", "seed": 1},
+            {"key": "b", "kind": "whoosh", "seed": 1},
+            {"key": "c", "kind": "splash", "seed": 2},
+        ]}),
+        &report,
+    )
+    .unwrap();
+    print("sfx", &made);
+    let sounds = made["sounds"].as_array().unwrap();
+    assert_eq!(sounds.len(), 3);
+    assert_eq!(sounds[0]["asset"]["src"], "media/sfx-splash.wav");
+    assert_eq!(sounds[2]["asset"]["src"], "media/sfx-splash-2.wav");
+    assert_eq!(sounds[1]["asset"]["kind"], "audio");
+    assert!(sounds[1]["hitSecs"].as_f64().unwrap() > 0.1);
+    assert!(sounds[0].get("file").is_none());
+    assert!(dir.join("media").join("sfx-whoosh.wav").is_file());
+    let wrong = tools::sfx(
+        &rt,
+        &ws,
+        "demo",
+        "s2",
+        json!({"sounds": [{"key": "a", "kind": "meow"}]}),
+        &report,
+    )
+    .unwrap_err();
+    assert!(wrong.contains("meow"), "{wrong}");
+
+    // A short file with sound, from the app's own proxy of a composition that plays an effect.
+    let mut t = project::read_timeline_value(&dir).unwrap();
+    t["assets"] = json!([sounds[0]["asset"]]);
+    let tracks = t["compositions"][0]["tracks"].as_array_mut().unwrap();
+    let audio = tracks.iter_mut().find(|t| t["kind"] == "audio").unwrap();
+    audio["clips"] = json!([{"id": "s", "type": "audio", "assetId": sounds[0]["asset"]["id"], "from": 0, "durationInFrames": 40, "trimStart": 0}]);
+    project::write_json(&dir.join(project::TIMELINE), &t).unwrap();
+    let proxy = tools::proxy(&rt, &ws, "demo", "s3", json!({"audio": true}), &report).unwrap();
+    fs::create_dir_all(dir.join("out")).unwrap();
+    fs::copy(
+        proxy["path"].as_str().unwrap(),
+        dir.join("out").join("a.mp4"),
+    )
+    .unwrap();
+    let measured = tools::loudness(
+        &rt,
+        &ws,
+        "demo",
+        "s4",
+        json!({"file": "out/a.mp4", "measureOnly": true}),
+        &report,
+    )
+    .unwrap();
+    print("measured", &measured);
+    let leveled = tools::loudness(
+        &rt,
+        &ws,
+        "demo",
+        "s5",
+        json!({"file": "a.mp4", "targetLufs": -16}),
+        &report,
+    )
+    .unwrap();
+    print("leveled", &leveled);
+    assert!((leveled["after"]["lufs"].as_f64().unwrap() + 16.0).abs() < 0.6);
+    let again = tools::loudness(
+        &rt,
+        &ws,
+        "demo",
+        "s6",
+        json!({"file": "a.mp4", "measureOnly": true}),
+        &report,
+    )
+    .unwrap();
+    assert!((again["before"]["lufs"].as_f64().unwrap() + 16.0).abs() < 1.0);
+    let left = fs::read_dir(project::cache_dir(&ws, "demo").unwrap().join("tools"))
+        .unwrap()
+        .count();
+    assert_eq!(left, 0, "nothing is left in the work area");
+}

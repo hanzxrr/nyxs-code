@@ -144,6 +144,8 @@ export interface CaptionsClip extends ClipBase {
   style: TextStyle;
   mode: "line" | "word-highlight" | "karaoke";
   highlightColor?: string;
+  /** How many words show at once (1 to 3 for shorts); by time when it's missing. */
+  maxWords?: number;
 }
 
 export interface Caption {
@@ -792,6 +794,7 @@ function checkClip(
       checkTextStyle(c, clip.style, `${path}.style`);
       c.oneOf(clip.mode, ["line", "word-highlight", "karaoke"] as const, `${path}.mode`);
       c.string(clip.highlightColor, `${path}.highlightColor`, { optional: true });
+      c.number(clip.maxWords, `${path}.maxWords`, { optional: true, min: 1, max: 20, int: true });
       break;
     }
   }

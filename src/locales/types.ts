@@ -744,6 +744,16 @@ export interface Translations {
     errImageType: string;
     errImageProcess: string;
   };
+  voiceSettings: {
+    free: string;
+    nyxsVoice: string;
+    nyxsVoiceDesc: string;
+    ownKey: string;
+    cartesiaDesc: string;
+    elevenlabsDesc: string;
+    limitTip: string;
+    checking: string;
+  };
   music: {
     previous: string;
     next: string;
@@ -1013,6 +1023,7 @@ export interface Translations {
       { name: string; description: string }
     >;
     music: string;
+    voice: string;
     generalPage: {
       profile: string;
       avatar: string;
@@ -2422,6 +2433,20 @@ export interface Translations {
   /** Errors the backend sends with a code (src-tauri/src/error.rs); `{placeholders}` come
    *  from the error's params. Filled in by `describeError` in src/lib/ipc.ts. */
   errors: {
+    voiceKeyRejected: string;
+    voiceKeyPermission: string;
+    voiceKeyNetwork: string;
+    voiceKeyFailed: string;
+    voiceKeyNotSaved: string;
+    publishChanged: string;
+    publishNotReady: string;
+    publishBusy: string;
+    publishDone: string;
+    publishCancelled: string;
+    publishSignIn: string;
+    publishRejected: string;
+    publishNetwork: string;
+    publishUnconfirmed: string;
     cliNotInstalled: string;
     cliNotConnected: string;
     accountChangeFailed: string;
@@ -2640,6 +2665,127 @@ export interface Translations {
     chooseFolder: string;
     newFolder: string;
     newFolderPlaceholder: string;
+  };
+  videoPublish: {
+    title: string;
+    exportFirst: string;
+    newestOf: string;
+    watch: string;
+    checking: string;
+    checkShape: string;
+    checkLength: string;
+    checkWhole: string;
+    checkSound: string;
+    checkSoundOn: string;
+    channelLoading: string;
+    notConnected: string;
+    connect: string;
+    disconnect: string;
+    disconnectNote: string;
+    fieldTitle: string;
+    fieldDescription: string;
+    fieldSources: string;
+    sourcesHint: string;
+    sourcesLabel: string;
+    fieldLanguage: string;
+    askAi: string;
+    askKids: string;
+    yes: string;
+    no: string;
+    visibility: string;
+    visibilities: {
+      private: string;
+      scheduled: string;
+      unlisted: string;
+      public: string;
+    };
+    visibilityHints: {
+      private: string;
+      scheduled: string;
+      unlisted: string;
+      public: string;
+    };
+    dateTime: string;
+    date: string;
+    time: string;
+    timeZone: string;
+    slotTaken: string;
+    certify: string;
+    terms: string;
+    guidelines: string;
+    privacy: string;
+    uploadAs: {
+      private: string;
+      scheduled: string;
+      unlisted: string;
+      public: string;
+    };
+    saveClose: string;
+    uploading: string;
+    cancel: string;
+    done: string;
+    openStudio: string;
+    close: string;
+    privacyDiffers: string;
+    fixFirst: string;
+    notFound: string;
+    step1Title: string;
+    step1Text: string;
+    openCloud: string;
+    step2Title: string;
+    step2Text: string;
+    openApi: string;
+    openAnalyticsApi: string;
+    step3Title: string;
+    step3Text: string;
+    chooseFile: string;
+    connectButton: string;
+    waitingBrowser: string;
+    permissionsTitle: string;
+    permissions: {
+      upload: string;
+      channel: string;
+      results: string;
+    };
+    permissionsNote: string;
+    removeAccess: string;
+    disconnectDataNote: string;
+    auth: {
+      notConnected: string;
+      signInExpired: string;
+      missingScope: string;
+      noRefreshToken: string;
+      noChannel: string;
+      badClient: string;
+      webClient: string;
+      notSaved: string;
+      google: string;
+    };
+    issues: {
+      titleMissing: string;
+      titleTooLong: string;
+      descriptionTooLong: string;
+      angleBrackets: string;
+      noSources: string;
+      languageMissing: string;
+      aiUnanswered: string;
+      kidsUnanswered: string;
+      dateMissing: string;
+      dateInvalid: string;
+      datePast: string;
+      notMp4: string;
+      noVideo: string;
+      notVertical: string;
+      lowResolution: string;
+      tooLong: string;
+      overAMinute: string;
+      damaged: string;
+      fileMissing: string;
+      noAudio: string;
+      quiet: string;
+      loud: string;
+      clipping: string;
+    };
   };
   videoPanel: {
     title: string;
@@ -2931,6 +3077,7 @@ export interface Translations {
     framesOf: string;
     encoderGpu: string;
     encoderCpu: string;
+    renderNotices: { graphicsCpu: string; graphicsOnePage: string; graphicsPlain: string; graphicsFailed: string; encoderCpu: string; encoderFailed: string };
     cancelRender: string;
     showInFolder: string;
     open: string;

@@ -545,6 +545,7 @@ pub fn tsconfig(runtime: &Path) -> Value {
             "baseUrl": ".",
             "paths": {
                 "@project/*": ["./*"],
+                "@nyxs/3d": [format!("{rt}/nyxs/kit3d/index.ts")],
                 "*": [format!("{rt}/node_modules/*"), format!("{rt}/node_modules/@types/*")]
             },
             "typeRoots": [format!("{rt}/node_modules/@types")]
@@ -785,6 +786,7 @@ mod tests {
         write_tsconfig(&dir, rt1).unwrap();
         let text = fs::read_to_string(dir.join("tsconfig.json")).unwrap();
         assert!(text.contains("C:/Users/a/.nyxs/video-runtime/aaa/node_modules/*"));
+        assert!(text.contains("C:/Users/a/.nyxs/video-runtime/aaa/nyxs/kit3d/index.ts"));
         let rt2 = Path::new("/home/a/.nyxs/video-runtime/bbb");
         write_tsconfig(&dir, rt2).unwrap();
         let text = fs::read_to_string(dir.join("tsconfig.json")).unwrap();

@@ -114,6 +114,7 @@ export function useProjectActions({ workspace, copyName, refresh, openSlug, open
   }, [confirmDelete, workspace, run, openSlug, open, refresh]);
 
   return {
+    workspace,
     renaming,
     startRename: setRenaming,
     cancelRename: () => setRenaming(null),

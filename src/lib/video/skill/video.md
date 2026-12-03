@@ -7,11 +7,11 @@ Make and edit videos with Nyxs Video: Remotion projects you drive through the vi
 3. **Act** with one `apply` call for the whole layout (tracks with their clips, markers), then the single-purpose tools for details. Each says what changed, so you rarely need another snapshot. "Remove all the zooms" or "restyle the captions" is one `apply` with `where` and `set`/`unset`. `batch` runs mixed tools as one undo step.
 4. **Look**: `contact_sheet` for the whole edit in one image, `screenshot` on the key frames (the middle of each scene, every transition, the first and last frame, any frame with text near an edge). You can't judge a video you haven't seen. After writing a scene, `console_logs` shows its build and runtime errors.
 5. **Fix** what looks wrong (cut-off text, poor contrast, empty frames, misaligned elements) and look again.
-6. **Render** with `render` only when the user asks for the file, or at the end of a "make me a video" request. It returns the output path.
+6. **Render** with `render` only when the user asks for the file, or, after a "make me a video" request, once they have seen the result and said yes. A render that stops half way may have been stopped on purpose: ask before starting it again. It returns the output path.
 
 Never render a full video just to check a frame: that's what `screenshot` and `contact_sheet` are for, and `proxy` checks motion.
 
-**Don't build around the editor.** No `render.mjs` or other runtime files, no hand-written or scripted `timeline.json`, no `npm install` (Playwright, ffmpeg), no contact-sheet, recording, music or audio-analysis scripts, and no local servers to inspect media: `contact_sheet`, `record`, `music` and `audio_levels` do those. To look at audio, read `audio_levels`: `remove_silences` edits. Keep scratch files out of the project. To show the video to the user, `open_project`: there is no other editor to look for.
+**Don't build around the editor.** No `render.mjs` or other runtime files, no hand-written or scripted `timeline.json`, no `npm install` (Playwright, ffmpeg), no contact-sheet, recording, music, sound-effect, narration or audio-analysis scripts, and no local servers to inspect media: `contact_sheet`, `record`, `music`, `sfx`, `voice` and `audio_levels` do those. To look at audio, read `audio_levels`: `remove_silences` edits. Keep scratch files out of the project. To show the video to the user, `open_project`: there is no other editor to look for.
 
 **Two limits to tell the user about.** `music` needs a person to listen before it counts as good: empty `warnings` only means nothing measured wrong. And `record` blocks writing requests, but it can't stop a GET that writes: don't point it at a site where visiting a link changes real data. When a `record` fails, its error may name a screenshot of the page at that moment: Read it.
 
@@ -40,7 +40,7 @@ Most requests are edits of an existing file ("cut the first 5 s of demo.mov and 
 4. **Add on top**: captions (`captions`, then restyle with `update_clip`), titles/lower thirds (text clips or the `LowerThird` scene), music on an audio track, a logo/end card.
 5. **Music with ducking**: music volume ~0.5 where nobody speaks and ~0.12–0.2 under speech. Use the captions' timestamps to place `keyframe`s on the music clip's `volume` (frames relative to the clip, 8–12 frames to dip and to come back). Fade the music out over the last 1–2 s (`fadeOut`). Keep the original speech at 1.
 6. **Check** the cuts with `screenshot` right before and after each cut, and the captions over the new timing. `transport` to play it for the user.
-7. **Export** with `render` (same size and fps as the source unless asked; `h264` for sharing, `prores` if they will keep editing elsewhere).
+7. **Export** with `render`, once the user has seen the result and said yes (same size and fps as the source unless asked; `h264` for sharing, `prores` if they will keep editing elsewhere).
 
 Keep the user's media untouched: every edit is in the document, so it can always be undone.
 
@@ -57,7 +57,7 @@ videos/<slug>/
 
 A project has NO package.json and NO node_modules. Remotion, React, the engine that draws timeline.json, the player and the renderer live in a shared **video runtime** that Nyxs installs once for every project (the first video tool call does it; progress shows on its chip). So:
 - Never run `npm install`/`npx remotion …` inside a video project, and don't add a package.json to it.
-- `import … from "remotion"` and `@remotion/google-fonts`, `@remotion/transitions`, `@remotion/media-utils`, `@remotion/captions` in scenes resolve from the runtime. Other npm packages aren't available: write the code yourself (or inline small helpers).
+- `import … from "remotion"` and `@remotion/google-fonts`, `@remotion/transitions`, `@remotion/media-utils`, `@remotion/captions`, and for 3D `@nyxs/3d` (the kit, see "3D scenes"), `three`, `@react-three/fiber` and `@remotion/three`, in scenes resolve from the runtime. Other npm packages aren't available: write the code yourself (or inline small helpers).
 - Media: import files with `import_media` (copies into `media/`, probes duration/size/fps and adds the assets) — or create the project with `create_project` `from_media`. Remote media can be an `https://` URL in `src`.
 - An adopted Remotion project (`create_project` `project_path`) is the exception: it keeps its own package.json and node_modules.
 
@@ -213,6 +213,47 @@ Clip: `{ "id": "stat", "type": "scene", "file": "StatCounter.tsx", "exportName":
 - Data fetching: `delayRender()`/`continueRender()` around it, or better, put the data in `props`.
 - A scene renders transparent unless it paints a background (`AbsoluteFill style={{ background }}`), so it can sit over video.
 
+## 3D scenes: `@nyxs/3d`
+
+Flat drawn characters in a 3D world, with ink outlines, two-tone light, fog, lens blur and glow, all in one component. Use it for animated stories; a title, a chart or a UI mockup is better flat. A scene is a normal file in `scenes/` that returns a `<World>`:
+
+```tsx
+import { Character, Dust, Flash, Ground, House, World, type CameraKey, type Design } from "@nyxs/3d";
+
+const ANA: Design = { hair: "bob", hairColor: "#7a3b22", outfit: "coat", top: "#c9772f" };
+const CAMERA: CameraKey[] = [
+  { at: 0, pos: [2, 1.7, 12], look: [0.6, 1.5, 0], fov: 38 },
+  { at: 60, pos: [0.4, 1.4, 5.4], look: [0.1, 1.2, 0], fov: 32, blur: 12 },
+];
+
+export const Arrival: React.FC = () => (
+  <>
+    <World camera={CAMERA} light="day" shakes={[{ at: 90 }]}>
+      <Ground paint="grass" />
+      <House position={[0, 0, -5]} />
+      <Character design={ANA} seed={1} path={[{ at: 0, pos: [-4, 0, 0] }, { at: 60, pos: [0, 0, 0] }]}
+        expression={[{ at: 0, expression: "happy" }, { at: 88, expression: "shock" }]} pose={[{ at: 0, pose: "stand" }, { at: 88, pose: "hide" }]} />
+      <Dust at={90} position={[0.5, 0, 0.4]} />
+    </World>
+    <Flash at={90} />
+  </>
+);
+```
+
+- **Units**: metres, degrees, frames of the clip. y is up; the camera looks from +z to -z; x grows to the right; a person is 1.7 m. In 9:16 the picture is narrow: at `fov` 34 and distance `d` it shows about `0.34 × d` metres across.
+- **World**: `camera: [{ at, pos, look, fov=34, roll=0, over=23, push, focus, blur }]` (`at` is where the move starts, `over` its frames, `over: 0` a cut; `pos`/`look` may be functions of the frame, to follow), `light` (`day morning sunset night overcast indoor`, `{ preset, … }`, or keys `[{ at, light, over }]`), `shakes: [{ at, strength, over }]`, `ink: { width, color }`, `characterShadows` (default true: long shadows on the set; off per character with `castShadow={false}`). Inside: `useWorld()` gives `{ frame, light, sun, camera }`.
+- **Character**: `design` (`skin hair hairColor hat hatColor outfit top bottom accent boots beard glasses wide headSize noseSize noseColor height`), `position` or `path` (walks or runs by itself, feet don't slide), `face` (-1 left, 0 camera, 1 right, `"back"`, `"auto"`), `expression`, `pose`, `talk` (`true`, or `(frame) => 0..1` from the voice's word times), `gaze`, `tilt`, `scale`, `seed` (one each: their blinks), `hold: [{ hand, draw, to, point }]` for things really held (origin at the hand, fingers go in front; `to: "eye" | "mouth" | "chest"` takes `point` of the drawing there), `wear: [{ on: "head" | "body", layer, draw }]` (body layers: `under` the arms, `over` them, `top`), `extra(ctx, …)` to draw on top of everything.
+  - hair: `none tuft short bob long bun curly spiky bald`. hat: `none cap beanie topHat crown helmet straw chef captain bandana`. outfit: `tee coat suit dress overalls robe uniform`. beard: `none moustache full stubble`.
+  - expressions: `neutral happy laugh sad cry angry shout shock scared smug confused sleepy asleep determined worried love out`. poses: `stand point pointUp cheer shrug think hips crossed carry wave facepalm hide sit crouch jump fall walk run`.
+- **Pieces** (`position`, `turn`, `scale`): `Ground Strip Water Tree Pine Bush Rock Cloud Hills House Fence Lamp Halo Room Table Crate Barrel Sign Cutout`, shapes `Block Post Ball`, and `<Toon color paint glow>` as the material of any `<mesh>`. `paint`: `grass dirt sand snow cobble brick stone planks plaster tiles water carpet wood asphalt leaves`. `Cutout src="media/x.png"` (or `draw={(ctx, { w, h, frame }) => …}` on `size` px) stands a transparent picture in the world; `Sign text` is for words.
+- **Cardboard cutout**: `billboard={false}` on `Cutout` or `Character`, with `turn`, `thickness` (metres), `back` and `edge`: it stays still while the camera goes around it, a drawing from the front and a thin line from the side.
+- **Effects** in the world: `Dust Trail Smoke Sparks Burst Floaters Weather` (rain snow leaves motes). Beside it: `Flash Fade SpeedLines`.
+- **An impact** on frame N: the thing lands on N, `shakes: [{ at: N }]`, `Flash at={N} over={4}`, `Burst at={N}`, `Dust at={N + 1}`, faces change on N, the sound on N.
+- **Looks good**: something near, the subject, and something far in each shot; `Hills` and `Cloud` for the horizon; wide shots sharp, medium `blur` 4 to 8, close-ups 12; designs told apart by shape and one color; a `face` of ±0.5 for people talking to each other.
+- **Same rules as any scene**: no `Math.random`, clock, `useState` timers or fiber's `state.clock`. `rnd("seed", i)` gives 0..1. Raw three objects created in a component go in `useMemo`. Few extra lights, only `pointLight`.
+- **One World per moment**: two 3D clips on screen at once cost double; cut instead of crossfading long. Cut by camera key inside a scene when the place is the same.
+- Rendering uses the graphics card when there is one and software when not (same picture, several times slower). Look with `screenshot` and `contact_sheet`, then a short `proxy`.
+
 ## Making it look professional
 
 - **Format**: 16:9 1920×1080 for YouTube/web/presentations; 9:16 1080×1920 for Reels/TikTok/Shorts; 1:1 or 4:5 for feeds. 30 fps by default, 60 for UI/screen motion, 24 for a film look.
@@ -221,6 +262,7 @@ Clip: `{ "id": "stat", "type": "scene", "file": "StatCounter.tsx", "exportName":
 - **Contrast**: text over footage needs a shadow, a stroke, a dark gradient or a solid plate behind it. Check it in a still.
 - **Pacing**: a scene 2–4 s (fast social cuts 1–2 s); a text needs ~0.3 s per word + 1 s to be read. Animations in 10–20 frames at 30 fps, outs shorter than ins. Cut on the beat of the music when there is music. Hook in the first 1–2 s on social formats.
 - **Motion**: ease everything (`spring` with high damping, or ease-in-out keyframes); keep a slow push-in (scale 1 → 1.05–1.1) on still shots so nothing is dead; one moving focal point at a time; consistent transition style across the video (don't mix five kinds).
+- **Sound effects**: `sfx` places them by frame, leveled under a voice. One per thing that happens on screen, a background bed per place, and nothing on every cut.
 - **Audio**: music at 0.3–0.6 under voice; duck it with volume keyframes around speech (−10 to −15 dB ≈ 0.3–0.2 of the level), fade in 0.5 s and out 1–2 s at the end; end on a musical phrase when possible.
 - **Color**: a palette of 2–3 colors plus neutrals, used consistently; the brand color for emphasis only.
 - **Ending**: hold the last frame (logo, call to action) for 1.5–3 s.
@@ -228,6 +270,168 @@ Clip: `{ "id": "stat", "type": "scene", "file": "StatCounter.tsx", "exportName":
 ## Captions
 
 `captions` transcribes a video/audio clip's speech and adds a captions clip over it (word-level tokens, times in ms relative to the captions clip). Use mode `"word-highlight"` or `"karaoke"` for social, `"line"` for interviews/tutorials. Restyle it with `update_clip` afterwards (`style`, `transform`, `highlightColor`). If the transcript has errors, fix the `text` of the tokens in `captions`; keep the times.
+
+## Narration: `voice`
+
+A generated voice says the script, and the video is cut to it. Make the voice before the scenes: it answers with each line's frames and each word's time, and everything else goes on those.
+
+- **Lines**: one sentence per line, each with its final punctuation (it shapes the tone, and starts a new caption). Write numbers and symbols as they should be read on screen: "$1,000" and "1887" are said right.
+- **Engine**: `local` is free, needs no account, speaks English with American and British voices, and may be used commercially (Kokoro, Apache-2.0); the first use downloads about 115 MB. `cartesia` and `elevenlabs` sound better and speak other languages with the user's own key and credits; their free plans don't allow commercial use. Don't use a paid engine unless the user asked for it. Its first answer is only the cost: tell the user the credits, the ones left and every note, and call again with `max_credits` once they say yes. If it can't be made, say why and let them choose: never switch to a free voice on your own, it changes the channel's voice. `voices` lists what there is.
+- **Pace**: `pace` 3.7 for a fast short, 2.5 to 3 for an explanation. On a service use `speed`, look at the pace it answers, and change it only if it matters: a new speed pays for every line again.
+- **Cast**: give the quoted words a voice of their own with `cast` and, in each line, `quote` (who says what's between quotes), `speaker` (the whole line) or `parts`. `engine` in a member mixes services (a paid narrator, free characters). Two to four voices besides the narrator, told apart by sex, accent and pitch, not by `pitch` shifts: past 2 semitones they sound fake, and no voice here is a real child's. Only words that are a quote in the script go to a character: a summary in a character's voice passes for what that person really said. `tracks: "speakers"` when one character needs its own volume or effect.
+- **A voice the user names**: look for it with `voices` (`library: true` for ElevenLabs' library), or take the link or id they paste. `voice_add` puts a library voice in their account, only when they ask. Say how much notice its owner gives.
+- **Which voices**: `voices` says which ones the user approved, and for what; start there. When they tell you they like or don't want one, `voice_mark` keeps it. You can't hear, so never describe how a voice sounds: the catalog has what was measured.
+- **Names**: the answer lists the words it had to guess. Fix one with `pronunciations` (`{"Kelce": "kelsee"}`, or phonemes between slashes on `local`) and `redo` that line.
+- **One line wrong**: `clip_id` and `redo: [{line, text}]`. Only that line is made (another voice for a character: `clip_id` and `cast`). The clip and its captions change in one undo step, and the answer says which lines moved, by how many frames: move what was placed on them.
+- **Captions**: `captions: {words: 2}` with the narration, or later with `clip_id`. Never transcribe a narration made here.
+- **Trying voices**: `preview: true` with two sentences, one per voice, and the paths to the user. You can't hear: the user picks the voice.
+- Never use or imitate the voice of a real person, or say a generated voice is one.
+
+## Animated shorts: a true story in about a minute
+
+**Before this, topic "channel"**: call `channel_read`, and if the user gave no topic, propose three ideas. Then, for "make a short about X", "a story short", "a short like the history ones": one real, odd story told by a fast narrator over cartoon scenes. 1080×1920, 30 fps, 45 to 65 s. The voice starts on frame 0 and the video ends on its last word: no intro, logo, call to action or goodbye.
+
+Do it whole, from the idea to the render. Stop once, to have the script approved, if the user wants to approve it or hasn't said; "just do it" skips that stop. Keep a TodoWrite list of the ten steps. Keep the work files (facts, script, plan) next to the project, not in `scenes/` or `media/`.
+
+### 1. The idea
+- A real event with a **person who wants something** and a **physical trick the viewer can see**: an invention, a mistake, a scam, a strange rule. Abstract topics with no character ("how X works") lose the viewer.
+- It fits one sentence that sounds impossible and is true. If you need two sentences to make it interesting, take another.
+- It ends on a second surprise, better than the first. Find that before writing anything.
+- No recent deaths, no victims as a joke, no accusing a living person. Never copy another channel's story list, script, characters, shots or name.
+
+### 2. The facts
+- Open and read the pages. Write a fact sheet: each claim, its exact number or quote, and **two independent sources** (museum, archive, newspaper of the time, university, encyclopedia). Two articles that copy the same book are one source.
+- Mark each claim confirmed, disputed or false. Disputed ones go out, or are said as disputed ("about", "the record says"). Keep a list of the popular errors you are avoiding.
+- The viewer must learn something they couldn't get from the first search result: a document, a measurement, a detail of the place. YouTube doesn't pay for videos that look mass-produced, so each short needs its own research, its own angle and its own scenes. Never refill a template.
+
+### 3. The script
+150 to 225 words, about 3.7 words a second, sentences of about 13 words, present tense, contractions, no jargon.
+1. **Hook**, 9 to 16 words: the paradox stated as a fact. No "did you know", no names yet unless they're famous.
+2. **Place and person**, with one exact number.
+3. **Someone mocks or doubts**, in a short quoted line.
+4. **Three steps up**, each bigger than the last.
+5. **The blow**: what breaks, falls or is discovered. Short sentence.
+6. **"You see,"** and the explanation through something from daily life (a tray, a swing, a bathtub).
+7. **Last line**: the biggest reveal, under 15 words, no moral. Cut everything after it.
+
+Read it against the fact sheet: every number and quote is there. An invented line of dialogue can't go in a real person's mouth; use the recorded words, or an unnamed bystander. Say it aloud in your head: no two sentences in a row start the same way.
+
+### 4. The voice
+`voice` with one sentence per line, `pace` 3.7, `gap_ms` 60 to 90 and `captions: { words: 2 }`. It returns the frames of each line and word: **everything else is placed from those frames**. Fix a badly said name with `pronunciations`, and redo one line rather than all.
+
+With several voices, `cast` and `quote` give **only literal quotes** to a character, and the narrator says the rest: a summary ("one critic writes that…") stays with the narrator. Write down who says each quote in the script, with its source. Use voices the user approved (`voices`), the narrator's included; with a new one, let them hear it first (`preview: true`).
+
+Then set the composition's `durationInFrames` to the voice's last word plus 2 to 4 frames.
+
+### 5. The shot plan
+A table before any scene: shot, frames, the words said over it, what is seen, who does what, camera, light, sounds.
+- **Every sentence is shown literally.** If the line says "thirty men", thirty men are on screen.
+- One shot every 2 to 4 s, and something changes in every one. 15 to 25 shots.
+- **Every reaction lands 0 to 3 frames before its word**: the splash starts as "sank" starts.
+- The first frame already shows the paradox, readable with the sound off. No black, no title.
+- The light tells the story: bright day for the pride, warm low sun for the doubt, cold blue for the explanation.
+- Two to four characters of the story, told apart by shape alone (height, hat, belly) and by one color each. Same design in every shot.
+- **The library first** (below): reuse what is there with changes, and make only what's missing.
+- Whether the narrator's character is seen, and for how long, is what the channel's memory says for this video (topic "channel"). If it says nothing, he isn't seen.
+
+#### The library of characters and places
+A channel's own cast and sets live in `library/`, next to `videos/` in the user's folder: they're the user's, who may edit them. `library/index.json` lists each one with its id (lowercase with dashes, "conan-doyle"), name, description, options, looks, image and the videos it was in. Other folders: `characters/`, `places/`, `props/`, `shared/` (accessories that go on anyone) and `images/`.
+1. **Look** at the index and its images before drawing anything. No library: make the folder and an empty index with the first video.
+2. **Reuse with changes**: a character takes `look` ("old"), `change` (clothes, colors, hair, hat, beard, glasses, size), `wear` and `hold` (accessories). A real person keeps their look from video to video; an invented one can be anyone with other clothes, face or age.
+3. **Make what's missing** as a new module with options, not one drawing for one shot. Nobody real is copied from a photo, and nothing from another channel.
+4. **Copy** the code into the video (`node library/use.mjs videos/<slug>`, to `scenes/lib/`), so changing the library never changes a finished video. Fix a piece in `library/` and copy again, never only in the copy.
+5. **Save at the end**: new pieces with their image and their line in the index, and `node library/use.mjs videos/<slug> --done`. It writes `shots.json` (each shot's frames, `place` and `cast`, and the seconds each one is seen, for the channel's card) and notes the video in the index.
+6. **Vary**: the same set with another light, side, season or furniture; another order of framings; another opening. Two videos in a row don't share their first shot, their main place or their pair of characters. If a short looks like the last one with other words, change it.
+
+### 6. The scenes
+Read `guide` with topic "3d" for the toon scene kit, if the runtime has it; otherwise flat scenes with `add_scene`. One scene file per place, with the shot's frames and camera as props, so a place is reused and not rebuilt.
+- Flat characters with a dark outline in a 3D world; strong contact shadow; background a little out of focus in close-ups; sharp in wide shots.
+- Camera: cut on big changes of place or size; otherwise one eased glide of 18 to 40 frames. Holds creep in slowly, never dead still. An impact is a kick that flips sign each frame and dies in 7.
+- People: heads big (about a third of the height), walk steps of 9 to 12 frames with a bounce, a blink every 1 to 2 s, faces that change on the beat. Crowds move little, or they steal the shot.
+- Key action and faces inside the middle: out of the top 12 %, the bottom 28 % (captions and the app's buttons) and the right 15 %.
+
+### 7. The captions
+Bold white with a thick black outline, 1 to 3 words, centered at 75 % of the height (y 1440 of 1920, 72 to 80 px), the lower edge above 79 % and the sides clear of the buttons (`maxWidth` 780), never over a face, a sign or the thing the line is about: move the shot, not the caption. Same spot in the whole video. Check names, numbers, and the longest pages (two lines grow downwards).
+
+### 8. The sound
+- **`music`** first: the mood of the story, the composition's length, `voice_ranges` with the whole narration, and the main cuts. The music clip starts at frame 0 and is trimmed to the last frame. A short over a minute with claimed music is blocked: only use `music` or files the user has rights to.
+- **`sfx`** in one call: one sound per visible event, at the frame of the event. About 15 to 30 in a minute. A `whoosh` on fast moves (not every cut), a bed (`water`, `wind`, `crowd`) under each place, a `riser` into the blow, the blow itself, then **half a second with no music or bed**: silence makes the hit. `laugh` or `gasp` when someone mocks or fails.
+- Levels: the voice at -16 LUFS alone, music 9 to 12 dB under it, effects at their own level. If a word is hard to follow, lower the bed and not the voice.
+- You can't hear it: `audio_levels` shows the levels, and you say to the user which sounds a person should listen to.
+
+### 9. Review
+`contact_sheet` with one frame per shot, then one for the first 3 s at 6 frames a second. `screenshot` at each reaction's word. Look for:
+- the first frame: does it stop a thumb with the sound off?
+- a sentence with nothing on screen that shows it; a reaction late, or before its word;
+- a hold where nothing moves for 12 frames, black or empty frames, flashes of one frame;
+- a face under a caption, text cut by the edge, a character whose color or clothes change;
+- a prop too close to the lens (a big unreadable blob), a camera inside a wall, floating feet, sliding feet;
+- things that read wrong at phone size: a rope swing that looks like a hanging, a flag of another country or time;
+- dates, costumes and places that contradict the fact sheet;
+- a captions page with one leftover word on the next sentence.
+**Then every frame, in order, not a sample**, before any draft is shown: `contact_sheet` with `count: 24` over a `frame_range` of 24 consecutive frames, `columns: 6`, `thumb_width: 270`, until the last one. In each: two arms and two legs per person, joined to the body, bending the right way, the same length from frame to frame; every held thing has fingers around it; no part of a body is a shape stuck on top; nothing jumps, appears, goes through something or freezes between neighbors; a joke reads as the joke with the sound off. Write down the sheets seen and the frames with problems; after a fix, look again at that shot and its neighbors. Say which frames weren't looked at.
+
+Fix and look again. Then show the user the draft (`proxy` with sound) and **wait for their yes before `render`**: "you choose, don't ask me" skips other questions, never this one, and a full-size file made without it isn't a draft. After the yes, `render` (h264, high, 1080×1920 or more, never an enlarged draft), look at ink edges and text at 100 %, and `loudness` on the file: -14 LUFS.
+
+### 10. Title and description
+- Title: 3 to 7 words, the paradox without the answer ("The Warship That Sank in Front of Everyone"). No hashtags in it, no all caps, no lie.
+- Description: two lines that add one fact not in the video, then "Sources:" with the links of the fact sheet, then the credits (voice, "music and effects made for this video").
+- Say it's made with AI tools where the platform asks (YouTube's "altered or synthetic content" for realistic scenes; a cartoon usually doesn't need it, and an imitated real person's voice always does).
+- The file and the texts are handed to the user. Publishing is always their decision.
+
+## The channel: what to make next, and what was learned
+
+The memory of the user's channel: every video and why it was made that way, what the user corrected, the results, and what they teach. It fills itself in when a video is prepared with `publish_save`. The user sees, corrects and deletes any of it by chat.
+
+### When the user asks for a short
+1. **`channel_read` first, always**, with a topic or without one. It reads the connected YouTube on its own. Say in one sentence which note, lesson or numbers you're going by, or that nothing is known yet.
+2. **A topic was given**: save it as an idea with state chosen and go to step 4. If the memory says that story was made or rejected, say so before anything else.
+3. **No topic** ("make a short", "crea un short"): find new stories. Start with an ideas file if the project has one, then search the web. For each candidate, open the pages and check that it's true with two independent sources, that it has a person, a trick that can be seen and a second surprise, and that the rights allow it. Save them with `channel_save` (kind idea): one that repeats a story isn't saved, so take another. Offer **three**, each with its hook, why it could work (what you looked at, or "to try X, which isn't known yet") and its sources, split as "Next three" says. Recommend one and wait for the user's choice. Save their answer: the chosen one, and why they rejected the others if they said it. Saving it as chosen gives it its place in a test under way.
+4. Write the script and follow topic "shorts". Save what this video tries with `channel_save` (kind decision), in words and without numbers.
+5. With `publish_save`, the card is made. Complete it with `channel_save`: idea, subject, topic, hook, structure, the parts of the script, `cast` (the characters seen, with their seconds from the project's `shots.json` if it has one, else from the shot plan; `narrator` on the channel's fixed one; objects and cutouts aren't characters) and `places`, with the ids of the character library. Use the same few words every time ("paradox", "photo hoax"): different names for one thing can't be compared. Set the idea to `made`.
+
+**"You choose and don't ask me"**: take the one you'd recommend, write the script and go on to the render without stopping. The facts are checked the same, and the upload is always the user's own press (topic "publish").
+
+### What the user says
+Save every correction or rejection as a note, in their words and with their reason ("too long", "that voice is annoying"). If they gave no reason, ask once or leave it empty; never make one up. Notes go before lessons. When one contradicts a lesson, follow the note and say so.
+
+### Results
+They're read by themselves through YouTube's official API, with a permission that only looks, once the user connected YouTube and left that permission ticked. **Never ask the user for numbers, files or screenshots.** If they give some without being asked, save them with `channel_results` (readings).
+- **What you see**: the videos by views and by likes, the channel's totals and averages, and groups made with what YouTube says of each video (length, day and hour), all in their first 1, 3, 7 or 28 days. Reports come 2 to 3 days late. The API doesn't give "stayed to watch" or impressions in the Shorts feed.
+- **What you may do with it**: compare the numbers shown and say in words what you'd try because of them. Nothing else may be made of YouTube's data: no scores, percentages of confidence, forecasts, guesses about the audience, or averages by our own labels (hook, topic, narrator), and the curve isn't put together with the script. Don't do those sums yourself either.
+- **A group** needs 3 videos to be looked at and 5 to decide by. Under that, it isn't known yet. One video far above the rest pulls its group's average: look at the average without it.
+- Save what you decide with kind decision, in words: it's deleted along with YouTube's data. Don't copy the numbers into notes, ideas or the project's files.
+- Never read YouTube or YouTube Studio with the browser, a script or a download tool: its terms forbid it.
+
+### "How is the channel going?"
+`channel_review`, which reads YouTube by itself. Tell the user which videos were seen and liked most, how the groups compare, what isn't known yet, and what you'd try in the next three and why, as an idea and not as a fact. "Not known yet" is an answer. With one good video, say it did well, not why. Numbers going together doesn't mean one caused the other.
+
+Lessons with a level (hint, likely, strong) only appear if the user gave numbers on their own; they're never worked out from YouTube's API.
+
+### Trying things
+One question at a time, two at most, decided **before** making the videos and with the user's yes. Change only that and keep the rest as usual. Part of the ideas always explores.
+
+Whether the narrator's character helps can't be compared from YouTube's numbers for now, as it's our own label. Keep filling `cast` and `places` in the card, and if they ask, say so plainly.
+
+**A test laid out in turns** (`alternate`): the brief says NEXT SHORT, its number and its value. Apply it without asking again, and say it in the proposal ("this is number 2: Hugo is only heard"). Don't change the turn to suit the story. The second of each pair keeps the kind of hook, the length and the hour of the first, with another story, so those don't go along with what is tested; make up what the brief says is uneven. Saying afterwards which did better still goes by the rules of YouTube's numbers above.
+
+### What lessons never change
+Two independent sources for every fact, the rights, no real person's voice, and that every short has its own research, angle and scenes. If the lessons would make all the videos alike, they're wrong: YouTube doesn't pay for mass-produced content.
+
+### A weekly review
+Offer it once, when YouTube is connected with results allowed: "Shall I review your channel every Monday?" Say that it runs while Nyxs is open and spends the model's usage. Only with their yes, `channel_weekly` with on: true; with a no, never offer it again (save it as a note).
+
+## Publish to YouTube (Shorts)
+
+You prepare; the user uploads. `publish_review` opens a dialog with everything that will be sent, and only the user's own press on its button uploads that one video. There is no way around it: don't upload through the browser, YouTube Studio or scripts, and don't ask for their password or keys in the chat. YouTube's terms forbid robots on its site, so the official API behind that dialog is the only path.
+
+1. **Package** each finished MP4 with `publish_save`: `title` (short, at most 100 characters, what happens in the video), `description` (2–3 plain sentences), `sources` (the pages the facts come from) with `sources_label` in the video's language, `language`. No hashtags, no tags. Links in a Short's description can't be clicked, so give each source a readable title.
+2. **Fix** what it reports. Errors block the upload: not vertical 9:16, over 3 minutes, a cut-off or damaged file, texts over YouTube's limits, a date in the past. Warnings don't: no sources, under 1080×1920, over a minute (YouTube blocks a Short over 1 minute with any copyright claim), too quiet or too loud (bring it to -14 LUFS with `loudness`).
+3. **Two answers are the user's**: `realistic_ai` and `made_for_kids`. Leave them empty unless they told you. YouTube asks to declare AI only when it looks real: a real person saying what they didn't, a real event changed, a realistic scene that never happened. A clearly unreal animation is exempt, and so is AI help with the script or titles.
+4. **Calendar**: `publish_plan` with the hour and the time zone shows the dates (one a day for 10 videos, then one every 2 days; have 10 ready before starting); `apply: true` saves them. Saved dates are only Nyxs' list until each video is uploaded: then YouTube publishes it at that moment by itself.
+5. **Review**: `publish_review` with one id, then end your turn. The user can also open it without you: "Publish to YouTube" on a finished MP4 of the renders list, or in the project's ⋯ menu. Private is the default. `publish_list` shows what the user did. `unconfirmed` means the whole file went out with no answer: the user must look in YouTube Studio before trying again, or it could be there twice.
+
+A video can't be changed here once it's on YouTube: the user does it in YouTube Studio. The first upload needs YouTube connected once, in that same dialog.
 
 ## Tools
 
@@ -237,6 +441,8 @@ Clip: `{ "id": "stat", "type": "scene", "file": "StatCounter.tsx", "exportName":
 - Bulk: `apply`.
 - Clips: `add_clip`, `update_clip`, `move_clips`, `trim_clip`, `split_clips`, `duplicate_clips`, `delete_clips`, `select`.
 - The rest of the timeline: `track`, `marker`, `keyframe`, `set_transition`, `effect`, `update_composition`, `undo`, `redo`.
-- Footage: `import_media`, `record`, `music`, `add_scene`, `detach_audio`, `freeze_frame`, `set_speed`, `trim_to_in_out`, `remove_silences`, `cut_by_transcript`, `captions`.
-- Export: `proxy`, `render`, `render_status`, `still`, `export_standalone`. The first call that needs it installs the shared runtime once (a few minutes).
+- Footage: `import_media`, `record`, `music`, `sfx`, `voice`, `voices`, `voice_add`, `voice_mark`, `add_scene`, `detach_audio`, `freeze_frame`, `set_speed`, `trim_to_in_out`, `remove_silences`, `cut_by_transcript`, `captions`.
+- Export (the final file only after the user's yes): `proxy`, `render`, `render_status`, `loudness` (a render's final level: -14 LUFS for YouTube), `still`, `export_standalone`. The first call that needs it installs the shared runtime once (a few minutes).
+- The channel's memory: `channel_read`, `channel_save`, `channel_results`, `channel_review`, `channel_weekly`, `channel_delete`.
+- YouTube: `publish_save`, `publish_list`, `publish_plan`, `publish_delete`, `publish_review` (the user uploads).
 - `batch`: several of them in one call, one undo step.

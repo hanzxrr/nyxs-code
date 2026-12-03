@@ -50,7 +50,17 @@ export function SettingSelect<T extends string>({
   const wide = options.some((o) => o.description);
 
   return (
-    <div className="relative w-fit" ref={ref}>
+    <div
+      className="relative w-fit"
+      ref={ref}
+      onKeyDown={(e) => {
+        // Inside a dialog, Escape closes the menu first; the dialog, with the next one.
+        if (!open || e.key !== "Escape") return;
+        e.preventDefault();
+        e.stopPropagation();
+        setOpen(false);
+      }}
+    >
       <button
         type="button"
         onClick={() => setOpen((o) => !o)}

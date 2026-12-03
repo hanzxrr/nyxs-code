@@ -12,8 +12,10 @@ import path from "node:path";
 import { pathToFileURL } from "node:url";
 import { ensureBundle, loadPackage } from "./bundle.mjs";
 import { renderConcurrency } from "./encoder.mjs";
+import { withGraphics } from "./graphics.mjs";
 import { chromeExecutable, emit, ff, pool, readRequest, runTask, runtimeDir, timecode } from "./lib/common.mjs";
 import { launchChrome, navigate, openPlainPage } from "./lib/cdp.mjs";
+import { repaintWhole } from "./lib/fullRepaint.mjs";
 
 const MAX_SHEET_WIDTH = 1920;
 const MAX_FRAMES = 100;
@@ -86,7 +88,22 @@ async function openComposition(renderer, bundler, projectDir, opts) {
     onProgress: (p) => emit({ type: "progress", stage: "bundling", progress: p / 100 }),
   });
   const composition = await renderer.selectComposition({ serveUrl, id: opts.compositionId, inputProps });
-  return { serveUrl, inputProps, composition, reused };
+  return { serveUrl, inputProps, composition, reused, request: { renderer, runtimeDir, projectDir, light } };
+}
+
+/** Draws on the graphics card, or in software with a note of why in the answer. */
+async function drawn(request, run) {
+  let used;
+  const notices = [];
+  const result = await withGraphics(
+    request,
+    (graphics) => {
+      used = graphics;
+      return run(graphics);
+    },
+    (code) => notices.push(code),
+  );
+  return { result, drawnWith: { graphics: used.hardware ? "gpu" : "cpu", ...(notices.length ? { notices } : {}) } };
 }
 
 /** Draws the tiles into one image with Chrome: it has the fonts ffmpeg's stripped build lacks. */
@@ -136,6 +153,7 @@ async function contactSheet(renderer, bundler, projectDir, opts) {
     let tiles;
     let aspect;
     let reused = null;
+    let drawnWith = {};
     const layout = (n) => {
       const columns = sheetColumns(n, aspect, opts.columns);
       const fit = Math.floor(MAX_SHEET_WIDTH / columns);
@@ -160,28 +178,33 @@ async function contactSheet(renderer, bundler, projectDir, opts) {
         return { frame, timecode: timecode(frame, fps), timeSecs: frame / fps, url: `t${i}.jpg`, file: out };
       });
     } else {
-      const { serveUrl, inputProps, composition, reused: r } = await openComposition(renderer, bundler, projectDir, opts);
+      const { serveUrl, inputProps, composition, reused: r, request } = await openComposition(renderer, bundler, projectDir, opts);
       reused = r;
       aspect = composition.width / composition.height;
       const frames = pickFrames(opts, composition.durationInFrames);
       geometry = layout(frames.length);
       const scale = Math.min(1, geometry.tileWidth / composition.width);
-      const browser = await renderer.openBrowser("chrome");
-      const done = { n: 0 };
-      try {
-        tiles = await pool(frames, Math.max(2, Math.min(4, os.cpus().length >> 2)), async (frame, i) => {
-          const out = path.join(work, `t${i}.jpg`);
-          await renderer.renderStill({
-            serveUrl, composition, inputProps, output: out, frame, imageFormat: "jpeg", jpegQuality: 82, scale,
-            overwrite: true, puppeteerInstance: browser,
+      const draw = async (graphics) => {
+        const browser = await renderer.openBrowser("chrome", { chromiumOptions: graphics.options.chromiumOptions });
+        const done = { n: 0 };
+        try {
+          return await pool(frames, graphics.concurrency(Math.max(2, Math.min(4, os.cpus().length >> 2))), async (frame, i) => {
+            const out = path.join(work, `t${i}.jpg`);
+            await renderer.renderStill({
+              serveUrl, composition, inputProps, output: out, frame, imageFormat: "jpeg", jpegQuality: 82, scale,
+              overwrite: true, puppeteerInstance: browser, ...graphics.options,
+            });
+            emit({ type: "progress", stage: "rendering", progress: ++done.n / frames.length, renderedFrames: done.n, totalFrames: frames.length });
+            const note = clipsAt(inputProps.timeline, opts.compositionId, frame).join(", ");
+            return { frame, timecode: timecode(frame, composition.fps), timeSecs: frame / composition.fps, url: `t${i}.jpg`, file: out, note, clips: note };
           });
-          emit({ type: "progress", stage: "rendering", progress: ++done.n / frames.length, renderedFrames: done.n, totalFrames: frames.length });
-          const note = clipsAt(inputProps.timeline, opts.compositionId, frame).join(", ");
-          return { frame, timecode: timecode(frame, composition.fps), timeSecs: frame / composition.fps, url: `t${i}.jpg`, file: out, note, clips: note };
-        });
-      } finally {
-        await browser.close({ silent: true }).catch(() => {});
-      }
+        } finally {
+          await browser.close({ silent: true }).catch(() => {});
+        }
+      };
+      const { result, drawnWith: how } = await drawn(request, draw);
+      tiles = result;
+      drawnWith = how;
     }
     fs.mkdirSync(path.dirname(opts.output), { recursive: true });
     // The sheet's page sits next to its tiles, so relative URLs reach them.
@@ -195,6 +218,7 @@ async function contactSheet(renderer, bundler, projectDir, opts) {
       height,
       columns: geometry.columns,
       bundleReused: reused,
+      ...drawnWith,
       elapsedMs: Date.now() - started,
       frames: tiles.map(({ frame, timecode: tc, timeSecs, clips }) => ({
         frame,
@@ -210,7 +234,7 @@ async function contactSheet(renderer, bundler, projectDir, opts) {
 
 async function proxy(renderer, bundler, projectDir, opts) {
   const started = Date.now();
-  const { serveUrl, inputProps, composition, reused } = await openComposition(renderer, bundler, projectDir, opts);
+  const { serveUrl, inputProps, composition, reused, request } = await openComposition(renderer, bundler, projectDir, opts);
   const bundledAt = Date.now();
   const end = composition.durationInFrames - 1;
   const range = opts.frameRange
@@ -224,21 +248,27 @@ async function proxy(renderer, bundler, projectDir, opts) {
   const work = fs.mkdtempSync(path.join(os.tmpdir(), "nyxs-proxy-"));
   try {
     const frames = path.join(work, "frames");
-    fs.mkdirSync(frames);
-    await renderer.renderFrames({
-      serveUrl,
-      composition,
-      inputProps,
-      outputDir: frames,
-      imageFormat: "jpeg",
-      jpegQuality: 70,
-      scale,
-      frameRange: range,
-      everyNthFrame: nth,
-      concurrency: renderConcurrency(os.cpus().length),
-      onStart: () => {},
-      onFrameUpdate: (n) =>
-        emit({ type: "progress", stage: "rendering", progress: n / total, renderedFrames: n, totalFrames: total }),
+    let used;
+    const { drawnWith } = await drawn(request, async (graphics) => {
+      fs.rmSync(frames, { recursive: true, force: true });
+      fs.mkdirSync(frames);
+      used = graphics;
+      await renderer.renderFrames({
+        serveUrl,
+        composition,
+        inputProps,
+        outputDir: frames,
+        imageFormat: "jpeg",
+        jpegQuality: 70,
+        scale,
+        frameRange: range,
+        everyNthFrame: nth,
+        ...graphics.options,
+        concurrency: graphics.concurrency(renderConcurrency(os.cpus().length)),
+        onStart: () => {},
+        onFrameUpdate: (n) =>
+          emit({ type: "progress", stage: "rendering", progress: n / total, renderedFrames: n, totalFrames: total }),
+      });
     });
     const stills = fs.readdirSync(frames).filter((f) => f.endsWith(".jpeg")).sort();
     if (!stills.length) throw new Error("The proxy rendered no frames.");
@@ -249,7 +279,7 @@ async function proxy(renderer, bundler, projectDir, opts) {
     let audio = null;
     if (opts.audio) {
       audio = path.join(work, "audio.m4a");
-      await renderer.renderMedia({ serveUrl, composition, inputProps, codec: "aac", outputLocation: audio, frameRange: range, overwrite: true });
+      await renderer.renderMedia({ serveUrl, composition, inputProps, codec: "aac", outputLocation: audio, frameRange: range, overwrite: true, ...used.options });
     }
     fs.mkdirSync(path.dirname(opts.output), { recursive: true });
     await ff(renderer, "ffmpeg", [
@@ -268,6 +298,7 @@ async function proxy(renderer, bundler, projectDir, opts) {
       frames: stills.length,
       frameRange: range,
       bundleReused: reused,
+      ...drawnWith,
       bundleMs: bundledAt - started,
       elapsedMs: Date.now() - started,
     });
@@ -278,6 +309,7 @@ async function proxy(renderer, bundler, projectDir, opts) {
 
 if (process.argv[1] && pathToFileURL(process.argv[1]).href === import.meta.url) {
   runTask(async () => {
+    repaintWhole();
     const { projectDir, opts } = readRequest();
     if (!opts.cacheRoot || !opts.output) throw new Error("Missing cacheRoot or output.");
     const light = opts.light ?? !fs.existsSync(path.join(projectDir, "package.json"));

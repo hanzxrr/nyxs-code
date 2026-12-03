@@ -13,7 +13,9 @@ import os from "node:os";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
 import { ensureBundle, loadPackage } from "./bundle.mjs";
-import { encoderIn, forgetEncoder, lowerPriority, pickEncoder, renderConcurrency, withEncoderArgs } from "./encoder.mjs";
+import { encoderIn, forgetEncoder, hardwareEncoder, lowerPriority, pickEncoder, renderConcurrency, wholeScale, withEncoderArgs } from "./encoder.mjs";
+import { graphicsFor, isGraphicsError, lighterGraphics, withGraphics } from "./graphics.mjs";
+import { repaintWhole } from "./lib/fullRepaint.mjs";
 
 const emit = (event) => process.stdout.write(JSON.stringify(event) + "\n");
 const runtimeDir = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..");
@@ -34,6 +36,7 @@ function parseArgs(argv) {
 
 async function main() {
   lowerPriority();
+  repaintWhole();
   const { projectDir, optionsFile } = parseArgs(process.argv.slice(2));
   const opts = JSON.parse(fs.readFileSync(optionsFile, "utf8"));
   const light = opts.light ?? !fs.existsSync(path.join(projectDir, "package.json"));
@@ -85,26 +88,43 @@ async function main() {
     return;
   }
   const composition = await renderer.selectComposition({ serveUrl, id: opts.compositionId, inputProps });
+  const request = { renderer, runtimeDir, projectDir, light };
+  // What isn't done on the graphics card, and why. The queue shows it.
+  const notice = (code) => emit({ type: "notice", code });
+  const tellGraphics = (g) => emit({ type: "graphics", graphics: g.hardware ? "gpu" : "cpu", device: g.device });
 
   if (opts.still) {
-    await renderer.renderStill({
-      serveUrl,
-      composition,
-      inputProps,
-      output: opts.output,
-      frame: Math.min(Math.max(0, opts.frame ?? 0), composition.durationInFrames - 1),
-      imageFormat: "png",
-      scale: opts.scale ?? 1,
-    });
+    await withGraphics(
+      request,
+      (graphics) => {
+        tellGraphics(graphics);
+        return renderer.renderStill({
+          serveUrl,
+          composition,
+          inputProps,
+          output: opts.output,
+          frame: Math.min(Math.max(0, opts.frame ?? 0), composition.durationInFrames - 1),
+          ...graphics.options,
+          imageFormat: "png",
+          scale: opts.scale ?? 1,
+        });
+      },
+      notice,
+    );
     emit({ type: "done", output: opts.output });
     return;
   }
 
   const range = opts.frameRange ?? null;
   const totalFrames = range ? range[1] - range[0] + 1 : composition.durationInFrames;
-  const scale = opts.scale ?? 1;
-  const encode = (plan, cancelSignal) =>
+  const scale = wholeScale(composition, opts.scale ?? 1);
+  // Nyxs' own projects: the colours a player and YouTube expect (BT.709, limited range; Remotion's
+  // default is full-range BT.601), from frames captured without the JPEG loss its default has on ink
+  // lines. Neither costs time. An adopted project keeps the Remotion it has, with its defaults.
+  const picture = light ? { colorSpace: opts.codec === "gif" ? undefined : "bt709", jpegQuality: 100 } : {};
+  const encode = (plan, graphics, cancelSignal) =>
     renderer.renderMedia({
+      ...picture,
       cancelSignal,
       serveUrl,
       composition,
@@ -114,7 +134,8 @@ async function main() {
       crf: plan ? undefined : (opts.crf ?? undefined),
       videoBitrate: plan?.videoBitrate,
       hardwareAcceleration: plan ? "required" : "disable",
-      concurrency: renderConcurrency(os.cpus().length),
+      ...graphics.options,
+      concurrency: graphics.concurrency(renderConcurrency(os.cpus().length)),
       // The command Remotion really runs, so the label can't claim a GPU it didn't use.
       ffmpegOverride: ({ args }) => {
         const used = encoderIn(args);
@@ -136,8 +157,10 @@ async function main() {
           totalFrames,
         }),
     });
+  const firstGraphics = await graphicsFor(request);
   const plan = await pickEncoder({
     renderer,
+    drawn: light && firstGraphics.webgl,
     runtimeDir,
     codec: opts.codec,
     crf: opts.crf,
@@ -145,7 +168,8 @@ async function main() {
   });
   // When ffmpeg dies, Remotion's write to its stdin rejects with nobody listening (`write EOF`) and
   // Node would exit on the spot, before any catch: that rejection counts as the encode failing.
-  const guardedEncode = async (plan) => {
+  const guardedEncode = async (plan, graphics) => {
+    tellGraphics(graphics);
     const { cancelSignal, cancel } = renderer.makeCancelSignal?.() ?? { cancel: () => {} };
     let onStray;
     const stray = new Promise((_, reject) => {
@@ -155,7 +179,7 @@ async function main() {
       };
     });
     process.on("unhandledRejection", onStray);
-    const run = encode(plan, cancelSignal);
+    const run = encode(plan, graphics, cancelSignal);
     try {
       await Promise.race([run, stray]);
     } catch (e) {
@@ -166,14 +190,32 @@ async function main() {
       process.off("unhandledRejection", onStray);
     }
   };
-  try {
-    await guardedEncode(plan);
-  } catch (e) {
-    if (!plan) throw e;
-    // Whatever it was, the CPU encoder either finishes the job or reports the real error.
-    console.error(`${plan.encoder} failed, rendering on the CPU: ${e instanceof Error ? e.message : e}`);
-    forgetEncoder(renderer, runtimeDir, plan.encoder);
-    await guardedEncode(null);
+  // What fails on the graphics card is done again asking less of it, then without it, and told.
+  let encoder = plan;
+  let graphics = firstGraphics;
+  if (!graphics.hardware) notice("graphicsCpu");
+  if (!encoder && hardwareEncoder(opts.codec)) notice("encoderCpu");
+  for (;;) {
+    try {
+      await guardedEncode(encoder, graphics);
+      break;
+    } catch (e) {
+      const why = e instanceof Error ? e.message : String(e);
+      const lighter = isGraphicsError(e) ? await lighterGraphics(request, graphics) : null;
+      if (lighter) {
+        console.error(`The graphics card failed (${lighter.notice}): ${why}`);
+        graphics = lighter.graphics;
+        notice(lighter.notice);
+      } else if (encoder) {
+        // Whatever it was, the CPU encoder either finishes the job or reports the real error.
+        console.error(`${encoder.encoder} failed, encoding on the CPU: ${why}`);
+        forgetEncoder(renderer, runtimeDir, encoder.encoder);
+        encoder = null;
+        notice("encoderFailed");
+      } else {
+        throw e;
+      }
+    }
   }
   emit({ type: "done", output: opts.output });
 }

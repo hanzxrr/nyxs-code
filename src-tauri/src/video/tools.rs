@@ -1,6 +1,7 @@
 //! The runtime's task scripts for the agent and the panel: a contact sheet and a proxy for review
-//! (`nyxs/review.mjs`), a scripted browser recording (`nyxs/record.mjs`) and an original music bed
-//! (`nyxs/music.mjs`). Review images and proxies go to the project's cache; recordings and music go
+//! (`nyxs/review.mjs`), a scripted browser recording (`nyxs/record.mjs`), an original music bed
+//! (`nyxs/music.mjs`), sound effects (`nyxs/sfx.mjs`) and a finished render's loudness
+//! (`nyxs/loudness.mjs`). Review images and proxies go to the project's cache; recordings and sound go
 //! to its `media/` and come back as an [`Asset`](super::media::Asset) for the caller to add to the
 //! timeline, which stays the store's to write.
 
@@ -23,6 +24,8 @@ const SHEET_TIMEOUT: Duration = Duration::from_secs(5 * 60);
 const PROXY_TIMEOUT: Duration = Duration::from_secs(20 * 60);
 const RECORD_TIMEOUT: Duration = Duration::from_secs(30 * 60);
 const MUSIC_TIMEOUT: Duration = Duration::from_secs(10 * 60);
+const SFX_TIMEOUT: Duration = Duration::from_secs(5 * 60);
+const LOUDNESS_TIMEOUT: Duration = Duration::from_secs(15 * 60);
 /// Review files are looked at once and regenerated at will.
 const REVIEW_KEEP: Duration = Duration::from_secs(24 * 60 * 60);
 
@@ -51,7 +54,7 @@ fn jobs() -> &'static Mutex<HashMap<String, Job>> {
     J.get_or_init(Default::default)
 }
 
-fn new_job_id() -> String {
+pub(super) fn new_job_id() -> String {
     static SEQ: AtomicU64 = AtomicU64::new(0);
     let ms = std::time::SystemTime::now()
         .duration_since(std::time::UNIX_EPOCH)
@@ -61,15 +64,15 @@ fn new_job_id() -> String {
 }
 
 /// What one script run needs.
-struct Task<'a> {
-    runtime: &'a Path,
-    script: &'a str,
-    project: &'a Path,
-    workspace: &'a str,
-    slug: &'a str,
-    job: &'a str,
-    request: Value,
-    timeout: Duration,
+pub(super) struct Task<'a> {
+    pub runtime: &'a Path,
+    pub script: &'a str,
+    pub project: &'a Path,
+    pub workspace: &'a str,
+    pub slug: &'a str,
+    pub job: &'a str,
+    pub request: Value,
+    pub timeout: Duration,
 }
 
 /// `{"type":"progress",...}` as a [`ToolProgress`]; anything else is not progress.
@@ -91,7 +94,7 @@ pub fn parse_progress(job: &str, event: &Value) -> Option<ToolProgress> {
 
 /// Runs a script to its end. Its temp files (a recording's frames, Chrome's profile) live in a work
 /// folder in the cache, removed afterwards even when the script is killed halfway.
-fn run_task(task: Task, report: Report) -> Result<Value, String> {
+pub(super) fn run_task(task: Task, report: Report) -> Result<Value, String> {
     let root = project::cache_dir(task.workspace, task.slug)?.join("tools");
     let work = root.join(format!("work-{}", task.job));
     fs::create_dir_all(&work).map_err(|e| format!("Couldn't create {}: {e}", work.display()))?;
@@ -250,7 +253,12 @@ pub fn shutdown_all() {
 }
 
 /// A new file in the cache's `review/`, sweeping what's older than a day on the way.
-fn review_file(workspace: &str, slug: &str, job: &str, ext: &str) -> Result<PathBuf, String> {
+pub(super) fn review_file(
+    workspace: &str,
+    slug: &str,
+    job: &str,
+    ext: &str,
+) -> Result<PathBuf, String> {
     let dir = project::cache_dir(workspace, slug)?.join("review");
     fs::create_dir_all(&dir).map_err(|e| format!("Couldn't create {}: {e}", dir.display()))?;
     if let Ok(entries) = fs::read_dir(&dir) {
@@ -281,6 +289,8 @@ fn with_fields(mut request: Value, fields: Value) -> Result<Value, String> {
         "light",
         "entryPoint",
         "asset",
+        "input",
+        "outputDir",
     ] {
         map.remove(key);
     }
@@ -441,7 +451,7 @@ pub fn proxy(
 }
 
 /// `name.ext` free in the project's `media/`, from what the caller asked for.
-fn media_target(
+pub(super) fn media_target(
     dir: &Path,
     name: Option<&str>,
     fallback: &str,
@@ -464,7 +474,7 @@ fn media_target(
 }
 
 /// Moves a finished file out of the work area, across volumes if it must.
-fn move_file(from: &Path, to: &Path) -> Result<(), String> {
+pub(super) fn move_file(from: &Path, to: &Path) -> Result<(), String> {
     if fs::rename(from, to).is_ok() {
         return Ok(());
     }
@@ -474,7 +484,7 @@ fn move_file(from: &Path, to: &Path) -> Result<(), String> {
 }
 
 /// Describes a file already in `media/` as an asset, with what ffprobe says about it.
-fn asset_for(runtime: &Path, file: &Path, kind: &'static str, display: &str) -> Value {
+pub(super) fn asset_for(runtime: &Path, file: &Path, kind: &'static str, display: &str) -> Value {
     let probed = media::probe(&env::toolchain(), runtime, file).unwrap_or_else(|e| {
         log::warn!("video: {e}");
         media::Probe::default()
@@ -594,6 +604,123 @@ pub fn music(
     Ok(result)
 }
 
+/// Writes sound effects into `media/`, one file per sound, each with its asset.
+pub fn sfx(
+    runtime: &Path,
+    workspace: &str,
+    slug: &str,
+    job: &str,
+    request: Value,
+    report: Report,
+) -> Result<Value, String> {
+    let dir = project::project_dir(workspace, slug)?;
+    let staged = project::cache_dir(workspace, slug)?
+        .join("tools")
+        .join(format!("{job}-sfx"));
+    let request = with_fields(request, json!({ "outputDir": staged.to_string_lossy() }))?;
+    let made = run_task(
+        Task {
+            runtime,
+            script: "sfx.mjs",
+            project: &dir,
+            workspace,
+            slug,
+            job,
+            request,
+            timeout: SFX_TIMEOUT,
+        },
+        report,
+    )
+    .and_then(|event| {
+        let mut result = result_of(event);
+        for (i, sound) in result["sounds"]
+            .as_array_mut()
+            .into_iter()
+            .flatten()
+            .enumerate()
+        {
+            let kind = sound["kind"].as_str().unwrap_or("sound").to_string();
+            let target = media_target(&dir, None, &format!("sfx-{kind}"), "wav")?;
+            move_file(&staged.join(format!("{i}.wav")), &target)?;
+            sound["asset"] = asset_for(runtime, &target, "audio", &format!("SFX {kind}"));
+            if let Some(map) = sound.as_object_mut() {
+                map.remove("file");
+            }
+        }
+        Ok(result)
+    });
+    let _ = fs::remove_dir_all(&staged);
+    made
+}
+
+/// The render a path names: a file directly in the project's `out/`, never one elsewhere.
+fn rendered_file(dir: &Path, path: &str) -> Result<PathBuf, String> {
+    // Split by hand: on Windows `Path` would read `a:b` as drive `a:` and file `b`.
+    let name = path.trim().rsplit(['/', '\\']).next().unwrap_or("");
+    let file = dir.join("out").join(name);
+    if name.is_empty() || name == ".." || name.contains(':') || !file.is_file() {
+        return Err(format!(
+            "There is no render {path:?} in the project's out/: render it first."
+        ));
+    }
+    Ok(file)
+}
+
+/// Measures a render in `out/` and brings it to a target loudness, in place.
+pub fn loudness(
+    runtime: &Path,
+    workspace: &str,
+    slug: &str,
+    job: &str,
+    request: Value,
+    report: Report,
+) -> Result<Value, String> {
+    let dir = project::project_dir(workspace, slug)?;
+    let file = rendered_file(
+        &dir,
+        request.get("file").and_then(Value::as_str).unwrap_or(""),
+    )?;
+    let ext = file
+        .extension()
+        .map(|e| e.to_string_lossy().to_ascii_lowercase())
+        .unwrap_or_default();
+    if !["mp4", "mov", "webm"].contains(&ext.as_str()) {
+        return Err(format!(
+            "Only mp4, mov and webm renders can be leveled, not {ext:?}."
+        ));
+    }
+    let tools = project::cache_dir(workspace, slug)?.join("tools");
+    fs::create_dir_all(&tools).map_err(|e| format!("Couldn't create {}: {e}", tools.display()))?;
+    let staged = tools.join(format!("{job}-loud.{ext}"));
+    let request = with_fields(
+        request,
+        json!({ "input": file.to_string_lossy(), "output": staged.to_string_lossy() }),
+    )?;
+    let done = run_task(
+        Task {
+            runtime,
+            script: "loudness.mjs",
+            project: &dir,
+            workspace,
+            slug,
+            job,
+            request,
+            timeout: LOUDNESS_TIMEOUT,
+        },
+        report,
+    )
+    .and_then(|event| {
+        let mut result = result_of(event);
+        if staged.is_file() {
+            move_file(&staged, &file)?;
+        }
+        result["path"] = json!(file.to_string_lossy());
+        Ok(result)
+    });
+    let _ = fs::remove_file(&staged);
+    done
+}
+
 /// Which task a command runs.
 #[derive(Clone, Copy)]
 pub enum Kind {
@@ -601,6 +728,8 @@ pub enum Kind {
     Proxy,
     Record,
     Music,
+    Sfx,
+    Loudness,
 }
 
 /// Runs a task for the app, with `video-tool-progress` events under `job_id`.
@@ -623,6 +752,8 @@ pub fn run(
         Kind::Proxy => proxy,
         Kind::Record => record,
         Kind::Music => music,
+        Kind::Sfx => sfx,
+        Kind::Loudness => loudness,
     };
     runner(&runtime, workspace, slug, &job, request, &report)
 }
@@ -669,6 +800,22 @@ mod tests {
         assert_eq!(c, media.join("music-calm.wav"));
         let d = media_target(&dir, Some("a:b?"), "x", "wav").unwrap();
         assert!(d.starts_with(&media), "{d:?}");
+        let _ = fs::remove_dir_all(&dir);
+    }
+
+    #[test]
+    fn only_renders_in_out_are_leveled() {
+        let dir = std::env::temp_dir().join(format!("nyxs-video-loud-{}", std::process::id()));
+        let _ = fs::remove_dir_all(&dir);
+        fs::create_dir_all(dir.join("out")).unwrap();
+        fs::write(dir.join("out").join("a.mp4"), b"x").unwrap();
+        fs::write(dir.join("secret.mp4"), b"x").unwrap();
+        let full = dir.join("out").join("a.mp4");
+        assert_eq!(rendered_file(&dir, "a.mp4").unwrap(), full);
+        assert_eq!(rendered_file(&dir, &full.to_string_lossy()).unwrap(), full);
+        for bad in ["", "..", "../secret.mp4", "C:a.mp4", "out"] {
+            assert!(rendered_file(&dir, bad).is_err(), "{bad:?}");
+        }
         let _ = fs::remove_dir_all(&dir);
     }
 

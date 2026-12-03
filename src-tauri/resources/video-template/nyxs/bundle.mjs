@@ -29,6 +29,28 @@ export async function loadPackage(name, projectDir, light) {
   return import(name);
 }
 
+/** The module a bundler would load for a package: its ESM build. */
+function moduleOf(name) {
+  const dir = path.join(runtimeModules, ...name.split("/"));
+  try {
+    const pkg = JSON.parse(fs.readFileSync(path.join(dir, "package.json"), "utf8"));
+    return path.join(dir, pkg.module ?? pkg.main);
+  } catch {
+    return null;
+  }
+}
+
+/** `@nyxs/3d` and the packages it draws with. One copy of each for the whole bundle: a folder above
+ *  the project may have its own three, and two of them don't recognize each other's objects. */
+export function kitAlias(light) {
+  const alias = { "@nyxs/3d$": path.join(runtimeDir, "nyxs", "kit3d", "index.ts") };
+  for (const name of light ? ["three", "@react-three/fiber", "@remotion/three"] : []) {
+    const file = moduleOf(name);
+    if (file) alias[`${name}$`] = file;
+  }
+  return alias;
+}
+
 /** Lets project code (scenes) resolve packages from the runtime and `@project/...` imports. */
 export function withProject(config, projectDir, cacheDir, light) {
   const resolve = config.resolve ?? {};
@@ -46,8 +68,8 @@ export function withProject(config, projectDir, cacheDir, light) {
     resolve: {
       ...resolve,
       alias: light
-        ? { ...(resolve.alias ?? {}), "@project": projectDir }
-        : { ...(resolve.alias ?? {}), ...adoptedAlias },
+        ? { ...(resolve.alias ?? {}), ...kitAlias(true), "@project": projectDir }
+        : { ...(resolve.alias ?? {}), ...kitAlias(false), ...adoptedAlias },
       modules: [...(resolve.modules ?? ["node_modules"]), runtimeModules],
     },
   };

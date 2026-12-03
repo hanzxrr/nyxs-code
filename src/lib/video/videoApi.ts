@@ -94,6 +94,8 @@ export interface RenderOptions {
   outputName: string;
 }
 
+export type RenderNotice = "graphicsCpu" | "graphicsOnePage" | "graphicsPlain" | "graphicsFailed" | "encoderCpu" | "encoderFailed";
+
 export interface RenderProgress {
   renderId: string;
   stage: "bundling" | "rendering" | "encoding" | "done" | "error" | "cancelled";
@@ -104,6 +106,10 @@ export interface RenderProgress {
   etaSecs?: number;
   /** The ffmpeg encoder in use (`h264_nvenc`, `libx264`...), once it's known. */
   encoder?: string;
+  /** What draws the frames, once it's known. */
+  graphics?: "gpu" | "cpu";
+  /** What isn't done on the graphics card. */
+  notices?: RenderNotice[];
   outputPath?: string;
   error?: string;
 }
@@ -235,6 +241,9 @@ export interface ContactSheetResult {
   frames: SheetFrame[];
   /** Null for assets, which need no bundle. */
   bundleReused: boolean | null;
+  /** What drew the frames; not for assets. */
+  graphics?: "gpu" | "cpu";
+  notices?: RenderNotice[];
   elapsedMs: number;
 }
 
@@ -266,6 +275,8 @@ export interface ProxyResult {
   frames: number;
   frameRange: [number, number];
   bundleReused: boolean;
+  graphics?: "gpu" | "cpu";
+  notices?: RenderNotice[];
   bundleMs: number;
   elapsedMs: number;
 }

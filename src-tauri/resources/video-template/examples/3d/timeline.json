@@ -1,0 +1,26 @@
+{
+  "version": 1,
+  "assets": [],
+  "compositions": [
+    {
+      "id": "Main",
+      "name": "3D kit",
+      "width": 1080,
+      "height": 1920,
+      "fps": 30,
+      "durationInFrames": 222,
+      "background": "#0b0714",
+      "markers": [],
+      "tracks": [
+        {
+          "id": "v1",
+          "name": "Scenes",
+          "kind": "video",
+          "clips": [
+            { "id": "village", "type": "scene", "file": "Village.tsx", "exportName": "Village", "from": 0, "durationInFrames": 222, "props": { "sign": "FREE\nBREAD" } }
+          ]
+        }
+      ]
+    }
+  ]
+}

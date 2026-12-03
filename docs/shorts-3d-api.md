@@ -1,0 +1,166 @@
+# `@nyxs/3d`: drawn characters in a 3D world
+
+The kit's names and props, for whoever writes scenes, the recipe or the pilot on top of it. A scene
+is a normal component in `scenes/` that imports from `"@nyxs/3d"` and puts a `<World>` in it. The
+working example is `examples/3d/` in the video template (a village, 7 s).
+
+Units are metres and frames; y is up, the camera usually looks from +z towards -z, x grows to the
+right. A character is 1.7 m tall. Frames are the clip's own (0 = the clip starts). Everything is a
+pure function of the frame: never `Math.random`, `Date`, `useState` timers, fiber's `state.clock` or
+CSS animation; use `rnd("seed", i)` (0..1) and `rnd1` (-1..1).
+
+```tsx
+import { World, Ground, House, Character, Dust, Flash, type CameraKey } from "@nyxs/3d";
+
+const CAMERA: CameraKey[] = [
+  { at: 0, pos: [2, 1.6, 10], look: [0.6, 1.4, 0], fov: 38 },
+  { at: 60, pos: [0.4, 1.4, 4.6], look: [0, 1.25, 0], fov: 32, blur: 12 }, // glides in from frame 60
+];
+
+export const Opening: React.FC = () => (
+  <>
+    <World camera={CAMERA} light="day" shakes={[{ at: 90 }]}>
+      <Ground paint="grass" />
+      <House position={[0, 0, -5]} />
+      <Character
+        design={{ hair: "bob", outfit: "coat", top: "#c9772f" }}
+        path={[{ at: 0, pos: [-4, 0, 0] }, { at: 60, pos: [0, 0, 0] }]}
+        expression={[{ at: 0, expression: "happy" }, { at: 88, expression: "shock" }]}
+        pose={[{ at: 0, pose: "stand" }, { at: 88, pose: "hide" }]}
+        seed={1}
+      />
+      <Dust at={90} position={[0.5, 0, 0.4]} />
+    </World>
+    <Flash at={90} />
+  </>
+);
+```
+
+## World
+
+`<World camera light shakes ink shadowRange>`: fills the clip. Sky, sun, shadows, fog of the
+horizon's colour, ink lines, lens blur, glow and colour grade are inside. Captions and any other
+HTML go on their own track or beside it, never inside.
+
+- `camera: CameraKey[]` = `{ at, pos, look, fov=34, roll=0, over=23, push=0.0015, focus=look, blur=0 }`.
+  `at` is the frame the move STARTS and `over` how long it takes; `over: 0` is a hard cut. While it
+  holds it pushes in slowly. `pos`, `look` and `focus` can be functions of the frame (to follow).
+  `blur` is px at 1080 wide: 0 sharp, 6-8 medium shot, 12-14 close-up.
+- `light`: a name, `{ preset, ...changes }`, or keys `[{ at, light, over=60 }]`. Names: `day`,
+  `morning`, `sunset`, `night`, `overcast`, `indoor`. The sun, fog, stars, lit windows and lamps
+  all follow.
+- `shakes`: `[{ at, strength=0.06, over=8 }]`, one per impact.
+- `ink`: `{ width=4.2, color }` (px at 1080 wide). `shadowRange=22`: metres with sharp shadows.
+
+- `characterShadows`: `true` (default), `false`, or `"everything"` (characters also shade each other).
+  The long shadow of a character falls on the ground, walls and set, never on its own body or another's.
+  Its length comes with the light (`shadowLength`, in heights of the character: `sunset` 2.1, `day` 1.6,
+  `indoor` 0.6, `overcast` 0); change it with `light={{ preset: "day", shadowLength: 1 }}`.
+
+`useWorld()` inside gives `{ frame, light, sun, camera }`. `frameOn(target, { size, fill, fov,
+angle, height })` gives a `pos` that frames something `size` metres tall at `fill` of the height.
+
+## Character
+
+`design`: `skin`, `hair` (none tuft short bob long bun curly spiky bald), `hairColor`, `hat` (none
+cap beanie topHat crown helmet straw chef captain bandana), `hatColor`, `outfit` (tee coat suit
+dress overalls robe uniform), `top`, `bottom`, `accent`, `boots`, `beard` (none moustache full
+stubble), `glasses`, `wide` (1), `headSize` (1), `noseSize` (1), `noseColor`, `height` (1.7 m).
+Define each design once at the top of a file and reuse it in every scene.
+
+| Prop | What it does |
+|---|---|
+| `position` / `path` | Feet. `path: [{ at, pos, ease? }]` walks: the steps match the metres, it runs over `runFrom` m/s (2.6) |
+| `face` | -1 screen left, 0 camera, 1 screen right, `"back"`, `"auto"` (default: where it walks) |
+| `expression` | A name, a partial face, or `[{ at, expression }]` |
+| `pose` | A name, a partial pose, or `[{ at, pose, over=8 }]` |
+| `talk` | `true` (made-up syllables), or `(frame) => 0..1` from the voice's word times |
+| `gaze` | Where the pupils point `[x, y]`, -1..1 |
+| `seed` | Its own rhythm of blinks and breath: one per character |
+| `tilt`, `scale`, `blink` | Degrees turned at the feet, size, blinks |
+| `castShadow`, `shadow` | `castShadow={false}` takes away the long shadow; `shadow={false}`, also the patch under the feet |
+| `hold` | `[{ hand?, draw, to?, point?, over?, reach? }]`: things really held (below) |
+| `wear` | `[{ on?, layer?, draw }]`: things worn, each in its layer against the arms (below) |
+| `extra` | `(ctx, { handL, handR, head, neck, tilt, onHead, frame }) => void` draws on top of everything; `onHead(() => …)` draws on the head, tilt included (origin at the neck) |
+
+| `billboard={false}` | Doesn't turn to the camera: a cardboard figure the camera can go around. With `turn` (degrees), `thickness` (metres, 0.02), `back` and `edge` (colours) |
+
+Expressions: `neutral happy laugh sad cry angry shout shock scared smug confused sleepy asleep
+determined worried love out`. Poses: `stand point pointUp cheer shrug think hips crossed carry wave
+facepalm hide sit crouch jump fall walk run` (`walk` and `run` in place; with `path` they are
+automatic).
+
+### Arms, things held and things worn
+
+Arms keep their length and their shoulder on the cloth, and turning never makes them jump. They are in
+front of the chest and behind the head; only `think`, `facepalm`, `hide` and things held at the face go
+in front of it. Facing right, the arm on the right of the picture is the far one.
+
+- `hold`: the hand goes behind the thing and the fingers in front. `hand` `"R"` (default) or `"L"`, as
+  seen from the front. `draw(ctx, { frame, side, turn, k, angle })` has its origin in the middle of the
+  hand; `k` is -1 for the left hand, 1 for the right; `angle` is the forearm's (`ctx.rotate(angle)` for
+  something that follows it). With `to` (`"eye"`, `"mouth"`, `"chest"` or a function that gives a point)
+  the arm takes it there: `point` `[x, y]` of the drawing lands on it (x away from the body's middle).
+  `reach` 0..1 brings it up and down.
+
+```tsx
+const LENS = [-26, -150] as const; // from the hand
+const glass: Held = { to: "eye", point: LENS, draw: (c, { k }) => drawGlass(c, LENS[0] * k, LENS[1]) };
+<Character design={DOYLE} hold={[glass]} />
+```
+
+- `wear`: `on` `"head"` (default: origin at the neck, tilt included, up negative; `layer` `"front"` or
+  `"behind"` the skull) or `"body"` (origin at the collar; `layer` `"under"` the arms, default: bow tie,
+  apron; `"over"` the arms and under the head: braid, scarf; `"top"`). Head things that stick out of the head
+  (a big moustache) go behind an arm raised at their side. `draw(ctx, { H, W, turn, t, side,
+  lean, frame, body, torso, neck, tilt })`: `neck` is where the neck is from a body's origin, and `lean`
+  is `side` without its jump at the front, for things that change sides.
+- A custom pose may use `reachL` / `reachR` `{ on, up, out }`: a hand to the face (`up` 0 chin, 1 eyes; `near: 1` uses
+  the arm nearer to the camera, as `facepalm` does),
+  and `up: 1` in an arm that goes up on its own side from every angle (`cheer`).
+
+## Places and things
+
+All take `position` and `turn` (degrees) and most `scale`, `color`, `seed`.
+
+- Material: `<Toon color paint repeat upright glow>` inside any `<mesh>`. `paint`: `grass dirt sand
+  snow cobble brick stone planks plaster tiles water carpet wood asphalt leaves`.
+- Shapes: `Block size`, `Post radius topRadius height sides`, `Ball radius` (with `color`, `paint`,
+  `glow`, `tile`).
+- Ground: `Ground paint color`, `Strip size paint` (paths, roads, rugs), `Water size speed`.
+- Outside: `Tree height`, `Pine height`, `Bush size`, `Rock size`, `Cloud size drift`, `Hills
+  distance height`, `House size wall roof door shutters floors chimney`, `Fence length`, `Lamp`
+  (lights up at night), `Halo` (a glow anywhere).
+- Inside: `Room size wall floor window`, `Table size`, `Crate`, `Barrel`.
+- Words and pictures: `Sign text width post` (`\n` for lines) and `Cutout`.
+- `Cutout`: a flat picture, lit and with its shadow. `src` (a transparent PNG in `media/`) or
+  `draw={(ctx, { w, h, frame }) => …}` on a canvas of `size={[512, 512]}` px. `position` is the
+  bottom centre. `height` (1.5 m), `tilt` (degrees on its plane), `flip`, `shadow`.
+  - It turns to the camera unless `billboard={false}`. Then it is a real cardboard cutout: `turn`
+    (degrees; 0 looks at +z), `thickness` (metres, 0.012; the edge follows the outline; 0 is none),
+    `back="#f4efe4"` (the plain reverse) and `edge="#d8cfbd"`.
+  - From the front it is the drawing, from the side a line of `thickness`. 0.005 to 0.03 m suits a
+    fairy of 0.3 to 0.5 m. At 2 m and `fov` 34, 0.01 m is about 16 px at 1080×1920.
+  - `draw` is also the way to a character no `design` can make. Define the function outside the
+    component, so it is the same one on every frame.
+- Anything else: plain `<mesh>` and `<group>` with `Toon`. Only `<pointLight>` as extra light, few.
+
+## Effects
+
+Inside the world: `Dust at position size count spread`, `Trail from to path`, `Smoke position from
+to`, `Sparks at position power`, `Burst at position size` (comic impact star), `Floaters kind
+(heart note star) position from to`, `Weather kind (rain snow leaves motes) amount`.
+Beside `<World>`: `Flash at over strength`, `Fade from to out`, `SpeedLines from to center`.
+
+An impact is: the thing lands on frame N, with `shakes: [{ at: N }]`, `Flash at={N}`, `Burst at={N}`,
+`Dust at={N + 1}` and the sound on frame N.
+
+## Cost
+
+Only projects that import 3D get a graphics driver; without a GPU it draws in software, right but
+slow. Review with `screenshot`, `contact_sheet` and a small `proxy` before rendering.
+
+A render on a GPU draws each frame at twice its size (up to 2160 px on the short side) and averages it
+down, so outlines, ink and shadow edges come out smooth; it costs about 0.45 GB of video memory per tab
+at 1080 (0.5 at 1440) and no measurable time at 1080, at most a little at 1440. The editor and a CPU render draw at the real size: outlines are just as
+smooth there, ink lines and path edges a little rougher. Judge edges on a full-size `still`.

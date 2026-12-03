@@ -246,6 +246,115 @@ impl CmdError {
         .with("url", url)
         .with("seconds", seconds)
     }
+
+    // ── The voice services' keys
+
+    pub fn voice_key_rejected(name: &str) -> Self {
+        Self::new(
+            "voiceKeyRejected",
+            format!("{name} didn't accept this key. Check that you copied it whole."),
+        )
+        .with("name", name)
+    }
+
+    pub fn voice_key_permission(name: &str) -> Self {
+        Self::new(
+            "voiceKeyPermission",
+            format!(
+                "{name} knows this key, but it can't read voices. Add that permission to the key."
+            ),
+        )
+        .with("name", name)
+    }
+
+    pub fn voice_key_network(name: &str) -> Self {
+        Self::new(
+            "voiceKeyNetwork",
+            format!("Couldn't reach {name}. Check your internet connection."),
+        )
+        .with("name", name)
+    }
+
+    pub fn voice_key_failed(name: &str, detail: &str) -> Self {
+        Self::new(
+            "voiceKeyFailed",
+            format!("{name} couldn't check the key: {detail}"),
+        )
+        .with("name", name)
+        .with("detail", detail)
+    }
+
+    pub fn voice_key_not_saved() -> Self {
+        Self::new(
+            "voiceKeyNotSaved",
+            "The key couldn't be saved on this device.".into(),
+        )
+    }
+
+    // ── Publishing a video to YouTube
+
+    /// The package or its file isn't what the user confirmed any more.
+    pub fn publish_changed() -> Self {
+        Self::new(
+            "publishChanged",
+            "The video or its details changed after you reviewed them. Review them again.".into(),
+        )
+    }
+
+    pub fn publish_not_ready(detail: &str) -> Self {
+        Self::new(
+            "publishNotReady",
+            format!("The video isn't ready to upload: {detail}"),
+        )
+        .with("detail", detail)
+    }
+
+    pub fn publish_busy() -> Self {
+        Self::new(
+            "publishBusy",
+            "This video is already being uploaded.".into(),
+        )
+    }
+
+    pub fn publish_done() -> Self {
+        Self::new("publishDone", "This video is already on YouTube.".into())
+    }
+
+    pub fn publish_cancelled() -> Self {
+        Self::new("publishCancelled", "The upload was cancelled.".into())
+    }
+
+    pub fn publish_sign_in() -> Self {
+        Self::new(
+            "publishSignIn",
+            "YouTube no longer accepts the sign-in. Connect YouTube again.".into(),
+        )
+    }
+
+    pub fn publish_rejected(reason: &str) -> Self {
+        Self::new(
+            "publishRejected",
+            format!("YouTube didn't take the video: {reason}"),
+        )
+        .with("reason", reason)
+    }
+
+    pub fn publish_network(detail: &str) -> Self {
+        Self::new(
+            "publishNetwork",
+            format!("The upload didn't finish: {detail}. Try again."),
+        )
+        .with("detail", detail)
+    }
+
+    /// It may be there: uploading it again could leave it twice.
+    pub fn publish_unconfirmed() -> Self {
+        Self::new(
+            "publishUnconfirmed",
+            "The whole video went out, but YouTube didn't confirm it. Look in YouTube Studio before trying again."
+                .into(),
+        )
+    }
 }
 
 impl fmt::Display for CmdError {

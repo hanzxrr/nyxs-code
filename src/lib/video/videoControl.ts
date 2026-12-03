@@ -164,6 +164,9 @@ const liveProject = (workspace: string, slug: string) => {
 
 const isShownFor = (chat: string | undefined) => !chat || chat === activeChat();
 
+/** The chat an agent works in is the one the user is looking at. */
+export const isVideoChatOnScreen = (chat: string | undefined): boolean => isShownFor(chat);
+
 /** A document nothing shows: what a chat in the background edits. */
 class HeadlessDoc {
   readonly workspace: string;

@@ -1,7 +1,9 @@
-import { useEffect, useLayoutEffect, useRef, type ReactNode } from "react";
-import { Copy, FolderOpen, Pencil, RefreshCcw, Trash2 } from "lucide-react";
+import { useEffect, useLayoutEffect, useRef, useState, type ReactNode } from "react";
+import { Copy, FolderOpen, Pencil, RefreshCcw, Trash2, Upload } from "lucide-react";
 import { useTranslations } from "@/lib/i18n";
 import { cn } from "@/lib/utils";
+import { listExports, type VideoExport } from "@/lib/video/publishApi";
+import { openPublishReview } from "@/lib/video/publishReview";
 import type { VideoProjectInfo } from "@/lib/video/videoApi";
 import type { ProjectActions } from "./useProjectActions";
 
@@ -15,7 +17,7 @@ interface Props {
   extra?: ReactNode;
 }
 
-/** A project's menu: rename, duplicate, show in folder, convert (old format), delete. */
+/** A project's menu: rename, duplicate, show in folder, publish, convert (old format), delete. */
 export function ProjectActionsMenu({ project, actions, at, onClose, extra }: Props) {
   const t = useTranslations().videoPanel;
   const ref = useRef<HTMLDivElement>(null);
@@ -80,6 +82,7 @@ export function ProjectActionsMenu({ project, actions, at, onClose, extra }: Pro
       {project.kind !== "remotion" && item(<Pencil className={ic} />, t.renameProject, () => actions.startRename(project.slug))}
       {project.kind === "nyxs" && item(<Copy className={ic} />, t.duplicateProject, () => actions.duplicate(project))}
       {item(<FolderOpen className={ic} />, t.showInFolder, () => actions.reveal(project))}
+      {actions.workspace && <PublishItem workspace={actions.workspace} project={project} onClose={onClose} />}
       {project.kind === "legacy" && item(<RefreshCcw className={ic} />, t.convertLight, () => actions.convert(project))}
       <div className="mx-1 my-1 border-t border-bg-300" />
       {item(<Trash2 className="h-4 w-4 shrink-0" />, t.deleteProject, () => actions.requestDelete(project), true)}
@@ -87,3 +90,44 @@ export function ProjectActionsMenu({ project, actions, at, onClose, extra }: Pro
   );
 }
 
+/** Publishing the project's newest MP4, whose name it shows; without any, it says to export one. */
+function PublishItem({ workspace, project, onClose }: { workspace: string; project: VideoProjectInfo; onClose: () => void }) {
+  const t = useTranslations().videoPublish;
+  const [exports, setExports] = useState<VideoExport[] | null>(null);
+  useEffect(() => {
+    let alive = true;
+    void listExports(workspace, project.slug).then(
+      (list) => {
+        if (alive) setExports(list);
+      },
+      () => {
+        if (alive) setExports([]);
+      },
+    );
+    return () => {
+      alive = false;
+    };
+  }, [workspace, project.slug]);
+
+  const newest = exports?.[0];
+  const hint = !exports ? t.checking : !newest ? t.exportFirst : exports.length > 1 ? t.newestOf.replace("{name}", newest.name).replace("{n}", String(exports.length)) : newest.name;
+  return (
+    <button
+      type="button"
+      role="menuitem"
+      disabled={!newest}
+      onClick={() => {
+        if (!newest) return;
+        onClose();
+        openPublishReview({ workspace, videoPath: newest.path, project: project.slug, projectName: project.name });
+      }}
+      className="flex w-full items-start gap-2.5 rounded-[5px] px-2 py-1 text-left enabled:hover:bg-bg-200 disabled:opacity-60"
+    >
+      <Upload className="mt-0.5 h-4 w-4 shrink-0 text-text-300" />
+      <span className="min-w-0 flex-1">
+        <span className="block truncate text-[13px] text-text-100">{t.title}</span>
+        <span className="block break-words text-[11.5px] leading-snug text-text-400">{hint}</span>
+      </span>
+    </button>
+  );
+}

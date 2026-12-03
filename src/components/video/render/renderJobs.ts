@@ -1,5 +1,5 @@
 import { useSyncExternalStore } from "react";
-import { onRenderProgress, render, renderCancel, still, type RenderOptions, type RenderProgress } from "@/lib/video/videoApi";
+import { onRenderProgress, render, renderCancel, still, type RenderNotice, type RenderOptions, type RenderProgress } from "@/lib/video/videoApi";
 
 export type RenderStage = RenderProgress["stage"] | "queued";
 
@@ -17,6 +17,7 @@ export interface RenderJob {
   totalFrames: number;
   etaSecs?: number;
   encoder?: string;
+  notices?: RenderNotice[];
   outputPath?: string;
   error?: string;
   startedAt: number;
@@ -54,6 +55,7 @@ function ensureListening() {
       totalFrames: e.totalFrames,
       etaSecs: e.etaSecs ?? undefined,
       encoder: e.encoder ?? undefined,
+      notices: e.notices,
       outputPath: e.outputPath ?? undefined,
       error: e.error ?? undefined,
     };

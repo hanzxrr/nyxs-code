@@ -1,10 +1,10 @@
-import { Settings2, CircleUser, Plug, Shield, CreditCard, Gauge, Sparkles, Cable, Code2, Puzzle, Music, Info, Cloud, type LucideIcon } from "lucide-react";
+import { Settings2, CircleUser, Plug, Shield, CreditCard, Gauge, Sparkles, Cable, Code2, Puzzle, Music, AudioLines, Info, Cloud, type LucideIcon } from "lucide-react";
 import { type Translations } from "@/lib/i18n";
 
 export type SectionId =
   | "general" | "cuenta" | "providers" | "privacidad" | "facturacion" | "uso" | "capacidades"
   | "conectores" | "code"
-  | "extensiones" | "musica" | "acerca" | "nube";
+  | "extensiones" | "musica" | "voz" | "acerca" | "nube";
 
 export const NAV: { group?: string; items: { id: SectionId; label: string; badge?: string }[] }[] = [
   {
@@ -16,6 +16,7 @@ export const NAV: { group?: string; items: { id: SectionId; label: string; badge
       { id: "nube", label: "Cloud" },
       { id: "code", label: "Code" },
       { id: "musica", label: "Music" },
+      { id: "voz", label: "Voice" },
       { id: "acerca", label: "About" },
     ],
   },
@@ -33,6 +34,7 @@ export const SECTION_LABEL_KEY: Record<SectionId, keyof Translations["settings"]
   code: "code",
   extensiones: "extensions",
   musica: "music",
+  voz: "voice",
   acerca: "about",
   nube: "cloud",
 };
@@ -49,6 +51,7 @@ export const NAV_ICON: Record<SectionId, LucideIcon> = {
   code: Code2,
   extensiones: Puzzle,
   musica: Music,
+  voz: AudioLines,
   acerca: Info,
   nube: Cloud,
 };

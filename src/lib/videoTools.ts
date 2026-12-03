@@ -36,7 +36,7 @@ import {
   still,
   waveform,
   type VideoProjectInfo,
-} from "@/lib/video/videoApi";
+  type RenderNotice } from "@/lib/video/videoApi";
 import {
   boundsOf,
   logVideoEvent,
@@ -52,8 +52,13 @@ import {
   type VideoCallContext,
   type VideoTarget,
 } from "@/lib/video/videoControl";
+import { loudness, placeCues, readCues, sfx, SFX_KINDS } from "@/lib/video/sfxTool";
 import { getTimelineState, timelineActions, getPlayhead, subscribePlayhead } from "@/lib/video/timelineStore";
+import { rememberingPublishTools } from "@/lib/video/channelCapture";
+import { CHANNEL_TOOLS } from "@/lib/video/channelTool";
+import { PUBLISH_TOOLS } from "@/lib/video/publishTool";
 import { VIDEO_SKILL } from "@/lib/video/videoSkill";
+import { voiceTools } from "@/lib/video/voiceTool";
 import type { TrackSize } from "@/lib/video/trackHeights";
 
 // The agent's control of the video editor. One set of definitions serves the built-in models
@@ -85,7 +90,7 @@ export const VIDEO_MCP_SERVER = "nyxs-video";
 /** What keeps an agent from rebuilding the editor out of scripts, as one did for 232 tool calls. */
 export const VIDEO_RULES =
   "The loop is snapshot, act, contact_sheet or screenshot, fix. Lay out a whole edit with one apply call; change many clips with apply's where and set. " +
-  "These tools replace scripts: don't run the runtime's render.mjs or look inside it, don't write timeline.json by hand or with Python, don't install anything (Playwright, ffmpeg), don't make your own contact sheets (contact_sheet), recordings (record), music (music) or audio analysis (audio_levels), don't start local servers to inspect media, and keep scratch files out of the project. " +
+  "These tools replace scripts: don't run the runtime's render.mjs or look inside it, don't write timeline.json by hand or with Python, don't install anything (Playwright, ffmpeg), don't make your own contact sheets (contact_sheet), recordings (record), music (music), sound effects (sfx), narration (voice) or audio analysis (audio_levels), don't start local servers to inspect media, and keep scratch files out of the project. " +
   "open_project and create_project show the project to the user: don't look for another video editor.";
 
 type Json = Record<string, unknown>;
@@ -180,9 +185,22 @@ function describeTrack(comp: Composition, i: number): string {
   return t.clips.length ? `${head}:\n${t.clips.map((c) => `  ${clipLine(c)}`).join("\n")}` : `${head}: empty`;
 }
 
+/** What a render, a proxy or a sheet couldn't do on the graphics card, for the agent. */
+function noticeLine(notices: readonly RenderNotice[] | undefined): string {
+  const words: Record<RenderNotice, string> = {
+    graphicsCpu: "drawn on the CPU (no usable graphics card: slower, same picture)",
+    graphicsOnePage: "the graphics card ran short, so it was drawn one frame at a time (slower, same picture)",
+    graphicsPlain: "the graphics card ran short of memory, so 3D was drawn without its extra-fine edges",
+    graphicsFailed: "the graphics card failed while drawing, so it was drawn on the CPU",
+    encoderCpu: "encoded on the CPU (the graphics card can't encode this)",
+    encoderFailed: "the graphics card failed to encode, so the CPU did it",
+  };
+  return notices?.length ? ` Note: ${notices.map((n) => words[n] ?? n).join("; ")}.` : "";
+}
+
 function renderLine(j: RenderJob): string {
   const pct = Math.round((j.progress ?? 0) * 100);
-  return `${j.id} ${j.stage} ${pct}% ${j.label}${j.outputPath ? ` → ${j.outputPath}` : ""}${j.error ? ` error: ${j.error}` : ""}`;
+  return `${j.id} ${j.stage} ${pct}% ${j.label}${j.outputPath ? ` → ${j.outputPath}` : ""}${j.error ? ` error: ${j.error}` : ""}${noticeLine(j.notices)}`;
 }
 
 function snapshotText(t: VideoTarget): string {
@@ -540,7 +558,7 @@ async function startRenderTool(input: Json, ctx: VideoCallContext): Promise<Vide
 export const VIDEO_TOOLS: VideoToolDef[] = [
   {
     name: "guide",
-    description: "How to make videos here: the workflow, the document's schema (clip fields, tracks, keyframes, effects), scenes and Remotion's rules, design and pacing. Read it before your first edit, instead of looking inside the runtime. topic narrows it to a section: \"schema\", \"remotion\", \"footage\", \"professional\", \"captions\".",
+    description: "How to make videos here: the workflow, the document's schema (clip fields, tracks, keyframes, effects), scenes and Remotion's rules, design and pacing. Read it before your first edit, instead of looking inside the runtime. topic narrows it to a section: \"schema\", \"remotion\", \"3d\" (drawn characters in a 3D world), \"footage\", \"professional\", \"captions\", \"channel\" (what to make next and what the channel learned: read it first for any short), \"shorts\" (the recipe for an animated story short, from the idea to the render).",
     inputSchema: schema({ topic: { type: "string", description: "A section; the whole guide without it." } }),
     readOnly: true,
     run: async ({ topic }) => ({ text: guideText(topic) }),
@@ -667,7 +685,7 @@ export const VIDEO_TOOLS: VideoToolDef[] = [
         contactSheet(t.workspace, t.slug, { ...(assetId ? { assetId } : { compositionId: t.compositionId() }), count: input.count, frames: input.frames, frameRange: input.frame_range, columns: input.columns, thumbWidth: input.thumb_width } as ContactSheetRequest, jobId),
       );
       const img = await invoke<{ base64: string; mediaType: string }>("agent_read_image", { path: sheet.path, scope: null });
-      return { text: `${sheet.frames.length} frames, ${sheet.width}x${sheet.height}, rendered from the saved timeline: ${sheet.frames.map((f) => `${f.frame} (${f.timecode})`).join(", ")}.`, image: { data: img.base64, mediaType: img.mediaType }, thumbnail: sheet.path };
+      return { text: `${sheet.frames.length} frames, ${sheet.width}x${sheet.height}, rendered from the saved timeline: ${sheet.frames.map((f) => `${f.frame} (${f.timecode})`).join(", ")}.${noticeLine(sheet.notices)}`, image: { data: img.base64, mediaType: img.mediaType }, thumbnail: sheet.path };
     },
   },
   {
@@ -702,7 +720,7 @@ export const VIDEO_TOOLS: VideoToolDef[] = [
       await ensureRuntime(ctx.toolCallId);
       await t.flush();
       const p = await withJob(ctx, (jobId) => proxy(t.workspace, t.slug, { compositionId: t.compositionId(), frameRange: input.frame_range as [number, number] | undefined, height: input.height as number | undefined, fps: input.fps as number | undefined, audio: input.audio as boolean | undefined }, jobId));
-      return { text: `Preview ready in ${Math.round(p.elapsedMs / 100) / 10} s: ${p.path} (${p.width}x${p.height}, ${p.fps} fps, ${p.frames} frames).` };
+      return { text: `Preview ready in ${Math.round(p.elapsedMs / 100) / 10} s: ${p.path} (${p.width}x${p.height}, ${p.fps} fps, ${p.frames} frames).${noticeLine(p.notices)}` };
     },
   },
   {
@@ -782,6 +800,60 @@ export const VIDEO_TOOLS: VideoToolDef[] = [
         }, target.playhead());
         return { ...r, select: [clipId], message: `Added music clip ${clipId} (asset ${m.asset.id}, ${m.bpm} bpm). Bar lines, the clean places to cut, in seconds: ${m.barTimes.slice(0, 80).map((v) => v.toFixed(2)).join(", ")}.${m.warnings.length ? ` Warnings: ${m.warnings.join("; ")}.` : ""}` };
       });
+    },
+  },
+  {
+    name: "sfx",
+    description: "Synthesizes sound effects (nothing to license) and puts them on SFX audio tracks, many in one call, each with its hit exactly on its frame (a whoosh's peak, a riser's end). They come leveled to sit under a voice; volume trims one. Beds (water, rain, wind, fire, crowd) are backgrounds: give them seconds. Repeats of a kind vary on their own.",
+    inputSchema: schema(
+      {
+        sounds: {
+          type: "array",
+          items: {
+            type: "object",
+            properties: {
+              kind: { type: "string", enum: [...SFX_KINDS] },
+              frame: { type: "number", description: "Composition frame of the hit (0 to 3 frames before its word)." },
+              at_seconds: { type: "number", description: "Instead of frame." },
+              seconds: { type: "number", description: "Length, for those that can be longer or shorter." },
+              pitch: { type: "number", description: "1 by default; 0.7 is bigger and lower, 1.4 smaller and higher." },
+              volume: { type: "number", description: "0 to 2, 1 by default." },
+              seed: { type: "number" },
+            },
+            required: ["kind"],
+          },
+        },
+        replace: { type: "boolean", description: "First removes the effects this tool placed before, to lay them out again." },
+      },
+      ["sounds"],
+    ),
+    readOnly: false,
+    run: async (input, ctx) => {
+      const t = await targetFor(ctx);
+      const { cues, sounds } = readCues(input.sounds, compOf(t));
+      await ensureRuntime(ctx.toolCallId);
+      const made = await withJob(ctx, (jobId) => sfx(t.workspace, t.slug, sounds, jobId));
+      return edit(ctx, (tl, c, target) => placeCues(tl, c, cues, made, input.replace === true, target.playhead()));
+    },
+  },
+  {
+    name: "loudness",
+    description: "Measures a finished render in out/ (LUFS and peak) and brings the whole mix to target_lufs, in place, without touching the picture: -14 for YouTube, Shorts and TikTok. Run it after render on what will be published.",
+    inputSchema: schema(
+      {
+        path: { type: "string", description: "The render, as render returned it." },
+        target_lufs: { type: "number", description: "-14 by default." },
+        measure_only: { type: "boolean" },
+      },
+      ["path"],
+    ),
+    readOnly: false,
+    run: async (input, ctx) => {
+      const t = await targetFor(ctx);
+      await ensureRuntime(ctx.toolCallId);
+      const r = await withJob(ctx, (jobId) => loudness(t.workspace, t.slug, { file: String(input.path ?? ""), targetLufs: input.target_lufs as number | undefined, measureOnly: input.measure_only === true }, jobId));
+      const was = `${r.before.lufs} LUFS, peak ${r.before.peakDb} dB`;
+      return { text: r.after ? `Leveled ${r.path}: was ${was}; now ${r.after.lufs} LUFS, peak ${r.after.peakDb} dB (${r.durationSecs} s).` : `${r.path}: ${was} (${r.durationSecs} s).` };
     },
   },
   {
@@ -1425,6 +1497,9 @@ export const VIDEO_TOOLS: VideoToolDef[] = [
     readOnly: false,
     run: ({ actions }, ctx) => runBatch(Array.isArray(actions) ? actions : [], ctx),
   },
+  ...voiceTools({ targetFor, compOf, ensureRuntime, withJob, edit }),
+  ...rememberingPublishTools(PUBLISH_TOOLS),
+  ...CHANNEL_TOOLS,
 ];
 
 async function historyStep(which: "undo" | "redo", input: Json, ctx: VideoCallContext): Promise<VideoToolResult> {
@@ -1506,11 +1581,11 @@ export function describeVideoCall(def: VideoToolDef, input: Record<string, unkno
   const inner = input.clip as { type?: unknown; text?: unknown } | undefined;
   const what =
     input.project ?? input.name ?? input.clip_id ?? count(input.clip_ids, "clips") ?? (inner?.text ?? inner?.type) ?? input.file ?? input.track_id ?? input.query ?? input.path ??
-    input.timecode ?? input.frame ?? input.action ?? (Array.isArray(input.actions) ? `${input.actions.length} actions` : undefined) ?? count(input.paths, "files") ?? input.format ?? "";
+    input.timecode ?? input.frame ?? input.action ?? (Array.isArray(input.actions) ? `${input.actions.length} actions` : undefined) ?? count(input.paths, "files") ?? count(input.sounds, "sounds") ?? count(input.lines, "lines") ?? input.format ?? "";
   const detail = String(what).replace(/\s+/g, " ").slice(0, 80);
   return detail ? `${def.name} · ${detail}` : def.name;
 }
 
 /** Added to the system prompt of an agent with its own CLI, as the sessions' note is. */
 export const CLI_VIDEO_PROMPT = `# Videos
-You run inside Nyxs, which has its own video editor in its Video view, and you drive it with the mcp__${VIDEO_MCP_SERVER}__ tools. When the user asks to make, edit, cut, caption or render a video, or to open one in the editor, use them: they act on the live editor, where the user watches each change and can undo it. Start with mcp__${VIDEO_MCP_SERVER}__guide. ${VIDEO_RULES}`;
+You run inside Nyxs, which has its own video editor in its Video view, and you drive it with the mcp__${VIDEO_MCP_SERVER}__ tools. When the user asks to make, edit, cut, caption or render a video, or to open one in the editor, use them: they act on the live editor, where the user watches each change and can undo it. Start with mcp__${VIDEO_MCP_SERVER}__guide. When they ask for a short, with or without a topic, or how their channel is going, start with its topic "channel" and mcp__${VIDEO_MCP_SERVER}__channel_read. ${VIDEO_RULES}`;
