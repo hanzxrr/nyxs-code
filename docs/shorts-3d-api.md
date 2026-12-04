@@ -71,7 +71,10 @@ Define each design once at the top of a file and reuse it in every scene.
 | Prop | What it does |
 |---|---|
 | `name` | Who it is, for what `check` says. Draws nothing |
-| `position` / `path` | Feet. `path: [{ at, pos, ease? }]` walks: the steps match the metres, it goes from a walk to a run around `runFrom` m/s (2.6) |
+| `pose` hands | An arm of a pose may say `hand: { curl, spread, index }` (0..1 each): straight or a fist, fingers apart, first finger pointing. Without it the hand hangs relaxed, and opens when the arm goes up. Holding something closes it |
+| `hold` papers | `hold={heldSheet({ width: 330, height: 400, draw: (c, w, h) => … })}`: a newspaper, photo or letter held by its edges, fingers over them and thumbs behind. `hands: "L" \| "R"` takes it by its lower edge, `at` moves its middle, `tilt` turns it, `reach` 0..1 brings it up. Never draw a flat thing in the middle of a hand: the fingers would come out through it |
+| `hold` drinks | `hold={[heldDrink({ kind: "glass" \| "mug" \| "bottle", hand, color, full, sip })]}`: taken by its side with the fingers round it; `sip` 0..1 brings it to the mouth |
+| `position` / `path` | Feet. `path: [{ at, pos, ease? }]` walks: the steps match the metres at any speed, so the feet don't slide; it goes from a walk to a run around `runFrom` m/s (2.6) |
 | `face` | -1 screen left, 0 camera, 1 screen right, `"back"`, `"auto"` (default: where it walks) |
 | `expression` | A name, a partial face, or `[{ at, expression }]` |
 | `pose` | A name, a partial pose, or `[{ at, pose, over=8 }]` |
@@ -97,11 +100,14 @@ Arms keep their length and their shoulder on the cloth, and turning never makes 
 front of the chest and behind the head; only `think`, `facepalm`, `hide` and things held at the face go
 in front of it. Facing right, the arm on the right of the picture is the far one.
 
-- `hold`: the hand goes behind the thing and the fingers in front. `hand` `"R"` (default) or `"L"`, as
+- `hold`: whatever is drawn, the hand finds its nearest edge and closes the fingers round it; something too big for a
+  hand is taken by its sides with both. Draw it with the origin where the hand takes it and don't draw hands or fingers. `hand` `"R"` (default) or `"L"`, as
   seen from the front. `draw(ctx, { frame, side, turn, k, angle })` has its origin in the middle of the
   hand; `k` is -1 for the left hand, 1 for the right; `angle` is the forearm's (`ctx.rotate(angle)` for
   something that follows it). With `to` (`"eye"`, `"mouth"`, `"chest"` or a function that gives a point)
   the arm takes it there: `point` `[x, y]` of the drawing lands on it (x away from the body's middle).
+  Without `point`, the hand stops under the mouth (72 units) or the eye (136) and the drawing's top gets there:
+  never put the hand itself on the mouth or an eye, it would hide the face.
   `reach` 0..1 brings it up and down.
 
 ```tsx
@@ -120,6 +126,22 @@ const glass: Held = { to: "eye", point: LENS, draw: (c, { k }) => drawGlass(c, L
   the arm nearer to the camera, as `facepalm` does),
   and `up: 1` in an arm that goes up on its own side from every angle (`cheer`).
 
+## Animals
+
+Whole bodies with bones, not cards: they turn, and the light and the ink work on them as on the set. Any camera angle is fine.
+
+- `<Animal kind="dog" | "cat" coat position path turn action look mouth mood size seed />`. Coats: dog `golden shepherd white
+  black`, cat `orange grey black white`. `turn` is degrees (0 looks at the usual camera, 90 right). With
+  `path` it walks, trots or gallops as fast as it has to, and its feet don't slide: a dog walks at 0.8 m/s, trots at 2 and gallops at 4; a cat,
+  0.35, 0.9 and 1.8. `action`: `stand`, `sit`, `lie`, `eat`, or keys `[{ at, action, over? }]`.
+  `look={[left, up]}` degrees, `mouth` 0..1 or `(frame) => 0..1` to bark, `mood` 0..1 wags the tail.
+- `<Bird kind position path turn action look mouth glide swim size seed />`. Kinds: `sparrow robin bluebird pigeon crow gull`, the farm's
+  `hen rooster chick duck "white duck" duckling goose`, and `owl parrot`. In the air it flies, on the ground it hops, walks or waddles,
+  and it folds its wings where it stops. `action="eat"` pecks, `mouth` sings or crows, `glide` 0..1, `swim` floats on water at its `y`
+  and paddles.
+- Sizes are real (a dog is 0.75 m tall with its head, a hen 0.46 m long, a chick 0.11 m): come close with the camera, or give a bird `size` 2.
+- Mixing them with characters, stand them at the same `z` or in front: a character is a card that turns to the camera.
+
 ## Places and things
 
 All take `position` and `turn` (degrees) and most `scale`, `color`, `seed`.
@@ -129,6 +151,11 @@ All take `position` and `turn` (degrees) and most `scale`, `color`, `seed`.
 - Shapes: `Block size`, `Post radius topRadius height sides`, `Ball radius` (with `color`, `paint`,
   `glow`, `tile`).
 - Ground: `Ground paint color`, `Strip size paint` (paths, roads, rugs), `Water size speed`.
+- Wind: `<World wind={0.3} windTo={0}>` moves trees, pines, bushes, `Grass` and hair together, with gusts that cross the
+  place. 0 still (indoors), 0.3 a breeze (default), 1 strong, 2 a storm, or keys `[{ at, strength, over? }]`. `windTo`: degrees,
+  0 to the right, 180 to the left, 90 away from the camera.
+- `Grass size={[14, 10]} position density height color clear={(x, z) => boolean}`: tufts over a grass `Ground`. `clear` leaves
+  roads and floors empty; `height` over 0.35 is tall grass. Put it only where the camera is near.
 - Outside: `Tree height`, `Pine height`, `Bush size`, `Rock size`, `Cloud size drift`, `Hills
   distance height`, `House size wall roof door shutters floors chimney`, `Fence length`, `Lamp`
   (lights up at night), `Halo` (a glow anywhere).
@@ -151,6 +178,12 @@ All take `position` and `turn` (degrees) and most `scale`, `color`, `seed`.
 Inside the world: `Dust at position size count spread`, `Trail from to path`, `Smoke position from
 to`, `Sparks at position power`, `Burst at position size` (comic impact star), `Floaters kind
 (heart note star) position from to`, `Weather kind (rain snow leaves motes) amount`.
+
+Weather, inside `World`: `light="storm"` (or `overcast`, or a dark `night`), `<StormClouds />`, `<Rain amount range ground dry />`
+(0.4 drizzle, 1 rain, 2 downpour; it leans with the wind; `dry={[{ at: [x, z], size: [w, d], height }]}`, up to 4, is under a roof or
+an umbrella) and `<Puddle position size turn rain />`. `<World lightning={[{ at, x?, distance?, strength?, bolt? }]}>`: the bolt falls at
+`x` (-1 left, 1 right) behind the set and lights everything; `bolt: false` is only the light, for indoors or off screen. Put a `thunder`
+sound 8 to 30 frames after `at` (sooner is nearer), and `rain` and `wind` as backgrounds. Leave over a second between two lightnings.
 Beside `<World>`: `Flash at over strength`, `Fade from to out`, `SpeedLines from to center`.
 
 An impact is: the thing lands on frame N, with `shakes: [{ at: N }]`, `Flash at={N}`, `Burst at={N}`,

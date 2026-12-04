@@ -2,7 +2,7 @@
 // angle without drawing it. The front and side views are two readings of the same pose, mixed by how
 // far it has turned; nothing switches at a given angle, so turning never jumps.
 import { clamp, lerp, smoother } from "./math";
-import { mixLimb, mixReach, type Limb, type Pose, type Reach } from "./poses";
+import { handOf, mixLimb, mixReach, type Limb, type Pose, type Reach, type Hand } from "./poses";
 
 /** Design units of the canvas: soles near y = 1040, centre x = 380. */
 export const CARD_W = 760;
@@ -19,9 +19,13 @@ export type P = { x: number; y: number };
 export type RigDesign = { outfit: string; hair: string; hat: string; wide: number; headSize: number; beard?: string };
 
 /** Something the hand goes to: where, how much (0..1), and whether it is in front of the face. */
-export type HandGoal = { target: P; weight: number; over: boolean };
+export type HandGoal = { target: P; weight: number; over: boolean; /** 0..1 the elbow goes out to its side, where it's seen past what the hands hold. */ out?: number };
 
 export type Arm = {
+  /** What its fingers do. */
+  hand: Hand;
+  /** Where its thumb is across the hand, -1..1: never a jump, it slides over as the hand turns. */
+  thumb: number;
   k: -1 | 1;
   shoulder: P;
   elbow: P;
@@ -32,6 +36,8 @@ export type Arm = {
   angle: number;
   /** 0..1 how much of the arm is in front of the chest; the rest is behind it. */
   front: number;
+  /** 0..1 its upper half is behind the chest, and only its forearm in front. */
+  behind: number;
   /** In front of the face: only for a pose (or a held thing) that goes there. */
   over: boolean;
   /** 0..1 darker, as the far arm is. */
@@ -163,12 +169,14 @@ function arm(r: Rig, d: RigDesign, k: -1 | 1, l: Limb, inward: number, reach: Re
   const w = lerp(far ? ramp(prof, 0.2, 0.9) : 0, ramp(prof, 0.1, 0.34), far ? busy : 1);
   const theta = rad(prof * 72);
 
-  // On the edge of the chest from the front, near its middle from the side; always on the cloth.
+  // On the edge of the chest from the front, near its middle from the side; always on the cloth, and as
+  // high as the chin: any lower, a side view shows its end on the chest.
   const half = Math.min(tw * 0.42, r.shoulderHalf - 5);
-  const shoulder: P = { x: CX + k * half * Math.cos(theta) + r.turn * 4, y: Math.max(r.hipY - r.bodyH + 58 + 40 * ramp(prof, 0.05, 0.6), r.neck.y + 6) };
-
+  const shoulder: P = { x: CX + k * half * Math.cos(theta) + r.turn * 4, y: Math.max(r.hipY - r.bodyH + 58, r.neck.y + 6) };
   // A raised arm goes up on its own side from every angle, clear of the face; a lower one goes forwards.
   const raised = ramp(l.up ?? 0, 0, 0.36);
+  // Up, its end would show under the chin.
+  shoulder.y = lerp(shoulder.y, Math.min(shoulder.y, r.neck.y - 12), raised);
   const wu = w * (1 - 0.94 * raised);
   // The far arm hangs a little ahead, or the body would hide it.
   const ahead0 = far ? 17 * w * (1 - raised) * Math.max(0, 1 - Math.abs(l.swing) / 34) * (1 - ramp(inward, 0, 0.2)) : 0;
@@ -219,11 +227,13 @@ function arm(r: Rig, d: RigDesign, k: -1 | 1, l: Limb, inward: number, reach: Re
     const first = smoother(clamp(hold / 0.5));
     elbow = mixP(elbow, s.elbow, first);
     grip = s.hand;
+    const out = (goal?.out ?? 0) * smoother(clamp(goal?.weight ?? 0)) * (1 - ramp(prof, 0.45, 0.9));
+    if (out > 0) elbow = mixP(elbow, outElbow(shoulder, grip, k, l2), out);
     // A hand at the eyes: the elbow hangs down and out from it, so the forearm leaves the mouth free.
     const high = smoother(clamp(reach.on)) * ramp(reach.up, 0.45, 0.8);
     if (high > 0) {
       const outX = lerp(k, -side, ramp(prof, 0.1, 0.45));
-      const want2: P = { x: grip.x + outX * 92, y: grip.y + 94 };
+      const want2: P = { x: grip.x + outX * lerp(106, 92, ramp(prof, 0.1, 0.45)), y: grip.y + lerp(78, 94, ramp(prof, 0.1, 0.45)) };
       const lim = (e: P): P => {
         const dx = e.x - shoulder.x;
         const dy = e.y - shoulder.y;
@@ -254,6 +264,22 @@ function arm(r: Rig, d: RigDesign, k: -1 | 1, l: Limb, inward: number, reach: Re
     }
   }
 
+  // The far arm comes out from behind the chest: its elbow is past the edge of the body.
+  const behind = far && !back ? Math.max(smoother(clamp(reach.on)), smoother(clamp(goal?.weight ?? 0))) * ramp(prof, 0.25, 0.6) : 0;
+  if (behind > 0) {
+    const ahead2: P = { x: CX + side * (tw / 2 + 26), y: Math.max(shoulder.y + 66, Math.min(grip.y + 66, shoulder.y + 96)) };
+    const base = elbow;
+    const fits = (t: number) => {
+      const e = mixP(base, ahead2, t);
+      return Math.hypot(e.x - shoulder.x, e.y - shoulder.y) <= BONE && Math.hypot(e.x - grip.x, e.y - grip.y) <= BONE + PALM;
+    };
+    let lo = 0;
+    let hi = behind;
+    if (fits(hi)) lo = hi;
+    else for (let i = 0; i < 12; i++) fits((lo + hi) / 2) ? (lo = (lo + hi) / 2) : (hi = (lo + hi) / 2);
+    elbow = mixP(base, ahead2, lo);
+  }
+
   // A hand that doesn't go to the face stays clear of the head: the whole arm comes down until it is.
   const free = (1 - ramp(reach.on, 0, 0.3)) * (1 - ramp(goal ? goal.weight : 0, 0, 0.3)) * (1 - ramp(inward, 0, 0.12)) * (1 - clamp(l.deep ?? 0));
   if (free > 0 && !back) {
@@ -266,10 +292,13 @@ function arm(r: Rig, d: RigDesign, k: -1 | 1, l: Limb, inward: number, reach: Re
 
   const angle = Math.atan2(grip.y - elbow.y, grip.x - elbow.x);
   const wrist: P = { x: grip.x - Math.cos(angle) * PALM, y: grip.y - Math.sin(angle) * PALM };
+  // The thumb looks to the body and up from the front, and forwards from the side.
+  const toX = lerp(-k, side, ramp(prof, 0.1, 0.5));
+  const thumb = clamp((-Math.sin(angle) * toX - Math.cos(angle) * 0.5) * 2.4, -1, 1);
   return {
-    k, shoulder, elbow, wrist, grip, angle,
+    k, shoulder, elbow, wrist, grip, angle, hand: handOf(l), thumb,
     front: back ? 0 : far ? lerp(1 - ramp(prof, 0.06, 0.34), 1, smoother(clamp(Math.max((inward - 0.18) * 7, reach.on * 2, goal ? goal.weight * 2 : 0)))) : 1,
-    raised,
+    raised, behind,
     over: !back && (reach.on > 0.12 || (goal !== null && goal.over && goal.weight > 0.12)),
     dim: back ? 1 : far ? ramp(prof, 0.1, 0.45) : 0,
   };
@@ -286,6 +315,20 @@ function inDepth(shoulder: P, l: Limb, k: number, turn: number): { elbow: P; gri
   const elbow = seen(shoulder, BONE, Math.sin(rad(l.out + 8)), l.swing);
   // The forearm comes in a little, so that from the front it never disappears behind its own hand.
   return { elbow, grip: seen(elbow, BONE + PALM, -0.26, l.swing + l.bend) };
+}
+
+/**
+ * An elbow out at its side for a hand in front of the body: the forearm comes towards the camera, so it's
+ * seen shorter. As high as the forearm lets it.
+ */
+function outElbow(shoulder: P, hand: P, k: number, forearm: number): P {
+  const at = (a: number): P => ({ x: shoulder.x + Math.cos(rad(a)) * BONE * 0.97 * k, y: shoulder.y + Math.sin(rad(a)) * BONE * 0.97 });
+  let lo = 34;
+  let hi = 88;
+  const reaches = (a: number) => Math.hypot(at(a).x - hand.x, at(a).y - hand.y) <= forearm - 1;
+  if (reaches(lo)) return at(lo);
+  for (let i = 0; i < 12; i++) reaches((lo + hi) / 2) ? (hi = (lo + hi) / 2) : (lo = (lo + hi) / 2);
+  return at(hi);
 }
 
 /** From `a` to `b`, going round by below when the straight way would cross the shoulder. */

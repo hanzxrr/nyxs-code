@@ -7,6 +7,7 @@ import * as THREE from "three";
 import { smoothAlpha } from "./card";
 import { clamp, dist3, pointAt, rnd, rnd1, smoother, type Point, type Vec3 } from "./math";
 import { NO_INK } from "./pipeline";
+import { Rain } from "./storm";
 import { useWorld } from "./World";
 
 type Drawn = "puff" | "star" | "spark" | "burst" | "drop" | "flake" | "heart" | "note" | "leaf";
@@ -251,10 +252,12 @@ export const Floaters: React.FC<{ kind?: "heart" | "note" | "star"; position: Po
 };
 
 /** Rain, snow, falling leaves or floating motes around whatever the camera looks at. */
-export const Weather: React.FC<{ kind?: "rain" | "snow" | "leaves" | "motes"; amount?: number; range?: number; seed?: number; color?: string }> = ({ kind = "snow", amount = 1, range = 12, seed = 1, color }) => {
+export const Weather: React.FC<WeatherProps> = (p) => (p.kind === "rain" ? <Rain amount={p.amount} range={p.range} seed={p.seed} /> : <Flakes {...p} kind={p.kind ?? "snow"} />);
+
+type WeatherProps = { kind?: "rain" | "snow" | "leaves" | "motes"; amount?: number; range?: number; seed?: number; color?: string };
+const Flakes: React.FC<WeatherProps & { kind: "snow" | "leaves" | "motes" }> = ({ kind, amount = 1, range = 12, seed = 1, color }) => {
   const { frame, camera } = useWorld();
   const setup = {
-    rain: { n: 240, fall: 11, size: 0.1, drift: 0.6, draw: "drop" as const, color: "#b9dcff" },
     snow: { n: 200, fall: 1.1, size: 0.07, drift: 0.5, draw: "flake" as const, color: "#ffffff" },
     leaves: { n: 46, fall: 0.9, size: 0.2, drift: 1, draw: "leaf" as const, color: "#e0842f" },
     motes: { n: 70, fall: -0.12, size: 0.05, drift: 0.35, draw: "flake" as const, color: "#ffe9b0" },
@@ -271,14 +274,14 @@ export const Weather: React.FC<{ kind?: "rain" | "snow" | "leaves" | "motes"; am
       kind={setup.draw}
       color={color ?? setup.color}
       max={n}
-      glow={kind === "motes" ? 1.1 : kind === "rain" ? 0.5 : 0}
+      glow={kind === "motes" ? 1.1 : 0}
       bits={bits.map((b) => {
         const speed = setup.fall * (0.7 + 0.6 * b.k);
         const y = (((b.y * top - s * speed) % top) + top) % top;
         const pos: Vec3 = [cx + b.x * range + Math.sin(s * (0.5 + b.k) + b.k * 9) * setup.drift, y, cz + b.z * range + Math.cos(s * 0.6 + b.k * 7) * setup.drift * 0.6];
         return {
           // One that floats right past the lens would be a blob over the picture.
-          pos, size: setup.size * (0.6 + 0.8 * b.k) * clamp((dist3(pos, camera.pos) - 2) / 3), spin: kind === "rain" ? 0 : s * (1 + b.k) + b.k * 6,
+          pos, size: setup.size * (0.6 + 0.8 * b.k) * clamp((dist3(pos, camera.pos) - 2) / 3), spin: s * (1 + b.k) + b.k * 6,
         };
       })}
     />

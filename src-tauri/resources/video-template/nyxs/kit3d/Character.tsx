@@ -8,10 +8,11 @@ import { clamp, keyAt, lerp, pathAt, pathDistance, smoother, type PathKey, type 
 import { shadowStand } from "./light";
 import { NO_INK } from "./pipeline";
 import {
-  EXPRESSIONS, POSES, babbleAt, blinkAt, breathe, mixFace, mixPose, walkPose,
+  EXPRESSIONS, POSES, babbleAt, blinkAt, breathe, mixFace, mixPose, strideOf, walkPose,
   type Expression, type Face, type Pose, type PoseName,
 } from "./poses";
 import { BODY_UNITS, CARD_H as DESIGN_H, CARD_W as DESIGN_W, FEET_V, PAD_TOP, PAD_X, drawPuppet, type Design, type Drawing, type Held, type Worn } from "./puppet";
+import { windAt } from "./wind";
 import { useWorldInside } from "./World";
 
 export type ExpressionKey = { at: number; expression: Expression | Partial<Face> };
@@ -65,8 +66,24 @@ export type CharacterProps = {
 const CARD_W = DESIGN_W + PAD_X * 2;
 const CARD_H = DESIGN_H + PAD_TOP;
 
-/** Metres per step cycle of a 1.7 m character, per metre of height. */
-const STRIDE = 0.86;
+/** From a walk to a run little by little: changed at one speed, the arms jumped from one frame to the next. */
+function energyAt(speed: number, runFrom: number): number {
+  return lerp(0.75 + 0.35 * Math.min(1, speed / 1.4), 1.7, smoother(clamp((speed - runFrom + 1) / 1.6)));
+}
+
+/** Cycles walked until `frame`: each stretch at the stride of its own speed, so the feet never slide. */
+function stepsAt(path: readonly PathKey[], frame: number, fps: number, height: number, runFrom: number): number {
+  let steps = 0;
+  let last = pathDistance(path, path[0].at);
+  for (let f = path[0].at; f < frame; f++) {
+    const to = Math.min(f + 1, frame);
+    const now = pathDistance(path, to);
+    const speed = ((now - last) / (to - f)) * fps;
+    steps += (now - last) / (strideOf(energyAt(speed, runFrom)) * height);
+    last = now;
+  }
+  return steps;
+}
 
 function faceAt(e: CharacterProps["expression"], frame: number): Face {
   const of = (x: Expression | Partial<Face>): Face => (typeof x === "string" ? EXPRESSIONS[x] : { ...EXPRESSIONS.neutral, ...x });
@@ -138,7 +155,7 @@ export const Character: React.FC<CharacterProps> = ({
   name, design = {}, position = [0, 0, 0], path, runFrom = 2.6, face = "auto", expression, pose, talk, gaze = [0, 0], blink = true, seed = 1,
   tilt = 0, scale = 1, shadow = true, castShadow = true, billboard = true, turn: facing = 0, thickness = 0.02, back: backColor = "#f4efe4", edge: edgeColor = "#d8cfbd", hold, wear, extra,
 }) => {
-  const { frame, sun, light, camera: shot, setShadow, characterShadows } = useWorldInside();
+  const { frame, sun, light, camera: shot, wind, setShadow, characterShadows } = useWorldInside();
   const { fps } = useVideoConfig();
   const dpr = useThree((s) => s.viewport.dpr);
   const size = useThree((s) => s.size);
@@ -155,7 +172,7 @@ export const Character: React.FC<CharacterProps> = ({
     const after = pathAt(path, frame + 0.5);
     dir = [after[0] - before[0], 0, after[2] - before[2]];
     speed = Math.hypot(dir[0], dir[2]) * fps;
-    phase = pathDistance(path, frame) / (STRIDE * height);
+    phase = stepsAt(path, frame, fps, height, runFrom);
   }
 
   // Screen-right as the camera sees it, to know which way a walker goes in the picture.
@@ -186,13 +203,19 @@ export const Character: React.FC<CharacterProps> = ({
 
   let p = breathe(poseAt(pose, frame), frame, seed);
   if (speed > 0.05) {
-    // From a walk to a run little by little: changed at one speed, the arms jumped from one frame to the next.
-    const run = smoother(clamp((speed - runFrom + 1) / 1.6));
-    const w = walkPose(phase % 1, lerp(0.75 + 0.35 * Math.min(1, speed / 1.4), 1.7, run));
+    const w = walkPose(phase % 1, energyAt(speed, runFrom));
     // Arms busy with a pose keep it; the legs walk.
     const busy = pose !== undefined && pose !== "stand" && pose !== "walk" && pose !== "run";
     p = mixPose(p, busy ? { ...w, armL: p.armL, armR: p.armR, inL: p.inL, inR: p.inR, headTilt: p.headTilt } : w, smoother(speed / 0.6));
   }
+
+  // What moves its hair: the wind as the camera sees it, and the air of its own walk.
+  const across = wind.dir[0] * right.x + wind.dir[1] * right.z;
+  const own = speed > 0.01 ? (-(dir[0] * right.x + dir[2] * right.z) / (Math.hypot(dir[0], dir[2]) || 1)) * Math.min(1.1, speed * 0.17) : 0;
+  const gusts = [0, 1, 2].map((i) => windAt(wind, frame - i * 2, at[0], at[2], seed * 1.9 + i * 2.3));
+  const step = speed > 0.05 ? Math.sin(phase * Math.PI * 4) * Math.min(0.3, speed * 0.07) : 0;
+  const round = (v: number) => Math.round(v * 500) / 500;
+  const air: Drawing["air"] = gusts.map((g) => round(g.lean * across + own + g.flutter * 0.5 + step)) as [number, number, number];
 
   let f = faceAt(expression, frame);
   if (blink && f.arcs < 0.5 && f.eyeOpen > 0.3) f = { ...f, eyeOpen: f.eyeOpen * blinkAt(frame, seed) };
@@ -234,7 +257,7 @@ export const Character: React.FC<CharacterProps> = ({
   const caster = useRef<THREE.Mesh>(null);
   const side = useRef<THREE.Mesh>(null);
   // `extra`, `hold` and `wear` can draw anything that depends on the frame, so with one it always redraws.
-  const key = JSON.stringify([design, p, f, turn, back, gaze, billboard ? 0 : thickness / height]) + (extra || hold || wear ? `#${frame}` : "");
+  const key = JSON.stringify([design, p, f, turn, back, gaze, air, billboard ? 0 : thickness / height]) + (extra || hold || wear ? `#${frame}` : "");
 
   useFrame(({ camera }) => {
     if (card.drawn !== key) {
@@ -244,7 +267,7 @@ export const Character: React.FC<CharacterProps> = ({
       c.setTransform(1, 0, 0, 1, 0, 0);
       c.clearRect(0, 0, card.canvas.width, card.canvas.height);
       c.setTransform(detail, 0, 0, detail, PAD_X * detail, PAD_TOP * detail);
-      drawPuppet(c, { design, pose: p, face: f, turn, back, gaze, hold, wear, extra, frame });
+      drawPuppet(c, { design, pose: p, face: f, turn, back, gaze, air, hold, wear, extra, frame });
       card.texture.needsUpdate = true;
       if (side.current) {
         side.current.geometry.dispose();

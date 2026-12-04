@@ -8,8 +8,11 @@ import { cameraAt, type CameraKey, type CameraState, type Shake } from "./camera
 import { lightAt, sunDirection, type Light, type LightPlan } from "./light";
 import { clamp, rad, type Vec3 } from "./math";
 import { NO_INK, Pipeline, type InkOptions } from "./pipeline";
+import { flashAt, flashed, type Strike } from "./lightning";
+import { Bolts } from "./storm";
+import { BREEZE, windOf, type Wind, type WindPlan } from "./wind";
 
-export type WorldState = { frame: number; light: Light; sun: Vec3; camera: CameraState };
+export type WorldState = { frame: number; light: Light; sun: Vec3; camera: CameraState; wind: Wind; /** 0..1 the light of a lightning. */ flash: number };
 type WorldInside = WorldState & { setShadow: SetShadow; characterShadows: CharacterShadows };
 /** "everything": characters also shade each other. */
 export type CharacterShadows = boolean | "everything";
@@ -34,6 +37,12 @@ export type WorldProps = {
   /** A preset, a custom look, or keys over time. */
   light?: LightPlan;
   shakes?: readonly Shake[];
+  /** 0 still (indoors), 0.3 a breeze (default), 1 strong, 2 a storm; or keys over time. Moves plants, grass and hair. */
+  wind?: WindPlan;
+  /** Degrees it goes to: 0 to +x (default), 90 away from the usual camera, 180 to -x. */
+  windTo?: number;
+  /** Lightning: `[{ at, x?, distance?, strength?, bolt? }]`. Put a thunder sound 8 to 30 frames later. */
+  lightning?: readonly Strike[];
   ink?: InkOptions;
   /** Metres around the subject that get sharp shadows (default 22). */
   shadowRange?: number;
@@ -96,18 +105,20 @@ export const World: React.FC<WorldProps> = (props) => {
   );
 };
 
-const WorldContents: React.FC<WorldProps & InPreview> = ({ onPreviewDpr, onDrawn, camera: keys, light: plan = "day", shakes, ink, shadowRange = 22, characterShadows = true, children }) => {
+const WorldContents: React.FC<WorldProps & InPreview> = ({ onPreviewDpr, onDrawn, camera: keys, light: plan = "day", shakes, wind = BREEZE, windTo = 0, lightning, ink, shadowRange = 22, characterShadows = true, children }) => {
   const frame = useCurrentFrame();
   const setShadow = useMemo(newSetShadow, []);
   const state = useMemo<WorldInside>(() => {
-    const light = lightAt(plan, frame);
-    return { frame, light, sun: sunDirection(light), camera: cameraAt(keys, frame, shakes), setShadow, characterShadows };
-  }, [frame, plan, keys, shakes, setShadow, characterShadows]);
+    const flash = flashAt(lightning, frame);
+    const light = flashed(lightAt(plan, frame), flash);
+    return { frame, flash, light, sun: sunDirection(light), camera: cameraAt(keys, frame, shakes), wind: windOf(wind, windTo, frame), setShadow, characterShadows };
+  }, [frame, plan, keys, shakes, wind, windTo, lightning, setShadow, characterShadows]);
   return (
     <WorldContext.Provider value={state}>
       <Rig />
       <Sky />
       <Sun range={shadowRange} />
+      {lightning?.length ? <Bolts strikes={lightning} cameraOf={(f) => cameraAt(keys, f, shakes)} /> : null}
       {children}
       <Draw ink={ink} onPreviewDpr={onPreviewDpr} onDrawn={onDrawn} />
     </WorldContext.Provider>

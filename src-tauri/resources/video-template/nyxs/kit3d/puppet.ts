@@ -1,9 +1,10 @@
 // The kit's own cast, drawn in code: gumdrop heads with a big round nose, wide-set eyes, tube limbs,
-// mitten hands and chunky boots. One drawing turns from side to side by sliding its features, so a
+// four-finger hands and chunky boots. One drawing turns from side to side by sliding its features, so a
 // character can look anywhere between left, the camera and right.
 import { clamp, lerp, rnd, rnd1, smoother } from "./math";
-import type { Face, Limb, Pose } from "./poses";
-import { CARD_H, CARD_W, CX, FLOOR, rigOf, type Arm, type HandGoal, type P, type Rig } from "./rig";
+import { gripOfDrawing, type Big, type Grip } from "./grip";
+import type { Face, Hand, Limb, Pose } from "./poses";
+import { CARD_H, CARD_W, CX, FLOOR, PALM, rigOf, type Arm, type HandGoal, type P, type Rig } from "./rig";
 
 export type Hair = "none" | "tuft" | "short" | "bob" | "long" | "bun" | "curly" | "spiky" | "bald";
 export type Hat = "none" | "cap" | "beanie" | "topHat" | "crown" | "helmet" | "straw" | "chef" | "captain" | "bandana";
@@ -42,7 +43,7 @@ export const PAD_TOP = 150;
 export const BODY_UNITS = 900;
 export const FEET_V = (CARD_H - FLOOR) / (CARD_H + PAD_TOP);
 
-const INK = "#2a1a2c";
+export const INK = "#2a1a2c";
 type Ctx = CanvasRenderingContext2D;
 
 /** Darker (negative) or lighter: shadows lean to violet, so flat colours look painted. */
@@ -94,14 +95,21 @@ function line(c: Ctx, pts: P[], width: number, color = INK) {
   c.restore();
 }
 
-/** Two bones with a rounded joint, as one tube. */
-function tube(c: Ctx, a: P, j: P, b: P, width: number, fill: string, ink = 10) {
+/** Two bones with a rounded joint, as one tube. `half` leaves out the first bone, with an open end. */
+function tube(c: Ctx, a: P, j: P, b: P, width: number, fill: string, half = false, ink = 10) {
   // A curve through the joint: the control point sits beyond it.
-  const p = new Path2D();
-  p.moveTo(a.x, a.y);
-  p.quadraticCurveTo(j.x * 1.35 - (a.x + b.x) * 0.175, j.y * 1.35 - (a.y + b.y) * 0.175, b.x, b.y);
+  const q = { x: j.x * 1.35 - (a.x + b.x) * 0.175, y: j.y * 1.35 - (a.y + b.y) * 0.175 };
+  const curve = (t: number) => {
+    const p = new Path2D();
+    const at = (from: number, by: number, to: number) => lerp(lerp(from, by, t), lerp(by, to, t), t);
+    p.moveTo(at(a.x, q.x, b.x), at(a.y, q.y, b.y));
+    p.quadraticCurveTo(lerp(q.x, b.x, t), lerp(q.y, b.y, t), b.x, b.y);
+    return p;
+  };
+  const p = curve(half ? 0.5 : 0);
   c.save();
-  c.lineJoin = c.lineCap = "round";
+  c.lineJoin = "round";
+  c.lineCap = half ? "butt" : "round";
   c.strokeStyle = INK;
   c.save();
   c.translate(ink * 0.12, ink * 0.26);
@@ -112,7 +120,8 @@ function tube(c: Ctx, a: P, j: P, b: P, width: number, fill: string, ink = 10) {
   c.stroke(p);
   c.strokeStyle = fill;
   c.lineWidth = width;
-  c.stroke(p);
+  // Its colour starts a little before its outline, or the outline would cross the elbow.
+  c.stroke(half ? curve(0.42) : p);
   c.restore();
 }
 
@@ -123,11 +132,102 @@ const ell = (x: number, y: number, rx: number, ry: number, rot = 0) => {
 };
 const toRad = (d: number) => (d * Math.PI) / 180;
 
+/** Besides the thumb. Four in all, as cartoons have: five get lost at the size of a phone. */
+const FINGERS = 3;
+const FINGER_W = 20;
+const GRIP = { curl: 1, spread: 0, index: 0 };
+
+/** A hand at the end of a forearm that points to +x, with the middle of the palm at the origin. `thumb` is its side, -1..1. */
+function drawHand(c: Ctx, skin: string, hand: Hand, thumb: number) {
+  const { curl, spread, index } = hand;
+  const outline = new Path2D();
+  outline.roundRect(-30, -28, lerp(50, 56, curl), 56, 22);
+  const roots: { y: number; curl: number }[] = [];
+  for (let i = 0; i < FINGERS; i++) {
+    const u = (i / (FINGERS - 1)) * 2 - 1;
+    // Next to the thumb is the first finger; the last one is the shortest.
+    const near = (1 + u * thumb) / 2;
+    const points = index * smoother(clamp(near * 2 - 1));
+    const bent = curl * (1 - points);
+    const length = (i === 1 ? 30 : lerp(24, 27, near)) * lerp(1.12 + 0.3 * points * curl, 0.12, bent);
+    const y = u * 13;
+    const angle = u * lerp(0.07, 0.36, spread);
+    const finger = new Path2D();
+    finger.roundRect(-FINGER_W / 2, -FINGER_W / 2, length + FINGER_W, FINGER_W, FINGER_W / 2);
+    outline.addPath(finger, new DOMMatrix().translate(10, y).rotate((angle * 180) / Math.PI));
+    roots.push({ y, curl: bent });
+  }
+  const thumbPath = new Path2D();
+  const out = new Path2D();
+  const thumbLength = lerp(26, 22, curl);
+  out.roundRect(-11, -11, thumbLength + 22, 22, 11);
+  // Out to its side when the hand is open, across the fingers when it's closed.
+  const side = thumb * lerp(19, 13, curl);
+  const aim = thumb * lerp(lerp(0.72, 1.08, spread), -0.5, curl);
+  thumbPath.addPath(out, new DOMMatrix().translate(-13, side).rotate((aim * 180) / Math.PI));
+  const behind = curl < 0.5;
+  if (behind) outline.addPath(thumbPath);
+  part(c, outline, skin, 9);
+  for (let i = 1; i < FINGERS; i++) {
+    const y = (roots[i - 1].y + roots[i].y) / 2;
+    const bent = Math.min(roots[i - 1].curl, roots[i].curl);
+    line(c, [{ x: lerp(13, 8, bent), y: y * 1.02 }, { x: lerp(lerp(28, 20, spread), 24, bent), y: y * lerp(1.04, 1.3, bent) }], 4.5);
+  }
+  if (!behind) part(c, thumbPath, skin, 7);
+}
+
+/** A hand that comes round the edge of a flat thing: the edge is at x 0, and the fingers lie on it towards +x. */
+function drawHandOver(c: Ctx, skin: string, span = 37) {
+  const reach = [span - 7, span, span - 5];
+  const outline = new Path2D();
+  const fingers = new Path2D();
+  reach.forEach((x, i) => fingers.roundRect(-16, -31 + i * 20.5, x + 16, 21, 10.5));
+  outline.roundRect(-34, -30, 40, 60, 19);
+  outline.addPath(fingers);
+  // What they press on is a little darker under them.
+  c.save();
+  c.translate(5, 7);
+  c.fillStyle = "rgba(52,24,84,0.22)";
+  c.fill(fingers);
+  c.restore();
+  part(c, outline, skin, 9);
+  for (let i = 1; i < reach.length; i++) line(c, [{ x: -8, y: -31 + i * 20.5 }, { x: span - 15, y: -31 + i * 20.5 }], 4.5);
+}
+
+/** An ear with its rim, its hollow and its lobe. `k` is the side it points to. */
+function drawEar(h: Ctx, skin: string, x: number, y: number, k: number) {
+  h.save();
+  h.translate(x, y);
+  h.scale(k, 1);
+  const ear = new Path2D("M-16 -30C-4 -52 34 -46 33 -14C32 6 20 12 17 24C14 42 -8 44 -15 26Z");
+  part(h, ear, shade(skin, -0.05), 9);
+  inside(h, ear, () => {
+    h.fillStyle = shade(skin, -0.2);
+    h.fill(new Path2D("M-18 -18C-4 -34 20 -32 20 -13C19 3 4 2 5 14C0 20 -12 18 -18 12Z"));
+    h.fillStyle = "rgba(225,90,80,0.16)";
+    h.fill(ell(4, 30, 14, 11));
+  });
+  const fold = shade(skin, -0.45);
+  line(h, [{ x: -12, y: -20 }, { x: 14, y: -36 }, { x: 20, y: -12 }], 4.5, fold);
+  line(h, [{ x: 19, y: -11 }, { x: 14, y: 2 }, { x: 5, y: 12 }], 4.5, fold);
+  h.restore();
+}
+
 /** What a held thing is drawn with. Origin: the middle of the hand. */
-export type HeldAt = { frame: number; /** -1 left, 1 right: the way it looks. */ side: 1 | -1; turn: number; /** The hand: -1 the one on the left of the picture from the front, 1 the right one. */ k: 1 | -1; /** Direction of the forearm, radians. */ angle: number };
-/** Something in a hand: the hand goes behind it and the fingers in front. */
+export type HeldAt = { /** The other hand, from this one. */ other: P; frame: number; /** -1 left, 1 right: the way it looks. */ side: 1 | -1; turn: number; /** The hand: -1 the one on the left of the picture from the front, 1 the right one. */ k: 1 | -1; /** Direction of the forearm, radians. */ angle: number };
+/** Something in a hand. */
 export type Held = {
   hand?: "L" | "R";
+  /**
+   * "wrap" (default): the hand looks for the nearest edge of the drawing and closes its fingers round it,
+   * whatever it is. "edge": a flat thing taken by its edge, as it's seen from the other side.
+   * `heldSheet` does it for papers.
+   */
+  grip?: "wrap" | "edge";
+  /** With "edge", where the fingers point on the picture, in radians: into the thing. */
+  into?: number;
+  /** With "edge", how far its fingers come over the thing (37). */
+  span?: number;
   draw: (c: CanvasRenderingContext2D, at: HeldAt) => void;
   /** Where the arm takes it. Without it, the thing goes where the pose has the hand. */
   to?: "eye" | "mouth" | "chest" | ((at: { eye: P; mouth: P; chest: P; head: P; side: 1 | -1; turn: number }) => P);
@@ -176,6 +276,8 @@ export type Drawing = {
   wear?: readonly Worn[];
   /** Draws something on top of everything, on the same canvas. */
   extra?: (c: CanvasRenderingContext2D, at: ExtraAt) => void;
+  /** What blows its hair to the right of the picture (1 is a strong wind), at three moments a little apart. */
+  air?: readonly [number, number, number];
   frame: number;
 };
 
@@ -183,6 +285,10 @@ export const DEFAULT_DESIGN: Required<Omit<Design, "height" | "noseColor">> = {
   skin: "#f3b98a", hair: "tuft", hairColor: "#5b3524", hat: "none", hatColor: "#d94b3d", outfit: "tee", top: "#e8543f", bottom: "#3f5f9e",
   accent: "#f6c445", boots: "#6b3f2a", beard: "none", glasses: false, wide: 1, headSize: 1, noseSize: 1,
 };
+
+/** Without a `point`: what is held gets to the face and the hand stays under it, or it would hide the face. */
+const MOUTH_POINT = [0, -72] as const;
+const EYE_POINT = [0, -136] as const;
 
 /** The joints of a drawing, with the hands where they hold things. */
 export function puppetRig(d: Pick<Drawing, "design" | "pose" | "turn" | "back" | "hold">): Rig {
@@ -198,15 +304,72 @@ export function puppetRig(d: Pick<Drawing, "design" | "pose" | "turn" | "back" |
       const e = r.turn >= 0 ? 1 : 1 - smoother(clamp(-r.turn / 0.1));
       const eye: P = { x: lerp(r.face.eyeL.x, r.face.eyeR.x, e), y: lerp(r.face.eyeL.y, r.face.eyeR.y, e) };
       const at = typeof to === "function" ? to({ eye, mouth: r.face.mouth, chest, head: r.neck, side: r.side, turn: r.turn }) : to === "eye" ? eye : to === "mouth" ? r.face.mouth : chest;
-      const [px, py] = h.point ?? [0, 0];
-      return { target: { x: at.x - px * k, y: at.y - py }, weight: h.reach ?? 1, over: h.over ?? (to === "eye" || to === "mouth") };
+      const [px, py] = h.point ?? (to === "mouth" ? MOUTH_POINT : to === "eye" ? EYE_POINT : [0, 0]);
+      return { target: { x: at.x - px * k, y: at.y - py }, weight: h.reach ?? 1, over: h.over ?? (to === "eye" || to === "mouth"), out: h.grip === "edge" || to === "eye" || to === "mouth" ? 1 : 0 };
     };
   };
   return rigOf(s, d.pose, d.turn, d.back, { L: goal("L"), R: goal("R") });
 }
 
+const heldFrom = (d: Drawing, r: Rig, a: Arm): HeldAt => {
+  const b = a === r.armL ? r.armR : r.armL;
+  return { frame: d.frame, side: r.side, turn: r.turn, k: a.k, angle: a.angle, other: { x: b.grip.x - a.grip.x, y: b.grip.y - a.grip.y } };
+};
+
+/** How a hand takes what is drawn at it. */
+const gripAround = (d: Drawing, r: Rig, a: Arm): Grip | Big | null => {
+  const held = d.back ? [] : (d.hold ?? []).filter((h) => (h.hand ?? "R") === (a.k < 0 ? "L" : "R") && h.grip !== "edge");
+  if (!held.length) return null;
+  const at = heldFrom(d, r, a);
+  const draw = (to: Ctx) => {
+    for (const h of held) {
+      to.save();
+      h.draw(to, at);
+      to.restore();
+    }
+  };
+  return gripOfDrawing(draw, { x: a.elbow.x - a.grip.x, y: a.elbow.y - a.grip.y });
+};
+
+/** Things too big for a hand are taken by their sides, with both if the other is free and gets there. */
+function takeBig(d: Drawing): Drawing {
+  if (d.back || !d.hold?.length) return d;
+  const r = puppetRig(d);
+  let hold = d.hold;
+  for (const a of [r.armR, r.armL]) {
+    const big = gripAround({ ...d, hold }, r, a);
+    if (!big || !("weight" in big)) continue;
+    const hand = a.k < 0 ? "L" : "R";
+    const mine = hold.filter((h) => (h.hand ?? "R") === hand && h.grip !== "edge");
+    const at = heldFrom(d, r, a);
+    const edge = a.k < 0 ? big.left : big.right;
+    const by = { x: a.grip.x + edge * big.weight, y: a.grip.y };
+    const far = { x: a.grip.x + (a.k < 0 ? big.right : big.left), y: a.grip.y };
+    const other = a.k < 0 ? r.armR : r.armL;
+    const free = !hold.some((h) => (h.hand ?? "R") !== hand);
+    const own: Held = { hand, grip: "edge", over: false, to: () => by, into: a.k < 0 ? 0 : Math.PI, draw: () => {} };
+    const next: Held[] = [...hold.filter((h) => !mine.includes(h)), own];
+    if (free && Math.hypot(far.x - other.shoulder.x, far.y - other.shoulder.y) < 226)
+      next.push({ hand: a.k < 0 ? "R" : "L", grip: "edge", over: false, reach: big.weight, to: () => far, into: a.k < 0 ? Math.PI : 0, draw: () => {} });
+    // It stays where it was; the hands are what moves.
+    const got = puppetRig({ ...d, hold: next });
+    const grip = (a.k < 0 ? got.armL : got.armR).grip;
+    own.draw = (c) => {
+      c.translate(a.grip.x - grip.x, a.grip.y - grip.y);
+      for (const h of mine) {
+        c.save();
+        h.draw(c, at);
+        c.restore();
+      }
+    };
+    hold = next;
+  }
+  return hold === d.hold ? d : { ...d, hold };
+}
+
 /** Draws a character on a canvas already scaled to design units. */
-export function drawPuppet(c: Ctx, d: Drawing) {
+export function drawPuppet(c: Ctx, drawing: Drawing) {
+  const d = takeBig(drawing);
   const s = { ...DEFAULT_DESIGN, ...d.design };
   const { pose: p, face: f } = d;
   const r = puppetRig(d);
@@ -225,6 +388,9 @@ export function drawPuppet(c: Ctx, d: Drawing) {
   c.rotate(toRad(p.lean * lean * Math.max(prof, Math.abs(p.lean) > 40 ? 1 : 0.2)));
   c.translate(-CX, -FLOOR);
 
+  const sway = p.sway ?? 0;
+  c.translate(sway * (1 - prof), 0);
+
   // Legs. In a front view the swing shows as a lifted foot, not as a sideways step.
   const leg = (k: -1 | 1, l: Limb) => {
     const hx = CX + k * tw * lerp(0.27, 0.09, prof);
@@ -241,7 +407,20 @@ export function drawPuppet(c: Ctx, d: Drawing) {
     const foot = { x: knee.x + (Math.sin(a2) * prof * side + out * 0.6) * L, y: fy };
     // Only a foot off the ground points down.
     const tilt = clamp((-l.bend - 10) / 70) * prof * clamp((FLOOR - 30 - fy) / 36);
-    return { hip: { x: hx, y: hipY - 10 }, knee, foot, tilt, k };
+    const step = l.foot;
+    if (!step || step.on <= 0) return { hip: { x: hx, y: hipY - 10 }, knee, foot, tilt, k };
+    // The step happens ahead and behind the hip, and is seen as much as the body is turned; the knee
+    // bends forwards to let the foot get there.
+    const down = FLOOR - 30 - hipY - step.y;
+    const far = clamp(Math.hypot(step.x, down), 40, 2 * L - 0.5);
+    const ax = step.x / Math.hypot(step.x, down);
+    const ay = down / Math.hypot(step.x, down);
+    const off = Math.sqrt(Math.max(0, L * L - (far / 2) ** 2));
+    const place = (x: number, y: number): P => ({ x: hx + x * prof * side + out * L * 0.5 - sway * (1 - prof) * (y / Math.max(1, down)), y: hipY + y + x * 0.07 * (1 - prof) });
+    const kneeStep = place((ax * far) / 2 + ay * off, (ay * far) / 2 - ax * off);
+    const footStep = place(ax * far, ay * far);
+    const mix = (from: P, to: P): P => ({ x: lerp(from.x, to.x, step.on), y: lerp(from.y, to.y, step.on) });
+    return { hip: { x: hx, y: hipY - 10 }, knee: mix(knee, kneeStep), foot: mix(foot, footStep), tilt: lerp(tilt, (toRad(step.tilt) / 0.75) * prof, step.on), k };
   };
   const legL = leg(-1, p.legL);
   const legR = leg(1, p.legR);
@@ -275,38 +454,118 @@ export function drawPuppet(c: Ctx, d: Drawing) {
     c.restore();
   };
 
-  const mitten = (a: Arm, skin: string) => {
-    part(c, ell(-8, lerp(1, -1, (1 + a.k * lean) / 2) * 24, 14, 12, 0.5), skin, 8);
-    part(c, ell(0, 0, 34, 30), skin, 9);
+  const byEdge = (a: Arm) => !d.back && (d.hold ?? []).some((h) => h.grip === "edge" && (h.hand ?? "R") === (a.k < 0 ? "L" : "R"));
+  const holds = (a: Arm) => !d.back && (d.hold ?? []).some((h) => (h.hand ?? "R") === (a.k < 0 ? "L" : "R"));
+  const heldAt = (a: Arm) => heldFrom(d, r, a);
+  /** What is taken by its edge: in front of both arms, with the hands over its edges. */
+  const drawEdges = () => {
+    const taken = d.back ? [] : (d.hold ?? []).filter((h) => h.grip === "edge").map((h) => ({ h, a: (h.hand ?? "R") === "L" ? r.armL : r.armR }));
+    for (const { h, a } of taken) {
+      c.save();
+      c.translate(a.grip.x, a.grip.y);
+      h.draw(c, heldAt(a));
+      c.restore();
+    }
+    for (const { h, a } of taken) {
+      c.save();
+      c.translate(a.grip.x, a.grip.y);
+      const into = h.into ?? a.angle;
+      c.rotate(into);
+      // The first finger is the one on top, whichever the hand.
+      if (Math.cos(into) < 0) c.scale(1, -1);
+      drawHandOver(c, s.skin, h.span);
+      c.restore();
+    }
   };
-  const drawArm = (a: Arm) => {
-    const color = shade(sleeve, -0.18 * a.dim);
-    tube(c, a.shoulder, a.elbow, a.wrist, 46 * limbW, color);
+  const grips = new Map<number, Grip | null>();
+  const gripAt = (a: Arm): Grip | null => {
+    if (!grips.has(a.k)) {
+      const grip = gripAround(d, r, a);
+      grips.set(a.k, grip && "into" in grip ? grip : null);
+    }
+    return grips.get(a.k) ?? null;
+  };
+  const drawArm = (arm: Arm, forearm = false) => {
+    const color = shade(sleeve, -0.18 * arm.dim);
+    const grip = gripAt(arm);
+    let a = arm;
+    if (grip) {
+      // The arm goes to where the hand takes it; the thing stays where it is.
+      const by = { x: -Math.cos(grip.into) * (grip.edge + 14), y: -Math.sin(grip.into) * (grip.edge + 14) };
+      const to = { x: arm.grip.x + by.x, y: arm.grip.y + by.y };
+      const angle = Math.atan2(to.y - arm.elbow.y, to.x - arm.elbow.x);
+      a = { ...arm, grip: to, angle, wrist: { x: to.x - Math.cos(angle) * PALM, y: to.y - Math.sin(angle) * PALM } };
+    }
+    tube(c, a.shoulder, a.elbow, a.wrist, 46 * limbW, color, forearm);
     c.save();
     c.translate(a.grip.x, a.grip.y);
     c.rotate(a.angle);
     const cuff = new Path2D();
     cuff.roundRect(-48, -32, 24, 64, 10);
     part(c, cuff, s.outfit === "suit" || s.outfit === "uniform" ? "#fff6e4" : shade(sleeve, -0.24), 8);
-    mitten(a, s.skin);
+    if (!byEdge(a) && !grip) drawHand(c, s.skin, holds(a) ? GRIP : a.hand, a.thumb);
     c.restore();
+    drawThing(arm);
+  };
+  /** What a hand holds, and the fingers round it. */
+  const drawThing = (arm: Arm) => {
+    const grip = gripAt(arm);
     for (const h of d.hold ?? []) {
-      if ((h.hand ?? "R") !== (a.k < 0 ? "L" : "R") || d.back) continue;
+      if ((h.hand ?? "R") !== (arm.k < 0 ? "L" : "R") || d.back || h.grip === "edge") continue;
       c.save();
-      c.translate(a.grip.x, a.grip.y);
-      h.draw(c, { frame: d.frame, side, turn, k: a.k, angle: a.angle });
-      c.restore();
-      // The fingers close over what it holds.
-      c.save();
-      c.translate(a.grip.x, a.grip.y);
-      c.rotate(a.angle);
-      const fingers = new Path2D();
-      fingers.roundRect(-6, -25, 36, 50, 18);
-      part(c, fingers, s.skin, 7);
-      line(c, [{ x: 8, y: -8 }, { x: 27, y: -8 }], 5);
-      line(c, [{ x: 8, y: 9 }, { x: 27, y: 9 }], 5);
+      c.translate(arm.grip.x, arm.grip.y);
+      h.draw(c, heldAt(arm));
       c.restore();
     }
+    if (grip) {
+      c.save();
+      c.translate(arm.grip.x - Math.cos(grip.into) * grip.edge, arm.grip.y - Math.sin(grip.into) * grip.edge);
+      c.rotate(grip.into);
+      if (Math.cos(grip.into) < 0) c.scale(1, -1);
+      drawHandOver(c, s.skin, grip.span);
+      c.restore();
+    }
+  };
+  const chin = r.neck.y + 30;
+  /** 0 the elbow is up by the face .. 1 it's under the chin. */
+  const elbowLow = (a: Arm) => smoother(clamp((a.elbow.y - chin + 10) / 50));
+  /** With the elbow up and out past the cheek, an arm in front of the face comes out under the corner of the jaw. */
+  const underJaw = (a: Arm): Arm => {
+    const past = a.over ? smoother(clamp((Math.abs(a.elbow.x - r.neck.x) - W * 0.3) / (W * 0.14))) * (1 - elbowLow(a)) : 0;
+    return past > 0 ? { ...a, shoulder: { x: a.shoulder.x + a.k * 26 * past, y: lerp(a.shoulder.y, Math.max(a.shoulder.y, chin + 16), past) } } : a;
+  };
+  /** What shows of the far arm in front of the chest. */
+  const clipFar = (a: Arm) => {
+    // Out of the edge of the body, when its upper half is behind it.
+    const outside = tw * 0.5 - 6;
+    const edge = CX + side * lerp(lerp(tw * 0.75 + 60, -tw * 0.75 - 60, a.front), outside, a.behind);
+    c.beginPath();
+    c.rect(side > 0 ? edge : edge - 2000, -200, 2000, CARD_H + 400);
+    c.clip();
+  };
+  /**
+   * An arm that passes in front of the face. Its shoulder stays under the head, or the arm would come out
+   * of the cheek; with the elbow up by the face, the whole arm is in front.
+   */
+  const drawArmOver = (a: Arm) => {
+    const radius = 52 * elbowLow(a);
+    c.save();
+    if (a.behind > 0) clipFar(a);
+    if (radius > 1) {
+      const seen = new Path2D();
+      seen.rect(-600, -600, 2400, 3000);
+      const from = Math.asin(clamp((chin - a.shoulder.y) / radius, -1, 1));
+      const hole = new Path2D();
+      hole.arc(a.shoulder.x, a.shoulder.y, radius, from, Math.PI - from, true);
+      hole.closePath();
+      seen.addPath(hole);
+      c.clip(seen, "evenodd");
+    }
+    drawArm(a);
+    c.restore();
+    if (radius <= 1) return;
+    // The forearm and the hand are in front even where they pass by the shoulder.
+    drawArm(a, true);
   };
   const body = torsoPath();
   const worn: WornAt = { H, W, turn, t: turn * W * 0.15, side, lean, frame: d.frame, body: tw, torso: hipY - ty, neck: { x: r.neck.x - CX, y: r.neck.y - ty }, tilt: (r.headTilt * 180) / Math.PI };
@@ -320,8 +579,15 @@ export function drawPuppet(c: Ctx, d: Drawing) {
       c.restore();
     }
   };
-  const [farArm, nearArm] = side > 0 ? [r.armR, r.armL] : [r.armL, r.armR];
+  const [farArm, nearArm] = (side > 0 ? [r.armR, r.armL] : [r.armL, r.armR]).map(underJaw);
   const [farLeg, nearLeg] = side > 0 ? [legR, legL] : [legL, legR];
+  if (!d.back) {
+    c.save();
+    c.translate(r.neck.x, r.neck.y);
+    c.rotate(r.headTilt);
+    hairBehind(c, W / 2, -H * (1 - sq * 0.6));
+    c.restore();
+  }
   drawArm(farArm);
   if (d.back) drawArm(nearArm);
   drawLeg(farLeg);
@@ -332,14 +598,12 @@ export function drawPuppet(c: Ctx, d: Drawing) {
     // The far arm goes behind the chest little by little: its part in front shrinks towards its own edge.
     if (farArm.front > 0.001) {
       c.save();
-      c.beginPath();
-      const edge = CX + side * lerp(tw * 0.75 + 60, -tw * 0.75 - 60, farArm.front);
-      c.rect(side > 0 ? edge : edge - 2000, -200, 2000, CARD_H + 400);
-      c.clip();
+      clipFar(farArm);
       drawArm(farArm);
       c.restore();
+      if (farArm.behind > 0) drawArm(farArm, true);
     }
-    if (!nearArm.over) drawArm(nearArm);
+    drawArm(nearArm);
     // Which arm is on top changes at the front: turning left, the other one uncovers little by little.
     const under = turn < 0 ? 1 - smoother(clamp(prof / 0.1)) : 0;
     if (under > 0.001 && !nearArm.over && !farArm.over) {
@@ -361,8 +625,18 @@ export function drawPuppet(c: Ctx, d: Drawing) {
   c.restore();
   wornFront();
 
-  if (farArm.over) drawArm(farArm);
-  if (nearArm.over) drawArm(nearArm);
+  // A lowered arm is ahead of the body, so what it holds is in front of the head, as much as the arm is of the chest.
+  if (!d.back)
+    for (const a of [farArm, nearArm]) {
+      if (a.over || a.raised > 0.5 || !gripAt(a) || a.front < 0.001) continue;
+      c.save();
+      if (a === farArm) clipFar(a);
+      drawThing(a);
+      c.restore();
+    }
+  if (farArm.over) drawArmOver(farArm);
+  if (nearArm.over) drawArmOver(nearArm);
+  drawEdges();
   wears("body", "top");
   const onHead = (draw: () => void) => {
     c.save();
@@ -589,6 +863,36 @@ export function drawPuppet(c: Ctx, d: Drawing) {
     shadeSide();
   }
 
+  /** How far the air takes a lock that would go `units` in a strong wind. It gives less the more it blows. */
+  function blown(units: number, i = 0) {
+    const v = d.air?.[((i % 3) + 3) % 3] ?? 0;
+    return (units * v * 1.35) / (1 + 0.35 * Math.abs(v));
+  }
+
+  /** Long hair falls behind the body; over it, it would look like a beard. Seen from behind, it's in front. */
+  function hairBehind(h: Ctx, w: number, top: number) {
+    if (s.hair !== "long" && s.hair !== "bob") return;
+    const drop = s.hair === "long" ? 150 : 24;
+    const back = new Path2D();
+    back.moveTo(0, top - 18);
+    const far = s.hair === "long" ? 104 : 62;
+    // It lifts as it goes to its side.
+    const tip = (x: number, y: number, k: number, i: number): [number, number] => {
+      const by = blown(far * k, i);
+      return [x + by, y - Math.abs(by) * 0.34 - Math.max(0, by * Math.sign(x)) * 0.2];
+    };
+    back.bezierCurveTo(w * 1.2, top - 22, w * 1.26, -H * 0.5, ...tip(w * 1.14, drop * 0.5, 0.45, 0));
+    back.quadraticCurveTo(...tip(w * 1.1, drop + 10, 0.9, 0), ...tip(w * 0.6, drop, 1, 1));
+    const [ax, ay] = tip(w * 0.6, drop, 1, 1);
+    const [bx, by] = tip(-w * 0.6, drop, 1, 2);
+    const wave = blown(26, 2) - blown(26, 1);
+    back.bezierCurveTo(lerp(ax, bx, 0.33), ay + wave, lerp(ax, bx, 0.66), by - wave, bx, by);
+    back.quadraticCurveTo(...tip(-w * 1.1, drop + 10, 0.9, 2), ...tip(-w * 1.14, drop * 0.5, 0.45, 2));
+    back.bezierCurveTo(-w * 1.26, -H * 0.5, -w * 1.2, top - 22, 0, top - 18);
+    back.closePath();
+    part(h, back, shade(s.hairColor, -0.18));
+  }
+
   /** Origin at the neck; up is negative. */
   function head(h: Ctx) {
     const w = W / 2;
@@ -596,24 +900,14 @@ export function drawPuppet(c: Ctx, d: Drawing) {
     const t = turn * W * 0.15;
     const skull = skullPath();
     const hairy = s.hair !== "none" && s.hair !== "bald";
-    if (s.hair === "long" || s.hair === "bob") {
-      const drop = s.hair === "long" ? 150 : 24;
-      const back = new Path2D();
-      back.moveTo(0, top - 18);
-      back.bezierCurveTo(w * 1.2, top - 22, w * 1.26, -H * 0.5, w * 1.14, drop * 0.5);
-      back.quadraticCurveTo(w * 1.1, drop + 10, w * 0.6, drop);
-      back.lineTo(-w * 0.6, drop);
-      back.quadraticCurveTo(-w * 1.1, drop + 10, -w * 1.14, drop * 0.5);
-      back.bezierCurveTo(-w * 1.26, -H * 0.5, -w * 1.2, top - 22, 0, top - 18);
-      back.closePath();
-      part(h, back, shade(s.hairColor, -0.18));
-    }
-    if (s.hair === "bun") part(h, ell(-t * 1.1, top - 26, 56, 50), s.hairColor);
+    if (d.back) hairBehind(h, w, top);
+    if (s.hair === "bun") part(h, ell(-t * 1.1 + blown(9), top - 26, 56, 50), s.hairColor);
     for (const k of [-1, 1]) {
       // The ear on the side it looks towards hides behind the face; the other comes round to the front.
       const away = smoother(clamp(prof / 0.4));
-      if (away >= 1) continue;
-      part(h, ell(k * w * (0.98 - 0.24 * away) - t * 0.5, -H * 0.36, 26, 34), shade(s.skin, -0.08), 9);
+      // Long hair covers them.
+      if (away >= 1 || s.hair === "long" || s.hair === "bob") continue;
+      drawEar(h, s.skin, k * w * (0.99 - 0.24 * away) - t * 0.5, -H * 0.37, k);
     }
     part(h, skull, s.skin, 12);
     inside(h, skull, () => {
@@ -640,14 +934,14 @@ export function drawPuppet(c: Ctx, d: Drawing) {
     });
     if (!d.back) features(h, w, t);
     const ear = smoother(clamp((prof - 0.06) / 0.34));
-    if (!d.back && ear > 0.02 && s.hair !== "bald" && s.hair !== "long" && s.hair !== "bob") {
+    if (!d.back && ear > 0.02 && s.hair !== "long" && s.hair !== "bob") {
       // It comes out from behind the cheek: the part inside its edge shows little by little.
       h.save();
       h.beginPath();
       const inner = lerp(w * 1.0, w * 0.25, ear);
       h.rect(side > 0 ? -W : inner, -H, W - inner, H);
       h.clip();
-      part(h, ell(-side * w * lerp(0.98, 0.62, prof), -H * 0.34, 25, 33), shade(s.skin, -0.06), 9);
+      drawEar(h, s.skin, -side * w * lerp(0.99, 0.6, prof), -H * 0.35, -side);
       h.restore();
     }
     hairFront(h, w, top, t, hairy);
@@ -821,7 +1115,7 @@ export function drawPuppet(c: Ctx, d: Drawing) {
       for (const k of [-1, 1]) {
         // The one ahead thins out at the edge of the face instead of sliding over the eye.
         const thin = k === side ? 1 - smoother(clamp(prof / 0.4)) : 1;
-        if (thin > 0.02) part(h, ell(k * w * (k === side ? 0.96 + 0.06 * (1 - thin) : 0.96 - 0.3 * prof), -H * 0.52, 34 * thin, 44), s.hairColor, 9 * thin);
+        if (thin > 0.12) part(h, ell(k * w * (k === side ? 0.96 + 0.06 * (1 - thin) : 0.96 - 0.3 * prof), -H * 0.56, 18 * thin, 40), s.hairColor, 9 * thin);
       }
       return;
     }
@@ -830,10 +1124,10 @@ export function drawPuppet(c: Ctx, d: Drawing) {
     if (s.hair === "tuft") {
       if (s.hat !== "none") return;
       q.moveTo(-60 + t, top + 22);
-      q.quadraticCurveTo(-64 + t, top - 44, -4 + t, top - 66);
-      q.quadraticCurveTo(-16 + t, top - 36, 8 + t, top - 32);
-      q.quadraticCurveTo(44 + t, top - 74, 82 + t, top - 40);
-      q.quadraticCurveTo(52 + t, top - 34, 66 + t, top + 22);
+      q.quadraticCurveTo(-64 + t + blown(10), top - 44, -4 + t + blown(40), top - 66 + Math.abs(blown(12)));
+      q.quadraticCurveTo(-16 + t + blown(20), top - 36, 8 + t + blown(14, 1), top - 32);
+      q.quadraticCurveTo(44 + t + blown(26, 1), top - 74, 82 + t + blown(44, 2), top - 40 + Math.abs(blown(12, 2)));
+      q.quadraticCurveTo(52 + t + blown(14, 2), top - 34, 66 + t, top + 22);
       q.quadraticCurveTo(t, top + 52, -60 + t, top + 22);
       q.closePath();
       part(h, q, s.hairColor, 10);
@@ -845,21 +1139,21 @@ export function drawPuppet(c: Ctx, d: Drawing) {
     q.bezierCurveTo(-w * 1.12, top * 0.9, -w * 0.7, top - 24, 0, top - 22);
     q.bezierCurveTo(w * 0.7, top - 24, w * 1.12, top * 0.9, w * 1.05, -H * 0.42);
     if (s.hair === "spiky") {
-      for (let i = 0; i <= 6; i++) q.lineTo(lerp(w * 0.94, -w * 0.94, i / 6) + t * 0.8, i % 2 === 0 ? fringe + 60 : fringe - 10);
+      for (let i = 0; i <= 6; i++) q.lineTo(lerp(w * 0.94, -w * 0.94, i / 6) + t * 0.8 + (i % 2 === 0 && i > 0 && i < 6 ? blown(44, i) : 0), i % 2 === 0 ? fringe + 60 : fringe - 10);
     } else if (s.hair === "curly") {
       let px = w * 0.95;
       for (let i = 1; i <= 5; i++) {
         const x = lerp(w * 0.95, -w * 0.95, i / 5);
-        q.quadraticCurveTo((px + x) / 2 + t * 0.8, fringe + 70 + (i % 2) * 14, x + t * 0.5, fringe + 8);
+        q.quadraticCurveTo((px + x) / 2 + t * 0.8 + blown(20, i), fringe + 70 + (i % 2) * 14 + blown(6, i + 1), x + t * 0.5, fringe + 8);
         px = x;
       }
     } else if (s.hair === "short" || s.hair === "bun") {
-      q.quadraticCurveTo(w * 0.8, fringe + 6, w * 0.34 + t, fringe + 4);
-      q.quadraticCurveTo(-w * 0.2 + t, fringe - 22, -w * 0.5 + t, fringe + 32);
+      q.quadraticCurveTo(w * 0.8, fringe + 6, w * 0.34 + t + blown(22), fringe + 4 + blown(8, 1));
+      q.quadraticCurveTo(-w * 0.2 + t + blown(28, 1), fringe - 22, -w * 0.5 + t + blown(30, 2), fringe + 32 - Math.abs(blown(8, 2)));
       q.quadraticCurveTo(-w * 0.8, fringe + 26, -w * 0.96, -H * 0.5);
     } else {
-      q.quadraticCurveTo(w * 0.84, fringe + 40, w * 0.1 + t, fringe - 18);
-      q.quadraticCurveTo(-w * 0.1 + t, fringe + 26, -w * 0.62 + t, fringe + 50);
+      q.quadraticCurveTo(w * 0.84 + blown(8), fringe + 40, w * 0.1 + t + blown(26, 1), fringe - 18);
+      q.quadraticCurveTo(-w * 0.1 + t + blown(30, 1), fringe + 26, -w * 0.62 + t + blown(26, 2), fringe + 50 - Math.abs(blown(10, 2)));
       q.quadraticCurveTo(-w * 0.9, fringe + 50, -w * 0.98, -H * 0.4);
     }
     q.closePath();
@@ -871,7 +1165,7 @@ export function drawPuppet(c: Ctx, d: Drawing) {
     if (s.hair === "curly") {
       for (let i = 0; i < 6; i++) {
         const a = lerp(-1.25, 1.25, i / 5);
-        part(h, ell(Math.sin(a) * w * 0.98, top * 0.55 - Math.cos(a) * H * 0.43, 48, 46), s.hairColor, 9);
+        part(h, ell(Math.sin(a) * w * 0.98 + blown(19, i), top * 0.55 - Math.cos(a) * H * 0.43 + blown(6, i + 1), 48, 46), s.hairColor, 9);
       }
     }
   }

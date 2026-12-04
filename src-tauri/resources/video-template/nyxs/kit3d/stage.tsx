@@ -12,8 +12,8 @@ import { shade } from "./puppet";
 import { mixHex } from "./light";
 import { useWorld, useWorldInside } from "./World";
 
-type Place = { position?: Vec3; /** Degrees around the vertical. */ turn?: number; scale?: number };
-const at = (p: Place) => ({
+export type Place = { position?: Vec3; /** Degrees around the vertical. */ turn?: number; scale?: number };
+export const at = (p: Place) => ({
   position: (p.position ?? [0, 0, 0]) as [number, number, number],
   "rotation-y": ((p.turn ?? 0) * Math.PI) / 180,
   scale: p.scale ?? 1,
@@ -169,50 +169,6 @@ function smoothNormals(g: THREE.BufferGeometry) {
     normal.setXYZ(i, s.x, s.y, s.z);
   }
 }
-
-const Lump: React.FC<{ seed: string | number; position: Vec3; scale: Vec3; color: string }> = ({ seed, position, scale, color }) => (
-  <mesh geometry={lumpyCached(seed)} position={position as [number, number, number]} scale={scale as [number, number, number]} castShadow receiveShadow>
-    <Toon color={color} paint="leaves" repeat={[3, 2]} />
-  </mesh>
-);
-
-/** A round leafy tree. */
-export const Tree: React.FC<Place & { height?: number; color?: string; trunk?: string; seed?: number; sway?: number }> = ({
-  height = 4.5, color = "#5fa048", trunk = "#7a4b30", seed = 1, sway = 1, ...place
-}) => {
-  const { frame } = useWorld();
-  const r = height * 0.27;
-  const wind = Math.sin(frame / 34 + seed * 1.7) * 0.012 * sway;
-  return (
-    <group {...at(place)}>
-      <group rotation-z={wind}>
-        <Post radius={height * 0.055} topRadius={height * 0.035} height={height * 0.6} color={trunk} />
-        <Lump seed={seed} position={[0, height * 0.66, 0]} scale={[r * 1.12, r, r * 1.08]} color={color} />
-        <Lump seed={seed + 0.3} position={[r * 0.62, height * 0.56, r * 0.3]} scale={[r * 0.66, r * 0.58, r * 0.66]} color={shade(color, -0.08)} />
-        <Lump seed={seed + 0.6} position={[-r * 0.66, height * 0.58, -r * 0.1]} scale={[r * 0.64, r * 0.6, r * 0.6]} color={shade(color, 0.06)} />
-        <Lump seed={seed + 0.9} position={[r * 0.1, height * 0.82, 0]} scale={[r * 0.72, r * 0.62, r * 0.72]} color={shade(color, 0.1)} />
-      </group>
-    </group>
-  );
-};
-
-/** A conifer. */
-export const Pine: React.FC<Place & { height?: number; color?: string; trunk?: string }> = ({ height = 5, color = "#3f7f54", trunk = "#6d4530", ...place }) => (
-  <group {...at(place)}>
-    <Post radius={height * 0.045} topRadius={height * 0.035} height={height * 0.3} color={trunk} />
-    {[0, 1, 2].map((i) => (
-      <Post key={i} position={[0, height * (0.18 + i * 0.22), 0]} radius={height * (0.25 - i * 0.055)} topRadius={0.01} height={height * (0.42 - i * 0.02)} color={shade(color, -0.06 + i * 0.07)} sides={14} />
-    ))}
-  </group>
-);
-
-export const Bush: React.FC<Place & { size?: number; color?: string; seed?: number }> = ({ size = 0.9, color = "#5b9a45", seed = 1, ...place }) => (
-  <group {...at(place)}>
-    <Lump seed={seed} position={[0, size * 0.36, 0]} scale={[size * 0.62, size * 0.5, size * 0.55]} color={color} />
-    <Lump seed={seed + 0.4} position={[size * 0.5, size * 0.26, 0.1]} scale={[size * 0.42, size * 0.36, size * 0.4]} color={shade(color, 0.08)} />
-    <Lump seed={seed + 0.7} position={[-size * 0.48, size * 0.24, 0.05]} scale={[size * 0.4, size * 0.34, size * 0.4]} color={shade(color, -0.08)} />
-  </group>
-);
 
 export const Rock: React.FC<Place & { size?: number; color?: string; seed?: number }> = ({ size = 0.6, color = "#9a95a0", seed = 1, ...place }) => (
   <group {...at(place)}>

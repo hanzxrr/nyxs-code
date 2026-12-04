@@ -27,11 +27,20 @@ vi.mock("remotion", () => ({
 // Loaded by path at run time: the kit is typed with the runtime's packages, not the app's.
 const kit = (file: string) => import(/* @vite-ignore */ `../../../../src-tauri/resources/video-template/nyxs/kit3d/${file}.ts`);
 const { cameraAt, frameOn } = await kit("camera");
-const { LIGHTS, lightAt, shadowStand, sunDirection } = await kit("light");
+const { flashAt, flashed } = await kit("lightning");
+const { LIGHTS, lightAt, resolveLight, shadowStand, sunDirection } = await kit("light");
 const { pathAt, pathDistance } = await kit("math");
 const { traceOutline } = await kit("card");
 const { BONE, PALM, headDistance, rigOf } = await kit("rig");
-const { EXPRESSIONS, POSES, blinkAt, mixPose, walkPose } = await kit("poses");
+const { heldDrink, heldSheet } = await kit("held");
+const { gripOf } = await kit("grip");
+const { windAt, windOf } = await kit("wind");
+const { bonesOf, gaitAt, strideOf: animalStride, LEGS } = await kit("animals/motion");
+const { skinOf } = await kit("animals/mesh");
+const birdSteps = await kit("animals/steps");
+const { SPECIES } = await kit("animals/species");
+const { puppetRig } = await kit("puppet");
+const { EXPRESSIONS, POSES, blinkAt, handOf, mixPose, strideOf, walkPose } = await kit("poses");
 
 const temp = fs.mkdtempSync(path.join(os.tmpdir(), "nyxs-kit3d-"));
 afterAll(() => fs.rmSync(temp, { recursive: true, force: true }));
@@ -264,6 +273,46 @@ describe("light, walking and faces", () => {
     expect(Object.keys(EXPRESSIONS).length).toBeGreaterThan(12);
   });
 
+  it("steps without sliding: a foot on the ground goes back as fast as the body goes ahead", () => {
+    for (const energy of [0.8, 1, 1.1, 1.4, 1.7]) {
+      const stride = strideOf(energy) * 900;
+      for (const leg of ["legL", "legR"]) {
+        let onGround = 0;
+        for (let i = 0; i < 400; i++) {
+          const a = walkPose(i / 400, energy)[leg].foot;
+          const b = walkPose((i + 1) / 400, energy)[leg].foot;
+          // Going back, it is the one on the ground.
+          if (b.x >= a.x) continue;
+          onGround++;
+          // It may turn on its toes, but it never slips.
+          expect(Math.abs(a.x - b.x - stride / 400), `${energy} ${leg} ${i}`).toBeLessThan(0.02 * stride / 400 + 0.01);
+        }
+        // Walking, one foot at least is always down; running, there are moments in the air.
+        expect(onGround / 400).toBeGreaterThan(energy > 1.5 ? 0.3 : 0.45);
+        if (energy > 1.5) expect(onGround / 400).toBeLessThan(0.48);
+      }
+    }
+    // It lands on its heel and leaves from its toes, and never jumps between two frames.
+    expect(walkPose(0, 1).legR.foot.tilt).toBeLessThan(-10);
+    expect(walkPose(0.58, 1).legR.foot.tilt).toBeGreaterThan(20);
+    for (const energy of [0.8, 1, 1.7]) {
+      for (let i = 0; i < 200; i++) {
+        const a = walkPose(i / 200, energy);
+        const b = walkPose(((i + 1) / 200) % 1, energy);
+        for (const leg of ["legL", "legR"]) {
+          expect(Math.hypot(a[leg].foot.x - b[leg].foot.x, a[leg].foot.y - b[leg].foot.y), `${energy} ${i}`).toBeLessThan(9);
+          expect(Math.abs(a[leg].foot.tilt - b[leg].foot.tilt), `${energy} ${i}`).toBeLessThan(9);
+        }
+        expect(Math.abs(a.bob - b.bob)).toBeLessThan(0.01);
+      }
+    }
+    // A leg never has to be longer than it is.
+    for (let i = 0; i < 100; i++) {
+      const p = walkPose(i / 100, 1);
+      for (const f of [p.legL.foot, p.legR.foot]) expect(Math.hypot(f.x, 210 + p.bob * 300 - f.y), `${i}`).toBeLessThan(226);
+    }
+  });
+
   it("turns a walk into a run little by little, and swings a run's arms evenly from every angle", () => {
     const build = { outfit: "tee", hair: "short", hat: "none", wide: 1, headSize: 1 };
     const hands = (phase: number, energy: number, turn: number) => {
@@ -349,11 +398,12 @@ describe("a character's arms, every pose at every angle", () => {
   it("grow from the torso, under the head, and never stretch", () => {
     all((r, a, _pose, id) => {
       expect(Math.abs(a.shoulder.x - 380), id).toBeLessThanOrEqual(r.shoulderHalf);
-      expect(a.shoulder.y, id).toBeGreaterThan(r.neck.y);
+      expect(a.shoulder.y, id).toBeGreaterThan(r.neck.y - 13);
       expect(a.shoulder.y, id).toBeLessThan(r.ty + 90);
       expect(far(a.shoulder, a.elbow), id).toBeLessThan(BONE + 1);
       expect(far(a.elbow, a.grip), id).toBeLessThan(BONE + PALM + 1);
-      expect(far(a.elbow, a.grip), id).toBeGreaterThan(30);
+      // A run's forearm comes towards the camera, so it's seen shorter.
+      expect(far(a.elbow, a.grip), id).toBeGreaterThan(_pose === "run" ? 14 : 30);
     });
   });
 
@@ -381,15 +431,231 @@ describe("a character's arms, every pose at every angle", () => {
     });
   });
 
-  it("point and carry from the chest, not from the chin, and leave the hips readable", () => {
+  describe("take any drawing", () => {
+    type Solid = (x: number, y: number) => boolean;
+    const box = (x0: number, y0: number, x1: number, y1: number): Solid => (x, y) => x >= x0 && x <= x1 && y >= y0 && y <= y1;
+    const ball = (r: number): Solid => (x, y) => Math.hypot(x, y) <= r;
+    const elbow = { x: -100, y: 60 };
+
+    it("by its nearest edge, on the side the arm comes from, with the fingers into it", () => {
+      for (const [id, solid, dx, dy, edge] of [
+        ["stick", box(-12, -200, 12, 60), 1, 0, 12],
+        ["glass", box(-37, -84, 37, 30), 1, 0, 37],
+        ["note, by its lower edge", box(-64, -110, 64, 20), 0, -1, 20],
+        ["a pole that lies down", box(-200, -10, 200, 10), 0, -1, 10],
+      ] as [string, Solid, number, number, number][]) {
+        const g = gripOf(solid, elbow);
+        expect(Math.cos(g.into) * dx + Math.sin(g.into) * dy, id).toBeGreaterThan(0.8);
+        expect(Math.abs(g.edge - edge), id).toBeLessThan(9);
+        expect(g.span, id).toBeGreaterThanOrEqual(34);
+      }
+    });
+
+    it("with short fingers on something small, both hands on something big, and none with nothing", () => {
+      expect(gripOf(ball(28), elbow).span).toBeLessThan(30);
+      expect(gripOf(() => false, elbow)).toBeNull();
+      const big = gripOf(box(-120, -110, 120, 110), elbow);
+      expect(big.weight).toBeGreaterThan(0.9);
+      expect(Math.abs(big.left + 120)).toBeLessThan(3);
+      expect(Math.abs(big.right - 120)).toBeLessThan(3);
+      // It starts to be for both hands little by little.
+      expect(gripOf(ball(80), elbow).weight).toBeLessThan(0.1);
+    });
+
+    it("turning with it little by little", () => {
+      let last: { into: number } | null = null;
+      for (let deg = -60; deg <= 10; deg++) {
+        const a = (deg * Math.PI) / 180;
+        const g = gripOf((x: number, y: number) => box(-12, -200, 12, 60)(x * Math.cos(a) + y * Math.sin(a), -x * Math.sin(a) + y * Math.cos(a)), elbow);
+        if (last) expect(Math.abs(Math.atan2(Math.sin(g.into - last.into), Math.cos(g.into - last.into))), `${deg}`).toBeLessThan(0.2);
+        last = g;
+      }
+    });
+  });
+
+  it("feel a wind that is the same on every render, never jumps, and is still when it's off", () => {
+    const strong = windOf(1, 0, 0);
+    for (let f = 0; f < 300; f++) {
+      const a = windAt(strong, f, 2, -3, 1);
+      const b = windAt(strong, f + 1, 2, -3, 1);
+      expect(windAt(strong, f, 2, -3, 1)).toEqual(a);
+      expect(a.lean).toBeGreaterThan(0.3);
+      expect(Math.abs(b.lean - a.lean)).toBeLessThan(0.05);
+      expect(Math.abs(b.flutter - a.flutter)).toBeLessThan(0.3);
+    }
+    const off = windAt(windOf(0, 0, 0), 40, 2, -3, 1);
+    expect(Math.abs(off.lean) + Math.abs(off.flutter)).toBe(0);
+    const keys = [{ at: 0, strength: 0.2 }, { at: 60, strength: 1.5, over: 30 }];
+    for (let f = 0; f < 120; f++) expect(Math.abs(windOf(keys, 0, f + 1).strength - windOf(keys, 0, f).strength)).toBeLessThan(0.1);
+    expect(windOf(keys, 0, 100).strength).toBeCloseTo(1.5);
+    const to = windOf(1, 90, 0).dir;
+    expect(Math.hypot(to[0], to[1] + 1)).toBeLessThan(1e-9);
+  });
+
+  it("light up once for a lightning, and never flash more than is safe", () => {
+    const strikes = [{ at: 30 }, { at: 90, strength: 0.5 }];
+    const lit = Array.from({ length: 150 }, (_, f) => flashAt(strikes, f));
+    expect(lit[29]).toBe(0);
+    expect(lit[30]).toBe(1);
+    expect(lit[60]).toBe(0);
+    expect(Math.max(...lit.slice(80))).toBe(0.5);
+    // Two flickers for each, well under three a second.
+    const peaks = lit.filter((v, i) => v > 0.2 && v > (lit[i - 1] ?? 0) && v >= (lit[i + 1] ?? 0)).length;
+    expect(peaks).toBe(4);
+    expect(flashAt(undefined, 30)).toBe(0);
+    const day = resolveLight("storm");
+    expect(flashed(day, 0)).toBe(day);
+    expect(flashed(day, 1).ambientIntensity).toBeGreaterThan(day.ambientIntensity + 1);
+  });
+
+  describe("animals", () => {
+    type V = [number, number, number];
+    type Joint = { name: string; parent?: string; at: V };
+    const still = { pace: 0, phase: 0, sit: 0, lie: 0, eat: 0, lookYaw: 0, lookPitch: 0, mouth: 0, time: 0, mood: 0.3, seed: 1 };
+    /** Where a joint is, in the plane the legs move in. */
+    const placed = (s: { joints: Joint[] }, b: { root: V; turn: Record<string, V> }, name: string): { y: number; z: number } => {
+      const chain: Joint[] = [];
+      for (let j = s.joints.find((x) => x.name === name); j; j = s.joints.find((x) => x.name === j!.parent)) chain.unshift(j);
+      let at = { y: chain[0].at[1] + b.root[1], z: chain[0].at[2] + b.root[2] };
+      let a = b.turn[chain[0].name]?.[0] ?? 0;
+      for (let i = 1; i < chain.length; i++) {
+        const y = chain[i].at[1] - chain[i - 1].at[1];
+        const z = chain[i].at[2] - chain[i - 1].at[2];
+        at = { y: at.y + y * Math.cos(a) - z * Math.sin(a), z: at.z + y * Math.sin(a) + z * Math.cos(a) };
+        a += b.turn[chain[i].name]?.[0] ?? 0;
+      }
+      return at;
+    };
+
+    it("walk and trot without sliding or sinking their feet", () => {
+      for (const [kind, s] of Object.entries(SPECIES) as [string, never][]) {
+        const sp = s as { joints: Joint[]; reach: number; leg: (l: string) => string[] };
+        for (const pace of [1.2, 2, 4.4]) {
+          const g = gaitAt(pace);
+          const stride = animalStride(pace) * sp.reach;
+          for (const l of LEGS) {
+            const toe = sp.leg(l)[3];
+            const rest = sp.joints.find((j) => j.name === toe)!.at;
+            let first: number | null = null;
+            for (let i = 0; i < 40; i++) {
+              const u = (i / 40) * g.duty * 0.96 + 0.005;
+              const phase = u + g.offset[l];
+              const p = placed(sp, bonesOf(s, { ...still, pace, phase }), toe);
+              // Where it is on the ground, with what the animal has gone.
+              const ground = p.z + u * stride;
+              first ??= ground;
+              const id = `${kind} ${pace} ${l} ${i}`;
+              expect(Math.abs(ground - first), id).toBeLessThan(sp.reach * 0.035);
+              expect(Math.abs(p.y - rest[1]), id).toBeLessThan(sp.reach * 0.035);
+            }
+          }
+        }
+      }
+    });
+
+    it("go from one gait to another, and round their cycle, without a jump", () => {
+      for (const s of Object.values(SPECIES) as { joints: Joint[]; reach: number }[]) {
+        const names = s.joints.map((j) => j.name);
+        const at = (pace: number, phase: number) => bonesOf(s, { ...still, pace, phase });
+        for (const pace of [0.6, 1.5, 3, 5, 9]) {
+          for (let i = 0; i < 200; i++) {
+            const a = at(pace, i / 200);
+            const b = at(pace, (i + 1) / 200);
+            for (const n of names) {
+              const d = (b.turn[n]?.[0] ?? 0) - (a.turn[n]?.[0] ?? 0);
+              expect(Math.abs(Math.atan2(Math.sin(d), Math.cos(d))), `${n} ${pace} ${i}`).toBeLessThan(0.3);
+            }
+          }
+        }
+        for (let p = 0; p < 12; p += 0.02) for (const n of names) expect(Number.isFinite(at(p, 0.3).turn[n]?.[0] ?? 0)).toBe(true);
+      }
+    });
+
+    it("birds keep a foot where it was sent, for any pitch of the body", () => {
+      const j = (y: number, z: number): V => [0.055, y, z];
+      const joints = new Map<string, V>([["pelvis", [0, 0.38, -0.02]], ["leg0L", j(0.28, -0.02)], ["leg1L", j(0.155, -0.05)], ["leg2L", j(0.022, -0.005)]]);
+      for (const pitch of [-0.3, 0, 0.3])
+        for (const [ahead, lift] of [[0, 0], [0.06, 0], [-0.06, 0], [0.02, 0.05]]) {
+          const [a, b, c] = birdSteps.legTurns(joints, "L", 0.36, pitch, ahead, lift);
+          // From the hip, down the two bones as turned.
+          let ang = pitch + a;
+          const hip = { y: 0.36 - 0.1 * Math.cos(pitch), z: -0.02 - 0.1 * Math.sin(pitch) };
+          const rot = (y: number, z: number, t: number) => ({ y: y * Math.cos(t) - z * Math.sin(t), z: y * Math.sin(t) + z * Math.cos(t) });
+          const k1 = rot(0.155 - 0.28, -0.05 + 0.02, ang);
+          ang += b;
+          const k2 = rot(0.022 - 0.155, -0.005 + 0.05, ang);
+          const foot = { y: hip.y + k1.y + k2.y, z: hip.z + k1.z + k2.z };
+          const id = `${pitch} ${ahead} ${lift}`;
+          expect(Math.abs(foot.y - (0.022 + lift)), id).toBeLessThan(0.004);
+          expect(Math.abs(foot.z - (-0.005 + ahead)), id).toBeLessThan(0.004);
+          // The toes stay flat on the ground.
+          expect(Math.abs(ang + c), id).toBeLessThan(1e-9);
+        }
+      // A cycle takes it as far as a foot goes back on the ground, at every speed.
+      for (const pace of [0.3, 1, 2]) expect(birdSteps.strideOf(pace, 1) * birdSteps.DUTY).toBeCloseTo(2 * birdSteps.halfStep(pace, 1), 9);
+    });
+
+    it("have one closed skin, with bones for every bit of it", () => {
+      const s = SPECIES.cat;
+      const c = s.coats.orange;
+      const skin = skinOf(s.joints, s.muscles(c.parts), "body", c.base, 0.011, c.coat);
+      const edges = new Map<string, number>();
+      for (let i = 0; i < skin.index.length; i += 3) {
+        for (const [a, b] of [[0, 1], [1, 2], [2, 0]]) {
+          const [x, y] = [skin.index[i + a], skin.index[i + b]].sort((p, q) => p - q);
+          edges.set(`${x},${y}`, (edges.get(`${x},${y}`) ?? 0) + 1);
+        }
+      }
+      expect([...edges.values()].filter((n) => n % 2).length).toBe(0);
+      for (let i = 0; i < skin.skinWeight.length; i += 4) expect(skin.skinWeight[i] + skin.skinWeight[i + 1] + skin.skinWeight[i + 2] + skin.skinWeight[i + 3]).toBeCloseTo(1, 4);
+    });
+  });
+
+  it("take a drink by its side, with the hand under the mouth", () => {
+    for (const [b, build] of Object.entries(BUILDS)) {
+      for (const kind of ["glass", "mug", "bottle"]) {
+        for (const hand of ["L", "R"]) {
+          for (const turn of [-0.8, -0.4, 0, 0.4, 0.8]) {
+            const id = `${b} ${kind} ${hand} ${turn}`;
+            const r: Rig = puppetRig({ design: build, pose: POSES.stand, turn, back: false, hold: [heldDrink({ kind, hand })] });
+            const a = hand === "L" ? r.armL : r.armR;
+            expect(a.over, id).toBe(false);
+            expect((a.grip.x - r.face.mouth.x) * a.k, id).toBeGreaterThan(8);
+            expect(a.grip.y, id).toBeGreaterThan(r.face.mouth.y + 50);
+          }
+        }
+      }
+    }
+  });
+
+  it("keep the hand under the mouth or the eye that what it holds goes to", () => {
+    for (const [b, build] of Object.entries(BUILDS)) {
+      for (const to of ["mouth", "eye"]) {
+        for (const hand of ["L", "R"]) {
+          for (const turn of [-0.8, -0.4, 0, 0.4, 0.8]) {
+            const id = `${b} ${to} ${hand} ${turn}`;
+            const r: Rig = puppetRig({ design: build, pose: POSES.stand, turn, back: false, hold: [{ hand, to, draw: () => {} }] });
+            const a = hand === "L" ? r.armL : r.armR;
+            expect(a.over, id).toBe(true);
+            expect(a.grip.y, id).toBeGreaterThan(r.face.mouth.y + (to === "mouth" ? 55 : -20));
+            expect(Math.min(far(r.face.eyeL, a.grip), far(r.face.eyeR, a.grip)), id).toBeGreaterThan(90);
+            expect(a.elbow.y, id).toBeGreaterThan(a.grip.y);
+          }
+        }
+      }
+    }
+  });
+
+  it("come out from under the head seen from the side too, point and carry below the chin, and leave the hips readable", () => {
     for (const [b, build] of Object.entries(BUILDS)) {
       for (const t of [-1, -0.6, 0.6, 1]) {
         const at = (pose: string): Rig => rigOf(build, poses[pose], t);
         const side = Math.sign(t);
         const near = (r: Rig) => (side > 0 ? r.armL : r.armR);
         const id = `${b} ${t}`;
-        // The shoulder, with its width, is below the chin.
-        for (const pose of ["point", "carry"]) expect(near(at(pose)).shoulder.y - 23, `${id} ${pose}`).toBeGreaterThan(at(pose).neck.y + 24);
+        // Lower, its end is seen on the chest and the arm seems to come out of it.
+        for (const pose of ["stand", "point", "carry", "cheer"]) expect(near(at(pose)).shoulder.y, `${id} ${pose}`).toBeLessThan(at(pose).neck.y + 22);
+        for (const a of [at("point").armL, at("point").armR]) expect(a.grip.y, id).toBeGreaterThan(at("point").neck.y + 24);
         for (const a of [at("carry").armL, at("carry").armR]) expect(a.grip.y, id).toBeGreaterThan(at("carry").neck.y + 90);
         const hips = at("hips");
         // The near hand rests on its own side and its elbow sticks out behind.
@@ -431,6 +697,64 @@ describe("a character's arms, every pose at every angle", () => {
     }
   });
 
+  it("have hands that open, close and point little by little, and thumbs that never jump over", () => {
+    expect(handOf(POSES.stand.armR).curl).toBeGreaterThan(0.1);
+    expect(handOf(POSES.cheer.armR)).toMatchObject({ curl: 0, spread: 1 });
+    expect(handOf(POSES.point.armR)).toMatchObject({ curl: 1, index: 1 });
+    expect(handOf(walkPose(0.2, 1.7).armL).curl).toBeGreaterThan(0.8);
+    // An arm of a project's own pose, with no hand said.
+    expect(handOf({ out: 10, swing: 0, bend: 0 })).toEqual(handOf(POSES.stand.armL));
+    for (const a of Object.keys(POSES)) {
+      for (const b of Object.keys(POSES)) {
+        let last = handOf(POSES[a].armR);
+        for (let i = 1; i <= 20; i++) {
+          const now = handOf(mixPose(POSES[a], POSES[b], i / 20).armR);
+          for (const k of ["curl", "spread", "index"]) expect(Math.abs(now[k] - last[k]), `${a} to ${b} ${k}`).toBeLessThan(0.09);
+          last = now;
+        }
+      }
+    }
+    for (const build of Object.values(BUILDS)) {
+      for (const pose of ["stand", "cheer", "walk", "run", "hips"]) {
+        for (const arm of ["armL", "armR"]) {
+          for (let t = -1; t < 1; t += 0.01) {
+            const now = rigOf(build, poses[pose], t)[arm].thumb;
+            expect(Math.abs(rigOf(build, poses[pose], t + 0.01)[arm].thumb - now), `${pose} ${arm} ${t}`).toBeLessThan(0.4);
+          }
+        }
+      }
+    }
+  });
+
+  it("take a sheet by its edges, level, under the chin, with the fingers over it", () => {
+    for (const [b, build] of Object.entries(BUILDS)) {
+      for (const turn of [-0.6, -0.3, 0, 0.3, 0.6]) {
+        for (const [width, height] of [[200, 260], [300, 380], [360, 240]]) {
+          const id = `${b} ${turn} ${width}x${height}`;
+          const hold = heldSheet({ width, height });
+          const r: Rig = puppetRig({ design: build, pose: POSES.stand, turn, back: false, hold });
+          expect(hold.map((h: { grip: string }) => h.grip), id).toEqual(["edge", "edge"]);
+          expect(r.armL.grip.x, id).toBeLessThan(r.armR.grip.x);
+          expect(Math.abs(r.armR.grip.x - r.armL.grip.x - width), id).toBeLessThan(width * 0.16);
+          expect(Math.abs(r.armR.grip.y - r.armL.grip.y), id).toBeLessThan(24);
+          // From the front the elbows are seen at the sides, and no arm is over the face.
+          if (Math.abs(turn) < 0.1 && width < 320) for (const a of [r.armL, r.armR]) expect((a.elbow.x - 380) * a.k, id).toBeGreaterThan(Math.abs(a.shoulder.x - 380) + 60);
+          expect(r.armL.over || r.armR.over, id).toBe(false);
+          // Its top edge leaves the mouth free.
+          const wanted = Math.max(r.neck.y + 140, r.neck.y + 44 + height / 2);
+          const low = Math.max(-height * 0.38, Math.min(height * 0.38, r.neck.y + 154 - wanted));
+          const middle = (r.armL.grip.y + r.armR.grip.y) / 2 - low;
+          expect(middle - height / 2, id).toBeGreaterThan(r.face.mouth.y + 24);
+          expect(Math.cos(hold[0].into), id).toBeGreaterThan(0.8);
+          expect(Math.cos(hold[1].into), id).toBeLessThan(-0.8);
+        }
+      }
+    }
+    const one = heldSheet({ width: 200, height: 150, hands: "R" });
+    expect(one).toHaveLength(1);
+    expect(Math.sin(one[0].into)).toBeLessThan(-0.9);
+  });
+
   it("take a held thing where it goes", () => {
     for (const build of Object.values(BUILDS)) {
       for (const t of turns) {
@@ -446,7 +770,7 @@ describe("a character's arms, every pose at every angle", () => {
 describe("the kit's code", () => {
   it("is a pure function of the frame: no clock, no chance, no CSS motion", () => {
     const dir = path.resolve("src-tauri/resources/video-template/nyxs/kit3d");
-    for (const f of fs.readdirSync(dir)) {
+    for (const f of fs.readdirSync(dir, { recursive: true, encoding: "utf8" }).filter((x) => /\.tsx?$/.test(x))) {
       const code = fs.readFileSync(path.join(dir, f), "utf8");
       expect(code, f).not.toMatch(/Math\.random|Date\.now|performance\.now|setTimeout|setInterval|state\.clock|getElapsedTime|@keyframes|transition:/);
     }

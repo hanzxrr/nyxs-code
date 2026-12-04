@@ -74,6 +74,14 @@ export const LIGHTS = {
     disc: "#d3dce2", discSize: 0.01, stars: 0, lamps: 0.2,
     exposure: 0.98, saturation: 0.98, shadowLength: 0, contrast: 1.02, shadowTint: "#4d6388", highlightTint: "#f0f4f6", vignette: 0.18, bloom: 0.4,
   },
+  /** Rain clouds over everything: dark, cold and close. */
+  storm: {
+    sunAzimuth: 140, sunElevation: 58, sunColor: "#bccbe0", sunIntensity: 0.5,
+    ambientSky: "#a6b6d2", ambientGround: "#817c84", ambientIntensity: 1.95,
+    skyTop: "#39445c", skyMid: "#5d6c86", horizon: "#8f9db0", fogNear: 9, fogFar: 95,
+    disc: "#8f9db0", discSize: 0.01, stars: 0, lamps: 0.75,
+    exposure: 0.97, saturation: 0.92, shadowLength: 0, contrast: 1.06, shadowTint: "#2f3f70", highlightTint: "#dfe8f4", vignette: 0.26, bloom: 0.6,
+  },
   /** For interiors (`Room`): a soft key through a window and a warm bounce. */
   indoor: {
     sunAzimuth: 118, sunElevation: 38, sunColor: "#ffe2b0", sunIntensity: 1.9,

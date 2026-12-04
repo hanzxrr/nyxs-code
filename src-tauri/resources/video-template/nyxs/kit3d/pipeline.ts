@@ -9,7 +9,7 @@ import type { Light } from "./light";
 
 /** Objects the ink pass ignores: drawn characters (they carry their own outline), sky, effects. */
 export const NO_INK = 1;
-/** Pieces of the set that cast a shadow, while the set's own shadows are drawn. */
+/** Pieces of the set that cast a shadow (with ink, or marked `userData.set`), while the set's own shadows are drawn. */
 const SET = 3;
 
 export type InkOptions = {
@@ -432,7 +432,7 @@ export class Pipeline {
 
     scene.traverse((o) => {
       if (!(o as THREE.Mesh).isMesh) return;
-      if (o.castShadow && o.layers.isEnabled(0)) o.layers.enable(SET);
+      if (o.castShadow && (o.layers.isEnabled(0) || o.userData.set)) o.layers.enable(SET);
       else o.layers.disable(SET);
     });
     shade.camera.layers.set(SET);
