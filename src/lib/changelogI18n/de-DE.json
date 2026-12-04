@@ -1,4 +1,23 @@
 {
+ "0.8.76": {
+  "added": [
+   "Echte Soundeffekte: Der Agent nimmt jeden einmal mit deinem ElevenLabs-Schlüssel auf und legt ihn in deiner Soundbibliothek ab, sodass jedes Video ihn wiederverwendet. Er kann auch einen Sound aus einer Beschreibung aufnehmen, der nicht in der Liste steht.",
+   "ElevenLabs-Stimmen nehmen eigene Einstellungen an: Stabilität, Ähnlichkeit, Stil und Effekte wie ein altes Radio oder ein Telefon, für den Erzähler oder für jede Figur.",
+   "Mit ElevenLabs v4 und v3 bestimmen Tags wie [laughs], [whispers] oder [excited], wie ein Satz gesprochen wird, und sie erscheinen nie in den Untertiteln.",
+   "3D-Szenen bekommen Wetter: Regen mit Spritzern und Pfützen, Gewitterwolken und Blitze, die die Szene erhellen.",
+   "Ein einziger Wind bewegt Gras, Bäume und die Haare der Figuren gemeinsam, und Bäume bestehen aus echt wirkenden Blättern.",
+   "3D-Tiere, die laufen, ohne zu rutschen: Hunde und Katzen in mehreren Fellfarben und Vögel vom Spatz bis zu Huhn, Ente, Gans, Eule und Papagei.",
+   "Wähle beim Veröffentlichen eines Videos die YouTube-Kategorie."
+  ],
+  "improved": [
+   "Die Hand einer Figur schließt sich um das, was sie hält, ein Glas, eine Lupe oder ein Blatt Papier, und die Arme kommen von jeder Seite aus der Schulter.",
+   "Ein an YouTube gesendetes Video hinterlässt keine Gigabytes mehr: Seine Entwürfe und Caches werden gelöscht, und alte Caches aller Projekte werden aufgeräumt."
+  ],
+  "fixed": [
+   "Eine Hand an Mund oder Auge verdeckt nicht mehr das Gesicht.",
+   "Langes Haar wird hinter dem Körper gezeichnet, statt wie ein Bart auszusehen."
+  ]
+ },
  "0.8.75": {
   "added": [
    "Der Agent prüft seine Videos selbst: Er zeichnet jedes Bild einmal und findet am Rand abgeschnittene Köpfe und Hände, Untertitel über einem Gesicht, springende Arme, rutschende Füße, Figuren, die auftauchen oder verschwinden, schwarze oder eingefrorene Bilder und Ton, der am Ende lauter wird.",

@@ -13,6 +13,188 @@ export interface ChangelogEntry {
 
 export const CHANGELOG: ChangelogEntry[] = [
   {
+    version: "0.8.76",
+    date: "December 4, 2026",
+    added: [
+      "Real sound effects: the agent records each one once with your ElevenLabs key and keeps it in your sound library, so every video reuses it. It can also record a sound the list doesn't have, from a description.",
+      "ElevenLabs voices take their own settings: stability, similarity, style and effects like an old radio or a phone, for the narrator or for each character.",
+      "With ElevenLabs v4 and v3, tags like [laughs], [whispers] or [excited] set how a line is said, and they never show in the captions.",
+      "3D scenes get weather: rain with splashes and puddles, storm clouds, and lightning that lights up the scene.",
+      "One wind moves the grass, the trees and the characters' hair together, and trees are made of real-looking leaves.",
+      "3D animals that walk without sliding: dogs and cats in several coats, and birds from sparrows to hens, ducks, geese, owls and parrots.",
+      "Choose the YouTube category when you publish a video.",
+    ],
+    improved: [
+      "A character's hand closes around whatever it holds, a glass, a magnifier or a sheet of paper, and arms come out of the shoulder from every side.",
+      "A video sent to YouTube no longer leaves gigabytes behind: its drafts and caches are cleared, and old caches of every project are swept.",
+    ],
+    fixed: [
+      "A hand raised to the mouth or an eye no longer covers the face.",
+      "Long hair is drawn behind the body instead of looking like a beard.",
+    ],
+    card: {
+      v: 1,
+      slides: [
+        {
+          title: {
+            "en-US": "Real sound effects", "es-ES": "Sonidos reales", "fr-FR": "De vrais effets sonores", "de-DE": "Echte Soundeffekte",
+            "it-IT": "Effetti sonori veri", "pt-BR": "Efeitos sonoros reais", "id-ID": "Efek suara asli", "ja-JP": "本物の効果音",
+            "ko-KR": "진짜 효과음", "hi-IN": "असली साउंड इफ़ेक्ट",
+          },
+          desc: {
+            "en-US": "Recorded once with your ElevenLabs key and kept for every video.",
+            "es-ES": "Se graban una vez con tu clave de ElevenLabs y sirven para todos tus videos.",
+            "fr-FR": "Enregistrés une fois avec ta clé ElevenLabs, gardés pour chaque vidéo.",
+            "de-DE": "Einmal mit deinem ElevenLabs-Schlüssel aufgenommen, für jedes Video.",
+            "it-IT": "Registrati una volta con la tua chiave ElevenLabs, per ogni video.",
+            "pt-BR": "Gravados uma vez com sua chave da ElevenLabs, para todos os vídeos.",
+            "id-ID": "Direkam sekali dengan kunci ElevenLabs-mu, dipakai di semua video.",
+            "ja-JP": "ElevenLabsのキーで一度録音し、すべての動画で使えます。",
+            "ko-KR": "ElevenLabs 키로 한 번 녹음해 모든 영상에 써요.",
+            "hi-IN": "आपकी ElevenLabs कुंजी से एक बार रिकॉर्ड, हर वीडियो में काम आते हैं।",
+          },
+          scene: {
+            kind: "mascot",
+            steps: [
+              {
+                pose: "think",
+                label: {
+                  "en-US": "Recording thunder", "es-ES": "Grabando un trueno", "fr-FR": "Enregistre l'orage", "de-DE": "Nimmt Donner auf", "it-IT": "Registra un tuono",
+                  "pt-BR": "Gravando trovão", "id-ID": "Merekam guntur", "ja-JP": "雷の音を録音中", "ko-KR": "천둥 녹음 중", "hi-IN": "गरज रिकॉर्ड हो रही",
+                },
+              },
+              {
+                pose: "celebrate",
+                label: {
+                  "en-US": "In your library", "es-ES": "En tu biblioteca", "fr-FR": "Gardé pour toi", "de-DE": "Gespeichert", "it-IT": "Nella tua libreria",
+                  "pt-BR": "Na sua biblioteca", "id-ID": "Di pustakamu", "ja-JP": "ライブラリに保存", "ko-KR": "라이브러리에 저장", "hi-IN": "लाइब्रेरी में सहेजा",
+                },
+              },
+            ],
+          },
+        },
+        {
+          title: {
+            "en-US": "Voices that laugh", "es-ES": "Voces que se ríen", "fr-FR": "Des voix qui rient", "de-DE": "Stimmen, die lachen",
+            "it-IT": "Voci che ridono", "pt-BR": "Vozes que riem", "id-ID": "Suara yang tertawa", "ja-JP": "笑う声",
+            "ko-KR": "웃는 목소리", "hi-IN": "हँसती आवाज़ें",
+          },
+          desc: {
+            "en-US": "Tags like [laughs] or [whispers] set how ElevenLabs v4 says a line.",
+            "es-ES": "Etiquetas como [laughs] o [whispers] marcan cómo dice ElevenLabs v4 cada frase.",
+            "fr-FR": "Des balises comme [laughs] ou [whispers] règlent le ton d'ElevenLabs v4.",
+            "de-DE": "Tags wie [laughs] oder [whispers] steuern, wie ElevenLabs v4 spricht.",
+            "it-IT": "Tag come [laughs] o [whispers] decidono come parla ElevenLabs v4.",
+            "pt-BR": "Tags como [laughs] ou [whispers] definem como o ElevenLabs v4 fala.",
+            "id-ID": "Tag seperti [laughs] atau [whispers] mengatur cara ElevenLabs v4 bicara.",
+            "ja-JP": "[laughs] や [whispers] のタグでElevenLabs v4の話し方を指定。",
+            "ko-KR": "[laughs], [whispers] 태그로 ElevenLabs v4의 말투를 정해요.",
+            "hi-IN": "[laughs] या [whispers] जैसे टैग से ElevenLabs v4 का लहजा तय करें।",
+          },
+          scene: {
+            kind: "reply",
+            quote: {
+              "en-US": "[laughs] You have to hear this", "es-ES": "[laughs] Tienes que oír esto", "fr-FR": "[laughs] Écoute ça",
+              "de-DE": "[laughs] Hör dir das an", "it-IT": "[laughs] Devi sentire questa", "pt-BR": "[laughs] Você precisa ouvir",
+              "id-ID": "[laughs] Dengar ini", "ja-JP": "[laughs] これ聞いて", "ko-KR": "[laughs] 이거 들어 봐", "hi-IN": "[laughs] ये सुनो",
+            },
+            voice: true,
+          },
+        },
+        {
+          title: {
+            "en-US": "Rain, wind and animals", "es-ES": "Lluvia, viento y animales", "fr-FR": "Pluie, vent et animaux", "de-DE": "Regen, Wind und Tiere",
+            "it-IT": "Pioggia, vento, animali", "pt-BR": "Chuva, vento e animais", "id-ID": "Hujan, angin, hewan", "ja-JP": "雨・風・動物",
+            "ko-KR": "비, 바람, 동물", "hi-IN": "बारिश, हवा और जानवर",
+          },
+          desc: {
+            "en-US": "3D scenes get storms, wind in the trees, and dogs, cats and birds that walk.",
+            "es-ES": "Escenas 3D con tormentas, viento en los árboles y perros, gatos y aves que caminan.",
+            "fr-FR": "Scènes 3D avec orages, vent dans les arbres, chiens, chats et oiseaux qui marchent.",
+            "de-DE": "3D-Szenen mit Gewitter, Wind und laufenden Hunden, Katzen und Vögeln.",
+            "it-IT": "Scene 3D con temporali, vento tra gli alberi, cani, gatti e uccelli che camminano.",
+            "pt-BR": "Cenas 3D com tempestades, vento nas árvores e cães, gatos e aves que andam.",
+            "id-ID": "Adegan 3D dengan badai, angin di pohon, serta anjing, kucing, dan burung.",
+            "ja-JP": "3Dシーンに嵐、木々を揺らす風、歩く犬・猫・鳥が加わりました。",
+            "ko-KR": "3D 장면에 폭풍, 나무를 흔드는 바람, 걷는 개·고양이·새가 생겼어요.",
+            "hi-IN": "3D दृश्यों में तूफ़ान, पेड़ों में हवा और चलते कुत्ते, बिल्लियाँ, पक्षी।",
+          },
+          scene: {
+            kind: "mascot",
+            steps: [
+              {
+                pose: "code",
+                label: {
+                  "en-US": "Adding rain", "es-ES": "Pone lluvia", "fr-FR": "Ajoute la pluie", "de-DE": "Fügt Regen hinzu", "it-IT": "Aggiunge pioggia",
+                  "pt-BR": "Põe chuva", "id-ID": "Menambah hujan", "ja-JP": "雨を追加中", "ko-KR": "비 추가 중", "hi-IN": "बारिश जोड़ रहा",
+                },
+              },
+              {
+                pose: "surprised",
+                label: {
+                  "en-US": "Lightning!", "es-ES": "¡Un rayo!", "fr-FR": "Un éclair !", "de-DE": "Ein Blitz!", "it-IT": "Un fulmine!",
+                  "pt-BR": "Um raio!", "id-ID": "Petir!", "ja-JP": "雷だ！", "ko-KR": "번개다!", "hi-IN": "बिजली!",
+                },
+              },
+              {
+                pose: "celebrate",
+                label: {
+                  "en-US": "A dog walks in", "es-ES": "Entra un perro", "fr-FR": "Un chien arrive", "de-DE": "Ein Hund kommt", "it-IT": "Arriva un cane",
+                  "pt-BR": "Chega um cachorro", "id-ID": "Anjing datang", "ja-JP": "犬が登場", "ko-KR": "강아지 등장", "hi-IN": "कुत्ता आया",
+                },
+              },
+            ],
+          },
+        },
+        {
+          title: {
+            "en-US": "And also", "es-ES": "Y además", "fr-FR": "Et aussi", "de-DE": "Außerdem", "it-IT": "E inoltre",
+            "pt-BR": "E também", "id-ID": "Selain itu", "ja-JP": "そのほか", "ko-KR": "그 밖에", "hi-IN": "और भी",
+          },
+          desc: {
+            "en-US": "More for your videos.", "es-ES": "Más para tus videos.", "fr-FR": "Encore plus pour tes vidéos.", "de-DE": "Mehr für deine Videos.", "it-IT": "Altro per i tuoi video.",
+            "pt-BR": "Mais para seus vídeos.", "id-ID": "Lebih banyak untuk videomu.", "ja-JP": "動画づくりがさらに便利に。", "ko-KR": "영상을 위한 더 많은 기능.", "hi-IN": "आपके वीडियो के लिए और भी।",
+          },
+          scene: {
+            kind: "list",
+            items: [
+              {
+                tag: "new",
+                text: {
+                  "en-US": "Pick the YouTube category when you publish.",
+                  "es-ES": "Elige la categoría de YouTube al publicar.",
+                  "fr-FR": "Choisis la catégorie YouTube en publiant.",
+                  "de-DE": "YouTube-Kategorie beim Hochladen wählen.",
+                  "it-IT": "Scegli la categoria YouTube quando pubblichi.",
+                  "pt-BR": "Escolha a categoria do YouTube ao publicar.",
+                  "id-ID": "Pilih kategori YouTube saat mengunggah.",
+                  "ja-JP": "公開時にYouTubeのカテゴリを選べます。",
+                  "ko-KR": "게시할 때 YouTube 카테고리를 골라요.",
+                  "hi-IN": "प्रकाशित करते समय YouTube श्रेणी चुनें।",
+                },
+              },
+              {
+                tag: "improved",
+                text: {
+                  "en-US": "Hands hold any object, and arms look right from every side.",
+                  "es-ES": "Las manos agarran cualquier objeto y los brazos salen bien.",
+                  "fr-FR": "Les mains tiennent tout objet, les bras sont bien placés.",
+                  "de-DE": "Hände greifen alles, Arme sitzen von jeder Seite.",
+                  "it-IT": "Le mani tengono ogni oggetto, le braccia sono giuste.",
+                  "pt-BR": "As mãos seguram qualquer objeto e os braços ficam certos.",
+                  "id-ID": "Tangan memegang benda apa pun, lengan tampak pas.",
+                  "ja-JP": "手がどんな物もつかみ、腕も自然になりました。",
+                  "ko-KR": "손이 어떤 물건이든 잡고 팔도 자연스러워요.",
+                  "hi-IN": "हाथ हर चीज़ पकड़ते हैं, बाहें हर तरफ़ से सही।",
+                },
+              },
+            ],
+          },
+        },
+      ],
+    },
+  },
+  {
     version: "0.8.75",
     date: "December 3, 2026",
     added: [

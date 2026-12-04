@@ -1,4 +1,23 @@
 {
+ "0.8.76": {
+  "added": [
+   "De vrais effets sonores : l'agent enregistre chacun une seule fois avec ta clé ElevenLabs et le garde dans ta bibliothèque de sons, pour que chaque vidéo le réutilise. Il peut aussi enregistrer un son absent de la liste, à partir d'une description.",
+   "Les voix ElevenLabs acceptent leurs propres réglages : stabilité, similarité, style et effets comme une vieille radio ou un téléphone, pour le narrateur ou pour chaque personnage.",
+   "Avec ElevenLabs v4 et v3, des balises comme [laughs], [whispers] ou [excited] règlent la façon de dire une phrase, et n'apparaissent jamais dans les sous-titres.",
+   "Les scènes 3D ont une météo : pluie avec éclaboussures et flaques, nuages d'orage et éclairs qui illuminent la scène.",
+   "Un seul vent fait bouger ensemble l'herbe, les arbres et les cheveux des personnages, et les arbres sont faits de feuilles réalistes.",
+   "Des animaux 3D qui marchent sans glisser : chiens et chats de plusieurs pelages, et oiseaux, du moineau à la poule, au canard, à l'oie, au hibou et au perroquet.",
+   "Choisis la catégorie YouTube quand tu publies une vidéo."
+  ],
+  "improved": [
+   "La main d'un personnage se referme sur ce qu'il tient, un verre, une loupe ou une feuille de papier, et les bras partent de l'épaule sous tous les angles.",
+   "Une vidéo envoyée sur YouTube ne laisse plus des gigaoctets derrière elle : ses brouillons et ses caches sont effacés, et les vieux caches de tous les projets sont nettoyés."
+  ],
+  "fixed": [
+   "Une main portée à la bouche ou à un œil ne cache plus le visage.",
+   "Les cheveux longs sont dessinés derrière le corps au lieu de ressembler à une barbe."
+  ]
+ },
  "0.8.75": {
   "added": [
    "L'agent vérifie lui-même ses vidéos : il dessine chaque image une fois et trouve les têtes et les mains coupées par le bord, les sous-titres sur un visage, les bras qui sautent, les pieds qui glissent, les personnages qui apparaissent ou disparaissent, les images noires ou figées et le son qui monte à la fin.",

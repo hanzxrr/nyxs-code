@@ -1,4 +1,23 @@
 {
+ "0.8.76": {
+  "added": [
+   "Efek suara asli: agen merekam masing-masing sekali dengan kunci ElevenLabs-mu dan menyimpannya di pustaka suaramu, jadi setiap video memakainya lagi. Agen juga bisa merekam suara yang tidak ada di daftar, dari sebuah deskripsi.",
+   "Suara ElevenLabs menerima pengaturannya sendiri: stabilitas, kemiripan, gaya, dan efek seperti radio lama atau telepon, untuk narator atau untuk setiap tokoh.",
+   "Dengan ElevenLabs v4 dan v3, tag seperti [laughs], [whispers] atau [excited] mengatur cara sebuah kalimat diucapkan, dan tidak pernah muncul di teks.",
+   "Adegan 3D kini punya cuaca: hujan dengan cipratan dan genangan, awan badai, serta petir yang menerangi adegan.",
+   "Satu angin menggerakkan rumput, pohon, dan rambut tokoh bersamaan, dan pohon terbuat dari daun yang tampak nyata.",
+   "Hewan 3D yang berjalan tanpa tergelincir: anjing dan kucing dengan beberapa warna bulu, serta burung dari pipit hingga ayam, bebek, angsa, burung hantu, dan burung beo.",
+   "Pilih kategori YouTube saat menerbitkan video."
+  ],
+  "improved": [
+   "Tangan tokoh menggenggam apa pun yang dipegangnya, gelas, kaca pembesar, atau selembar kertas, dan lengan keluar dari bahu dari sisi mana pun.",
+   "Video yang dikirim ke YouTube tidak lagi meninggalkan gigabita: draf dan cache-nya dihapus, dan cache lama dari semua proyek dibersihkan."
+  ],
+  "fixed": [
+   "Tangan yang diangkat ke mulut atau mata tidak lagi menutupi wajah.",
+   "Rambut panjang digambar di belakang tubuh, bukan tampak seperti janggut."
+  ]
+ },
  "0.8.75": {
   "added": [
    "Agen memeriksa sendiri videonya: ia menggambar setiap frame sekali dan menemukan kepala dan tangan yang terpotong tepi, teks di atas wajah, lengan yang melompat, kaki yang tergelincir, tokoh yang muncul atau hilang, frame hitam atau beku, dan suara yang naik di akhir.",

@@ -1,4 +1,23 @@
 {
+ "0.8.76": {
+  "added": [
+   "Effetti sonori veri: l'agente registra ciascuno una volta con la tua chiave ElevenLabs e lo conserva nella tua libreria di suoni, così ogni video lo riusa. Può anche registrare un suono che non è nell'elenco, partendo da una descrizione.",
+   "Le voci di ElevenLabs accettano le proprie impostazioni: stabilità, somiglianza, stile ed effetti come una vecchia radio o un telefono, per il narratore o per ogni personaggio.",
+   "Con ElevenLabs v4 e v3, tag come [laughs], [whispers] o [excited] decidono come viene detta una frase, e non compaiono mai nei sottotitoli.",
+   "Le scene 3D hanno il meteo: pioggia con schizzi e pozzanghere, nuvole temporalesche e fulmini che illuminano la scena.",
+   "Un unico vento muove insieme l'erba, gli alberi e i capelli dei personaggi, e gli alberi sono fatti di foglie realistiche.",
+   "Animali 3D che camminano senza scivolare: cani e gatti con diversi mantelli, e uccelli dal passero alla gallina, all'anatra, all'oca, al gufo e al pappagallo.",
+   "Scegli la categoria di YouTube quando pubblichi un video."
+  ],
+  "improved": [
+   "La mano di un personaggio si chiude attorno a ciò che tiene, un bicchiere, una lente o un foglio di carta, e le braccia partono dalla spalla da ogni lato.",
+   "Un video inviato a YouTube non lascia più gigabyte dietro di sé: le sue bozze e cache vengono cancellate, e le vecchie cache di tutti i progetti vengono ripulite."
+  ],
+  "fixed": [
+   "Una mano portata alla bocca o a un occhio non copre più il viso.",
+   "I capelli lunghi sono disegnati dietro il corpo invece di sembrare una barba."
+  ]
+ },
  "0.8.75": {
   "added": [
    "L'agente controlla da solo i suoi video: disegna ogni fotogramma una volta e trova teste e mani tagliate dal bordo, sottotitoli sopra un volto, braccia che saltano, piedi che scivolano, personaggi che appaiono o spariscono, fotogrammi neri o bloccati e l'audio che si alza alla fine.",

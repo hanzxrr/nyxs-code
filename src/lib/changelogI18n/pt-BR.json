@@ -1,4 +1,23 @@
 {
+ "0.8.76": {
+  "added": [
+   "Efeitos sonoros reais: o agente grava cada um uma vez com sua chave da ElevenLabs e o guarda na sua biblioteca de sons, para que todo vídeo o reutilize. Ele também pode gravar um som que não está na lista, a partir de uma descrição.",
+   "As vozes da ElevenLabs aceitam suas próprias configurações: estabilidade, similaridade, estilo e efeitos como um rádio antigo ou um telefone, para o narrador ou para cada personagem.",
+   "Com o ElevenLabs v4 e v3, tags como [laughs], [whispers] ou [excited] definem como uma frase é dita, e nunca aparecem nas legendas.",
+   "As cenas 3D ganham clima: chuva com respingos e poças, nuvens de tempestade e raios que iluminam a cena.",
+   "Um único vento move juntos a grama, as árvores e o cabelo dos personagens, e as árvores são feitas de folhas que parecem reais.",
+   "Animais 3D que andam sem deslizar: cães e gatos de várias pelagens, e aves do pardal à galinha, ao pato, ao ganso, à coruja e ao papagaio.",
+   "Escolha a categoria do YouTube ao publicar um vídeo."
+  ],
+  "improved": [
+   "A mão de um personagem se fecha em volta do que ele segura, um copo, uma lupa ou uma folha de papel, e os braços saem do ombro de qualquer lado.",
+   "Um vídeo enviado ao YouTube não deixa mais gigabytes para trás: seus rascunhos e caches são apagados, e os caches antigos de todos os projetos são limpos."
+  ],
+  "fixed": [
+   "Uma mão levada à boca ou a um olho não cobre mais o rosto.",
+   "O cabelo comprido é desenhado atrás do corpo em vez de parecer uma barba."
+  ]
+ },
  "0.8.75": {
   "added": [
    "O agente confere sozinho os seus vídeos: desenha cada quadro uma vez e encontra cabeças e mãos cortadas pela borda, legendas sobre um rosto, braços que saltam, pés que escorregam, personagens que aparecem ou somem, quadros pretos ou congelados e som que aumenta no final.",
