@@ -937,7 +937,7 @@ mod tests {
             .iter()
             .any(|k| k == "crack"));
         let id = listed["takes"][0]["id"].as_str().unwrap().to_string();
-        assert_eq!(remove(&dir, &[id.clone()]).unwrap(), vec![id]);
+        assert_eq!(remove(&dir, std::slice::from_ref(&id)).unwrap(), vec![id]);
         assert!(!Path::new(&file).exists() && load(&dir).takes.is_empty());
         let _ = fs::remove_dir_all(&dir);
     }
