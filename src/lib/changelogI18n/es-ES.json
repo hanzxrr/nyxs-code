@@ -1,4 +1,23 @@
 {
+ "0.8.75": {
+  "added": [
+   "El agente revisa solo sus videos: dibuja cada fotograma una vez y encuentra cabezas y manos cortadas por el borde, subtítulos sobre una cara, brazos que saltan, pies que resbalan, personajes que aparecen o desaparecen, fotogramas negros o congelados y sonido que sube al final.",
+   "Una segunda mirada: un modelo tuyo que acepta video ve el borrador en movimiento y dice qué falla. Tú eliges el modelo, y el borrador se envía a su empresa.",
+   "El storyboard: una imagen con un fotograma de cada toma y las palabras que se dicen en ella. En un short, el agente te enseña tres comienzos y el storyboard antes de animar."
+  ],
+  "improved": [
+   "Revisar un video es mucho más rápido: los fotogramas dibujados para la revisión se guardan, y cada hoja de 24 tarda después un par de segundos en vez de medio minuto.",
+   "Los personajes 3D pasan de andar a correr poco a poco, y los brazos al correr se ven bien desde cualquier lado.",
+   "Nyxs sabe que los modelos Qwen 4 aceptan video."
+  ],
+  "fixed": [
+   "Una escena 3D ya no se queda en blanco al reproducirse en el editor, ni parpadea en cada corte.",
+   "La música hecha para un video se queda por debajo de la voz hasta el último fotograma.",
+   "Varias revisiones de un mismo video pedidas a la vez esperan su turno en lugar de fallar.",
+   "Dos copias de Nyxs abiertas a la vez ya no se quitan el motor de video.",
+   "Un video que supera el límite de Qwen se ve como fotogramas en lugar de ser rechazado."
+  ]
+ },
  "0.8.74": {
   "added": [
    "Shorts animados en la vista Video: pídele uno al agente y lo hace con personajes y lugares en 3D, dibujados con contorno de tinta y sombras largas, desde la idea y sus fuentes hasta el guion, la voz, los subtítulos y el sonido.",

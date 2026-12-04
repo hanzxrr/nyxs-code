@@ -1,4 +1,23 @@
 {
+ "0.8.75": {
+  "added": [
+   "L'agent vérifie lui-même ses vidéos : il dessine chaque image une fois et trouve les têtes et les mains coupées par le bord, les sous-titres sur un visage, les bras qui sautent, les pieds qui glissent, les personnages qui apparaissent ou disparaissent, les images noires ou figées et le son qui monte à la fin.",
+   "Un second regard : un de tes modèles qui accepte la vidéo regarde le brouillon en mouvement et dit ce qui cloche. Tu choisis le modèle, et le brouillon est envoyé à son entreprise.",
+   "Le storyboard : une image avec une vue de chaque plan et les mots qui y sont dits. Pour un short, l'agent te montre trois débuts et le storyboard avant d'animer."
+  ],
+  "improved": [
+   "Vérifier une vidéo est bien plus rapide : les images dessinées pour la vérification sont gardées, et chaque planche de 24 prend ensuite deux secondes environ au lieu d'une demi-minute.",
+   "Les personnages 3D passent peu à peu de la marche à la course, et leurs bras se lisent bien de tous les côtés.",
+   "Nyxs sait que les modèles Qwen 4 acceptent la vidéo."
+  ],
+  "fixed": [
+   "Une scène 3D ne devient plus vide pendant la lecture dans l'éditeur et ne clignote plus à chaque coupe.",
+   "La musique faite pour une vidéo reste sous la voix jusqu'à la dernière image.",
+   "Plusieurs vérifications d'une même vidéo demandées en même temps attendent leur tour au lieu d'échouer.",
+   "Deux Nyxs ouverts en même temps ne se prennent plus le moteur vidéo.",
+   "Une vidéo trop lourde pour la limite de Qwen est regardée image par image au lieu d'être refusée."
+  ]
+ },
  "0.8.74": {
   "added": [
    "Shorts animés dans la vue Vidéo : demande-en un à l'agent et il le crée avec des personnages et des lieux en 3D, aux contours à l'encre et aux longues ombres, de l'idée et ses sources au script, à la voix, aux sous-titres et au son.",

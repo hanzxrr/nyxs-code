@@ -1,4 +1,23 @@
 {
+ "0.8.75": {
+  "added": [
+   "Der Agent prüft seine Videos selbst: Er zeichnet jedes Bild einmal und findet am Rand abgeschnittene Köpfe und Hände, Untertitel über einem Gesicht, springende Arme, rutschende Füße, Figuren, die auftauchen oder verschwinden, schwarze oder eingefrorene Bilder und Ton, der am Ende lauter wird.",
+   "Ein zweiter Blick: Eines deiner Modelle, das Video annimmt, sieht sich den Entwurf in Bewegung an und sagt, was nicht stimmt. Du nennst das Modell, und der Entwurf wird an dessen Anbieter gesendet.",
+   "Das Storyboard: ein Bild mit einer Ansicht jeder Einstellung und den Worten dazu. Bei einem Short zeigt dir der Agent drei Anfänge und das Storyboard, bevor er animiert."
+  ],
+  "improved": [
+   "Das Prüfen eines Videos geht viel schneller: Die dafür gezeichneten Bilder bleiben erhalten, und jeder Bogen mit 24 Bildern dauert danach ein paar Sekunden statt etwa einer halben Minute.",
+   "3D-Figuren gehen nach und nach vom Gehen ins Laufen über, und die Arme sind dabei von jeder Seite gut zu erkennen.",
+   "Nyxs weiß, dass Qwen-4-Modelle Video annehmen."
+  ],
+  "fixed": [
+   "Eine 3D-Szene wird beim Abspielen im Editor nicht mehr leer und blitzt nicht mehr bei jedem Schnitt.",
+   "Die für ein Video gemachte Musik bleibt bis zum letzten Bild unter der Stimme.",
+   "Mehrere gleichzeitig angeforderte Prüfungen eines Videos warten, bis sie dran sind, statt fehlzuschlagen.",
+   "Zwei gleichzeitig geöffnete Nyxs nehmen sich nicht mehr gegenseitig die Video-Engine weg.",
+   "Ein Video, das für das Limit von Qwen zu groß ist, wird in Einzelbildern angesehen, statt abgelehnt zu werden."
+  ]
+ },
  "0.8.74": {
   "added": [
    "Animierte Shorts in der Video-Ansicht: Bitte den Agenten um einen, und er macht ihn mit 3D-Figuren und Orten mit Tintenkonturen und langen Schatten, von der Idee und ihren Quellen bis zu Skript, Stimme, Untertiteln und Ton.",

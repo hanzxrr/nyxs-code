@@ -13,6 +13,170 @@ export interface ChangelogEntry {
 
 export const CHANGELOG: ChangelogEntry[] = [
   {
+    version: "0.8.75",
+    date: "December 3, 2026",
+    added: [
+      "The agent checks its videos by itself: it draws every frame once and finds heads and hands cut by the edge, captions over a face, arms that jump, feet that slide, characters that appear or vanish, black or frozen frames, and sound that rises at the end.",
+      "A second look: a model of yours that takes video watches the draft moving and says what looks wrong. You name the model, and the draft is sent to its company.",
+      "The storyboard: one picture with a frame of each shot and the words said over it. For a short, the agent shows you three openings and the storyboard before it animates.",
+    ],
+    improved: [
+      "Reviewing a video is many times faster: the frames drawn for the check are kept, and each sheet of 24 frames then takes a couple of seconds instead of about half a minute.",
+      "3D characters go from a walk to a run little by little, and a run's arms read well from every side.",
+      "Nyxs knows that Qwen 4 models take video.",
+    ],
+    fixed: [
+      "A 3D scene no longer goes blank while it plays in the editor, nor flashes at each cut.",
+      "The music made for a video stays under the voice until the last frame.",
+      "Several reviews of one video asked at the same time wait their turn instead of failing.",
+      "Two copies of Nyxs open at once no longer take each other's video engine away.",
+      "A video too big for Qwen's limit is watched as frames instead of being turned down.",
+    ],
+    card: {
+      v: 1,
+      slides: [
+        {
+          title: {
+            "en-US": "Videos that check out", "es-ES": "Videos sin fallos", "fr-FR": "Des vidéos vérifiées", "de-DE": "Geprüfte Videos",
+            "it-IT": "Video controllati", "pt-BR": "Vídeos conferidos", "id-ID": "Video diperiksa", "ja-JP": "動画を自動チェック",
+            "ko-KR": "영상 자동 점검", "hi-IN": "वीडियो की जाँच",
+          },
+          desc: {
+            "en-US": "The agent checks every frame and finds cut hands, jumps and hidden faces.",
+            "es-ES": "El agente mira cada fotograma: manos cortadas, saltos y caras tapadas.",
+            "fr-FR": "L'agent vérifie chaque image : mains coupées, sauts, visages cachés.",
+            "de-DE": "Der Agent prüft jedes Bild: Hände, Sprünge, verdeckte Gesichter.",
+            "it-IT": "L'agente controlla ogni fotogramma: mani tagliate, salti, volti coperti.",
+            "pt-BR": "O agente confere cada quadro: mãos cortadas, saltos e rostos cobertos.",
+            "id-ID": "Agen memeriksa tiap frame: tangan terpotong, lompatan, wajah tertutup.",
+            "ja-JP": "全フレームを調べ、切れた手や飛び、隠れた顔を見つけます。",
+            "ko-KR": "모든 프레임을 살펴 잘린 손, 튐, 가린 얼굴을 찾아요.",
+            "hi-IN": "एजेंट हर फ़्रेम जाँचकर कटे हाथ और ढके चेहरे खोजता है।",
+          },
+          scene: {
+            kind: "mascot",
+            steps: [
+              {
+                pose: "search",
+                label: {
+                  "en-US": "Checking frame 480", "es-ES": "Mira el cuadro 480", "fr-FR": "Vérifie l'image 480", "de-DE": "Prüft Bild 480", "it-IT": "Controlla il 480",
+                  "pt-BR": "Vê o quadro 480", "id-ID": "Cek frame 480", "ja-JP": "480枚目を確認中", "ko-KR": "480번째 확인 중", "hi-IN": "फ़्रेम 480 जाँच में",
+                },
+              },
+              {
+                pose: "code",
+                label: {
+                  "en-US": "Fixing shot 7", "es-ES": "Arregla el plano 7", "fr-FR": "Corrige le plan 7", "de-DE": "Korrigiert Szene 7", "it-IT": "Corregge la scena 7",
+                  "pt-BR": "Corrige a cena 7", "id-ID": "Perbaiki adegan 7", "ja-JP": "シーン7を修正中", "ko-KR": "장면 7 고치는 중", "hi-IN": "दृश्य 7 ठीक हो रहा",
+                },
+              },
+              {
+                pose: "celebrate",
+                label: {
+                  "en-US": "All clear", "es-ES": "Todo bien", "fr-FR": "Tout est bon", "de-DE": "Alles gut", "it-IT": "Tutto a posto",
+                  "pt-BR": "Tudo certo", "id-ID": "Semua beres", "ja-JP": "問題なし", "ko-KR": "문제 없음", "hi-IN": "सब ठीक है",
+                },
+              },
+            ],
+          },
+        },
+        {
+          title: {
+            "en-US": "A second look", "es-ES": "Una segunda mirada", "fr-FR": "Un second regard", "de-DE": "Ein zweiter Blick",
+            "it-IT": "Un secondo sguardo", "pt-BR": "Um segundo olhar", "id-ID": "Pandangan kedua", "ja-JP": "もう一度の確認",
+            "ko-KR": "한 번 더 보기", "hi-IN": "एक और नज़र",
+          },
+          desc: {
+            "en-US": "A model you choose watches the draft moving and says what looks wrong.",
+            "es-ES": "Un modelo que tú eliges ve el borrador en movimiento y dice qué falla.",
+            "fr-FR": "Un modèle de ton choix regarde le brouillon et dit ce qui cloche.",
+            "de-DE": "Ein Modell deiner Wahl sieht den Entwurf und sagt, was nicht stimmt.",
+            "it-IT": "Un modello scelto da te guarda la bozza e dice cosa non va.",
+            "pt-BR": "Um modelo que você escolhe assiste ao rascunho e diz o que falha.",
+            "id-ID": "Model pilihanmu menonton draf dan menyebut apa yang salah.",
+            "ja-JP": "選んだモデルが下書きを見て、おかしな点を伝えます。",
+            "ko-KR": "고른 모델이 초안을 보고 이상한 점을 알려줘요.",
+            "hi-IN": "आपका चुना मॉडल ड्राफ़्ट देखकर कमियाँ बताता है।",
+          },
+          scene: {
+            kind: "reply",
+            quote: {
+              "en-US": "The car looks parked", "es-ES": "El coche parece parado", "fr-FR": "La voiture semble à l'arrêt", "de-DE": "Das Auto wirkt geparkt",
+              "it-IT": "L'auto sembra ferma", "pt-BR": "O carro parece parado", "id-ID": "Mobilnya tampak diam", "ja-JP": "車が止まって見える",
+              "ko-KR": "차가 멈춰 보여요", "hi-IN": "कार रुकी दिखती है",
+            },
+            attach: [{ icon: "image", label: "draft.mp4" }],
+          },
+        },
+        {
+          title: {
+            "en-US": "The storyboard first", "es-ES": "Primero, las tomas", "fr-FR": "D'abord, le storyboard", "de-DE": "Erst das Storyboard",
+            "it-IT": "Prima lo storyboard", "pt-BR": "Primeiro, o storyboard", "id-ID": "Storyboard dulu", "ja-JP": "まず絵コンテから",
+            "ko-KR": "먼저 스토리보드", "hi-IN": "पहले स्टोरीबोर्ड",
+          },
+          desc: {
+            "en-US": "Choose among three openings and see every shot before it's animated.",
+            "es-ES": "Elige entre tres comienzos y mira cada toma antes de animarla.",
+            "fr-FR": "Choisis parmi trois débuts et vois chaque plan avant l'animation.",
+            "de-DE": "Wähle aus drei Anfängen und sieh jede Szene vor der Animation.",
+            "it-IT": "Scegli tra tre inizi e guarda ogni scena prima di animarla.",
+            "pt-BR": "Escolha entre três começos e veja cada cena antes de animar.",
+            "id-ID": "Pilih dari tiga pembuka dan lihat tiap adegan sebelum dianimasikan.",
+            "ja-JP": "3つの冒頭から選び、動かす前に全シーンを確認できます。",
+            "ko-KR": "세 가지 시작 중에 고르고, 움직이기 전에 모든 장면을 봐요.",
+            "hi-IN": "तीन शुरुआतों में से चुनें, हर दृश्य पहले ही देख लें।",
+          },
+          scene: { kind: "icon", icon: "layers" },
+        },
+        {
+          title: {
+            "en-US": "And also", "es-ES": "Y además", "fr-FR": "Et aussi", "de-DE": "Außerdem", "it-IT": "E inoltre",
+            "pt-BR": "E também", "id-ID": "Selain itu", "ja-JP": "そのほか", "ko-KR": "그 밖에", "hi-IN": "और भी",
+          },
+          desc: {
+            "en-US": "More for your videos.", "es-ES": "Más para tus videos.", "fr-FR": "Encore plus pour tes vidéos.", "de-DE": "Mehr für deine Videos.", "it-IT": "Altro per i tuoi video.",
+            "pt-BR": "Mais para seus vídeos.", "id-ID": "Lebih banyak untuk videomu.", "ja-JP": "動画づくりがさらに便利に。", "ko-KR": "영상을 위한 더 많은 기능.", "hi-IN": "आपके वीडियो के लिए और भी।",
+          },
+          scene: {
+            kind: "list",
+            items: [
+              {
+                tag: "improved",
+                text: {
+                  "en-US": "3D characters start to run smoothly.",
+                  "es-ES": "Los personajes 3D echan a correr sin saltos.",
+                  "fr-FR": "Les persos 3D se mettent à courir sans à-coup.",
+                  "de-DE": "3D-Figuren laufen ohne Ruckeln los.",
+                  "it-IT": "I personaggi 3D iniziano a correre senza scatti.",
+                  "pt-BR": "Os personagens 3D começam a correr sem saltos.",
+                  "id-ID": "Tokoh 3D mulai berlari dengan mulus.",
+                  "ja-JP": "3Dキャラがなめらかに走り出します。",
+                  "ko-KR": "3D 캐릭터가 부드럽게 달리기 시작해요.",
+                  "hi-IN": "3D पात्र सहजता से दौड़ना शुरू करते हैं।",
+                },
+              },
+              {
+                tag: "fixed",
+                text: {
+                  "en-US": "3D scenes no longer go blank while playing.",
+                  "es-ES": "Las escenas 3D ya no se quedan en blanco.",
+                  "fr-FR": "Les scènes 3D ne deviennent plus vides.",
+                  "de-DE": "3D-Szenen werden beim Abspielen nicht mehr leer.",
+                  "it-IT": "Le scene 3D non restano più vuote.",
+                  "pt-BR": "As cenas 3D não ficam mais em branco.",
+                  "id-ID": "Adegan 3D tidak lagi kosong saat diputar.",
+                  "ja-JP": "再生中に3Dシーンが消えなくなりました。",
+                  "ko-KR": "재생 중 3D 장면이 비지 않아요.",
+                  "hi-IN": "चलते समय 3D दृश्य अब ख़ाली नहीं होते।",
+                },
+              },
+            ],
+          },
+        },
+      ],
+    },
+  },
+  {
     version: "0.8.74",
     date: "December 3, 2026",
     added: [

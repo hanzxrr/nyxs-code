@@ -1,4 +1,23 @@
 {
+ "0.8.75": {
+  "added": [
+   "O agente confere sozinho os seus vídeos: desenha cada quadro uma vez e encontra cabeças e mãos cortadas pela borda, legendas sobre um rosto, braços que saltam, pés que escorregam, personagens que aparecem ou somem, quadros pretos ou congelados e som que aumenta no final.",
+   "Um segundo olhar: um modelo seu que aceita vídeo assiste ao rascunho em movimento e diz o que falha. Você escolhe o modelo, e o rascunho é enviado à empresa dele.",
+   "O storyboard: uma imagem com um quadro de cada cena e as palavras ditas nela. Em um short, o agente mostra três começos e o storyboard antes de animar."
+  ],
+  "improved": [
+   "Conferir um vídeo é muito mais rápido: os quadros desenhados para a conferência ficam guardados, e cada folha de 24 leva depois uns dois segundos em vez de meio minuto.",
+   "Os personagens 3D passam aos poucos de andar a correr, e os braços na corrida se veem bem de qualquer lado.",
+   "O Nyxs sabe que os modelos Qwen 4 aceitam vídeo."
+  ],
+  "fixed": [
+   "Uma cena 3D não fica mais em branco ao tocar no editor, nem pisca a cada corte.",
+   "A música feita para um vídeo fica abaixo da voz até o último quadro.",
+   "Várias conferências do mesmo vídeo pedidas ao mesmo tempo esperam a vez em vez de falhar.",
+   "Dois Nyxs abertos ao mesmo tempo não tiram mais o motor de vídeo um do outro.",
+   "Um vídeo grande demais para o limite do Qwen é visto em quadros em vez de ser recusado."
+  ]
+ },
  "0.8.74": {
   "added": [
    "Shorts animados na visualização Vídeo: peça um ao agente e ele o faz com personagens e lugares em 3D, com contornos de tinta e sombras longas, da ideia e suas fontes ao roteiro, à voz, às legendas e ao som.",

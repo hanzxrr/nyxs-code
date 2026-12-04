@@ -1,4 +1,23 @@
 {
+ "0.8.75": {
+  "added": [
+   "L'agente controlla da solo i suoi video: disegna ogni fotogramma una volta e trova teste e mani tagliate dal bordo, sottotitoli sopra un volto, braccia che saltano, piedi che scivolano, personaggi che appaiono o spariscono, fotogrammi neri o bloccati e l'audio che si alza alla fine.",
+   "Un secondo sguardo: un tuo modello che accetta i video guarda la bozza in movimento e dice cosa non va. Il modello lo scegli tu, e la bozza viene inviata alla sua azienda.",
+   "Lo storyboard: un'immagine con un fotogramma di ogni scena e le parole che si dicono. Per uno short, l'agente ti mostra tre inizi e lo storyboard prima di animare."
+  ],
+  "improved": [
+   "Controllare un video è molto più veloce: i fotogrammi disegnati per il controllo restano, e poi ogni foglio da 24 richiede un paio di secondi invece di circa mezzo minuto.",
+   "I personaggi 3D passano a poco a poco dal camminare al correre, e le braccia in corsa si leggono bene da ogni lato.",
+   "Nyxs sa che i modelli Qwen 4 accettano i video."
+  ],
+  "fixed": [
+   "Una scena 3D non resta più vuota durante la riproduzione nell'editor e non lampeggia più a ogni taglio.",
+   "La musica fatta per un video resta sotto la voce fino all'ultimo fotogramma.",
+   "Più controlli dello stesso video chiesti insieme aspettano il loro turno invece di fallire.",
+   "Due Nyxs aperti insieme non si tolgono più il motore video.",
+   "Un video troppo grande per il limite di Qwen viene guardato a fotogrammi invece di essere rifiutato."
+  ]
+ },
  "0.8.74": {
   "added": [
    "Short animati nella vista Video: chiedine uno all'agente e lo crea con personaggi e luoghi in 3D, con contorni a inchiostro e ombre lunghe, dall'idea e le sue fonti al copione, alla voce, ai sottotitoli e al suono.",

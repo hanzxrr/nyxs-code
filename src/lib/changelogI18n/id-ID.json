@@ -1,4 +1,23 @@
 {
+ "0.8.75": {
+  "added": [
+   "Agen memeriksa sendiri videonya: ia menggambar setiap frame sekali dan menemukan kepala dan tangan yang terpotong tepi, teks di atas wajah, lengan yang melompat, kaki yang tergelincir, tokoh yang muncul atau hilang, frame hitam atau beku, dan suara yang naik di akhir.",
+   "Pandangan kedua: salah satu modelmu yang menerima video menonton draf yang bergerak dan menyebut apa yang salah. Kamu yang memilih modelnya, dan draf dikirim ke perusahaannya.",
+   "Storyboard: satu gambar berisi satu frame tiap adegan dan kata-kata yang diucapkan. Untuk sebuah short, agen menunjukkan tiga pembuka dan storyboard sebelum menganimasikannya."
+  ],
+  "improved": [
+   "Memeriksa video jauh lebih cepat: frame yang digambar untuk pemeriksaan disimpan, lalu tiap lembar berisi 24 frame hanya butuh sekitar dua detik, bukan setengah menit.",
+   "Tokoh 3D beralih sedikit demi sedikit dari berjalan ke berlari, dan lengannya saat berlari terbaca jelas dari segala sisi.",
+   "Nyxs tahu bahwa model Qwen 4 menerima video."
+  ],
+  "fixed": [
+   "Adegan 3D tidak lagi kosong saat diputar di editor, dan tidak berkedip di setiap potongan.",
+   "Musik yang dibuat untuk video tetap di bawah suara sampai frame terakhir.",
+   "Beberapa pemeriksaan video yang sama yang diminta bersamaan menunggu giliran, bukan gagal.",
+   "Dua Nyxs yang dibuka bersamaan tidak lagi saling mengambil mesin videonya.",
+   "Video yang terlalu besar untuk batas Qwen ditonton sebagai frame, bukan ditolak."
+  ]
+ },
  "0.8.74": {
   "added": [
    "Short animasi di tampilan Video: minta satu kepada agen, dan ia membuatnya dengan tokoh serta tempat 3D bergaris tinta dan berbayangan panjang, dari ide dan sumbernya hingga naskah, suara, teks, dan efek suara.",
