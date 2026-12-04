@@ -14,7 +14,7 @@ const clamp01 = (x) => Math.max(0, Math.min(1, x));
 const between = (random, a, b) => a + random() * (b - a);
 
 /** How loud each group sits, as its loudest 0.4 s in LUFS: under a voice mixed around -16. */
-const LEVELS = { strong: -19, normal: -23, small: -26, bed: -32 };
+export const LEVELS = { strong: -19, normal: -23, small: -26, bed: -32 };
 /** The room around each group: [reverb seconds, wet gain]. Beds are already a space. */
 const ROOMS = { strong: [1.1, 0.16], normal: [0.6, 0.12], small: [0.45, 0.1], bed: [0, 0] };
 
@@ -281,6 +281,99 @@ function boomSound(secs, random, pitch) {
   const rumble = lowpass(brown(secs, random), 160);
   place(out, shape(rumble, (t) => Math.min(1, t * 6) * clamp01((secs - t) / secs) ** 1.5), 0, 2.2);
   for (let i = 0; i < out.length; i++) out[i] = Math.tanh(out[i] * 1.7);
+  return out;
+}
+
+/** Steps on a surface, one every half second or so. */
+function surfaceStep(surface, random, pitch) {
+  const out = silence(0.4);
+  if (surface === "wood") {
+    place(out, struck(0.3, [[160 * pitch, 0.9, 22], [410 * pitch, 0.5, 30], [980 * pitch, 0.2, 45]], random, { click: 0.5, clickHz: 3000 }), 0, 0.8);
+  } else if (surface === "gravel" || surface === "snow") {
+    const snow = surface === "snow";
+    place(out, sweep(0.12, (t) => (60 + 40 * Math.exp(-t * 50)) * pitch, (t) => Math.exp(-t * 30)), 0, 0.5);
+    place(out, splinters(0.22, snow ? 260 : 160, random, { low: snow ? 700 : 1100, high: snow ? 2400 : 6000, envelope: (t) => Math.sin(Math.PI * clamp01(t / 0.2)) }), 0.01, snow ? 0.5 : 0.8);
+    if (snow) place(out, shape(bandpass(noise(0.2, random), 1100 * pitch, 2), (t) => Math.sin(Math.PI * clamp01(t / 0.2)) * 0.6), 0.01, 0.5);
+  } else if (surface === "water") {
+    place(out, shape(lowpass(noise(0.3, random), (i) => (600 + 3500 * Math.exp((-i / SR) * 14)) * pitch), (t) => Math.min(1, t * 200) * Math.exp(-t * 12)), 0, 0.8);
+    for (let i = 0; i < 4; i++) place(out, dripSound(random, pitch * 1.2), 0.05 + random() * 0.2, between(random, 0.05, 0.12));
+  } else {
+    place(out, sweep(0.12, (t) => (55 + 30 * Math.exp(-t * 40)) * pitch, (t) => Math.exp(-t * 28)), 0, 0.6);
+    place(out, splinters(0.2, 120, random, { low: 1800, high: 5200, envelope: (t) => Math.exp(-t * 14) }), 0, 0.45);
+    place(out, shape(bandpass(noise(0.2, random), 3200, 0.8), (t) => Math.exp(-t * 18)), 0, 0.2);
+  }
+  return out;
+}
+
+function stepsOn(surface, secs, random, pitch) {
+  const bus = new Bus(count(secs));
+  for (let t = 0.02, i = 0; t < secs - 0.25; t += between(random, 0.46, 0.54), i++) bus.add(surfaceStep(surface, random, pitch * between(random, 0.94, 1.06)), t, between(random, 0.75, 1), i % 2 ? 0.15 : -0.15);
+  return bus;
+}
+
+/** One syllable of an animal's voice: a pitch curve through a vowel. */
+function call(secs, random, { f0, vowel, size = 1, breath = 0.15, rasp = 0, attack = 80 }) {
+  const v = throat(secs, { f0, amp: (t) => Math.min(1, t * attack) * Math.sin(Math.PI * clamp01(t / secs)) ** 0.35, breath: (t) => breath * Math.sin(Math.PI * clamp01(t / secs)), vowel, size }, random);
+  if (rasp > 0) for (let i = 0; i < v.length; i++) v[i] = Math.tanh(v[i] * (1 + rasp * 6)) * (1 + rasp);
+  return v;
+}
+
+/** A vowel that turns into another over its length (a meow: "ee-a-oo"). */
+function glide(secs, random, { f0, from, to, size = 1, breath = 0.1 }) {
+  const a = call(secs, random, { f0, vowel: from, size, breath });
+  const b = call(secs, random, { f0, vowel: to, size, breath });
+  for (let i = 0; i < a.length; i++) {
+    const t = smooth(clamp01((i / SR / secs - 0.25) / 0.5));
+    a[i] = a[i] * (1 - t) + b[i] * t;
+  }
+  return a;
+}
+const smooth = (t) => t * t * (3 - 2 * t);
+
+/** A whistled bird note: a fast slide with a flutter. */
+function chirp(random, pitch) {
+  const len = between(random, 0.05, 0.16);
+  const from = between(random, 2600, 5200) * pitch;
+  const to = from * between(random, 0.55, 1.5);
+  const flutter = between(random, 0, 1) < 0.4 ? between(random, 40, 90) : 0;
+  return sweep(len, (t) => lerp(from, to, t / len) * (1 + 0.06 * Math.sin(TAU * flutter * t)), (t) => Math.sin(Math.PI * clamp01(t / len)) ** 1.5);
+}
+
+/** A little song: a few notes, quick, and a pause. */
+function song(secs, random, pitch) {
+  const out = silence(secs);
+  let t = 0.03;
+  while (t < secs - 0.2) {
+    const notes = Math.floor(between(random, 3, 8));
+    for (let i = 0; i < notes && t < secs - 0.2; i++) {
+      const c = chirp(random, pitch);
+      place(out, c, t, between(random, 0.5, 1));
+      t += c.length / SR + between(random, 0.015, 0.06);
+    }
+    t += between(random, 0.25, 0.9);
+  }
+  return out;
+}
+
+function crickets(secs, random, pitch) {
+  const out = silence(secs);
+  const hz = between(random, 4200, 5200) * pitch;
+  const every = between(random, 0.45, 0.8);
+  for (let t = random() * every; t < secs - 0.1; t += every * between(random, 0.95, 1.05)) {
+    for (let p = 0; p < 3; p++) place(out, sweep(0.022, () => hz, (x) => Math.sin(Math.PI * clamp01(x / 0.022))), t + p * 0.032, 1);
+  }
+  return out;
+}
+
+/** A saw wave: for engines, horns and stings. */
+function saw(secs, hz, envelope) {
+  const out = silence(secs);
+  let ph = 0;
+  for (let i = 0; i < out.length; i++) {
+    const t = i / SR;
+    ph += hz(t) / SR;
+    out[i] = (2 * (ph % 1) - 1) * envelope(t);
+  }
   return out;
 }
 
@@ -679,6 +772,313 @@ export const SFX = {
       lowpass(bus.r, 2600);
       return { buf: bus, hit: 0 };
     },
+  },
+  steps_grass: {
+    level: "small", secs: 2, range: [0.5, 12], about: "someone walking on grass",
+    make: ({ random, secs, pitch }) => ({ buf: stepsOn("grass", secs, random, pitch), hit: 0 }),
+  },
+  steps_gravel: {
+    level: "small", secs: 2, range: [0.5, 12], about: "someone walking on gravel",
+    make: ({ random, secs, pitch }) => ({ buf: stepsOn("gravel", secs, random, pitch), hit: 0 }),
+  },
+  steps_wood: {
+    level: "small", secs: 2, range: [0.5, 12], about: "someone walking on a wooden floor",
+    make: ({ random, secs, pitch }) => ({ buf: stepsOn("wood", secs, random, pitch), hit: 0 }),
+  },
+  steps_snow: {
+    level: "small", secs: 2, range: [0.5, 12], about: "someone walking on snow",
+    make: ({ random, secs, pitch }) => ({ buf: stepsOn("snow", secs, random, pitch), hit: 0 }),
+  },
+  steps_water: {
+    level: "small", secs: 2, range: [0.5, 12], about: "someone walking through puddles",
+    make: ({ random, secs, pitch }) => ({ buf: stepsOn("water", secs, random, pitch), hit: 0 }),
+  },
+  door_open: {
+    level: "normal", secs: 1.6, range: [0.8, 4], about: "an old door opening, with its latch and creak",
+    make: ({ random, secs, pitch }) => {
+      const out = struck(0.12, [[2400 * pitch, 0.4, 60], [3700 * pitch, 0.3, 80]], random, { click: 0.6, clickHz: 5000 });
+      const all = place(silence(secs), out, 0, 0.8);
+      place(all, shape(creaking(secs - 0.15, random, pitch * 0.8, 22, 46), (t) => Math.sin(Math.PI * clamp01(t / (secs - 0.15))) ** 0.5), 0.15, 0.5);
+      return { buf: all, hit: 0 };
+    },
+  },
+  door_close: {
+    level: "normal", secs: 0.8, range: [0.4, 1.5], about: "a door shutting",
+    make: ({ random, secs, pitch }) => {
+      const out = struck(secs, [[95 * pitch, 1, 12], [210 * pitch, 0.5, 18], [480 * pitch, 0.25, 26]], random, { click: 0.4, clickHz: 2500 });
+      place(out, struck(0.1, [[2600 * pitch, 0.35, 70]], random, { click: 0.4, clickHz: 6000 }), 0.07, 0.6);
+      return { buf: out, hit: 0 };
+    },
+  },
+  knock: {
+    level: "normal", secs: 1, range: [0.4, 2.5], about: "knocking on a door, three times",
+    make: ({ random, secs, pitch }) => {
+      const out = silence(secs);
+      const knocks = Math.max(1, Math.min(5, Math.round(secs / 0.3)));
+      for (let i = 0; i < knocks; i++) place(out, struck(0.25, [[180 * pitch, 0.9, 30], [430 * pitch, 0.5, 40], [1100 * pitch, 0.2, 60]], random, { click: 0.5, clickHz: 3500 }), 0.02 + i * 0.22, between(random, 0.8, 1));
+      return { buf: out, hit: 0.02 };
+    },
+  },
+  paper: {
+    level: "small", secs: 0.6, range: [0.3, 3], about: "a page turned, or paper handled",
+    make: ({ random, secs, pitch }) => {
+      const out = shape(bandpass(noise(secs, random), (t) => (1200 + 3600 * Math.sin(Math.PI * clamp01(t / secs))) * pitch, 0.9), (t) => Math.sin(Math.PI * clamp01(t / secs)) ** 0.8);
+      place(out, splinters(secs, 60, random, { low: 2000, high: 7000, envelope: (t) => Math.sin(Math.PI * clamp01(t / secs)) }), 0, 0.5);
+      return { buf: out, hit: secs * 0.4 };
+    },
+  },
+  typewriter: {
+    level: "small", secs: 2, range: [0.5, 10], about: "an old typewriter, with its bell at the end of the line",
+    make: ({ random, secs, pitch }) => {
+      const out = silence(secs);
+      const stop = secs > 1.2 ? secs - 0.8 : secs;
+      for (let t = 0.03; t < stop - 0.06; t += between(random, 0.07, 0.17)) place(out, struck(0.06, [[between(random, 1700, 2600) * pitch, 0.5, 90], [between(random, 3200, 4400) * pitch, 0.3, 120]], random, { click: 0.9, clickHz: 6000, clickDecay: 500 }), t, between(random, 0.6, 1));
+      if (secs > 1.2) {
+        place(out, struck(0.7, BELL.map(([k, g, d]) => [k * 2100 * pitch, g, d * 6]), random, { click: 0.1 }), stop, 0.35);
+        place(out, shape(bandpass(noise(0.35, random), 900 * pitch, 2), (t) => Math.sin(Math.PI * clamp01(t / 0.35))), stop + 0.25, 0.4);
+      }
+      return { buf: out, hit: 0 };
+    },
+  },
+  camera: {
+    level: "small", secs: 0.5, range: [0.3, 1], about: "an old camera's shutter",
+    make: ({ random, secs, pitch }) => {
+      const out = struck(secs, [[1900 * pitch, 0.4, 90]], random, { click: 1, clickHz: 5000, clickDecay: 400 });
+      place(out, struck(0.12, [[1300 * pitch, 0.3, 80]], random, { click: 0.8, clickHz: 4000, clickDecay: 300 }), 0.07, 0.8);
+      place(out, shape(bandpass(noise(0.2, random), 2600 * pitch, 3), (t) => Math.sin(Math.PI * clamp01(t / 0.2)) * 0.5), 0.12, 0.3);
+      return { buf: out, hit: 0 };
+    },
+  },
+  car: {
+    level: "normal", secs: 3, range: [1, 20], about: "an old car's engine running",
+    make: ({ random, secs, pitch }) => {
+      const rpm = (t) => (26 + 6 * Math.sin(TAU * 0.4 * t)) * pitch;
+      const out = lowpass(saw(secs, (t) => rpm(t) * (1 + 0.04 * (random() - 0.5)), (t) => 0.6 + 0.4 * Math.abs(Math.sin(TAU * rpm(t) * t * 0.25))), 600);
+      place(out, shape(bandpass(noise(secs, random), 180 * pitch, 1.5), () => 0.6), 0, 1);
+      for (let t = 0.3; t < secs; t += between(random, 0.6, 1.8)) place(out, shape(lowpass(noise(0.05, random), 1200), (x) => Math.exp(-x * 60)), t, between(random, 0.3, 0.8));
+      for (let i = 0; i < out.length; i++) out[i] = Math.tanh(out[i] * 1.5);
+      return { buf: shape(out, (t) => Math.min(1, t * 4) * clamp01((secs - t) * 4)), hit: 0 };
+    },
+  },
+  horn: {
+    level: "normal", secs: 0.7, range: [0.3, 2], about: "an old car horn",
+    make: ({ random, secs, pitch }) => {
+      const env = (t) => Math.min(1, t * 60) * clamp01((secs - t) * 20);
+      const out = saw(secs, (t) => 370 * pitch * (1 + 0.08 * clamp01(t * 6)), env);
+      place(out, saw(secs, (t) => 466 * pitch * (1 + 0.08 * clamp01(t * 6)), env), 0, 0.8);
+      bandpass(out, 900 * pitch, 0.8);
+      for (let i = 0; i < out.length; i++) out[i] = Math.tanh(out[i] * 2.5);
+      void random;
+      return { buf: out, hit: 0 };
+    },
+  },
+  train: {
+    level: "normal", secs: 4, range: [1.5, 20], about: "a steam train going, with its whistle",
+    make: ({ random, secs, pitch }) => {
+      const out = silence(secs);
+      for (let t = 0.02, i = 0; t < secs - 0.2; i++) {
+        place(out, shape(bandpass(noise(0.18, random), (i % 2 ? 1400 : 900) * pitch, 1.2), (x) => Math.min(1, x * 80) * Math.exp(-x * 16)), t, i % 4 === 0 ? 1 : 0.6);
+        t += 0.15 / pitch;
+      }
+      const whistle = secs * 0.4;
+      for (const hz of [587, 740]) place(out, sweep(whistle, (t) => hz * pitch * (1 - 0.03 * Math.exp(-t * 8)), (t) => Math.min(1, t * 8) * clamp01((whistle - t) * 4) * 0.35), 0.3, 1);
+      place(out, shape(bandpass(noise(whistle, random), 650 * pitch, 6), (t) => Math.min(1, t * 8) * clamp01((whistle - t) * 4) * 0.25), 0.3, 1);
+      return { buf: out, hit: 0.3 };
+    },
+  },
+  cloth: {
+    level: "small", secs: 0.6, range: [0.3, 2], about: "clothes rustling as someone moves",
+    make: ({ random, secs, pitch }) => ({ buf: shape(bandpass(noise(secs, random), (t) => (1800 + 1800 * Math.sin(TAU * 1.3 * t)) * pitch, 1.2), (t) => Math.sin(Math.PI * clamp01(t / secs)) ** 1.3), hit: secs * 0.4 }),
+  },
+  breath: {
+    level: "small", secs: 1.6, range: [0.6, 4], about: "a deep breath in and out (tired, relieved, nervous)",
+    make: ({ random, secs, pitch }) => {
+      const half = secs / 2;
+      const out = shape(bandpass(noise(secs, random), (t) => (t < half ? 900 + 900 * (t / half) : 1500 - 700 * ((t - half) / half)) * pitch, 1.4), (t) => (t < half ? Math.sin((Math.PI * t) / half) ** 1.2 * 0.7 : Math.sin((Math.PI * (t - half)) / half) ** 0.8));
+      return { buf: out, hit: half };
+    },
+  },
+  surprise: {
+    level: "strong", secs: 1.2, range: [0.6, 3], about: "a sudden orchestra stab for a shock or a reveal",
+    make: ({ random, secs, pitch }) => {
+      const out = silence(secs);
+      const env = (t) => Math.min(1, t * 300) * Math.exp(-t * (3 / secs));
+      for (const [hz, g] of [[110, 1], [130.8, 0.7], [164.8, 0.6], [220, 0.5], [261.6, 0.4], [329.6, 0.3]]) place(out, lowpass(saw(secs, () => hz * pitch * between(random, 0.997, 1.003), env), 3200), 0, g * 0.5);
+      place(out, shape(highpass(noise(secs, random), 3000), (t) => Math.min(1, t * 400) * Math.exp(-t * 3)), 0, 0.3);
+      place(out, sweep(0.4, (t) => (50 + 80 * Math.exp(-t * 20)) * pitch, (t) => Math.exp(-t * 8)), 0, 0.9);
+      return { buf: out, hit: 0 };
+    },
+  },
+  suspense: {
+    level: "bed", secs: 6, range: [2, 60], bed: true, about: "a low, uneasy drone that grows (background)",
+    make: ({ random, secs, pitch }) => {
+      const bus = new Bus(count(secs));
+      const grow = (t) => 0.35 + 0.65 * clamp01(t / secs);
+      for (const [hz, side] of [[55, -0.3], [58.3, 0.3], [82.4, 0], [87.3, 0.4]]) bus.add(sweep(secs, (t) => hz * pitch * (1 + 0.004 * Math.sin(TAU * 0.13 * t + side)), (t) => grow(t) * (0.8 + 0.2 * Math.sin(TAU * 0.5 * t + hz))), 0, 0.5, side);
+      bus.add(sweep(secs, (t) => 1760 * pitch * (1 + 0.01 * Math.sin(TAU * 4 * t)), (t) => 0.05 * grow(t) ** 2), 0, 1, 0.5);
+      bus.add(lowpass(brown(secs, random), 120), 0, 0.8, 0);
+      return { buf: bus, hit: 0 };
+    },
+  },
+  birds: {
+    level: "bed", secs: 6, range: [2, 60], bed: true, about: "birds singing in a garden or a wood (background)",
+    make: ({ random, secs, pitch }) => {
+      const bus = new Bus(count(secs));
+      for (let i = 0; i < 4; i++) bus.add(song(secs, random, pitch * between(random, 0.8, 1.25)), 0, between(random, 0.25, 0.6), between(random, -0.9, 0.9));
+      return { buf: bus, hit: 0 };
+    },
+  },
+  crickets: {
+    level: "bed", secs: 6, range: [2, 60], bed: true, about: "crickets at night (background)",
+    make: ({ random, secs, pitch }) => {
+      const bus = new Bus(count(secs));
+      for (let i = 0; i < 6; i++) bus.add(crickets(secs, random, pitch), 0, between(random, 0.15, 0.4), between(random, -0.9, 0.9));
+      return { buf: bus, hit: 0 };
+    },
+  },
+  sea: {
+    level: "bed", secs: 8, range: [2, 60], bed: true, about: "waves on a beach (background)",
+    make: ({ random, secs, pitch }) => {
+      const bus = new Bus(count(secs));
+      for (const side of [-0.6, 0.6]) {
+        const off = random() * TAU;
+        const wave = (t) => Math.max(0, Math.sin(TAU * 0.13 * t + off)) ** 3;
+        bus.add(shape(lowpass(noise(secs, random), (i) => (500 + 3500 * wave(i / SR)) * pitch), (t) => 0.15 + 0.85 * wave(t)), 0, 0.8, side);
+        bus.add(shape(lowpass(brown(secs, random), 300), (t) => 0.4 + 0.6 * wave(t)), 0, 1.2, side);
+      }
+      return { buf: bus, hit: 0 };
+    },
+  },
+  leaves: {
+    level: "bed", secs: 5, range: [1, 60], bed: true, about: "wind in the leaves of trees (background)",
+    make: ({ random, secs, pitch }) => {
+      const bus = new Bus(count(secs));
+      for (const side of [-0.7, 0.7]) {
+        const off = random() * TAU;
+        const gust = (t) => 0.3 + 0.7 * (0.5 + 0.5 * Math.sin(TAU * 0.27 * t + off)) ** 2;
+        bus.add(shape(bandpass(noise(secs, random), 2600 * pitch, 0.7), gust), 0, 0.6, side);
+        bus.add(splinters(secs, 90, random, { low: 2000, high: 6500, envelope: gust }), 0, 0.3, side);
+      }
+      return { buf: bus, hit: 0 };
+    },
+  },
+  bark: {
+    level: "normal", secs: 0.7, range: [0.25, 3], about: "a dog barking (pitch above 1 is a small dog)",
+    make: ({ random, secs, pitch }) => {
+      const out = silence(secs);
+      const n = Math.max(1, Math.round(secs / 0.33));
+      for (let i = 0; i < n; i++) {
+        const len = between(random, 0.15, 0.22);
+        const f = between(random, 420, 520) * pitch;
+        place(out, call(len, random, { f0: (t) => f * (1.15 - 0.4 * clamp01(t / len)), vowel: random() < 0.5 ? "a" : "o", size: 0.8 * Math.sqrt(pitch), breath: 0.45, rasp: 0.5, attack: 300 }), 0.01 + i * 0.3, between(random, 0.85, 1));
+      }
+      return { buf: out, hit: 0.02 };
+    },
+  },
+  meow: {
+    level: "normal", secs: 0.8, range: [0.4, 2], about: "a cat meowing",
+    make: ({ random, secs, pitch }) => {
+      const f = between(random, 540, 640) * pitch;
+      const v = glide(secs, random, { f0: (t) => f * (0.85 + 0.45 * Math.sin(Math.PI * clamp01(t / secs) ** 0.7)), from: "e", to: "u", size: 1.35, breath: 0.12 });
+      return { buf: v, hit: secs * 0.3 };
+    },
+  },
+  purr: {
+    level: "small", secs: 3, range: [1, 20], about: "a cat purring",
+    make: ({ random, secs, pitch }) => {
+      const out = shape(lowpass(noise(secs, random), 700 * pitch), (t) => (0.5 + 0.5 * Math.sin(TAU * 26 * pitch * t)) ** 2 * (0.55 + 0.45 * Math.sin(TAU * 0.4 * t) ** 2));
+      return { buf: out, hit: 0 };
+    },
+  },
+  quack: {
+    level: "normal", secs: 0.6, range: [0.2, 3], about: "a duck quacking",
+    make: ({ random, secs, pitch }) => {
+      const out = silence(secs);
+      const n = Math.max(1, Math.round(secs / 0.28));
+      for (let i = 0; i < n; i++) {
+        const len = between(random, 0.16, 0.22);
+        const f = between(random, 260, 300) * pitch;
+        const q = call(len, random, { f0: (t) => f * (1.1 - 0.3 * clamp01(t / len)), vowel: "a", size: 1.35, breath: 0.25, rasp: 0.8, attack: 400 });
+        place(out, highpass(q, 500), 0.01 + i * 0.26, i === n - 1 ? 0.8 : 1);
+      }
+      return { buf: out, hit: 0.02 };
+    },
+  },
+  cluck: {
+    level: "small", secs: 1.2, range: [0.4, 4], about: "a hen clucking",
+    make: ({ random, secs, pitch }) => {
+      const out = silence(secs);
+      let t = 0.02;
+      while (t < secs - 0.25) {
+        const last = t > secs - 0.5;
+        const len = last ? 0.3 : between(random, 0.06, 0.09);
+        const f = between(random, 380, 460) * pitch;
+        place(out, call(len, random, { f0: (x) => f * (last ? 1 + 0.5 * Math.sin(Math.PI * clamp01(x / len)) : 1), vowel: last ? "a" : "o", size: 1.2, breath: 0.2, rasp: 0.4, attack: 500 }), t, 1);
+        t += len + (last ? 1 : between(random, 0.08, 0.16));
+      }
+      return { buf: out, hit: 0.02 };
+    },
+  },
+  crow: {
+    level: "normal", secs: 1.8, range: [1.4, 3], about: "a rooster crowing at dawn",
+    make: ({ random, secs, pitch }) => {
+      const out = silence(secs);
+      const parts = [[0.12, 520, "o"], [0.12, 640, "o"], [0.16, 760, "a"], [secs - 0.62, 660, "u"]];
+      let t = 0.02;
+      for (const [len, hz, vowel] of parts) {
+        const tail = len > 0.3;
+        place(out, call(len, random, { f0: (x) => hz * pitch * (tail ? 1.08 - 0.18 * clamp01(x / len) + 0.02 * Math.sin(TAU * 6 * x) : 1), vowel, size: 1.25, breath: 0.3, rasp: 0.55, attack: 200 }), t, 1);
+        t += len + 0.04;
+      }
+      return { buf: out, hit: 0.02 };
+    },
+  },
+  peep: {
+    level: "small", secs: 0.8, range: [0.2, 4], about: "chicks peeping",
+    make: ({ random, secs, pitch }) => {
+      const out = silence(secs);
+      for (let t = 0.02; t < secs - 0.12; t += between(random, 0.14, 0.3)) {
+        const hz = between(random, 3300, 4200) * pitch;
+        place(out, sweep(0.1, (x) => hz * (1.1 - 0.35 * x / 0.1), (x) => Math.sin(Math.PI * clamp01(x / 0.1)) ** 1.2), t, between(random, 0.6, 1));
+      }
+      return { buf: out, hit: 0.02 };
+    },
+  },
+  honk: {
+    level: "normal", secs: 0.7, range: [0.3, 3], about: "a goose honking",
+    make: ({ random, secs, pitch }) => {
+      const out = silence(secs);
+      const n = Math.max(1, Math.round(secs / 0.32));
+      for (let i = 0; i < n; i++) {
+        const len = between(random, 0.2, 0.26);
+        place(out, call(len, random, { f0: (t) => 330 * pitch * (1 + 0.15 * Math.sin(Math.PI * clamp01(t / len))), vowel: "a", size: 1.1, breath: 0.2, rasp: 0.9, attack: 250 }), 0.01 + i * 0.3, 1);
+      }
+      return { buf: out, hit: 0.02 };
+    },
+  },
+  hoot: {
+    level: "small", secs: 1.6, range: [0.6, 4], about: "an owl hooting at night",
+    make: ({ random, secs, pitch }) => {
+      const out = silence(secs);
+      const notes = [[0, 0.35], [0.55, 0.16], [0.78, 0.4]];
+      for (const [at, len] of notes) {
+        if (at + len > secs) break;
+        place(out, sweep(len, (t) => 390 * pitch * (1 - 0.06 * clamp01(t / len)), (t) => Math.sin(Math.PI * clamp01(t / len)) ** 0.8), at + 0.02, 1);
+        place(out, shape(bandpass(noise(len, random), 390 * pitch, 4), (t) => Math.sin(Math.PI * clamp01(t / len)) * 0.4), at + 0.02, 1);
+      }
+      return { buf: out, hit: 0.02 };
+    },
+  },
+  squawk: {
+    level: "normal", secs: 0.5, range: [0.25, 2], about: "a parrot squawking",
+    make: ({ random, secs, pitch }) => {
+      const v = call(secs, random, { f0: (t) => 900 * pitch * (1 + 0.3 * Math.sin(Math.PI * clamp01(t / secs))), vowel: "a", size: 1.6, breath: 0.5, rasp: 1, attack: 300 });
+      return { buf: highpass(v, 700), hit: 0.02 };
+    },
+  },
+  tweet: {
+    level: "small", secs: 1.2, range: [0.3, 6], about: "one small bird singing near",
+    make: ({ random, secs, pitch }) => ({ buf: song(secs, random, pitch), hit: 0.03 }),
   },
 };
 

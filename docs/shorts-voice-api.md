@@ -45,6 +45,15 @@ commercial use: Cartesia Pro (5 USD a month, 100,000 credits) or ElevenLabs Star
 - `preview: true`: only writes a file to listen to, nothing on the timeline.
 - `max_credits`, `non_commercial`: see "What it costs".
 - `model`, `emotion`: service models; `emotion` (for example `excited`) is Cartesia's.
+- `tone`: ElevenLabs' settings, as in its own page; each is the voice's own when missing. `stability`
+  (0 to 1: low is more expressive, high steadier), `similarity` (0 to 1), `style` (0 to 1, not on v4),
+  `speaker_boost` (not on v4), `clone_strength` (0 to 1, v4 with a professional clone only), `filter` (an
+  audio effect preset, `phone`, `old_radio`…) and `distance` (0 to 1). A cast member takes its own `tone`,
+  over the narration's when it has the narration's engine. A line made with settings has its own place in
+  the cache; lines made without them keep theirs.
+- Audio tags: on ElevenLabs' `eleven_v4` and `eleven_v3`, words between brackets in a line (`[laughs]`,
+  `[whispers]`, `[sighs]`, `[excited]`, `[sarcastic]`, or free ones like `[quietly curious]`) say how the
+  line is said. They never reach the captions, and the other models never get them (they would read them).
 
 ## Several voices (a cast)
 
@@ -66,7 +75,7 @@ commercial use: Cartesia Pro (5 USD a month, 100,000 credits) or ElevenLabs Star
 - Whatever no character says is the narrator's. `cast.narrator` sets the narrator's voice, speed or pitch.
 - `quote`: who says what's between quotes; the narrator says the rest of the line. A name, or a list with
   one per quote. `speaker`: who says the whole line. `parts`: any other way of sharing it.
-- A member is a voice, or `{ voice, speed?, pitch? }`. Without `speed` it follows the narrator's pace.
+- A member is a voice, or `{ voice, speed?, pitch?, tone? }`. Without `speed` it follows the narrator's pace.
   `pitch` is in semitones, -4 to 4; the timbre moves with it, so past 2 it sounds unnatural.
 - `turn_ms` (160): least silence when another voice starts. Every stretch is leveled to the same LUFS and
   the answer gives each speaker's.
@@ -111,11 +120,14 @@ and what stops or affects it. Then the same call with `max_credits` (what the us
 - It never falls back to a free voice by itself. That changes the channel's voice, so the user decides.
 
 ElevenLabs uses `eleven_multilingual_v2` by default, in 24 kHz PCM (the best raw format of Starter).
-`model: "eleven_v4"` goes through Text to Dialogue, which has no speed. Not tried with a real key yet.
+`model: "eleven_v4"` goes through Text to Dialogue, which has no speed, style or speaker boost: there
+`tone` sends `stability`, `similarity` and `clone_strength`. Tried with a real key on 2026-12-04: three
+lines with `[laughing]`, `[whispers]` and `[excited]`, 149 characters for 149 credits, 8.7 s.
 
 The key: Settings > Voice, kept in the system's secret store. Permissions it needs on ElevenLabs:
 `text_to_speech` and `voices_read`; `user_read` and `models_read` to know the credits; and
-`add_voice_from_voice_library` (or `voices_write`) only to add voices.
+`add_voice_from_voice_library` (or `voices_write`) only to add voices; `sound_generation` for the sound
+effects (`sfx`), which are recorded once into the user's library (`sound_library`).
 
 ## Redo a line
 

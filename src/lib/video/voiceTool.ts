@@ -40,6 +40,18 @@ export interface VoicePart {
   speaker?: string;
 }
 
+/** ElevenLabs' settings of a voice, as in its own page; each is the voice's own when missing. */
+export interface Tone {
+  stability?: number;
+  similarity?: number;
+  style?: number;
+  speakerBoost?: boolean;
+  cloneStrength?: number;
+  /** An audio effect preset: "phone", "old_radio"… */
+  filter?: string;
+  distance?: number;
+}
+
 export interface CastMember {
   /** Whose voice it is; the narration's engine when it's missing. */
   engine?: string;
@@ -48,6 +60,7 @@ export interface CastMember {
   speed?: number;
   /** Semitones. */
   pitch?: number;
+  tone?: Tone;
 }
 
 export type Cast = Record<string, CastMember>;
@@ -61,6 +74,7 @@ export interface VoiceRequest {
   pace?: number;
   language?: string;
   emotion?: string;
+  tone?: Tone;
   pronunciations?: Record<string, string>;
   gapMs?: number;
   maxPauseMs?: number;
@@ -275,6 +289,26 @@ function readLine(raw: unknown, at: string): VoiceLine {
   };
 }
 
+/** The ElevenLabs settings of a call or of a cast member, checked. */
+export function readTone(raw: unknown, at: string): Tone | undefined {
+  if (raw === undefined || raw === null) return undefined;
+  if (typeof raw !== "object" || Array.isArray(raw)) throw new VideoToolError(`${at} must be {stability?, similarity?, style?, speaker_boost?, clone_strength?, filter?, distance?}.`);
+  const o = raw as Json;
+  const filter = str(o.filter);
+  if (filter && !/^[A-Za-z0-9_]{1,40}$/.test(filter)) throw new VideoToolError(`${at}.filter is a preset's id, like "phone" or "old_radio".`);
+  const tone: Tone = {
+    stability: num(o.stability, `${at}.stability`, 0, 1),
+    similarity: num(o.similarity, `${at}.similarity`, 0, 1),
+    style: num(o.style, `${at}.style`, 0, 1),
+    speakerBoost: typeof o.speaker_boost === "boolean" ? o.speaker_boost : undefined,
+    cloneStrength: num(o.clone_strength, `${at}.clone_strength`, 0, 1),
+    filter,
+    distance: num(o.distance, `${at}.distance`, 0, 1),
+  };
+  const set = Object.fromEntries(Object.entries(tone).filter(([, v]) => v !== undefined)) as Tone;
+  return Object.keys(set).length ? set : undefined;
+}
+
 export function readCast(raw: unknown): Cast | undefined {
   if (raw === undefined || raw === null) return undefined;
   if (typeof raw !== "object" || Array.isArray(raw)) throw new VideoToolError('cast must be {"name": "voice"} or {"name": {voice, speed?, pitch?}}.');
@@ -287,7 +321,8 @@ export function readCast(raw: unknown): Cast | undefined {
       if (!voice && name !== NARRATOR) throw new VideoToolError(`cast.${name} needs a voice, from the voices tool.`);
       const engine = str(o.engine);
       if (engine && !(ENGINES as readonly string[]).includes(engine)) throw new VideoToolError(`cast.${name}.engine must be one of ${ENGINES.join(", ")}, got "${engine}".`);
-      return [name, { engine, model: str(o.model), voice, speed: num(o.speed, `cast.${name}.speed`, 0.5, 2), pitch: num(o.pitch, `cast.${name}.pitch`, -MAX_PITCH, MAX_PITCH) }];
+      const tone = readTone(o.tone, `cast.${name}.tone`);
+      return [name, { engine, model: str(o.model), voice, speed: num(o.speed, `cast.${name}.speed`, 0.5, 2), pitch: num(o.pitch, `cast.${name}.pitch`, -MAX_PITCH, MAX_PITCH), ...(tone ? { tone } : {}) }];
     }),
   );
 }
@@ -328,6 +363,7 @@ export function readRequest(input: Json): VoiceRequest {
     pace: num(input.pace, "pace", 1, 6),
     language: str(input.language),
     emotion: str(input.emotion),
+    tone: readTone(input.tone, "tone"),
     pronunciations: sayings(input.pronunciations, "pronunciations"),
     gapMs: num(input.gap_ms, "gap_ms", 0, 5000),
     maxPauseMs: num(input.max_pause_ms, "max_pause_ms", 40, 5000),
@@ -618,6 +654,8 @@ export interface VoiceToolDeps {
 
 const schema = (properties: Json, required?: string[]): VideoToolDef["inputSchema"] => ({ type: "object", properties, ...(required ? { required } : {}), additionalProperties: false });
 
+const TONE = { type: "object", description: "ElevenLabs only, each the voice's own when missing.", properties: { stability: { type: "number", description: "0 to 1: low is more expressive and varied, high steadier." }, similarity: { type: "number", description: "0 to 1: how close to the original voice." }, style: { type: "number", description: "0 to 1: exaggerates the voice's style. Not on v4." }, speaker_boost: { type: "boolean", description: "Not on v4." }, clone_strength: { type: "number", description: "0 to 1, v4 with a professional clone only." }, filter: { type: "string", description: "Audio effect preset: \"phone\", \"old_radio\"…" }, distance: { type: "number", description: "0 to 1: farther from the microphone." } } };
+
 const LINE = {
   text: { type: "string" },
   speed: { type: "number" },
@@ -641,7 +679,7 @@ export function voiceTools(deps: VoiceToolDeps): VideoToolDef[] {
     {
       name: "voice",
       description:
-        "Narrates a text with a generated voice: one leveled file on a Voice track, with every line's frames and every word's time, and captions made from those times (no transcription). engine \"local\" (default) is free, needs no account and speaks English; \"cartesia\" and \"elevenlabs\" use the user's own key and credits, and first answer with the cost: nothing is spent until you pass max_credits with the user's yes. A cast can mix them. New narration: lines. Fix lines of one: clip_id and redo; another voice for a character: clip_id and cast. Several voices: cast, and speaker, quote or parts in the lines. Captions for one already there: clip_id and captions. preview makes a file to listen to and leaves the timeline alone. Never imitate a real person's voice.",
+        "Narrates a text with a generated voice: one leveled file on a Voice track, with every line's frames and every word's time, and captions made from those times (no transcription). engine \"local\" (default) is free, needs no account and speaks English; \"cartesia\" and \"elevenlabs\" use the user's own key and credits, and first answer with the cost: nothing is spent until you pass max_credits with the user's yes. A cast can mix them. New narration: lines. Fix lines of one: clip_id and redo; another voice for a character: clip_id and cast. Several voices: cast, and speaker, quote or parts in the lines. Captions for one already there: clip_id and captions. preview makes a file to listen to and leaves the timeline alone. ElevenLabs' v4 (eleven_v4, the most natural) and v3 take audio tags in the text, like [laughs], [whispers], [sighs], [excited] or [sarcastic]: said as a way of speaking, never shown in the captions, and left out for the other models. tone sets ElevenLabs' stability, similarity, style and an audio filter. Never imitate a real person's voice.",
       inputSchema: schema({
         lines: { type: "array", description: "One sentence per line.", items: { anyOf: [{ type: "string" }, { type: "object", properties: LINE }] } },
         text: { type: "string", description: "Instead of lines: split into sentences." },
@@ -650,7 +688,7 @@ export function voiceTools(deps: VoiceToolDeps): VideoToolDef[] {
         cast: {
           type: "object",
           description: "{\"elsie\": {\"voice\": \"bf_emma\"}}: the characters, for speaker, quote and parts. \"narrator\" sets the narrator's.",
-          additionalProperties: { anyOf: [{ type: "string" }, { type: "object", properties: { voice: { type: "string" }, engine: { type: "string", enum: [...ENGINES], description: "The narration's by default; a local voice's id is local." }, model: { type: "string" }, speed: { type: "number", description: "Its own; it follows the narrator's pace without it." }, pitch: { type: "number", description: "Semitones, -4 to 4. Over 2 it sounds unnatural." } } }] },
+          additionalProperties: { anyOf: [{ type: "string" }, { type: "object", properties: { voice: { type: "string" }, engine: { type: "string", enum: [...ENGINES], description: "The narration's by default; a local voice's id is local." }, model: { type: "string" }, speed: { type: "number", description: "Its own; it follows the narrator's pace without it." }, pitch: { type: "number", description: "Semitones, -4 to 4. Over 2 it sounds unnatural." }, tone: TONE } }] },
         },
         tracks: { type: "string", enum: ["one", "speakers"], description: "speakers: one track per character." },
         turn_ms: { type: "number", description: "Least silence when another voice starts, 160 by default." },
@@ -659,6 +697,7 @@ export function voiceTools(deps: VoiceToolDeps): VideoToolDef[] {
         language: { type: "string", description: "\"en\" by default." },
         model: { type: "string", description: "The service's model." },
         emotion: { type: "string", description: "Cartesia: \"excited\", \"curious\"…" },
+        tone: TONE,
         pronunciations: { type: "object", additionalProperties: { type: "string" }, description: "{\"Kelce\": \"kelsee\"}: how to say a word. Captions keep it as written." },
         gap_ms: { type: "number", description: "Silence between lines, 90 by default." },
         max_pause_ms: { type: "number", description: "Longer pauses inside a line are cut to this, 200 by default." },

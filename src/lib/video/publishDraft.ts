@@ -116,6 +116,6 @@ export const fieldIssues = (issues: PublishIssue[], field: PublishField) => issu
 
 /** What of two versions of a package the user can edit is the same. */
 export function samePackage(a: PublishPackage, b: PublishPackage): boolean {
-  const fields = ({ title, description, sources, language, realisticAi, madeForKids, visibility, publishAt }: PublishPackage) => JSON.stringify([title, description, sources, language, realisticAi, madeForKids, visibility, publishAt]);
+  const fields = ({ title, description, sources, language, category, realisticAi, madeForKids, visibility, publishAt }: PublishPackage) => JSON.stringify([title, description, sources, language, category, realisticAi, madeForKids, visibility, publishAt]);
   return fields(a) === fields(b);
 }

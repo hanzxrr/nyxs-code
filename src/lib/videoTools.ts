@@ -54,7 +54,7 @@ import {
   type VideoCallContext,
   type VideoTarget,
 } from "@/lib/video/videoControl";
-import { loudness, placeCues, readCues, sfx, SFX_KINDS } from "@/lib/video/sfxTool";
+import { loudness, placeCues, readCues, sfx, SFX_KINDS, soundLibrary } from "@/lib/video/sfxTool";
 import { getTimelineState, timelineActions, getPlayhead, subscribePlayhead } from "@/lib/video/timelineStore";
 import { rememberingPublishTools } from "@/lib/video/channelCapture";
 import { CHANNEL_TOOLS } from "@/lib/video/channelTool";
@@ -879,7 +879,7 @@ export const VIDEO_TOOLS: VideoToolDef[] = [
   },
   {
     name: "sfx",
-    description: "Synthesizes sound effects (nothing to license) and puts them on SFX audio tracks, many in one call, each with its hit exactly on its frame (a whoosh's peak, a riser's end). They come leveled to sit under a voice; volume trims one. Beds (water, rain, wind, fire, crowd) are backgrounds: give them seconds. Repeats of a kind vary on their own.",
+    description: "Makes sound effects and puts them on SFX audio tracks, many in one call, each with its hit exactly on its frame (a whoosh's peak, a riser's end). They are real recordings from the user's sound library, made once with their ElevenLabs key and reused by every project (synthesized when there is no key and no take yet). describe asks for a sound no kind covers, in English words; its kind still sets how loud it sits. They come leveled to sit under a voice; volume trims one. Beds (water, rain, wind, fire, crowd, birds, crickets, sea, leaves, suspense) are backgrounds: give them seconds. Repeats of a kind vary on their own.",
     inputSchema: schema(
       {
         sounds: {
@@ -894,6 +894,7 @@ export const VIDEO_TOOLS: VideoToolDef[] = [
               pitch: { type: "number", description: "1 by default; 0.7 is bigger and lower, 1.4 smaller and higher." },
               volume: { type: "number", description: "0 to 2, 1 by default." },
               seed: { type: "number" },
+              describe: { type: "string", description: "Only for a sound no kind covers: what it is, in English (\"a wooden ship's mast snapping in a storm\"). Recorded once and kept." },
             },
             required: ["kind"],
           },
@@ -909,6 +910,36 @@ export const VIDEO_TOOLS: VideoToolDef[] = [
       await ensureRuntime(ctx.toolCallId);
       const made = await withJob(ctx, (jobId) => sfx(t.workspace, t.slug, sounds, jobId));
       return edit(ctx, (tl, c, target) => placeCues(tl, c, cues, made, input.replace === true, target.playhead()));
+    },
+  },
+  {
+    name: "sound_library",
+    description: "The user's sound library, which sfx plays from: list what it has (and the kinds still missing), make the missing takes with the user's ElevenLabs key (kinds to limit it; more: one more take of each), remove takes by id when the user didn't like them. Making spends the user's ElevenLabs credits: only when they asked for it.",
+    inputSchema: schema(
+      {
+        action: { type: "string", enum: ["list", "make", "remove"] },
+        kinds: { type: "array", items: { type: "string", enum: [...SFX_KINDS] } },
+        more: { type: "boolean" },
+        ids: { type: "array", items: { type: "string" } },
+      },
+      ["action"],
+    ),
+    readOnly: false,
+    run: async (input) => {
+      const action = String(input.action ?? "list");
+      const r =
+        action === "make"
+          ? await soundLibrary({ action, kinds: input.kinds as string[] | undefined, more: input.more === true })
+          : action === "remove"
+            ? await soundLibrary({ action, ids: (input.ids as string[] | undefined) ?? [] })
+            : await soundLibrary({ action: "list" });
+      if (action === "list") {
+        const takes = r.takes ?? [];
+        const lines = takes.map((t) => `${t.id} (${t.kind}${t.describe ? `: ${t.describe}` : ""}) ${t.file}`);
+        return { text: [`${takes.length} takes in ${r.dir}:`, ...lines, `Missing: ${(r.missing ?? []).join(", ") || "none"}.`].join("\n") };
+      }
+      if (action === "remove") return { text: `Removed ${(r.removed ?? []).join(", ") || "nothing"}.` };
+      return { text: `Made ${(r.made ?? []).length}: ${(r.made ?? []).join(", ") || "none"}.${r.failed?.length ? ` Failed: ${r.failed.join("; ")}.` : ""} In ${r.dir}.` };
     },
   },
   {
@@ -1501,7 +1532,7 @@ export const VIDEO_TOOLS: VideoToolDef[] = [
       frame_range: { type: "array", items: { type: "number" }, description: "[first, last] frame, inclusive." },
       include_audio: { type: "boolean" },
       gif_fps: { type: "number" },
-      output_name: { type: "string", description: "File name in out/, without extension." },
+      output_name: { type: "string", description: "File name in out/, without extension. A draft or a test starts with \"drafts/\" (drafts/draft-1): it goes to the project's drafts/ folder, which is emptied when the video goes to YouTube. out/ is for finished files." },
       wait: { type: "boolean" },
     }),
     readOnly: false,
@@ -1525,7 +1556,7 @@ export const VIDEO_TOOLS: VideoToolDef[] = [
   },
   {
     name: "still",
-    description: "Saves one frame as out/<output_name>.png, and shows it to you.",
+    description: "Saves one frame as out/<output_name>.png, and shows it to you. A picture to compare or decide (an opening, a test) goes to drafts/: output_name \"drafts/<name>\".",
     inputSchema: schema({ frame: { type: "number" }, timecode: { type: "string" }, composition: { type: "string" }, output_name: { type: "string" } }, ["output_name"]),
     readOnly: false,
     run: async (input, ctx) => {

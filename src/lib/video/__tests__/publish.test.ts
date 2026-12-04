@@ -105,7 +105,7 @@ describe("the agent's publish tools", () => {
   it("prepares a package, private and with nothing answered for the user", async () => {
     const out = await run("publish_save", { video_path: "videos/a/out/a.mp4", title: "A", sources: [{ title: "NASA", url: "https://nasa.gov/x" }], language: "en" });
     const p = backend.list[0] as PublishPackage;
-    expect(p).toMatchObject({ videoPath: "/w/videos/a/out/a.mp4", visibility: "private", realisticAi: null, madeForKids: null, publishAt: null });
+    expect(p).toMatchObject({ videoPath: "/w/videos/a/out/a.mp4", visibility: "private", category: "27", realisticAi: null, madeForKids: null, publishAt: null });
     expect(out.text).toContain("ERROR kidsUnanswered");
   });
 
@@ -119,6 +119,9 @@ describe("the agent's publish tools", () => {
     await expect(run("publish_save", { id: "pub-1", visibility: "live" })).rejects.toThrow(/visibility is/);
     await expect(run("publish_save", { id: "pub-1", sources: ["not a url"] })).rejects.toThrow(/isn't a web address/);
     await expect(run("publish_save", { id: "pub-1", realistic_ai: "no" })).rejects.toThrow(/true, false or null/);
+    await run("publish_save", { id: "pub-1", category: "24" });
+    expect(backend.list[0]).toMatchObject({ title: "A", category: "24" });
+    await expect(run("publish_save", { id: "pub-1", category: "Education" })).rejects.toThrow(/category is one of/);
     await expect(run("publish_save", { title: "B" })).rejects.toThrow(/video_path/);
   });
 

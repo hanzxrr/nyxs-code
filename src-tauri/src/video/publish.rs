@@ -45,6 +45,42 @@ pub enum Status {
     Unconfirmed,
 }
 
+/// YouTube's video categories, as `videos.insert` writes them. Without one it uses its own default
+/// (seen on 2026-12-03: People & Blogs, whatever the channel's upload settings said). The frontend's list is
+/// `PUBLISH_CATEGORIES`; an id that isn't here is read as the default.
+#[derive(Serialize, Deserialize, Clone, Copy, Debug, Default, PartialEq, Eq)]
+pub enum Category {
+    #[serde(rename = "1")]
+    Film,
+    #[serde(rename = "2")]
+    Autos,
+    #[serde(rename = "10")]
+    Music,
+    #[serde(rename = "15")]
+    Pets,
+    #[serde(rename = "17")]
+    Sports,
+    #[serde(rename = "19")]
+    Travel,
+    #[serde(rename = "20")]
+    Gaming,
+    #[serde(rename = "22")]
+    People,
+    #[serde(rename = "23")]
+    Comedy,
+    #[serde(rename = "24")]
+    Entertainment,
+    #[serde(rename = "25")]
+    News,
+    #[serde(rename = "26")]
+    Howto,
+    #[serde(rename = "28")]
+    Science,
+    #[default]
+    #[serde(rename = "27", other)]
+    Education,
+}
+
 #[derive(Serialize, Deserialize, Clone, Debug, Default, PartialEq)]
 pub struct Source {
     #[serde(default)]
@@ -78,6 +114,7 @@ pub struct Package {
     pub sources_label: String,
     /// BCP-47 language of the video and its texts.
     pub language: String,
+    pub category: Category,
     /// Whether it has realistic AI content, which YouTube asks to declare. Unanswered at first.
     pub realistic_ai: Option<bool>,
     pub made_for_kids: Option<bool>,
@@ -288,6 +325,7 @@ pub(super) fn request_body(p: &Package, publish_at_utc: Option<&str>) -> Value {
         "snippet": {
             "title": p.title.trim(),
             "description": full_description(p),
+            "categoryId": p.category,
             "defaultLanguage": p.language.trim(),
             "defaultAudioLanguage": p.language.trim(),
         },
@@ -495,7 +533,7 @@ pub async fn video_publish_upload(
             let event = json!({ "id": id, "sent": sent, "total": total });
             let _ = app.emit("video-publish-progress", event);
         };
-        upload_with(
+        let done = upload_with(
             &store_file(&workspace)?,
             &confirmed,
             &|p, at| check(&tools, p, at),
@@ -509,7 +547,13 @@ pub async fn video_publish_upload(
                     &progress,
                 )
             },
-        )
+        )?;
+        // It's finished: what was left from making it goes.
+        if let Some(slug) = done.project.clone() {
+            let ws = workspace.clone();
+            std::thread::spawn(move || super::sweep::after_publish(&ws, &slug));
+        }
+        Ok(done)
     })
     .await
     .map_err(|e| CmdError::from(format!("The upload stopped: {e}")))?

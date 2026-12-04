@@ -233,6 +233,18 @@ describe("reviewing a video", () => {
     expect(checked?.args.publishAtUtc).toMatch(/^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:00Z$/);
   });
 
+  it("offers the category, Education at first, and keeps the one chosen", async () => {
+    await openPackage(ready());
+    expect(button(t.fieldCategory).textContent).toBe(t.categories["27"]);
+    await userEvent.click(button(t.fieldCategory));
+    expect(screen.getAllByRole("menuitemradio")).toHaveLength(Object.keys(t.categories).length);
+    await userEvent.click(screen.getByRole("menuitemradio", { name: t.categories["24"] }));
+    expect(button(t.fieldCategory).textContent).toBe(t.categories["24"]);
+    await userEvent.click(button(all.modals.close));
+    await waitFor(() => expect(currentReview()).toBeNull());
+    expect(h.list[0]).toMatchObject({ category: "24", title: "Three hearts" });
+  });
+
   it("shows the notice YouTube asks for, with its links", async () => {
     await openPackage(ready());
     await userEvent.click(screen.getByRole("link", { name: t.terms }));

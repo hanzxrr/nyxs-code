@@ -388,6 +388,41 @@ fn the_request_always_says_the_privacy() {
     );
 }
 
+#[test]
+fn the_request_always_says_the_category() {
+    let mut p = package();
+    assert_eq!(request_body(&p, None)["snippet"]["categoryId"], "27");
+    p.category = Category::Comedy;
+    let snippet = &request_body(&p, None)["snippet"];
+    assert_eq!(snippet["categoryId"], "23");
+    assert_eq!(snippet["title"], "Why octopuses have three hearts");
+    assert_eq!(snippet["defaultLanguage"], "en");
+    // Saved before there were categories, or with one YouTube wouldn't take.
+    let read = |text: &str| serde_json::from_str::<Package>(text).unwrap().category;
+    assert_eq!(read(r#"{"title":"Old"}"#), Category::Education);
+    assert_eq!(read(r#"{"category":"999"}"#), Category::Education);
+    assert_eq!(read(r#"{"category":"28"}"#), Category::Science);
+}
+
+#[test]
+fn offers_the_same_categories_as_the_dialog() {
+    let api = include_str!("../../../src/lib/video/publishApi.ts");
+    let list = api.split_once("PUBLISH_CATEGORIES = [").unwrap().1;
+    let ids: Vec<&str> = list
+        .split_once(']')
+        .unwrap()
+        .0
+        .split('"')
+        .skip(1)
+        .step_by(2)
+        .collect();
+    assert_eq!(ids.len(), 14);
+    for id in ids {
+        let read: Category = serde_json::from_value(json!(id)).unwrap();
+        assert_eq!(json!(read), id);
+    }
+}
+
 fn confirm(p: &Package) -> Confirmed {
     Confirmed {
         id: p.id.clone(),

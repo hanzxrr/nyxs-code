@@ -1,4 +1,5 @@
 import type { NotificationSoundId } from "../lib/notificationSounds";
+import type { PublishCategory } from "../lib/video/publishApi";
 
 export type LangCode =
   | "en-US"
@@ -2688,6 +2689,9 @@ export interface Translations {
     sourcesHint: string;
     sourcesLabel: string;
     fieldLanguage: string;
+    fieldCategory: string;
+    /** YouTube's own names, by their id. */
+    categories: Record<PublishCategory, string>;
     askAi: string;
     askKids: string;
     yes: string;

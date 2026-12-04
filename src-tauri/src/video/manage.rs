@@ -29,7 +29,7 @@ fn remove_cache(workspace: &str, slug: &str) {
 /// Windows frees the handles of a killed process (and of its children, like esbuild) a moment
 /// after it exits, and an antivirus or the indexer can hold a file briefly: a sharing violation
 /// right after stopping the player is retried a few times before it's reported.
-fn trash_with_retries(dir: &Path) -> Result<(), trash::Error> {
+pub(super) fn trash_with_retries(dir: &Path) -> Result<(), trash::Error> {
     let mut result = trash::delete(dir);
     for wait_ms in [250, 500, 1000, 2000] {
         if result.is_ok() || !dir.exists() {

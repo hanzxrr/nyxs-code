@@ -100,8 +100,17 @@ pub fn extension(codec: &str) -> Result<&'static str, String> {
     })
 }
 
-/// `out/<name>.<ext>`, with the name reduced to a plain file name and the codec's extension.
+/// `out/<name>.<ext>`, with the name reduced to a plain file name and the codec's extension. A name
+/// starting with `drafts/` goes to the project's drafts folder instead, which a publish empties.
 pub fn output_path(dir: &Path, name: &str, ext: &str) -> PathBuf {
+    let name = name.trim();
+    let (folder, name) = match name
+        .strip_prefix("drafts/")
+        .or_else(|| name.strip_prefix("drafts\\"))
+    {
+        Some(rest) => (super::sweep::DRAFTS_DIR, rest),
+        None => ("out", name),
+    };
     // Split by hand: on Windows `Path` would read `a:b` as drive `a:` and file `b`.
     let base = name
         .trim()
@@ -126,7 +135,7 @@ pub fn output_path(dir: &Path, name: &str, ext: &str) -> PathBuf {
         .collect();
     let stem = stem.trim().trim_matches('.');
     let stem = if stem.is_empty() { "render" } else { stem };
-    dir.join("out").join(format!("{stem}.{ext}"))
+    dir.join(folder).join(format!("{stem}.{ext}"))
 }
 
 /// What render.mjs is asked to do, written to a JSON file it reads (no quoting to get wrong).
@@ -768,6 +777,18 @@ mod tests {
         assert_eq!(
             output_path(dir, "a:b?", "mov"),
             dir.join("out").join("a-b-.mov")
+        );
+        assert_eq!(
+            output_path(dir, "drafts/draft 1", "mp4"),
+            dir.join("drafts").join("draft 1.mp4")
+        );
+        assert_eq!(
+            output_path(dir, "drafts/../../x", "png"),
+            dir.join("drafts").join("x.png")
+        );
+        assert_eq!(
+            output_path(dir, "videos/drafts/x", "png"),
+            dir.join("out").join("x.png")
         );
         assert_eq!(extension("prores").unwrap(), "mov");
         assert!(extension("mp3").is_err());

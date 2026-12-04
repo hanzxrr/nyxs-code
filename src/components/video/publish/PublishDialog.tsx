@@ -14,9 +14,11 @@ import {
   emptyPackage,
   listPackages,
   onUploadProgress,
+  PUBLISH_CATEGORIES,
   savePackage,
   uploadConfirmedPackage,
   videoFrame,
+  type PublishCategory,
   type PublishCheck,
   type PublishIssue,
   type PublishPackage,
@@ -249,9 +251,9 @@ export function PublishDialog({ review }: { review: PublishReview }) {
     if (!now) return;
     if (!pkg || !base || samePackage(pkg, base)) return show(now);
     // The user's own words stay, on top of what the list has now.
-    const { title, description, sources: list, language, realisticAi, madeForKids, visibility, publishAt } = pkg;
+    const { title, description, sources: list, language, category, realisticAi, madeForKids, visibility, publishAt } = pkg;
     setBase(now);
-    setPkg({ ...now, title, description, sources: list, language, realisticAi, madeForKids, visibility, publishAt });
+    setPkg({ ...now, title, description, sources: list, language, category, realisticAi, madeForKids, visibility, publishAt });
   };
 
   const upload = async (e: MouseEvent) => {
@@ -341,6 +343,9 @@ export function PublishDialog({ review }: { review: PublishReview }) {
               </Field>
               <Row label={t.fieldLanguage} notes={note("language")}>
                 <SettingSelect<string> ariaLabel={t.fieldLanguage} value={pkg.language} options={languageOptions(pkg.language)} onChange={(language) => change({ language })} />
+              </Row>
+              <Row label={t.fieldCategory}>
+                <SettingSelect<PublishCategory> ariaLabel={t.fieldCategory} value={pkg.category} options={PUBLISH_CATEGORIES.map((id) => ({ id, label: t.categories[id] }))} onChange={(category) => change({ category })} />
               </Row>
               <Row label={t.askAi} notes={note("ai")}>
                 <YesNo label={t.askAi} value={pkg.realisticAi} onChange={(realisticAi) => change({ realisticAi })} />

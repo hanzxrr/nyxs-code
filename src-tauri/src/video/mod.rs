@@ -19,7 +19,9 @@ mod publish_check;
 mod publish_upload;
 mod render;
 mod runtime;
+mod sfx_library;
 mod sources;
+mod sweep;
 mod tools;
 #[cfg(test)]
 mod tools_e2e_tests;
@@ -80,6 +82,8 @@ pub async fn video_list_projects(
         let list = project::list(&workspace)?;
         posters::refresh(&app, &workspace, &list);
         player::warm_up(&app, &workspace, &list);
+        let ws = workspace.clone();
+        std::thread::spawn(move || sweep::sweep_workspace(&ws));
         Ok(list)
     })
     .await
@@ -480,16 +484,49 @@ pub async fn video_music(
     blocking(move || tools::run(&app, tools::Kind::Music, &workspace, &slug, request, job_id)).await
 }
 
-/// Writes sound effects into `media/`.
+/// Writes sound effects into `media/`: recordings from the user's sound library (made with their
+/// ElevenLabs key the first time a kind is asked for, see `sfx_library.rs`), else synthesized.
 #[tauri::command(async)]
 pub async fn video_sfx(
     app: AppHandle,
     workspace: String,
     slug: String,
-    request: serde_json::Value,
+    mut request: serde_json::Value,
+    user_id: Option<String>,
     job_id: Option<String>,
 ) -> Result<serde_json::Value, String> {
-    blocking(move || tools::run(&app, tools::Kind::Sfx, &workspace, &slug, request, job_id)).await
+    blocking(move || {
+        let cancelled = std::sync::atomic::AtomicBool::new(false);
+        let access = sfx_library::access(&app, user_id.as_deref(), &cancelled)?;
+        let sounds = request["sounds"].as_array().cloned().unwrap_or_default();
+        let mut warnings = Vec::new();
+        let recordings = sfx_library::recordings_for(
+            &sfx_library::library_dir()?,
+            access.as_ref(),
+            &sounds,
+            &mut warnings,
+        );
+        if let Some(map) = request.as_object_mut() {
+            map.insert("recordings".into(), serde_json::json!(recordings));
+        }
+        let mut made = tools::run(&app, tools::Kind::Sfx, &workspace, &slug, request, job_id)?;
+        if !warnings.is_empty() {
+            made["warnings"] = serde_json::json!(warnings);
+        }
+        Ok(made)
+    })
+    .await
+}
+
+/// The user's sound library: what it has, making the takes it lacks, removing the ones they
+/// didn't like (see `sfx_library.rs`).
+#[tauri::command(async)]
+pub async fn video_sound_library(
+    app: AppHandle,
+    request: serde_json::Value,
+    user_id: Option<String>,
+) -> Result<serde_json::Value, String> {
+    blocking(move || sfx_library::run(&app, user_id.as_deref(), request)).await
 }
 
 /// Measures a finished render's loudness and brings it to a target, in place.

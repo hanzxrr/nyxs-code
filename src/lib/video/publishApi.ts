@@ -5,6 +5,10 @@ import { invoke } from "@/lib/ipc";
 export type Visibility = "private" | "scheduled" | "unlisted" | "public";
 export type PublishStatus = "draft" | "uploading" | "uploaded" | "failed" | "unconfirmed";
 
+/** YouTube's ids of the categories offered for a video (the backend's `Category`). */
+export const PUBLISH_CATEGORIES = ["27", "1", "2", "10", "15", "17", "19", "20", "22", "23", "24", "25", "26", "28"] as const;
+export type PublishCategory = (typeof PUBLISH_CATEGORIES)[number];
+
 export interface PublishSource {
   title: string;
   url: string;
@@ -31,6 +35,7 @@ export interface PublishPackage {
   /** What goes before the sources, in the video's language. */
   sourcesLabel: string;
   language: string;
+  category: PublishCategory;
   realisticAi: boolean | null;
   madeForKids: boolean | null;
   visibility: Visibility;
@@ -92,6 +97,7 @@ export const emptyPackage = (): PublishPackage => ({
   sources: [],
   sourcesLabel: "",
   language: "",
+  category: "27",
   realisticAi: null,
   madeForKids: null,
   visibility: "private",

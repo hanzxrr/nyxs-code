@@ -6,7 +6,7 @@ use std::sync::mpsc;
 use std::time::Duration;
 
 use base64::Engine as _;
-use serde::Serialize;
+use serde::{Deserialize, Serialize};
 use serde_json::{json, Value};
 
 const CARTESIA_VERSION: &str = "2026-08-14";
@@ -77,6 +77,89 @@ pub struct Access<'a> {
     pub cancelled: &'a AtomicBool,
 }
 
+/// How an ElevenLabs voice says things besides its speed, as its settings in ElevenLabs' own page.
+/// Each is the voice's own when missing. Cartesia and the local voice ignore them.
+#[derive(Deserialize, Serialize, Clone, Debug, Default, PartialEq)]
+#[serde(rename_all = "camelCase", default)]
+pub struct Tone {
+    /// 0 to 1: low is more expressive, high more even.
+    pub stability: Option<f64>,
+    /// 0 to 1: how close to the original voice.
+    pub similarity: Option<f64>,
+    /// 0 to 1: how much of the voice's own style it exaggerates. Not on v4.
+    pub style: Option<f64>,
+    /// Closer to the original speaker, a little slower to make. Not on v4.
+    pub speaker_boost: Option<bool>,
+    /// 0 to 1, v4 only, for a professional clone trained on it.
+    pub clone_strength: Option<f64>,
+    /// One of ElevenLabs' audio effect presets: "phone", "old_radio"…
+    pub filter: Option<String>,
+    /// 0 to 1: how far from the microphone.
+    pub distance: Option<f64>,
+}
+
+impl Tone {
+    /// Each setting from `self`, else from `under`.
+    pub fn over(&self, under: &Tone) -> Tone {
+        Tone {
+            stability: self.stability.or(under.stability),
+            similarity: self.similarity.or(under.similarity),
+            style: self.style.or(under.style),
+            speaker_boost: self.speaker_boost.or(under.speaker_boost),
+            clone_strength: self.clone_strength.or(under.clone_strength),
+            filter: self.filter.clone().or_else(|| under.filter.clone()),
+            distance: self.distance.or(under.distance),
+        }
+    }
+
+    pub fn is_default(&self) -> bool {
+        *self == Tone::default()
+    }
+
+    /// The fields out of range, named as the tool names them.
+    pub fn check(&self, at: &str) -> Result<(), String> {
+        let unit = [
+            ("stability", self.stability),
+            ("similarity", self.similarity),
+            ("style", self.style),
+            ("clone_strength", self.clone_strength),
+            ("distance", self.distance),
+        ];
+        for (name, v) in unit {
+            if v.is_some_and(|v| !(0.0..=1.0).contains(&v)) {
+                return Err(format!("{at}{name} goes from 0 to 1."));
+            }
+        }
+        if self.filter.as_deref().is_some_and(|f| {
+            f.is_empty()
+                || f.len() > 40
+                || !f.chars().all(|c| c.is_ascii_alphanumeric() || c == '_')
+        }) {
+            return Err(format!(
+                "{at}filter is a preset's id, like \"phone\" or \"old_radio\"."
+            ));
+        }
+        Ok(())
+    }
+
+    /// ElevenLabs' `audio_effects`, when there are any.
+    fn effects(&self) -> Option<Value> {
+        let mut out = json!({});
+        if let Some(f) = &self.filter {
+            out["filter_preset_id"] = json!(f);
+        }
+        if let Some(d) = self.distance {
+            out["distance"] = json!(d);
+        }
+        (out != json!({})).then_some(out)
+    }
+}
+
+/// Whether a model says audio tags like `[laughs]` instead of reading them.
+pub fn takes_tags(model: &str) -> bool {
+    model.starts_with("eleven_v3") || model.starts_with("eleven_v4")
+}
+
 pub struct Speech<'a> {
     pub text: &'a str,
     pub voice: &'a str,
@@ -88,6 +171,7 @@ pub struct Speech<'a> {
     pub after: Option<&'a str>,
     /// The same for the same line, so that its tone doesn't change from one time to the next.
     pub seed: u32,
+    pub tone: &'a Tone,
 }
 
 /// Eleven v4 is only reached through Text to Dialogue, which also gives the times.
@@ -174,7 +258,13 @@ fn with_cancel<T: Send + 'static>(
 
 struct Reply {
     status: u16,
-    body: String,
+    body: Vec<u8>,
+}
+
+impl Reply {
+    fn text(&self) -> String {
+        String::from_utf8_lossy(&self.body).into_owned()
+    }
 }
 
 fn request(access: &Access, path: &str, body: Option<Value>) -> Result<Reply, String> {
@@ -201,7 +291,7 @@ fn request(access: &Access, path: &str, body: Option<Value>) -> Result<Reply, St
         };
         let res = req.send().map_err(|e| reason(&e))?;
         let status = res.status().as_u16();
-        let body = res.text().map_err(|e| reason(&e))?;
+        let body = res.bytes().map_err(|e| reason(&e))?.to_vec();
         Ok(Reply { status, body })
     })?;
     sent.map_err(|e| {
@@ -224,6 +314,15 @@ fn reason(e: &reqwest::Error) -> String {
 
 /// The request, asked again a moment later when the service is only busy.
 fn ask(access: &Access, path: &str, body: Option<Value>) -> Result<String, String> {
+    ask_bytes(access, path, body).map(|b| String::from_utf8_lossy(&b).into_owned())
+}
+
+/// What a POST gives back as it came: audio, for the sound effects (`sfx_library`).
+pub fn post_bytes(access: &Access, path: &str, body: Value) -> Result<Vec<u8>, String> {
+    ask_bytes(access, path, Some(body))
+}
+
+fn ask_bytes(access: &Access, path: &str, body: Option<Value>) -> Result<Vec<u8>, String> {
     let mut wait = Duration::from_millis(if cfg!(test) { 10 } else { 1500 });
     for attempt in 0..3 {
         let reply = request(access, path, body.clone())?;
@@ -237,7 +336,7 @@ fn ask(access: &Access, path: &str, body: Option<Value>) -> Result<String, Strin
         }
         return Err(hide_key(
             access,
-            service_error(access.service, reply.status, &reply.body),
+            service_error(access.service, reply.status, &reply.text()),
         ));
     }
     unreachable!("the last attempt returns")
@@ -276,12 +375,12 @@ pub fn check_key(access: &Access) -> KeyCheck {
     };
     match reply.status {
         200..=299 => KeyCheck::Good,
-        401 | 403 if reply.body.contains("_permissions") => KeyCheck::CantReadVoices,
+        401 | 403 if reply.text().contains("_permissions") => KeyCheck::CantReadVoices,
         401 => KeyCheck::Rejected,
         403 => KeyCheck::CantReadVoices,
         status => KeyCheck::Failed(hide_key(
             access,
-            service_error(access.service, status, &reply.body),
+            service_error(access.service, status, &reply.text()),
         )),
     }
 }
@@ -390,6 +489,22 @@ fn dialogue(access: &Access, s: &Speech) -> Result<Said, String> {
         "language_code": s.language.split(['-', '_']).next().unwrap_or("en"),
         "seed": s.seed,
     });
+    let mut settings = json!({});
+    for (key, v) in [
+        ("stability", s.tone.stability),
+        ("similarity", s.tone.similarity),
+        ("clone_strength", s.tone.clone_strength),
+    ] {
+        if let Some(v) = v {
+            settings[key] = json!(v);
+        }
+    }
+    if settings != json!({}) {
+        body["settings"] = settings;
+    }
+    if let Some(e) = s.tone.effects() {
+        body["audio_effects"] = e;
+    }
     if let Some(t) = s.before {
         body["previous_text"] = json!(near(t, 100, true));
     }
@@ -466,6 +581,20 @@ fn eleven(access: &Access, s: &Speech) -> Result<Said, String> {
         "voice_settings": { "speed": s.speed },
         "seed": s.seed,
     });
+    let t = s.tone;
+    for (key, v) in [
+        ("stability", t.stability.map(|v| json!(v))),
+        ("similarity_boost", t.similarity.map(|v| json!(v))),
+        ("style", t.style.map(|v| json!(v))),
+        ("use_speaker_boost", t.speaker_boost.map(|v| json!(v))),
+    ] {
+        if let Some(v) = v {
+            body["voice_settings"][key] = v;
+        }
+    }
+    if let Some(e) = t.effects() {
+        body["audio_effects"] = e;
+    }
     // That model takes its language from the text and refuses the field.
     if s.model != ELEVEN_MODEL {
         body["language_code"] = json!(s.language.split(['-', '_']).next().unwrap_or("en"));
@@ -549,8 +678,18 @@ pub fn align(
     duration: f64,
 ) -> (Vec<(f64, f64)>, bool) {
     let mut marks: Vec<(char, f64, f64)> = Vec::new();
+    // An audio tag (`[laughs]`) may be timed too, but it isn't a word of the line.
+    let mut tag = false;
     for (text, a, b) in timed {
-        let cs = letters(text);
+        let kept: String = text
+            .chars()
+            .filter(|c| {
+                let keep = !tag && *c != '[';
+                tag = (tag || *c == '[') && *c != ']';
+                keep
+            })
+            .collect();
+        let cs = letters(&kept);
         let n = cs.len().max(1) as f64;
         for (i, c) in cs.into_iter().enumerate() {
             let at = |k: f64| a + (b - a) * k / n;
@@ -826,7 +965,7 @@ pub(super) mod tests {
     use std::time::Instant;
 
     /// A service that answers with the given replies in order, and keeps what it was asked.
-    fn serve(replies: Vec<(u16, String)>) -> (String, Arc<Mutex<Vec<String>>>) {
+    pub fn serve(replies: Vec<(u16, String)>) -> (String, Arc<Mutex<Vec<String>>>) {
         let listener = TcpListener::bind("127.0.0.1:0").unwrap();
         let base = format!("http://{}", listener.local_addr().unwrap());
         let seen = Arc::new(Mutex::new(Vec::new()));
@@ -917,6 +1056,16 @@ pub(super) mod tests {
         }
     }
 
+    static PLAIN: Tone = Tone {
+        stability: None,
+        similarity: None,
+        style: None,
+        speaker_boost: None,
+        clone_strength: None,
+        filter: None,
+        distance: None,
+    };
+
     fn speech(text: &str) -> Speech<'_> {
         Speech {
             text,
@@ -928,6 +1077,7 @@ pub(super) mod tests {
             before: None,
             after: None,
             seed: 7,
+            tone: &PLAIN,
         }
     }
 
@@ -966,6 +1116,80 @@ pub(super) mod tests {
         assert!(asked.contains("xi-api-key: sk_secret"));
         assert!(asked.contains("previous_text") && !asked.contains("language_code"));
         assert!(asked.contains("\"seed\":7"));
+    }
+
+    #[test]
+    fn elevenlabs_gets_the_settings_asked() {
+        let off = AtomicBool::new(false);
+        let body = r#"{"audio_base64":"AAABAA==","voice_segments":[],"alignment":{"characters":["H","i"],"character_start_times_seconds":[0.0,0.1],"character_end_times_seconds":[0.1,0.3]}}"#;
+        let (base, seen) = serve(vec![(200, body.into()), (200, body.into())]);
+        let tone = Tone {
+            stability: Some(0.3),
+            similarity: Some(0.8),
+            style: Some(0.2),
+            speaker_boost: Some(false),
+            clone_strength: Some(0.5),
+            filter: Some("old_radio".into()),
+            distance: Some(0.4),
+        };
+        let mut s = speech("Hi");
+        s.model = ELEVEN_MODEL;
+        s.tone = &tone;
+        let access = access(Service::ElevenLabs, base, &off);
+        speak(&access, &s).unwrap();
+        s.model = "eleven_v4";
+        speak(&access, &s).unwrap();
+        let seen = seen.lock().unwrap();
+        let body = |i: usize| -> Value {
+            serde_json::from_str(seen[i].split("\r\n\r\n").nth(1).unwrap()).unwrap()
+        };
+        let (tts, dialogue) = (body(0), body(1));
+        assert_eq!(
+            tts["voice_settings"],
+            json!({"speed": 1.1, "stability": 0.3, "similarity_boost": 0.8, "style": 0.2, "use_speaker_boost": false})
+        );
+        assert_eq!(
+            tts["audio_effects"],
+            json!({"filter_preset_id": "old_radio", "distance": 0.4})
+        );
+        assert_eq!(
+            dialogue["settings"],
+            json!({"stability": 0.3, "similarity": 0.8, "clone_strength": 0.5})
+        );
+        assert_eq!(dialogue["audio_effects"]["filter_preset_id"], "old_radio");
+        // Without settings nothing is sent but the speed.
+        assert!(PLAIN.effects().is_none());
+        assert!(tone.check("").is_ok());
+        let wrong = Tone {
+            stability: Some(2.0),
+            ..Tone::default()
+        };
+        assert_eq!(
+            wrong.check("cast.bob.").unwrap_err(),
+            "cast.bob.stability goes from 0 to 1."
+        );
+        let odd = Tone {
+            filter: Some("a b".into()),
+            ..Tone::default()
+        };
+        assert!(odd.check("").is_err());
+    }
+
+    #[test]
+    fn audio_tags_are_timed_but_not_words() {
+        let timed: Vec<(String, f64, f64)> = "[laughs] Hi you"
+            .chars()
+            .enumerate()
+            .map(|(i, c)| (c.to_string(), i as f64 * 0.1, i as f64 * 0.1 + 0.1))
+            .collect();
+        let (times, exact) = align(&["Hi".into(), "you".into()], &timed, 2.0);
+        assert!(exact);
+        assert!((times[0].0 - 0.9).abs() < 1e-9 && (times[1].1 - 1.5).abs() < 1e-9);
+        assert!(
+            takes_tags("eleven_v4")
+                && takes_tags("eleven_v3")
+                && !takes_tags("eleven_multilingual_v2")
+        );
     }
 
     #[test]

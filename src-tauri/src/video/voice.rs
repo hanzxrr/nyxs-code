@@ -22,7 +22,7 @@ use sha2::{Digest, Sha256};
 use tauri::{AppHandle, Emitter};
 
 use super::voice_plan::{self as plan, Bill, Item};
-use super::voice_services::{self as services, Access, Service, ServiceVoice, Speech};
+use super::voice_services::{self as services, Access, Service, ServiceVoice, Speech, Tone};
 use super::{
     project, runtime, tools, voice_choices as choices, voice_engine as engine, voice_keys as keys,
 };
@@ -78,6 +78,8 @@ pub struct CastMember {
     pub speed: Option<f64>,
     /// Semitones up or down.
     pub pitch: Option<f64>,
+    /// Its own settings; the narration's when it has the narration's engine.
+    pub tone: Tone,
 }
 
 #[derive(Deserialize, Serialize, Clone, Debug, Default)]
@@ -91,6 +93,8 @@ pub struct VoiceRequest {
     pub pace: Option<f64>,
     pub language: Option<String>,
     pub emotion: Option<String>,
+    /// ElevenLabs' settings for every voice of the narration's engine.
+    pub tone: Tone,
     pub pronunciations: BTreeMap<String, String>,
     pub gap_ms: Option<f64>,
     /// The least silence when another speaker starts.
@@ -127,9 +131,31 @@ pub fn shutdown_all() {
     }
 }
 
-/// The written words of a line.
+/// The words of a line, an audio tag (`[laughs]`) apart from the words around it.
 fn words_of(text: &str) -> Vec<String> {
-    text.split_whitespace().map(str::to_string).collect()
+    text.replace('[', " [")
+        .replace(']', "] ")
+        .split_whitespace()
+        .map(str::to_string)
+        .collect()
+}
+
+/// The words without the audio tags: what the captions show, and what a voice that would read
+/// the tags aloud is asked.
+fn untagged(words: &[String]) -> Vec<String> {
+    let mut tag = false;
+    words
+        .iter()
+        .filter(|w| {
+            tag |= w.starts_with('[');
+            let keep = !tag;
+            if w.ends_with(']') {
+                tag = false;
+            }
+            keep
+        })
+        .cloned()
+        .collect()
 }
 
 /// A written word without the marks around it, as pronunciations name it.
@@ -168,7 +194,7 @@ fn say_of(req: &VoiceRequest, line: &LineRequest) -> BTreeMap<String, String> {
 }
 
 fn check(req: &VoiceRequest) -> Result<(), String> {
-    let empty = |t: &str| t.trim().is_empty();
+    let empty = |t: &str| untagged(&words_of(t)).is_empty();
     if req.lines.is_empty()
         || req
             .lines
@@ -194,12 +220,14 @@ fn check(req: &VoiceRequest) -> Result<(), String> {
         if who != NARRATOR && c.voice.as_deref().is_none_or(empty) {
             return Err(format!("cast.{who} needs a voice."));
         }
+        c.tone.check(&format!("cast.{who}."))?;
         if c.pitch.unwrap_or(0.0).abs() > MAX_PITCH {
             return Err(format!(
                 "cast.{who}.pitch is in semitones, from -{MAX_PITCH} to {MAX_PITCH}."
             ));
         }
     }
+    req.tone.check("")?;
     if req.lines.len() > MAX_LINES {
         return Err(format!("A narration has at most {MAX_LINES} lines."));
     }
@@ -227,6 +255,7 @@ struct Speaker {
     pitch: f64,
     /// What to multiply a speed by for this voice to go at the pace of the others.
     tempo: f64,
+    tone: Tone,
 }
 
 /// A stretch ready to be said by one voice, and where its result is kept.
@@ -242,6 +271,7 @@ struct Line {
     model: String,
     voice: String,
     pitch: f64,
+    tone: Tone,
     say: BTreeMap<String, String>,
     speed: f64,
     /// Its speed is its own, so a target pace doesn't change it.
@@ -303,7 +333,13 @@ fn lines_at(dir: &Path, req: &VoiceRequest, speakers: &[Speaker], speed: f64) ->
                 continue;
             };
             let last = i + 1 == count;
-            let mut asked = words.clone();
+            let tags = s.service == Some(Service::ElevenLabs) && services::takes_tags(&s.model);
+            let mut asked = if tags {
+                words.clone()
+            } else {
+                untagged(&words)
+            };
+            let words = untagged(&words);
             if let (false, Some(w)) = (last, asked.last_mut()) {
                 if w.ends_with(|c: char| c.is_alphanumeric()) {
                     w.push(',');
@@ -314,11 +350,16 @@ fn lines_at(dir: &Path, req: &VoiceRequest, speakers: &[Speaker], speed: f64) ->
             let up = 2f64.powf(s.pitch / 12.0);
             let at = own.unwrap_or(speed) * s.tempo / up;
             let at = (at.clamp(s.range.0, s.range.1) * 100.0).round() / 100.0;
-            let id = key(&json!({
+            let mut what = json!({
                 "engine": s.engine, "model": s.model, "voice": s.voice, "speed": at,
                 "language": req.language, "emotion": req.emotion,
                 "words": asked, "say": say, "take": l.take,
-            }));
+            });
+            // Only when set, so the lines made before there were settings keep their place.
+            if s.service == Some(Service::ElevenLabs) && !s.tone.is_default() {
+                what["tone"] = json!(s.tone);
+            }
+            let id = key(&what);
             out.push(Line {
                 group,
                 words,
@@ -328,6 +369,7 @@ fn lines_at(dir: &Path, req: &VoiceRequest, speakers: &[Speaker], speed: f64) ->
                 model: s.model.clone(),
                 voice: s.voice.clone(),
                 pitch: s.pitch,
+                tone: s.tone.clone(),
                 say: say.clone(),
                 speed: at,
                 fixed: own.is_some(),
@@ -447,6 +489,7 @@ fn speak_service(ctx: &Ctx, req: &VoiceRequest, lines: &[Line]) -> Result<(usize
                 speed: line.speed,
                 language,
                 emotion: req.emotion.as_deref(),
+                tone: &line.tone,
                 before: near(i.checked_sub(1), &line.voice),
                 after: near(Some(i + 1), &line.voice),
             },
@@ -585,6 +628,11 @@ fn speakers_of(req: &VoiceRequest, resolve: Resolve) -> Result<Vec<Speaker>, Str
         if let Some(s) = speed {
             speed_in(range, s, who)?;
         }
+        let tone = if engine == req.engine {
+            c.tone.over(&req.tone)
+        } else {
+            c.tone.clone()
+        };
         Ok(Speaker {
             name: name.to_string(),
             engine,
@@ -595,6 +643,7 @@ fn speakers_of(req: &VoiceRequest, resolve: Resolve) -> Result<Vec<Speaker>, Str
             speed,
             pitch: c.pitch.unwrap_or(0.0),
             tempo,
+            tone,
         })
     };
     let mut out = vec![make(
@@ -1241,6 +1290,38 @@ mod tests {
         assert_eq!((lines[0].pause, lines[1].pause), (None, Some(400.0)));
         // A lower voice is said faster to last the same.
         assert_eq!((lines[0].speed, lines[1].speed), (1.2, 1.27));
+    }
+
+    #[test]
+    fn audio_tags_reach_only_the_models_that_say_them() {
+        let mut req = request(&["[laughs]Okay, so [laughing harder] you have to hear this."]);
+        assert!(check(&req).is_ok());
+        let local = lines_of(Path::new("c"), &req, 1.0);
+        let words = ["Okay,", "so", "you", "have", "to", "hear", "this."];
+        assert_eq!(local[0].words, words);
+        assert_eq!(local[0].asked, words);
+        req.engine = "elevenlabs".into();
+        req.model = Some("eleven_v4".into());
+        let v4 = lines_of(Path::new("c"), &req, 1.0);
+        assert_eq!(v4[0].words, words);
+        assert_eq!(v4[0].asked[..3], ["[laughs]", "Okay,", "so"]);
+        assert!(check(&request(&["[sighs]"])).is_err());
+    }
+
+    #[test]
+    fn settings_remake_only_when_they_are_set() {
+        let mut req = request(&["Hello there."]);
+        req.engine = "elevenlabs".into();
+        let plain = lines_of(Path::new("c"), &req, 1.0);
+        req.tone.stability = Some(0.3);
+        let steady = lines_of(Path::new("c"), &req, 1.0);
+        assert_ne!(plain[0].pcm, steady[0].pcm);
+        assert_eq!(steady[0].tone.stability, Some(0.3));
+        req.tone.similarity = Some(3.0);
+        assert!(check(&req).is_err());
+        // Another engine's voice doesn't take the narration's settings.
+        req.tone = Tone::default();
+        assert_eq!(plain[0].pcm, lines_of(Path::new("c"), &req, 1.0)[0].pcm);
     }
 
     #[test]

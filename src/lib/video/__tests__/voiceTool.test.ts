@@ -85,6 +85,21 @@ describe("a narration's request", () => {
     expect(() => readRequest({ lines: ["a"], pronunciations: { "New York": "x" } })).toThrow("one entry per word");
   });
 
+  it("reads ElevenLabs' settings for the narration and for each voice", () => {
+    const r = readRequest({
+      lines: ["[laughs] Okay."],
+      engine: "elevenlabs",
+      tone: { stability: 0.3, similarity: 0.8, speaker_boost: false, filter: "old_radio" },
+      cast: { bob: { voice: "v2", tone: { style: 0.4, clone_strength: 0.5 } }, ann: "v3" },
+    });
+    expect(r.tone).toEqual({ stability: 0.3, similarity: 0.8, speakerBoost: false, filter: "old_radio" });
+    expect(r.cast?.bob.tone).toEqual({ style: 0.4, cloneStrength: 0.5 });
+    expect(r.cast?.ann.tone).toBeUndefined();
+    expect(r.lines[0].text).toBe("[laughs] Okay.");
+    expect(() => readRequest({ lines: ["a"], tone: { stability: 2 } })).toThrow("tone.stability");
+    expect(() => readCast({ bob: { voice: "v", tone: { filter: "a b" } } })).toThrow("cast.bob.tone.filter");
+  });
+
   it("redoes a line and keeps the rest", () => {
     const kept: VoiceRequest = { lines: [{ text: "One." }, { text: "Two." }], engine: "local", speed: 1.2, pace: 3.7, name: "Old" };
     const { request, lines } = redoRequest(kept, [{ line: 2, text: "Three." }]);

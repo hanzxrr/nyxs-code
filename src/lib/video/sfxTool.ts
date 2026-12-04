@@ -1,22 +1,27 @@
 import { invoke } from "@/lib/ipc";
+import { getCurrentUserId } from "@/lib/auth";
 import * as edits from "./agentEdits";
 import { VideoToolError, type EditResult } from "./agentEdits";
 import { assetFramesInComp } from "./timelineOps";
 import { newId, type Asset, type Clip, type Composition, type Timeline } from "./timelineSchema";
 
-// Sound effects for the agent's `sfx` tool: what it asked for, as the fewest files to synthesize
-// (nyxs/sfx.mjs), and then each one placed so its hit lands on its frame, on as many SFX tracks as
-// the overlaps need.
+// Sound effects for the agent's `sfx` tool: what it asked for, as the fewest files to make
+// (nyxs/sfx.mjs, from recordings of the user's sound library when it has them, see
+// src-tauri/src/video/sfx_library.rs), and then each one placed so its hit lands on its frame, on as
+// many SFX tracks as the overlaps need.
 
 /** The effects nyxs/lib/sfxSynth.mjs makes (a test keeps the two lists equal). */
 export const SFX_KINDS = [
   "hit", "thud", "punch", "boom", "cannon", "crash", "glass", "crack", "creak", "hammer", "chain", "whoosh", "whip", "riser", "pop", "boing",
   "slide_up", "slide_down", "splash", "plop", "bubbles", "water", "rain", "wind", "fire", "thunder", "footsteps", "running", "march", "gallop",
   "bell", "ding", "chime", "coin", "tick", "spark", "electric", "drum_roll", "fail", "laugh", "gasp", "cheer", "boo", "applause", "crowd",
+  "steps_grass", "steps_gravel", "steps_wood", "steps_snow", "steps_water", "door_open", "door_close", "knock", "paper", "typewriter", "camera", "car", "horn", "train",
+  "cloth", "breath", "surprise", "suspense", "birds", "crickets", "sea", "leaves", "bark", "meow", "purr", "quack", "cluck", "crow", "peep", "honk", "hoot", "squawk", "tweet",
 ] as const;
 export type SfxKind = (typeof SFX_KINDS)[number];
 
 const MAX_CUES = 80;
+const MAX_DESCRIBE = 200;
 /** Takes of the same effect before it repeats: two equal hits in a row sound like a machine. */
 const TAKES = 3;
 const TRACK_NAME = "SFX";
@@ -35,12 +40,28 @@ export interface SfxSound {
   secs?: number;
   pitch: number;
   seed: number;
+  /** The agent's own words for the sound, recorded once for them (the kind still sets its level). */
+  describe?: string;
 }
 
 export interface SfxResult {
-  sounds: (SfxSound & { hitSecs: number; durationSecs: number; lufs: number; asset: Asset })[];
+  sounds: (SfxSound & { hitSecs: number; durationSecs: number; lufs: number; asset: Asset; source?: "recording" | "synthesized" })[];
   elapsedMs: number;
+  /** Recordings that couldn't be made: those sounds were synthesized. */
+  warnings?: string[];
 }
+
+export interface LibraryTake {
+  id: string;
+  kind: SfxKind;
+  describe?: string;
+  prompt: string;
+  file: string;
+  secs: number;
+  made: number;
+}
+
+export type SoundLibraryRequest = { action: "list" } | { action: "make"; kinds?: string[]; more?: boolean } | { action: "remove"; ids: string[] };
 
 export interface LoudnessResult {
   path: string;
@@ -51,7 +72,11 @@ export interface LoudnessResult {
 }
 
 export const sfx = (workspace: string, slug: string, sounds: SfxSound[], jobId?: string) =>
-  invoke<SfxResult>("video_sfx", { workspace, slug, request: { sounds }, jobId: jobId ?? null });
+  invoke<SfxResult>("video_sfx", { workspace, slug, request: { sounds }, userId: getCurrentUserId(), jobId: jobId ?? null });
+
+/** The user's sound library, shared by every project. */
+export const soundLibrary = (request: SoundLibraryRequest) =>
+  invoke<{ dir: string; takes?: LibraryTake[]; missing?: SfxKind[]; made?: string[]; failed?: string[]; removed?: string[] }>("video_sound_library", { request, userId: getCurrentUserId() });
 
 export const loudness = (workspace: string, slug: string, request: { file: string; targetLufs?: number; measureOnly?: boolean }, jobId?: string) =>
   invoke<LoudnessResult>("video_loudness", { workspace, slug, request, jobId: jobId ?? null });
@@ -80,12 +105,14 @@ export function readCues(raw: unknown, comp: Composition): { cues: SfxCue[]; sou
     const secs = c.seconds === undefined ? undefined : numberIn(c.seconds, `${at}.seconds`, 0.1, 60);
     const pitch = c.pitch === undefined ? 1 : numberIn(c.pitch, `${at}.pitch`, 0.25, 4);
     const volume = c.volume === undefined ? 1 : numberIn(c.volume, `${at}.volume`, 0, 2);
-    const family = `${kind}|${secs ?? ""}|${pitch}`;
+    const describe = c.describe === undefined ? "" : String(c.describe).trim().replace(/\s+/g, " ");
+    if (describe.length > MAX_DESCRIBE) throw new VideoToolError(`${at}.describe must be at most ${MAX_DESCRIBE} characters.`);
+    const family = `${kind}|${secs ?? ""}|${pitch}|${describe}`;
     const nth = used.get(family) ?? 0;
     used.set(family, nth + 1);
     const seed = c.seed === undefined ? (nth % TAKES) + 1 : Math.round(numberIn(c.seed, `${at}.seed`, 0, 1e9));
     const key = `${family}|${seed}`;
-    if (!sounds.has(key)) sounds.set(key, { key, kind, pitch, seed, ...(secs === undefined ? {} : { secs }) });
+    if (!sounds.has(key)) sounds.set(key, { key, kind, pitch, seed, ...(secs === undefined ? {} : { secs }), ...(describe ? { describe } : {}) });
     return { kind, frame, volume, key };
   });
   return { cues, sounds: [...sounds.values()] };
@@ -138,6 +165,8 @@ export function placeCues(tl: Timeline, compId: string, cues: SfxCue[], result: 
   const tracks = lanes.filter((l) => l.clips.length).map((l) => `${l.name} (${l.id})`);
   return {
     ...r,
-    message: `${old.length ? `Replaced ${old.length} effects. ` : ""}Placed ${placed.length} sounds from ${result.sounds.length} files on ${tracks.join(", ")}: ${placed.join(", ")}.`,
+    message: `${old.length ? `Replaced ${old.length} effects. ` : ""}Placed ${placed.length} sounds from ${result.sounds.length} files on ${tracks.join(", ")}: ${placed.join(", ")}.${
+      result.warnings?.length ? ` Not recorded, synthesized instead: ${result.warnings.join("; ")}.` : ""
+    }`,
   };
 }

@@ -1,7 +1,10 @@
 import { describe, expect, it } from "vitest";
+import { readFileSync } from "node:fs";
 import { SFX, SFX_NAMES, momentaryMax, renderSfx } from "../../../../src-tauri/resources/video-template/nyxs/lib/sfxSynth.mjs";
 import { SR, wavBytes } from "../../../../src-tauri/resources/video-template/nyxs/lib/synth.mjs";
 import { levelTo, readWav } from "../../../../src-tauri/resources/video-template/nyxs/loudness.mjs";
+import { fromRecording, roundPitch } from "../../../../src-tauri/resources/video-template/nyxs/lib/sampleSfx.mjs";
+import { Bus } from "../../../../src-tauri/resources/video-template/nyxs/lib/synth.mjs";
 import { measureLufs } from "../../../../src-tauri/resources/video-template/nyxs/lib/synth.mjs";
 import { placeCues, readCues, SFX_KINDS, type SfxResult, type SfxSound } from "@/lib/video/sfxTool";
 import { emptyTimeline, validateTimeline, type AudioClip } from "@/lib/video/timelineSchema";
@@ -24,9 +27,69 @@ function place(raw: unknown[], { secs = 1, hitSecs = 0, replace = false, tl = ba
   return { ...r, tracks, clips: tracks.flatMap((t) => t.clips as AudioClip[]) };
 }
 
+describe("the recorded effects", () => {
+  /** A made-up recording: silence, a knock at 0.3 s that dies away, silence again. */
+  const knock = (secs = 1.2) => {
+    const bus = new Bus(Math.round(secs * SR));
+    for (let i = Math.round(0.3 * SR); i < bus.length - Math.round(0.4 * SR); i++) {
+      const t = i / SR - 0.3;
+      bus.l[i] = bus.r[i] = Math.sin(2 * Math.PI * 180 * t) * Math.exp(-t * 9) * 0.9;
+    }
+    return bus;
+  };
+  const noise = (secs: number) => {
+    const bus = new Bus(Math.round(secs * SR));
+    let s = 7;
+    for (let i = 0; i < bus.length; i++) {
+      s = (s * 16807) % 2147483647;
+      bus.l[i] = bus.r[i] = (s / 2147483647 - 0.5) * 0.4;
+    }
+    return bus;
+  };
+
+  it("are trimmed, leveled for their group, and hit where the sound is loudest", () => {
+    const { bus, hitSecs } = fromRecording(knock(), "knock");
+    expect(bus.length / SR).toBeLessThan(0.6);
+    expect(hitSecs).toBeLessThan(0.05);
+    expect(momentaryMax(bus)).toBeCloseTo(-23, 0);
+  });
+
+  it("are cut to a shorter length, and a bed is looped to a longer one", () => {
+    expect(fromRecording(knock(), "knock", { secs: 0.4 }).bus.length).toBe(0.4 * SR);
+    const bed = fromRecording(noise(3), "rain", { secs: 10 }).bus;
+    expect(bed.length).toBe(10 * SR);
+    // No hole where it loops.
+    let quiet = 0;
+    for (let i = SR; i < 9 * SR; i += SR / 100) {
+      let e = 0;
+      for (let k = i; k < i + SR / 100; k++) e += bed.l[k] * bed.l[k];
+      if (e < 1e-6) quiet++;
+    }
+    expect(quiet).toBe(0);
+    // A take made to loop goes on too, though its kind isn't a background.
+    expect(fromRecording(noise(2), "tick", { secs: 6, looped: true }).bus.length).toBe(6 * SR);
+  });
+
+  it("never peak over -3 dBFS, and a take played again changes pitch a little", () => {
+    const loud = noise(1);
+    for (let i = 0; i < loud.length; i += 900) loud.l[i] = loud.r[i] = 1;
+    const { bus } = fromRecording(loud, "hit");
+    let peak = 0;
+    for (let i = 0; i < bus.length; i++) peak = Math.max(peak, Math.abs(bus.l[i]));
+    expect(peak).toBeLessThanOrEqual(10 ** (-3 / 20) + 1e-6);
+    expect([0, 1, 2, 5].map(roundPitch)).toEqual([1, 1.06, 0.94, 1]);
+  });
+});
+
 describe("the synthesized effects", () => {
   it("are the ones the tool offers", () => {
     expect([...SFX_KINDS].sort()).toEqual([...SFX_NAMES].sort());
+  });
+
+  it("each have the words ElevenLabs records them from", () => {
+    const rust = readFileSync(new URL("../../../../src-tauri/src/video/sfx_library.rs", import.meta.url), "utf8");
+    const prompted = [...rust.matchAll(/^\s*\(\s*"([a-z_]+)",\s*"/gm)].map((m) => m[1]);
+    expect(prompted.sort()).toEqual([...SFX_KINDS].sort());
   });
 
   it("give the same file for the same request, and another for another seed", () => {
@@ -56,7 +119,7 @@ describe("the synthesized effects", () => {
   it("keep the length inside what makes sense, and name the kinds on a wrong one", () => {
     expect(renderSfx({ kind: "crowd", secs: 2 }).bus.length).toBe(2 * SR);
     expect(renderSfx({ kind: "whip", secs: 9 }).bus.length / SR).toBeLessThan(SFX.whip.range[1] + 1);
-    expect(() => renderSfx({ kind: "meow" })).toThrow(/Use one of: hit/);
+    expect(() => renderSfx({ kind: "kazoo" })).toThrow(/Use one of: hit/);
   });
 });
 
@@ -113,7 +176,7 @@ describe("placing the cues", () => {
   it("refuses with the reason", () => {
     const comp = base().compositions[0];
     expect(() => readCues([], comp)).toThrow(/sounds/);
-    expect(() => readCues([{ kind: "meow", frame: 1 }], comp)).toThrow(/one of hit/);
+    expect(() => readCues([{ kind: "kazoo", frame: 1 }], comp)).toThrow(/one of hit/);
     expect(() => readCues([{ kind: "hit", frame: 300 }], comp)).toThrow(/0 to 299/);
     expect(() => readCues([{ kind: "hit" }], comp)).toThrow(/needs frame/);
   });

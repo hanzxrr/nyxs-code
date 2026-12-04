@@ -46,5 +46,6 @@ describe("a package's starting values", () => {
     const p = emptyPackage();
     expect(samePackage(p, { ...p, revision: 4, status: "failed", error: "x" })).toBe(true);
     expect(samePackage(p, { ...p, madeForKids: false })).toBe(false);
+    expect(samePackage(p, { ...p, category: "23" })).toBe(false);
   });
 });

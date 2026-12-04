@@ -11,7 +11,8 @@ description: How the animated-shorts parts of Nyxs Video work (3D kit, voice, so
   `docs/shorts-3d-api.md`, tests in `src/lib/video/__tests__/kit3d.test.ts`.
 - **Voice**: `src-tauri/src/video/voice*.rs`, `nyxs/voice.mjs`, `src/lib/video/voiceTool.ts`,
   `docs/shorts-voice-api.md`. Settings: `VoiceSettingsSection` (its place is provisional).
-- **Sound**: `nyxs/sfx.mjs`, `nyxs/loudness.mjs`, `src/lib/video/sfxTool.ts`.
+- **Sound**: `nyxs/sfx.mjs`, `nyxs/lib/sampleSfx.mjs`, `nyxs/loudness.mjs`, `src/lib/video/sfxTool.ts`;
+  the user's sound library in `src-tauri/src/video/sfx_library.rs` (`~/.nyxs/sound-library`).
 - **YouTube**: `src-tauri/src/video/publish*.rs`, `src/lib/video/publish*.ts`, `youtubeAuth.ts`,
   `src/components/video/publish/`.
 - **Checker**: `nyxs/lib/audit.mjs` (rules, pure), `kit3d/audit.ts` (what the kit notes), `check` in `nyxs/review.mjs`; `nyxs/lib/frameCache.mjs` keeps the frames it drew for the sheets.
@@ -31,6 +32,9 @@ description: How the animated-shorts parts of Nyxs Video work (3D kit, voice, so
 - Results are read with `youtubeReadToken()`, never the token that can upload. The consent text must
   say exactly what the code does, in the 10 languages.
 - A paid voice never spends without the amount the user accepted, and nothing switches voice alone.
+- Sound effects are recorded once with the user's ElevenLabs key and kept in their library, never shipped in
+  Nyxs: ElevenLabs lets them be used in videos but not handed out as a collection. The user hears each new take
+  and the ones they reject are removed (`sound_library` with `remove`) and made again.
 - Never clone a real person's voice, or take it from a channel's audio.
 - Renders use the GPU by default and say when they fall back.
 
@@ -81,6 +85,42 @@ description: How the animated-shorts parts of Nyxs Video work (3D kit, voice, so
 - `videoTools.ts` is imported by the turn: a tool that calls a model loads `modelClient` and `turnStream` inside
   its `run`, or the imports close a circle and the app doesn't start.
 - Run review tasks with the runtime as the current folder: from elsewhere Remotion downloads its browser again.
+- A step's length comes from how far the foot goes back while it's on the ground (`strideOf`), and `Character`
+  adds up steps frame by frame. Counted from a fixed stride, the feet slid about twice too far; a test in
+  `kit3d.test.ts` keeps them still (2026-12-03).
+- An arm in front of the face starts under the head: only its forearm and hand are drawn over it
+  (`drawArmOver`). Drawn whole, the arm came out of the cheek, and cut with a straight clip it lost a piece.
+- Seen from the side the shoulder stays as high as from the front: lowered 40 units, its round end showed on the
+  chest. The far arm's upper half goes behind the body (`behind`). Check all the poses at 0.55, 1 and -0.8.
+- The hand fits any drawing (`grip.ts`): it looks at the pixels around the hand, so no object needs its own grip.
+  Check a change with many kinds at once: thin, wide, small, flat, with a handle, too big, at three turns.
+- A flat thing in a hand is taken by its edge with the fingers over it (`heldSheet`). With only the thumb in
+  front it still looked pierced.
+- What goes to the mouth or an eye (`to`) without a `point` put the hand itself there, hiding the face: there is a
+  default `point` now. Check a hand at the face with both hands at five turns, not at one.
+- Everything outdoors takes the same wind (`wind.ts`): never a sine of its own in a piece. What has ink or casts a
+  shadow moves with its matrix, because the ink and shadow passes ignore a shader's vertices; `Grass`, which has
+  neither, moves in its shader.
+- Long hair is drawn behind the body: over it, it looked like a beard.
+- A smooth ball with a leaf texture looks like cardboard, whatever its colour. A crown is sprays of drawn leaves on a
+  dark core (`plants.tsx`), turned to the camera and lit by the crown's own normals; the core has no ink
+  (`userData.set` keeps its shadow on characters). A negative scale turns a card's light off: never mirror with it.
+- An animal is muscles (rounded cones on bones) melted into one skin (`animals/mesh.ts`, 0.1 to 0.4 s once per kind and coat), so a new
+  one is a list in `species.ts`. Colour comes from the muscles; what must be sharp (a nose, a jaw that opens, an eye's rim) is its own part
+  or a bite (`cut`). Look at every new one close, in every action, and at the three gaits before showing it.
+- A bird's shape fields must not share a name with its colours (`legs`, `head`, `tail` are colours): the spread of the
+  colours overwrote the shape, and every bird got a rooster's tail. Upright birds (owl) stand so with the pelvis at
+  run time, not in the bind pose, or wings and tail stay flat.
+- Birds walk the same way (`animals/steps.ts`): a foot on the ground stays while the body goes over it, and a hopper
+  waits on the ground and moves only in the air. Swinging the legs by an angle made them skate.
+- Feet are sent to their place and the bones follow (`motion.ts`): a test keeps them from sliding.
+- Synthesized sound effects sounded fake to the user, and free CC0 sites gave uneven takes: the effects are
+  ElevenLabs recordings (`eleven_text_to_sound_v3`; v2 goes away on 2027-03-01). A kind's words, length and
+  loop are in `sfx_library.rs` (`PROMPTS`); a test keeps them equal to `SFX_KINDS`. Backgrounds and things that
+  go on (engine, clock, purr) are made with `loop`, so they repeat without a seam.
+- Audio tags (`[laughs]`) go only to ElevenLabs' v3 and v4 and never into the captions; ElevenLabs may time
+  them, so `align` skips what is between brackets. A voice's settings (`tone`) enter a line's cache key only
+  when set, or every narration made before would be paid for again.
 
 ## Several sessions
 

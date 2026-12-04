@@ -1,6 +1,6 @@
 import type { VideoToolDef, VideoToolResult } from "@/lib/videoTools";
 import { VideoToolError } from "./agentEdits";
-import { checkPackage, deletePackage, emptyPackage, listPackages, savePackage, type PublishCheck, type PublishPackage, type PublishSlot, type PublishSource, type Visibility } from "./publishApi";
+import { checkPackage, deletePackage, emptyPackage, listPackages, PUBLISH_CATEGORIES, savePackage, type PublishCategory, type PublishCheck, type PublishPackage, type PublishSlot, type PublishSource, type Visibility } from "./publishApi";
 import { requestPublishReview, type ReviewAnswer } from "./publishReview";
 import { addDays, inCalendarOrder, isTimeZone, planSlots, slotProblem, slotTakenBy, slotToUtc, todayIn } from "./publishPlan";
 import { workspaceFor, type VideoCallContext } from "./videoControl";
@@ -84,6 +84,10 @@ export function applyPackageInput(old: PublishPackage, input: Json, resolve: (pa
   if (input.sources !== undefined) p.sources = readSources(input.sources);
   if (input.sources_label !== undefined) p.sourcesLabel = text("sources_label");
   if (input.language !== undefined) p.language = text("language");
+  if (input.category !== undefined) {
+    if (!PUBLISH_CATEGORIES.includes(input.category as PublishCategory)) throw new VideoToolError(`category is one of YouTube's ids: ${PUBLISH_CATEGORIES.join(", ")}.`);
+    p.category = input.category as PublishCategory;
+  }
   if (input.realistic_ai !== undefined) p.realisticAi = readAnswer(input.realistic_ai, "realistic_ai");
   if (input.made_for_kids !== undefined) p.madeForKids = readAnswer(input.made_for_kids, "made_for_kids");
   if (input.publish_at !== undefined) p.publishAt = input.publish_at === null ? null : readSlot(input.publish_at, old.publishAt);
@@ -178,6 +182,7 @@ export const PUBLISH_TOOLS: VideoToolDef[] = [
       sources: { type: "array", items: { type: "object", properties: { title: { type: "string" }, url: { type: "string" } }, additionalProperties: false }, description: "Where the facts come from." },
       sources_label: { type: "string", description: "What goes before them, in the video's language: \"Fuentes:\"." },
       language: { type: "string", description: "The video's language: \"en\", \"es-ES\"." },
+      category: { type: "string", enum: [...PUBLISH_CATEGORIES], description: "YouTube's category, 27 by default: 27 Education, 1 Film & Animation, 2 Autos & Vehicles, 10 Music, 15 Pets & Animals, 17 Sports, 19 Travel & Events, 20 Gaming, 22 People & Blogs, 23 Comedy, 24 Entertainment, 25 News & Politics, 26 Howto & Style, 28 Science & Technology." },
       realistic_ai: { type: ["boolean", "null"], description: "Whether it shows realistic scenes, people or events made or altered with AI. A clearly unreal animation doesn't count." },
       made_for_kids: { type: ["boolean", "null"] },
       visibility: { type: "string", enum: VISIBILITIES, description: "private by default. scheduled: private until publish_at, then public." },

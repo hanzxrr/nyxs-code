@@ -490,6 +490,7 @@ pub fn run() {
             video::video_record,
             video::video_music,
             video::video_sfx,
+            video::video_sound_library,
             video::video_loudness,
             video::video_voice,
             video::video_voice_recall,
