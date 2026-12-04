@@ -2,7 +2,12 @@
 //! script, installed ONCE per app version under `~/.nyxs/video-runtime/<version>/` and used by
 //! every video project (which hold only their data). `READY` is written last: a folder without
 //! it is an install that didn't finish.
+//!
+//! Several Nyxs may run at once (another version, a headless run), so a runtime in use is locked:
+//! each process keeps a shared lock on `<version>.lock` while it lives, and only who gets the
+//! exclusive one may move or delete that version. Development builds have a root of their own.
 
+use std::collections::HashMap;
 use std::fs;
 use std::io::{BufRead, BufReader, Read};
 use std::path::{Path, PathBuf};
@@ -17,9 +22,17 @@ use tauri::{AppHandle, Emitter};
 
 use super::env;
 
+/// A development build changes the engine all the time: in the installed app's root it took its
+/// packages away in the middle of a review (2026-12-03).
+const ROOT_NAME: &str = if cfg!(debug_assertions) {
+    "video-runtime-dev"
+} else {
+    "video-runtime"
+};
 const READY: &str = "READY";
 /// The player bundle was pre-built in this runtime, so a server starts in moments.
 const PREBUILT: &str = "PLAYER_PREBUILT";
+const INSTALL_LOCK: &str = "install.lock";
 const PREBUILD_TIMEOUT: Duration = Duration::from_secs(5 * 60);
 const INSTALL_TIMEOUT: Duration = Duration::from_secs(20 * 60);
 const BROWSER_TIMEOUT: Duration = Duration::from_secs(15 * 60);
@@ -68,8 +81,62 @@ pub fn root() -> Result<PathBuf, String> {
         return Ok(PathBuf::from(p));
     }
     crate::project_paths::home_dir()
-        .map(|h| h.join(".nyxs").join("video-runtime"))
+        .map(|h| h.join(".nyxs").join(ROOT_NAME))
         .ok_or_else(|| "Couldn't find the home folder for the video runtime.".to_string())
+}
+
+/// Opens a lock file of the root. They stay behind, empty: removing one would let two processes
+/// lock different files of the same name.
+fn lock_file(path: &Path) -> std::io::Result<fs::File> {
+    fs::OpenOptions::new()
+        .create(true)
+        .truncate(false)
+        .read(true)
+        .write(true)
+        .open(path)
+}
+
+/// Next to the runtime and not inside: an open file in it would leave a removal halfway.
+fn lock_path(dir: &Path) -> PathBuf {
+    let name = dir.file_name().unwrap_or_default().to_string_lossy();
+    dir.with_file_name(format!("{name}.lock"))
+}
+
+/// Marks a runtime as in use by this process until it ends. Waits while another is moving or
+/// deleting it, so whoever calls has to look again whether it's still there.
+fn hold(dir: &Path) {
+    static HELD: OnceLock<Mutex<HashMap<PathBuf, fs::File>>> = OnceLock::new();
+    let mut held = HELD
+        .get_or_init(Default::default)
+        .lock()
+        .unwrap_or_else(|e| e.into_inner());
+    if held.contains_key(dir) {
+        return;
+    }
+    let locked = lock_file(&lock_path(dir)).and_then(|f| f.lock_shared().map(|()| f));
+    match locked {
+        Ok(f) => {
+            held.insert(dir.to_path_buf(), f);
+        }
+        Err(e) => log::warn!("video: couldn't mark {} as in use: {e}", dir.display()),
+    }
+}
+
+/// The right to move or delete a runtime, while the returned file is kept; None when a Nyxs uses
+/// it (or when that can't be known).
+fn claim(dir: &Path) -> Option<fs::File> {
+    let f = lock_file(&lock_path(dir)).ok()?;
+    f.try_lock().ok()?;
+    Some(f)
+}
+
+/// Whether it's installed, and from now on in use by this process.
+fn in_use_if_ready(dir: &Path) -> bool {
+    let ready = dir.join(READY);
+    ready.is_file() && {
+        hold(dir);
+        ready.is_file()
+    }
 }
 
 /// Every file of the template, sorted, relative with `/`.
@@ -187,7 +254,7 @@ pub fn status(app: &AppHandle) -> Result<RuntimeStatus, String> {
     let (_, version) = current(app)?;
     let dir = root()?.join(&version);
     Ok(RuntimeStatus {
-        installed: dir.join(READY).is_file(),
+        installed: in_use_if_ready(&dir),
         path: dir.to_string_lossy().into_owned(),
         version,
         installing: INSTALLING.load(Ordering::SeqCst),
@@ -270,7 +337,15 @@ pub fn install_at(template: &Path, root: &Path, report: Report) -> Result<PathBu
     let _one = install_lock().lock().unwrap_or_else(|e| e.into_inner());
     let version = version_of(template);
     let dir = root.join(&version);
-    if dir.join(READY).is_file() {
+    if in_use_if_ready(&dir) {
+        return Ok(dir);
+    }
+    // One install at a time among all the Nyxs too: another may be making this same version.
+    fs::create_dir_all(root).map_err(|e| format!("Couldn't create {}: {e}", root.display()))?;
+    let _alone = lock_file(&root.join(INSTALL_LOCK))
+        .and_then(|f| f.lock().map(|()| f))
+        .inspect_err(|e| log::warn!("video: couldn't lock the install: {e}"));
+    if in_use_if_ready(&dir) {
         return Ok(dir);
     }
     INSTALLING.store(true, Ordering::SeqCst);
@@ -278,6 +353,7 @@ pub fn install_at(template: &Path, root: &Path, report: Report) -> Result<PathBu
     INSTALLING.store(false, Ordering::SeqCst);
     match result {
         Ok(()) => {
+            hold(&dir);
             report("done", Some("The video runtime is ready."), Some(1.0));
             clean_old(root, &version);
             Ok(dir)
@@ -296,18 +372,12 @@ fn run_install(template: &Path, root: &Path, dir: &Path, report: Report) -> Resu
 
     let deps = deps_hash_of(template);
     let modules = dir.join("node_modules");
-    if !modules.is_dir() {
-        if let Some(prev) = runtime_with_deps(root, dir, &deps) {
-            // Only the engine changed: take over the previous runtime's install.
-            report(
-                "installing",
-                Some("Reusing the installed packages…"),
-                Some(0.5),
-            );
-            if fs::rename(prev.join("node_modules"), &modules).is_err() {
-                log::warn!("video: couldn't move node_modules from {}", prev.display());
-            }
-        }
+    if !modules.is_dir() && take_modules(root, dir, &deps) {
+        report(
+            "installing",
+            Some("Reusing the installed packages…"),
+            Some(0.5),
+        );
     }
     let tc = env::toolchain();
     if !modules.join("remotion").is_dir() {
@@ -390,35 +460,66 @@ fn copy_template(from: &Path, to: &Path) -> std::io::Result<()> {
     Ok(())
 }
 
-/// A finished runtime other than `dir` whose node_modules came from the same package.json.
-fn runtime_with_deps(root: &Path, dir: &Path, deps: &str) -> Option<PathBuf> {
+/// Finished runtimes other than `dir` whose node_modules came from the same package.json.
+fn runtimes_with_deps(root: &Path, dir: &Path, deps: &str) -> Vec<PathBuf> {
     fs::read_dir(root)
-        .ok()?
+        .into_iter()
+        .flatten()
         .flatten()
         .map(|e| e.path())
         .filter(|p| p != dir && p.join("node_modules").is_dir())
-        .find(|p| {
+        .filter(|p| {
             fs::read_to_string(p.join(READY))
                 .ok()
                 .and_then(|t| serde_json::from_str::<ReadyInfo>(&t).ok())
                 .is_some_and(|r| r.deps_hash == deps)
         })
+        .collect()
 }
 
-/// Removes every runtime but `keep`, once `keep` is ready. Files still open (a player from the
-/// old one) make a removal fail; it's retried after the next install.
+/// Only the engine changed: takes over the packages of a previous runtime nobody uses.
+fn take_modules(root: &Path, dir: &Path, deps: &str) -> bool {
+    runtimes_with_deps(root, dir, deps).into_iter().any(|prev| {
+        let Some(_mine) = claim(&prev) else {
+            return false;
+        };
+        // Without its packages it isn't installed any more, whatever happens next.
+        if fs::remove_file(prev.join(READY)).is_err() {
+            return false;
+        }
+        let moved = fs::rename(prev.join("node_modules"), dir.join("node_modules"));
+        if let Err(e) = &moved {
+            log::warn!(
+                "video: couldn't move node_modules from {}: {e}",
+                prev.display()
+            );
+        }
+        moved.is_ok()
+    })
+}
+
+/// Removes every runtime but `keep`, once `keep` is ready, and those another Nyxs uses. Files still
+/// open (a player from the old one) make a removal fail; it's retried after the next install.
 fn clean_old(root: &Path, keep: &str) {
     let Ok(entries) = fs::read_dir(root) else {
         return;
     };
     for e in entries.flatten() {
-        if e.file_name() != keep && e.path().is_dir() {
-            if let Err(err) = fs::remove_dir_all(e.path()) {
-                log::info!(
-                    "video: couldn't remove old runtime {}: {err}",
-                    e.path().display()
-                );
-            }
+        let dir = e.path();
+        if e.file_name() == keep || !dir.is_dir() {
+            continue;
+        }
+        let Some(_mine) = claim(&dir) else {
+            log::info!("video: {} is in use, so it stays", dir.display());
+            continue;
+        };
+        // First, so that a removal that stops halfway doesn't leave it looking installed.
+        let _ = fs::remove_file(dir.join(READY));
+        if let Err(err) = fs::remove_dir_all(&dir) {
+            log::info!(
+                "video: couldn't remove old runtime {}: {err}",
+                dir.display()
+            );
         }
     }
 }
@@ -538,23 +639,132 @@ mod tests {
         let _ = fs::remove_dir_all(&t);
     }
 
+    /// A finished runtime called `name`, with packages of `deps`.
+    fn installed(root: &Path, name: &str, deps: &str) -> PathBuf {
+        let dir = root.join(name);
+        fs::create_dir_all(dir.join("node_modules")).unwrap();
+        fs::write(dir.join("node_modules").join("pkg.js"), name).unwrap();
+        let info = ReadyInfo {
+            deps_hash: deps.into(),
+        };
+        fs::write(dir.join(READY), serde_json::to_string(&info).unwrap()).unwrap();
+        dir
+    }
+
+    /// What another Nyxs does when it uses a runtime.
+    fn other_nyxs_uses(dir: &Path) -> fs::File {
+        let f = lock_file(&lock_path(dir)).unwrap();
+        f.lock_shared().unwrap();
+        f
+    }
+
+    #[test]
+    fn development_builds_have_a_root_of_their_own() {
+        assert_eq!(ROOT_NAME, "video-runtime-dev");
+    }
+
     #[test]
     fn finds_a_runtime_to_reuse_and_cleans_old_ones() {
         let root = temp("reuse");
-        let old = root.join("old");
+        let old = installed(&root, "old", "abc");
         let new = root.join("new");
-        fs::create_dir_all(old.join("node_modules")).unwrap();
         fs::create_dir_all(&new).unwrap();
-        let ready = serde_json::to_string(&ReadyInfo {
-            deps_hash: "abc".into(),
-        })
-        .unwrap();
-        fs::write(old.join(READY), ready).unwrap();
-        assert_eq!(runtime_with_deps(&root, &new, "abc"), Some(old.clone()));
-        assert_eq!(runtime_with_deps(&root, &new, "zzz"), None);
+        assert_eq!(
+            runtimes_with_deps(&root, &new, "abc"),
+            std::slice::from_ref(&old)
+        );
+        assert!(runtimes_with_deps(&root, &new, "zzz").is_empty());
         copy_template(&old, &new).unwrap();
         clean_old(&root, "new");
         assert!(!old.exists() && new.exists());
+        let _ = fs::remove_dir_all(&root);
+    }
+
+    #[test]
+    fn never_takes_the_packages_of_a_runtime_in_use() {
+        let root = temp("take");
+        let busy = installed(&root, "busy", "abc");
+        let new = root.join("new");
+        fs::create_dir_all(&new).unwrap();
+        let used = other_nyxs_uses(&busy);
+        assert!(!take_modules(&root, &new, "abc"));
+        assert!(busy.join("node_modules/pkg.js").is_file() && busy.join(READY).is_file());
+        // Another with the same packages that nobody uses is taken instead.
+        let free = installed(&root, "free", "abc");
+        assert!(take_modules(&root, &new, "abc"));
+        assert!(busy.join("node_modules/pkg.js").is_file());
+        assert_eq!(
+            fs::read_to_string(new.join("node_modules/pkg.js")).unwrap(),
+            "free"
+        );
+        assert!(
+            !free.join(READY).exists(),
+            "without packages it isn't installed"
+        );
+        // Once the other Nyxs closes, its packages can be taken.
+        drop(used);
+        let newer = root.join("newer");
+        fs::create_dir_all(&newer).unwrap();
+        assert!(take_modules(&root, &newer, "abc"));
+        assert_eq!(
+            fs::read_to_string(newer.join("node_modules/pkg.js")).unwrap(),
+            "busy"
+        );
+        let _ = fs::remove_dir_all(&root);
+    }
+
+    #[test]
+    fn never_deletes_a_runtime_in_use() {
+        let root = temp("clean");
+        let busy = installed(&root, "busy", "abc");
+        let free = installed(&root, "free", "abc");
+        installed(&root, "keep", "abc");
+        let used = other_nyxs_uses(&busy);
+        let also = other_nyxs_uses(&busy);
+        clean_old(&root, "keep");
+        assert!(busy.join("node_modules/pkg.js").is_file() && busy.join(READY).is_file());
+        assert!(!free.exists() && root.join("keep").join(READY).is_file());
+        drop(used);
+        clean_old(&root, "keep");
+        assert!(busy.exists(), "one of the two still uses it");
+        drop(also);
+        clean_old(&root, "keep");
+        assert!(!busy.exists());
+        let _ = fs::remove_dir_all(&root);
+    }
+
+    #[test]
+    fn a_runtime_this_process_uses_is_locked_for_the_others() {
+        let root = temp("hold");
+        let dir = installed(&root, "mine", "abc");
+        assert!(!in_use_if_ready(&root.join("missing")));
+        assert!(
+            claim(&dir).is_some(),
+            "nobody uses it yet, and the claim ends when dropped"
+        );
+        assert!(in_use_if_ready(&dir));
+        assert!(
+            in_use_if_ready(&dir),
+            "asking again doesn't wait for itself"
+        );
+        assert!(claim(&dir).is_none());
+        clean_old(&root, "keep");
+        assert!(dir.join("node_modules/pkg.js").is_file());
+        let _ = fs::remove_dir_all(&root);
+    }
+
+    #[test]
+    fn who_finds_a_runtime_being_removed_waits_and_sees_it_gone() {
+        let root = temp("wait");
+        let dir = installed(&root, "old", "abc");
+        let mine = claim(&dir).unwrap();
+        let asked = dir.clone();
+        let other = std::thread::spawn(move || in_use_if_ready(&asked));
+        std::thread::sleep(Duration::from_millis(150));
+        assert!(!other.is_finished());
+        fs::remove_dir_all(&dir).unwrap();
+        drop(mine);
+        assert!(!other.join().unwrap());
         let _ = fs::remove_dir_all(&root);
     }
 }

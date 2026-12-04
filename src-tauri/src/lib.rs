@@ -485,6 +485,7 @@ pub fn run() {
             video::video_extract_audio,
             video::video_asset_frame,
             video::video_contact_sheet,
+            video::video_check,
             video::video_proxy,
             video::video_record,
             video::video_music,

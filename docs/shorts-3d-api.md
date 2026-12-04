@@ -70,7 +70,8 @@ Define each design once at the top of a file and reuse it in every scene.
 
 | Prop | What it does |
 |---|---|
-| `position` / `path` | Feet. `path: [{ at, pos, ease? }]` walks: the steps match the metres, it runs over `runFrom` m/s (2.6) |
+| `name` | Who it is, for what `check` says. Draws nothing |
+| `position` / `path` | Feet. `path: [{ at, pos, ease? }]` walks: the steps match the metres, it goes from a walk to a run around `runFrom` m/s (2.6) |
 | `face` | -1 screen left, 0 camera, 1 screen right, `"back"`, `"auto"` (default: where it walks) |
 | `expression` | A name, a partial face, or `[{ at, expression }]` |
 | `pose` | A name, a partial pose, or `[{ at, pose, over=8 }]` |

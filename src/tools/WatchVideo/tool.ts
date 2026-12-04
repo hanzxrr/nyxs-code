@@ -3,7 +3,7 @@ import { tool } from "ai";
 import { z } from "zod";
 import { formatFileSize } from "@/lib/fileAttachments";
 import { invoke } from "@/lib/ipc";
-import { NATIVE_VIDEO_MAX_BYTES, nativeVideoRejected, videoMarker } from "@/lib/toolMedia";
+import { nativeVideoLimit, nativeVideoRejected, videoMarker } from "@/lib/toolMedia";
 import type { ToolContext } from "@/tools/context";
 import { VIDEO_EXT_RE } from "./format";
 import { DEFAULT_FRAMES, MAX_FRAMES, extractFrames, formatTimestamp, probeVideo, type VideoFrame, type VideoProbe } from "./frames";
@@ -88,7 +88,8 @@ export function createWatchVideoTool(ctx: ToolContext) {
       }
       const src = convertFileSrc(source.localPath);
       const wantsFrames = mode === "frames" || frames !== undefined || start !== undefined || end !== undefined;
-      const fits = source.size <= NATIVE_VIDEO_MAX_BYTES;
+      const limit = nativeVideoLimit(nativeVideo ?? "");
+      const fits = source.size <= limit;
       if (native && !wantsFrames && fits) {
         const probe = await probeVideo(src).catch(() => null);
         return { kind: "whole", filePath: file_path, path: abs, mediaType: source.mediaType, size: source.size, probe };
@@ -96,12 +97,12 @@ export function createWatchVideoTool(ctx: ToolContext) {
       if (!allowImages) {
         return {
           kind: "error",
-          message: `${file_path} is ${formatFileSize(source.size)}, over the ${formatFileSize(NATIVE_VIDEO_MAX_BYTES)} this model can be sent whole, and it can't see frames. Cut a shorter clip with ffmpeg through Bash and watch that.`,
+          message: `${file_path} is ${formatFileSize(source.size)}, over the ${formatFileSize(limit)} this model can be sent whole, and it can't see frames. Cut a shorter clip with ffmpeg through Bash and watch that.`,
         };
       }
       const note =
         native && !wantsFrames && !fits
-          ? `[The video is over the ${formatFileSize(NATIVE_VIDEO_MAX_BYTES)} a model can be sent whole, so these are frames. To watch a part with motion and sound, cut it with ffmpeg and watch the clip.]`
+          ? `[The video is over the ${formatFileSize(limit)} a model can be sent whole, so these are frames. To watch a part with motion and sound, cut it with ffmpeg and watch the clip.]`
           : undefined;
       try {
         const out = await extractFrames(src, { count: frames ?? DEFAULT_FRAMES, start, end });

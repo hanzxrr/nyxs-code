@@ -138,7 +138,7 @@ export function supportsVideo(model: ModelInfo | undefined): boolean {
   if (registryVideo(model.provider, model.apiModel)) return true;
   const id = model.apiModel.toLowerCase();
   if (kind === "google") return id.includes("gemini") && !/embedding|aqa|imagen|tts|live/.test(id);
-  return /gemini|qwen[\w.-]*(?:vl|omni)|qvq|qwen3\.[5-9]|minimax-m3|kimi-k2\.[5-9]/.test(id);
+  return /gemini|qwen[\w.-]*(?:vl|omni)|qvq|qwen(?:3\.[5-9]|[4-9])|minimax-m3|kimi-k2\.[5-9]/.test(id);
 }
 
 /** The key a model's video support is remembered under once its endpoint turns a video down. */

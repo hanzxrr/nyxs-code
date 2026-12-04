@@ -85,7 +85,11 @@ export class Chrome {
       if (!this.closed) this.#child.kill();
     }
     // The profile stays locked for a moment after the exit on Windows.
-    fs.rmSync(this.profile, { recursive: true, force: true, maxRetries: 5, retryDelay: 100 });
+    try {
+      fs.rmSync(this.profile, { recursive: true, force: true, maxRetries: 5, retryDelay: 100 });
+    } catch {
+      // The app removes the task's whole temp folder afterwards: a locked file is no reason to lose the work.
+    }
   }
 }
 

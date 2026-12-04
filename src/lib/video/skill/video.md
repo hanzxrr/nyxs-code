@@ -326,7 +326,8 @@ Then set the composition's `durationInFrames` to the voice's last word plus 2 to
 ### 5. The shot plan
 A table before any scene: shot, frames, the words said over it, what is seen, who does what, camera, light, sounds.
 - **Every sentence is shown literally.** If the line says "thirty men", thirty men are on screen.
-- One shot every 2 to 4 s, and something changes in every one. 15 to 25 shots.
+- One shot every 2 to 4 s, and something changes in every one. 15 to 25 shots, none under a second. At most two names in the whole story: a third person is "the official", "his trainer".
+- Vary where the camera is: low, from above, from the side, a detail of a hand or an object. A row of shots at eye level, from the front, in the same place looks like one shot. No place is on screen more than 40 % of the time unless the story is there.
 - **Every reaction lands 0 to 3 frames before its word**: the splash starts as "sank" starts.
 - The first frame already shows the paradox, readable with the sound off. No black, no title.
 - The light tells the story: bright day for the pride, warm low sun for the doubt, cold blue for the explanation.
@@ -344,6 +345,10 @@ A channel's own cast and sets live in `library/`, next to `videos/` in the user'
 6. **Vary**: the same set with another light, side, season or furniture; another order of framings; another opening. Two videos in a row don't share their first shot, their main place or their pair of characters. If a short looks like the last one with other words, change it.
 
 ### 6. The scenes
+**Stop before animating**, so what is wrong costs a drawing and not a shot:
+- **Three openings.** Draw the first 3 seconds in three different ways (another first image, not another color): what the eye sees first, where the camera is, who is in it. Show the three first frames to the user side by side and let them choose.
+- **The storyboard.** Every shot placed, with its place, people, framing and light, and nothing moving yet. `contact_sheet` with `per_shot: true` gives one picture with a frame of each shot and the words said over it (write `shots.json` first). Read it as a stranger would: does each picture show its words, can you tell who is who, do two neighbors look the same? Then show it to the user and wait, unless they said not to ask.
+
 Read `guide` with topic "3d" for the toon scene kit, if the runtime has it; otherwise flat scenes with `add_scene`. One scene file per place, with the shot's frames and camera as props, so a place is reused and not rebuilt.
 - Flat characters with a dark outline in a 3D world; strong contact shadow; background a little out of focus in close-ups; sharp in wide shots.
 - Camera: cut on big changes of place or size; otherwise one eased glide of 18 to 40 frames. Holds creep in slowly, never dead still. An impact is a kick that flips sign each frame and dies in 7.
@@ -360,7 +365,9 @@ Bold white with a thick black outline, 1 to 3 words, centered at 75 % of the hei
 - You can't hear it: `audio_levels` shows the levels, and you say to the user which sounds a person should listen to.
 
 ### 9. Review
-`contact_sheet` with one frame per shot, then one for the first 3 s at 6 frames a second. `screenshot` at each reaction's word. Look for:
+**`check` first.** It draws every frame once and lists what a program can find (cut heads and hands, a caption over a face, arms that jump, feet that slide, people who appear or vanish, black, frozen or stray frames, the pace and the sound's end), with a picture of the frames to look at. Each line is a place to look at, and some are meant: look, fix what is wrong, run it again. Captions or clips the user moved by hand are theirs: ask, don't put them back. Give characters a `name` and it says who. After it, `contact_sheet` of the same picture comes at once, because the frames are already drawn.
+
+Then `contact_sheet` with one frame per shot, then one for the first 3 s at 6 frames a second. `screenshot` at each reaction's word. Look for:
 - the first frame: does it stop a thumb with the sound off?
 - a sentence with nothing on screen that shows it; a reaction late, or before its word;
 - a hold where nothing moves for 12 frames, black or empty frames, flashes of one frame;
@@ -369,7 +376,9 @@ Bold white with a thick black outline, 1 to 3 words, centered at 75 % of the hei
 - things that read wrong at phone size: a rope swing that looks like a hanging, a flag of another country or time;
 - dates, costumes and places that contradict the fact sheet;
 - a captions page with one leftover word on the next sentence.
-**Then every frame, in order, not a sample**, before any draft is shown: `contact_sheet` with `count: 24` over a `frame_range` of 24 consecutive frames, `columns: 6`, `thumb_width: 270`, until the last one. In each: two arms and two legs per person, joined to the body, bending the right way, the same length from frame to frame; every held thing has fingers around it; no part of a body is a shape stuck on top; nothing jumps, appears, goes through something or freezes between neighbors; a joke reads as the joke with the sound off. Write down the sheets seen and the frames with problems; after a fix, look again at that shot and its neighbors. Say which frames weren't looked at.
+**Then every frame, in order, not a sample**, before any draft is shown (after `check`, so each sheet takes a second or two): `contact_sheet` with `count: 24` over a `frame_range` of 24 consecutive frames, `columns: 6`, `thumb_width: 270`, until the last one. In each: two arms and two legs per person, joined to the body, bending the right way, the same length from frame to frame; every held thing has fingers around it; no part of a body is a shape stuck on top; nothing jumps, appears, goes through something or freezes between neighbors; a joke reads as the joke with the sound off. Write down the sheets seen and the frames with problems; after a fix, look again at that shot and its neighbors. Say which frames weren't looked at.
+
+**Somebody else's eyes**, when the user named a model that takes video for it: `second_look` has it watch the draft moving. It finds what still frames hide and it's wrong at times, so look at each thing it says. Once per draft is enough. It doesn't hear.
 
 Fix and look again. Then show the user the draft (`proxy` with sound) and **wait for their yes before `render`**: "you choose, don't ask me" skips other questions, never this one, and a full-size file made without it isn't a draft. After the yes, `render` (h264, high, 1080×1920 or more, never an enlarged draft), look at ink edges and text at 100 %, and `loudness` on the file: -14 LUFS.
 
@@ -435,7 +444,7 @@ A video can't be changed here once it's on YouTube: the user does it in YouTube 
 
 ## Tools
 
-- Read: `guide`, `snapshot`, `find`, `contact_sheet`, `screenshot`, `screenshot_editor`, `audio_levels`, `console_logs`.
+- Read: `guide`, `snapshot`, `find`, `check`, `contact_sheet`, `screenshot`, `screenshot_editor`, `audio_levels`, `console_logs`.
 - Navigate: `list_projects`, `open_project`, `create_project`, `open_file`, `set_view` (composition, panels, zooms).
 - Transport: `transport` (play, pause, loop, rate, volume, mute), `seek` (frame, timecode, step), `set_in_out`, `wait_for_frame`.
 - Bulk: `apply`.

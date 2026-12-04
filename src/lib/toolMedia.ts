@@ -5,16 +5,23 @@ import { replayResponse } from "./providerFetch";
  *  DashScope's data URLs are in the same range. A bigger one is watched as frames. */
 export const NATIVE_VIDEO_MAX_BYTES = 20 * 1024 * 1024;
 
+/** DashScope refuses a data URL over 10 MB, and base64 makes a file a third bigger. */
+const DASHSCOPE_VIDEO_MAX_BYTES = 7 * 1024 * 1024;
+
+/** The largest video a model (`videoModelKey`) is sent whole. */
+export const nativeVideoLimit = (modelKey: string): number => (modelKey.startsWith("qwen/") ? DASHSCOPE_VIDEO_MAX_BYTES : NATIVE_VIDEO_MAX_BYTES);
+
 /** Only the latest videos ride along on each request: every step resends the whole history, and
  *  a video costs thousands of tokens each time. Older ones become a note to watch them again. */
 const MAX_ATTACHED_VIDEOS = 2;
 
-const VIDEO_MARKER_RE = /⟦nyxs-video (\S+) (\S+)⟧/g;
+const VIDEO_MARKER_RE = /⟦nyxs-video (\S+) (\S+?)(?: fps=(\d+(?:\.\d+)?))?⟧/g;
 
 /** Where a tool result asks for a whole video. The result keeps only this marker (the session
- *  never stores the video); `withToolMedia` reads the file and puts it in the request. */
-export function videoMarker(path: string, mediaType: string): string {
-  return `⟦nyxs-video ${encodeURIComponent(path)} ${mediaType}⟧`;
+ *  never stores the video); `withToolMedia` reads the file and puts it in the request. `fps` asks an
+ *  endpoint that takes it (DashScope) to look at that many frames a second. */
+export function videoMarker(path: string, mediaType: string, fps?: number): string {
+  return `⟦nyxs-video ${encodeURIComponent(path)} ${mediaType}${fps ? ` fps=${fps}` : ""}⟧`;
 }
 
 export function hasVideoMarker(text: string): boolean {
@@ -80,6 +87,8 @@ function countMarkers(texts: string[]): number {
   return n;
 }
 
+type WireVideo = { mediaType: string; base64: string; fps?: number };
+
 /** Swaps each marker in `text` for a note, collecting the videos still to send: the latest
  *  `keep` of the body's `total`. */
 async function takeVideos(
@@ -87,7 +96,7 @@ async function takeVideos(
   seen: { n: number; total: number; keep: number },
   videos: Videos,
   load: VideoLoader,
-  out: { mediaType: string; base64: string }[],
+  out: WireVideo[],
 ): Promise<string> {
   const matches = [...text.matchAll(VIDEO_MARKER_RE)];
   if (!matches.length) return text;
@@ -107,7 +116,7 @@ async function takeVideos(
     }
     try {
       const v = await load(decodeURIComponent(m[1]));
-      out.push({ mediaType: v.mediaType || m[2], base64: v.base64 });
+      out.push({ mediaType: v.mediaType || m[2], base64: v.base64, ...(m[3] ? { fps: Number(m[3]) } : {}) });
       result += NOTE_ATTACHED;
     } catch (e) {
       result += noteFailed(e instanceof Error ? e.message : String(e));
@@ -185,9 +194,9 @@ async function rewriteOpenAI(body: Record<string, unknown>, limits: Limits, load
         images += kept.length;
       }
       if (hasVideoMarker(content)) {
-        const found: { mediaType: string; base64: string }[] = [];
+        const found: WireVideo[] = [];
         content = await takeVideos(content, seen, limits.videos, load, found);
-        for (const v of found) pending.push({ type: "video_url", video_url: { url: `data:${v.mediaType};base64,${v.base64}` } });
+        for (const v of found) pending.push({ type: "video_url", video_url: { url: `data:${v.mediaType};base64,${v.base64}` }, ...(v.fps ? { fps: v.fps } : {}) });
         attached ||= found.length > 0;
       }
       out.push(content === m.content ? m : { ...m, content });
@@ -228,7 +237,7 @@ async function rewriteGoogle(body: Record<string, unknown>, limits: Limits, load
         parts.push(p);
         continue;
       }
-      const found: { mediaType: string; base64: string }[] = [];
+      const found: WireVideo[] = [];
       const content = await takeVideos(text, seen, limits.videos, load, found);
       const fr = (p as FnResponse).functionResponse!;
       parts.push({ ...p, functionResponse: { ...fr, response: { ...fr.response, content } } });

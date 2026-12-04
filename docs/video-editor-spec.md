@@ -436,7 +436,8 @@ Commands (all async, errors as the app's usual error type):
 **As built (backend session, runtime design)** — precisions over the list above; the TS
 wrappers in `videoApi.ts` mirror them (names other sessions call are unchanged):
 - **Runtime** (`src-tauri/src/video/runtime.rs`): `<home>/.nyxs/video-runtime/<version>/`
-  (shared by all accounts; `NYXS_VIDEO_RUNTIME_ROOT` overrides it in tests). `version` =
+  (shared by all accounts; `NYXS_VIDEO_RUNTIME_ROOT` overrides it in tests; development builds use
+  `video-runtime-dev`, so they never touch the installed app's). `version` =
   sha256 of the path + content of `package.json`, `nyxs/**` and `entry/**` (CRLF folded;
   `examples/` and `standalone/` don't count), 16 hex. Export skips `examples/`.
   `video_runtime_status() -> { installed, version, path, installing }`,
@@ -444,8 +445,10 @@ wrappers in `videoApi.ts` mirror them (names other sessions call are unchanged):
   `onRuntimeProgress`). Install = copy template → `npm install` → `remotion browser ensure` →
   `READY` (JSON with the package.json hash). If an older READY runtime has the same
   package.json, its node_modules is MOVED over instead of reinstalling (an engine-only update
-  takes seconds). Old runtimes are deleted after the new one is READY. One install at a time;
-  concurrent callers wait and get the same result.
+  takes seconds). Old runtimes are deleted after the new one is READY. One install at a time, also
+  among several Nyxs (`install.lock`); concurrent callers wait and get the same result. A process
+  keeps a shared lock on `<version>.lock` for each runtime it uses, and a locked one is never moved
+  or deleted by another.
 - **Light project** = `timeline.json`, `scenes/`, `media/`, `.gitignore` (`out/`),
   `tsconfig.json` (paths `@project/*` → `./*` and `*` → `<runtime>/node_modules/*`, refreshed on
   `video_player_start` when the runtime changed, never if the user wrote their own). A folder

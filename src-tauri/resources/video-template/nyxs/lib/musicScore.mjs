@@ -119,7 +119,8 @@ export function duckingCurve(voiceRanges, { duckTo = 0.25, attackSecs = 0.25, re
     if (s - attackSecs > 0) push(s - attackSecs, 1);
     push(s, duckTo);
     push(e, duckTo);
-    push(e + releaseSecs, 1);
+    // With no room to come back up it stays down, or the last frames would be a blare.
+    if (!durationSecs || e + releaseSecs < durationSecs) push(e + releaseSecs, 1);
   }
   return curve;
 }

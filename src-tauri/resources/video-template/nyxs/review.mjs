@@ -1,6 +1,8 @@
 // Fast looks at a project for review, without a full render: a contact sheet (N frames of a
-// composition or a media asset as one labeled image) and a proxy (a small, low-fps clip of a frame
-// range). Both reuse the project's bundle, so a timeline edit costs no webpack run.
+// composition or a media asset as one labeled image), a proxy (a small, low-fps clip of a frame
+// range) and a check (every frame drawn once, and the faults a program finds in them). All reuse the
+// project's bundle, so a timeline edit costs no webpack run, and the frames drawn for a check or a
+// sheet stay for the next ones.
 //
 //   node <runtime>/nyxs/review.mjs --project <dir> <options.json>
 //
@@ -13,8 +15,10 @@ import { pathToFileURL } from "node:url";
 import { ensureBundle, loadPackage } from "./bundle.mjs";
 import { renderConcurrency } from "./encoder.mjs";
 import { withGraphics } from "./graphics.mjs";
+import { captionBox, captionPages, characterFindings, codesAt, editFindings, framesToSee, pictureFindings, sortFindings, withoutCuts } from "./lib/audit.mjs";
 import { chromeExecutable, emit, ff, pool, readRequest, runTask, runtimeDir, timecode } from "./lib/common.mjs";
 import { launchChrome, navigate, openPlainPage } from "./lib/cdp.mjs";
+import { frameFolder, framePath, frameWidth, keepFrame, missingFrames, runsOf } from "./lib/frameCache.mjs";
 import { repaintWhole } from "./lib/fullRepaint.mjs";
 
 const MAX_SHEET_WIDTH = 1920;
@@ -79,7 +83,7 @@ async function openComposition(renderer, bundler, projectDir, opts) {
   const entryPoint = light
     ? path.join(runtimeDir, "entry", "index.ts")
     : path.resolve(projectDir, opts.entryPoint ?? "src/index.ts");
-  const { serveUrl, reused } = await ensureBundle({
+  const { serveUrl, reused, key } = await ensureBundle({
     bundle: bundler.bundle,
     projectDir,
     light,
@@ -88,7 +92,168 @@ async function openComposition(renderer, bundler, projectDir, opts) {
     onProgress: (p) => emit({ type: "progress", stage: "bundling", progress: p / 100 }),
   });
   const composition = await renderer.selectComposition({ serveUrl, id: opts.compositionId, inputProps });
-  return { serveUrl, inputProps, composition, reused, request: { renderer, runtimeDir, projectDir, light } };
+  return { serveUrl, inputProps, composition, reused, key, request: { renderer, runtimeDir, projectDir, light } };
+}
+
+/** How the kit's notes start in the page's logs (kit3d/audit.ts). */
+const AUDIT_MARK = "[nyxs-audit]";
+
+const reportDrawing = (n, total) => emit({ type: "progress", stage: "rendering", progress: n / total, renderedFrames: n, totalFrames: total });
+
+/**
+ * Draws `frames` at `width` in the folder of this exact picture and answers where that is, leaving out
+ * the ones already there. Neighbours are drawn by tabs that stay open, which takes a small part of what
+ * a still takes; with `onNote` all are drawn and the kit tells what is in each.
+ */
+async function drawFrames(renderer, opened, frames, { opts, projectDir, graphics, width, onNote }) {
+  const { serveUrl, composition, inputProps } = opened;
+  const dir = frameFolder({ ...opts, projectDir, bundleKey: opened.key, timeline: inputProps.timeline, width, drawnWith: `${graphics.hardware}|${graphics.effort}` });
+  const missing = onNote ? frames : missingFrames(dir, frames);
+  if (!missing.length) return dir;
+  const { runs, alone } = runsOf(missing, onNote ? 1 : 4);
+  const { envVariables, ...options } = graphics.options;
+  const shared = { serveUrl, composition, inputProps, imageFormat: "jpeg", jpegQuality: 82, scale: width / composition.width, ...options, envVariables: { ...envVariables, ...(onNote ? { NYXS_AUDIT: "1" } : {}) } };
+  let done = frames.length - missing.length;
+  const browser = await renderer.openBrowser("chrome", { chromiumOptions: options.chromiumOptions });
+  try {
+    for (const frameRange of runs) {
+      await renderer.renderFrames({
+        ...shared, frameRange, outputDir: null, muted: true, puppeteerInstance: browser,
+        concurrency: graphics.concurrency(renderConcurrency(os.cpus().length)),
+        onStart: () => {},
+        onFrameUpdate: () => {},
+        onFrameBuffer: (buffer, frame) => {
+          keepFrame(dir, frame, buffer);
+          reportDrawing(++done, frames.length);
+        },
+        onBrowserLog: ({ text }) => {
+          const at = text.indexOf(AUDIT_MARK);
+          if (onNote && at >= 0) onNote(text.slice(at + AUDIT_MARK.length));
+        },
+      });
+    }
+    await pool(alone, graphics.concurrency(Math.max(2, Math.min(4, os.cpus().length >> 2))), async (frame) => {
+      const part = path.join(dir, `.still-${frame}-${process.pid}.jpeg`);
+      await renderer.renderStill({ ...shared, output: part, frame, overwrite: true, puppeteerInstance: browser });
+      fs.renameSync(part, framePath(dir, frame));
+      reportDrawing(++done, frames.length);
+    });
+  } finally {
+    await browser.close({ silent: true }).catch(() => {});
+  }
+  return dir;
+}
+
+/** The project's shot list, when it keeps one: `shots.json`, { shots: [{ n, from, to, place? }] }. */
+function listedShots(projectDir) {
+  try {
+    const { shots } = JSON.parse(fs.readFileSync(path.join(projectDir, "shots.json"), "utf8"));
+    return shots.filter((x) => Number.isFinite(x.from) && x.to > x.from);
+  } catch {
+    return [];
+  }
+}
+
+const shotsFrom = (starts, end) => [...new Set([0, ...starts])].filter((f) => f >= 0 && f < end).sort((a, b) => a - b).map((from, i, all) => ({ n: i + 1, from, to: all[i + 1] ?? end }));
+
+const clipsOf = (comp) => (comp?.tracks ?? []).filter((t) => !t.hidden).flatMap((t) => (t.clips ?? []).map((clip) => ({ kind: t.kind, clip })));
+
+/** The shots of a composition: its list, or its scenes and footage one after another. */
+function shotsOf(projectDir, comp, end) {
+  const listed = listedShots(projectDir).filter((x) => x.from < end);
+  return listed.length ? listed : shotsFrom(clipsOf(comp).filter((x) => x.kind === "video").map((x) => x.clip.from), end);
+}
+
+/** What is said from `from` to `to`, from the captions. */
+function wordsIn(comp, fps, from, to) {
+  const at = (clip, w) => clip.from + Math.round((w.startMs / 1000) * fps);
+  return clipsOf(comp)
+    .filter((x) => x.clip.type === "captions")
+    .flatMap(({ clip }) => clip.captions.filter((w) => at(clip, w) >= from && at(clip, w) < to).map((w) => w.text.trim()))
+    .join(" ");
+}
+
+/** Small grey copies of drawn frames: enough to tell black, frozen and stray pictures. */
+async function greyPictures(renderer, dir, frames, work) {
+  const [w, h] = [36, 64];
+  const list = path.join(work, "grey.txt");
+  fs.writeFileSync(list, frames.map((f) => `file '${framePath(dir, f).replace(/\\/g, "/")}'\nduration 0.04`).join("\n"));
+  const raw = path.join(work, "grey.raw");
+  await ff(renderer, "ffmpeg", ["-v", "error", "-y", "-f", "concat", "-safe", "0", "-i", list, "-vf", `scale=${w}:${h}:flags=area,format=gray`, "-fps_mode", "passthrough", "-c:v", "rawvideo", "-f", "image2pipe", raw]);
+  const bytes = fs.readFileSync(raw);
+  return frames.slice(0, Math.floor(bytes.length / (w * h))).map((_, i) => bytes.subarray(i * w * h, (i + 1) * w * h));
+}
+
+/** The notes of a check, drawn now or kept from one of the same picture. */
+async function drawAndNote(renderer, opened, frames, how) {
+  const notes = [];
+  const peek = await drawFrames(renderer, opened, [], how);
+  const kept = path.join(peek, `notes-${frames[0]}-${frames.at(-1)}.json`);
+  if (fs.existsSync(kept) && !missingFrames(peek, frames).length) return { dir: peek, notes: JSON.parse(fs.readFileSync(kept, "utf8")) };
+  const dir = await drawFrames(renderer, opened, frames, { ...how, onNote: (text) => notes.push(JSON.parse(text)) });
+  fs.writeFileSync(kept, JSON.stringify(notes));
+  return { dir, notes };
+}
+
+/** Every frame drawn once, and the faults found in them, with a sheet of the frames to look at. */
+async function check(renderer, bundler, projectDir, opts) {
+  const started = Date.now();
+  const opened = await openComposition(renderer, bundler, projectDir, opts);
+  const { inputProps, composition } = opened;
+  const end = composition.durationInFrames;
+  const clamp = (f) => Math.min(Math.max(0, Math.round(f)), end - 1);
+  const [a, b] = opts.frameRange ? opts.frameRange.map(clamp) : [0, end - 1];
+  const first = Math.min(a, b);
+  const last = Math.max(a, b);
+  const frames = Array.from({ length: last - first + 1 }, (_, i) => first + i);
+  const width = frameWidth(1, composition.width);
+  const work = fs.mkdtempSync(path.join(os.tmpdir(), "nyxs-check-"));
+  try {
+    const { result, drawnWith } = await drawn(opened.request, (graphics) => drawAndNote(renderer, opened, frames, { opts, projectDir, graphics, width }));
+    const { dir, notes } = result;
+    const comp = inputProps.timeline?.compositions?.find((c) => c.id === opts.compositionId);
+    const listed = listedShots(projectDir).filter((x) => x.from < end);
+    // Without a list, a world that starts again is a new shot.
+    const shots = listed.length ? listed : shotsFrom(notes.map((n) => n.s), end);
+    const captions = clipsOf(comp)
+      .filter((x) => x.clip.type === "captions")
+      .flatMap(({ clip }) => captionPages(clip, composition.fps).map((p) => ({ ...p, box: captionBox(clip, p, composition) })));
+    const pictures = await greyPictures(renderer, dir, frames, work);
+    const found = [
+      ...characterFindings(notes, { captions, shots }),
+      ...pictureFindings(pictures, { first, cuts: shots.map((x) => x.from) }),
+      ...(comp ? editFindings({ comp, shots }) : []),
+    ];
+    const findings = sortFindings(withoutCuts(found).filter((x) => x.to >= first && x.from <= last)).map((x) => ({ ...x, shot: shots.find((k) => x.from >= k.from && x.from < k.to)?.n }));
+    const see = framesToSee(findings).filter((f) => f >= first && f <= last);
+    if (see.length) {
+      const aspect = composition.width / composition.height;
+      const columns = sheetColumns(see.length, aspect, 8);
+      const tileWidth = Math.min(270, Math.floor(MAX_SHEET_WIDTH / columns));
+      const tiles = see.map((frame, i) => {
+        fs.copyFileSync(framePath(dir, frame), path.join(work, `t${i}.jpg`));
+        return { frame, timecode: timecode(frame, composition.fps), url: `t${i}.jpg`, note: codesAt(findings, frame).join(", ") };
+      });
+      const staged = path.join(work, "sheet.jpg");
+      await composeSheet(renderer, tiles, { columns, tileWidth, tileHeight: Math.round(tileWidth / aspect), output: staged });
+      fs.mkdirSync(path.dirname(opts.output), { recursive: true });
+      fs.copyFileSync(staged, opts.output);
+    }
+    emit({
+      type: "done",
+      ...(see.length ? { output: opts.output } : {}),
+      findings,
+      framesShown: see,
+      frames: frames.length,
+      frameRange: [first, last],
+      shots: shots.length,
+      characters: new Set(notes.map((n) => n.id)).size,
+      ...drawnWith,
+      elapsedMs: Date.now() - started,
+    });
+  } finally {
+    fs.rmSync(work, { recursive: true, force: true, maxRetries: 3 });
+  }
 }
 
 /** Draws on the graphics card, or in software with a note of why in the answer. */
@@ -107,12 +272,13 @@ async function drawn(request, run) {
 }
 
 /** Draws the tiles into one image with Chrome: it has the fonts ffmpeg's stripped build lacks. */
-async function composeSheet(renderer, tiles, { columns, tileWidth, tileHeight, output }) {
+async function composeSheet(renderer, tiles, { columns, tileWidth, tileHeight, output, labelLines = 1 }) {
   const rows = Math.ceil(tiles.length / columns);
   const gap = 4;
   const width = columns * tileWidth + (columns + 1) * gap;
   // The label sits under the frame, so it never hides what's at the frame's bottom edge.
-  const label = tileWidth < 300 ? 18 : 22;
+  const line = tileWidth < 300 ? 18 : 22;
+  const label = line * labelLines;
   const height = rows * (tileHeight + label) + (rows + 1) * gap;
   const esc = (s) => String(s).replace(/&/g, "&amp;").replace(/</g, "&lt;");
   const cells = tiles
@@ -128,7 +294,7 @@ async function composeSheet(renderer, tiles, { columns, tileWidth, tileHeight, o
     figure{margin:0;width:${tileWidth}px;overflow:hidden;background:#000}
     img{display:block;width:${tileWidth}px;height:${tileHeight}px;object-fit:contain}
     figcaption{height:${label}px;box-sizing:border-box;padding:0 6px;color:#fff;
-      font:${tileWidth < 300 ? 11 : 13}px/${label}px Consolas,Menlo,monospace;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+      font:${tileWidth < 300 ? 11 : 13}px/${line}px Consolas,Menlo,monospace;overflow:hidden;${labelLines > 1 ? "" : "white-space:nowrap;text-overflow:ellipsis"}}
     b{font-weight:600;color:#ffd24a}
   </style><main>${cells}</main>`;
   const pagePath = `${output}.html`;
@@ -178,38 +344,33 @@ async function contactSheet(renderer, bundler, projectDir, opts) {
         return { frame, timecode: timecode(frame, fps), timeSecs: frame / fps, url: `t${i}.jpg`, file: out };
       });
     } else {
-      const { serveUrl, inputProps, composition, reused: r, request } = await openComposition(renderer, bundler, projectDir, opts);
-      reused = r;
+      const opened = await openComposition(renderer, bundler, projectDir, opts);
+      const { inputProps, composition } = opened;
+      const { fps } = composition;
+      reused = opened.reused;
       aspect = composition.width / composition.height;
-      const frames = pickFrames(opts, composition.durationInFrames);
+      const comp = inputProps.timeline?.compositions?.find((c) => c.id === opts.compositionId);
+      const shots = opts.perShot ? shotsOf(projectDir, comp, composition.durationInFrames) : null;
+      // Past the middle of a shot, what it shows has already happened.
+      const asked = shots ? { frames: shots.map((x) => Math.round(x.from + (x.to - 1 - x.from) * 0.6)) } : opts;
+      const frames = pickFrames(asked, composition.durationInFrames);
       geometry = layout(frames.length);
-      const scale = Math.min(1, geometry.tileWidth / composition.width);
-      const draw = async (graphics) => {
-        const browser = await renderer.openBrowser("chrome", { chromiumOptions: graphics.options.chromiumOptions });
-        const done = { n: 0 };
-        try {
-          return await pool(frames, graphics.concurrency(Math.max(2, Math.min(4, os.cpus().length >> 2))), async (frame, i) => {
-            const out = path.join(work, `t${i}.jpg`);
-            await renderer.renderStill({
-              serveUrl, composition, inputProps, output: out, frame, imageFormat: "jpeg", jpegQuality: 82, scale,
-              overwrite: true, puppeteerInstance: browser, ...graphics.options,
-            });
-            emit({ type: "progress", stage: "rendering", progress: ++done.n / frames.length, renderedFrames: done.n, totalFrames: frames.length });
-            const note = clipsAt(inputProps.timeline, opts.compositionId, frame).join(", ");
-            return { frame, timecode: timecode(frame, composition.fps), timeSecs: frame / composition.fps, url: `t${i}.jpg`, file: out, note, clips: note };
-          });
-        } finally {
-          await browser.close({ silent: true }).catch(() => {});
-        }
-      };
-      const { result, drawnWith: how } = await drawn(request, draw);
-      tiles = result;
+      const width = frameWidth(geometry.tileWidth, composition.width);
+      const { result: dir, drawnWith: how } = await drawn(opened.request, (graphics) => drawFrames(renderer, opened, frames, { opts, projectDir, graphics, width }));
       drawnWith = how;
+      tiles = frames.map((frame, i) => {
+        const file = path.join(work, `t${i}.jpg`);
+        fs.copyFileSync(framePath(dir, frame), file);
+        const shot = shots?.find((x) => frame >= x.from && frame < x.to);
+        const clips = clipsAt(inputProps.timeline, opts.compositionId, frame).join(", ");
+        const note = shot ? `${shot.n} · ${wordsIn(comp, fps, shot.from, shot.to)}` : clips;
+        return { frame, shot: shot?.n, timecode: timecode(frame, fps), timeSecs: frame / fps, url: `t${i}.jpg`, file, note, clips };
+      });
     }
     fs.mkdirSync(path.dirname(opts.output), { recursive: true });
     // The sheet's page sits next to its tiles, so relative URLs reach them.
     const staged = path.join(work, "sheet.jpg");
-    const { width, height } = await composeSheet(renderer, tiles, { ...geometry, output: staged });
+    const { width, height } = await composeSheet(renderer, tiles, { ...geometry, output: staged, labelLines: opts.perShot && !opts.asset ? 4 : 1 });
     fs.copyFileSync(staged, opts.output);
     emit({
       type: "done",
@@ -220,10 +381,11 @@ async function contactSheet(renderer, bundler, projectDir, opts) {
       bundleReused: reused,
       ...drawnWith,
       elapsedMs: Date.now() - started,
-      frames: tiles.map(({ frame, timecode: tc, timeSecs, clips }) => ({
+      frames: tiles.map(({ frame, shot, timecode: tc, timeSecs, clips }) => ({
         frame,
         timecode: tc,
         timeSecs: Math.round(timeSecs * 1000) / 1000,
+        ...(shot === undefined ? {} : { shot }),
         ...(clips ? { clips } : {}),
       })),
     });
@@ -318,6 +480,7 @@ if (process.argv[1] && pathToFileURL(process.argv[1]).href === import.meta.url) 
       loadPackage("@remotion/bundler", projectDir, light),
     ]);
     if (opts.task === "contactSheet") await contactSheet(renderer, bundler, projectDir, opts);
+    else if (opts.task === "check") await check(renderer, bundler, projectDir, opts);
     else if (opts.task === "proxy") await proxy(renderer, bundler, projectDir, opts);
     else throw new Error(`Unknown review task: ${opts.task}`);
   });

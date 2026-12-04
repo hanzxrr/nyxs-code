@@ -422,6 +422,18 @@ pub async fn video_contact_sheet(
     .await
 }
 
+/// Every frame drawn once, and the faults found in them.
+#[tauri::command(async)]
+pub async fn video_check(
+    app: AppHandle,
+    workspace: String,
+    slug: String,
+    request: serde_json::Value,
+    job_id: Option<String>,
+) -> Result<serde_json::Value, String> {
+    blocking(move || tools::run(&app, tools::Kind::Check, &workspace, &slug, request, job_id)).await
+}
+
 /// A small, low-fps review clip of a frame range, in the cache.
 #[tauri::command(async)]
 pub async fn video_proxy(

@@ -2,8 +2,9 @@ import { useFrame, useThree } from "@react-three/fiber";
 import React, { useEffect, useMemo, useRef } from "react";
 import { useVideoConfig } from "remotion";
 import * as THREE from "three";
+import { noteCharacter, useCompositionFrame } from "./audit";
 import { edgeGeometry, litCardMaterial } from "./card";
-import { clamp, keyAt, pathAt, pathDistance, smoother, type PathKey, type Vec3 } from "./math";
+import { clamp, keyAt, lerp, pathAt, pathDistance, smoother, type PathKey, type Vec3 } from "./math";
 import { shadowStand } from "./light";
 import { NO_INK } from "./pipeline";
 import {
@@ -17,12 +18,14 @@ export type ExpressionKey = { at: number; expression: Expression | Partial<Face>
 export type PoseKey = { at: number; pose: PoseName | Partial<Pose>; /** Frames to reach it (default 8). */ over?: number };
 
 export type CharacterProps = {
+  /** Who it is, for the checker's report. */
+  name?: string;
   design?: Design;
   /** Where the feet are. */
   position?: Vec3;
   /** Walks this path instead: steps follow the metres walked, so the feet don't slide. */
   path?: readonly PathKey[];
-  /** Runs when faster than this, in m/s (default 2.6). */
+  /** Runs from about this speed on, in m/s (default 2.6). */
   runFrom?: number;
   /** Which way it looks: -1 screen left, 0 the camera, 1 screen right. "auto" follows the path, else 0. */
   face?: number | "auto" | "back";
@@ -132,13 +135,14 @@ const DETAILS = [0.3, 0.4, 0.5, 0.62, 0.75, 0.9, 1.05, 1.25, 1.5, 1.75, 2];
 
 /** A flat drawn character standing in the 3D world, lit by its sun and casting its own shadow. */
 export const Character: React.FC<CharacterProps> = ({
-  design = {}, position = [0, 0, 0], path, runFrom = 2.6, face = "auto", expression, pose, talk, gaze = [0, 0], blink = true, seed = 1,
+  name, design = {}, position = [0, 0, 0], path, runFrom = 2.6, face = "auto", expression, pose, talk, gaze = [0, 0], blink = true, seed = 1,
   tilt = 0, scale = 1, shadow = true, castShadow = true, billboard = true, turn: facing = 0, thickness = 0.02, back: backColor = "#f4efe4", edge: edgeColor = "#d8cfbd", hold, wear, extra,
 }) => {
   const { frame, sun, light, camera: shot, setShadow, characterShadows } = useWorldInside();
   const { fps } = useVideoConfig();
   const dpr = useThree((s) => s.viewport.dpr);
   const size = useThree((s) => s.size);
+  const compositionFrame = useCompositionFrame();
   const height = (design.height ?? 1.7) * scale;
 
   let at: Vec3 = path?.[0]?.pos ?? position;
@@ -182,7 +186,9 @@ export const Character: React.FC<CharacterProps> = ({
 
   let p = breathe(poseAt(pose, frame), frame, seed);
   if (speed > 0.05) {
-    const w = walkPose(phase % 1, speed > runFrom ? 1.7 : 0.75 + 0.35 * Math.min(1, speed / 1.4));
+    // From a walk to a run little by little: changed at one speed, the arms jumped from one frame to the next.
+    const run = smoother(clamp((speed - runFrom + 1) / 1.6));
+    const w = walkPose(phase % 1, lerp(0.75 + 0.35 * Math.min(1, speed / 1.4), 1.7, run));
     // Arms busy with a pose keep it; the legs walk.
     const busy = pose !== undefined && pose !== "stand" && pose !== "walk" && pose !== "run";
     p = mixPose(p, busy ? { ...w, armL: p.armL, armR: p.armR, inL: p.inL, inR: p.inR, headTilt: p.headTilt } : w, smoother(speed / 0.6));
@@ -255,6 +261,9 @@ export const Character: React.FC<CharacterProps> = ({
     if (billboard) g.rotateX(-clamp(Math.atan2(camera.position.y - at[1] - height * 0.5, Math.hypot(dx, dz)), -0.6, 0.9) * 0.45);
     g.rotateZ((tilt * Math.PI) / 180);
     g.updateMatrixWorld();
+    if (compositionFrame !== null) {
+      noteCharacter({ at: compositionFrame, frame, name, seed, drawing: { design, pose: p, turn, back, hold }, card: g, camera, feet: at, distance });
+    }
     card.uniforms.uSunDir.value.set(sun[0], sun[1], sun[2]);
     card.uniforms.uRight.value.copy(right);
     card.reverse?.uniforms.uSunDir.value.set(sun[0], sun[1], sun[2]);

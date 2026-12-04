@@ -165,7 +165,10 @@ describe("music score", () => {
     expect(curve.map((k: { t: number }) => k.t)).toEqual([4.75, 5, 10, 10.6]);
     const edge = duckingCurve([[0, 2], [29, 40]], { durationSecs: 30 });
     expect(edge[0]).toEqual({ t: 0, value: 0.25 });
-    expect(edge.at(-1).t).toBe(30);
+    expect(edge.at(-1)).toEqual({ t: 30, value: 0.25 });
+    // A voice that ends with the piece: the music doesn't blare in its last frames.
+    expect(duckingCurve([[0, 59.7]], { durationSecs: 59.8 }).every((k: { value: number }) => k.value === 0.25)).toBe(true);
+    expect(duckingCurve([[0, 50]], { durationSecs: 60 }).at(-1)).toEqual({ t: 50.6, value: 1 });
     expect(duckingCurve([])).toEqual([]);
     expect(duckingCurve(undefined)).toEqual([]);
   });

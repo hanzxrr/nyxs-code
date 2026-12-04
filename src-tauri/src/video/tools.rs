@@ -1,5 +1,5 @@
-//! The runtime's task scripts for the agent and the panel: a contact sheet and a proxy for review
-//! (`nyxs/review.mjs`), a scripted browser recording (`nyxs/record.mjs`), an original music bed
+//! The runtime's task scripts for the agent and the panel: a contact sheet, a check and a proxy for
+//! review (`nyxs/review.mjs`), a scripted browser recording (`nyxs/record.mjs`), an original music bed
 //! (`nyxs/music.mjs`), sound effects (`nyxs/sfx.mjs`) and a finished render's loudness
 //! (`nyxs/loudness.mjs`). Review images and proxies go to the project's cache; recordings and sound go
 //! to its `media/` and come back as an [`Asset`](super::media::Asset) for the caller to add to the
@@ -227,8 +227,53 @@ fn run_in(task: &Task, work: &Path, report: Report) -> Result<Value, String> {
     }
 }
 
+/// Review tasks waiting for their turn, and whether they were cancelled meanwhile.
+fn waiting() -> &'static Mutex<HashMap<String, bool>> {
+    static W: OnceLock<Mutex<HashMap<String, bool>>> = OnceLock::new();
+    W.get_or_init(Default::default)
+}
+
+/// Runs the review tasks of a project one at a time. Each starts its own browsers and server and may
+/// build the project's bundle; three at once failed (a missing chunk, a locked profile, 2026-12-03).
+fn in_turn<T>(dir: &Path, job: &str, run: impl FnOnce() -> Result<T, String>) -> Result<T, String> {
+    static TURNS: OnceLock<Mutex<HashMap<PathBuf, Arc<Mutex<()>>>>> = OnceLock::new();
+    let turn = TURNS
+        .get_or_init(Default::default)
+        .lock()
+        .unwrap_or_else(|e| e.into_inner())
+        .entry(dir.to_path_buf())
+        .or_default()
+        .clone();
+    let queue = || waiting().lock().unwrap_or_else(|e| e.into_inner());
+    queue().insert(job.to_string(), false);
+    let guard = loop {
+        if queue().get(job).copied().unwrap_or(false) {
+            queue().remove(job);
+            return Err("Cancelled.".into());
+        }
+        match turn.try_lock() {
+            Ok(guard) => break guard,
+            Err(std::sync::TryLockError::Poisoned(e)) => break e.into_inner(),
+            Err(std::sync::TryLockError::WouldBlock) => {
+                std::thread::sleep(Duration::from_millis(100))
+            }
+        }
+    };
+    queue().remove(job);
+    let result = run();
+    drop(guard);
+    result
+}
+
 /// Stops a running task; its call then fails with "Cancelled.".
 pub fn cancel(job_id: &str) {
+    if let Some(cancelled) = waiting()
+        .lock()
+        .unwrap_or_else(|e| e.into_inner())
+        .get_mut(job_id)
+    {
+        *cancelled = true;
+    }
     let job = jobs()
         .lock()
         .unwrap_or_else(|e| e.into_inner())
@@ -402,20 +447,46 @@ pub fn contact_sheet(
         fill_composition(&mut request, &dir)?;
     }
     let request = with_fields(request, fields)?;
-    let event = run_task(
-        Task {
-            runtime,
-            script: "review.mjs",
-            project: &dir,
-            workspace,
-            slug,
-            job,
-            request,
-            timeout: SHEET_TIMEOUT,
-        },
-        report,
-    )?;
-    Ok(result_of(event))
+    let task = Task {
+        runtime,
+        script: "review.mjs",
+        project: &dir,
+        workspace,
+        slug,
+        job,
+        request,
+        timeout: SHEET_TIMEOUT,
+    };
+    Ok(result_of(in_turn(&dir, job, || run_task(task, report))?))
+}
+
+/// Every frame drawn once, with the faults found in them and a sheet of the frames to look at.
+pub fn check(
+    runtime: &Path,
+    workspace: &str,
+    slug: &str,
+    job: &str,
+    request: Value,
+    report: Report,
+) -> Result<Value, String> {
+    let dir = project::project_dir(workspace, slug)?;
+    let output = review_file(workspace, slug, job, "jpg")?;
+    let mut fields = project_fields(workspace, slug, &dir, "check")?;
+    fields["output"] = json!(output.to_string_lossy());
+    let mut request = request;
+    fill_composition(&mut request, &dir)?;
+    let request = with_fields(request, fields)?;
+    let task = Task {
+        runtime,
+        script: "review.mjs",
+        project: &dir,
+        workspace,
+        slug,
+        job,
+        request,
+        timeout: PROXY_TIMEOUT,
+    };
+    Ok(result_of(in_turn(&dir, job, || run_task(task, report))?))
 }
 
 /// A small, low-fps clip of a frame range for review; a timeline edit needs no new bundle.
@@ -434,20 +505,17 @@ pub fn proxy(
     let mut request = request;
     fill_composition(&mut request, &dir)?;
     let request = with_fields(request, fields)?;
-    let event = run_task(
-        Task {
-            runtime,
-            script: "review.mjs",
-            project: &dir,
-            workspace,
-            slug,
-            job,
-            request,
-            timeout: PROXY_TIMEOUT,
-        },
-        report,
-    )?;
-    Ok(result_of(event))
+    let task = Task {
+        runtime,
+        script: "review.mjs",
+        project: &dir,
+        workspace,
+        slug,
+        job,
+        request,
+        timeout: PROXY_TIMEOUT,
+    };
+    Ok(result_of(in_turn(&dir, job, || run_task(task, report))?))
 }
 
 /// `name.ext` free in the project's `media/`, from what the caller asked for.
@@ -725,6 +793,7 @@ pub fn loudness(
 #[derive(Clone, Copy)]
 pub enum Kind {
     ContactSheet,
+    Check,
     Proxy,
     Record,
     Music,
@@ -749,6 +818,7 @@ pub fn run(
     };
     let runner = match kind {
         Kind::ContactSheet => contact_sheet,
+        Kind::Check => check,
         Kind::Proxy => proxy,
         Kind::Record => record,
         Kind::Music => music,
@@ -817,6 +887,42 @@ mod tests {
             assert!(rendered_file(&dir, bad).is_err(), "{bad:?}");
         }
         let _ = fs::remove_dir_all(&dir);
+    }
+
+    #[test]
+    fn review_tasks_of_a_project_take_turns_and_can_be_cancelled_while_they_wait() {
+        let dir = Path::new("in-turn-test").to_path_buf();
+        let (busy, done) = (dir.clone(), Arc::new(AtomicBool::new(false)));
+        let (started_tx, started) = std::sync::mpsc::channel();
+        let flag = done.clone();
+        let first = std::thread::spawn(move || {
+            in_turn(&busy, "turn-1", || {
+                started_tx.send(()).unwrap();
+                std::thread::sleep(Duration::from_millis(600));
+                flag.store(true, Ordering::SeqCst);
+                Ok(())
+            })
+        });
+        started.recv().unwrap();
+        let waits = dir.clone();
+        let cancelled = std::thread::spawn(move || in_turn(&waits, "turn-2", || Ok(())));
+        while !waiting().lock().unwrap().contains_key("turn-2") {
+            std::thread::sleep(Duration::from_millis(5));
+        }
+        cancel("turn-2");
+        assert_eq!(cancelled.join().unwrap().unwrap_err(), "Cancelled.");
+        assert!(!done.load(Ordering::SeqCst));
+        in_turn(&dir, "turn-3", || {
+            assert!(done.load(Ordering::SeqCst));
+            Ok(())
+        })
+        .unwrap();
+        first.join().unwrap().unwrap();
+        assert!(waiting()
+            .lock()
+            .unwrap()
+            .keys()
+            .all(|k| !k.starts_with("turn-")));
     }
 
     #[test]

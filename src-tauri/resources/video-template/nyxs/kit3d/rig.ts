@@ -179,6 +179,11 @@ function arm(r: Rig, d: RigDesign, k: -1 | 1, l: Limb, inward: number, reach: Re
   let elbow: P = { x: shoulder.x + a.x * BONE, y: shoulder.y + a.y * BONE };
   let grip: P = { x: elbow.x + b.x * (BONE + PALM), y: elbow.y + b.y * (BONE + PALM) };
   const lower = Math.hypot(b.x, b.y) * (BONE + PALM);
+  if (l.deep) {
+    const d3 = inDepth(shoulder, l, k, r.turn);
+    elbow = mixP(elbow, d3.elbow, l.deep);
+    grip = mixP(grip, d3.grip, l.deep);
+  }
 
   // Hands that rest on the body, on the face or on something held: the arm gets there with its own bones.
   const rest = restOf(r, k, l, inward, shoulder.y, theta);
@@ -250,7 +255,7 @@ function arm(r: Rig, d: RigDesign, k: -1 | 1, l: Limb, inward: number, reach: Re
   }
 
   // A hand that doesn't go to the face stays clear of the head: the whole arm comes down until it is.
-  const free = (1 - ramp(reach.on, 0, 0.3)) * (1 - ramp(goal ? goal.weight : 0, 0, 0.3)) * (1 - ramp(inward, 0, 0.12));
+  const free = (1 - ramp(reach.on, 0, 0.3)) * (1 - ramp(goal ? goal.weight : 0, 0, 0.3)) * (1 - ramp(inward, 0, 0.12)) * (1 - clamp(l.deep ?? 0));
   if (free > 0 && !back) {
     const turnBy = clearHead(r, d, shoulder, grip) * free;
     if (turnBy) {
@@ -268,6 +273,19 @@ function arm(r: Rig, d: RigDesign, k: -1 | 1, l: Limb, inward: number, reach: Re
     over: !back && (reach.on > 0.12 || (goal !== null && goal.over && goal.weight > 0.12)),
     dim: back ? 1 : far ? ramp(prof, 0.1, 0.45) : 0,
   };
+}
+
+/** An arm that swings forwards and back as the body has it, seen with the body turned: evenly from every angle. */
+function inDepth(shoulder: P, l: Limb, k: number, turn: number): { elbow: P; grip: P } {
+  const yaw = rad(turn * 72);
+  const seen = (from: P, length: number, across: number, forwards: number): P => {
+    const flat = Math.sqrt(1 - across * across);
+    const x = across * k * Math.cos(yaw) + Math.sin(rad(forwards)) * flat * Math.sin(yaw);
+    return { x: from.x + x * length, y: from.y + Math.cos(rad(forwards)) * flat * length };
+  };
+  const elbow = seen(shoulder, BONE, Math.sin(rad(l.out + 8)), l.swing);
+  // The forearm comes in a little, so that from the front it never disappears behind its own hand.
+  return { elbow, grip: seen(elbow, BONE + PALM, -0.26, l.swing + l.bend) };
 }
 
 /** From `a` to `b`, going round by below when the straight way would cross the shoulder. */

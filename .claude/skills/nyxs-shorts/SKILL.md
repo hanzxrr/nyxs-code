@@ -14,6 +14,8 @@ description: How the animated-shorts parts of Nyxs Video work (3D kit, voice, so
 - **Sound**: `nyxs/sfx.mjs`, `nyxs/loudness.mjs`, `src/lib/video/sfxTool.ts`.
 - **YouTube**: `src-tauri/src/video/publish*.rs`, `src/lib/video/publish*.ts`, `youtubeAuth.ts`,
   `src/components/video/publish/`.
+- **Checker**: `nyxs/lib/audit.mjs` (rules, pure), `kit3d/audit.ts` (what the kit notes), `check` in `nyxs/review.mjs`; `nyxs/lib/frameCache.mjs` keeps the frames it drew for the sheets.
+- **Second look**: `src/lib/video/watchTool.ts`, a model that takes video watching the draft.
 - **Channel memory**: `src-tauri/src/video/channel.rs`, `src/lib/video/channel*.ts`. It goes by
   workspace folder.
 - **What the agent reads**: `src/lib/video/skill/video.md`. A rule that any user's short needs goes
@@ -45,6 +47,16 @@ description: How the animated-shorts parts of Nyxs Video work (3D kit, voice, so
   Measure the pace of what came out.
 - 3D packages that `require` React broke the player but not the render. Check every path: player,
   screenshot, contact_sheet, proxy, render, still and standalone export.
+- Anything `<Canvas>` takes as a prop is applied again on every frame in the player. `fitPreview` changed
+  only the store's `dpr`, so each frame resized (and emptied) the canvas twice and playback was blank, while
+  paused it looked fine (2026-12-03, editor at 1266x878: 948 resizes in 6 s, 30 in 8 s after). Check a 3D
+  scene *playing*, with the picture shown small.
+- Every shot is a `<World>` with its own WebGL canvas, so a cut painted one empty frame (12 cuts in 20 s;
+  `premountFor` didn't help). `World` now covers the new canvas with the last picture of the one that left
+  (2026-12-03: 0 empty frames in the whole `marathon-1904`, and the still of a render is byte-identical).
+  Count empty frames with CDP's `Page.startScreencast`: screenshots miss most of them.
+- A test folder with a junction to the runtime's `node_modules`: delete the junction, check it is gone, and
+  only then delete the folder, in separate steps (a failed `rmdir` before an `rm -rf` nearly emptied it).
 - A render's tabs take one frame in every N: something that changes with `frame % 2` never changes inside
   a tab. Test a fix per tab, and prove it paints (the captions' repaint box, 2026-12-03: 2 ghosts in 15
   renders at 1440x2560 before, 0 in 20 after; captions that flip in have no box).
@@ -57,6 +69,18 @@ description: How the animated-shorts parts of Nyxs Video work (3D kit, voice, so
 - A channel's ideas and decisions stay in its own folder: this repo is public.
 - The browser's upload tool only reads files inside the project.
 - Two sessions can't share one runtime copy: give each its own and one owner for the kit.
+
+- A fault found by eye is worth a rule in `audit.mjs` with a test. Tune rules on two shorts: the approved one
+  must come out nearly clean (12 lines for the pilot, 59 for the second short before its review, 2026-12-03).
+- A new kit piece that draws a character by other means than `Character` isn't noted: call `noteCharacter`.
+- Reviewing takes the check's frames: 1,794 frames in 87 to 98 s (RTX 5070, another session on the card), and
+  then 1.8 s a sheet. Sheet by sheet with stills it was 27 s each (2026-12-03).
+- The bundle's key is the project's code and the runtime's folder name: after editing a test copy of the kit,
+  delete the copy's `bundles` and `frames`, or it draws the old one.
+- The runtime's ffmpeg has no `rawvideo` muxer and no `fps` or `tile` filter; `-c:v rawvideo -f image2pipe` works.
+- `videoTools.ts` is imported by the turn: a tool that calls a model loads `modelClient` and `turnStream` inside
+  its `run`, or the imports close a circle and the app doesn't start.
+- Run review tasks with the runtime as the current folder: from elsewhere Remotion downloads its browser again.
 
 ## Several sessions
 

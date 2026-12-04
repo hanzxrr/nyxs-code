@@ -1,6 +1,6 @@
 // What a character of the kit can be doing: faces and poses as plain numbers, so any two can be mixed
 // and the blends, steps and blinks are pure functions of the frame.
-import { lerp, rnd, smoother } from "./math";
+import { clamp, lerp, rnd, smoother } from "./math";
 
 /** 0..1 values unless said otherwise. */
 export type Face = {
@@ -59,7 +59,7 @@ export const EXPRESSIONS = {
 export type Expression = keyof typeof EXPRESSIONS;
 
 /** Degrees. `out` away from the body, `swing` forwards, `bend` at the elbow or knee. */
-export type Limb = { out: number; swing: number; bend: number; /** 0..1 an arm that goes up on its own side from every angle (a cheer), instead of forwards. */ up?: number };
+export type Limb = { out: number; swing: number; bend: number; /** 0..1 an arm that goes up on its own side from every angle (a cheer), instead of forwards. */ up?: number; /** 0..1 it swings in depth, as a runner's does, and is seen from where the body is turned. */ deep?: number };
 /** A hand that goes to the face. */
 export type Reach = {
   /** 0 no .. 1 there. */
@@ -124,7 +124,7 @@ export const POSES = {
 } satisfies Record<string, Pose>;
 export type PoseName = keyof typeof POSES | "walk" | "run";
 
-export const mixLimb = (a: Limb, b: Limb, t: number): Limb => ({ out: lerp(a.out, b.out, t), swing: lerp(a.swing, b.swing, t), bend: lerp(a.bend, b.bend, t), up: lerp(a.up ?? 0, b.up ?? 0, t) });
+export const mixLimb = (a: Limb, b: Limb, t: number): Limb => ({ out: lerp(a.out, b.out, t), swing: lerp(a.swing, b.swing, t), bend: lerp(a.bend, b.bend, t), up: lerp(a.up ?? 0, b.up ?? 0, t), deep: lerp(a.deep ?? 0, b.deep ?? 0, t) });
 
 export const mixReach = (a: Reach, b: Reach, t: number): Reach => ({
   on: lerp(a.on, b.on, t),
@@ -161,6 +161,9 @@ export function walkPose(phase: number, energy = 1): Pose {
   const s = Math.sin(a);
   const reach = 27 * Math.min(energy, 1.5);
   // A leg is in the air while it swings forwards (its sine is growing).
+  // A run's arms swing less and stay bent: at 11 frames a cycle a wide swing is gone in one of them.
+  const deep = clamp((energy - 1) / 0.5);
+  const arm = (v: number): Limb => ({ ...limb(lerp(13, 20, deep), v * lerp(34, 44, deep), lerp(16 + 60 * (energy - 1), 66 + 6 * v, deep)), deep });
   const lift = (p: number) => Math.max(0, Math.cos(p)) ** 1.3 * 46 * Math.min(energy, 1.7);
   return {
     ...STAND,
@@ -168,8 +171,8 @@ export function walkPose(phase: number, energy = 1): Pose {
     bob: 0.05 * energy * Math.abs(Math.cos(a)),
     squash: 0.016 * energy * Math.cos(2 * a + Math.PI),
     headTilt: 2.2 * Math.sin(a + 0.6),
-    armL: limb(13, s * 34 * energy, 16 + 60 * (energy - 1)),
-    armR: limb(13, -s * 34 * energy, 16 + 60 * (energy - 1)),
+    armL: arm(s * lerp(energy, 1, deep)),
+    armR: arm(-s * lerp(energy, 1, deep)),
     legL: limb(3, -s * reach, -lift(a + Math.PI)),
     legR: limb(3, s * reach, -lift(a)),
   };

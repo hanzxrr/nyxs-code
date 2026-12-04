@@ -228,6 +228,8 @@ export interface ContactSheetRequest {
   frames?: number[];
   /** Inclusive; the frames are spread over it instead of the whole source. */
   frameRange?: [number, number];
+  /** One frame of each shot, labeled with its number and what is said over it. */
+  perShot?: boolean;
   columns?: number;
   thumbWidth?: number;
 }
@@ -253,6 +255,37 @@ export interface ContactSheetResult {
  */
 export const contactSheet = (workspace: string, slug: string, request: ContactSheetRequest, jobId?: string) =>
   invoke<ContactSheetResult>("video_contact_sheet", { workspace, slug, request, jobId: jobId ?? null });
+
+/** A fault the checker found; frames are inclusive. */
+export interface CheckFinding {
+  code: string;
+  severity: "high" | "medium" | "low";
+  from: number;
+  to: number;
+  what: string;
+  /** Characters with the same fault at the same time, besides the one told. */
+  more?: number;
+  shot?: number;
+}
+
+export interface CheckResult {
+  /** A JPEG of `framesShown`, when there is something to look at. */
+  path?: string;
+  findings: CheckFinding[];
+  framesShown: number[];
+  frames: number;
+  frameRange: [number, number];
+  shots: number;
+  /** Characters of the 3D kit it could measure. */
+  characters: number;
+  graphics?: "gpu" | "cpu";
+  notices?: RenderNotice[];
+  elapsedMs: number;
+}
+
+/** Every frame drawn once, with the faults a program finds in them. The frames stay for `contactSheet`. */
+export const check = (workspace: string, slug: string, request: { compositionId?: string; frameRange?: [number, number] }, jobId?: string) =>
+  invoke<CheckResult>("video_check", { workspace, slug, request, jobId: jobId ?? null });
 
 export interface ProxyRequest {
   compositionId?: string;

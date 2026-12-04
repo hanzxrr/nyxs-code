@@ -324,6 +324,8 @@ describe("Which models watch whole videos", () => {
   it("falls back to names, and only where Nyxs can send a video", () => {
     expect(supportsVideo(m("qwen", "qwen3.8-flash-next"))).toBe(true);
     expect(supportsVideo(m("qwen", "qwen-vl-max"))).toBe(true);
+    expect(supportsVideo(m("qwen", "qwen4-max"))).toBe(true);
+    expect(supportsVideo(m("qwen", "qwen3-32b"))).toBe(false);
     expect(supportsVideo(m("minimax", "MiniMax-M3.1-Flash-Preview"))).toBe(true);
     expect(supportsVideo(m("google", "gemini-3.8-flash"))).toBe(true);
     expect(supportsVideo(m("deepseek", "deepseek-chat"))).toBe(false);

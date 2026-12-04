@@ -264,6 +264,23 @@ describe("light, walking and faces", () => {
     expect(Object.keys(EXPRESSIONS).length).toBeGreaterThan(12);
   });
 
+  it("turns a walk into a run little by little, and swings a run's arms evenly from every angle", () => {
+    const build = { outfit: "tee", hair: "short", hat: "none", wide: 1, headSize: 1 };
+    const hands = (phase: number, energy: number, turn: number) => {
+      const r = rigOf(build, walkPose(phase, energy), turn);
+      return [r.armL.grip, r.armR.grip];
+    };
+    const travel = (a: { x: number; y: number }[], b: { x: number; y: number }[]) => Math.max(...a.map((p, i) => Math.hypot(p.x - b[i].x, p.y - b[i].y)));
+    for (const turn of [-1, -0.5, 0, 0.2, 0.5, 1]) {
+      for (let e = 1.1; e < 1.7; e += 0.02) expect(travel(hands(0.2, e, turn), hands(0.2, e + 0.02, turn)), `${e} ${turn}`).toBeLessThan(26);
+      // Eleven frames a cycle, as a fast runner's: no frame takes the hand much further than the others.
+      const steps = Array.from({ length: 11 }, (_, i) => travel(hands(i / 11, 1.7, turn), hands((i + 1) / 11, 1.7, turn)));
+      expect(Math.max(...steps), `${turn}`).toBeLessThan(120);
+      // The hands move even seen from the front.
+      expect(Math.max(...steps), `${turn}`).toBeGreaterThan(30);
+    }
+  });
+
   it("blinks now and then, the same on every run and not all at once", () => {
     const blinks = (seed: number) => Array.from({ length: 300 }, (_, f) => blinkAt(f, seed));
     const closed = blinks(1).filter((v) => v < 1).length;
