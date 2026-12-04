@@ -118,6 +118,10 @@ description: How the animated-shorts parts of Nyxs Video work (3D kit, voice, so
   ElevenLabs recordings (`eleven_text_to_sound_v3`; v2 goes away on 2027-03-01). A kind's words, length and
   loop are in `sfx_library.rs` (`PROMPTS`); a test keeps them equal to `SFX_KINDS`. Backgrounds and things that
   go on (engine, clock, purr) are made with `loop`, so they repeat without a seam.
+- A kit piece that is only in the 3D reference doesn't get used: the agent plans from the recipe in `video.md`
+  (shot plan, storyboard check). Grass, trees, wind, weather, animals and walks went out in 0.8.76 and the next
+  short (spirit-photos, 2026-12-04) used only held sheets and pigeons. Every new piece needs a line in the recipe
+  that says when to use it.
 - Audio tags (`[laughs]`) go only to ElevenLabs' v3 and v4 and never into the captions; ElevenLabs may time
   them, so `align` skips what is between brackets. A voice's settings (`tone`) enter a line's cache key only
   when set, or every narration made before would be paid for again.

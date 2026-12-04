@@ -336,6 +336,9 @@ A table before any scene: shot, frames, the words said over it, what is seen, wh
 - **Every reaction lands 0 to 3 frames before its word**: the splash starts as "sank" starts.
 - The first frame already shows the paradox, readable with the sound off. No black, no title.
 - The light tells the story: bright day for the pride, warm low sun for the doubt, cold blue for the explanation.
+- **Every place is alive**, and the plan says how for each shot. Outdoors there is always wind (a breeze at least), `Grass` on any ground that isn't paved, trees or bushes behind, and the animal that belongs there (pigeons in a city street, a dog in a yard, hens on a farm, ducks by water). Indoors, a window shows the outside moving. A bare place reads as a stage set.
+- **Weather tells the mood like the light**: rain or a storm with lightning for an arrest, a betrayal, the blow or the dark turn (the flash on the word), clear sky for the pride. Rain outside a window at night.
+- **People move like people**: they walk into the shot and across it on a `path`, sit, turn and gesture. Nobody slides sideways or only sways in place.
 - Two to four characters of the story, told apart by shape alone (height, hat, belly) and by one color each. Same design in every shot.
 - **The library first** (below): reuse what is there with changes, and make only what's missing.
 - Whether the narrator's character is seen, and for how long, is what the channel's memory says for this video (topic "channel"). If it says nothing, he isn't seen.
@@ -352,7 +355,7 @@ A channel's own cast and sets live in `library/`, next to `videos/` in the user'
 ### 6. The scenes
 **Stop before animating**, so what is wrong costs a drawing and not a shot:
 - **Three openings.** Draw the first 3 seconds in three different ways (another first image, not another color): what the eye sees first, where the camera is, who is in it. Show the three first frames to the user side by side and let them choose.
-- **The storyboard.** Every shot placed, with its place, people, framing and light, and nothing moving yet. `contact_sheet` with `per_shot: true` gives one picture with a frame of each shot and the words said over it (write `shots.json` first). Read it as a stranger would: does each picture show its words, can you tell who is who, do two neighbors look the same? Then show it to the user and wait, unless they said not to ask.
+- **The storyboard.** Every shot placed, with its place, people, framing and light, and nothing moving yet. `contact_sheet` with `per_shot: true` gives one picture with a frame of each shot and the words said over it (write `shots.json` first). Read it as a stranger would: does each picture show its words, can you tell who is who, do two neighbors look the same, is any place bare (no wind, plants, animals or weather where they belong)? Then show it to the user and wait, unless they said not to ask.
 
 Read `guide` with topic "3d" for the toon scene kit, if the runtime has it; otherwise flat scenes with `add_scene`. One scene file per place, with the shot's frames and camera as props, so a place is reused and not rebuilt.
 - Flat characters with a dark outline in a 3D world; strong contact shadow; background a little out of focus in close-ups; sharp in wide shots.
