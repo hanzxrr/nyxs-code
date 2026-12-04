@@ -1,6 +1,6 @@
 import { useFrame, useThree } from "@react-three/fiber";
 import { ThreeCanvas } from "@remotion/three";
-import React, { createContext, useContext, useEffect, useLayoutEffect, useMemo, useRef } from "react";
+import React, { createContext, useContext, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 import { AbsoluteFill, cancelRender, useCurrentFrame, useRemotionEnvironment, useVideoConfig } from "remotion";
 import * as THREE from "three";
 import { newSetShadow, type SetShadow } from "./card";
@@ -50,7 +50,32 @@ export const World: React.FC<WorldProps> = (props) => {
   const { width, height } = useVideoConfig();
   const { isRendering } = useRemotionEnvironment();
   // A render asks for its scale through the pixel ratio: a proxy at 0.2 draws five times fewer px a side.
-  const dpr = isRendering ? clamp(window.devicePixelRatio || 1, 0.2, 2) : 1;
+  const [preview, setPreview] = useState(lastPreviewDpr);
+  const dpr = isRendering ? clamp(window.devicePixelRatio || 1, 0.2, 2) : preview;
+  const cover = useRef<HTMLDivElement>(null);
+  const drawn = useRef<Redraw | null>(null);
+  useLayoutEffect(() => {
+    if (isRendering) return;
+    const last = leaving;
+    if (last?.width === width && last.height === height) cover.current?.replaceChildren(last.picture);
+    leaving = null;
+    return () => {
+      const picture = drawn.current?.();
+      if (!picture) return;
+      const mine = { picture, width, height };
+      leaving = mine;
+      const forget = (paints: number) => {
+        if (leaving !== mine) return;
+        if (paints > 0) requestAnimationFrame(() => forget(paints - 1));
+        else leaving = null;
+      };
+      forget(30);
+    };
+  }, []);
+  const onDrawn = useMemo(() => (redraw: Redraw) => {
+    drawn.current = redraw;
+    cover.current?.replaceChildren();
+  }, []);
   return (
     <AbsoluteFill>
       <ThreeCanvas
@@ -64,13 +89,14 @@ export const World: React.FC<WorldProps> = (props) => {
         gl={{ antialias: false, alpha: false, stencil: false, depth: false, powerPreference: "high-performance" }}
         camera={{ fov: 34, near: 0.15, far: 900 }}
       >
-        <WorldContents {...props} />
+        <WorldContents {...props} onPreviewDpr={setPreview} onDrawn={onDrawn} />
       </ThreeCanvas>
+      {isRendering ? null : <AbsoluteFill ref={cover} style={{ pointerEvents: "none" }} />}
     </AbsoluteFill>
   );
 };
 
-const WorldContents: React.FC<WorldProps> = ({ camera: keys, light: plan = "day", shakes, ink, shadowRange = 22, characterShadows = true, children }) => {
+const WorldContents: React.FC<WorldProps & InPreview> = ({ onPreviewDpr, onDrawn, camera: keys, light: plan = "day", shakes, ink, shadowRange = 22, characterShadows = true, children }) => {
   const frame = useCurrentFrame();
   const setShadow = useMemo(newSetShadow, []);
   const state = useMemo<WorldInside>(() => {
@@ -83,7 +109,7 @@ const WorldContents: React.FC<WorldProps> = ({ camera: keys, light: plan = "day"
       <Sky />
       <Sun range={shadowRange} />
       {children}
-      <Draw ink={ink} />
+      <Draw ink={ink} onPreviewDpr={onPreviewDpr} onDrawn={onDrawn} />
     </WorldContext.Provider>
   );
 };
@@ -258,7 +284,7 @@ const Sun: React.FC<{ range: number }> = ({ range }) => {
   );
 };
 
-const Draw: React.FC<{ ink?: InkOptions }> = ({ ink }) => {
+const Draw: React.FC<{ ink?: InkOptions } & InPreview> = ({ ink, onPreviewDpr, onDrawn }) => {
   const { light, camera: shot, frame, setShadow } = useWorldInside();
   const { isRendering } = useRemotionEnvironment();
   const pipeline = useMemo(() => new Pipeline(isRendering, isRendering && plainDraw()), [isRendering]);
@@ -274,9 +300,11 @@ const Draw: React.FC<{ ink?: InkOptions }> = ({ ink }) => {
     return () => canvas.removeEventListener("webglcontextlost", lost);
   }, [canvas, isRendering]);
   useFrame((s) => {
-    if (!isRendering) fitPreview(s);
+    if (!isRendering) fitPreview(s, onPreviewDpr);
+    const draw = () => pipeline.render(s.gl, s.scene, s.camera as THREE.PerspectiveCamera, shot, light, ink ?? {}, setShadow);
     try {
-      pipeline.render(s.gl, s.scene, s.camera as THREE.PerspectiveCamera, shot, light, ink ?? {}, setShadow);
+      draw();
+      if (!isRendering) onDrawn(() => pictureOf(s.gl.domElement, draw));
     } catch (e) {
       if (isRendering) cancelRender(e instanceof Error ? e : new Error(String(e)));
       throw e;
@@ -289,10 +317,48 @@ const Draw: React.FC<{ ink?: InkOptions }> = ({ ink }) => {
 /** Set by nyxs/graphics.mjs when the card couldn't draw the fine picture. */
 const plainDraw = () => Boolean((globalThis as { process?: { env?: Record<string, string> } }).process?.env?.NYXS_PLAIN_DRAW);
 
-/** In the editor the picture is usually shown small: drawing it at its real size on screen keeps playback smooth. */
-function fitPreview(s: { gl: THREE.WebGLRenderer; viewport: { dpr: number }; setDpr: (dpr: number) => void; size: { width: number } }) {
+type InPreview = { onPreviewDpr: (dpr: number) => void; onDrawn: (redraw: Redraw) => void };
+
+/** Draws the last frame again and copies it. */
+type Redraw = () => HTMLCanvasElement | null;
+
+/**
+ * The last picture of the <World> that has just gone. In the editor, the one that takes its place shows
+ * it until its own first frame, or every cut would flash the background. Kept for a few paints, and not
+ * only for one commit: at the end, the player leaves the last shot one frame before it goes back to the
+ * first.
+ */
+let leaving: { picture: HTMLCanvasElement; width: number; height: number } | null = null;
+
+/** A WebGL canvas can only be copied in the same task that drew it. */
+function pictureOf(canvas: HTMLCanvasElement, draw: () => void) {
+  try {
+    draw();
+    const copy = document.createElement("canvas");
+    copy.width = canvas.width;
+    copy.height = canvas.height;
+    copy.style.cssText = "width:100%;height:100%";
+    copy.getContext("2d")?.drawImage(canvas, 0, 0);
+    return copy;
+  } catch {
+    return null;
+  }
+}
+
+/** Where the next shot's canvas starts, so a cut doesn't resize it. */
+let lastPreviewDpr = 1;
+
+/**
+ * In the editor the picture is usually shown small: drawing it at its real size on screen keeps
+ * playback smooth. The canvas's `dpr` prop has to follow: <Canvas> applies it again on every frame,
+ * and each change of size empties the canvas, so playback showed nothing.
+ */
+function fitPreview(s: { gl: THREE.WebGLRenderer; viewport: { dpr: number }; setDpr: (dpr: number) => void; size: { width: number } }, onPreviewDpr: (dpr: number) => void) {
   const shown = s.gl.domElement.getBoundingClientRect().width;
   if (!shown) return;
   const want = clamp(Math.ceil((shown / s.size.width) * (window.devicePixelRatio || 1) * 8) / 8, 0.375, 1);
-  if (Math.abs(want - s.viewport.dpr) > 0.1) s.setDpr(want);
+  if (Math.abs(want - s.viewport.dpr) <= 0.1) return;
+  lastPreviewDpr = want;
+  onPreviewDpr(want);
+  s.setDpr(want);
 }
