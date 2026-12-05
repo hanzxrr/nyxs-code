@@ -132,9 +132,12 @@ import { ModBackdrop } from "@/components/mods/ModBackdrop";
 import { ModBand } from "@/components/mods/ModBand";
 import { ProjectFrame } from "@/components/projects/ProjectFrame";
 import { useProjects, type ProjectAppActions } from "@/lib/projects/useProjects";
+import { useThreadReminders } from "@/lib/projects/threadReminders";
 import { projectTurnEnded } from "@/lib/projects/projectHost";
 import { isProjectHubDir } from "@/lib/projects/projectStore";
-import { findThread } from "@/lib/projects/projectDirectory";
+import { findThread, projectRoleOf } from "@/lib/projects/projectDirectory";
+import { projectById } from "@/lib/projects/projectStore";
+import { routinePaused } from "@/lib/projects/projectPause";
 import { useJsonStable, useStableHandlers, useStableSet } from "@/lib/stableProps";
 import { MountWhenOpened } from "@/components/MountWhenOpened";
 
@@ -381,13 +384,23 @@ export default function App() {
   useEffect(() => { setSessionEnvironments(chats); }, [chats]);
   const chatIds = useMemo(() => new Set(chats.map((c) => c.id)), [chats]);
   const { split, openToSide, closePane } = useSplitView({ enabled: splitViewOn, activeId, setActiveId, chatIds });
+  // A thread opened from its project (its panel or its card in the coordinator) shows in the
+  // panel while the coordinator stays on the left, as Claude opens them; either can be the open
+  // chat. Opening anything else takes it out of the panel.
+  const [panelThreadId, setPanelThreadId] = useState<string | null>(null);
+  const panelProjectId = panelThreadId ? chats.find((c) => c.id === panelThreadId)?.projectId : undefined;
+  const panelCoordinatorId = panelProjectId ? projectById(panelProjectId)?.coordinatorChatId : undefined;
+  if (panelThreadId && panelCoordinatorId && activeId !== panelThreadId && activeId !== panelCoordinatorId) setPanelThreadId(null);
+  const pairCoordinator = panelCoordinatorId ? chats.find((c) => c.id === panelCoordinatorId) : undefined;
+  const pairThread = panelThreadId ? chats.find((c) => c.id === panelThreadId) : undefined;
+  const projectPair = pairCoordinator && pairThread ? { coordinator: pairCoordinator, thread: pairThread } : null;
 
   const { usesClaudeCode, contextShown, contextTotal, loadContextDetails, loadPlanUsage, cachedPlanUsage, sessionUsage, shownEffort, effortLevels, recommendedEffort } =
     useModelContext({
       model: effectiveModel,
       settings,
       workspace,
-      // A session with an effort of its own (one an agent created) shows and changes that one.
+      // A session shows its own effort; one from before sessions kept theirs, the app's.
       effort: activeChat?.effort ?? effort,
       messages: activeChat?.messages,
       contextUsed: activeChat?.contextTokens ?? 0,
@@ -416,6 +429,7 @@ export default function App() {
   // through a ref filled below.
   const projectAppRef = useRef<ProjectAppActions | null>(null);
   const projectsApi = useProjects({ chats, setChats, liveChatsRef, hydratedRef, ensureHydrated, patchMessage, sessions, streamingIds, blockedIds, effectiveModel, settings, appRef: projectAppRef });
+  useThreadReminders(projectsApi.updateThread);
 
   useSessionAutosave({ ready: chatsReady, workspace, activeChat, restorableMsgIds, withFileHistory, onSaved: refreshSessions });
 
@@ -613,6 +627,8 @@ export default function App() {
   const pendingRoutineRef = useRef<ScheduledTask | null>(null);
   const runRoutine = useCallback(
     (task: ScheduledTask) => {
+      // A paused project's routines don't run (Settings › Advanced of the project).
+      if (routinePaused(task.workspace)) return;
       if (!task.workspace || task.workspace === workspace) {
         startChatWithPrompt(task.name || "Routine", task.prompt, { model: task.model, permissionMode: task.permissionMode });
         return;
@@ -634,6 +650,9 @@ export default function App() {
   // A clicked notification opens its session, Settings closed (see agent/notify.rs).
   const openFromNotification = (id: string) => {
     navigate(navSnapshot({ section: "code", settingsOpen: false, settingsSection: undefined }));
+    // A thread of the project on screen opens in its panel, beside the coordinator.
+    const role = projectRoleOf(id);
+    if (role?.role === "thread" && section === "code" && activeChat?.projectId === role.projectId) setPanelThreadId(id);
     // A project's thread may live in a folder the app hasn't listed: its project knows.
     void resumeSession(id, sessions.find((s) => s.id === id)?.workspace ?? findThread(id)?.workspace ?? undefined);
   };
@@ -745,16 +764,17 @@ export default function App() {
 
   // Runs against the chat that issued the command, which may no longer be the open one when
   // the command waited in that chat's queue.
-  const runBuiltin = (name: string, args: string, chatId: string | null): Promise<void> =>
-    runBuiltinCommand(name, args, {
-      chat: chatId ? liveChatsRef.current.find((c) => c.id === chatId) : undefined,
+  const runBuiltin = (name: string, args: string, chatId: string | null): Promise<void> => {
+    const chat = chatId ? liveChatsRef.current.find((c) => c.id === chatId) : undefined;
+    return runBuiltinCommand(name, args, {
+      chat,
       modelId: effectiveModel,
       selectedModelId: effectiveModel,
       settings,
       workspace,
       permissionMode,
       allowPermissionBypass,
-      effort,
+      effort: chat?.effort ?? effort,
       startCompact,
       reply: (content) => appendLocalAssistant(content, chatId),
       send: (payload, displayText) => void handleSendRef.current?.(payload, displayText, chatId),
@@ -768,6 +788,7 @@ export default function App() {
       setPermissionMode: handlePermissionModeChange,
       promptEnableBypass,
     });
+  };
 
   const abortTurn = (chatId: string) => {
     abortControllers.current.get(chatId)?.abort();
@@ -992,6 +1013,7 @@ export default function App() {
     chats,
     effectiveModel,
     permissionMode: () => modeRef.current,
+    effort: () => effortRef.current,
     fileCommands: () => commandsRef.current,
     runBuiltin,
     runModCommand: async (text, chatId) => {
@@ -1167,8 +1189,10 @@ export default function App() {
     manageModels: () => setManageModelsOpen(true),
     changeModel: handleModelChange,
     changePermissionMode: handlePermissionModeChange,
+    // In an open session the effort is that session's alone; the app's own, the one new sessions
+    // start with, changes from the composer with no session open.
     changeEffort: (level: EffortLevel) => {
-      if (activeChat?.effort) setChats((prev) => prev.map((c) => (c.id === activeChat.id ? { ...c, effort: level } : c)));
+      if (activeChat) setChats((prev) => prev.map((c) => (c.id === activeChat.id ? { ...c, effort: level } : c)));
       else setEffort(level);
     },
     pickWorkspace: chooseWorkspace,
@@ -1257,9 +1281,11 @@ export default function App() {
     void resumeSession(id, ws);
   }
 
-  const paneChats = split
-    ? [split.left, split.right].flatMap((id) => chats.filter((c) => c.id === id))
-    : activeChat ? [activeChat] : [];
+  const paneChats = projectPair
+    ? [projectPair.coordinator, projectPair.thread]
+    : split
+      ? [split.left, split.right].flatMap((id) => chats.filter((c) => c.id === id))
+      : activeChat ? [activeChat] : [];
   const shownIds = paneChats.map((c) => c.id).join("\n");
   useEffect(() => {
     const ids = shownIds ? shownIds.split("\n") : [];
@@ -1304,6 +1330,43 @@ export default function App() {
   );
   const coordinatorPlaceholder = t.projects.composerPlaceholder;
   const coordinatorInput = useMemo(() => ({ ...paneInput, placeholder: coordinatorPlaceholder }), [paneInput, coordinatorPlaceholder]);
+  // A project row's menu in the sidebar: the same object while nothing in it changes.
+  const projectRowActions = useMemo(
+    () => ({ onSave: projectsApi.updateProject, onDelete: projectsApi.removeProject, models: modelOptions, defaultModel: effectiveModel }),
+    [projectsApi.updateProject, projectsApi.removeProject, modelOptions, effectiveModel],
+  );
+  const threadPlaceholder = t.projects.threadComposerPlaceholder;
+  const threadInput = useMemo(() => ({ ...paneInput, placeholder: threadPlaceholder }), [paneInput, threadPlaceholder]);
+  /** One session's conversation and composer: a pane of the chat area, or the thread open in
+   *  its project's panel ("Steer this thread…"). */
+  function renderPane(chat: Chat, key: string | number, inSplit: boolean) {
+    const handlers = paneHandlers.get(chat.id);
+    if (!handlers) return null;
+    return (
+      <ChatPane
+        key={key}
+        chat={chat}
+        split={inSplit}
+        focused={chat.id === activeId}
+        streaming={streamingIds.has(chat.id)}
+        side={turnSide[chat.id]}
+        compacting={compactingIds.has(chat.id)}
+        compactingSince={compactingSince.get(chat.id)}
+        pending={pendingByChat.get(chat.id) ?? NO_PENDING}
+        question={pendingQuestion?.chatId === chat.id ? pendingQuestion : null}
+        onFocus={handlers.onFocus}
+        onStop={handlers.onStop}
+        onClose={handlers.onClose}
+        onHighlightsChange={h.highlightsChange}
+        findOpen={findOpen}
+        onCloseFind={h.closeFind}
+        transcript={paneTranscript}
+        prompts={panePrompts}
+        input={key === "panel" ? threadInput : chat.projectRole === "coordinator" ? coordinatorInput : paneInput}
+        topBar={paneTopBars.get(chat.id)}
+      />
+    );
+  }
   // Each pane's own handlers and prompts: the same objects while its chat stays in it.
   const paneHandlers = useMemo(
     () => new Map((shownIds ? shownIds.split("\n") : []).map((id) => [id, {
@@ -1516,6 +1579,7 @@ export default function App() {
         {...titleBarHandlers}
         openViews={section === "code" ? openViews : NO_VIEWS}
         showChanges={(activeChat?.messages.length ?? 0) > 0}
+        divider={section === "code" && !!activeChat?.projectId}
         menu={titleBarMenu}
         canGoBack={canGoBack}
         canGoForward={canGoForward}
@@ -1545,6 +1609,7 @@ export default function App() {
         sessionStates={sessionStates}
         onOpenProject={projectsApi.openProject}
         activeProjectId={activeChat?.projectId}
+        projectActions={projectRowActions}
         onOpenToSide={splitViewOn && activeChat ? h.openSessionToSide : undefined}
         sessionsLoaded={sessionsLoaded}
         projects={sidebarProjects}
@@ -1560,9 +1625,12 @@ export default function App() {
           <Suspense fallback={null}>
             <ProjectsPage
               loaded={projectsApi.loaded}
-              recentFolders={[workspace, ...recentWorkspaces].filter((w): w is string => !!w)}
+              models={modelOptions}
+              defaultModel={effectiveModel}
               onOpen={projectsApi.openProject}
               onCreate={projectsApi.createProject}
+              onSave={projectsApi.updateProject}
+              onDelete={projectsApi.removeProject}
             />
           </Suspense>
         ) : section === "sessions" ? (
@@ -1602,7 +1670,7 @@ export default function App() {
         {activeChat ? (
           <SessionDropZone enabled={splitViewOn} onOpenSession={openSessionToSide}>
             <ProjectFrame
-              chat={activeChat}
+              chat={projectPair ? projectPair.coordinator : activeChat}
               models={modelOptions}
               defaultModel={effectiveModel}
               onOpenProject={projectsApi.openProject}
@@ -1612,34 +1680,20 @@ export default function App() {
               onDelete={projectsApi.removeProject}
               onDeleteThread={projectsApi.removeThread}
               onSaveThread={projectsApi.updateThread}
+              onSetThreadStatus={projectsApi.setThreadStatus}
+              openThread={projectPair ? {
+                id: projectPair.thread.id,
+                pane: renderPane(projectPair.thread, "panel", false),
+                onClose: () => {
+                  setPanelThreadId(null);
+                  if (activeId === projectPair.thread.id) h.focusChat(projectPair.coordinator.id);
+                },
+              } : undefined}
             >
-            <div className={cn("flex-1 flex min-h-0 min-w-0", split && "gap-2 p-2")}>
-              {paneChats.map((chat, i) => (
-                // Keyed by position, so the single view keeps its composer and scroll when the
-                // open chat changes, as before split view existed.
-                <ChatPane
-                  key={i}
-                  chat={chat}
-                  split={!!split}
-                  focused={chat.id === activeId}
-                  streaming={streamingIds.has(chat.id)}
-                  side={turnSide[chat.id]}
-                  compacting={compactingIds.has(chat.id)}
-                  compactingSince={compactingSince.get(chat.id)}
-                  pending={pendingByChat.get(chat.id) ?? NO_PENDING}
-                  question={pendingQuestion?.chatId === chat.id ? pendingQuestion : null}
-                  onFocus={paneHandlers.get(chat.id)!.onFocus}
-                  onStop={paneHandlers.get(chat.id)!.onStop}
-                  onClose={paneHandlers.get(chat.id)!.onClose}
-                  onHighlightsChange={h.highlightsChange}
-                  findOpen={findOpen}
-                  onCloseFind={h.closeFind}
-                  transcript={paneTranscript}
-                  prompts={panePrompts}
-                  input={chat.projectRole === "coordinator" ? coordinatorInput : paneInput}
-                  topBar={paneTopBars.get(chat.id)}
-                />
-              ))}
+            <div className={cn("flex-1 flex min-h-0 min-w-0", split && !projectPair && "gap-2 p-2")}>
+              {/* Keyed by position, so the single view keeps its composer and scroll when the open
+                  chat changes, as before split view existed. */}
+              {paneChats.filter((c) => c.id !== projectPair?.thread.id).map((chat, i) => renderPane(chat, i, !!split && !projectPair))}
             </div>
             </ProjectFrame>
           </SessionDropZone>

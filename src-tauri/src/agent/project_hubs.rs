@@ -1,6 +1,6 @@
 //! Projects ("Proyectos"): a coordinator conversation with threads, its folders, instructions
 //! and memory. Machine state of the app, never inside a repo: `<app data>/project-hubs/<id>.json`
-//! and `<app data>/project-hubs/<id>/MEMORY.md`. The JSON is the frontend's (`src/lib/projects`);
+//! and `<app data>/project-hubs/<id>/MEMORY.md`, with more memory files in `<id>/memory/`. The JSON is the frontend's (`src/lib/projects`);
 //! the backend only checks it is an object and keeps it whole.
 
 use super::*;
@@ -137,6 +137,206 @@ fn write_memory_in(root: &Path, id: &str, text: &str) -> Result<(), String> {
     }
     text_io::write_atomic(&path, text.as_bytes())
         .map_err(|e| format!("Couldn't save the project's memory: {e}"))
+}
+
+/// The project's memory files besides MEMORY.md (as Claude's memory store): `<id>/memory/`,
+/// named by a path like `/notes/deploys.md`. Sessions read them on demand, not in the prompt.
+const MEMORY_DIR: &str = "memory";
+const MAX_MEMORY_FILE_BYTES: usize = 64 * 1024;
+const MAX_MEMORY_FILES: usize = 200;
+const MAX_MEMORY_PATH: usize = 200;
+const MAX_MEMORY_DEPTH: usize = 5;
+/// Names Windows keeps for devices: a file named so can't be made or opens the device.
+const RESERVED_NAMES: [&str; 22] = [
+    "con", "prn", "aux", "nul", "com1", "com2", "com3", "com4", "com5", "com6", "com7", "com8",
+    "com9", "lpt1", "lpt2", "lpt3", "lpt4", "lpt5", "lpt6", "lpt7", "lpt8", "lpt9",
+];
+
+/// A memory file's path checked and split: `/` first, then plain names of letters, digits,
+/// `-`, `_` and `.` (none starting or ending with a dot, so no `..`, hidden files or Windows'
+/// trailing-dot trick). `/MEMORY.md` is the index, kept apart by its own commands.
+fn memory_segments(path: &str) -> Result<Vec<&str>, String> {
+    let bad = || format!("Invalid memory path: {path}. Use a path like /notes/deploys.md");
+    let rest = path.strip_prefix('/').ok_or_else(bad)?;
+    if path.len() > MAX_MEMORY_PATH || rest.is_empty() {
+        return Err(bad());
+    }
+    let parts: Vec<&str> = rest.split('/').collect();
+    if parts.len() > MAX_MEMORY_DEPTH {
+        return Err(bad());
+    }
+    for part in &parts {
+        let safe = !part.is_empty()
+            && part.len() <= 64
+            && !part.starts_with('.')
+            && !part.ends_with('.')
+            && part
+                .chars()
+                .all(|c| c.is_ascii_alphanumeric() || matches!(c, '-' | '_' | '.'));
+        let stem = part.split('.').next().unwrap_or("").to_ascii_lowercase();
+        if !safe || RESERVED_NAMES.contains(&stem.as_str()) {
+            return Err(bad());
+        }
+    }
+    if parts.len() == 1 && parts[0].eq_ignore_ascii_case(MEMORY_FILE) {
+        return Err("/MEMORY.md is the project's memory index, not a memory file".to_string());
+    }
+    Ok(parts)
+}
+
+/// A link (symlink or junction) would let a memory path reach outside the folder.
+fn is_link(path: &Path) -> bool {
+    fs::symlink_metadata(path).is_ok_and(|m| m.file_type().is_symlink())
+}
+
+/// The memory folder of a project, made when `create`; refused when it is a link.
+fn memory_base(root: &Path, id: &str, create: bool) -> Result<PathBuf, String> {
+    let base = root.join(checked_id(id)?).join(MEMORY_DIR);
+    if create {
+        fs::create_dir_all(&base)
+            .map_err(|e| format!("Couldn't create the project's memory folder: {e}"))?;
+    }
+    if is_link(&base) {
+        return Err("The project's memory folder is a link; refusing to use it".to_string());
+    }
+    Ok(base)
+}
+
+/// Where a memory file lives, every folder on the way checked not to be a link, and made when
+/// `create`. The canonical parent must still sit under the canonical base.
+fn memory_file_path(root: &Path, id: &str, path: &str, create: bool) -> Result<PathBuf, String> {
+    let parts = memory_segments(path)?;
+    let base = memory_base(root, id, create)?;
+    let mut at = base.clone();
+    for dir in &parts[..parts.len() - 1] {
+        at.push(dir);
+        if is_link(&at) {
+            return Err(format!("Invalid memory path: {path} goes through a link"));
+        }
+        if create && !at.exists() {
+            fs::create_dir(&at).map_err(|e| format!("Couldn't create {path}'s folder: {e}"))?;
+        }
+    }
+    let file = at.join(parts[parts.len() - 1]);
+    if is_link(&file) {
+        return Err(format!("Invalid memory path: {path} is a link"));
+    }
+    if let (Ok(real_base), Ok(real_dir)) = (fs::canonicalize(&base), fs::canonicalize(&at)) {
+        if !real_dir.starts_with(&real_base) {
+            return Err(format!(
+                "Invalid memory path: {path} leaves the memory folder"
+            ));
+        }
+    }
+    Ok(file)
+}
+
+#[derive(Serialize, Debug, PartialEq)]
+#[serde(rename_all = "camelCase")]
+pub struct MemoryFile {
+    /// Its path as the agent names it: `/notes/deploys.md`.
+    path: String,
+    size: u64,
+    /// When it last changed, in ms since the epoch (0 when unknown).
+    modified_ms: u64,
+}
+
+fn list_memory_in(root: &Path, id: &str) -> Result<Vec<MemoryFile>, String> {
+    let base = memory_base(root, id, false)?;
+    let mut out = Vec::new();
+    let mut stack = vec![base.clone()];
+    while let Some(dir) = stack.pop() {
+        let entries = match fs::read_dir(&dir) {
+            Ok(e) => e,
+            Err(e) if e.kind() == std::io::ErrorKind::NotFound => continue,
+            Err(e) => return Err(format!("Couldn't list the project's memory files: {e}")),
+        };
+        for entry in entries.flatten() {
+            // `file_type` doesn't follow links, so a link is neither a folder nor a file here.
+            let Ok(kind) = entry.file_type() else {
+                continue;
+            };
+            let path = entry.path();
+            if kind.is_dir() {
+                stack.push(path);
+                continue;
+            }
+            if !kind.is_file() {
+                continue;
+            }
+            let Ok(rel) = path.strip_prefix(&base) else {
+                continue;
+            };
+            let name = format!("/{}", rel.to_string_lossy().replace('\\', "/"));
+            // Only what the tools could have written: a stray temp file or odd name stays out.
+            if memory_segments(&name).is_err() {
+                continue;
+            }
+            let meta = entry.metadata().ok();
+            let modified_ms = meta
+                .as_ref()
+                .and_then(|m| m.modified().ok())
+                .and_then(|t| t.duration_since(std::time::UNIX_EPOCH).ok())
+                .map(|d| d.as_millis() as u64)
+                .unwrap_or(0);
+            out.push(MemoryFile {
+                path: name,
+                size: meta.map(|m| m.len()).unwrap_or(0),
+                modified_ms,
+            });
+        }
+    }
+    out.sort_by(|a, b| a.path.cmp(&b.path));
+    out.truncate(MAX_MEMORY_FILES);
+    Ok(out)
+}
+
+fn read_memory_file_in(root: &Path, id: &str, path: &str) -> Result<String, String> {
+    let file = memory_file_path(root, id, path, false)?;
+    match fs::read(&file) {
+        Ok(bytes) => Ok(String::from_utf8_lossy(&bytes).into_owned()),
+        Err(e) if e.kind() == std::io::ErrorKind::NotFound => Err(format!("No memory file {path}")),
+        Err(e) => Err(format!("Couldn't read the memory file {path}: {e}")),
+    }
+}
+
+fn write_memory_file_in(root: &Path, id: &str, path: &str, text: &str) -> Result<(), String> {
+    memory_segments(path)?;
+    if text.len() > MAX_MEMORY_FILE_BYTES {
+        return Err(format!(
+            "The memory file {path} is too long (at most {} KB); split it or keep it shorter",
+            MAX_MEMORY_FILE_BYTES / 1024
+        ));
+    }
+    let existing = memory_file_path(root, id, path, false)?;
+    if !existing.is_file() && list_memory_in(root, id)?.len() >= MAX_MEMORY_FILES {
+        return Err(format!(
+            "The project already has {MAX_MEMORY_FILES} memory files; merge or delete some first"
+        ));
+    }
+    let file = memory_file_path(root, id, path, true)?;
+    text_io::write_atomic(&file, text.as_bytes())
+        .map_err(|e| format!("Couldn't save the memory file {path}: {e}"))
+}
+
+/// Removes a memory file and the folders it leaves empty. False when there was none.
+fn delete_memory_file_in(root: &Path, id: &str, path: &str) -> Result<bool, String> {
+    let file = memory_file_path(root, id, path, false)?;
+    match fs::remove_file(&file) {
+        Ok(()) => {}
+        Err(e) if e.kind() == std::io::ErrorKind::NotFound => return Ok(false),
+        Err(e) => return Err(format!("Couldn't delete the memory file {path}: {e}")),
+    }
+    let base = memory_base(root, id, false)?;
+    let mut dir = file.parent().map(Path::to_path_buf);
+    while let Some(d) = dir {
+        // `remove_dir` only removes an empty folder, so a sibling's folder stays.
+        if d == base || !d.starts_with(&base) || fs::remove_dir(&d).is_err() {
+            break;
+        }
+        dir = d.parent().map(Path::to_path_buf);
+    }
+    Ok(true)
 }
 
 /// A project's context files (Contexto in the creation dialog): copies in
@@ -352,6 +552,30 @@ pub fn nyxs_project_hub_memory_write(id: String, text: String) -> Result<(), Str
     write_memory_in(&hubs_root()?, &id, &text)
 }
 
+#[tauri::command(async)]
+pub fn nyxs_project_hub_memory_files(id: String) -> Result<Vec<MemoryFile>, String> {
+    list_memory_in(&hubs_root()?, &id)
+}
+
+#[tauri::command(async)]
+pub fn nyxs_project_hub_memory_file_read(id: String, path: String) -> Result<String, String> {
+    read_memory_file_in(&hubs_root()?, &id, &path)
+}
+
+#[tauri::command(async)]
+pub fn nyxs_project_hub_memory_file_write(
+    id: String,
+    path: String,
+    text: String,
+) -> Result<(), String> {
+    write_memory_file_in(&hubs_root()?, &id, &path, &text)
+}
+
+#[tauri::command(async)]
+pub fn nyxs_project_hub_memory_file_delete(id: String, path: String) -> Result<bool, String> {
+    delete_memory_file_in(&hubs_root()?, &id, &path)
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -462,5 +686,139 @@ mod tests {
             .map(|f| f.rel)
             .collect();
         assert_eq!(rels, vec!["brief.md"]);
+    }
+
+    #[test]
+    fn memory_paths_are_plain_names_under_a_slash() {
+        for good in [
+            "/notes/deploys.md",
+            "/a.md",
+            "/a/b/c/d/e.txt",
+            "/my-notes_2.md",
+            "/README",
+        ] {
+            assert!(memory_segments(good).is_ok(), "{good}");
+        }
+        let long = format!("/{}", "a".repeat(MAX_MEMORY_PATH));
+        let bad = [
+            "",
+            "/",
+            "notes.md",
+            "/notes/",
+            "//x.md",
+            "/a//b.md",
+            "/../x.md",
+            "/a/../../x.md",
+            "/./x.md",
+            "/.hidden",
+            "/x.md.",
+            "/a\\b.md",
+            "C:/x.md",
+            "/C:/x.md",
+            "/a b.md",
+            "/a/b/c/d/e/f.md",
+            "/con.md",
+            "/NUL",
+            "/lpt1.txt",
+            "/nota\u{301}.md",
+            "/x\0.md",
+            "/MEMORY.md",
+            "/memory.md",
+            long.as_str(),
+        ];
+        for path in bad {
+            assert!(memory_segments(path).is_err(), "{path:?}");
+        }
+    }
+
+    #[test]
+    fn memory_files_are_written_listed_read_and_deleted() {
+        let root = Root::new("memory-files");
+        assert!(list_memory_in(&root.0, "p").unwrap().is_empty());
+        write_memory_file_in(&root.0, "p", "/notes/deploys.md", "Deploy with make ship\n").unwrap();
+        write_memory_file_in(&root.0, "p", "/a.md", "A").unwrap();
+        let listed = list_memory_in(&root.0, "p").unwrap();
+        let paths: Vec<&str> = listed.iter().map(|f| f.path.as_str()).collect();
+        assert_eq!(paths, vec!["/a.md", "/notes/deploys.md"]);
+        assert_eq!(listed[1].size, 22);
+        assert!(listed[1].modified_ms > 0);
+        assert_eq!(
+            read_memory_file_in(&root.0, "p", "/notes/deploys.md").unwrap(),
+            "Deploy with make ship\n"
+        );
+        // Replacing keeps one file.
+        write_memory_file_in(&root.0, "p", "/a.md", "B").unwrap();
+        assert_eq!(read_memory_file_in(&root.0, "p", "/a.md").unwrap(), "B");
+        assert!(read_memory_file_in(&root.0, "p", "/none.md").is_err());
+        // The index is its own file, apart from these.
+        write_memory_in(&root.0, "p", "- index\n").unwrap();
+        assert_eq!(list_memory_in(&root.0, "p").unwrap().len(), 2);
+        assert!(delete_memory_file_in(&root.0, "p", "/notes/deploys.md").unwrap());
+        assert!(!delete_memory_file_in(&root.0, "p", "/notes/deploys.md").unwrap());
+        // The folder it left empty went with it.
+        assert!(!root.0.join("p").join(MEMORY_DIR).join("notes").exists());
+        assert!(write_memory_file_in(&root.0, "p", "/../p.json", "{}").is_err());
+        assert!(write_memory_file_in(&root.0, "../q", "/x.md", "x").is_err());
+        assert!(!root.0.join("p.json").exists());
+    }
+
+    #[test]
+    fn memory_files_have_a_size_and_count_limit() {
+        let root = Root::new("memory-limits");
+        let big = "x".repeat(MAX_MEMORY_FILE_BYTES + 1);
+        assert!(write_memory_file_in(&root.0, "p", "/big.md", &big).is_err());
+        for i in 0..MAX_MEMORY_FILES {
+            write_memory_file_in(&root.0, "p", &format!("/f{i}.md"), "x").unwrap();
+        }
+        assert!(write_memory_file_in(&root.0, "p", "/one-more.md", "x").is_err());
+        // An existing file can still be replaced.
+        write_memory_file_in(&root.0, "p", "/f0.md", "y").unwrap();
+    }
+
+    #[cfg(unix)]
+    #[test]
+    fn memory_files_dont_follow_links_out_of_the_folder() {
+        let root = Root::new("memory-links");
+        let outside = root.0.join("outside");
+        fs::create_dir_all(&outside).unwrap();
+        fs::write(outside.join("secret.md"), "secret").unwrap();
+        let base = root.0.join("p").join(MEMORY_DIR);
+        fs::create_dir_all(&base).unwrap();
+        std::os::unix::fs::symlink(&outside, base.join("out")).unwrap();
+        std::os::unix::fs::symlink(outside.join("secret.md"), base.join("s.md")).unwrap();
+        assert!(read_memory_file_in(&root.0, "p", "/out/secret.md").is_err());
+        assert!(read_memory_file_in(&root.0, "p", "/s.md").is_err());
+        assert!(write_memory_file_in(&root.0, "p", "/out/new.md", "x").is_err());
+        assert!(delete_memory_file_in(&root.0, "p", "/out/secret.md").is_err());
+        assert!(list_memory_in(&root.0, "p").unwrap().is_empty());
+        assert!(!outside.join("new.md").exists());
+        assert!(outside.join("secret.md").exists());
+    }
+
+    #[cfg(windows)]
+    #[test]
+    fn memory_files_dont_follow_junctions_out_of_the_folder() {
+        let root = Root::new("memory-junctions");
+        let outside = root.0.join("outside");
+        fs::create_dir_all(&outside).unwrap();
+        fs::write(outside.join("secret.md"), "secret").unwrap();
+        let base = root.0.join("p").join(MEMORY_DIR);
+        fs::create_dir_all(&base).unwrap();
+        // A junction needs no admin rights, unlike a symlink.
+        let made = std::process::Command::new("cmd")
+            .args(["/C", "mklink", "/J"])
+            .arg(base.join("out"))
+            .arg(&outside)
+            .output()
+            .is_ok_and(|o| o.status.success());
+        if !made {
+            return;
+        }
+        assert!(read_memory_file_in(&root.0, "p", "/out/secret.md").is_err());
+        assert!(write_memory_file_in(&root.0, "p", "/out/new.md", "x").is_err());
+        assert!(delete_memory_file_in(&root.0, "p", "/out/secret.md").is_err());
+        assert!(list_memory_in(&root.0, "p").unwrap().is_empty());
+        assert!(!outside.join("new.md").exists());
+        assert!(outside.join("secret.md").exists());
     }
 }

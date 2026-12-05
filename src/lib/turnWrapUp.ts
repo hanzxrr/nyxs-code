@@ -58,10 +58,12 @@ export function isWrapUpTool(name: string): boolean {
   return name === "WrapUp" || name.endsWith("__wrap_up");
 }
 
-/** A reply's parts without the text written after its last wrap-up, when that text is only a
- *  repeat: the reply already said something before the call and did no more work after it. An
- *  agent asked for one more reply after the call (Claude Code does, unless its hook ends the turn:
- *  WRAP_UP_HOOK_ID) has nothing left to say and writes the answer again. */
+const wordsOf = (text: string) => new Set(text.toLowerCase().match(/[\p{L}\p{N}]+/gu) ?? []);
+
+/** A reply's parts without the text written after its last wrap-up, when that text repeats the
+ *  answer written right before the call (most of its words again). The final message normally
+ *  comes after the call; a model that already wrote it before sometimes writes it again. Text
+ *  before the call that a tool separates from it (a progress line) is no answer to repeat. */
 export function withoutRepeatAfterWrapUp<S extends { type: string; name?: string; content?: string }>(segments: S[]): S[] {
   let w = -1;
   for (let k = segments.length - 1; k >= 0; k--) {
@@ -74,8 +76,15 @@ export function withoutRepeatAfterWrapUp<S extends { type: string; name?: string
   if (w < 0) return segments;
   const after = segments.slice(w + 1);
   const isText = (s: S) => s.type === "text" || s.type === "code";
-  if (after.some((s) => s.type === "tool") || !after.some((s) => isText(s) && s.content?.trim())) return segments;
-  if (!segments.slice(0, w).some((s) => isText(s) && s.content?.trim())) return segments;
+  if (after.some((s) => s.type === "tool")) return segments;
+  const before: string[] = [];
+  for (let k = w - 1; k >= 0 && segments[k].type !== "tool"; k--) if (isText(segments[k])) before.unshift(segments[k].content ?? "");
+  const said = wordsOf(before.join(" "));
+  const again = wordsOf(after.filter(isText).map((s) => s.content ?? "").join(" "));
+  if (said.size < 8 || again.size === 0) return segments;
+  let shared = 0;
+  for (const word of again) if (said.has(word)) shared++;
+  if (shared / again.size < 0.6) return segments;
   return [...segments.slice(0, w + 1), ...after.filter((s) => !isText(s))];
 }
 
@@ -229,7 +238,7 @@ export const WRAP_UP_TOOL: SessionToolDef = {
   mcpName: "wrap_up",
   description:
     "Close a turn in which you did work (changed files, ran commands, finished or got stuck on a task): the user sees a short recap card above the chat box, and its first sentence becomes this session's status in their sidebar. " +
-    "The card goes away with the next message, so it doesn't replace your final message: write that first, as visible text, saying what you did and what is left, then call this once as the last thing in the turn. Skip it for a plain answer to a question or a quick chat reply.",
+    "Call it once, when the work is done; then end the turn with your final message as visible text, saying what you did, what you found and what is left. The card goes away with the next message, so it doesn't replace that message. Skip it for a plain answer to a question or a quick chat reply.",
   inputSchema: {
     type: "object",
     properties: {
@@ -259,7 +268,7 @@ export const WRAP_UP_TOOL: SessionToolDef = {
     const wrapUp = wrapUpOf(input);
     if (!wrapUp) throw new Error("Pass the recap.");
     if (ctx.chat) noteWrapUp(ctx.chat, wrapUp);
-    return "Shown to the user. End your turn now.";
+    return "Shown to the user. Now end the turn with your final message as visible text (what you did, what you found, what is left), unless you wrote it in full just before this call.";
   },
 };
 

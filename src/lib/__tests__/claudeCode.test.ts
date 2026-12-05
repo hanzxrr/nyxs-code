@@ -286,7 +286,7 @@ describe("what Claude Code is started with", () => {
     }
   });
 
-  it("ends the turn as soon as its wrap-up is shown, so the model doesn't write the answer again", async () => {
+  it("lets the turn go on after the wrap-up, so the model writes its final message", async () => {
     const controls: Json[] = [];
     fake.onInterrupt = (msg) => {
       controls.push(msg.request as Json);
@@ -294,19 +294,15 @@ describe("what Claude Code is started with", () => {
     };
     fake.onUser = () => {
       init("sess-wrap");
-      out({ type: "control_request", request_id: "hook-1", request: { subtype: "hook_callback", callback_id: "nyxs_wrap_up_ends_turn", input: {} } });
-      out({ type: "control_request", request_id: "hook-2", request: { subtype: "hook_callback", callback_id: "someone_elses", input: {} } });
+      out({ type: "control_request", request_id: "hook-1", request: { subtype: "hook_callback", callback_id: "someone_elses", input: {} } });
       result("sess-wrap");
     };
     await streamClaudeCode({ model: opus, history: [userTurn("a")], workspace: "C:/ws-wrap", planMode: false, effort: "medium", chatKey: "chat-wrap", onChunk: () => {} });
     expect(controls[0]).toMatchObject({ subtype: "initialize" });
-    expect((controls[0].hooks as { PostToolUse: Json[] }).PostToolUse).toContainEqual({ matcher: "^mcp__nyxs-sessions__wrap_up$", hookCallbackIds: ["nyxs_wrap_up_ends_turn"] });
+    expect((controls[0].hooks as { PostToolUse: Json[] }).PostToolUse).toEqual([{ hookCallbackIds: ["nyxs_reply_language"] }]);
     await vi.waitFor(() => {
       const answers = fake.sent.filter((m) => m.type === "control_response").map((m) => m.response as Json);
-      expect(answers).toEqual([
-        { subtype: "success", request_id: "hook-1", response: { continue: false } },
-        expect.objectContaining({ subtype: "error", request_id: "hook-2" }),
-      ]);
+      expect(answers).toEqual([expect.objectContaining({ subtype: "error", request_id: "hook-1" })]);
     });
   });
 

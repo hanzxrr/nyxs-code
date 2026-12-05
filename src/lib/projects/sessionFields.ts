@@ -42,6 +42,7 @@ export function threadSettingsOf(v: unknown): ThreadSettings | undefined {
     ...(paths.length ? { allowedPaths: paths } : {}),
     ...(str(o.model) ? { model: o.model as string } : {}),
     ...(effort ? { effort } : {}),
+    ...(typeof o.remindAt === "number" && Number.isFinite(o.remindAt) && o.remindAt > 0 ? { remindAt: o.remindAt } : {}),
   };
   return Object.keys(out).length ? out : undefined;
 }

@@ -456,6 +456,12 @@ export function describeToolCall(toolName: string, input: unknown): ToolCallLabe
       return { name: "AskDecision", detail: str(i.question).trim() };
     case "Report":
       return { name: "Report", detail: str(i.status) || "review" };
+    case "ReadMemory":
+    case "WriteMemory":
+    case "DeleteMemory":
+      return { name: toolName, detail: str(i.path) };
+    case "UpdateMemory":
+      return { name: toolName, detail: "/MEMORY.md" };
     // The chat draws it over the composer (WrapUpTray), not in the work trace.
     case "WrapUp":
       return { name: "WrapUp", detail: statusLine(str(i.recap)) };

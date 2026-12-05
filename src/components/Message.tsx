@@ -20,7 +20,7 @@ import { pickedElementsOf, type PickedElement } from "@/lib/pickedElement";
 import type { TextHighlight } from "@/lib/chatHighlights";
 import { ImageLightbox } from "@/components/ImageLightbox";
 import { ElementChip } from "@/components/ui/claude-style-chat-input";
-import { useLanguageSetting, useTranslations } from "@/lib/i18n";
+import { getLanguage, useLanguageSetting, useTranslations } from "@/lib/i18n";
 import { moveCommandsToBackground, useHasMovableCommand } from "@/lib/commandBackground";
 import { relativeTime, fullDateTime, useMinuteClock } from "@/lib/time";
 import type { RetryState } from "@/lib/useStreamingChats";
@@ -103,12 +103,16 @@ export interface ChatMessage {
 
   /** A turn the app started on the user's behalf: background work finished, or a reload of
    *  the app cut the previous reply short and the agent carries on ("resume"), or the plan's
-   *  usage limit reset and the session continues as the user asked ("limit", limitAutoResume.ts). */
+   *  usage limit reset and the session continues as the user asked ("limit", limitAutoResume.ts).
+   *  Also lines for the user alone: the project is paused ("paused", projectPause.ts), or a thread
+   *  waits for the usage limit to reset ("limitWait", projects/limitContinue.ts). */
   notice?: {
-    kind: "background" | "resume" | "goal" | "limit";
+    kind: "background" | "resume" | "goal" | "limit" | "paused" | "limitWait";
     items: { id?: string; title: string; status: string; code: number | null; lines?: number }[];
     /** kind "goal": what a goal check found (goalMode.ts). */
     goal?: GoalNotice;
+    /** kind "limitWait": when the thread goes on (ms). */
+    until?: number;
   };
 
   /** A message another session sent (SendToSession, or the reply of a session this one created):
@@ -859,10 +863,18 @@ function MessageBody({
   );
 }
 
+/** When a waiting thread goes on: the time today, with the day otherwise. */
+function noticeWhen(at: number): string {
+  const d = new Date(at);
+  const today = d.toDateString() === new Date().toDateString();
+  return d.toLocaleString(getLanguage(), today ? { hour: "2-digit", minute: "2-digit" } : { weekday: "short", day: "numeric", hour: "2-digit", minute: "2-digit" });
+}
+
 function NoticeLine({ notice }: { notice: NonNullable<ChatMessage["notice"]> }) {
   const t = useTranslations().chatUi;
   const tg = useTranslations().goal;
   const tl = useTranslations().limitResume;
+  const ts = useTranslations().projects.settingsDialog;
   if (notice.kind === "goal" && notice.goal) {
     const g = notice.goal;
     const text =
@@ -880,6 +892,14 @@ function NoticeLine({ notice }: { notice: NonNullable<ChatMessage["notice"]> }) 
           <Icon className={cn("h-3.5 w-3.5 shrink-0", g.state === "met" ? "text-success" : g.state === "limit" ? "text-warning" : "text-accent")} aria-hidden />
           <span className="truncate">{text}</span>
         </span>
+      </div>
+    );
+  }
+  if (notice.kind === "paused" || notice.kind === "limitWait") {
+    const text = notice.kind === "paused" ? ts.pausedNotice : ts.limitWait.replace("{when}", noticeWhen(notice.until ?? 0));
+    return (
+      <div className="flex justify-center px-4 py-2">
+        <span className="max-w-[90%] rounded-[6px] border border-bg-300 bg-bg-100 px-3 py-1 text-center text-[12px] leading-relaxed text-text-400">{text}</span>
       </div>
     );
   }

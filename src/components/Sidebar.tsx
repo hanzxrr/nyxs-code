@@ -4,7 +4,7 @@ import { createPortal } from "react-dom";
 import { Plus, Search, Settings, Code2, Clock, Plug, Copy, ChevronDown, ChevronRight, Check, Languages, LifeBuoy, History, LogOut, Ellipsis, MessageSquareHeart, GitPullRequest, GitPullRequestDraft, GitPullRequestClosed, GitMerge, Folder, FolderOpen, Layers, Pin, Pencil, Trash2, X } from "lucide-react";
 import { LearnMoreMenu } from "@/components/sidebar/LearnMoreMenu";
 import { NavRows } from "@/components/sidebar/NavRows";
-import { ProjectsList } from "@/components/sidebar/ProjectsList";
+import { ProjectsList, type ProjectRowActions } from "@/components/sidebar/ProjectsList";
 import { ProjectIcon } from "@/components/projects/ProjectIcon";
 import { SessionMenu, type SessionCopy, type SessionMenuAction, type SessionMenuTarget } from "@/components/sidebar/SessionMenu";
 import { createSection, deleteSection, moveToSection, renameSection, setPinned, setUnread, useSessionMarks } from "@/lib/sessionMarks";
@@ -239,6 +239,8 @@ interface SidebarProps {
   onOpenProject?: (projectId: string) => void;
   /** The project the open session belongs to, marked in the Proyectos list. */
   activeProjectId?: string;
+  /** What a project row's "⋯" menu does (pin, rename, archive, delete, its settings). */
+  projectActions?: ProjectRowActions;
 }
 
 // The sidebar's width, dragged from its right edge and remembered per account.
@@ -375,6 +377,7 @@ function SidebarView({
   onRemoveProject,
   onOpenProject,
   activeProjectId,
+  projectActions,
 }: SidebarProps) {
   const inCode =
     section === "code" || section === "projects" || section === "routines" || section === "artifacts" || section === "customize" || section === "feedback" || section === "sessions";
@@ -647,7 +650,7 @@ function SidebarView({
       </div>
 
       <div className="flex-1 overflow-y-auto custom-scrollbar px-2 pt-5 pb-3">
-        {onOpenProject && <ProjectsList activeProjectId={activeProjectId} onOpen={onOpenProject} />}
+        {onOpenProject && <ProjectsList activeProjectId={activeProjectId} onOpen={onOpenProject} actions={projectActions} />}
         <PendingTasksList workspace={currentWorkspace ?? null} />
         {/* The organize button sits in every project's row (the user asked for it in each, not
             only the first as in Claude's desktop app); a list without project rows keeps a small

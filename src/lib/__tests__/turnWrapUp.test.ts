@@ -49,20 +49,29 @@ describe("isWrapUpTool", () => {
 });
 
 describe("withoutRepeatAfterWrapUp", () => {
-  const answer = { type: "text", content: "El canal tiene 3 shorts." };
+  const answer = { type: "text", content: "El canal tiene 3 shorts públicos y el último lleva 200 visitas en dos días." };
   const wrap = { type: "tool", name: "mcp__nyxs-sessions__wrap_up" };
   const thinking = { type: "reasoning" };
+  const bash = { type: "tool", name: "Bash" };
 
   it("drops the answer written again after the wrap-up", () => {
-    expect(withoutRepeatAfterWrapUp([answer, wrap, thinking, { type: "text", content: "El canal tiene 3 shorts públicos." }])).toEqual([answer, wrap, thinking]);
+    expect(withoutRepeatAfterWrapUp([answer, wrap, thinking, { type: "text", content: "El canal tiene 3 shorts públicos; el último, 200 visitas." }])).toEqual([answer, wrap, thinking]);
   });
 
-  it("keeps the text when it's the only answer, or the agent went on working", () => {
+  it("keeps the final message written after the wrap-up", () => {
+    const progress = { type: "text", content: "Compruebo tipos y los tests relacionados del envío de mensajes." };
+    const final = { type: "text", content: "Ya está corregido: cada sesión guarda su propio esfuerzo. Pasan los tipos y los tests." };
+    const turn = [progress, bash, thinking, wrap, final];
+    expect(withoutRepeatAfterWrapUp(turn)).toEqual(turn);
+    expect(withoutRepeatAfterWrapUp([wrap, final])).toEqual([wrap, final]);
+    expect(withoutRepeatAfterWrapUp([answer, wrap, final])).toEqual([answer, wrap, final]);
+  });
+
+  it("keeps the text when the agent went on working", () => {
     const late = { type: "text", content: "Listo." };
-    expect(withoutRepeatAfterWrapUp([wrap, late])).toEqual([wrap, late]);
-    const more = [answer, wrap, { type: "tool", name: "Bash" }, late];
+    const more = [answer, wrap, bash, late];
     expect(withoutRepeatAfterWrapUp(more)).toEqual(more);
-    expect(withoutRepeatAfterWrapUp([answer, { type: "tool", name: "Bash" }])).toHaveLength(2);
+    expect(withoutRepeatAfterWrapUp([answer, bash])).toHaveLength(2);
   });
 });
 

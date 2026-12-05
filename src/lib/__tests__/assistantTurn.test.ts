@@ -343,3 +343,56 @@ describe("missingKeyMessage", () => {
     }
   });
 });
+
+describe("runAssistantTurn in a project", () => {
+  const project = { id: "p-1", name: "Shop", createdAt: 1, repos: [], instructions: "", defaults: { where: "local" as const }, coordinatorChatId: "coord", memoryPath: "" };
+
+  beforeEach(async () => {
+    const { resetProjectsForTests } = await import("@/lib/projects/projectStore");
+    const { resetProjectDirectoryForTests, noteProjectRole } = await import("@/lib/projects/projectDirectory");
+    const { resetLimitContinueForTests } = await import("@/lib/projects/limitContinue");
+    resetLimitContinueForTests();
+    resetProjectDirectoryForTests();
+    resetProjectsForTests([project]);
+    noteProjectRole("c1", "p-1", "thread");
+  });
+
+  it("starts no turn in a paused project's session, and says so once", async () => {
+    const { resetProjectsForTests } = await import("@/lib/projects/projectStore");
+    resetProjectsForTests([{ ...project, paused: true }]);
+    const { env, turn, streaming, messages } = setup();
+    env.setChats((prev) => prev.map((c) => ({ ...c, projectId: "p-1" })));
+    const run = vi.fn();
+    fake.run = run;
+    await runAssistantTurn(turn, env);
+    await runAssistantTurn(turn, env);
+    expect(run).not.toHaveBeenCalled();
+    expect(streaming.has("c1")).toBe(false);
+    expect(env.turnEnded).not.toHaveBeenCalled();
+    expect(messages().map((m) => m.notice?.kind ?? m.role)).toEqual(["user", "paused"]);
+    // Only for the user: the model never reads it.
+    expect(messages()[1].content).toBe("");
+  });
+
+  it("adds each turn's tokens to the session's totals", async () => {
+    const { env, turn, chat } = setup();
+    fake.run = async (o) => o.onCacheStats({ inputTokens: 1000, outputTokens: 50, readTokens: 800, creationTokens: 100 });
+    await runAssistantTurn(turn, env);
+    expect(chat().usageTotals).toEqual({ input: 100, output: 50, cacheRead: 800, cacheWrite: 100 });
+    await runAssistantTurn(turn, env);
+    expect(chat().usageTotals).toEqual({ input: 200, output: 100, cacheRead: 1600, cacheWrite: 200 });
+  });
+
+  it("sets a thread the usage limit cut to go on when it resets, before its end is told", async () => {
+    const { limitContinueAt, resetLimitContinueForTests } = await import("@/lib/projects/limitContinue");
+    const { env, turn, messages } = setup();
+    fake.run = async () => { throw Object.assign(new Error("429 Too Many Requests"), { statusCode: 429 }); };
+    let waitingWhenTold: number | null = null;
+    env.turnEnded = vi.fn(() => { waitingWhenTold = limitContinueAt("c1"); });
+    await runAssistantTurn(turn, env);
+    await new Promise((r) => setTimeout(r, 0));
+    expect(messages().at(-1)?.notice?.kind).toBe("limitWait");
+    expect(waitingWhenTold).not.toBeNull();
+    resetLimitContinueForTests();
+  });
+});

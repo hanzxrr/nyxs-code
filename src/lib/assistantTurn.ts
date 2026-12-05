@@ -39,6 +39,10 @@ import { setTurnAbort } from "@/lib/turnAborts";
 import { releaseComputer } from "@/tools/Computer/tool";
 import type { TurnInbox } from "@/lib/turnInbox";
 import { withThreadScope } from "@/lib/projects/threadScope";
+import { pausedProjectOf, withPausedNotice } from "@/lib/projects/projectPause";
+import { limitWaitNotice, scheduleLimitContinue, usageLimitHit } from "@/lib/projects/limitContinue";
+import { withTurnUsage } from "@/lib/projects/projectUsage";
+import { patchSessionMeta } from "@/lib/sessionStorage";
 import { withWorktreeScope, type WorktreeScope } from "@/lib/worktreeScope";
 import { createSessionWorktree } from "@/lib/worktree";
 import { allowWorkspaceAccess } from "@/lib/workspace";
@@ -165,6 +169,11 @@ function worktreeGate(
 export async function runAssistantTurn(turn: AssistantTurn, env: TurnEnv): Promise<void> {
   const { workspace, chatId } = turn;
   const patchChat = (fn: (c: Chat) => Chat) => env.setChats((prev) => prev.map((c) => (c.id === chatId ? fn(c) : c)));
+  // Every turn starts here: a paused project's sessions start none, and the chat says why.
+  if (pausedProjectOf(chatId, env.liveChat(chatId)?.projectId)) {
+    patchChat((c) => ({ ...c, messages: withPausedNotice(c.messages) }));
+    return;
+  }
   let assistantId = uid();
   const segmentIds = [assistantId];
   const toolOwners = new Map<string, string>();
@@ -198,6 +207,7 @@ export async function runAssistantTurn(turn: AssistantTurn, env: TurnEnv): Promi
 
   let turnUsage: CacheStats | null = null;
   let turnErrorBody: string | null = null;
+  let limitHit: { until: number | null } | null = null;
   let turnEditedFiles = false;
   // Only a call that opened a PR (gh pr create) links the session to it.
   const prCalls = createPrCallTracker((targets) => {
@@ -453,6 +463,7 @@ export async function runAssistantTurn(turn: AssistantTurn, env: TurnEnv): Promi
     } else {
       const msg = err instanceof MissingKeyError ? `⚠️ ${missingKeyMessage(err)}` : `⚠️ Error: ${localizedError(err)}`;
       turnErrorBody = msg;
+      limitHit = usageLimitHit(err, getModel(turn.modelId, env.settings)?.provider);
       // After what the reply had already written too, or a failure mid-turn only shows as a
       // notification. A tool still running when it failed shows as stopped, as after a stop.
       patchReply((m) => ({ ...m, content: m.content.trim() ? `${closeOpenTools(m.content.trimEnd())}\n\n${msg}` : msg, streaming: false }));
@@ -471,6 +482,11 @@ export async function runAssistantTurn(turn: AssistantTurn, env: TurnEnv): Promi
     releaseComputer(chatId);
     env.clearPreapproval(chatId);
     const outcome: TurnOutcome = controller.signal.aborted ? "stopped" : turnErrorBody ? "error" : "done";
+    // A project's thread the usage limit cut goes on by itself once it resets (limitContinue.ts):
+    // set before the turn's end is told, which then doesn't report it as failed.
+    const hit = limitHit as { until: number | null } | null;
+    const continueAt = hit ? scheduleLimitContinue(chatId, hit.until) : null;
+    if (continueAt) patchChat((c) => ({ ...c, messages: [...c.messages, limitWaitNotice(continueAt)] }));
     setTimeout(() => env.turnEnded(chatId, outcome), 0);
     env.filesChanged();
     if (turnEditedFiles) env.reindexRag(workspace);
@@ -480,6 +496,14 @@ export async function runAssistantTurn(turn: AssistantTurn, env: TurnEnv): Promi
     }
     env.cancelPrompts(chatId);
     const usage = turnUsage as CacheStats | null;
+    if (usage) {
+      const live = env.liveChat(chatId);
+      const usageTotals = withTurnUsage(live, usage, segmentIds);
+      patchChat((c) => ({ ...c, usageTotals }));
+      // A project's Usage reads saved threads from their meta, and one nobody has open may not be
+      // saved again for a while.
+      if (live?.projectId) void patchSessionMeta(turn.sessionWorkspace ?? live.workspace ?? null, chatId, { usageTotals }).catch(() => undefined);
+    }
     if (!controller.signal.aborted && usage) {
       void reportUsage(turn.modelId, usage.inputTokens ?? 0, usage.outputTokens ?? 0);
     }

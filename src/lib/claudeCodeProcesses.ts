@@ -4,7 +4,6 @@ import type { ClaudeCodeSandboxMode } from "@/lib/claudeCodeSandbox";
 import { noteUltracodeAvailable } from "./ultracode";
 import { observeClaudeCodeMessage, runningClaudeCodeTasks, setRunCwd, stopClaudeCodeTasksOfRun } from "./claudeCodeTasks";
 import { hostedMcpHandler } from "./browserMcp";
-import { SESSIONS_MCP_SERVER } from "./sessionTools";
 import { languageOfNote, midTurnLanguageNote } from "./replyLanguage";
 import { sweepAcpRuns } from "./acpProcesses";
 import { noteClaudeRateLimit } from "./claudeCodeUsage";
@@ -442,7 +441,7 @@ export async function spawnLive(o: SpawnOptions): Promise<LiveProcess> {
       ...(o.promptSuggestions ? { promptSuggestions: true } : {}),
       // Only with this request: one sent for the hooks alone would hold up a CLI that doesn't
       // answer it until the control timeout.
-      hooks: hooksFor(o.hostedMcp),
+      hooks: hooksFor(),
     });
   }
   // Whether this model's Claude Code can take the Ultracode it was started with: where it can't,
@@ -574,12 +573,6 @@ function channelFor(proc: LiveProcess): Channel<ProcessEvent> {
   return channel;
 }
 
-/** The hook that ends a turn as soon as its wrap-up is shown (turnWrapUp.ts). Without it the CLI
- *  asks the model for one more reply after the call; that reply had nothing left to say, so it
- *  was empty and the CLI then asked "Your previous response had no visible output", or it
- *  repeated the answer: either way the chat showed the answer twice. */
-export const WRAP_UP_HOOK_ID = "nyxs_wrap_up_ends_turn";
-
 /** The hook that puts the user's language back in front of the model every few tool calls. The
  *  language check goes with the user's message, but dozens of tool calls later, among results,
  *  files and scripts in English, the progress updates drifted into English. */
@@ -587,13 +580,10 @@ export const LANGUAGE_HOOK_ID = "nyxs_reply_language";
 /** Tool calls of the main agent between two reminders: a short line, a few dozen tokens each. */
 export const LANGUAGE_EVERY = 6;
 
-function hooksFor(hostedMcp: string[]): Json {
-  return {
-    PostToolUse: [
-      ...(hostedMcp.includes(SESSIONS_MCP_SERVER) ? [{ matcher: `^mcp__${SESSIONS_MCP_SERVER}__wrap_up$`, hookCallbackIds: [WRAP_UP_HOOK_ID] }] : []),
-      { hookCallbackIds: [LANGUAGE_HOOK_ID] },
-    ],
-  };
+// No hook ends the turn at the wrap-up (turnWrapUp.ts): the model's final message comes after
+// that call, and ending the turn there lost it, leaving only the recap card.
+function hooksFor(): Json {
+  return { PostToolUse: [{ hookCallbackIds: [LANGUAGE_HOOK_ID] }] };
 }
 
 /** The language of the user's message being sent, from its language check. A message that names
@@ -623,11 +613,9 @@ function languageHookOutput(proc: LiveProcess, input: Json): Json {
 async function answerHook(proc: LiveProcess, msg: Json): Promise<void> {
   const request = (msg.request ?? {}) as Json;
   const response =
-    request.callback_id === WRAP_UP_HOOK_ID
-      ? { subtype: "success", request_id: msg.request_id, response: { continue: false } }
-      : request.callback_id === LANGUAGE_HOOK_ID
-        ? { subtype: "success", request_id: msg.request_id, response: languageHookOutput(proc, (request.input ?? {}) as Json) }
-        : { subtype: "error", request_id: msg.request_id, error: `Unknown hook: ${String(request.callback_id)}` };
+    request.callback_id === LANGUAGE_HOOK_ID
+      ? { subtype: "success", request_id: msg.request_id, response: languageHookOutput(proc, (request.input ?? {}) as Json) }
+      : { subtype: "error", request_id: msg.request_id, error: `Unknown hook: ${String(request.callback_id)}` };
   if (!proc.exited) await sendTo(proc, { type: "control_response", response });
 }
 

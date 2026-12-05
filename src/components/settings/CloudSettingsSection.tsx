@@ -7,6 +7,8 @@ import type { Settings } from "@/lib/settings";
 import { deleteCloudSecret, listCloudSecrets, putCloudSecrets } from "@/lib/cloud/cloudApi";
 import { CLI_CLOUD_KEYS, GITHUB_CLOUD_KEY, cloudSupport, providerCloudKey } from "@/lib/cloud/cloudCredentials";
 import { SectionTitle, SettingsToggle, DisabledToggle } from "./settingsControls";
+import { disconnectGithub, useGithubStatus } from "@/lib/githubAuth";
+import { ConnectGithubRow } from "@/components/projects/GithubConnect";
 import { fieldInputClass } from "./fieldClasses";
 
 const buttonClass =
@@ -21,6 +23,29 @@ function Row({ title, desc, children }: { title: string; desc: string; children:
       </div>
       {children}
     </li>
+  );
+}
+
+/** The GitHub account connected from a new project ("Connect GitHub"): who it is and Disconnect,
+ *  or the same Connect row. Kept on this computer only; the cloud's token is the one below. */
+function GithubAccountSection() {
+  const g = useTranslations().github;
+  const status = useGithubStatus();
+  return (
+    <section>
+      <h3 className="text-sm font-semibold text-text-100 mb-2">{g.account}</h3>
+      {status.state === "connected" ? (
+        <ul className="divide-y divide-bg-300 border-t border-bg-300">
+          <Row title={g.connectedAs.replace("{login}", status.login)} desc={g.accountHint}>
+            <button type="button" className={buttonClass} onClick={() => void disconnectGithub()}>{g.disconnect}</button>
+          </Row>
+        </ul>
+      ) : (
+        <div className="overflow-hidden rounded-[8px] border border-bg-300 [&>div]:border-t-0">
+          <ConnectGithubRow always />
+        </div>
+      )}
+    </section>
   );
 }
 
@@ -159,6 +184,8 @@ export function CloudSettingsSection({ settings }: { settings: Settings }) {
     <div className="space-y-10">
       <SectionTitle>{c.nav}</SectionTitle>
       <p className="text-sm text-text-300 leading-relaxed -mt-6">{c.intro}</p>
+
+      <GithubAccountSection />
 
       {!signedIn ? (
         <p className="text-sm text-text-400">{c.signedOut}</p>

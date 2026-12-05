@@ -42,7 +42,10 @@ export function TitleBar({
   onPrepareView,
   openViews = [],
   showChanges = false,
+  divider = false,
 }: {
+  /** A line under the bar across the window, as Claude draws it over a project's header and panel. */
+  divider?: boolean;
   onToggleSidebar?: () => void;
   /** The ☰ menu (File, Edit, View, Go, Help); none without it. */
   menu?: MenuBarActions;
@@ -142,7 +145,7 @@ export function TitleBar({
       data-mod-panel
       // No padding on the right where the window buttons are: the close button reaches the edge,
       // as Windows' own does.
-      className={cn("relative z-[60] flex items-center justify-between h-9 shrink-0 pl-2 select-none bg-bg-0", isMac ? "pr-2" : "pr-0", isMac && appWindow && !fullscreen && "pl-[78px]")}
+      className={cn("relative z-[60] flex items-center justify-between h-9 shrink-0 pl-2 select-none bg-bg-0", divider && "border-b border-bg-300", isMac ? "pr-2" : "pr-0", isMac && appWindow && !fullscreen && "pl-[78px]")}
     >
       <div className="flex shrink-0 items-center gap-0.5">
         {!minimal && menu && onToggleView && (

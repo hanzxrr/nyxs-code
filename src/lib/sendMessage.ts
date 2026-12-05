@@ -6,6 +6,7 @@ import type { AssistantTurn } from "@/lib/assistantTurn";
 import type { ChatHistory } from "@/lib/chatHistory";
 import type { Chat, PendingWorktree } from "@/lib/chatStore";
 import { matchCommand, resolveCommandContent, type CommandDef } from "@/lib/commands";
+import type { EffortLevel } from "@/lib/effort";
 import { pendingEnvironment, registerSessionEnvironment, savedEnvironments } from "@/lib/environments";
 import { getModel, PROVIDERS, type ProviderId } from "@/lib/models";
 import { isRemotePath } from "@/lib/remote";
@@ -56,6 +57,8 @@ export interface SendEnv {
   /** The model a new chat records as its own. */
   effectiveModel: string;
   permissionMode: () => PermissionMode;
+  /** The effort a new chat records as its own. */
+  effort: () => EffortLevel;
   /** The folder's `/` commands from files. */
   fileCommands: () => CommandDef[];
   runBuiltin: (name: string, args: string, chatId: string | null) => Promise<void>;
@@ -185,7 +188,7 @@ export async function sendMessage(
     if (environmentId) registerSessionEnvironment(chatId, environmentId);
     // Started by /goal: the session gets its goal with its first message.
     const goal = takePendingGoal(payload.message);
-    const chat: Chat = { id: chatId, title: clampTitle(titleText, 35) || "Imagen", workspace, messages: [userMsg], model: env.effectiveModel, permissionMode: env.permissionMode(), worktree, worktreePending, environmentId, ...(goal && { goal }) };
+    const chat: Chat = { id: chatId, title: clampTitle(titleText, 35) || "Imagen", workspace, messages: [userMsg], model: env.effectiveModel, permissionMode: env.permissionMode(), effort: env.effort(), worktree, worktreePending, environmentId, ...(goal && { goal }) };
     env.chatCreated?.(chatId);
     env.openNewChat(chat);
     void saveSession(workspace, chat, Date.now()).then(env.refreshSessions);

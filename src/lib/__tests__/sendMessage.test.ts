@@ -52,6 +52,7 @@ function setup(over: Partial<SendEnv> = {}) {
     chats,
     effectiveModel: "openai:gpt",
     permissionMode: () => "ask",
+    effort: () => "high",
     fileCommands: () => [],
     runBuiltin: vi.fn(async () => {}),
     resend: vi.fn(async () => {}),
@@ -132,7 +133,7 @@ describe("sendMessage", () => {
     const { env } = setup({ activeId: null });
     await sendMessage(payload("nuevo"), undefined, env);
     const chat = vi.mocked(env.openNewChat).mock.calls[0][0];
-    expect(chat).toMatchObject({ title: "nuevo", workspace: "/ws", model: "openai:gpt", permissionMode: "ask" });
+    expect(chat).toMatchObject({ title: "nuevo", workspace: "/ws", model: "openai:gpt", permissionMode: "ask", effort: "high" });
     expect(env.streamTurn).toHaveBeenCalledWith(expect.objectContaining({ chatId: chat.id, workspace: "/ws" }));
   });
 

@@ -6,6 +6,7 @@ import {
   type NotificationKind,
 } from "@/lib/notificationPrefs";
 import { playNotificationSound } from "@/lib/notificationSounds";
+import { projectAllowsNotification } from "@/lib/projects/projectNotify";
 import { getAppearance } from "@/lib/appearance";
 import { getLanguage, getTranslations } from "@/lib/i18n";
 import { wrapUpLabel, wrapUpStatus } from "@/lib/turnWrapUp";
@@ -94,7 +95,7 @@ const clip = (s: string) => (s.length > 120 ? `${s.slice(0, 117)}…` : s);
  *  (the window in the background, or another session on screen) sends a system notification
  *  titled with its name. One you're looking at only chimes. */
 async function alertUser(kind: NotificationKind, body: string, chatId?: string, actions?: NotifyButton[]): Promise<void> {
-  if (!isNotificationEnabled(kind)) return;
+  if (!isNotificationEnabled(kind) || !projectAllowsNotification(chatId, kind)) return;
   playNotificationSound(getNotificationSound());
   if (lookingAt(chatId)) return;
   if (typeof document !== "undefined" && !document.hasFocus()) await requestWindowAttention();
@@ -126,6 +127,12 @@ export async function notifyTurnError(body: string, chatId?: string): Promise<vo
 
 export async function notifyQuestion(question: string, chatId?: string): Promise<void> {
   await alertUser("codePermissionRequests", question.trim() || tr().question, chatId);
+}
+
+/** A thread's reminder came due (its menu's "Add reminder"): it comes back as a finished turn does. */
+export async function notifyThreadReminder(title: string, chatId: string): Promise<void> {
+  const body = getTranslations(getLanguage()).projects.panel.reminderNotice.replace("{title}", title);
+  await alertUser("responseCompletions", body, chatId);
 }
 
 /** The buttons of a permission's notification, and what usePermissionPrompts does with each. */

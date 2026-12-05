@@ -39,11 +39,44 @@ export interface Project {
   /** Every folder its sessions were saved in, its coordinator's first: they stay listed (and
    *  deleted with it) after the linked folder changes. */
   sessionFolders?: string[];
+  /** Unpinned projects leave the sidebar and the page's Pinned section. Projects saved before
+   *  pinning existed have no flag and count as pinned, so none left the sidebar. */
+  pinned?: boolean;
+  /** Archived projects leave the sidebar and go last on the Projects page. */
+  archivedAt?: number;
+  /** Which of its sessions' notifications reach the user; "coordinator" when unset. */
+  notify?: ProjectNotify;
+  /** Its icon and colour (projectLook.ts); the tray in grey when unset. */
+  icon?: string;
+  color?: string;
+  /** "What do you want to work on?" (at most PROJECT_GOAL_MAX chars): the project's aim, apart
+   *  from its instructions, as in Claude's General settings. */
+  goal?: string;
+  /** Paused (Settings › Advanced): none of its sessions starts a turn until it is resumed. */
+  paused?: boolean;
+  /** A thread cut by the usage limit goes on by itself once the limit resets; on when unset. */
+  continueAfterLimits?: boolean;
 }
 
+export const PROJECT_GOAL_MAX = 8_000;
+
+/** As Claude's project notifications, with "only @mentions" (Nyxs has no mentions) as "only what
+ *  needs you": questions and permission requests. */
+export type ProjectNotify = "all" | "coordinator" | "needsYou" | "none";
+
+export const PROJECT_NOTIFY: readonly ProjectNotify[] = ["all", "coordinator", "needsYou", "none"];
+
+export const isPinned = (p: Pick<Project, "pinned">) => p.pinned !== false;
+
 export const PROJECT_INSTRUCTIONS_MAX = 16_000;
-/** MEMORY.md is meant to stay short: every project session reads it in its system prompt. */
-export const PROJECT_MEMORY_MAX = 8_000;
+/** MEMORY.md is meant to stay short: every project session reads it in its system prompt. A
+ *  longer one isn't saved (as Claude's memory index), so nothing is cut without the writer knowing. */
+export const PROJECT_MEMORY_MAX = 16_384;
+/** The index's path among the memory files; the others live in the project's `memory/` folder. */
+export const MEMORY_INDEX_PATH = "/MEMORY.md";
+/** As the backend's limits (agent/project_hubs.rs). */
+export const MEMORY_FILE_MAX_BYTES = 64 * 1024;
+export const MEMORY_FILES_MAX = 200;
 
 /** Where a thread's session works. */
 export type ThreadLocation = { kind: "local"; workspace: string; worktree?: string } | { kind: "cloud"; cloudThreadId: string; branch?: string };
@@ -98,6 +131,9 @@ export interface ThreadSettings {
   /** The model and effort it runs on; the project's when unset. */
   model?: string;
   effort?: EffortLevel;
+  /** "Add reminder": when the thread comes back to the user (a notification and an unread
+   *  mark); cleared once it fires. */
+  remindAt?: number;
 }
 
 export const THREAD_FOCUS_MAX = 24;

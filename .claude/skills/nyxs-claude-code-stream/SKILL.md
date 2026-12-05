@@ -29,10 +29,11 @@ Nyxs runs the Claude Code CLI as a long-lived process (`--input-format stream-js
 The `initialize` control request carries `hooks` (`hooksFor`); the CLI then sends
 `hook_callback` control requests, answered at once in `answerHook`, turn or no turn.
 
-- **`nyxs_wrap_up_ends_turn`** (PostToolUse on `mcp__nyxs-sessions__wrap_up`) answers
-  `{ continue: false }`: the turn ends right after the wrap-up. Without it the CLI asked the model
-  for one more reply, which was empty ("Your previous response had no visible output…") or a
-  repeat of the answer, and cost two extra calls per turn.
+- **No hook ends the turn at `mcp__nyxs-sessions__wrap_up`.** One did (`nyxs_wrap_up_ends_turn`,
+  `{ continue: false }`, 2c983a7) and lost the final message: models write it after the wrap-up
+  (about 3 in 4 turns in the transcripts), or in their reasoning when told to write nothing after,
+  so only the recap card was left. The prompt now asks for the wrap-up first and the final message
+  after it; a real repeat is hidden by `withoutRepeatAfterWrapUp` (`turnWrapUp.ts`).
 - **`nyxs_reply_language`** (PostToolUse, every tool) answers every `LANGUAGE_EVERY` calls of the
   main agent with `hookSpecificOutput.additionalContext`: a short reminder of the language of the
   user's latest message (`proc.replyLanguage`, read from the language check `sendTo` sends). Long

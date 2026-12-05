@@ -1,7 +1,8 @@
 import { useSyncExternalStore } from "react";
 import { invoke } from "@/lib/ipc";
 import { EFFORT_LEVELS, type EffortLevel } from "@/lib/effort";
-import { PROJECT_INSTRUCTIONS_MAX, PROJECT_MEMORY_MAX, type Project, type ProjectRepo } from "./types";
+import { MEMORY_INDEX_PATH, PROJECT_GOAL_MAX, PROJECT_INSTRUCTIONS_MAX, PROJECT_MEMORY_MAX, PROJECT_NOTIFY, type Project, type ProjectNotify, type ProjectRepo } from "./types";
+import { projectColorOf, projectIconOf } from "./projectLook";
 
 // The user's projects, kept by the backend in the app's data folder (agent/project_hubs.rs), and
 // their memories. One store for the whole app: the sidebar, the project page, the tools and the
@@ -59,6 +60,14 @@ export function normalizeProject(raw: unknown): Project | null {
     coordinatorChatId,
     memoryPath: str(r.memoryPath) || memoryPathOf(id),
     ...(Array.isArray(r.sessionFolders) ? { sessionFolders: r.sessionFolders.filter((f): f is string => typeof f === "string" && !!f) } : {}),
+    ...(r.pinned === false ? { pinned: false } : {}),
+    ...(typeof r.archivedAt === "number" && r.archivedAt > 0 ? { archivedAt: r.archivedAt } : {}),
+    ...(PROJECT_NOTIFY.includes(r.notify as ProjectNotify) ? { notify: r.notify as ProjectNotify } : {}),
+    ...(projectIconOf(r.icon) ? { icon: projectIconOf(r.icon) } : {}),
+    ...(projectColorOf(r.color) ? { color: projectColorOf(r.color) } : {}),
+    ...(str(r.goal).trim() ? { goal: str(r.goal).trim().slice(0, PROJECT_GOAL_MAX) } : {}),
+    ...(r.paused === true ? { paused: true } : {}),
+    ...(r.continueAfterLimits === false ? { continueAfterLimits: false } : {}),
   };
 }
 
@@ -78,6 +87,9 @@ export function newProjectId(): string {
 export function projectsSnapshot(): Project[] {
   return state.projects;
 }
+
+/** The projects were read: until then a project missing from the list may only be unread. */
+export const projectsLoaded = () => state.loaded;
 
 export function projectById(id: string | undefined | null): Project | undefined {
   return id ? state.projects.find((p) => p.id === id) : undefined;
@@ -120,6 +132,7 @@ export async function loadProjects(): Promise<void> {
         if (text !== null) memories.set(p.id, text);
         await ensureProjectHubDir(p.id);
         await refreshProjectFiles(p.id);
+        await refreshProjectMemoryFiles(p.id);
       }),
     );
     set({ projects: sortProjects(projects), loaded: true });
@@ -153,6 +166,7 @@ export async function saveProject(p: Project): Promise<void> {
 export async function deleteProject(id: string): Promise<void> {
   set({ projects: state.projects.filter((p) => p.id !== id) });
   memories.delete(id);
+  memoryFiles.delete(id);
   if (!isTauri) return;
   await queued(id, () => invoke("nyxs_project_hubs_delete", { id }));
 }
@@ -161,13 +175,128 @@ export function projectMemory(id: string | undefined | null): string {
   return (id && memories.get(id)) || "";
 }
 
-/** Replaces the project's MEMORY.md. Returns the text kept (cut to PROJECT_MEMORY_MAX). */
+/** The index is refused, not cut, past its limit: whoever wrote it learns and shortens it. */
+export class MemoryTooLongError extends Error {
+  readonly length: number;
+  constructor(length: number) {
+    super(`Not saved: MEMORY.md would be ${length} characters, over its limit of ${PROJECT_MEMORY_MAX}. Shorten it: keep the index to what every session needs and move the details into memory files it mentions.`);
+    this.length = length;
+  }
+}
+
+/** Replaces the project's MEMORY.md. Returns the text kept (trimmed); throws a
+ *  MemoryTooLongError past PROJECT_MEMORY_MAX. */
 export async function writeProjectMemory(id: string, text: string): Promise<string> {
-  const kept = text.trim().slice(0, PROJECT_MEMORY_MAX);
+  const kept = text.trim();
+  if (kept.length > PROJECT_MEMORY_MAX) throw new MemoryTooLongError(kept.length);
   memories.set(id, kept);
   listeners.forEach((l) => l());
   if (isTauri) await queued(`${id}#memory`, () => invoke("nyxs_project_hub_memory_write", { id, text: kept ? `${kept}\n` : "" }));
   return kept;
+}
+
+/** A project's memory file besides MEMORY.md, as the backend lists it. */
+export interface ProjectMemoryFile {
+  /** As the agent names it: `/notes/deploys.md`. */
+  path: string;
+  size: number;
+  modifiedMs: number;
+}
+
+const memoryFiles = new Map<string, ProjectMemoryFile[]>();
+/** The files' text outside the app (tests, the browser build), where there is no backend. */
+const memoryTexts = new Map<string, string>();
+const NO_MEMORY_FILES: ProjectMemoryFile[] = [];
+const MEMORY_RESERVED = /^(con|prn|aux|nul|com[1-9]|lpt[1-9])$/i;
+
+export const isMemoryIndex = (path: string) => path.trim().toLowerCase() === MEMORY_INDEX_PATH.toLowerCase();
+
+/** Why a memory file's path is refused, or null: the backend's rules (agent/project_hubs.rs),
+ *  checked here too so the dialog and the tools explain it before asking. */
+export function memoryPathError(path: string): string | null {
+  const bad = `Invalid memory path: ${path}. Use a path like /notes/deploys.md: it starts with /, and each part has only letters, digits, -, _ and . (not first or last).`;
+  if (!path.startsWith("/") || path.length > 200) return bad;
+  const parts = path.slice(1).split("/");
+  if (parts.length > 5) return bad;
+  const ok = parts.every((s) => /^[A-Za-z0-9_-]([A-Za-z0-9._-]{0,62}[A-Za-z0-9_-])?$/.test(s) && !MEMORY_RESERVED.test(s.split(".")[0]));
+  return ok ? null : bad;
+}
+
+const memoryKey = (id: string, path: string) => `${id}\n${path}`;
+
+export function projectMemoryFiles(id: string | undefined | null): ProjectMemoryFile[] {
+  return (id && memoryFiles.get(id)) || NO_MEMORY_FILES;
+}
+
+export function useProjectMemoryFiles(id: string | undefined | null): ProjectMemoryFile[] {
+  return useSyncExternalStore(
+    (l) => {
+      listeners.add(l);
+      return () => listeners.delete(l);
+    },
+    () => projectMemoryFiles(id),
+  );
+}
+
+export async function refreshProjectMemoryFiles(id: string): Promise<void> {
+  if (!isTauri) return;
+  const list = await invoke<ProjectMemoryFile[]>("nyxs_project_hub_memory_files", { id }).catch(() => null);
+  if (!list) return;
+  memoryFiles.set(id, list);
+  listeners.forEach((l) => l());
+}
+
+function setLocalMemoryFile(id: string, path: string, text: string | null): void {
+  const others = projectMemoryFiles(id).filter((f) => f.path !== path);
+  if (text === null) memoryTexts.delete(memoryKey(id, path));
+  else memoryTexts.set(memoryKey(id, path), text);
+  const next = text === null ? others : [...others, { path, size: new TextEncoder().encode(text).length, modifiedMs: Date.now() }];
+  memoryFiles.set(id, next.sort((a, b) => (a.path < b.path ? -1 : 1)));
+  listeners.forEach((l) => l());
+}
+
+/** A memory file's text; `/MEMORY.md` is the index. Throws when there is none. */
+export async function readProjectMemoryFile(id: string, path: string): Promise<string> {
+  if (isMemoryIndex(path)) return projectMemory(id);
+  const error = memoryPathError(path);
+  if (error) throw new Error(error);
+  if (!isTauri) {
+    const text = memoryTexts.get(memoryKey(id, path));
+    if (text === undefined) throw new Error(`No memory file ${path}`);
+    return text;
+  }
+  return invoke<string>("nyxs_project_hub_memory_file_read", { id, path });
+}
+
+/** Creates or replaces a memory file; `/MEMORY.md` replaces the index (writeProjectMemory). */
+export async function writeProjectMemoryFile(id: string, path: string, text: string): Promise<void> {
+  if (isMemoryIndex(path)) {
+    await writeProjectMemory(id, text);
+    return;
+  }
+  const error = memoryPathError(path);
+  if (error) throw new Error(error);
+  if (!isTauri) return setLocalMemoryFile(id, path, text);
+  await queued(`${id}#memory`, () => invoke("nyxs_project_hub_memory_file_write", { id, path, text }));
+  await refreshProjectMemoryFiles(id);
+}
+
+/** Deletes a memory file. False when there was none. The index can't be deleted, only emptied. */
+export async function deleteProjectMemoryFile(id: string, path: string): Promise<boolean> {
+  if (isMemoryIndex(path)) throw new Error("MEMORY.md is the project's memory index: it can't be deleted. Write it shorter instead.");
+  const error = memoryPathError(path);
+  if (error) throw new Error(error);
+  if (!isTauri) {
+    const had = memoryTexts.has(memoryKey(id, path));
+    setLocalMemoryFile(id, path, null);
+    return had;
+  }
+  let gone = false;
+  await queued(`${id}#memory`, async () => {
+    gone = await invoke<boolean>("nyxs_project_hub_memory_file_delete", { id, path });
+  });
+  await refreshProjectMemoryFiles(id);
+  return gone;
 }
 
 /** Memories change without the project list changing: this re-renders whoever reads them. */
@@ -256,10 +385,17 @@ export async function removeProjectFile(id: string, rel: string): Promise<void> 
   await refreshProjectFiles(id);
 }
 
-export function resetProjectsForTests(projects: Project[] = [], mem: Record<string, string> = {}, extra: { dirs?: Record<string, string>; files?: Record<string, ProjectFile[]> } = {}): void {
+export function resetProjectsForTests(
+  projects: Project[] = [],
+  mem: Record<string, string> = {},
+  extra: { dirs?: Record<string, string>; files?: Record<string, ProjectFile[]>; memoryFiles?: Record<string, Record<string, string>> } = {},
+): void {
   memories.clear();
   hubDirs.clear();
   files.clear();
+  memoryFiles.clear();
+  memoryTexts.clear();
+  for (const [id, byPath] of Object.entries(extra.memoryFiles ?? {})) for (const [path, text] of Object.entries(byPath)) setLocalMemoryFile(id, path, text);
   for (const [k, v] of Object.entries(extra.dirs ?? {})) hubDirs.set(k, v);
   for (const [k, v] of Object.entries(extra.files ?? {})) files.set(k, v);
   for (const [k, v] of Object.entries(mem)) memories.set(k, v);

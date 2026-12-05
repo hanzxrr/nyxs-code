@@ -8,6 +8,7 @@ import type { PermissionMode } from "@/components/ui/claude-style-chat-input";
 import type { EffortLevel } from "@/lib/effort";
 import type { ChatGoal } from "@/lib/goal";
 import type { ProjectSessionFields } from "@/lib/projects/types";
+import type { TokenTotals } from "@/lib/projects/projectUsage";
 
 /** `ProjectSessionFields`: a project's coordinator or one of its threads (src/lib/projects). */
 export interface Chat extends ProjectSessionFields {
@@ -36,10 +37,14 @@ export interface Chat extends ProjectSessionFields {
   environmentId?: string;
   /** The session whose agent created this one (CreateSession): Recents nests it under that one. */
   parentId?: string;
-  /** The effort its agent-started turns run at (CreateSession picks it); the app's otherwise. */
+  /** The effort its turns run at: the app's when it was created (or CreateSession's pick), then
+   *  whatever the user chooses in it. Sessions from before this was kept use the app's. */
   effort?: EffortLevel;
   /** The goal set with `/goal`: the agent keeps working, turn after turn, until it is met. */
   goal?: ChatGoal;
+  /** Its tokens since it started, added up as each turn ends (runAssistantTurn): a project's
+   *  Usage settings read it, and the saved session's meta keeps it. */
+  usageTotals?: TokenTotals;
 }
 
 export interface CompactionMark {

@@ -20,6 +20,8 @@ export interface ThreadEntry {
   /** The pull request a cloud thread opened. */
   prUrl?: string;
   updatedAt: number;
+  /** When its session was made (a saved one; a thread not saved yet has none). */
+  createdAt?: number;
   preview?: string;
   /** Its agent's replies so far. */
   replies: number;
@@ -44,6 +46,7 @@ export interface ProjectSessionSource extends ProjectSessionFields {
   parentId?: string;
   workspace?: string | null;
   archived?: boolean;
+  createdAt?: number;
   modifiedAt?: number;
   /** Lines in its transcript (a saved summary). */
   messageCount?: number;
@@ -91,6 +94,7 @@ export function buildProjectDirectory(
         branch: s.worktree?.branch ?? (s.threadLocation?.kind === "cloud" ? s.threadLocation.branch : undefined),
         location: s.threadLocation,
         updatedAt,
+        ...(s.createdAt ? { createdAt: s.createdAt } : {}),
         preview: s.threadPreview,
         replies: loadedReplies ?? Math.floor((s.messageCount ?? 0) / 2),
         streaming: isStreaming,
@@ -152,6 +156,12 @@ export function findThreadByTitle(coordinatorId: string | undefined, title: stri
     return e.threads.find((t) => t.threadTitle.trim().toLowerCase() === wanted);
   }
   return undefined;
+}
+
+/** Calls `listener` whenever the directory changes, without a component re-rendering. */
+export function onProjectDirectory(listener: () => void): () => void {
+  listeners.add(listener);
+  return () => listeners.delete(listener);
 }
 
 export function useProjectDirectory(): ProjectEntry[] {

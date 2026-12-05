@@ -18,9 +18,12 @@ import { deleteCloudCopies } from "./cloudDelete";
 import { removeDeletedSessionsWorktrees } from "./threadWorktrees";
 import { showFileNotice } from "@/lib/fileNotices";
 import { buildProjectDirectory, findThread, noteProjectRole, projectRoleOf, setProjectDirectory, type ProjectSessionSource } from "./projectDirectory";
-import { setProjectHost, type StartThreadOutcome } from "./projectHost";
+import { projectHost, setProjectHost, type StartThreadOutcome } from "./projectHost";
 import { addProjectFiles, deleteProject, ensureProjectHubDir, loadProjects, memoryPathOf, newProjectId, projectById, projectFolder, projectHubDir, projectsSnapshot, saveProject, useProjectHubs } from "./projectStore";
 import { trustWorkspace } from "@/lib/globalConfig";
+import { pausedProjectOf, withPausedNotice } from "./projectPause";
+import { limitContinueAt, startLimitContinue } from "./limitContinue";
+import { totalsOfMessages } from "./projectUsage";
 import type { Project, ProjectRole, ProjectSessionFields, ThreadSettings, ThreadStatus, ThreadWhere } from "./types";
 
 /** What the projects need from App, filled in an effect (App's handlers aren't passed during
@@ -52,8 +55,12 @@ interface Deps {
 
 export interface NewProject {
   name: string;
-  /** What the user wants to work on: the project's instructions. */
-  instructions: string;
+  /** What the user wants to work on (the dialog's "¿En qué quieres trabajar?"). */
+  goal?: string;
+  /** The instructions every session of the project follows. */
+  instructions?: string;
+  icon?: string;
+  color?: string;
   /** A linked folder on this computer, for local threads. */
   folder?: string;
   /** Repository URLs (the first one is what cloud threads clone). */
@@ -84,6 +91,8 @@ export function useProjects(deps: Deps) {
   useEffect(() => { savedRef.current = saved; }, [saved]);
 
   useEffect(() => { void loadProjects(); }, []);
+  // Threads an earlier run left waiting for a usage limit to reset go on when it does.
+  useEffect(() => startLimitContinue(), []);
 
   // The project folders' sessions, listed again whenever the app's list changes (a save).
   const listSeq = useRef(0);
@@ -223,7 +232,15 @@ export function useProjects(deps: Deps) {
       settings: () => d().settings,
       effectiveModel: () => d().effectiveModel,
     });
-    setCloudRoute((chatId, message, text) => (cloud.isCloud(chatId) ? cloud.send(chatId, message, text) : Promise.resolve(false)));
+    setCloudRoute((chatId, message, text) => {
+      if (!cloud.isCloud(chatId)) return Promise.resolve(false);
+      // A paused project's cloud thread keeps the message and starts no turn (projectPause.ts).
+      if (pausedProjectOf(chatId)) {
+        patchChat(chatId, (c) => ({ ...c, messages: withPausedNotice([...c.messages, message]) }));
+        return Promise.resolve(true);
+      }
+      return cloud.send(chatId, message, text);
+    });
 
     /** The cloud's threads now: notifications for what finished or waits while the app was
      *  closed, and their sessions caught up. Only for a user with cloud threads. */
@@ -312,6 +329,27 @@ export function useProjects(deps: Deps) {
 
       stopThread: (id) => cloud.stop(id),
 
+      ensureLoaded,
+
+      abortTurn: (id) => app()?.abortTurn(id),
+
+      sessionModel: (id) => {
+        const chat = live(id);
+        return chat ? { model: chat.model, effort: chat.effort } : null;
+      },
+
+      // As a thread's settings save its model: the live chat runs its next turn on it, and the meta
+      // keeps it for when it isn't loaded.
+      setSessionModel: async (id, model, effort) => {
+        if (live(id)) patchChat(id, (c) => ({ ...c, model, effort }));
+        await patchSessionMeta(workspaceOf(id), id, { model, effort });
+      },
+
+      sessionUsage: (id) => {
+        const chat = live(id);
+        return chat?.usageTotals ?? (chat ? totalsOfMessages(chat.messages) : undefined) ?? savedRef.current.find((s) => s.id === id)?.usageTotals ?? null;
+      },
+
       setThreadStatus: (id, status, preview) => setStatus(id, status, preview),
 
       report: async (threadId, text, status) => {
@@ -338,6 +376,9 @@ export function useProjects(deps: Deps) {
 
       turnEnded: (chatId, outcome) => {
         if (projectRoleOf(chatId)?.role !== "thread") return;
+        // Cut by the usage limit, it goes on by itself once the limit resets (limitContinue.ts):
+        // not done, and telling the coordinator would start a turn the same limit refuses.
+        if (outcome === "error" && limitContinueAt(chatId) !== null) return;
         const said = reported.get(chatId);
         reported.delete(chatId);
         if (said && said !== "working") return;
@@ -385,7 +426,10 @@ export function useProjects(deps: Deps) {
       name: input.name.trim(),
       createdAt: Date.now(),
       repos: [...(input.folder ? [{ path: input.folder }] : []), ...urls.map((gitUrl) => ({ gitUrl }))],
-      instructions: input.instructions.trim(),
+      instructions: input.instructions?.trim() ?? "",
+      ...(input.goal?.trim() ? { goal: input.goal.trim() } : {}),
+      ...(input.icon ? { icon: input.icon } : {}),
+      ...(input.color ? { color: input.color } : {}),
       defaults: {
         ...(input.model ? { model: input.model } : {}),
         ...(input.effort ? { effort: input.effort } : {}),
@@ -509,7 +553,10 @@ export function useProjects(deps: Deps) {
     ref.current.appRef.current?.openSession(id, ws);
   }, []);
 
-  return { projects, loaded, createProject, updateProject, updateThread, removeProject, removeThread, openProject };
+  /** Resolves or reopens a thread from the panel, the way the coordinator's SetThreadStatus does. */
+  const setThreadStatus = useCallback(async (threadId: string, status: ThreadStatus) => (await projectHost()?.setThreadStatus(threadId, status)) ?? false, []);
+
+  return { projects, loaded, createProject, updateProject, updateThread, removeProject, removeThread, openProject, setThreadStatus };
 }
 
 /** Where a project's coordinator works when nothing else says: its folder, else its own. */

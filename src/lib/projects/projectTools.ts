@@ -5,8 +5,18 @@ import { deliveryMarker, latestDeliveryId } from "@/lib/sessionDelivery";
 import { projectHost } from "./projectHost";
 import { projectEntry, projectRoleOf, type ThreadEntry } from "./projectDirectory";
 import { PROJECT_TOOL_NAMES, type ProjectToolMcpName } from "./projectPrompt";
-import { writeProjectMemory } from "./projectStore";
-import { PROJECT_MEMORY_MAX, type ThreadStatus } from "./types";
+import {
+  deleteProjectMemoryFile,
+  isMemoryIndex,
+  projectById,
+  projectMemory,
+  projectMemoryFiles,
+  readProjectMemoryFile,
+  refreshProjectMemoryFiles,
+  writeProjectMemory,
+  writeProjectMemoryFile,
+} from "./projectStore";
+import { MEMORY_INDEX_PATH, PROJECT_MEMORY_MAX, type ThreadStatus } from "./types";
 
 // The tools of a project's sessions (docs/proyectos-nube-spec.md): the coordinator opens and
 // follows threads, asks the user to decide and keeps the memory; a thread reports back. Same
@@ -30,6 +40,13 @@ function coordinatorProject(ctx: SessionToolRun) {
   return entry;
 }
 
+/** A paused project's threads take no work: the tools that would start one of their turns refuse. */
+function notPaused(entry: ReturnType<typeof coordinatorProject>): void {
+  if (entry.project.paused) {
+    throw new Error("The project is paused: the user paused it in its settings, so no thread can start or take a message until they resume it (Settings › Advanced). Tell the user, and don't try again.");
+  }
+}
+
 function ownThread(ctx: SessionToolRun, id: string): ThreadEntry {
   const entry = coordinatorProject(ctx);
   const thread = entry.threads.find((t) => t.id === id);
@@ -47,7 +64,7 @@ const GROUP_WORDS: Record<ThreadEntry["group"], string> = {
 
 const def = (mcp: ProjectToolMcpName, d: Omit<SessionToolDef, "name" | "mcpName">): SessionToolDef => ({ name: PROJECT_TOOL_NAMES[mcp], mcpName: mcp, ...d });
 
-export const COORDINATOR_TOOLS: SessionToolDef[] = [
+const COORDINATOR_OWN_TOOLS: SessionToolDef[] = [
   def("start_thread", {
     description:
       "Open a thread for one real task of the project: a separate Nyxs session, in its own git worktree of the project folder, that works on it in its own turns and reports back here as a message. " +
@@ -71,7 +88,7 @@ export const COORDINATOR_TOOLS: SessionToolDef[] = [
     },
     readOnly: false,
     run: async (input, ctx) => {
-      coordinatorProject(ctx);
+      notPaused(coordinatorProject(ctx));
       const title = str(input.title).trim().slice(0, 80);
       const instructions = str(input.instructions).trim();
       if (!title || !instructions) throw new Error("Pass a title and the thread's instructions.");
@@ -108,6 +125,7 @@ export const COORDINATOR_TOOLS: SessionToolDef[] = [
       const text = str(input.text).trim();
       if (!text) throw new Error("Pass the text to send.");
       const thread = ownThread(ctx, id);
+      notPaused(coordinatorProject(ctx));
       await checkSessionLanguage(ctx.chat, text);
       const b = sessionBridge();
       if (!b) throw new Error("Sessions aren't available here.");
@@ -209,28 +227,108 @@ export const COORDINATOR_TOOLS: SessionToolDef[] = [
       return "Shown to the user as a decision card. Their choice arrives as their next message: end your turn now.";
     },
   }),
+  // Kept for the coordinator's older habits and transcripts: write_memory on /MEMORY.md.
   def("update_memory", {
-    description: `Replace the project's memory (MEMORY.md) with this text: what every session of the project should know (decisions, conventions, where things are). Keep it short (at most ${PROJECT_MEMORY_MAX} characters); it is not a log. Pass the whole new text, not only what changed.`,
+    description: `Replace the project's memory index (/MEMORY.md) with this text; the same as write_memory with path "/MEMORY.md". Every session of the project reads it, so keep it short (at most ${PROJECT_MEMORY_MAX} characters; a longer one isn't saved). Pass the whole new text, not only what changed.`,
     inputSchema: {
       type: "object",
-      properties: { text: { type: "string", description: "The whole new memory, as Markdown." } },
+      properties: { text: { type: "string", description: "The whole new index, as Markdown." } },
       required: ["text"],
       additionalProperties: false,
     },
     readOnly: false,
     run: async (input, ctx) => {
       const entry = coordinatorProject(ctx);
-      const text = str(input.text);
-      const kept = await writeProjectMemory(entry.project.id, text);
-      const cut = text.trim().length > kept.length ? ` It was cut to ${PROJECT_MEMORY_MAX} characters: keep it shorter.` : "";
-      return `Saved the project's memory (${kept.length} characters).${cut}`;
+      const kept = await writeProjectMemory(entry.project.id, str(input.text));
+      return `Saved the project's memory index (${kept.length} / ${PROJECT_MEMORY_MAX} characters).`;
     },
   }),
 ];
 
+/** The project of the session running a memory tool: its coordinator or any of its threads. */
+function memoryProject(ctx: SessionToolRun) {
+  const role = projectRoleOf(ctx.chat);
+  const project = projectById(role?.projectId);
+  if (!role || !project) throw new Error("Only a project's sessions have a project memory.");
+  return project;
+}
+
+const memoryPath = { type: "string", description: 'The file\'s path in the project memory, starting with /: "/MEMORY.md" for the index, or a file like "/notes/deploys.md".' };
+
+const kb = (bytes: number) => (bytes < 1024 ? `${bytes} B` : `${(bytes / 1024).toFixed(1)} KB`);
+
+/** Every session of a project, coordinator and threads, keeps the project's memory: a short index
+ *  all of them read, and files they read when they need them (as Claude's project memory). */
+export const MEMORY_TOOLS: SessionToolDef[] = [
+  def("list_memory", {
+    description: "List the project's memory: the index /MEMORY.md (already in your system prompt) and the memory files, with their sizes and when they changed. Read a file with read_memory when its topic matters for your task.",
+    inputSchema: { type: "object", properties: {}, additionalProperties: false },
+    readOnly: true,
+    run: async (_input, ctx) => {
+      const project = memoryProject(ctx);
+      await refreshProjectMemoryFiles(project.id);
+      const index = `${MEMORY_INDEX_PATH} (${projectMemory(project.id).length} / ${PROJECT_MEMORY_MAX} characters, the index)`;
+      const files = projectMemoryFiles(project.id).map((f) => `${f.path} (${kb(f.size)}${f.modifiedMs ? `, changed ${new Date(f.modifiedMs).toISOString().slice(0, 16).replace("T", " ")}` : ""})`);
+      return [index, ...files].join("\n") + (files.length ? "" : "\nNo other memory files yet.");
+    },
+  }),
+  def("read_memory", {
+    description: "Read one file of the project's memory by its path. The index /MEMORY.md is already in your system prompt; read the other files it or list_memory mentions when their topic matters for your task, before redoing work another session already figured out.",
+    inputSchema: { type: "object", properties: { path: memoryPath }, required: ["path"], additionalProperties: false },
+    readOnly: true,
+    run: async (input, ctx) => {
+      const project = memoryProject(ctx);
+      const path = str(input.path).trim();
+      const text = await readProjectMemoryFile(project.id, path);
+      return text || `${path} is empty.`;
+    },
+  }),
+  def("write_memory", {
+    description:
+      "Create or replace a file of the project's memory, which every session of the project (the coordinator and each thread) shares. " +
+      `The index /MEMORY.md is read by every session at the start, so keep it short (at most ${PROJECT_MEMORY_MAX} characters; a longer one isn't saved): one line per thing to know, pointing to the memory file with the detail. ` +
+      'Put the detail in files like "/notes/deploys.md" or "/decisions/auth.md", and mention each new file in the index so other sessions find it. ' +
+      "Save what will be useful later to another session: decisions and why, commands that work, conventions, where things are, traps and their fixes. Not a diary of your task, not what the code or git already says. " +
+      "Pass the whole new text of the file: read it first to change part of it, and fix or remove what turned out wrong.",
+    inputSchema: {
+      type: "object",
+      properties: { path: memoryPath, text: { type: "string", description: "The file's whole new text, as Markdown." } },
+      required: ["path", "text"],
+      additionalProperties: false,
+    },
+    readOnly: false,
+    run: async (input, ctx) => {
+      const project = memoryProject(ctx);
+      const path = str(input.path).trim();
+      const text = str(input.text);
+      if (isMemoryIndex(path)) {
+        const kept = await writeProjectMemory(project.id, text);
+        return `Saved the memory index ${MEMORY_INDEX_PATH} (${kept.length} / ${PROJECT_MEMORY_MAX} characters).`;
+      }
+      await writeProjectMemoryFile(project.id, path, text);
+      const listed = projectMemory(project.id).includes(path);
+      return `Saved ${path} (${text.length} characters).${listed ? "" : ` The index doesn't mention it yet: add a line for it to ${MEMORY_INDEX_PATH} so other sessions find it.`}`;
+    },
+  }),
+  def("delete_memory", {
+    description: "Delete a file of the project's memory that is wrong or no longer useful, and remove its line from the index /MEMORY.md. The index itself can't be deleted, only rewritten.",
+    inputSchema: { type: "object", properties: { path: memoryPath }, required: ["path"], additionalProperties: false },
+    readOnly: false,
+    run: async (input, ctx) => {
+      const project = memoryProject(ctx);
+      const path = str(input.path).trim();
+      if (!(await deleteProjectMemoryFile(project.id, path))) throw new Error(`No memory file ${path}. list_memory shows them.`);
+      const listed = projectMemory(project.id).includes(path);
+      return `Deleted ${path}.${listed ? ` The index still mentions it: update ${MEMORY_INDEX_PATH}.` : ""}`;
+    },
+  }),
+];
+
+export const COORDINATOR_TOOLS: SessionToolDef[] = [...COORDINATOR_OWN_TOOLS, ...MEMORY_TOOLS];
+
 const REPORT_STATUSES: ThreadStatus[] = ["working", "needs_input", "review", "failed"];
 
-export const THREAD_TOOLS: SessionToolDef[] = [
+const REPORT_TOOL: SessionToolDef =
   def("report", {
     description:
       'Report to the project\'s coordinator: a card in the project conversation, and your status. "review" when the task is done, "needs_input" when you need the user (say what), "failed" when you can\'t do it, "working" for a progress note on long work. Keep it short: what you did, the branch, what is left.',
@@ -254,8 +352,11 @@ export const THREAD_TOOLS: SessionToolDef[] = [
       if (out === "no-coordinator") throw new Error("The project's coordinator couldn't be reached; your status was saved.");
       return out === "noted" ? "Noted in the project conversation; carry on." : "Reported to the coordinator.";
     },
-  }),
-];
+  });
+
+export const THREAD_TOOLS: SessionToolDef[] = [REPORT_TOOL, ...MEMORY_TOOLS];
+/** A cloud turn's thread (cloudWorker.ts): its project and memory aren't on that machine. */
+const CLOUD_THREAD_TOOLS: SessionToolDef[] = [REPORT_TOOL];
 
 export interface Decision {
   question: string;
@@ -284,8 +385,8 @@ export function decisionOf(input: unknown): Decision | null {
 export function projectToolsFor(chat: string | undefined | null): SessionToolDef[] {
   const role = projectRoleOf(chat);
   if (role?.role === "coordinator") return COORDINATOR_TOOLS;
-  if (role?.role === "thread") return THREAD_TOOLS;
+  if (role?.role === "thread") return projectById(role.projectId) ? THREAD_TOOLS : CLOUD_THREAD_TOOLS;
   return [];
 }
 
-export const PROJECT_TOOLS: SessionToolDef[] = [...COORDINATOR_TOOLS, ...THREAD_TOOLS];
+export const PROJECT_TOOLS: SessionToolDef[] = [...COORDINATOR_OWN_TOOLS, ...MEMORY_TOOLS, REPORT_TOOL];

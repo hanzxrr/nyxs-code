@@ -73,6 +73,98 @@ function stopIfRunning(server: McpServer | undefined) {
 
 export type ManualClient = { clientId: string; clientSecret: string };
 
+/** Removes a connector: stops it, forgets its OAuth tokens. */
+export function removeConnector(id: string): void {
+  const target = getState().servers.find((x) => x.id === id);
+  stopIfRunning(target);
+  if (target?.oauth) void forgetConnectorTokens(id);
+  persist(state.servers.filter((x) => x.id !== id));
+}
+
+/** The user's connectors, for a view outside the Connectors page (a project's Connect GitHub). */
+export const connectorServers = () => getState().servers;
+export const subscribeConnectors = subscribe;
+/** The last failed sign-in ("GitHub: …"), as the Connectors page shows it. */
+export const lastConnectorError = () => state.error;
+
+/**
+ * Adds a catalog connector: signs in with OAuth in the browser, asks for a token in the
+ * custom form, or just adds it when it needs neither. Resolves to whether it was added.
+ */
+export async function connectCatalogEntry(
+  entry: ConnectorCatalogEntry,
+  manual?: ManualClient,
+  missingClientMessage = "missing OAuth Client ID",
+): Promise<boolean> {
+  // Called from outside the page too, before anything read the store.
+  const existing = getState().servers.find((x) => x.url === entry.url);
+  if (existing) {
+    if (!existing.enabled) persist(state.servers.map((x) => (x.id === existing.id ? { ...x, enabled: true } : x)));
+    return true;
+  }
+  if (entry.auth === "token") {
+    set({ customPrefill: { name: entry.name, url: entry.url } });
+    return false;
+  }
+  if (entry.auth === "none") {
+    persist([...state.servers, { id: crypto.randomUUID(), name: entry.name, url: entry.url, enabled: true }]);
+    return true;
+  }
+  let clientOpts: { clientId?: string; clientSecret?: string } = {};
+  if (entry.oauthManualClient) {
+    const builtinId = entry.oauthClientId?.trim();
+    if (builtinId) {
+      clientOpts = { clientId: builtinId, clientSecret: entry.oauthClientSecret?.trim() };
+    } else {
+      const cid = manual?.clientId.trim() ?? "";
+      if (!cid) {
+        set({ error: `${entry.name}: ${missingClientMessage}` });
+        return false;
+      }
+      setOAuthClient(entry.name, { clientId: cid, clientSecret: manual?.clientSecret.trim() ?? "" });
+      clientOpts = { clientId: cid, clientSecret: manual?.clientSecret.trim() };
+    }
+  }
+  // A new sign-in calls off the one still waiting (its tab may be long closed), as Claude does.
+  // Nothing shows it waiting: Connect stays Connect, and pressing it again starts over.
+  attempt?.abort();
+  const ctrl = new AbortController();
+  attempt = ctrl;
+  const started = Date.now();
+  const stopSpinner = () => {
+    const left = MIN_SPINNER_MS - (Date.now() - started);
+    const clear = () => { if (attempt === ctrl || attempt === null) { if (state.opening === entry.name) set({ opening: null }); } };
+    if (left > 0) setTimeout(clear, left);
+    else clear();
+  };
+  set({ error: null, opening: entry.name });
+  try {
+    const tokens = await runMcpOAuth(entry.url, entry.name, {
+      scopes: entry.oauthScopes,
+      callbackPort: entry.oauthCallbackPort,
+      logo: entry.logo,
+      color: entry.color,
+      signal: ctrl.signal,
+      onOpened: stopSpinner,
+      ...clientOpts,
+    });
+    // The tokens go to the keychain; the connector only says it signs in with OAuth.
+    const id = crypto.randomUUID();
+    await saveConnectorTokens(id, tokens);
+    persist([...state.servers, { id, name: entry.name, url: entry.url, oauth: true, enabled: true }]);
+    return true;
+  } catch (e) {
+    if (!(e instanceof OAuthCancelledError)) set({ error: `${entry.name}: ${localizedError(e)}` });
+    return false;
+  } finally {
+    // It failed before the browser opened (or was replaced by another): no spinner left behind.
+    if (attempt === ctrl) {
+      attempt = null;
+      if (state.opening === entry.name) set({ opening: null });
+    }
+  }
+}
+
 /** The user's connectors and what can be done with them, shared by every view of them. */
 export function useConnectors() {
   const s = useSyncExternalStore(subscribe, getState);
@@ -117,12 +209,7 @@ export function useConnectors() {
     if (isTauri && changed) void applyMcpIdleStop(changed);
   };
 
-  const remove = (id: string) => {
-    const target = state.servers.find((x) => x.id === id);
-    stopIfRunning(target);
-    if (target?.oauth) void forgetConnectorTokens(id);
-    persist(state.servers.filter((x) => x.id !== id));
-  };
+  const remove = removeConnector;
 
   const addServer = (server: McpServer) => {
     persist([...state.servers, server]);
@@ -133,82 +220,8 @@ export function useConnectors() {
   const closeCustom = () => set({ customPrefill: undefined });
   const clearError = () => set({ error: null });
 
-  /**
-   * Adds a catalog connector: signs in with OAuth in the browser, asks for a token in the
-   * custom form, or just adds it when it needs neither. Resolves to whether it was added.
-   */
-  const connect = async (
-    entry: ConnectorCatalogEntry,
-    manual?: ManualClient,
-    missingClientMessage = "missing OAuth Client ID",
-  ): Promise<boolean> => {
-    const existing = state.servers.find((x) => x.url === entry.url);
-    if (existing) {
-      if (!existing.enabled) enable(existing.id);
-      return true;
-    }
-    if (entry.auth === "token") {
-      openCustom({ name: entry.name, url: entry.url });
-      return false;
-    }
-    if (entry.auth === "none") {
-      persist([...state.servers, { id: crypto.randomUUID(), name: entry.name, url: entry.url, enabled: true }]);
-      return true;
-    }
-    let clientOpts: { clientId?: string; clientSecret?: string } = {};
-    if (entry.oauthManualClient) {
-      const builtinId = entry.oauthClientId?.trim();
-      if (builtinId) {
-        clientOpts = { clientId: builtinId, clientSecret: entry.oauthClientSecret?.trim() };
-      } else {
-        const cid = manual?.clientId.trim() ?? "";
-        if (!cid) {
-          set({ error: `${entry.name}: ${missingClientMessage}` });
-          return false;
-        }
-        setOAuthClient(entry.name, { clientId: cid, clientSecret: manual?.clientSecret.trim() ?? "" });
-        clientOpts = { clientId: cid, clientSecret: manual?.clientSecret.trim() };
-      }
-    }
-    // A new sign-in calls off the one still waiting (its tab may be long closed), as Claude does.
-    // Nothing shows it waiting: Connect stays Connect, and pressing it again starts over.
-    attempt?.abort();
-    const ctrl = new AbortController();
-    attempt = ctrl;
-    const started = Date.now();
-    const stopSpinner = () => {
-      const left = MIN_SPINNER_MS - (Date.now() - started);
-      const clear = () => { if (attempt === ctrl || attempt === null) { if (state.opening === entry.name) set({ opening: null }); } };
-      if (left > 0) setTimeout(clear, left);
-      else clear();
-    };
-    set({ error: null, opening: entry.name });
-    try {
-      const tokens = await runMcpOAuth(entry.url, entry.name, {
-        scopes: entry.oauthScopes,
-        callbackPort: entry.oauthCallbackPort,
-        logo: entry.logo,
-        color: entry.color,
-        signal: ctrl.signal,
-        onOpened: stopSpinner,
-        ...clientOpts,
-      });
-      // The tokens go to the keychain; the connector only says it signs in with OAuth.
-      const id = crypto.randomUUID();
-      await saveConnectorTokens(id, tokens);
-      persist([...state.servers, { id, name: entry.name, url: entry.url, oauth: true, enabled: true }]);
-      return true;
-    } catch (e) {
-      if (!(e instanceof OAuthCancelledError)) set({ error: `${entry.name}: ${localizedError(e)}` });
-      return false;
-    } finally {
-      // It failed before the browser opened (or was replaced by another): no spinner left behind.
-      if (attempt === ctrl) {
-        attempt = null;
-        if (state.opening === entry.name) set({ opening: null });
-      }
-    }
-  };
+  const connect = connectCatalogEntry;
+
 
   return {
     servers: s.servers,

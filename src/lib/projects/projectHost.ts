@@ -1,4 +1,6 @@
+import type { EffortLevel } from "@/lib/effort";
 import type { TurnOutcome } from "@/lib/goalMode";
+import type { TokenTotals } from "./projectUsage";
 import type { ThreadStatus, ThreadWhere } from "./types";
 
 export interface StartThreadRequest {
@@ -28,6 +30,18 @@ export interface ProjectHost {
   /** The user picked an option of a decision card: marked on the card and sent as their answer. */
   answerDecision(chatId: string, messageId: string, toolId: string, label: string, question: string): void;
   turnEnded(chatId: string, outcome: TurnOutcome): void;
+  // The project settings' side (pause, restart, models, usage). Optional: the cloud worker's
+  // host (cloudWorker.ts) runs one thread and has none of them.
+  /** The session in memory, read from disk when it isn't; false when it can't be. */
+  ensureLoaded?(chatId: string): Promise<boolean>;
+  /** Stops the session's running turn, as the stop button does. */
+  abortTurn?(chatId: string): void;
+  /** The model and effort a loaded session runs on; null when it isn't loaded. */
+  sessionModel?(chatId: string): { model?: string; effort?: EffortLevel } | null;
+  /** Sets them, in the live chat and its saved meta (unset: the app's). */
+  setSessionModel?(chatId: string, model: string | undefined, effort: EffortLevel | undefined): Promise<void>;
+  /** The session's tokens so far, live or saved; null when nothing is known. */
+  sessionUsage?(chatId: string): TokenTotals | null;
 }
 
 let host: ProjectHost | null = null;

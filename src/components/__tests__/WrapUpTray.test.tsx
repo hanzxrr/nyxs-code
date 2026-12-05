@@ -20,16 +20,25 @@ afterEach(cleanup);
 const reply = {
   id: "a1",
   role: "assistant",
-  content: "First answer.\n\n⟦TOOL⟧w1⟦SEP⟧WrapUp⟦SEP⟧⟦/TOOL⟧\n\n⟦TOOLEND⟧w1⟦SEP⟧ok⟦/TOOLEND⟧\n\nWritten after the wrap-up.",
+  content: "The cards are done and every test passes on this branch.\n\n⟦TOOL⟧w1⟦SEP⟧WrapUp⟦SEP⟧⟦/TOOL⟧\n\n⟦TOOLEND⟧w1⟦SEP⟧ok⟦/TOOLEND⟧\n\nThe cards are done, and every test passes.",
   toolData: { w1: { name: "WrapUp", detail: "", wrapUp: { recap: "Cards done, tests pass.", question: "Push now?", blocked: true, actions: ["commit"] } } },
 } as unknown as ChatMessage;
 
 describe("the turn's wrap-up", () => {
   it("isn't drawn inside the reply, nor is the answer written again after it", () => {
     const { container } = render(<Message message={reply} chatId="c1" />);
-    expect(container.textContent).toContain("First answer.");
+    expect(container.textContent).toContain("The cards are done and every test passes on this branch.");
     expect(container.textContent).not.toContain("Cards done, tests pass.");
-    expect(container.textContent).not.toContain("Written after the wrap-up.");
+    expect(container.textContent).not.toContain("The cards are done, and every test passes.");
+  });
+
+  it("keeps the final message written after the wrap-up", () => {
+    const final = {
+      ...reply,
+      content: "Checking the tests.\n\n⟦TOOL⟧b1⟦SEP⟧Bash⟦SEP⟧npm test⟦/TOOL⟧\n\n⟦TOOLEND⟧b1⟦SEP⟧ok⟦/TOOLEND⟧\n\n⟦TOOL⟧w1⟦SEP⟧WrapUp⟦SEP⟧⟦/TOOL⟧\n\n⟦TOOLEND⟧w1⟦SEP⟧ok⟦/TOOLEND⟧\n\nFixed: each session keeps its own effort.",
+    } as ChatMessage;
+    const { container } = render(<Message message={final} chatId="c1" />);
+    expect(container.textContent).toContain("Fixed: each session keeps its own effort.");
   });
 
   it("shows over the composer with its question and steps, and stays closed once closed", () => {

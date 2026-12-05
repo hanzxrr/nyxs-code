@@ -9,6 +9,7 @@ import { messageLine } from "@/lib/messageLine";
 import type { ChatMessage } from "@/components/Message";
 import type { ProjectSessionFields } from "@/lib/projects/types";
 import { projectFieldsOf } from "@/lib/projects/sessionFields";
+import { latestTotals, readTotals, type TokenTotals } from "@/lib/projects/projectUsage";
 import { savedWrapUp, wrapUpStatusOf, type WrapUpStatus } from "@/lib/turnWrapUp";
 import {
   deserializeFileHistory,
@@ -52,6 +53,8 @@ export interface SessionMeta extends ProjectSessionFields {
   /** Where the session stands, from its last turn's wrap-up (turnWrapUp.ts), so the sidebar of
    *  another computer, or of a remote folder's, shows it too. */
   wrapUp?: WrapUpStatus;
+  /** Its tokens so far (Chat.usageTotals), for a project's Usage without reading the transcript. */
+  usageTotals?: TokenTotals;
 }
 
 export interface SessionSummary extends ProjectSessionFields {
@@ -71,6 +74,7 @@ export interface SessionSummary extends ProjectSessionFields {
   /** The session that started this one (see Chat.parentId). */
   parentId?: string;
   wrapUp?: WrapUpStatus;
+  usageTotals?: TokenTotals;
 }
 
 /** Sessions deleted while the app runs. A save already on its way when the delete ran (the
@@ -157,6 +161,7 @@ function metaFromChat(chat: Chat, createdAt: number, now: number): SessionMeta {
     parentId: chat.parentId,
     effort: chat.effort,
     goal: chat.goal,
+    usageTotals: chat.usageTotals,
     ...projectFieldsOf(chat),
     createdAt,
     updatedAt: now,
@@ -192,6 +197,8 @@ export async function saveSession(
       prBranch: existing?.prBranch,
       prPushed: existing?.prPushed,
       wrapUp: savedWrapUp(chat.id, existing?.wrapUp),
+      // The turn's end writes them too (patchSessionMeta): a chat that hadn't seen it yet keeps them.
+      usageTotals: latestTotals(chat.usageTotals, readTotals(existing?.usageTotals)),
     });
   });
 }
@@ -298,7 +305,7 @@ export async function patchSessionProjectFields(
 export async function patchSessionMeta(
   workspace: string | null,
   sessionId: string,
-  patch: Partial<Pick<SessionMeta, "title" | "model" | "effort" | "threadSettings">>,
+  patch: Partial<Pick<SessionMeta, "title" | "model" | "effort" | "threadSettings" | "usageTotals">>,
 ): Promise<void> {
   if (!workspace || deletedSessions.has(sessionId)) return;
   await withMetaLock(workspace, sessionId, async () => {
@@ -468,6 +475,7 @@ export async function readSession(
     parentId: m?.parentId,
     effort: m?.effort,
     goal: m?.goal,
+    usageTotals: readTotals(m?.usageTotals),
     ...projectFieldsOf(m),
   });
 
@@ -512,6 +520,7 @@ export async function listSessions(workspace: string | null): Promise<SessionSum
     let worktree: Chat["worktree"];
     let parentId: string | undefined;
     let wrapUp: WrapUpStatus | undefined;
+    let usageTotals: TokenTotals | undefined;
     let project: ProjectSessionFields = {};
     if (s.meta) {
       try {
@@ -526,6 +535,7 @@ export async function listSessions(workspace: string | null): Promise<SessionSum
         worktree = m.worktree;
         parentId = m.parentId;
         wrapUp = wrapUpStatusOf(m.wrapUp);
+        usageTotals = readTotals(m.usageTotals);
         project = projectFieldsOf(m);
       } catch {
         /* keep fallbacks */
@@ -546,6 +556,7 @@ export async function listSessions(workspace: string | null): Promise<SessionSum
       worktree,
       parentId,
       wrapUp,
+      ...(usageTotals ? { usageTotals } : {}),
       ...project,
     };
   });

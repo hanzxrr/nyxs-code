@@ -1,7 +1,7 @@
-import { projectById, projectFiles, projectFilesDir, projectMemory } from "./projectStore";
+import { projectById, projectFiles, projectFilesDir, projectMemory, projectMemoryFiles } from "./projectStore";
 import { findThread, projectRoleOf } from "./projectDirectory";
 import { wrapUpAvailable } from "@/lib/turnWrapUp";
-import type { Project, ProjectRole, ThreadSettings } from "./types";
+import { MEMORY_INDEX_PATH, PROJECT_MEMORY_MAX, type Project, type ProjectRole, type ThreadSettings } from "./types";
 
 /** The project tools by their MCP name, with the built-in models' name. */
 export const PROJECT_TOOL_NAMES = {
@@ -12,6 +12,10 @@ export const PROJECT_TOOL_NAMES = {
   set_thread_status: "SetThreadStatus",
   ask_decision: "AskDecision",
   update_memory: "UpdateMemory",
+  read_memory: "ReadMemory",
+  write_memory: "WriteMemory",
+  delete_memory: "DeleteMemory",
+  list_memory: "ListMemory",
   report: "Report",
   // Every session's but a project's (turnWrapUp.ts); here so the prompts name it the same way.
   wrap_up: "WrapUp",
@@ -67,12 +71,32 @@ export function filesSection(p: Project, dir: string | null): string {
     .join("\n\n");
 }
 
-function shared(p: Project): string {
-  const instructions = p.instructions.trim();
+const kb = (bytes: number) => (bytes < 1024 ? `${bytes} B` : `${(bytes / 1024).toFixed(1)} KB`);
+
+/** The project memory as Claude's: the whole index, and only the list of the other files, which
+ *  the session reads with the tool when it needs one. */
+export function memorySection(p: Project, name: ToolNamer): string {
   const memory = projectMemory(p.id).trim();
+  const files = projectMemoryFiles(p.id);
+  const list = files.length ? files.map((f) => `- ${f.path} (${kb(f.size)})`).join("\n") : "None yet.";
+  return `## Project memory
+Every session of the project (the coordinator and each thread) shares this memory, and it outlives them. Its index, ${MEMORY_INDEX_PATH}, is below in full. The other memory files are only listed: read one with ${name("read_memory")} when its topic matters for your task.
+When you learn something another session will need (a decision and why, a command that works, a convention, where things are, a trap and its fix), save it with ${name("write_memory")}: the detail in a file such as /notes/<topic>.md, and one line pointing to it in ${MEMORY_INDEX_PATH}, which stays short (at most ${PROJECT_MEMORY_MAX} characters). It is not a diary of your task. Fix what turns out wrong, and delete what no longer helps with ${name("delete_memory")}.
+
+### ${MEMORY_INDEX_PATH}
+${memory || "(empty so far)"}
+
+### Memory files
+${list}`;
+}
+
+function shared(p: Project, name: ToolNamer): string {
+  const instructions = p.instructions.trim();
+  const goal = p.goal?.trim();
   return [
+    goal && `## What the project is for\nThe user's aim for this project, in their words:\n\n${goal}`,
     instructions && `## Project instructions\nThe user wrote these for every session of the project. Follow them unless the user says otherwise.\n\n${instructions}`,
-    `## Project memory (MEMORY.md)\n${memory || "(empty so far)"}`,
+    memorySection(p, name),
     filesSection(p, projectFilesDir(p.id)),
   ]
     .filter(Boolean)
@@ -98,9 +122,9 @@ ${folders(p)}
 - Never do long work yourself: don't edit the project's files and don't run long commands here.
 - After starting or messaging threads, end your turn with one short line; don't wait for them. Their reports arrive here as messages: then tell the user in a sentence or two what the thread did or what it needs. When a thread or the user needs to choose between 2 to 4 clear options, ask with ${name("ask_decision")}; the choice comes back as the user's next message.
 - When the user is done with a thread's work, mark it with ${name("set_thread_status")} (resolved, or idle to set it aside).
-- Keep the project's memory short: when you learn something that should last (a decision, a convention, where things are), call ${name("update_memory")} with the whole new text. It is read by every session of the project; it is not a log.
+- Keep the project's memory (below) up to date: when you or a thread's report teach something that should last (a decision, a convention, where things are), save it with ${name("write_memory")}. When the user asks to change or forget something in it, do it there.
 
-${shared(p)}`;
+${shared(p, name)}`;
 }
 
 /** What the user set for this one thread: its focus, its own instructions and the folders it may
@@ -126,15 +150,16 @@ ${folders(p)}
 - Do the whole task here. Commit your work on your branch when it is done, unless the instructions say otherwise.
 - When you finish, fail or need the user, call ${name("report")} with a short summary: what you did, the branch, what is left. Status "review" when it's done, "needs_input" when you need an answer (put the question in the text), "failed" when you can't do it. "working" is only for a progress note on long work.
 - Ending your turn without ${name("report")} counts as "review", with your last message as the summary.
+- Before you report, save in the project memory what you learned that other threads will need (${name("write_memory")}, see below): they start from it instead of finding it out again.
 
-${[threadOwn(settings), shared(p)].filter(Boolean).join("\n\n")}`;
+${[threadOwn(settings), shared(p, name)].filter(Boolean).join("\n\n")}`;
 }
 
 /** How a session outside a project ends a turn that did work (turnWrapUp.ts); a project's
  *  threads report to their coordinator instead. */
 export function wrapUpPrompt(name: ToolNamer): string {
   return `# Ending a turn
-When a turn did work (you changed files, ran commands, or finished or got stuck on a task), first write your final message to the user as usual, as visible text (not in your reasoning): what you did, what you found and what is left. It stays in the chat. Then end the turn by calling ${name("wrap_up")}: a 2-3 sentence recap whose first sentence says where the task stands, a question only if you need an answer, blocked when you can't go on without the user, and up to 2 next-step buttons. The recap is a short card over the chat box that goes away with the next message, and its first sentence becomes the session's status in the sidebar: it doesn't replace your final message. Write nothing after the call. Don't call it for a plain answer or a quick chat reply.`;
+When a turn did work (you changed files, ran commands, or finished or got stuck on a task), call ${name("wrap_up")} once the work is done: a 2-3 sentence recap whose first sentence says where the task stands, a question only if you need an answer, blocked when you can't go on without the user, and up to 2 next-step buttons. Then end the turn with your final message to the user, as visible text (not in your reasoning): what you did, what you found and what is left, written in full as you would without the card. The recap is a short card over the chat box that goes away with the next message, and its first sentence becomes the session's status in the sidebar: it doesn't replace your final message, which stays in the chat. Don't call it for a plain answer or a quick chat reply.`;
 }
 
 /** The part of a project session's system prompt about its project, or "" outside a project

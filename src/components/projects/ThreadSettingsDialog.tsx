@@ -75,6 +75,8 @@ export function ThreadSettingsDialog({
       ...(paths.length ? { allowedPaths: paths } : {}),
       ...(model ? { model } : {}),
       ...(effort ? { effort } : {}),
+      // Set from the thread's menu, not here: kept as it is.
+      ...(s?.remindAt ? { remindAt: s.remindAt } : {}),
     };
     try {
       await onSave(thread.id, { title: title.trim() || thread.title, settings });

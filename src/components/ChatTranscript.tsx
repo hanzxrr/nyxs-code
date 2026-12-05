@@ -1,5 +1,6 @@
 import { Fragment, useMemo, type ComponentProps, type RefObject } from "react";
 import { ChapterIndex } from "@/components/ChapterIndex";
+import { CoordinatorWelcome } from "@/components/projects/CoordinatorWelcome";
 import { ChatHighlights } from "@/components/ChatHighlights";
 import { CompactingDivider, CompactionDivider } from "@/components/CompactionDivider";
 import { Message } from "@/components/Message";
@@ -133,6 +134,7 @@ export function ChatTranscript({
         <div ref={scrollRef} onScroll={onScroll} className="flex-1 overflow-y-auto custom-scrollbar px-8 py-4" style={{ zoom }}>
           <CommandRunContext.Provider value={runEnv}>
             <div className={cn(widthClass, "mx-auto")}>
+              {chat.projectRole === "coordinator" && messages.length <= visibleCount && <CoordinatorWelcome />}
               {messages.length > visibleCount && (
                 <div className="flex justify-center mb-2">
                   <button

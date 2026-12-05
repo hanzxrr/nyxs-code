@@ -1,5 +1,5 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import { normalizeProject, projectFilesDir, projectFolder, resetProjectsForTests } from "../projectStore";
+import { MemoryTooLongError, memoryPathError, normalizeProject, projectFilesDir, projectFolder, projectMemory, resetProjectsForTests, writeProjectMemory } from "../projectStore";
 import { buildProjectDirectory, noteProjectRole, resetProjectDirectoryForTests, setProjectDirectory } from "../projectDirectory";
 import { projectFieldsOf } from "../sessionFields";
 import { decisionOf, projectToolsFor, COORDINATOR_TOOLS, THREAD_TOOLS } from "../projectTools";
@@ -7,7 +7,7 @@ import { builtinNamer, filesSection, mcpNamer, projectFilesDirFor, projectPrompt
 import { setProjectHost, type ProjectHost } from "../projectHost";
 import { handleSessionsMcp } from "@/lib/browserMcp";
 import { isProjectTool, sessionToolFor } from "@/lib/sessionTools";
-import type { Project } from "../types";
+import { PROJECT_MEMORY_MAX, type Project } from "../types";
 
 const project: Project = {
   id: "p-1",
@@ -155,7 +155,7 @@ describe("project prompts and the sessions MCP server", () => {
     const thread = projectPromptFor("t1", mcpNamer("mcp__nyxs-sessions__"));
     expect(thread).toContain("mcp__nyxs-sessions__report");
     // Outside a project only how to end a turn is said, and not in a project's sessions.
-    expect(projectPromptFor("nobody")).toContain("by calling WrapUp");
+    expect(projectPromptFor("nobody")).toContain("call WrapUp once the work is done");
     expect(coord).not.toContain("WrapUp");
     expect(thread).not.toContain("wrap_up");
   });
@@ -171,6 +171,78 @@ describe("project prompts and the sessions MCP server", () => {
     expect(await names("plain")).not.toContain("start_thread");
     const init = (await handleSessionsMcp({ jsonrpc: "2.0", id: 2, method: "initialize", params: {} }, "coord")) as { result: { instructions: string } };
     expect(init.result.instructions).toContain("coordinator");
+  });
+});
+
+describe("the project memory", () => {
+  const tool = (mcp: string) => THREAD_TOOLS.find((d) => d.mcpName === mcp)!;
+
+  it("is kept by every session of the project, the coordinator and each thread", async () => {
+    publish();
+    noteProjectRole("t1", "p-1", "thread");
+    for (const chat of ["coord", "t1"]) {
+      expect(projectToolsFor(chat).map((d) => d.mcpName)).toEqual(expect.arrayContaining(["list_memory", "read_memory", "write_memory", "delete_memory"]));
+    }
+    expect(projectToolsFor("t1")[0].mcpName).toBe("report");
+    // A thread with no project on this computer (a cloud turn) only reports.
+    noteProjectRole("cloud-t", "cloud", "thread");
+    expect(projectToolsFor("cloud-t").map((d) => d.mcpName)).toEqual(["report"]);
+    await expect(tool("read_memory").run({ path: "/MEMORY.md" }, { chat: "nobody" })).rejects.toThrow(/project's sessions/);
+    expect(sessionToolFor("mcp__nyxs-sessions__write_memory")?.name).toBe("WriteMemory");
+    expect(isProjectTool("WriteMemory")).toBe(true);
+  });
+
+  it("writes, lists, reads and deletes memory files, and the index", async () => {
+    publish();
+    noteProjectRole("t1", "p-1", "thread");
+    const ctx = { chat: "t1" };
+    const saved = await tool("write_memory").run({ path: "/notes/deploys.md", text: "Deploy with make ship" }, ctx);
+    expect(saved).toContain("Saved /notes/deploys.md");
+    expect(saved).toContain("doesn't mention it yet");
+    expect(await tool("read_memory").run({ path: "/notes/deploys.md" }, ctx)).toBe("Deploy with make ship");
+    await tool("write_memory").run({ path: "/MEMORY.md", text: "- Deploys: see /notes/deploys.md" }, ctx);
+    expect(projectMemory("p-1")).toBe("- Deploys: see /notes/deploys.md");
+    expect(await tool("read_memory").run({ path: "/MEMORY.md" }, ctx)).toBe("- Deploys: see /notes/deploys.md");
+    const list = await tool("list_memory").run({}, ctx);
+    expect(list).toContain("/MEMORY.md (32 / 16384 characters");
+    expect(list).toContain("/notes/deploys.md (21 B");
+    expect(await tool("delete_memory").run({ path: "/notes/deploys.md" }, ctx)).toContain("The index still mentions it");
+    await expect(tool("read_memory").run({ path: "/notes/deploys.md" }, ctx)).rejects.toThrow(/No memory file/);
+    await expect(tool("delete_memory").run({ path: "/notes/deploys.md" }, ctx)).rejects.toThrow(/No memory file/);
+    await expect(tool("delete_memory").run({ path: "/MEMORY.md" }, ctx)).rejects.toThrow(/can't be deleted/);
+  });
+
+  it("refuses bad paths and an index over its limit, without cutting it", async () => {
+    publish();
+    const ctx = { chat: "coord" };
+    for (const path of ["notes.md", "/../x.md", "/a//b.md", "/.env", "/x.md.", "/a\\b.md", "/C:/x.md", "/con.md", "/a b.md", "/nota\u0301.md", "/a/b/c/d/e/f.md"]) {
+      expect(memoryPathError(path), path).not.toBeNull();
+      await expect(tool("write_memory").run({ path, text: "x" }, ctx), path).rejects.toThrow(/Invalid memory path/);
+    }
+    expect(memoryPathError("/notes/deploys.md")).toBeNull();
+    const long = "x".repeat(PROJECT_MEMORY_MAX + 1);
+    await expect(tool("write_memory").run({ path: "/MEMORY.md", text: long }, ctx)).rejects.toThrow(/over its limit of 16384/);
+    await expect(COORDINATOR_TOOLS.find((d) => d.mcpName === "update_memory")!.run({ text: long }, ctx)).rejects.toThrow(/Not saved/);
+    expect(projectMemory("p-1")).toBe("- The API is in server/");
+    await expect(writeProjectMemory("p-1", long)).rejects.toBeInstanceOf(MemoryTooLongError);
+  });
+
+  it("puts the whole index and only the list of the other files in every session's prompt", () => {
+    resetProjectsForTests([project], { "p-1": "- Deploys: see /notes/deploys.md" }, { memoryFiles: { "p-1": { "/notes/deploys.md": "SECRET DETAIL", "/decisions/auth.md": "y".repeat(2048) } } });
+    publish();
+    noteProjectRole("t1", "p-1", "thread");
+    for (const [chat, name] of [["coord", "ReadMemory"], ["t1", "ReadMemory"]] as const) {
+      const prompt = projectPromptFor(chat, builtinNamer);
+      expect(prompt).toContain("- Deploys: see /notes/deploys.md");
+      expect(prompt).toContain("- /decisions/auth.md (2.0 KB)");
+      expect(prompt).toContain("- /notes/deploys.md (13 B)");
+      expect(prompt).toContain(name);
+      expect(prompt).toContain("WriteMemory");
+      expect(prompt).not.toContain("SECRET DETAIL");
+    }
+    expect(projectPromptFor("t1", mcpNamer("mcp__nyxs-sessions__"))).toContain("Before you report, save in the project memory");
+    resetProjectsForTests([project]);
+    expect(projectPromptFor("coord")).toContain("### Memory files\nNone yet.");
   });
 });
 
