@@ -6,3 +6,8 @@ export function claudeCodeFullContext(settings: unknown): boolean {
 
 /** Claude Code caps it at the model's own window, so it's right for smaller models too. */
 export const FULL_CONTEXT_TOKENS = 1_000_000;
+
+/** Where a Claude Code process's `config` (claudeCode.ts) keeps whether it uses the model's whole
+ *  window. Here, in a module with no imports, because claudeCode.ts reads it while loading and an
+ *  import cycle through claudeCodeProcesses.ts reached it before that module had run. */
+export const FULL_CONTEXT_FIELD = 13;

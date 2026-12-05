@@ -1,3 +1,4 @@
+import { FULL_CONTEXT_FIELD } from "./claudeCodeFullContext";
 import { Channel } from "@tauri-apps/api/core";
 import { invoke } from "@/lib/ipc";
 import type { ClaudeCodeSandboxMode } from "@/lib/claudeCodeSandbox";
@@ -391,8 +392,7 @@ function newProc(runId: string, config: string): LiveProcess {
   return proc;
 }
 
-/** Where `config` (claudeCode.ts) keeps whether the process uses the model's whole window. */
-export const FULL_CONTEXT_FIELD = 13;
+export { FULL_CONTEXT_FIELD };
 
 /** Whether a process was started, or switched, to use the model's whole window. */
 export function runsFullContext(proc: LiveProcess): boolean {

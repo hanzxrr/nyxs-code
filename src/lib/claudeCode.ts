@@ -19,11 +19,10 @@ import { PR_CREATED_PROMPT } from "./prCreatedTag";
 import { projectInstructionsSection } from "./systemPrompt";
 import { cachedNyxsMemory } from "./preflight";
 import { effortFor } from "./claudeCodeModels";
-import { claudeCodeFullContext, FULL_CONTEXT_TOKENS } from "./claudeCodeFullContext";
+import { claudeCodeFullContext, FULL_CONTEXT_FIELD, FULL_CONTEXT_TOKENS } from "./claudeCodeFullContext";
 import { ultracodeAvailableFor, ultracodeOn } from "./ultracode";
 import { runningClaudeCodeTasks } from "./claudeCodeTasks";
 import {
-  FULL_CONTEXT_FIELD,
   AUTONOMOUS_WAIT_MS,
   controlRequest,
   forget,
