@@ -215,7 +215,7 @@ Clip: `{ "id": "stat", "type": "scene", "file": "StatCounter.tsx", "exportName":
 
 ## 3D scenes: `@nyxs/3d`
 
-Flat drawn characters in a 3D world, with ink outlines, two-tone light, fog, lens blur and glow, all in one component. Use it for animated stories; a title, a chart or a UI mockup is better flat. A scene is a normal file in `scenes/` that returns a `<World>`:
+Flat drawn characters in a 3D world, with ink outlines, two-tone light, fog, lens blur and glow, all in one component. Use it for animated stories; a title, a chart or a UI mockup is better flat. A scene is a normal file in `scenes/` that returns a `<World>`. This is the kit's plain form; **a scene with people is directed by name** (further down), without typing a camera position:
 
 ```tsx
 import { Character, Dust, Flash, Ground, House, World, type CameraKey, type Design } from "@nyxs/3d";
@@ -257,6 +257,62 @@ export const Arrival: React.FC = () => (
 - **One World per moment**: two 3D clips on screen at once cost double; cut instead of crossfading long. Cut by camera key inside a scene when the place is the same.
 - Flat things in the hands (a newspaper, a photo, a letter, a picture): `hold={heldSheet({ width, height, draw })}`. It's taken by its edges, with the fingers over them, and follows the hands. A sheet drawn in a plain `hold` has the fingers coming out through its middle; plain `hold` is for what a hand closes around (a cup, a bottle, a stick), drawn so that the hand is where a real one would take it.
 - Rendering uses the graphics card when there is one and software when not (same picture, several times slower). Look with `screenshot` and `contact_sheet`, then a short `proxy`.
+
+### Direct a scene by name: do this for every scene with people
+
+Don't type camera positions or where people stand. Say who is at which mark, what they do on which frame and how it is framed: the kit works the numbers out from the place's own marks, keeps everybody inside the picture and clear of the captions, and tells you what is wrong before you look at a frame. A typed `pos`/`look` key is for the rare move no framing describes; it can sit among the framings.
+
+```tsx
+import { Actor, Directed, clock, direct, stage } from "@nyxs/3d";
+
+// In the place's own file, once: where people can stand, what there is to look at, what is in the way.
+export const LOBBY = stage({
+  marks: { "desk-side": { pos: [-0.55, 0.75], note: "beside the counter" }, "behind-desk": [-2.15, -0.3], lift: [1.4, -1.25] },
+  things: { dial: { pos: [1.4, 3.05, -2.36], size: [1.1, 0.62], note: "over the elevator" }, logbook: { pos: [-2.3, 1.14, 0.68], size: [0.52, 0.36], note: "flat on the counter: from above" } },
+  solids: { counter: [[-3.05, 0, 0.2], [-0.95, 1.11, 1.0]] },
+  room: { x: [-5, 5], z: [-2.44, 5.5], top: 4.4 },
+});
+
+const t = clock(words, LINES).from(START); // this scene's frames, from the voice's own words
+// At the top of the file, never inside a component: it is worked out once.
+const scene = direct({
+  stage: LOBBY, length: 269, flow: true,
+  cast: {
+    guard: { at: "desk-side", height: 1.66, wide: 1.32, holds: "mug", feel: "worried", look: "dial", beats: [
+      { at: t.word(1, "stops", 3), do: "flinch" },
+      { at: t.line(2), go: "behind-desk" },
+      { at: t.word(2, "ghost"), do: "point", look: "logbook", feel: "scared" },
+    ] },
+    boss: { height: 1.94, beats: [{ at: 150, enter: "right", to: "lift" }, { ...t.say(3, "Sure", "rent"), feel: "smug" }] },
+  },
+  cues: { doors: { at: 200, over: 18 } },
+  camera: [
+    { at: 0, on: ["guard", "dial"], size: "wide", height: "low" },
+    { at: t.word(1, "exist"), on: "dial", size: "detail" },
+    { at: t.word(2, "ghost"), on: ["guard", "logbook"], size: "medium", height: "high" },
+  ],
+});
+
+export const Lobby: React.FC = () => (
+  <Directed scene={scene} light="night" wind={0}>
+    {(f) => <TowerLobby open={scene.cue("doors", f)} />}
+    <Actor name="guard" as={Guard} holding={{ mug }} />
+    <Actor name="boss" design={BOSS} />
+  </Directed>
+);
+```
+
+- **`stage`**, in the place's file: `marks` (`[x, z]` on the floor, or `{ pos, note, seat, out }`: whoever gets to a `seat` sits; `out` is out of sight, so coming in from it isn't a pop), `things` (`{ pos: its centre, size: [width, height], note }`), `solids` (`[min, max]` boxes nobody walks through and no camera enters: counters, beds, the building behind a street) and `room` (the box the camera may stand in: inside the walls **and over the floor that was built**, or it sees the floor's edge; `null` at an end leaves that side open). A mark inside a solid is an error. Write a `note` where a side matters ("it faces left", "flat: from above"). `moved(stage, position)` for a place put down elsewhere, `joined(a, b)` for two seen at once (a lift and the room behind its doors). Check a new stage once: `<Marks stage={S} />` inside the place with `camera={overview(S)}` draws every mark, thing and solid with its name.
+- **`cast`**: each one's `height` and `wide` (the design's), where it starts (`at`: a mark, a point, or `["mark", dx, dz]`), `holds`, `feel`, `look`, `turn`, `do`, and its `beats`. With no `at` and a first walk that is an `enter`, it isn't in the scene until then.
+- **Beats**, each on a frame, several fields at once:
+  - walks: `go: mark` (at a person's pace, round the furniture; `pace: "stroll" | "walk" | "hurry" | "run"`, or `arrive: frame`), `enter: "left" | "right" | mark` with `to: mark`, `exit: "left" | "right" | mark`. A side is a point the camera doesn't see on that frame, so nobody pops in or out. Never pose `walk` or `run`: legs move only while the body travels.
+  - `do`: gestures that end by themselves after `for` frames (`point pointUp cheer shrug wave facepalm hide flinch jump laugh nod no stamp bow reach`) and ways to stand that stay (`stand think hips crossed carry crouch`). They wind up and settle by themselves.
+  - `feel` (an expression), `look` (a character, thing, mark, `"camera"` or `"hands"`: the eyes go there and the body a little after), `turn` (the same, or `"back"`, or -1..1), `say: lastFrame` with `mouth` (or spread `t.say(line, fromWord, toWord)`), `sit`.
+  - props, by name: `take` (`from` a thing, a character or `"pocket"`), `give` with `to`, `put` with `on`, `stow`. `props: { logbook: "desk" }` starts one on a thing. `<Actor holding={{ mug, logbook: sheet }}>` gives their drawings (`holdAs="grip"` for a library character that takes held things in `grip`); `scene.rests("logbook", f)` says what a prop lies on, so the place draws it there.
+- **`camera`**: framings, each `at` the frame the camera **is** there: the move ends on the word. `on`: one or more characters, things or marks. `size`: `face close medium full wide far`, or `detail` for a thing. `from`: `front front-left left back-left back back-right right front-right` or degrees; with none, it keeps to the side of the last framing and sees two people along the line between them. `height`: `low eye high top`. `past: character` looks over that one's shoulder (a shot of where they are, not of a face). Also `place: "left" | "right"`, `follow`, `over`, `cut`, `roll`, `push`, `punch` (the hit of a line), `blur`, `fov`. With `flow: true` the moves are long (two seconds or more) and each framing is held between them, still pushing in; repeat a framing at a later frame to hold it longer. A close shot of someone who holds something shows the hands. A framing its place has no room for is shot tighter, and says so.
+- **`cues`**: `{ doors: { at, over, until } }`, and `scene.cue("doors", f)` gives 0..1 for what opens, lights up or fills.
+- **`clock(words, lines)`**: `line(n)`, `lineEnd(n)`, `word(n, "word", lead)`, `say(n, from?, to?)`, `mouth(n)`, `end`, and `from(start)` for a scene that starts later. It replaces a timing file of your own.
+- **What it tells you.** A wrong name is an error that lists the names there are. The rest comes with `contact_sheet` and `check`, as "the scenes' own plan says": someone out of the picture, cut by the edge, hidden behind a solid, covered by another, inside the furniture, on the same spot; someone who pops in or out, goes too fast or shuffles; a prop out of nowhere, or under the captions; a camera through a solid, past a wall or swinging round the room; a reaction nobody sees; nothing happening for three seconds. Fix them in the plan (a `size`, a `from`, a mark, a frame) before looking at the pictures: they cost no drawing. `scene.describe()` says where each lens ended up and who walks where, when you need to see why.
 
 ## Making it look professional
 
@@ -338,7 +394,8 @@ A table before any scene: shot, frames, the words said over it, what is seen, wh
 - The light tells the story: bright day for the pride, warm low sun for the doubt, cold blue for the explanation.
 - **Every place is alive**, and the plan says how for each shot. Outdoors there is always wind (a breeze at least), `Grass` on any ground that isn't paved, trees or bushes behind, and the animal that belongs there (pigeons in a city street, a dog in a yard, hens on a farm, ducks by water). Indoors, a window shows the outside moving. A bare place reads as a stage set.
 - **Weather tells the mood like the light**: rain or a storm with lightning for an arrest, a betrayal, the blow or the dark turn (the flash on the word), clear sky for the pride. Rain outside a window at night.
-- **People move like people**: they walk into the shot and across it on a `path`, sit, turn and gesture. Nobody slides sideways or only sways in place.
+- **People move like people**: they walk into the shot and across it, sit, turn and gesture. Nobody slides sideways or only sways in place.
+- **Plan in the words the scenes are directed with** (topic "3d", "Direct a scene by name"): for each shot, the marks of the place people are at and walk to, what each one does on which word, and the framing as who is in it, how big and from which side. The plan then turns into the scenes line by line, with no position to work out.
 - Two to four characters of the story, told apart by shape alone (height, hat, belly) and by one color each. Same design in every shot.
 - **The library first** (below): reuse what is there with changes, and make only what's missing.
 - Whether the narrator's character is seen, and for how long, is what the channel's memory says for this video (topic "channel"). If it says nothing, he isn't seen.
@@ -347,7 +404,7 @@ A table before any scene: shot, frames, the words said over it, what is seen, wh
 A channel's own cast and sets live in `library/`, next to `videos/` in the user's folder: they're the user's, who may edit them. `library/index.json` lists each one with its id (lowercase with dashes, "conan-doyle"), name, description, options, looks, image and the videos it was in. Other folders: `characters/`, `places/`, `props/`, `shared/` (accessories that go on anyone) and `images/`.
 1. **Look** at the index and its images before drawing anything. No library: make the folder and an empty index with the first video.
 2. **Reuse with changes**: a character takes `look` ("old"), `change` (clothes, colors, hair, hat, beard, glasses, size), `wear` and `hold` (accessories). A real person keeps their look from video to video; an invented one can be anyone with other clothes, face or age.
-3. **Make what's missing** as a new module with options, not one drawing for one shot. Nobody real is copied from a photo, and nothing from another channel.
+3. **Make what's missing** as a new module with options, not one drawing for one shot. A place exports its `stage` (marks, things, solids, room) in its own file; give one to a library place that lacks it the first time it is used again. Nobody real is copied from a photo, and nothing from another channel.
 4. **Copy** the code into the video (`node library/use.mjs videos/<slug>`, to `scenes/lib/`), so changing the library never changes a finished video. Fix a piece in `library/` and copy again, never only in the copy.
 5. **Save at the end**: new pieces with their image and their line in the index, and `node library/use.mjs videos/<slug> --done`. It writes `shots.json` (each shot's frames, `place` and `cast`, and the seconds each one is seen, for the channel's card) and notes the video in the index.
 6. **Vary**: the same set with another light, side, season or furniture; another order of framings; another opening. Two videos in a row don't share their first shot, their main place or their pair of characters. If a short looks like the last one with other words, change it.
@@ -357,7 +414,7 @@ A channel's own cast and sets live in `library/`, next to `videos/` in the user'
 - **Three openings.** Draw the first 3 seconds in three different ways (another first image, not another color): what the eye sees first, where the camera is, who is in it. Show the three first frames to the user side by side and let them choose.
 - **The storyboard.** Every shot placed, with its place, people, framing and light, and nothing moving yet. `contact_sheet` with `per_shot: true` gives one picture with a frame of each shot and the words said over it (write `shots.json` first). Read it as a stranger would: does each picture show its words, can you tell who is who, do two neighbors look the same, is any place bare (no wind, plants, animals or weather where they belong)? Then show it to the user and wait, unless they said not to ask.
 
-Read `guide` with topic "3d" for the toon scene kit, if the runtime has it; otherwise flat scenes with `add_scene`. One scene file per place, with the shot's frames and camera as props, so a place is reused and not rebuilt.
+Read `guide` with topic "3d" for the toon scene kit, if the runtime has it; otherwise flat scenes with `add_scene`. One scene file per place, so a place is reused and not rebuilt. **Direct every scene with people by name** (`direct`, `Directed`, `Actor` in that topic) instead of typing camera and character positions: the storyboard sheet then comes with what the plan gets wrong. Clear what it calls high before showing the storyboard, and say which ones are meant.
 - Flat characters with a dark outline in a 3D world; strong contact shadow; background a little out of focus in close-ups; sharp in wide shots.
 - Camera: cut on big changes of place or size; otherwise one eased glide of 18 to 40 frames. Holds creep in slowly, never dead still. An impact is a kick that flips sign each frame and dies in 7.
 - People: heads big (about a third of the height), walk steps of 9 to 12 frames with a bounce, a blink every 1 to 2 s, faces that change on the beat. Crowds move little, or they steal the shot.
@@ -373,7 +430,7 @@ Bold white with a thick black outline, 1 to 3 words, centered at 75 % of the hei
 - You can't hear it: `audio_levels` shows the levels, and you say to the user which sounds a person should listen to.
 
 ### 9. Review
-**`check` first.** It draws every frame once and lists what a program can find (cut heads and hands, a caption over a face, arms that jump, feet that slide, people who appear or vanish, black, frozen or stray frames, the pace and the sound's end), with a picture of the frames to look at. Each line is a place to look at, and some are meant: look, fix what is wrong, run it again. Captions or clips the user moved by hand are theirs: ask, don't put them back. Give characters a `name` and it says who. After it, `contact_sheet` of the same picture comes at once, because the frames are already drawn.
+**`check` first.** It repeats what the scenes' own plan says, draws every frame once and lists what a program can find (cut heads and hands, a caption over a face, arms that jump, feet that slide, people who appear or vanish, black, frozen or stray frames, the pace and the sound's end), with a picture of the frames to look at. Each line is a place to look at, and some are meant: look, fix what is wrong, run it again. Captions or clips the user moved by hand are theirs: ask, don't put them back. Give characters a `name` and it says who. After it, `contact_sheet` of the same picture comes at once, because the frames are already drawn.
 
 Then `contact_sheet` with one frame per shot, then one for the first 3 s at 6 frames a second. `screenshot` at each reaction's word. Look for:
 - the first frame: does it stop a thumb with the sound off?

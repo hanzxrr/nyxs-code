@@ -246,6 +246,8 @@ export interface ContactSheetResult {
   /** What drew the frames; not for assets. */
   graphics?: "gpu" | "cpu";
   notices?: RenderNotice[];
+  /** What the directed scenes among those frames say about their own plan. */
+  plan?: CheckFinding[];
   elapsedMs: number;
 }
 
@@ -272,6 +274,8 @@ export interface CheckResult {
   /** A JPEG of `framesShown`, when there is something to look at. */
   path?: string;
   findings: CheckFinding[];
+  /** What the directed scenes say about their own plan, from marks and framings and not from the frames. */
+  plan?: CheckFinding[];
   framesShown: number[];
   frames: number;
   frameRange: [number, number];

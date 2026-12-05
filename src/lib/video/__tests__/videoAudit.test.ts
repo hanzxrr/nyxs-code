@@ -8,6 +8,7 @@ import {
   characterFindings,
   editFindings,
   framesToSee,
+  mergePlan,
   pictureFindings,
   spans,
   withoutCuts,
@@ -211,5 +212,19 @@ describe("the frames a review keeps", () => {
     expect(frameWidth(300, 1080)).toBe(480);
     expect(frameWidth(1200, 1080)).toBe(1080);
     expect(framePath("d", 4)).toBe(path.join("d", "4.jpeg"));
+  });
+});
+
+describe("what directed scenes say about their own plan", () => {
+  const hidden = { code: "hidden", severity: "high", from: 120, to: 150, what: '"counter" hides guard from the camera in the framing at 120' };
+  const slow = { code: "too-slow", severity: "low", from: 10, to: 90, what: "ana takes 80 frames for 0.5 m" };
+
+  it("comes once however many pages logged it, the worst first", () => {
+    expect(mergePlan([slow, hidden], [hidden], [slow, { ...slow, from: 300, to: 380 }])).toEqual([hidden, slow, { ...slow, from: 300, to: 380 }]);
+  });
+
+  it("drops what isn't an issue", () => {
+    expect(mergePlan([null, { code: "x" }, { ...hidden, severity: "fatal" }, hidden])).toEqual([hidden]);
+    expect(mergePlan([], [])).toEqual([]);
   });
 });

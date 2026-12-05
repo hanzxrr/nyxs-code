@@ -338,6 +338,19 @@ export function sortFindings(found) {
   return [...found].sort((a, b) => SEVERITIES.indexOf(a.severity) - SEVERITIES.indexOf(b.severity) || a.from - b.from);
 }
 
+/**
+ * The plan's own issues (kit3d/direct.ts), as each page that mounted a scene logged them: one list
+ * without repeats, the worst first. Every tab logs its scenes, so the same issue comes many times.
+ */
+export function mergePlan(...lists) {
+  const seen = new Map();
+  for (const issue of lists.flat()) {
+    if (!issue || typeof issue.what !== "string" || !SEVERITIES.includes(issue.severity)) continue;
+    seen.set(`${issue.code}|${issue.from}|${issue.to}|${issue.what}`, { code: String(issue.code), severity: issue.severity, from: issue.from, to: issue.to, what: issue.what });
+  }
+  return sortFindings([...seen.values()]);
+}
+
 /** A finding about the whole video has no frame to look at. */
 const WHOLE = 600;
 

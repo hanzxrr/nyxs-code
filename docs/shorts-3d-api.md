@@ -60,6 +60,41 @@ HTML go on their own track or beside it, never inside.
 `useWorld()` inside gives `{ frame, light, sun, camera }`. `frameOn(target, { size, fill, fov,
 angle, height })` gives a `pos` that frames something `size` metres tall at `fill` of the height.
 
+## Directing by name
+
+Typed camera and character positions were where most corrections went (of the 31 made to one
+short's scenes, 16 were camera numbers and 5 character positions; measured on 2026-12-04). A scene is
+told instead as who is at which mark, what they do on which frame and how it is framed, and
+`direct()` turns that into the `CameraKey[]` and the `Character` props above. The agent's guide has
+the full list of fields (`src/lib/video/skill/video.md`, "Direct a scene by name"); here is how it is
+built.
+
+- `place.ts`: `stage({ marks, things, solids, room })`, `moved`, `joined`, and the geometry (`project`,
+  `routeRound`). A stage lives in the place's own file. `room` is the box the camera may stand in:
+  the walls and the floor that was built.
+- `direct.ts`: `direct(spec)` returns a `Scene`: `camera`, `shakes`, `actor(name, frame)`, `where`,
+  `lens`, `cue`, `held`, `rests`, `shots`, `issues`, `describe()`. Pure, so `kit3dDirect.test.ts`
+  measures framings by projecting points, with no browser.
+  - **Framings.** `{ at, on, size, from, height, past }`: `at` is the frame the camera IS there (the
+    move starts `over` frames earlier). The lens is found by projecting the subjects' boxes and
+    stepping until their picture fills its share of the safe area (`SAFE_TALL`: 12 % top, 28 % bottom,
+    4 % left, 15 % right). In a room it frames tighter, tries other sides, widens the lens, and last
+    shoots a nearer size (`tighter`). A hold's slow push starts from further back, so the framing is
+    right at the end of it. With no `from`, it keeps to the side of the last framing.
+  - **Walks.** `go`, `enter`, `exit` become sampled `path` keys round the solids. A side
+    (`"left"`, `"right"`) is found with the camera of that frame, which is found first from where
+    people are going: somebody coming in counts as already there, somebody leaving as still there.
+  - **Acting.** `do` becomes `PoseKey`s (a wind-up, the pose, the way back), `feel` `ExpressionKey`s,
+    `look` a `gaze` (left or right as the picture shows it, up or down as it is in the world) and a
+    turn of the body three frames later.
+  - **The plan's check.** `issues` come from the same numbers: no frame is drawn. Frames inside
+    their texts are written `@12`, and `issuesAt(issues, start)` moves them to the video's frames.
+- `Directed.tsx`: `<Directed scene>` (a `<World>` with the scene's camera), `<Actor name as holding>`,
+  `<Marks stage>` and `overview(stage)` to look at a stage. Under a review (`NYXS_PLAN`, set by
+  `nyxs/review.mjs`) each `Directed` logs its issues once with `[nyxs-plan]`; `review.mjs` keeps them
+  in the frames' folder (`plan.json`) and `contact_sheet` and `check` answer them as `plan`.
+- `clock.ts`: `clock(words, lines)`, the frames of a narrated scene from the voice's word times.
+
 ## Character
 
 `design`: `skin`, `hair` (none tuft short bob long bun curly spiky bald), `hairColor`, `hat` (none

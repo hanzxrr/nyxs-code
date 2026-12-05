@@ -34,7 +34,7 @@ import { describeToolCall } from "@/lib/toolDetail";
 import { closeTimeline, getTimelineState, openTimeline, resetTimelineStoreForTests, setTimelineIo } from "@/lib/video/timelineStore";
 import { noteVideoChatTurn, resetVideoControlForTests, setVideoChatContext, stopVideoAgent, targetFor } from "@/lib/video/videoControl";
 import { handleVideoMcp } from "@/lib/browserMcp";
-import { builtinVideoToolName, VIDEO_TOOLS, videoCallReadOnly, videoToolFor, type VideoToolResult } from "@/lib/videoTools";
+import { builtinVideoToolName, planText, VIDEO_TOOLS, videoCallReadOnly, videoToolFor, type VideoToolResult } from "@/lib/videoTools";
 
 function seed(slug: string): Timeline {
   const tl = emptyTimeline({ width: 1920, height: 1080, fps: 30, durationInFrames: 300 });
@@ -348,5 +348,24 @@ describe("clips from a little input", () => {
     const clips = disk("p").compositions[0].tracks.flatMap((t) => t.clips);
     expect(clips).toHaveLength(1);
     expect(clips[0].durationInFrames).toBe(60);
+  });
+});
+
+describe("what the scenes say about their own plan", () => {
+  it("is told after a sheet or a check, a line each, and is nothing when there is none", () => {
+    expect(planText(undefined)).toBe("");
+    expect(planText([])).toBe("");
+    const text = planText([
+      { code: "hidden", severity: "high", from: 120, to: 150, what: '"counter" hides guard from the camera in the framing at 120' },
+      { code: "too-slow", severity: "low", from: 10, to: 10, what: "ana takes 80 frames for 0.5 m" },
+    ]);
+    expect(text.trimStart().startsWith("The scenes' own plan says")).toBe(true);
+    expect(text).toContain('high hidden, frames 120-150: "counter" hides guard');
+    expect(text).toContain("low too-slow, frame 10: ana takes 80 frames");
+  });
+
+  it("stops at a number of lines and says how many are left", () => {
+    const many = Array.from({ length: 70 }, (_, i) => ({ code: "pop", severity: "high" as const, from: i, to: i, what: `leo appears at ${i}` }));
+    expect(planText(many)).toMatch(/… and 10 more$/);
   });
 });

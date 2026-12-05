@@ -490,6 +490,14 @@ function findingLine(x: CheckFinding): string {
   return `${x.severity} ${x.code}, ${at}${x.shot === undefined || x.to - x.from > 600 ? "" : ` (shot ${x.shot})`}: ${x.what}${x.more ? `, and ${x.more} more at the same time` : ""}`;
 }
 
+/** What the directed scenes said about their own plan before a frame was looked at (`direct` of @nyxs/3d). */
+export function planText(plan: readonly CheckFinding[] | undefined): string {
+  if (!plan?.length) return "";
+  const shown = plan.slice(0, MAX_FINDINGS).map(findingLine);
+  const left = plan.length - shown.length;
+  return `\nThe scenes' own plan says, from their marks and framings (fix these in the plan first: they cost no drawing):\n${shown.join("\n")}${left > 0 ? `\n… and ${left} more` : ""}`;
+}
+
 function rangeArg(input: Json, comp: Composition): [number, number] {
   const last = comp.durationInFrames - 1;
   if (!Array.isArray(input.frame_range)) return [0, last];
@@ -678,7 +686,7 @@ export const VIDEO_TOOLS: VideoToolDef[] = [
   },
   {
     name: "contact_sheet",
-    description: "Shows you many frames as ONE image with a timecode on each tile: the way to review a whole edit or a stretch of it (count frames spread over frame_range, exact frames, or per_shot: one of each shot with the words said over it, the storyboard). After check, the frames it drew come at once. Of the composition, saved first, or of a media file (asset_id). Much cheaper than many screenshots.",
+    description: "Shows you many frames as ONE image with a timecode on each tile: the way to review a whole edit or a stretch of it (count frames spread over frame_range, exact frames, or per_shot: one of each shot with the words said over it, the storyboard). After check, the frames it drew come at once. Of the composition, saved first, or of a media file (asset_id). Much cheaper than many screenshots. Scenes directed with @nyxs/3d's direct() also say here what their plan gets wrong (someone cut by the edge, hidden, inside the furniture, popping in), before you look.",
     inputSchema: schema({
       count: { type: "number", description: "Default 12." },
       frames: { type: "array", items: { type: "number" }, description: "Exact frames, over count." },
@@ -704,7 +712,7 @@ export const VIDEO_TOOLS: VideoToolDef[] = [
         contactSheet(t.workspace, t.slug, { ...(assetId ? { assetId } : { compositionId: t.compositionId() }), count: input.count, frames: input.frames, frameRange: input.frame_range, perShot: input.per_shot === true, columns: input.columns, thumbWidth: input.thumb_width } as ContactSheetRequest, jobId),
       );
       const img = await invoke<{ base64: string; mediaType: string }>("agent_read_image", { path: sheet.path, scope: null });
-      return { text: `${sheet.frames.length} frames, ${sheet.width}x${sheet.height}, rendered from the saved timeline: ${sheet.frames.map((f) => `${f.frame} (${f.timecode})`).join(", ")}.${noticeLine(sheet.notices)}`, image: { data: img.base64, mediaType: img.mediaType }, thumbnail: sheet.path };
+      return { text: `${sheet.frames.length} frames, ${sheet.width}x${sheet.height}, rendered from the saved timeline: ${sheet.frames.map((f) => `${f.frame} (${f.timecode})`).join(", ")}.${noticeLine(sheet.notices)}${planText(sheet.plan)}`, image: { data: img.base64, mediaType: img.mediaType }, thumbnail: sheet.path };
     },
   },
   {
@@ -728,7 +736,7 @@ export const VIDEO_TOOLS: VideoToolDef[] = [
         : "Nothing found by the program. Look at it anyway.";
       const img = r.path ? await invoke<{ base64: string; mediaType: string }>("agent_read_image", { path: r.path, scope: null }) : null;
       return {
-        text: clip(`${head}\n${body}${img ? `\nThe image has frames ${r.framesShown.join(", ")}.` : ""}`),
+        text: clip(`${head}\n${body}${img ? `\nThe image has frames ${r.framesShown.join(", ")}.` : ""}${planText(r.plan)}`),
         ...(img ? { image: { data: img.base64, mediaType: img.mediaType }, thumbnail: r.path } : {}),
       };
     },

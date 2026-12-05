@@ -15,7 +15,7 @@ import { pathToFileURL } from "node:url";
 import { ensureBundle, loadPackage } from "./bundle.mjs";
 import { renderConcurrency } from "./encoder.mjs";
 import { withGraphics } from "./graphics.mjs";
-import { captionBox, captionPages, characterFindings, codesAt, editFindings, framesToSee, pictureFindings, sortFindings, withoutCuts } from "./lib/audit.mjs";
+import { captionBox, captionPages, characterFindings, codesAt, editFindings, framesToSee, mergePlan, pictureFindings, sortFindings, withoutCuts } from "./lib/audit.mjs";
 import { chromeExecutable, emit, ff, pool, readRequest, runTask, runtimeDir, timecode } from "./lib/common.mjs";
 import { launchChrome, navigate, openPlainPage } from "./lib/cdp.mjs";
 import { frameFolder, framePath, frameWidth, keepFrame, missingFrames, runsOf } from "./lib/frameCache.mjs";
@@ -97,6 +97,19 @@ async function openComposition(renderer, bundler, projectDir, opts) {
 
 /** How the kit's notes start in the page's logs (kit3d/audit.ts). */
 const AUDIT_MARK = "[nyxs-audit]";
+/** How a directed scene's own issues start there (kit3d/Directed.tsx). */
+const PLAN_MARK = "[nyxs-plan]";
+
+const planFile = (dir) => path.join(dir, "plan.json");
+
+/** What the scenes drawn into a folder said about their plan; it stays with the frames, so a sheet made from kept frames still tells it. */
+function planOf(dir) {
+  try {
+    return JSON.parse(fs.readFileSync(planFile(dir), "utf8"));
+  } catch {
+    return [];
+  }
+}
 
 const reportDrawing = (n, total) => emit({ type: "progress", stage: "rendering", progress: n / total, renderedFrames: n, totalFrames: total });
 
@@ -112,8 +125,22 @@ async function drawFrames(renderer, opened, frames, { opts, projectDir, graphics
   if (!missing.length) return dir;
   const { runs, alone } = runsOf(missing, onNote ? 1 : 4);
   const { envVariables, ...options } = graphics.options;
-  const shared = { serveUrl, composition, inputProps, imageFormat: "jpeg", jpegQuality: 82, scale: width / composition.width, ...options, envVariables: { ...envVariables, ...(onNote ? { NYXS_AUDIT: "1" } : {}) } };
+  const shared = { serveUrl, composition, inputProps, imageFormat: "jpeg", jpegQuality: 82, scale: width / composition.width, ...options, envVariables: { ...envVariables, NYXS_PLAN: "1", ...(onNote ? { NYXS_AUDIT: "1" } : {}) } };
   let done = frames.length - missing.length;
+  const said = [];
+  const onBrowserLog = ({ text }) => {
+    const plan = text.indexOf(PLAN_MARK);
+    if (plan >= 0) {
+      try {
+        said.push(...JSON.parse(text.slice(plan + PLAN_MARK.length)));
+      } catch {
+        // A log cut short: the scene says it again on its next page.
+      }
+      return;
+    }
+    const at = text.indexOf(AUDIT_MARK);
+    if (onNote && at >= 0) onNote(text.slice(at + AUDIT_MARK.length));
+  };
   const browser = await renderer.openBrowser("chrome", { chromiumOptions: options.chromiumOptions });
   try {
     for (const frameRange of runs) {
@@ -126,20 +153,18 @@ async function drawFrames(renderer, opened, frames, { opts, projectDir, graphics
           keepFrame(dir, frame, buffer);
           reportDrawing(++done, frames.length);
         },
-        onBrowserLog: ({ text }) => {
-          const at = text.indexOf(AUDIT_MARK);
-          if (onNote && at >= 0) onNote(text.slice(at + AUDIT_MARK.length));
-        },
+        onBrowserLog,
       });
     }
     await pool(alone, graphics.concurrency(Math.max(2, Math.min(4, os.cpus().length >> 2))), async (frame) => {
       const part = path.join(dir, `.still-${frame}-${process.pid}.jpeg`);
-      await renderer.renderStill({ ...shared, output: part, frame, overwrite: true, puppeteerInstance: browser });
+      await renderer.renderStill({ ...shared, output: part, frame, overwrite: true, puppeteerInstance: browser, onBrowserLog });
       fs.renameSync(part, framePath(dir, frame));
       reportDrawing(++done, frames.length);
     });
   } finally {
     await browser.close({ silent: true }).catch(() => {});
+    if (said.length) fs.writeFileSync(planFile(dir), JSON.stringify(mergePlan(planOf(dir), said)));
   }
   return dir;
 }
@@ -243,6 +268,7 @@ async function check(renderer, bundler, projectDir, opts) {
       type: "done",
       ...(see.length ? { output: opts.output } : {}),
       findings,
+      plan: planOf(dir),
       framesShown: see,
       frames: frames.length,
       frameRange: [first, last],
@@ -320,6 +346,7 @@ async function contactSheet(renderer, bundler, projectDir, opts) {
     let aspect;
     let reused = null;
     let drawnWith = {};
+    let plan = [];
     const layout = (n) => {
       const columns = sheetColumns(n, aspect, opts.columns);
       const fit = Math.floor(MAX_SHEET_WIDTH / columns);
@@ -358,6 +385,7 @@ async function contactSheet(renderer, bundler, projectDir, opts) {
       const width = frameWidth(geometry.tileWidth, composition.width);
       const { result: dir, drawnWith: how } = await drawn(opened.request, (graphics) => drawFrames(renderer, opened, frames, { opts, projectDir, graphics, width }));
       drawnWith = how;
+      plan = planOf(dir);
       tiles = frames.map((frame, i) => {
         const file = path.join(work, `t${i}.jpg`);
         fs.copyFileSync(framePath(dir, frame), file);
@@ -380,6 +408,7 @@ async function contactSheet(renderer, bundler, projectDir, opts) {
       columns: geometry.columns,
       bundleReused: reused,
       ...drawnWith,
+      ...(plan.length ? { plan } : {}),
       elapsedMs: Date.now() - started,
       frames: tiles.map(({ frame, shot, timecode: tc, timeSecs, clips }) => ({
         frame,

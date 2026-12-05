@@ -9,6 +9,9 @@ description: How the animated-shorts parts of Nyxs Video work (3D kit, voice, so
 
 - **3D kit** `@nyxs/3d`: `src-tauri/resources/video-template/nyxs/kit3d/`, API in
   `docs/shorts-3d-api.md`, tests in `src/lib/video/__tests__/kit3d.test.ts`.
+- **Directing by name** (framings, marks, beats, the plan's own check): `kit3d/direct.ts`, `place.ts`,
+  `Directed.tsx`, `clock.ts`; tests in `src/lib/video/__tests__/kit3dDirect.test.ts`. How it is built:
+  `docs/shorts-3d-api.md`, "Directing by name".
 - **Voice**: `src-tauri/src/video/voice*.rs`, `nyxs/voice.mjs`, `src/lib/video/voiceTool.ts`,
   `docs/shorts-voice-api.md`. Settings: `VoiceSettingsSection` (its place is provisional).
 - **Sound**: `nyxs/sfx.mjs`, `nyxs/lib/sampleSfx.mjs`, `nyxs/loudness.mjs`, `src/lib/video/sfxTool.ts`;
@@ -125,6 +128,35 @@ description: How the animated-shorts parts of Nyxs Video work (3D kit, voice, so
 - Audio tags (`[laughs]`) go only to ElevenLabs' v3 and v4 and never into the captions; ElevenLabs may time
   them, so `align` skips what is between brackets. A voice's settings (`tone`) enter a line's cache key only
   when set, or every narration made before would be paid for again.
+
+- Typed coordinates were the cost: of 31 corrections to one short's scenes, 16 were camera numbers and 5
+  character positions, in six rounds of looking and fixing (2026-12-04). The same short directed by name
+  needed 7 changes of one word (a `size`, a `from`, a mark), 5 of them told by the plan before any picture
+  (same day, kit still changing: measure again on a new short). A new scene is directed, never typed.
+- A place's `room` is where the camera may stand, not its walls: past the floor's edge the camera sees
+  into nothing, though no wall is there (the lobby's floor ends at z 5.5). Stages written as "open at the
+  front" gave pictures with a band of empty colour under the set.
+- A framing is solved on the frame it lands; what happens while it is held has to count too: the slow push
+  (a 300-frame hold ended 24 % nearer, the head out of the safe area) and a prop taken half way through.
+  Both have tests; a new thing that changes during a hold needs one.
+- The move between two framings curves round the subject (`cameraAt`'s `mix`), so it goes a little wider
+  than both: a framing stands a margin inside the room, smaller in a small place (a lift is 2.1 m wide),
+  and the plan still says when the way crosses a wall or a solid.
+- In 9:16, heads a third of a body make an over-the-shoulder shot with a long lens a head wider than the
+  picture: `past` uses a 50 degree lens from 2.6 m behind. Two people side by side come out tiny: with no
+  `from`, they are seen along the line between them.
+- A side to walk in from or out by is where the camera of that frame doesn't see: found with the camera of
+  the frame they get there, and turned away from a wall when straight across the picture goes through one
+  (the pizza man walked out through the tower).
+- Where up or down the eyes go comes from the world, not the picture: a taller head further away is lower
+  in the picture, and the guard looked down to look up at his boss.
+- To see why a directed scene looks as it does, `scene.describe()`; to run a plan with no browser, build the
+  stage and the `direct()` call in a scratch vitest file (the kit's pure files load there with `remotion`
+  mocked) and delete it afterwards.
+- A test runtime: copy `entry/`, `nyxs/`, `package.json` and `tsconfig.json` of the template to a folder
+  with its own name and link `node_modules` to the dev runtime's; run `node nyxs/review.mjs --project
+  <copy of the project> <options.json>` from it; empty its cache after each change to the kit. Unlink
+  `node_modules` before deleting the folder.
 
 ## Several sessions
 
