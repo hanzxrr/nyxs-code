@@ -120,7 +120,9 @@ export function ProjectsPage({ loaded, models, defaultModel, onOpen, onCreate, o
     const unread = marks.unread.includes(p.coordinatorChatId);
     const when = relativeTime(sort === "created" ? p.createdAt : lastActivity(e), locale, now);
     return (
-      <li key={p.id} className="group relative">
+      // Raised while its menu is open: the menu sits in the actions' transformed box, and the
+      // cards after it in the grid would paint over it.
+      <li key={p.id} className={cn("group relative", open && "z-20")}>
         {renaming?.id === p.id ? (
           <div className="flex items-center gap-3 rounded-[8px] bg-bg-200 px-3.5 py-3">
             <CardIcon project={p} />
