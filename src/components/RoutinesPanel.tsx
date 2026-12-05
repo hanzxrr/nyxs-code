@@ -27,7 +27,8 @@ import { SelectRow, SettingGroup, SettingsToggle } from "@/components/settings/s
 import { describeTrigger, fromCron } from "@/lib/scheduleTriggers";
 import { Dropdown, MenuItem, MenuSeparator, PillTabs, SearchBox } from "@/components/customize/ui";
 import { ScheduledTaskDialog, type TaskFields } from "@/components/scheduled/ScheduledTaskDialog";
-import { StopwatchArt, WavyDivider } from "@/components/scheduled/StopwatchArt";
+import { StopwatchArt } from "@/components/scheduled/StopwatchArt";
+import { WavyDivider } from "@/components/ui/WavyDivider";
 import { TEMPLATES, taskIcon, type TaskTemplate } from "@/components/scheduled/templates";
 
 type S = Translations["scheduled"];

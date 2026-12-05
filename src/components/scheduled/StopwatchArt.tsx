@@ -23,17 +23,3 @@ export function StopwatchArt({ className }: { className?: string }) {
     </svg>
   );
 }
-
-/** The wavy line between the empty state and the templates. */
-export function WavyDivider({ className }: { className?: string }) {
-  return (
-    <svg className={className} height="6" width="100%" preserveAspectRatio="none" aria-hidden>
-      <defs>
-        <pattern id="nyxs-wave" width="12" height="6" patternUnits="userSpaceOnUse">
-          <path d="M0 3 Q3 0 6 3 T12 3" fill="none" stroke="currentColor" strokeWidth="1" />
-        </pattern>
-      </defs>
-      <rect width="100%" height="6" fill="url(#nyxs-wave)" />
-    </svg>
-  );
-}
