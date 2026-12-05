@@ -1,4 +1,24 @@
 {
+ "0.8.78": {
+  "added": [
+   "Les projets sont refaits comme ceux de Claude : une page de cartes de projet avec Épinglés et Récents, recherche et tri, et le menu ⋯ de chaque projet sur sa carte, dans son en-tête et dans la barre latérale.",
+   "Donne à chaque projet une icône et une couleur parmi les 105 icônes de Claude, choisies pour toi d'après le nom pendant que tu le tapes.",
+   "Connecte GitHub en créant un projet et choisis l'un de tes dépôts grâce à une recherche.",
+   "Le panneau d'un projet occupe toute la hauteur, avec Fils et Contexte, recherche, filtres, une largeur réglable à la souris et un menu sur chaque fil pour le renommer, l'épingler, lui ajouter des rappels ou le résoudre.",
+   "Les fils s'ouvrent dans le panneau du projet, à côté du coordinateur.",
+   "Les paramètres du projet sont rangés par sections : modèles du coordinateur et des fils, pause, redémarrage, reprise après les limites d'utilisation et consommation de tokens de chaque fil.",
+   "La mémoire du projet fonctionne comme celle de Claude : un MEMORY.md de 16 Ko maximum que lit chaque fil, des fichiers de mémoire lus au besoin, et des notes que tout fil peut enregistrer.",
+   "Des notifications par projet, et le coordinateur t'accueille quand tu en crées un."
+  ],
+  "improved": [
+   "Dans les shorts 3D, l'agent dirige chaque scène en disant qui se tient sur quelle marque et comment elle est cadrée, et Nyxs calcule la caméra et les positions, en repérant toute personne coupée, cachée ou dans les meubles avant qu'une seule image soit dessinée.",
+   "Les titres de chapitre du chat sont centrés entre deux lignes ondulées."
+  ],
+  "fixed": [
+   "Chaque session garde son propre niveau d'effort : le changer dans l'une ne change plus les autres.",
+   "Le dernier message d'un tour ne se perd plus après sa carte de résumé."
+  ]
+ },
  "0.8.77": {
   "improved": [
    "Les agents répondent désormais toujours dans la langue de ton dernier message, y compris dans leurs points d'étape pendant les longues tâches et dans leur raisonnement, et changent dès que tu changes.",

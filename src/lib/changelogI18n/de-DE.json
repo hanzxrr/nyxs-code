@@ -1,4 +1,24 @@
 {
+ "0.8.78": {
+  "added": [
+   "Projekte sind neu gebaut wie bei Claude: eine Seite mit Projektkarten, Angeheftet und Zuletzt verwendet, Suche und Sortierung, und das ⋯-Menü jedes Projekts auf seiner Karte, in seiner Kopfzeile und in der Seitenleiste.",
+   "Gib jedem Projekt ein Symbol und eine Farbe aus Claudes 105 Symbolen, passend zum Namen gewählt, während du ihn tippst.",
+   "Verbinde GitHub beim Erstellen eines Projekts und wähle per Suche eines deiner Repositorys.",
+   "Das Panel eines Projekts reicht über die ganze Höhe, mit Threads und Kontext, Suche, Filtern, einer Breite zum Ziehen und einem Menü an jedem Thread zum Umbenennen, Anheften, für Erinnerungen oder zum Erledigen.",
+   "Threads öffnen sich im Panel des Projekts, neben dem Koordinator.",
+   "Die Projekteinstellungen sind in Bereiche gegliedert: Modelle für Koordinator und Threads, Pausieren, Neustarten, Weitermachen nach Nutzungslimits und der Token-Verbrauch jedes Threads.",
+   "Das Projektgedächtnis funktioniert wie bei Claude: eine MEMORY.md mit bis zu 16 KB, die jeder Thread liest, Gedächtnisdateien, die bei Bedarf gelesen werden, und Notizen, die jeder Thread speichern kann.",
+   "Benachrichtigungen pro Projekt, und der Koordinator begrüßt dich, wenn du eins erstellst."
+  ],
+  "improved": [
+   "In 3D-Shorts inszeniert der Agent jede Szene danach, wer auf welcher Markierung steht und wie sie gerahmt ist, und Nyxs berechnet Kamera und Positionen. Dabei fällt auf, wer abgeschnitten, verdeckt oder in den Möbeln steckt, bevor ein einziges Bild gezeichnet wird.",
+   "Kapiteltitel im Chat stehen mittig zwischen zwei Wellenlinien."
+  ],
+  "fixed": [
+   "Jede Sitzung behält ihren eigenen Aufwand: Eine Änderung in einer Sitzung ändert die anderen nicht mehr.",
+   "Die letzte Nachricht eines Durchgangs geht nach der Zusammenfassungskarte nicht mehr verloren."
+  ]
+ },
  "0.8.77": {
   "improved": [
    "Agenten antworten jetzt immer in der Sprache deiner letzten Nachricht, auch in Zwischenständen bei langen Aufgaben und in ihrem Denken, und wechseln, sobald du wechselst.",

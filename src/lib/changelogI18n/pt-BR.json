@@ -1,4 +1,24 @@
 {
+ "0.8.78": {
+  "added": [
+   "Os projetos foram refeitos como os do Claude: uma página de cartões de projeto com Fixados e Recentes, busca e ordenação, e o menu ⋯ de cada projeto no cartão, no cabeçalho e na barra lateral.",
+   "Dê a cada projeto um ícone e uma cor entre os 105 ícones do Claude, escolhidos para você pelo nome enquanto você digita.",
+   "Conecte o GitHub ao criar um projeto e escolha um dos seus repositórios com uma busca.",
+   "O painel de um projeto ocupa toda a altura, com Threads e Contexto, busca, filtros, uma largura que dá para arrastar e um menu em cada thread para renomear, fixar, criar lembretes ou resolver.",
+   "As threads abrem dentro do painel do projeto, ao lado do coordenador.",
+   "As configurações do projeto vêm em seções: modelos do coordenador e das threads, pausar, reiniciar, continuar após os limites de uso e o uso de tokens de cada thread.",
+   "A memória do projeto funciona como a do Claude: um MEMORY.md de até 16 KB que todas as threads leem, arquivos de memória lidos quando necessário e notas que qualquer thread pode salvar.",
+   "Notificações por projeto, e o coordenador dá as boas-vindas quando você cria um."
+  ],
+  "improved": [
+   "Nos shorts 3D, o agente dirige cada cena dizendo quem fica em qual marca e como ela é enquadrada, e o Nyxs calcula a câmera e as posições, apontando quem fica cortado, escondido ou dentro dos móveis antes de desenhar um único quadro.",
+   "Os títulos de capítulo no chat ficam centralizados entre duas linhas onduladas."
+  ],
+  "fixed": [
+   "Cada sessão guarda seu próprio nível de esforço: mudar em uma não muda mais as outras.",
+   "A mensagem final de um turno não se perde mais depois do cartão de resumo."
+  ]
+ },
  "0.8.77": {
   "improved": [
    "Os agentes agora sempre respondem no idioma da sua última mensagem, inclusive nos avisos de progresso durante tarefas longas e no raciocínio, e mudam assim que você muda.",

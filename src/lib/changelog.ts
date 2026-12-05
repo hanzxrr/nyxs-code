@@ -13,6 +13,227 @@ export interface ChangelogEntry {
 
 export const CHANGELOG: ChangelogEntry[] = [
   {
+    version: "0.8.78",
+    date: "December 5, 2026",
+    added: [
+      "Projects are rebuilt like Claude's: a page of project cards with Pinned and Recents, search and sort, and each project's ⋯ menu on its card, in its header and in the sidebar.",
+      "Give each project an icon and a color from Claude's 105 icons, picked for you from the name as you type it.",
+      "Connect GitHub when you create a project and pick one of your repositories from a search.",
+      "A project's panel runs the full height with Threads and Context, search, filters, a width you can drag, and a menu on each thread to rename, pin, set reminders or resolve it.",
+      "Threads open inside the project's panel, next to the coordinator.",
+      "Project settings come in sections: the coordinator's and the threads' models, pause, restart, continuing after usage limits, and each thread's token usage.",
+      "Project memory works like Claude's: a MEMORY.md of up to 16 KB that every thread reads, memory files read when needed, and notes any thread can save.",
+      "Notifications per project, and the coordinator welcomes you when you create one.",
+    ],
+    improved: [
+      "In 3D shorts the agent directs each scene by who stands at which mark and how it is framed, and Nyxs works out the camera and positions, catching anyone cut off, hidden or inside the furniture before a frame is drawn.",
+      "Chapter titles in the chat are centered between two wavy lines.",
+    ],
+    fixed: [
+      "Each session keeps its own effort level: changing it in one no longer changes the others.",
+      "A turn's final message is no longer lost after its summary card.",
+    ],
+    card: {
+      v: 1,
+      slides: [
+        {
+          title: {
+            "en-US": "Projects, rebuilt", "es-ES": "Proyectos renovados", "fr-FR": "Projets repensés", "de-DE": "Projekte neu gedacht",
+            "it-IT": "Progetti rinnovati", "pt-BR": "Projetos renovados", "id-ID": "Proyek yang baru", "ja-JP": "新しいプロジェクト",
+            "ko-KR": "새로워진 프로젝트", "hi-IN": "नए प्रोजेक्ट",
+          },
+          desc: {
+            "en-US": "Pinned and Recents, and a panel where threads open beside the coordinator.",
+            "es-ES": "Fijados y Recientes, y un panel donde los hilos se abren junto al coordinador.",
+            "fr-FR": "Épinglés et Récents, et un panneau où les fils s'ouvrent près du coordinateur.",
+            "de-DE": "Angeheftete und letzte Projekte, Threads direkt neben dem Koordinator.",
+            "it-IT": "Fissati e Recenti, e un pannello dove i thread si aprono accanto al coordinatore.",
+            "pt-BR": "Fixados e Recentes, e um painel onde as threads abrem ao lado do coordenador.",
+            "id-ID": "Disematkan dan Terbaru, dan utas terbuka di samping koordinator.",
+            "ja-JP": "ピン留めと最近の項目。スレッドはコーディネーターの隣で開きます。",
+            "ko-KR": "고정됨과 최근 항목, 스레드는 코디네이터 옆에서 열려요.",
+            "hi-IN": "पिन और हाल के प्रोजेक्ट, थ्रेड कोऑर्डिनेटर के पास खुलते हैं।",
+          },
+          scene: {
+            kind: "mascot",
+            steps: [
+              {
+                pose: "think",
+                label: {
+                  "en-US": "Planning the work", "es-ES": "Planeo el trabajo", "fr-FR": "Planifie le travail", "de-DE": "Plant die Arbeit", "it-IT": "Pianifico",
+                  "pt-BR": "Planejando", "id-ID": "Merencanakan", "ja-JP": "作業を計画中", "ko-KR": "작업 계획 중", "hi-IN": "काम की योजना",
+                },
+              },
+              {
+                pose: "code",
+                label: {
+                  "en-US": "3 threads working", "es-ES": "3 hilos trabajando", "fr-FR": "3 fils en cours", "de-DE": "3 Threads laufen", "it-IT": "3 thread al lavoro",
+                  "pt-BR": "3 threads rodando", "id-ID": "3 utas berjalan", "ja-JP": "3スレッド実行中", "ko-KR": "스레드 3개 작업 중", "hi-IN": "3 थ्रेड चल रहे",
+                },
+              },
+              {
+                pose: "celebrate",
+                label: {
+                  "en-US": "Thread resolved", "es-ES": "Hilo resuelto", "fr-FR": "Fil résolu", "de-DE": "Thread erledigt", "it-IT": "Thread risolto",
+                  "pt-BR": "Thread resolvida", "id-ID": "Utas selesai", "ja-JP": "スレッド解決", "ko-KR": "스레드 해결", "hi-IN": "थ्रेड हल हुआ",
+                },
+              },
+            ],
+          },
+        },
+        {
+          title: {
+            "en-US": "An icon for each project", "es-ES": "Icono para cada proyecto", "fr-FR": "Une icône par projet", "de-DE": "Ein Icon pro Projekt",
+            "it-IT": "Un'icona per progetto", "pt-BR": "Um ícone por projeto", "id-ID": "Ikon untuk tiap proyek", "ja-JP": "アイコンと色",
+            "ko-KR": "프로젝트마다 아이콘", "hi-IN": "हर प्रोजेक्ट का आइकन",
+          },
+          desc: {
+            "en-US": "Claude's 105 icons and 9 colors, picked for you from the name as you type it.",
+            "es-ES": "Los 105 iconos y 9 colores de Claude, elegidos solos según el nombre que escribes.",
+            "fr-FR": "Les 105 icônes et 9 couleurs de Claude, choisies selon le nom que tu tapes.",
+            "de-DE": "Claudes 105 Icons und 9 Farben, passend zum Namen gewählt, während du tippst.",
+            "it-IT": "Le 105 icone e 9 colori di Claude, scelti in base al nome mentre lo scrivi.",
+            "pt-BR": "Os 105 ícones e 9 cores do Claude, escolhidos pelo nome enquanto você digita.",
+            "id-ID": "105 ikon dan 9 warna Claude, dipilih otomatis dari nama yang kamu ketik.",
+            "ja-JP": "Claudeの105個のアイコンと9色から、名前に合わせて自動で選びます。",
+            "ko-KR": "Claude의 아이콘 105개와 9가지 색 중 이름에 맞게 골라 줘요.",
+            "hi-IN": "Claude के 105 आइकन और 9 रंग, नाम लिखते ही अपने-आप चुने जाते हैं।",
+          },
+          scene: {
+            kind: "reactions",
+            steps: [
+              {
+                pose: "celebrate",
+                text: {
+                  "en-US": "cooking recipes", "es-ES": "recetas de cocina", "fr-FR": "recettes de cuisine", "de-DE": "kochrezepte", "it-IT": "ricette di cucina",
+                  "pt-BR": "receitas de cozinha", "id-ID": "resep masakan", "ja-JP": "料理のレシピ", "ko-KR": "요리 레시피", "hi-IN": "खाने की रेसिपी",
+                },
+              },
+              {
+                pose: "search",
+                text: {
+                  "en-US": "bug hunting", "es-ES": "cazar bugs", "fr-FR": "chasse aux bugs", "de-DE": "bugs jagen", "it-IT": "caccia ai bug",
+                  "pt-BR": "caça aos bugs", "id-ID": "berburu bug", "ja-JP": "バグ探し", "ko-KR": "버그 잡기", "hi-IN": "बग की खोज",
+                },
+              },
+            ],
+          },
+        },
+        {
+          title: {
+            "en-US": "Connect GitHub", "es-ES": "Conecta GitHub", "fr-FR": "Connecte GitHub", "de-DE": "GitHub verbinden",
+            "it-IT": "Collega GitHub", "pt-BR": "Conecte o GitHub", "id-ID": "Hubungkan GitHub", "ja-JP": "GitHubを接続",
+            "ko-KR": "GitHub 연결", "hi-IN": "GitHub जोड़ें",
+          },
+          desc: {
+            "en-US": "When you create a project, search your repositories and pick one.",
+            "es-ES": "Al crear un proyecto, busca entre tus repositorios y elige uno.",
+            "fr-FR": "En créant un projet, cherche dans tes dépôts et choisis-en un.",
+            "de-DE": "Beim Erstellen eines Projekts deine Repositorys durchsuchen und eins wählen.",
+            "it-IT": "Quando crei un progetto, cerca tra i tuoi repository e scegline uno.",
+            "pt-BR": "Ao criar um projeto, busque nos seus repositórios e escolha um.",
+            "id-ID": "Saat membuat proyek, cari repositori kamu dan pilih satu.",
+            "ja-JP": "プロジェクト作成時に、自分のリポジトリを検索して選べます。",
+            "ko-KR": "프로젝트를 만들 때 내 저장소를 검색해 고를 수 있어요.",
+            "hi-IN": "प्रोजेक्ट बनाते समय अपनी रिपॉज़िटरी खोजें और एक चुनें।",
+          },
+          scene: {
+            kind: "reply",
+            quote: {
+              "en-US": "Build on my repository", "es-ES": "Parte de mi repositorio", "fr-FR": "Pars de mon dépôt", "de-DE": "Nimm mein Repository",
+              "it-IT": "Parti dal mio repository", "pt-BR": "Comece pelo meu repositório", "id-ID": "Mulai dari repositoriku", "ja-JP": "私のリポジトリから始めて",
+              "ko-KR": "내 저장소에서 시작해 줘", "hi-IN": "मेरी रिपॉज़िटरी से शुरू करो",
+            },
+            attach: [{ icon: "git", label: "my-app" }],
+          },
+        },
+        {
+          title: {
+            "en-US": "Shared memory", "es-ES": "Memoria compartida", "fr-FR": "Mémoire partagée", "de-DE": "Geteiltes Gedächtnis",
+            "it-IT": "Memoria condivisa", "pt-BR": "Memória compartilhada", "id-ID": "Memori bersama", "ja-JP": "共有メモリー",
+            "ko-KR": "공유 메모리", "hi-IN": "साझा मेमोरी",
+          },
+          desc: {
+            "en-US": "Every thread reads the project's MEMORY.md, and any of them can save notes.",
+            "es-ES": "Todos los hilos leen el MEMORY.md del proyecto y cualquiera puede guardar notas.",
+            "fr-FR": "Chaque fil lit le MEMORY.md du projet et peut y enregistrer des notes.",
+            "de-DE": "Jeder Thread liest die MEMORY.md des Projekts und kann Notizen speichern.",
+            "it-IT": "Ogni thread legge il MEMORY.md del progetto e può salvare note.",
+            "pt-BR": "Todas as threads leem o MEMORY.md do projeto e podem salvar notas.",
+            "id-ID": "Semua utas membaca MEMORY.md proyek dan bisa menyimpan catatan.",
+            "ja-JP": "すべてのスレッドがプロジェクトの MEMORY.md を読み、メモを残せます。",
+            "ko-KR": "모든 스레드가 프로젝트의 MEMORY.md를 읽고 메모를 남길 수 있어요.",
+            "hi-IN": "हर थ्रेड प्रोजेक्ट की MEMORY.md पढ़ता है और नोट्स सहेज सकता है।",
+          },
+          scene: {
+            kind: "mascot",
+            steps: [
+              {
+                pose: "search",
+                label: {
+                  "en-US": "Reading memory", "es-ES": "Leo MEMORY.md", "fr-FR": "Lit MEMORY.md", "de-DE": "Liest MEMORY.md", "it-IT": "Leggo MEMORY.md",
+                  "pt-BR": "Lendo MEMORY.md", "id-ID": "Baca MEMORY.md", "ja-JP": "MEMORY.md を読む", "ko-KR": "MEMORY.md 읽는 중", "hi-IN": "MEMORY.md पढ़ रहा",
+                },
+              },
+              {
+                pose: "code",
+                label: {
+                  "en-US": "Saving a note", "es-ES": "Guardo una nota", "fr-FR": "Enregistre une note", "de-DE": "Speichert Notiz", "it-IT": "Salvo una nota",
+                  "pt-BR": "Salvando nota", "id-ID": "Menyimpan catatan", "ja-JP": "メモを保存中", "ko-KR": "메모 저장 중", "hi-IN": "नोट सहेज रहा",
+                },
+              },
+            ],
+          },
+        },
+        {
+          title: {
+            "en-US": "And also", "es-ES": "Y además", "fr-FR": "Et aussi", "de-DE": "Außerdem", "it-IT": "E inoltre",
+            "pt-BR": "E também", "id-ID": "Selain itu", "ja-JP": "そのほか", "ko-KR": "그 밖에", "hi-IN": "और भी",
+          },
+          desc: {
+            "en-US": "Sessions and replies.", "es-ES": "Sesiones y respuestas.", "fr-FR": "Sessions et réponses.", "de-DE": "Sitzungen und Antworten.", "it-IT": "Sessioni e risposte.",
+            "pt-BR": "Sessões e respostas.", "id-ID": "Sesi dan jawaban.", "ja-JP": "セッションと返信。", "ko-KR": "세션과 답변.", "hi-IN": "सेशन और जवाब।",
+          },
+          scene: {
+            kind: "list",
+            items: [
+              {
+                tag: "fixed",
+                text: {
+                  "en-US": "Each session keeps its own effort level.",
+                  "es-ES": "Cada sesión guarda su propio nivel de esfuerzo.",
+                  "fr-FR": "Chaque session garde son propre niveau d'effort.",
+                  "de-DE": "Jede Sitzung behält ihren eigenen Aufwand.",
+                  "it-IT": "Ogni sessione mantiene il proprio livello di sforzo.",
+                  "pt-BR": "Cada sessão guarda seu próprio nível de esforço.",
+                  "id-ID": "Tiap sesi menyimpan tingkat upayanya sendiri.",
+                  "ja-JP": "努力度はセッションごとに保存されます。",
+                  "ko-KR": "세션마다 노력 수준이 따로 저장돼요.",
+                  "hi-IN": "हर सेशन अपना प्रयास स्तर खुद रखता है।",
+                },
+              },
+              {
+                tag: "fixed",
+                text: {
+                  "en-US": "The final message no longer gets lost after the summary card.",
+                  "es-ES": "El mensaje final ya no se pierde tras la tarjeta de resumen.",
+                  "fr-FR": "Le dernier message ne se perd plus après la carte de résumé.",
+                  "de-DE": "Die Schlussnachricht nach der Zusammenfassung bleibt erhalten.",
+                  "it-IT": "Il messaggio finale non si perde più dopo il riepilogo.",
+                  "pt-BR": "A mensagem final não se perde mais após o cartão de resumo.",
+                  "id-ID": "Pesan terakhir tak lagi hilang setelah kartu ringkasan.",
+                  "ja-JP": "まとめカードの後の最後のメッセージが消えなくなりました。",
+                  "ko-KR": "요약 카드 뒤의 마지막 메시지가 더 이상 사라지지 않아요.",
+                  "hi-IN": "सारांश कार्ड के बाद आखिरी संदेश अब गायब नहीं होता।",
+                },
+              },
+            ],
+          },
+        },
+      ],
+    },
+  },
+  {
     version: "0.8.77",
     date: "December 4, 2026",
     improved: [

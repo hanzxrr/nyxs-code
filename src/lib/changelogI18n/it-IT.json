@@ -1,4 +1,24 @@
 {
+ "0.8.78": {
+  "added": [
+   "I progetti sono rifatti come quelli di Claude: una pagina di schede dei progetti con Fissati e Recenti, ricerca e ordinamento, e il menu ⋯ di ogni progetto sulla sua scheda, nella sua intestazione e nella barra laterale.",
+   "Dai a ogni progetto un'icona e un colore tra le 105 icone di Claude, scelti per te in base al nome mentre lo scrivi.",
+   "Collega GitHub quando crei un progetto e scegli uno dei tuoi repository con una ricerca.",
+   "Il pannello di un progetto occupa tutta l'altezza, con Thread e Contesto, ricerca, filtri, una larghezza da trascinare e un menu su ogni thread per rinominarlo, fissarlo, impostare promemoria o risolverlo.",
+   "I thread si aprono dentro il pannello del progetto, accanto al coordinatore.",
+   "Le impostazioni del progetto sono divise in sezioni: modelli del coordinatore e dei thread, pausa, riavvio, ripresa dopo i limiti di utilizzo e consumo di token di ogni thread.",
+   "La memoria del progetto funziona come quella di Claude: un MEMORY.md fino a 16 KB che ogni thread legge, file di memoria letti quando servono e note che qualsiasi thread può salvare.",
+   "Notifiche per progetto, e il coordinatore ti dà il benvenuto quando ne crei uno."
+  ],
+  "improved": [
+   "Negli short 3D l'agente dirige ogni scena dicendo chi sta su quale segno e come è inquadrata, e Nyxs calcola telecamera e posizioni, segnalando chi resta tagliato, nascosto o dentro i mobili prima di disegnare un solo fotogramma.",
+   "I titoli dei capitoli nella chat sono centrati tra due linee ondulate."
+  ],
+  "fixed": [
+   "Ogni sessione mantiene il proprio livello di sforzo: cambiarlo in una non cambia più le altre.",
+   "Il messaggio finale di un turno non si perde più dopo la sua scheda di riepilogo."
+  ]
+ },
  "0.8.77": {
   "improved": [
    "Gli agenti ora rispondono sempre nella lingua del tuo ultimo messaggio, anche negli aggiornamenti durante i compiti lunghi e nel loro ragionamento, e cambiano appena cambi tu.",

@@ -1,4 +1,24 @@
 {
+ "0.8.78": {
+  "added": [
+   "Proyek dibuat ulang seperti milik Claude: halaman kartu proyek dengan Disematkan dan Terbaru, pencarian dan pengurutan, serta menu ⋯ tiap proyek di kartunya, di kepalanya, dan di bilah samping.",
+   "Beri tiap proyek ikon dan warna dari 105 ikon Claude, dipilihkan otomatis dari nama saat kamu mengetiknya.",
+   "Hubungkan GitHub saat membuat proyek dan pilih salah satu repositorimu lewat pencarian.",
+   "Panel proyek kini setinggi layar, dengan Utas dan Konteks, pencarian, filter, lebar yang bisa diseret, dan menu di tiap utas untuk mengganti nama, menyematkan, memasang pengingat, atau menyelesaikannya.",
+   "Utas terbuka di dalam panel proyek, di samping koordinator.",
+   "Pengaturan proyek dibagi per bagian: model koordinator dan utas, jeda, mulai ulang, lanjut setelah batas pemakaian, serta pemakaian token tiap utas.",
+   "Memori proyek bekerja seperti milik Claude: MEMORY.md hingga 16 KB yang dibaca semua utas, berkas memori yang dibaca saat diperlukan, dan catatan yang bisa disimpan utas mana pun.",
+   "Notifikasi per proyek, dan koordinator menyambutmu saat kamu membuat proyek."
+  ],
+  "improved": [
+   "Di shorts 3D, agen mengarahkan tiap adegan berdasarkan siapa berdiri di tanda mana dan bagaimana bingkainya, lalu Nyxs menghitung kamera dan posisinya, sekaligus menandai siapa pun yang terpotong, tersembunyi, atau masuk ke perabot sebelum satu bingkai pun digambar.",
+   "Judul bab di obrolan kini berada di tengah di antara dua garis bergelombang."
+  ],
+  "fixed": [
+   "Tiap sesi menyimpan tingkat upayanya sendiri: mengubahnya di satu sesi tak lagi mengubah sesi lain.",
+   "Pesan terakhir sebuah giliran tak lagi hilang setelah kartu ringkasannya."
+  ]
+ },
  "0.8.77": {
   "improved": [
    "Agen kini selalu menjawab dalam bahasa pesan terakhirmu, termasuk di kabar progres selama tugas panjang dan dalam penalarannya, dan langsung berganti saat kamu berganti.",
