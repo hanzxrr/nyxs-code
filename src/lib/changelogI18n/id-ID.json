@@ -1,4 +1,14 @@
 {
+ "0.8.77": {
+  "improved": [
+   "Agen kini selalu menjawab dalam bahasa pesan terakhirmu, termasuk di kabar progres selama tugas panjang dan dalam penalarannya, dan langsung berganti saat kamu berganti.",
+   "Sesi dan thread proyek yang dibuka atau dikirimi pesan oleh agen ditulis dalam bahasamu, jadi kamu bisa mengikutinya saat membukanya.",
+   "Saat merencanakan short, agen mengisi tiap tempat dengan angin, tanaman, cuaca, hewan, dan orang yang berjalan."
+  ],
+  "fixed": [
+   "Sesi Claude Code tak lagi menulis jawabannya dua kali di akhir tugas, sekaligus menghemat dua panggilan model setiap kali."
+  ]
+ },
  "0.8.76": {
   "added": [
    "Efek suara asli: agen merekam masing-masing sekali dengan kunci ElevenLabs-mu dan menyimpannya di pustaka suaramu, jadi setiap video memakainya lagi. Agen juga bisa merekam suara yang tidak ada di daftar, dari sebuah deskripsi.",

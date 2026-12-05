@@ -1,4 +1,14 @@
 {
+ "0.8.77": {
+  "improved": [
+   "Agenten antworten jetzt immer in der Sprache deiner letzten Nachricht, auch in Zwischenständen bei langen Aufgaben und in ihrem Denken, und wechseln, sobald du wechselst.",
+   "Sitzungen und Projekt-Threads, die ein Agent öffnet oder anschreibt, sind in deiner Sprache, damit du ihnen folgen kannst, wenn du sie öffnest.",
+   "Beim Planen eines Shorts füllt der Agent jeden Ort mit Wind, Pflanzen, Wetter, Tieren und Spaziergängern."
+  ],
+  "fixed": [
+   "Claude-Code-Sitzungen schreiben ihre Antwort am Ende einer Aufgabe nicht mehr doppelt, was zudem jedes Mal zwei Modellaufrufe spart."
+  ]
+ },
  "0.8.76": {
   "added": [
    "Echte Soundeffekte: Der Agent nimmt jeden einmal mit deinem ElevenLabs-Schlüssel auf und legt ihn in deiner Soundbibliothek ab, sodass jedes Video ihn wiederverwendet. Er kann auch einen Sound aus einer Beschreibung aufnehmen, der nicht in der Liste steht.",

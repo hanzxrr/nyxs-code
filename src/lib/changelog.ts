@@ -13,6 +13,151 @@ export interface ChangelogEntry {
 
 export const CHANGELOG: ChangelogEntry[] = [
   {
+    version: "0.8.77",
+    date: "December 4, 2026",
+    improved: [
+      "Agents now always answer in the language of your latest message, also in their progress updates partway through long tasks and in their reasoning, and switch as soon as you do.",
+      "The sessions and project threads an agent opens or messages are written in your language, so you can follow them when you open them.",
+      "When it plans a short, the agent fills each place with wind, plants, weather, animals and people walking.",
+    ],
+    fixed: [
+      "Claude Code sessions no longer write their answer twice at the end of a task, which also saves two model calls each time.",
+    ],
+    card: {
+      v: 1,
+      slides: [
+        {
+          title: {
+            "en-US": "Always in your language", "es-ES": "Siempre en tu idioma", "fr-FR": "Toujours dans ta langue", "de-DE": "Immer in deiner Sprache",
+            "it-IT": "Sempre nella tua lingua", "pt-BR": "Sempre no seu idioma", "id-ID": "Selalu dalam bahasamu", "ja-JP": "いつもあなたの言語で",
+            "ko-KR": "언제나 당신의 언어로", "hi-IN": "हमेशा आपकी भाषा में",
+          },
+          desc: {
+            "en-US": "Agents follow the language you write in, also in updates during long tasks.",
+            "es-ES": "Los agentes siguen el idioma en que escribes, también en las tareas largas.",
+            "fr-FR": "Les agents suivent ta langue, même pendant les longues tâches.",
+            "de-DE": "Agenten folgen deiner Sprache, auch bei langen Aufgaben.",
+            "it-IT": "Gli agenti seguono la tua lingua, anche nei compiti lunghi.",
+            "pt-BR": "Os agentes seguem o idioma em que você escreve, até em tarefas longas.",
+            "id-ID": "Agen mengikuti bahasa yang kamu pakai, juga di tugas panjang.",
+            "ja-JP": "書いた言語で返答。長い作業の途中もそのままです。",
+            "ko-KR": "쓰는 언어로 답해요. 긴 작업 중에도 그대로예요.",
+            "hi-IN": "एजेंट आपकी भाषा में जवाब देते हैं, लंबे काम में भी।",
+          },
+          scene: {
+            kind: "mascot",
+            steps: [
+              {
+                pose: "think",
+                label: {
+                  "en-US": "Thinking…", "es-ES": "Pensando…", "fr-FR": "Réflexion…", "de-DE": "Denkt nach…", "it-IT": "Penso…",
+                  "pt-BR": "Pensando…", "id-ID": "Berpikir…", "ja-JP": "考え中…", "ko-KR": "생각 중…", "hi-IN": "सोच रहा है…",
+                },
+              },
+              {
+                pose: "search",
+                label: {
+                  "en-US": "Reading 12 files", "es-ES": "Leo 12 archivos", "fr-FR": "Lit 12 fichiers", "de-DE": "Liest 12 Dateien", "it-IT": "Leggo 12 file",
+                  "pt-BR": "Lendo 12 arquivos", "id-ID": "Membaca 12 file", "ja-JP": "12ファイルを読む", "ko-KR": "파일 12개 읽는 중", "hi-IN": "12 फ़ाइलें पढ़ रहा",
+                },
+              },
+              {
+                pose: "code",
+                label: {
+                  "en-US": "Editing scenes", "es-ES": "Edito escenas", "fr-FR": "Modifie les scènes", "de-DE": "Ändert Szenen", "it-IT": "Modifico scene",
+                  "pt-BR": "Editando cenas", "id-ID": "Mengedit adegan", "ja-JP": "シーンを編集中", "ko-KR": "장면 편집 중", "hi-IN": "दृश्य बदल रहा",
+                },
+              },
+            ],
+          },
+        },
+        {
+          title: {
+            "en-US": "Each answer, once", "es-ES": "Cada respuesta, una vez", "fr-FR": "Une seule réponse", "de-DE": "Jede Antwort einmal",
+            "it-IT": "Una risposta, una volta", "pt-BR": "Cada resposta, uma vez", "id-ID": "Tiap jawaban, sekali", "ja-JP": "回答は一度だけ",
+            "ko-KR": "답은 한 번만", "hi-IN": "हर जवाब एक बार",
+          },
+          desc: {
+            "en-US": "Claude Code no longer repeats its answer at the end of a task: two calls saved.",
+            "es-ES": "Claude Code ya no repite la respuesta al acabar una tarea: dos llamadas menos.",
+            "fr-FR": "Claude Code ne répète plus sa réponse en fin de tâche : deux appels en moins.",
+            "de-DE": "Claude Code wiederholt am Ende keine Antwort mehr: zwei Aufrufe gespart.",
+            "it-IT": "Claude Code non ripete più la risposta a fine compito: due chiamate in meno.",
+            "pt-BR": "O Claude Code não repete mais a resposta no fim: duas chamadas a menos.",
+            "id-ID": "Claude Code tak lagi mengulang jawaban di akhir tugas: hemat dua panggilan.",
+            "ja-JP": "Claude Code が最後に回答を繰り返さず、呼び出しを2回節約。",
+            "ko-KR": "Claude Code가 끝에 답을 반복하지 않아 호출 두 번을 아껴요.",
+            "hi-IN": "Claude Code अब अंत में जवाब नहीं दोहराता: दो कॉल की बचत।",
+          },
+          scene: {
+            kind: "mascot",
+            steps: [
+              {
+                pose: "code",
+                label: {
+                  "en-US": "Writing the answer", "es-ES": "Escribo la respuesta", "fr-FR": "Rédige la réponse", "de-DE": "Schreibt Antwort", "it-IT": "Scrivo la risposta",
+                  "pt-BR": "Escrevendo", "id-ID": "Menulis jawaban", "ja-JP": "回答を作成中", "ko-KR": "답 작성 중", "hi-IN": "जवाब लिख रहा",
+                },
+              },
+              {
+                pose: "celebrate",
+                label: {
+                  "en-US": "Done", "es-ES": "Listo", "fr-FR": "Terminé", "de-DE": "Fertig", "it-IT": "Fatto",
+                  "pt-BR": "Pronto", "id-ID": "Selesai", "ja-JP": "完了", "ko-KR": "완료", "hi-IN": "हो गया",
+                },
+              },
+            ],
+          },
+        },
+        {
+          title: {
+            "en-US": "And also", "es-ES": "Y además", "fr-FR": "Et aussi", "de-DE": "Außerdem", "it-IT": "E inoltre",
+            "pt-BR": "E também", "id-ID": "Selain itu", "ja-JP": "そのほか", "ko-KR": "그 밖에", "hi-IN": "और भी",
+          },
+          desc: {
+            "en-US": "Sessions and shorts.", "es-ES": "Sesiones y shorts.", "fr-FR": "Sessions et shorts.", "de-DE": "Sitzungen und Shorts.", "it-IT": "Sessioni e short.",
+            "pt-BR": "Sessões e shorts.", "id-ID": "Sesi dan shorts.", "ja-JP": "セッションとショート動画。", "ko-KR": "세션과 쇼츠.", "hi-IN": "सेशन और शॉर्ट्स।",
+          },
+          scene: {
+            kind: "list",
+            items: [
+              {
+                tag: "improved",
+                text: {
+                  "en-US": "New sessions an agent opens get their task in your language.",
+                  "es-ES": "Las sesiones que abre un agente reciben la tarea en tu idioma.",
+                  "fr-FR": "Les sessions qu'ouvre un agent ont leur tâche dans ta langue.",
+                  "de-DE": "Neue Sitzungen bekommen ihre Aufgabe in deiner Sprache.",
+                  "it-IT": "Le nuove sessioni ricevono il compito nella tua lingua.",
+                  "pt-BR": "Novas sessões recebem a tarefa no seu idioma.",
+                  "id-ID": "Sesi baru dari agen menerima tugas dalam bahasamu.",
+                  "ja-JP": "新しいセッションにもあなたの言語で依頼します。",
+                  "ko-KR": "새 세션도 당신의 언어로 일을 받아요.",
+                  "hi-IN": "नई सेशन को काम आपकी भाषा में मिलता है।",
+                },
+              },
+              {
+                tag: "improved",
+                text: {
+                  "en-US": "Shorts fill each place with wind, plants, weather and animals.",
+                  "es-ES": "Los shorts llenan cada lugar con viento, plantas y animales.",
+                  "fr-FR": "Les shorts remplissent chaque lieu de vent, plantes et animaux.",
+                  "de-DE": "Shorts füllen jeden Ort mit Wind, Pflanzen und Tieren.",
+                  "it-IT": "Gli short riempiono ogni luogo di vento, piante e animali.",
+                  "pt-BR": "Os shorts enchem cada lugar com vento, plantas e animais.",
+                  "id-ID": "Shorts mengisi tiap tempat dengan angin, tanaman, dan hewan.",
+                  "ja-JP": "ショートの各場所に風、植物、天気、動物が入ります。",
+                  "ko-KR": "쇼츠의 모든 장소에 바람, 식물, 동물이 들어가요.",
+                  "hi-IN": "शॉर्ट्स की हर जगह में हवा, पौधे और जानवर।",
+                },
+              },
+            ],
+          },
+        },
+      ],
+    },
+  },
+  {
     version: "0.8.76",
     date: "December 4, 2026",
     added: [

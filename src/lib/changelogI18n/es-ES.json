@@ -1,4 +1,14 @@
 {
+ "0.8.77": {
+  "improved": [
+   "Los agentes ahora responden siempre en el idioma de tu último mensaje, también en los avisos de progreso a mitad de las tareas largas y en su razonamiento, y cambian en cuanto tú cambias.",
+   "Las sesiones e hilos de proyecto que un agente abre o a los que escribe van en tu idioma, así que puedes seguirlos cuando entras en ellos.",
+   "Al planificar un short, el agente llena cada lugar de viento, plantas, clima, animales y gente que pasea."
+  ],
+  "fixed": [
+   "Las sesiones de Claude Code ya no escriben su respuesta dos veces al terminar una tarea, lo que además ahorra dos llamadas al modelo cada vez."
+  ]
+ },
  "0.8.76": {
   "added": [
    "Efectos de sonido reales: el agente graba cada uno una vez con tu clave de ElevenLabs y lo guarda en tu biblioteca de sonidos, así cada video lo reutiliza. También puede grabar un sonido que no está en la lista, a partir de una descripción.",
