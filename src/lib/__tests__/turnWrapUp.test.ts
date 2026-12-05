@@ -4,7 +4,7 @@ vi.mock("@/lib/featureSettings", () => ({ turnWrapUp: () => true }));
 vi.mock("@/lib/projects/projectDirectory", () => ({ projectRoleOf: (id: string) => (id === "thread" ? { role: "thread" } : null) }));
 vi.mock("@/lib/accountScope", () => ({ accountKey: (k: string) => k }));
 
-import { clearWrapUp, isWrapUpTool, newestWrapUp, noteWrapUp, savedWrapUp, statusLine, wrapUpOf, wrapUpStatus, wrapUpStatusOf, wrapUpToolsFor } from "@/lib/turnWrapUp";
+import { clearWrapUp, isWrapUpTool, newestWrapUp, noteWrapUp, savedWrapUp, statusLine, wrapUpOf, wrapUpStatus, wrapUpStatusOf, wrapUpToolsFor, withoutRepeatAfterWrapUp } from "@/lib/turnWrapUp";
 
 describe("wrapUpOf", () => {
   it("keeps a recap and at most two known actions", () => {
@@ -45,6 +45,24 @@ describe("isWrapUpTool", () => {
     expect(isWrapUpTool("WrapUp")).toBe(true);
     expect(isWrapUpTool("mcp__nyxs-sessions__wrap_up")).toBe(true);
     expect(isWrapUpTool("Report")).toBe(false);
+  });
+});
+
+describe("withoutRepeatAfterWrapUp", () => {
+  const answer = { type: "text", content: "El canal tiene 3 shorts." };
+  const wrap = { type: "tool", name: "mcp__nyxs-sessions__wrap_up" };
+  const thinking = { type: "reasoning" };
+
+  it("drops the answer written again after the wrap-up", () => {
+    expect(withoutRepeatAfterWrapUp([answer, wrap, thinking, { type: "text", content: "El canal tiene 3 shorts públicos." }])).toEqual([answer, wrap, thinking]);
+  });
+
+  it("keeps the text when it's the only answer, or the agent went on working", () => {
+    const late = { type: "text", content: "Listo." };
+    expect(withoutRepeatAfterWrapUp([wrap, late])).toEqual([wrap, late]);
+    const more = [answer, wrap, { type: "tool", name: "Bash" }, late];
+    expect(withoutRepeatAfterWrapUp(more)).toEqual(more);
+    expect(withoutRepeatAfterWrapUp([answer, { type: "tool", name: "Bash" }])).toHaveLength(2);
   });
 });
 

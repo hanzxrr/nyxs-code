@@ -5,6 +5,7 @@ import { SESSIONS_MCP_SERVER } from "./sessionTools";
 import { CHAT_MCP_SERVER, ASK_TOOL, PLAN_TOOL } from "./chatMcp";
 import { cachedNyxsMemory } from "./preflight";
 import { VISUAL_PREVIEW_PROMPT } from "./prompts/visualPreview";
+import { LANGUAGE_RULE } from "./prompts/languageRule";
 import { PR_CREATED_PROMPT } from "./prCreatedTag";
 
 /**
@@ -59,7 +60,7 @@ When a decision is genuinely the user's (which library, which approach, which sc
 
 /** The fixed part of the guide, without the project's instructions. */
 export function guideText(cli: GuidedCli, o: Omit<GuideOptions, "workspace">): string {
-  const parts = [VISUAL_PREVIEW_PROMPT];
+  const parts = [LANGUAGE_RULE, VISUAL_PREVIEW_PROMPT];
   if (o.browser) parts.push(browserNote(cli));
   if (o.sessions) parts.push(sessionsNote(cli));
   if (o.video) parts.push(videoNote(cli));

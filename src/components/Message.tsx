@@ -39,7 +39,7 @@ import { AgentsCard } from "./message/AgentsCard";
 import { ChapterDivider } from "./message/ChapterDivider";
 import { isChapterTool } from "@/lib/chapters";
 import { DecisionCard, ThreadCard, ThreadReportCard } from "./message/ThreadCards";
-import { isWrapUpTool } from "@/lib/turnWrapUp";
+import { isWrapUpTool, withoutRepeatAfterWrapUp } from "@/lib/turnWrapUp";
 import type { ThreadStatus } from "@/lib/projects/types";
 import { CutOffNotice } from "./message/CutOffNotice";
 import { OutputLimitNotice } from "./message/OutputLimitNotice";
@@ -658,7 +658,10 @@ function MessageBody({
   const [editing, setEditing] = useState(false);
   // While it streams, each parse goes on from where the last one settled (see parseMessage).
   const parseKey = message.streaming ? message.id : undefined;
-  const { segments, endMap } = useMemo(() => parseMessage(message.content, parseKey), [message.content, parseKey]);
+  const { segments, endMap } = useMemo(() => {
+    const parsed = parseMessage(message.content, parseKey);
+    return { ...parsed, segments: withoutRepeatAfterWrapUp(parsed.segments) };
+  }, [message.content, parseKey]);
   const slashCommand = isUser ? slashCommandOf(message.content) : null;
   const streaming = !!message.streaming;
   const toolData = message.toolData ?? {};

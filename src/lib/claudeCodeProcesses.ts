@@ -4,6 +4,8 @@ import type { ClaudeCodeSandboxMode } from "@/lib/claudeCodeSandbox";
 import { noteUltracodeAvailable } from "./ultracode";
 import { observeClaudeCodeMessage, runningClaudeCodeTasks, setRunCwd, stopClaudeCodeTasksOfRun } from "./claudeCodeTasks";
 import { hostedMcpHandler } from "./browserMcp";
+import { SESSIONS_MCP_SERVER } from "./sessionTools";
+import { languageOfNote, midTurnLanguageNote } from "./replyLanguage";
 import { sweepAcpRuns } from "./acpProcesses";
 import { noteClaudeRateLimit } from "./claudeCodeUsage";
 import { loadReloadState, saveReloadState } from "./reloadState";
@@ -75,6 +77,11 @@ export interface LiveProcess {
   resumed: boolean;
   /** Its chat was cleared or deleted while a turn ran: it ends once the turn does, not parked. */
   closeWhenIdle?: boolean;
+  /** The language the user's latest message was sent with (its language check), for the
+   *  reminders partway through a turn (LANGUAGE_HOOK_ID). */
+  replyLanguage?: string;
+  /** Tool calls since the language was last put in front of the model. */
+  toolsSinceLanguage?: number;
 }
 
 /** Every process this page started or picked up, by run id, until it exits or is let go. */
@@ -165,6 +172,7 @@ export const AUTONOMOUS_WAIT_MS = 120_000;
 export const live = new Map<string, LiveProcess>();
 
 export function sendTo(proc: LiveProcess, msg: Json): Promise<unknown> {
+  if (msg.type === "user") noteSentLanguage(proc, msg);
   return invoke("claude_code_send", { runId: proc.runId, line: JSON.stringify(msg) }).catch(() => undefined);
 }
 
@@ -432,6 +440,9 @@ export async function spawnLive(o: SpawnOptions): Promise<LiveProcess> {
       subtype: "initialize",
       ...(o.hostedMcp.length ? { sdkMcpServers: o.hostedMcp } : {}),
       ...(o.promptSuggestions ? { promptSuggestions: true } : {}),
+      // Only with this request: one sent for the hooks alone would hold up a CLI that doesn't
+      // answer it until the control timeout.
+      hooks: hooksFor(o.hostedMcp),
     });
   }
   // Whether this model's Claude Code can take the Ultracode it was started with: where it can't,
@@ -536,6 +547,10 @@ function channelFor(proc: LiveProcess): Channel<ProcessEvent> {
       void answerHostedMcp(proc, msg);
       return;
     }
+    if (msg.type === "control_request" && (msg.request as Json | undefined)?.subtype === "hook_callback") {
+      void answerHook(proc, msg);
+      return;
+    }
     // Sent after the turn's result: queued behind it, so the reply is finished in the chat first.
     if (msg.type === "prompt_suggestion") {
       const chatKey = proc.chatKey;
@@ -557,6 +572,63 @@ function channelFor(proc: LiveProcess): Channel<ProcessEvent> {
       .catch(() => undefined);
   };
   return channel;
+}
+
+/** The hook that ends a turn as soon as its wrap-up is shown (turnWrapUp.ts). Without it the CLI
+ *  asks the model for one more reply after the call; that reply had nothing left to say, so it
+ *  was empty and the CLI then asked "Your previous response had no visible output", or it
+ *  repeated the answer: either way the chat showed the answer twice. */
+export const WRAP_UP_HOOK_ID = "nyxs_wrap_up_ends_turn";
+
+/** The hook that puts the user's language back in front of the model every few tool calls. The
+ *  language check goes with the user's message, but dozens of tool calls later, among results,
+ *  files and scripts in English, the progress updates drifted into English. */
+export const LANGUAGE_HOOK_ID = "nyxs_reply_language";
+/** Tool calls of the main agent between two reminders: a short line, a few dozen tokens each. */
+export const LANGUAGE_EVERY = 6;
+
+function hooksFor(hostedMcp: string[]): Json {
+  return {
+    PostToolUse: [
+      ...(hostedMcp.includes(SESSIONS_MCP_SERVER) ? [{ matcher: `^mcp__${SESSIONS_MCP_SERVER}__wrap_up$`, hookCallbackIds: [WRAP_UP_HOOK_ID] }] : []),
+      { hookCallbackIds: [LANGUAGE_HOOK_ID] },
+    ],
+  };
+}
+
+/** The language of the user's message being sent, from its language check. A message that names
+ *  none (a bare "ok") keeps the one before; a new message restarts the count. */
+function noteSentLanguage(proc: LiveProcess, msg: Json): void {
+  if (msg.parent_tool_use_id) return;
+  const content = (msg.message as Json | undefined)?.content;
+  const texts = typeof content === "string" ? [content] : Array.isArray(content) ? content.map((b) => (b as Json).text) : [];
+  const lang = texts.map((t) => (typeof t === "string" ? languageOfNote(t) : null)).find(Boolean);
+  if (lang) proc.replyLanguage = lang;
+  proc.toolsSinceLanguage = 0;
+}
+
+/** What the language hook answers after a tool call: the reminder every LANGUAGE_EVERY calls of
+ *  the main agent, nothing otherwise. A sub-agent's calls (`agent_id`) don't count: its text goes
+ *  to the main agent, not to the user. */
+function languageHookOutput(proc: LiveProcess, input: Json): Json {
+  if (input.agent_id || !proc.replyLanguage) return {};
+  proc.toolsSinceLanguage = (proc.toolsSinceLanguage ?? 0) + 1;
+  if (proc.toolsSinceLanguage < LANGUAGE_EVERY) return {};
+  proc.toolsSinceLanguage = 0;
+  return { hookSpecificOutput: { hookEventName: "PostToolUse", additionalContext: midTurnLanguageNote(proc.replyLanguage) } };
+}
+
+/** A hook Nyxs registered in `initialize`: answered at once, like a hosted MCP call, since a
+ *  wake turn's tool calls come with no turn of ours attached. */
+async function answerHook(proc: LiveProcess, msg: Json): Promise<void> {
+  const request = (msg.request ?? {}) as Json;
+  const response =
+    request.callback_id === WRAP_UP_HOOK_ID
+      ? { subtype: "success", request_id: msg.request_id, response: { continue: false } }
+      : request.callback_id === LANGUAGE_HOOK_ID
+        ? { subtype: "success", request_id: msg.request_id, response: languageHookOutput(proc, (request.input ?? {}) as Json) }
+        : { subtype: "error", request_id: msg.request_id, error: `Unknown hook: ${String(request.callback_id)}` };
+  if (!proc.exited) await sendTo(proc, { type: "control_response", response });
 }
 
 async function answerHostedMcp(proc: LiveProcess, msg: Json): Promise<void> {

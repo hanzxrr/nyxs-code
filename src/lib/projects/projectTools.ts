@@ -1,5 +1,6 @@
 import type { SessionToolDef, SessionToolRun } from "@/lib/sessionTools";
 import { sessionBridge } from "@/lib/sessionBridge";
+import { checkSessionLanguage } from "@/lib/sessionLanguage";
 import { deliveryMarker, latestDeliveryId } from "@/lib/sessionDelivery";
 import { projectHost } from "./projectHost";
 import { projectEntry, projectRoleOf, type ThreadEntry } from "./projectDirectory";
@@ -55,8 +56,8 @@ export const COORDINATOR_TOOLS: SessionToolDef[] = [
     inputSchema: {
       type: "object",
       properties: {
-        title: { type: "string", description: "A short title for the thread, as the user will see it (at most 80 characters)." },
-        instructions: { type: "string", description: "Everything the thread needs to do the task: what, where, constraints, how to check it." },
+        title: { type: "string", description: "A short title for the thread, as the user will see it (at most 80 characters), in the language the user writes to you in." },
+        instructions: { type: "string", description: "Everything the thread needs to do the task: what, where, constraints, how to check it. In the language the user writes to you in: they read it in the thread, and the thread answers in it." },
         where: {
           type: "string",
           enum: ["local", "cloud"],
@@ -74,6 +75,8 @@ export const COORDINATOR_TOOLS: SessionToolDef[] = [
       const title = str(input.title).trim().slice(0, 80);
       const instructions = str(input.instructions).trim();
       if (!title || !instructions) throw new Error("Pass a title and the thread's instructions.");
+      await checkSessionLanguage(ctx.chat, instructions);
+      await checkSessionLanguage(ctx.chat, title);
       const asked = str(input.where);
       const out = await host().startThread(ctx.chat!, {
         title,
@@ -95,7 +98,7 @@ export const COORDINATOR_TOOLS: SessionToolDef[] = [
     description: "Send a follow-up to one of the project's threads (a new request in its area, an answer it asked for). It answers in its own turn, once its current one ends, and reports back here.",
     inputSchema: {
       type: "object",
-      properties: { threadId, text: { type: "string", description: "What to tell the thread." } },
+      properties: { threadId, text: { type: "string", description: "What to tell the thread, in the language the user writes to you in." } },
       required: ["threadId", "text"],
       additionalProperties: false,
     },
@@ -105,6 +108,7 @@ export const COORDINATOR_TOOLS: SessionToolDef[] = [
       const text = str(input.text).trim();
       if (!text) throw new Error("Pass the text to send.");
       const thread = ownThread(ctx, id);
+      await checkSessionLanguage(ctx.chat, text);
       const b = sessionBridge();
       if (!b) throw new Error("Sessions aren't available here.");
       const outcome = await b.send(ctx.chat, id, text, { header: "Message from the project's coordinator:" });

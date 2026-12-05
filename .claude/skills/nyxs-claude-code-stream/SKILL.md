@@ -24,6 +24,25 @@ Nyxs runs the Claude Code CLI as a long-lived process (`--input-format stream-js
   next message waited up to two minutes (`AUTONOMOUS_WAIT_MS`). Both checks
   (`onUnattended` and `unattendedDefault`) skip it; keep it that way.
 
+## Hooks Nyxs registers (`claudeCodeProcesses.ts`)
+
+The `initialize` control request carries `hooks` (`hooksFor`); the CLI then sends
+`hook_callback` control requests, answered at once in `answerHook`, turn or no turn.
+
+- **`nyxs_wrap_up_ends_turn`** (PostToolUse on `mcp__nyxs-sessions__wrap_up`) answers
+  `{ continue: false }`: the turn ends right after the wrap-up. Without it the CLI asked the model
+  for one more reply, which was empty ("Your previous response had no visible output…") or a
+  repeat of the answer, and cost two extra calls per turn.
+- **`nyxs_reply_language`** (PostToolUse, every tool) answers every `LANGUAGE_EVERY` calls of the
+  main agent with `hookSpecificOutput.additionalContext`: a short reminder of the language of the
+  user's latest message (`proc.replyLanguage`, read from the language check `sendTo` sends). Long
+  turns drifted into English among English tool results. A sub-agent's calls (`agent_id`) don't
+  count.
+- Hooks only go with the `initialize` that hosted MCP servers or prompt suggestions already need:
+  an `initialize` for them alone would hold up a CLI that doesn't answer it.
+- Checked with the real CLI (haiku): `continue: false` ends with `result` right after the tool's
+  `user` line; `additionalContext` reaches the model; a hook without `matcher` runs on every tool.
+
 ## Tasks (`claudeCodeTasks.ts`)
 
 | Line | What it means |

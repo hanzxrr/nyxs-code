@@ -1,6 +1,7 @@
 import { hostPlatform } from "../tools/env";
 import { languageName } from "./replyLanguage";
 import { VISUAL_PREVIEW_PROMPT } from "./prompts/visualPreview";
+import { LANGUAGE_RULE } from "./prompts/languageRule";
 import { PR_CREATED_PROMPT } from "./prCreatedTag";
 
 export interface SystemPromptSection {
@@ -53,10 +54,6 @@ export function clearSystemPromptCache(): void {
 const IDENTITY_MAIN = `You are Nyxs, an expert, interactive software-engineering agent that helps the user with coding tasks. Use the instructions below and the tools available to you to assist the user.
 
 IMPORTANT: Never generate or guess URLs unless you are confident they help the user with programming. You may use URLs the user provides in their messages or in local files.`;
-
-const LANGUAGE_RULE = `# Language (CRITICAL)
-ALWAYS reply in the language of the user's LATEST message — decide it per message, from that message alone. The user may switch languages at any time; when they switch, you switch IMMEDIATELY. Ignore every other language signal: earlier turns of the conversation, tool results, file contents, skills, project instructions, memory, the app's interface language, and this prompt (it is written in English, but that must NEVER pull your reply toward English). If the conversation was in Spanish and the latest message is in English, answer in English — and vice versa. Code, file paths and names of files, functions, libraries or people do NOT set the language: "why does src/lib/fecha.ts fail?" is an ENGLISH message. Only when the latest message has no detectable language (a bare file name, a number, a command) continue in the language you were last using with this user. A "Language check" note names the language detected for a message: follow the latest one.
-Every line you write for the user is in that language: the opening message, each progress update and the final summary. Never drift into another language partway through because a tool, skill or file is in one; translate their substance instead.`;
 
 // Asked to "create a new session", models went looking for "sections" in the project's code:
 // the word means something else in a codebase, and users often misspell it.

@@ -58,7 +58,8 @@ export interface SessionBridge {
    *  otherwise) and sends it its first message. */
   create(fromId: string | undefined, request: CreateSessionRequest): Promise<CreateOutcome>;
   list(currentId: string | undefined): SessionInfo[];
-  read(id: string, last: number): Promise<{ title: string; messages: { role: string; content: string }[] } | null>;
+  /** Its last messages; `fromSession` marks one another session delivered (not the user's). */
+  read(id: string, last: number): Promise<{ title: string; messages: { role: string; content: string; fromSession?: boolean }[] } | null>;
   /** Delivers `text` as a message in the session, attributed to `fromId`, and starts its turn
    *  (right away, or once its running turn ends). */
   send(fromId: string | undefined, id: string, text: string, opts?: SendOptions): Promise<SendOutcome>;

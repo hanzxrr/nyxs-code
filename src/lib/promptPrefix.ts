@@ -1,5 +1,4 @@
 import type { ModelMessage } from "ai";
-import { languageOfNote } from "./replyLanguage";
 import { parseSystemReminder } from "./systemPrompt";
 
 const GIT_OPEN = "<git-snapshot>\nBackground context only — this is not a request. Current git state of the workspace:\n\n";
@@ -30,15 +29,12 @@ export interface InjectedState {
   reminders: Map<string, string>;
   lastGit?: string;
   activatedTools: Set<string>;
-  /** The language the latest language check named. */
-  lastLanguage?: string;
 }
 
 export function scanInjectedState(messages: ModelMessage[]): InjectedState {
   const reminders = new Map<string, string>();
   const activatedTools = new Set<string>();
   let lastGit: string | undefined;
-  let lastLanguage: string | undefined;
   for (const m of messages) {
     if (m.role === "user") {
       for (const text of textOf(m)) {
@@ -46,8 +42,6 @@ export function scanInjectedState(messages: ModelMessage[]): InjectedState {
         if (r) reminders.set(r.id, r.content);
         else if (text.startsWith(GIT_OPEN) && text.endsWith(GIT_CLOSE)) {
           lastGit = text.slice(GIT_OPEN.length, text.length - GIT_CLOSE.length);
-        } else {
-          lastLanguage = languageOfNote(text) ?? lastLanguage;
         }
       }
     } else if (m.role === "tool" && Array.isArray(m.content)) {
@@ -62,7 +56,7 @@ export function scanInjectedState(messages: ModelMessage[]): InjectedState {
       }
     }
   }
-  return { reminders, lastGit, activatedTools, lastLanguage };
+  return { reminders, lastGit, activatedTools };
 }
 
 export function stripProviderExecutedParts(messages: ModelMessage[]): ModelMessage[] {

@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { cliLanguageNote, detectReplyLanguage, languageName, previousUserText } from "@/lib/replyLanguage";
+import { cliLanguageNote, detectReplyLanguage, languageName, languageOfNote, midTurnLanguageNote } from "@/lib/replyLanguage";
 
 describe("detectReplyLanguage", () => {
   it("detects English and Spanish messages", () => {
@@ -72,24 +72,27 @@ describe("cliLanguageNote", () => {
   const es = "por favor revisa el archivo de configuracion y dime que falla";
   const en = "please check the configuration file and tell me what is failing";
 
-  it("goes when the CLI's session starts with the message or the language changed", () => {
-    expect(cliLanguageNote(es, "", false)).toContain("Language check");
-    expect(cliLanguageNote(es, en, false)).toContain("Language check");
-    expect(cliLanguageNote(es, es, true)).toContain("Language check");
-    expect(cliLanguageNote(es, undefined, false)).toContain("Language check");
+  const user = (content: string) => ({ role: "user", content });
+
+  it("goes with every message, also while the user keeps writing in the same language", () => {
+    expect(cliLanguageNote(es)).toContain("in Spanish");
+    expect(cliLanguageNote(es, [user(es)])).toContain("in Spanish");
+    expect(cliLanguageNote(es, [user(en)])).toContain("in Spanish");
   });
 
-  it("stays out while the user keeps writing in the same language", () => {
-    expect(cliLanguageNote(es, es, false)).toBe("");
+  it("follows the user when they switch, with no language kept from before", () => {
+    expect(cliLanguageNote(en, [user(es), user(es)])).toContain("in English");
   });
 
-  it("finds the latest user message", () => {
-    const prior = [
-      { role: "user", content: "a" },
-      { role: "assistant", content: "b" },
-    ];
-    expect(previousUserText(prior)).toBe("a");
-    expect(previousUserText([])).toBe("");
-    expect(previousUserText(undefined)).toBeUndefined();
+  it("takes the earlier message's language for one that names none, and nothing without any", () => {
+    expect(cliLanguageNote("ok", [user(es), { role: "assistant", content: en }])).toContain("in Spanish");
+    expect(cliLanguageNote("ok", [user(es), user("42")])).toContain("in Spanish");
+    expect(cliLanguageNote("ok")).toBe("");
+  });
+
+  it("is read back from the message it went with", () => {
+    expect(languageOfNote(`revisa esto${cliLanguageNote(es)}`)).toBe("Spanish");
+    expect(languageOfNote("revisa esto")).toBeNull();
+    expect(midTurnLanguageNote("Spanish")).toContain("in Spanish");
   });
 });

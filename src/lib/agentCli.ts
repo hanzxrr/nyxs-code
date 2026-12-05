@@ -8,7 +8,7 @@ import type { PermissionMode } from "@/components/ui/claude-style-chat-input";
 import type { PlanLimit, PlanUsage } from "./claudeCode";
 import { EDIT_TOOLS } from "./permissions";
 import { stoppedToolMarker, toolEndMarker, toolStartMarker } from "./toolMarkers";
-import { cliLanguageNote, previousUserText } from "./replyLanguage";
+import { cliLanguageNote } from "./replyLanguage";
 import { stripAnsi } from "./ansi";
 import { persistedCache } from "./swrCache";
 import { setRunCwd } from "./claudeCodeTasks";
@@ -478,10 +478,10 @@ export function priorContext(turns: ChatTurn[], budget: number): string {
   return `<earlier_conversation>\n${clipped}\n</earlier_conversation>\n\n`;
 }
 
-/** The user's message as the CLI gets it, with the language check the other models get when its
- *  session may not have it yet (see cliLanguageNote); `prior` is the chat before the message. */
+/** The user's message as the CLI gets it, with the language check the other models get (see
+ *  cliLanguageNote); `prior` is the chat before the message. */
 export function promptText(turn: ChatTurn, preamble: string, prior?: ChatTurn[]): string {
-  const text = preamble + turn.content + cliLanguageNote(turn.content, previousUserText(prior), !!preamble.trim());
+  const text = preamble + turn.content + cliLanguageNote(turn.content, prior);
   return text.trim() ? text : "(empty message)";
 }
 

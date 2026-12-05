@@ -1,6 +1,6 @@
 import type { ChatTurn } from "./ai";
 import { EDIT_TOOLS } from "./permissions";
-import { cliLanguageNote, previousUserText } from "./replyLanguage";
+import { cliLanguageNote } from "./replyLanguage";
 import { describeToolCall } from "./agentTools";
 import type { Json } from "./claudeCodeProcesses";
 
@@ -39,11 +39,11 @@ export function priorContext(turns: ChatTurn[]): string {
   return `<earlier_conversation>\n${clipped}\n</earlier_conversation>\n\n`;
 }
 
-/** The user's message as Claude Code gets it. `prior` (the chat before it) decides whether the
- *  language check goes too: see cliLanguageNote. */
+/** The user's message as Claude Code gets it, with the language check (cliLanguageNote); `prior`
+ *  (the chat before it) gives the language when the message names none. */
 export function userContent(turn: ChatTurn, preamble: string, prior?: ChatTurn[]): Json[] {
   const blocks: Json[] = [];
-  const text = preamble + turn.content + cliLanguageNote(turn.content, previousUserText(prior), !!preamble.trim());
+  const text = preamble + turn.content + cliLanguageNote(turn.content, prior);
   if (text.trim()) blocks.push({ type: "text", text });
   for (const img of turn.images ?? []) {
     const m = /^data:([^;,]+);base64,(.*)$/s.exec(img.dataUrl);

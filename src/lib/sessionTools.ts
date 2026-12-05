@@ -6,6 +6,7 @@ import { PROJECT_TOOLS, projectToolsFor } from "@/lib/projects/projectTools";
 import { WRAP_UP_TOOL, wrapUpToolsFor } from "@/lib/turnWrapUp";
 import { PROPOSE_TASK_TOOL, proposeTaskToolsFor } from "@/lib/proposeTask";
 import { MARK_CHAPTER_TOOL } from "@/lib/chapters";
+import { checkSessionLanguage } from "@/lib/sessionLanguage";
 
 // The user's other sessions, as Claude Code Desktop gives them to Claude: list, read, message,
 // create (nested under this one), rename and archive. One set of definitions serves the
@@ -113,7 +114,7 @@ export const SESSION_TOOLS: SessionToolDef[] = [
       "Send a message to another of the user's sessions: it shows there as a card from this session, and that session's agent answers it in its own turn (once its current turn ends, if one is running). You won't get its reply here: read the session later to see it.",
     inputSchema: {
       type: "object",
-      properties: { session_id: sessionId, message: { type: "string", description: "What to tell that session." } },
+      properties: { session_id: sessionId, message: { type: "string", description: "What to tell that session, in the language the user writes to you in: they read it there, and its agent answers in it." } },
       required: ["session_id", "message"],
       additionalProperties: false,
     },
@@ -123,6 +124,7 @@ export const SESSION_TOOLS: SessionToolDef[] = [
       const message = str(input.message).trim();
       if (!message) throw new Error("Pass the message to send.");
       notSelf(ctx, id);
+      await checkSessionLanguage(ctx.chat, message);
       // A sender with no session of its own (an outside client of the sessions server) counts as one.
       const from = ctx.chat ?? "outside";
       const refused = refuseMessage(from, id);
@@ -154,8 +156,8 @@ export const SESSION_TOOLS: SessionToolDef[] = [
     inputSchema: {
       type: "object",
       properties: {
-        title: { type: "string", description: "The session's title, as the user will see it in Recents (at most 80 characters)." },
-        message: { type: "string", description: "Its first message: everything its agent needs, as it can't see this conversation." },
+        title: { type: "string", description: "The session's title, as the user will see it in Recents (at most 80 characters), in the language the user writes to you in." },
+        message: { type: "string", description: "Its first message: everything its agent needs, as it can't see this conversation. In the language the user writes to you in: they read it when they open the session, and its agent answers in it." },
         model: {
           type: "string",
           description: 'The model the user asked for, exactly as they said it ("haiku 5.5", "opus", "gpt-5"): Nyxs matches it. Leave it out for this session\'s model. If nothing matches, the error lists the models.',
@@ -174,6 +176,8 @@ export const SESSION_TOOLS: SessionToolDef[] = [
       const model = str(input.model).trim() || undefined;
       const effort = str(input.effort).trim() || undefined;
       const reportBack = input.report_back !== false;
+      await checkSessionLanguage(ctx.chat, message);
+      await checkSessionLanguage(ctx.chat, title);
       await gated(ctx, "CreateSession", { title, message, model, effort });
       const outcome = await bridge().create(ctx.chat, { title, message, model, effort, reportBack });
       if (outcome === "no-project") throw new Error("Sessions live in a project folder, and none is open.");

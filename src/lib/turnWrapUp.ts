@@ -58,6 +58,27 @@ export function isWrapUpTool(name: string): boolean {
   return name === "WrapUp" || name.endsWith("__wrap_up");
 }
 
+/** A reply's parts without the text written after its last wrap-up, when that text is only a
+ *  repeat: the reply already said something before the call and did no more work after it. An
+ *  agent asked for one more reply after the call (Claude Code does, unless its hook ends the turn:
+ *  WRAP_UP_HOOK_ID) has nothing left to say and writes the answer again. */
+export function withoutRepeatAfterWrapUp<S extends { type: string; name?: string; content?: string }>(segments: S[]): S[] {
+  let w = -1;
+  for (let k = segments.length - 1; k >= 0; k--) {
+    const s = segments[k];
+    if (s.type === "tool" && isWrapUpTool(s.name ?? "")) {
+      w = k;
+      break;
+    }
+  }
+  if (w < 0) return segments;
+  const after = segments.slice(w + 1);
+  const isText = (s: S) => s.type === "text" || s.type === "code";
+  if (after.some((s) => s.type === "tool") || !after.some((s) => isText(s) && s.content?.trim())) return segments;
+  if (!segments.slice(0, w).some((s) => isText(s) && s.content?.trim())) return segments;
+  return [...segments.slice(0, w + 1), ...after.filter((s) => !isText(s))];
+}
+
 /** The recap's first sentence, cut to fit a sidebar row. */
 export function statusLine(recap: string): string {
   const text = recap.replace(/\s+/g, " ").trim();

@@ -25,10 +25,11 @@ const reply = {
 } as unknown as ChatMessage;
 
 describe("the turn's wrap-up", () => {
-  it("isn't drawn inside the reply", () => {
+  it("isn't drawn inside the reply, nor is the answer written again after it", () => {
     const { container } = render(<Message message={reply} chatId="c1" />);
-    expect(container.textContent).toContain("Written after the wrap-up.");
+    expect(container.textContent).toContain("First answer.");
     expect(container.textContent).not.toContain("Cards done, tests pass.");
+    expect(container.textContent).not.toContain("Written after the wrap-up.");
   });
 
   it("shows over the composer with its question and steps, and stays closed once closed", () => {

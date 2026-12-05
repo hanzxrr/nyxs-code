@@ -286,6 +286,56 @@ describe("what Claude Code is started with", () => {
     }
   });
 
+  it("ends the turn as soon as its wrap-up is shown, so the model doesn't write the answer again", async () => {
+    const controls: Json[] = [];
+    fake.onInterrupt = (msg) => {
+      controls.push(msg.request as Json);
+      out({ type: "control_response", response: { subtype: "success", request_id: msg.request_id, response: {} } });
+    };
+    fake.onUser = () => {
+      init("sess-wrap");
+      out({ type: "control_request", request_id: "hook-1", request: { subtype: "hook_callback", callback_id: "nyxs_wrap_up_ends_turn", input: {} } });
+      out({ type: "control_request", request_id: "hook-2", request: { subtype: "hook_callback", callback_id: "someone_elses", input: {} } });
+      result("sess-wrap");
+    };
+    await streamClaudeCode({ model: opus, history: [userTurn("a")], workspace: "C:/ws-wrap", planMode: false, effort: "medium", chatKey: "chat-wrap", onChunk: () => {} });
+    expect(controls[0]).toMatchObject({ subtype: "initialize" });
+    expect((controls[0].hooks as { PostToolUse: Json[] }).PostToolUse).toContainEqual({ matcher: "^mcp__nyxs-sessions__wrap_up$", hookCallbackIds: ["nyxs_wrap_up_ends_turn"] });
+    await vi.waitFor(() => {
+      const answers = fake.sent.filter((m) => m.type === "control_response").map((m) => m.response as Json);
+      expect(answers).toEqual([
+        { subtype: "success", request_id: "hook-1", response: { continue: false } },
+        expect.objectContaining({ subtype: "error", request_id: "hook-2" }),
+      ]);
+    });
+  });
+
+  it("puts the user's language back in front of the model every few tool calls of a long turn", async () => {
+    const controls: Json[] = [];
+    fake.onInterrupt = (msg) => {
+      controls.push(msg.request as Json);
+      out({ type: "control_response", response: { subtype: "success", request_id: msg.request_id, response: {} } });
+    };
+    const hook = (id: string, input: Json = {}) =>
+      out({ type: "control_request", request_id: id, request: { subtype: "hook_callback", callback_id: "nyxs_reply_language", input: { tool_name: "Read", ...input } } });
+    fake.onUser = () => {
+      init("sess-lang");
+      // A sub-agent's call doesn't count: its text goes to the main agent, not to the user.
+      hook("sub", { agent_id: "a1" });
+      for (let i = 1; i <= 6; i++) hook(`h${i}`);
+      result("sess-lang");
+    };
+    await streamClaudeCode({ model: opus, history: [userTurn("revisa el archivo de configuración y dime qué falla")], workspace: "C:/ws-lang", planMode: false, effort: "medium", chatKey: "chat-lang", onChunk: () => {} });
+    expect((controls[0].hooks as { PostToolUse: Json[] }).PostToolUse).toContainEqual({ hookCallbackIds: ["nyxs_reply_language"] });
+    await vi.waitFor(() => {
+      const answers = fake.sent.filter((m) => m.type === "control_response").map((m) => m.response as Json);
+      expect(answers).toHaveLength(7);
+      const withNote = answers.filter((a) => JSON.stringify(a.response).includes("additionalContext"));
+      expect(withNote.map((a) => a.request_id)).toEqual(["h6"]);
+      expect(JSON.stringify(withNote[0].response)).toContain("the user's latest message is in Spanish");
+    });
+  });
+
   it("caps the process's turns when asked (headless --max-steps), in a process of its own", async () => {
     fake.onUser = answer("sess-cap");
     await streamClaudeCode({ model: opus, history: [userTurn("a")], workspace: "C:/ws-cap", planMode: false, effort: "medium", maxTurns: 7, onChunk: () => {} });
@@ -957,7 +1007,8 @@ describe("streamClaudeCode", () => {
     expect(sentText).toContain("Assistant: respuesta de GPT");
     expect(sentText).not.toContain("primera pregunta");
     expect(sentText).not.toContain("⟦TOOL⟧");
-    expect(sentText.endsWith("sigue")).toBe(true);
+    // "sigue" names no language: the user's earlier message gives it, so the check still goes.
+    expect(sentText).toMatch(/sigue\n\n<system-reminder>Language check: the user's latest message is in Spanish\./);
   });
 
   it("answers AskUserQuestion through the Nyxs question prompt", async () => {

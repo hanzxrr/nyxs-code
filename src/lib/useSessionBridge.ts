@@ -167,7 +167,7 @@ export function useSessionBridge(deps: Deps): void {
         const messages = chat.messages
           .filter((m) => m.content.trim())
           .slice(-last)
-          .map((m) => ({ role: m.role, content: plainText(m.content) }));
+          .map((m) => ({ role: m.role, content: plainText(m.content), ...(m.fromSession ? { fromSession: true } : {}) }));
         return { title: chat.title, messages };
       },
 

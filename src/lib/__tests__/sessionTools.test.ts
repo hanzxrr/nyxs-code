@@ -30,6 +30,44 @@ async function run(name: string, input: Record<string, unknown>, sessionKey = "p
 
 afterEach(() => setSessionBridge(null));
 
+describe("what an agent writes for another session, in the user's language", () => {
+  const spanishChat = (extra: { role: string; content: string; fromSession?: boolean }[] = []) =>
+    async () => ({ title: "x", messages: [{ role: "user", content: "crea una sesión nueva para revisar los tests" }, { role: "assistant", content: "Vale." }, ...extra] });
+  const english = "Review the failing tests in the project and tell me what is broken and why it fails.";
+  const spanish = "Revisa los tests que fallan en el proyecto y dime qué está roto y por qué falla.";
+  const outcome = (p: Promise<string>) => p.then((text) => ({ text, failed: false }), (e: Error) => ({ text: e.message, failed: true }));
+
+  it("sends back a first message in another language than the user's, and lets it go when the agent insists", async () => {
+    const create = vi.fn(async (): Promise<CreateOutcome> => created);
+    setSessionBridge(bridge({ create, read: spanishChat() }));
+    const first = await outcome(run(CREATE_SESSION_TOOL, { title: "Tests", message: english }));
+    expect(create).not.toHaveBeenCalled();
+    expect(first.text).toContain("Write it in Spanish");
+    // Called again unchanged: the user asked for that language.
+    await run(CREATE_SESSION_TOOL, { title: "Tests", message: english });
+    expect(create).toHaveBeenCalledTimes(1);
+  });
+
+  it("lets one in the user's language go, and doesn't count messages other sessions delivered", async () => {
+    const create = vi.fn(async (): Promise<CreateOutcome> => created);
+    setSessionBridge(bridge({ create, read: spanishChat([{ role: "user", content: english, fromSession: true }]) }));
+    await run(CREATE_SESSION_TOOL, { title: "Revisar tests", message: spanish });
+    expect(create).toHaveBeenCalledTimes(1);
+  });
+
+  it("checks a message to another session too", async () => {
+    const send = vi.fn(async () => "sent" as const);
+    setSessionBridge(bridge({ send, read: spanishChat() }));
+    const res = (await handleSessionsMcp(
+      { jsonrpc: "2.0", id: 1, method: "tools/call", params: { name: "send_to_session", arguments: { session_id: "other", message: english } } },
+      "parent-chat",
+    )) as { result: { isError?: boolean; content: { text: string }[] } };
+    expect(send).not.toHaveBeenCalled();
+    expect(res.result.isError).toBe(true);
+    expect(res.result.content[0].text).toContain("Write it in Spanish");
+  });
+});
+
 describe("CreateSession", () => {
   it("creates a session under the calling one, on its model and effort unless told otherwise", async () => {
     const create = vi.fn(async (): Promise<CreateOutcome> => created);

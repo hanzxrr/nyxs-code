@@ -136,33 +136,43 @@ export function languageName(locale: string): string {
 }
 
 export function languageCheckNote(language: string): string {
-  return `<system-reminder>Language check: the user's latest message is in ${language}. Write your ENTIRE reply — the opening message, every progress update and the final summary — in ${language}, regardless of the language of earlier messages, tool results, files, memory or these instructions. File, function and library names do NOT change this.</system-reminder>`;
+  return `<system-reminder>Language check: the user's latest message is in ${language}. Write your ENTIRE reply — your reasoning, the opening message, every progress update, the final summary and anything you send to another session — in ${language}, regardless of the language of earlier messages, tool results, files, memory or these instructions. File, function and library names do NOT change this.</system-reminder>`;
+}
+
+/** The language to answer `message` in: its own, or when it names none (a bare "ok", a number, a
+ *  path) the one of the latest earlier user message that does. Never a fixed one: the user can
+ *  switch at any message. */
+export function replyLanguageFor(message: string, earlier: { role: string; content: string }[] = []): string | null {
+  const own = detectReplyLanguage(message);
+  if (own) return own;
+  for (let i = earlier.length - 1; i >= 0; i--) {
+    if (earlier[i].role !== "user") continue;
+    const lang = detectReplyLanguage(earlier[i].content);
+    if (lang) return lang;
+  }
+  return null;
 }
 
 /**
- * The language check an agent CLI's message ends with, or "". A CLI keeps its own session, so the
- * note goes only when that session may not have it yet: it starts with this message (`fresh`, its
- * earlier conversation sent as text), the language changed since the previous user message, or
- * that one named none. Without `previousUser` (unknown) it always goes.
+ * The language check an agent CLI's message ends with, or "" when no language can be told. It goes
+ * with every message: sent only when the language changed, it ended up dozens of tool calls back
+ * in a long session, and the replies drifted into the language of the tools and files (a user
+ * asking "habla en español" got no note, as the message before was Spanish too).
  */
-export function cliLanguageNote(message: string, previousUser: string | undefined, fresh: boolean): string {
-  const lang = detectReplyLanguage(message);
-  if (!lang) return "";
-  if (!fresh && previousUser !== undefined && detectReplyLanguage(previousUser) === lang) return "";
-  return `\n\n${languageCheckNote(lang)}`;
+export function cliLanguageNote(message: string, prior?: { role: string; content: string }[]): string {
+  const lang = replyLanguageFor(message, prior);
+  return lang ? `\n\n${languageCheckNote(lang)}` : "";
 }
 
-/** The latest user message of `prior`, for cliLanguageNote: "" when it has none, undefined when
- *  `prior` is unknown. */
-export function previousUserText(prior: { role: string; content: string }[] | undefined): string | undefined {
-  if (!prior) return undefined;
-  for (let i = prior.length - 1; i >= 0; i--) if (prior[i].role === "user") return prior[i].content;
-  return "";
-}
+const NOTE_RE = /<system-reminder>Language check: the user's latest message is in ([^.<]+)\./;
 
-const NOTE_RE =/^<system-reminder>Language check: the user's latest message is in ([^.<]+)\./;
-
-/** The language a languageCheckNote names, or null for any other text. */
+/** The language a message's languageCheckNote names, or null when it has none. */
 export function languageOfNote(text: string): string | null {
   return NOTE_RE.exec(text)?.[1] ?? null;
+}
+
+/** The short reminder put after a tool result partway through a long turn, in the language of the
+ *  user's latest message (see claudeCodeProcesses' language hook). */
+export function midTurnLanguageNote(language: string): string {
+  return `Language check: the user's latest message is in ${language}. Keep your reasoning and every line you write for the user in ${language} — progress updates, the final summary, anything for another session — even though the tool results, files and scripts around you are in another language.`;
 }
