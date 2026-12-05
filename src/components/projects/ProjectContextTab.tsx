@@ -11,7 +11,7 @@ import { addProjectFiles, projectFilesDir, removeProjectFile, useProjectFiles } 
 import { repoLabel } from "@/lib/projects/repoSuggestions";
 import type { ProjectSettingsSection } from "@/lib/projects/settingsSections";
 import type { Project, ProjectRepo } from "@/lib/projects/types";
-import { MENU_PANEL, MENU_ROW, useMenuDismiss } from "./ProjectMenu";
+import { MENU_PANEL, MENU_ROW, useMenuDismiss } from "./projectMenuKit";
 
 /** The project's repositories with `folder` as its linked folder, as its settings save them:
  *  the folder first, then its repository URLs. */

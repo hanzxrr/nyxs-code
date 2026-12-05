@@ -6,7 +6,8 @@ import { setUnread, useSessionMarks } from "@/lib/sessionMarks";
 import { isPinned } from "@/lib/projects/types";
 import type { ProjectSettingsSection } from "@/lib/projects/settingsSections";
 import { ProjectBadge } from "./ProjectIcon";
-import { letterKeys, PROJECT_KEYS, ProjectMenuPanel, useMenuDismiss, type ProjectAction } from "./ProjectMenu";
+import { ProjectMenuPanel } from "./ProjectMenu";
+import { letterKeys, PROJECT_KEYS, toggleArchived, useMenuDismiss, type ProjectAction } from "./projectMenuKit";
 import { openExternalUrl } from "@/lib/openExternal";
 import { projectHost } from "@/lib/projects/projectHost";
 import { Button } from "@/components/ui/button";
@@ -86,10 +87,7 @@ export function ProjectFrame({
     else if (a === "rename") setRenaming(project.name);
     else if (a === "feedback") setFeedbackOpen(true);
     else if (a === "settings") setEditing("general");
-    else if (a === "archive") {
-      const { archivedAt, ...rest } = project;
-      void onSave(archivedAt ? rest : { ...rest, archivedAt: Date.now() });
-    } else if (a === "delete") void askDelete();
+    else if (a === "archive") void onSave(toggleArchived(project)); else if (a === "delete") void askDelete();
   };
   useMenuDismiss(menuOpen, menuRef, () => setMenuOpen(false), letterKeys(PROJECT_KEYS, runAction));
 

@@ -42,7 +42,7 @@ import {
   type ThreadSortBy,
 } from "@/lib/projects/threadPanel";
 import type { Project, ThreadSettings, ThreadStatus } from "@/lib/projects/types";
-import { MENU_ITEM, MENU_PANEL, MENU_ROW, MENU_SEPARATOR, useMenuDismiss } from "./ProjectMenu";
+import { MENU_ITEM, MENU_PANEL, MENU_ROW, MENU_SEPARATOR, useMenuDismiss } from "./projectMenuKit";
 import { ProjectContextTab } from "./ProjectContextTab";
 import { ThreadMenu, type MenuAnchor } from "./ThreadMenu";
 

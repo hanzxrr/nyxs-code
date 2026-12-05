@@ -2,7 +2,8 @@ import { useRef, useState } from "react";
 import { createPortal } from "react-dom";
 import { Ellipsis } from "lucide-react";
 import { ProjectBadge } from "@/components/projects/ProjectIcon";
-import { letterKeys, PROJECT_KEYS, ProjectMenuPanel, useMenuDismiss, type ProjectAction } from "@/components/projects/ProjectMenu";
+import { ProjectMenuPanel } from "@/components/projects/ProjectMenu";
+import { letterKeys, PROJECT_KEYS, toggleArchived, useMenuDismiss, type ProjectAction } from "@/components/projects/projectMenuKit";
 import { ProjectSettingsDialog } from "@/components/projects/ProjectSettingsDialog";
 import { useTranslations } from "@/lib/i18n";
 import { stripKeyChars } from "@/lib/macKeyGuard";
@@ -54,10 +55,7 @@ export function ProjectsList({ activeProjectId, onOpen, actions }: { activeProje
     else if (a === "unread") setUnread(project.coordinatorChatId, !marks.unread.includes(project.coordinatorChatId));
     else if (a === "rename") setRenaming({ id: project.id, name: project.name });
     else if (a === "settings") setSettingsId(project.id);
-    else if (a === "archive") {
-      const { archivedAt, ...rest } = project;
-      void actions.onSave(archivedAt ? rest : { ...rest, archivedAt: Date.now() });
-    } else if (a === "delete") void askDelete(project);
+    else if (a === "archive") void actions.onSave(toggleArchived(project)); else if (a === "delete") void askDelete(project);
   };
   useMenuDismiss(!!menu, menuRef, () => setMenu(null), letterKeys(PROJECT_KEYS, run));
   const commitRename = () => {

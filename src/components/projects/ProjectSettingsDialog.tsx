@@ -22,9 +22,10 @@ import { repoUrlOf } from "@/lib/projects/repoSuggestions";
 import { PROJECT_SETTINGS_SECTIONS, type ProjectSettingsSection } from "@/lib/projects/settingsSections";
 import { DARK_BUTTON, FIELD, TEXTAREA } from "@/lib/projects/projectUi";
 import { PROJECT_GOAL_MAX, PROJECT_INSTRUCTIONS_MAX, type Project, type ProjectRepo, type ThreadWhere } from "@/lib/projects/types";
-import { MENU_PANEL, MENU_ROW, useMenuDismiss } from "./ProjectMenu";
+import { MENU_PANEL, MENU_ROW, useMenuDismiss } from "./projectMenuKit";
 import { ProjectLookPicker, type ProjectLook } from "./ProjectLookPicker";
-import { MemoryUnsavedConfirm, ProjectMemoryPanel, useMemoryEditor } from "./ProjectMemoryPanel";
+import { MemoryUnsavedConfirm, ProjectMemoryPanel } from "./ProjectMemoryPanel";
+import { useMemoryEditor } from "./useMemoryEditor";
 import { WhereChoice } from "./WhereChoice";
 
 type Models = { id: string; name: string; provider?: string }[];

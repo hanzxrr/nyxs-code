@@ -7,7 +7,7 @@ import { cn } from "@/lib/utils";
 import { useNow } from "@/lib/useNow";
 import { localInputValue, REMINDER_PRESETS, reminderLabel, reminderTime, THREAD_KEYS, type ReminderPreset, type ThreadAction } from "@/lib/projects/threadPanel";
 import type { ThreadEntry } from "@/lib/projects/projectDirectory";
-import { letterKeys, MENU_ITEM, MENU_PANEL, MENU_ROW, MENU_SEPARATOR, useMenuDismiss } from "./ProjectMenu";
+import { letterKeys, MENU_ITEM, MENU_PANEL, MENU_ROW, MENU_SEPARATOR, useMenuDismiss } from "./projectMenuKit";
 
 /** Where a menu opens: at the pointer (a right click), or under a button with their right edges
  *  lined up (`alignRight`). */

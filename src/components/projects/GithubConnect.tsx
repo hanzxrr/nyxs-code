@@ -83,10 +83,7 @@ export function GithubRepoPicker({ taken, onPick, onClose, onPasteUrl }: { taken
   const q = query.trim().toLowerCase();
   // Past the first page, GitHub's search finds the rest (after a pause in the typing).
   useEffect(() => {
-    if (!q || !list?.partial) {
-      setFound(null);
-      return;
-    }
+    if (!q || !list?.partial) return;
     let alive = true;
     const timer = setTimeout(() => {
       void searchGithubRepos(q).then((r) => { if (alive) setFound(r); }).catch(() => undefined);
@@ -98,7 +95,9 @@ export function GithubRepoPicker({ taken, onPick, onClose, onPasteUrl }: { taken
   }, [q, list?.partial]);
 
   const local = (list?.repos ?? []).filter((r) => !q || r.fullName.toLowerCase().includes(q));
-  const merged = [...local, ...(found ?? []).filter((r) => !local.some((l) => l.fullName === r.fullName))].filter((r) => !taken.has(r.fullName.toLowerCase()));
+  // A search for an earlier query, or with everything already listed, doesn't count.
+  const searched = q && list?.partial ? (found ?? []) : [];
+  const merged = [...local, ...searched.filter((r) => !local.some((l) => l.fullName === r.fullName))].filter((r) => !taken.has(r.fullName.toLowerCase()));
 
   return (
     <div className="py-1.5">

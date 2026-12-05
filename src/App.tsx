@@ -1337,36 +1337,6 @@ export default function App() {
   );
   const threadPlaceholder = t.projects.threadComposerPlaceholder;
   const threadInput = useMemo(() => ({ ...paneInput, placeholder: threadPlaceholder }), [paneInput, threadPlaceholder]);
-  /** One session's conversation and composer: a pane of the chat area, or the thread open in
-   *  its project's panel ("Steer this thread…"). */
-  function renderPane(chat: Chat, key: string | number, inSplit: boolean) {
-    const handlers = paneHandlers.get(chat.id);
-    if (!handlers) return null;
-    return (
-      <ChatPane
-        key={key}
-        chat={chat}
-        split={inSplit}
-        focused={chat.id === activeId}
-        streaming={streamingIds.has(chat.id)}
-        side={turnSide[chat.id]}
-        compacting={compactingIds.has(chat.id)}
-        compactingSince={compactingSince.get(chat.id)}
-        pending={pendingByChat.get(chat.id) ?? NO_PENDING}
-        question={pendingQuestion?.chatId === chat.id ? pendingQuestion : null}
-        onFocus={handlers.onFocus}
-        onStop={handlers.onStop}
-        onClose={handlers.onClose}
-        onHighlightsChange={h.highlightsChange}
-        findOpen={findOpen}
-        onCloseFind={h.closeFind}
-        transcript={paneTranscript}
-        prompts={panePrompts}
-        input={key === "panel" ? threadInput : chat.projectRole === "coordinator" ? coordinatorInput : paneInput}
-        topBar={paneTopBars.get(chat.id)}
-      />
-    );
-  }
   // Each pane's own handlers and prompts: the same objects while its chat stays in it.
   const paneHandlers = useMemo(
     () => new Map((shownIds ? shownIds.split("\n") : []).map((id) => [id, {
@@ -1427,6 +1397,36 @@ export default function App() {
       </>
     )]));
   }, [h, topBarKey, diffNonce]);
+  /** One session's conversation and composer: a pane of the chat area, or the thread open in
+   *  its project's panel ("Steer this thread…"). */
+  function renderPane(chat: Chat, key: string | number, inSplit: boolean) {
+    const handlers = paneHandlers.get(chat.id);
+    if (!handlers) return null;
+    return (
+      <ChatPane
+        key={key}
+        chat={chat}
+        split={inSplit}
+        focused={chat.id === activeId}
+        streaming={streamingIds.has(chat.id)}
+        side={turnSide[chat.id]}
+        compacting={compactingIds.has(chat.id)}
+        compactingSince={compactingSince.get(chat.id)}
+        pending={pendingByChat.get(chat.id) ?? NO_PENDING}
+        question={pendingQuestion?.chatId === chat.id ? pendingQuestion : null}
+        onFocus={handlers.onFocus}
+        onStop={handlers.onStop}
+        onClose={handlers.onClose}
+        onHighlightsChange={h.highlightsChange}
+        findOpen={findOpen}
+        onCloseFind={h.closeFind}
+        transcript={paneTranscript}
+        prompts={panePrompts}
+        input={key === "panel" ? threadInput : chat.projectRole === "coordinator" ? coordinatorInput : paneInput}
+        topBar={paneTopBars.get(chat.id)}
+      />
+    );
+  }
   const draftTopBar = useMemo(
     () => <><ModBand sessionKey={draftModKey(workspace)} isWorking={false} />{usesClaudeCode && <PlanLimitBar />}</>,
     [workspace, usesClaudeCode],

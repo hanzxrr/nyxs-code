@@ -14,7 +14,8 @@ import { repliesLabel } from "@/lib/projects/threadLabels";
 import { DARK_BUTTON } from "@/lib/projects/projectUi";
 import { GROUP_DOT } from "@/lib/projects/threadStatus";
 import { isPinned, type Project, type ProjectNotify } from "@/lib/projects/types";
-import { letterKeys, MENU_PANEL, MENU_ROW, PROJECT_KEYS, ProjectMenuPanel, useMenuDismiss, type ProjectAction } from "./ProjectMenu";
+import { ProjectMenuPanel } from "./ProjectMenu";
+import { letterKeys, MENU_PANEL, MENU_ROW, PROJECT_KEYS, toggleArchived, useMenuDismiss, type ProjectAction } from "./projectMenuKit";
 import type { NewProject } from "@/lib/projects/useProjects";
 import { CloudInfoPopover } from "./CloudInfoPopover";
 import { NewProjectDialog } from "./NewProjectDialog";
@@ -103,10 +104,7 @@ export function ProjectsPage({ loaded, models, defaultModel, onOpen, onCreate, o
     else if (a === "unread") setUnread(project.coordinatorChatId, !marks.unread.includes(project.coordinatorChatId));
     else if (a === "rename") setRenaming({ id: project.id, name: project.name });
     else if (a === "settings") setSettingsId(project.id);
-    else if (a === "archive") {
-      const { archivedAt, ...rest } = project;
-      void onSave(archivedAt ? rest : { ...rest, archivedAt: Date.now() });
-    } else void askDelete(project);
+    else if (a === "archive") void onSave(toggleArchived(project)); else void askDelete(project);
   };
 
   const commitRename = () => {
