@@ -1,4 +1,26 @@
 {
+ "0.8.79": {
+  "added": [
+   "Les artefacts, comme ceux de Claude : une page avec tout ce que l'agent a créé (documents, diapositives, feuilles de calcul, maquettes, données et tableaux blancs), avec recherche, filtres, dossiers et épingles dans la barre latérale, chacun s'ouvrant à côté du chat avec ses versions.",
+   "Un éditeur de design pour les artefacts de design : des plans de travail sur un canevas avec pages, texte, notes, crayon, formes et commentaires, un inspecteur avec propriétés, calques, code, retouches et thème, la lecture de prototypes et l'export en PNG, PDF, HTML et SVG.",
+   "Commentez une maquette et mentionnez @Nyxs : l'agent fait la modification, répond dans le fil et le résout.",
+   "Le bouton + de la zone de message ouvre un menu comme celui de Claude : ajouter des fichiers ou des photos (Ctrl+U), ajouter un dossier, enregistrer une Skill, ouvrir les commandes slash, et activer ou désactiver les outils de Nyxs et vos plugins.",
+   "Donnez à une session un dossier en plus de celui du projet : l'agent peut le lire et le modifier, Claude Code compris.",
+   "L'agent peut proposer un objectif pour une tâche longue, et vous l'approuvez dans le chat.",
+   "La recherche de code trouve les noms exacts : un index de mots construit sur votre PC s'ajoute à l'index sémantique, et l'agent peut chercher dans les sessions passées, les mémoires et les commits. Claude Code et les autres agents en ligne de commande l'ont aussi."
+  ],
+  "improved": [
+   "Le mode objectif fonctionne comme celui de Claude Code : il attend les sous-agents et les commandes en arrière-plan au lieu de relancer l'agent, fait un point quand l'attente s'allonge, arrête un objectif impossible, relance l'agent après un tour coupé et vous prévient une seule fois à la fin.",
+   "Chaque vérification de l'objectif tient en une ligne dans le chat avec sa durée, ses tours et ses tokens, et la carte de l'objectif indique s'il est actif, en pause, atteint ou impossible à atteindre.",
+   "Enregistrer une Skill demande d'abord : elle indique ce qui est enregistré et vous laisse choisir le micro ou le couper.",
+   "Pendant que l'agent utilise l'ordinateur, la petite fenêtre montre la session qui l'utilise.",
+   "La puce de la machine dans la zone de message affiche Cet ordinateur au lieu de Local."
+  ],
+  "fixed": [
+   "Une session Claude Code ne reste plus bloquée à répéter \"No message found\" après une compaction automatique : elle continue dans une nouvelle session avec l'historique du chat.",
+   "Le menu d'une carte de projet s'ouvre désormais au-dessus des cartes suivantes."
+  ]
+ },
  "0.8.78": {
   "added": [
    "Les projets sont refaits comme ceux de Claude : une page de cartes de projet avec Épinglés et Récents, recherche et tri, et le menu ⋯ de chaque projet sur sa carte, dans son en-tête et dans la barre latérale.",

@@ -1,4 +1,26 @@
 {
+ "0.8.79": {
+  "added": [
+   "Artefak seperti milik Claude: satu halaman berisi semua yang dibuat agen (dokumen, slide, spreadsheet, desain, data, dan papan tulis), dengan pencarian, filter, folder, dan sematan di bilah samping; masing-masing terbuka di samping obrolan beserta versinya.",
+   "Editor desain untuk artefak desain: artboard di kanvas dengan halaman, teks, catatan, pensil, bentuk, dan komentar, inspektor dengan properti, lapisan, kode, penyesuaian, dan tema, pemutaran prototipe, serta ekspor ke PNG, PDF, HTML, dan SVG.",
+   "Beri komentar pada desain dan sebut @Nyxs: agen membuat perubahan, membalas di utas, dan menyelesaikannya.",
+   "Tombol + di kotak pesan membuka menu seperti milik Claude: tambahkan berkas atau foto (Ctrl+U), tambahkan folder, rekam Skill, buka perintah garis miring, dan nyalakan atau matikan alat Nyxs serta plugin Anda.",
+   "Beri sesi folder selain folder proyeknya: agen bisa membaca dan mengubahnya, termasuk dengan Claude Code.",
+   "Agen bisa mengusulkan tujuan untuk tugas panjang, dan Anda menyetujuinya di obrolan.",
+   "Pencarian kode menemukan nama yang persis: indeks kata yang dibuat di PC Anda melengkapi indeks semantik, dan agen bisa mencari di sesi sebelumnya, memori, dan commit. Claude Code dan agen baris perintah lainnya juga mendapatkannya."
+  ],
+  "improved": [
+   "Mode tujuan bekerja seperti milik Claude Code: menunggu sub-agen dan perintah latar belakang alih-alih mendorong agen, memeriksa saat menunggu terlalu lama, mengakhiri tujuan yang mustahil, membuat agen lanjut setelah giliran terpotong, dan memberi tahu Anda sekali saja di akhir.",
+   "Setiap pemeriksaan tujuan menjadi satu baris di obrolan dengan waktu, giliran, dan tokennya, dan kartu tujuan menunjukkan apakah tujuan aktif, dijeda, tercapai, atau tidak dapat dicapai.",
+   "Rekam Skill bertanya dulu: menjelaskan apa yang direkam dan membiarkan Anda memilih mikrofon atau mematikannya.",
+   "Saat agen memakai komputer, jendela kecil menampilkan sesi yang sedang memakainya.",
+   "Chip mesin di kotak pesan bertuliskan Komputer ini, bukan Lokal."
+  ],
+  "fixed": [
+   "Sesi Claude Code tidak lagi macet mengulang \"No message found\" setelah pemadatan otomatis: sesi berlanjut di sesi baru dengan riwayat obrolan.",
+   "Menu kartu proyek kini terbuka di atas kartu-kartu berikutnya."
+  ]
+ },
  "0.8.78": {
   "added": [
    "Proyek dibuat ulang seperti milik Claude: halaman kartu proyek dengan Disematkan dan Terbaru, pencarian dan pengurutan, serta menu ⋯ tiap proyek di kartunya, di kepalanya, dan di bilah samping.",

@@ -1,4 +1,26 @@
 {
+ "0.8.79": {
+  "added": [
+   "Artefatos, como os do Claude: uma página com tudo o que o agente criou (documentos, slides, planilhas, designs, dados e quadros brancos), com busca, filtros, pastas e fixados na barra lateral, e cada um abre ao lado do chat com suas versões.",
+   "Um editor de design para os artefatos de design: pranchetas numa tela com páginas, texto, notas, lápis, formas e comentários, um inspetor com propriedades, camadas, código, ajustes e tema, reprodução de protótipos e exportação para PNG, PDF, HTML e SVG.",
+   "Comente um design e mencione @Nyxs: o agente faz a mudança, responde na conversa e a resolve.",
+   "O botão + da caixa de mensagem abre um menu como o do Claude: adicionar arquivos ou fotos (Ctrl+U), adicionar uma pasta, gravar uma Skill, abrir os comandos de barra e ligar ou desligar as ferramentas do Nyxs e seus plugins.",
+   "Dê a uma sessão uma pasta além da do projeto: o agente pode lê-la e alterá-la, inclusive com o Claude Code.",
+   "O agente pode propor um objetivo para uma tarefa longa, e você o aprova no chat.",
+   "A busca de código encontra nomes exatos: um índice de palavras criado no seu PC soma-se ao semântico, e o agente pode buscar em sessões anteriores, memórias e commits. O Claude Code e os outros agentes de linha de comando também têm isso."
+  ],
+  "improved": [
+   "O modo objetivo funciona como o do Claude Code: espera os subagentes e os comandos em segundo plano em vez de empurrar o agente, faz uma revisão quando a espera se alonga, encerra um objetivo impossível, faz o agente seguir após um turno interrompido e avisa você uma só vez no fim.",
+   "Cada verificação do objetivo é uma linha no chat com tempo, turnos e tokens, e o cartão do objetivo diz se ele está ativo, pausado, alcançado ou se não pôde ser alcançado.",
+   "Gravar uma Skill pergunta antes: diz o que é gravado e deixa você escolher o microfone ou desligá-lo.",
+   "Enquanto o agente usa o computador, a janela pequena mostra a sessão que o está usando.",
+   "O chip da máquina na caixa de mensagem mostra Este computador em vez de Local."
+  ],
+  "fixed": [
+   "Uma sessão do Claude Code não fica mais travada repetindo \"No message found\" após uma compactação automática: ela segue numa sessão nova com o histórico do chat.",
+   "O menu de um cartão de projeto agora abre por cima dos cartões seguintes."
+  ]
+ },
  "0.8.78": {
   "added": [
    "Os projetos foram refeitos como os do Claude: uma página de cartões de projeto com Fixados e Recentes, busca e ordenação, e o menu ⋯ de cada projeto no cartão, no cabeçalho e na barra lateral.",

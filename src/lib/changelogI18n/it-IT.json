@@ -1,4 +1,26 @@
 {
+ "0.8.79": {
+  "added": [
+   "Gli artefatti, come quelli di Claude: una pagina con tutto ciò che l'agente ha creato (documenti, slide, fogli di calcolo, design, dati e lavagne), con ricerca, filtri, cartelle e fissati nella barra laterale, e ognuno si apre accanto alla chat con le sue versioni.",
+   "Un editor di design per gli artefatti di design: tavole da disegno su una tela con pagine, testo, note, matita, forme e commenti, un inspector con proprietà, livelli, codice, ritocchi e tema, la riproduzione dei prototipi e l'esportazione in PNG, PDF, HTML e SVG.",
+   "Commenta un design e menziona @Nyxs: l'agente fa la modifica, risponde nel thread e lo risolve.",
+   "Il pulsante + della casella dei messaggi apre un menu come quello di Claude: aggiungi file o foto (Ctrl+U), aggiungi una cartella, registra una Skill, apri i comandi slash e attiva o disattiva gli strumenti di Nyxs e i tuoi plugin.",
+   "Dai a una sessione una cartella oltre a quella del progetto: l'agente può leggerla e modificarla, anche con Claude Code.",
+   "L'agente può proporre un obiettivo per un compito lungo, e tu lo approvi nella chat.",
+   "La ricerca nel codice trova i nomi esatti: un indice di parole creato sul tuo PC si aggiunge a quello semantico, e l'agente può cercare nelle sessioni passate, nelle memorie e nei commit. Ce l'hanno anche Claude Code e gli altri agenti da riga di comando."
+  ],
+  "improved": [
+   "La modalità obiettivo funziona come quella di Claude Code: aspetta i sottoagenti e i comandi in background invece di spingere l'agente avanti, fa il punto quando l'attesa si allunga, chiude un obiettivo impossibile, fa ripartire l'agente dopo un turno interrotto e ti avvisa una volta sola alla fine.",
+   "Ogni verifica dell'obiettivo è una riga nella chat con tempo, turni e token, e la scheda dell'obiettivo dice se è attivo, in pausa, raggiunto o impossibile da raggiungere.",
+   "Registra una Skill chiede prima: dice cosa viene registrato e ti fa scegliere il microfono o spegnerlo.",
+   "Mentre l'agente usa il computer, la finestra piccola mostra la sessione che lo sta usando.",
+   "Il chip della macchina nella casella dei messaggi mostra Questo computer invece di Locale."
+  ],
+  "fixed": [
+   "Una sessione di Claude Code non resta più bloccata a ripetere \"No message found\" dopo una compattazione automatica: prosegue in una nuova sessione con la cronologia della chat.",
+   "Il menu della scheda di un progetto ora si apre sopra le schede successive."
+  ]
+ },
  "0.8.78": {
   "added": [
    "I progetti sono rifatti come quelli di Claude: una pagina di schede dei progetti con Fissati e Recenti, ricerca e ordinamento, e il menu ⋯ di ogni progetto sulla sua scheda, nella sua intestazione e nella barra laterale.",

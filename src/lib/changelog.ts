@@ -13,6 +13,244 @@ export interface ChangelogEntry {
 
 export const CHANGELOG: ChangelogEntry[] = [
   {
+    version: "0.8.79",
+    date: "December 5, 2026",
+    added: [
+      "Artifacts, like Claude's: a page with everything the agent made (documents, slides, spreadsheets, designs, data and whiteboards), with search, filters, folders and pins in the sidebar, each opening beside the chat with its versions.",
+      "A design editor for design artifacts: artboards on a canvas with pages, text, notes, pencil, shapes and comments, an inspector with properties, layers, code, tweaks and theme, prototype playback, and exports to PNG, PDF, HTML and SVG.",
+      "Comment on a design and mention @Nyxs: the agent makes the change, replies in the thread and resolves it.",
+      "The + button in the message box opens a menu like Claude's: add files or photos (Ctrl+U), add a folder, record a skill, open the slash commands, and turn Nyxs' tools and your plugins on or off.",
+      "Give a session a folder besides its project's: the agent can read and change it, Claude Code included.",
+      "The agent can propose a goal for a long task, and you approve it in the chat.",
+      "Code search finds exact names: a keyword index built on your PC joins the semantic one, and the agent can search past sessions, memories and commits. Claude Code and the other command-line agents get it too.",
+    ],
+    improved: [
+      "Goal mode works like Claude Code's: it waits for sub-agents and background commands instead of pushing the agent on, checks in when the wait grows long, ends a goal that can't be met, sends the agent on after a turn cut short, and notifies you once at the end.",
+      "Each goal check is one line in the chat with its time, turns and tokens, and the goal card says whether the goal is active, paused, achieved or couldn't be achieved.",
+      "Record a skill asks first: it says what gets recorded and lets you pick the microphone or turn it off.",
+      "While the agent uses the computer, the small window shows the session that is using it.",
+      "The machine chip in the message box reads This computer instead of Local.",
+    ],
+    fixed: [
+      "A Claude Code session no longer gets stuck repeating \"No message found\" after an automatic compaction: it goes on in a new session with the chat's history.",
+      "A project card's menu now opens over the cards after it.",
+    ],
+    card: {
+      v: 1,
+      slides: [
+        {
+          title: {
+            "en-US": "Artifacts, like Claude's", "es-ES": "Artefactos, como en Claude", "fr-FR": "Artefacts, comme Claude", "de-DE": "Artefakte wie bei Claude",
+            "it-IT": "Artefatti come in Claude", "pt-BR": "Artefatos como no Claude", "id-ID": "Artefak seperti Claude", "ja-JP": "アーティファクト登場",
+            "ko-KR": "Claude 같은 아티팩트", "hi-IN": "Claude जैसे आर्टिफ़ैक्ट",
+          },
+          desc: {
+            "en-US": "Documents, slides and designs open beside the chat, with versions and a design editor.",
+            "es-ES": "Documentos, diapositivas y diseños junto al chat, con versiones y un editor de diseño.",
+            "fr-FR": "Documents, diapos et maquettes près du chat, avec versions et éditeur de design.",
+            "de-DE": "Dokumente, Folien und Designs neben dem Chat, mit Versionen und Design-Editor.",
+            "it-IT": "Documenti, slide e design accanto alla chat, con versioni e un editor di design.",
+            "pt-BR": "Documentos, slides e designs ao lado do chat, com versões e um editor de design.",
+            "id-ID": "Dokumen, slide, dan desain di samping obrolan, dengan versi dan editor desain.",
+            "ja-JP": "ドキュメントやスライド、デザインがチャットの横に。履歴とデザインエディター付き。",
+            "ko-KR": "문서, 슬라이드, 디자인이 채팅 옆에 열려요. 버전 기록과 디자인 편집기까지.",
+            "hi-IN": "दस्तावेज़, स्लाइड और डिज़ाइन चैट के पास, वर्ज़न और डिज़ाइन एडिटर के साथ।",
+          },
+          scene: {
+            kind: "mascot",
+            steps: [
+              {
+                pose: "think",
+                label: {
+                  "en-US": "Planning 3 screens", "es-ES": "Planeo 3 pantallas", "fr-FR": "Prépare 3 écrans", "de-DE": "Plant 3 Screens", "it-IT": "Pianifico 3 schermi",
+                  "pt-BR": "Planejando 3 telas", "id-ID": "Merancang 3 layar", "ja-JP": "3画面を計画中", "ko-KR": "화면 3개 구상 중", "hi-IN": "3 स्क्रीन की योजना",
+                },
+              },
+              {
+                pose: "code",
+                label: {
+                  "en-US": "Drawing screens", "es-ES": "Dibujo las pantallas", "fr-FR": "Dessine les écrans", "de-DE": "Zeichnet Artboards", "it-IT": "Disegno le tavole",
+                  "pt-BR": "Desenhando as telas", "id-ID": "Menggambar layar", "ja-JP": "画面を作成中", "ko-KR": "아트보드 그리는 중", "hi-IN": "स्क्रीन बना रहा है",
+                },
+              },
+              {
+                pose: "celebrate",
+                label: {
+                  "en-US": "Design ready", "es-ES": "Diseño listo", "fr-FR": "Maquette prête", "de-DE": "Design fertig", "it-IT": "Design pronto",
+                  "pt-BR": "Design pronto", "id-ID": "Desain siap", "ja-JP": "デザイン完成", "ko-KR": "디자인 완성", "hi-IN": "डिज़ाइन तैयार",
+                },
+              },
+            ],
+          },
+        },
+        {
+          title: {
+            "en-US": "A + menu like Claude's", "es-ES": "Menú + como en Claude", "fr-FR": "Un menu + comme Claude", "de-DE": "Ein +-Menü wie bei Claude",
+            "it-IT": "Menu + come in Claude", "pt-BR": "Menu + como no Claude", "id-ID": "Menu + seperti Claude", "ja-JP": "Claudeと同じ＋メニュー",
+            "ko-KR": "Claude 같은 + 메뉴", "hi-IN": "Claude जैसा + मेन्यू",
+          },
+          desc: {
+            "en-US": "Add files or a folder, record a skill, open slash commands, turn plugins on or off.",
+            "es-ES": "Añade archivos o una carpeta, graba una skill, abre los comandos y activa plugins.",
+            "fr-FR": "Fichiers ou dossier, enregistrer une skill, commandes slash, plugins à activer.",
+            "de-DE": "Dateien oder Ordner hinzufügen, Skill aufnehmen, Befehle öffnen, Plugins schalten.",
+            "it-IT": "Aggiungi file o una cartella, registra una skill, apri i comandi, gestisci i plugin.",
+            "pt-BR": "Adicione arquivos ou uma pasta, grave uma skill, abra comandos e ligue plugins.",
+            "id-ID": "Tambah berkas atau folder, rekam skill, buka perintah, dan atur plugin.",
+            "ja-JP": "ファイルやフォルダーの追加、Skillの録画、コマンド、プラグインの切り替え。",
+            "ko-KR": "파일·폴더 추가, Skill 녹화, 슬래시 명령어, 플러그인 켜고 끄기.",
+            "hi-IN": "फ़ाइल या फ़ोल्डर जोड़ें, Skill रिकॉर्ड करें, कमांड खोलें, प्लगइन चालू करें।",
+          },
+          scene: {
+            kind: "reply",
+            quote: {
+              "en-US": "Use the brand guide too", "es-ES": "Usa también la guía de marca", "fr-FR": "Utilise aussi la charte", "de-DE": "Nimm auch den Styleguide",
+              "it-IT": "Usa anche la guida di stile", "pt-BR": "Use também o guia da marca", "id-ID": "Pakai juga panduan merek", "ja-JP": "ブランドガイドも使って",
+              "ko-KR": "브랜드 가이드도 참고해", "hi-IN": "ब्रांड गाइड भी देखो",
+            },
+            attach: [{ icon: "folder", label: "brand/" }, { icon: "image", label: "logo.png" }],
+          },
+        },
+        {
+          title: {
+            "en-US": "Smarter goals", "es-ES": "Objetivos más listos", "fr-FR": "Des objectifs plus malins", "de-DE": "Klügere Ziele",
+            "it-IT": "Obiettivi più furbi", "pt-BR": "Objetivos mais espertos", "id-ID": "Tujuan lebih cerdas", "ja-JP": "賢くなった目標",
+            "ko-KR": "더 똑똑해진 목표", "hi-IN": "स्मार्ट लक्ष्य",
+          },
+          desc: {
+            "en-US": "Goals wait for sub-agents, end when impossible, and notify you once, as in Claude Code.",
+            "es-ES": "Esperan a los subagentes, terminan si son imposibles y avisan una sola vez.",
+            "fr-FR": "Ils attendent les sous-agents, s'arrêtent si impossibles et préviennent une fois.",
+            "de-DE": "Ziele warten auf Subagenten, enden, wenn unmöglich, und melden sich einmal.",
+            "it-IT": "Aspettano i sottoagenti, si fermano se impossibili e avvisano una volta sola.",
+            "pt-BR": "Esperam os subagentes, param se forem impossíveis e avisam uma vez só.",
+            "id-ID": "Menunggu sub-agen, berhenti jika mustahil, dan memberi tahu sekali saja.",
+            "ja-JP": "サブエージェントを待ち、不可能なら終了し、通知は1回だけ。",
+            "ko-KR": "하위 에이전트를 기다리고, 불가능하면 끝내고, 알림은 한 번만.",
+            "hi-IN": "सब-एजेंट का इंतज़ार, असंभव हो तो रुकना, और सिर्फ़ एक सूचना।",
+          },
+          scene: {
+            kind: "mascot",
+            steps: [
+              {
+                pose: "code",
+                label: {
+                  "en-US": "Working on the goal", "es-ES": "Voy a por el objetivo", "fr-FR": "Avance sur l'objectif", "de-DE": "Arbeitet am Ziel", "it-IT": "Lavoro all'obiettivo",
+                  "pt-BR": "Rumo ao objetivo", "id-ID": "Mengerjakan tujuan", "ja-JP": "目標に取り組み中", "ko-KR": "목표 작업 중", "hi-IN": "लक्ष्य पर काम",
+                },
+              },
+              {
+                pose: "think",
+                label: {
+                  "en-US": "Waiting for 3 agents", "es-ES": "Espero a 3 agentes", "fr-FR": "Attend 3 agents", "de-DE": "3 Agenten laufen", "it-IT": "Aspetto 3 agenti",
+                  "pt-BR": "Espera 3 agentes", "id-ID": "Menunggu 3 agen", "ja-JP": "3エージェント待ち", "ko-KR": "에이전트 3개 대기", "hi-IN": "3 एजेंट का इंतज़ार",
+                },
+              },
+              {
+                pose: "celebrate",
+                label: {
+                  "en-US": "Goal achieved", "es-ES": "Objetivo conseguido", "fr-FR": "Objectif atteint", "de-DE": "Ziel erreicht", "it-IT": "Obiettivo raggiunto",
+                  "pt-BR": "Objetivo alcançado", "id-ID": "Tujuan tercapai", "ja-JP": "目標を達成", "ko-KR": "목표 달성", "hi-IN": "लक्ष्य पूरा",
+                },
+              },
+            ],
+          },
+        },
+        {
+          title: {
+            "en-US": "Search finds exact names", "es-ES": "Busca nombres exactos", "fr-FR": "Recherche par nom exact", "de-DE": "Suche nach exakten Namen",
+            "it-IT": "Ricerca per nome esatto", "pt-BR": "Busca por nome exato", "id-ID": "Cari nama yang persis", "ja-JP": "名前で正確に検索",
+            "ko-KR": "정확한 이름으로 검색", "hi-IN": "सटीक नाम से खोज",
+          },
+          desc: {
+            "en-US": "A keyword index on your PC joins the semantic one, and past sessions are searchable.",
+            "es-ES": "Un índice de palabras en tu PC se suma al semántico, y busca en sesiones pasadas.",
+            "fr-FR": "Un index de mots sur ton PC s'ajoute au sémantique, sessions passées comprises.",
+            "de-DE": "Ein Wortindex auf deinem PC ergänzt den semantischen, auch für alte Sitzungen.",
+            "it-IT": "Un indice di parole sul tuo PC si somma al semantico, anche per le sessioni passate.",
+            "pt-BR": "Um índice de palavras no seu PC soma-se ao semântico, inclusive sessões antigas.",
+            "id-ID": "Indeks kata di PC Anda melengkapi yang semantik, termasuk sesi sebelumnya.",
+            "ja-JP": "PC上のキーワード索引が意味検索を補い、過去のセッションも検索できます。",
+            "ko-KR": "PC의 키워드 색인이 의미 검색을 보완하고, 지난 세션도 검색돼요.",
+            "hi-IN": "आपके PC पर शब्द इंडेक्स सिमेंटिक खोज के साथ, पुराने सत्र भी खोजें।",
+          },
+          scene: {
+            kind: "mascot",
+            steps: [
+              {
+                pose: "search",
+                label: {
+                  "en-US": "Searching the code", "es-ES": "Busco en el código", "fr-FR": "Fouille le code", "de-DE": "Sucht im Code", "it-IT": "Cerco nel codice",
+                  "pt-BR": "Buscando no código", "id-ID": "Mencari di kode", "ja-JP": "コードを検索中", "ko-KR": "코드 검색 중", "hi-IN": "कोड में खोज",
+                },
+              },
+              {
+                pose: "search",
+                label: {
+                  "en-US": "Checking history", "es-ES": "Reviso historial", "fr-FR": "Lit les sessions", "de-DE": "Liest alte Sitzungen", "it-IT": "Leggo lo storico",
+                  "pt-BR": "Lê o histórico", "id-ID": "Membaca sesi lama", "ja-JP": "履歴を確認中", "ko-KR": "지난 세션 읽는 중", "hi-IN": "पुराने सत्र पढ़ रहा",
+                },
+              },
+              {
+                pose: "celebrate",
+                label: {
+                  "en-US": "Found it", "es-ES": "Encontrado", "fr-FR": "Trouvé", "de-DE": "Gefunden", "it-IT": "Trovato",
+                  "pt-BR": "Achei", "id-ID": "Ketemu", "ja-JP": "見つけた", "ko-KR": "찾았어요", "hi-IN": "मिल गया",
+                },
+              },
+            ],
+          },
+        },
+        {
+          title: {
+            "en-US": "And also", "es-ES": "Y además", "fr-FR": "Et aussi", "de-DE": "Außerdem", "it-IT": "E inoltre",
+            "pt-BR": "E também", "id-ID": "Selain itu", "ja-JP": "そのほか", "ko-KR": "그 밖에", "hi-IN": "और भी",
+          },
+          desc: {
+            "en-US": "A fix and an improvement in this version.", "es-ES": "Un arreglo y una mejora en esta versión.", "fr-FR": "Une correction et une amélioration.",
+            "de-DE": "Eine Korrektur und eine Verbesserung.", "it-IT": "Una correzione e un miglioramento.", "pt-BR": "Uma correção e uma melhoria nesta versão.",
+            "id-ID": "Satu perbaikan dan satu peningkatan.", "ja-JP": "このバージョンの修正と改善。", "ko-KR": "이번 버전의 수정과 개선.", "hi-IN": "इस संस्करण में एक सुधार और एक बेहतरी।",
+          },
+          scene: {
+            kind: "list",
+            items: [
+              {
+                tag: "fixed",
+                text: {
+                  "en-US": "Claude Code no longer gets stuck after a compaction.",
+                  "es-ES": "Claude Code ya no se atasca después de compactar.",
+                  "fr-FR": "Claude Code ne bloque plus après une compaction.",
+                  "de-DE": "Claude Code hängt nach dem Kompaktieren nicht mehr.",
+                  "it-IT": "Claude Code non si blocca più dopo la compattazione.",
+                  "pt-BR": "O Claude Code não trava mais depois de compactar.",
+                  "id-ID": "Claude Code tak lagi macet setelah pemadatan.",
+                  "ja-JP": "圧縮後にClaude Codeが止まらなくなりました。",
+                  "ko-KR": "압축 후 Claude Code가 더는 멈추지 않아요.",
+                  "hi-IN": "कॉम्पैक्शन के बाद Claude Code अब नहीं अटकता।",
+                },
+              },
+              {
+                tag: "improved",
+                text: {
+                  "en-US": "Record a skill asks first and lets you pick the microphone.",
+                  "es-ES": "Grabar una Skill pregunta antes y deja elegir el micrófono.",
+                  "fr-FR": "Enregistrer une Skill demande d'abord, micro au choix.",
+                  "de-DE": "Skill aufnehmen fragt zuerst, Mikrofon wählbar.",
+                  "it-IT": "Registra una Skill chiede prima e fa scegliere il microfono.",
+                  "pt-BR": "Gravar uma Skill pergunta antes e deixa escolher o microfone.",
+                  "id-ID": "Rekam Skill bertanya dulu, mikrofon bisa dipilih.",
+                  "ja-JP": "Skillの録画は開始前に確認し、マイクを選べます。",
+                  "ko-KR": "Skill 녹화 전에 묻고 마이크를 고를 수 있어요.",
+                  "hi-IN": "Skill रिकॉर्ड करने से पहले पूछता है, माइक चुनें।",
+                },
+              },
+            ],
+          },
+        },
+      ],
+    },
+  },
+  {
     version: "0.8.78",
     date: "December 5, 2026",
     added: [

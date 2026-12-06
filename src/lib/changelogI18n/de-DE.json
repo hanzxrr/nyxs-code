@@ -1,4 +1,26 @@
 {
+ "0.8.79": {
+  "added": [
+   "Artefakte wie bei Claude: eine Seite mit allem, was der Agent erstellt hat (Dokumente, Folien, Tabellen, Designs, Daten und Whiteboards), mit Suche, Filtern, Ordnern und Anheften in der Seitenleiste; jedes öffnet sich neben dem Chat mit seinen Versionen.",
+   "Ein Design-Editor für Design-Artefakte: Artboards auf einer Leinwand mit Seiten, Text, Notizen, Stift, Formen und Kommentaren, ein Inspektor mit Eigenschaften, Ebenen, Code, Anpassungen und Theme, Prototyp-Wiedergabe und Export als PNG, PDF, HTML und SVG.",
+   "Kommentiere ein Design und erwähne @Nyxs: Der Agent nimmt die Änderung vor, antwortet im Thread und schließt ihn.",
+   "Die +-Schaltfläche im Nachrichtenfeld öffnet ein Menü wie bei Claude: Dateien oder Fotos hinzufügen (Ctrl+U), einen Ordner hinzufügen, einen Skill aufnehmen, die Slash-Befehle öffnen und die Werkzeuge von Nyxs und deine Plugins ein- oder ausschalten.",
+   "Gib einer Sitzung einen Ordner zusätzlich zu dem des Projekts: Der Agent kann ihn lesen und ändern, auch mit Claude Code.",
+   "Der Agent kann für eine lange Aufgabe ein Ziel vorschlagen, und du bestätigst es im Chat.",
+   "Die Codesuche findet exakte Namen: Ein auf deinem PC erstellter Wortindex ergänzt den semantischen, und der Agent kann vergangene Sitzungen, Erinnerungen und Commits durchsuchen. Claude Code und die anderen Kommandozeilen-Agenten bekommen das auch."
+  ],
+  "improved": [
+   "Der Zielmodus funktioniert wie bei Claude Code: Er wartet auf Subagenten und Hintergrundbefehle, statt den Agenten weiterzuschicken, meldet sich, wenn das Warten lange dauert, beendet ein unerreichbares Ziel, lässt den Agenten nach einer abgebrochenen Runde weitermachen und benachrichtigt dich nur einmal am Ende.",
+   "Jede Zielprüfung ist eine Zeile im Chat mit Zeit, Runden und Tokens, und die Zielkarte zeigt, ob das Ziel aktiv, pausiert, erreicht oder nicht erreichbar ist.",
+   "Skill aufnehmen fragt zuerst: Es sagt, was aufgenommen wird, und lässt dich das Mikrofon wählen oder ausschalten.",
+   "Während der Agent den Computer nutzt, zeigt das kleine Fenster die Sitzung, die ihn nutzt.",
+   "Der Rechner-Chip im Nachrichtenfeld zeigt Dieser Computer statt Lokal."
+  ],
+  "fixed": [
+   "Eine Claude-Code-Sitzung bleibt nach einer automatischen Kompaktierung nicht mehr hängen und wiederholt \"No message found\": Sie läuft in einer neuen Sitzung mit dem Verlauf des Chats weiter.",
+   "Das Menü einer Projektkarte öffnet sich jetzt über den folgenden Karten."
+  ]
+ },
  "0.8.78": {
   "added": [
    "Projekte sind neu gebaut wie bei Claude: eine Seite mit Projektkarten, Angeheftet und Zuletzt verwendet, Suche und Sortierung, und das ⋯-Menü jedes Projekts auf seiner Karte, in seiner Kopfzeile und in der Seitenleiste.",
