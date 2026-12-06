@@ -1,4 +1,17 @@
 {
+ "0.8.81": {
+  "added": [
+   "Habla con Claude por voz con un plan de Claude: el botón de onda junto al micrófono inicia una llamada en la sesión, Claude responde en voz alta con su propia voz mientras escribe, y si le hablas encima se calla.",
+   "Un conector de vidIQ, para investigar canales, vídeos y palabras clave de YouTube."
+  ],
+  "improved": [
+   "El menú de la cuenta se organiza como el de Claude: Ajustes, Idioma, Ayuda (atajos, novedades, enlaces y legal) y Enviar comentarios, con los iconos de Claude.",
+   "Cambiar el esfuerzo de una sesión de Claude Code se aplica al instante, sin reiniciar su proceso."
+  ],
+  "fixed": [
+   "Los conectores con un token de inicio de sesión largo lo conservan en Windows, y Conectar vuelve a iniciar sesión cuando a un conector le falta su token."
+  ]
+ },
  "0.8.80": {
   "added": [
    "Recorta imágenes y vídeos en el lienzo de un diseño: doble clic o Recortar, arrastra para encuadrar y amplía con la rueda; los vídeos se reproducen en bucle, con Reproducir/Pausa y una imagen de portada desde la barra.",

@@ -1,4 +1,17 @@
 {
+ "0.8.81": {
+  "added": [
+   "Parlez à Claude de vive voix avec un forfait Claude : le bouton en forme d'onde à côté du micro lance un appel dans la session, Claude répond à voix haute avec sa propre voix pendant qu'il écrit, et il se tait si vous parlez par-dessus.",
+   "Un connecteur vidIQ, pour étudier les chaînes, vidéos et mots-clés YouTube."
+  ],
+  "improved": [
+   "Le menu du compte est organisé comme celui de Claude : Paramètres, Langue, Aide (raccourcis, nouveautés, liens et mentions légales) et Envoyer un avis, avec les icônes de Claude.",
+   "Changer l'effort d'une session Claude Code s'applique aussitôt, sans redémarrer son processus."
+  ],
+  "fixed": [
+   "Les connecteurs avec un long jeton de connexion le conservent sous Windows, et Connecter relance la connexion quand le jeton d'un connecteur manque."
+  ]
+ },
  "0.8.80": {
   "added": [
    "Recadre les images et les vidéos sur le canevas d'un design : double-clic ou Recadrer, fais glisser pour cadrer, zoome avec la molette ; les vidéos tournent en boucle, avec Lecture/Pause et une image de couverture depuis la barre.",

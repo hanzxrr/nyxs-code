@@ -1,4 +1,17 @@
 {
+ "0.8.81": {
+  "added": [
+   "Parla con Claude a voce con un piano Claude: il pulsante a onda accanto al microfono avvia una chiamata nella sessione, Claude risponde ad alta voce con la sua voce mentre scrive e, se gli parli sopra, si interrompe.",
+   "Un connettore vidIQ, per studiare canali, video e parole chiave di YouTube."
+  ],
+  "improved": [
+   "Il menu dell'account è organizzato come quello di Claude: Impostazioni, Lingua, Aiuto (scorciatoie, novità, link e note legali) e Invia feedback, con le icone di Claude.",
+   "Cambiare l'impegno di una sessione di Claude Code ha effetto subito, senza riavviarne il processo."
+  ],
+  "fixed": [
+   "I connettori con un token di accesso lungo lo conservano su Windows, e Connetti ripete l'accesso quando a un connettore manca il token."
+  ]
+ },
  "0.8.80": {
   "added": [
    "Ritaglia immagini e video sulla tela di un design: doppio clic o Ritaglia, trascina per inquadrare, zooma con la rotella; i video vanno in loop, con Riproduci/Pausa e un'immagine di copertina dalla barra.",

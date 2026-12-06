@@ -1,4 +1,17 @@
 {
+ "0.8.81": {
+  "added": [
+   "Bicara dengan Claude lewat suara di paket Claude: tombol gelombang di samping mikrofon memulai panggilan di sesi, Claude menjawab dengan suaranya sendiri sambil menulis, dan berhenti jika Anda menyela.",
+   "Konektor vidIQ, untuk meriset kanal, video, dan kata kunci YouTube."
+  ],
+  "improved": [
+   "Menu akun disusun seperti milik Claude: Pengaturan, Bahasa, Bantuan (pintasan, info baru, tautan, dan legal) serta Kirim masukan, dengan ikon Claude.",
+   "Mengubah upaya sesi Claude Code langsung berlaku, tanpa memulai ulang prosesnya."
+  ],
+  "fixed": [
+   "Konektor dengan token masuk yang panjang kini menyimpannya di Windows, dan Hubungkan masuk lagi saat token konektor hilang."
+  ]
+ },
  "0.8.80": {
   "added": [
    "Pangkas gambar dan video di kanvas desain: klik dua kali atau Pangkas, seret untuk membingkai, perbesar dengan roda; video diputar berulang, dengan Putar/Jeda dan gambar sampul dari bilah.",

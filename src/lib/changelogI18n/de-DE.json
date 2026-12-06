@@ -1,4 +1,17 @@
 {
+ "0.8.81": {
+  "added": [
+   "Sprich mit Claude per Stimme in einem Claude-Abo: Der Wellen-Button neben dem Mikrofon startet einen Anruf in der Sitzung, Claude antwortet laut mit eigener Stimme, während er schreibt, und verstummt, wenn du dazwischensprichst.",
+   "Ein vidIQ-Connector, um YouTube-Kanäle, Videos und Keywords zu recherchieren."
+  ],
+  "improved": [
+   "Das Kontomenü ist wie bei Claude aufgebaut: Einstellungen, Sprache, Hilfe (Tastenkürzel, Neuigkeiten, Links und Rechtliches) und Feedback geben, mit Claudes Symbolen.",
+   "Den Aufwand einer Claude-Code-Sitzung zu ändern, wirkt sofort, ohne ihren Prozess neu zu starten."
+  ],
+  "fixed": [
+   "Connectoren mit einem langen Anmelde-Token behalten ihn unter Windows, und Verbinden meldet sich neu an, wenn einem Connector sein Token fehlt."
+  ]
+ },
  "0.8.80": {
   "added": [
    "Bilder und Videos auf der Arbeitsfläche eines Designs zuschneiden: Doppelklick oder Zuschneiden, ziehen zum Ausrichten, mit dem Mausrad zoomen; Videos laufen in Schleife, mit Wiedergabe/Pause und einem Titelbild aus der Leiste.",

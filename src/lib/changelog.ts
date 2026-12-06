@@ -13,6 +13,130 @@ export interface ChangelogEntry {
 
 export const CHANGELOG: ChangelogEntry[] = [
   {
+    version: "0.8.81",
+    date: "December 6, 2026",
+    added: [
+      "Talk to Claude by voice on a Claude plan: the wave button beside the microphone starts a call in the session, Claude answers aloud in its own voice as it writes, and talking over it stops it.",
+      "A vidIQ connector, to research YouTube channels, videos and keywords.",
+    ],
+    improved: [
+      "The account menu is laid out like Claude's: Settings, Language, Help (shortcuts, what's new, links and legal) and Give feedback, with Claude's icons.",
+      "Changing the effort of a Claude Code session applies at once, without restarting its process.",
+    ],
+    fixed: [
+      "Connectors with a long sign-in token keep it on Windows, and Connect signs in again when a connector's token is missing.",
+    ],
+    card: {
+      v: 1,
+      slides: [
+        {
+          title: {
+            "en-US": "Talk to Claude", "es-ES": "Habla con Claude", "fr-FR": "Parlez à Claude", "de-DE": "Mit Claude sprechen",
+            "it-IT": "Parla con Claude", "pt-BR": "Fale com o Claude", "id-ID": "Bicara dengan Claude", "ja-JP": "Claude と話す",
+            "ko-KR": "Claude와 대화", "hi-IN": "Claude से बात करें",
+          },
+          desc: {
+            "en-US": "On a Claude plan, call Claude from the chat box: it answers aloud as it works.",
+            "es-ES": "Con tu plan de Claude, llámalo desde el chat: te responde en voz alta.",
+            "fr-FR": "Avec un forfait Claude, appelez-le depuis le chat : il répond à voix haute.",
+            "de-DE": "Mit Claude-Abo rufst du Claude im Chat an. Er antwortet dir laut.",
+            "it-IT": "Con un piano Claude, chiamalo dalla chat: ti risponde a voce.",
+            "pt-BR": "Com um plano Claude, ligue pelo chat: ele responde em voz alta.",
+            "id-ID": "Dengan paket Claude, telepon Claude dari chat: ia menjawab dengan suara.",
+            "ja-JP": "Claude のプランなら、チャットから通話。声で答えます。",
+            "ko-KR": "Claude 요금제로 채팅에서 통화하세요. 음성으로 답합니다.",
+            "hi-IN": "Claude प्लान के साथ चैट से कॉल करें, वह बोलकर जवाब देता है।",
+          },
+          scene: {
+            kind: "mascot",
+            steps: [
+              {
+                pose: "think",
+                label: {
+                  "en-US": "Listening…", "es-ES": "Escuchando…", "fr-FR": "J'écoute…", "de-DE": "Hört zu…", "it-IT": "In ascolto…",
+                  "pt-BR": "Ouvindo…", "id-ID": "Mendengarkan…", "ja-JP": "聞いています…", "ko-KR": "듣는 중…", "hi-IN": "सुन रहा है…",
+                },
+              },
+              {
+                pose: "celebrate",
+                label: {
+                  "en-US": "Speaking…", "es-ES": "Hablando…", "fr-FR": "Je parle…", "de-DE": "Spricht…", "it-IT": "Sto parlando…",
+                  "pt-BR": "Falando…", "id-ID": "Berbicara…", "ja-JP": "話しています…", "ko-KR": "말하는 중…", "hi-IN": "बोल रहा है…",
+                },
+              },
+            ],
+          },
+        },
+        {
+          title: {
+            "en-US": "A clearer account menu", "es-ES": "Menú de cuenta renovado", "fr-FR": "Menu du compte revu", "de-DE": "Neues Kontomenü",
+            "it-IT": "Menu account rinnovato", "pt-BR": "Menu da conta renovado", "id-ID": "Menu akun baru", "ja-JP": "アカウントメニューを刷新",
+            "ko-KR": "새 계정 메뉴", "hi-IN": "नया अकाउंट मेनू",
+          },
+          desc: {
+            "en-US": "Help gathers shortcuts, what's new, links and legal; feedback is one click away.",
+            "es-ES": "Ayuda reúne atajos, novedades, enlaces y legal; comentarios en un clic.",
+            "fr-FR": "Aide regroupe raccourcis, nouveautés, liens et mentions ; avis en un clic.",
+            "de-DE": "Hilfe bündelt Kürzel, Neues, Links und Rechtliches; Feedback per Klick.",
+            "it-IT": "Aiuto riunisce scorciatoie, novità, link e note legali; feedback in un clic.",
+            "pt-BR": "Ajuda reúne atalhos, novidades, links e termos; feedback em um clique.",
+            "id-ID": "Bantuan memuat pintasan, info baru, tautan, dan legal; masukan sekali klik.",
+            "ja-JP": "ヘルプにショートカット、新機能、リンク、法的情報をまとめました。",
+            "ko-KR": "도움말에 단축키, 새 소식, 링크, 법적 고지를 모았습니다.",
+            "hi-IN": "सहायता में शॉर्टकट, नया क्या है, लिंक और कानूनी जानकारी एक जगह।",
+          },
+          scene: { kind: "icon", icon: "layers" },
+        },
+        {
+          title: {
+            "en-US": "And also", "es-ES": "Y además", "fr-FR": "Et aussi", "de-DE": "Außerdem", "it-IT": "E inoltre",
+            "pt-BR": "E também", "id-ID": "Selain itu", "ja-JP": "そのほか", "ko-KR": "그 밖에", "hi-IN": "और भी",
+          },
+          desc: {
+            "en-US": "A new connector and a faster Claude Code.", "es-ES": "Un conector nuevo y un Claude Code más ágil.", "fr-FR": "Un nouveau connecteur et un Claude Code plus vif.",
+            "de-DE": "Ein neuer Connector und schnelleres Claude Code.", "it-IT": "Un nuovo connettore e un Claude Code più rapido.", "pt-BR": "Um conector novo e um Claude Code mais ágil.",
+            "id-ID": "Konektor baru dan Claude Code lebih gesit.", "ja-JP": "新しいコネクタと、より速い Claude Code。", "ko-KR": "새 커넥터와 더 빨라진 Claude Code.", "hi-IN": "नया कनेक्टर और तेज़ Claude Code।",
+          },
+          scene: {
+            kind: "list",
+            items: [
+              {
+                tag: "new",
+                text: {
+                  "en-US": "vidIQ connector: research YouTube channels and keywords.",
+                  "es-ES": "Conector vidIQ: investiga canales y palabras clave de YouTube.",
+                  "fr-FR": "Connecteur vidIQ : chaînes et mots-clés YouTube.",
+                  "de-DE": "vidIQ-Connector: YouTube-Kanäle und Keywords recherchieren.",
+                  "it-IT": "Connettore vidIQ: canali e parole chiave di YouTube.",
+                  "pt-BR": "Conector vidIQ: pesquise canais e palavras-chave do YouTube.",
+                  "id-ID": "Konektor vidIQ: riset kanal dan kata kunci YouTube.",
+                  "ja-JP": "vidIQ コネクタ：YouTube のチャンネルやキーワードを調査。",
+                  "ko-KR": "vidIQ 커넥터: YouTube 채널과 키워드 조사.",
+                  "hi-IN": "vidIQ कनेक्टर: YouTube चैनल और कीवर्ड खोजें।",
+                },
+              },
+              {
+                tag: "improved",
+                text: {
+                  "en-US": "Claude Code switches effort at once, without restarting.",
+                  "es-ES": "Claude Code cambia el esfuerzo al instante, sin reiniciarse.",
+                  "fr-FR": "Claude Code change d'effort aussitôt, sans redémarrer.",
+                  "de-DE": "Claude Code wechselt den Aufwand sofort, ohne Neustart.",
+                  "it-IT": "Claude Code cambia l'impegno subito, senza riavviarsi.",
+                  "pt-BR": "O Claude Code muda o esforço na hora, sem reiniciar.",
+                  "id-ID": "Claude Code mengganti upaya seketika, tanpa memulai ulang.",
+                  "ja-JP": "Claude Code の努力レベルを再起動なしで即切り替え。",
+                  "ko-KR": "Claude Code가 재시작 없이 바로 노력 수준을 바꿉니다.",
+                  "hi-IN": "Claude Code बिना रीस्टार्ट के तुरंत प्रयास बदलता है।",
+                },
+              },
+            ],
+          },
+        },
+      ],
+    },
+  },
+  {
     version: "0.8.80",
     date: "December 6, 2026",
     added: [
