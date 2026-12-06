@@ -18,6 +18,7 @@ import {
   getMcpStatuses,
   subscribeMcpStatuses,
   CONNECTOR_CATALOG,
+  GOOGLE_PERSONAL_CLIENT_URL,
   getOAuthClient,
   getOAuthClientSecret,
   setOAuthClient,
@@ -679,7 +680,7 @@ export function ConnectorDirectory() {
                   <p className="text-[11.5px] text-text-400 mt-0.5">
                     {d.googleOAuthHelp1}
                     <span className="text-text-200"> “{d.googleOAuthDesktopType}”</span> {d.googleOAuthHelp2}{" "}
-                    <a href="https://console.cloud.google.com/apis/credentials" onClick={handleExternalLinkClick} rel="noreferrer" className="text-accent hover:underline inline-flex items-center gap-0.5">
+                    <a href={GOOGLE_PERSONAL_CLIENT_URL} onClick={handleExternalLinkClick} rel="noreferrer" className="text-accent hover:underline inline-flex items-center gap-0.5">
                       Google Cloud Console <ExternalLink className="w-3 h-3" />
                     </a>{" "}
                     {d.googleOAuthHelp3}

@@ -3,7 +3,7 @@ import { act, cleanup, fireEvent, render, screen, within } from "@testing-librar
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { ConnectorDetail } from "@/components/customize/ConnectorDetail";
 import type { Connectors } from "@/components/customize/useConnectors";
-import { CONNECTOR_CATALOG } from "@/lib/mcp";
+import { CONNECTOR_CATALOG, GOOGLE_PERSONAL_CLIENT_URL } from "@/lib/mcp";
 import { getTranslations } from "@/lib/i18n";
 
 vi.mock("@/lib/secureStore", () => ({ getSecret: async () => null, setSecret: async () => {} }));
@@ -57,6 +57,9 @@ describe("a connector's page", () => {
     fireEvent.click(screen.getAllByRole("button", { name: t.connect })[0]);
     await act(async () => {});
     const dialog = screen.getByRole("dialog", { name: t.oauthCredentials });
+    const setupLink = within(dialog).getByRole("link", { name: t.googlePersonalSetup });
+    expect(setupLink.getAttribute("href")).toBe(GOOGLE_PERSONAL_CLIENT_URL);
+    expect(dialog.textContent).not.toContain("{link}");
     fireEvent.change(within(dialog).getByPlaceholderText("Client ID"), { target: { value: "id.apps.googleusercontent.com" } });
     fireEvent.click(within(dialog).getByRole("button", { name: t.connect }));
     expect(connectors.connect).toHaveBeenCalledWith(withoutClient, { clientId: "id.apps.googleusercontent.com", clientSecret: "" }, t.missingClientId);

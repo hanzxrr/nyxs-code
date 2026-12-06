@@ -1,7 +1,7 @@
 import { useEffect, useState } from "react";
 import { Dialog, DialogFooter, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { Button } from "@/components/ui/button";
-import { getOAuthClient, getOAuthClientSecret, type ConnectorCatalogEntry } from "@/lib/mcp";
+import { GOOGLE_PERSONAL_CLIENT_URL, getOAuthClient, getOAuthClientSecret, type ConnectorCatalogEntry } from "@/lib/mcp";
 import { handleExternalLinkClick } from "@/lib/openExternal";
 import { useTranslations } from "@/lib/i18n";
 import type { ManualClient } from "./useConnectors";
@@ -23,8 +23,8 @@ const FIELD =
 
 /**
  * Asked on "Connect" for a connector whose service gives no client to sign in with (Google's):
- * the user's own OAuth client, kept for next time. Claude ships its own client, so its page has
- * no such fields; here they wait behind the button until they're needed.
+ * the user's own OAuth client, kept for next time. Its fields wait behind the button until
+ * they're needed.
  */
 export function OAuthClientDialog({
   entry,
@@ -90,15 +90,21 @@ export function OAuthClientDialog({
           </p>
         ) : (
           <p className="text-[13px] text-text-300 leading-relaxed">
-            {t.oauthCredentialsHint}{" "}
-            <a
-              href="https://console.cloud.google.com/apis/credentials"
-              onClick={handleExternalLinkClick}
-              rel="noreferrer"
-              className="underline underline-offset-2 text-text-100"
-            >
-              Google Cloud Console
-            </a>
+            {t.oauthCredentialsHint.split(/(\{link\})/).map((part, i) =>
+              part === "{link}" ? (
+                <a
+                  key={i}
+                  href={GOOGLE_PERSONAL_CLIENT_URL}
+                  onClick={handleExternalLinkClick}
+                  rel="noreferrer"
+                  className="underline underline-offset-2 text-text-100"
+                >
+                  {t.googlePersonalSetup}
+                </a>
+              ) : (
+                part
+              ),
+            )}
           </p>
         )}
         <input value={clientId} onChange={(e) => setClientId(e.target.value)} placeholder="Client ID" aria-label="Client ID" className={FIELD} />

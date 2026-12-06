@@ -18,6 +18,13 @@ describe("the scopes a connector signs in with", () => {
     expect(scopes).not.toContain("https://mail.google.com/");
   });
 
+  it("keep Gmail off Nyxs's own Google client, whose verification can't hold a restricted scope", () => {
+    const gmail = CONNECTOR_CATALOG.find((c) => c.name === "Gmail")!;
+    expect(gmail.oauthManualClient).toBe(true);
+    expect(gmail.oauthClientId).toBeUndefined();
+    expect(gmail.oauthClientSecret).toBeUndefined();
+  });
+
   it("fall back to what the server publishes for a connector that chose none", () => {
     expect(oauthScopesFor(undefined, { resourceScopes: ["a"], scopes_supported: ["b"] })).toEqual(["a"]);
     expect(oauthScopesFor([], { scopes_supported: ["b"] })).toEqual(["b"]);

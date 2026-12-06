@@ -1669,7 +1669,9 @@ export interface Translations {
     oauthBrowserHint: string;
     missingClientId: string;
     oauthCredentials: string;
+    /** Asks for the user's own Google OAuth client; {link} is where Google makes one. */
     oauthCredentialsHint: string;
+    googlePersonalSetup: string;
     oauthAppHint: string;
     tools: string;
     toolsAfterConnect: string;
