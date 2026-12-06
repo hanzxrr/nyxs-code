@@ -66,7 +66,14 @@ feature itself. ClaudeDevs' plain screenshots are the floor, not the goal.
   (`%TEMP%\nyxs-x\`) and save the PNG to `Pictures\Nyxs\x-posts\<version>-<slug>.png` in the user's
   folder.
 - Look at the PNG (Read it) and fix what's off before showing it: text cut or wrapping, overlaps,
-  empty areas, a UI too small to read on a phone.
+  empty areas, a UI too small to read on a phone. A floating piece placed at a negative `left`
+  easily covers the end of the lead line: keep it right of the copy column (x ≥ ~500 px).
+- **Start from the last post's files** in `%TEMP%\nyxs-x\` (`img-<version>.html`,
+  `render-<version>.cjs`): keep its `<head>`, the hook's CSS (`.copy`, `.kick`, `h1`, `.lead`)
+  and the night `<script>` at the end, and replace only the app's CSS and markup on the right.
+  The render script takes the HTML and the output path as arguments.
+- For the chat preview, embed a **small JPEG** (480×270, quality ~60, about 15 KB → 19 KB of
+  base64): the full 1200×675 image costs twice that in the reply for no visible gain.
 
 ## Show it before publishing
 

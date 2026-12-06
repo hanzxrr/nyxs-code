@@ -17,6 +17,11 @@ description: How cards in the Nyxs chat are built and where they go (inside a re
   ends on a tool call), and the card ended up between two texts. It goes with the next message
   or its X; closing it also clears the recap line in the sidebar (`clearWrapUp`).
 - Never two cards for the same turn's ending: add to the one card.
+- **Artifacts** get a card inside the reply, under the work that made or changed them: **one per
+  artifact and message**, where the first call that touched it is; later calls on it stay rows of
+  the work. `artifactCardRef(name, detail)` (`src/lib/artifacts/names.ts`) decides: a new one by
+  its name, a changed one by its id, `null` for a call that only read (a design's `list`/`read`)
+  or that failed. `renderSegments` keeps a set of the refs already carded in the message.
 
 ## Building one
 

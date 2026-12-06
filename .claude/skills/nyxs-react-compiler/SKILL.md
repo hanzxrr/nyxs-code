@@ -34,6 +34,21 @@ const value = useSyncExternalStore(subscribe, () => store.get(key));
 - Examples: `SessionRecap.tsx` (recaps map), `sessionDirectory.ts`, `ultracode.ts`,
   `claudeCodeTasks.ts` (`getClaudeCodeTasks` snapshot).
 
+## What `npm run lint` rejects (the compiler's rules)
+
+The lint runs the compiler's React Hooks rules on every file, dev or not:
+
+- **An impure call reachable from render** (`performance.now()`, `Date.now()`, `Math.random()`):
+  also inside a handler built during render, like a `onKey` passed to a hook. Move the work out
+  of render: call it through a ref the component refreshes in an effect
+  (`latest.current = { pasteSystem, … }`, then `latest.current.pasteSystem()` from the
+  handler), or into a module-level function the handler calls.
+- **A function used before it's declared** in the component body (a `useCallback` defined
+  below the handler that calls it): reach it through `latest.current` too, or reorder.
+- **Fast refresh: a `.tsx` exports only components.** A helper or a module variable exported
+  from a component file (a `scrubMerges()` next to the fields that use it) fails the lint; put it
+  in `src/lib/…` (`src/lib/artifacts/design/scrub.ts`) and import it from both sides.
+
 ## Opting out
 
 A file that misbehaves under the compiler gets `"use no memo"` at the top, with a comment saying

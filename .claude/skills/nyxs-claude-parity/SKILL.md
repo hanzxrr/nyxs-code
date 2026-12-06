@@ -56,6 +56,12 @@ Icons with a second layer draw it under the main glyph at 40 % opacity.
   already baked in) or ship the font, register it once with `@font-face` and render the codepoint
   in a `1em` box with `font-feature-settings: "liga" 0`. If a name is missing, copy Claude's exact
   SVG from its DOM; never replace it with a lucide glyph that is "close enough".
+- **Many icons in one feature**: `scripts/gen-claude-icons.py` writes
+  `src/components/artifacts/design/claudeIcons.tsx`, Claude's glyphs at 16 px exported under the
+  lucide names the code already uses. Add a line to its `ICONS` map (lucide name → Claude name,
+  rotation, filled variant) and run `python scripts/gen-claude-icons.py`; a glyph the font lacks
+  is taken from the frame shell's newer font. Then import from `claudeIcons` instead of
+  `lucide-react`.
 - `src/components/projects/ProjectIcon.tsx` draws Claude's project icons with lucide
   approximations. That is an existing exception, not the pattern to follow for new parity work.
 
@@ -75,7 +81,32 @@ house rules (`nyxs-menus`, `nyxs-corner-radius`, `nyxs-dialogs`, `nyxs-i18n`). I
 (section 2), not lucide. Then look at it in the dev app (`nyxs-live-testing`) and show the user
 the real result.
 
+## 5. A whole feature (dozens of behaviours)
+
+For something the size of the design editor, screenshots aren't enough and "done" is easy to
+claim too early. What worked:
+
+1. **Read the code, not just the screen.** The claude.ai front end ships in Claude Desktop's
+   extraction (the frame shell: `assets/v1/frame-shell-*.js`, `i18n/frame-shell/<lang>.json`) and
+   the feature's own bundle. Pretty-print the bundle into `%TEMP%` and search it by the UI
+   strings' ids; keep a script that dumps every `defaultMessage`/`id` with its Spanish text
+   (a `.tsv`), so labels, tooltips and announcements are Claude's exact words in each language.
+   Reference docs shipped with it (format, print, view state) describe file formats.
+2. **Write the spec in parts** in `%TEMP%` (data model, canvas, tools, inspector, comments,
+   exports…), each behaviour with an id (`A21`, `D32`), the line in the pretty copy and the
+   minified function (`X0o`, `_h`): porting a function means reading it, not guessing it.
+3. **Keep one progress log** (`gaps.md`): per id, done with a test, **seen live**, partial, or
+   "not applicable" with the reason found in Claude's code. Append a dated line per batch.
+4. **Audit it**: have an agent go through every id not marked done against the code, and treat
+   its list as the next batch. When a goal check says something is untested, test it live
+   (`nyxs-live-testing` has the tricks for modifier keys, files and the clipboard) or say plainly
+   why it can't be, instead of re-running the same check.
+5. Port the logic with its tests (`src/lib/__tests__/design*.test.ts` name the behaviour), and
+   keep Nyxs' own code style: describe the behaviour in comments, never "as Claude's" or a
+   minified name.
+
 ## Done this way so far
 
 Agents card and background state, New sessions card, wrap-up card over the composer, Ultracode
-switch, the sidebar's organize menu in the project row, the Sessions page ("View all").
+switch, the sidebar's organize menu in the project row, the Sessions page ("View all"), the
+Artifacts page and the design editor (see `nyxs-design-editor`).

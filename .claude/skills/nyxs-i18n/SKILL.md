@@ -22,11 +22,26 @@ The app speaks 10 languages: `en-US es-ES fr-FR de-DE it-IT pt-BR id-ID ja-JP ko
 
 ## Adding keys to the 10 files
 
-Use the editor (Edit/Write) or a script file, not an inline shell heredoc: a heredoc through
-Python or sed has turned `\n` in strings into real line breaks several times. A safe pattern is a
-`.py` file written with the Write tool that inserts a block before a known anchor in each file
-(`re.search(r"\n  wrapUp: \{\n", s)`) with values from a dict per language, plus `types.ts`; run it,
-then delete it.
+Use `scripts/add-locale-keys.mjs`. Write the texts to a JSON file outside the repo (in
+`%TEMP%`), one object per key with all ten languages, then:
+
+```bash
+node scripts/add-locale-keys.mjs design C:/Users/<you>/AppData/Local/Temp/keys.json            # add
+node scripts/add-locale-keys.mjs design C:/Users/<you>/AppData/Local/Temp/keys.json --replace  # also change existing ones
+```
+
+- It adds each key at the end of the namespace's block in `types.ts` and the ten locales, and
+  writes values with `JSON.stringify`, so quotes and `\n` stay escaped.
+- A key with a language missing or empty: nothing is written, and it lists what's missing.
+- A key that already exists is left alone and reported, unless `--replace` (only for one-line
+  string values; a function value is changed by hand).
+- Write the JSON with the Write tool or a Python `json.dump`, not a shell heredoc: a heredoc
+  through Python or sed has turned `\n` in strings into real line breaks several times. On Git
+  Bash, give Windows paths (`C:/…`) inside Python or Node code; `/c/…` only works as an
+  argument.
+- Look for an existing key before adding one (`rg -n "^\s+<key>:" src/locales/en-US.ts`): a
+  label like "Close" may already be in the namespace, or only in another one that the
+  component doesn't read.
 
 ## Text Nyxs sends for the user
 

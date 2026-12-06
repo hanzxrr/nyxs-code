@@ -29,6 +29,16 @@ happens on CI is a real bug the faster local machine hides until you know otherw
   language's text in `src/lib/changelog.ts` (never the layout). See `nyxs-update-card`.
 - **`securityBoundary.test.ts` "doesn't evaluate strings as code"**: an `eval`/`new Function` in
   `src/`. If it only runs in a webview's own page, see `nyxs-page-scripts`; otherwise remove it.
+- **`securityConfig.test.ts` "never renders previews in a same-origin srcdoc iframe"**: any
+  `srcDoc=` in `src/` fails it, even with `sandbox=""`. To show a piece of markup, draw it as an
+  SVG picture: serialize it with `XMLSerializer` (XHTML, so `<br>` closes), wrap it in
+  `<svg xmlns=… width height><foreignObject width="100%" height="100%">…</foreignObject></svg>`
+  and use it as an `<img src="data:image/svg+xml;charset=utf-8,…">` (the CSP allows `data:`
+  images; a picture runs no code). The design editor's drag preview does this. A real page goes
+  in an iframe with a `src` on its own origin (the artifact protocol), never `srcdoc`. See
+  `nyxs-webview-security` for every rule those two tests enforce.
+- **`cargo fmt --check` in both Rust jobs** while clippy and the tests pass: code from other
+  sessions isn't formatted. `cd src-tauri && cargo fmt` before the push (seconds, not a test).
 - **A run "cancelled"**: a newer push to `main` cancelled it (concurrency). Only the newest run
   counts; don't push again just to re-run.
 - **macOS job cancelled with no log** ("not acquired by Runner"): GitHub's runner capacity.

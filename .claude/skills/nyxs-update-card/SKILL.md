@@ -69,6 +69,16 @@ don't fight for the last pixel.
 3. **Measure it:** in that page run `await window.__updateCard.audit(["<version>"])` (with the
    browser tool's eval). It draws every language × both widths × every slide × every step ×
    every install state and returns what is cut or sticks out, with where. It must return `[]`.
+   - It takes minutes, and far longer while the browser panel is hidden; `eval` gives up after
+     30 s. Start it without waiting and read the result later:
+     `window.__out = "running"; window.__updateCard.audit(["<version>"]).then(r => window.__out = JSON.stringify(r))`,
+     then `return window.__out`.
+   - Run it **before** pushing the release commit: CI's e2e runs the same audit and fails the
+     run, and every push is a paid run.
+   - A mascot or status label has about **113 px** at the narrowest sidebar (≈ 17 Latin
+     characters). Two-part labels ("Fixed, 3× faster") are what overflow in es/de/it/pt/id:
+     keep only the part that tells the story ("3× más rápido").
+   - The page only needs Vite: if `:1420` is down, `npm run dev -- --port 1420 --strictPort`.
    CI runs the same audit for the sample and the six newest cards: `npx playwright test e2e/tests/updateCard.spec.ts --workers=1`.
 4. **Fixing:** shorten the text in the language that fails (another word, fewer details).
    Never change the card's layout or font sizes to make one release fit; a layout change is a

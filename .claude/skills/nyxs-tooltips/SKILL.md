@@ -1,6 +1,6 @@
 ---
 name: nyxs-tooltips
-description: How tooltips must look and be built in the Nyxs app (src/). Use whenever adding, changing or reviewing a tooltip, a hover hint, a `title=` attribute or a `data-tooltip` attribute in Nyxs UI code.
+description: How tooltips must look and be built in the Nyxs app (src/). Use whenever adding, changing or reviewing a tooltip, a hover hint, a `title=` attribute or a `data-tooltip` attribute in Nyxs UI code, or a disabled control that needs its reason.
 ---
 
 # Tooltips in Nyxs
@@ -20,6 +20,7 @@ Every tooltip in the app looks the same: **dark in the light theme** (near-black
 4. **Centred on its anchor.** Position the bubble with `absolute bottom-full left-1/2 -translate-x-1/2 mb-2` (the `data-tooltip` layer already does this), `shadow-xl` (the corner radius, 6px, comes from `app-tooltip` itself — don't add a `rounded-*` class), `px-2.5 py-1.5`, `whitespace-nowrap` for short text, and `pointer-events-none`.
 5. **Over the browser panel → `data-webview-hole`.** The browser's native webview draws on top of the whole app, so a tooltip reaching over the page shows behind it. The `data-tooltip` layer already marks its bubble; a hand-built tooltip that can reach the page must also carry `data-webview-hole` (the page cuts a hole for it, `src/components/views/preview/webviewHoles.ts`), and must only be in the DOM while shown (`{hover && …}`), not hidden with `group-hover:block`, which the page can't detect.
 6. **Hide it while its own menu or panel is open** (e.g. `{!open && <span className="app-tooltip …">…</span>}`), so it never covers what the click opened.
+7. **A disabled control explains why.** This is the one tooltip to add by default: a greyed-out button, toggle or tool with no reason leaves the user stuck. A `disabled` button gets no pointer events, so either keep it focusable with `aria-disabled` and ignore the click (the inspector's `Toggle` takes `disabledWhy` and does this), or wrap it in a `span` that carries `data-tooltip` with `[&>button]:pointer-events-none` (`CascadeMenu`'s `MenuItem reason`). Add the reason as screen-reader text too (`<span className="sr-only">. {reason}</span>`). Write the reason as what to do: "Turn off Autoplay to play with sound", "Pick a stroke style first".
 
 ## Example
 

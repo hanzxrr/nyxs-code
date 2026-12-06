@@ -31,6 +31,12 @@ skill is for menus of actions and filters.)
 - Groups split by `h-px bg-bg-300` separators; a destructive item last, `text-red-400`.
 - A row's options menu can take letter shortcuts while it is open (as Claude's: U, R, F, A, D),
   shown on the right in `text-text-500`.
+- **A disabled item says why.** Pass the reason, not just `disabled`: `CascadeMenu`'s `MenuItem`
+  takes `reason` and shows it on hover and to screen readers. A disabled `<button>` gets no
+  pointer events, so the tooltip sits on a wrapper around it (`[&>button]:pointer-events-none`
+  plus `data-tooltip` on the wrapper; see `nyxs-tooltips`). The same goes for an inspector's "+"
+  when its list is full.
+- The row of where the user is now (the screen shown in a picker) gets `aria-current`.
 
 ## The buttons that open them
 
@@ -44,5 +50,7 @@ skill is for menus of actions and filters.)
 ## Shared pieces
 
 `Dropdown`, `MenuItem`, `MenuSeparator`, `MenuLabel` in `src/components/customize/ui.tsx`;
+`src/components/artifacts/CascadeMenu.tsx` for a menu with side submenus, checks, letter keys
+and disabled reasons (the Artifacts page and the design editor use it);
 `RecentsFilterMenu.tsx` for a menu with submenus; `SessionsPage.tsx` (`RowMenu`) for a row menu
 with letter shortcuts.

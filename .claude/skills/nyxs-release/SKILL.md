@@ -75,6 +75,16 @@ All must pass. Fix failures before releasing.
 
 1. Commit the work (one or more commits, imperative subject, English), each ending with the
    Co-Authored-By line from the system reminder. Stage and commit in one command.
+   - When the user asks to ship **everything, other sessions' work included**, split it by area
+     rather than one giant commit: read the uncommitted diff per folder
+     (`git diff --stat -- <dir>`), commit each area with its own message and paths
+     (`git add -A -- <paths> && git commit -F msg.txt -- <paths>`), and keep the release files
+     (version files, `changelog.ts`, `changelogI18n/`) for the release commit. For "the rest",
+     filter `git status --porcelain | cut -c4-` against the release files. Many small diffs that
+     only touch comments are a cleanup: say so in that commit's message.
+   - Before the push, the cheap checks that CI fails on and the user's no-local-tests rule
+     allows: `cargo fmt` in `src-tauri`, the update card's unit test and its audit (see
+     `nyxs-update-card`). A red CI run costs a fix commit and another paid run.
 2. `node scripts/set-version.mjs X.Y.Z`, then commit it together with the changelog as
    `Release vX.Y.Z: <3-5 highlights, comma separated>`.
 3. `git push origin main`
@@ -90,7 +100,8 @@ All must pass. Fix failures before releasing.
 - `gh run list --workflow Release --limit 3`, then `gh run watch <id> --exit-status` (≈15–25 min;
   run it in the background and check back).
 - When it finishes: `gh release view vX.Y.Z -R nyxs-code/nyxs-code` lists the assets and
-  `latest.json`.
+  `latest.json`. Compare the names with the previous release's
+  (`--json assets -q '[.assets[].name]'`): the same set, new version, means nothing is missing.
 - A macOS job "cancelled" with no log, annotated "The job was not acquired by Runner of type
   hosted", is GitHub's macOS runner capacity, not the code: `gh run rerun <id> --failed` (CI and
   Release alike) and wait.

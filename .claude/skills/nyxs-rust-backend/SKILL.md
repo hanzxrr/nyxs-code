@@ -50,6 +50,14 @@ window freezes. A command declared `#[tauri::command(async)]` runs on a worker t
   `http://(192\\.168\\.\\d{1,3}\\.\\d{1,3}):*/*`. `security_config.rs` tests the capability with the
   plugin's own parser.
 
+- **WebView2 permissions** (clipboard read, camera, notifications) are asked of the user per
+  request unless the app answers `PermissionRequested` itself. Grant only what the feature needs
+  and only to the app's own origin, never to a site in the built-in browser:
+  `clipboard_permission.rs` allows `CLIPBOARD_READ` for `tauri://localhost`,
+  `http(s)://tauri.localhost` and, in debug builds only, `http://localhost:1420`. Register it in
+  `setup` (`lib.rs`), behind `#[cfg(windows)]` with a no-op elsewhere, and test the origin check.
+  The frontend side of these boundaries is `nyxs-webview-security`.
+
 ## Errors
 
 Every message in the backend is English: the agent reads it, logs keep it, and it is the
@@ -73,6 +81,7 @@ fallback text. Keep it short and specific (what failed and the path or cause).
 - Tests that write project state set `NYXS_PROJECTS_ROOT` to a temp folder and clean up even
   when they fail (`Drop`), so nothing lands in `~/.nyxs/projects/`.
 - Before finishing a change in `src-tauri/`:
+  - `cargo fmt` (CI's `cargo fmt --check` fails both Rust jobs otherwise)
   - `cargo clippy --all-targets --locked` with no warnings
   - `cargo test --lib` all green (CI runs both on Windows, Linux and macOS and fails on any)
   - Code under `cfg(target_os = "macos")`: `powershell -File scripts/check-macos.ps1` runs clippy

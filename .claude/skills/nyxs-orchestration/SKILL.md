@@ -24,6 +24,13 @@ the working tree, the dev app and the repos' `main`.
   finished, commit its paths as its own commit, and tell it (`send_to_session`) so it stops
   editing until the release is out.
 - A file that changes after you looked means the session is still working: ask it.
+- **"Ship everything, other sessions' work included"**: `ListAgents` and `list_sessions` first;
+  with nobody working, the user's words are the go-ahead for every uncommitted path. Still keep
+  history readable: one commit per area (its own message, written from its diff and the
+  sessions' recaps found with `search_history`), then the release commit. Read the commits
+  since the last tag too (`git log <tag>..HEAD`): already committed work also goes in the
+  changelog. Untracked files go in only after a look (`git status --porcelain | grep '^??'`):
+  never secrets, scratch files or a copy of an image made for an upload.
 
 ## Handing a task to a new session
 
