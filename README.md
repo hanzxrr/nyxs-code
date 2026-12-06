@@ -1,32 +1,40 @@
 <div align="center">
 
-<img src="src-tauri/icons/128x128@2x.png" alt="Nyxs" width="112" height="112" />
+<img src="src-tauri/icons/128x128@2x.png" alt="Nyxs" width="96" height="96" />
 
-# Nyxs
+<h1>Nyxs</h1>
 
-**A desktop AI agent that codes with you, on your own machine.**
+<p><strong>The coding agent that works on your machine.</strong></p>
 
-It reads and edits your code, runs commands, uses git, drives a built-in browser and your
-desktop, and asks for permission the way you choose. Bring any of 20+ model providers, or the
-coding CLIs you already pay for.
+<p>
+AI coding tools each live in their own window, and none of them can undo what they<br/>
+break. Nyxs puts the chat, terminal, browser and diff in one app the agent can use, with<br/>
+the model you prefer, and <strong>every change it makes can be rewound.</strong>
+</p>
 
-[![CI](https://github.com/nyxs-code/nyxs-code/actions/workflows/ci.yml/badge.svg)](https://github.com/nyxs-code/nyxs-code/actions/workflows/ci.yml)
-[![License: MIT](https://img.shields.io/badge/license-MIT-blue.svg)](LICENSE)
-![Platforms](https://img.shields.io/badge/platforms-Windows%20%7C%20macOS-lightgrey)
-![Built with Tauri 2](https://img.shields.io/badge/Tauri-2-24C8DB?logo=tauri&logoColor=white)
-![React 19](https://img.shields.io/badge/React-19-61DAFB?logo=react&logoColor=black)
-![Rust](https://img.shields.io/badge/Rust-stable-000000?logo=rust&logoColor=white)
+<p>
+<a href="https://github.com/nyxs-code/nyxs-code/releases/latest"><img src="https://img.shields.io/github/v/release/nyxs-code/nyxs-code?label=release&color=6a4fcf" alt="Latest release"></a>
+<a href="https://github.com/nyxs-code/nyxs-code/releases"><img src="https://img.shields.io/github/downloads/nyxs-code/nyxs-code/total?color=6a4fcf" alt="Downloads"></a>
+<a href="https://github.com/nyxs-code/nyxs-code/actions/workflows/ci.yml"><img src="https://github.com/nyxs-code/nyxs-code/actions/workflows/ci.yml/badge.svg" alt="CI"></a>
+<a href="LICENSE"><img src="https://img.shields.io/badge/license-MIT-blue" alt="License: MIT"></a>
+<img src="https://img.shields.io/badge/platforms-Windows%20%7C%20macOS-lightgrey" alt="Platforms: Windows and macOS">
+</p>
 
-[Website](https://nyxs.dev) ·
-[Download](https://github.com/nyxs-code/nyxs-code/releases/latest) ·
-[Features](#features) ·
-[Build from source](#build-from-source) ·
-[Architecture](#architecture) ·
-[Contributing](#contributing)
+<p>
+<a href="https://github.com/nyxs-code/nyxs-code/releases/latest"><img src="https://img.shields.io/badge/Download%20for%20Windows-6a4fcf?style=for-the-badge&logo=data:image/svg%2bxml;base64,PHN2ZyB4bWxucz0iaHR0cDovL3d3dy53My5vcmcvMjAwMC9zdmciIHZpZXdCb3g9IjAgMCAyNCAyNCIgZmlsbD0id2hpdGUiPjxwYXRoIGQ9Ik0wIDBoMTEuMzc3djExLjM3Mkgwem0xMi42MjMgMEgyNHYxMS4zNzJIMTIuNjIzek0wIDEyLjYyM2gxMS4zNzdWMjRIMHptMTIuNjIzIDBIMjRWMjRIMTIuNjIzeiIvPjwvc3ZnPg==" alt="Download for Windows"></a>
+<a href="https://github.com/nyxs-code/nyxs-code/releases/latest"><img src="https://img.shields.io/badge/Download%20for%20macOS-6a4fcf?style=for-the-badge&logo=apple&logoColor=white" alt="Download for macOS"></a>
+<a href="https://nyxs.dev"><img src="https://img.shields.io/badge/Website-1f1e1d?style=for-the-badge&logo=googlechrome&logoColor=white" alt="Website"></a>
+<a href="https://nyxs.dev/docs/"><img src="https://img.shields.io/badge/Docs-1f1e1d?style=for-the-badge&logo=readthedocs&logoColor=white" alt="Docs"></a>
+</p>
+
+<a href="https://nyxs.dev/docs/models/">
+  <picture>
+    <source media="(prefers-color-scheme: dark)" srcset="docs/assets/readme/providers-dark.svg" />
+    <img src="docs/assets/readme/providers-light.svg" width="830" alt="Works with the models and agents you already pay for: Claude Code, Codex, Cursor, Gemini, Grok, DeepSeek, Mistral, Qwen, OpenRouter, Copilot, Ollama and LM Studio. 20+ providers, 6 agent CLIs and any OpenAI-compatible endpoint." />
+  </picture>
+</a>
 
 </div>
-
----
 
 ## Why Nyxs
 
@@ -91,19 +99,15 @@ coding CLIs you already pay for.
 
 ### And also
 
-- A headless mode for scripts and evaluations.
+- A [headless mode](#headless-mode) for scripts and evaluations.
 - An interface in 10 languages: English, Spanish, French, German, Italian, Portuguese,
   Indonesian, Japanese, Korean and Hindi.
 
 ## Install
 
 Download the latest build from
-[**Releases**](https://github.com/nyxs-code/nyxs-code/releases/latest):
-
-| Platform | Package |
-| --- | --- |
-| Windows 10/11 (x64) | NSIS installer |
-| macOS (Apple Silicon and Intel) | `.dmg` |
+[**Releases**](https://github.com/nyxs-code/nyxs-code/releases/latest): the NSIS installer for
+Windows 10/11 (x64), or the `.dmg` for macOS (Apple Silicon and Intel).
 
 The app updates itself when a new version is out, and every update is verified against the
 release signature before it installs. Windows builds are code-signed; SmartScreen may still
@@ -129,6 +133,20 @@ plan. What it adds and what it leaves out:
   `NYXS_CLAUDE_CODE=1`. A hook that shouldn't run there can start with
   `[ -n "$NYXS_CLAUDE_CODE" ] && exit 0` (PowerShell: `if ($env:NYXS_CLAUDE_CODE) { exit 0 }`).
 
+## Headless mode
+
+Run the installed app (`Nyxs.exe` on Windows) with `-p`:
+
+```bash
+Nyxs -p "fix the build" --format json --cwd <folder> --model <provider:model> --permission-mode acceptEdits
+```
+
+`--model` takes API models and Claude Code (`claude-code:<model>`). `--max-steps <n>` caps the
+steps (1–1000; for Claude Code, its `--max-turns`) and `--save-session <file>` writes the run as
+JSON: events, messages with their tool calls, and the result. The format is `HeadlessSession`
+in [`src/headless.ts`](src/headless.ts), with an example in
+[`src/lib/__tests__/snapshots/headless-session.json`](src/lib/__tests__/snapshots/headless-session.json).
+
 ## Where your data lives
 
 | What | Where |
@@ -148,103 +166,15 @@ A project's own settings that can run commands or change permissions (hooks, MCP
 formatters, environment variables, allow rules, and the same keys in its `.claude/` config) stay
 off until you trust that folder, so opening a cloned repository doesn't run its code.
 
-## Build from source
-
-**Requirements:** Node.js (see [`.nvmrc`](.nvmrc)) with npm, and Rust stable. On Windows,
-WebView2 (preinstalled on Windows 10/11) and the MSVC build tools; on macOS, the Xcode command
-line tools.
-
-```bash
-git clone https://github.com/nyxs-code/nyxs-code.git
-cd nyxs-code
-npm install
-npm run tauri dev      # desktop app with hot reload (Vite on port 1420)
-npm run tauri build    # installer for your platform
-```
-
-### Checks
-
-The same ones CI runs:
-
-```bash
-node node_modules/typescript/bin/tsc -p tsconfig.app.json --noEmit   # types (`tsc -p .` checks nothing)
-npm test                                                              # vitest
-npm run lint
-cd src-tauri && cargo clippy --all-targets --locked -- -D warnings && cargo test --lib --locked
-```
-
-Component tests (`*.test.tsx`) use jsdom and Testing Library; the rest run in Node.
-
-**End-to-end tests** (`e2e/`, also in CI) run the real UI in a browser with Playwright, against
-an in-memory fake of the Tauri backend (`e2e/backend.ts`) and a scripted model (`FakeModel` in
-`e2e/fixtures.ts`). They cover sign-in, chat, permission modes, tools and sessions; the Rust
-side is covered by `cargo test`.
-
-```bash
-npm run test:e2e           # starts its own Vite on port 1431; uses your installed Edge locally
-npx playwright test --ui   # step through a test
-```
-
-If a new flow calls a command the fake backend doesn't know, it gets `null` and the name is
-recorded in `window.__E2E__.unknown`: add a stub to `e2e/backend.ts`.
-
-### Headless mode
-
-Run the installed app (`Nyxs.exe` on Windows) with `-p`:
-
-```bash
-Nyxs -p "fix the build" --format json --cwd <folder> --model <provider:model> --permission-mode acceptEdits
-```
-
-`--model` takes API models and Claude Code (`claude-code:<model>`). `--max-steps <n>` caps the
-steps (1–1000; for Claude Code, its `--max-turns`) and `--save-session <file>` writes the run as
-JSON: events, messages with their tool calls, and the result. The format is `HeadlessSession`
-in [`src/headless.ts`](src/headless.ts), with an example in
-[`src/lib/__tests__/snapshots/headless-session.json`](src/lib/__tests__/snapshots/headless-session.json).
-
-## Architecture
-
-```
-┌──────────────────────────── src/ (TypeScript, React 19) ────────────────────────────┐
-│  UI: chat, panels, settings          Agent loop: agentTurn.ts, assistantTurn.ts      │
-│  Tools: src/tools/                   Providers: src/lib/models.ts (Vercel AI SDK)    │
-└───────────────────────────────────────┬──────────────────────────────────────────────┘
-                                        │ Tauri IPC
-┌───────────────────────────────────────┴───── src-tauri/ (Rust, Tauri 2) ─────────────┐
-│  Files · shell · shadow git (undo) · built-in browser · LSP · semantic search (RAG)  │
-│  Secrets store · SSH remote machines · video editor · headless mode                  │
-└──────────────────────────────────────────────────────────────────────────────────────┘
-```
-
-| Path | What's there |
-| --- | --- |
-| `src/` | The interface (React 19, TypeScript, Vite, Tailwind CSS 4) and the agent: the turn loop, tools and model providers |
-| `src-tauri/` | The Rust backend: system access, the embedded browser, LSP, RAG, secrets, SSH helpers |
-| `e2e/`, `e2e-native/` | Browser end-to-end tests with a fake backend, and native tests against a real build |
-| `resources/plugins/` | Plugins bundled with the app |
-| `scripts/` | Release, versioning and build helpers |
-| `NYXS.md` | Project conventions, for people and agents working on Nyxs |
-| `.claude/skills/` | Task guides: dialogs, corner radius, tooltips, the Rust backend, releases… |
-
 ## Contributing
 
-Issues and pull requests are welcome.
-
-1. Read [`NYXS.md`](NYXS.md) first: it holds the conventions (where generated state goes, code
-   style) and a list of deliberate decisions not to change without asking.
-2. Keep changes focused, and add or update tests for what you change.
-3. Run the [checks](#checks) before opening the PR.
+Issues and pull requests are welcome. [`CONTRIBUTING.md`](CONTRIBUTING.md) explains how to build
+Nyxs from source, run the checks CI runs, and how the code is laid out.
 
 Found a security issue? Please don't open a public issue: report it privately through
 [GitHub security advisories](https://github.com/nyxs-code/nyxs-code/security/advisories/new).
 
-## Releases
-
-A release is a `vX.Y.Z` tag: [`.github/workflows/release.yml`](.github/workflows/release.yml)
-builds every platform, signs the updater artifacts and publishes them to this repo's Releases. Before
-tagging, set the version with `node scripts/set-version.mjs X.Y.Z` and add the entry to
-[`src/lib/changelog.ts`](src/lib/changelog.ts). The full process is in
-[`.claude/skills/nyxs-release/SKILL.md`](.claude/skills/nyxs-release/SKILL.md).
+<sub><strong>If Nyxs is useful to you, a ⭐ helps other people find it.</strong></sub>
 
 ## License
 

@@ -4,8 +4,9 @@
 
 Nyxs es un agente de IA de escritorio para programar (Tauri 2 + React 19). La interfaz y el
 bucle del agente viven en `src/` (TypeScript); el acceso al sistema (archivos, shell, git en
-sombra, navegador integrado, LSP, RAG, secretos) en `src-tauri/` (Rust). Qué hace la app, cómo
-arrancarla y cómo se publica: `README.md`. Guías por tarea: `.claude/skills/`.
+sombra, navegador integrado, LSP, RAG, secretos) en `src-tauri/` (Rust). Qué hace la app:
+`README.md`; cómo compilarla, las comprobaciones, la arquitectura y cómo se publica:
+`CONTRIBUTING.md`. Guías por tarea: `.claude/skills/`.
 
 ## Conventions
 
