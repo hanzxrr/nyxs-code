@@ -1,5 +1,7 @@
 mod agent;
+mod chunker;
 mod cli_sessions;
+mod code_search;
 mod computer;
 mod cookie_import;
 mod demos;
@@ -8,6 +10,7 @@ mod error;
 mod file_index;
 mod fswatch;
 mod headless;
+mod history_index;
 mod identifier;
 mod keep_awake;
 mod logs_export;
@@ -321,6 +324,26 @@ pub fn run() {
             agent::nyxs_project_hub_files,
             agent::nyxs_project_hub_add_files,
             agent::nyxs_project_hub_remove_file,
+            agent::nyxs_artifacts_list,
+            agent::nyxs_artifact_save_meta,
+            agent::nyxs_artifact_write,
+            agent::nyxs_artifact_read,
+            agent::nyxs_artifact_versions,
+            agent::nyxs_artifact_delete,
+            agent::nyxs_artifact_duplicate,
+            agent::nyxs_artifact_save_thumb,
+            agent::nyxs_artifact_export,
+            agent::nyxs_artifact_folders_read,
+            agent::nyxs_artifact_folders_write,
+            agent::nyxs_artifact_design_read,
+            agent::nyxs_artifact_design_write,
+            agent::nyxs_artifact_board_read,
+            agent::nyxs_artifact_board_write,
+            agent::nyxs_artifact_asset_write,
+            agent::nyxs_artifact_asset_read,
+            agent::nyxs_artifact_board_delete,
+            agent::nyxs_artifact_save_bytes,
+            agent::nyxs_artifact_save_zip,
             agent::nyxs_read_settings,
             agent::nyxs_write_settings,
             agent::nyxs_secret_get,
@@ -401,6 +424,9 @@ pub fn run() {
             rag::rag_store,
             rag::rag_stats,
             rag::rag_search,
+            code_search::rag_keywords_sync,
+            code_search::rag_code_search,
+            history_index::rag_history_search,
             lsp::lsp_ensure_server,
             lsp::lsp_dispose_workspace,
             lsp::lsp_did_open,

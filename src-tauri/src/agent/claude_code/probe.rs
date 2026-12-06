@@ -324,6 +324,7 @@ pub async fn claude_code_context_baseline(
             sandbox: None,
             ultracode: false,
             full_context: false,
+            add_dirs: Vec::new(),
         };
         control_probe(
             CONTEXT_REQUEST_ID,

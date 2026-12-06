@@ -25,6 +25,6 @@ describe("ProposeTask", () => {
   it("is left out of a project's sessions, and keeps its place in the fixed order", () => {
     expect(proposeTaskToolsFor("thread")).toEqual([]);
     const names = sessionToolsFor("chat").map((d) => d.mcpName);
-    expect(names.slice(-2)).toEqual(["propose_task", "mark_chapter"]);
+    expect(names.slice(-3)).toEqual(["propose_task", "propose_goal", "mark_chapter"]);
   });
 });

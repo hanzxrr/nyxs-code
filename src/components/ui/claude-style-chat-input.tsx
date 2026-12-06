@@ -17,6 +17,8 @@ import { ContextMeter } from "./chat-input/ContextMeter";
 import { PermissionSelector } from "./chat-input/PermissionSelector";
 import { LockedMachineChip, WorkspaceChips } from "./chat-input/WorkspaceChips";
 import { SlashMenu, MentionMenu } from "./chat-input/SuggestionMenus";
+import { PlusMenu } from "./chat-input/PlusMenu";
+import { SessionFolderChips } from "./chat-input/SessionFolderChips";
 import { MicButton } from "./chat-input/VoiceControls";
 import { DictationWords } from "./chat-input/DictationWords";
 import { useDictationDots } from "./chat-input/useDictationDots";
@@ -214,6 +216,14 @@ export const ClaudeChatInput: React.FC<ClaudeChatInputProps> = ({
 
     const { isDragging, fileInputRef, focusComposer, pickFiles, handleFiles, handlePaste } = useComposerAttachments({ textareaRef, setFiles, setPastedContent, attachFilesRef, primary });
 
+    /** "Slash commands" of the + menu: a `/` at the start of the box, its list open. */
+    const openSlashCommands = () => {
+        const next = message ? `/ ${message}` : "/";
+        setMessage(next);
+        pendingCursorRef.current = 1;
+        refreshSuggestions(next, 1);
+    };
+
     const clearAfterSend = () => {
         setMessage("");
         setFiles([]);
@@ -347,6 +357,12 @@ export const ClaudeChatInput: React.FC<ClaudeChatInputProps> = ({
         if (isComposingKey(e)) return;
         if (handleMenuKey(e)) return;
         if (handleHistoryKey(e as React.KeyboardEvent<HTMLTextAreaElement>)) return;
+        // Ctrl+U: "Add files or photos" of the + menu, as in Claude.
+        if (!sideChat && (e.ctrlKey || e.metaKey) && !e.shiftKey && !e.altKey && e.key.toLowerCase() === "u") {
+            e.preventDefault();
+            pickFiles();
+            return;
+        }
         if (e.key === "Tab" && !e.shiftKey && showSuggestion) {
             e.preventDefault();
             setMessage(suggestion!);
@@ -410,9 +426,13 @@ export const ClaudeChatInput: React.FC<ClaudeChatInputProps> = ({
 
                     <div className="flex items-end gap-1.5">
                         {!sideChat && (
-                            <button onClick={pickFiles} className="inline-flex items-center justify-center shrink-0 transition-colors duration-[120ms] ease-[cubic-bezier(.32,.72,0,1)] h-7 w-7 rounded-[7px] active:scale-95 text-text-400 hover:text-text-200 hover:bg-bg-200 mb-0.5" type="button" aria-label={t.attachFile}>
-                                <Icons.Plus className="w-4 h-4" />
-                            </button>
+                            <PlusMenu
+                                sessionKey={draftKey}
+                                workspace={workspace}
+                                onPickFiles={pickFiles}
+                                onRecordSkill={() => sendNow({ message: "/demo", files: [], pastedContent: [], model: selectedModel, isThinkingEnabled })}
+                                onSlashCommands={openSlashCommands}
+                            />
                         )}
                         <div ref={dotsRegionRef}className="relative flex-1 min-w-0 self-center text-text-100">
                             <div className="relative max-h-96 w-full overflow-y-auto custom-scrollbar font-sans break-words transition-opacity duration-[120ms] min-h-[19px]">
@@ -498,6 +518,7 @@ export const ClaudeChatInput: React.FC<ClaudeChatInputProps> = ({
                             onPick={onPickWorkspace}
                         />
                     )}
+                    {!sideChat && <SessionFolderChips sessionKey={draftKey} />}
                     {!sideChat && <PermissionSelector mode={permissionMode} onChange={(m) => onPermissionModeChange?.(m)} allowBypass={allowPermissionBypass} />}
                 </div>
                 <div className="flex items-center gap-1">

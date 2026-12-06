@@ -1,0 +1,195 @@
+"""Writes src/components/artifacts/design/claudeIcons.tsx: Claude's own Anthropicons glyphs
+(16 px instance, Claude's weight for that size) under the lucide names the Design editor uses.
+
+Run from the repo root: python scripts/gen-claude-icons.py
+Needs the local Claude Desktop extraction (claude-desktop/, not in git) and skill
+nyxs-claude-parity's anthropicons.json and glyph.py (fontTools, brotli)."""
+
+import glob
+import importlib.util
+import json
+import logging
+import os
+import re
+
+from fontTools.ttLib import TTFont
+from fontTools.varLib.instancer import instantiateVariableFont
+
+logging.getLogger("fontTools").setLevel(logging.ERROR)
+REPO = os.path.abspath(os.path.join(os.path.dirname(os.path.abspath(__file__)), ".."))
+SKILL = f"{REPO}/.claude/skills/nyxs-claude-parity"
+spec = importlib.util.spec_from_file_location("glyph", f"{SKILL}/glyph.py")
+glyph = importlib.util.module_from_spec(spec)
+spec.loader.exec_module(glyph)
+MAP = json.load(open(f"{SKILL}/anthropicons.json", encoding="utf-8"))
+
+# lucide name used in the editor -> (Claude icon, rotation in degrees, Claude's filled variant)
+ICONS = {
+    "AlignCenter": ("TextAlignCenter", 0, None),
+    "AlignLeft": ("TextAlignLeft", 0, None),
+    "AlignRight": ("TextAlignRight", 0, None),
+    "AlignJustify": ("TextAlignJustify", 0, None),
+    "AlignStartHorizontal": ("AlignStart", 0, None),
+    "AlignVerticalJustifyCenter": ("AlignCenter", 0, None),
+    "AlignEndHorizontal": ("AlignEnd", 0, None),
+    "AlignStartVertical": ("JustifyStart", 0, None),
+    "AlignHorizontalJustifyCenter": ("JustifyCenter", 0, None),
+    "AlignEndVertical": ("JustifyEnd", 0, None),
+    "AlignHorizontalSpaceBetween": ("JustifySpaceBetween", 0, None),
+    "ArrowDown": ("ArrowDown", 0, None),
+    "ArrowRight": ("ArrowRight", 0, None),
+    "ArrowUp": ("ArrowUp", 0, None),
+    "ArrowUpRight": ("ArrowUpRight", 0, None),
+    "AtSign": ("Mention", 0, None),
+    "Ban": ("Prohibit", 0, None),
+    "Bold": ("TextBold", 0, None),
+    "Box": ("Box", 0, None),
+    "CaseSensitive": ("TextAa", 0, None),
+    "Chat": ("Chat", 0, None),
+    "Check": ("Check", 0, None),
+    "ChevronDown": ("CaretDown", 0, None),
+    "ChevronLeft": ("CaretLeft", 0, None),
+    "ChevronRight": ("CaretRight", 0, None),
+    "ChevronUp": ("CaretUp", 0, None),
+    "Mic": ("Microphone", 0, None),
+    "Move": ("ArrowsOut", 0, None),
+    "Circle": ("Circle", 0, None),
+    "Columns2": ("Pause", 0, None),
+    "Copy": ("Copy", 0, None),
+    "CornerDownLeft": ("ArrowReturn", 0, None),
+    "Crop": ("Crop", 0, None),
+    "Download": ("Download", 0, None),
+    "Ellipsis": ("DotsHorizontal", 0, None),
+    "Eye": ("Eye", 0, None),
+    "EyeDropper": ("EyeDropper", 0, None),
+    "EyeOff": ("EyeSlash", 0, None),
+    "FilterLines": ("Menu", 0, None),
+    "Grid2x2": ("Grid", 0, None),
+    "Hand": ("Hand", 0, None),
+    "Hash": ("FrameHash", 0, None),
+    "Image": ("Image", 0, None),
+    "ImageUp": ("Upload", 0, None),
+    "Italic": ("TextItalics", 0, None),
+    "LayoutGrid": ("Grid", 0, None),
+    "Link": ("Link", 0, None),
+    "List": ("ListBullet", 0, None),
+    "ListFilter": ("Filter", 0, None),
+    "ListOrdered": ("ListNumbered", 0, None),
+    "Lock": ("Lock", 0, None),
+    "LetterSpacing": ("LetterSpacing", 0, None),
+    "LineHeight": ("LineHeight", 0, None),
+    "Maximize": ("Expand", 0, None),
+    "Maximize2": ("Expand", 0, None),
+    "MessageCircle": ("Comment", 0, "CommentFilled"),
+    "Minus": ("Minus", 0, None),
+    "MousePointer2": ("Cursor", 0, "CursorFilled"),
+    "MousePointerClick": ("Press", 0, None),
+    "PanelRight": ("SidebarRight", 0, None),
+    "PenLine": ("Edit", 0, None),
+    "Pencil": ("Edit", 0, None),
+    "Play": ("Play", 0, None),
+    "Plus": ("Add", 0, None),
+    "RotateCcw": ("ArrowCounterClockwise", 0, None),
+    "Rows2": ("Pause", 90, None),
+    "Scan": ("Frame", 0, None),
+    "Send": ("PaperPlane", 0, None),
+    "Slash": ("LineSegment", 0, None),
+    "SlidersHorizontal": ("Filter", 0, None),
+    "SmilePlus": ("SmileyAdd", 0, None),
+    "Square": ("Stop", 0, None),
+    "SquareRoundCorner": ("CornerTopLeft", 0, None),
+    "StickyNote": ("Note", 0, None),
+    "Table": ("Table", 0, None),
+    "Trash2": ("Trash", 0, None),
+    "TriangleAlert": ("Warning", 0, None),
+    "Type": ("TextT", 0, None),
+    "Underline": ("TextUnderline", 0, None),
+    "Undo2": ("ArrowBendUpLeft", 0, None),
+    "Video": ("Recording", 0, None),
+    "WrapText": ("ArrowReturn", 0, None),
+    "X": ("X", 0, None),
+}
+
+woff = sorted(glob.glob(f"{REPO}/claude-desktop/**/anthropicons*.woff2", recursive=True))[0]
+size = 16
+weight = glyph.weight_for(size, glyph.PRESETS["sm"][1]["regular"])
+font = instantiateVariableFont(TTFont(woff), {"wght": weight, "opsz": size}, inplace=False)
+upm = font["head"].unitsPerEm
+
+
+def layers(name):
+    out = []
+    sec = MAP["secondary"].get(name)
+    if sec is not None:
+        out.append((0.4, glyph.draw(font, sec, upm)))
+    out.append((1, glyph.draw(font, MAP["icons"][name], upm)))
+    return out
+
+
+def compact(d):
+    # Round to whole font units: the em is large enough that it changes nothing visible.
+    return re.sub(r"-?\d+\.\d+", lambda m: str(round(float(m.group()))), d)
+
+
+glyphs = {}
+for lucide, (claude, rot, filled) in ICONS.items():
+    for n in [claude] + ([filled] if filled else []):
+        glyphs.setdefault(n, [(o, compact(d)) for o, d in layers(n)])
+
+lines = [
+    "// Claude's own interface icons (its Anthropicons font, as the 16 px instance it draws them at),",
+    "// under the lucide names the Design editor uses, so a file only changes where it imports them.",
+    "// Generated by scripts/gen-claude-icons.py (skill nyxs-claude-parity's map): don't edit the paths.",
+    "",
+    'import type { CSSProperties } from "react";',
+    "",
+    f"const UPM = {upm};",
+    "",
+    "/** Each icon's layers: [opacity, path]; a second layer under the main one is drawn at 40 %. */",
+    "const GLYPHS: Record<string, [number, string][]> = {",
+]
+for n, ls in sorted(glyphs.items()):
+    inner = ", ".join(f'[{o}, "{d}"]' for o, d in ls)
+    lines.append(f"  {n}: [{inner}],")
+lines += [
+    "};",
+    "",
+    "export interface ClaudeIconProps {",
+    "  className?: string;",
+    "  style?: CSSProperties;",
+    "  /** Ignored: the glyph's weight is Claude's own (lucide's prop, kept so callers compile). */",
+    "  strokeWidth?: number;",
+    '  /** `"currentColor"` draws Claude\'s filled variant when it has one (an active tool). */',
+    "  fill?: string;",
+    '  "aria-label"?: string;',
+    "}",
+    "",
+    "function icon(name: string, rotate = 0, filled?: string) {",
+    "  function ClaudeIcon({ className, style, fill, \"aria-label\": label }: ClaudeIconProps) {",
+    '    const use = fill === "currentColor" && filled ? filled : name;',
+    "    const paths = GLYPHS[use].map(([opacity, d], i) => <path key={i} d={d} opacity={opacity < 1 ? opacity : undefined} />);",
+    "    return (",
+    "      <svg",
+    "        viewBox={`0 0 ${UPM} ${UPM}`}",
+    '        fill="currentColor"',
+    "        className={className}",
+    "        style={style}",
+    "        role={label ? \"img\" : undefined}",
+    "        aria-label={label}",
+    "        aria-hidden={label ? undefined : true}",
+    "      >",
+    "        {rotate ? <g transform={`rotate(${rotate} ${UPM / 2} ${UPM / 2})`}>{paths}</g> : paths}",
+    "      </svg>",
+    "    );",
+    "  }",
+    "  ClaudeIcon.displayName = name;",
+    "  return ClaudeIcon;",
+    "}",
+    "",
+]
+for lucide, (claude, rot, filled) in sorted(ICONS.items()):
+    args = f'"{claude}"' + (f", {rot}" if rot or filled else "") + (f', "{filled}"' if filled else "")
+    lines.append(f"export const {lucide} = icon({args});")
+out = "\n".join(lines) + "\n"
+open(f"{REPO}/src/components/artifacts/design/claudeIcons.tsx", "w", encoding="utf-8", newline="\n").write(out)
+print(len(glyphs), "glyphs,", len(out) // 1024, "KB, weight", weight, "upm", upm)

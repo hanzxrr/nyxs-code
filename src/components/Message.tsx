@@ -11,7 +11,8 @@ import {
 } from "lucide-react";
 import { motion, AnimatePresence } from "motion/react";
 import { cn } from "@/lib/utils";
-import { Circle, CircleDot, CheckCircle2, Target } from "lucide-react";
+import { Circle, CircleDot, CheckCircle2 } from "lucide-react";
+import { GoalNoticeLine } from "@/components/goal/GoalNoticeLine";
 import type { ModelMessage } from "ai";
 import type { ToolDetail, Todo } from "@/lib/agentTools";
 import type { ImageAttachment } from "@/lib/ai";
@@ -35,6 +36,7 @@ import { LiveStatus } from "./message/LiveStatus";
 import { livePhaseOf, tokensLabel, withTurnStatus, type ReasoningTimes, type WorkItem } from "./message/liveFormat";
 import { TurnChanges } from "./message/TurnChanges";
 import { CreatedSessionsCard, SessionMessageCard } from "./message/SessionCards";
+import { ArtifactChatCard } from "./artifacts/ArtifactChatCard";
 import { AgentsCard } from "./message/AgentsCard";
 import { ChapterDivider } from "./message/ChapterDivider";
 import { isChapterTool } from "@/lib/chapters";
@@ -453,6 +455,15 @@ function renderSegments(
         created.push(it.detail.replace(/\s*\n\s*/g, " "));
       }
       if (created.length) out.push(<CreatedSessionsCard key={`sessions-${i}`} chatId={chatId} titles={created.join("\n")} />);
+      // The artifacts it made or changed, as cards under the work as in Claude: a new one by its
+      // name, a changed one by its id; none for a call that failed.
+      const artifactRefs: string[] = [];
+      for (const it of items) {
+        if (it.kind !== "tool" || !it.detail || endMap.get(it.id)?.status === "err") continue;
+        const ref = it.name === "CreateArtifact" ? `name:${it.detail}` : it.name === "UpdateArtifact" || it.name === "DesignArtboards" ? `id:${it.detail}` : null;
+        if (ref && !artifactRefs.includes(ref)) artifactRefs.push(ref);
+      }
+      if (artifactRefs.length) out.push(<ArtifactChatCard key={`artifacts-${i}`} chatId={chatId} refs={artifactRefs.join("\n")} />);
       // A task the agent proposed shows in the turn's card over the composer (WrapUpTray).
       // A project coordinator's threads and questions, as cards under the work.
       for (const it of items) {
@@ -872,29 +883,9 @@ function noticeWhen(at: number): string {
 
 function NoticeLine({ notice }: { notice: NonNullable<ChatMessage["notice"]> }) {
   const t = useTranslations().chatUi;
-  const tg = useTranslations().goal;
   const tl = useTranslations().limitResume;
   const ts = useTranslations().projects.settingsDialog;
-  if (notice.kind === "goal" && notice.goal) {
-    const g = notice.goal;
-    const text =
-      g.state === "met"
-        ? g.turns === 1
-          ? tg.noticeMetOne
-          : tg.noticeMetMany.replace("{count}", String(g.turns))
-        : g.state === "limit"
-          ? tg.noticeLimit.replace("{count}", String(g.turns)).replace("{reason}", g.reason ?? "")
-          : tg.noticeNotMet.replace("{reason}", g.reason ?? "");
-    const Icon = g.state === "met" ? CheckCircle2 : Target;
-    return (
-      <div className="flex justify-center px-4 py-2">
-        <span className="flex max-w-[90%] items-center gap-1.5 rounded-[6px] border border-bg-300 bg-bg-100 px-3 py-1 text-[12px] text-text-400" data-tooltip={text}>
-          <Icon className={cn("h-3.5 w-3.5 shrink-0", g.state === "met" ? "text-success" : g.state === "limit" ? "text-warning" : "text-accent")} aria-hidden />
-          <span className="truncate">{text}</span>
-        </span>
-      </div>
-    );
-  }
+  if (notice.kind === "goal" && notice.goal) return <GoalNoticeLine notice={notice.goal} />;
   if (notice.kind === "paused" || notice.kind === "limitWait") {
     const text = notice.kind === "paused" ? ts.pausedNotice : ts.limitWait.replace("{when}", noticeWhen(notice.until ?? 0));
     return (

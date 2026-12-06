@@ -8,9 +8,7 @@ use serde::{Deserialize, Serialize};
 
 use crate::agent::text_io::write_atomic;
 
-const CHUNK_LINES: usize = 50;
-const CHUNK_OVERLAP: usize = 10;
-const DEFAULT_MAX_FILE_BYTES: u64 = 1_500_000;
+pub(crate) const DEFAULT_MAX_FILE_BYTES: u64 = 1_500_000;
 
 const IGNORED_EXTS: &[&str] = &[
     "png", "jpg", "jpeg", "gif", "webp", "ico", "svg", "bmp", "avif", "mp4", "mov", "webm", "mp3",
@@ -18,7 +16,7 @@ const IGNORED_EXTS: &[&str] = &[
     "pdf", "woff", "woff2", "ttf", "otf", "eot", "lock", "map",
 ];
 
-fn has_ignored_ext(path: &Path) -> bool {
+pub(crate) fn has_ignored_ext(path: &Path) -> bool {
     path.extension()
         .and_then(|e| e.to_str())
         .map(|e| IGNORED_EXTS.contains(&e.to_ascii_lowercase().as_str()))
@@ -34,7 +32,7 @@ fn fnv1a(s: &str) -> String {
     format!("{h:016x}")
 }
 
-fn looks_binary(bytes: &[u8]) -> bool {
+pub(crate) fn looks_binary(bytes: &[u8]) -> bool {
     bytes.iter().take(8192).any(|&b| b == 0)
 }
 
@@ -47,6 +45,10 @@ pub struct Chunk {
     pub hash: String,
     /// Empty for a `known` chunk: only new text has to cross to the app to be embedded.
     pub text: String,
+    /// What is embedded before `text`: its path and the names it defines (`chunker::header`).
+    /// Not part of `hash`, so a file that moves keeps its vectors; empty with `text`.
+    #[serde(skip_serializing_if = "String::is_empty")]
+    pub context: String,
     /// Its vector is already in the index (for the same embeddings model).
     pub known: bool,
 }
@@ -170,7 +172,7 @@ const VECTORS_MAGIC: &[u8; 8] = b"NYXSVEC1";
 /// the space it frees.
 const COMPACT_MIN: usize = 1024;
 
-fn rag_dir(workspace: &str) -> PathBuf {
+pub(crate) fn rag_dir(workspace: &str) -> PathBuf {
     crate::project_paths::project_feature_dir(workspace, "rag")
         .unwrap_or_else(|| Path::new(workspace).join(".nyxs").join("rag"))
 }
@@ -476,30 +478,23 @@ fn normalize(mut v: Vec<f32>) -> Vec<f32> {
     v
 }
 
-fn chunk_file(rel: &str, content: &str, out: &mut Vec<Chunk>) {
+/// A file's chunks, cut where `chunker` says (whole definitions, Markdown sections).
+pub(crate) fn chunk_file(rel: &str, content: &str, out: &mut Vec<Chunk>) {
     let lines: Vec<&str> = content.lines().collect();
-    if lines.is_empty() {
-        return;
-    }
-    let step = CHUNK_LINES.saturating_sub(CHUNK_OVERLAP).max(1);
-    let mut start = 0usize;
-    while start < lines.len() {
-        let end = (start + CHUNK_LINES).min(lines.len());
+    for (start, end) in crate::chunker::ranges(rel, &lines) {
         let text = lines[start..end].join("\n");
-        if !text.trim().is_empty() {
-            out.push(Chunk {
-                path: rel.to_string(),
-                start_line: start + 1,
-                end_line: end,
-                hash: fnv1a(&text),
-                text,
-                known: false,
-            });
+        if text.trim().is_empty() {
+            continue;
         }
-        if end == lines.len() {
-            break;
-        }
-        start += step;
+        out.push(Chunk {
+            path: rel.to_string(),
+            start_line: start + 1,
+            end_line: end,
+            hash: fnv1a(&text),
+            context: crate::chunker::header(rel, &text),
+            text,
+            known: false,
+        });
     }
 }
 
@@ -517,6 +512,7 @@ fn mark_known(chunks: &mut [Chunk], known: &std::collections::HashSet<String>) {
     for c in chunks.iter_mut().filter(|c| known.contains(&c.hash)) {
         c.known = true;
         c.text = String::new();
+        c.context = String::new();
     }
 }
 
@@ -650,7 +646,7 @@ fn collect(
     Ok(chunks)
 }
 
-fn mtime_nanos(meta: &fs::Metadata) -> u64 {
+pub(crate) fn mtime_nanos(meta: &fs::Metadata) -> u64 {
     meta.modified()
         .ok()
         .and_then(|t| t.duration_since(std::time::UNIX_EPOCH).ok())
@@ -675,6 +671,7 @@ impl SeenChunk {
             end_line: self.end_line,
             hash: self.hash.clone(),
             text: String::new(),
+            context: String::new(),
             known: false,
         }
     }
@@ -699,12 +696,16 @@ struct SeenFile {
     chunks: Vec<SeenChunk>,
 }
 
-/// A project's files: by their path on the machine for a remote one (`remote-files.json`), by
-/// their path in the project for a local one (`local-files.json`).
+/// A project's files: by their path on the machine for a remote one (`remote-files-v2.json`),
+/// by their path in the project for a local one (`local-files-v2.json`).
 type SeenFiles = HashMap<String, SeenFile>;
 
-const REMOTE_SEEN: &str = "remote-files.json";
-const LOCAL_SEEN: &str = "local-files.json";
+/// Named after the way files are cut (`chunker`): the chunks a list from another version kept
+/// would be taken as current without reading the file again.
+const REMOTE_SEEN: &str = "remote-files-v2.json";
+const LOCAL_SEEN: &str = "local-files-v2.json";
+/// The lists of the fifty-line chunks, deleted when the new ones are saved.
+const OLD_SEEN: &[&str] = &["remote-files.json", "local-files.json"];
 
 /// Kept next to the index: machine state, never in the project.
 fn seen_files_path(workspace: &str, name: &str) -> Option<PathBuf> {
@@ -732,6 +733,9 @@ fn save_seen_files(workspace: &str, name: &str, files: &SeenFiles) {
     };
     if let Some(dir) = p.parent() {
         let _ = fs::create_dir_all(dir);
+        for old in OLD_SEEN {
+            let _ = fs::remove_file(dir.join(old));
+        }
     }
     if let Ok(json) = serde_json::to_vec(files) {
         if let Err(e) = write_atomic(&p, &json) {
@@ -977,8 +981,41 @@ pub fn rag_search(
     vector: Vec<f32>,
     top_k: Option<usize>,
 ) -> Result<Vec<Hit>, String> {
-    let idx = load_index(&workspace);
-    if idx.entries.is_empty() {
+    let k = top_k.unwrap_or(8).clamp(1, 50);
+    let ranked = vector_ranked(&workspace, vector, k, |_| true)?;
+    let snippets = snippets_for(&workspace, &ranked);
+    Ok(ranked
+        .into_iter()
+        .zip(snippets)
+        .map(|(r, snippet)| Hit {
+            path: r.path,
+            start_line: r.start_line,
+            end_line: r.end_line,
+            score: r.score,
+            snippet,
+        })
+        .collect())
+}
+
+/// A chunk a search found, before its text is read.
+#[derive(Clone, Debug, PartialEq)]
+pub(crate) struct Ranked {
+    pub path: String,
+    pub start_line: usize,
+    pub end_line: usize,
+    pub score: f32,
+}
+
+/// The `n` indexed chunks closest to `vector` among those whose path `keep` lets through, best
+/// first. None while the project has no semantic index.
+pub(crate) fn vector_ranked(
+    workspace: &str,
+    vector: Vec<f32>,
+    n: usize,
+    keep: impl Fn(&str) -> bool,
+) -> Result<Vec<Ranked>, String> {
+    let idx = load_index(workspace);
+    if idx.entries.is_empty() || n == 0 {
         return Ok(Vec::new());
     }
     let q = normalize(vector);
@@ -989,10 +1026,10 @@ pub fn rag_search(
             idx.dim
         ));
     }
-    let k = top_k.unwrap_or(8).clamp(1, 50);
     let mut scored: Vec<(f32, &IndexEntry)> = idx
         .entries
         .iter()
+        .filter(|e| keep(&e.path))
         .map(|e| {
             let dot: f32 = idx
                 .vector(e.slot)
@@ -1003,40 +1040,46 @@ pub fn rag_search(
             (dot, e)
         })
         .collect();
-    // Only the best `k` are ordered: picking them is linear, sorting all would be n log n.
+    // Only the best `n` are ordered: picking them is linear, sorting all would be n log n.
     let best_first = |a: &(f32, &IndexEntry), b: &(f32, &IndexEntry)| b.0.total_cmp(&a.0);
-    if scored.len() > k {
-        scored.select_nth_unstable_by(k - 1, best_first);
-        scored.truncate(k);
+    if scored.len() > n {
+        scored.select_nth_unstable_by(n - 1, best_first);
+        scored.truncate(n);
     }
     scored.sort_by(best_first);
-
-    let root = Path::new(&workspace);
-    // Several hits often come from one file: it is read once, and only up to its last hit's line.
-    let mut last_line: HashMap<&str, usize> = HashMap::new();
-    for (_, e) in &scored {
-        let end = last_line.entry(e.path.as_str()).or_default();
-        *end = (*end).max(e.end_line);
-    }
-    let mut files: HashMap<&str, Option<Vec<String>>> = HashMap::new();
-    let mut hits = Vec::with_capacity(scored.len());
-    for (score, e) in scored {
-        let lines = files
-            .entry(e.path.as_str())
-            .or_insert_with(|| read_lines(root, &e.path, last_line[e.path.as_str()]));
-        let snippet = lines
-            .as_deref()
-            .and_then(|l| snippet_of(l, e.start_line, e.end_line))
-            .unwrap_or_else(|| "[couldn't read the snippet]".to_string());
-        hits.push(Hit {
+    Ok(scored
+        .into_iter()
+        .map(|(score, e)| Ranked {
             path: e.path.clone(),
             start_line: e.start_line,
             end_line: e.end_line,
             score,
-            snippet,
-        });
+        })
+        .collect())
+}
+
+/// The text of each found chunk, read from the project as it is now.
+pub(crate) fn snippets_for(workspace: &str, ranked: &[Ranked]) -> Vec<String> {
+    let root = Path::new(workspace);
+    // Several hits often come from one file: it is read once, and only up to its last hit's line.
+    let mut last_line: HashMap<&str, usize> = HashMap::new();
+    for r in ranked {
+        let end = last_line.entry(r.path.as_str()).or_default();
+        *end = (*end).max(r.end_line);
     }
-    Ok(hits)
+    let mut files: HashMap<&str, Option<Vec<String>>> = HashMap::new();
+    ranked
+        .iter()
+        .map(|r| {
+            let lines = files
+                .entry(r.path.as_str())
+                .or_insert_with(|| read_lines(root, &r.path, last_line[r.path.as_str()]));
+            lines
+                .as_deref()
+                .and_then(|l| snippet_of(l, r.start_line, r.end_line))
+                .unwrap_or_else(|| "[couldn't read the snippet]".to_string())
+        })
+        .collect()
 }
 
 /// The first `upto` lines of a project file. A local one is read only that far.
@@ -1100,9 +1143,14 @@ mod tests {
         chunk_file("a.rs", &content, &mut out);
         assert!(out.len() >= 2, "120 lines should produce more than 1 chunk");
         assert_eq!(out[0].start_line, 1);
-        assert_eq!(out[0].end_line, CHUNK_LINES);
-        assert_eq!(out[1].start_line, CHUNK_LINES - CHUNK_OVERLAP + 1);
+        assert_eq!(out[0].end_line, crate::chunker::WINDOW_LINES);
+        assert_eq!(
+            out[1].start_line,
+            crate::chunker::WINDOW_LINES - crate::chunker::WINDOW_OVERLAP + 1
+        );
+        // The hash is the text's alone: the header (path, names) only goes to the embedding.
         assert_eq!(out[0].hash, fnv1a(&out[0].text));
+        assert_eq!(out[0].context, "a.rs");
     }
 
     #[test]

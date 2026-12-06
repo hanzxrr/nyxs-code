@@ -141,6 +141,11 @@ fn claude_memory_dir(projects: &Path, workspace: &str) -> Option<PathBuf> {
         .filter(|p| p.is_dir())
 }
 
+/// The folder of Claude Code's memory for this project, if it has one.
+pub(crate) fn claude_memory_dir_for(workspace: &str) -> Option<PathBuf> {
+    claude_memory_dir(&claude_config_dir()?.join("projects"), workspace)
+}
+
 /// Claude Code's memory for this project, so other providers' models can follow it too.
 #[tauri::command(async)]
 pub fn agent_read_claude_memory(workspace: String) -> Result<Option<ClaudeMemory>, String> {

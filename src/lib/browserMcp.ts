@@ -9,6 +9,10 @@ import { VIDEO_MCP_SERVER, VIDEO_RULES, VIDEO_TOOLS, videoCallReadOnly } from "@
 import { handleMusicMcp } from "@/lib/musicMcp";
 import { MUSIC_MCP_SERVER } from "@/tools/Music/tool";
 import { connectorMcpHandler } from "@/lib/connectorsMcp";
+import { handleCodeSearchMcp } from "@/lib/codeSearchMcp";
+import { CODE_SEARCH_MCP_SERVER } from "@/tools/toolNames";
+import { handleArtifactsMcp } from "@/lib/artifacts/artifactsMcp";
+import { ARTIFACTS_MCP_SERVER } from "@/lib/artifacts/names";
 
 // The built-in browser as an MCP server that Nyxs hosts itself, for Claude Code. The CLI is
 // started with `--mcp-config {"mcpServers":{"nyxs-browser":{"type":"sdk",...}}}` and sends each
@@ -203,6 +207,8 @@ export const HOSTED_MCP_SERVERS: Record<string, (message: Json, chat?: string) =
   [COMPUTER_MCP_SERVER]: handleComputerMcp,
   [VIDEO_MCP_SERVER]: handleVideoMcp,
   [MUSIC_MCP_SERVER]: handleMusicMcp,
+  [CODE_SEARCH_MCP_SERVER]: handleCodeSearchMcp,
+  [ARTIFACTS_MCP_SERVER]: handleArtifactsMcp,
 };
 
 /** The handler of a hosted server: one of Nyxs' own, else one of the user's connectors. */

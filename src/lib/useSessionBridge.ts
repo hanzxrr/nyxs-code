@@ -12,6 +12,8 @@ import { workspaceName } from "@/lib/workspace";
 import { useTranslations } from "@/lib/i18n";
 import type { AssistantTurn } from "@/lib/assistantTurn";
 import type { ChatHistory } from "@/lib/chatHistory";
+import { newGoal } from "@/lib/goal";
+import type { AskAnswer, AskQuestion } from "@/tools/AskUserQuestion/types";
 import { sessionTookMessages } from "@/lib/sessionMessageGuard";
 import { markRead, markReplied, noteDelivery } from "@/lib/sessionDelivery";
 import { routeToCloud } from "@/lib/projects/cloudRoute";
@@ -33,6 +35,8 @@ interface Deps {
   effort: () => EffortLevel;
   buildChatHistory: (chatId: string) => Promise<ChatHistory>;
   liveChatsRef: RefObject<Chat[]>;
+  /** Asks the user in a chat (the questions card); null when they didn't answer. */
+  askUser: (chatId: string, questions: AskQuestion[]) => Promise<AskAnswer[] | null>;
 }
 
 const plainText = (content: string) => stripToolMarkers(content.replace(/⟦REASONING⟧[\s\S]*?⟦\/REASONING⟧/g, "")).trim();
@@ -278,6 +282,29 @@ export function useSessionBridge(deps: Deps): void {
       },
 
       workspaceOf: (id) => (live(id) ? live(id)?.workspace ?? d().workspace : null),
+
+      proposeGoal: async (id, condition, ask) => {
+        const has = () => {
+          const g = live(id)?.goal;
+          return !!g && (g.status === "active" || g.status === "paused");
+        };
+        if (has()) return "busy";
+        if (ask) {
+          const tg = t.goal;
+          const answers = await d().askUser(id, [
+            {
+              question: tg.proposeQuestion.replace("{goal}", condition),
+              header: tg.proposeHeader,
+              options: [{ label: tg.proposeAccept }, { label: tg.proposeDecline }],
+            },
+          ]);
+          if (answers?.[0]?.answer !== tg.proposeAccept) return "declined";
+          // The user may have set one with /goal while the question waited.
+          if (has()) return "busy";
+        }
+        d().setChats((prev) => prev.map((c) => (c.id === id ? { ...c, goal: newGoal(condition, Date.now(), c.usageTotals?.output ?? 0) } : c)));
+        return "set";
+      },
     });
     return () => setSessionBridge(null);
   }, [t]);

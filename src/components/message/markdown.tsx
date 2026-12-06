@@ -2,6 +2,7 @@ import { memo, useMemo, useState, type ReactNode } from "react";
 import { Copy, Check } from "lucide-react";
 import { cn } from "@/lib/utils";
 import { openChatLink } from "@/lib/openExternal";
+import { openArtifactLink } from "@/lib/artifacts/artifactLinks";
 import { tokenize, langFromPath } from "@/lib/highlight";
 import { useTranslations } from "@/lib/i18n";
 import { parseAlign } from "@/lib/markdownTable";
@@ -53,13 +54,15 @@ function BlockCode({ code, lang, closed }: { code: string; lang: string; closed:
 // The last one is a bare http(s) URL, without the punctuation that usually follows a link in
 // prose (a final ".", ",", ")"...).
 const INLINE =
-  /\*\*([^*]+)\*\*|`([^`]+)`|\*([^*\n]+)\*|_([^_\n]+)_|\[([^\]]+)\]\(([^)\s]+)\)|(https?:\/\/[^\s<>()[\]`]*[^\s<>()[\]`.,;:!?'"])/g;
+  /\*\*([^*]+)\*\*|`([^`]+)`|\*([^*\n]+)\*|_([^_\n]+)_|\[([^\]]+)\]\(([^)\s]+)\)|(https?:\/\/[^\s<>()[\]`]*[^\s<>()[\]`.,;:!?'"]|nyxs:\/\/artifact\/[A-Za-z0-9_-]+(?:#(?:page|artboard|comment)-[A-Za-z0-9_-]+)?)/g;
 
 const LINK_CLS = "text-[color:var(--link)] hover:underline underline-offset-2 cursor-pointer";
 
 /** A link in a message: a web address opens like the chat's other links; a path in the project
  *  (`[App.tsx](src/App.tsx)`) opens the file, as clickable inline paths do. */
 function openLink(url: string): void {
+  // A link to an artifact (and a page or artboard of a design) opens it here.
+  if (openArtifactLink(url)) return;
   if (/^https?:\/\//i.test(url)) {
     openChatLink(url);
     return;

@@ -10,7 +10,7 @@ use serde_json::Value;
 
 /// The folder the CLI keeps a project's sessions in: its path with every character that isn't
 /// a letter or digit turned into "-" (`D:\optimicer` → `D--optimicer`).
-fn project_dir(workspace: &str) -> Option<PathBuf> {
+pub(crate) fn project_dir(workspace: &str) -> Option<PathBuf> {
     let base = std::env::var_os("CLAUDE_CONFIG_DIR")
         .map(PathBuf::from)
         .or_else(|| crate::project_paths::home_dir().map(|h| h.join(".claude")))?;
@@ -42,7 +42,7 @@ pub struct CliSessionSummary {
 
 /// Drops what the CLI wraps around the user's words: reminders, and a slash command's tags
 /// (kept as "/name args").
-fn clean_user_text(raw: &str) -> String {
+pub(crate) fn clean_user_text(raw: &str) -> String {
     let mut s = raw.to_string();
     while let (Some(a), Some(b)) = (s.find("<system-reminder>"), s.find("</system-reminder>")) {
         if b < a {

@@ -9,8 +9,10 @@ import { proposalOf } from "@/lib/proposeTask";
 import { chapterTitle } from "@/lib/chapters";
 import { describeVideoCall, videoToolFor } from "@/lib/videoTools";
 import { parseMcpToolName } from "@/lib/mcp";
+import { HISTORY_SEARCH_TOOL_NAME, isCodeSearchTool, isHistorySearchTool, RETRIEVE_CONTEXT_TOOL_NAME } from "@/tools/toolNames";
 import { parsePatch, patchPaths, type PatchOp } from "@/tools/ApplyPatch/parse";
 import { resolvePath } from "@/tools/paths";
+import { artifactBuiltInName } from "./artifacts/names";
 
 export interface ToolCallLabel {
   name: string;
@@ -449,6 +451,16 @@ export function describeToolCall(toolName: string, input: unknown): ToolCallLabe
     // The chat shows a card for the session (see SessionCards), found by this title.
     case "CreateSession":
       return { name: "CreateSession", detail: str(i.title).trim() };
+    // The chat shows a card for the artifact (see ArtifactChatCard): a new one found by its
+    // name, a changed one by its id.
+    case "CreateArtifact":
+      return { name: "CreateArtifact", detail: str(i.name).trim() };
+    case "UpdateArtifact":
+    case "ReadArtifact":
+    case "DesignArtboards":
+      return { name: toolName, detail: str(i.artifact_id) };
+    case "ListArtifacts":
+      return { name: "ListArtifacts", detail: str(i.query) };
     // A project's thread: its card (see ThreadCards) is found by this title.
     case "StartThread":
       return { name: "StartThread", detail: str(i.title).trim() };
@@ -468,6 +480,8 @@ export function describeToolCall(toolName: string, input: unknown): ToolCallLabe
     // Its card (ProposedTaskCard) finds the proposal by this title.
     case "ProposeTask":
       return { name: "ProposeTask", detail: proposalOf(i)?.title ?? "" };
+    case "ProposeGoal":
+      return { name: "ProposeGoal", detail: str(i.condition) };
     // The chapter's divider and the chapter index read its title from here (chapters.ts).
     case "MarkChapter":
       return { name: "MarkChapter", detail: chapterTitle(i) };
@@ -490,6 +504,12 @@ export function describeToolCall(toolName: string, input: unknown): ToolCallLabe
       // so a session it creates gets the same card.
       const session = sessionToolFor(toolName);
       if (session && session.name !== toolName) return describeToolCall(session.name, input);
+      // Claude Code's project searches read like the built-in models' ones.
+      if (isCodeSearchTool(toolName)) return describeToolCall(RETRIEVE_CONTEXT_TOOL_NAME, input);
+      // The agents with their own CLI make artifacts through MCP; they read like the built-in ones.
+      const artifactTool = artifactBuiltInName(toolName);
+      if (artifactTool) return describeToolCall(artifactTool, input);
+      if (isHistorySearchTool(toolName)) return { name: HISTORY_SEARCH_TOOL_NAME, detail: str(i.query) };
       const mcp = parseMcpToolName(toolName);
       if (mcp) return { name: mcp.tool, detail: `${mcp.server} (MCP)` };
       return { name: toolName, detail: "" };

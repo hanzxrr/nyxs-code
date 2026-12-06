@@ -53,7 +53,7 @@ describe("WorkspaceChips with remote machines", () => {
     const user = userEvent.setup();
     render(<WorkspaceChips workspace="E:\\code\\local" recentWorkspaces={["E:\\code\\local"]} onSelect={onSelect} />);
 
-    await user.click(screen.getByRole("button", { name: /Local/ }));
+    await user.click(screen.getByRole("button", { name: /This computer/ }));
     await user.click(screen.getByText("Add remote machine…"));
     await settle();
     // The hosts of ~/.ssh/config are offered.
@@ -73,7 +73,7 @@ describe("WorkspaceChips with remote machines", () => {
   it("shows why a machine couldn't be reached and saves nothing", async () => {
     const user = userEvent.setup();
     render(<WorkspaceChips workspace={null} recentWorkspaces={[]} />);
-    await user.click(screen.getByRole("button", { name: /Local/ }));
+    await user.click(screen.getByRole("button", { name: /This computer/ }));
     await user.click(screen.getByText("Add remote machine…"));
     await settle();
     await user.type(screen.getByPlaceholderText(/user@server/), "nope");
@@ -107,7 +107,7 @@ describe("WorkspaceChips with remote machines", () => {
     const onSelect = vi.fn();
     const user = userEvent.setup();
     render(<WorkspaceChips workspace="E:\code\local" recentWorkspaces={[]} onSelect={onSelect} />);
-    await user.click(screen.getByRole("button", { name: /Local/ }));
+    await user.click(screen.getByRole("button", { name: /This computer/ }));
     await user.click(screen.getByRole("button", { name: /vps/ }));
     await settle();
     await screen.findByText("/home/me");
@@ -129,7 +129,7 @@ describe("WorkspaceChips with remote machines", () => {
     saveMachine({ host: "vps" });
     const user = userEvent.setup();
     render(<WorkspaceChips workspace={null} recentWorkspaces={[]} />);
-    await user.click(screen.getByRole("button", { name: /Local/ }));
+    await user.click(screen.getByRole("button", { name: /This computer/ }));
     await user.click(screen.getByRole("button", { name: /vps/ }));
     await settle();
     await screen.findByText("/home/me");

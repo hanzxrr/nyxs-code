@@ -1,9 +1,9 @@
-import { memo, Suspense, useCallback, useEffect, useMemo, useRef, useState, type ComponentProps } from "react";
+import { memo, Suspense, useCallback, useEffect, useMemo, useRef, useState, type ComponentProps, type ReactNode } from "react";
 import { lazyRetry } from "@/lib/lazyRetry";
 import { invoke } from "@/lib/ipc";
 import { listen } from "@tauri-apps/api/event";
 import { Sidebar, type ChatSummary } from "@/components/Sidebar";
-import { sectionLabel, type Section } from "@/lib/sections";
+import { sectionLabel, useOpenSectionEvent, type Section } from "@/lib/sections";
 import { type ChatMessage } from "@/components/Message";
 import type { AttachedFile, PastedSnippet } from "@/components/ui/chat-input/types";
 import { ViewsPanel, type ViewId } from "@/components/ViewsPanel";
@@ -15,6 +15,10 @@ import { prefetchChanges } from "@/components/diff/load";
 import { loadSettings as loadDiffSettings } from "@/components/diff/settings";
 import { diffModeFor } from "@/lib/gitBase";
 import { usePanelVisual, type PanelVisual } from "@/lib/visualPanel";
+import { useArtifactNavigation } from "@/components/artifacts/useArtifactNavigation";
+import { ArtifactStartGreeting } from "@/components/artifacts/ArtifactStartGreeting";
+import { ArtifactSurface } from "@/components/artifacts/ArtifactSurface";
+import { useArtifactOnScreen, useArtifactStart } from "@/components/artifacts/useArtifactStart";
 import { VISUAL_PROMPT_EVENT } from "@/lib/visualBridge";
 import { ChangelogModal } from "@/components/ChangelogModal";
 import { NEW_TERMINAL_EVENT } from "@/lib/terminalShortcut";
@@ -120,7 +124,7 @@ import { newChatId, sendMessage, type SendEnv } from "@/lib/sendMessage";
 import * as sessionActions from "@/lib/sessionActions";
 import type { SessionActionsEnv } from "@/lib/sessionActions";
 import { continueCutTurn, markCutBySleep, resumeInterruptedTurns, wakeChatForShells, wakeClaudeCodeChat, type WakeEnv } from "@/lib/chatWake";
-import { goalTurnEnded, type GoalEnv } from "@/lib/goalMode";
+import { claudeCodeJobs, goalTurnEnded, type GoalEnv } from "@/lib/goalMode";
 import { GoalCard } from "@/components/goal/GoalCard";
 import { WrapUpTray } from "@/components/WrapUpTray";
 import { lastWrapUpOf, type WrapUp } from "@/lib/turnWrapUp";
@@ -156,6 +160,7 @@ const ProjectOnboardingModal = lazyRetry(() => import("@/components/ProjectOnboa
 const CustomizePanel = lazyRetry(() => import("@/components/CustomizePanel").then((m) => ({ default: m.CustomizePanel })));
 const RoutinesPanel = lazyRetry(() => import("@/components/RoutinesPanel").then((m) => ({ default: m.RoutinesPanel })));
 const SessionsPage = lazyRetry(() => import("@/components/SessionsPage").then((m) => ({ default: m.SessionsPage })));
+const ArtifactsPage = lazyRetry(() => import("@/components/artifacts/ArtifactsPage").then((m) => ({ default: m.ArtifactsPage })));
 const RewindDialog = lazyRetry(() => import("@/components/RewindDialog").then((m) => ({ default: m.RewindDialog })));
 const ProjectsPage = lazyRetry(() => import("@/components/projects/ProjectsPage").then((m) => ({ default: m.ProjectsPage })));
 
@@ -182,6 +187,8 @@ interface PaneTopBar {
   working: boolean;
   claudeCode: boolean;
   goal: Chat["goal"] | null;
+  /** The session's output tokens, for the goal card's own (GoalCard). */
+  output: number | null;
   started: boolean;
   gitDir: string | null;
   sessionWorkspace: string | null;
@@ -276,7 +283,6 @@ export default function App() {
   });
   const [section, setSection] = useState<Section>("code");
   const [sidebarOpen, setSidebarOpen] = useState(true);
-  const computerControlled = useComputerControlLayout(sidebarOpen, setSidebarOpen);
   // Runnable command blocks in the chat read this; kept stable so memoized messages don't
   // re-render each time App does.
   const commandRunEnv = useMemo(() => ({ workspace, openView: (v: string) => openView(v as ViewId) }), [workspace, openView]);
@@ -451,6 +457,11 @@ export default function App() {
     },
     [ensureWorkspaceActive, openSession, liveChatsRef, setActiveId],
   );
+  const showSession = useCallback(
+    (id: string) => void resumeSession(id, liveChatsRef.current.find((c) => c.id === id)?.workspace),
+    [resumeSession, liveChatsRef],
+  );
+  const computerControlled = useComputerControlLayout(sidebarOpen, setSidebarOpen, activeId, showSession);
 
   const [confirm, confirmElement] = useConfirm();
 
@@ -744,7 +755,9 @@ export default function App() {
     });
   }, [skillCommands, fileCommands, t, hasMessages]);
   const appCommandNames = useMemo(() => [...BUILTIN_COMMANDS.map((c) => c.name), ...appCommands.map((c) => c.name)], [appCommands]);
-  const { modKey, modCommands } = useMods({ activeId, workspace, chats, reservedCommands: appCommandNames, themed: section === "code" });
+  // An artifact on screen takes the plugin theme off the whole window, as the full pages do.
+  const artifactOnScreen = useArtifactOnScreen();
+  const { modKey, modCommands } = useMods({ activeId, workspace, chats, reservedCommands: appCommandNames, themed: section === "code" && !artifactOnScreen });
   const allCommands = useMemo<SlashCommand[]>(() => [...appCommands, ...modCommands], [appCommands, modCommands]);
 
   /** A message from Nyxs in `chatId`, or in a new chat when there is none. */
@@ -858,12 +871,13 @@ export default function App() {
 
   // A visual moved to the side panel ("Show in another panel") gets its own view there.
   const panelVisual = usePanelVisual();
-  const prevPanelVisual = useRef<PanelVisual | null>(null);
+  // `undefined` until the first run: a view kept from the last start has no visual left to show.
+  const prevPanelVisual = useRef<PanelVisual | null | undefined>(undefined);
   useEffect(() => {
     const was = prevPanelVisual.current;
     prevPanelVisual.current = panelVisual;
     if (panelVisual) patchViews((cur) => withView(cur, "visual"));
-    else if (was) patchViews((cur) => (cur.views.includes("visual") ? withoutView(cur, "visual") : {}));
+    else if (was !== null) patchViews((cur) => (cur.views.includes("visual") ? withoutView(cur, "visual") : {}));
   }, [panelVisual, patchViews]);
 
   useEffect(() => {
@@ -917,12 +931,12 @@ export default function App() {
     showPreview: showPreviewOf,
     filesChanged: () => setDiffNonce((n) => n + 1),
     backgroundShell: (chatId, event) => backgroundWakerRef.current?.onEvent(chatId, event),
-    turnEnded: (chatId, outcome) => {
+    turnEnded: (chatId, outcome, failure) => {
       backgroundWakerRef.current?.turnEnded(chatId);
       // A project's thread that ended without reporting is ready for review.
       projectTurnEnded(chatId, outcome);
       // A goal set with /goal: checked, and another turn while it isn't met.
-      void goalTurnEnded(chatId, outcome, goalEnvRef.current());
+      void goalTurnEnded(chatId, outcome, goalEnvRef.current(), failure);
       // The session's mods hear the reply, and the ones the agent wrote load now.
       const last = liveChatsRef.current.find((c) => c.id === chatId)?.messages.at(-1);
       void (async () => {
@@ -980,6 +994,7 @@ export default function App() {
       ...wakeEnv(),
       liveChat: (chatId) => liveChatsRef.current.find((c) => c.id === chatId),
       queued: (chatId) => queue.hasQueued(chatId),
+      backgroundJobs: (chatId) => [...claudeCodeJobs(chatId), ...(backgroundWakerRef.current?.running(chatId) ?? [])],
     });
   });
 
@@ -998,6 +1013,7 @@ export default function App() {
     effort: () => effortRef.current,
     buildChatHistory,
     liveChatsRef,
+    askUser,
   });
 
   const latestWake = useStableHandlers({
@@ -1358,6 +1374,7 @@ export default function App() {
     working: streamingIds.has(c.id),
     claudeCode: usesClaudeCodeIn(c),
     goal: c.goal ?? null,
+    output: c.goal ? (c.usageTotals?.output ?? null) : null,
     started: c.messages.length > 0,
     gitDir: c.worktree?.path ?? workspace,
     sessionWorkspace: c.workspace ?? workspace,
@@ -1378,6 +1395,7 @@ export default function App() {
             chatId={b.id}
             goal={b.goal}
             working={b.working}
+            sessionOutput={b.output ?? undefined}
             onEdit={() => h.editGoal(b.goal?.text ?? "")}
             onClear={() => h.clearGoal(b.id)}
           />
@@ -1454,6 +1472,18 @@ export default function App() {
     cycleSession: (step) => shortcutsRef.current?.cycleSession(step),
   });
   const navToCode = () => navigate(navSnapshot({ section: "code", settingsOpen: false, settingsSection: undefined }));
+  useOpenSectionEvent((s) => navigate(navSnapshot({ section: s, settingsOpen: false, settingsSection: undefined })));
+  const artifactStart = useArtifactStart();
+  const artifactNav = useArtifactNavigation({
+    activeId,
+    hasSession: (id) => liveChatsRef.current.some((c) => c.id === id) || sessions.some((s) => s.id === id),
+    resumeSession,
+    newChat: () => {
+      newChat();
+      navToCode();
+    },
+    openPage: () => navigate(navSnapshot({ section: "artifacts", settingsOpen: false, settingsSection: undefined })),
+  });
   const sidebarHandlers = useStableHandlers<SidebarHandlers>({
     onOpenSearch: () => setSessionSearchOpen(true),
     onSectionChange: (s) => navigate(navSnapshot({ section: s, settingsOpen: false, settingsSection: undefined })),
@@ -1574,7 +1604,7 @@ export default function App() {
 
   return (
     <div className="isolate flex flex-col h-full w-full bg-bg-0 text-text-100">
-      <ModBackdrop hidden={section !== "code"} />
+      <ModBackdrop hidden={section !== "code" || artifactOnScreen} />
       <TitleBar
         {...titleBarHandlers}
         openViews={section === "code" ? openViews : NO_VIEWS}
@@ -1648,6 +1678,15 @@ export default function App() {
               onDelete={(id) => sidebarHandlers.onDeleteSession(id, false)}
             />
           </Suspense>
+        ) : section === "artifacts" ? (
+          <Suspense fallback={null}>
+            <ArtifactsPage
+              onOpen={(a) => { void artifactNav.open(a); }}
+              onStartType={(k) => { void artifactNav.startType(k); }}
+              onPromptType={artifactNav.startPrompt}
+              onNewChat={() => { newChat(); navToCode(); }}
+            />
+          </Suspense>
         ) : section === "routines" ? (
           <Suspense fallback={null}>
             <RoutinesPanel
@@ -1699,9 +1738,10 @@ export default function App() {
           </SessionDropZone>
         ) : (
           // A new session with no messages yet: drifting glyphs behind the empty screen.
-          <GlyphBackground className="flex-1 flex flex-col min-h-0" glowColor="var(--text-400)" shapeColor="var(--accent)">
+          <NewChatGround artifact={artifactStart}>
             <div className="relative flex-1 min-h-0 overflow-y-auto custom-scrollbar px-4 pt-6">
-              {workspace && lastHere && (
+              {artifactStart && <ArtifactStartGreeting />}
+              {workspace && lastHere && !artifactStart && (
                 <div className="max-w-2xl mx-auto px-2 mt-3 flex justify-center">
                   <button
                     onClick={() => void resumeSession(lastHere.id, lastHere.workspace ?? workspace)}
@@ -1728,7 +1768,7 @@ export default function App() {
                 />
               </div>
             </div>
-          </GlyphBackground>
+          </NewChatGround>
         )}
         </>
         )}
@@ -1851,5 +1891,16 @@ export default function App() {
       <PublishHost />
       <TooltipLayer />
     </div>
+  );
+}
+
+/** The new session's ground: drifting glyphs, or for an artifact's new chat the artifact's own
+ *  plain surface (ArtifactSurface), as Claude opens one. */
+function NewChatGround({ artifact, children }: { artifact: boolean; children: ReactNode }) {
+  if (artifact) return <ArtifactSurface className="flex-1 flex flex-col min-h-0">{children}</ArtifactSurface>;
+  return (
+    <GlyphBackground className="flex-1 flex flex-col min-h-0" glowColor="var(--text-400)" shapeColor="var(--accent)">
+      {children}
+    </GlyphBackground>
   );
 }

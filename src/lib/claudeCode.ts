@@ -9,6 +9,9 @@ import { getMergedSnapshot, settingsFor } from "./settingsRuntime";
 import { computerUseEnabled, musicToolEnabled } from "./featureSettings";
 import { COMPUTER_MCP_SERVER } from "@/tools/Computer/actions";
 import { MUSIC_MCP_SERVER } from "@/tools/Music/tool";
+import { CODE_SEARCH_MCP_SERVER } from "@/tools/toolNames";
+import { ARTIFACTS_MCP_SERVER, CREATE_ARTIFACT_MCP_TOOL } from "./artifacts/names";
+import { artifactsPrompt } from "./prompts/artifacts";
 import { connectorsPrompt, hostedConnectors, lendConnectorAsk } from "./connectorsMcp";
 import { isGoogleWorkspaceMcp } from "./mcpElicitation";
 import { claudeCodeAuth, claudeCodeKeepsGoogleData, withheldGoogleNote } from "./googleDataPolicy";
@@ -40,6 +43,7 @@ import {
 import { SESSION_OPTION_KEY, isAuthFailure, priorContext, resumePointOf, userContent } from "./claudeCodeText";
 import { fetchClaudeCodeContext, type ContextBreakdown } from "./claudeCodeUsage";
 import { forgetSessionHead, sessionMovedOn, setSessionHead } from "./claudeCodeHeads";
+import { sessionFolders } from "./sessionFolders";
 import { claudeCodeSessionOf } from "./claudeCodeUsage";
 import { endClaudeCodeChat } from "./claudeCodeProcesses";
 import { envForSession } from "./environments";
@@ -229,6 +233,9 @@ async function runTurn(t: ClaudeCodeTurn, proc: LiveProcess, content: Json[] | n
 
   try {
     if (proc.exited) {
+      // Claude Code looks for the session, and the message to cut it at, before it reads any
+      // input: one it can't find (a message from before an auto-compaction) ends it at start.
+      if (resume && RESUME_MISSING_RE.test(proc.stderrTail.join("\n"))) return { output: "", resumeMissing: true };
       forgetRemoteClaude(remoteHostOf(t.workspace));
       const tail = proc.stderrTail.slice(-5).join("\n").trim();
       throw new Error(`Claude Code terminó antes de recibir el mensaje${tail ? `: ${tail}` : ""}`);
@@ -436,10 +443,14 @@ async function acquireProcess(t: ClaudeCodeTurn, resumeId: string | undefined, r
   const hostedMcp = [
     ...(!noTools && allowPreview ? [BROWSER_MCP_SERVER] : []),
     ...(sessions ? [SESSIONS_MCP_SERVER] : []),
+    // The user's artifacts, as Claude Desktop's Claude has them: they open beside this chat.
+    ...(sessions ? [ARTIFACTS_MCP_SERVER] : []),
     ...(computer ? [COMPUTER_MCP_SERVER] : []),
     ...(video ? [VIDEO_MCP_SERVER] : []),
     // A chat without a folder can ask for music too; background helpers can't.
     ...(!ephemeral && musicToolEnabled() ? [MUSIC_MCP_SERVER] : []),
+    // The project's code search, as the built-in models have it (retrieve_context).
+    ...(!noTools && !ephemeral && (settings as { rag?: { enabled?: boolean } }).rag?.enabled !== false ? [CODE_SEARCH_MCP_SERVER] : []),
   ];
   // The connectors the user signed in to in Nyxs (Gmail, Calendar…), which the CLI can't see.
   // Gmail and Calendar only when Claude Code runs under terms that don't train on them (an API
@@ -454,7 +465,7 @@ async function acquireProcess(t: ClaudeCodeTurn, resumeId: string | undefined, r
   const appendSystemPrompt = ephemeral
     ? null
     : appendPromptFor(
-        [LANGUAGE_RULE, VISUAL_PREVIEW_PROMPT, ...(sessions ? [CLAUDE_SESSIONS_PROMPT, projectPromptFor(t.chatKey, mcpNamer(`mcp__${SESSIONS_MCP_SERVER}__`))].filter(Boolean) : []), ...(video ? [CLI_VIDEO_PROMPT] : []), ...(nyxsConnectors.length ? [connectorsPrompt(nyxsConnectors)] : []), ...(withheldGoogle.length ? [withheldGoogleNote(withheldGoogle)] : []), ...(noTools ? [] : [PR_CREATED_PROMPT])].join("\n\n"),
+        [LANGUAGE_RULE, VISUAL_PREVIEW_PROMPT, ...(sessions ? [CLAUDE_SESSIONS_PROMPT, artifactsPrompt(`mcp__${ARTIFACTS_MCP_SERVER}__${CREATE_ARTIFACT_MCP_TOOL}`), projectPromptFor(t.chatKey, mcpNamer(`mcp__${SESSIONS_MCP_SERVER}__`))].filter(Boolean) : []), ...(video ? [CLI_VIDEO_PROMPT] : []), ...(nyxsConnectors.length ? [connectorsPrompt(nyxsConnectors)] : []), ...(withheldGoogle.length ? [withheldGoogleNote(withheldGoogle)] : []), ...(noTools ? [] : [PR_CREATED_PROMPT])].join("\n\n"),
         workspace ? await cachedNyxsMemory(workspace).catch(() => "") : "",
       );
   // A session started from a saved environment runs Claude Code with its variables; changing
@@ -465,6 +476,8 @@ async function acquireProcess(t: ClaudeCodeTurn, resumeId: string | undefined, r
   const connectors = (settings as { claudeAiConnectors?: boolean }).claudeAiConnectors === true;
   // The chat box's guess of the next message; background helpers have no chat box.
   const promptSuggestions = !ephemeral && (settings as { promptSuggestions?: boolean }).promptSuggestions !== false;
+  // The folders the user added to the session (the composer's "Add folder"), on this PC only.
+  const addDirs = noTools || ephemeral || remoteHostOf(workspace) ? [] : [...sessionFolders(t.chatKey)];
   // The user's hooks (~/.claude/settings.json) run inside Nyxs' sessions too; this lets one tell
   // and step aside: `[ -n "$NYXS_CLAUDE_CODE" ] && exit 0`.
   const env = { NYXS_CLAUDE_CODE: "1", ...(connectors ? {} : { ENABLE_CLAUDEAI_MCP_SERVERS: "false" }), ...sessionEnv };
@@ -472,7 +485,7 @@ async function acquireProcess(t: ClaudeCodeTurn, resumeId: string | undefined, r
   // So do the variables: `config` is kept in sessionStorage to find the process after a reload,
   // and a saved environment's values are often keys.
   // Trusting the folder, or its config changing, starts a fresh process the same way.
-  const config = JSON.stringify([workspace ?? "", t.model.apiModel, permissionMode, effort, noTools, hostedMcp, appendSystemPrompt && fingerprint(appendSystemPrompt), envFingerprint(env), t.maxTurns ?? null, untrustedProject, promptSuggestions, sandbox, ultracode, fullContext]);
+  const config = JSON.stringify([workspace ?? "", t.model.apiModel, permissionMode, effort, noTools, hostedMcp, appendSystemPrompt && fingerprint(appendSystemPrompt), envFingerprint(env), t.maxTurns ?? null, untrustedProject, promptSuggestions, sandbox, ultracode, fullContext, addDirs]);
 
   const existing = resumeId && !ephemeral && !resumeAt ? live.get(resumeId) : undefined;
   // Closing a process ends the background commands it runs. One running some takes the new
@@ -490,7 +503,7 @@ async function acquireProcess(t: ClaudeCodeTurn, resumeId: string | undefined, r
     // One that couldn't switch is left to finish its tasks; its idle timer lets it go after.
     if (existing && !existing.sink && !busy) retire(existing);
     await readyRemoteMachine(t);
-    proc = await spawnLive({ config, cwd: workspace, model: t.model.apiModel, resume: resumeId, resumeAt, permissionMode, effort, noTools, ephemeral, hostedMcp, appendSystemPrompt, env, maxTurns: t.maxTurns, untrustedProject, promptSuggestions, sandbox, ultracode, fullContext });
+    proc = await spawnLive({ config, cwd: workspace, model: t.model.apiModel, resume: resumeId, resumeAt, permissionMode, effort, noTools, ephemeral, hostedMcp, appendSystemPrompt, env, maxTurns: t.maxTurns, untrustedProject, promptSuggestions, sandbox, ultracode, fullContext, addDirs });
   }
   if (t.chatKey && proc.chatKey !== t.chatKey) {
     proc.chatKey = t.chatKey;

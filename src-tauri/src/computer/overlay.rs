@@ -95,7 +95,7 @@ fn take(app: &AppHandle, chat: Option<&str>, teaching: bool) -> Result<(), Strin
         let held = s.active;
         show = !s.frame_wanted();
         s.active = true;
-        s.owner = chat;
+        s.owner = chat.clone();
         s.last = Instant::now();
         s.frame_off = teaching;
         s.teaching = teaching;
@@ -103,7 +103,7 @@ fn take(app: &AppHandle, chat: Option<&str>, teaching: bool) -> Result<(), Strin
             drop(s);
             watch_idle();
             if !held {
-                super::compact::step_aside(app);
+                super::compact::step_aside(app, &chat);
             }
             imp::stop_hook();
             hide_overlays(app);
@@ -114,7 +114,7 @@ fn take(app: &AppHandle, chat: Option<&str>, teaching: bool) -> Result<(), Strin
     if show {
         // Nyxs steps aside so the user can watch the agent; a window that moved gets a moment
         // to settle before the agent's first screenshot.
-        if super::compact::step_aside(app) {
+        if super::compact::step_aside(app, &chat) {
             std::thread::sleep(Duration::from_millis(300));
         }
         show_overlays(app);

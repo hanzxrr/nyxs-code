@@ -14,6 +14,8 @@ const fake = vi.hoisted(() => ({
   closed: [] as string[],
   killed: [] as string[],
   onUser: (_msg: Json) => {},
+  /** Runs as a process starts: a CLI that ends before reading any input. */
+  onStart: (_request: Json) => {},
   onControlResponse: (_msg: Json) => {},
   onInterrupt: (_msg: Json) => {},
   onClose: (_runId: string) => {},
@@ -65,6 +67,7 @@ vi.mock("@tauri-apps/api/core", () => {
         fake.starts.push(request);
         fake.channels.set(request.runId as string, args.onEvent as { onmessage: (e: ProcessEvent) => void });
         fake.current = request.runId as string;
+        fake.onStart(request);
         return undefined;
       }
       if (cmd === "claude_code_send") {
@@ -109,9 +112,9 @@ vi.mock("@tauri-apps/api/core", () => {
 // initialize request.
 vi.mock("@/lib/settingsRuntime", async (importOriginal) => ({
   ...(await importOriginal<typeof import("@/lib/settingsRuntime")>()),
-  getMergedSnapshot: () => ({ allowPreview: false, allowMusic: false, allowVideoTools: false, promptSuggestions: false, claudeAiConnectors: fake.connectors }),
+  getMergedSnapshot: () => ({ allowPreview: false, allowMusic: false, allowVideoTools: false, rag: { enabled: false }, promptSuggestions: false, claudeAiConnectors: fake.connectors }),
   settingsFor: async (ws?: string | null) => ({
-    merged: { allowPreview: false, allowMusic: false, allowVideoTools: false, promptSuggestions: false, claudeAiConnectors: fake.connectors, ...fake.folderSettings[ws ?? ""] },
+    merged: { allowPreview: false, allowMusic: false, allowVideoTools: false, rag: { enabled: false }, promptSuggestions: false, claudeAiConnectors: fake.connectors, ...fake.folderSettings[ws ?? ""] },
     perSource: {},
     projectTrusted: !fake.untrustedFolders.has(ws ?? ""),
   }),
@@ -142,6 +145,7 @@ const { closeClaudeCodeChat } = await import("@/lib/claudeCode");
 const { sessionHead } = await import("@/lib/claudeCodeHeads");
 const { onClaudeCodeSuggestion, live, retire, checkMemory } = await import("@/lib/claudeCodeProcesses");
 const { prewarmClaudeCode } = await import("@/lib/claudeCode");
+const { addSessionFolder } = await import("@/lib/sessionFolders");
 
 const opus = CLAUDE_CODE_MODELS.find((m) => m.apiModel === "opus")!;
 
@@ -188,6 +192,7 @@ beforeEach(() => {
   fake.closed = [];
   fake.killed = [];
   fake.onUser = () => {};
+  fake.onStart = () => {};
   fake.onControlResponse = () => {};
   fake.onInterrupt = () => {};
   fake.onClose = (runId) => exit(0, runId);
@@ -211,6 +216,23 @@ describe("what Claude Code is started with", () => {
     const append = fake.starts[0].appendSystemPrompt as string;
     expect(append).toContain("# Project instructions (from NYXS.md)");
     expect(append.endsWith("Usa pnpm, nunca npm.")).toBe(true);
+  });
+
+  it("gives the session the folders added to it, and a fresh process once one more is added", async () => {
+    let saved: ModelMessage[] = [];
+    addSessionFolder("chat-dirs", "D:/docs");
+    fake.onUser = answer("sess-dirs");
+    // A chat's session gets Nyxs' own MCP servers, named in an initialize request it answers.
+    fake.onInterrupt = (msg) => out({ type: "control_response", response: { subtype: "success", request_id: msg.request_id, response: {} } });
+    const base = { model: opus, workspace: "C:/ws-dirs", planMode: false, effort: "medium" as const, chatKey: "chat-dirs" };
+    await streamClaudeCode({ ...base, history: [userTurn("uno")], onChunk: () => {}, onMessages: (m) => (saved = m) });
+
+    addSessionFolder("chat-dirs", "D:/assets");
+    const history: ChatTurn[] = [userTurn("uno"), { role: "assistant", content: "ok", messages: saved }, userTurn("dos")];
+    await streamClaudeCode({ ...base, history, onChunk: () => {} });
+
+    expect(fake.starts.map((s) => s.addDirs)).toEqual([["D:/docs"], ["D:/docs", "D:/assets"]]);
+    expect(fake.starts[1].resume).toBe("sess-dirs");
   });
 
   it("starts a fresh process, resuming the session, once NYXS.md changes", async () => {
@@ -284,6 +306,21 @@ describe("what Claude Code is started with", () => {
     } finally {
       stop();
     }
+  });
+
+  it("gives Claude Code the project's code search while semantic search is on", async () => {
+    fake.folderSettings["C:/ws-search"] = { rag: { enabled: true } };
+    const controls: Json[] = [];
+    fake.onInterrupt = (msg) => {
+      controls.push(msg.request as Json);
+      out({ type: "control_response", response: { subtype: "success", request_id: msg.request_id, response: {} } });
+    };
+    fake.onUser = () => {
+      init("sess-search");
+      result("sess-search");
+    };
+    await streamClaudeCode({ model: opus, history: [userTurn("a")], workspace: "C:/ws-search", planMode: false, effort: "medium", chatKey: "chat-search", onChunk: () => {} });
+    expect(controls[0]).toMatchObject({ subtype: "initialize", sdkMcpServers: expect.arrayContaining(["nyxs-search"]) });
   });
 
   it("lets the turn go on after the wrap-up, so the model writes its final message", async () => {
@@ -553,6 +590,25 @@ describe("a chat that no longer ends where its Claude Code session does", () => 
     await turn([userTurn("uno"), r1, userTurn("dos")], "chat-gone");
     cli({ missingAt: true });
     const output = await turn([userTurn("uno"), r1, userTurn("dos, otra vez")], "chat-gone");
+
+    expect(fake.starts.map((s) => s.resumeAt)).toEqual([null, pointOf(r1).at, null]);
+    expect(fake.starts[2].resume).toBeNull();
+    expect(lastSent()).toContain("User: uno");
+    expect(pointOf(output).sessionId).toMatch(/^sess-cut-/);
+  });
+
+  // As the real CLI does: the message to cut at is checked before any input is read, so a message
+  // from before an auto-compaction ends it at start, and every turn after failed the same way.
+  it("starts over with the visible chat when Claude Code ends at start without the message to cut at", async () => {
+    cli();
+    const r1 = await turn([userTurn("uno")], "chat-gone-start");
+    await turn([userTurn("uno"), r1, userTurn("dos")], "chat-gone-start");
+    fake.onStart = (request) => {
+      if (!request.resumeAt) return;
+      err(`No message found with message.uuid of: ${String(request.resumeAt)}`);
+      exit(1);
+    };
+    const output = await turn([userTurn("uno"), r1, userTurn("dos, otra vez")], "chat-gone-start");
 
     expect(fake.starts.map((s) => s.resumeAt)).toEqual([null, pointOf(r1).at, null]);
     expect(fake.starts[2].resume).toBeNull();

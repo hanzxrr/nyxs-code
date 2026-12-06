@@ -27,6 +27,8 @@ import { collectExtraAgents, createSubagentRunner } from "./turnSubagents";
 import { connectMcpTools, createExtractor, createWorkflowTool, deferTools, sortToolsInPlace } from "./turnTools";
 import { branchOfGitContext, prAutoFixOn } from "./prAutoFix";
 import { envForSession } from "./environments";
+import { remoteHostOf } from "./remote";
+import { sessionFolders } from "./sessionFolders";
 import type { AgentTurnDeps, StreamChatOptions } from "./agentTurn";
 
 /** What the request's prefix depends on: the options a turn is started with that change the
@@ -128,6 +130,8 @@ export async function prepareTurnRequest(o: TurnRequestOptions, deps: AgentTurnD
   // Only a session started from a saved environment runs its commands with its variables.
   const sessionEnv = await envForSession(sessionKey).catch(() => undefined);
   const pathScope: AgentPathScope = { id: workspace ?? "", extraRoots: [] };
+  // The folders the user added to the session (the composer's "Add folder"), on this PC only.
+  const extraFolders = toolsEnabled && !remoteHostOf(workspace) ? [...sessionFolders(sessionKey)] : [];
   const toolSession: ToolSession = {
     fileState: sessionKey ? fileStateFor(sessionKey) : new FileStateCache(),
     visibleReads: liveToolResultFingerprints(messages, "Read"),
@@ -140,7 +144,7 @@ export async function prepareTurnRequest(o: TurnRequestOptions, deps: AgentTurnD
       const foreign = await userForeignSkillsDirs();
       // A project's sessions also read its context files, kept in the app's data.
       const projectFilesDir = projectFilesDirFor(sessionKey);
-      pathScope.extraRoots = [await userSkillsDir(), await userAttachmentsDir(), ...foreign, ...(projectFilesDir ? [projectFilesDir] : []), ...(o.extraRoots ?? [])].map((p) => p.replace(/\//g, "\\"));
+      pathScope.extraRoots = [await userSkillsDir(), await userAttachmentsDir(), ...foreign, ...(projectFilesDir ? [projectFilesDir] : []), ...extraFolders, ...(o.extraRoots ?? [])].map((p) => p.replace(/\//g, "\\"));
     } catch {
       pathScope.extraRoots = [];
     }
@@ -219,6 +223,7 @@ For a multi-dimension code review, or whenever the user asks to "use Workflow", 
   const patchEdits = toolsEnabled && usesApplyPatch(model.apiModel);
   const { blocks: systemBlocks, cacheIndex, reminders: systemReminders } = buildSystemPromptCacheBlocks({
     workspace: workspace ?? null,
+    extraFolders,
     skillsListing: buildSkillsListing(skills),
     planMode,
     projectMemory,

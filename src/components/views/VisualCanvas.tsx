@@ -10,6 +10,12 @@ import { copyVisualImage, saveVisualHtml } from "@/lib/visualActions";
 import { useVisualBridge } from "@/lib/visualBridge";
 import { canvasSrc, type PanelVisual } from "@/lib/visualPanel";
 import { AnnotationBar } from "./AnnotationBar";
+import { ArtifactPanelHeader } from "@/components/artifacts/ArtifactPanelHeader";
+import { ArtifactSurface } from "@/components/artifacts/ArtifactSurface";
+import { useUserTheme } from "@/lib/theme";
+import { useArtifactThumbCapture } from "@/components/artifacts/useArtifactThumbCapture";
+import { DesignEditor } from "@/components/artifacts/design/DesignEditor";
+import { ensureArtifactsLoaded, useArtifacts } from "@/lib/artifacts/artifactStore";
 import { PICK_SHORTCUT } from "./preview/helpers";
 import { PickElementTip } from "./preview/PickElementTip";
 import { usePageShortcuts } from "./preview/usePageShortcuts";
@@ -136,6 +142,16 @@ export function VisualCanvas({
     if (!(await saveVisualHtml(visual.id, visual.title))) flash(ti.saveFailed);
   };
 
+  useArtifactThumbCapture(visual, loaded, contentRef, picking || menuOpen);
+  const { mode: userMode } = useUserTheme();
+  const { artifacts } = useArtifacts();
+  // A panel restored at start-up shows an artifact before the Artifacts page loaded the list.
+  useEffect(() => {
+    if (visual.artifactId) void ensureArtifactsLoaded();
+  }, [visual.artifactId]);
+  // A design opens in Claude's Design editor (its canvas of artboards), not as a plain page.
+  const design = !!visual.artifactId && artifacts.find((a) => a.id === visual.artifactId)?.type === "design";
+
   const viewportLabel: Record<Viewport, string> = {
     responsive: tv.viewportResponsive,
     mobile: tv.viewportMobile,
@@ -144,82 +160,119 @@ export function VisualCanvas({
   };
   const vpSize = viewport === "responsive" ? null : VIEWPORT_SIZES[viewport];
 
-  return (
+  const tools = (
     <>
-      <div className="flex items-center gap-2 px-3 py-2">
-        <div className="flex min-w-0 flex-1 items-center gap-2 text-[13px] font-medium text-text-100">
-          <Shapes className="w-4 h-4 shrink-0 text-text-300" />
-          <span className="truncate">{visual.title}</span>
-        </div>
-        <div className="flex shrink-0 items-center gap-0.5">
-          <div className="relative" onMouseEnter={() => setPickTip(true)} onMouseLeave={() => setPickTip(false)}>
-            <button
-              type="button"
-              onClick={togglePicker}
-              aria-label={tv.selectElement}
-              aria-pressed={picking && pickArmed}
-              aria-keyshortcuts={PICK_SHORTCUT}
-              className={cn("block p-1 rounded-[6px]", picking && pickArmed ? ACTIVE_TOGGLE : "text-text-400 hover:text-text-200 hover:bg-bg-200")}
-            >
-              <CursorIcon className="w-[18px] h-[18px]" />
-            </button>
-            {pickTip && !picking && <PickElementTip />}
-          </div>
-          <button type="button" onClick={reload} aria-label={tv.reload} className={iconButton}>
-            <RotateCw className="w-4 h-4" />
-          </button>
-          <div ref={menuRef} className="relative">
-            <button
-              type="button"
-              onClick={() => setMenuOpen((o) => !o)}
-              aria-label={ti.more}
-              aria-haspopup="menu"
-              aria-expanded={menuOpen}
-              className={cn(iconButton, menuOpen && "bg-bg-200 text-text-200")}
-            >
-              <MoreVertical className="w-4 h-4" />
-            </button>
-            {menuOpen && (
-              <div data-mod-menu role="menu" aria-label={ti.more} data-webview-hole className="absolute right-0 top-full z-50 mt-1 w-60 rounded-[8px] border border-bg-300 bg-bg-100 p-1 shadow-lg">
-                <button type="button" role="menuitem" onClick={() => void copyImage()} className={menuRow}>
-                  <Copy className="h-4 w-4 shrink-0 text-text-400" />
-                  {ti.copyImage}
-                </button>
-                <button type="button" role="menuitem" onClick={() => void download()} className={menuRow}>
-                  <Download className="h-4 w-4 shrink-0 text-text-400" />
-                  {ti.downloadHtml}
-                </button>
-                <div className="my-1 mx-1 border-t border-bg-300" />
-                <div className="px-2 pt-1 pb-1 text-[12px] text-text-400">{tv.viewport}</div>
-                {VIEWPORTS.map((v) => (
-                  <button
-                    key={v}
-                    type="button"
-                    role="menuitemradio"
-                    aria-checked={viewport === v}
-                    onClick={() => { setViewport(v); setMenuOpen(false); }}
-                    className={menuRow}
-                  >
-                    <Check className={cn("h-4 w-4 shrink-0 text-accent", viewport !== v && "invisible")} />
-                    <span className="min-w-0 flex-1 truncate">{viewportLabel[v]}</span>
-                    {v !== "responsive" && (
-                      <span className="shrink-0 text-[12px] tabular-nums text-text-400">
-                        {VIEWPORT_SIZES[v].width} × {VIEWPORT_SIZES[v].height}
-                      </span>
-                    )}
-                  </button>
-                ))}
-              </div>
-            )}
-          </div>
-          <button type="button" onClick={onToggleMaximize} aria-label={maximized ? tv.showChat : tv.diffExpandPanel} className={iconButton}>
-            {maximized ? <Minimize2 className="w-4 h-4" /> : <Maximize2 className="w-4 h-4" />}
-          </button>
-          <button type="button" onClick={onClose} aria-label={tv.close} className={iconButton}>
-            <X className="w-4 h-4" />
-          </button>
-        </div>
+      <div className="relative" onMouseEnter={() => setPickTip(true)} onMouseLeave={() => setPickTip(false)}>
+        <button
+          type="button"
+          onClick={togglePicker}
+          aria-label={tv.selectElement}
+          aria-pressed={picking && pickArmed}
+          aria-keyshortcuts={PICK_SHORTCUT}
+          className={cn("block p-1 rounded-[6px]", picking && pickArmed ? ACTIVE_TOGGLE : "text-text-400 hover:text-text-200 hover:bg-bg-200")}
+        >
+          <CursorIcon className="w-[18px] h-[18px]" />
+        </button>
+        {pickTip && !picking && <PickElementTip />}
       </div>
+      <button type="button" onClick={reload} aria-label={tv.reload} className={iconButton}>
+        <RotateCw className="w-4 h-4" />
+      </button>
+      <div ref={menuRef} className="relative">
+        <button
+          type="button"
+          onClick={() => setMenuOpen((o) => !o)}
+          aria-label={ti.more}
+          aria-haspopup="menu"
+          aria-expanded={menuOpen}
+          className={cn(iconButton, menuOpen && "bg-bg-200 text-text-200")}
+        >
+          <MoreVertical className="w-4 h-4" />
+        </button>
+        {menuOpen && (
+          <div data-mod-menu role="menu" aria-label={ti.more} data-webview-hole className="absolute right-0 top-full z-50 mt-1 w-60 rounded-[8px] border border-bg-300 bg-bg-100 p-1 shadow-lg">
+            <button type="button" role="menuitem" onClick={() => void copyImage()} className={menuRow}>
+              <Copy className="h-4 w-4 shrink-0 text-text-400" />
+              {ti.copyImage}
+            </button>
+            {/* An artifact downloads from its own menu, from its saved page. */}
+            {!visual.artifactId && (
+              <button type="button" role="menuitem" onClick={() => void download()} className={menuRow}>
+                <Download className="h-4 w-4 shrink-0 text-text-400" />
+                {ti.downloadHtml}
+              </button>
+            )}
+            <div className="my-1 mx-1 border-t border-bg-300" />
+            <div className="px-2 pt-1 pb-1 text-[12px] text-text-400">{tv.viewport}</div>
+            {VIEWPORTS.map((v) => (
+              <button
+                key={v}
+                type="button"
+                role="menuitemradio"
+                aria-checked={viewport === v}
+                onClick={() => { setViewport(v); setMenuOpen(false); }}
+                className={menuRow}
+              >
+                <Check className={cn("h-4 w-4 shrink-0 text-accent", viewport !== v && "invisible")} />
+                <span className="min-w-0 flex-1 truncate">{viewportLabel[v]}</span>
+                {v !== "responsive" && (
+                  <span className="shrink-0 text-[12px] tabular-nums text-text-400">
+                    {VIEWPORT_SIZES[v].width} × {VIEWPORT_SIZES[v].height}
+                  </span>
+                )}
+              </button>
+            ))}
+          </div>
+        )}
+      </div>
+      <button type="button" onClick={onToggleMaximize} aria-label={maximized ? tv.showChat : tv.diffExpandPanel} className={iconButton}>
+        {maximized ? <Minimize2 className="w-4 h-4" /> : <Maximize2 className="w-4 h-4" />}
+      </button>
+      <button type="button" onClick={onClose} aria-label={tv.close} className={iconButton}>
+        <X className="w-4 h-4" />
+      </button>
+    </>
+  );
+
+  const windowButtons = (
+    <>
+      <button type="button" onClick={onToggleMaximize} aria-label={maximized ? tv.showChat : tv.diffExpandPanel} className={iconButton}>
+        {maximized ? <Minimize2 className="w-4 h-4" /> : <Maximize2 className="w-4 h-4" />}
+      </button>
+      <button type="button" onClick={onClose} aria-label={tv.close} className={iconButton}>
+        <X className="w-4 h-4" />
+      </button>
+    </>
+  );
+
+  if (design && visual.artifactId) {
+    return (
+      <ArtifactSurface className="flex min-h-0 flex-1 flex-col">
+        <ArtifactPanelHeader artifactId={visual.artifactId} version={visual.artifactVersion ?? 0} live>
+          {windowButtons}
+        </ArtifactPanelHeader>
+        <div className="relative flex min-h-0 flex-1 border-t border-bg-300">
+          <DesignEditor artifactId={visual.artifactId} />
+        </div>
+      </ArtifactSurface>
+    );
+  }
+
+  const body = (
+    <>
+      {visual.artifactId ? (
+        <ArtifactPanelHeader artifactId={visual.artifactId} version={visual.artifactVersion ?? 0}>
+          {tools}
+        </ArtifactPanelHeader>
+      ) : (
+        <div className="flex items-center gap-2 px-3 py-2">
+          <div className="flex min-w-0 flex-1 items-center gap-2 text-[13px] font-medium text-text-100">
+            <Shapes className="w-4 h-4 shrink-0 text-text-300" />
+            <span className="truncate">{visual.title}</span>
+          </div>
+          <div className="flex shrink-0 items-center gap-0.5">{tools}</div>
+        </div>
+      )}
       <div className={cn("relative flex flex-1 min-h-0", vpSize ? "items-center justify-center overflow-hidden bg-bg-200 p-3" : "px-3 pb-3")}>
         <div
           ref={contentRef}
@@ -233,7 +286,9 @@ export function VisualCanvas({
             title={visual.title}
             sandbox="allow-scripts allow-forms"
             onLoad={() => setLoaded((n) => n + 1)}
-            className="block h-full w-full border-0 bg-transparent"
+            className={cn("block h-full w-full border-0", visual.artifactId ? "bg-white" : "bg-transparent")}
+            // The page sees the user's own light or dark, not the one a plugin's theme sets.
+            style={visual.artifactId ? { colorScheme: userMode } : undefined}
           />
         </div>
         {picking && !capturing && (
@@ -266,4 +321,7 @@ export function VisualCanvas({
       </div>
     </>
   );
+
+  // An artifact keeps its own look: the user's theme, never a plugin's, on a solid ground.
+  return visual.artifactId ? <ArtifactSurface className="flex min-h-0 flex-1 flex-col">{body}</ArtifactSurface> : body;
 }

@@ -5,6 +5,7 @@ import { Plus, Search, Settings, Code2, Clock, Plug, Copy, ChevronDown, ChevronR
 import { LearnMoreMenu } from "@/components/sidebar/LearnMoreMenu";
 import { NavRows } from "@/components/sidebar/NavRows";
 import { ProjectsList, type ProjectRowActions } from "@/components/sidebar/ProjectsList";
+import { ArtifactPinsList } from "@/components/artifacts/ArtifactPinsList";
 import { ProjectIcon } from "@/components/projects/ProjectIcon";
 import { SessionMenu, type SessionCopy, type SessionMenuAction, type SessionMenuTarget } from "@/components/sidebar/SessionMenu";
 import { createSection, deleteSection, moveToSection, renameSection, setPinned, setUnread, useSessionMarks } from "@/lib/sessionMarks";
@@ -650,6 +651,7 @@ function SidebarView({
       </div>
 
       <div className="flex-1 overflow-y-auto custom-scrollbar px-2 pt-5 pb-3">
+        <ArtifactPinsList />
         {onOpenProject && <ProjectsList activeProjectId={activeProjectId} onOpen={onOpenProject} actions={projectActions} />}
         <PendingTasksList workspace={currentWorkspace ?? null} />
         {/* The organize button sits in every project's row (the user asked for it in each, not

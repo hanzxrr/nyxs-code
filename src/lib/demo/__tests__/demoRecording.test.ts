@@ -3,6 +3,8 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 const fake = vi.hoisted(() => ({
   calls: [] as { cmd: string; args: Record<string, unknown> }[],
   startFails: "",
+  micStarts: 0,
+  micDevices: [] as (string | undefined)[],
 }));
 
 vi.mock("@/lib/ipc", () => ({
@@ -29,13 +31,15 @@ vi.mock("@/lib/ipc", () => ({
 // No microphone here: the recording goes on with screenshots only.
 vi.mock("@/lib/transcribe", () => ({
   VoiceRecorder: class {
-    async start() {
+    async start(deviceId?: string) {
+      fake.micStarts++;
+      fake.micDevices.push(deviceId);
       throw new Error("no mic");
     }
   },
 }));
 
-const { discardDemo, getDemoState, proposeSkill, setNarration, startDemo, stopDemo, toggleFrame } = await import(
+const { askDemo, cancelDemoAsk, discardDemo, getDemoState, proposeSkill, setNarration, startDemo, stopDemo, toggleFrame } = await import(
   "@/lib/demo/demoRecording"
 );
 
@@ -44,9 +48,30 @@ beforeEach(() => {
   fake.startFails = "";
   discardDemo();
   fake.calls = [];
+  fake.micStarts = 0;
+  fake.micDevices = [];
 });
 
 describe("recording a demonstration", () => {
+  it("records nothing until the user starts it from the dialog, and nothing at all if they cancel", async () => {
+    askDemo("E:/proj", "chat-1");
+    expect(getDemoState()).toEqual({ phase: "confirm", workspace: "E:/proj", chatId: "chat-1" });
+    expect(fake.calls).toEqual([]);
+    cancelDemoAsk();
+    expect(getDemoState()).toEqual({ phase: "idle" });
+
+    askDemo("E:/proj", "chat-1");
+    await startDemo("E:/proj", "chat-1", { on: false });
+    expect(fake.calls.map((c) => c.cmd)).toEqual(["demo_start"]);
+    expect(getDemoState()).toMatchObject({ phase: "recording", narrating: false });
+    expect(fake.micStarts).toBe(0);
+  });
+
+  it("narrates with the microphone picked", async () => {
+    await startDemo("E:/proj", null, { on: true, deviceId: "mic-2" });
+    expect(fake.micDevices).toEqual(["mic-2"]);
+  });
+
   it("records without a microphone, then asks the chat for a draft with the frames left in", async () => {
     await startDemo("E:/proj", "chat-1");
     expect(getDemoState()).toMatchObject({ phase: "recording", id: "demo-1", narrating: false });

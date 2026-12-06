@@ -5,7 +5,7 @@ import type { WorkItem } from "./liveFormat";
 import { FILE_EDIT_TOOLS, basename } from "./toolFormat";
 
 const READ_TOOLS = new Set(["Read", "ReadPdf", "WatchVideo", "ListDir"]);
-const SEARCH_TOOLS = new Set(["Grep", "Glob", "WebSearch", "RetrieveContext"]);
+const SEARCH_TOOLS = new Set(["Grep", "Glob", "WebSearch", "RetrieveContext", "retrieve_context", "mcp__nyxs-search__search_code", "search_history", "mcp__nyxs-search__search_history"]);
 /** Reading a web page is reading, not searching: counted as pages, apart from files. */
 const PAGE_TOOLS = new Set(["WebFetch"]);
 

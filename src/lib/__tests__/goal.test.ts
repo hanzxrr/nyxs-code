@@ -8,6 +8,9 @@ describe("a goal check's answer", () => {
   it("is read from the JSON, even with thinking or text around it", () => {
     expect(parseVerdict('{"met": true, "reason": "48 tests pass"}')).toEqual({ met: true, reason: "48 tests pass" });
     expect(parseVerdict('<think>hmm {"met": true}</think>Sure: {"met": false, "reason": "2 tests   fail"}')).toEqual({ met: false, reason: "2 tests fail" });
+    expect(parseVerdict('{"met": false, "impossible": true, "reason": "no such API"}')).toEqual({ met: false, impossible: true, reason: "no such API" });
+    // A met goal is never also impossible.
+    expect(parseVerdict('{"met": true, "impossible": true, "reason": "done"}')).toEqual({ met: true, reason: "done" });
     expect(parseVerdict("yes it's done")).toBeNull();
     expect(parseVerdict('{"met": "yes"}')).toBeNull();
   });

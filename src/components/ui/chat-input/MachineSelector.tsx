@@ -61,7 +61,7 @@ export const MachineSelector: React.FC<{
                 className={`inline-flex items-center gap-1.5 max-w-[180px] h-6 px-1.5 rounded-[5px] text-[12px] transition-colors ${open ? "bg-bg-200 text-text-100" : "text-text-300 hover:text-text-100 hover:bg-bg-200"}`}
             >
                 {host ? <Server className="w-3.5 h-3.5 shrink-0" /> : <Laptop className="w-3.5 h-3.5 shrink-0" />}
-                <span className="truncate">{host ? machineLabel(host) : t.local}</span>
+                <span className="truncate">{host ? machineLabel(host) : t.thisPc}</span>
                 {host && <StatusMark host={host} />}
             </button>
             {open && (

@@ -1,7 +1,7 @@
 import { noteVideoChatTurn } from "./video/videoControl";
 import type { Dispatch, SetStateAction } from "react";
 import type { ChatMessage } from "@/components/Message";
-import type { TurnOutcome } from "@/lib/goalMode";
+import type { TurnFailure, TurnOutcome } from "@/lib/goalMode";
 import type { PermissionMode } from "@/components/ui/claude-style-chat-input";
 import { MissingKeyError, streamChat, type CacheStats, type ChatTurn } from "@/lib/ai";
 import type { AskAnswer, AskQuestion } from "@/lib/agentTools";
@@ -117,8 +117,9 @@ export interface TurnEnv {
   filesChanged: () => void;
   backgroundShell: (chatId: string, event: BackgroundShellEvent) => void;
   /** The turn ended; background shells that finished meanwhile may wake the chat. */
-  /** After every turn, with how it ended (the goal loop only checks a finished one). */
-  turnEnded: (chatId: string, outcome: TurnOutcome) => void;
+  /** After every turn, with how it ended (the goal loop only checks a finished one) and, for one
+   *  that failed, why. */
+  turnEnded: (chatId: string, outcome: TurnOutcome, failure?: TurnFailure) => void;
   reindexRag: (workspace: string | null) => void;
   openProviderSettings: () => void;
 }
@@ -487,7 +488,8 @@ export async function runAssistantTurn(turn: AssistantTurn, env: TurnEnv): Promi
     const hit = limitHit as { until: number | null } | null;
     const continueAt = hit ? scheduleLimitContinue(chatId, hit.until) : null;
     if (continueAt) patchChat((c) => ({ ...c, messages: [...c.messages, limitWaitNotice(continueAt)] }));
-    setTimeout(() => env.turnEnded(chatId, outcome), 0);
+    const failure: TurnFailure | undefined = outcome === "error" ? { message: turnErrorBody ?? "", usageLimit: !!hit } : undefined;
+    setTimeout(() => env.turnEnded(chatId, outcome, failure), 0);
     env.filesChanged();
     if (turnEditedFiles) env.reindexRag(workspace);
     if (turnFiles.size) {
@@ -508,12 +510,14 @@ export async function runAssistantTurn(turn: AssistantTurn, env: TurnEnv): Promi
       void reportUsage(turn.modelId, usage.inputTokens ?? 0, usage.outputTokens ?? 0);
     }
     // Sub-agents still at work in the background each wake the chat with a turn when they end:
-    // only the turn after the last one says the work is done.
+    // only the turn after the last one says the work is done. A goal still going is one piece of
+    // work too, as Claude Code's goal is one turn: the goal loop tells the user once it's met,
+    // can't be met or pauses (goalMode.ts).
     if (!controller.signal.aborted) {
       if (turnErrorBody) {
         void notifyTurnError(turnErrorBody, chatId);
         env.queue.pause(chatId);
-      } else if (!runningBackgroundAgents(chatId)) void notifyTurnDone(chatId);
+      } else if (!runningBackgroundAgents(chatId) && env.liveChat(chatId)?.goal?.status !== "active") void notifyTurnDone(chatId);
     }
     // A stopped turn may have opened or merged a PR already.
     prCalls.flush();

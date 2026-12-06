@@ -1,7 +1,8 @@
 //! While the agent uses the computer, Nyxs steps aside so the user can watch it work: a
 //! full-screen, maximized or wide window becomes a small one in the bottom right corner of its
-//! display (half its height), kept above the windows the agent opens. The frontend closes the sidebar meanwhile (the
-//! `computer-control` event). When the agent lets go, the window goes back to how it was.
+//! display (half its height), kept above the windows the agent opens. The frontend closes the sidebar meanwhile and
+//! shows the session using the computer (the `computer-control` event). When the agent lets
+//! go, the window goes back to how it was.
 //!
 //! The agent never acts on this window: `guard` refuses a click on it, and keys while it has
 //! the focus, so it can stay in view.
@@ -60,9 +61,16 @@ fn main_window(app: &AppHandle) -> Option<tauri::Window> {
     app.get_window("main")
 }
 
-/// Steps aside, once per time the agent takes the computer. True when the window moved, so
-/// the caller can let it settle before the agent's first screenshot.
-pub fn step_aside(app: &AppHandle) -> bool {
+/// What the `computer-control` event tells the frontend: whether the agent has the computer
+/// and, while it has, the chat whose agent it is ("" unknown), so the strip shows that session
+/// and not the one the user had open.
+fn control_event(on: bool, chat: &str) -> serde_json::Value {
+    serde_json::json!({ "on": on, "chat": if on && !chat.is_empty() { Some(chat) } else { None } })
+}
+
+/// Steps aside for `chat`'s agent, once per time an agent takes the computer. True when the
+/// window moved, so the caller can let it settle before the agent's first screenshot.
+pub fn step_aside(app: &AppHandle, chat: &str) -> bool {
     let Some(w) = main_window(app) else {
         return false;
     };
@@ -108,7 +116,7 @@ pub fn step_aside(app: &AppHandle) -> bool {
         let _ = w.set_position(PhysicalPosition::new(x, y));
     }
     let _ = w.set_always_on_top(true);
-    let _ = app.emit("computer-control", true);
+    let _ = app.emit("computer-control", control_event(true, chat));
     moved
 }
 
@@ -131,7 +139,7 @@ pub fn come_back(app: &AppHandle) {
             let _ = w.set_fullscreen(true);
         }
     }
-    let _ = app.emit("computer-control", false);
+    let _ = app.emit("computer-control", control_event(false, ""));
 }
 
 #[cfg(test)]
@@ -149,6 +157,22 @@ mod tests {
         assert_eq!(
             compact_rect((-2560, 0, 2560, 1400), 1.5),
             ((-738, 700), (720, 682))
+        );
+    }
+
+    #[test]
+    fn the_event_names_the_session_using_the_computer() {
+        assert_eq!(
+            control_event(true, "chat-7"),
+            serde_json::json!({ "on": true, "chat": "chat-7" })
+        );
+        assert_eq!(
+            control_event(true, ""),
+            serde_json::json!({ "on": true, "chat": null })
+        );
+        assert_eq!(
+            control_event(false, "chat-7"),
+            serde_json::json!({ "on": false, "chat": null })
         );
     }
 

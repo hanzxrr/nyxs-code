@@ -1,6 +1,7 @@
 import { hostPlatform } from "../tools/env";
 import { languageName } from "./replyLanguage";
 import { VISUAL_PREVIEW_PROMPT } from "./prompts/visualPreview";
+import { artifactsPrompt } from "./prompts/artifacts";
 import { LANGUAGE_RULE } from "./prompts/languageRule";
 import { PR_CREATED_PROMPT } from "./prCreatedTag";
 
@@ -14,6 +15,8 @@ export interface SystemPromptSection {
 
 export interface SystemPromptInput {
   workspace: string | null;
+  /** Folders the user gave the session besides the workspace (sessionFolders.ts). */
+  extraFolders?: readonly string[];
   skillsListing?: string;
   modelFamily?: ModelFamily;
   planMode?: boolean;
@@ -238,6 +241,7 @@ This is the user's own computer, running a model they host themselves. Treat the
 export function getSystemPromptSections(input: SystemPromptInput): SystemPromptSection[] {
   const {
     workspace,
+    extraFolders = [],
     skillsListing = "",
     planMode = false,
     projectMemory = "",
@@ -269,6 +273,7 @@ export function getSystemPromptSections(input: SystemPromptInput): SystemPromptS
   sections.push({ id: "app-sessions", content: memo("app-sessions", () => APP_SESSIONS) });
   sections.push({ id: "tone", content: memo("tone", () => TONE) });
   sections.push({ id: "visual-preview", content: memo("visual-preview", () => VISUAL_PREVIEW_PROMPT) });
+  sections.push({ id: "artifacts", content: memo("artifacts", () => artifactsPrompt("CreateArtifact")) });
   sections.push({ id: "communicating", content: memo("communicating", () => COMMUNICATING) });
   if (modelFamily === "open-weights" || modelFamily === "default") {
     sections.push({ id: "reasoning-format", content: memo("reasoning-format", () => REASONING_FORMAT) });
@@ -295,7 +300,7 @@ export function getSystemPromptSections(input: SystemPromptInput): SystemPromptS
     id: "environment",
     isDynamic: true,
     dynamicReason: "cwd changes between sessions",
-    content: memo(`environment:${workspace ?? ""}:${hostPlatform(workspace).shell}`, () => {
+    content: memo(`environment:${workspace ?? ""}:${hostPlatform(workspace).shell}:${extraFolders.join("|")}`, () => {
       const cwdLine = workspace
         ? `The current working directory (cwd) is: ${workspace}\nRelative paths are resolved against this folder. STAY INSIDE THIS PROJECT FOLDER: only read, search, write or run commands on files within ${workspace}. Do NOT access other projects or locations outside it (no absolute paths elsewhere, no \`cd\` out of it, no \`Get-Content\` / \`type\` of files elsewhere). The only exceptions are the folders Nyxs opens to you and names in this prompt or a tool result (the user's skills, attached files, saved memories). The file tools enforce this and will error on any other path; respect the same boundary in Bash commands. When the user asks for something outside it, don't just refuse: say in one line that your tools only reach the open folder and suggest opening that folder (or a parent of both) as the workspace.`
         : `No working folder has been selected yet. Ask the user to choose a folder (the workspace button in the sidebar) before reading or writing files.`;
@@ -303,7 +308,10 @@ export function getSystemPromptSections(input: SystemPromptInput): SystemPromptS
       const remoteLine = remoteHost
         ? `\nThis project is on another computer, \`${remoteHost}\`, reached over SSH. Read, Write, Edit, Glob, Grep and Bash all run on that machine: paths are its paths (an \`ssh://${remoteHost}/...\` path or one absolute there), and commands run in its shell. A dev server you start there opens in the browser through a tunnel to this PC; use the address Nyxs gives back.`
         : "";
-      return `# Environment\n${cwdLine}\nOperating system: ${os}. The shell used by the tools is ${shell}.${remoteLine}`;
+      const foldersLine = workspace && extraFolders.length
+        ? `\nThe user also gave this session these folders, which you may read, search, change and run commands in like the project folder:\n${extraFolders.map((f) => `- ${f}`).join("\n")}`
+        : "";
+      return `# Environment\n${cwdLine}${foldersLine}\nOperating system: ${os}. The shell used by the tools is ${shell}.${remoteLine}`;
     }),
   });
 

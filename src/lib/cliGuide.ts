@@ -2,6 +2,8 @@ import { appendPromptFor } from "./claudeCode";
 import { BROWSER_MCP_SERVER } from "./browserTools";
 import { VIDEO_MCP_SERVER, VIDEO_RULES } from "./videoTools";
 import { SESSIONS_MCP_SERVER } from "./sessionTools";
+import { ARTIFACTS_MCP_SERVER, CREATE_ARTIFACT_MCP_TOOL } from "./artifacts/names";
+import { artifactsPrompt } from "./prompts/artifacts";
 import { CHAT_MCP_SERVER, ASK_TOOL, PLAN_TOOL } from "./chatMcp";
 import { cachedNyxsMemory } from "./preflight";
 import { VISUAL_PREVIEW_PROMPT } from "./prompts/visualPreview";
@@ -62,7 +64,7 @@ When a decision is genuinely the user's (which library, which approach, which sc
 export function guideText(cli: GuidedCli, o: Omit<GuideOptions, "workspace">): string {
   const parts = [LANGUAGE_RULE, VISUAL_PREVIEW_PROMPT];
   if (o.browser) parts.push(browserNote(cli));
-  if (o.sessions) parts.push(sessionsNote(cli));
+  if (o.sessions) parts.push(sessionsNote(cli), artifactsPrompt(toolRef(cli, ARTIFACTS_MCP_SERVER, CREATE_ARTIFACT_MCP_TOOL)));
   if (o.video) parts.push(videoNote(cli));
   if (o.chatTools) parts.push(chatNote(cli));
   parts.push(PR_CREATED_PROMPT);

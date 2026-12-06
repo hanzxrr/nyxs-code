@@ -158,6 +158,8 @@ export interface SpawnOptions {
   fullContext?: boolean;
   /** Claude Code guesses the user's next message after each turn (see onClaudeCodeSuggestion). */
   promptSuggestions?: boolean;
+  /** Folders the session was given besides its own (sessionFolders.ts): `--add-dir`. */
+  addDirs?: readonly string[];
 }
 
 export interface AttemptOutcome {
@@ -426,6 +428,7 @@ export async function spawnLive(o: SpawnOptions): Promise<LiveProcess> {
       sandbox: o.sandbox && o.sandbox !== "off" ? o.sandbox : null,
       ultracode: o.ultracode === true,
       fullContext: o.fullContext === true,
+      addDirs: o.addDirs ?? [],
     },
     onEvent: channel,
   });

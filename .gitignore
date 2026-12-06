@@ -29,6 +29,7 @@ src-tauri/target
 # Native end-to-end tests (e2e-native/): their build, drivers and runs
 dist-e2e
 src-tauri/target-e2e
+src-tauri/target-test
 e2e-native/.drivers
 
 # Temp screenshots
@@ -59,3 +60,4 @@ src-tauri/*.key
 # Playwright (npm run test:e2e)
 test-results
 playwright-report
+__pycache__/

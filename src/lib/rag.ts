@@ -16,8 +16,13 @@ interface Chunk {
   hash: string;
   /** Empty for a `known` chunk: its vector is already in the index. */
   text: string;
+  /** Its path and the names it defines (chunker.rs), embedded before the text. */
+  context?: string;
   known: boolean;
 }
+
+/** What is embedded for a chunk: its header, then its text. */
+const embedded = (c: Chunk) => (c.context ? `${c.context}\n\n${c.text}` : c.text);
 
 interface StoredInput {
   hash: string;
@@ -28,8 +33,17 @@ export interface RagHit {
   path: string;
   startLine: number;
   endLine: number;
+  /** 1 for a passage first by both its words and its meaning, lower further down. */
   score: number;
+  /** Which index found it (code_search.rs). */
+  via: "both" | "keywords" | "meaning";
   snippet: string;
+}
+
+export interface KeywordStats {
+  files: number;
+  chunks: number;
+  changed: number;
 }
 
 export interface RagStats {
@@ -156,7 +170,7 @@ export async function ragIndex(
   let pending: StoredInput[] = [];
   for (let i = 0; i < todo.length; i += EMBED_BATCH) {
     const batch = todo.slice(i, i + EMBED_BATCH);
-    const vectors = await embedTexts(batch.map((c) => c.text), cfg);
+    const vectors = await embedTexts(batch.map(embedded), cfg);
     batch.forEach((c, j) => pending.push({ hash: c.hash, vector: vectors[j] }));
     onProgress?.({ phase: "embedding", embedded: Math.min(i + batch.length, todo.length), total: todo.length });
     // The last vectors wait for the final save below.
@@ -173,11 +187,65 @@ export async function ragIndex(
   return stats;
 }
 
-export async function ragQuery(workspace: string, query: string, topK?: number): Promise<RagHit[]> {
-  await assertServiceAllowed(workspace);
+/** Brings the project's keyword index up to date. It is built on this PC from the files and
+ *  nothing is sent anywhere, so it needs no consent (code_search.rs). */
+export function ragSyncKeywords(workspace: string): Promise<KeywordStats> {
+  return invoke<KeywordStats>("rag_keywords_sync", { workspace, maxFileBytes: ragConfig().maxFileSize });
+}
+
+/** The query's vector when the project has a semantic index it may use, else null: the words
+ *  alone still find, also when the service fails. */
+async function queryVector(workspace: string, query: string, cfg: RagConfig): Promise<number[] | null> {
+  if (!(await ragServiceAllowed(workspace))) return null;
+  const stats = await ragStats(workspace).catch(() => null);
+  if (!stats?.chunks || stats.model !== `${cfg.provider}:${cfg.embeddingModel}`) return null;
+  try {
+    const [vector] = await embedTexts([query], cfg, "query");
+    return vector ?? null;
+  } catch (e) {
+    console.warn("[rag] searching by words only:", e);
+    return null;
+  }
+}
+
+/**
+ * Searches the project by the query's words and, where the project has a semantic index the
+ * user allowed, by its meaning too, and returns the best passages of both. `path` keeps the
+ * search to a folder, a file or a glob (`src/lib`, `*.tsx`).
+ */
+export async function ragQuery(workspace: string, query: string, topK?: number, path?: string): Promise<RagHit[]> {
   const cfg = ragConfig();
-  const [vector] = await embedTexts([query], cfg, "query");
-  return invoke<RagHit[]>("rag_search", { workspace, vector, topK: topK ?? cfg.topK });
+  const vector = await queryVector(workspace, query, cfg);
+  return invoke<RagHit[]>("rag_code_search", {
+    workspace,
+    query,
+    vector,
+    topK: topK ?? cfg.topK,
+    path: path?.trim() || null,
+    maxFileBytes: cfg.maxFileSize,
+  });
+}
+
+/** A note of the project's history (history_index.rs). */
+export interface HistoryHit {
+  kind: HistoryKind;
+  /** The session's title, a memory's description or a commit's subject. */
+  title: string;
+  /** Milliseconds since 1970. */
+  at: number;
+  /** The session's id, or a commit's short hash. */
+  session: string;
+  snippet: string;
+  score: number;
+}
+
+export const HISTORY_KINDS = ["session", "summary", "message", "memory", "commit"] as const;
+export type HistoryKind = (typeof HISTORY_KINDS)[number];
+
+/** Searches the project's history by its words, on this PC: past sessions and their summaries,
+ *  Claude Code's memories and the commits. */
+export function ragHistoryQuery(workspace: string, query: string, topK?: number, kind?: HistoryKind): Promise<HistoryHit[]> {
+  return invoke<HistoryHit[]>("rag_history_search", { workspace, query, topK: topK ?? ragConfig().topK, kind: kind ?? null });
 }
 
 export function ragStats(workspace: string): Promise<RagStats> {

@@ -67,6 +67,9 @@ export interface SessionBridge {
   archive(id: string): Promise<boolean>;
   /** The folder a loaded session works in (its project's, not its worktree). */
   workspaceOf?(id: string): string | null;
+  /** The agent of session `id` proposes a goal for it (ProposeGoal): with `ask`, the user approves
+   *  it first. "busy" when the session already has one. */
+  proposeGoal?(id: string, condition: string, ask: boolean): Promise<"set" | "declined" | "busy">;
 }
 
 let bridge: SessionBridge | null = null;

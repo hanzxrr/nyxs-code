@@ -20,6 +20,8 @@ interface Target {
 
 export type DemoState =
   | { phase: "idle" }
+  /** Asked to record ("Record a skill", `/demo`): nothing is recorded until the user starts it. */
+  | { phase: "confirm"; workspace: string; chatId: string | null }
   | { phase: "starting" }
   | (Target & { phase: "recording"; startedAt: number; narrating: boolean })
   | (Target & { phase: "processing"; step: "stopping" | "transcribing" })
@@ -58,10 +60,47 @@ export function useDemoState(): DemoState {
   );
 }
 
-/** Starts recording the screen (and the microphone, when there is one and the user allows it)
- *  for a project. A recording already going on is left alone. */
-export async function startDemo(workspace: string, chatId: string | null): Promise<void> {
+/** "Record a skill" and `/demo`: shows what will be recorded first, as Claude does; the
+ *  recording starts from there (startDemo). A recording already going on is left alone. */
+export function askDemo(workspace: string, chatId: string | null): void {
   if (state.phase !== "idle" && state.phase !== "error") return;
+  set({ phase: "confirm", workspace, chatId });
+}
+
+export function cancelDemoAsk(): void {
+  if (state.phase === "confirm") set({ phase: "idle" });
+}
+
+/** The microphone a recording narrates with: off, or on with a device (none: the system's). */
+export interface DemoMic {
+  on: boolean;
+  deviceId?: string;
+}
+
+const MIC_KEY = "nyxs.demo.mic";
+
+/** The microphone picked for the last recording, kept for the next one. */
+export function savedDemoMic(): DemoMic {
+  try {
+    const raw = JSON.parse(localStorage.getItem(MIC_KEY) ?? "null") as Partial<DemoMic> | null;
+    return { on: raw?.on !== false, ...(typeof raw?.deviceId === "string" && raw.deviceId ? { deviceId: raw.deviceId } : {}) };
+  } catch {
+    return { on: true };
+  }
+}
+
+export function saveDemoMic(mic: DemoMic): void {
+  try {
+    localStorage.setItem(MIC_KEY, JSON.stringify(mic));
+  } catch {
+    // The choice still holds for this recording.
+  }
+}
+
+/** Starts recording the screen (and the microphone, when it's on, there is one and the user
+ *  allows it) for a project. A recording already going on is left alone. */
+export async function startDemo(workspace: string, chatId: string | null, mic: DemoMic = { on: true }): Promise<void> {
+  if (state.phase !== "idle" && state.phase !== "error" && state.phase !== "confirm") return;
   set({ phase: "starting" });
   let id: string;
   try {
@@ -72,12 +111,14 @@ export async function startDemo(workspace: string, chatId: string | null): Promi
   }
   // The narration is optional: without a microphone the frames and the windows still go.
   let narrating = false;
-  try {
-    recorder = new VoiceRecorder();
-    await recorder.start();
-    narrating = true;
-  } catch {
-    recorder = null;
+  if (mic.on) {
+    try {
+      recorder = new VoiceRecorder();
+      await recorder.start(mic.deviceId);
+      narrating = true;
+    } catch {
+      recorder = null;
+    }
   }
   set({ phase: "recording", id, workspace, chatId, startedAt: Date.now(), narrating });
   limitTimer = setTimeout(() => void stopDemo(), MAX_RECORDING_MS);

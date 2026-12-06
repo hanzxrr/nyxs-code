@@ -6,7 +6,7 @@ import type { CompactRun } from "@/lib/compactAborts";
 import { compactChat } from "@/lib/compactChat";
 import { closeClaudeCodeChat } from "@/lib/claudeCode";
 import { openSideChat } from "@/lib/sideChat";
-import { startDemo } from "@/lib/demo/demoRecording";
+import { askDemo } from "@/lib/demo/demoRecording";
 import { goalKickoff, isClearGoal, newGoal } from "@/lib/goal";
 import { setPendingGoal } from "@/lib/goalMode";
 import { getLanguage, getTranslations } from "@/lib/i18n";
@@ -98,7 +98,7 @@ export async function runBuiltinCommand(name: string, args: string, ctx: Builtin
         return;
       }
       if (chat) {
-        ctx.patchChat(chat.id, { goal: newGoal(text) });
+        ctx.patchChat(chat.id, { goal: newGoal(text, Date.now(), chat.usageTotals?.output ?? 0) });
         ctx.send(textPayload(goalKickoff(text), ctx.modelId), `/goal ${text}`);
       } else {
         ctx.send(textPayload(setPendingGoal(text), ctx.modelId), `/goal ${text}`);
@@ -115,7 +115,7 @@ export async function runBuiltinCommand(name: string, args: string, ctx: Builtin
         ctx.reply(getTranslations(getLanguage()).demo.needsProject);
         return;
       }
-      void startDemo(ctx.workspace, chat?.id ?? null);
+      askDemo(ctx.workspace, chat?.id ?? null);
       return;
     case "help":
       ctx.openDialog("help");

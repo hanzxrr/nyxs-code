@@ -96,6 +96,7 @@ pub(crate) mod text_io;
 pub use job::detach_helper_main;
 mod account;
 mod agent_cli;
+mod artifacts;
 mod attachments;
 mod claude_code;
 mod cli_accounts;
@@ -133,6 +134,7 @@ mod write_eol;
 
 pub use account::*;
 pub use agent_cli::*;
+pub use artifacts::*;
 pub use attachments::*;
 pub use claude_code::*;
 pub use cli_accounts::*;

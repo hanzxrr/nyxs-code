@@ -9,6 +9,8 @@ import { computerUseEnabled, musicToolEnabled } from "./featureSettings";
 import { COMPUTER_MCP_SERVER } from "@/tools/Computer/actions";
 import { VIDEO_MCP_SERVER } from "./videoTools";
 import { MUSIC_MCP_SERVER } from "@/tools/Music/tool";
+import { CODE_SEARCH_MCP_SERVER } from "@/tools/toolNames";
+import { ARTIFACTS_MCP_SERVER } from "./artifacts/names";
 
 /**
  * The MCP servers Nyxs hosts in this page (the built-in browser), published over HTTP on
@@ -94,9 +96,10 @@ export function hostedServersFor(workspace: string | null | undefined, chat?: st
   // The sessions tools act for one chat, so an agent that can't say which one doesn't get them.
   return [
     ...(allowPreview ? [BROWSER_MCP_SERVER] : []),
-    ...(chat ? [SESSIONS_MCP_SERVER] : []),
+    ...(chat ? [SESSIONS_MCP_SERVER, ARTIFACTS_MCP_SERVER] : []),
     ...(computerUseEnabled() ? [COMPUTER_MCP_SERVER] : []),
     ...((getMergedSnapshot() as { allowVideoTools?: boolean }).allowVideoTools !== false ? [VIDEO_MCP_SERVER] : []),
+    ...((getMergedSnapshot() as { rag?: { enabled?: boolean } }).rag?.enabled !== false ? [CODE_SEARCH_MCP_SERVER] : []),
     ...music,
   ];
 }

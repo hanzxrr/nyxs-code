@@ -50,7 +50,7 @@ fn mockup_id(html: &str, theme_css: &str) -> String {
 }
 
 /// A bare fragment (no `<html>`/`<body>`) is wrapped in a minimal page.
-fn as_page(html: &str) -> String {
+pub(super) fn as_page(html: &str) -> String {
     let lower = html.trim_start().to_ascii_lowercase();
     if lower.starts_with("<!doctype") || lower.starts_with("<html") {
         html.to_string()
@@ -76,7 +76,7 @@ fn after_open_tag(page: &str, tag: &str) -> Option<usize> {
 
 /// The theme goes before the page's own styles, so anything the page sets wins, and the bridge
 /// before its scripts.
-fn with_theme(page: &str, theme_css: &str) -> String {
+pub(super) fn with_theme(page: &str, theme_css: &str) -> String {
     let style = if theme_css.trim().is_empty() {
         String::new()
     } else {
@@ -113,7 +113,7 @@ pub(crate) fn put_mockup(html: &str, theme_css: &str) -> Result<String, String> 
 
 /// A stored page with what the canvas needs: the agent bridge (it has the drawing layer and
 /// describes picked elements) right after our own, and the picker at the end, like a preview page.
-fn canvas_page(page: &str) -> String {
+pub(super) fn canvas_page(page: &str) -> String {
     let script = format!(
         "{BRIDGE}<script>{}</script>",
         super::preview::PREVIEW_AGENT_JS

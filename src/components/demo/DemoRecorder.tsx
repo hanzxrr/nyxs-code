@@ -19,6 +19,7 @@ import {
 } from "@/lib/demo/demoRecording";
 import { useTranslations } from "@/lib/i18n";
 import { cn } from "@/lib/utils";
+import { RecordSkillDialog } from "./RecordSkillDialog";
 
 type Review = Extract<DemoState, { phase: "review" }>;
 
@@ -47,6 +48,7 @@ export function DemoRecorder({
   const s = useDemoState();
 
   if (s.phase === "idle") return null;
+  if (s.phase === "confirm") return <RecordSkillDialog state={s} />;
   if (s.phase === "review") return <DemoReview state={s} model={model} onSend={onSend} />;
   if (s.phase === "error") {
     return (

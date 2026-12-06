@@ -826,7 +826,7 @@ pub(super) const PREVIEW_AGENT_JS: &str = include_str!("preview_agent.js");
 
 /// Where the opening tag `<name …>` of `lower` (a page in ASCII lowercase) ends, just past its
 /// `>`. `<header>` is not `<head>`.
-fn after_open_tag(lower: &[u8], name: &[u8]) -> Option<usize> {
+pub(super) fn after_open_tag(lower: &[u8], name: &[u8]) -> Option<usize> {
     let mut from = 0;
     while let Some(i) = find_bytes(&lower[from..], name).map(|i| from + i) {
         if i > 0
@@ -980,6 +980,23 @@ pub async fn proxy_preview(
                 b"Preview not found".to_vec(),
             ),
         };
+    }
+
+    // The agent's artifacts are read from disk: off the proxy's own thread.
+    if path.starts_with(super::artifacts::ARTIFACT_PATH) {
+        let artifact_path = path.clone();
+        let served = tauri::async_runtime::spawn_blocking(move || {
+            super::artifacts::artifact_response(&artifact_path)
+        })
+        .await
+        .ok()
+        .flatten();
+        let (status, kind, body) = served.unwrap_or((
+            404,
+            "text/plain; charset=utf-8",
+            b"Artifact not found".to_vec(),
+        ));
+        return make(status, kind, body);
     }
 
     // The site is the one on the page's port, so a tab in the background still reaches its own.

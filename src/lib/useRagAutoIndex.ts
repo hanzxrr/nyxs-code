@@ -1,11 +1,12 @@
 import { useCallback, useEffect, useLayoutEffect, useRef } from "react";
-import { ragConfig, ragIndex, ragServiceAllowed } from "@/lib/rag";
+import { ragConfig, ragIndex, ragServiceAllowed, ragSyncKeywords } from "@/lib/rag";
 import { onRagIndexRequest, setRagRunStatus } from "@/lib/ragStatus";
 
 /** Keeps the semantic index of the open folder current when auto-indexing is on: shortly after
  *  the folder opens, and whenever `reindexRag` is called (after a turn that edited files). It
  *  never runs during a reply: a request made then waits until every reply has ended. Nothing is
- *  indexed for a project whose text may not go to the Nyxs service (ragServiceAllowed). With
+ *  embedded for a project whose text may not go to the Nyxs service (ragServiceAllowed), though
+ *  its keyword index, built on this PC, is kept current either way (code_search.rs). With
  *  `explicit` (the user just said "Index", or asked from Settings), it runs with auto-indexing
  *  off too. Each pass reports how it goes (ragStatus) so Settings shows it, failures included. */
 export function useRagAutoIndex(workspace: string | null, idle: boolean) {
@@ -23,7 +24,11 @@ export function useRagAutoIndex(workspace: string | null, idle: boolean) {
       return;
     }
     inFlightRef.current = true;
-    void ragServiceAllowed(ws)
+    // The keyword index is built on this PC and sends nothing, so it needs no consent; a failure
+    // there doesn't keep the semantic index from updating.
+    void ragSyncKeywords(ws)
+      .catch((e: unknown) => console.warn("[rag] keyword index failed:", e))
+      .then(() => ragServiceAllowed(ws))
       .then(async (allowed) => {
         if (!allowed) return;
         setRagRunStatus(ws, { state: "indexing", done: 0, total: 0 });

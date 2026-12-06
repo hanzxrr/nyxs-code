@@ -331,3 +331,38 @@ export function useTheme(): UseThemeResult {
     cancelPreview: restorePersistedTheme,
   };
 }
+
+export interface UserTheme {
+  mode: "light" | "dark";
+  /** The palette as CSS variables, to set on an element. */
+  vars: Record<string, string>;
+}
+
+/** The user's own theme, without what a plugin's theme puts on the app (its mode, colors and
+ *  backdrop): the artifacts show in it, keeping their look whatever theme the app wears. */
+export function userTheme(): UserTheme {
+  const id = resolveTheme(getThemePreference());
+  const { palette, extras } = paletteOf(id);
+  const vars: Record<string, string> = {};
+  for (const key of Object.keys(palette) as (keyof ThemePalette)[]) vars[`--${key}`] = palette[key];
+  for (const v of EXTRA_VARS) {
+    const value = extras[v];
+    if (value) vars[v] = value;
+  }
+  return { mode: THEMES[id].mode, vars };
+}
+
+/** userTheme(), again whenever the user's theme or its colors change. */
+export function useUserTheme(): UserTheme {
+  const [theme, setTheme] = useState<UserTheme>(userTheme);
+  useEffect(() => {
+    const sync = () => setTheme(userTheme());
+    window.addEventListener(THEME_EVENT, sync);
+    window.addEventListener(THEME_COLORS_EVENT, sync);
+    return () => {
+      window.removeEventListener(THEME_EVENT, sync);
+      window.removeEventListener(THEME_COLORS_EVENT, sync);
+    };
+  }, []);
+  return theme;
+}

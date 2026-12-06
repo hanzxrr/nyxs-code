@@ -152,6 +152,13 @@ export class BackgroundWaker {
     this.flush(chatId);
   }
 
+  /** The chat's background shells still running, for a goal waiting on them (goalMode.ts). */
+  running(chatId: string): { id: string; kind: "shell"; label: string }[] {
+    return [...this.shells]
+      .filter(([, w]) => w.chatId === chatId && !w.finished)
+      .map(([id, w]) => ({ id, kind: "shell" as const, label: titleOf(w) }));
+  }
+
   private flush(chatId: string): void {
     if (this.deps.isTurnRunning(chatId)) return;
     const ready: FinishedShell[] = [];

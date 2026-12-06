@@ -7,7 +7,7 @@ interface Call {
 
 const fake = vi.hoisted(() => ({
   calls: [] as Call[],
-  chunks: [] as { path: string; startLine: number; endLine: number; hash: string; text: string; known: boolean }[],
+  chunks: [] as { path: string; startLine: number; endLine: number; hash: string; text: string; context?: string; known: boolean }[],
   embedRequests: [] as string[][],
   /** The embeddings request (1-based) that fails, if any. */
   failOn: 0,
@@ -88,6 +88,12 @@ describe("indexing the project", () => {
     const [saved] = stores();
     expect(saved.newEntries).toEqual([{ hash: "h2", vector: [1, 0] }]);
     expect(saved.done).toBe(true);
+  });
+
+  it("embeds each chunk with its path and names in front", async () => {
+    fake.chunks = [{ ...chunk(4), context: "src/f4.ts · v4" }];
+    await ragIndex("E:/proj");
+    expect(fake.embedRequests).toEqual([["src/f4.ts · v4\n\nexport const v4 = 4;"]]);
   });
 
   it("still updates the index when nothing is new, for files moved or deleted", async () => {

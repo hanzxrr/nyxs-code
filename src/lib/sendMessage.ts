@@ -8,6 +8,7 @@ import type { Chat, PendingWorktree } from "@/lib/chatStore";
 import { matchCommand, resolveCommandContent, type CommandDef } from "@/lib/commands";
 import type { EffortLevel } from "@/lib/effort";
 import { pendingEnvironment, registerSessionEnvironment, savedEnvironments } from "@/lib/environments";
+import { moveSessionFolders, newSessionKey } from "@/lib/sessionFolders";
 import { getModel, PROVIDERS, type ProviderId } from "@/lib/models";
 import { isRemotePath } from "@/lib/remote";
 import { plannedSessionWorktree, worktreeSupported } from "@/lib/worktree";
@@ -22,6 +23,7 @@ import { generateUniqueWordSlug } from "@/lib/words";
 import { takePendingGoal } from "@/lib/goalMode";
 import { userSpokeIn } from "@/lib/sessionMessageGuard";
 import { routeToCloud } from "@/lib/projects/cloudRoute";
+import { withOpenArtifactNote } from "@/lib/artifacts/artifactPanel";
 
 export const newChatId = (chats: Chat[]) => generateUniqueWordSlug(new Set(chats.map((c) => c.id)));
 
@@ -147,6 +149,8 @@ export async function sendMessage(
   if (chatId) userSpokeIn(chatId);
   const { userMessage: userMsg, modelImages, titleText } = out;
   let { modelText } = out;
+  // An artifact open beside the chat: the agent learns which one the message is about.
+  modelText = withOpenArtifactNote(modelText, chatId);
   // A project's cloud thread: its next turn runs in the Nyxs cloud, with the keys stored there.
   if (chatId && (await routeToCloud(chatId, userMsg, modelText))) {
     releasePreviews(payload.files);
@@ -186,6 +190,8 @@ export async function sendMessage(
     const envId = pendingEnvironment();
     const environmentId = envId && savedEnvironments().some((e) => e.id === envId && e.folder === workspace) ? envId : undefined;
     if (environmentId) registerSessionEnvironment(chatId, environmentId);
+    // The folders added in the + menu before the first message are the session's from now on.
+    moveSessionFolders(newSessionKey(workspace), chatId);
     // Started by /goal: the session gets its goal with its first message.
     const goal = takePendingGoal(payload.message);
     const chat: Chat = { id: chatId, title: clampTitle(titleText, 35) || "Imagen", workspace, messages: [userMsg], model: env.effectiveModel, permissionMode: env.permissionMode(), effort: env.effort(), worktree, worktreePending, environmentId, ...(goal && { goal }) };

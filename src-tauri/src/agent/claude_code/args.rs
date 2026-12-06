@@ -54,6 +54,10 @@ pub struct ClaudeCodeRunRequest {
     /// leaves it to Claude Code and the user's settings. Also changed with `apply_flag_settings`.
     #[serde(default)]
     pub(super) full_context: bool,
+    /// Folders the session was given besides its own (the composer's "Add folder"): Claude
+    /// Code's `--add-dir`, so its tools reach them and its prompt names them.
+    #[serde(default)]
+    pub(super) add_dirs: Vec<String>,
 }
 
 fn is_cli_token(value: &str) -> bool {
@@ -63,6 +67,16 @@ fn is_cli_token(value: &str) -> bool {
         && value
             .chars()
             .all(|c| c.is_ascii_alphanumeric() || "-._[]:".contains(c))
+}
+
+/// A folder `--add-dir` may take: an absolute path to a folder that exists, not one the CLI
+/// would read as a flag.
+fn is_add_dir(value: &str) -> bool {
+    !value.is_empty()
+        && value.len() <= 1024
+        && !value.starts_with('-')
+        && Path::new(value).is_absolute()
+        && Path::new(value).is_dir()
 }
 
 fn is_session_id(value: &str) -> bool {
@@ -151,6 +165,12 @@ pub(super) fn run_args(req: &ClaudeCodeRunRequest) -> Vec<String> {
     }
     if let Some(n) = req.max_turns.filter(|n| (1..=1000).contains(n)) {
         args.push(format!("--max-turns={n}"));
+    }
+    if !req.no_tools {
+        for dir in req.add_dirs.iter().filter(|d| is_add_dir(d)) {
+            args.push("--add-dir".into());
+            args.push(dir.clone());
+        }
     }
     if let Some(settings) =
         super::sandbox::settings_arg(req.sandbox.as_deref(), req.ultracode, req.full_context)
@@ -311,6 +331,33 @@ mod tests {
         assert!(turns(serde_json::json!(0)).is_empty());
         assert!(turns(serde_json::json!(5000)).is_empty());
         assert!(turns(serde_json::Value::Null).is_empty());
+    }
+
+    #[test]
+    fn only_existing_absolute_folders_are_added() {
+        let dir = std::env::temp_dir();
+        let real = dir.to_string_lossy().into_owned();
+        let missing = dir
+            .join("nyxs-no-such-folder-7f3a")
+            .to_string_lossy()
+            .into_owned();
+        let req: ClaudeCodeRunRequest = serde_json::from_value(serde_json::json!({
+            "runId": "r1",
+            "addDirs": [real, missing, "relative/dir", "--model=x"],
+        }))
+        .unwrap();
+        let args = run_args(&req);
+        let added: Vec<&String> = args
+            .iter()
+            .enumerate()
+            .filter(|(i, _)| *i > 0 && args[i - 1] == "--add-dir")
+            .map(|(_, a)| a)
+            .collect();
+        assert_eq!(added, [&real]);
+        // A run without tools reaches no folder at all.
+        let mut no_tools = req;
+        no_tools.no_tools = true;
+        assert!(!run_args(&no_tools).iter().any(|a| a == "--add-dir"));
     }
 
     #[test]

@@ -7,6 +7,8 @@ import { COMPUTER_LOOK_ACTIONS, isComputerTool } from "@/tools/Computer/actions"
 import { autoApproveReadOnly } from "./featureSettings";
 import { isProjectTool, sessionToolFor } from "./sessionTools";
 import { videoCallReadOnly, videoToolFor } from "./videoTools";
+import { isCodeSearchTool, isHistorySearchTool } from "@/tools/toolNames";
+import { isArtifactToolName } from "./artifacts/names";
 
 export type PermissionBehavior = "allow" | "deny" | "ask";
 
@@ -241,6 +243,13 @@ export function checkPermission(
 
   // Playing a song touches nothing, and asking first would defeat "put on some music".
   if (isMusicToolName(toolName)) return "allow";
+
+  // Searching the project's code only reads it, like Grep, and leaves out files a deny rule hides;
+  // its history is the project's own sessions, memories and commits.
+  if (isCodeSearchTool(toolName) || isHistorySearchTool(toolName)) return "allow";
+
+  // The user's artifacts live in the app's data, not the project: making or changing one never asks.
+  if (isArtifactToolName(toolName)) return "allow";
 
   // The user's sessions, by either name: reading them is free, archiving one always asks, as in
   // Claude Code Desktop (an explicit "always allow" above still counts).

@@ -43,8 +43,8 @@ vi.mock("@tauri-apps/api/core", () => {
 // their initialize request.
 vi.mock("@/lib/settingsRuntime", async (importOriginal) => ({
   ...(await importOriginal<typeof import("@/lib/settingsRuntime")>()),
-  getMergedSnapshot: () => ({ allowPreview: false, allowMusic: false, allowVideoTools: false, promptSuggestions: false }),
-  settingsFor: async () => ({ merged: { allowPreview: false, allowMusic: false, allowVideoTools: false, promptSuggestions: false }, perSource: {}, projectTrusted: true }),
+  getMergedSnapshot: () => ({ allowPreview: false, allowMusic: false, allowVideoTools: false, rag: { enabled: false }, promptSuggestions: false }),
+  settingsFor: async () => ({ merged: { allowPreview: false, allowMusic: false, allowVideoTools: false, rag: { enabled: false }, promptSuggestions: false }, perSource: {}, projectTrusted: true }),
 }));
 
 const { streamClaudeCode, onClaudeCodeWake, onClaudeCodeUnattendedPermission, CLAUDE_CODE_MODELS } = await import("@/lib/claudeCode");
