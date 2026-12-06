@@ -30,8 +30,10 @@ const { cameraAt, frameOn } = await kit("camera");
 const { flashAt, flashed } = await kit("lightning");
 const { LIGHTS, lightAt, resolveLight, shadowStand, sunDirection } = await kit("light");
 const { pathAt, pathDistance } = await kit("math");
-const { traceOutline } = await kit("card");
-const { BONE, PALM, headDistance, rigOf } = await kit("rig");
+const { seenWindow, traceOutline } = await kit("card");
+const THREE = await import("three");
+const { BONE, FLOOR, PALM, SIT_UNDER, headDistance, rigOf } = await kit("rig");
+const { SHUTTER, SHUTTER_GAP, shutterWidths } = await kit("facade");
 const { heldDrink, heldSheet } = await kit("held");
 const { gripOf } = await kit("grip");
 const { windAt, windOf } = await kit("wind");
@@ -337,6 +339,89 @@ describe("light, walking and faces", () => {
     expect(closed).toBeLessThan(80);
     expect(blinks(1)).toEqual(blinks(1));
     expect(blinks(1)).not.toEqual(blinks(2));
+  });
+});
+
+describe("a house's front", () => {
+  // Two shutters in one plane flickered in shed-dulwich (2026-12-06): the middle window's upper-floor shutters
+  // lay on its neighbours', and the GPU drew one and the other by turns.
+  const spans = (row: { x: number; half: number; shutters?: boolean }[], wallHalf: number) =>
+    shutterWidths(row, wallHalf).flatMap(([l, r]: [number, number], i: number) => {
+      const o = row[i];
+      if (o.shutters === false) return [[o.x - o.half, o.x + o.half]];
+      const glass = [[o.x - o.half - SHUTTER_GAP, o.x + o.half + SHUTTER_GAP]];
+      if (l) glass.push(Object.assign([o.x - o.half - SHUTTER_GAP - l, o.x - o.half - SHUTTER_GAP], { shutter: true }));
+      if (r) glass.push(Object.assign([o.x + o.half + SHUTTER_GAP, o.x + o.half + SHUTTER_GAP + r], { shutter: true }));
+      return glass;
+    });
+  it("gives every shutter its own room on the wall, for every width the kit builds", () => {
+    for (let w = 3; w <= 8; w += 0.2) {
+      const cols = w > 4 ? [-1, 1] : [-1];
+      for (const row of [[...cols.map((k) => ({ x: k * w * 0.32, half: 0.39 })), { x: 0, half: 0.64, shutters: false }], [...cols, 0].map((k) => ({ x: k * w * 0.32, half: 0.39 }))]) {
+        // A narrow house's window frame may touch the door's (they are not in one plane); a shutter touches nothing.
+        const all = spans(row, w / 2);
+        const shutters = all.filter((x: number[] & { shutter?: boolean }) => x.shutter);
+        for (const sh of shutters) {
+          for (const o of all) if (o !== sh) expect(sh[1] <= o[0] + 1e-9 || sh[0] >= o[1] - 1e-9, `width ${w.toFixed(1)}: ${sh} on ${o}`).toBe(true);
+          expect(Math.max(-sh[0], sh[1]), `width ${w.toFixed(1)}`).toBeLessThanOrEqual(w / 2);
+        }
+      }
+    }
+    expect(shutterWidths([{ x: 0, half: 0.39 }], 3)).toEqual([[SHUTTER, SHUTTER]]);
+  });
+});
+
+describe("someone sitting", () => {
+  it("is as high under as the kit lifts a sitter onto a chair", () => {
+    const r = rigOf({ outfit: "tee", hair: "tuft", hat: "none", wide: 1, headSize: 1 }, POSES.sit, 0);
+    expect(r.hipY - 10 + 28 + SIT_UNDER).toBe(FLOOR);
+  });
+  it("wears a long coat down to the lap, not to the floor, so it doesn't look knelt", () => {
+    const coat = { outfit: "coat", hair: "tuft", hat: "none", wide: 1, headSize: 1 };
+    expect(rigOf(coat, POSES.sit, 0.8).by).toBeLessThan(rigOf(coat, POSES.sit, 0.8).hipY + 60);
+    expect(rigOf(coat, POSES.stand, 0).by).toBeGreaterThan(rigOf(coat, POSES.stand, 0).hipY + 100);
+  });
+});
+
+describe("the part of a card the editor draws", () => {
+  // A close-up sent the whole card every frame, 21 MB at 840 px, for a picture that shows the head
+  // (shed-dulwich, 2026-12-06): in the editor only the part the camera sees is drawn.
+  const box = [-0.6, -0.1, 1.2, 1.5] as const;
+  const full = { w: 1200, h: 1500 };
+  const look = (pos: [number, number, number], at: [number, number, number], fov = 34) => {
+    const camera = new THREE.PerspectiveCamera(fov, 9 / 16, 0.15, 900);
+    camera.position.set(...pos);
+    camera.lookAt(...at);
+    camera.updateMatrixWorld();
+    const card = new THREE.Group();
+    card.rotation.y = Math.atan2(pos[0], pos[2]);
+    card.updateMatrixWorld();
+    return { camera, card };
+  };
+  it("is the whole card from afar and much less of it in a close-up of the head", () => {
+    const far = look([0, 0.7, 8], [0, 0.7, 0]);
+    expect(seenWindow(far.card, far.camera, full, box)).toEqual([0, 0, full.w, full.h]);
+    const close = look([0, 1.15, 0.9], [0, 1.15, 0]);
+    const [, top, w, h] = seenWindow(close.card, close.camera, full, box);
+    expect(top).toBe(0);
+    expect(w * h).toBeLessThan(full.w * full.h * 0.5);
+  });
+  it("holds everything of the card the camera sees, from any side and distance", () => {
+    for (let i = 0; i < 60; i++) {
+      const a = (i * 2.399) % (Math.PI * 2);
+      const d = 0.6 + (i % 7) * 0.9;
+      const y = 0.2 + ((i * 0.37) % 1.4);
+      const { camera, card } = look([Math.sin(a) * d, y, Math.cos(a) * d], [((i % 5) - 2) * 0.15, 0.2 + ((i * 0.53) % 1.2), 0], 28 + (i % 4) * 8);
+      const [x, top, w, h] = seenWindow(card, camera, full, box);
+      for (let gx = 0; gx <= 40; gx++) {
+        for (let gy = 0; gy <= 40; gy++) {
+          const p = new THREE.Vector3(box[0] + (gx / 40) * box[2], box[1] + (1 - gy / 40) * box[3], 0).applyMatrix4(card.matrixWorld).project(camera);
+          if (Math.abs(p.x) > 1 || Math.abs(p.y) > 1 || p.z < -1 || p.z > 1) continue;
+          const [px, py] = [(gx / 40) * full.w, (gy / 40) * full.h];
+          expect(px >= x - 1 && px <= x + w + 1 && py >= top - 1 && py <= top + h + 1, `camera ${i}, point ${gx},${gy}`).toBe(true);
+        }
+      }
+    }
   });
 });
 

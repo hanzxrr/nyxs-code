@@ -184,3 +184,35 @@ export function edgeGeometry(image: CanvasImageSource & { width: number; height:
   geo.setAttribute("normal", new THREE.BufferAttribute(normal, 3));
   return geo;
 }
+
+/** Steps the seen part grows by, as shares of the card: smaller would change the canvas's size every frame. */
+const WINDOW_STEP = 1 / 24;
+
+/**
+ * The part of a card the camera sees, in px of its whole canvas (`full`): left, top, width, height. `box` is where
+ * the canvas lies on the card's plane (left, bottom, width, height). Found by meeting the rays through the
+ * picture's corners with the plane, with a step of margin all round.
+ */
+export function seenWindow(g: THREE.Object3D, camera: THREE.Camera, full: { w: number; h: number }, box: readonly [number, number, number, number]): [number, number, number, number] {
+  const all: [number, number, number, number] = [0, 0, full.w, full.h];
+  const inv = new THREE.Matrix4().copy(g.matrixWorld).invert();
+  const eye = camera.getWorldPosition(new THREE.Vector3()).applyMatrix4(inv);
+  let [x0, y0, x1, y1] = [Infinity, Infinity, -Infinity, -Infinity];
+  for (const [nx, ny] of [[-1, -1], [1, -1], [1, 1], [-1, 1]]) {
+    const p = new THREE.Vector3(nx, ny, 0.5).unproject(camera).applyMatrix4(inv);
+    const dz = p.z - eye.z;
+    if (Math.abs(dz) < 1e-9) return all;
+    const t = -eye.z / dz;
+    if (t <= 0) return all;
+    const u = (eye.x + (p.x - eye.x) * t - box[0]) / box[2];
+    const v = 1 - (eye.y + (p.y - eye.y) * t - box[1]) / box[3];
+    [x0, y0, x1, y1] = [Math.min(x0, u), Math.min(y0, v), Math.max(x1, u), Math.max(y1, v)];
+  }
+  const snap = (v: number, up: boolean) => Math.min(1, Math.max(0, (up ? Math.ceil(v / WINDOW_STEP + 1) : Math.floor(v / WINDOW_STEP - 1)) * WINDOW_STEP));
+  const [a, b, c, d] = [snap(x0, false), snap(y0, false), snap(x1, true), snap(y1, true)];
+  // Nothing of it in the picture: one pixel, until it comes in.
+  if (c <= a || d <= b) return [0, 0, 1, 1];
+  const left = Math.floor(a * full.w);
+  const top = Math.floor(b * full.h);
+  return [left, top, Math.max(1, Math.ceil(c * full.w) - left), Math.max(1, Math.ceil(d * full.h) - top)];
+}

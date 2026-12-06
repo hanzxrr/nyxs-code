@@ -694,6 +694,11 @@ export const VIDEO_TOOLS: VideoToolDef[] = [
       per_shot: { type: "boolean", description: "One frame of each shot (shots.json, or the scenes and footage in order)." },
       columns: { type: "number" },
       thumb_width: { type: "number" },
+      crop: {
+        type: "array",
+        items: { type: "number" },
+        description: "[left, top, right, bottom] as shares 0..1: only that box, drawn from full-size frames. With consecutive `frames` it shows one place frame by frame (something that flickers, a hand, a foot on a seat).",
+      },
       asset_id: { type: "string", description: "A media file instead of the composition." },
     }),
     readOnly: true,
@@ -709,7 +714,7 @@ export const VIDEO_TOOLS: VideoToolDef[] = [
         if (asset.kind !== "video") throw new VideoToolError(`Asset "${assetId}" is a ${asset.kind}: a contact sheet only reads video assets.`);
       }
       const sheet = await withJob(ctx, (jobId) =>
-        contactSheet(t.workspace, t.slug, { ...(assetId ? { assetId } : { compositionId: t.compositionId() }), count: input.count, frames: input.frames, frameRange: input.frame_range, perShot: input.per_shot === true, columns: input.columns, thumbWidth: input.thumb_width } as ContactSheetRequest, jobId),
+        contactSheet(t.workspace, t.slug, { ...(assetId ? { assetId } : { compositionId: t.compositionId() }), count: input.count, frames: input.frames, frameRange: input.frame_range, perShot: input.per_shot === true, columns: input.columns, thumbWidth: input.thumb_width, crop: input.crop } as ContactSheetRequest, jobId),
       );
       const img = await invoke<{ base64: string; mediaType: string }>("agent_read_image", { path: sheet.path, scope: null });
       return { text: `${sheet.frames.length} frames, ${sheet.width}x${sheet.height}, rendered from the saved timeline: ${sheet.frames.map((f) => `${f.frame} (${f.timecode})`).join(", ")}.${noticeLine(sheet.notices)}${planText(sheet.plan)}`, image: { data: img.base64, mediaType: img.mediaType }, thumbnail: sheet.path };

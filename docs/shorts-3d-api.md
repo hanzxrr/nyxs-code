@@ -57,6 +57,16 @@ HTML go on their own track or beside it, never inside.
   Its length comes with the light (`shadowLength`, in heights of the character: `sunset` 2.1, `day` 1.6,
   `indoor` 0.6, `overcast` 0); change it with `light={{ preset: "day", shadowLength: 1 }}`.
 
+In the editor a new world gets ready before its first picture (`Pipeline.warm`): every program `render` will use
+is built at once with `compileAsync`'s way of waiting (`KHR_parallel_shader_compile`), including the pipeline's
+own materials and the shadow maps' (built as three draws them: the set's with a camera that sees no light, the
+sun's in a stage with no fog and a light of no kind); its textures go to the card a few MB a frame; it is drawn a
+few meshes a frame into 2 px; and again for what mounted meanwhile. Until then the last picture of the world before
+stays. The player premounts every inner `<Sequence>` a second early (`defaultPremountInSeconds` in `player.tsx`),
+so that happens before the change of scene. Renders skip all of it and draw at once (stills byte-identical).
+Measured on shed-dulwich (2026-12-06, RTX 5070, Chrome, picture 420 px wide): the worst stop near a change went
+from 360-410 ms on the cut to 100-205 ms a second before it, none on the cut.
+
 `useWorld()` inside gives `{ frame, light, sun, camera }`. `frameOn(target, { size, fill, fov,
 angle, height })` gives a `pos` that frames something `size` metres tall at `fill` of the height.
 
@@ -81,7 +91,9 @@ built.
     4 % left, 15 % right). In a room it frames tighter, tries other sides, widens the lens, and last
     shoots a nearer size (`tighter`). A hold's slow push starts from further back, so the framing is
     right at the end of it. With no `from`, it keeps to the side of the last framing.
-  - **Walks.** `go`, `enter`, `exit` become sampled `path` keys round the solids. A side
+  - **Walks.** `go`, `enter`, `exit` become sampled `path` keys round the solids. An end inside a
+    solid (a `seat` mark in its chair) is reached from that solid's side nearest the mark, round the
+    rest, and only then in; before, no route was found and the walk went straight through. A side
     (`"left"`, `"right"`) is found with the camera of that frame, which is found first from where
     people are going: somebody coming in counts as already there, somebody leaving as still there.
   - **Acting.** `do` becomes `PoseKey`s (a wind-up, the pose, the way back), `feel` `ExpressionKey`s,
@@ -111,6 +123,8 @@ Define each design once at the top of a file and reuse it in every scene.
 | `hold` drinks | `hold={[heldDrink({ kind: "glass" \| "mug" \| "bottle", hand, color, full, sip })]}`: taken by its side with the fingers round it; `sip` 0..1 brings it to the mouth |
 | `position` / `path` | Feet. `path: [{ at, pos, ease? }]` walks: the steps match the metres at any speed, so the feet don't slide; it goes from a walk to a run around `runFrom` m/s (2.6) |
 | `face` | -1 screen left, 0 camera, 1 screen right, `"back"`, `"auto"` (default: where it walks) |
+| (editor) | In the editor a card that turns to the camera draws and sends only the part the camera sees (`seenWindow` in `card.ts`: the rays through the picture's corners met with its plane, a step of margin, in steps of 1/24) at the size the picture really takes on the screen; its long shadow takes a copy of the whole drawing at detail 0.4. A render draws the whole card as before (stills byte-identical). Kitchen of shed-dulwich with the player 840 px wide (2026-12-06, RTX 5070): 44-47 ms a frame before, 34 ms after; sending cards 66 % of the main thread before, 36 % after |
+| `seat` | Metres to the top of what it sits on. With `pose` sitting it is lifted by what the short legs don't reach (`SIT_UNDER` in `rig.ts`: 0.1 of its height), the feet hang (`hang`, at most `HANG_MAX`), and the card is brought 0.26 m towards the lens and shrunk by the same share, so it looks the same and the seat is behind it. `direct()` sets it from the mark's `seat`, and `seatAt`, where that seat is: within 0.35 m of it (0.95 m fading) the card is brought forward standing too, as walking in and getting up it stands inside the chair |
 | `expression` | A name, a partial face, or `[{ at, expression }]` |
 | `pose` | A name, a partial pose, or `[{ at, pose, over=8 }]` |
 | `talk` | `true` (made-up syllables), or `(frame) => 0..1` from the voice's word times |

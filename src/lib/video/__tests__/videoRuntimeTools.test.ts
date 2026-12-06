@@ -12,7 +12,7 @@ import {
   duckingCurve,
 } from "../../../../src-tauri/resources/video-template/nyxs/lib/musicScore.mjs";
 import { decideRequest, urlMatcher } from "../../../../src-tauri/resources/video-template/nyxs/record.mjs";
-import { evenFrames, pickFrames, seekSeconds, sheetColumns } from "../../../../src-tauri/resources/video-template/nyxs/review.mjs";
+import { cropBox, evenFrames, pickFrames, seekSeconds, sheetColumns } from "../../../../src-tauri/resources/video-template/nyxs/review.mjs";
 
 type Part = { bars: number; startBar: number; energy: number };
 
@@ -45,6 +45,14 @@ describe("contact sheet frames", () => {
     expect(sheetColumns(12, 9 / 16)).toBe(6);
     expect(sheetColumns(4, 16 / 9, 9)).toBe(4);
     expect(sheetColumns(1, 16 / 9)).toBe(1);
+  });
+
+  it("takes a box of the picture to look at closely, inside the picture and not a sliver", () => {
+    expect(cropBox([0.25, 0.05, 0.8, 0.2])).toEqual([0.25, 0.05, 0.8, 0.2]);
+    expect(cropBox([-0.2, 0.1, 1.4, 0.5])).toEqual([0, 0.1, 1, 0.5]);
+    expect(cropBox([0.5, 0.5, 0.505, 0.9])).toBeNull();
+    expect(cropBox([0.1, 0.2])).toBeNull();
+    expect(cropBox(undefined)).toBeNull();
   });
 
   it("formats timecodes like the editor", () => {

@@ -358,6 +358,25 @@ export class Pipeline {
     }),
   };
   private readonly size = new THREE.Vector2();
+  /** Stand-ins for the shadow map's depth materials, kept while the pipeline lives: a program nothing uses is deleted. */
+  private readonly depths = new Map<string, THREE.MeshDepthMaterial>();
+  /** Set when the world goes: a warm-up still on its way stops at its next frame. */
+  private gone = false;
+  /** Where `rehearse` draws: nothing shows, only the work gets done. */
+  private readonly tiny = new THREE.WebGLRenderTarget(2, 2, { stencilBuffer: false });
+  /**
+   * What the sun's shadow map is drawn in, for building its programs: three draws it before it counts the lights
+   * and with no scene (no fog), but with shadows on. A plain Light casts a shadow and counts as no kind of light.
+   */
+  private readonly shadowStage = (() => {
+    const stage = new THREE.Scene();
+    // Abstract only in three's types: the class itself makes a light of no kind.
+    const caster = new (THREE.Light as unknown as new () => THREE.Light)();
+    caster.castShadow = true;
+    caster.layers.set(SET);
+    stage.add(caster);
+    return stage;
+  })();
   private software: boolean | undefined;
   private readonly forward = new THREE.Vector3();
   private readonly focusPoint = new THREE.Vector3();
@@ -412,6 +431,144 @@ export class Pipeline {
       if (e === ctx.NO_ERROR) return;
       if (e === ctx.OUT_OF_MEMORY || e === ctx.INVALID_FRAMEBUFFER_OPERATION) throw new Error("The graphics card is out of video memory.");
     }
+  }
+
+  /**
+   * Gets a new world ready to draw without standing still: has the graphics card build every program `render`
+   * will use, all at once and without waiting for them, then sends its textures a few at a time between the
+   * editor's frames, and does it again for what mounted meanwhile. A new world built them on its first frame,
+   * one after the other, and the editor stood still for half a second at each change of scene (shed-dulwich,
+   * 2026-12-06: 285 ms of 480 were programs, 60 textures).
+   */
+  async warm(gl: THREE.WebGLRenderer, scene: THREE.Scene, camera: THREE.Camera): Promise<void> {
+    try {
+      await this.warmUp(gl, scene, camera);
+    } catch (e) {
+      if (e !== GONE) throw e;
+    }
+  }
+
+  /** Waits for the next frames, and stops the warm-up there if the world has gone meanwhile. */
+  private readonly pause = async (n = 1) => {
+    await frames(n);
+    if (this.gone) throw GONE;
+  };
+
+  private async warmUp(gl: THREE.WebGLRenderer, scene: THREE.Scene, camera: THREE.Camera) {
+    const seen = new Set<string>();
+    for (let round = 0; round < 4; round++) {
+      const meshes: THREE.Mesh[] = [];
+      scene.traverse((o) => {
+        if ((o as THREE.Mesh).isMesh) meshes.push(o as THREE.Mesh);
+      });
+      const fresh = meshes.filter((m) => !seen.has(stamp(m)));
+      if (round > 0 && !fresh.length) return;
+      fresh.forEach((m) => seen.add(stamp(m)));
+      await ready(gl, await this.build(gl, scene, camera, meshes), this.pause);
+      await sendTextures(gl, meshes, this.pause);
+      await this.rehearse(gl, scene, camera, fresh);
+      // Some things mount a frame or two later (an animal's skin); they get the next round.
+      await this.pause(2);
+    }
+  }
+
+  /**
+   * Draws the scene a few meshes at a time, one group a frame, into a target of 2 px: what a first draw does
+   * besides programs (geometry sent to the card, the sun's shadow map and the odd program `build` can't foresee)
+   * is spread over frames instead of falling on one.
+   */
+  private async rehearse(gl: THREE.WebGLRenderer, scene: THREE.Scene, camera: THREE.Camera, meshes: THREE.Mesh[]) {
+    const per = Math.max(8, Math.ceil(meshes.length / 8));
+    for (let i = 0; i < meshes.length; i += per) {
+      const group = new Set(meshes.slice(i, i + per));
+      // Read now: between two frames the scene may have shown or hidden something.
+      const all: THREE.Mesh[] = [];
+      scene.traverse((o) => {
+        if ((o as THREE.Mesh).isMesh) all.push(o as THREE.Mesh);
+      });
+      const shown = all.map((m) => m.visible);
+      const before = gl.getRenderTarget();
+      try {
+        all.forEach((m, k) => (m.visible = shown[k] && group.has(m)));
+        gl.setRenderTarget(this.tiny);
+        gl.render(scene, camera);
+      } finally {
+        all.forEach((m, k) => (m.visible = shown[k]));
+        gl.setRenderTarget(before);
+      }
+      await this.pause();
+    }
+  }
+
+  /**
+   * Starts building the programs: each as `render` will use it, into a target (linear) for the scene and the
+   * passes and to the screen for the last one, with the pipeline's own materials and the shadow map's on every
+   * mesh, one kind a frame (each goes over the whole scene). Answers the materials whose programs are on their way.
+   */
+  private async build(gl: THREE.WebGLRenderer, scene: THREE.Scene, camera: THREE.Camera, meshes: THREE.Mesh[]): Promise<Set<THREE.Material>> {
+    const materials = new Set<THREE.Material>();
+    const take = (built: Set<THREE.Material>) => built.forEach((m) => materials.add(m));
+    const into = async (target: THREE.WebGLRenderTarget | null, work: () => void) => {
+      const before = gl.getRenderTarget();
+      gl.setRenderTarget(target);
+      try {
+        work();
+      } finally {
+        gl.setRenderTarget(before);
+      }
+      await this.pause();
+    };
+    await into(this.inked, () => take(gl.compile(scene, camera)));
+    // The set's shadow and the sun's are drawn by cameras that see no light, and a program counts the lights.
+    const unlit = camera.clone();
+    unlit.layers.set(SET);
+    const swap = (pick: (m: THREE.Mesh, material: THREE.Material) => THREE.Material | null, seenBy = camera, stage = scene) => {
+      // Read now: between two frames a mesh may have got another material.
+      const own = meshes.map((m) => m.material);
+      meshes.forEach((m, i) => {
+        const first = Array.isArray(own[i]) ? (own[i] as THREE.Material[])[0] : (own[i] as THREE.Material);
+        const p = first ? pick(m, first) : null;
+        // Left out of this pass: it keeps a material whose program is already built.
+        m.material = p ?? this.setMaterial;
+      });
+      try {
+        take(gl.compile(scene, seenBy, stage));
+      } finally {
+        meshes.forEach((m, i) => (m.material = own[i]));
+      }
+    };
+    await into(this.inked, () => swap(() => this.normalMaterial));
+    await into(this.inked, () => swap(() => this.setMaterial, unlit));
+    // As WebGLShadowMap picks them: the mesh's own depth material (plants that move in the wind have one), or one
+    // depth material with its side turned, and the map when it cuts a shape out.
+    const flip: Record<number, THREE.Side> = { [THREE.FrontSide]: THREE.BackSide, [THREE.BackSide]: THREE.FrontSide, [THREE.DoubleSide]: THREE.DoubleSide };
+    await into(this.inked, () => swap((m, material) => {
+      if (!m.castShadow) return null;
+      if (m.customDepthMaterial) return m.customDepthMaterial;
+      const mat = material as THREE.Material & { map?: THREE.Texture | null; alphaMap?: THREE.Texture | null };
+      const cut = mat.alphaTest > 0 && Boolean(mat.map || mat.alphaMap);
+      const side = mat.shadowSide ?? flip[mat.side];
+      const key = `${side}|${cut && Boolean(mat.map)}|${cut && Boolean(mat.alphaMap)}`;
+      let depth = this.depths.get(key);
+      if (!depth) {
+        depth = new THREE.MeshDepthMaterial({ side });
+        if (cut) Object.assign(depth, { map: mat.map ?? null, alphaMap: mat.alphaMap ?? null, alphaTest: mat.alphaTest });
+        this.depths.set(key, depth);
+      }
+      return depth;
+    }, unlit, this.shadowStage));
+    await into(this.inked, () => {
+      for (const pass of Object.values(this.m)) {
+        if (pass === this.m.grade) continue;
+        this.quad.material = pass;
+        take(gl.compile(this.quadScene, this.camera));
+      }
+    });
+    await into(null, () => {
+      this.quad.material = this.m.grade;
+      take(gl.compile(this.quadScene, this.camera));
+    });
+    return materials;
   }
 
   render(gl: THREE.WebGLRenderer, scene: THREE.Scene, camera: THREE.PerspectiveCamera, shot: CameraState, light: Light, ink: InkOptions, shade: SetShadow) {
@@ -538,8 +695,68 @@ export class Pipeline {
     for (const mat of Object.values(this.m)) mat.dispose();
     this.normalMaterial.dispose();
     this.setMaterial.dispose();
+    this.depths.forEach((d) => d.dispose());
+    this.tiny.dispose();
+    this.gone = true;
     this.setMap.depthTexture?.dispose();
     this.setMap.dispose();
     this.quad.geometry.dispose();
+  }
+}
+
+/** What a mesh is drawn with: a new material on an old mesh is new work. */
+const stamp = (m: THREE.Mesh) => `${m.uuid}:${(Array.isArray(m.material) ? m.material : [m.material]).map((x) => x.uuid).join(",")}`;
+
+const frames = (n: number) => new Promise<void>((resolve) => {
+  const next = (left: number) => (left <= 0 ? resolve() : requestAnimationFrame(() => next(left - 1)));
+  next(n);
+});
+
+/** A warm-up whose world went. */
+const GONE = Symbol("gone");
+
+/** When the programs of these materials are built, asked once a frame without waiting for the card. */
+async function ready(gl: THREE.WebGLRenderer, materials: Set<THREE.Material>, pause: () => Promise<void>) {
+  for (;;) {
+    for (const m of materials) {
+      const program = (gl.properties.get(m) as { currentProgram?: { isReady: () => boolean } }).currentProgram;
+      if (!program || program.isReady()) materials.delete(m);
+    }
+    if (!materials.size) return;
+    await pause();
+  }
+}
+
+/** Bytes of textures sent between two of the editor's frames: a few milliseconds' worth. Counted, not timed, so
+ *  the kit has no clock (a test keeps it so); this only decides when the preview starts drawing, never what. */
+const SEND_BUDGET = 6 * 1024 * 1024;
+
+/** Sends the textures these meshes draw with to the card, a few between two frames, so none waits for them on its first draw. */
+async function sendTextures(gl: THREE.WebGLRenderer, meshes: THREE.Mesh[], pause: () => Promise<void>) {
+  const all = new Set<THREE.Texture>();
+  const look = (v: unknown) => {
+    if (v instanceof THREE.Texture && !(v as { isRenderTargetTexture?: boolean }).isRenderTargetTexture) all.add(v);
+  };
+  for (const m of meshes) {
+    for (const mat of Array.isArray(m.material) ? m.material : [m.material]) {
+      for (const v of Object.values(mat)) look(v);
+      const uniforms = (mat as THREE.ShaderMaterial).uniforms;
+      if (uniforms) for (const u of Object.values(uniforms)) look(u?.value);
+    }
+  }
+  const sent = (t: THREE.Texture) => (gl.properties.get(t) as { __version?: number }).__version === t.version;
+  const bytes = (t: THREE.Texture) => {
+    const image = t.image as { width?: number; height?: number } | null;
+    return (image?.width ?? 1) * (image?.height ?? 1) * 4;
+  };
+  let sending = 0;
+  for (const t of all) {
+    if (sent(t) || !t.image) continue;
+    if (sending > 0 && sending + bytes(t) > SEND_BUDGET) {
+      await pause();
+      sending = 0;
+    }
+    gl.initTexture(t);
+    sending += bytes(t);
   }
 }

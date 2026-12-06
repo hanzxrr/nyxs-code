@@ -4,7 +4,7 @@
 import { clamp, lerp, rnd, rnd1, smoother } from "./math";
 import { gripOfDrawing, type Big, type Grip } from "./grip";
 import type { Face, Hand, Limb, Pose } from "./poses";
-import { CARD_H, CARD_W, CX, FLOOR, PALM, rigOf, type Arm, type HandGoal, type P, type Rig } from "./rig";
+import { CARD_H, CARD_W, CX, FLOOR, HANG_MAX, PALM, rigOf, type Arm, type HandGoal, type P, type Rig } from "./rig";
 
 export type Hair = "none" | "tuft" | "short" | "bob" | "long" | "bun" | "curly" | "spiky" | "bald";
 export type Hat = "none" | "cap" | "beanie" | "topHat" | "crown" | "helmet" | "straw" | "chef" | "captain" | "bandana";
@@ -278,6 +278,8 @@ export type Drawing = {
   extra?: (c: CanvasRenderingContext2D, at: ExtraAt) => void;
   /** What blows its hair to the right of the picture (1 is a strong wind), at three moments a little apart. */
   air?: readonly [number, number, number];
+  /** Design units the feet hang under the floor: sitting on something higher than the legs are long. */
+  hang?: number;
   frame: number;
 };
 
@@ -398,12 +400,14 @@ export function drawPuppet(c: Ctx, drawing: Drawing) {
     const sw = toRad(l.swing);
     const bend = toRad(l.bend);
     const out = Math.sin(toRad(l.out)) * (1 - prof * 0.8) * k;
-    const knee = { x: hx + (Math.sin(sw) * prof * side + out) * L, y: hipY + Math.cos(sw * (0.4 + 0.6 * prof)) * L };
+    // Seated and seen from the front the thigh points at us: the knee comes just under the hip and the
+    // shin hangs. Read like a stride, the legs stood straight down and the sitter looked stood in the chair.
+    const knee = { x: hx + (Math.sin(sw) * prof * side + out) * L, y: hipY + Math.cos(sw * lerp(0.4 + 0.6 * prof, 1, clamp(p.sit))) * L };
     const a2 = sw + bend;
     let fy = knee.y + Math.cos(a2 * (0.35 + 0.65 * prof)) * L;
     const standing = p.bob <= 0.12 && p.sit < 0.3 && Math.abs(p.lean) < 40;
     if (standing && l.bend > -14) fy = Math.max(fy, FLOOR - 30);
-    fy = Math.min(fy, FLOOR - 30);
+    fy = Math.min(fy, FLOOR - 30 + clamp(d.hang ?? 0, 0, HANG_MAX));
     const foot = { x: knee.x + (Math.sin(a2) * prof * side + out * 0.6) * L, y: fy };
     // Only a foot off the ground points down.
     const tilt = clamp((-l.bend - 10) / 70) * prof * clamp((FLOOR - 30 - fy) / 36);

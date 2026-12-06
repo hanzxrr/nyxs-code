@@ -6,7 +6,7 @@ export { cameraAt, frameOn } from "./camera";
 export type { CameraKey, CameraState, Shake } from "./camera";
 export { direct, issuesAt, planLines } from "./direct";
 export type { Act, ActorState, Beat, Cue, Height, Issue, Pace, Place, Role, Scene, SceneSpec, ShotKey, Side, Size, Target } from "./direct";
-export { joined, moved, project, routeRound, stage, SAFE_TALL, SAFE_WIDE } from "./place";
+export { chair, joined, moved, project, routeRound, seatHeight, stage, SAFE_TALL, SAFE_WIDE, SEAT } from "./place";
 export type { Lens, Mark, Safe, Solid, Stage, Thing, Walls } from "./place";
 export { Actor, Directed, Marks, overview, useScene } from "./Directed";
 export type { ActorProps, DirectedProps } from "./Directed";
@@ -29,7 +29,7 @@ export type { Beard, Design, Drawing, ExtraAt, Hair, Hat, Held, HeldAt, Outfit, 
 export { paint } from "./paint";
 export type { Paint } from "./paint";
 export {
-  Ball, Barrel, Block, Cloud, Crate, Cutout, Fence, Ground, Halo, Hills, House, Lamp, Post, Rock, Room, Sign, Strip, Table, Toon, Water,
+  Ball, Barrel, Block, Chair, Cloud, Crate, Cutout, Fence, Ground, Halo, Hills, House, Lamp, Post, Rock, Room, Sign, Strip, Table, Toon, Water,
   toonRamp,
 } from "./stage";
 export type { CutoutProps, HouseProps, RoomProps, ToonProps } from "./stage";

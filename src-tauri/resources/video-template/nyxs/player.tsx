@@ -27,6 +27,10 @@ const SOURCE = "nyxs-video";
 // the app's webview doesn't apply, and it throws as soon as more audio mounts at once: audio clips
 // premount a second early, so sounds close together pass 5 with only a couple playing.
 const SHARED_AUDIO_TAGS = 0;
+// Every <Sequence> inside a scene mounts this long before it shows, hidden, unless it says otherwise: a 3D
+// world builds its programs and textures then (kit3d/pipeline.ts `warm`) instead of standing the editor still
+// for half a second at the change of scene (shed-dulwich, 2026-12-06). Renders never premount.
+const PREMOUNT_SECONDS = 1;
 // Built by serve.mjs from the project's own Remotion entry (see remotionShim.tsx). Loaded by URL
 // so a broken project entry never breaks the timeline player.
 const PROJECT_BUNDLE = "/__nyxs/bundle/project.js";
@@ -990,6 +994,7 @@ const App: React.FC = () => {
             initiallyMuted={audioRef.current.muted}
             errorFallback={() => null}
             numberOfSharedAudioTags={SHARED_AUDIO_TAGS}
+            defaultPremountInSeconds={PREMOUNT_SECONDS}
             acknowledgeRemotionLicense
             style={playerStyle}
           />
@@ -1013,6 +1018,7 @@ const App: React.FC = () => {
             initiallyMuted={audioRef.current.muted}
             errorFallback={() => null}
             numberOfSharedAudioTags={SHARED_AUDIO_TAGS}
+            defaultPremountInSeconds={PREMOUNT_SECONDS}
             acknowledgeRemotionLicense
             style={playerStyle}
           />

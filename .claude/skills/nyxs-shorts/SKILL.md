@@ -59,7 +59,7 @@ description: How the animated-shorts parts of Nyxs Video work (3D kit, voice, so
   paused it looked fine (2026-12-03, editor at 1266x878: 948 resizes in 6 s, 30 in 8 s after). Check a 3D
   scene *playing*, with the picture shown small.
 - Every shot is a `<World>` with its own WebGL canvas, so a cut painted one empty frame (12 cuts in 20 s;
-  `premountFor` didn't help). `World` now covers the new canvas with the last picture of the one that left
+  `premountFor` alone didn't help; with `Pipeline.warm` the player now premounts, see below). `World` now covers the new canvas with the last picture of the one that left
   (2026-12-03: 0 empty frames in the whole `marathon-1904`, and the still of a render is byte-identical).
   Count empty frames with CDP's `Page.startScreencast`: screenshots miss most of them.
 - A test folder with a junction to the runtime's `node_modules`: delete the junction, check it is gone, and
@@ -153,6 +153,49 @@ description: How the animated-shorts parts of Nyxs Video work (3D kit, voice, so
 - To see why a directed scene looks as it does, `scene.describe()`; to run a plan with no browser, build the
   stage and the `direct()` call in a scratch vitest file (the kit's pure files load there with `remotion`
   mocked) and delete it afterwards.
+- The kit's people have short legs: sitting, they are 0.1 of their height off the floor (`SIT_UNDER`), and a
+  real chair's seat is 0.45 m. A flat card at the seat mark stood in the chair, the seat across its waist
+  (shed-dulwich, 2026-12-06); the session that made it turned the chairs side-on and moved the marks in front of
+  them, which hid it. Now a seat mark carries its height, the sitter is lifted onto it and its card brought 0.26 m
+  towards the lens and shrunk by the same share (same picture, the chair behind it). Never dodge a cut by moving a
+  mark out of its chair. The card goes forward as the sitter nears its seat, not as it sits: forward only while
+  sitting, standing up left her inside the chair, its legs across hers (the user saw it, 2026-12-06).
+- A walk to a seat inside a solid found no route and went straight through everything (the couple crossed a
+  chair and the table). `routeRound` now goes out by the solid's side nearest the mark; `chair(pos, turn)` gives
+  the seat and its solid together, and the plan says `seat-alone` for a seat with no solid. Anything someone walks
+  past is a solid, or they walk through it.
+- Two boxes in one plane flicker, one and the other drawn by turns: the middle window's shutters lay on its
+  neighbours' (`House`, two floors). Seen only in 8 consecutive full-size frames of the place
+  (`contact_sheet` `crop`), not at 270 px. A test keeps the shutters apart (`shutterWidths`); a new piece with
+  faces that touch needs them a few cm apart, never equal.
+- A rule to find flicker in `check`'s frames (270 px wide) didn't work: shimmering edges of a moving camera spike
+  as much (the shutters gave 14 to 15 spikes in 29 frames with the fault and 5 to 12 without; 120 findings in
+  shed-dulwich, 2026-12-06). Don't add it back on those frames; prevent it in the kit and look with `crop`.
+- "It stutters at the scene change" in the editor while the drawn frames change every frame (shed-dulwich's two
+  changes, 2026-12-06: no repeated frame, 1 to 2 grey levels a frame at the slowest) is the player mounting the
+  next `<World>`, not the video. Measure the drawn frames before changing the scenes.
+- Mounting a world stood the editor still ~0.5 s: 285 ms building programs one by one (each world is a new WebGL
+  context), 60 textures, 100 React, 30 the context. Premounting alone only moved the stop a second earlier, as
+  long. What works is both: the player premounts every inner `<Sequence>` (`defaultPremountInSeconds`) and the
+  world warms up before its first picture (`Pipeline.warm`): worst stop near a change 360-410 ms on the cut before,
+  100-205 ms a second before it after, none on the cut (RTX 5070, 2026-12-06). A program built in `warm` is only
+  reused if its key matches the draw's: render target (linear) or screen (sRGB), how many lights the camera sees
+  (none for the set's and the sun's shadow), fog (none in the shadow map). Find a mismatch by logging
+  `gl.info.programs` new after the first real draw and diffing their `cacheKey`s.
+- Measure the editor's playback with a host page that iframes the player, sends `load`/`seek`/`play` with
+  `source: "nyxs-video"` and times the `frame` messages; a CPU profile needs Chrome by CDP
+  (`lib/cdp.mjs`'s `launchChrome` with `C:/Program Files/Google/Chrome/...`; Edge closed on start). The thread is
+  already full while playing a scene with characters: 60 % of it sending their cards to the card every frame.
+- Playing a 3D scene, the editor's main thread went on sending character cards to the card every frame: a
+  close-up drew the whole body at 1590x1905 (12 MB) for a picture 747 px tall, 21 MB at 840 px (shed-dulwich's
+  kitchen, 2026-12-06, RTX 5070). Measured before choosing, the player 840 px wide: as it was 44-47 ms a frame; card
+  sized for the pixels really on screen 42-43; a GPU canvas (no `willReadFrequently`) 63-70, worse, though the
+  main thread was free; premultiplied, unflipped uploads saved 15 % of the sending and change the edges; drawing
+  only the part the camera sees 34 ms (`seenWindow`, preview only, the long shadow from a small whole copy). The
+  size of what is sent is what counts. Check stills byte-identical against the version before, rebuilt by undoing
+  only the change: the kit has uncommitted work.
+- The kit's code test forbids clocks and timers (`performance.now`, `setTimeout`): preview-only scheduling waits
+  with `requestAnimationFrame` and budgets in bytes, never in milliseconds.
 - A test runtime: copy `entry/`, `nyxs/`, `package.json` and `tsconfig.json` of the template to a folder
   with its own name and link `node_modules` to the dev runtime's; run `node nyxs/review.mjs --project
   <copy of the project> <options.json>` from it; empty its cache after each change to the kit. Unlink

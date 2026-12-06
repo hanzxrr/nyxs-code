@@ -14,6 +14,11 @@ export const BONE = 102;
 export const PALM = 30;
 /** Radius that holds a closed hand, outline included. */
 export const HAND_R = 36;
+/** Design units from the floor to the underside of a sitting figure (hip at 930, thigh 28 thick). Short
+ *  legs: a real chair is higher, so whoever sits on one is lifted onto it (`Character`'s `seat`). */
+export const SIT_UNDER = FLOOR - (800 + 130 - 10 + 28);
+/** Design units the feet may hang under the floor and still be on the canvas, boot included. */
+export const HANG_MAX = CARD_H - FLOOR - 32;
 
 export type P = { x: number; y: number };
 export type RigDesign = { outfit: string; hair: string; hat: string; wide: number; headSize: number; beard?: string };
@@ -140,7 +145,8 @@ export function rigOf(
   const mouthX = shift + turn * W * 0.05;
   const shoulderHalf = tw * (d.outfit === "dress" ? 0.7 : 0.86) * 0.5;
   const rig: Rig = {
-    side, lean, prof, turn, H, W, tw, bodyH, hipY, ty, by: hipY + (long ? 118 : 26), shoulderHalf, neck, headTilt, onHead,
+    // A long coat stops on the lap of someone sitting: down to the floor it read as kneeling.
+    side, lean, prof, turn, H, W, tw, bodyH, hipY, ty, by: hipY + (long ? lerp(118, 46, clamp(p.sit)) : 26), shoulderHalf, neck, headTilt, onHead,
     face: {
       mouth: onHead({ x: mouthX, y: -H * 0.135 }),
       chin: onHead({ x: mouthX, y: 24 }),

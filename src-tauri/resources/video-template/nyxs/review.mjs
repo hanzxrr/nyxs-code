@@ -298,7 +298,7 @@ async function drawn(request, run) {
 }
 
 /** Draws the tiles into one image with Chrome: it has the fonts ffmpeg's stripped build lacks. */
-async function composeSheet(renderer, tiles, { columns, tileWidth, tileHeight, output, labelLines = 1 }) {
+async function composeSheet(renderer, tiles, { columns, tileWidth, tileHeight, output, labelLines = 1, crop = null }) {
   const rows = Math.ceil(tiles.length / columns);
   const gap = 4;
   const width = columns * tileWidth + (columns + 1) * gap;
@@ -309,7 +309,7 @@ async function composeSheet(renderer, tiles, { columns, tileWidth, tileHeight, o
   const esc = (s) => String(s).replace(/&/g, "&amp;").replace(/</g, "&lt;");
   const cells = tiles
     .map(
-      (t) => `<figure><img src="${t.url}"><figcaption><b>${esc(t.timecode)}</b> f${t.frame}${
+      (t) => `<figure><div class="pic"><img src="${t.url}"></div><figcaption><b>${esc(t.timecode)}</b> f${t.frame}${
         t.note ? ` · ${esc(t.note)}` : ""
       }</figcaption></figure>`,
     )
@@ -318,7 +318,13 @@ async function composeSheet(renderer, tiles, { columns, tileWidth, tileHeight, o
     html,body{margin:0;background:#16161a}
     main{display:grid;grid-template-columns:repeat(${columns},${tileWidth}px);gap:${gap}px;padding:${gap}px}
     figure{margin:0;width:${tileWidth}px;overflow:hidden;background:#000}
-    img{display:block;width:${tileWidth}px;height:${tileHeight}px;object-fit:contain}
+    .pic{width:${tileWidth}px;height:${tileHeight}px;overflow:hidden}
+    img{display:block;${
+      crop
+        ? // Only the box: the whole frame scaled up and moved so the box fills the tile.
+          `width:${tileWidth / (crop[2] - crop[0])}px;height:${tileHeight / (crop[3] - crop[1])}px;margin:${(-crop[1] * tileHeight) / (crop[3] - crop[1])}px 0 0 ${(-crop[0] * tileWidth) / (crop[2] - crop[0])}px`
+        : `width:${tileWidth}px;height:${tileHeight}px;object-fit:contain`
+    }}
     figcaption{height:${label}px;box-sizing:border-box;padding:0 6px;color:#fff;
       font:${tileWidth < 300 ? 11 : 13}px/${line}px Consolas,Menlo,monospace;overflow:hidden;${labelLines > 1 ? "" : "white-space:nowrap;text-overflow:ellipsis"}}
     b{font-weight:600;color:#ffd24a}
@@ -338,6 +344,13 @@ async function composeSheet(renderer, tiles, { columns, tileWidth, tileHeight, o
   return { width, height };
 }
 
+/** A box of the picture to look at closely, [left, top, right, bottom] as shares; null for the whole picture. */
+export function cropBox(crop) {
+  if (!Array.isArray(crop) || crop.length !== 4 || !crop.every(Number.isFinite)) return null;
+  const [x0, y0, x1, y1] = crop.map((v) => Math.min(1, Math.max(0, v)));
+  return x1 - x0 >= 0.02 && y1 - y0 >= 0.02 ? [x0, y0, x1, y1] : null;
+}
+
 async function contactSheet(renderer, bundler, projectDir, opts) {
   const work = fs.mkdtempSync(path.join(os.tmpdir(), "nyxs-sheet-"));
   const started = Date.now();
@@ -347,6 +360,7 @@ async function contactSheet(renderer, bundler, projectDir, opts) {
     let reused = null;
     let drawnWith = {};
     let plan = [];
+    let crop = null;
     const layout = (n) => {
       const columns = sheetColumns(n, aspect, opts.columns);
       const fit = Math.floor(MAX_SHEET_WIDTH / columns);
@@ -375,14 +389,16 @@ async function contactSheet(renderer, bundler, projectDir, opts) {
       const { inputProps, composition } = opened;
       const { fps } = composition;
       reused = opened.reused;
-      aspect = composition.width / composition.height;
+      crop = cropBox(opts.crop);
+      aspect = crop ? ((crop[2] - crop[0]) * composition.width) / ((crop[3] - crop[1]) * composition.height) : composition.width / composition.height;
       const comp = inputProps.timeline?.compositions?.find((c) => c.id === opts.compositionId);
       const shots = opts.perShot ? shotsOf(projectDir, comp, composition.durationInFrames) : null;
       // Past the middle of a shot, what it shows has already happened.
       const asked = shots ? { frames: shots.map((x) => Math.round(x.from + (x.to - 1 - x.from) * 0.6)) } : opts;
       const frames = pickFrames(asked, composition.durationInFrames);
       geometry = layout(frames.length);
-      const width = frameWidth(geometry.tileWidth, composition.width);
+      // A box is drawn from frames wide enough to show it at the tile's size.
+      const width = frameWidth(crop ? geometry.tileWidth / (crop[2] - crop[0]) : geometry.tileWidth, composition.width);
       const { result: dir, drawnWith: how } = await drawn(opened.request, (graphics) => drawFrames(renderer, opened, frames, { opts, projectDir, graphics, width }));
       drawnWith = how;
       plan = planOf(dir);
@@ -398,7 +414,7 @@ async function contactSheet(renderer, bundler, projectDir, opts) {
     fs.mkdirSync(path.dirname(opts.output), { recursive: true });
     // The sheet's page sits next to its tiles, so relative URLs reach them.
     const staged = path.join(work, "sheet.jpg");
-    const { width, height } = await composeSheet(renderer, tiles, { ...geometry, output: staged, labelLines: opts.perShot && !opts.asset ? 4 : 1 });
+    const { width, height } = await composeSheet(renderer, tiles, { ...geometry, output: staged, labelLines: opts.perShot && !opts.asset ? 4 : 1, crop });
     fs.copyFileSync(staged, opts.output);
     emit({
       type: "done",
@@ -407,6 +423,7 @@ async function contactSheet(renderer, bundler, projectDir, opts) {
       height,
       columns: geometry.columns,
       bundleReused: reused,
+      ...(crop ? { crop } : {}),
       ...drawnWith,
       ...(plan.length ? { plan } : {}),
       elapsedMs: Date.now() - started,

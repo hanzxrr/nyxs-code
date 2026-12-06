@@ -8,8 +8,9 @@ import { cameraAt } from "./camera";
 import type { ExpressionKey, PoseKey } from "./Character";
 import { clamp, glide, lerp, rad, smoother, type PathKey, type Vec3 } from "./math";
 import { EXPRESSIONS, POSES, babbleAt, type Expression, type Pose } from "./poses";
+import { SIT_UNDER } from "./rig";
 import {
-  SAFE_TALL, SAFE_WIDE, UP, add, along, axes, blocks, cross, crosses, dot, flat, inBox, len, lengthOf, mul, project, routeRound, sightThrough, stage, step, sub, unit, walked,
+  SAFE_TALL, SAFE_WIDE, UP, add, along, axes, blocks, cross, crosses, dot, flat, inBox, len, lengthOf, mul, project, routeRound, seatHeight, sightThrough, stage, step, sub, unit, walked,
   type Lens, type Mark, type Safe, type Solid, type Stage,
 } from "./place";
 
@@ -184,6 +185,10 @@ export type ActorState = {
   expression: readonly ExpressionKey[];
   gaze: readonly [number, number];
   talk?: (frame: number) => number;
+  /** Metres high the seat it sits on is, while it is at one or near it. */
+  seat?: number;
+  /** Where that seat is, on the floor: near it the card is drawn in front of the chair, standing or sitting. */
+  seatAt?: Vec3;
 };
 
 export type Scene = {
@@ -208,7 +213,7 @@ export type Scene = {
 };
 
 type Box = { c: Vec3; w: number; h: number };
-type Leg = { from: number; to: number; route: Vec3[]; total: number; kind: "go" | "enter" | "exit"; side?: "left" | "right"; pace: Pace | undefined; fixed: boolean; seat: boolean };
+type Leg = { from: number; to: number; route: Vec3[]; total: number; kind: "go" | "enter" | "exit"; side?: "left" | "right"; pace: Pace | undefined; fixed: boolean; seat: boolean; seatHeight?: number; seatAt?: Vec3 };
 
 const listed = (kind: string, name: string, all: string[], where: string) => `No ${kind} "${name}"${where}. ${all.length ? `There ${all.length === 1 ? "is" : "are"}: ${all.join(", ")}.` : `There are none.`}`;
 
@@ -346,8 +351,8 @@ export function direct(spec: SceneSpec): Scene {
       }
       const total = lengthOf(route);
       if (b.arrive !== undefined && b.arrive <= b.at) throw new Error(`${p.name}'s walk at ${b.at} arrives at ${b.arrive}: it has to be later.`);
-      const seat = Boolean(markOf(kind === "enter" ? b.to : (target as Place))?.seat);
-      p.legs.push({ from: b.at, to: b.arrive ?? b.at + framesFor(total, b.pace), route, total, kind, side, pace: b.pace, fixed: b.arrive !== undefined, seat });
+      const seatTop = seatHeight(markOf(kind === "enter" ? b.to : (target as Place)));
+      p.legs.push({ from: b.at, to: b.arrive ?? b.at + framesFor(total, b.pace), route, total, kind, side, pace: b.pace, fixed: b.arrive !== undefined, seat: seatTop !== undefined, seatHeight: seatTop, seatAt: seatTop === undefined ? undefined : end });
       here = end;
       if (kind === "enter" && p.seen[0] === 0 && p.start === null) p.seen[0] = b.at;
     }
@@ -371,9 +376,29 @@ export function direct(spec: SceneSpec): Scene {
     return sat;
   };
 
+  /**
+   * The seat it is on, walking to, or just got up from, and where it is: kept while it walks away from it, as
+   * the card stays in front of the chair until it is clear of it.
+   */
+  const seatOf = (p: Player, f: number): { h: number; at: Vec3 } | undefined => {
+    const first = seatHeight(markOf(p.role.at));
+    let s = first === undefined || !p.start ? undefined : { h: first, at: p.start };
+    for (const leg of p.legs) {
+      if (leg.from > f) break;
+      if (leg.seat && leg.seatHeight !== undefined && leg.seatAt) s = { h: leg.seatHeight, at: leg.seatAt };
+      else if (f >= leg.from + 40) s = undefined;
+    }
+    return s;
+  };
+  /** Metres a sitter is lifted onto a seat higher than its legs reach (as `Character` does). */
+  const liftOf = (p: Player, f: number) => {
+    const s = seatOf(p, f);
+    return s === undefined ? 0 : Math.max(0, s.h - (SIT_UNDER / 900) * p.height);
+  };
+
   const bodyBox = (name: string, pos: Vec3, f: number, span: readonly [number, number]): Box => {
     const p = players[name];
-    const drop = sitting(p, f) ? 0.2 : 0;
+    const drop = sitting(p, f) ? 0.2 - liftOf(p, f) / p.height : 0;
     const y0 = span[0] > 0.1 ? span[0] - drop : span[0];
     const y1 = span[1] - drop;
     return { c: [pos[0], pos[1] + ((y0 + y1) / 2) * p.height, pos[2]], w: (span[0] > 0.45 ? 0.36 : 0.44 * p.wide) * p.height, h: (y1 - y0) * p.height };
@@ -946,6 +971,7 @@ export function direct(spec: SceneSpec): Scene {
       expression: t.expression,
       gaze: gaze(p, f),
       ...(says ? { talk: says.mouth ?? ((frame: number) => babbleAt(frame, p.seed)) } : {}),
+      ...(seatOf(p, f) ? { seat: seatOf(p, f)!.h, seatAt: seatOf(p, f)!.at } : {}),
     };
   };
 
@@ -1082,9 +1108,15 @@ export function direct(spec: SceneSpec): Scene {
     }
     if (c.pos[1] < 0.08 && !issues.some((x) => x.code === "camera-under")) note("camera-under", "high", f, f, `The camera goes under the floor at @${f}.`);
   }
+  // A seat with no solid round it is a chair anyone walks through, and its sitter walks in from anywhere.
+  const sat = new Set(Object.values(players).flatMap((p) => [p.role.at, ...p.beats.map((b) => b.go ?? b.to)].filter((x): x is string => typeof x === "string" && Boolean(st.marks[x]?.seat))));
+  for (const name of sat) {
+    if (!solids.some(([, s]) => blocks(s) && inBox(st.marks[name].pos, s))) note("seat-alone", "medium", 0, 0, `The seat "${name}" is inside no solid: give its chair one (\`chair(pos, turn)\` gives both), or people walk through it.`);
+  }
   for (const p of Object.values(players)) {
     for (const [name, s] of solids) {
-      if (!blocks(s)) continue;
+      // A chair is walked into to sit on it.
+      if (!blocks(s) || Object.values(st.marks).some((m) => m.seat && inBox(m.pos, s))) continue;
       const f = Array.from({ length: Math.ceil(length / 3) }, (_, i) => i * 3).find((x) => {
         const pos = where(p.name, x);
         return pos && inBox(pos, s, -0.05) && !sitting(p, x);

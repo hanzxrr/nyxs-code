@@ -232,6 +232,8 @@ export interface ContactSheetRequest {
   perShot?: boolean;
   columns?: number;
   thumbWidth?: number;
+  /** Only this box of the picture, [left, top, right, bottom] as shares 0..1, drawn big: to look at one place frame by frame. */
+  crop?: [number, number, number, number];
 }
 
 export interface ContactSheetResult {

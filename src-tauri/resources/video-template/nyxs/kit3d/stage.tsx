@@ -11,6 +11,8 @@ import { NO_INK } from "./pipeline";
 import { shade } from "./puppet";
 import { mixHex } from "./light";
 import { useWorld, useWorldInside } from "./World";
+import { SHUTTER, SHUTTER_GAP, shutterWidths } from "./facade";
+import { SEAT } from "./place";
 
 export type Place = { position?: Vec3; /** Degrees around the vertical. */ turn?: number; scale?: number };
 export const at = (p: Place) => ({
@@ -216,7 +218,7 @@ export const Hills: React.FC<{ distance?: number; width?: number; height?: numbe
 };
 
 /** A window whose glass lights up at night. */
-const Pane: React.FC<{ position: Vec3; size: readonly [number, number]; frameColor: string; shutters?: string; lit: boolean }> = ({ position, size, frameColor, shutters, lit }) => {
+const Pane: React.FC<{ position: Vec3; size: readonly [number, number]; frameColor: string; shutters?: string; widths?: readonly [number, number]; lit: boolean }> = ({ position, size, frameColor, shutters, widths = [SHUTTER, SHUTTER], lit }) => {
   const { light } = useWorld();
   const on = lit ? light.lamps : 0;
   const [w, h] = size;
@@ -228,9 +230,12 @@ const Pane: React.FC<{ position: Vec3; size: readonly [number, number]; frameCol
       <mesh position-z={0.1}><boxGeometry args={[w, 0.07, 0.04]} /><Toon color={frameColor} /></mesh>
       <mesh position={[0, -h / 2 - 0.12, 0.1]} castShadow><boxGeometry args={[w + 0.34, 0.1, 0.24]} /><Toon color={shade(frameColor, -0.1)} /></mesh>
       {shutters
-        ? [-1, 1].map((k) => (
-            <mesh key={k} position={[k * (w / 2 + 0.3), 0, 0.05]} castShadow><boxGeometry args={[0.36, h + 0.1, 0.08]} /><Toon color={shutters} paint="planks" repeat={[0.2, 0.6]} /></mesh>
-          ))
+        ? ([-1, 1] as const).map((k, i) => {
+            const sw = widths[i];
+            return sw > 0 ? (
+              <mesh key={k} position={[k * (w / 2 + SHUTTER_GAP + sw / 2), 0, 0.05]} castShadow><boxGeometry args={[sw, h + 0.1, 0.08]} /><Toon color={shutters} paint="planks" repeat={[(0.2 * sw) / SHUTTER, 0.6]} /></mesh>
+            ) : null;
+          })
         : null}
     </group>
   );
@@ -291,11 +296,14 @@ export const House: React.FC<HouseProps> = ({
         <mesh position={[0, 1.02, 0.08]}><boxGeometry args={[1.02, 2.02, 0.1]} /><Toon color={door} paint="planks" repeat={[0.5, 0.5]} upright /></mesh>
         <mesh position={[0.36, 1.0, 0.17]}><sphereGeometry args={[0.07, 16, 12]} /><Toon color="#f0c14a" /></mesh>
         <Block position={[0, 0, 0.32]} size={[1.7, 0.16, 0.62]} color="#b3aca6" />
-        {Array.from({ length: floors }, (_, i) =>
-          (i === 0 ? cols : [...cols, 0]).map((k) => (
-            <Pane key={`${i}${k}`} position={[k * w * 0.32, fh * i + Math.max(1.5, fh * 0.55), 0]} size={[0.78, 1.0]} frameColor={trim} shutters={i === 0 && k === 0 ? undefined : shutters} lit={rnd("lit", i, k, w) > 0.2} />
-          )),
-        )}
+        {Array.from({ length: floors }, (_, i) => {
+          const ks = i === 0 ? cols : [...cols, 0];
+          // On the ground floor the door's frame (1.28 wide) is in the row too.
+          const widths = shutterWidths([...ks.map((k) => ({ x: k * w * 0.32, half: 0.39 })), ...(i === 0 ? [{ x: 0, half: 0.64, shutters: false }] : [])], w / 2);
+          return ks.map((k, j) => (
+            <Pane key={`${i}${k}`} position={[k * w * 0.32, fh * i + Math.max(1.5, fh * 0.55), 0]} size={[0.78, 1.0]} frameColor={trim} shutters={shutters} widths={widths[j]} lit={rnd("lit", i, k, w) > 0.2} />
+          ));
+        })}
         {floors === 1 ? <Pane position={[0, h + rise * 0.34, 0]} size={[0.6, 0.6]} frameColor={trim} lit /> : null}
       </group>
     </group>
@@ -419,6 +427,18 @@ export const Table: React.FC<Place & { size?: Vec3; color?: string }> = ({ size 
     </group>
   );
 };
+
+/**
+ * A kitchen chair facing +z at `turn` 0, its seat's top at `seat` metres (`SEAT`, as the kit sits people). Give its
+ * stage `chair(pos, turn)` at the same place: the seat mark and the solid that keeps walkers out of it.
+ */
+export const Chair: React.FC<Place & { color?: string; seat?: number }> = ({ color = "#9a6236", seat = SEAT, ...place }) => (
+  <group {...at(place)}>
+    <Block position={[0, seat - 0.05, 0]} size={[0.44, 0.05, 0.44]} color={color} paint="wood" tile={0.8} />
+    {[-1, 1].flatMap((x) => [-1, 1].map((z) => <Block key={`${x}${z}`} position={[x * 0.19, 0, z * 0.19]} size={[0.04, seat - 0.05, 0.04]} color={shade(color, -0.2)} />))}
+    <Block position={[0, seat, -0.2]} size={[0.44, 0.48, 0.04]} color={color} paint="wood" tile={0.8} />
+  </group>
+);
 
 export const Crate: React.FC<Place & { size?: number; color?: string }> = ({ size = 0.8, color = "#b98048", ...place }) => {
   const b = size * 0.12;

@@ -14,8 +14,30 @@ export const unit = (a: Vec3): Vec3 => mul(a, 1 / (len(a) || 1));
 export const flat = (a: Vec3, b: Vec3) => Math.hypot(a[0] - b[0], a[2] - b[2]);
 export const step = (v: number, q: number) => Math.round(v / q) * q;
 
-/** Where someone can stand. `seat`: whoever is here sits. `out`: out of sight (behind a door), so coming in from it isn't a pop. */
-export type Mark = { pos: Vec3; note?: string; seat?: boolean; out?: boolean };
+/**
+ * Where someone can stand. `seat`: whoever is here sits, on a seat this high in metres (`true` is a kitchen
+ * chair, `SEAT`); put it at the middle of the seat, inside the chair's solid. `out`: out of sight (behind a
+ * door), so coming in from it isn't a pop.
+ */
+export type Mark = { pos: Vec3; note?: string; seat?: boolean | number; out?: boolean };
+/** Metres from the floor to the top of a kitchen chair's seat: a mark's `seat: true`. */
+export const SEAT = 0.45;
+/**
+ * A chair as its stage knows it, to go with the kit's `<Chair>` drawn at the same `pos` and `turn` (degrees; at 0
+ * it faces +z): the seat mark a hand towards its front, so whoever sits walks in from there, and its solid, so
+ * nobody walks through it. `stage({ marks: { red: c.mark }, solids: { "red-chair": c.solid } })`.
+ */
+export function chair(pos: readonly [number, number], turn = 0, seat = SEAT): { mark: Mark; solid: Solid } {
+  const a = rad(turn);
+  const half = 0.25;
+  return {
+    mark: { pos: [pos[0] + Math.sin(a) * 0.08, 0, pos[1] + Math.cos(a) * 0.08], seat },
+    solid: { min: [pos[0] - half, 0, pos[1] - half], max: [pos[0] + half, seat + 0.5, pos[1] + half] },
+  };
+}
+
+/** How high the seat of a mark is, or undefined when it isn't one. */
+export const seatHeight = (m: Mark | undefined): number | undefined => (!m?.seat ? undefined : m.seat === true ? SEAT : m.seat);
 /** Something to look at or to frame: its centre and its size as seen, in metres. */
 export type Thing = { pos: Vec3; size: readonly [number, number]; note?: string };
 /** A box nobody walks through and no camera enters: a counter, a bed, a pillar. */
@@ -153,12 +175,27 @@ export function sightThrough(a: Vec3, b: Vec3, s: Solid): boolean {
   return true;
 }
 
-/** The way from a to b on the floor, round the furniture: corners of the solids, shortest first. Null when there is none. */
+/**
+ * The way from a to b on the floor, round the furniture: corners of the solids, shortest first. Null when there is none.
+ * An end inside a solid (a seat in its chair) is reached from the side of that solid nearest to it, so the
+ * walk goes round the chair to its front and only then in, instead of straight through everything.
+ */
 export function routeRound(a: Vec3, b: Vec3, solids: readonly Solid[]): Vec3[] | null {
   const walls = solids.filter(blocks);
+  const pad = 0.35;
+  const own = (p: Vec3) => walls.find((s) => inBox(p, s));
+  const [inA, inB] = [own(a), own(b)];
+  if (inA && inA === inB) return [a, b];
+  if (inA || inB) {
+    const start = inA ? outside(a, inA, b, walls, pad) : a;
+    const end = inB ? outside(b, inB, a, walls, pad) : b;
+    if (!start || !end) return null;
+    const middle = routeRound(start, end, walls);
+    if (!middle) return null;
+    return [...(inA ? [a] : []), ...middle, ...(inB ? [b] : [])];
+  }
   const free = (p: Vec3, q: Vec3) => !walls.some((s) => crosses(p, q, s));
   if (free(a, b)) return [a, b];
-  const pad = 0.35;
   const nodes: Vec3[] = [a, b];
   for (const s of walls) {
     for (const x of [s.min[0] - pad, s.max[0] + pad]) for (const z of [s.min[2] - pad, s.max[2] + pad]) {
@@ -188,6 +225,19 @@ export function routeRound(a: Vec3, b: Vec3, solids: readonly Solid[]): Vec3[] |
   const way: Vec3[] = [];
   for (let i = 1; i >= 0; i = prev[i]) way.unshift(nodes[i]);
   return way;
+}
+
+/** Where to step out of the solid `s` from `p` inside it: past its nearest side, on free floor; between two sides as near, the one towards `other`. */
+function outside(p: Vec3, s: Solid, other: Vec3, walls: readonly Solid[], pad: number): Vec3 | null {
+  const ways: { d: number; q: Vec3 }[] = [
+    { d: p[0] - s.min[0], q: [s.min[0] - pad, p[1], p[2]] },
+    { d: s.max[0] - p[0], q: [s.max[0] + pad, p[1], p[2]] },
+    { d: p[2] - s.min[2], q: [p[0], p[1], s.min[2] - pad] },
+    { d: s.max[2] - p[2], q: [p[0], p[1], s.max[2] + pad] },
+  ];
+  const free = ways.filter((w) => !walls.some((x) => inBox(w.q, x)));
+  free.sort((x, y) => x.d - y.d + (flat(x.q, other) - flat(y.q, other)) * 1e-3);
+  return free[0]?.q ?? null;
 }
 
 export const along = (route: readonly Vec3[], metres: number): Vec3 => {

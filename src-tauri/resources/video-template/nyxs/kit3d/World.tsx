@@ -310,8 +310,21 @@ const Draw: React.FC<{ ink?: InkOptions } & InPreview> = ({ ink, onPreviewDpr, o
     canvas.addEventListener("webglcontextlost", lost);
     return () => canvas.removeEventListener("webglcontextlost", lost);
   }, [canvas, isRendering]);
+  // In the editor the first frame waits until the card has built the programs, so playback doesn't stand still
+  // while it does; meanwhile the last picture of the world before stays. A render draws at once, as before.
+  const warm = useRef<"cold" | "warming" | "warm">(isRendering ? "warm" : "cold");
   useFrame((s) => {
     if (!isRendering) fitPreview(s, onPreviewDpr);
+    if (warm.current !== "warm") {
+      if (warm.current === "cold") {
+        warm.current = "warming";
+        pipeline.warm(s.gl, s.scene, s.camera).then(() => {
+          warm.current = "warm";
+          invalidate();
+        });
+      }
+      return;
+    }
     const draw = () => pipeline.render(s.gl, s.scene, s.camera as THREE.PerspectiveCamera, shot, light, ink ?? {}, setShadow);
     try {
       draw();

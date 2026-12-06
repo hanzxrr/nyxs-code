@@ -13,7 +13,7 @@ vi.mock("remotion", () => ({
 // Loaded by path at run time: the kit is typed with the runtime's packages, not the app's.
 const kit = (file: string) => import(/* @vite-ignore */ `../../../../src-tauri/resources/video-template/nyxs/kit3d/${file}.ts`);
 const { ACT_NAMES, direct, issuesAt, planLines } = await kit("direct");
-const { joined, moved, project, routeRound, stage, SAFE_TALL } = await kit("place");
+const { chair, joined, moved, project, routeRound, stage, SAFE_TALL } = await kit("place");
 const { clock } = await kit("clock");
 const { pathAt } = await kit("math");
 
@@ -346,6 +346,50 @@ describe("people who walk", () => {
     const poses = scene.actor("ana", 0)!.pose.map((k: { pose: unknown }) => k.pose);
     expect(poses).toEqual(["stand", "sit", "stand"]);
     expect(codes(scene)).not.toContain("inside");
+    // ROOM's chair has no solid: the plan says so before anything is drawn.
+    expect(codes(scene)).toContain("seat-alone");
+  });
+
+  it("make a chair's seat and solid together, the seat towards its front, and sit there without a warning", () => {
+    const c = chair([1, 2], 90);
+    expect(c.mark.seat).toBe(0.45);
+    expect(c.mark.pos[0]).toBeCloseTo(1.08);
+    const room = stage({ marks: { door: [4, 2], seat: c.mark }, solids: { chair: c.solid } });
+    const scene = direct({ stage: room, length: 200, cast: { ana: { at: "door", beats: [{ at: 5, go: "seat" }] } }, camera: [{ at: 0, on: "ana", size: "wide" }] });
+    expect(codes(scene)).toEqual(expect.not.arrayContaining(["seat-alone", "through", "inside"]));
+    // In from its front (+x at a turn of 90), the side it faces.
+    expect(routeRound([1, 0, 4], c.mark.pos, [c.solid])!.at(-2)![0]).toBeGreaterThan(c.solid.max[0]);
+  });
+
+  it("walk round a table to a chair's seat and in from its free side, instead of through the furniture", () => {
+    // The couple of shed-dulwich (2026-12-06): the seat is inside its chair, so the old way found no route
+    // round anything and walked straight through the other chair and the table.
+    const garden = stage({
+      marks: { gate: [3.5, 1.3], red: { pos: [-1.09, 0.1], seat: 0.49 } },
+      solids: { table: [[-0.75, 0, -0.25], [0.15, 0.74, 0.45]], red: [[-1.39, 0, -0.12], [-0.95, 0.97, 0.32]], blue: [[0.35, 0, -0.12], [0.79, 0.97, 0.32]] },
+    });
+    const scene = direct({ stage: garden, length: 300, cast: { her: { at: "gate", beats: [{ at: 10, go: "red" }] } }, camera: [{ at: 0, on: "her", size: "wide" }] });
+    const { table, blue, red } = garden.solids;
+    for (let f = 0; f < 300; f += 2) {
+      const p = scene.where("her", f)!;
+      for (const s of [table, blue]) expect(p[0] > s.min[0] && p[0] < s.max[0] && p[2] > s.min[2] && p[2] < s.max[2], `frame ${f}: ${p}`).toBe(false);
+    }
+    // Into the chair from the side towards her, not over the table's side.
+    const route = routeRound([3.5, 0, 1.3], [-1.09, 0, 0.1], [table, red, blue])!;
+    expect(route.at(-2)![2]).toBeGreaterThan(red.max[2]);
+    expect(route.at(-1)).toEqual([-1.09, 0, 0.1]);
+    expect(codes(scene)).toEqual(expect.not.arrayContaining(["through", "inside", "seat-alone"]));
+    expect(scene.actor("her", 299)!.seat).toBe(0.49);
+    expect(scene.actor("her", 5)!.seat).toBeUndefined();
+  });
+
+  it("tell how high the seat is: a kitchen chair by default, kept while getting up", () => {
+    const scene = direct({ stage: ROOM, length: 400, cast: { ana: { at: "chair", beats: [{ at: 200, go: "far" }] } }, camera: [{ at: 0, on: "ana", size: "wide" }] });
+    expect(scene.actor("ana", 0)!.seat).toBe(0.45);
+    // Where it is, so the card stays in front of the chair while it gets up and walks clear of it.
+    expect(scene.actor("ana", 0)!.seatAt).toEqual([0.2, 0, 1.6]);
+    expect(scene.actor("ana", 205)!.seatAt).toEqual([0.2, 0, 1.6]);
+    expect(scene.actor("ana", 280)!.seat).toBeUndefined();
   });
 });
 
