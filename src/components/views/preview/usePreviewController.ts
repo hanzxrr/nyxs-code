@@ -201,6 +201,15 @@ export function usePreviewController({
         }
         const win = iframeRef.current?.contentWindow;
         if (!win) throw new Error("The page isn't loaded yet.");
+        // A profile, and eval or the console of an embedded page of another origin, go through
+        // the browser's DevTools protocol (preview_devtools.rs), not the page's bridge.
+        if (cmd === "profile" || (typeof args.frame === "string" && args.frame.trim())) {
+          const site = previewSite(iframeRef.current?.src ?? "");
+          if (!site) throw new Error("The page isn't loaded yet.");
+          const out = await invoke<string>("preview_local_devtools", { site, cmd, args, timeoutMs });
+          const origin = targetRef.current?.origin;
+          return origin ? out.replace(PREVIEW_SITE_IN_TEXT, origin) : out;
+        }
         // click_at's point is the panel's (the screenshot's); the page under a viewport that
         // doesn't fit is drawn smaller, from the top left. Fitted again first: the panel may
         // have changed size since the last render.

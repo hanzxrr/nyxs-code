@@ -22,8 +22,10 @@ mod nav_guard;
 mod pending_tasks;
 mod plans;
 mod preview_cdp;
+mod preview_devtools;
 mod preview_frames;
 mod preview_memory;
+mod preview_profile;
 mod preview_tools;
 mod preview_webview;
 mod project_paths;
@@ -239,6 +241,7 @@ pub fn run() {
             preview_webview::preview_agent_status,
             preview_webview::preview_pick,
             preview_webview::preview_agent_run,
+            preview_devtools::preview_local_devtools,
             keep_awake::keep_awake_set,
             keep_awake::keep_awake_get,
             keep_awake::keep_awake_working,

@@ -473,6 +473,29 @@ pub fn read_with_frames(
     }))
 }
 
+/// Every frame of the webview with its address, all asked at once; one that doesn't answer
+/// (still loading, or gone) is left out.
+#[cfg(windows)]
+pub fn frame_urls(wv: &tauri::Webview) -> Vec<(u32, String)> {
+    let short = std::time::Duration::from_secs(3);
+    let listed = registry::list(wv);
+    std::thread::scope(|scope| {
+        let probes: Vec<_> = listed
+            .into_iter()
+            .map(|(id, _, _)| {
+                scope.spawn(move || {
+                    let v = registry::eval(wv, id, "location.href".into(), short).ok()?;
+                    Some((id, v.as_str()?.to_string()))
+                })
+            })
+            .collect();
+        probes
+            .into_iter()
+            .filter_map(|p| p.join().ok().flatten())
+            .collect()
+    })
+}
+
 /// One snapshot or find going through the page and its frames.
 #[cfg(windows)]
 struct Reader<'a> {

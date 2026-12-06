@@ -317,6 +317,25 @@ describe("the viewport tool", () => {
 
   it("comes after the tools that were there before it", () => {
     const names = BROWSER_TOOLS.map((d) => d.name);
-    expect(names.slice(-3)).toEqual(["batch", "network", "viewport"]);
+    expect(names.slice(-4)).toEqual(["batch", "network", "viewport", "profile"]);
+  });
+});
+
+describe("the profile tool and frames", () => {
+  it("records for the seconds asked, within bounds, waiting long enough for them", async () => {
+    exec.mockResolvedValue("CPU profile of the page");
+    await browserToolFor("mcp__nyxs-browser__profile")!.run({ seconds: 90, frame: "5173" });
+    expect(exec).toHaveBeenCalledWith("profile", { seconds: 30, frame: "5173" }, 75_000);
+    await browserToolFor("BrowserProfile")!.run({});
+    expect(exec).toHaveBeenLastCalledWith("profile", { seconds: 5 }, 50_000);
+    expect(browserToolFor("BrowserProfile")!.readOnly).toBe(true);
+  });
+
+  it("passes eval's and console_logs' frame to the page's browser", async () => {
+    exec.mockResolvedValue("42");
+    await browserToolFor("BrowserEval")!.run({ expression: "1+1", frame: "127.0.0.1:3000" });
+    expect(exec).toHaveBeenCalledWith("eval", { expression: "1+1", frame: "127.0.0.1:3000" }, 30_000);
+    await browserToolFor("BrowserConsoleLogs")!.run({ frame: "player", level: "error" });
+    expect(exec).toHaveBeenLastCalledWith("console", { frame: "player", level: "error" }, undefined);
   });
 });

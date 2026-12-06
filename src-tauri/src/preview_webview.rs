@@ -1040,6 +1040,7 @@ pub fn preview_claim(tabs: Vec<String>) {
 pub async fn preview_close(app: AppHandle, tab: String) -> Result<(), String> {
     if let Some(wv) = find(&app, &tab) {
         crate::preview_cdp::forget(wv.label());
+        crate::preview_devtools::forget(wv.label());
         #[cfg(windows)]
         crate::preview_frames::forget(&app, wv.label());
         crate::preview_frames::forget_places(wv.label());
@@ -1137,6 +1138,11 @@ fn run_agent(
     timeout: Duration,
 ) -> Result<String, String> {
     let _awake = find(app, tab).map(|wv| crate::preview_memory::in_use(&wv));
+    // A profile, and eval or the console of a frame, go through the DevTools protocol.
+    if crate::preview_devtools::handles(cmd, args) {
+        let scope = crate::preview_devtools::Scope::Tab(tab.to_string());
+        return crate::preview_devtools::run(app, scope, cmd, args, timeout);
+    }
     // The network log and the screen size are the browser's, not the page's.
     if let Some(out) = crate::preview_tools::run(app, tab, cmd, args) {
         return out;

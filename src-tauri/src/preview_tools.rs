@@ -454,6 +454,9 @@ pub fn watch(wv: &tauri::Webview) {
             let _ = receiver.add_DevToolsProtocolEventReceived(
                 &DevToolsProtocolEventReceivedEventHandler::create(Box::new(move |_, args| {
                     let Some(args) = args else { return Ok(()) };
+                    if !crate::preview_cdp::event_session(&args).is_empty() {
+                        return Ok(());
+                    }
                     let mut raw = windows_core::PWSTR::null();
                     if args.ParameterObjectAsJson(&mut raw).is_ok() {
                         let json = webview2_com::take_pwstr(raw);

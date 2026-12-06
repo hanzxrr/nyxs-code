@@ -39,6 +39,12 @@ const target = {
   selector: { type: "string", description: "A CSS selector, when there is no ref for the element." },
 };
 
+const frame = {
+  type: "string",
+  description:
+    "Run it inside an embedded page of another origin instead of the page: part of its address (\"127.0.0.1:5173\", \"player\") or its frame ref from the snapshot (\"f3\"). Windows only.",
+};
+
 /** What a command answers when it made the page load a new document (see PreviewView/Rust). */
 const NAVIGATED = /^Done\. The page navigated to /;
 
@@ -317,27 +323,29 @@ export const BROWSER_TOOLS: BrowserToolDef[] = [
     description:
       "Runs JavaScript in the page open in the built-in browser and returns the result as JSON. " +
       "Pass an expression (document.title) or statements with a return; await works. " +
-      "Use it for what the snapshot doesn't show: app state, localStorage, computed styles, element sizes.",
+      "Use it for what the snapshot doesn't show: app state, localStorage, computed styles, element sizes. " +
+      "With frame it runs inside an embedded page of another origin (a player or widget served from another port or site), which the page's own code can't reach.",
     inputSchema: {
       type: "object",
-      properties: { expression: { type: "string", description: "JavaScript to run in the page." } },
+      properties: { expression: { type: "string", description: "JavaScript to run in the page." }, frame },
       required: ["expression"],
       additionalProperties: false,
     },
     readOnly: false,
-    run: ({ expression }, chat) => exec(chat, "eval", { expression }, 30_000),
+    run: ({ expression, frame }, chat) => exec(chat, "eval", { expression, frame }, 30_000),
   },
   {
     name: "console_logs",
     description:
       "Reads what the page in the built-in browser logged since it loaded: console messages, uncaught errors, unhandled promise rejections and failed network requests. " +
-      "Check it after a change or an action to find runtime errors.",
+      "Check it after a change or an action to find runtime errors. With frame it reads the console of an embedded page of another origin.",
     inputSchema: {
       type: "object",
       properties: {
         level: { type: "string", description: "Comma-separated levels to keep: log, info, warn, error, debug, network. All by default." },
         limit: { type: "number", description: "How many of the latest entries to return (default 100)." },
         clear: { type: "boolean", description: "Empty the log after reading it, to see only what comes next." },
+        frame,
       },
       additionalProperties: false,
     },
@@ -500,6 +508,28 @@ export const BROWSER_TOOLS: BrowserToolDef[] = [
       };
     },
   },
+  {
+    name: "profile",
+    description:
+      "Records the CPU of the page in the built-in browser (or of an embedded page of another origin, with frame) for some seconds and reports where the time went: " +
+      "the heaviest functions by own and total time with their file and line, time by file, how much was idle, the longest stretch the thread worked without a break and what ran in it, " +
+      "and the frames the page drew with its slowest gaps (stutters) and what ran during each. " +
+      "Use it to find why a page is slow or stutters: start what is slow (playback, scrolling, an animation) first, or right after with batch. " +
+      "Windows only. The page keeps running normally while it records.",
+    inputSchema: {
+      type: "object",
+      properties: {
+        seconds: { type: "number", description: "How long to record, 1 to 30 (default 5)." },
+        frame,
+      },
+      additionalProperties: false,
+    },
+    readOnly: true,
+    run: (input, chat) => {
+      const seconds = Math.min(30, Math.max(1, Number(input.seconds) || 5));
+      return exec(chat, "profile", { ...input, seconds }, seconds * 1000 + 45_000);
+    },
+  },
 ];
 
 const VIEWPORTS = {
@@ -576,7 +606,7 @@ export function describeBrowserCall(def: BrowserToolDef, input: Record<string, u
   const what =
     input.url ?? input.ref ?? input.selector ?? input.query ?? input.key ?? input.to ?? input.expression ??
     count(input.fields, "field", "fields") ?? count(input.actions, "action", "actions") ?? count(input.paths, "file", "files") ?? point ??
-    input.preset ?? input.id ?? input.filter ?? "";
+    input.preset ?? input.id ?? input.filter ?? input.frame ?? (typeof input.seconds === "number" ? `${input.seconds} s` : "");
   const detail = String(what).replace(/\s+/g, " ").slice(0, 80);
   return detail ? `${def.name} · ${detail}` : def.name;
 }

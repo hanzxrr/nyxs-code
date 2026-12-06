@@ -210,6 +210,11 @@ pub struct NetState {
     failures: VecDeque<String>,
     /// The page's console messages not yet handed to its bridge, as `{level, text}`.
     console: VecDeque<Value>,
+    /// The latest console messages with the address of the script that logged each, as
+    /// `{seq, level, text, url}`, kept after the bridge takes them: a frame of the page's own
+    /// process logs here too, and preview_devtools.rs tells its messages apart by that address.
+    recent: VecDeque<Value>,
+    seq: u64,
 }
 
 /// Keeps at most this many failures waiting for the bridge.
@@ -311,6 +316,18 @@ impl NetState {
         }
         self.console
             .push_back(json!({ "level": level, "text": text }));
+        if self.recent.len() >= MAX_CONSOLE {
+            self.recent.pop_front();
+        }
+        self.seq += 1;
+        let url = msg["url"].as_str().unwrap_or("");
+        self.recent
+            .push_back(json!({ "seq": self.seq, "level": level, "text": text, "url": url }));
+    }
+
+    /// The latest console messages with where each came from (see `recent`).
+    pub fn recent_console(&self) -> Vec<Value> {
+        self.recent.iter().cloned().collect()
     }
 
     pub fn take_console(&mut self) -> Vec<Value> {
@@ -338,6 +355,7 @@ impl NetState {
     pub fn new_document(&mut self) {
         self.running.clear();
         self.console.clear();
+        self.recent.clear();
     }
 }
 
@@ -370,11 +388,26 @@ pub fn call(
     params: &Value,
     timeout: std::time::Duration,
 ) -> Result<Value, String> {
+    call_in(wv, "", method, params, timeout)
+}
+
+/// `call`, in the target attached as `session` (a frame of another site, see
+/// preview_devtools.rs); an empty session is the webview's page.
+#[cfg(windows)]
+pub fn call_in(
+    wv: &tauri::Webview,
+    session: &str,
+    method: &str,
+    params: &Value,
+    timeout: std::time::Duration,
+) -> Result<Value, String> {
     use webview2_com::CallDevToolsProtocolMethodCompletedHandler;
-    use windows_core::HSTRING;
+    use webview2_com::Microsoft::Web::WebView2::Win32::ICoreWebView2_11;
+    use windows_core::{Interface, HSTRING};
     let (tx, rx) = std::sync::mpsc::channel::<Result<String, String>>();
     let method = HSTRING::from(method);
     let params = HSTRING::from(params.to_string());
+    let session = HSTRING::from(session);
     wv.with_webview(move |pw| unsafe {
         let done = tx.clone();
         let handler =
@@ -382,10 +415,14 @@ pub fn call(
                 let _ = done.send(result.map(|()| json).map_err(|e| e.to_string()));
                 Ok(())
             }));
-        let started = pw
-            .controller()
-            .CoreWebView2()
-            .and_then(|core| core.CallDevToolsProtocolMethod(&method, &params, &handler));
+        let started = pw.controller().CoreWebView2().and_then(|core| {
+            if session.is_empty() {
+                core.CallDevToolsProtocolMethod(&method, &params, &handler)
+            } else {
+                core.cast::<ICoreWebView2_11>()?
+                    .CallDevToolsProtocolMethodForSession(&session, &method, &params, &handler)
+            }
+        });
         if let Err(e) = started {
             let _ = tx.send(Err(e.to_string()));
         }
@@ -395,6 +432,24 @@ pub fn call(
         .recv_timeout(timeout)
         .map_err(|_| "The browser didn't answer in time.".to_string())??;
     Ok(serde_json::from_str(&json).unwrap_or(Value::Null))
+}
+
+/// The session an event comes from: empty for the webview's page, else a frame of another site
+/// that preview_devtools.rs attached to.
+#[cfg(windows)]
+pub fn event_session(
+    args: &webview2_com::Microsoft::Web::WebView2::Win32::ICoreWebView2DevToolsProtocolEventReceivedEventArgs,
+) -> String {
+    use webview2_com::Microsoft::Web::WebView2::Win32::ICoreWebView2DevToolsProtocolEventReceivedEventArgs2;
+    use windows_core::Interface;
+    let Ok(args) = args.cast::<ICoreWebView2DevToolsProtocolEventReceivedEventArgs2>() else {
+        return String::new();
+    };
+    let mut raw = windows_core::PWSTR::null();
+    if unsafe { args.SessionId(&mut raw) }.is_err() {
+        return String::new();
+    }
+    webview2_com::take_pwstr(raw)
 }
 
 /// Follows the webview's requests and console from the browser (see `NetState`): subscribes to
@@ -423,6 +478,10 @@ pub fn watch_network(wv: &tauri::Webview) {
             let _ = receiver.add_DevToolsProtocolEventReceived(
                 &DevToolsProtocolEventReceivedEventHandler::create(Box::new(move |_, args| {
                     let Some(args) = args else { return Ok(()) };
+                    // A frame's console, once preview_devtools.rs turned it on, is the frame's.
+                    if !event_session(&args).is_empty() {
+                        return Ok(());
+                    }
                     let mut raw = windows_core::PWSTR::null();
                     if args.ParameterObjectAsJson(&mut raw).is_ok() {
                         let json = webview2_com::take_pwstr(raw);
