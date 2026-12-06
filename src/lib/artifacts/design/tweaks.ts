@@ -1,4 +1,4 @@
-// Tweaks, as Claude's: the controls a design declares for an artboard. Nyxs reads them from the
+// Tweaks: the controls a design declares for an artboard. Nyxs reads them from the
 // page's CSS variables; these name them and group them by their first word.
 
 /** "--accent-color" → "Accent color". */

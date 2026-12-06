@@ -28,7 +28,7 @@ export async function uncommittedWorktreeFiles(worktreePath: string): Promise<st
 }
 
 /** The files this session edited that still have changes git hasn't committed, relative to the
- *  repo. Like Claude Code Desktop warns before archiving a session with uncommitted work. In
+ *  repo, to warn before archiving a session with uncommitted work. In
  *  Nyxs a session shares the project folder, so only its own files count, not the whole tree.
  *  Nothing when the folder isn't a git repo or git can't be asked. */
 export async function uncommittedSessionFiles(workspace: string, sessionId: string, known: string[] = []): Promise<string[]> {

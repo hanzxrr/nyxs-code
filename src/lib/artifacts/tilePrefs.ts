@@ -3,7 +3,7 @@ import { accountKey } from "@/lib/accountScope";
 import { ARTIFACT_TYPES, type ArtifactKind } from "./types";
 
 // "Make something new" as the user arranged it: the tiles' order ("Move left/right") and the
-// ones pinned to the sidebar, as Claude keeps them.
+// ones pinned to the sidebar.
 
 const ORDER_KEY = "nyxs.artifacts.tileOrder";
 const PINNED_KEY = "nyxs.artifacts.pinnedTiles";

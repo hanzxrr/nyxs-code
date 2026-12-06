@@ -634,7 +634,7 @@ pub fn worktree_create(
 }
 
 /// Copies into a fresh worktree the git-ignored files `.worktreeinclude` names (gitignore
-/// patterns, like Claude Code Desktop's): `.env` and other local files a checkout lacks. Only
+/// patterns): `.env` and other local files a checkout lacks. Only
 /// files that are both ignored and listed are copied.
 fn copy_worktree_includes(workspace: &Path, wt: &Path) -> usize {
     let root = repo_root(workspace);

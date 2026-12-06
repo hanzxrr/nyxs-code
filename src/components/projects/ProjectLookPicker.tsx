@@ -10,7 +10,7 @@ export type ProjectLook = { icon?: ProjectIconId; color?: ProjectColorId };
 
 const fold = (s: string) => s.normalize("NFD").replace(/[̀-ͯ]/g, "").toLowerCase();
 
-/** The project's icon as a button inside its name field; it opens Claude's icon picker: a
+/** The project's icon as a button inside its name field; it opens the icon picker: a
  *  search, the icons (their names on hover), the colours (none first) and "Reset icon and
  *  colour". There is no "suggest": while nothing was picked, the dialog dresses the project
  *  from its name as it is typed (projectAppearanceFromName). */

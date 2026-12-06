@@ -16,7 +16,7 @@ const SUB_W = 200;
 const itemCls = "w-full flex items-center justify-between gap-3 px-2.5 py-1.5 rounded-[5px] text-left text-[13px] whitespace-nowrap transition-colors";
 
 /**
- * Organizes the session list, laid out as Claude's desktop app does: group by and sort by, what to
+ * Organizes the session list: group by and sort by, what to
  * show (the project and last-activity filters), a new section, back to the defaults, and "View
  * all" for every session, archived ones included. Its button sits in the first project row.
  */

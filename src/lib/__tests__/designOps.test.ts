@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { defaultDesign, nextBoardName, nextBoardSpot, noteMetrics, dashArray, type DesignDoc, type ShapeItem, type NoteItem } from "@/lib/artifacts/design/model";
 import {
+  commentTooLong,
   addPage,
   alignItems,
   deletePage,
@@ -26,7 +27,7 @@ import {
   replyToComment,
 } from "@/lib/artifacts/design/ops";
 import { boxFrom, fitStroke, pathBounds, snap45, snapBox } from "@/lib/artifacts/design/geometry";
-import { buildPdf, flowSlices } from "@/lib/artifacts/design/pdf";
+import { buildPdf, flowCuts, flowPages } from "@/lib/artifacts/design/pdf";
 import { codeOf, parseCode } from "@/lib/artifacts/design/code";
 import { guideBands } from "@/lib/artifacts/design/guides";
 import { contrast, parseColor, readableShade } from "@/lib/artifacts/design/colors";
@@ -52,7 +53,7 @@ describe("design model", () => {
     expect(newArtboard(d, "page-1", { x: 5, y: 5, w: 50, h: 9000 })).toMatchObject({ w: 120, h: 8000 });
   });
 
-  it("sizes notes as Claude's: padding and line height follow the size", () => {
+  it("sizes notes: padding and line height follow the size", () => {
     expect(noteMetrics(14, "note")).toMatchObject({ px: 12, py: 10, lh: 1.45, minH: 40 });
     expect(noteMetrics(72, "title1")).toMatchObject({ px: 0, py: 0, tracking: "-0.02em" });
     expect(dashArray("dashed", 4)).toBe("12 12");
@@ -183,7 +184,7 @@ describe("design geometry", () => {
     expect(snapBox({ x: 153, y: 500, w: 100, h: 80 }, [a, b], 8).guides.some((g) => g.gap != null)).toBe(false);
   });
 
-  it("zooms by Claude's steps and fits within 48 px, at most 200 %", () => {
+  it("zooms by steps and fits within 48 px, at most 200 %", () => {
     expect(stepZoom(1, 1)).toBe(1.25);
     expect(stepZoom(1, -1)).toBe(0.75);
     expect(stepZoom(8, 1)).toBe(8);
@@ -207,7 +208,7 @@ describe("design exports and panels", () => {
     expect(text.slice(xref, xref + 4)).toBe("xref");
   });
 
-  it("lays invisible text and clickable links over a PDF page, as Claude's", () => {
+  it("lays invisible text and clickable links over a PDF page", () => {
     const jpeg = new Uint8Array([0xff, 0xd8, 0xff, 0xd9]);
     const bytes = buildPdf([{ jpeg, px: { w: 1, h: 1 }, pt: { w: 600, h: 800 }, text: [{ x: 10, y: 20, w: 40, h: 12, size: 10, text: "Hola ñ" }], links: [{ x: 10, y: 20, w: 40, h: 12, href: "https://a.b/c(d)" }] }]);
     const text = new TextDecoder("latin1").decode(bytes);
@@ -226,8 +227,27 @@ describe("design exports and panels", () => {
       .forEach((row, i) => expect(text.slice(Number(row.slice(0, 10)), Number(row.slice(0, 10)) + String(i + 1).length + 6)).toBe(`${i + 1} 0 obj`));
   });
 
-  it("cuts a flowing artboard into Letter pages", () => {
-    expect(flowSlices(816, 2500, "letter").map((s) => Math.round(s.h))).toEqual([1056, 1056, 388]);
+  it("takes a comment of up to 4096 bytes of UTF-8", () => {
+    expect(commentTooLong("a".repeat(4096))).toBe(false);
+    // "é" is two bytes.
+    expect(commentTooLong("é".repeat(2049))).toBe(true);
+  });
+
+  it("cuts a flowing artboard into Letter pages with a 5 % margin at each cut", () => {
+    const pages = flowPages(816, 2500, "letter");
+    expect(pages.map((p) => p.y)).toEqual([0, 1003, 1953]);
+    expect(pages.map((p) => p.at)).toEqual([0, 53, 53]);
+    expect(pages.map((p) => Math.round(p.h))).toEqual([1003, 950, 547]);
+  });
+
+  it("moves a cut up above a picture or a line it would split, and after a heading's group", () => {
+    // A picture across the first cut (at 1003) moves it to the picture's top.
+    expect(flowCuts([[900, 1100]], 2500, 1056, 100, 53)[1]).toBe(900);
+    // A span taller than a page can't be kept whole: the cut stays.
+    expect(flowCuts([[100, 2000]], 2500, 1056, 100, 53)[1]).toBe(1003);
+    // A heading with what follows moves the cut up when that costs at most a quarter page.
+    expect(flowCuts([], 2500, 1056, 100, 53, [[950, 1020]])[1]).toBe(950);
+    expect(flowCuts([], 2500, 1056, 100, 53, [[600, 1020]])[1]).toBe(1003);
   });
 
   it("reads the Code tab back, or the line that fails", () => {
@@ -239,7 +259,7 @@ describe("design exports and panels", () => {
     expect(parseCode("a: b\n@onclick: x")).toMatchObject({ line: 2, error: "attrNotHere", name: "onclick" });
   });
 
-  it("checks each Code tab line as Claude's, and keeps @class", () => {
+  it("checks each Code tab line, and keeps @class", () => {
     const el = { inline: "", attrs: { class: "card", "data-dc-tpl": "x" } } as unknown as ElementInfo;
     expect(codeOf(el)).toBe("\n@class: card");
     const cases: [string, string][] = [
@@ -261,7 +281,7 @@ describe("design exports and panels", () => {
     expect(parseCode('background: url("a b.png") /* foto */')).toEqual({ css: 'background: url("a b.png")', attrs: {} });
   });
 
-  it("lays out column guides as Claude's", () => {
+  it("lays out column guides between the margins, with their gutters", () => {
     const bands = guideBands({ kind: "columns", count: 12, gutter: 24, margin: 80, align: "stretch" }, 1440);
     expect(bands).toHaveLength(12);
     expect(bands[0].at).toBe(80);

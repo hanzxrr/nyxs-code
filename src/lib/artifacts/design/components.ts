@@ -1,4 +1,4 @@
-// Components, as Claude's: an artboard marked as a component is placed in other artboards with
+// Components: an artboard marked as a component is placed in other artboards with
 // `<dc-import name="Its title" prop="value">`. Its page fills `{{prop}}` with the instance's
 // attributes, or with the defaults in `<script type="application/json" data-props>`. The pages
 // draw instances themselves (agent/artifact_components.js); this file is what the editor needs:
@@ -30,7 +30,7 @@ export interface ComponentSource {
 
 export const componentBoards = (doc: DesignDoc): ArtboardItem[] => doc.pages.flatMap((p) => p.items.filter((i): i is ArtboardItem => i.kind === "artboard" && !!i.component));
 
-/** The component an instance names (by its artboard's title, as Claude's by file name). */
+/** The component an instance names, by its artboard's title. */
 export const componentNamed = (doc: DesignDoc, name: string): ArtboardItem | undefined => componentBoards(doc).find((b) => b.title === name);
 
 /** The page an artboard keeps its markup in. */

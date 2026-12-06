@@ -1,5 +1,5 @@
 //! Sessions of the Claude Code CLI (`~/.claude/projects/<project>/<id>.jsonl`), so a
-//! conversation started in a terminal can continue in Nyxs, like Claude Code Desktop's /resume.
+//! conversation started in a terminal can continue in Nyxs (/resume).
 
 use std::fs;
 use std::io::{BufRead, BufReader};

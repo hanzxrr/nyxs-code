@@ -48,7 +48,7 @@ function setup(list: Artifact[]) {
 }
 
 describe("the Artifacts page", () => {
-  it("has Claude's tabs, toolbar, the six kinds to make and the artifacts as cards", () => {
+  it("has its tabs, toolbar, the six kinds to make and the artifacts as cards", () => {
     const p = setup([artifact("a1", "Hub de artefactos"), artifact("a2", "Plan Q1", { type: "slides", openedAt: Date.now() })]);
     expect(screen.getByRole("heading", { level: 1, name: t.title })).toBeTruthy();
     expect(screen.getAllByRole("tab").map((x) => x.textContent)).toEqual([t.tabAll, t.tabMine, t.tabShared]);

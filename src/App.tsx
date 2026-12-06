@@ -391,7 +391,7 @@ export default function App() {
   const chatIds = useMemo(() => new Set(chats.map((c) => c.id)), [chats]);
   const { split, openToSide, closePane } = useSplitView({ enabled: splitViewOn, activeId, setActiveId, chatIds });
   // A thread opened from its project (its panel or its card in the coordinator) shows in the
-  // panel while the coordinator stays on the left, as Claude opens them; either can be the open
+  // panel while the coordinator stays on the left; either can be the open
   // chat. Opening anything else takes it out of the panel.
   const [panelThreadId, setPanelThreadId] = useState<string | null>(null);
   const panelProjectId = panelThreadId ? chats.find((c) => c.id === panelThreadId)?.projectId : undefined;
@@ -1895,7 +1895,7 @@ export default function App() {
 }
 
 /** The new session's ground: drifting glyphs, or for an artifact's new chat the artifact's own
- *  plain surface (ArtifactSurface), as Claude opens one. */
+ *  plain surface (ArtifactSurface). */
 function NewChatGround({ artifact, children }: { artifact: boolean; children: ReactNode }) {
   if (artifact) return <ArtifactSurface className="flex-1 flex flex-col min-h-0">{children}</ArtifactSurface>;
   return (

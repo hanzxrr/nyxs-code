@@ -149,7 +149,7 @@ export function VisualCanvas({
   useEffect(() => {
     if (visual.artifactId) void ensureArtifactsLoaded();
   }, [visual.artifactId]);
-  // A design opens in Claude's Design editor (its canvas of artboards), not as a plain page.
+  // A design opens in the design editor (its canvas of artboards), not as a plain page.
   const design = !!visual.artifactId && artifacts.find((a) => a.id === visual.artifactId)?.type === "design";
 
   const viewportLabel: Record<Viewport, string> = {

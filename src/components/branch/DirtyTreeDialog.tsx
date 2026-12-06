@@ -10,7 +10,7 @@ import { branchName, fill } from "./branchText";
 const ACTIONS: DirtyAction[] = ["stash", "commit", "discard"];
 
 /**
- * Claude Code Desktop's dialog for a branch switch with uncommitted changes: they get stashed
+ * The dialog for a branch switch with uncommitted changes: they get stashed
  * (the default), committed as WIP on the branch being left, or discarded after a second
  * confirmation. Once they are handled, `onResolved` switches.
  */

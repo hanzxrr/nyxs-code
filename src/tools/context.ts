@@ -95,7 +95,7 @@ export function createToolContext(toolOptions: BuildToolsOptions) {
     ...(directory ? { directory: true } : {}),
   });
   /** Asks the gate whether the model may read a file or folder, under Read's rules whatever tool
-   *  reads it (as Claude Code does); null when it may, or why not. */
+   *  reads it; null when it may, or why not. */
   const gateRead = (raw: string, abs: string, directory = false): Promise<string | null> =>
     checkGate(gate, "Read", pathInput(raw, abs, directory));
   /** Whether a deny rule hides a file a search found. */

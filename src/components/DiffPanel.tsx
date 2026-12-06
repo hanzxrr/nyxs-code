@@ -219,7 +219,7 @@ function DiffPanelView({
     <div
       className="flex flex-col h-full min-h-0"
       onKeyDown={(e) => {
-        // Ctrl+Enter anywhere in the panel sends the line comments, like Claude Code Desktop.
+        // Ctrl+Enter anywhere in the panel sends the line comments.
         if (e.key === "Enter" && (e.ctrlKey || e.metaKey) && sendDiffReview(workspace, tComments)) e.preventDefault();
       }}
     >

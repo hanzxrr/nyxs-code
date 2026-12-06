@@ -1,6 +1,6 @@
-// Claude's project icons (Claude Desktop 18.19841, `project_icon_words`): their ids in the
+// The project icons: their ids in the
 // picker's order, the three it hides because another shows the same, and the English words that
-// pick each from a project's name. Generated from Claude's bundle; drawn with lucide (ProjectIcon).
+// pick each from a project's name. Drawn with lucide (ProjectIcon).
 
 export const PROJECT_ICON_IDS = [
   "Projects", "Folder", "Code", "Database", "HandHeart", "Beaker", "Wrench", "Activity",

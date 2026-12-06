@@ -258,7 +258,7 @@ const memoryPath = { type: "string", description: 'The file\'s path in the proje
 const kb = (bytes: number) => (bytes < 1024 ? `${bytes} B` : `${(bytes / 1024).toFixed(1)} KB`);
 
 /** Every session of a project, coordinator and threads, keeps the project's memory: a short index
- *  all of them read, and files they read when they need them (as Claude's project memory). */
+ *  all of them read, and files they read when they need them. */
 export const MEMORY_TOOLS: SessionToolDef[] = [
   def("list_memory", {
     description: "List the project's memory: the index /MEMORY.md (already in your system prompt) and the memory files, with their sizes and when they changed. Read a file with read_memory when its topic matters for your task.",

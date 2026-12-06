@@ -80,7 +80,7 @@ function CreatedSessionRow({ chatId, title, statuses }: { chatId?: string; title
   );
 }
 
-/** The sessions an agent created (CreateSession) in one card, as Claude Code Desktop follows
+/** The sessions an agent created (CreateSession) in one card that follows
  *  them: each one's title, what it is doing now or where it ended, and whether it is at work,
  *  waiting for the user or done. A click opens it. `titles` are joined by new lines. */
 function CreatedSessionsCardView({ chatId, titles }: { chatId?: string; titles: string }) {

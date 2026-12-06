@@ -8,7 +8,7 @@ const SETTLE_MS = 1500;
 
 /**
  * Takes the card's picture of an artifact when its current version has loaded in the panel and
- * the one kept is older than it, as Claude keeps a thumbnail of each artifact. It is taken from
+ * the one kept is older than it, so each artifact keeps a thumbnail. It is taken from
  * the screen (`preview_capture_png`), the only way to see into the sandboxed frame.
  */
 export function useArtifactThumbCapture(visual: PanelVisual, loaded: number, boxRef: RefObject<HTMLElement | null>, busy: boolean): void {

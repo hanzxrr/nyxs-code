@@ -103,7 +103,7 @@ function SectionHead({ title, onShowAll }: { title: string; onShowAll?: () => vo
 }
 
 /**
- * Two columns of rows with a line between them, none under the last row. As in Claude, a row
+ * Two columns of rows with a line between them, none under the last row. A row
  * under the pointer turns into a gray card a little wider than the column, its line hidden, with
  * "+" at its top right to add it without opening its page.
  */
@@ -399,7 +399,7 @@ function categoryIcon(name: string): LucideIcon {
 const prettyCategory = (c: string) => capitalize(c.replace(/[-_]+/g, " "));
 
 /**
- * The page under the toolbar, as Claude's Plugins page: the user's own plugins, connectors and
+ * The page under the toolbar: the user's own plugins, connectors and
  * skills, then the directory in sections (most used, popular workflows, trending, new), the
  * categories, and a card to build one. A search or a filter lists what matches instead, and a
  * section's "Show all" opens its whole list.
@@ -500,7 +500,7 @@ export function PluginsHome({
     }
   };
 
-  // The user's own, connectors first as in Claude's list.
+  // The user's own, connectors first.
   const yours: { key: string; name: string; node: ReactNode }[] = [
     ...(withConnectors
       ? [

@@ -24,7 +24,7 @@ export interface LaunchEntry {
   autoPort: boolean | null;
 }
 
-/** Desktop's default when an entry starts a server and names no port. */
+/** The port when an entry starts a server and names none. */
 const DEFAULT_PORT = 3000;
 
 export const LAUNCH_FILE = ".claude/launch.json";

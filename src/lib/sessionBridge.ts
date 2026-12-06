@@ -1,7 +1,7 @@
 import type { Chat } from "@/lib/chatStore";
 import type { ChatMessage } from "@/components/Message";
 
-/** What the agent can do with the user's other sessions, like Claude Code Desktop: list, read,
+/** What the agent can do with the user's other sessions: list, read,
  *  message, rename and archive them. The app fills this in (it holds the sessions); the tools in
  *  src/tools/Sessions use it. */
 export interface SessionInfo {

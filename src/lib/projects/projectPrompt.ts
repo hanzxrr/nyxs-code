@@ -73,7 +73,7 @@ export function filesSection(p: Project, dir: string | null): string {
 
 const kb = (bytes: number) => (bytes < 1024 ? `${bytes} B` : `${(bytes / 1024).toFixed(1)} KB`);
 
-/** The project memory as Claude's: the whole index, and only the list of the other files, which
+/** The project memory: the whole index, and only the list of the other files, which
  *  the session reads with the tool when it needs one. */
 export function memorySection(p: Project, name: ToolNamer): string {
   const memory = projectMemory(p.id).trim();

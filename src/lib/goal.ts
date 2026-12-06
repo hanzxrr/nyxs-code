@@ -2,7 +2,7 @@ import type { ChatMessage } from "@/components/Message";
 import { stripToolMarkers } from "@/lib/chatMessages";
 
 /** A goal set with `/goal`: after every turn a check reads how it went, and the agent gets another
- *  turn until the goal is met (like Claude's goal). */
+ *  turn until the goal is met. */
 export interface ChatGoal {
   text: string;
   setAt: number;
@@ -44,8 +44,8 @@ export interface BackgroundJob {
   label: string;
 }
 
-/** How long the check waits for background work before it checks in with the agent (Claude
- *  Code's CLAUDE_CODE_GOAL_CHECKIN_MINUTES default), and how far that doubles. */
+/** How long the check waits for background work before it checks in with the agent, and how
+ *  far that doubles. */
 export const GOAL_CHECKIN_MS = 30 * 60 * 1000;
 const MAX_CHECKIN_DOUBLINGS = 2;
 /** Check-ins that wake an idle session before it waits for the user. */
@@ -122,8 +122,8 @@ ${GOAL_LANGUAGE}`;
 
 const minutes = (ms: number) => Math.max(1, Math.round(ms / 60_000));
 
-/** What the agent reads when background work it started has run for a while, as Claude Code's
- *  goal check-in: check on it, then keep waiting or fix it. `last`: the session waits for the user
+/** What the agent reads when background work it started has run for a while (a
+ *  goal check-in): check on it, then keep waiting or fix it. `last`: the session waits for the user
  *  after this one. */
 export function goalCheckin(goal: string, waitedMs: number, jobs: BackgroundJob[], last: boolean): string {
   const list = jobs.map((j) => `- ${j.id} · ${j.kind === "agent" ? "sub-agent" : "command"} · ${j.label.replace(/\s+/g, " ").slice(0, 120)}`).join("\n");
@@ -142,7 +142,7 @@ ${GOAL_LANGUAGE}`;
 }
 
 /** What the agent reads when its last turn ended before the goal could be checked (a failed
- *  request, a check that couldn't run), as Claude Code's goal re-prompt. */
+ *  request, a check that couldn't run). */
 export function goalInterrupted(goal: string, cause: string): string {
   return `<goal-check>The last turn ended before the goal could be checked: ${cause}.</goal-check>
 Continue toward the goal: <goal>${goal}</goal>

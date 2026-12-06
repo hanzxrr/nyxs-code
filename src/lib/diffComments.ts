@@ -1,8 +1,8 @@
 import { useSyncExternalStore } from "react";
 import { VISUAL_PROMPT_EVENT } from "@/lib/visualBridge";
 
-/** A note on one line of the diff panel, waiting to go to the agent with the others (like
- *  Claude Code Desktop: comment on lines, then Ctrl+Enter sends them all). */
+/** A note on one line of the diff panel, waiting to go to the agent with the others (comment
+ *  on lines, then Ctrl+Enter sends them all). */
 export interface DiffComment {
   id: string;
   path: string;

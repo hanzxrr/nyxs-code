@@ -37,6 +37,7 @@ import { livePhaseOf, tokensLabel, withTurnStatus, type ReasoningTimes, type Wor
 import { TurnChanges } from "./message/TurnChanges";
 import { CreatedSessionsCard, SessionMessageCard } from "./message/SessionCards";
 import { ArtifactChatCard } from "./artifacts/ArtifactChatCard";
+import { artifactCardRef } from "@/lib/artifacts/names";
 import { AgentsCard } from "./message/AgentsCard";
 import { ChapterDivider } from "./message/ChapterDivider";
 import { isChapterTool } from "@/lib/chapters";
@@ -374,6 +375,8 @@ function renderSegments(
   messageId?: string,
 ): ReactNode[] {
   const out: ReactNode[] = [];
+  // The artifacts that already have their card in this message.
+  const cardedArtifacts = new Set<string>();
   let pendingNotices = leadNotices;
   const noticeTrace = (key: string) => (
     <WorkTrace
@@ -446,7 +449,7 @@ function renderSegments(
       // The sub-agents this stretch started, in one card that keeps following them after the turn.
       const toolIds = items.filter((it) => it.kind === "tool").map((it) => it.id);
       if (toolIds.length) out.push(<AgentsCard key={`agents-${i}`} toolIds={toolIds.join(" ")} />);
-      // The sessions the agent created, in one card under the work as in Claude Code Desktop: one
+      // The sessions the agent created, in one card under the work: one
       // row per title, and none for a call that failed (the session wasn't created).
       const created: string[] = [];
       for (const it of items) {
@@ -455,14 +458,16 @@ function renderSegments(
         created.push(it.detail.replace(/\s*\n\s*/g, " "));
       }
       if (created.length) out.push(<CreatedSessionsCard key={`sessions-${i}`} chatId={chatId} titles={created.join("\n")} />);
-      // The artifacts it made or changed, as cards under the work as in Claude: a new one by its
-      // name, a changed one by its id; none for a call that failed.
+      // The artifacts it made or changed, as cards under the work: one per artifact
+      // and message, where the first call that made or changed it is (the later ones stay rows
+      // of the work); a new one by its name, a changed one by its id; none for a call that
+      // failed or only read it.
       const artifactRefs: string[] = [];
       for (const it of items) {
-        if (it.kind !== "tool" || !it.detail || endMap.get(it.id)?.status === "err") continue;
-        const ref = it.name === "CreateArtifact" ? `name:${it.detail}` : it.name === "UpdateArtifact" || it.name === "DesignArtboards" ? `id:${it.detail}` : null;
-        if (ref && !artifactRefs.includes(ref)) artifactRefs.push(ref);
+        const ref = it.kind === "tool" && endMap.get(it.id)?.status !== "err" ? artifactCardRef(it.name, it.detail) : null;
+        if (ref && !artifactRefs.includes(ref) && !cardedArtifacts.has(ref)) artifactRefs.push(ref);
       }
+      for (const ref of artifactRefs) cardedArtifacts.add(ref);
       if (artifactRefs.length) out.push(<ArtifactChatCard key={`artifacts-${i}`} chatId={chatId} refs={artifactRefs.join("\n")} />);
       // A task the agent proposed shows in the turn's card over the composer (WrapUpTray).
       // A project coordinator's threads and questions, as cards under the work.
@@ -730,8 +735,8 @@ function MessageBody({
   const showEdit = canEdit && !!onEdit && isUser;
   const showFork = !!onFork && canFork && !isUser;
   const showActions = !streaming && !editing && (!!copyText || showRevert || showRetry || showEdit || showFork);
-  // While the reply runs a command that can move, its actions row holds just "Run in background",
-  // as in Claude Code Desktop (Ctrl+B does the same from anywhere).
+  // While the reply runs a command that can move, its actions row holds just "Run in background"
+  // (Ctrl+B does the same from anywhere).
   const movable = useHasMovableCommand(streaming && !isUser ? chatId : undefined);
   const tBg = useTranslations().commandBackground;
   const bgKeys = useShortcutLabel("moveToBackground");

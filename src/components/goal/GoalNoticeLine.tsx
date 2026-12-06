@@ -5,7 +5,7 @@ import { useTranslations } from "@/lib/i18n";
 import { cn } from "@/lib/utils";
 import { goalDuration, goalMeta, goalWork } from "./goalText";
 
-/** What a goal check found, as one line in the chat (as Claude Code's goal status): an icon, what
+/** What a goal check found, as one line in the chat: an icon, what
  *  happened, and the goal's time, turns and tokens so far. The check's reason opens under it. */
 export function GoalNoticeLine({ notice }: { notice: GoalNotice }) {
   const t = useTranslations().goal;

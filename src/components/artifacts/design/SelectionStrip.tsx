@@ -1,5 +1,10 @@
-import { useRef, useState, type ReactNode } from "react";
+import { Children, Fragment, isValidElement, useEffect, useState, type ReactNode } from "react";
+import { openArtifactLink } from "@/lib/artifacts/artifactLinks";
+import { dashStyle, svgDash } from "@/lib/artifacts/design/strokeDash";
 import {
+  Ellipsis,
+  Pause,
+  PlayFilled,
   AlignCenter,
   AlignJustify,
   AlignLeft,
@@ -20,10 +25,7 @@ import {
   Lock,
   MessageCircle,
   PanelRight,
-  PenLine,
-  Scan,
-  Square,
-  SquareRoundCorner,
+  Pencil,
   Trash2,
   Underline,
   X,
@@ -36,6 +38,10 @@ import type { View } from "@/lib/artifacts/design/viewport";
 import type { Box } from "@/lib/artifacts/design/geometry";
 import { CascadeMenu, MenuItem, MenuSub, type MenuAnchor } from "../CascadeMenu";
 import type { Commands } from "./commands";
+import { EditorGlyph, type EditorGlyphName } from "./editorGlyphs";
+import { FillRows } from "./inspector/ElementProps";
+import { DesignColors } from "@/lib/artifacts/design/designColors";
+import { keepTypingSelection, runTyping, setTypingList, typingState } from "@/lib/artifacts/design/noteTyping";
 
 const BTN = "flex h-8 min-w-8 items-center justify-center gap-1 rounded-[6px] px-1.5 text-text-200 transition-colors hover:bg-bg-200 hover:text-text-100 disabled:opacity-40";
 const ON = "bg-accent/15 text-accent hover:bg-accent/20 hover:text-accent";
@@ -44,7 +50,7 @@ const STRIP_H = 44;
 
 const SIZE_KEY: Record<string, string> = { s: "sizeSmall", m: "sizeMedium", l: "sizeLarge", xl: "sizeXl", xxl: "sizeHuge" };
 
-/** The floating bar over the selection, as Claude's: for one note, text, shape, line or pencil
+/** The floating bar over the selection: for one note, text, shape, line or pencil
  *  stroke on the canvas, or one element inside an artboard (its text, box or picture tools), with
  *  the lock and Comment at the end. Above the selection, or below it when there's no room. */
 export function SelectionStrip({
@@ -53,6 +59,7 @@ export function SelectionStrip({
   area,
   item,
   element,
+  codeDrawn,
   count = 1,
   editing,
   scaling,
@@ -63,6 +70,8 @@ export function SelectionStrip({
   onProperties,
   onCrop,
   cropping,
+  onCover,
+  coverUrl,
   t,
 }: {
   box: Box;
@@ -70,11 +79,14 @@ export function SelectionStrip({
   area: { w: number; h: number };
   item: CanvasItem | null;
   element: ElementInfo | null;
+  /** The element is drawn by the page's scripts: nothing to change from here. */
+  codeDrawn?: boolean;
   /** Elements selected together (Shift+click): the strip acts on them all. */
   count?: number;
   editing: boolean;
   scaling: boolean;
-  onScaleDone: () => void;
+  /** Scale… closed, with what to say about it ("Scaled to 150%", "Scale cancelled"). */
+  onScaleDone: (said?: string) => void;
   cmd: Commands;
   onPatch: (patch: Partial<NoteItem> | Partial<ShapeItem>) => void;
   onComment: () => void;
@@ -82,14 +94,50 @@ export function SelectionStrip({
   /** Crop the selected picture (Enter ends it). */
   onCrop?: () => void;
   cropping?: boolean;
+  /** A canvas video's cover picked from a file. */
+  onCover?: (file: File) => void;
+  /** The cover picture's address, for its thumbnail. */
+  coverUrl?: string;
   t: Record<string, string>;
 }) {
   const [pop, setPop] = useState<{ id: string; anchor: MenuAnchor } | null>(null);
   const [width, setWidth] = useState(320);
   // Centred over the selection: its own width, measured once drawn.
+  // Groups that don't fit in the bar fold behind "More tools", as many as needed to fit.
+  const [fit, setFit] = useState<number | null>(null);
+  // What the selection in a note being typed in has, read again as it moves.
+  const [typing, setTyping] = useState(typingState);
+  useEffect(() => {
+    if (!editing) return;
+    const read = () => setTyping(typingState());
+    document.addEventListener("selectionchange", read);
+    document.addEventListener("keyup", read);
+    return () => {
+      document.removeEventListener("selectionchange", read);
+      document.removeEventListener("keyup", read);
+    };
+  }, [editing]);
+  const [folded, setFolded] = useState(false);
+  const foldKey = `${element?.id ?? ""}|${item?.id ?? ""}|${Math.round(area.w)}|${editing}`;
+  const [lastFoldKey, setLastFoldKey] = useState(foldKey);
+  if (foldKey !== lastFoldKey) {
+    setLastFoldKey(foldKey);
+    setFit(null);
+    setFolded(false);
+  }
   const measure = (el: HTMLDivElement | null) => {
     const w = el?.offsetWidth;
     if (w && Math.abs(w - width) > 1) queueMicrotask(() => setWidth(w));
+    if (!el || fit !== null) return;
+    const room = Math.min(500, area.w - 16);
+    if (el.scrollWidth <= room) return;
+    const parts = [...el.querySelectorAll<HTMLElement>(":scope > [data-fold]")];
+    // The fold button and the bar's padding take 44 px at its end.
+    let n = 0;
+    parts.forEach((p, i) => {
+      if (p.offsetLeft + p.offsetWidth + 44 <= room) n = i + 1;
+    });
+    queueMicrotask(() => setFit(Math.max(1, n)));
   };
   const sx = box.x * view.zoom + view.x;
   const sy = box.y * view.zoom + view.y;
@@ -100,7 +148,7 @@ export function SelectionStrip({
   const center = sx + sw / 2;
   const toggle = (id: string) => (e: React.MouseEvent<HTMLElement>) => setPop(pop?.id === id ? null : { id, anchor: { rect: e.currentTarget.getBoundingClientRect(), align: "start" } });
   const close = () => setPop(null);
-  // Picking a swatch closes its popover, as Claude's color picker (the custom color stays open).
+  // Picking a swatch closes its popover (the custom color stays open).
   const popover = (id: string, w: number, body: ReactNode) =>
     pop?.id === id ? (
       <CascadeMenu anchor={pop.anchor} width={w} onClose={close}>
@@ -122,8 +170,10 @@ export function SelectionStrip({
       <MessageCircle className="h-4 w-4" />
     </button>
   );
-  const touchDelete = matchMedia("(pointer: coarse)").matches ? (
-    <button type="button" className={BTN} aria-label={t.delete} onClick={() => void cmd.del()}>
+  // On a touch screen (no Delete key at hand) the bar deletes, and edits a text, itself.
+  const touch = matchMedia("(pointer: coarse)").matches;
+  const touchDelete = touch ? (
+    <button type="button" className={BTN} aria-label={t.deleteThisElement} data-tooltip={t.deleteThisElement} onClick={() => void cmd.del()}>
       <Trash2 className="h-4 w-4" />
     </button>
   ) : null;
@@ -142,19 +192,55 @@ export function SelectionStrip({
         {popover("style", 240, <NoteStyle note={item} onPatch={onPatch} t={t} />)}
         <SwatchButton id="ink" label={t.ink} color={item.color === "default" ? (item.style === "note" ? NOTE_INK : "currentColor") : INK[item.color]} onOpen={toggle("ink")} />
         {popover("ink", 216, <Swatches value={item.color} defaultLabel={t.defaultInk} defaultColor={item.style === "note" ? NOTE_INK : "#141413"} palette={INK} onPick={(c) => onPatch({ color: c as Paint })} t={t} />)}
-        <button type="button" className={cn(BTN, item.bold && ON)} aria-label={t.bold} aria-pressed={!!item.bold} data-tooltip={t.bold} onClick={() => onPatch({ bold: !item.bold })}>
-          <Bold className="h-4 w-4" />
-        </button>
-        <button type="button" className={cn(BTN, item.italic && ON)} aria-label={t.italic} aria-pressed={!!item.italic} data-tooltip={t.italic} onClick={() => onPatch({ italic: !item.italic })}>
-          <Italic className="h-4 w-4" />
-        </button>
-        {editing && (
+        {editing ? (
+          // While typing, Bold and Italic act on the selected text, and lists on its lines.
           <>
+            {(["bold", "italic"] as const).map((k) => {
+              const whole = k === "bold" ? item.bold : item.italic;
+              const on = !whole && typing[k];
+              const Icon = k === "bold" ? Bold : Italic;
+              return (
+                <button key={k} type="button" className={cn(BTN, on && ON)} aria-label={t[k]} aria-pressed={on} disabled={!!whole} data-tooltip={whole ? (k === "bold" ? t.wholeNoteBold : t.wholeNoteItalic) : t[k]} onMouseDown={(e) => e.preventDefault()} onClick={() => runTyping(k)}>
+                  <Icon className="h-4 w-4" />
+                </button>
+              );
+            })}
             {SEP}
-            <button type="button" data-menu-trigger className={BTN} aria-label={t.list} data-tooltip={`${t.list}: ${listLabel(item.list, t)}`} onMouseDown={(e) => e.preventDefault()} onClick={toggle("list")}>
-              {item.list === "numbered" ? <ListOrdered className="h-4 w-4" /> : <List className="h-4 w-4" />}
+            <button
+              type="button"
+              data-menu-trigger
+              className={BTN}
+              aria-label={t.list}
+              data-tooltip={`${t.list}: ${listLabel(typing.list, t)}`}
+              onMouseDown={(e) => {
+                e.preventDefault();
+                keepTypingSelection();
+              }}
+              onClick={toggle("list")}
+            >
+              {typing.list === "numbered" ? <ListOrdered className="h-4 w-4" /> : <List className="h-4 w-4" />}
             </button>
-            {popover("list", 132, <ListPicker value={item.list ?? "none"} onPick={(l) => onPatch({ list: l })} t={t} />)}
+            {popover(
+              "list",
+              132,
+              <ListPicker
+                value={typing.list}
+                onPick={(l) => {
+                  close();
+                  setTypingList(l, typing.list);
+                }}
+                t={t}
+              />,
+            )}
+          </>
+        ) : (
+          <>
+            <button type="button" className={cn(BTN, item.bold && ON)} aria-label={t.bold} aria-pressed={!!item.bold} data-tooltip={t.bold} onClick={() => onPatch({ bold: !item.bold })}>
+              <Bold className="h-4 w-4" />
+            </button>
+            <button type="button" className={cn(BTN, item.italic && ON)} aria-label={t.italic} aria-pressed={!!item.italic} data-tooltip={t.italic} onClick={() => onPatch({ italic: !item.italic })}>
+              <Italic className="h-4 w-4" />
+            </button>
           </>
         )}
         {item.style === "note" && (
@@ -175,15 +261,68 @@ export function SelectionStrip({
         {touchDelete}
       </>
     );
-  } else if (item?.kind === "shape" && (item.shape === "image" || item.shape === "video")) {
-    // A picture on the canvas, as Claude's: its corners, lock, comment and delete.
-    const radius = parseFloat(item.css?.["border-radius"] ?? "0") || 0;
+  } else if (item?.kind === "shape" && item.shape === "link") {
+    // A card linking to an artifact: open it, lock, comment, delete.
     body = (
       <>
-        <button type="button" data-menu-trigger className={BTN} aria-label={t.cornerRadius} data-tooltip={t.cornerRadius} onClick={toggle("pradius")}>
-          <SquareRoundCorner className="h-4 w-4" />
+        <button type="button" data-testid="mega-link-open" className={BTN} aria-label={t.open} data-tooltip={t.openCardTip} onClick={() => item.href && openArtifactLink(item.href)}>
+          <ArrowUpRight className="h-4 w-4" />
         </button>
-        {popover("pradius", 220, <NumField label={t.cornerRadius} value={radius} min={0} max={999} onChange={(v) => onPatch({ css: { ...(item.css ?? {}), "border-radius": `${v}px` } })} />)}
+        {SEP}
+        {lock(!!item.locked)}
+        {SEP}
+        {comment(t.commentOnElement)}
+        {touchDelete}
+      </>
+    );
+  } else if (item?.kind === "shape" && (item.shape === "image" || item.shape === "video")) {
+    // A picture on the canvas: its crop; a video: play or pause, its cover, its crop and corners.
+    const radius = parseFloat(item.css?.["border-radius"] ?? "0") || 0;
+    const video = item.shape === "video";
+    const cropButton = (
+      <button
+        type="button"
+        data-testid="mega-picture-crop"
+        className={cn(BTN, cropping && ON)}
+        aria-pressed={!!cropping}
+        aria-label={cropping ? t.doneCropping : t.cropWord}
+        data-tooltip={cropping ? t.doneCropping : (video ? t.cropOrDoubleClickVideo : t.cropOrDoubleClickPicture).replace("{crop}", t.cropWord)}
+        onClick={onCrop}
+      >
+        <Crop className="h-4 w-4" />
+      </button>
+    );
+    body = (
+      <>
+        {video && <VideoPlay id={item.id} t={t} />}
+        {video && (
+          // The cover: its thumbnail, which picks a picture for it.
+          <label role="button" tabIndex={0} className={cn(BTN, "cursor-pointer")} aria-label={t.setCoverImage} data-tooltip={t.setCoverImage} onKeyDown={(e) => (e.key === "Enter" || e.key === " ") && (e.preventDefault(), e.currentTarget.querySelector("input")?.click())}>
+            <span className="relative flex h-5 w-5 items-center justify-center overflow-hidden rounded-[4px] bg-bg-200">
+              <ImageUp className="h-3.5 w-3.5 text-text-400" />
+              {coverUrl && <img src={coverUrl} alt="" draggable={false} className="absolute inset-0 h-full w-full object-cover" />}
+            </span>
+            <input
+              type="file"
+              accept="image/*"
+              className="hidden"
+              onChange={(e) => {
+                const f = e.target.files?.[0];
+                e.target.value = "";
+                if (f) onCover?.(f);
+              }}
+            />
+          </label>
+        )}
+        {cropButton}
+        {video && (
+          <>
+            <button type="button" data-menu-trigger className={BTN} aria-label={t.cornerRadius} data-tooltip={t.cornerRadius} onClick={toggle("pradius")}>
+              <EditorGlyph name="cornerRadius" />
+            </button>
+            {popover("pradius", 220, <NumField label={t.cornerRadius} value={radius} min={0} max={999} onChange={(v) => onPatch({ css: { ...(item.css ?? {}), "border-radius": `${v}px` } })} />)}
+          </>
+        )}
         {SEP}
         {lock(!!item.locked)}
         {SEP}
@@ -232,11 +371,23 @@ export function SelectionStrip({
       </>
     );
   } else if (element && count > 1) {
-    // Several elements, as Claude's: their fill, and duplicate or delete them all.
+    // Several elements: their fill, and duplicate or delete them all.
     body = (
       <>
         <span className="px-2 text-[12px] text-text-300">{t.nElements.replace("{count}", String(count))}</span>
         {SEP}
+        {element.hasText && (
+          // Texts are formatted one at a time.
+          <>
+            <span aria-disabled="true" data-tooltip={t.oneTextAtATime} className="flex items-center opacity-40">
+              <span className={cn(BTN, "pointer-events-none border border-bg-300 px-2")}>
+                <CaseSensitive className="h-4 w-4" />
+                <ChevronDown className="h-3 w-3 text-text-400" />
+              </span>
+            </span>
+            {SEP}
+          </>
+        )}
         <SwatchButton id="mfill" label={t.fillColor} color="transparent" onOpen={toggle("mfill")} />
         <span>{popover("mfill", 236, <ColorGrid value="" none={t.noFill} onPick={(v) => cmd.elStyle({ backgroundColor: v ?? "transparent" })} t={t} />)}</span>
         {SEP}
@@ -249,12 +400,17 @@ export function SelectionStrip({
       </>
     );
   } else if (element) {
-    body = <ElementTools el={element} cmd={cmd} toggle={toggle} popover={popover} onCrop={onCrop} cropping={cropping} t={t} />;
+    body = codeDrawn ? <span className="px-2 text-[12px] text-text-300">{t.drawnByCode.replace("{tag}", `<${element.tag}>`)}</span> : elementTools({ el: element, cmd, toggle, popover, onCrop, cropping, t });
     body = (
       <>
         {body}
         {lock(element.locked)}
         {SEP}
+        {touch && element.hasText && (
+          <button type="button" className={BTN} aria-label={t.editTheText} data-tooltip={t.editTheText} onClick={() => void cmd.elAction("editText")}>
+            <Pencil className="h-4 w-4" />
+          </button>
+        )}
         {comment(t.commentOnElement)}
         {touchDelete}
         <button type="button" className={BTN} aria-label={t.properties} data-tooltip={t.openProperties} onClick={onProperties}>
@@ -264,19 +420,48 @@ export function SelectionStrip({
     );
   }
   if (!body) return null;
+  const pieces = flatten(body);
+  const shown = fit === null ? pieces : pieces.slice(0, fit);
+  const rest = fit === null ? [] : pieces.slice(fit);
   return (
     <div
       ref={measure}
       data-mega-selection-strip
+      data-design-region="4"
       role="toolbar"
       aria-label={element ? t.selectionActions : item?.kind === "note" ? t.noteActions : t.shapeActions}
       onPointerDown={(e) => e.stopPropagation()}
       className="absolute z-30 flex h-10 max-w-[500px] items-center gap-1 rounded-[8px] border border-bg-300 bg-bg-100 px-1 shadow-lg"
       style={{ top, left: Math.max(8, Math.min(area.w - 8 - width, center - width / 2)) }}
     >
-      {body}
+      {shown.map((p, i) => (
+        <span key={i} data-fold className="flex shrink-0 items-center empty:hidden">
+          {p}
+        </span>
+      ))}
+      {rest.length > 0 && (
+        <>
+          <button type="button" data-testid="frame-fold" className={cn(BTN, folded && ON)} aria-expanded={folded} aria-label={t.moreTools} data-tooltip={t.moreTools} onClick={() => setFolded(!folded)}>
+            <Ellipsis className="h-4 w-4" />
+          </button>
+          {folded && (
+            <div role="group" aria-label={t.moreTools} className="absolute right-0 top-full mt-1.5 flex max-w-[500px] flex-wrap items-center gap-1 rounded-[8px] border border-bg-300 bg-bg-100 p-1 shadow-lg">
+              {rest.map((p, i) => (
+                <span key={i} className="flex shrink-0 items-center empty:hidden">
+                  {p}
+                </span>
+              ))}
+            </div>
+          )}
+        </>
+      )}
     </div>
   );
+}
+
+/** A bar's pieces one by one: fragments and lists opened up. */
+function flatten(node: ReactNode): ReactNode[] {
+  return Children.toArray(node).flatMap((c) => (isValidElement<{ children?: ReactNode }>(c) && c.type === Fragment ? flatten(c.props.children) : [c]));
 }
 
 function withoutKey(css: Record<string, string> | undefined, key: string): Record<string, string> | undefined {
@@ -293,6 +478,75 @@ function SwatchButton({ id, label, color, onOpen }: { id: string; label: string;
     <button type="button" data-menu-trigger data-swatch-button={id} className={BTN} aria-label={label} data-tooltip={label} onClick={onOpen}>
       <span className={cn("block h-4 w-4 rounded-[4px] ring-1 ring-black/15", color === "transparent" && "bg-[repeating-conic-gradient(#ccc_0_25%,#fff_0_50%)] bg-[length:8px_8px]")} style={color !== "transparent" ? { background: color } : undefined} />
     </button>
+  );
+}
+
+/** A canvas video's play or pause, following the video as it plays. */
+function VideoPlay({ id, t }: { id: string; t: Record<string, string> }) {
+  const find = () => [...document.querySelectorAll<HTMLVideoElement>("video[data-canvas-video]")].find((v) => v.dataset.canvasVideo === id) ?? null;
+  const [playing, setPlaying] = useState(false);
+  useEffect(() => {
+    const v = find();
+    if (!v) return;
+    const sync = () => setPlaying(!v.paused);
+    sync();
+    v.addEventListener("play", sync);
+    v.addEventListener("pause", sync);
+    return () => {
+      v.removeEventListener("play", sync);
+      v.removeEventListener("pause", sync);
+    };
+    // The video stays the same element while it's selected.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [id]);
+  return (
+    <button
+      type="button"
+      className={BTN}
+      aria-label={playing ? t.pauseVideo : t.playVideo}
+      data-tooltip={playing ? t.pauseVideo : t.playVideo}
+      onClick={() => {
+        const v = find();
+        if (!v) return;
+        if (v.paused) void v.play().catch(() => {});
+        else v.pause();
+      }}
+    >
+      {playing ? <Pause className="h-4 w-4" /> : <PlayFilled className="h-4 w-4" />}
+    </button>
+  );
+}
+
+/** A box's fill from the bar: No fill and the page's colors, then a color, a gradient or a
+ *  picture, as in the properties panel. */
+function StripFill({ c, cmd, t }: { c: Record<string, string>; cmd: Commands; t: Record<string, string> }) {
+  const [colors, setColors] = useState<string[]>([]);
+  useEffect(() => {
+    let alive = true;
+    void cmd.pageColors().then((list) => alive && setColors(list));
+    return () => {
+      alive = false;
+    };
+  }, [cmd]);
+  const pick = (v: string) => cmd.elStyle({ backgroundColor: v, backgroundImage: null });
+  return (
+    <DesignColors.Provider value={colors}>
+      <div className="flex flex-col gap-1 p-0.5">
+        <div className="grid grid-cols-8 gap-1 px-0.5">
+          <button type="button" data-swatch aria-label={t.noFill} data-tooltip={t.noFill} onClick={() => cmd.elStyle({ backgroundColor: "transparent", backgroundImage: null })} className="flex h-6 w-6 items-center justify-center rounded-[4px] hover:bg-bg-200">
+            <span className="relative block h-5 w-5 rounded-[4px] bg-white ring-1 ring-black/15">
+              <span className="absolute left-1/2 top-[-2px] h-6 w-px -translate-x-1/2 rotate-45 bg-red-500" />
+            </span>
+          </button>
+          {colors.slice(0, 15).map((v) => (
+            <button key={v} type="button" data-swatch aria-label={v} data-tooltip={v} onClick={() => pick(v)} className="h-6 w-6 rounded-[4px] ring-1 ring-black/15" style={{ background: v }} />
+          ))}
+        </div>
+        <div className="border-t border-bg-300 pt-1">
+          <FillRows c={c} style={(s) => cmd.elStyle(s)} t={t} />
+        </div>
+      </div>
+    </DesignColors.Provider>
   );
 }
 
@@ -406,19 +660,33 @@ function ListPicker({ value, onPick, t }: { value: ListKind; onPick: (l: ListKin
   );
 }
 
+// The solid, dashed and dotted stroke icons.
+const DASH_GLYPH: Record<StrokeStyle, EditorGlyphName> = { solid: "borderSolid", dashed: "borderDashed", dotted: "borderDotted" };
+
 export function DashIcon({ style }: { style: StrokeStyle }) {
+  return <EditorGlyph name={DASH_GLYPH[style]} />;
+}
+
+/** The stroke width's icon: a line as thick as the pencil's, inset by half of it. */
+export function StrokeWidthIcon({ width }: { width: number }) {
+  const inset = Math.max(2, width / 2);
   return (
-    <svg viewBox="0 0 16 4" className="h-1 w-4" aria-hidden>
-      <line x1="1" y1="2" x2="15" y2="2" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeDasharray={style === "dashed" ? "4 3" : style === "dotted" ? "0.5 3" : undefined} />
+    <svg viewBox="0 0 16 16" className="h-4 w-4" fill="none" aria-hidden>
+      <path d={`M${inset} 8H${16 - inset}`} stroke="currentColor" strokeWidth={width} strokeLinecap="round" />
     </svg>
   );
 }
 
-function DashPicker({ value, onPick, t }: { value: StrokeStyle; onPick: (s: StrokeStyle) => void; t: Record<string, string> }) {
+function DashPicker<S extends StrokeStyle | "none" = StrokeStyle>({ value, onPick, withNone, t }: { value: S; onPick: (s: S) => void; withNone?: boolean; t: Record<string, string> }) {
   return (
     <div className="flex gap-0.5">
+      {withNone && (
+        <button type="button" aria-label={t.noStroke} data-tooltip={t.noStroke} aria-pressed={value === "none"} onClick={() => onPick("none" as S)} className={cn(BTN, "w-10", value === "none" && ON)}>
+          <Ban className="h-4 w-4" />
+        </button>
+      )}
       {(["solid", "dashed", "dotted"] as const).map((s) => (
-        <button key={s} type="button" aria-label={t[s]} data-tooltip={t[s]} aria-pressed={value === s} onClick={() => onPick(s)} className={cn(BTN, "w-10", value === s && ON)}>
+        <button key={s} type="button" aria-label={t[s]} data-tooltip={t[s]} aria-pressed={value === s} onClick={() => onPick(s as S)} className={cn(BTN, "w-10", value === s && ON)}>
           <DashIcon style={s} />
         </button>
       ))}
@@ -455,7 +723,8 @@ function ColorGrid({ value, onPick, none, t }: { value: string; onPick: (c: stri
 
 /** The tools for an element inside an artboard: a text's (style, color, bold, italic, underline,
  *  link, list, alignment), a box's (fill, border, corners, spacing), a picture's, a drawing's. */
-function ElementTools({
+/** An element's tools, one piece each, so the bar can fold the ones that don't fit. */
+function elementTools({
   el,
   cmd,
   toggle,
@@ -473,7 +742,6 @@ function ElementTools({
   t: Record<string, string>;
 }) {
   const c = el.computed;
-  const fileRef = useRef<HTMLInputElement>(null);
   const isText = el.hasText;
   const isImage = el.tag === "img";
   const isSvg = el.kind === "vector" || el.tag === "svg";
@@ -483,15 +751,25 @@ function ElementTools({
   const underline = (c.textDecorationLine ?? "").includes("underline");
   const hasFill = c.backgroundColor && c.backgroundColor !== "rgba(0, 0, 0, 0)";
   const out: ReactNode[] = [];
-  if (el.href) {
+  // A link on something that isn't text leads the bar; a text's sits with its formatting.
+  if (el.href && !(isText && !isImage)) {
     out.push(
-      <button key="olink" type="button" className={BTN} aria-label={t.link} data-tooltip={t.linkTo.replace("{address}", el.href)} onClick={toggle("link")}>
+      <button key="olink" type="button" data-menu-trigger className={cn(BTN, ON)} aria-pressed aria-label={t.link} data-tooltip={t.editTheLink.replace("{href}", el.href)} onClick={toggle("link")}>
         <Link className="h-4 w-4" />
       </button>,
     );
   }
-  if (isText && !isImage) {
-    out.push(
+  // A list item reads as its list.
+  const listTag = el.tag === "li" ? (el.path[el.path.length - 2]?.tag ?? "") : el.tag;
+  const media = isImage || el.tag === "video";
+  // A box's own tools (fill, border, corners, spacing): any box, or a text that looks like a
+  // button (a fill or a border of its own).
+  const boxBlock = !isText || hasFill || parseFloat(c.borderTopWidth) > 0;
+  // A text's tools; off, with why, when its script writes it or its text is further in.
+  const textReason = el.bound ? t.textBoundToScript : !isText && el.textInside ? t.textNotInline : null;
+  if ((isText || el.textInside) && !isImage) {
+    const tools: ReactNode[] = [];
+    tools.push(
       <button key="tstyle" type="button" data-menu-trigger className={cn(BTN, "border border-bg-300 px-2")} aria-label={t.textStyle} data-tooltip={t.textStyle} onClick={toggle("tstyle")}>
         <CaseSensitive className="h-4 w-4" />
         <span className="text-[12px] tabular-nums">{Math.round(parseFloat(c.fontSize))}</span>
@@ -510,18 +788,17 @@ function ElementTools({
         <Underline className="h-4 w-4" />
       </button>,
     );
-    if (!el.href)
-      out.push(
-        <button key="link" type="button" data-menu-trigger className={BTN} aria-label={t.link} data-tooltip={t.setLink} onClick={toggle("link")}>
-          <Link className="h-4 w-4" />
-        </button>,
-      );
-    out.push(
-      <span key="sep1">{SEP}</span>,
-      <button key="list" type="button" data-menu-trigger className={BTN} aria-label={t.list} data-tooltip={`${t.list}: ${el.tag === "ol" ? t.numberedList : el.tag === "ul" ? t.bulletedList : t.none}`} onClick={toggle("list")}>
-        {el.tag === "ol" ? <ListOrdered className="h-4 w-4" /> : <List className="h-4 w-4" />}
+    tools.push(
+      <button key="link" type="button" data-menu-trigger className={cn(BTN, el.href && ON)} aria-pressed={!!el.href} aria-label={t.link} data-tooltip={el.href ? t.editTheLink.replace("{href}", el.href) : t.setLink} onClick={toggle("link")}>
+        <Link className="h-4 w-4" />
       </button>,
-      <span key="list-pop">{popover("list", 132, <ListPicker value={el.tag === "ol" ? "numbered" : el.tag === "ul" ? "bullet" : "none"} onPick={(l) => void cmd.elAction("list", l)} t={t} />)}</span>,
+    );
+    tools.push(
+      <span key="sep1">{SEP}</span>,
+      <button key="list" type="button" data-menu-trigger className={BTN} aria-label={t.list} data-tooltip={`${t.list}: ${listTag === "ol" ? t.numberedList : listTag === "ul" ? t.bulletedList : t.none}`} onClick={toggle("list")}>
+        {listTag === "ol" ? <ListOrdered className="h-4 w-4" /> : <List className="h-4 w-4" />}
+      </button>,
+      <span key="list-pop">{popover("list", 132, <ListPicker value={listTag === "ol" ? "numbered" : listTag === "ul" ? "bullet" : "none"} onPick={(l) => void cmd.elAction("list", l)} t={t} />)}</span>,
       <button key="align" type="button" data-menu-trigger className={BTN} aria-label={t.alignment} data-tooltip={`${t.alignment}: ${c.textAlign === "center" ? t.alignCenter : c.textAlign === "right" || c.textAlign === "end" ? t.alignRight : c.textAlign === "justify" ? t.justify : t.alignLeft}`} onClick={toggle("talign")}>
         {c.textAlign === "center" ? <AlignCenter className="h-4 w-4" /> : c.textAlign === "right" || c.textAlign === "end" ? <AlignRight className="h-4 w-4" /> : c.textAlign === "justify" ? <AlignJustify className="h-4 w-4" /> : <AlignLeft className="h-4 w-4" />}
       </button>,
@@ -547,12 +824,45 @@ function ElementTools({
       </span>,
       <span key="sep2">{SEP}</span>,
     );
+    if (!textReason) out.push(...tools);
+    else
+      out.push(
+        <span key="tools-off" aria-disabled="true" data-tooltip={textReason} className="flex items-center gap-1 opacity-40">
+          <span className="pointer-events-none flex items-center gap-1">{tools}</span>
+        </span>,
+      );
   }
   out.push(<span key="link-pop">{popover("link", 320, <LinkEditor href={el.href} onApply={(href) => void cmd.elAction("href", href)} onClose={close} t={t} />)}</span>);
+  // A picture: first its thumbnail, which replaces it from a file; then its crop (a video too).
   if (isImage) {
-    const clipped = /clip-path\s*:\s*inset/i.test(el.inline);
     out.push(
-      <button key="crop" type="button" className={cn(BTN, cropping && ON)} aria-pressed={!!cropping} aria-label={cropping ? t.doneCropping : t.crop} data-tooltip={cropping ? t.doneCropping : t.crop} onClick={onCrop}>
+      // The label opens its file field, as a button would.
+      <label key="replace" role="button" tabIndex={0} className={cn(BTN, "cursor-pointer")} aria-label={t.replaceImage} data-tooltip={t.replaceImage} onKeyDown={(e) => (e.key === "Enter" || e.key === " ") && (e.preventDefault(), e.currentTarget.querySelector("input")?.click())}>
+        <span className="relative flex h-5 w-5 items-center justify-center overflow-hidden rounded-[4px] bg-bg-200">
+          <ImageUp className="h-3.5 w-3.5 text-text-400" />
+          {el.attrs.src && <img src={el.attrs.src} alt="" draggable={false} className="absolute inset-0 h-full w-full object-cover" onError={(e) => (e.currentTarget.style.display = "none")} />}
+        </span>
+        <input
+          type="file"
+          accept="image/*"
+          className="hidden"
+          onChange={(e) => {
+            const f = e.target.files?.[0];
+            if (!f) return;
+            const r = new FileReader();
+            r.onload = () => void cmd.elAction("attr", { name: "src", value: String(r.result) });
+            r.readAsDataURL(f);
+            e.target.value = "";
+          }}
+        />
+      </label>,
+    );
+  }
+  if (isImage || el.tag === "video") {
+    const clipped = /clip-path\s*:\s*inset/i.test(el.inline);
+    const cropTip = cropping ? t.doneCropping : (isImage ? t.cropOrDoubleClickPicture : t.cropOrDoubleClickVideo).replace("{crop}", t.cropWord);
+    out.push(
+      <button key="crop" type="button" className={cn(BTN, cropping && ON)} aria-pressed={!!cropping} aria-label={cropping ? t.doneCropping : t.cropWord} data-tooltip={cropTip} onClick={onCrop}>
         <Crop className="h-4 w-4" />
       </button>,
       ...(clipped && !cropping
@@ -562,76 +872,105 @@ function ElementTools({
             </button>,
           ]
         : []),
-      <button key="replace" type="button" className={BTN} aria-label={t.replaceImage} data-tooltip={t.replaceImage} onClick={() => fileRef.current?.click()}>
-        <ImageUp className="h-4 w-4" />
-      </button>,
-      <input
-        key="file"
-        ref={fileRef}
-        type="file"
-        accept="image/*"
-        className="hidden"
-        onChange={(e) => {
-          const f = e.target.files?.[0];
-          if (!f) return;
-          const r = new FileReader();
-          r.onload = () => void cmd.elAction("attr", { name: "src", value: String(r.result) });
-          r.readAsDataURL(f);
-          e.target.value = "";
-        }}
-      />,
     );
   }
   if (isSvg || isLine) {
+    const hr = el.tag === "hr";
+    // A stroke's style, as its dash (6 4 or 1 3, as an SVG's stroke is drawn in an artboard).
+    const strokeStyle: StrokeStyle = dashStyle(c.strokeDasharray) ?? "dashed";
+    const setDash = (st: StrokeStyle) => void cmd.elAction("attr", { name: "stroke-dasharray", value: svgDash(st) });
+    // A drawing's stroke: none, or a style that gives it a color (ink) and a width (2px) if unset.
+    const noStroke = !c.stroke || c.stroke === "none";
+    const svgStyle: StrokeStyle | "none" = noStroke ? "none" : strokeStyle;
+    const widthSet = !!el.attrs["stroke-width"] || /(^|;)\s*stroke-width\s*:/.test(el.inline);
+    const setSvgStyle = (st: StrokeStyle | "none") =>
+      void cmd.elAction(
+        "attrs",
+        st === "none" ? { stroke: "none" } : { stroke: noStroke ? "#141413" : c.stroke, "stroke-dasharray": svgDash(st), ...(widthSet ? {} : { "stroke-width": "2" }) },
+      );
+    const strokeOf = hr ? c.borderTopColor : c.stroke;
+    const pickStroke = (v: string | null) => (hr ? cmd.elStyle({ borderTopColor: v ?? "transparent" }) : void cmd.elAction("attr", { name: "stroke", value: v ?? "none" }));
+    // A line or a rule has no fill: its stroke color and, but for <hr>, its line style.
+    if (isLine) {
+      out.push(
+        <SwatchButton key="lstroke" id="lstroke" label={t.strokeColor} color={strokeOf && strokeOf !== "none" ? strokeOf : "transparent"} onOpen={toggle("lstroke")} />,
+        <span key="lstroke-pop">{popover("lstroke", 236, <ColorGrid value={strokeOf} t={t} onPick={pickStroke} />)}</span>,
+        ...(hr
+          ? []
+          : [
+              <button key="ldash" type="button" data-menu-trigger className={BTN} aria-label={t.lineStyle} data-tooltip={t.lineStyle} onClick={toggle("ldash")}>
+                <DashIcon style={strokeStyle} />
+              </button>,
+              <span key="ldash-pop">{popover("ldash", 140, <DashPicker value={strokeStyle} onPick={setDash} t={t} />)}</span>,
+            ]),
+        <span key="sep3">{SEP}</span>,
+      );
+    } else {
+      out.push(
+        <SwatchButton key="sfill" id="sfill" label={t.fillColor} color={c.fill && c.fill !== "none" ? c.fill : "transparent"} onOpen={toggle("sfill")} />,
+        <span key="sfill-pop">{popover("sfill", 236, <ColorGrid value={c.fill} none={t.noFill} onPick={(v) => void cmd.elAction("attr", { name: "fill", value: v ?? "none" })} t={t} />)}</span>,
+        <button key="stroke" type="button" data-menu-trigger className={BTN} aria-label={t.stroke} data-tooltip={t.stroke} onClick={toggle("sstroke")}>
+          <EditorGlyph name="lineWeight" />
+        </button>,
+        <span key="sstroke-pop">
+          {popover(
+            "sstroke",
+            236,
+            <div>
+              <div className="px-1 pb-1">
+                <DashPicker value={svgStyle} onPick={setSvgStyle} withNone t={t} />
+              </div>
+              <p className="px-1.5 pb-1 text-[12px] text-text-400">{t.strokeColor}</p>
+              {noStroke ? (
+                // No stroke yet: its color waits for a style.
+                <div aria-disabled="true" data-tooltip={t.pickStrokeStyleFirst} className="pointer-events-auto opacity-40">
+                  <div className="pointer-events-none">
+                    <ColorGrid value={c.stroke} onPick={() => {}} t={t} />
+                  </div>
+                </div>
+              ) : (
+                <ColorGrid value={c.stroke} none={t.noStroke} onPick={(v) => void cmd.elAction("attr", { name: "stroke", value: v ?? "none" })} t={t} />
+              )}
+              <div className="mt-1 flex items-center justify-between border-t border-bg-300 px-1.5 pt-1.5 text-[12px] text-text-300">
+                {t.thickness}
+                <input type="number" min={0} max={32} step={0.5} defaultValue={parseFloat(c.strokeWidth) || 1} onKeyDown={(e) => e.stopPropagation()} onChange={(e) => void cmd.elAction("attr", { name: "stroke-width", value: e.target.value })} className="h-6 w-14 rounded-[5px] border border-bg-300 bg-bg-0 px-1 text-right text-[12px] text-text-100" />
+              </div>
+              <p className="px-1.5 pt-1.5 text-[11px] leading-4 text-text-400">{t.svgStrokeOutline}</p>
+            </div>,
+          )}
+        </span>,
+        <span key="sep3">{SEP}</span>,
+      );
+    }
+  } else if (boxBlock && !media) {
     out.push(
-      <SwatchButton key="sfill" id="sfill" label={t.fillColor} color={c.fill && c.fill !== "none" ? c.fill : "transparent"} onOpen={toggle("sfill")} />,
-      <span key="sfill-pop">{popover("sfill", 236, <ColorGrid value={c.fill} none={t.noFill} onPick={(v) => void cmd.elAction("attr", { name: "fill", value: v ?? "none" })} t={t} />)}</span>,
-      <button key="stroke" type="button" data-menu-trigger className={BTN} aria-label={t.stroke} data-tooltip={t.stroke} onClick={toggle("sstroke")}>
-        <PenLine className="h-4 w-4" />
-      </button>,
-      <span key="sstroke-pop">
-        {popover(
-          "sstroke",
-          236,
-          <div>
-            <ColorGrid value={c.stroke} none={t.noStroke} onPick={(v) => void cmd.elAction("attr", { name: "stroke", value: v ?? "none" })} t={t} />
-            <div className="mt-1 flex items-center justify-between border-t border-bg-300 px-1.5 pt-1.5 text-[12px] text-text-300">
-              {t.thickness}
-              <input type="number" min={0} max={64} step={0.5} defaultValue={parseFloat(c.strokeWidth) || 1} onKeyDown={(e) => e.stopPropagation()} onChange={(e) => void cmd.elAction("attr", { name: "stroke-width", value: e.target.value })} className="h-6 w-14 rounded-[5px] border border-bg-300 bg-bg-0 px-1 text-right text-[12px] text-text-100" />
-            </div>
-          </div>,
-        )}
-      </span>,
-      <span key="sep3">{SEP}</span>,
-    );
-  } else if (!isText || hasFill || parseFloat(c.borderTopWidth) > 0) {
-    out.push(
-      <SwatchButton key="bg" id="bg" label={t.fillColor} color={hasFill ? c.backgroundColor : "transparent"} onOpen={toggle("bg")} />,
-      <span key="bg-pop">{popover("bg", 236, <ColorGrid value={c.backgroundColor} none={t.noFill} onPick={(v) => cmd.elStyle({ backgroundColor: v ?? "transparent" })} t={t} />)}</span>,
+      <SwatchButton key="bg" id="bg" label={t.fillColor} color={c.backgroundImage && c.backgroundImage !== "none" ? (/gradient\(/.test(c.backgroundImage) ? c.backgroundImage : `${c.backgroundImage} center / cover`) : hasFill ? c.backgroundColor : "transparent"} onOpen={toggle("bg")} />,
+      <span key="bg-pop">{popover("bg", 300, <StripFill c={c} cmd={cmd} t={t} />)}</span>,
       <button key="border" type="button" data-menu-trigger className={BTN} aria-label={t.border} data-tooltip={t.border} onClick={toggle("border")}>
-        <Square className="h-4 w-4" />
+        <EditorGlyph name="lineWeight" />
       </button>,
       <span key="border-pop">{popover("border", 260, <BorderFields el={el} cmd={cmd} t={t} />)}</span>,
       <span key="sep4">{SEP}</span>,
     );
   }
-  if (!isSvg && !isLine) {
+  // A text with no fill or border has no box to round or pad; a picture or a video is only rounded.
+  if (!isSvg && !isLine && (boxBlock || media)) {
     out.push(
       <button key="radius" type="button" data-menu-trigger className={BTN} aria-label={t.cornerRadius} data-tooltip={t.cornerRadius} onClick={toggle("radius")}>
-        <SquareRoundCorner className="h-4 w-4" />
+        <EditorGlyph name="cornerRadius" />
       </button>,
       <span key="radius-pop">{popover("radius", 240, <RadiusFields el={el} cmd={cmd} t={t} />)}</span>,
     );
-    if (!isImage)
+    if (!media)
       out.push(
         <button key="spacing" type="button" data-menu-trigger className={BTN} aria-label={t.spacing} data-tooltip={t.spacing} onClick={toggle("spacing")}>
-          <Scan className="h-4 w-4" />
+          <EditorGlyph name="spacing" />
         </button>,
         <span key="spacing-pop">{popover("spacing", 260, <SpacingFields el={el} cmd={cmd} t={t} />)}</span>,
       );
     out.push(<span key="sep5">{SEP}</span>);
   }
-  return <>{out}</>;
+  return out;
 }
 
 function NumField({ label, value, min, max, step = 1, unit = "px", onChange }: { label: string; value: number; min: number; max: number; step?: number; unit?: string; onChange: (v: number) => void }) {
@@ -711,12 +1050,12 @@ function BorderFields({ el, cmd, t }: { el: ElementInfo; cmd: Commands; t: Recor
       </div>
       <div className={cn(style === "none" && "pointer-events-none opacity-40")} data-tooltip={style === "none" ? t.pickBorderStyle : undefined}>
         <ColorGrid value={c.borderTopColor} onPick={(v) => v && cmd.elStyle({ borderColor: v })} t={t} />
+        <EachToggle on={each} label={t.individualBorders} hint={each ? t.oneValueAll : t.setEachSide} glyph="sideEach" onToggle={() => setEach(!each)} />
         {each ? (
           SIDES.map((s, i) => <NumField key={s} label={t[`side${s}`]} value={widths[i]} min={0} max={32} onChange={(v) => cmd.elStyle({ [`border${s}Width`]: `${v}px`, [`border${s}Style`]: v > 0 ? style : "none" })} />)
         ) : (
           <NumField label={t.borderWeight} value={widths[0]} min={1} max={32} onChange={(v) => cmd.elStyle({ borderWidth: `${v}px` })} />
         )}
-        <EachToggle on={each} label={t.individualBorders} hint={each ? t.oneValueAll : t.setEachSide} onToggle={() => setEach(!each)} />
       </div>
     </div>
   );
@@ -728,6 +1067,7 @@ function RadiusFields({ el, cmd, t }: { el: ElementInfo; cmd: Commands; t: Recor
   const [each, setEach] = useState(new Set(corners).size > 1);
   return (
     <div className="py-0.5">
+      <EachToggle on={each} label={t.individualCorners} hint={each ? t.oneRadiusAll : t.setEachCorner} glyph="cornerEach" onToggle={() => setEach(!each)} />
       {!each ? (
         <NumField label={t.radius} value={corners[0]} min={0} max={400} onChange={(v) => cmd.elStyle({ borderRadius: `${v}px` })} />
       ) : (
@@ -735,14 +1075,13 @@ function RadiusFields({ el, cmd, t }: { el: ElementInfo; cmd: Commands; t: Recor
           <NumField key={k} label={[t.topLeft, t.topRight, t.bottomLeft, t.bottomRight][i]} value={corners[i]} min={0} max={400} onChange={(v) => cmd.elStyle({ [k]: `${v}px` })} />
         ))
       )}
-      <EachToggle on={each} label={t.individualCorners} hint={each ? t.oneRadiusAll : t.setEachCorner} onToggle={() => setEach(!each)} />
     </div>
   );
 }
 
 const SIDES = ["Top", "Right", "Bottom", "Left"] as const;
 
-/** Padding and margin, as Claude's: across and down, or each side on its own. */
+/** Padding and margin: across and down, or each side on its own. */
 function SpacingFields({ el, cmd, t }: { el: ElementInfo; cmd: Commands; t: Record<string, string> }) {
   const c = el.computed;
   const p = (k: string) => parseFloat(c[k]) || 0;
@@ -759,30 +1098,31 @@ function SpacingFields({ el, cmd, t }: { el: ElementInfo; cmd: Commands; t: Reco
     );
   return (
     <div className="py-0.5">
+      <EachToggle on={each} label={t.individualSides} hint={each ? t.oneValueAll : t.setEachSide} glyph="sideEach" onToggle={() => setEach(!each)} />
       <p className="px-2 pt-1 text-[12px] text-text-400">{t.padding}</p>
       {group("padding", 0)}
       <p className="px-2 pt-1 text-[12px] text-text-400">{t.margin}</p>
       {group("margin", -400)}
-      <EachToggle on={each} label={t.individualSides} hint={each ? t.oneValueAll : t.setEachSide} onToggle={() => setEach(!each)} />
     </div>
   );
 }
 
-/** "Set each corner/side" under a popover's fields. */
-function EachToggle({ on, label, hint, onToggle }: { on: boolean; label: string; hint: string; onToggle: () => void }) {
+/** The switch between one value for all and each corner or side on its own, as an icon. */
+function EachToggle({ on, label, hint, glyph, onToggle }: { on: boolean; label: string; hint: string; glyph: EditorGlyphName; onToggle: () => void }) {
   return (
-    <button type="button" aria-pressed={on} data-tooltip={hint} onClick={onToggle} className="mx-2 mt-1 flex items-center gap-2 text-[12px] text-text-300 hover:text-text-100">
-      <span className={cn("flex h-3.5 w-3.5 items-center justify-center rounded-[3px] border", on ? "border-accent bg-accent text-white" : "border-text-500")}>{on && <Check className="h-3 w-3" />}</span>
-      {label}
-    </button>
+    <div className="flex justify-end px-1 pb-0.5">
+      <button type="button" aria-pressed={on} aria-label={label} data-tooltip={hint} onClick={onToggle} className={cn(BTN, on && ON)}>
+        <EditorGlyph name={glyph} />
+      </button>
+    </div>
   );
 }
 
-/** The link field, as Claude's: Enter applies, Escape cancels; open it, or take the link off. */
-function LinkEditor({ href, onApply, onClose, t }: { href: string; onApply: (href: string) => void; onClose: () => void; t: Record<string, string> }) {
+/** The link field: Enter applies, Escape cancels; open it, or take the link off. */
+function LinkEditor({ href, onApply, onClose, accept, t }: { href: string; onApply: (href: string) => void; onClose: () => void; /** What the field takes (any web address by default). */ accept?: (v: string) => boolean; t: Record<string, string> }) {
   const [value, setValue] = useState(href);
   const [bad, setBad] = useState(false);
-  const valid = (v: string) => /^(https?:\/\/|#|\/|\.\/|mailto:|tel:)/i.test(v.trim());
+  const valid = (v: string) => (accept ? accept(v.trim()) : /^(https?:\/\/|#|\/|\.\/|mailto:|tel:)/i.test(v.trim()));
   return (
     <div className="p-1">
       <div className="flex items-center gap-1">
@@ -798,7 +1138,7 @@ function LinkEditor({ href, onApply, onClose, t }: { href: string; onApply: (hre
           }}
           onKeyDown={(e) => {
             e.stopPropagation();
-            // The field keeps its keys from the canvas, so Esc and Enter close here, as Claude's.
+            // The field keeps its keys from the canvas, so Esc and Enter close here.
             if (e.key === "Escape") onClose();
             if (e.key === "Enter") {
               if (!valid(value)) return setBad(true);
@@ -808,7 +1148,11 @@ function LinkEditor({ href, onApply, onClose, t }: { href: string; onApply: (hre
           }}
           className="h-7 min-w-0 flex-1 rounded-[6px] border border-bg-300 bg-bg-0 px-2 text-[13px] text-text-100 outline-none focus:border-accent"
         />
-        <button type="button" className={BTN} aria-label={t.openLink} data-tooltip={t.openLink} disabled={!valid(value) && !href} onClick={() => window.open(valid(value) ? value.trim() : href, "_blank", "noopener")}>
+        <button type="button" className={BTN} aria-label={t.openLink} data-tooltip={t.openLink} disabled={!valid(value) && !href} onClick={() => {
+            const to = valid(value) ? value.trim() : href;
+            // An artifact's link opens it here; any other, in the browser.
+            if (!openArtifactLink(to)) window.open(to, "_blank", "noopener");
+          }}>
           <ArrowUpRight className="h-4 w-4" />
         </button>
         <button
@@ -834,7 +1178,7 @@ function LinkEditor({ href, onApply, onClose, t }: { href: string; onApply: (hre
 }
 
 /** Scale… (K): a percentage, 1.5x or a width in px; Enter keeps it, Escape cancels. */
-function ScaleBar({ onDone, cmd, t }: { onDone: () => void; cmd: Commands; t: Record<string, string> }) {
+function ScaleBar({ onDone, cmd, t }: { onDone: (said?: string) => void; cmd: Commands; t: Record<string, string> }) {
   const [value, setValue] = useState("100%");
   const apply = () => {
     const v = value.trim().toLowerCase();
@@ -845,8 +1189,9 @@ function ScaleBar({ onDone, cmd, t }: { onDone: () => void; cmd: Commands; t: Re
       const w = cmd.selectionBox()?.w ?? 0;
       f = w ? Number(v.slice(0, -2)) / w : 1;
     } else f = Number(v) / 100;
-    if (Number.isFinite(f) && f > 0 && f !== 1) void cmd.elAction("scale", f);
-    onDone();
+    if (!(Number.isFinite(f) && f > 0) || f === 1) return onDone(t.scaleCancelled);
+    void cmd.elAction("scale", f);
+    onDone(t.scaledTo.replace("{percent}", `${Math.round(f * 100)}%`));
   };
   return (
     <div className="flex items-center gap-1 px-1">
@@ -859,7 +1204,7 @@ function ScaleBar({ onDone, cmd, t }: { onDone: () => void; cmd: Commands; t: Re
         onKeyDown={(e) => {
           e.stopPropagation();
           if (e.key === "Enter") apply();
-          if (e.key === "Escape") onDone();
+          if (e.key === "Escape") onDone(t.scaleCancelled);
           if (e.key === "ArrowUp" || e.key === "ArrowDown") {
             e.preventDefault();
             const n = parseFloat(value) || 100;
@@ -871,7 +1216,7 @@ function ScaleBar({ onDone, cmd, t }: { onDone: () => void; cmd: Commands; t: Re
       <button type="button" className={BTN} aria-label={t.doneEnter} data-tooltip={t.doneEnter} onClick={apply}>
         <Check className="h-4 w-4" />
       </button>
-      <button type="button" className={BTN} aria-label={t.cancelEsc} data-tooltip={t.cancelEsc} onClick={onDone}>
+      <button type="button" className={BTN} aria-label={t.cancelEsc} data-tooltip={t.cancelEsc} onClick={() => onDone(t.scaleCancelled)}>
         <X className="h-4 w-4" />
       </button>
     </div>

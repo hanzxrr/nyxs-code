@@ -1,4 +1,4 @@
-// Pictures dropped or pasted into a design, as Claude's: saved next to the artifact
+// Pictures dropped or pasted into a design: saved next to the artifact
 // (`assets/<name>`, agent/artifacts.rs serves them) and placed on the canvas or in an artboard.
 
 import { invoke } from "@/lib/ipc";
@@ -15,7 +15,7 @@ const EXT: Record<string, string> = {
   "image/svg+xml": "svg",
 };
 
-/** At most this many pictures are placed at once, as Claude's. */
+/** At most this many pictures are placed at once. */
 export const MAX_PLACED = 6;
 
 const VIDEO_EXT: Record<string, string> = {
@@ -25,7 +25,7 @@ const VIDEO_EXT: Record<string, string> = {
 };
 
 export const isPicture = (f: File) => f.type in EXT;
-/** A video file that can go in a design (mp4, webm, mov), as Claude's. */
+/** A video file that can go in a design (mp4, webm, mov). */
 export const isVideo = (f: File) => f.type in VIDEO_EXT;
 
 /** The address a design's `assets/…` path is served at. */
@@ -72,7 +72,7 @@ export function videoSize(url: string): Promise<{ w: number; h: number } | null>
   });
 }
 
-/** The box a picture takes on the canvas, as Claude's: its own size scaled to 48–1200 px wide
+/** The box a picture takes on the canvas: its own size scaled to 48–1200 px wide
  *  (no less than 16 high), or 320×240 when its size isn't known. */
 export function placedSize(size: { w: number; h: number } | null): { w: number; h: number } {
   if (!size) return { w: 320, h: 240 };

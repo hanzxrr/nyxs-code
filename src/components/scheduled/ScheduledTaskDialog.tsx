@@ -160,7 +160,7 @@ function TriggerRow({
   );
 }
 
-/** Claude's "New scheduled task": name, instructions with their mode and model, when it runs
+/** "New scheduled task": name, instructions with their mode and model, when it runs
  *  and in which folder. */
 export function ScheduledTaskDialog({
   initial,

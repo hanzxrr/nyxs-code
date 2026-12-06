@@ -1,6 +1,6 @@
 import { useEffect } from "react";
 
-/** Keyboard access to the composer's menus (Ctrl+Shift+M / I / E, like Claude Code Desktop):
+/** Keyboard access to the composer's menus (Ctrl+Shift+M / I / E):
  *  the app's shortcuts fire these events and the menus answer them. */
 export type ComposerMenu = "mode" | "model";
 const OPEN_EVENT = "nyxs:open-composer-menu";

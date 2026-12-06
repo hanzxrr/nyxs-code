@@ -1,5 +1,5 @@
-/** What the session's agent gets from "Turn into a skill" in the session menu (like Claude's
- *  "Turn this task into a skill"): write a skill another session can follow to repeat the task.
+/** What the session's agent gets from "Turn into a skill" in the session menu:
+ *  write a skill another session can follow to repeat the task.
  *  The chat shows only the short message; this is what the model reads. */
 export const SKILL_FROM_SESSION_PROMPT = `Turn the task we did in this session into a reusable skill, so another session can repeat it without this conversation.
 

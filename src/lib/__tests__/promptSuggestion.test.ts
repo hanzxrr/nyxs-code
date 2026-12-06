@@ -81,7 +81,7 @@ describe("suggestNextPrompt", () => {
     expect(await suggestNextPrompt("codex:gpt", settings, turns)).toBe("");
   });
 
-  it("waits for more than a single plain answer, as Claude Code does", async () => {
+  it("waits for more than a single plain answer", async () => {
     const plain = [{ role: "user" as const, content: "¿Qué es un mutex?" }, { role: "assistant" as const, content: "Un cerrojo." }];
     expect(await suggestNextPrompt("anthropic:sonnet", settings, plain)).toBe("");
     const cut = [...turns.slice(0, 1), { ...turns[1], cutOff: { modelId: "anthropic:sonnet", thinking: false } }];

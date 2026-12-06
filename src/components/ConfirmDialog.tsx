@@ -14,6 +14,8 @@ interface ConfirmDialogProps {
   alternative?: { label: string; onClick: () => void };
   /** `false` for a choice the user must make: a click outside or Escape don't count as cancel. */
   dismissible?: boolean;
+  /** The focus starts on Cancel (for a destructive choice). */
+  focusCancel?: boolean;
   onConfirm: () => void;
   onCancel: () => void;
 }
@@ -26,10 +28,12 @@ export function ConfirmDialog({
   danger = false,
   alternative,
   dismissible = true,
+  focusCancel = false,
   onConfirm,
   onCancel,
 }: ConfirmDialogProps) {
   const confirmRef = useRef<HTMLButtonElement>(null);
+  const cancelRef = useRef<HTMLButtonElement>(null);
   const messageId = useId();
   return (
     <Dialog
@@ -38,7 +42,7 @@ export function ConfirmDialog({
       dismissible={dismissible}
       role="alertdialog"
       describedBy={message ? messageId : undefined}
-      initialFocus={confirmRef}
+      initialFocus={focusCancel && cancelLabel ? cancelRef : confirmRef}
       stacked
       className={alternative ? "max-w-md" : "max-w-sm"}
     >
@@ -52,7 +56,7 @@ export function ConfirmDialog({
       </div>
       <DialogFooter>
         {cancelLabel && (
-          <Button variant={alternative ? "ghost" : "secondary"} className={alternative ? "mr-auto" : undefined} onClick={onCancel}>
+          <Button ref={cancelRef} variant={alternative ? "ghost" : "secondary"} className={alternative ? "mr-auto" : undefined} onClick={onCancel}>
             {cancelLabel}
           </Button>
         )}

@@ -4,7 +4,7 @@ import { getLanguage, useTranslations } from "@/lib/i18n";
 import { formatBytes, readSessionWorktrees, unusedFor, type SessionWorktrees } from "@/lib/worktreeCleanup";
 import { WorktreeCleanupDialog } from "./WorktreeCleanupDialog";
 
-/** Unused this long counts as unused in the row's summary, as in Claude's. */
+/** Unused this long counts as unused in the row's summary. */
 const SUMMARY_DAYS = 14;
 
 /** Settings › Nyxs Code › Session worktrees: how many worktrees sessions left and how much they

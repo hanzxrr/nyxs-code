@@ -39,7 +39,7 @@ function CommentEditor({ initial, onSave, onCancel, workspace }: { initial: stri
         onChange={(e) => setText(e.target.value)}
         onKeyDown={(e) => {
           if (e.key === "Escape") { e.preventDefault(); onCancel(); return; }
-          // Ctrl+Enter keeps this comment and sends them all, like in Claude Code Desktop.
+          // Ctrl+Enter keeps this comment and sends them all.
           if (e.key === "Enter" && (e.ctrlKey || e.metaKey)) {
             e.preventDefault();
             e.stopPropagation();

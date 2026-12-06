@@ -2,8 +2,8 @@ import { accountKey } from "@/lib/accountScope";
 import { claudePlanRefusal } from "@/lib/claudeCode";
 import { sessionBridge } from "@/lib/sessionBridge";
 
-// "Continue at HH:MM" when Claude Code's plan turns requests away (the 5-hour limit, as Claude
-// Desktop's LimitAutoResumeEngine). The user ticks it per session; when the limit resets, each
+// "Continue at HH:MM" when Claude Code's plan turns requests away (the 5-hour limit).
+// The user ticks it per session; when the limit resets, each
 // ticked session gets a turn that carries on its task. Kept in localStorage so a restart before
 // the reset doesn't lose it.
 

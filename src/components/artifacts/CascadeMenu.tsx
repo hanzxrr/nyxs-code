@@ -3,7 +3,7 @@ import { createPortal } from "react-dom";
 import { Check, ChevronRight } from "@/components/artifacts/design/claudeIcons";
 import { cn } from "@/lib/utils";
 
-// A menu that opens submenus to its side, as Claude's menus on the Artifacts page (Filter › Type,
+// A menu that opens submenus to its side, as the Artifacts page's menus do (Filter › Type,
 // Move to › Folder › search). It floats in a portal over the page (nyxs-menus), so a card's or the
 // sidebar's edges never clip it.
 
@@ -148,7 +148,7 @@ function Panel({
   children: ReactNode;
 }) {
   const ref = useRef<HTMLDivElement>(null);
-  // The keyboard reaches its items, as Claude's menus: the chosen one (or the first) takes the
+  // The keyboard reaches its items: the chosen one (or the first) takes the
   // focus when it opens, unless it holds a field that has it.
   useEffect(() => {
     const el = ref.current;
@@ -196,8 +196,10 @@ export function MenuItem({
   hint,
   danger,
   checked,
+  current,
   check,
   disabled,
+  reason,
   keepOpen,
   onSelect,
   children,
@@ -211,9 +213,13 @@ export function MenuItem({
   danger?: boolean;
   /** A pick in a list: a check on the right when chosen. */
   checked?: boolean;
+  /** The row of where the user is now (the screen shown), for screen readers. */
+  current?: boolean;
   /** A box on the left (a multiple choice) instead of the check on the right. */
   check?: "box";
   disabled?: boolean;
+  /** Why it's disabled, shown on hover (and read out with it). */
+  reason?: string;
   /** Stays open after the pick (a multiple choice). */
   keepOpen?: boolean;
   onSelect: () => void;
@@ -221,11 +227,12 @@ export function MenuItem({
   children?: ReactNode;
 }) {
   const ctx = useContext(Ctx);
-  return (
+  const button = (
     <button
       type="button"
       role={checked !== undefined ? (check === "box" ? "menuitemcheckbox" : "menuitemradio") : "menuitem"}
       aria-checked={checked}
+      aria-current={current || undefined}
       disabled={disabled}
       onMouseEnter={() => ctx.openSub(null)}
       onClick={() => {
@@ -250,7 +257,16 @@ export function MenuItem({
       </span>
       {hint !== undefined && <span className="shrink-0 text-[12px] tabular-nums text-text-500">{hint}</span>}
       {checked && check !== "box" && <Check className="h-4 w-4 shrink-0 text-accent" />}
+      {disabled && reason && <span className="sr-only">. {reason}</span>}
     </button>
+  );
+  // A disabled button gets no pointer events: the row around it shows the reason.
+  return disabled && reason ? (
+    <span className="block [&>button]:pointer-events-none" data-tooltip={reason} data-tooltip-side="right">
+      {button}
+    </span>
+  ) : (
+    button
   );
 }
 

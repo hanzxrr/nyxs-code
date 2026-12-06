@@ -28,7 +28,7 @@ export function useMenuDismiss(open: boolean, ref: RefObject<HTMLElement | null>
   }, [open, ref, onClose, onKey]);
 }
 
-/** Runs `onRun` for the letter pressed while a menu is open (Claude's shortcuts). */
+/** Runs `onRun` for the letter pressed while a menu is open. */
 export function letterKeys<A extends string>(keys: Partial<Record<A, string>>, onRun: (a: A) => void) {
   return (e: KeyboardEvent) => {
     if (e.ctrlKey || e.metaKey || e.altKey) return;
@@ -43,7 +43,7 @@ export function letterKeys<A extends string>(keys: Partial<Record<A, string>>, o
 }
 
 export type ProjectAction = "pin" | "unread" | "rename" | "settings" | "feedback" | "archive" | "delete";
-/** The letter that runs each action while a project's menu is open, as in Claude's desktop app. */
+/** The letter that runs each action while a project's menu is open. */
 export const PROJECT_KEYS: Partial<Record<ProjectAction, string>> = { pin: "P", unread: "U", rename: "R", settings: "S", archive: "A", delete: "D" };
 
 /** The project with its archive flipped: archived now, or back out of the archive. */

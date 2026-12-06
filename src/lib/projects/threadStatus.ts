@@ -11,7 +11,7 @@ const DAY = 24 * 60 * MINUTE;
 /** A stored `working` with no turn running: the turn is about to start (a thread just created, a
  *  message queued) for this long; after it, the app was closed mid-turn and it waits for review. */
 const STARTING_MS = 5 * MINUTE;
-/** As in Claude's projects: a thread nobody looked at is quiet after 3 days and counts as
+/** A thread nobody looked at is quiet after 3 days and counts as
  *  resolved after 7. */
 export const QUIET_MS = 3 * DAY;
 export const AUTO_RESOLVE_MS = 7 * DAY;

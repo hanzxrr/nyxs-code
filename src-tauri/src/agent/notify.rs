@@ -31,8 +31,8 @@ struct NotifyActionEvent {
     action: String,
 }
 
-/// Clicking a notification brings Nyxs to the front and opens its session, like Claude Code
-/// Desktop. Only while Nyxs runs: Windows calls back into this process.
+/// Clicking a notification brings Nyxs to the front and opens its session. Only while Nyxs
+/// runs: Windows calls back into this process.
 #[cfg(windows)]
 fn on_click(app: AppHandle, chat_id: Option<String>) {
     if let Some(window) = app.get_window("main") {

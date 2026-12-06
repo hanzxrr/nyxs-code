@@ -34,7 +34,7 @@ export function FloatingMenu({ anchor, width, label, panelRef, children }: { anc
   );
 }
 
-/** A thread's options, as Claude's: read state, rename, pin | reminder, resolve | settings |
+/** A thread's options: read state, rename, pin | reminder, resolve | settings |
  *  feedback | delete. */
 export function ThreadMenu({
   thread,

@@ -1,6 +1,6 @@
 import { useSyncExternalStore } from "react";
 
-/** Where a message sent to another session (SendToSession) is, like Claude's "Queued / Delivered /
+/** Where a message sent to another session (SendToSession) is, "Queued / Delivered /
  *  Read / Replied": waiting for that session's turn to end, in it, taken into its agent's turn, or
  *  answered with a message back. */
 export type DeliveryState = "queued" | "delivered" | "read" | "replied";

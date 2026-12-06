@@ -357,7 +357,7 @@ export const ClaudeChatInput: React.FC<ClaudeChatInputProps> = ({
         if (isComposingKey(e)) return;
         if (handleMenuKey(e)) return;
         if (handleHistoryKey(e as React.KeyboardEvent<HTMLTextAreaElement>)) return;
-        // Ctrl+U: "Add files or photos" of the + menu, as in Claude.
+        // Ctrl+U: "Add files or photos" of the + menu.
         if (!sideChat && (e.ctrlKey || e.metaKey) && !e.shiftKey && !e.altKey && e.key.toLowerCase() === "u") {
             e.preventDefault();
             pickFiles();

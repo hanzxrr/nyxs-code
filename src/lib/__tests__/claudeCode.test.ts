@@ -285,7 +285,7 @@ describe("what Claude Code is started with", () => {
     ]);
   });
 
-  it("asks the CLI for its next-prompt guess and hands it to the chat, as Claude Code Desktop does", async () => {
+  it("asks the CLI for its next-prompt guess and hands it to the chat", async () => {
     fake.folderSettings["C:/ws-guess"] = { promptSuggestions: true };
     const controls: Json[] = [];
     fake.onInterrupt = (msg) => {

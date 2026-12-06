@@ -91,7 +91,7 @@ function lookingAt(chatId: string | undefined): boolean {
 
 const clip = (s: string) => (s.length > 120 ? `${s.slice(0, 117)}…` : s);
 
-/** Like Claude Code Desktop: a session that finishes or needs you while you aren't looking at it
+/** A session that finishes or needs you while you aren't looking at it
  *  (the window in the background, or another session on screen) sends a system notification
  *  titled with its name. One you're looking at only chimes. */
 async function alertUser(kind: NotificationKind, body: string, chatId?: string, actions?: NotifyButton[]): Promise<void> {

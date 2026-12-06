@@ -19,7 +19,7 @@ fn oauth_cancelled() -> &'static Mutex<std::collections::HashSet<u16>> {
     OAUTH_CANCELLED.get_or_init(|| Mutex::new(std::collections::HashSet::new()))
 }
 
-/// Stops the sign-in waiting on `port`, as Claude does when the user gives up or starts another
+/// Stops the sign-in waiting on `port`, when the user gives up or starts another
 /// one: a wait in progress returns within a moment, and a port not waited on yet is just closed.
 /// A closed browser tab never comes back, so without this the app waited the whole timeout.
 #[tauri::command]

@@ -161,12 +161,12 @@ function ChatStatus({
   );
 }
 
-/** Claude's plugins icon: a plug lying at 45°, its prongs up and to the right. */
+/** The plugins icon: a plug lying at 45°, its prongs up and to the right. */
 function PluginsIcon({ className }: { className?: string }) {
   return <Plug className={cn(className, "rotate-45")} />;
 }
 
-/** Claude's artifacts icon: two overlapping cards, the front one at the bottom left. */
+/** The artifacts icon: two overlapping cards, the front one at the bottom left. */
 function ArtifactsIcon({ className }: { className?: string }) {
   return <Copy className={cn(className, "-scale-x-100")} />;
 }
@@ -633,7 +633,7 @@ function SidebarView({
           <Plus className="w-4 h-4" />
           {t.newSession}
         </button>
-        {/* Search is a plain row like the others, as in Claude; the search itself opens in the
+        {/* Search is a plain row like the others; the search itself opens in the
             sessions dialog. A right click moves a row to More. */}
         <NavRows
           rows={[

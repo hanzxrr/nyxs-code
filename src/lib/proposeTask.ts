@@ -4,7 +4,7 @@ import type { SessionToolDef } from "@/lib/sessionTools";
 import { addPendingTask } from "@/lib/pendingTasks";
 
 // An agent that notices work apart from its task (a bug in another module, a follow-up, a
-// cleanup) proposes it instead of doing it or opening a session for it (Claude Desktop's
+// cleanup) proposes it instead of doing it or opening a session for it (a
 // "spawn task" chip). The chat draws the call as a card with "New session" and "Do it here"
 // (ProposedTaskCard); one the user doesn't take waits in the folder's pending tasks
 // (pendingTasks.ts), shown in the sidebar.

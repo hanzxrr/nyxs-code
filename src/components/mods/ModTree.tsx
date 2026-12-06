@@ -9,7 +9,7 @@ import { isElement, isFnRef, type RenderElement, type RenderNode } from "@/lib/m
  * Code's elements (Box, Text, Button, Svg, Link, Markdown, Progress, Code). An element Nyxs
  * doesn't draw is left out.
  *
- * A few shapes mods draw cards with get a layout of their own, as Claude Code's desktop app does:
+ * A few shapes mods draw cards with get a layout of their own:
  * a row holding a close button is the card's header (the close button an ✕), a row of buttons
  * alone is one control of joined segments, and a column whose first row is a title and its
  * buttons is a list entry, with its buttons on the right and its texts under the title. Anything

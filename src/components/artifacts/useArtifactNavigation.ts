@@ -13,7 +13,7 @@ const COMPOSER_READY_MS = 180;
 /**
  * Where the artifacts meet the chat, kept out of App.tsx: an artifact opened from the page
  * continues in the chat that made it, with the artifact beside it (a new chat when that one is
- * gone), as Claude opens one next to its conversation; "Start with a prompt" leaves a draft in a
+ * gone); "Start with a prompt" leaves a draft in a
  * new chat's composer; and an artifact the agent makes or changes opens beside its chat when
  * that chat is the one on screen.
  */
@@ -39,7 +39,7 @@ export function useArtifactNavigation({
     setTimeout(() => showArtifactInPanel(a.id), 0);
   };
 
-  /** A tile: a new untitled artifact of that kind, empty, beside a new chat, as Claude starts one. */
+  /** A tile: a new untitled artifact of that kind, empty, beside a new chat. */
   const startType = async (kind: ArtifactKind) => {
     await ensureArtifactsLoaded();
     const { text, action } = blankText(t, kind);

@@ -1,8 +1,9 @@
-import { useState } from "react";
+import { useState, type ReactNode } from "react";
 import { ArrowUpRight, Circle, CornerDownLeft, Hand, Hash, MessageCircle, MousePointer2, Pencil, Slash, Square, StickyNote, Type } from "@/components/artifacts/design/claudeIcons";
 import { useTranslations } from "@/lib/i18n";
 import { cn } from "@/lib/utils";
 import { PENCIL_WIDTHS, type ShapeKind, type StrokeStyle, type Tool } from "@/lib/artifacts/design/model";
+import { DashIcon, StrokeWidthIcon } from "./SelectionStrip";
 
 const BAR = "pointer-events-auto flex items-center gap-0.5 rounded-[8px] border border-bg-300 bg-bg-100 p-1 shadow-lg";
 const toolButton = (on: boolean) =>
@@ -11,7 +12,33 @@ const SEP = <span className="mx-1 h-5 w-px bg-bg-300" aria-hidden />;
 
 const SHAPE_ICON: Record<ShapeKind, typeof Square> = { rect: Square, oval: Circle, arrow: ArrowUpRight, line: Slash };
 
-/** The canvas's tool bar at the bottom, as Claude's: Select, Hand | Text, Artboard, Note, Pencil,
+/** An options group: a radio group of icon buttons, one tab stop, arrows move. */
+export function IconRadios<V extends string>({ label, options, value, onChange }: { label: string; options: { value: V; label: string; icon: ReactNode }[]; value: V; onChange: (v: V) => void }) {
+  const at = options.findIndex((o) => o.value === value);
+  return (
+    <div
+      role="radiogroup"
+      aria-label={label}
+      className="flex items-center gap-0.5"
+      onKeyDown={(e) => {
+        const step = e.key === "ArrowRight" || e.key === "ArrowDown" ? 1 : e.key === "ArrowLeft" || e.key === "ArrowUp" ? -1 : 0;
+        if (!step) return;
+        e.preventDefault();
+        const i = ((at >= 0 ? at : 0) + step + options.length) % options.length;
+        onChange(options[i].value);
+        (e.currentTarget.querySelectorAll<HTMLElement>('[role="radio"]')[i] ?? null)?.focus();
+      }}
+    >
+      {options.map((o, i) => (
+        <button key={o.value} type="button" role="radio" aria-checked={o.value === value} aria-label={o.label} data-tooltip={o.label} tabIndex={i === (at >= 0 ? at : 0) ? 0 : -1} onClick={() => onChange(o.value)} className={toolButton(o.value === value)}>
+          {o.icon}
+        </button>
+      ))}
+    </div>
+  );
+}
+
+/** The canvas's tool bar at the bottom: Select, Hand | Text, Artboard, Note, Pencil,
  *  Shapes | Comment, Chat; the pencil and the shapes bring their own bar above it. */
 export function DesignToolbar({
   tool,
@@ -63,22 +90,17 @@ export function DesignToolbar({
     setDraft("");
   };
   return (
-    <div className="pointer-events-none absolute inset-x-0 bottom-3 z-30 flex flex-col items-center gap-2">
+    <div data-design-region="5" className="pointer-events-none absolute inset-x-0 bottom-3 z-30 flex flex-col items-center gap-2">
       {tool === "pencil" && (
         <div className={BAR} role="toolbar" aria-label={t.drawingOptions}>
-          {PENCIL_WIDTHS.map((w) => (
-            <button key={w} type="button" aria-label={t.strokeWidth.replace("{n}", String(w))} data-tooltip={t.strokeWidth.replace("{n}", String(w))} aria-pressed={pencilWidth === w} onClick={() => onPencilWidth(w)} className={toolButton(pencilWidth === w)}>
-              <span className="block w-4 rounded-full bg-current" style={{ height: Math.max(1, Math.min(6, w)) }} />
-            </button>
-          ))}
+          <IconRadios
+            label={t.thickness}
+            options={PENCIL_WIDTHS.map((w) => ({ value: String(w), label: (w === 1 ? t.pixelsOne : t.pixelsOther).replace("{n}", String(w)), icon: <StrokeWidthIcon width={w} /> }))}
+            value={String(pencilWidth)}
+            onChange={(v) => onPencilWidth(Number(v))}
+          />
           {SEP}
-          {(["solid", "dashed", "dotted"] as const).map((s) => (
-            <button key={s} type="button" aria-label={s === "solid" ? t.solid : s === "dashed" ? t.dashed : t.dotted} aria-pressed={pencilStyle === s} onClick={() => onPencilStyle(s)} className={toolButton(pencilStyle === s)}>
-              <svg viewBox="0 0 16 4" className="h-1 w-4" aria-hidden>
-                <line x1="1" y1="2" x2="15" y2="2" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeDasharray={s === "dashed" ? "4 3" : s === "dotted" ? "0.5 3" : undefined} />
-              </svg>
-            </button>
-          ))}
+          <IconRadios label={t.lineStyle} options={(["solid", "dashed", "dotted"] as const).map((s) => ({ value: s, label: t[s], icon: <DashIcon style={s} /> }))} value={pencilStyle} onChange={onPencilStyle} />
         </div>
       )}
       {tool === "shape" && (
@@ -138,7 +160,8 @@ export function DesignToolbar({
           type="button"
           aria-label={commentCount ? t.commentOpen.replace("{count}", String(commentCount)) : t.comment}
           aria-pressed={tool === "comment"}
-          data-tooltip={t.comment}
+          // The open threads are counted in the tooltip ("Comment, 2 open").
+          data-tooltip={commentCount ? t.commentOpen.replace("{count}", String(commentCount)) : t.comment}
           data-tooltip-kbd="C"
           onClick={() => onTool("comment")}
           className={toolButton(tool === "comment")}

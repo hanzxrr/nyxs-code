@@ -1,5 +1,5 @@
-/** A background ambience while you work (Settings › Appearance › Theme sound), like Claude's theme
- *  sound. Made with Web Audio from noise and tones, so there are no audio files to ship. */
+/** A background ambience while you work (Settings › Appearance › Theme sound).
+ *  Made with Web Audio from noise and tones, so there are no audio files to ship. */
 export type AmbientKind = "rain" | "campfire" | "ambience";
 export type AmbientVolume = "low" | "medium" | "high";
 

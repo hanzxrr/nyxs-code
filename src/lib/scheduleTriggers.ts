@@ -60,7 +60,7 @@ export function fromCron(expr: string): Trigger {
   return { ...base, frequency: "custom" };
 }
 
-/** "7:05", in the 24-hour form Claude's schedule lines use. */
+/** "7:05", in the 24-hour form the schedule lines use. */
 export function clock(hour: number, minute: number): string {
   return `${hour}:${String(minute).padStart(2, "0")}`;
 }

@@ -1,9 +1,9 @@
 import { useSyncExternalStore } from "react";
 import { invoke } from "@/lib/ipc";
 import { artifactById, readArtifactPage, updateArtifactPage } from "../artifactStore";
-import { BLANK_BOARD_HTML, defaultDesign, MAIN_BOARD_ID, normalizeDesign, type DesignDoc } from "./model";
+import { BLANK_BOARD_HTML, defaultDesign, MAIN_BOARD_ID, normalizeDesign, type DesignDoc, type Launch } from "./model";
 
-// The open artifact's design document, with its undo history, as Claude's editor keeps one per
+// The open artifact's design document, with its undo history, one per
 // artifact: every edit (a moved note, a restyled element) is one step back with Ctrl+Z. The
 // document is saved a moment after the last change; an artboard's page is saved as it changes
 // (the artifact's own page as a new version).
@@ -13,7 +13,9 @@ const SAVE_MS = 400;
 const MAX_STEPS = 100;
 
 /** One undoable step: the document as it was, or an artboard's page as it was. */
-type Step = { doc: DesignDoc } | { board: string; html: string };
+type Single = { doc: DesignDoc } | { board: string; html: string };
+/** One step, or several made by one operation on several artboards (undone together). */
+type Step = Single | { group: Single[] };
 
 interface State {
   artifactId: string | null;
@@ -22,7 +24,7 @@ interface State {
   canRedo: boolean;
   /** The design file couldn't be read or is damaged: nothing is shown or saved over it. */
   loadError: boolean;
-  /** Saving changes, all saved, or the last save failed (Claude's save status). */
+  /** Saving changes, all saved, or the last save failed (the save status). */
   save: "saved" | "saving" | "error";
 }
 
@@ -124,13 +126,13 @@ export async function openDesign(artifactId: string): Promise<void> {
   let doc = parseDesign(text);
   if (state.artifactId !== artifactId) return;
   // A file that is there but doesn't read as a design is never replaced by a blank one (the next
-  // save would overwrite it), as Claude's "Couldn't load this canvas".
+  // save would overwrite it): the editor says "Couldn't load this canvas".
   if (!doc && text.trim()) {
     set({ loadError: true });
     return;
   }
   if (!doc) {
-    // A design made from its tile starts as an empty canvas, as Claude's: its page is the
+    // A design made from its tile starts as an empty canvas: its page is the
     // placeholder until Nyxs writes the first artboard.
     const page = await readArtifactPage(artifactId).catch(() => "");
     doc = defaultDesign(a?.name ?? "Untitled");
@@ -172,6 +174,15 @@ export function closeDesign(): void {
   set({ artifactId: null, doc: null });
 }
 
+// Where the editor is (a page, or an artboard on its own), written into the design with its next
+// save: looking around alone doesn't make a new version.
+let launch: Launch | undefined;
+
+/** Notes where the design should open next time. */
+export function noteLaunch(l: Launch): void {
+  launch = l;
+}
+
 function scheduleSave(): void {
   if (saveTimer) clearTimeout(saveTimer);
   saveTimer = setTimeout(flushSave, SAVE_MS);
@@ -181,8 +192,13 @@ function scheduleSave(): void {
 function flushSave(): void {
   if (saveTimer) clearTimeout(saveTimer);
   saveTimer = null;
-  const { artifactId, doc } = state;
+  const { artifactId } = state;
+  let { doc } = state;
   if (!artifactId || !doc) return;
+  if (launch && JSON.stringify(launch) !== JSON.stringify(doc.launch)) {
+    doc = { ...doc, launch };
+    set({ doc });
+  }
   const json = JSON.stringify(doc);
   if (!isTauri) {
     localDesigns.set(artifactId, json);
@@ -192,7 +208,41 @@ function flushSave(): void {
   void tracked(() => invoke("nyxs_artifact_design_write", { id: artifactId, json }));
 }
 
+// Steps of an operation on several artboards, gathered while it runs.
+let gathering: Single[] | null = null;
+
+// The editor's saves of artboards still waiting (they wait a moment for more changes).
+let flushBoards: (() => Promise<void>) | null = null;
+
+/** The editor gives the way to save its artboards' pending changes now. */
+export function onFlushBoards(fn: () => Promise<void>): () => void {
+  flushBoards = fn;
+  return () => {
+    if (flushBoards === fn) flushBoards = null;
+  };
+}
+
+/** Runs an operation that changes several artboards as one undo step. */
+export async function asOneStep(run: () => Promise<void>): Promise<void> {
+  if (gathering) return run();
+  gathering = [];
+  try {
+    await run();
+    await flushBoards?.();
+  } finally {
+    const steps = gathering;
+    gathering = null;
+    if (steps.length === 1) push(steps[0]);
+    else if (steps.length > 1) push({ group: steps });
+  }
+}
+
 function push(step: Step): void {
+  if (gathering && !("group" in step)) {
+    gathering.push(step);
+    redo = [];
+    return;
+  }
   undo.push(step);
   if (undo.length > MAX_STEPS) undo.shift();
   redo = [];
@@ -268,7 +318,7 @@ export function knowBoardPage(board: string, html: string): void {
 }
 
 /** Edits of the same gesture on the same artboard this close together are one undo step
- *  (Claude's 1200 ms, keyed by the gesture: nudges, a resize, one style). */
+ *  (1200 ms, keyed by the gesture: nudges, a resize, one style). */
 const MERGE_MS = 1200;
 let lastBoardStep: { board: string; key: string; at: number } | null = null;
 
@@ -308,6 +358,13 @@ export async function createBoardPage(board: string, html: string): Promise<void
 }
 
 async function apply(step: Step, into: Step[]): Promise<void> {
+  if ("group" in step) {
+    // Undone last first; what comes back is one group again.
+    const back: Step[] = [];
+    for (const s of [...step.group].reverse()) await apply(s, back);
+    into.push({ group: (back as Single[]).reverse() });
+    return;
+  }
   if ("doc" in step) {
     if (state.doc) into.push({ doc: state.doc });
     set({ doc: step.doc });
@@ -321,7 +378,20 @@ async function apply(step: Step, into: Step[]): Promise<void> {
   reloadListeners.forEach((l) => l(step.board));
 }
 
-/** Undoes the last step; false when there was none (the editor says so, as Claude's). */
+/** The one page the next undo (or redo) changes, or null when it changes none or several
+ *  (pages added, removed or reordered count as the canvas). */
+export function stepPage(dir: "undo" | "redo"): string | null {
+  const step = (dir === "undo" ? undo : redo).at(-1);
+  const doc = state.doc;
+  if (!step || !doc || "group" in step) return null;
+  if ("board" in step) return doc.pages.find((p) => p.items.some((i) => i.id === step.board))?.id ?? null;
+  const other = step.doc;
+  if (other.pages.map((p) => p.id).join() !== doc.pages.map((p) => p.id).join()) return null;
+  const changed = doc.pages.filter((p, n) => JSON.stringify(p) !== JSON.stringify(other.pages[n]));
+  return changed.length === 1 ? changed[0].id : null;
+}
+
+/** Undoes the last step; false when there was none (the editor says so). */
 export async function undoDesign(): Promise<boolean> {
   lastBoardStep = null;
   const step = undo.pop();
@@ -351,6 +421,7 @@ export function resetDesignForTests(): void {
   undo = [];
   redo = [];
   lastBoardStep = null;
+  launch = undefined;
   ownMain = 0;
   pages.clear();
   localDesigns.clear();

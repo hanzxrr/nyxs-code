@@ -492,7 +492,7 @@ fn active_layout() -> Option<Arc<CharKeys>> {
     keys
 }
 
-/// A key name (xdotool's, as Claude's computer use takes, or the usual ones) to its key, plus
+/// A key name (xdotool's, which computer-use models send, or the usual ones) to its key, plus
 /// shift when the layout needs it to type it ("+" is shift+= on a US keyboard). A character is
 /// the key that types it in `layout` (the one in use), or on a US keyboard.
 pub(super) fn key_for(name: &str, layout: Option<&CharKeys>) -> Option<(Key, bool)> {

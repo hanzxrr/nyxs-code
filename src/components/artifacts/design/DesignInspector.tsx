@@ -1,5 +1,6 @@
 import type { MenuTarget } from "./DesignMenus";
 import { useEffect, useRef, useState } from "react";
+import { scrubMerges } from "@/lib/artifacts/design/scrub";
 import { X } from "@/components/artifacts/design/claudeIcons";
 import { cn } from "@/lib/utils";
 import { ask, type ColorUse } from "@/lib/artifacts/design/boardBridge";
@@ -8,11 +9,12 @@ import { editDesign } from "@/lib/artifacts/design/designStore";
 import type { ArtboardItem, CanvasItem, DesignComment, DesignDoc, Page } from "@/lib/artifacts/design/model";
 import { boxOf } from "@/lib/artifacts/design/model";
 import { mapItems, patchItems } from "@/lib/artifacts/design/ops";
+import { rememberRectRadius } from "@/lib/artifacts/design/rectRadius";
 import { frameFor } from "@/lib/artifacts/design/frames";
 import type { Commands, Selection } from "./commands";
 import { CommentsPanel } from "./DesignComments";
 import { exportBoards } from "./exportDesign";
-import { ArtboardProps } from "./inspector/ArtboardProps";
+import { ArtboardProps, GuidesSection, MultiBoardProps } from "./inspector/ArtboardProps";
 import { CodeTab } from "./inspector/CodeTab";
 import { ElementProps } from "./inspector/ElementProps";
 import { InstanceProps } from "./inspector/InstanceProps";
@@ -36,9 +38,10 @@ function readWidth(): number {
   }
 }
 
-/** The properties panel on the right, as Claude's: Properties, Layers, Code, Tweaks and Theme
+/** The properties panel on the right: Properties, Layers, Code, Tweaks and Theme
  *  (text tabs), and the comments when they're open; 336 px wide, 285–560 by its edge. */
 export function DesignInspector({
+  codeDrawn,
   tab,
   onTab,
   onClose,
@@ -59,6 +62,7 @@ export function DesignInspector({
   onRenameBoard,
   onMenu,
   onOpenComponent,
+  boardOpen,
   t,
 }: {
   tab: InspectorTab;
@@ -69,6 +73,8 @@ export function DesignInspector({
   doc: DesignDoc;
   page: Page;
   sel: Selection;
+  /** The selected element is drawn by the page's scripts: shown read-only. */
+  codeDrawn?: boolean;
   setSel: (s: Selection) => void;
   cmd: Commands;
   boards: ArtboardItem[];
@@ -83,9 +89,19 @@ export function DesignInspector({
   onRenameBoard: (id: string) => void;
   onMenu: (target: MenuTarget, x: number, y: number) => void;
   onOpenComponent: (name: string) => void;
+  /** One artboard is open on its own (its elements are what can be picked). */
+  boardOpen?: boolean;
   t: Record<string, string>;
 }) {
   const [width, setWidth] = useState(readWidth);
+  // Under 600 px the panel takes the whole width; a finger gets at least 376 px.
+  const [narrow, setNarrow] = useState(() => window.innerWidth < 600);
+  useEffect(() => {
+    const onResize = () => setNarrow(window.innerWidth < 600);
+    window.addEventListener("resize", onResize);
+    return () => window.removeEventListener("resize", onResize);
+  }, []);
+  const minWidth = typeof matchMedia === "function" && matchMedia("(pointer: coarse)").matches ? 376 : 285;
   const drag = useRef<{ x: number; w: number } | null>(null);
   const items = cmd.selectedItems();
   const board = items.length === 1 && items[0].kind === "artboard" ? items[0] : null;
@@ -129,7 +145,11 @@ export function DesignInspector({
     };
   }, [elBoard]);
 
-  const patch = (id: string, p: Partial<CanvasItem>) => editDesign((d) => patchItems(d, page.id, [id], (i) => ({ ...i, ...p }) as CanvasItem));
+  const patch = (id: string, p: Partial<CanvasItem>) => {
+    rememberRectRadius(artifactId, items.find((i) => i.id === id), p);
+    // A drag of a number field (a guide's size, a shape's width) is one undo step.
+    editDesign((d) => patchItems(d, page.id, [id], (i) => ({ ...i, ...p }) as CanvasItem), { merge: scrubMerges() });
+  };
   const tabs: [InspectorTab, string][] = [
     ["properties", t.properties],
     ["layers", t.layers],
@@ -168,7 +188,9 @@ export function DesignInspector({
   else if (tab === "code") body = sel.el ? <CodeTab key={sel.el.info.id} el={sel.el.info} cmd={cmd} t={t} /> : <EmptyHint hint={t.codeEmpty} />;
   else if (tab === "tweaks") body = <TweaksTab key={tweakBoard?.id ?? "none"} board={tweakBoard} t={t} />;
   else if (tab === "theme") body = <ThemeTab boards={boards} selected={sel.items} onToast={onToast} t={t} />;
-  else if (sel.el?.more?.length) body = <MultiProps count={1 + sel.el.more.length} cmd={cmd} t={t} />;
+  else if (sel.el && codeDrawn)
+    body = <EmptyHint title={t.drawnByCode.replace("{tag}", `<${sel.el.info.tag}>`)} hint={t.copyItsMarkup.replace("{shortcut}", "Ctrl+C")} />;
+  else if (sel.el?.more?.length) body = <MultiProps els={[sel.el.info, ...sel.el.more]} cmd={cmd} t={t} />;
   else if (sel.el?.info.tag === INSTANCE_TAG) body = <InstanceProps key={sel.el.info.id} el={sel.el.info} doc={doc} cmd={cmd} onOpen={onOpenComponent} t={t} />;
   else if (sel.el)
     body = (
@@ -187,12 +209,29 @@ export function DesignInspector({
       />
     );
   else if (board) body = <ArtboardProps key={board.id} board={board} onPatch={(p) => patch(board.id, p)} t={t} />;
-  else if (piece) body = <PieceProps item={piece} box={boxOf(piece)} onPatch={(p) => patch(piece.id, p as Partial<CanvasItem>)} t={t} />;
-  else if (items.length > 1) body = <EmptyHint title={t.nSelected.replace("{n}", String(items.length))} hint={t.multiHint} />;
-  else body = <EmptyHint title={t.nothingSelected} hint={t.nothingSelectedHint} />;
+  else if (piece) body = <PieceProps item={piece} box={boxOf(piece)} onPatch={(p) => patch(piece.id, p as Partial<CanvasItem>)} artifactId={artifactId} t={t} />;
+  else if (items.length > 1 && items.every((i) => i.kind === "artboard" && !i.frameless)) {
+    // Several artboards: their layout guides, edited together when they're the same.
+    const many = items as ArtboardItem[];
+    const differ = many.some((b) => JSON.stringify(b.guides ?? []) !== JSON.stringify(many[0].guides ?? []));
+    body = (
+      <>
+        <MultiBoardProps boards={many} onPatch={(p) => editDesign((d) => patchItems(d, page.id, many.map((b) => b.id), (i) => ({ ...i, ...p }) as CanvasItem), { merge: scrubMerges() })} t={t} />
+        <GuidesSection
+          guides={differ ? [] : (many[0].guides ?? [])}
+          width={many[0].w}
+          height={many[0].h}
+          differ={differ}
+          onChange={(guides) => editDesign((d) => patchItems(d, page.id, many.map((b) => b.id), (i) => ({ ...i, guides }) as CanvasItem), { merge: scrubMerges() })}
+          t={t}
+        />
+      </>
+    );
+  } else if (items.length > 1) body = <EmptyHint title={t.nSelected.replace("{n}", String(items.length))} hint={t.multiHint} />;
+  else body = <EmptyHint title={t.nothingSelected} hint={boardOpen ? t.boardOpenEmpty : t.nothingSelectedHint} />;
 
   return (
-    <aside data-side-panel aria-label={t.propertiesPanel} className="relative flex min-h-0 shrink-0 flex-col border-l border-bg-300 bg-bg-100" style={{ width }}>
+    <aside data-side-panel data-design-region="6" aria-label={t.propertiesPanel} className={cn("flex min-h-0 shrink-0 flex-col border-l border-bg-300 bg-bg-100", narrow ? "fixed inset-0 z-[60] w-full" : "relative")} style={narrow ? undefined : { width }}>
       <div
         role="separator"
         aria-label={t.resizePanel}
@@ -202,7 +241,7 @@ export function DesignInspector({
         }}
         onPointerMove={(e) => {
           if (!drag.current) return;
-          setWidth(Math.max(285, Math.min(560, window.innerWidth - 120, drag.current.w + drag.current.x - e.clientX)));
+          setWidth(Math.max(minWidth, Math.min(560, window.innerWidth - 120, drag.current.w + drag.current.x - e.clientX)));
         }}
         onPointerUp={() => {
           drag.current = null;

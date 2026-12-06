@@ -5,7 +5,7 @@ import { Dropdown, MenuItem, MenuSeparator } from "./ui";
 import type { usePluginActions } from "./usePluginActions";
 import type { PluginItem } from "./usePluginsData";
 
-/** A plugin's or skill's ⋮ menu, the same entries as Claude's; a spinner while an action runs. */
+/** A plugin's or skill's ⋮ menu, with a spinner while an action runs. */
 export function PluginMenu({
   item,
   actions,

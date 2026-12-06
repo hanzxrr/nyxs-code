@@ -8,17 +8,19 @@ import { useUserTheme } from "@/lib/theme";
 import { artifactVersions, exportArtifact, restoreArtifactVersion, useArtifacts, type ArtifactVersion } from "@/lib/artifacts/artifactStore";
 import { setPanelVisual } from "@/lib/visualPanel";
 import { artifactVisual, OPEN_ARTIFACTS_PAGE_EVENT } from "@/lib/artifacts/artifactPanel";
+import { DESIGN_EXPORT_EVENT, type DesignExportRequest } from "@/lib/artifacts/design/exportEvent";
 import { ArtifactBadge } from "./ArtifactBadge";
 import { CascadeMenu, MenuItem, MenuSeparator, MenuSub, type MenuAnchor } from "./CascadeMenu";
 import { useArtifactActions } from "./useArtifactActions";
 
 /**
- * An artifact's header in the side panel, as Claude's: its name with a menu (rename, duplicate,
+ * An artifact's header in the side panel: its name with a menu (rename, duplicate,
  * copy link, download, versions, all artifacts, delete) and Share; the panel's own buttons go
  * after it (`children`). Viewing an older version shows a bar to restore it or go back.
  */
 export function ArtifactPanelHeader({ artifactId, version, live, children }: { artifactId: string; version: number; /** Always the current version (the design editor, whose saves make new ones). */ live?: boolean; children: ReactNode }) {
   const t = useTranslations().artifacts;
+  const td = useTranslations().design;
   const { artifacts } = useArtifacts();
   const a = artifacts.find((x) => x.id === artifactId);
   const actions = useArtifactActions();
@@ -93,6 +95,15 @@ export function ArtifactPanelHeader({ artifactId, version, live, children }: { a
           <MenuItem icon={Copy} label={t.duplicate} onSelect={() => void actions.run(a, "duplicate")} />
           <MenuItem icon={Link} label={t.copyLink} onSelect={() => void actions.run(a, "copyLink")} />
           <MenuItem icon={Download} label={t.downloadHtml} onSelect={() => void download()} />
+          {/* A design also exports its artboards from here, the editor asking which ones. */}
+          {a.type === "design" &&
+            (["png", "pdf", "project"] as const).map((format) => (
+              <MenuItem
+                key={format}
+                label={format === "png" ? td.exportAsPngMenu : format === "pdf" ? td.exportAsPdfMenu : td.exportProject}
+                onSelect={() => window.dispatchEvent(new CustomEvent<DesignExportRequest>(DESIGN_EXPORT_EVENT, { detail: { artifactId: a.id, format } }))}
+              />
+            ))}
           <MenuSub id="versions" icon={History} label={t.versions} value={String(a.version)} width={240}>
             <div className="max-h-72 overflow-y-auto custom-scrollbar">
               {versions.map((v) => (

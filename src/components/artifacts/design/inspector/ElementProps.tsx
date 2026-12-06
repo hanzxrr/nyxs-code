@@ -1,4 +1,5 @@
 import { useRef, useState } from "react";
+import { dashStyle, svgDash } from "@/lib/artifacts/design/strokeDash";
 import {
   AlignCenter,
   AlignEndHorizontal,
@@ -14,30 +15,35 @@ import {
   ArrowDown,
   ArrowRight,
   Ban,
+  Image as ImageIcon,
   LetterSpacing,
   LineHeight,
   List,
   ListOrdered,
+  Strikethrough,
+  Underline,
   WrapText,
 } from "@/components/artifacts/design/claudeIcons";
 import { cn } from "@/lib/utils";
 import type { ElementInfo } from "@/lib/artifacts/design/boardBridge";
-import { contrast, gradientCss, parseGradient, readableShade, type Gradient } from "@/lib/artifacts/design/colors";
-import { DashIcon } from "../SelectionStrip";
+import { contrast, gradientCss, minContrast, parseGradient, readableShade, type Gradient } from "@/lib/artifacts/design/colors";
+import { alignWhy, type AlignEdge } from "@/lib/artifacts/design/alignWhy";
+import { BorderAtGlyph, type BorderAt } from "../editorGlyphs";
 import type { Commands } from "../commands";
 import type { ExportKind } from "../exportDesign";
-import { Choice, ColorField, FontField, NumInput, Row, Section, Segmented, Slider, TextInput, Toggle, type RowCss } from "./fields";
+import { Choice, ColorField, CornersField, FontField, NumInput, PartsField, Row, Section, Segmented, Slider, TextInput, Toggle, type RowCss } from "./fields";
+import { PanelIcon, StrokeStyleIcon } from "../panelIcons";
 import { kebab } from "@/lib/artifacts/design/cssProps";
 import { SYSTEM_FONTS } from "@/lib/artifacts/design/designColors";
 import { TextStyleField } from "./TextStyleField";
 import { ShadowRows } from "./ShadowRows";
-import { AdvancedRows, TransformRows } from "./AdvancedRows";
+import { AdvancedRows, FilterRow, TransformRows } from "./AdvancedRows";
 import { MAX_SHADOWS, parseShadows } from "@/lib/artifacts/design/shadows";
 
 const px = (v: string | undefined) => (v && v !== "auto" && v !== "normal" ? parseFloat(v) : null);
 const inlineOf = (inline: string, prop: string) => new RegExp(`(?:^|;)\\s*${prop}\\s*:\\s*([^;]+)`, "i").exec(inline)?.[1]?.trim() ?? "";
 
-/** An element's properties inside an artboard, as Claude's inspector: the align bar; Text; Size
+/** An element's properties inside an artboard: the align bar; Text; Size
  *  (with Hug / Fixed / Fill and the position); Layout for a container (stack or grid, its gap and
  *  padding); Appearance (fill, opacity, corners, border); Effects; Link; Advanced; Export. */
 export function ElementProps({ el, cmd, ground, onExport, t }: { el: ElementInfo; cmd: Commands; ground: string; onExport: (kind: ExportKind, opts?: { format: "png" | "jpeg"; scale: number }) => void | Promise<void>; t: Record<string, string> }) {
@@ -53,21 +59,90 @@ export function ElementProps({ el, cmd, ground, onExport, t }: { el: ElementInfo
   const column = flex && c.flexDirection.startsWith("column");
   const parentFlex = el.parentDisplay.includes("flex");
   const fs = parseFloat(c.fontSize) || 16;
+  // A field shows the value as written when it's in another unit or a keyword (1.5rem, 50%,
+  // auto, calc()), and keeps what is typed that way.
+  const decl = (prop: string) => ({ css: inlineOf(el.inline, prop.replace(/[A-Z]/g, (m) => `-${m.toLowerCase()}`)), onCss: (v: string) => style({ [prop]: v }) });
   const widthMode = (prop: "width" | "height") => {
     const v = inlineOf(el.inline, prop);
     if (!v || v === "auto" || v === "fit-content") return "hug";
     if (v === "100%" || v === "stretch") return "fill";
     return "fixed";
   };
+  const textField = el.tag === "textarea" || (el.tag === "input" && !/^(checkbox|radio|range|color|file|button|submit|reset|image|hidden)$/i.test(el.attrs.type ?? "text"));
+  // A box side's four values (top, right, bottom, left) and the declarations that set them.
+  const sides = (box: "padding" | "margin"): [number, number, number, number] => ["Top", "Right", "Bottom", "Left"].map((k) => px(c[`${box}${k}`]) ?? 0) as [number, number, number, number];
+  const sideCss = (box: "padding" | "margin", v: number[]) => Object.fromEntries(["Top", "Right", "Bottom", "Left"].map((k, i) => [`${box}${k}`, `${v[i]}px`]));
+  // A form control's own attributes: its placeholder, whether it's checked, the text it starts
+  // with, a button's type.
+  const inputType = (el.attrs.type ?? "text").toLowerCase();
+  const checkable = el.tag === "input" && (inputType === "checkbox" || inputType === "radio");
+  const setAttr = (name: string, value: string | null) => void cmd.elAction("attr", { name, value });
+  // A drawing whose shapes are filled gets a Fill row; a line drawing only its stroke.
+  const svgFilled = el.tag === "svg" && !!c.fill && c.fill !== "none";
+  const controlRows = [
+    ...((el.tag === "input" && !checkable) || el.tag === "textarea"
+      ? [
+          <Row key="placeholder" label={t.placeholderRow}>
+            <TextInput label={t.placeholderRow} value={el.attrs.placeholder ?? ""} onCommit={(v) => setAttr("placeholder", v || null)} />
+          </Row>,
+        ]
+      : []),
+    ...(checkable
+      ? [
+          <Row key="checked" label={t.checkedRow}>
+            <Toggle label={t.checkedRow} on={"checked" in el.attrs} onChange={(on) => setAttr("checked", on ? "checked" : null)} />
+          </Row>,
+        ]
+      : el.tag === "input"
+        ? [
+            <Row key="value" label={t.prefilledText}>
+              <TextInput label={t.prefilledText} value={el.attrs.value ?? ""} onCommit={(v) => setAttr("value", v || null)} />
+            </Row>,
+          ]
+        : []),
+    ...(el.tag === "textarea"
+      ? [
+          <Row key="text" label={t.prefilledText}>
+            <TextInput label={t.prefilledText} value={el.fullText} onCommit={(v) => void cmd.elAction("text", v)} />
+          </Row>,
+        ]
+      : []),
+    ...(el.tag === "button"
+      ? [
+          <Row key="type" label={t.typeRow}>
+            <Choice
+              label={t.typeRow}
+              value={(el.attrs.type ?? "submit").toLowerCase()}
+              options={[
+                { value: "button", label: t.buttonTypeButton },
+                { value: "submit", label: t.buttonTypeSubmit },
+                { value: "reset", label: t.buttonTypeReset },
+              ]}
+              onChange={(v) => setAttr("type", v)}
+            />
+          </Row>,
+        ]
+      : []),
+  ];
+  // A text value this element takes from its parent (not set on it): shown as the parent's, and
+  // why, until it's edited here.
+  const inheritedWhy = (prop: "color" | "fontFamily" | "fontSize") =>
+    el.inherited && !inlineOf(el.inline, kebab(prop)) && c[prop] === el.inherited[prop] ? t.inheritedFrom.replace("{source}", `<${el.inherited.tag}>`) : undefined;
+  // A grid written with tracks of its own (not N equal ones) is shown as written.
+  const colsDecl = inlineOf(el.inline, "grid-template-columns");
+  const rowsDecl = inlineOf(el.inline, "grid-template-rows");
+  const equal = (v: string) => !v || /^repeat\(\s*\d+\s*,\s*(minmax\(\s*0(px)?\s*,\s*1fr\s*\)|1fr)\s*\)$/.test(v);
+  const customTracks = !equal(colsDecl) || !equal(rowsDecl);
   const sizeRow = (prop: "width" | "height", label: string) => (
     <Row label={label} title={t.renderedSize.replace("{size}", `${Math.round(el.rect.w)} × ${Math.round(el.rect.h)}`)}>
-      <NumInput label={label} value={px(c[prop])} min={0} unit="px" disabled={locked} onChange={(v) => style({ [prop]: `${v}px` })} onClear={() => style({ [prop]: null })} />
+      <NumInput label={label} value={px(c[prop])} min={0} unit="px" disabled={locked} {...(widthMode(prop) === "fixed" ? decl(prop) : {})} onChange={(v) => style({ [prop]: `${v}px` })} onClear={() => style({ [prop]: null })} />
       <div className="w-[72px] shrink-0">
         <Choice
           label={t.sizeMode.replace("{label}", label)}
           value={widthMode(prop)}
+          // A text field has no size of its own to hug: only Fixed or Fill.
           options={[
-            { value: "hug", label: t.hug },
+            ...(textField ? [] : [{ value: "hug", label: t.hug }]),
             { value: "fixed", label: t.fixedSize },
             { value: "fill", label: t.fillSize },
           ]}
@@ -76,7 +151,11 @@ export function ElementProps({ el, cmd, ground, onExport, t }: { el: ElementInfo
       </div>
     </Row>
   );
-  const ratio = isText ? contrast(c.color, ground) : 0;
+  // Read on the fill behind the text (the page's when the engine doesn't say); none when it can't
+  // be told, as over a picture.
+  const behind = el.behind === undefined ? ground : el.behind;
+  const ratio = isText && behind ? contrast(c.color, behind) : 0;
+  const minRatio = minContrast(fs, Number(c.fontWeight) || 400);
   const alignButtons: [string, typeof AlignLeft, string][] = [
     ["left", AlignStartVertical, t.alignLeftEdge],
     ["hcenter", AlignHorizontalJustifyCenter, t.alignHCenters],
@@ -89,9 +168,20 @@ export function ElementProps({ el, cmd, ground, onExport, t }: { el: ElementInfo
   const boxShadow = c.boxShadow && c.boxShadow !== "none" ? c.boxShadow : "";
   const textShadow = c.textShadow && c.textShadow !== "none" ? c.textShadow : "";
   const textLeaf = isText && !container;
-  const blur = /blur\(([\d.]+)px\)/.exec(c.filter ?? "")?.[1];
-  const bgBlur = /blur\(([\d.]+)px\)/.exec(c.backdropFilter ?? "")?.[1];
-  // Size's long tail, as Claude's "+": limits and the other two offsets, shown once set or added.
+  // A text without a fill or border casts its shadow from its letters (a text-shadow); with one,
+  // from its box, and a text shadow is one more choice.
+  const painted = (v?: string) => !!v && v !== "none" && v !== "transparent" && v !== "rgba(0, 0, 0, 0)";
+  const boxed = painted(c.backgroundColor) || painted(c.backgroundImage) || ["borderTopWidth", "borderRightWidth", "borderBottomWidth", "borderLeftWidth"].some((k) => (px(c[k]) ?? 0) > 0);
+  const textTarget = textLeaf && !boxed;
+  // A single blur has its own row; any other filter is shown as written.
+  const onlyBlur = (v?: string) => /^blur\(([\d.]+)px\)$/.exec((v ?? "").trim())?.[1];
+  const blur = onlyBlur(c.filter);
+  const bgBlur = onlyBlur(c.backdropFilter);
+  const set = (v?: string) => !!v && v !== "none";
+  const [addedFx, setAddedFx] = useState<string[]>([]);
+  const showFilter = (set(c.filter) && !blur) || addedFx.includes("filter");
+  const showBackdrop = (set(c.backdropFilter) && !bgBlur) || addedFx.includes("backdrop");
+  // Size's long tail, behind its "+": limits and the other two offsets, shown once set or added.
   const LIMITS = [
     { id: "minWidth", label: t.minWidth, unset: (v: string) => !v || v === "auto" || v === "0px" },
     { id: "maxWidth", label: t.maxWidth, unset: (v: string) => !v || v === "none" },
@@ -99,6 +189,13 @@ export function ElementProps({ el, cmd, ground, onExport, t }: { el: ElementInfo
     { id: "maxHeight", label: t.maxHeight, unset: (v: string) => !v || v === "none" },
   ] as const;
   const [addedSize, setAddedSize] = useState<string[]>([]);
+  // Text rows shown only when set or added from the section's "+": Emphasis and Case.
+  const [addedText, setAddedText] = useState<string[]>([]);
+  const decoration = (c.textDecorationLine ?? "none").split(/\s+/).filter((x) => x === "underline" || x === "line-through");
+  const showEmphasis = decoration.length > 0 || addedText.includes("emphasis");
+  // A list item reads as its list.
+  const listTag = el.tag === "li" ? (el.path[el.path.length - 2]?.tag ?? "") : el.tag;
+  const showCase = (!!c.textTransform && c.textTransform !== "none") || addedText.includes("case");
   const pictureFile = useRef<HTMLInputElement>(null);
   const [exportFormat, setExportFormat] = useState<"png" | "jpeg">("png");
   const [exportScale, setExportScale] = useState(2);
@@ -111,24 +208,51 @@ export function ElementProps({ el, cmd, ground, onExport, t }: { el: ElementInfo
     set: props.length === 1 ? (v) => style({ [props[0]]: v }) : undefined,
     unset: () => style(Object.fromEntries(props.map((x) => [x, null]))),
   });
-  const border = c.borderTopStyle !== "none" && (px(c.borderTopWidth) ?? 0) > 0 ? c.borderTopStyle : "none";
+  const boxBorder = c.borderTopStyle !== "none" && (px(c.borderTopWidth) ?? 0) > 0 ? c.borderTopStyle : "none";
+  // A border centered on the edge or outside it is the element's outline (set off by half its
+  // width, or not at all).
+  const outlined = boxBorder === "none" && !!c.outlineStyle && c.outlineStyle !== "none" && (px(c.outlineWidth) ?? 0) > 0;
+  const border = outlined ? c.outlineStyle : boxBorder;
+  const borderWidth = outlined ? px(c.outlineWidth) : px(c.borderTopWidth);
+  const borderColor = outlined ? c.outlineColor : c.borderTopColor;
+  const borderAt: BorderAt = outlined ? (Math.abs(px(c.outlineOffset) ?? 0) < 0.5 ? "outside" : "center") : "inside";
+  const sidesDiffer = !outlined && new Set(["borderTopWidth", "borderRightWidth", "borderBottomWidth", "borderLeftWidth"].map((k) => c[k])).size > 1;
+  const setBorder = (p: { style?: string; width?: number; color?: string }) =>
+    outlined
+      ? style({
+          ...(p.style ? { outlineStyle: p.style } : {}),
+          ...(p.width !== undefined ? { outlineWidth: `${p.width}px`, outlineOffset: borderAt === "center" ? `${-p.width / 2}px` : "0px" } : {}),
+          ...(p.color ? { outlineColor: p.color } : {}),
+        })
+      : style({ ...(p.style ? { borderStyle: p.style } : {}), ...(p.width !== undefined ? { borderWidth: `${p.width}px` } : {}), ...(p.color ? { borderColor: p.color } : {}) });
+  // Inside, across the edge, outside: each press the next.
+  const alignBorder = () => {
+    const w = borderWidth ?? 1;
+    if (borderAt === "inside") style({ borderStyle: "none", borderWidth: null, borderColor: null, outlineStyle: border, outlineWidth: `${w}px`, outlineColor: borderColor, outlineOffset: `${-w / 2}px` });
+    else if (borderAt === "center") style({ outlineOffset: "0px" });
+    else style({ outlineStyle: null, outlineWidth: null, outlineColor: null, outlineOffset: null, borderStyle: border, borderWidth: `${w}px`, borderColor: borderColor });
+  };
+  const borderAtWhy = sidesDiffer ? t.alignBorderSides : undefined;
   return (
     <div>
       <div className="flex items-center justify-between border-b border-bg-300 px-2 py-1.5" data-testid="dc-align-actions">
-        {alignButtons.map(([edge, Icon, label]) => (
-          <button key={edge} type="button" disabled={locked} aria-label={label} data-tooltip={label} onClick={() => void cmd.align(edge as never)} className="flex h-7 w-7 items-center justify-center rounded-[6px] text-text-300 hover:bg-bg-200 hover:text-text-100 disabled:opacity-40">
-            <Icon className="h-4 w-4" />
-          </button>
-        ))}
+        {alignButtons.map(([edge, Icon, label]) => {
+          const why = alignWhy(el, edge as AlignEdge, t, label);
+          return (
+            <button key={edge} type="button" data-testid={`dc-align-${edge}`} disabled={!!why} aria-label={label} aria-description={why} data-tooltip={why ?? label} onClick={() => void cmd.align(edge as never)} className="flex h-7 w-7 items-center justify-center rounded-[6px] text-text-300 hover:bg-bg-200 hover:text-text-100 disabled:opacity-40">
+              <Icon className="h-4 w-4" />
+            </button>
+          );
+        })}
       </div>
 
       {isText && (
-        <Section title={t.text}>
-          {el.fullText && el.children === 0 && (
-            <Row label={t.content}>
-              <TextInput label={t.content} value={el.fullText} onCommit={(v) => void cmd.elAction("text", v)} />
-            </Row>
-          )}
+        <Section
+          title={t.text}
+          addLabel={t.addToSection.replace("{section}", t.text)}
+          addItems={[...(showEmphasis ? [] : [{ id: "emphasis", label: t.emphasis }]), ...(showCase ? [] : [{ id: "case", label: t.textCase }])]}
+          onAdd={(k) => setAddedText((a) => [...a, k])}
+        >
           <Row label={t.textStyleRow}>
             <TextStyleField
               c={c}
@@ -139,7 +263,7 @@ export function ElementProps({ el, cmd, ground, onExport, t }: { el: ElementInfo
               }}
             />
           </Row>
-          <Row label={t.font} css={cssOf("fontFamily")}>
+          <Row label={t.font} css={cssOf("fontFamily")} title={inheritedWhy("fontFamily")}>
             <FontField
               label={t.font}
               value={c.fontFamily.split(",")[0].replace(/["']/g, "").trim()}
@@ -162,29 +286,62 @@ export function ElementProps({ el, cmd, ground, onExport, t }: { el: ElementInfo
               onChange={(v) => style({ fontWeight: v.replace("i", ""), fontStyle: v.endsWith("i") ? "italic" : null })}
             />
           </Row>
-          <Row label={t.size} css={cssOf("fontSize")}>
-            <NumInput label={t.fontSize} value={fs} min={1} max={400} unit="px" onChange={(v) => style({ fontSize: `${v}px` })} />
+          <Row label={t.size} css={cssOf("fontSize")} title={inheritedWhy("fontSize")}>
+            <NumInput label={t.fontSize} value={inheritedWhy("fontSize") ? null : fs} placeholder={String(Math.round(fs))} min={1} max={400} unit="px" {...decl("fontSize")} onChange={(v) => style({ fontSize: `${v}px` })} />
           </Row>
           <Row label={t.spacing} css={cssOf("lineHeight", "letterSpacing")}>
             <NumInput label={t.lineHeight} prefix={<LineHeight className="h-3 w-3" />} value={c.lineHeight === "normal" ? null : Math.round((parseFloat(c.lineHeight) / fs) * 100) / 100} placeholder="1.2" min={0} step={0.05} onChange={(v) => style({ lineHeight: String(v) })} onClear={() => style({ lineHeight: null })} />
-            <NumInput label={t.letterSpacing} prefix={<LetterSpacing className="h-3 w-3" />} value={px(c.letterSpacing) ?? 0} step={0.1} unit="px" onChange={(v) => style({ letterSpacing: `${v}px` })} />
+            <NumInput label={t.letterSpacing} prefix={<LetterSpacing className="h-3 w-3" />} value={px(c.letterSpacing) ?? 0} step={0.1} unit="px" {...decl("letterSpacing")} onChange={(v) => style({ letterSpacing: `${v}px` })} />
           </Row>
-          <Row label={t.color} css={cssOf("color")}>
+          <Row label={t.color} css={cssOf("color")} title={inheritedWhy("color")}>
             <ColorField value={c.color} label={t.textColor} onChange={(v) => style({ color: v })} />
           </Row>
-          <div className="flex items-center gap-2 pl-[84px] text-[11px]">
-            <span className={ratio >= 4.5 ? "text-green-500" : "text-amber-500"}>{ratio >= 4.5 ? t.goodContrast : t.poorContrast}</span>
-            <span className="text-text-400">{t.contrastOn.replace("{ratio}", ratio.toFixed(1))}</span>
-            {ratio < 4.5 && (
-              <button type="button" className="text-accent hover:underline" onClick={() => style({ color: readableShade(c.color, ground) })}>
-                {t.readableShade}
-              </button>
-            )}
-          </div>
+          {behind && (
+            <div className="flex items-center gap-2 pl-[84px] text-[11px]">
+              <span className={ratio >= minRatio ? "text-green-500" : "text-amber-500"}>{ratio >= minRatio ? t.goodContrast : t.poorContrast}</span>
+              <span className="text-text-400">{t.contrastOn.replace("{ratio}", ratio.toFixed(1))}</span>
+              {ratio < minRatio && (
+                <button type="button" className="text-accent hover:underline" onClick={() => style({ color: readableShade(c.color, behind, minRatio) })}>
+                  {t.readableShade}
+                </button>
+              )}
+            </div>
+          )}
+          {showEmphasis && (
+            <Row label={t.emphasis} css={cssOf("textDecorationLine")} onReset={() => { style({ textDecorationLine: null }); setAddedText((a) => a.filter((x) => x !== "emphasis")); }} resetLabel={t.resetLabel.replace("{label}", t.emphasis)}>
+              <div className="flex items-center gap-0.5">
+                {(
+                  [
+                    ["underline", Underline, t.underline],
+                    ["line-through", Strikethrough, t.strikethrough],
+                  ] as const
+                ).map(([v, Icon, label]) => {
+                  const on = decoration.includes(v);
+                  return (
+                    <button
+                      key={v}
+                      type="button"
+                      aria-pressed={on}
+                      aria-label={label}
+                      data-tooltip={label}
+                      disabled={locked}
+                      onClick={() => {
+                        const next = on ? decoration.filter((x) => x !== v) : [...decoration, v];
+                        style({ textDecorationLine: next.length ? next.join(" ") : "none" });
+                      }}
+                      className={cn("flex h-7 w-7 items-center justify-center rounded-[6px] hover:bg-bg-200 disabled:opacity-40", on ? "bg-bg-200 text-text-100" : "text-text-300")}
+                    >
+                      <Icon className="h-4 w-4" />
+                    </button>
+                  );
+                })}
+              </div>
+            </Row>
+          )}
           <Row label={t.list} css={cssOf("listStyleType")}>
             <Segmented
               label={t.list}
-              value={el.tag === "ol" ? "numbered" : el.tag === "ul" ? "bullet" : "none"}
+              value={listTag === "ol" ? "numbered" : listTag === "ul" ? "bullet" : "none"}
               options={[
                 { value: "none", label: t.none, icon: <Ban className="h-3.5 w-3.5" /> },
                 { value: "bullet", label: t.bulletedList, icon: <List className="h-3.5 w-3.5" /> },
@@ -206,19 +363,21 @@ export function ElementProps({ el, cmd, ground, onExport, t }: { el: ElementInfo
               onChange={(v) => style({ textAlign: v })}
             />
           </Row>
-          <Row label={t.textCase}>
-            <Choice
-              label={t.textCase}
-              value={c.textTransform}
-              options={[
-                { value: "none", label: t.none },
-                { value: "uppercase", label: t.uppercase },
-                { value: "lowercase", label: t.lowercase },
-                { value: "capitalize", label: t.capitalize },
-              ]}
-              onChange={(v) => style({ textTransform: v === "none" ? null : v })}
-            />
-          </Row>
+          {showCase && (
+            <Row label={t.textCase} css={cssOf("textTransform")} onReset={() => { style({ textTransform: null }); setAddedText((a) => a.filter((x) => x !== "case")); }} resetLabel={t.resetLabel.replace("{label}", t.textCase)}>
+              <Choice
+                label={t.textCase}
+                value={c.textTransform}
+                options={[
+                  { value: "none", label: t.none },
+                  { value: "uppercase", label: t.uppercase },
+                  { value: "lowercase", label: t.lowercase },
+                  { value: "capitalize", label: t.capitalize },
+                ]}
+                onChange={(v) => style({ textTransform: v === "none" ? null : v })}
+              />
+            </Row>
+          )}
         </Section>
       )}
 
@@ -235,7 +394,7 @@ export function ElementProps({ el, cmd, ground, onExport, t }: { el: ElementInfo
         {sizeRow("height", t.height)}
         {shownLimits.map((l) => (
           <Row key={l.id} label={l.label} onReset={() => { style({ [l.id]: null }); setAddedSize((a) => a.filter((x) => x !== l.id)); }} resetLabel={t.resetLabel.replace("{label}", l.label)}>
-            <NumInput label={l.label} value={l.unset(c[l.id] ?? "") ? null : (px(c[l.id]) ?? null)} placeholder={l.id.startsWith("max") ? t.none : "0"} min={0} unit="px" disabled={locked} onChange={(v) => style({ [l.id]: `${v}px` })} onClear={() => style({ [l.id]: null })} />
+            <NumInput label={l.label} value={l.unset(c[l.id] ?? "") ? null : (px(c[l.id]) ?? null)} placeholder={l.id.startsWith("max") ? t.none : "0"} min={0} unit="px" disabled={locked} {...decl(l.id)} onChange={(v) => style({ [l.id]: `${v}px` })} onClear={() => style({ [l.id]: null })} />
           </Row>
         ))}
         <Row label={t.position} css={cssOf("position")}>
@@ -254,16 +413,51 @@ export function ElementProps({ el, cmd, ground, onExport, t }: { el: ElementInfo
         </Row>
         {positioned && (
           <Row label={t.offset}>
-            <NumInput label={t.offsetX} prefix="X" value={px(c.left) ?? 0} unit="px" disabled={locked} onChange={(v) => style({ left: `${v}px` })} />
-            <NumInput label={t.offsetY} prefix="Y" value={px(c.top) ?? 0} unit="px" disabled={locked} onChange={(v) => style({ top: `${v}px` })} />
+            <NumInput label={t.offsetX} prefix="X" value={px(c.left) ?? 0} unit="px" disabled={locked} {...decl("left")} onChange={(v) => style({ left: `${v}px` })} />
+            <NumInput label={t.offsetY} prefix="Y" value={px(c.top) ?? 0} unit="px" disabled={locked} {...decl("top")} onChange={(v) => style({ top: `${v}px` })} />
           </Row>
         )}
         {positioned && addedSize.includes("edges") && (
           <Row label={t.otherOffsets}>
-            <NumInput label={t.offsetBottom} prefix="B" value={px(c.bottom) ?? null} placeholder="auto" unit="px" disabled={locked} onChange={(v) => style({ bottom: `${v}px` })} onClear={() => style({ bottom: null })} />
-            <NumInput label={t.offsetRight} prefix="R" value={px(c.right) ?? null} placeholder="auto" unit="px" disabled={locked} onChange={(v) => style({ right: `${v}px` })} onClear={() => style({ right: null })} />
+            <NumInput label={t.offsetBottom} prefix="B" value={px(c.bottom) ?? null} placeholder="auto" unit="px" disabled={locked} {...decl("bottom")} onChange={(v) => style({ bottom: `${v}px` })} onClear={() => style({ bottom: null })} />
+            <NumInput label={t.offsetRight} prefix="R" value={px(c.right) ?? null} placeholder="auto" unit="px" disabled={locked} {...decl("right")} onChange={(v) => style({ right: `${v}px` })} onClear={() => style({ right: null })} />
           </Row>
         )}
+        {/* A grid's child: the cell it sits in and how many tracks it spans. */}
+        {el.parentDisplay.includes("grid") &&
+          !placed &&
+          (() => {
+            // Each axis as its line (when fixed) and the tracks it spans, written as one
+            // grid-column / grid-row: "2 / span 3", "span 2", or nothing.
+            const axis = (start?: string, end?: string) => {
+              const line = /^\d+$/.test((start ?? "").trim()) ? Number(start) : null;
+              const spanned = /span\s+(\d+)/.exec(`${start ?? ""} ${end ?? ""}`)?.[1];
+              const endLine = /^\d+$/.test((end ?? "").trim()) ? Number(end) : null;
+              return { line, span: spanned ? Number(spanned) : line && endLine && endLine > line ? endLine - line : 1 };
+            };
+            const col = axis(c.gridColumnStart, c.gridColumnEnd);
+            const row = axis(c.gridRowStart, c.gridRowEnd);
+            const write = (prop: "gridColumn" | "gridRow", a: { line: number | null; span: number }) =>
+              style({ [prop]: a.line ? (a.span > 1 ? `${a.line} / span ${a.span}` : String(a.line)) : a.span > 1 ? `span ${a.span}` : null });
+            return (
+              <>
+                {(col.line !== null || row.line !== null) && (
+                  <Row label={t.cell} css={cssOf("gridColumn", "gridRow")} onReset={() => (write("gridColumn", { line: null, span: col.span }), write("gridRow", { line: null, span: row.span }))} resetLabel={t.resetLabel.replace("{label}", t.cell)}>
+                    <div className="grid min-w-0 flex-1 grid-cols-2 gap-2">
+                      <NumInput label={t.cellColumn} prefix={<PanelIcon name="TableColumns" className="h-3.5 w-3.5" />} value={col.line} placeholder="auto" min={1} max={99} onChange={(v) => write("gridColumn", { ...col, line: Math.round(v) })} onClear={() => write("gridColumn", { ...col, line: null })} />
+                      <NumInput label={t.cellRow} prefix={<PanelIcon name="TableRows" className="h-3.5 w-3.5" />} value={row.line} placeholder="auto" min={1} max={99} onChange={(v) => write("gridRow", { ...row, line: Math.round(v) })} onClear={() => write("gridRow", { ...row, line: null })} />
+                    </div>
+                  </Row>
+                )}
+                <Row label={t.columnSpan} css={cssOf("gridColumn")}>
+                  <NumInput label={t.columnSpan} prefix={<PanelIcon name="TableColumns" className="h-3.5 w-3.5" />} value={col.span} min={1} max={12} onChange={(v) => write("gridColumn", { ...col, span: Math.round(v) })} />
+                </Row>
+                <Row label={t.rowSpan} css={cssOf("gridRow")}>
+                  <NumInput label={t.rowSpan} prefix={<PanelIcon name="TableRows" className="h-3.5 w-3.5" />} value={row.span} min={1} max={12} onChange={(v) => write("gridRow", { ...row, span: Math.round(v) })} />
+                </Row>
+              </>
+            );
+          })()}
         {parentFlex && !placed && (
           <Row label={t.grow}>
             <NumInput label={t.grow} value={Number(c.flexGrow) || 0} min={0} onChange={(v) => style({ flexGrow: String(v) })} />
@@ -285,6 +479,12 @@ export function ElementProps({ el, cmd, ground, onExport, t }: { el: ElementInfo
               onChange={(v) => style(v === "block" ? { display: "block" } : v === "stack" ? { display: "flex", flexDirection: "column", gap: c.gap === "normal" ? "12px" : c.gap } : { display: "grid", gridTemplateColumns: "repeat(2, minmax(0, 1fr))", gap: c.gap === "normal" ? "12px" : c.gap })}
             />
           </Row>
+          {/* Any other display (inline-block, table, contents…) keeps a row of its own, as text. */}
+          {!/^(block|flex|grid|inline-flex|inline-grid)$/.test(c.display) && (
+            <Row label={t.display} css={cssOf("display")} title={t.noLayoutRow}>
+              <TextInput label={t.display} value={c.display} mono onCommit={(v) => style({ display: v.trim() || null })} />
+            </Row>
+          )}
           {flex && (
             <>
               <Row label={t.direction} css={cssOf("flexDirection", "flexWrap")}>
@@ -318,32 +518,131 @@ export function ElementProps({ el, cmd, ground, onExport, t }: { el: ElementInfo
               <StackAlign c={c} column={column} style={style} t={t} />
             </>
           )}
-          {grid && (
+          {grid && !customTracks && (
             <Row label={t.grid} title={t.gridAbout}>
-              <NumInput label={t.columns} prefix="▥" value={c.gridTemplateColumns.split(" ").filter(Boolean).length} min={1} max={12} onChange={(v) => style({ gridTemplateColumns: `repeat(${Math.round(v)}, minmax(0, 1fr))` })} />
-              <NumInput label={t.rows} prefix="▤" value={Math.max(1, c.gridTemplateRows.split(" ").filter(Boolean).length)} min={1} max={12} onChange={(v) => style({ gridTemplateRows: `repeat(${Math.round(v)}, minmax(0, 1fr))` })} />
+              <NumInput label={t.columns} prefix={<PanelIcon name="TableColumns" className="h-3.5 w-3.5" />} value={c.gridTemplateColumns.split(" ").filter(Boolean).length} min={1} max={12} onChange={(v) => style({ gridTemplateColumns: `repeat(${Math.round(v)}, minmax(0, 1fr))` })} />
+              <NumInput label={t.rows} prefix={<PanelIcon name="TableRows" className="h-3.5 w-3.5" />} value={Math.max(1, c.gridTemplateRows.split(" ").filter(Boolean).length)} min={1} max={12} onChange={(v) => style({ gridTemplateRows: `repeat(${Math.round(v)}, minmax(0, 1fr))` })} />
             </Row>
           )}
+          {/* A track list of its own (160px 1fr) keeps its text: a count, or any CSS track list. */}
+          {grid &&
+            customTracks &&
+            (
+              [
+                ["gridTemplateColumns", t.columns, colsDecl],
+                ["gridTemplateRows", t.rows, rowsDecl],
+              ] as const
+            ).map(([prop, label, v]) => (
+              <Row key={prop} label={label} title={t.trackListAbout} css={cssOf(prop)}>
+                <TextInput
+                  label={label}
+                  value={v || c[prop]}
+                  mono
+                  onCommit={(text) => {
+                    const n = /^\d+$/.test(text.trim()) ? Math.min(12, Math.max(1, Number(text.trim()))) : null;
+                    style({ [prop]: n ? `repeat(${n}, minmax(0, 1fr))` : text.trim() || null });
+                  }}
+                />
+              </Row>
+            ))}
           {(flex || grid) && (
             <Row label={t.gap} css={cssOf("gap")}>
               <NumInput label={t.gap} value={px(c.gap) ?? 0} min={0} unit="px" onChange={(v) => style({ gap: `${v}px` })} />
             </Row>
           )}
           <Row label={t.padding} css={cssOf("paddingTop", "paddingRight", "paddingBottom", "paddingLeft")}>
-            <NumInput label={t.paddingH} prefix="↔" value={px(c.paddingLeft) ?? 0} min={0} unit="px" onChange={(v) => style({ paddingLeft: `${v}px`, paddingRight: `${v}px` })} />
-            <NumInput label={t.paddingV} prefix="↕" value={px(c.paddingTop) ?? 0} min={0} unit="px" onChange={(v) => style({ paddingTop: `${v}px`, paddingBottom: `${v}px` })} />
+            <PartsField kind="side" label={t.padding} values={sides("padding")} disabled={locked} onChange={(v) => style(sideCss("padding", v))} t={t} />
           </Row>
           {showMargin && (
             <Row label={t.margin} css={cssOf("marginTop", "marginRight", "marginBottom", "marginLeft")}>
-              <NumInput label={t.marginH} prefix="↔" value={px(c.marginLeft) ?? 0} unit="px" onChange={(v) => style({ marginLeft: `${v}px`, marginRight: `${v}px` })} />
-              <NumInput label={t.marginV} prefix="↕" value={px(c.marginTop) ?? 0} unit="px" onChange={(v) => style({ marginTop: `${v}px`, marginBottom: `${v}px` })} />
+              <PartsField kind="side" label={t.margin} values={sides("margin")} min={-4000} disabled={locked} onChange={(v) => style(sideCss("margin", v))} t={t} />
             </Row>
           )}
         </Section>
       )}
 
+      {(el.tag === "ul" || el.tag === "ol") && (
+        // A list: its marker, from the kinds each list takes.
+        <Section title={t.list}>
+          <Row label={t.styleRow} css={cssOf("listStyleType")}>
+            <Choice
+              label={t.styleRow}
+              value={c.listStyleType}
+              options={(el.tag === "ol"
+                ? [
+                    ["decimal", "1"],
+                    ["lower-alpha", "a"],
+                    ["lower-roman", "i"],
+                    ["upper-alpha", "A"],
+                    ["none", "–"],
+                  ]
+                : [
+                    ["disc", "•"],
+                    ["circle", "○"],
+                    ["square", "▪"],
+                    ["none", "–"],
+                  ]
+              ).map(([value, label]) => ({ value, label }))}
+              onChange={(v) => style({ listStyleType: v })}
+            />
+          </Row>
+        </Section>
+      )}
+
+      {el.tag === "hr" && (
+        // A rule: its line is the top border.
+        <Section title={t.dividerSection}>
+          <Row label={t.thickness} css={cssOf("borderTopWidth")}>
+            <NumInput label={t.thickness} value={px(c.borderTopWidth) ?? 0} min={0} unit="px" disabled={locked} onChange={(v) => style({ borderTopWidth: `${v}px` })} />
+          </Row>
+          <Row label={t.color} css={cssOf("borderTopColor")}>
+            <ColorField value={c.borderTopColor} label={t.color} onChange={(v) => v && style({ borderTopColor: v })} />
+          </Row>
+          <Row label={t.styleRow} css={cssOf("borderTopStyle")}>
+            <Choice
+              label={t.styleRow}
+              value={c.borderTopStyle}
+              options={[
+                { value: "solid", label: t.solid },
+                { value: "dashed", label: t.dashed },
+                { value: "dotted", label: t.dotted },
+                { value: "double", label: t.styleDouble },
+              ]}
+              onChange={(v) => style({ borderTopStyle: v })}
+            />
+          </Row>
+        </Section>
+      )}
+
+      {controlRows.length > 0 && <Section title={t.controlSection}>{controlRows}</Section>}
+
+      {el.tag === "svg" && (
+        // A drawing: its fill when it has one, the stroke's color, width and line style.
+        <Section title={svgFilled ? t.fillAndStroke : t.stroke}>
+          {svgFilled && (
+            <Row label={t.fill}>
+              <ColorField value={c.fill} label={t.fill} onChange={(v) => setAttr("fill", v ?? "none")} />
+            </Row>
+          )}
+          <Row label={svgFilled ? t.stroke : t.color}>
+            <ColorField value={c.stroke === "none" ? null : c.stroke} label={t.strokeColor} onChange={(v) => setAttr("stroke", v ?? "none")} />
+          </Row>
+          <Row label={t.thickness}>
+            <NumInput label={t.thickness} value={parseFloat(c.strokeWidth) || 0} min={0} max={32} step={0.5} unit="px" disabled={locked} onChange={(v) => setAttr("stroke-width", String(v))} />
+          </Row>
+          <Row label={t.lineStyle}>
+            <Segmented
+              label={t.lineStyle}
+              value={dashStyle(c.strokeDasharray)}
+              options={(["solid", "dashed", "dotted"] as const).map((st) => ({ value: st, label: t[st], icon: <StrokeStyleIcon style={st} /> }))}
+              onChange={(st) => setAttr("stroke-dasharray", svgDash(st))}
+            />
+          </Row>
+        </Section>
+      )}
+
       {el.tag === "video" && (
-        // A video in the page, as Claude's Media rows: how it plays and its cover picture.
+        // A video in the page: how it plays and its cover picture.
         <Section title={t.video}>
           <Row label={t.video}>
             <TextInput label={t.videoSource} value={el.attrs.src ?? ""} onCommit={(v) => v.trim() && void cmd.elAction("attr", { name: "src", value: v.trim() })} />
@@ -356,11 +655,12 @@ export function ElementProps({ el, cmd, ground, onExport, t }: { el: ElementInfo
             ] as const
           ).map(([attr, label]) => (
             <Row key={attr} label={label}>
-              <Toggle on={attr in el.attrs} label={label} onChange={(on) => void cmd.elAction("attr", { name: attr, value: on ? attr : null })} />
+              {/* Starting on its own, a video plays muted. */}
+              <Toggle on={attr in el.attrs} label={label} onChange={(on) => void cmd.elAction("attrs", attr === "autoplay" && on ? { autoplay: "autoplay", muted: "muted" } : { [attr]: on ? attr : null })} />
             </Row>
           ))}
           <Row label={t.sound}>
-            <Toggle on={!("muted" in el.attrs)} label={t.sound} onChange={(on) => void cmd.elAction("attr", { name: "muted", value: on ? null : "muted" })} />
+            <Toggle on={!("muted" in el.attrs) && !("autoplay" in el.attrs)} label={t.sound} disabledWhy={"autoplay" in el.attrs ? t.turnOffAutoplayForSound : undefined} onChange={(on) => void cmd.elAction("attr", { name: "muted", value: on ? null : "muted" })} />
           </Row>
           <Row label={t.cover}>
             <TextInput label={t.cover} value={el.attrs.poster ?? ""} placeholder={t.videoFrame} onCommit={(v) => void cmd.elAction("attr", { name: "poster", value: v.trim() || null })} />
@@ -415,7 +715,12 @@ export function ElementProps({ el, cmd, ground, onExport, t }: { el: ElementInfo
           <Slider value={Number(c.opacity)} label={t.opacity} onChange={(v) => style({ opacity: v >= 1 ? null : String(v) })} />
         </Row>
         <Row label={t.radius} css={cssOf("borderTopLeftRadius", "borderTopRightRadius", "borderBottomRightRadius", "borderBottomLeftRadius")}>
-          <NumInput label={t.radius} value={px(c.borderTopLeftRadius) ?? 0} min={0} unit="px" onChange={(v) => style({ borderRadius: `${v}px` })} />
+          <CornersField
+            values={[px(c.borderTopLeftRadius) ?? 0, px(c.borderTopRightRadius) ?? 0, px(c.borderBottomRightRadius) ?? 0, px(c.borderBottomLeftRadius) ?? 0]}
+            disabled={locked}
+            onChange={(v) => style({ borderRadius: v.every((x) => x === v[0]) ? `${v[0]}px` : v.map((x) => `${x}px`).join(" ") })}
+            t={t}
+          />
         </Row>
         <Row label={t.border}>
           <Segmented
@@ -423,18 +728,45 @@ export function ElementProps({ el, cmd, ground, onExport, t }: { el: ElementInfo
             value={border}
             options={[
               { value: "none", label: t.noBorder, icon: <Ban className="h-3.5 w-3.5" /> },
-              ...(["solid", "dashed", "dotted"] as const).map((s) => ({ value: s, label: t[s], icon: <DashIcon style={s} /> })),
+              ...(["solid", "dashed", "dotted"] as const).map((s) => ({ value: s, label: t[s], icon: <StrokeStyleIcon style={s} /> })),
             ]}
-            onChange={(v) => style(v === "none" ? { borderStyle: "none", borderWidth: null } : { borderStyle: v, borderWidth: border === "none" ? "1px" : c.borderTopWidth, borderColor: border === "none" ? "#141413" : c.borderTopColor })}
+            onChange={(v) =>
+              v === "none"
+                ? style(outlined ? { outlineStyle: null, outlineWidth: null, outlineColor: null, outlineOffset: null } : { borderStyle: "none", borderWidth: null })
+                : border === "none"
+                  ? style({ borderStyle: v, borderWidth: "1px", borderColor: "#141413" })
+                  : setBorder({ style: v })
+            }
           />
         </Row>
         {border !== "none" && (
           <>
             <Row label={t.color}>
-              <ColorField value={c.borderTopColor} label={t.borderColor} onChange={(v) => style({ borderColor: v })} />
+              <ColorField value={borderColor} label={t.borderColor} onChange={(v) => v && setBorder({ color: v })} />
             </Row>
             <Row label={t.width}>
-              <NumInput label={t.borderWidth} value={px(c.borderTopWidth) ?? 1} min={0} unit="px" onChange={(v) => style({ borderWidth: `${v}px` })} />
+              <PartsField
+                kind="side"
+                label={t.borderWidth}
+                values={outlined ? [borderWidth ?? 1, borderWidth ?? 1, borderWidth ?? 1, borderWidth ?? 1] : (["Top", "Right", "Bottom", "Left"].map((k) => px(c[`border${k}Width`]) ?? 0) as [number, number, number, number])}
+                max={32}
+                partsWhy={outlined ? t.sidesNeedInside : undefined}
+                onChange={(v) => (outlined || v.every((x) => x === v[0]) ? setBorder({ width: v[0] }) : style(Object.fromEntries(["Top", "Right", "Bottom", "Left"].map((k, i) => [`border${k}Width`, `${v[i]}px`]))))}
+                beside={
+                  <button
+                    type="button"
+                    data-testid="dc-border-position"
+                    aria-label={t.borderAlignment.replace("{option}", borderAt === "inside" ? t.inside : borderAt === "center" ? t.center : t.outside)}
+                    data-tooltip={borderAtWhy ?? t.borderAlignment.replace("{option}", borderAt === "inside" ? t.inside : borderAt === "center" ? t.center : t.outside)}
+                    disabled={!!borderAtWhy}
+                    onClick={alignBorder}
+                    className="flex h-7 w-7 shrink-0 items-center justify-center rounded-[6px] text-text-300 hover:bg-bg-200 hover:text-text-100 disabled:opacity-40"
+                  >
+                    <BorderAtGlyph at={borderAt} />
+                  </button>
+                }
+                t={t}
+              />
             </Row>
           </>
         )}
@@ -444,21 +776,30 @@ export function ElementProps({ el, cmd, ground, onExport, t }: { el: ElementInfo
         title={t.effects}
         addLabel={t.addToEffects}
         addItems={[
-          { id: "drop", label: t.dropShadow, disabled: shadowCount(textLeaf ? textShadow : boxShadow) >= MAX_SHADOWS ? t.atMostPerElement.replace("{count}", String(MAX_SHADOWS)) : undefined },
-          { id: "inner", label: t.innerShadow, disabled: shadowCount(boxShadow) >= MAX_SHADOWS ? t.atMostPerElement.replace("{count}", String(MAX_SHADOWS)) : textLeaf && c.backgroundColor === "rgba(0, 0, 0, 0)" && border === "none" ? t.innerNeedsFill : undefined },
-          ...(blur ? [] : [{ id: "blur", label: t.layerBlur }]),
-          ...(bgBlur ? [] : [{ id: "bgblur", label: t.backgroundBlur }]),
+          { id: "drop", label: t.dropShadow, disabled: shadowCount(textTarget ? textShadow : boxShadow) >= MAX_SHADOWS ? t.atMostPerElement.replace("{count}", String(MAX_SHADOWS)) : undefined },
+          { id: "inner", label: t.innerShadow, disabled: textTarget ? t.innerNeedsFill : shadowCount(boxShadow) >= MAX_SHADOWS ? t.atMostPerElement.replace("{count}", String(MAX_SHADOWS)) : undefined },
+          ...(isText && !textTarget && !textShadow ? [{ id: "text", label: t.textShadow }] : []),
+          ...(set(c.filter) || showFilter ? [] : [{ id: "blur", label: t.layerBlur }]),
+          ...(set(c.backdropFilter) || showBackdrop ? [] : [{ id: "bgblur", label: t.backgroundBlur }]),
+          ...(set(c.transform) ? [] : [{ id: "transform", label: t.transform }]),
+          ...(set(c.filter) || showFilter ? [] : [{ id: "filter", label: t.filterRow }]),
+          ...(set(c.backdropFilter) || showBackdrop ? [] : [{ id: "backdrop", label: t.backdropFilterRow }]),
         ]}
         onAdd={(k) => {
-          // A new shadow goes after the ones already there, as Claude's (on a text, a drop shadow is a text shadow).
-          if (k === "drop") style(textLeaf ? { textShadow: [textShadow, "0 1px 3px #00000033"].filter(Boolean).join(", ") } : { boxShadow: [boxShadow, "0 2px 8px 0 #00000033"].filter(Boolean).join(", ") });
+          // A new shadow goes after the ones already there (on a text, a drop shadow is a text shadow).
+          if (k === "drop") style(textTarget ? { textShadow: [textShadow, "0 1px 3px #00000033"].filter(Boolean).join(", ") } : { boxShadow: [boxShadow, "0 2px 8px 0 #00000033"].filter(Boolean).join(", ") });
+          if (k === "text") style({ textShadow: "0 1px 3px #00000033" });
           if (k === "inner") style({ boxShadow: [boxShadow, "inset 0 1px 2px 0 #00000033"].filter(Boolean).join(", ") });
           if (k === "blur") style({ filter: "blur(4px)" });
           if (k === "bgblur") style({ backdropFilter: "blur(4px)", WebkitBackdropFilter: "blur(4px)" });
+          if (k === "transform") style({ transform: "translate(0px, 0px)" });
+          if (k === "filter" || k === "backdrop") setAddedFx((a) => [...a, k]);
         }}
       >
         <ShadowRows box={boxShadow} text={textShadow} style={style} t={t} />
-        {c.transform && c.transform !== "none" && <TransformRows c={c} style={style} t={t} />}
+        {set(c.transform) && <TransformRows c={c} inline={el.inline} style={style} t={t} />}
+        {showFilter && <FilterRow prop="filter" label={t.filterRow} removeLabel={t.removeFilter} c={c} style={style} />}
+        {showBackdrop && <FilterRow prop="backdropFilter" label={t.backdropFilterRow} removeLabel={t.removeBackdropFilter} c={c} style={style} />}
         {blur && (
           <Row label={t.layerBlur} onReset={() => style({ filter: null })} resetLabel={t.removeLayerBlur}>
             <NumInput label={t.layerBlur} value={Number(blur)} min={0} max={20} step={0.5} unit="px" onChange={(v) => style({ filter: `blur(${v}px)` })} />
@@ -534,9 +875,10 @@ export function ElementProps({ el, cmd, ground, onExport, t }: { el: ElementInfo
   );
 }
 
-/** A box's fill, as Claude's: a color, a gradient (linear or radial, its angle and 2–8 stops) or a
+/** A box's fill: a color, a gradient (linear or radial, its angle and 2–8 stops) or a
  *  picture (its address and how it fills the box). */
-function FillRows({ c, style, t }: { c: Record<string, string>; style: (s: Record<string, string | null>) => void; t: Record<string, string> }) {
+/** A fill: a color, a gradient (style, angle, stops) or a picture; on an element, or an artboard's page. */
+export function FillRows({ c, style, label, t }: { c: Record<string, string>; style: (s: Record<string, string | null>) => void; label?: string; t: Record<string, string> }) {
   const bgImage = c.backgroundImage && c.backgroundImage !== "none" ? c.backgroundImage : "";
   const grad = parseGradient(bgImage);
   const picture = /url\(/.test(bgImage) ? (/url\(["']?([^"')]+)["']?\)/.exec(bgImage)?.[1] ?? "") : "";
@@ -547,14 +889,14 @@ function FillRows({ c, style, t }: { c: Record<string, string>; style: (s: Recor
   const file = useRef<HTMLInputElement>(null);
   return (
     <>
-      <Row label={t.fill} onReset={hasFill ? () => style({ backgroundColor: null, background: null, backgroundImage: null }) : undefined} resetLabel={t.removeFill}>
+      <Row label={label ?? t.fill} onReset={hasFill ? () => style({ backgroundColor: null, background: null, backgroundImage: null }) : undefined} resetLabel={t.removeFill}>
         <Segmented
           label={t.fillType}
           value={kind}
           options={[
-            { value: "color", label: t.fillColorType },
-            { value: "gradient", label: t.gradient },
-            { value: "image", label: t.picture },
+            { value: "color", label: t.fillColorType, icon: <PanelIcon name="FillSolid" /> },
+            { value: "gradient", label: t.gradient, icon: <PanelIcon name="GradedFill" /> },
+            { value: "image", label: t.picture, icon: <ImageIcon className="h-4 w-4" /> },
           ]}
           onChange={(v) => {
             if (v === "color") style({ backgroundImage: null });
@@ -587,11 +929,10 @@ function FillRows({ c, style, t }: { c: Record<string, string>; style: (s: Recor
           <Row label={t.gradientStyle}>
             <Segmented label={t.gradientStyle} value={grad.kind} options={[{ value: "linear", label: t.linear }, { value: "radial", label: t.radial }]} onChange={(v) => setGrad({ ...grad, kind: v })} />
           </Row>
-          {grad.kind === "linear" && (
-            <Row label={t.angle}>
-              <NumInput label={t.angle} value={grad.angle} min={-360} max={360} unit="°" onChange={(v) => setGrad({ ...grad, angle: v })} />
-            </Row>
-          )}
+          {/* A radial gradient keeps the row, off, with why. */}
+          <Row label={t.angle} title={grad.kind === "radial" ? t.radialNoAngle : undefined}>
+            <NumInput label={t.angle} prefix={<PanelIcon name="Angle" className="h-3.5 w-3.5" />} value={grad.kind === "radial" ? null : grad.angle} placeholder="180" min={-360} max={360} unit="deg" disabled={grad.kind === "radial"} onChange={(v) => setGrad({ ...grad, angle: v })} />
+          </Row>
           {grad.stops.map((st, i) => (
             <Row key={i} label={t.stopN.replace("{n}", String(i + 1))} onReset={grad.stops.length > 2 ? () => setGrad({ ...grad, stops: grad.stops.filter((_, j) => j !== i) }) : undefined} resetLabel={t.removeStop}>
               <ColorField value={st.color} label={t.stopN.replace("{n}", String(i + 1))} onChange={(v) => setGrad({ ...grad, stops: grad.stops.map((x, j) => (j === i ? { ...x, color: v } : x)) })} />
@@ -635,7 +976,7 @@ const CROSS = [
   ["flex-end", AlignEndHorizontal, "end"],
 ] as const;
 
-/** A stack's Align row, as Claude's: where its children sit along it (start, centre, end) and
+/** A stack's Align row: where its children sit along it (start, centre, end) and
  *  across it, the icons turned for a column, and Distribute to spread them (space-between), which
  *  then decides the main axis by itself. */
 function StackAlign({ c, column, style, t }: { c: Record<string, string>; column: boolean; style: (s: Record<string, string | null>) => void; t: Record<string, string> }) {

@@ -434,7 +434,7 @@ export async function spawnLive(o: SpawnOptions): Promise<LiveProcess> {
   });
   persistRuns();
   // The CLI only connects to the servers we host once the initialize request names them. The
-  // next-prompt guess is turned on there too, as Claude Code Desktop does: the CLI forks the turn
+  // next-prompt guess is turned on there too: the CLI forks the turn
   // it just ran (its cache included), so the guess sees the whole session, tools and all. A CLI
   // that doesn't know the option ignores it.
   if (o.hostedMcp.length || o.promptSuggestions) {

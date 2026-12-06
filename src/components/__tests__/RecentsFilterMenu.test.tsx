@@ -16,7 +16,7 @@ function setup(value = DEFAULT_RECENTS_FILTER) {
 }
 
 describe("the Organize menu", () => {
-  it("is laid out as Claude's: group, sort, show, a new section, reset and view all", () => {
+  it("is laid out as group, sort, show, a new section, reset and view all", () => {
     setup();
     const items = screen.getAllByRole("menuitem").map((b) => b.textContent);
     expect(items[0]).toContain(t.groupBy);

@@ -1,4 +1,4 @@
-//! Nyxs' logs for support, like Claude Code Desktop's Help › Troubleshooting › Save logs: the
+//! Nyxs' logs for support (Help › Troubleshooting › Save logs): the
 //! log files (the backend's and the interface's errors) zipped together with a note of the
 //! version and system.
 

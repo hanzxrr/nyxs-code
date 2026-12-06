@@ -1,13 +1,66 @@
 // @vitest-environment jsdom
 import { describe, expect, it, vi } from "vitest";
 import { fireEvent, render, screen } from "@testing-library/react";
-import { ColorField, FontField, NumInput, Row } from "@/components/artifacts/design/inspector/fields";
+import { ColorField, CornersField, FontField, NumInput, PartsField, Row } from "@/components/artifacts/design/inspector/fields";
+import { getTranslations } from "@/lib/i18n";
 import { DesignColors, DesignFonts } from "@/lib/artifacts/design/designColors";
 
 // jsdom has no PointerEvent: without it a pointer event carries no clientX.
 if (!("PointerEvent" in window)) (window as unknown as { PointerEvent: typeof MouseEvent }).PointerEvent = class extends MouseEvent {};
 
 describe("inspector fields", () => {
+  it("sets the radius on every corner, or on each one with the per-corner toggle", () => {
+    const t = getTranslations("en-US").design as unknown as Record<string, string>;
+    const onChange = vi.fn();
+    render(<CornersField values={[8, 8, 8, 8]} onChange={onChange} t={t} />);
+    const all = screen.getByLabelText(t.radius) as HTMLInputElement;
+    expect(all.value).toBe("8");
+    fireEvent.click(screen.getByRole("button", { name: t.editRadiusCorners }));
+    const bottomLeft = screen.getByLabelText(`${t.radius} ${t.bottomLeft.toLowerCase()}`);
+    fireEvent.focus(bottomLeft);
+    fireEvent.change(bottomLeft, { target: { value: "0" } });
+    fireEvent.blur(bottomLeft);
+    // CSS order: top left, top right, bottom right, bottom left.
+    expect(onChange).toHaveBeenLastCalledWith([8, 8, 8, 0]);
+  });
+
+  it("keeps differing sides open, the toggle off with why, and sets one side alone", () => {
+    const t = getTranslations("en-US").design as unknown as Record<string, string>;
+    const onChange = vi.fn();
+    render(<PartsField kind="side" label="Padding" values={[4, 8, 4, 8]} onChange={onChange} t={t} />);
+    const toggle = screen.getByRole("button", { name: t.hidePerSide.replace("{label}", "padding") });
+    expect(toggle.hasAttribute("disabled")).toBe(true);
+    expect(toggle.parentElement?.getAttribute("data-tooltip")).toBe(t.valuesDiffer);
+    const right = screen.getByLabelText(`Padding ${t.right.toLowerCase()}`);
+    fireEvent.focus(right);
+    fireEvent.change(right, { target: { value: "12" } });
+    fireEvent.blur(right);
+    expect(onChange).toHaveBeenLastCalledWith([4, 12, 4, 8]);
+  });
+
+  it("shows a value in another unit or a keyword as written and keeps what's typed that way", () => {
+    const onChange = vi.fn();
+    const onCss = vi.fn();
+    const { container } = render(<NumInput label="Font size" value={24} unit="px" css="1.5rem" onCss={onCss} onChange={onChange} />);
+    const input = screen.getByLabelText("Font size") as HTMLInputElement;
+    expect(input.value).toBe("1.5rem");
+    expect(container.textContent).not.toContain("px");
+    fireEvent.focus(input);
+    fireEvent.keyDown(input, { key: "ArrowUp" });
+    expect(onCss).toHaveBeenLastCalledWith("2.5rem");
+    fireEvent.change(input, { target: { value: "calc(100% - 24px)" } });
+    fireEvent.blur(input);
+    expect(onCss).toHaveBeenLastCalledWith("calc(100% - 24px)");
+    fireEvent.focus(input);
+    fireEvent.change(input, { target: { value: "20" } });
+    fireEvent.blur(input);
+    expect(onChange).toHaveBeenLastCalledWith(20);
+    fireEvent.focus(input);
+    fireEvent.change(input, { target: { value: "nonsense" } });
+    fireEvent.blur(input);
+    expect(onCss).toHaveBeenCalledTimes(2);
+  });
+
   it("scrubs a row's number by dragging its label, Shift ten steps at a time", () => {
     const onChange = vi.fn();
     render(
@@ -31,7 +84,7 @@ describe("inspector fields", () => {
     expect(onChange).toHaveBeenLastCalledWith(1.25);
   });
 
-  it("gives a row Claude's right-click menu: unset, edit as text, copy the declaration", async () => {
+  it("gives a row a right-click menu: unset, edit as text, copy the declaration", async () => {
     const set = vi.fn();
     const unset = vi.fn();
     const writeText = vi.fn().mockResolvedValue(undefined);
@@ -56,7 +109,7 @@ describe("inspector fields", () => {
     expect(unset).toHaveBeenCalled();
   });
 
-  it("edits a color in Claude's editor: the design's colors, then a custom one", () => {
+  it("edits a color in the color editor: the design's colors, then a custom one", () => {
     const onChange = vi.fn();
     render(
       <DesignColors.Provider value={["#ff0000", "#00ff00"]}>

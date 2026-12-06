@@ -9,9 +9,8 @@ import { kindName } from "./artifactKinds";
 import { ArtifactBadge } from "./ArtifactBadge";
 
 /**
- * The artifact a stretch of work made or changed, as a card under it, as Claude shows one in its
- * conversation ("Hub de artefactos · Claude Design · Solo tú"): its kind's icon, its name, and a
- * click opens it beside the chat. Found by id (a change) or by its name among this chat's
+ * The artifact a stretch of work made or changed, as a card under it in the conversation: its
+ * kind's icon, its name, and a click opens it beside the chat. Found by id (a change) or by its name among this chat's
  * artifacts (a new one, whose id the call didn't have yet).
  */
 function ArtifactChatCardView({ chatId, refs }: { chatId?: string; refs: string }) {

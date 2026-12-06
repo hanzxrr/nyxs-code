@@ -74,7 +74,7 @@
   --warning: #a8670f;
   --danger: #c0392b;
   --radius: 0.5rem;
-  /* Chat text: inline code in Claude's crimson on a quiet chip, links in plain blue. */
+  /* Chat text: inline code in crimson on a quiet chip, links in plain blue. */
   --inline-code-fg: #a32f4f;
   --inline-code-bg: #f4f3ee;
   --inline-code-border: #e3e1d9;
@@ -484,7 +484,7 @@ html[data-reduce-motion="on"] .reasoning-live {
   animation: textShimmer var(--shimmer-duration, 2s) linear infinite;
 }
 
-/* Tooltips: dark in the light theme (like Claude's), the theme's own surface in the dark one.
+/* Tooltips: dark in the light theme, the theme's own surface in the dark one.
    Every tooltip uses these — the data-tooltip layer and the few hand-built ones. */
 .app-tooltip {
   /* A slight rounding; this beats any rounded-* utility on the element. */
@@ -617,8 +617,8 @@ input::-ms-clear {
   content: none;
 }
 
-/* The veil behind the chat's column over a theme's backdrop (ChatPane), the way Claude's desktop app
-   draws it: the theme's glass tint covers the column and eases out over up to 180px to each side,
+/* The veil behind the chat's column over a theme's backdrop (ChatPane):
+   the theme's glass tint covers the column and eases out over up to 180px to each side,
    and the blur stops 48px past the column, so the text reads on a calm ground while the picture
    stays sharp around it. With under 96px to a side (a narrow window) there is no fade: the veil
    covers the whole pane. It is a sibling of the content, never its parent, for the same
@@ -685,7 +685,7 @@ input::-ms-clear {
   -webkit-mask-image: var(--veil-sides);
   mask-image: var(--veil-sides);
 }
-/* Like Claude's: whoever asks the system for less transparency or more contrast gets a solid ground. */
+/* Whoever asks the system for less transparency or more contrast gets a solid ground. */
 @media (prefers-reduced-transparency: reduce), (prefers-contrast: more) {
   .mod-glass .mod-chat-veil::before {
     content: none;

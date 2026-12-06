@@ -23,7 +23,7 @@ export const WorkspaceSelector: React.FC<{
     // The environment picked for the next session, while its folder is still the open one.
     const current = environments.find((e) => e.id === pendingId && e.folder === workspace) ?? null;
     const [editing, setEditing] = useState<{ env: SavedEnvironment | null } | null>(null);
-    // The folder's branch lives in this menu, as in Claude Code Desktop's new session.
+    // The folder's branch lives in this menu.
     const branch = useBranchPicker(current ? null : workspace, ref);
 
     useEffect(() => {
@@ -34,7 +34,7 @@ export const WorkspaceSelector: React.FC<{
         return () => document.removeEventListener("mousedown", handle);
     }, []);
 
-    // Like Claude Code Desktop on the new-session screen: Ctrl+Alt+1–9 picks an environment,
+    // On the new-session screen, Ctrl+Alt+1–9 picks an environment,
     // Ctrl+Alt+0 opens New environment. This selector only shows there.
     const pickRef = useRef<(env: SavedEnvironment) => void>(() => {});
     useEffect(() => { pickRef.current = (env) => applyEnvironment(env, (p) => onSelect?.(p)); });

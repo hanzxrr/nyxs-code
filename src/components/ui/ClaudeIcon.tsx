@@ -1,9 +1,9 @@
 import type { SVGProps } from "react";
 
-/** Claude's own interface glyphs, as inline paths: its Anthropicons font at the 16 px instance
+/** Interface glyphs as inline paths: the Anthropicons font at the 16 px instance
  *  (weight 533). They are filled, not stroked. Generated with the nyxs-claude-parity skill
  *  (`python .claude/skills/nyxs-claude-parity/glyph.py <Name> --size 16`); don't edit the paths.
- *  Render them at 16 px so Claude's optical weight stays exact. */
+ *  Render them at 16 px so their optical weight stays exact. */
 export type ClaudeIconName =
   | "Add"
   | "Attachment"

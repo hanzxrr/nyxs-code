@@ -1,4 +1,4 @@
-// The Code tab's text of an element, as Claude's: its inline CSS as `prop: value;` lines, then
+// The Code tab's text of an element: its inline CSS as `prop: value;` lines, then
 // its attributes as `@name: value`; and that text read back, or the first line that fails.
 
 import type { ElementInfo } from "./boardBridge";
@@ -22,7 +22,7 @@ export function codeOf(el: ElementInfo): string {
   return [...css, ...(attrs.length ? ["", ...attrs] : [])].join("\n");
 }
 
-/** Why a line can't be read, as Claude's messages (the tab words them in the user's language). */
+/** Why a line can't be read (the tab words it in the user's language). */
 export type CodeError =
   | "expectedNameValue"
   | "attrNotHere"

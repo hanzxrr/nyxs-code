@@ -15,7 +15,7 @@ import { useArtifactActions } from "./useArtifactActions";
 
 const FOLD_KEY = "nyxs.artifacts.pinsFolded";
 
-/** The sidebar's "Pinned" of the Artifacts page, as Claude's: the artifacts and the kinds of
+/** The sidebar's "Pinned" of the Artifacts page: the artifacts and the kinds of
  *  artifact the user pinned there. An artifact opens beside its chat; a kind starts a new one. */
 export function ArtifactPinsList() {
   const t = useTranslations().artifacts;

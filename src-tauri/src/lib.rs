@@ -1,6 +1,7 @@
 mod agent;
 mod chunker;
 mod cli_sessions;
+mod clipboard_permission;
 mod code_search;
 mod computer;
 mod cookie_import;
@@ -347,6 +348,7 @@ pub fn run() {
             agent::nyxs_artifact_board_delete,
             agent::nyxs_artifact_save_bytes,
             agent::nyxs_artifact_save_zip,
+            agent::nyxs_design_fetch_resource,
             agent::nyxs_read_settings,
             agent::nyxs_write_settings,
             agent::nyxs_secret_get,
@@ -583,6 +585,7 @@ pub fn run() {
                 }
                 return Ok(());
             }
+            clipboard_permission::allow_clipboard_read(app.handle());
             #[cfg(desktop)]
             {
                 // A test run (NYXS_DATA_DIR) leaves the desktop's shortcuts alone. The quick

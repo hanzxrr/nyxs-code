@@ -4,7 +4,7 @@ import type { SessionSummary } from "@/lib/sessionStorage";
 import { allowWorkspaceAccess } from "@/lib/workspace";
 import { createSessionWorktree, removeSessionWorktree } from "@/lib/worktree";
 
-/** Like Claude Code Desktop, an archived session's worktree goes once it has been archived this long. */
+/** An archived session's worktree goes once it has been archived this long. */
 const ARCHIVED_WORKTREE_TTL_MS = 30 * 24 * 60 * 60 * 1000;
 
 /** Keeps sessions' worktrees in place: the open session's is made again on its branch if it was

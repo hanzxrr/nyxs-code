@@ -1,6 +1,6 @@
 import type { Artifact, ArtifactType } from "./types";
 
-// The Artifacts page's tabs, filters and order, as Claude's Filter menu has them: Sort by, Owner,
+// The Artifacts page's tabs, filters and order, as its Filter menu has them: Sort by, Owner,
 // Type, Date opened, Sharing and Pinned.
 
 export type ArtifactsTab = "all" | "mine" | "shared";

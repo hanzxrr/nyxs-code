@@ -1,6 +1,6 @@
 import { useSyncExternalStore } from "react";
 
-// The sidebar rows the user moved to More (like Claude's "Hide {row}"), kept per device.
+// The sidebar rows the user moved to More, kept per device.
 const KEY = "nyxs.sidebar.hiddenRows.v1";
 const listeners = new Set<() => void>();
 let cached: string[] | null = null;

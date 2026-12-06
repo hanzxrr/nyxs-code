@@ -29,7 +29,7 @@ describe("a scheduled task's trigger", () => {
     expect(fromCron("0 10 * * 7")).toMatchObject({ frequency: "weekly", weekday: 0 });
   });
 
-  it("describes each kind of schedule as Claude's lines do", () => {
+  it("describes each kind of schedule in one line", () => {
     const line = (cron: string) => describeTrigger(fromCron(cron), words, days);
     expect(line("18 7 * * 1-5")).toBe("Weekdays at 7:18");
     expect(line("47 7 * * *")).toBe("Daily at 7:47");

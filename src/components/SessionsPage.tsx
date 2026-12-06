@@ -13,7 +13,7 @@ import { ConfirmDialog } from "@/components/ConfirmDialog";
 type Tab = "active" | "archived";
 type Action = "unread" | "rename" | "fork" | "archive" | "delete";
 
-/** The letter that runs each action while the row's menu is open, as in Claude's desktop app. */
+/** The letter that runs each action while the row's menu is open. */
 const KEYS: Record<Action, string> = { unread: "U", rename: "R", fork: "F", archive: "A", delete: "D" };
 
 export interface SessionsPageProps {
@@ -30,7 +30,7 @@ export interface SessionsPageProps {
 }
 
 /**
- * Every session, active and archived, on one page, as Claude's desktop app has it ("View all" in
+ * Every session, active and archived, on one page ("View all" in
  * the sidebar's organize menu): two tabs, a search, New session, and a row per session with its
  * project and when it last moved; its menu marks it unread, renames, forks, archives or deletes it.
  */

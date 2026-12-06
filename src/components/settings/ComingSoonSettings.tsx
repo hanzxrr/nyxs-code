@@ -38,7 +38,7 @@ export function ComingSoonSettings() {
   // The fields show the defaults as text; passing through them must not save those.
   const locationField = useSavedField(wt.location || "~/.nyxs/worktree", (location) => setWt({ location }));
   const prefixField = useSavedField(wt.branchPrefix || "Nyxs", (branchPrefix) => setWt({ branchPrefix }));
-  // What came from Claude Code Desktop (see featureSettings.ts): all on unless turned off.
+  // The feature switches (see featureSettings.ts): all on unless turned off.
   const fs = settings as FeatureSettings;
   type Section = "browser" | "chat" | "files" | "sessions" | "permissions";
   // Only the change goes in: settings.json is deep-merged, and `permissions` also holds the

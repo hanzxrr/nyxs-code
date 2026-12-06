@@ -6,7 +6,7 @@ import { cn } from "@/lib/utils";
 import { CascadeMenu, MenuItem, type MenuAnchor } from "../../CascadeMenu";
 import { INPUT } from "./fields";
 
-/** A type style's name, as Claude's: "Heading 2", "Body"… */
+/** A type style's name: "Heading 2", "Body"… */
 function styleName(s: TypeStyle, t: Record<string, string>): string {
   const h = /^heading(\d)$/.exec(s.kind);
   return h ? t.headingN.replace("{n}", h[1]) : (t[`style_${s.kind}`] ?? s.kind);
@@ -20,7 +20,7 @@ function styleDetail(s: TypeStyle, t: Record<string, string>): string {
   return `${size}/${Number.isFinite(lh) ? Math.round(lh) : "auto"} ${t[`weight${w}`] ?? w}${s.fontStyle === "italic" ? ` ${t.italicFace.toLowerCase()}` : ""}`;
 }
 
-/** A text's style, as Claude's Text style picker: the design's own type styles (its headings,
+/** A text's style: the design's own type styles (its headings,
  *  body, buttons, links…), searchable, each with its size and weight; "Custom" when the text
  *  matches none. Picking one sets its type on the text. */
 export function TextStyleField({ c, onPick }: { c: Record<string, string>; onPick: (s: TypeStyle) => void }) {

@@ -1,4 +1,4 @@
-/** A session's tokens since it started, as Claude's project Usage splits them. `input` is the
+/** A session's tokens since it started, as the project's Usage splits them. `input` is the
  *  uncached part only: the turns' reports count cache reads and writes inside their input. */
 export interface TokenTotals {
   input: number;

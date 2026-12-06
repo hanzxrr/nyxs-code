@@ -47,7 +47,7 @@ async function remoteRepoKeys(cwd: string): Promise<Set<string>> {
 }
 
 /** Links a PR the agent declared, only when it belongs to a repo one of the folders has as a
- *  remote (as Claude Code does), so a URL the agent merely quotes can't slip in. */
+ *  remote, so a URL the agent merely quotes can't slip in. */
 export async function linkDeclaredPr(
   url: string,
   folders: (string | null | undefined)[],

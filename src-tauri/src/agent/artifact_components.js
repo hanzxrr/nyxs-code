@@ -1,4 +1,4 @@
-// Draws a design's component instances inside an artboard's page, as Claude's `<dc-import>`:
+// Draws a design's component instances inside an artboard's page:
 // `<dc-import name="Card" title="Hola">` shows the artboard titled "Card" (marked as a component)
 // with its `{{title}}` filled. Each instance draws in its own shadow root, so the page's saved
 // markup keeps the bare `<dc-import>` and the component's styles stay inside it. The components'

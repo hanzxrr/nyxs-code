@@ -9,7 +9,7 @@ import { connectGithub, listGithubRepos, searchGithubRepos, useGithubStatus, typ
 
 const DISMISS_KEY = "nyxs.github.connectDismissed";
 
-/** Claude's "Connect GitHub so Claude can use your repositories" row, under a project's context.
+/** The "Connect GitHub so Nyxs can use your repositories" row, under a project's context.
  *  Connecting signs the GitHub connector in (the browser opens GitHub, as Connect does on the
  *  Connectors page). Gone once connected, or for good with its X (`always`: in Settings, kept). */
 export function ConnectGithubRow({ always = false }: { always?: boolean }) {
@@ -63,7 +63,7 @@ export function ConnectGithubRow({ always = false }: { always?: boolean }) {
   );
 }
 
-/** Claude's "Add a repository" once GitHub is connected: a search over the user's repositories,
+/** "Add a repository" once GitHub is connected: a search over the user's repositories,
  *  most recently updated first, that searches GitHub past the first hundred. */
 export function GithubRepoPicker({ taken, onPick, onClose, onPasteUrl }: { taken: Set<string>; onPick: (repo: GithubRepo) => void; onClose: () => void; onPasteUrl: () => void }) {
   const t = useTranslations().github;

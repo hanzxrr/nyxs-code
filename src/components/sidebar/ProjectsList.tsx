@@ -23,7 +23,7 @@ export interface ProjectRowActions {
 }
 
 /** The sidebar's "Proyectos" section: one row per pinned, unarchived project, with a dot when
- *  something there waits on the user (amber) or works (blue), and on hover Claude's "⋯" with the
+ *  something there waits on the user (amber) or works (blue), and on hover a "⋯" with the
  *  project's menu. The rest are on the Projects page. Nothing when none is pinned. */
 export function ProjectsList({ activeProjectId, onOpen, actions }: { activeProjectId?: string; onOpen: (projectId: string) => void; actions?: ProjectRowActions }) {
   const t = useTranslations().projects;

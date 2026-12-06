@@ -20,7 +20,7 @@ export function monitorStarted(id: string): string {
 }
 
 /**
- * Claude Code's Monitor, for Nyxs's own agent: a command left running in the background whose
+ * Monitor, for Nyxs's own agent: a command left running in the background whose
  * new output lines wake the agent (BackgroundWaker), so it can react to a log, a test watcher
  * or a deploy instead of polling. It runs as a background shell: the Background tasks view
  * shows it and KillShell stops it.

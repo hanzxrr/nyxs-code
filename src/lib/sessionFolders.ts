@@ -2,7 +2,7 @@ import { useSyncExternalStore } from "react";
 
 /**
  * The folders a session was given besides its project's ("Add folder" in the composer's +
- * menu, as Claude Code's `--add-dir`): the agent may read and change them like the project.
+ * menu; `--add-dir` for Claude Code): the agent may read and change them like the project.
  * Kept by session id, and for a new session not sent yet by its composer's draft key
  * (`new:<folder>`), whose folders the session takes when its first message creates it.
  */

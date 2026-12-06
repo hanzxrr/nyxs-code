@@ -1,11 +1,11 @@
-/** The kinds of artifact, in the order Claude's Artifacts page shows them ("Crea algo nuevo"). */
+/** The kinds of artifact, in the order the Artifacts page shows them ("Make something new"). */
 export const ARTIFACT_TYPES = ["document", "slides", "sheet", "design", "data", "whiteboard"] as const;
 
 export type ArtifactKind = (typeof ARTIFACT_TYPES)[number];
 /** "other": anything the agent made that isn't one of the kinds (a page, a tool, a game). */
 export type ArtifactType = ArtifactKind | "other";
 
-/** The kinds Claude still marks as Beta. */
+/** The kinds still marked as Beta. */
 export const BETA_TYPES: ReadonlySet<ArtifactType> = new Set(["sheet", "whiteboard"]);
 
 export const isArtifactType = (v: unknown): v is ArtifactType => v === "other" || (ARTIFACT_TYPES as readonly unknown[]).includes(v);
@@ -20,7 +20,7 @@ export interface Artifact {
   createdAt: number;
   /** When its page last changed. */
   updatedAt: number;
-  /** When the user last opened it; Claude sorts by this by default. */
+  /** When the user last opened it; the page sorts by this by default. */
   openedAt: number;
   /** The page's current version (each write is one). */
   version: number;

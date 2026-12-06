@@ -43,7 +43,7 @@ function useDismiss(open: boolean, ref: React.RefObject<HTMLElement | null>, clo
 }
 
 /** The sidebar's rows under New session. A right click hides one: it moves to More, a row that
- *  appears once something is in it, as in Claude. From More a row opens, or goes back. */
+ *  appears once something is in it. From More a row opens, or goes back. */
 export function NavRows({ rows }: { rows: NavRow[] }) {
   const t = useTranslations().sidebarMenu;
   const hidden = useHiddenSidebarRows();

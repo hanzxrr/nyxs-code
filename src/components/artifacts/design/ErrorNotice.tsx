@@ -9,7 +9,7 @@ export interface BoardErrors {
   errors: string[];
 }
 
-/** The errors chip of the canvas's top bar, as Claude's: how many script errors its artboards
+/** The errors chip of the canvas's top bar: how many script errors its artboards
  *  have, and a panel listing them by artboard (each can be dismissed, or shown on the canvas)
  *  with a button that asks Nyxs to fix them. */
 export function ErrorNotice({
@@ -17,6 +17,7 @@ export function ErrorNotice({
   open,
   onOpen,
   onShow,
+  onShowAll,
   onDismiss,
   onFix,
   t,
@@ -26,6 +27,8 @@ export function ErrorNotice({
   open: boolean;
   onOpen: (open: boolean) => void;
   onShow: (id: string) => void;
+  /** Selects every artboard with errors and brings them into view. */
+  onShowAll?: () => void;
   onDismiss: (id: string) => void;
   onFix: () => void;
   t: Record<string, string>;
@@ -86,7 +89,19 @@ export function ErrorNotice({
               </div>
             ))}
           </div>
-          <div className="mt-1 border-t border-bg-300 px-1 pt-1.5">
+          <div className="mt-1 flex flex-col gap-1 border-t border-bg-300 px-1 pt-1.5">
+            {onShowAll && boards.length > 1 && (
+              <button
+                type="button"
+                onClick={() => {
+                  onOpen(false);
+                  onShowAll();
+                }}
+                className="flex h-8 w-full items-center justify-center rounded-[6px] text-[13px] text-text-100 hover:bg-bg-200"
+              >
+                {t.showAllWithErrors}
+              </button>
+            )}
             <button
               type="button"
               onClick={() => {

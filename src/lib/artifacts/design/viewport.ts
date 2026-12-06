@@ -1,4 +1,4 @@
-// The canvas's view: where it's scrolled to and its zoom, as in Claude's editor (1–800 %, the wheel
+// The canvas's view: where it's scrolled to and its zoom (1–800 %, the wheel
 // scrolls, Ctrl+wheel or a pinch zooms around the pointer, + and − step, Fit frames the artboards).
 
 export interface View {
@@ -46,7 +46,7 @@ export const toCanvas = (view: View, px: number, py: number) => ({ x: (px - view
 export const percentOf = (zoom: number) => Math.max(1, Math.round(zoom * 100));
 export const percent = (zoom: number) => `${percentOf(zoom)} %`;
 
-/** The view saved for a page this session (Claude keeps it in sessionStorage). */
+/** The view saved for a page this session (in sessionStorage). */
 export function savedView(key: string): View | null {
   try {
     const v = JSON.parse(sessionStorage.getItem(`design-view/${key}`) ?? "null") as View | null;

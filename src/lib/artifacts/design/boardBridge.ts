@@ -22,6 +22,13 @@ export interface ElementInfo {
   /** The link it is in opens in a new tab. */
   linkNewTab?: boolean;
   hasText: boolean;
+  /** The color the text is read on (its ancestors' fills mixed down), or null when it can't be
+   *  told (a picture, filter, opacity or something drawn between); no contrast is shown then. */
+  behind?: string | null;
+  /** Its text is written by the page's script: formatting it is off. */
+  bound?: boolean;
+  /** A box whose only content is a text further in: that text is edited by selecting it. */
+  textInside?: boolean;
   locked: boolean;
   rect: Rect;
   computed: Record<string, string>;
@@ -32,6 +39,10 @@ export interface ElementInfo {
   index: number;
   siblings: number;
   children: number;
+  /** Where it sits under <body> (tag and index per level), to find it in the saved page. */
+  sig?: string;
+  /** Added by the editor (inserted, pasted, duplicated), not by the page's scripts. */
+  made?: boolean;
 }
 
 export interface LayerNode {
@@ -78,8 +89,13 @@ export type PageEvent =
   | { type: "editing"; on: boolean }
   | { type: "boardDrag"; phase: "move" | "end"; dx?: number; dy?: number }
   /** An element of the page is being dragged (Escape in the editor sends it back). */
-  | { type: "elementDrag"; on: boolean }
-  | { type: "dblclick"; board?: boolean; image?: boolean; component?: string }
+  /** `ghost`: the element with its looks written on it, drawn while it's carried out. */
+  | { type: "elementDrag"; on: boolean; w?: number; h?: number; ox?: number; oy?: number; copy?: boolean; ghost?: string }
+  /** An element dragged past the artboard's edge (frame points), or `back` inside it. */
+  | { type: "elementOut"; back?: boolean; x: number; y: number; w: number; h: number; ox: number; oy: number; copy: boolean }
+  /** …and dropped there: the editor places it and, for a move, asks for it to go. */
+  | { type: "elementDrop"; id: string; x: number; y: number; w: number; h: number; ox: number; oy: number; copy: boolean; html: string; styled?: string; label: string }
+  | { type: "dblclick"; board?: boolean; image?: boolean; component?: string; /** A drawing of one path, to edit its points. */ vector?: string }
   | { type: "wheel"; dx: number; dy: number; mode?: number; ctrl: boolean; x: number; y: number }
   | { type: "key"; key: string; ctrl: boolean; shift: boolean; alt: boolean; code?: string }
   | { type: "keyup"; key: string }

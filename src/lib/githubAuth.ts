@@ -4,7 +4,7 @@ import { CONNECTOR_CATALOG, type ConnectorCatalogEntry, type McpServer } from "@
 import { connectorAccessToken, renewConnectorToken } from "@/lib/connectorTokens";
 import { connectCatalogEntry, connectorServers, lastConnectorError, removeConnector, subscribeConnectors } from "@/components/customize/useConnectors";
 
-// The user's GitHub account, as Claude's "Connect GitHub so Claude can use your repositories":
+// The user's GitHub account, so the agent can use their repositories:
 // it is the GitHub connector (Customize › Connectors), signed in with Nyxs' own OAuth app. One
 // connection: connecting here adds the connector, and a connector added there connects here.
 

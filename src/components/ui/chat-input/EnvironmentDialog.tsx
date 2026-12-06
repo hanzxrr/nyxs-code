@@ -10,7 +10,7 @@ import { workspaceName } from "@/lib/workspace";
 
 const field = "w-full rounded-[6px] border border-bg-300 bg-bg-0 px-2.5 py-1.5 text-[13px] text-text-100 placeholder:text-text-500 focus:border-accent focus:outline-none";
 
-/** New or edit a saved environment, like Claude Code Desktop's: a name, the folder sessions
+/** New or edit a saved environment: a name, the folder sessions
  *  start in, whether they get their own worktree, and `KEY=value` variables (kept encrypted). */
 export function EnvironmentDialog({ env, defaultFolder, onClose, onSaved }: {
   env: SavedEnvironment | null;

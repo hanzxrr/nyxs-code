@@ -29,7 +29,7 @@ export function useMods(o: {
   workspace: string | null;
   chats: Chat[];
   reservedCommands: string[];
-  /** The session is on screen. A theme dresses only its session, as in Claude's desktop app: the
+  /** The session is on screen. A theme dresses only its session: the
    *  app's own pages (Scheduled, Plugins…) keep the app's look. */
   themed: boolean;
 }) {

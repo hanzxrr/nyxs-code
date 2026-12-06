@@ -58,8 +58,12 @@ export function useComposerAttachments({ textareaRef, setFiles, setPastedContent
             depth += 1;
             setIsDragging(true);
         };
+        // A drop zone of its own (a design's canvas, the video bin) takes files over it: then the
+        // message shows no drop sign and gets nothing.
         const onOver = (e: DragEvent) => {
             if (!hasFiles(e)) return;
+            setIsDragging(!e.defaultPrevented);
+            if (e.defaultPrevented) return;
             e.preventDefault();
             if (e.dataTransfer) e.dataTransfer.dropEffect = "copy";
         };
@@ -70,9 +74,10 @@ export function useComposerAttachments({ textareaRef, setFiles, setPastedContent
         };
         const onDrop = (e: DragEvent) => {
             if (!hasFiles(e)) return;
-            e.preventDefault();
             depth = 0;
             setIsDragging(false);
+            if (e.defaultPrevented) return;
+            e.preventDefault();
             const dropped = e.dataTransfer?.files;
             if (dropped && dropped.length > 0) {
                 handleFiles(dropped);

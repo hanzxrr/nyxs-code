@@ -384,7 +384,7 @@ export function GitBar({
   const closeCi = useCallback(() => setCiOpen(false), []);
   useCloseOnOutside(ciRef, ciOpen, closeCi);
 
-  // The PR's ⋮ menu: "Merge when ready" and auto-fix for this PR, like Claude Code Desktop.
+  // The PR's ⋮ menu: "Merge when ready" and auto-fix for this PR.
   const [menuOpen, setMenuOpen] = useState(false);
   const menuRef = useRef<HTMLDivElement>(null);
   const closeMenu = useCallback(() => setMenuOpen(false), []);

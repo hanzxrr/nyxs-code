@@ -7,7 +7,7 @@ import { cn } from "@/lib/utils";
 import type { AreaInfo } from "@/lib/artifacts/design/boardBridge";
 import type { Box } from "@/lib/artifacts/design/geometry";
 import type { DesignComment, DesignDoc } from "@/lib/artifacts/design/model";
-import { commentPoint, patchComment, removeComment, removeReply, replyToComment, toggleReaction } from "@/lib/artifacts/design/ops";
+import { commentPoint, commentTooLong, patchComment, removeComment, removeReply, replyToComment, toggleReaction } from "@/lib/artifacts/design/ops";
 import { ConfirmDialog } from "@/components/ConfirmDialog";
 import type { View } from "@/lib/artifacts/design/viewport";
 import { editDesign } from "@/lib/artifacts/design/designStore";
@@ -26,14 +26,14 @@ export interface CommentDraft {
   clientY: number;
 }
 
-/** The comments' pins on the canvas, as Claude's: a drop with the author inside, no number. */
-/** The pins of a page's comments, as Claude's: resolved ones faded, the open thread marked, and a
+/** The comments' pins on the canvas: a drop with the author inside, no number. */
+/** The pins of a page's comments: resolved ones faded, the open thread marked, and a
  *  pulse while Nyxs works on one sent to it. */
 export function CommentPins({ comments, doc, view, size, selected, onOpen, onMove, onJump, t }: { comments: DesignComment[]; doc: DesignDoc; view: View; /** The canvas's size on screen: pins past it gather at its edges. */ size?: { w: number; h: number }; selected?: string | null; onOpen: (c: DesignComment) => void; /** A pin dragged to a canvas point. */ onMove?: (c: DesignComment, x: number, y: number) => void; /** An edge stack pressed: go to its nearest comment. */ onJump?: (c: DesignComment) => void; t: Record<string, string> }) {
   // A pin follows the pointer once it's dragged past 4 px; the click that ends a drag doesn't open it.
   const [drag, setDrag] = useState<{ id: string; sx: number; sy: number; dx: number; dy: number; moved: boolean } | null>(null);
   const draggedRef = useRef(false);
-  // Claude's edge stacks: the threads off screen, one button per side with how many there are.
+  // Edge stacks: the threads off screen, one button per side with how many there are.
   const sides: Record<"left" | "right" | "above" | "below", { c: DesignComment; d: number }[]> = { left: [], right: [], above: [], below: [] };
   const sideOf = (x: number, y: number) => (!size || !size.w ? null : x < 0 ? "left" : x > size.w ? "right" : y < 0 ? "above" : y > size.h ? "below" : null);
   for (const c of comments) {
@@ -129,15 +129,15 @@ export function CommentPins({ comments, doc, view, size, selected, onOpen, onMov
   );
 }
 
-/** The box a comment is written in, at its spot, as Claude's: what it's on, the text, and Send
+/** The box a comment is written in, at its spot: what it's on, the text, and Send
  *  (to keep it) or Send to Nyxs (to have the change made). */
 export function CommentComposer({ draft, view, onCancel, onPost, t }: { draft: CommentDraft; view: View; onCancel: () => void; onPost: (text: string, toNyxs: boolean) => void; t: Record<string, string> }) {
   const [text, setText] = useState("");
   const [toNyxs, setToNyxs] = useState(true);
-  // Claude's "Move comment box": dragged by its top line, or moved with the arrow keys.
+  // The box moves: dragged by its top line, or moved with the arrow keys.
   const [moved, setMoved] = useState({ dx: 0, dy: 0 });
   const grab = useRef<{ x: number; y: number; dx: number; dy: number } | null>(null);
-  // Claude's "Dictate a comment": a recording, transcribed into the box when it stops.
+  // Dictating a comment: a recording, transcribed into the box when it stops.
   const [recording, setRecording] = useState<"off" | "on" | "busy">("off");
   const recorder = useRef<VoiceRecorder | null>(null);
   // A box closed while recording lets the microphone go.
@@ -168,7 +168,7 @@ export function CommentComposer({ draft, view, onCancel, onPost, t }: { draft: C
   };
   const x = draft.x * view.zoom + view.x + 12 + moved.dx;
   const y = draft.y * view.zoom + view.y + moved.dy;
-  // "@" at the start of a word offers @Nyxs, as Claude's composer offers @Claude: picking it
+  // "@" at the start of a word offers @Nyxs: picking it
   // sends the comment to Nyxs.
   const mentioning = /(^|\s)@\w*$/.test(text) && !/@Nyxs\s*$/i.test(text);
   const mention = () => {
@@ -282,7 +282,7 @@ const working = (c: DesignComment) => !!c.sent && !c.resolved && !c.replies.some
 
 type Filter = { scope: "page" | "all"; resolved: boolean };
 
-/** All the comments, as Claude's panel: filtered to this page or every page, resolved ones
+/** All the comments in a panel: filtered to this page or every page, resolved ones
  *  shown or not; each can be answered, resolved, reopened, deleted or sent to Nyxs. */
 export function CommentsPanel({
   doc,
@@ -318,7 +318,7 @@ export function CommentsPanel({
   const [openReplies, setOpenReplies] = useState<Set<string>>(() => new Set());
   const [reactMenu, setReactMenu] = useState<{ id: string; anchor: MenuAnchor } | null>(null);
   const [editing, setEditing] = useState<{ id: string; text: string } | null>(null);
-  // Deleting asks first, as Claude's: a whole thread, or one reply of it.
+  // Deleting asks first: a whole thread, or one reply of it.
   const [confirm, setConfirm] = useState<{ id: string; reply?: string } | null>(null);
   const resolvedCount = doc.comments.filter((c) => c.resolved && (filter.scope === "all" || c.pageId === pageId)).length;
   const now = useMinuteClock();
@@ -330,6 +330,7 @@ export function CommentsPanel({
   const sendReply = (c: DesignComment, toNyxs: boolean) => {
     const v = (reply[c.id] ?? "").trim();
     if (!v && !toNyxs) return;
+    if (commentTooLong(v)) return onToast(t.commentTooLong);
     if (v) {
       editDesign((d) => replyToComment(d, c.id, v));
       if (!toNyxs) onToast(t.replyPosted);
@@ -406,6 +407,7 @@ export function CommentsPanel({
                     if (e.key === "Escape") setEditing(null);
                     if (e.key === "Enter" && !e.shiftKey && editing.text.trim()) {
                       e.preventDefault();
+                      if (commentTooLong(editing.text.trim())) return onToast(t.commentTooLong);
                       editDesign((d) => patchComment(d, c.id, { text: editing.text.trim(), edited: true }));
                       setEditing(null);
                     }
@@ -420,6 +422,7 @@ export function CommentsPanel({
                     type="button"
                     disabled={!editing.text.trim()}
                     onClick={() => {
+                      if (commentTooLong(editing.text.trim())) return onToast(t.commentTooLong);
                       editDesign((d) => patchComment(d, c.id, { text: editing.text.trim(), edited: true }));
                       setEditing(null);
                     }}
@@ -436,7 +439,7 @@ export function CommentsPanel({
                 {working(c) ? t.nyxsIsWorking : t.notSentToNyxs}
               </p>
             )}
-            {/* Long threads fold their earlier replies, as Claude's "Show N replies". */}
+            {/* Long threads fold their earlier replies behind "Show N replies". */}
             {c.replies.length > 2 && !openReplies.has(c.id) && (
               <button type="button" onClick={() => setOpenReplies((s) => new Set(s).add(c.id))} className="mt-1.5 text-[12px] text-text-300 hover:text-text-100">
                 {c.replies.length - 1 === 1 ? t.showOneReply : t.showReplies.replace("{count}", String(c.replies.length - 1))}

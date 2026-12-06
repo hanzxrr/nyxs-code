@@ -44,10 +44,10 @@ export interface ProjectsPageProps {
   onDelete: (projectId: string) => Promise<unknown>;
 }
 
-/** The Projects page (sidebar "Proyectos"), as Claude's desktop app has it: a search, a sort,
+/** The Projects page (sidebar "Proyectos"): a search, a sort,
  *  New project, and the projects as cards, pinned ones first; each card's menu pins, marks
  *  unread, renames, sets its notifications, opens its settings, archives or deletes it. Before
- *  the first project, Claude's introduction with a sample conversation. */
+ *  the first project, an introduction with a sample conversation. */
 export function ProjectsPage({ loaded, models, defaultModel, onOpen, onCreate, onSave, onDelete }: ProjectsPageProps) {
   const t = useTranslations().projects;
   const tp = t.page;
@@ -333,7 +333,7 @@ function Feature({ icon: Icon, children }: { icon: ComponentType<{ className?: s
   );
 }
 
-/** Before the first project: what a project is, and a sample of one, as Claude shows it. */
+/** Before the first project: what a project is, and a sample of one. */
 function EmptyProjects({ onNew }: { onNew: () => void }) {
   const t = useTranslations().projects;
   const [cloudBefore, cloudAfter = ""] = t.featCloud.split("{link}");
@@ -374,7 +374,7 @@ function SampleConversation() {
   return (
     <div
       aria-hidden
-      // Claude's barely pink wash; a warm dark one in the dark theme.
+      // A barely pink wash; a warm dark one in the dark theme.
       className="hidden lg:flex w-[320px] h-[480px] shrink-0 flex-col justify-center gap-4 rounded-[8px] p-7 bg-[linear-gradient(180deg,#fbf4f2,#fdf9f8)] dark:bg-[linear-gradient(180deg,#2f2927,#292624)]"
     >
       <p className={bubble}>{t.demoUser1}</p>

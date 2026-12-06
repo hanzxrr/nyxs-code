@@ -11,14 +11,14 @@ import {
 import { cn } from "@/lib/utils";
 import { PROJECT_COLORS, projectLook, type ProjectIconId } from "@/lib/projects/projectLook";
 
-/** The icon of Projects itself (the sidebar's nav row, the empty page): a stacked tray, as in
- *  Claude's Projects. A project's own icon is ProjectBadge. */
+/** The icon of Projects itself (the sidebar's nav row, the empty page): a stacked tray.
+ *  A project's own icon is ProjectBadge. */
 export const ProjectIcon = Archive;
 
 /** "No colour" in the picker. */
 export const NoColorIcon = Ban;
 
-/** Claude's project icons drawn with lucide, the closest glyph to each. */
+/** The project icons drawn with lucide, the closest glyph to each. */
 export const PROJECT_ICON_COMPONENTS: Record<ProjectIconId, LucideIcon> = {
   Projects: Archive, Folder, Code, Database, HandHeart, Beaker: FlaskConical, Wrench, Activity, Chart: ChartColumn, Team: Users, Users,
   Book, Box, Note: StickyNote, File, Lightbulb, Palette, Star, Flag, Home: House, Sun, Clock, Calendar, Scroll, Moon, MoonStars: MoonStar,

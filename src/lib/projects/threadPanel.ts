@@ -2,8 +2,8 @@ import { accountKey } from "@/lib/accountScope";
 import type { ThreadEntry } from "./projectDirectory";
 import { THREAD_GROUPS, type ThreadGroup } from "./threadStatus";
 
-/** How the project panel lists its threads, as Claude's filter menu: group by, sort by, and
- *  whether rows show their mascot (Claude's "Thumbnails"). The same for every project. */
+/** How the project panel lists its threads, as its filter menu sets: group by, sort by, and
+ *  whether rows show their mascot ("Thumbnails"). The same for every project. */
 export type ThreadGroupBy = "none" | "status" | "date";
 export type ThreadSortBy = "activity" | "name" | "created";
 export interface ThreadPanelPrefs {
@@ -65,7 +65,7 @@ export const loadWide = () => read<unknown>(WIDE_KEY, false) === true;
 export const saveWide = (wide: boolean) => write(WIDE_KEY, wide);
 
 const WIDTH_KEY = "nyxs.projectPanel.width.v1";
-/** About a third of a laptop's window, as Claude's panel opens. */
+/** About a third of a laptop's window. */
 export const PANEL_DEFAULT_WIDTH = 440;
 export const PANEL_MIN_WIDTH = 320;
 /** Dragged wider than this leaves too little for the conversation. */
@@ -87,7 +87,7 @@ export function loadPanelViews(projectId: string): PanelView[] {
 
 export const savePanelViews = (projectId: string, views: PanelView[]) => write(`${VIEWS_KEY}.${projectId}`, views);
 
-/** The date groups, as Claude's recents: today, yesterday, the last 7 and 30 days, older. */
+/** The date groups: today, yesterday, the last 7 and 30 days, older. */
 export type DateBucket = "today" | "yesterday" | "thisWeek" | "thisMonth" | "older";
 export const DATE_BUCKETS: readonly DateBucket[] = ["today", "yesterday", "thisWeek", "thisMonth", "older"];
 
@@ -153,7 +153,7 @@ export const reminderLabel = (ms: number, locale?: string) => new Date(ms).toLoc
 export const reminderDate = (ms: number, locale?: string) => new Date(ms).toLocaleString(locale, { day: "numeric", month: "short", hour: "2-digit", minute: "2-digit" });
 
 export type ThreadAction = "unread" | "rename" | "pin" | "resolve" | "settings" | "feedback" | "delete";
-/** The letters that run a thread's actions while its menu is open, as in Claude's. */
+/** The letters that run a thread's actions while its menu is open. */
 export const THREAD_KEYS: Partial<Record<ThreadAction, string>> = { unread: "U", rename: "R", pin: "P", delete: "D" };
 
 /** A time as `<input type="datetime-local">` takes it: local, to the minute. */

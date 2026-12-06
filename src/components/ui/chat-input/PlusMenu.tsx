@@ -76,7 +76,7 @@ function PluginToggle({ item }: { item: PluginItem }) {
 }
 
 /**
- * The composer's + menu, as Claude's: add files or a folder, record a skill (`/demo`), open the
+ * The composer's + menu: add files or a folder, record a skill (`/demo`), open the
  * slash commands, and turn Nyxs' tools and the installed plugins on or off.
  */
 export const PlusMenu: React.FC<{

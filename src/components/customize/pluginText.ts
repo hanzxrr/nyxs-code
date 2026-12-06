@@ -15,7 +15,7 @@ const LABELS: Record<PartKind, [keyof PageText, keyof PageText]> = {
   outputStyle: ["kindStyle", "kindStyles"],
 };
 
-/** What a plugin adds, as Claude's list says it: "Hooks, agent and commands". Empty when it adds
+/** What a plugin adds, in one line: "Hooks, agent and commands". Empty when it adds
  *  nothing Nyxs can list. */
 export function partsLine(parts: PluginParts | undefined, t: PageText): string {
   if (!parts) return "";

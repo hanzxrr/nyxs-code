@@ -380,7 +380,8 @@
     "X": 57615,
     "XCircle": 57616,
     "ZoomIn": 57679,
-    "ZoomOut": 57680
+    "ZoomOut": 57680,
+    "Strikethrough": 61568
   },
   "secondary": {
     "AlignCenter": 57700,

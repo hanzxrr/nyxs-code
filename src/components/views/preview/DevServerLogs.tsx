@@ -46,9 +46,9 @@ function savedHeight(): number {
 }
 
 /**
- * The output of the dev server the preview shows, in a panel under the page, as Claude Code
- * Desktop's "Dev server logs": what it printed so far, then live, following the end unless the
- * user scrolled up to read. Its top edge resizes it; the height is kept for next time.
+ * "Dev server logs": the output of the dev server the preview shows, in a panel under the page:
+ * what it printed so far, then live, following the end unless the user scrolled up to read. Its
+ * top edge resizes it; the height is kept for next time.
  */
 export function DevServerLogs({ shellId, title, onClose }: { shellId: string; title: string; onClose: () => void }) {
   const t = useTranslations().views;

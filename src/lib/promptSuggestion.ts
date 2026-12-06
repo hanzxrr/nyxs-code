@@ -167,7 +167,7 @@ export function previewSuggestion(text: string): string {
   return cutAtWord(text, MAX_CHARS);
 }
 
-/** Whether a guess makes sense after this conversation, as Claude Code decides: not after a single
+/** Whether a guess makes sense after this conversation: not after a single
  *  plain answer (nothing to go on yet), nor after a reply that didn't finish. */
 function worthGuessing(turns: SuggestionTurn[]): boolean {
   const last = turns[turns.length - 1];

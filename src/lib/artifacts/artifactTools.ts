@@ -3,8 +3,10 @@ import { artifactById, artifactsSnapshot, createArtifact, ensureArtifactsLoaded,
 import { requestShowArtifact } from "./artifactPanel";
 import { ARTIFACTS_MCP_SERVER } from "./names";
 import { DESIGN_ARTBOARDS_TOOL } from "./design/designAgent";
+import { MAIN_BOARD_ID } from "./design/model";
+import { noteNyxsWork } from "./design/nyxsWork";
 
-// The agent's tools for the user's artifacts (the Artifacts page), as Claude has them: make one,
+// The agent's tools for the user's artifacts (the Artifacts page): make one,
 // change it, read it, list them. One set of definitions serves the built-in models (agentTools.ts)
 // and the agents with their own CLI, through the `nyxs-artifacts` MCP server Nyxs hosts
 // (artifactsMcp.ts).
@@ -153,6 +155,8 @@ Make it finished and exact: real content in the user's language, a designed look
       if (edits.length || html.trim()) {
         const page = html.trim() ? html : applyArtifactEdits(await readArtifactPage(a.id), edits);
         next = await updateArtifactPage(a.id, page, { sessionId: ctx.chat, workspace: ctx.workspace });
+        // A design's page is its first artboard: the editor can follow Nyxs to it.
+        if (a.type === "design") noteNyxsWork(a.id, ctx.chat, MAIN_BOARD_ID);
       }
       if (name && name !== next.name) {
         next = { ...next, name };

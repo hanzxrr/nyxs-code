@@ -1,9 +1,9 @@
-//! "Import cookies" in the built-in browser, as Claude Code Desktop has it: the cookies of
+//! "Import cookies" in the built-in browser: the cookies of
 //! another browser on this computer go into the browser's own cookie profile, so the sites
 //! chosen open signed in. Firefox keeps them readable in SQLite on every system. Chrome, Edge
 //! and Brave encrypt them: on macOS with a key in the Keychain (the system asks the user first);
 //! on Windows they are bound to the browser itself and can't be read, so there only Firefox is
-//! offered, as in Claude.
+//! offered.
 
 use std::collections::{BTreeMap, HashSet};
 use std::path::{Path, PathBuf};

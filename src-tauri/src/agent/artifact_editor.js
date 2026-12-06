@@ -1,8 +1,8 @@
 // Nyxs' design editor engine, inside an artboard's page (served at /__nyxs/artifact/.../edit).
 // The editor around it (src/components/artifacts/design) talks to it with postMessage:
 // { source: "nyxs-design", id, cmd, ...args } in, { source: "nyxs-design-page", ... } out.
-// It never navigates or reaches the app: the page runs in a sandboxed iframe. Picking follows
-// Claude's editor: a click picks the outermost layer (or a sibling of the one picked), a double
+// It never navigates or reaches the app: the page runs in a sandboxed iframe. Picking:
+// a click picks the outermost layer (or a sibling of the one picked), a double
 // click goes one level deeper or edits a text, Ctrl+click picks the innermost element.
 (function () {
   if (window.__nyxsDesign) return;
@@ -13,7 +13,7 @@
   var seq = 0;
   var tool = "select";
   var selected = null;
-  // More elements chosen with Shift+click alongside `selected`, as Claude's multiselection.
+  // More elements chosen with Shift+click alongside `selected`.
   var extra = [];
   var hovered = null;
   var editing = null;
@@ -48,6 +48,66 @@
     for (var i = 0; i < all.length; i++) if (!isOurs(all[i]) && !SKIP[all[i].tagName]) nid(all[i]);
   }
 
+  // Elements the editor added (inserted, pasted, duplicated…), told apart from those the page's
+  // scripts draw: a script's element isn't in the saved page and wasn't added here.
+  var own = new WeakSet();
+  var watcher = new MutationObserver(function () {});
+  watcher.observe(document.documentElement, { childList: true, subtree: true });
+  function markOwn() {
+    var records = watcher.takeRecords();
+    for (var i = 0; i < records.length; i++) {
+      var added = records[i].addedNodes;
+      for (var j = 0; j < added.length; j++) {
+        var n = added[j];
+        if (n.nodeType !== 1) continue;
+        own.add(n);
+        var all = n.querySelectorAll("*");
+        for (var k = 0; k < all.length; k++) own.add(all[k]);
+      }
+    }
+  }
+  // Texts the page's scripts write (a clock, a counter): their formatting is off, as the script
+  // would undo it. Changes made by the editor's commands or typed by the user don't count.
+  var scriptText = new WeakSet();
+  function noteScriptText(records) {
+    for (var i = 0; i < records.length; i++) {
+      var rec = records[i];
+      var target = rec.type === "characterData" ? rec.target.parentElement : rec.target;
+      if (!target || target.nodeType !== 1 || isOurs(target)) continue;
+      if (rec.type === "childList") {
+        var texty = false;
+        for (var a = 0; a < rec.addedNodes.length; a++) if (rec.addedNodes[a].nodeType === 3) texty = true;
+        for (var r = 0; r < rec.removedNodes.length; r++) if (rec.removedNodes[r].nodeType === 3) texty = true;
+        if (!texty) continue;
+      }
+      if (editing && (editing === target || editing.contains(target))) continue;
+      scriptText.add(target);
+    }
+  }
+  var textWatch = new MutationObserver(function (records) {
+    if (!inCommand) noteScriptText(records);
+  });
+  textWatch.observe(document.documentElement, { characterData: true, childList: true, subtree: true });
+
+  // While a command runs, what it added is the editor's before its selection is told.
+  var inCommand = false;
+  function madeHere(el) {
+    if (inCommand) markOwn();
+    for (var p = el; p && p !== document.body; p = p.parentElement) if (own.has(p)) return true;
+    return false;
+  }
+  // Where an element sits under <body>: each level's tag and its index among same-tag siblings
+  // (scripts, styles and the editor's own nodes not counted), as the saved page is read too.
+  function sigOf(el) {
+    var parts = [];
+    for (var p = el; p && p !== document.body && p.parentElement; p = p.parentElement) {
+      var n = 0;
+      for (var q = p.previousElementSibling; q; q = q.previousElementSibling) if (q.tagName === p.tagName && !isOurs(q) && !SKIP[q.tagName]) n++;
+      parts.unshift(p.tagName.toLowerCase() + n);
+    }
+    return parts.join("/");
+  }
+
   function rectOf(el) {
     var r = el.getBoundingClientRect();
     return { x: r.left + window.scrollX, y: r.top + window.scrollY, w: r.width, h: r.height };
@@ -61,7 +121,7 @@
 
   var TEXT_TAGS = { P: 1, SPAN: 1, LABEL: 1, STRONG: 1, EM: 1, B: 1, I: 1, SMALL: 1, LI: 1, TD: 1, TH: 1, CODE: 1, BLOCKQUOTE: 1, FIGCAPTION: 1, A: 1, BUTTON: 1 };
 
-  // The kind of element as a designer names it, as Claude's layers do.
+  // The kind of element as a designer names it.
   function kindOf(el) {
     var tag = el.tagName.toLowerCase();
     if (tag === "dc-import") return "component";
@@ -124,7 +184,121 @@
     "borderTopStyle", "borderTopColor", "boxShadow", "textShadow", "filter", "backdropFilter", "transform", "overflow", "zIndex",
     "objectFit", "fill", "stroke", "strokeWidth", "strokeDasharray", "listStyleType", "cursor",
     "pointerEvents", "overflowX", "overflowY", "whiteSpace", "textOverflow", "textDecorationColor", "boxSizing", "aspectRatio", "transition", "animation",
+    "gridColumnStart", "gridRowStart", "gridColumnEnd", "gridRowEnd", "gridColumn", "gridRow",
+    "borderRightStyle", "borderBottomStyle", "borderLeftStyle", "outlineStyle", "outlineWidth", "outlineColor", "outlineOffset", "translate",
   ];
+
+  // A CSS color as [r, g, b, a] (any format the page uses, through a canvas), or null.
+  var colorCanvas = null;
+  function rgbaOf(css) {
+    if (!css || css === "transparent") return [0, 0, 0, 0];
+    if (css.indexOf("rgb") !== 0) {
+      try {
+        if (!colorCanvas) {
+          var cv = document.createElement("canvas");
+          cv.width = cv.height = 1;
+          colorCanvas = cv.getContext("2d", { willReadFrequently: true });
+        }
+        colorCanvas.fillStyle = "#010203";
+        colorCanvas.fillStyle = css;
+        if (colorCanvas.fillStyle === "#010203") return null;
+        colorCanvas.clearRect(0, 0, 1, 1);
+        colorCanvas.fillRect(0, 0, 1, 1);
+        var px = colorCanvas.getImageData(0, 0, 1, 1).data;
+        return [px[0], px[1], px[2], px[3] / 255];
+      } catch (e) {
+        return null;
+      }
+    }
+    var m = /^rgba?\(\s*([\d.]+)[,\s]+([\d.]+)[,\s]+([\d.]+)(?:\s*[,/]\s*([\d.]+%?))?\s*\)$/.exec(css);
+    if (!m) return null;
+    var alpha = m[4] === undefined ? 1 : m[4].slice(-1) === "%" ? parseFloat(m[4]) / 100 : +m[4];
+    return [+m[1], +m[2], +m[3], alpha];
+  }
+
+  // Something that paints over what's behind it (a picture, a text, a fill or a border).
+  var REPLACED = /^(img|video|canvas|svg|picture|iframe|embed|object|input|textarea|select|button|meter|progress)$/i;
+  function paints(el, skipText) {
+    if (REPLACED.test(el.tagName || "")) return true;
+    if (!skipText) for (var n = el.firstChild; n; n = n.nextSibling) if (n.nodeType === 3 && /\S/.test(n.data)) return true;
+    var cs = getComputedStyle(el);
+    if (cs.backgroundImage && cs.backgroundImage !== "none") return true;
+    var bg = rgbaOf(cs.backgroundColor);
+    if (bg === null || bg[3] > 0.02) return true;
+    var sides = ["Top", "Right", "Bottom", "Left"];
+    for (var i = 0; i < sides.length; i++) {
+      if (!(parseFloat(cs["border" + sides[i] + "Width"]) > 0) || cs["border" + sides[i] + "Style"] === "none") continue;
+      var bc = rgbaOf(cs["border" + sides[i] + "Color"]);
+      if (bc === null || bc[3] > 0.02) return true;
+    }
+    return false;
+  }
+
+  // Whether something else is drawn between the text and the background found for it (at its
+  // middle and near its start): then that background isn't what the text is read on.
+  function coveredBetween(el, ground, tinted, atRoot) {
+    var r = el.getBoundingClientRect();
+    if (typeof document.elementsFromPoint !== "function") return true;
+    var l = Math.max(r.left, 0), rt = Math.min(r.right, window.innerWidth), t = Math.max(r.top, 0), b = Math.min(r.bottom, window.innerHeight);
+    if (!(rt > l && b > t)) return true;
+    var points = [[(l + rt) / 2, (t + b) / 2], [l + Math.min(4, (rt - l) / 4), (t + b) / 2]];
+    for (var k = 0; k < points.length; k++) {
+      var stack = document.elementsFromPoint(points[k][0], points[k][1]);
+      var seenEl = false, seenGround = false, layers = 0;
+      for (var s = 0; s < stack.length; s++) {
+        var x = stack[s];
+        if (x === el) seenEl = true;
+        if (x === ground) {
+          if (!seenEl) return true;
+          seenGround = true;
+          break;
+        }
+        if (tinted.indexOf(x) >= 0) layers++;
+        if (!(x === el || el.contains(x) || x.contains(el)) && !(x.closest && x.closest("[data-nyxs-ui]")) && paints(x)) return true;
+      }
+      if (!seenEl || layers !== tinted.length || (!seenGround && !atRoot)) return true;
+    }
+    return false;
+  }
+
+  // The color a text is read on: its ancestors' fills, see-through ones mixed over the first solid
+  // one. None (null) through opacity, filters, blending, masks, pictures or a backdrop filter, in
+  // an SVG, or when something else is drawn over that background.
+  function contrastGround(el) {
+    if (el.namespaceURI === "http://www.w3.org/2000/svg") return null;
+    var tints = [], tinted = [], found = null, ground = null, rootPainted = false;
+    for (var o = el; o && o.nodeType === 1; o = o.parentElement) {
+      var cs = getComputedStyle(o);
+      if ((cs.opacity !== "" && parseFloat(cs.opacity) < 1) || (cs.filter && cs.filter !== "none") || (cs.mixBlendMode && cs.mixBlendMode !== "normal") || (cs.maskImage && cs.maskImage !== "none") || (cs.webkitMaskImage && cs.webkitMaskImage !== "none")) return null;
+      if (found !== null) {
+        if (o === document.documentElement) {
+          var rootBg = rgbaOf(cs.backgroundColor);
+          rootPainted = (cs.backgroundImage && cs.backgroundImage !== "none") || rootBg === null || rootBg[3] > 0.02;
+        }
+        continue;
+      }
+      if ((cs.backgroundImage && cs.backgroundImage !== "none") || (cs.backdropFilter && cs.backdropFilter !== "none") || (cs.webkitBackdropFilter && cs.webkitBackdropFilter !== "none")) return null;
+      var bg = rgbaOf(cs.backgroundColor);
+      if (bg === null) return null;
+      if (bg[3] >= 0.98) {
+        var r = bg[0], g = bg[1], b = bg[2];
+        for (var h = tints.length - 1; h >= 0; h--) {
+          var tint = tints[h], al = tint[3];
+          r = al * tint[0] + (1 - al) * r;
+          g = al * tint[1] + (1 - al) * g;
+          b = al * tint[2] + (1 - al) * b;
+        }
+        found = "rgb(" + Math.round(r) + ", " + Math.round(g) + ", " + Math.round(b) + ")";
+        ground = o;
+      } else if (bg[3] > 0.02) {
+        tints.push(bg);
+        tinted.push(o);
+      }
+    }
+    if (found === null) return null;
+    var atRoot = ground === document.documentElement || (ground === document.body && !rootPainted);
+    return coveredBetween(el, ground, tinted, atRoot) ? null : found;
+  }
 
   function info(el) {
     var cs = getComputedStyle(el);
@@ -153,6 +327,9 @@
       href: link ? link.getAttribute("href") || "" : "",
       linkNewTab: !!link && link.getAttribute("target") === "_blank",
       hasText: isTextLeaf(el),
+      behind: isTextLeaf(el) ? contrastGround(el) : null,
+      bound: scriptText.has(el),
+      textInside: textInside(el),
       locked: !!el.closest("[" + LOCK + "]"),
       rect: rectOf(el),
       computed: computed,
@@ -163,6 +340,8 @@
       index: sibs.indexOf(el),
       siblings: sibs.length,
       children: visibleKids(el).length,
+      sig: sigOf(el),
+      made: madeHere(el),
     };
   }
 
@@ -173,6 +352,18 @@
       if (t !== "BR" && t !== "B" && t !== "I" && t !== "EM" && t !== "STRONG" && t !== "U" && t !== "A" && t !== "SPAN" && t !== "LI") return false;
     }
     return true;
+  }
+
+  // A box whose only content is one text further in (a button around a <div>): its text is
+  // edited by selecting that inner text.
+  function textInside(el) {
+    if (isTextLeaf(el)) return false;
+    for (var n = el; n.children.length === 1; ) {
+      for (var c = n.firstChild; c; c = c.nextSibling) if (c.nodeType === 3 && /\S/.test(c.data)) return false;
+      n = n.children[0];
+      if (isTextLeaf(n)) return true;
+    }
+    return false;
   }
 
   function select(el, scroll) {
@@ -225,9 +416,10 @@
     for (var i = 0; i < drop.length; i++) drop[i].remove();
     var scripts = clone.querySelectorAll("script");
     for (var j = 0; j < scripts.length; j++) if (/nyxs-mockup/.test(scripts[j].textContent || "") && /sendPrompt/.test(scripts[j].textContent || "")) scripts[j].remove();
-    var tagged = clone.querySelectorAll("[" + ID + "],[contenteditable]");
+    var tagged = clone.querySelectorAll("[" + ID + "],[contenteditable],[" + HOVER_STROKE + "]");
     for (var k = 0; k < tagged.length; k++) {
       tagged[k].removeAttribute(ID);
+      tagged[k].removeAttribute(HOVER_STROKE);
       if (tagged[k].getAttribute("data-nyxs-ce") !== null) {
         tagged[k].removeAttribute("contenteditable");
         tagged[k].removeAttribute("data-nyxs-ce");
@@ -304,7 +496,7 @@
         if (p === "color" && !isTextLeaf(el)) continue;
         if (!map[v]) map[v] = { value: v, uses: 0, roles: {} };
         map[v].uses++;
-        // The body's background is the page's own (Claude's Background role).
+        // The body's background is the page's own (the Background role).
         var r = el === document.body && p === "backgroundColor" ? "page" : COLOR_PROPS[p];
         map[v].roles[r] = (map[v].roles[r] || 0) + 1;
       }
@@ -355,7 +547,7 @@
     return out;
   }
 
-  // The page's own type styles, as Claude's design-system ones: the type of the first text of
+  // The page's own type styles: the type of the first text of
   // each kind (its first h1, paragraph, button…).
   var TYPE_TAGS = [["H1", "heading1"], ["H2", "heading2"], ["H3", "heading3"], ["H4", "heading4"], ["H5", "heading5"], ["H6", "heading6"], ["P", "body"], ["BUTTON", "button"], ["A", "link"], ["LABEL", "label"], ["BLOCKQUOTE", "quote"], ["CODE", "code"], ["SMALL", "caption"], ["STRONG", "strong"]];
   function typeStyles() {
@@ -372,7 +564,7 @@
     return out;
   }
 
-  // Copy as HTML and as SVG, as Claude's (its dom-to-svg capture and markup mode): the element (or
+  // Copy as HTML and as SVG: the element (or
   // the whole page) with its computed look written on it, so it pastes the same anywhere.
   var MARKUP_PROPS = [
     "display", "position", "top", "right", "bottom", "left", "width", "height", "min-width", "max-width", "min-height", "max-height", "box-sizing",
@@ -422,7 +614,7 @@
     return out.join("; ");
   }
 
-  function markupOf(root) {
+  function markupOf(root, bare) {
     var clone = root.cloneNode(true);
     var from = [root].concat([].slice.call(root.querySelectorAll("*")));
     var to = [clone].concat([].slice.call(clone.querySelectorAll("*")));
@@ -447,6 +639,7 @@
     }
     var drop = clone.querySelectorAll("script, style, template, noscript");
     for (var d = 0; d < drop.length; d++) drop[d].remove();
+    if (bare) return clone;
     // The page's web fonts go along (its font links, @import and @font-face rules), so the copy
     // shows in them where they're kept.
     var fonts = [].slice
@@ -550,7 +743,7 @@
   }
 
   // The page's text and links where they sit (page px), for a PDF's invisible text layer and its
-  // clickable links, as Claude's PDFs carry.
+  // clickable links.
   function textLayer() {
     var lines = [];
     var walker = document.createTreeWalker(document.body, NodeFilter.SHOW_TEXT);
@@ -678,7 +871,7 @@
     return '<svg xmlns="http://www.w3.org/2000/svg" width="' + W + '" height="' + H + '" viewBox="0 0 ' + W + " " + H + '">' + (defs.length ? "<defs>" + defs.join("") + "</defs>" : "") + body.join("") + "</svg>";
   }
 
-  // Where an area sits on the artboard and what it covers, as Claude names it in a comment.
+  // Where an area sits on the artboard and what it covers, as a comment names it.
   function partOf(x0, y0, x1, y1) {
     if (x1 <= 0.15) return "left edge";
     if (x0 >= 0.85) return "right edge";
@@ -748,8 +941,8 @@
     if (el && getComputedStyle(el).position === "static") el.style.position = "relative";
   }
 
-  // Wraps elements in a stack or grid, as Claude's Wrap in flex / grid (gap 12 px).
-  // How children sit, as Claude reads them for auto layout: side by side (a row) when they
+  // Wraps elements in a stack or grid (Wrap in flex / grid, gap 12 px).
+  // How children sit, read for auto layout: side by side (a row) when they
   // overlap more across than down, and how many share the first row (a grid's columns).
   function layoutOf(kids) {
     var rects = kids.map(function (k) {
@@ -771,7 +964,7 @@
   function wrap(el, how) {
     var kids = visibleKids(el);
     if (how !== "group" && kids.length > 1) {
-      // The container itself takes the layout of what's in it (Claude's auto layout): its loose
+      // The container itself takes the layout of what's in it (auto layout): its loose
       // (absolutely placed) children join the flow in the order they are seen.
       var lay = layoutOf(kids);
       var ordered = kids.slice().sort(function (a, b) {
@@ -804,6 +997,8 @@
 
   function makeList(el, how) {
     var tag = el.tagName;
+    // An item of a list changes its whole list.
+    if (tag === "LI" && el.parentElement && /^(UL|OL)$/.test(el.parentElement.tagName)) return makeList(el.parentElement, how);
     if (tag === "UL" || tag === "OL") {
       if (how === "none") {
         var frag = document.createDocumentFragment();
@@ -840,7 +1035,7 @@
     return list;
   }
 
-  // Aligns an element in its parent, as Claude's align bar: placed ones by their offsets, ones
+  // Aligns an element in its parent, from the align bar: placed ones by their offsets, ones
   // in the flow by auto margins.
   function alignIn(el, edge) {
     if (placed(el)) {
@@ -859,8 +1054,10 @@
     return true;
   }
 
-  function nudge(el, dx, dy, reorderOnly) {
-    if (placed(el) && !reorderOnly) {
+  // A positioned element moves by 1 or 10 px (with Alt too); one in flow trades places with
+  // its previous or next sibling.
+  function nudge(el, dx, dy) {
+    if (placed(el)) {
       var cs = getComputedStyle(el);
       el.style.left = Math.round(parseFloat(cs.left) || 0) + dx + "px";
       el.style.top = Math.round(parseFloat(cs.top) || 0) + dy + "px";
@@ -909,7 +1106,7 @@
       case "copySvg":
         return svgOf(el);
       case "pasteAt": {
-        // As Claude's Paste here: the one copied element, placed where the menu was opened.
+        // Paste here: the one copied element, placed where the menu was opened.
         var one = fromHtml(String((arg && arg.html) || ""));
         if (one.length !== 1) return null;
         var at = one[0];
@@ -947,6 +1144,21 @@
       case "hide":
         el.style.visibility = el.style.visibility === "hidden" ? "" : "hidden";
         break;
+      case "place": {
+        // Moved in Layers: before, after or into another layer.
+        var ref = arg && byId(arg.ref);
+        if (!ref || ref === el || el.contains(ref)) return null;
+        if (arg.where === "into") ref.appendChild(el);
+        else if (arg.where === "before") ref.before(el);
+        else ref.after(el);
+        tagAll();
+        select(el);
+        changed("move");
+        return nid(el);
+      }
+      case "lift":
+        // Its copy for another artboard, with the look it took from around it.
+        return lifted(el);
       case "rename":
         if (arg) el.setAttribute("data-name", String(arg).slice(0, 120));
         else el.removeAttribute("data-name");
@@ -1066,7 +1278,7 @@
         break;
       }
       case "linkTarget": {
-        // On the link the element is in (or is), as Claude's New tab: never on the element itself.
+        // On the link the element is in (or is), for New tab: never on the element itself.
         var holder = el.closest("a[href]");
         if (!holder) return null;
         if (arg) {
@@ -1083,6 +1295,18 @@
         if (arg.value == null || arg.value === "") el.removeAttribute(arg.name);
         else el.setAttribute(arg.name, String(arg.value));
         break;
+      case "attrs": {
+        // Several attributes as one change (a stroke's style with its color and width).
+        if (!arg || typeof arg !== "object") return null;
+        var names = Object.keys(arg);
+        for (var q = 0; q < names.length; q++) {
+          var an = names[q];
+          if (/^on/i.test(an) || an === "srcdoc") continue;
+          if (arg[an] == null || arg[an] === "") el.removeAttribute(an);
+          else el.setAttribute(an, String(arg[an]));
+        }
+        break;
+      }
       case "elementId":
         if (arg) el.id = arg;
         else el.removeAttribute("id");
@@ -1136,8 +1360,8 @@
     return holder(document.body) || el;
   }
 
-  function startEditing(el) {
-    if (!el || !isTextLeaf(el)) return false;
+  function startEditing(el, force) {
+    if (!el || (!force && !isTextLeaf(el))) return false;
     if (editing && editing !== el) stopEditing();
     editing = el;
     select(el);
@@ -1153,20 +1377,213 @@
     return true;
   }
 
+  // Enter while typing: a line break (<br>), not the <div> the browser would add. In a list it
+  // makes a new item, with what follows the caret; in a drawing's text it ends the editing.
+  function enterInText(e) {
+    var sel = window.getSelection();
+    var at = sel && sel.rangeCount ? sel.getRangeAt(0) : null;
+    var node = at && at.startContainer;
+    var li = node && (node.nodeType === 1 ? node : node.parentElement);
+    li = li && li.closest("li");
+    if (li && !editing.contains(li) && li !== editing) li = null;
+    if (editing.closest("svg")) {
+      e.preventDefault();
+      var el = editing;
+      stopEditing();
+      select(el);
+      return;
+    }
+    // Inside a list the editable is the list or one of its items: the browser splits an item
+    // of an editable list on its own; an item edited by itself is split here.
+    if (li && li !== editing) return;
+    e.preventDefault();
+    if (li === editing && at) {
+      var tail = document.createRange();
+      tail.selectNodeContents(li);
+      tail.setStart(at.endContainer, at.endOffset);
+      var item = document.createElement("li");
+      item.appendChild(tail.extractContents());
+      li.after(item);
+      stopEditing();
+      tagAll();
+      startEditing(item, true);
+      var caret = window.getSelection();
+      if (caret) caret.collapseToStart();
+      return;
+    }
+    document.execCommand("insertLineBreak");
+  }
+
+  // What a page cut shouldn't split, in the page's own px from its top: pictures, drawings,
+  // videos and frames; and each heading with the start of what follows it.
+  function pageSpans() {
+    var media = [];
+    var groups = [];
+    var top = document.documentElement.getBoundingClientRect().top;
+    var all = document.body.querySelectorAll("img,svg,canvas,video,iframe,h1,h2,h3,h4,h5,h6,figcaption");
+    for (var i = 0; i < all.length; i++) {
+      var el = all[i];
+      if (isOurs(el) || (el.tagName.toLowerCase() === "svg" && el.parentElement && el.parentElement.closest("svg"))) continue;
+      var r = el.getBoundingClientRect();
+      if (!(r.width > 0 && r.height > 0)) continue;
+      var cs = getComputedStyle(el);
+      if (cs.position === "absolute" || cs.position === "fixed") continue;
+      if (/^(IMG|SVG|CANVAS|VIDEO|IFRAME)$/i.test(el.tagName)) {
+        media.push([r.top - top, r.bottom - top]);
+        continue;
+      }
+      var next = el.nextElementSibling;
+      var end = r.bottom - top;
+      if (next) {
+        var nr = next.getBoundingClientRect();
+        if (nr.height > 0) end = Math.min(nr.bottom, nr.top + Math.max(24, parseFloat(getComputedStyle(next).lineHeight) || 24)) - top;
+      }
+      groups.push([r.top - top, end]);
+    }
+    return { media: media, groups: groups };
+  }
+
+  // The one <path> of a drawing (none when it has more, or a transform), and where its own units
+  // sit in the page: its origin, at a scale of 1 (the editor moves points in page px).
+  function pathOf(svg) {
+    var paths = svg.querySelectorAll("path");
+    if (paths.length !== 1 || svg.querySelector("[transform]")) return null;
+    var r = svg.getBoundingClientRect();
+    var vb = svg.viewBox && svg.viewBox.baseVal;
+    var vw = vb && vb.width ? vb.width : r.width;
+    var vh = vb && vb.height ? vb.height : r.height;
+    if (!(r.width > 0) || Math.abs(r.width / vw - 1) > 0.01 || Math.abs(r.height / vh - 1) > 0.01) return null;
+    return {
+      path: paths[0],
+      d: paths[0].getAttribute("d") || "",
+      x: r.left + window.scrollX - (vb ? vb.x : 0),
+      y: r.top + window.scrollY - (vb ? vb.y : 0),
+    };
+  }
+
+  // The page as markup a picture can be drawn from without showing it: every element with its
+  // computed style written on it, canvases and video frames as pictures, and what it loads (its
+  // pictures' addresses, its font rules, the stylesheets it can't read) for the editor to
+  // embed, as a sandboxed page can't read them itself.
+  function rasterSource() {
+    var HTML = "http://www.w3.org/1999/xhtml";
+    var fontCss = [];
+    var sheets = [];
+    var styleOf = function (cs) {
+      var out = "";
+      for (var i = 0; i < cs.length; i++) {
+        var name = cs[i];
+        out += name + ":" + cs.getPropertyValue(name) + ";";
+      }
+      return out;
+    };
+    var copy = function (n) {
+      if (n.nodeType === 3) return document.createTextNode(n.nodeValue);
+      if (n.nodeType !== 1 || isOurs(n) || SKIP[n.tagName]) return null;
+      var cs = getComputedStyle(n);
+      if (cs.display === "none") return null;
+      var tag = n.tagName;
+      var c;
+      if (tag === "CANVAS" || tag === "VIDEO") {
+        c = document.createElement("img");
+        try {
+          if (tag === "CANVAS") c.setAttribute("src", n.toDataURL());
+          else {
+            var cv = document.createElement("canvas");
+            cv.width = n.videoWidth || n.clientWidth;
+            cv.height = n.videoHeight || n.clientHeight;
+            cv.getContext("2d").drawImage(n, 0, 0, cv.width, cv.height);
+            c.setAttribute("src", cv.toDataURL());
+          }
+        } catch (e) {
+          if (n.poster) c.setAttribute("src", n.poster);
+        }
+      } else if (tag === "IFRAME" || tag === "OBJECT" || tag === "EMBED") c = document.createElement("div");
+      else if (tag === "BODY") c = document.createElement("div");
+      else c = n.cloneNode(false);
+      if (c.removeAttribute) {
+        c.removeAttribute(ID);
+        c.removeAttribute(HOVER_STROKE);
+        c.removeAttribute("contenteditable");
+        c.removeAttribute("data-nyxs-ce");
+      }
+      c.setAttribute("style", styleOf(cs));
+      if (tag === "IMG") {
+        var src = n.currentSrc || n.src;
+        if (src) c.setAttribute("src", src);
+        c.removeAttribute("srcset");
+        c.removeAttribute("loading");
+      }
+      if (tag === "INPUT") c.setAttribute("value", n.value);
+      if (tag === "TEXTAREA") c.textContent = n.value;
+      var pseudo = function (which) {
+        // ::before and ::after (icon fonts draw with them) as spans with their style and text.
+        if (n.namespaceURI !== HTML || tag === "IMG" || tag === "INPUT") return null;
+        var ps = getComputedStyle(n, which);
+        var content = ps.content;
+        if (!content || content === "none" || content === "normal") return null;
+        var span = document.createElement("span");
+        span.setAttribute("style", styleOf(ps));
+        var m = /^"([\s\S]*)"$/.exec(content);
+        span.textContent = m ? m[1].replace(/\\"/g, '"') : "";
+        return span;
+      };
+      var before = pseudo("::before");
+      if (before) c.appendChild(before);
+      if (tag !== "CANVAS" && tag !== "VIDEO" && tag !== "IFRAME" && tag !== "TEXTAREA")
+        for (var k = n.firstChild; k; k = k.nextSibling) {
+          var kc = copy(k);
+          if (kc) c.appendChild(kc);
+        }
+      var after = pseudo("::after");
+      if (after) c.appendChild(after);
+      return c;
+    };
+    for (var i = 0; i < document.styleSheets.length; i++) {
+      var sh = document.styleSheets[i];
+      try {
+        var rules = sh.cssRules;
+        for (var j = 0; j < rules.length; j++) if (rules[j].type === 5) fontCss.push({ css: rules[j].cssText, base: sh.href || document.baseURI });
+      } catch (e) {
+        if (sh.href) sheets.push(sh.href);
+      }
+    }
+    var root = copy(document.body);
+    var wrap = document.createElementNS(HTML, "div");
+    var hs = getComputedStyle(document.documentElement);
+    wrap.setAttribute("style", "width:" + document.documentElement.clientWidth + "px;background:" + hs.backgroundColor + ";color:" + hs.color + ";font:" + hs.font + ";");
+    if (root) wrap.appendChild(root);
+    return {
+      html: new XMLSerializer().serializeToString(wrap),
+      fonts: fontCss,
+      sheets: sheets,
+      w: document.documentElement.clientWidth,
+      h: Math.max(document.documentElement.scrollHeight, document.body.scrollHeight),
+    };
+  }
+
   function stopEditing() {
     var el = editing;
     if (!el) return;
     editing = null;
     el.removeAttribute("contenteditable");
     el.removeAttribute("data-nyxs-ce");
+    // The text it was typing in doesn't stay highlighted once it's done.
+    var range = window.getSelection();
+    if (range && el.contains(range.anchorNode)) range.removeAllRanges();
     post({ type: "editing", on: false });
     changed("text");
   }
 
+  // A drawing under the pointer glows along its strokes (a box around a line says little).
+  var HOVER_STROKE = "data-nyxs-hover-stroke";
   function hover(el) {
     if (el === hovered) return;
+    if (hovered) hovered.removeAttribute(HOVER_STROKE);
     hovered = el;
-    post({ type: "hover", id: el ? nid(el) : null, rect: el ? rectOf(el) : null, label: el ? kindOf(el) : "" });
+    var stroke = !!el && el.tagName.toLowerCase() === "svg" && el !== selected;
+    if (stroke) el.setAttribute(HOVER_STROKE, "");
+    post({ type: "hover", id: el ? nid(el) : null, rect: el && !stroke ? rectOf(el) : null, label: el ? kindOf(el) : "" });
   }
 
   document.addEventListener(
@@ -1206,7 +1623,19 @@
         drag = { el: null, x: e.clientX, y: e.clientY, board: true, moved: false };
         return;
       }
-      // Shift+click adds an element to the selection, or takes it off (Claude's multiselection).
+      // Shift+click adds an element to the selection, or takes it off, at the selection's own level:
+      // what holds both is left alone, and the clicked one is taken from under it.
+      if (e.shiftKey && selected && el && pick.contains(selected) && !selected.contains(el)) {
+        var common = selected.parentElement;
+        while (common && !common.contains(el)) common = common.parentElement;
+        // As deep under what holds both as the selection is: a picture next to a picture.
+        var depth = 0;
+        for (var up = selected; up && up !== common; up = up.parentElement) depth++;
+        var path = [];
+        for (var at = el; at && at !== common; at = at.parentElement) path.unshift(at);
+        var near = path[Math.min(depth, path.length) - 1];
+        if (near && near !== selected && !isOurs(near)) pick = near;
+      }
       if (e.shiftKey && selected && pick !== selected && !pick.contains(selected) && !selected.contains(pick)) {
         var at = extra.indexOf(pick);
         if (at >= 0) extra.splice(at, 1);
@@ -1220,7 +1649,7 @@
     true,
   );
 
-  // Snapping a placed element dragged inside the artboard, as Claude's: to its siblings' and its
+  // Snapping a placed element dragged inside the artboard: to its siblings' and its
   // container's edges and centres within 6 px, with guides; Ctrl or Cmd turns it off.
   var SNAP = 6;
   var guideLayer = null;
@@ -1288,7 +1717,7 @@
     return { dx: dx, dy: dy, lines: lines };
   }
 
-  // Escape while dragging an element puts it back where it was, as Claude's.
+  // Escape while dragging an element puts it back where it was.
   function cancelDrag() {
     var d = drag;
     drag = null;
@@ -1336,8 +1765,11 @@
       drag.start = { left: parseFloat(cs.left) || 0, top: parseFloat(cs.top) || 0 };
       drag.rect0 = el.getBoundingClientRect();
       drag.targets = drag.placed ? snapTargets(el) : [];
-      // The editor has the keyboard: it sends Escape back here to put the element back.
-      post({ type: "elementDrag", on: true });
+      // The editor has the keyboard: it sends Escape back here to put the element back. Its size
+      // and where it was taken let the editor draw it at the pointer once it leaves the frame
+      // (the frame stops hearing the pointer there) and drop it out with "dropOut".
+      // Its looks go along, for the ghost drawn while it's carried out of the artboard.
+      post({ type: "elementDrag", on: true, w: drag.rect0.width, h: drag.rect0.height, ox: drag.x - drag.rect0.left, oy: drag.y - drag.rect0.top, copy: !!drag.alt, ghost: liftedStyled(drag.el) });
       drag.prevOpacity = el.style.opacity;
       drag.prevOutline = el.style.outline;
       el.style.opacity = ".55";
@@ -1345,8 +1777,30 @@
       el.style.outlineOffset = "-1px";
       post({ type: "hover", id: null, rect: null });
     }
+    // Out of the artboard (the frame keeps the pointer while the button is down): the editor
+    // shows it at the pointer, to drop on another artboard or on the canvas.
+    var out = e.clientX < 0 || e.clientY < 0 || e.clientX > window.innerWidth || e.clientY > window.innerHeight;
+    if (out) {
+      drag.out = true;
+      showGuides([]);
+      post({
+        type: "elementOut",
+        x: e.clientX,
+        y: e.clientY,
+        w: drag.rect0.width,
+        h: drag.rect0.height,
+        ox: drag.x - drag.rect0.left,
+        oy: drag.y - drag.rect0.top,
+        copy: !!drag.alt || e.altKey,
+      });
+      return;
+    }
+    if (drag.out) {
+      drag.out = false;
+      post({ type: "elementOut", back: true });
+    }
     if (drag.placed) {
-      // Shift keeps it straight: across, down or on a 45-degree diagonal, as Claude's.
+      // Shift keeps it straight: across, down or on a 45-degree diagonal.
       if (e.shiftKey) {
         var len = Math.hypot(dx, dy);
         var ang = Math.round(Math.atan2(dy, dx) / (Math.PI / 4)) * (Math.PI / 4);
@@ -1384,10 +1838,54 @@
     post({ type: "selected", info: info(el) });
   }
 
+  // An element lifted out of the artboard: it keeps the look it took from around it.
+  function lifted(el) {
+    var cs = getComputedStyle(el);
+    var r = el.getBoundingClientRect();
+    var c = clean(el.cloneNode(true));
+    ["position", "left", "top", "right", "bottom", "inset", "margin", "z-index", "float"].forEach(function (p) {
+      c.style.removeProperty(p);
+    });
+    ["color", "font-family", "font-size", "font-weight", "font-style", "line-height", "letter-spacing", "text-align", "text-transform", "white-space"].forEach(function (p) {
+      if (!c.style.getPropertyValue(p)) c.style.setProperty(p, cs.getPropertyValue(p));
+    });
+    c.style.boxSizing = "border-box";
+    c.style.width = Math.round(r.width) + "px";
+    c.style.height = Math.round(r.height) + "px";
+    c.style.margin = "0";
+    return c.outerHTML;
+  }
+
+  /** The element for another artboard: its looks written on it, since that page lacks this one's
+   *  classes, and sized and placed as `lifted`. */
+  function liftedStyled(el) {
+    var r = el.getBoundingClientRect();
+    var c = markupOf(el, true);
+    ["position", "left", "top", "right", "bottom", "inset", "margin", "z-index", "float", "transform", "translate"].forEach(function (p) {
+      c.style.removeProperty(p);
+    });
+    c.style.boxSizing = "border-box";
+    c.style.width = Math.round(r.width) + "px";
+    c.style.height = Math.round(r.height) + "px";
+    c.style.margin = "0";
+    return c.outerHTML;
+  }
+
   document.addEventListener(
     "mouseup",
-    function () {
+    function (e) {
       var d = drag;
+      if (d && d.out && d.moved && !d.board) {
+        // Dropped outside: back where it was here; the editor places it and, for a move, asks
+        // for it to go.
+        var w = d.rect0.width;
+        var h = d.rect0.height;
+        var ox = d.x - d.rect0.left;
+        var oy = d.y - d.rect0.top;
+        cancelDrag();
+        post({ type: "elementDrop", id: nid(d.el), x: e.clientX, y: e.clientY, w: w, h: h, ox: ox, oy: oy, copy: !!d.alt || e.altKey, html: lifted(d.el), styled: liftedStyled(d.el), label: d.el.tagName.toLowerCase() });
+        return;
+      }
       drag = null;
       showGuides([]);
       if (!d) return;
@@ -1430,10 +1928,16 @@
         return;
       }
       e.preventDefault();
-      // A picture opens its crop, as Claude's.
-      if (el.tagName === "IMG" && (el === selected || !selected || !selected.contains(el))) {
+      // A picture or a video opens its crop.
+      if ((el.tagName === "IMG" || el.tagName === "VIDEO") && (el === selected || !selected || !selected.contains(el))) {
         select(el);
         post({ type: "dblclick", image: true });
+        return;
+      }
+      // A drawing of one path edits its points.
+      if (el.tagName.toLowerCase() === "svg" && pathOf(el) && (el === selected || !selected || !selected.contains(el))) {
+        select(el);
+        post({ type: "dblclick", vector: nid(el) });
         return;
       }
       // An instance opens its component.
@@ -1477,6 +1981,7 @@
           stopEditing();
           select(el);
         }
+        if (e.key === "Enter" && !e.isComposing) enterInText(e);
         return;
       }
       if (tool === "play") {
@@ -1521,7 +2026,7 @@
     true,
   );
   // A prototype being played: a link to another artboard (by its name, or #artboard-<id>) goes
-  // to that screen, as Claude's. Web links and anchors inside the page work as they do.
+  // to that screen. Web links and anchors inside the page work as they do.
   document.addEventListener(
     "click",
     function (e) {
@@ -1547,7 +2052,15 @@
   window.addEventListener("message", function (e) {
     var m = e.data;
     if (!m || m.source !== "nyxs-design") return;
+    // What changed in the page since the last command is the page's own doing; what a command
+    // adds is the editor's.
+    watcher.takeRecords();
+    noteScriptText(textWatch.takeRecords());
+    inCommand = true;
     var reply = function (result) {
+      markOwn();
+      textWatch.takeRecords();
+      inCommand = false;
       post({ type: "reply", id: m.id, result: result });
     };
     var el = byId(m.target);
@@ -1633,8 +2146,8 @@
       }
       case "nudge":
         if (!el) return reply(false);
-        if (!nudge(el, m.dx || 0, m.dy || 0, !!m.reorder)) return reply(false);
-        changed("nudge");
+        if (!nudge(el, m.dx || 0, m.dy || 0)) return reply(false);
+        changed(typeof m.key === "string" ? m.key : "nudge");
         return reply(true);
       case "serialize":
         // Saving never interrupts typing: the clone drops the editing attributes.
@@ -1659,6 +2172,53 @@
         return reply(markupOf(document.body));
       case "textLayer":
         return reply(textLayer());
+      case "pageSpans":
+        return reply(pageSpans());
+      case "rasterSource":
+        try {
+          return reply(rasterSource());
+        } catch (err) {
+          return reply(null);
+        }
+      case "pathInfo": {
+        var info0 = el && el.tagName.toLowerCase() === "svg" ? pathOf(el) : null;
+        return reply(info0 ? { d: info0.d, x: info0.x, y: info0.y } : null);
+      }
+      case "setPath": {
+        var info1 = el && el.tagName.toLowerCase() === "svg" ? pathOf(el) : null;
+        if (!info1 || typeof m.d !== "string") return reply(false);
+        info1.path.setAttribute("d", m.d);
+        el.style.overflow = "visible";
+        // A placed drawing's box follows its points (its selection and hit area with it): the
+        // view box moves with the element, so the points keep their page position.
+        if (el.style.position === "absolute" && /px$/.test(el.style.left) && /px$/.test(el.style.top)) {
+          var bb = info1.path.getBBox();
+          var vb1 = el.viewBox && el.viewBox.baseVal;
+          var ox = vb1 && vb1.width ? vb1.x : 0;
+          var oy = vb1 && vb1.height ? vb1.y : 0;
+          var r2 = function (n) {
+            return Math.round(n * 100) / 100;
+          };
+          var bw = r2(Math.max(2, bb.width));
+          var bh = r2(Math.max(2, bb.height));
+          var bx = r2(bb.x - (bw - bb.width) / 2);
+          var by = r2(bb.y - (bh - bb.height) / 2);
+          el.style.left = r2(parseFloat(el.style.left) + (bx - ox)) + "px";
+          el.style.top = r2(parseFloat(el.style.top) + (by - oy)) + "px";
+          el.setAttribute("viewBox", [bx, by, bw, bh].join(" "));
+          el.setAttribute("width", String(bw));
+          el.setAttribute("height", String(bh));
+          if (el.style.width) el.style.width = bw + "px";
+          if (el.style.height) el.style.height = bh + "px";
+        }
+        changed(typeof m.key === "string" ? m.key : "vector");
+        return reply(true);
+      }
+      case "typeText":
+        // Keys typed while the new text was being placed: typed over its placeholder.
+        if (!editing || typeof m.text !== "string") return reply(false);
+        document.execCommand("insertText", false, m.text);
+        return reply(true);
       case "svg":
         return reply(svgOf(document.body));
       case "typeStyles":
@@ -1680,7 +2240,7 @@
       case "areaInfo":
         return reply(elementsIn(m.x0, m.y0, m.x1, m.y1));
       case "selectIn": {
-        // A marquee over part of the artboard selects the elements it holds, as Claude's.
+        // A marquee over part of the artboard selects the elements it holds.
         var found = elementsIn(m.x0, m.y0, m.x1, m.y1).elements
           .map(function (x) {
             return byId(x.id);
@@ -1692,6 +2252,19 @@
         postSelection();
         return reply(found.length);
       }
+      case "selectSiblings": {
+        // Ctrl+A inside an artboard selects the chosen element and its siblings; when
+        // they're all chosen already it answers 0 and the editor selects the whole canvas.
+        if (!selected || !selected.parentElement) return reply(0);
+        var sibs = [].slice.call(selected.parentElement.children).filter(function (x) {
+          return !isOurs(x) && !/^(SCRIPT|STYLE|TEMPLATE|NOSCRIPT|LINK|META)$/.test(x.tagName) && getComputedStyle(x).display !== "none";
+        });
+        var chosen = [selected].concat(extra);
+        if (sibs.every(function (x) { return chosen.indexOf(x) >= 0; })) return reply(0);
+        extra = sibs.filter(function (x) { return x !== selected; });
+        postSelection();
+        return reply(sibs.length);
+      }
       case "size":
         lastSize = "";
         reportSize();
@@ -1701,11 +2274,32 @@
         else document.body.style.background = m.value;
         changed("background");
         return reply(true);
-      case "bodyInfo":
-        return reply({ background: getComputedStyle(document.body).backgroundColor, fontFamily: getComputedStyle(document.body).fontFamily });
+      case "bodyInfo": {
+        var bcs = getComputedStyle(document.body);
+        return reply({ background: bcs.backgroundColor, backgroundImage: bcs.backgroundImage, backgroundSize: bcs.backgroundSize, fontFamily: bcs.fontFamily });
+      }
+      case "bodyStyle":
+        // The page's own background (an artboard's fill): color, gradient or picture.
+        setStyles(document.body, m.styles || {});
+        changed("background");
+        return reply(true);
       case "components":
         // For the instances' drawing (artifact_components.js): a size may change after it.
         return;
+      case "dropOut": {
+        // The pointer was let go outside the frame: the element goes back here and its copy goes
+        // to the editor, which places it on another artboard or the canvas.
+        var dd = drag;
+        if (!dd || !dd.moved || dd.board) return reply(null);
+        var payload = { id: nid(dd.el), w: dd.rect0.width, h: dd.rect0.height, ox: dd.x - dd.rect0.left, oy: dd.y - dd.rect0.top, copy: !!dd.alt || !!m.alt, label: dd.el.tagName.toLowerCase() };
+        cancelDrag();
+        payload.html = lifted(dd.el);
+        payload.styled = liftedStyled(dd.el);
+        return reply(payload);
+      }
+      case "ping":
+        // The editor checks the page loaded with its engine (a failed load answers nothing).
+        return reply(true);
       default:
         return reply(null);
     }
@@ -1742,7 +2336,9 @@
     // An artboard shows its whole page at its size: no scroll bars over the design.
     var hide = document.createElement("style");
     hide.setAttribute("data-nyxs-editor", "");
-    hide.textContent = "html::-webkit-scrollbar{display:none}html{scrollbar-width:none}";
+    hide.textContent =
+      "html::-webkit-scrollbar{display:none}html{scrollbar-width:none}" +
+      "[data-nyxs-hover-stroke]{filter:drop-shadow(0 0 1px color-mix(in srgb,#2a78d6 90%,transparent)) drop-shadow(0 0 2px color-mix(in srgb,#2a78d6 55%,transparent))!important}";
     (document.head || document.documentElement).appendChild(hide);
     tagAll();
     reportSize();

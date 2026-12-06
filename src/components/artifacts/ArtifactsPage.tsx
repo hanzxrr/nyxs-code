@@ -37,7 +37,7 @@ export interface ArtifactsPageProps {
 type MenuState = { kind: "artifact"; artifact: Artifact; anchor: MenuAnchor } | { kind: "folder"; folder: ArtifactFolder; anchor: MenuAnchor } | null;
 
 /**
- * The Artifacts page (sidebar "Artefactos"), as Claude's desktop app has it: All · Yours · Shared
+ * The Artifacts page (sidebar "Artefactos"): All · Yours · Shared
  * with you, a search, the Filter menu, grid or list, New; "Make something new" with a tile per
  * kind; then the artifacts as cards (or rows) whose menu pins, renames, duplicates, copies the
  * link, shares, moves or deletes them. Folders the user made sit above them.
@@ -371,7 +371,7 @@ function NewTypeItem({ kind, onStart }: { kind: ArtifactKind; onStart: (k: Artif
   );
 }
 
-/** Claude's Filter menu: Sort by, then Owner, Type, Date opened and Sharing, then Pinned. */
+/** The Filter menu: Sort by, then Owner, Type, Date opened and Sharing, then Pinned. */
 function FilterMenu({ anchor, artifacts, value, onChange, onClose }: { anchor: MenuAnchor; artifacts: Artifact[]; value: ArtifactFilters; onChange: (f: ArtifactFilters) => void; onClose: () => void }) {
   const t = useTranslations().artifacts;
   const counts = countByType(artifacts);
@@ -422,7 +422,7 @@ function FilterMenu({ anchor, artifacts, value, onChange, onClose }: { anchor: M
   );
 }
 
-/** Before the first artifact: Claude's line, under the tiles that make one. */
+/** Before the first artifact: a title, a line and a button that starts one. */
 function EmptyArtifacts({ onStart }: { onStart: (k: ArtifactKind) => void }) {
   const t = useTranslations().artifacts;
   return (

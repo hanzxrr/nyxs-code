@@ -4,7 +4,7 @@ import { activeFilterCount, countByType, DEFAULT_FILTERS, filterArtifacts } from
 import { applyArtifactEdits, artifactToolFor, ARTIFACT_TOOLS } from "@/lib/artifacts/artifactTools";
 import { OPEN_ARTIFACT_EVENT, openArtifactLink, parseArtifactLink, takeArtifactLink } from "@/lib/artifacts/artifactLinks";
 import { artifactById, artifactIdFromLink, artifactLink, artifactSrc, normalizeArtifact, readArtifactPage, resetArtifactsForTests } from "@/lib/artifacts/artifactStore";
-import { artifactBuiltInName, isArtifactToolName } from "@/lib/artifacts/names";
+import { artifactBuiltInName, artifactCardRef, isArtifactToolName } from "@/lib/artifacts/names";
 import { blankArtifactPage } from "@/lib/artifacts/artifactBlank";
 import { SHOW_ARTIFACT_EVENT, withOpenArtifactNote } from "@/lib/artifacts/artifactPanel";
 import { setPanelVisual } from "@/lib/visualPanel";
@@ -135,6 +135,20 @@ describe("the agent's artifact tools", () => {
     expect(describeToolCall("mcp__nyxs-artifacts__create_artifact", { name: "Hub", html: "x" })).toEqual({ name: "CreateArtifact", detail: "Hub" });
     expect(isArtifactToolName("UpdateArtifact") && isArtifactToolName("mcp__nyxs-artifacts__read_artifact")).toBe(true);
     expect(checkPermission("mcp__nyxs-artifacts__create_artifact", { html: "x" }, "ask", [])).toBe("allow");
+  });
+
+  it("give the chat a card for a change, never for a design's list or read", () => {
+    const ref = (input: Record<string, unknown>) => {
+      const { name, detail } = describeToolCall("mcp__nyxs-artifacts__design_artboards", input);
+      return artifactCardRef(name, detail);
+    };
+    expect(ref({ artifact_id: "d1", action: "list" })).toBeNull();
+    expect(ref({ artifact_id: "d1", action: "read", artboard_id: "b1" })).toBeNull();
+    expect(ref({ artifact_id: "d1", action: "add", title: "Inicio" })).toBe("id:d1");
+    expect(artifactCardRef("CreateArtifact", "Hub")).toBe("name:Hub");
+    // A call saved before the action was in its detail counts as a change.
+    expect(artifactCardRef("DesignArtboards", "d1")).toBe("id:d1");
+    expect(artifactCardRef("ReadArtifact", "d1")).toBeNull();
   });
 
   it("tells the agent once which artifact is open beside the chat", async () => {

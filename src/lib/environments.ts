@@ -4,7 +4,7 @@ import { getCurrentUserId } from "@/lib/auth";
 import { deleteSecret, getSecret, setSecret } from "@/lib/secureStore";
 import { setSessionWorktreeOn } from "@/lib/sessionWorktree";
 
-/** A saved environment, like Claude Code Desktop's: where new sessions start (a folder, with or
+/** A saved environment: where new sessions start (a folder, with or
  *  without their own worktree) and variables only those sessions get. The variables live in the
  *  OS keychain, encrypted, like provider keys; the rest in the app's storage. */
 export interface SavedEnvironment {

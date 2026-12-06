@@ -64,7 +64,7 @@ export async function wakeChatForShells(chatId: string, shells: FinishedShell[],
 }
 
 /** When a background task wakes Claude Code after a turn has ended, its new turn shows as a
- *  reply in the chat that owns the session, like in Claude Code itself. A turn that was
+ *  reply in the chat that owns the session. A turn that was
  *  running when the app's page reloaded comes back the same way (`resumed`): Claude Code kept
  *  working, and its reply is rebuilt from the start in place of the one cut short. Returns
  *  whether a chat took the turn. */

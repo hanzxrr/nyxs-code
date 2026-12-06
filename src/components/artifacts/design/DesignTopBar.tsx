@@ -14,6 +14,37 @@ const iconButton = (on = false) => cn("flex h-7 w-7 items-center justify-center 
 
 export type DesignViewMode = "canvas" | "prototype";
 
+/** The canvas while its design loads: the bar's controls, not usable yet, over a stand-in artboard. */
+export function DesignLoading() {
+  const t = useTranslations().design as unknown as Record<string, string>;
+  const later = t.availableOnceLoaded;
+  // aria-disabled (not disabled) so the pointer still finds the button and shows why.
+  return (
+    <div role="status" aria-label={t.loading} className="relative flex min-h-0 flex-1 overflow-hidden">
+      <div className="pointer-events-none absolute right-3 top-3 z-30 flex">
+        <div className={BAR}>
+          <button type="button" aria-disabled="true" aria-label={t.play} data-tooltip={later} className="flex h-7 w-7 cursor-default items-center justify-center rounded-[6px] text-text-200 opacity-40">
+            <Play className="h-4 w-4" />
+          </button>
+          <button type="button" aria-disabled="true" aria-label={t.properties} data-tooltip={later} className="flex h-7 w-7 cursor-default items-center justify-center rounded-[6px] text-text-200 opacity-40">
+            <SlidersHorizontal className="h-4 w-4" />
+          </button>
+          <button type="button" aria-disabled="true" aria-label={t.zoom} data-tooltip={later} className="ml-1 flex h-7 cursor-default items-center gap-1 rounded-[6px] px-2 text-[13px] tabular-nums text-text-100 opacity-40">
+            100%
+            <ChevronDown className="h-3 w-3 text-text-400" />
+          </button>
+        </div>
+      </div>
+      <div className="flex h-full w-full items-start justify-center px-8 pt-16" aria-hidden>
+        <div className="flex w-full max-w-[45rem] flex-col gap-1.5">
+          <span className="h-3.5 w-[9ch] animate-pulse rounded-[4px] bg-bg-200" />
+          <div className="aspect-[11/7] w-full animate-pulse rounded-[6px] bg-bg-200" />
+        </div>
+      </div>
+    </div>
+  );
+}
+
 type Screen = { board: ArtboardItem; page: Page };
 
 export interface TopBarProps {
@@ -56,14 +87,14 @@ export interface TopBarProps {
   onExport: (kind: ExportKind) => void;
   /** Shown before the right bar (the errors chip). */
   extras?: ReactNode;
-  /** The save status, as Claude's: saving, saved, or a failed save to try again. */
+  /** The save status: saving, saved, or a failed save to try again. */
   save: "saved" | "saving" | "error";
   onRetrySave: () => void;
 }
 
 type Which = "page" | "zoom" | "play" | "export" | "undo";
 
-/** The canvas's top bars, as Claude's: on the left the pages (with each page's menu) and the
+/** The canvas's top bars: on the left the pages (with each page's menu) and the
  *  view (Canvas / Prototype); on the right Play, the properties panel and the zoom. One artboard
  *  open in its own window shows Back to canvas, its name, Export and Fill / Fit instead. */
 export function DesignTopBar(p: TopBarProps) {
@@ -115,12 +146,8 @@ export function DesignTopBar(p: TopBarProps) {
         {menu?.which === "export" && <ExportMenu anchor={menu.anchor} board={p.expanded} selectedCount={1} onExport={p.onExport} onClose={close} t={t} />}
         {menu?.which === "undo" && (
           <CascadeMenu anchor={menu.anchor} width={220} onClose={close} label={t.undoOrRedo}>
-            <MenuItem label={t.undo} hint={keys("cmd+z")} disabled={!p.canUndo} onSelect={p.onUndo}>
-              {p.canUndo ? undefined : t.nothingToUndo}
-            </MenuItem>
-            <MenuItem label={t.redo} hint={keys("shift+cmd+z")} disabled={!p.canRedo} onSelect={p.onRedo}>
-              {p.canRedo ? undefined : t.nothingToRedo}
-            </MenuItem>
+            <MenuItem label={t.undo} hint={keys("cmd+z")} disabled={!p.canUndo} reason={t.nothingToUndo} onSelect={p.onUndo} />
+            <MenuItem label={t.redo} hint={keys("shift+cmd+z")} disabled={!p.canRedo} reason={t.nothingToRedo} onSelect={p.onRedo} />
           </CascadeMenu>
         )}
       </>
@@ -130,7 +157,7 @@ export function DesignTopBar(p: TopBarProps) {
   const proto = p.mode === "prototype";
   return (
     <>
-      <div className="pointer-events-none absolute left-3 top-3 z-30 flex">
+      <div data-design-region="1" className="pointer-events-none absolute left-3 top-3 z-30 flex">
         <div className={BAR}>
           <button
             type="button"
@@ -157,7 +184,7 @@ export function DesignTopBar(p: TopBarProps) {
         </div>
       </div>
 
-      <div className="pointer-events-none absolute right-3 top-3 z-30 flex items-start gap-2">
+      <div data-design-region="2" className="pointer-events-none absolute right-3 top-3 z-30 flex items-start gap-2">
         {p.extras}
         <div className={BAR}>
           {p.save === "error" ? (
@@ -203,7 +230,7 @@ export function DesignTopBar(p: TopBarProps) {
                   <div key={pg.id}>
                     {p.pages.length > 1 && <MenuHeading>{pg.name}</MenuHeading>}
                     {list.map((s) => (
-                      <MenuItem key={s.board.id} label={s.board.title} checked={s.board.id === p.screenId} onSelect={() => p.onScreen(s.board.id)} />
+                      <MenuItem key={s.board.id} label={s.board.title} checked={s.board.id === p.screenId} current={s.board.id === p.screenId} onSelect={() => p.onScreen(s.board.id)} />
                     ))}
                   </div>
                 );
@@ -258,7 +285,16 @@ export function DesignTopBar(p: TopBarProps) {
                   className={cn("group/page relative touch-none", p.pages.length > 1 && "cursor-grab", drag?.id === pg.id && "opacity-50")}
                 >
                   {drag?.over === pg.id && drag.id !== pg.id && <span aria-hidden className={cn("pointer-events-none absolute inset-x-1 z-10 h-0.5 rounded-full bg-accent", drag.after ? "-bottom-px" : "-top-px")} />}
-                  <MenuItem label={<span className={cn("block", pg.id === p.pageId ? "pr-8" : "pr-6")}>{pg.name}</span>} checked={pg.id === p.pageId} onSelect={() => p.onPage(pg.id)} />
+                  <MenuItem
+                    label={
+                      <span className={cn("block", pg.id === p.pageId ? "pr-8" : "pr-6")}>
+                        {pg.name}
+                        <span className="sr-only">{t.pageArtboardsSr.replace("{count}", String(pg.items.filter((i) => i.kind === "artboard").length))}</span>
+                      </span>
+                    }
+                    checked={pg.id === p.pageId}
+                    onSelect={() => p.onPage(pg.id)}
+                  />
                   <button
                     type="button"
                     aria-label={t.pageActions.replace("{name}", pg.name)}
@@ -288,15 +324,9 @@ export function DesignTopBar(p: TopBarProps) {
           <CascadeMenu anchor={pageActions.anchor} width={220} onClose={() => setPageActions(null)} label={t.pageActions.replace("{name}", p.pages[i]?.name ?? "")}>
             <MenuItem label={t.copyPageLink} hint={keys("alt+cmd+l")} onSelect={() => p.onCopyPageLink(pageActions.id)} />
             <MenuItem label={t.rename} onSelect={() => p.onRenamePage(pageActions.id)} />
-            <MenuItem label={t.moveUp} disabled={i <= 0} onSelect={() => p.onMovePage(pageActions.id, -1)}>
-              {p.pages.length < 2 ? t.onlyPage : i <= 0 ? t.alreadyFirstPage : undefined}
-            </MenuItem>
-            <MenuItem label={t.moveDown} disabled={i >= p.pages.length - 1} onSelect={() => p.onMovePage(pageActions.id, 1)}>
-              {p.pages.length < 2 ? t.onlyPage : i >= p.pages.length - 1 ? t.alreadyLastPage : undefined}
-            </MenuItem>
-            <MenuItem label={t.delete} danger disabled={p.pages.length < 2} onSelect={() => p.onDeletePage(pageActions.id)}>
-              {p.pages.length < 2 ? t.needOnePage : undefined}
-            </MenuItem>
+            <MenuItem label={t.moveUp} disabled={i <= 0} reason={p.pages.length < 2 ? t.onlyPage : t.alreadyFirstPage} onSelect={() => p.onMovePage(pageActions.id, -1)} />
+            <MenuItem label={t.moveDown} disabled={i >= p.pages.length - 1} reason={p.pages.length < 2 ? t.onlyPage : t.alreadyLastPage} onSelect={() => p.onMovePage(pageActions.id, 1)} />
+            <MenuItem label={t.delete} danger disabled={p.pages.length < 2} reason={t.needOnePage} onSelect={() => p.onDeletePage(pageActions.id)} />
           </CascadeMenu>
         );
       })()}
@@ -323,9 +353,7 @@ export function DesignTopBar(p: TopBarProps) {
           <MenuItem label={t.zoomIn} hint={keys("cmd+=").replace("=", "+")} disabled={p.zoom >= MAX_ZOOM} onSelect={() => p.onZoomStep(1)} />
           <MenuItem label={t.zoomOut} hint={keys("cmd+-")} disabled={p.zoom <= MIN_ZOOM} onSelect={() => p.onZoomStep(-1)} />
           <MenuItem label={t.fit} hint={keys("shift+1")} onSelect={p.onFit} />
-          <MenuItem label={t.zoomToSelection} hint={keys("shift+2")} disabled={!p.onFitSelection} onSelect={() => p.onFitSelection?.()}>
-            {!p.onFitSelection ? t.selectToZoom : undefined}
-          </MenuItem>
+          <MenuItem label={t.zoomToSelection} hint={keys("shift+2")} disabled={!p.onFitSelection} reason={t.selectToZoom} onSelect={() => p.onFitSelection?.()} />
           <MenuSeparator />
           {!ZOOM_STEPS.some((z) => Math.abs(p.zoom - z) < 0.005) && <MenuHeading>{t.zoomNow.replace("{zoom}", percent(p.zoom))}</MenuHeading>}
           {ZOOM_STEPS.map((z) => (

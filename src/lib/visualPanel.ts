@@ -1,4 +1,5 @@
 import { useSyncExternalStore } from "react";
+import { loadReloadState, saveReloadState } from "@/lib/reloadState";
 
 /** The visual the chat moved to the side panel ("Show in another panel"), if any. */
 export interface PanelVisual {
@@ -17,12 +18,16 @@ export function canvasSrc(src: string): string {
   return `${src}/canvas`;
 }
 
-let current: PanelVisual | null = null;
+// Kept across a reload of the page, as the panel's views are: the panel comes back showing it,
+// not as an empty frame.
+const RELOAD_KEY = "panelVisual";
+let current: PanelVisual | null = loadReloadState<PanelVisual>(RELOAD_KEY);
 const listeners = new Set<() => void>();
 
 export function setPanelVisual(next: PanelVisual | null): void {
   if (current?.id === next?.id && current?.src === next?.src) return;
   current = next;
+  saveReloadState(RELOAD_KEY, next);
   for (const l of [...listeners]) l();
 }
 

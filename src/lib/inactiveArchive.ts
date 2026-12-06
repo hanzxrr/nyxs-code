@@ -3,7 +3,7 @@ import { setSessionArchived, type SessionSummary } from "@/lib/sessionStorage";
 
 const DAY_MS = 24 * 60 * 60 * 1000;
 
-/** The choices of Settings › Nyxs Code › Archive inactive sessions, as Claude's (0: never). */
+/** The choices of Settings › Nyxs Code › Archive inactive sessions (0: never). */
 export const INACTIVE_DAY_OPTIONS = [0, 1, 2, 7, 14, 30] as const;
 
 /** `sessions.archiveInactiveDays` from the settings: a whole number of days, 0 when off. */
@@ -22,8 +22,8 @@ export interface InactiveArchiveOptions {
   archive?: (workspace: string, id: string, at: number) => Promise<void>;
 }
 
-/** The sessions with no activity for `days` days, archived (like Claude's "Archive inactive
- *  sessions"). A session the user brought back after that stays back until it's used again. A
+/** The sessions with no activity for `days` days, archived.
+ *  A session the user brought back after that stays back until it's used again. A
  *  worktree with uncommitted changes stays on disk: archived sessions' worktrees only go after
  *  30 days (useSessionWorktrees). */
 export async function archiveInactiveSessions(

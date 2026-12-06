@@ -25,7 +25,7 @@ const probeDeps = { fetchImpl: tauriFetch as unknown as typeof fetch };
 type State = {
   servers: McpServer[];
   /** The connector whose sign-in is being prepared and opened in the browser: its Connect shows
-   *  a spinner for those few seconds, as Claude's does, then goes back to Connect. */
+   *  a spinner for those few seconds, then goes back to Connect. */
   opening: string | null;
   /** The last failed sign-in, prefixed with the connector's name. */
   error: string | null;
@@ -40,7 +40,7 @@ let state: State = { servers: [], opening: null, error: null, customPrefill: und
 const MIN_SPINNER_MS = 800;
 let loaded = false;
 const listeners = new Set<() => void>();
-/** The sign-in open in the browser, to call off: one at a time, as in Claude. */
+/** The sign-in open in the browser, to call off: one at a time. */
 let attempt: AbortController | null = null;
 
 function set(patch: Partial<State>) {
@@ -125,7 +125,7 @@ export async function connectCatalogEntry(
       clientOpts = { clientId: cid, clientSecret: manual?.clientSecret.trim() };
     }
   }
-  // A new sign-in calls off the one still waiting (its tab may be long closed), as Claude does.
+  // A new sign-in calls off the one still waiting (its tab may be long closed).
   // Nothing shows it waiting: Connect stays Connect, and pressing it again starts over.
   attempt?.abort();
   const ctrl = new AbortController();

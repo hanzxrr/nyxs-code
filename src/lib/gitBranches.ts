@@ -2,7 +2,7 @@ import { invoke } from "@/lib/ipc";
 import { runGit } from "@/lib/gitErrors";
 
 /**
- * The branch picker of the new-session composer, as Claude Code Desktop has it: with Worktree
+ * The branch picker of the new-session composer: with Worktree
  * off, picking a branch switches the project folder to it right away (and refuses, saying why,
  * when that could lose or tangle work); with Worktree on, it is the branch the session's
  * worktree starts from.
@@ -23,7 +23,7 @@ export interface FolderBranches {
 
 const norm = (p: string) => p.replace(/[\\/]+$/, "").replace(/\\/g, "/").toLowerCase();
 
-/** Claude's order: main, then master, then the rest by name. */
+/** main first, then master, then the rest by name. */
 export function sortBranches(names: string[]): string[] {
   const rank = (n: string) => (n === "main" ? 0 : n === "master" ? 1 : 2);
   return [...names].sort((a, b) => rank(a) - rank(b) || a.localeCompare(b));

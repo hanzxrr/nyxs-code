@@ -28,7 +28,7 @@ export function parseInline(inline: string): [string, string][] {
   return out.filter(([, v]) => v !== "");
 }
 
-/** Properties Claude's Advanced section always lists when the rest of the inspector doesn't. */
+/** Properties the Advanced section always lists when the rest of the inspector doesn't. */
 export const ADVANCED_PROPS = [
   "cursor", "pointerEvents", "objectFit", "overflowX", "overflowY", "whiteSpace", "textOverflow", "textDecorationColor", "boxSizing",
   "aspectRatio", "gridTemplateColumns", "gridTemplateRows", "transition", "animation", "top", "right", "bottom", "left",
@@ -53,6 +53,16 @@ export function decomposeTransform(css: string): Transform2D {
   const scaleX = Math.hypot(a, b);
   const scaleY = scaleX ? (a * d - b * c) / scaleX : 0;
   return { x: round(e), y: round(f), rotate: round((Math.atan2(b, a) * 180) / Math.PI, 1), scaleX: round(scaleX), scaleY: round(scaleY) };
+}
+
+/** The computed transform as move, rotate and scale, or null when it isn't only those (a skew,
+ *  or a 3D transform): then it's edited as text. */
+export function transform2D(css: string): Transform2D | null {
+  if (!css || css === "none") return decomposeTransform("");
+  const m = /^matrix\(([^)]+)\)$/.exec(css.trim());
+  if (!m) return null;
+  const [a, b, c, d] = m[1].split(",").map(Number);
+  return Math.abs(a * c + b * d) < 1e-6 ? decomposeTransform(css) : null;
 }
 
 /** The transform's CSS, or null when it does nothing. */

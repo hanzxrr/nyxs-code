@@ -151,7 +151,7 @@ export function useSessionBridge(deps: Deps): void {
     setSessionBridge({
       list: (currentId) =>
         d()
-          // Never the session asking, as in Claude Code Desktop.
+          // Never the session asking.
           .sessions.filter((s) => !s.archived && s.id !== currentId)
           .slice()
           .sort((a, b) => b.modifiedAt - a.modifiedAt)
@@ -178,7 +178,7 @@ export function useSessionBridge(deps: Deps): void {
       send: async (fromId, id, text, opts = {}): Promise<SendOutcome> => {
         const chat = live(id);
         if (!chat) return "missing";
-        // As in Claude Code Desktop, an archived session doesn't take messages.
+        // An archived session doesn't take messages.
         if (summary(id)?.archived) return "missing";
         const from = fromId ? titleOf(fromId) : "";
         const card = fromId ? { id: fromId, title: from } : undefined;

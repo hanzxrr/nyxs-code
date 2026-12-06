@@ -86,7 +86,7 @@ export async function runBuiltinCommand(name: string, args: string, ctx: Builtin
       openCliResume();
       return;
     case "goal": {
-      // Like Claude's /goal: the agent keeps taking turns until a check finds the goal met.
+      // /goal: the agent keeps taking turns until a check finds the goal met.
       const tg = getTranslations(getLanguage()).goal;
       const text = args.trim();
       if (!text) {

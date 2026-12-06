@@ -1,7 +1,7 @@
 import { useId, type CSSProperties } from "react";
 import type { ArtifactType } from "@/lib/artifacts/types";
 
-// The crayon drawings of Claude's artifact kinds, ported from its desktop app: each kind's
+// The crayon drawings of the artifact kinds: each kind's
 // strokes are worked out from a seeded random sequence, then roughened by a noise filter so they
 // look drawn by hand. They sit faintly behind each "Make something new" tile, and large over a new
 // artifact's empty chat.
@@ -207,7 +207,7 @@ const KINDS: Partial<Record<ArtifactType, { place: number; strokes: (rng: Rng, m
   },
 };
 
-/** Claude's own name for each kind's drawing. */
+/** The name a kind's drawing is seeded by, when it isn't the kind's own. */
 const SEED_NAME: Partial<Record<ArtifactType, string>> = { data: "chart" };
 
 interface Art {

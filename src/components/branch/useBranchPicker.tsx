@@ -48,7 +48,7 @@ export interface BranchPicker {
 }
 
 /**
- * The branch of the new session's folder, as Claude Code Desktop keeps it in the folder menu.
+ * The branch of the new session's folder, kept in the folder menu.
  * With Worktree off, picking a branch switches the folder to it now, and refuses (saying why
  * and offering Worktree) when that could lose or tangle work; with Worktree on, it is the
  * branch the session's worktree starts from.
@@ -148,7 +148,7 @@ export function useBranchPicker(workspace: string | null | undefined, containerR
                       setRefused(null);
                       if (step === "retry") void switchTo(workspace, target, after);
                       else {
-                        // Like Claude's "Turn on Worktree": the session starts from that branch instead.
+                        // "Turn on Worktree": the session starts from that branch instead.
                         setSessionWorktreeOn(true);
                         setWorktreeBase(workspace, target === current ? undefined : target);
                       }

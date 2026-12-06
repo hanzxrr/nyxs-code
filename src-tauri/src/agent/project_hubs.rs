@@ -139,7 +139,7 @@ fn write_memory_in(root: &Path, id: &str, text: &str) -> Result<(), String> {
         .map_err(|e| format!("Couldn't save the project's memory: {e}"))
 }
 
-/// The project's memory files besides MEMORY.md (as Claude's memory store): `<id>/memory/`,
+/// The project's memory files besides MEMORY.md: `<id>/memory/`,
 /// named by a path like `/notes/deploys.md`. Sessions read them on demand, not in the prompt.
 const MEMORY_DIR: &str = "memory";
 const MAX_MEMORY_FILE_BYTES: usize = 64 * 1024;

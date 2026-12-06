@@ -71,7 +71,7 @@ export function guideText(cli: GuidedCli, o: Omit<GuideOptions, "workspace">): s
   return parts.join("\n\n");
 }
 
-/** The whole guide: the fixed part and the project's NYXS.md after it, cut to fit as Claude Code's. */
+/** The whole guide: the fixed part and the project's NYXS.md after it, cut to fit. */
 export async function sessionGuide(cli: GuidedCli, o: GuideOptions): Promise<string> {
   const memory = o.workspace ? await cachedNyxsMemory(o.workspace).catch(() => "") : "";
   return appendPromptFor(guideText(cli, o), memory);

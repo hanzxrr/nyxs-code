@@ -50,7 +50,7 @@ export interface Project {
   icon?: string;
   color?: string;
   /** "What do you want to work on?" (at most PROJECT_GOAL_MAX chars): the project's aim, apart
-   *  from its instructions, as in Claude's General settings. */
+   *  from its instructions (General settings). */
   goal?: string;
   /** Paused (Settings › Advanced): none of its sessions starts a turn until it is resumed. */
   paused?: boolean;
@@ -60,8 +60,8 @@ export interface Project {
 
 export const PROJECT_GOAL_MAX = 8_000;
 
-/** As Claude's project notifications, with "only @mentions" (Nyxs has no mentions) as "only what
- *  needs you": questions and permission requests. */
+/** A project's notifications: all, the coordinator's, "only what needs you" (questions and
+ *  permission requests) or none. */
 export type ProjectNotify = "all" | "coordinator" | "needsYou" | "none";
 
 export const PROJECT_NOTIFY: readonly ProjectNotify[] = ["all", "coordinator", "needsYou", "none"];
@@ -70,7 +70,7 @@ export const isPinned = (p: Pick<Project, "pinned">) => p.pinned !== false;
 
 export const PROJECT_INSTRUCTIONS_MAX = 16_000;
 /** MEMORY.md is meant to stay short: every project session reads it in its system prompt. A
- *  longer one isn't saved (as Claude's memory index), so nothing is cut without the writer knowing. */
+ *  longer one isn't saved, so nothing is cut without the writer knowing. */
 export const PROJECT_MEMORY_MAX = 16_384;
 /** The index's path among the memory files; the others live in the project's `memory/` folder. */
 export const MEMORY_INDEX_PATH = "/MEMORY.md";

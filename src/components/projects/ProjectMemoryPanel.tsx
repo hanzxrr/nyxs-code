@@ -40,7 +40,7 @@ export function MemoryUnsavedConfirm({ editor }: { editor: MemoryEditor }) {
   );
 }
 
-/** Settings › Memory's automatic memory, as Claude's memory store: the index every thread reads,
+/** Settings › Memory's automatic memory, as a memory store: the index every thread reads,
  *  the other memory files, and the editor of one of them. */
 export function ProjectMemoryPanel({ projectId, editor }: { projectId: string; editor: MemoryEditor }) {
   const t = useTranslations().projects.memory;

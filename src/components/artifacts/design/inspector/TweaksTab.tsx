@@ -1,4 +1,5 @@
 import { useEffect, useState } from "react";
+import { asOneStep } from "@/lib/artifacts/design/designStore";
 import {
   ask,
   onPageEvent,
@@ -27,7 +28,7 @@ type Var = { name: string; value: string };
 
 const label = tweakLabel;
 
-/** Tweaks, as Claude's: the controls a design declares for its artboard. Nyxs reads them from
+/** Tweaks: the controls a design declares for its artboard. Nyxs reads them from
  *  the page's CSS variables (on :root, html or body): colors get a color field, lengths and
  *  numbers a number, the rest text. Changes apply at once; Reset puts the page's values back. */
 export function TweaksTab({
@@ -151,7 +152,7 @@ export function TweaksTab({
   );
 }
 
-/** Theme, as Claude's: the colors the page's artboards paint, by role (numbered when a role has
+/** Theme: the colors the page's artboards paint, by role (numbered when a role has
  *  several), each changed on every artboard at once; and that the design has no design system,
  *  with a way to ask Nyxs for one. */
 export function ThemeTab({
@@ -222,12 +223,10 @@ export function ThemeTab({
   if (!boards.length) return <EmptyHint hint={title} />;
   const replace = async (from: string, to: string, label: string) => {
     let changed = 0;
-    for (const b of list)
-      if (
-        ((await ask<number>(frameFor(b.id), "replaceColor", { from, to })) ??
-          0) > 0
-      )
-        changed++;
+    // One color across several artboards is one undo step.
+    await asOneStep(async () => {
+      for (const b of list) if (((await ask<number>(frameFor(b.id), "replaceColor", { from, to })) ?? 0) > 0) changed++;
+    });
     if (changed > 1)
       onToast?.(
         t.colorChangedOn
@@ -244,7 +243,7 @@ export function ThemeTab({
     accent: t.roleAccent,
     other: t.roleOther,
   };
-  // Each color with its role, in Claude's order of roles, numbered within a role that has several.
+  // Each color with its role, in the order of roles, numbered within a role that has several.
   const shown = (colors ?? [])
     .slice(0, 32)
     .map((u) => ({

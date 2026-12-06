@@ -6,7 +6,7 @@ import { ColorField, INPUT, NumInput, Row } from "./fields";
 
 type Style = (s: Record<string, string | null>) => void;
 
-/** An element's shadows, as Claude's Effects rows: one row per shadow (drop, inner or text), each
+/** An element's shadows: one row per shadow (drop, inner or text), each
  *  a chip with its color and "x, y · blur" that opens its offsets, blur, spread and color. */
 export function ShadowRows({ box, text, style, t }: { box: string; text: string; style: Style; t: Record<string, string> }) {
   const boxes = parseShadows(box);

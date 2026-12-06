@@ -1,7 +1,7 @@
 //! What the user sees and holds while the agent controls the computer: a colored frame around
 //! every display with a "Nyxs is using your computer · Esc to stop" label, a global Esc that
-//! stops it, and a lock so only one session drives the mouse at a time (as Claude's computer
-//! use does). The frame is click-through and left out of screenshots, so the agent never sees
+//! stops it, and a lock so only one session drives the mouse at a time.
+//! The frame is click-through and left out of screenshots, so the agent never sees
 //! or hits it.
 
 use std::sync::{Mutex, OnceLock};

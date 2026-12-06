@@ -21,7 +21,7 @@ interface Result {
 }
 
 /** Settings › Nyxs Code › Session worktrees › Remove unused worktrees: the worktrees sessions
- *  left, oldest first, to remove (like Claude's). Those without uncommitted changes come
+ *  left, oldest first, to remove. Those without uncommitted changes come
  *  checked; taking one with changes needs the user to say they understand they're lost. */
 export function WorktreeCleanupDialog({
   open,

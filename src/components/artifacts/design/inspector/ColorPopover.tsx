@@ -46,7 +46,7 @@ function Track({ value, label, background, onChange }: { value: number; label: s
   );
 }
 
-/** Claude's color editor: Theme (the design's colors, searchable, and None) and Custom (the
+/** The color editor: Theme (the design's colors, searchable, and None) and Custom (the
  *  saturation and brightness area, hue, alpha, hex and percent, and the screen's eyedropper). */
 export function ColorPopover({ value, onChange, onClear, none }: { value: string | null; onChange: (css: string) => void; onClear?: () => void; none?: string }) {
   const t = useTranslations().design as unknown as Record<string, string>;

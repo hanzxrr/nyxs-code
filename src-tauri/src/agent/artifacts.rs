@@ -1,5 +1,5 @@
 //! Artifacts ("Artefactos"): pages the agent makes (documents, slides, sheets, designs, data,
-//! whiteboards) that live outside any repo, as Claude Desktop's do. Machine state of the app:
+//! whiteboards) that live outside any repo. Machine state of the app:
 //! `<app data>/artifacts/<id>/` holds `artifact.json` (the frontend's metadata, kept whole),
 //! `index.html` (the current page), `versions/<n>.html` (every version) and `thumb.png`; the
 //! folders they're sorted into are `<app data>/artifacts/folders.json`.
@@ -642,6 +642,75 @@ pub fn nyxs_artifact_board_delete(id: String, board: String) -> Result<(), Strin
     delete_board_in(&artifacts_root()?, &id, &board)
 }
 
+/// A picture, font or stylesheet an artboard's page uses, for drawing it as an image: its type
+/// and its bytes as base64.
+#[derive(serde::Serialize)]
+pub struct DesignResource {
+    mime: String,
+    base64: String,
+}
+
+/// The largest resource an image export takes in (15 MB).
+const RESOURCE_MAX: usize = 15 * 1024 * 1024;
+
+/// The page path a preview URL names, when it's one of an artifact's files (not a page).
+fn artifact_file_path(url: &str) -> Option<String> {
+    let rest = url
+        .strip_prefix("http://nyxspreview.localhost")
+        .or_else(|| url.strip_prefix("nyxspreview://localhost"))?;
+    let path = rest.split(['?', '#']).next().unwrap_or("");
+    (path.starts_with(ARTIFACT_PATH) && path.contains("/assets/")).then(|| path.to_string())
+}
+
+/// Fetches what an artboard's page uses (an artifact's file, or an https address), so a picture
+/// of the page can be drawn without showing it on screen: the page itself can't read it.
+#[tauri::command]
+pub async fn nyxs_design_fetch_resource(url: String) -> Result<DesignResource, String> {
+    use base64::Engine;
+    let encode = |mime: &str, bytes: &[u8]| DesignResource {
+        mime: mime.split(';').next().unwrap_or("").trim().to_string(),
+        base64: base64::engine::general_purpose::STANDARD.encode(bytes),
+    };
+    if let Some(path) = artifact_file_path(&url) {
+        let path = path.clone();
+        let (status, mime, body) =
+            tauri::async_runtime::spawn_blocking(move || artifact_response(&path))
+                .await
+                .map_err(|e| e.to_string())?
+                .ok_or("Not an artifact's file")?;
+        if status != 200 || body.len() > RESOURCE_MAX {
+            return Err(format!("{url} isn't available"));
+        }
+        return Ok(encode(mime, &body));
+    }
+    if !url.starts_with("https://") {
+        return Err("Only an artifact's files and https addresses are fetched.".into());
+    }
+    let client = reqwest::Client::builder()
+        .timeout(std::time::Duration::from_secs(15))
+        .build()
+        .map_err(|e| e.to_string())?;
+    let res = client
+        .get(&url)
+        .send()
+        .await
+        .map_err(|e| format!("Couldn't fetch {url}: {e}"))?;
+    if !res.status().is_success() {
+        return Err(format!("{url} returned HTTP {}", res.status()));
+    }
+    let mime = res
+        .headers()
+        .get("content-type")
+        .and_then(|v| v.to_str().ok())
+        .unwrap_or("application/octet-stream")
+        .to_string();
+    let bytes = res.bytes().await.map_err(|e| e.to_string())?;
+    if bytes.len() > RESOURCE_MAX {
+        return Err(format!("{url} is too large"));
+    }
+    Ok(encode(&mime, &bytes))
+}
+
 /// One file of a zip export: its name in the zip, and its text or its bytes as base64.
 #[derive(serde::Deserialize)]
 pub struct ZipEntry {
@@ -704,6 +773,33 @@ pub fn nyxs_artifact_folders_read() -> Result<String, String> {
 #[tauri::command(async)]
 pub fn nyxs_artifact_folders_write(json: String) -> Result<(), String> {
     write_folders_in(&artifacts_root()?, &json)
+}
+
+#[cfg(test)]
+mod resource_tests {
+    use super::*;
+
+    #[test]
+    fn only_an_artifacts_files_are_read_from_the_preview() {
+        assert_eq!(
+            artifact_file_path(
+                "http://nyxspreview.localhost/__nyxs/artifact/a1/assets/img.png?x=1"
+            ),
+            Some("/__nyxs/artifact/a1/assets/img.png".to_string())
+        );
+        assert_eq!(
+            artifact_file_path("http://nyxspreview.localhost/__nyxs/artifact/a1/b/b1/edit"),
+            None
+        );
+        assert_eq!(
+            artifact_file_path("http://nyxspreview.localhost/project/file.png"),
+            None
+        );
+        assert_eq!(
+            artifact_file_path("https://example.com/__nyxs/artifact/a1/assets/x.png"),
+            None
+        );
+    }
 }
 
 #[cfg(test)]

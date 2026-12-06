@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { iconsForSearch, PICKER_ICONS, projectAppearanceFromName, projectColorOf, projectIconOf, projectLook } from "../projectLook";
 
-describe("a project's look from its name, as Claude's", () => {
+describe("a project's look from its name", () => {
   it("takes the icon from its last word that names one, singular or plural", () => {
     expect(projectAppearanceFromName("Payments API")?.icon).toBe("Code");
     // The last word first: "performance" is Lightning's.

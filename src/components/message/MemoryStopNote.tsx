@@ -3,7 +3,7 @@ import { liftMemoryLimit, useMemoryLimitLifted } from "@/lib/commandMemory";
 import { useCommandRunEnv } from "./commandRun";
 
 /**
- * Under a command Nyxs stopped for its memory, as Claude Code Desktop has it: a quiet line in
+ * Under a command Nyxs stopped for its memory: a quiet line in
  * the conversation saying how much it used on how much the computer has, with "Allow in this
  * session". Once allowed, the line says so and the link goes.
  */

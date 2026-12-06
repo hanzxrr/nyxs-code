@@ -1,7 +1,7 @@
-// The design document of an artifact, as Claude's Design editor keeps one (its canvas.json):
+// The design document of an artifact:
 // pages; artboards (the artifact's own page, or blank pages made with the Artboard tool); and the
-// loose pieces on the canvas (sticky notes, text, shapes, lines, arrows, pencil strokes). Their
-// fields, defaults and colors are Claude's. Saved whole as `design.json` in the artifact's folder
+// loose pieces on the canvas (sticky notes, text, shapes, lines, arrows, pencil strokes).
+// Saved whole as `design.json` in the artifact's folder
 // (agent/artifacts.rs).
 
 export type Tool = "select" | "hand" | "text" | "artboard" | "note" | "pencil" | "shape" | "comment";
@@ -14,7 +14,7 @@ export type ListKind = "none" | "bullet" | "numbered";
 
 export const COLOR_NAMES: ColorName[] = ["gray", "red", "orange", "green", "teal", "blue", "purple", "pink"];
 
-/** Ink and strokes (text, lines, arrows, pencil) — Claude's `zA`. */
+/** Ink and strokes (text, lines, arrows, pencil). */
 export const INK: Record<ColorName, string> = {
   gray: "#73726c",
   red: "#c62828",
@@ -26,7 +26,7 @@ export const INK: Record<ColorName, string> = {
   pink: "#ad4d72",
 };
 
-/** Fills (sticky notes, rectangles, ovals) — Claude's `Cje`. */
+/** Fills (sticky notes, rectangles, ovals). */
 export const FILL: Record<ColorName, string> = {
   gray: "#d9d6d0",
   red: "#f5c6c2",
@@ -43,7 +43,7 @@ export const NOTE_INK = "#4a4220";
 export const SHAPE_FILL = "#b6b0a7";
 export const STROKE = "#8a8378";
 
-/** The text sizes of a note's style menu, Claude's `tb`. */
+/** The text sizes of a note's style menu. */
 export const TEXT_SIZES = [
   { key: "s", px: 14 },
   { key: "m", px: 24 },
@@ -66,7 +66,7 @@ export const inkOf = (style: "note" | "title1", p: Paint) => (p !== "default" ? 
 export const shapeFillOf = (p: Paint) => (p === "default" ? SHAPE_FILL : FILL[p]);
 export const strokeOf = (p: Paint) => (p === "default" ? STROKE : INK[p]);
 
-/** The dash of a stroke `w` wide, as Claude's `bb`. */
+/** The dash of a stroke `w` wide. */
 export function dashArray(style: StrokeStyle, width: number): string | undefined {
   const w = Math.max(1, Math.min(300, Math.round(width)));
   if (style === "dashed") return `${3 * w} ${3 * w}`;
@@ -107,20 +107,24 @@ export interface ArtboardItem extends Placed {
   print?: "flow" | "fixed";
   paper?: "letter" | "a4";
   interactive?: boolean;
-  /** Claude's `expand: "fill"`: an app screen that fills the window (and scrolls) when played or
+  /** An app screen that fills the window (and scrolls) when played or
    *  opened full, instead of showing at its own size. */
   expand?: "fill";
-  radius?: number;
+  /** One radius, or one per corner (top left, top right, bottom right, bottom left). */
+  radius?: number | [number, number, number, number];
   guides?: Guide[];
   /** Made by hand with the Artboard tool. */
   handmade?: boolean;
   /** A component: other artboards place it by its title with `<dc-import name="…">`. */
   component?: boolean;
+  /** A loose piece: an element dragged out of an artboard onto the canvas. It shows no
+   *  frame or title and isn't a page of the exports. */
+  frameless?: boolean;
 }
 
 export interface NoteItem extends Placed {
   kind: "note";
-  /** A sticky note, or free text (Claude's `title1`, the Text tool's). */
+  /** A sticky note, or free text (`title1`, the Text tool's). */
   style: "note" | "title1";
   text: string;
   size: number;
@@ -129,22 +133,33 @@ export interface NoteItem extends Placed {
   color: Paint;
   fill: Paint;
   list?: ListKind;
+  /** The tallest it grows; past it, its text scrolls (24..8000). */
+  maxH?: number;
 }
 
 export interface ShapeItem extends Placed {
   kind: "shape";
   /** "image" / "video": a picture or video dropped or pasted on the canvas (`src`, `alt`), boxed as
    *  a rectangle. */
-  shape: ShapeKind | "pen" | "image" | "video";
+  shape: ShapeKind | "pen" | "image" | "video" | "link";
+  /** "link": a card that opens another artifact (`nyxs://artifact/…`), with its name and kind
+   *  as they were when it was pasted. */
+  href?: string;
+  title?: string;
+  linkKind?: string;
   /** A picture's or video's file (`assets/<name>`, or a data URL) and its alternative text. */
   src?: string;
   alt?: string;
-  /** A video's playback, as Claude's Media rows: on its own, over and over, with its sound. */
+  /** A video's playback, as the Media rows set it: on its own, over and over, with its sound. */
   autoplay?: boolean;
   loop?: boolean;
   sound?: boolean;
+  /** A video's cover picture, chosen by hand (an asset); else its first frame shows. */
+  cover?: string;
+  /** A picture's or video's crop: zoomed in (1..50) around a point of it (x, y in 0..1). */
+  crop?: MediaCrop;
   color: Paint;
-  /** Overrides, as Claude's `css` (opacity, border, radius, stroke, dash, shadow…). */
+  /** Overrides (opacity, border, radius, stroke, dash, shadow…). */
   css?: Record<string, string>;
   /** A line or arrow: its end, relative to (x, y). */
   x2?: number;
@@ -155,6 +170,12 @@ export interface ShapeItem extends Placed {
   d?: string;
   flipX?: boolean;
   flipY?: boolean;
+}
+
+export interface MediaCrop {
+  zoom: number;
+  x: number;
+  y: number;
 }
 
 export type CanvasItem = ArtboardItem | NoteItem | ShapeItem;
@@ -193,7 +214,7 @@ export interface DesignComment {
   /** Its text was changed after it was posted. */
   edited?: boolean;
   replies: CommentReply[];
-  /** The emoji reactions on it (Claude's React with…). */
+  /** The emoji reactions on it (React with…). */
   reactions?: string[];
 }
 
@@ -203,14 +224,19 @@ export interface DesignDoc {
   comments: DesignComment[];
   /** The artboard whose picture is the artifact's thumbnail ("Set as thumbnail"). */
   cover?: string;
+  /** Where the design opens: the canvas (on a page, when it has several) or one artboard on
+   *  its own, as it was left. */
+  launch?: Launch;
 }
+
+export type Launch = { view: "canvas"; page?: string } | { view: "focused"; board: string };
 
 export const MAIN_BOARD_ID = "main";
 
 export const newId = (prefix: string) => `${prefix}-${Date.now().toString(36)}${Math.random().toString(36).slice(2, 6)}`;
 
 /** The first free "Page N". */
-/** A new page's name, as Claude's: "Page" and one more than the pages there are, past any
+/** A new page's name: "Page" and one more than the pages there are, past any
  *  name already taken. */
 export function nextPageName(pages: Page[]): string {
   for (let n = pages.length + 1; ; n++) {
@@ -219,7 +245,7 @@ export function nextPageName(pages: Page[]): string {
   }
 }
 
-/** A new artboard's name, as Claude's: one past the highest "Artboard N" in the document
+/** A new artboard's name: one past the highest "Artboard N" in the document
  *  (a bare "Artboard" counts as 1), so a deleted number isn't used again. */
 export function nextBoardName(doc: DesignDoc): string {
   let max = 0;
@@ -232,7 +258,7 @@ export function nextBoardName(doc: DesignDoc): string {
   return `Artboard ${max + 1}`;
 }
 
-/** The height of a note's box for its text, as Claude's geometry: padding and line height follow
+/** The height of a note's box for its text: padding and line height follow
  *  the size; free text has no padding. */
 export function noteMetrics(size: number, style: "note" | "title1") {
   const lh = Math.min(1.45, Math.max(1.1, 1.45 - (size - 14) * 0.006));
@@ -271,7 +297,16 @@ export function normalizeDesign(raw: unknown): DesignDoc | null {
     pages,
     comments: Array.isArray(r.comments) ? r.comments.filter((c) => c && typeof c === "object" && typeof c.id === "string") : [],
     ...(typeof r.cover === "string" ? { cover: r.cover } : {}),
+    ...(launchOf(r.launch) ? { launch: launchOf(r.launch) } : {}),
   };
+}
+
+function launchOf(v: unknown): Launch | undefined {
+  if (!v || typeof v !== "object") return undefined;
+  const l = v as Partial<{ view: string; page: unknown; board: unknown }>;
+  if (l.view === "focused" && typeof l.board === "string") return { view: "focused", board: l.board };
+  if (l.view === "canvas") return typeof l.page === "string" ? { view: "canvas", page: l.page } : { view: "canvas" };
+  return undefined;
 }
 
 function isItem(v: unknown): v is CanvasItem {
@@ -308,7 +343,7 @@ export function nextBoardSpot(items: CanvasItem[]): { x: number; y: number } {
   return { x: Math.max(...boards.map((b) => b.x + b.w)) + 80, y: Math.min(...boards.map((b) => b.y)) };
 }
 
-/** A blank artboard's page, as Claude's template (white body, no margin). */
+/** A blank artboard's page (white body, no margin). */
 export const BLANK_BOARD_HTML = `<!doctype html>
 <html>
 <head><meta charset="utf-8"><style>html, body { margin: 0; height: 100%; } body { background: #ffffff; }</style></head>
@@ -316,3 +351,14 @@ export const BLANK_BOARD_HTML = `<!doctype html>
 </body>
 </html>
 `;
+
+/** An artboard's radius as CSS ("12px", or "8px 8px 0px 0px" per corner). */
+export function radiusCss(r: ArtboardItem["radius"]): string | undefined {
+  if (r === undefined) return undefined;
+  return Array.isArray(r) ? r.map((v) => `${v}px`).join(" ") : r ? `${r}px` : undefined;
+}
+
+/** An artboard's radius per corner, in CSS order. */
+export function radiusCorners(r: ArtboardItem["radius"]): [number, number, number, number] {
+  return Array.isArray(r) ? r : [r ?? 0, r ?? 0, r ?? 0, r ?? 0];
+}

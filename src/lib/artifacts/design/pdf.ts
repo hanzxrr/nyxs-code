@@ -1,6 +1,6 @@
 // A minimal PDF writer: one JPEG picture per page, filling it, with the page's text over it
 // (invisible, so it can be found and copied) and its links. Enough for the design exports
-// (Claude's PDF of an artboard, of every artboard), built in the app with no library.
+// (a PDF of an artboard, of every artboard), built in the app with no library.
 
 export interface PdfPage {
   /** The page's picture, JPEG bytes. */
@@ -135,7 +135,7 @@ export function buildPdf(pages: PdfPage[]): Uint8Array {
 
 const round = (n: number) => Math.round(n * 100) / 100;
 
-/** Letter and A4 in CSS pixels (96 per inch) and in points, as Claude's exports. */
+/** Letter and A4 in CSS pixels (96 per inch) and in points, for the exports. */
 export const PAPER = {
   letter: { px: { w: 816, h: 1056 }, pt: { w: 612, h: 792 } },
   a4: { px: { w: 794, h: 1123 }, pt: { w: 595.28, h: 841.89 } },
@@ -143,7 +143,7 @@ export const PAPER = {
 
 export type Paper = keyof typeof PAPER;
 
-/** The regions that print on Letter, as Claude's list; everywhere else A4. */
+/** The regions that print on Letter; everywhere else A4. */
 const LETTER_REGIONS = new Set(["US", "CA", "MX", "PH", "CL", "CO", "VE", "GT", "CR", "PA", "PR", "SV", "BZ", "NI"]);
 
 /** The paper of the user's language: Letter in its regions (and for English without one). */
@@ -153,7 +153,7 @@ export function defaultPaper(lang = typeof navigator === "undefined" ? "en-US" :
   return LETTER_REGIONS.has(region.toUpperCase()) ? "letter" : "a4";
 }
 
-/** An artboard's paper when it has none set, as Claude's: the one its width is (±0.5 %) or its
+/** An artboard's paper when it has none set: the one its width is (±0.5 %) or its
  *  shape is (±1 %), else the language's. */
 export function paperOf(b: { w: number; h: number; paper?: Paper }): Paper {
   if (b.paper) return b.paper;
@@ -165,13 +165,61 @@ export function paperOf(b: { w: number; h: number; paper?: Paper }): Paper {
   return defaultPaper();
 }
 
-/** Where a flowing artboard's content is cut into pages: each page shows the board's width,
- *  scaled to the paper's, and as much of its height as fits. At most 100 pages. */
-export function flowSlices(boardW: number, boardH: number, paper: keyof typeof PAPER): { y: number; h: number }[] {
+/** Where a flowing artboard's pages start (`total` px tall, pages `pageH` px), at most `max`.
+ *  Each page keeps `margin` px clear at its foot, and after the first at its head too. A cut
+ *  moves up so it doesn't split a span in `keep` (pictures, drawings, lines of text) taller
+ *  than nothing and shorter than a page; `groups` (a heading with what follows) pull it up
+ *  further when that costs at most a quarter page. Without room to move up it cuts where it is. */
+export function flowCuts(keep: [number, number][], total: number, pageH: number, max: number, margin = 0, groups: [number, number][] = []): number[] {
+  const l = margin > 0 && pageH - 2 * margin > 40 ? margin : 0;
+  if (!(pageH > 0)) return [0];
+  const quarter = pageH / 4;
+  const all = groups.length > 0 ? keep.concat(groups) : keep;
+  const run = (spans: [number, number][]) => {
+    const tops = [0];
+    let at = 0;
+    for (;;) {
+      const room = pageH - (tops.length > 1 ? l : 0);
+      if (!(at + room < total - 4)) break;
+      if (!(tops.length < max)) return { tops, short: true };
+      const ideal = at + room - l;
+      const settle = (list: [number, number][]) => {
+        let cut = ideal;
+        for (let k = 0; k < 64; k++) {
+          let up = cut;
+          for (const [a, b] of list) if (!(b - a > pageH - 2 * l) && a < cut && cut < b && a < up) up = a;
+          if (up === cut) return { cut, settled: true };
+          if (up <= at + 40) return null;
+          cut = up;
+        }
+        return { cut, settled: false };
+      };
+      const base = settle(keep);
+      let cut = base === null ? ideal : base.cut;
+      if (spans !== keep) {
+        const g = settle(spans);
+        if (g !== null && g.settled && g.cut <= cut && cut - g.cut <= quarter) cut = g.cut;
+      }
+      tops.push(cut);
+      at = cut;
+    }
+    return { tops, short: false };
+  };
+  const first = run(all);
+  return first.short && all !== keep ? run(keep).tops : first.tops;
+}
+
+/** A flowing artboard's pages: where each starts (`y`), how much of it it shows (`h`) and how
+ *  far down the page that is drawn (`at`, the margin after the first page). The margin is 5 %
+ *  of the page's height; cuts don't split what `keep` and `groups` hold. */
+export function flowPages(boardW: number, boardH: number, paper: keyof typeof PAPER, keep: [number, number][] = [], groups: [number, number][] = []): { y: number; h: number; at: number }[] {
   const p = PAPER[paper].px;
-  const scale = p.w / boardW;
-  const pageH = p.h / scale;
-  const out: { y: number; h: number }[] = [];
-  for (let y = 0; y < boardH - 0.5 && out.length < 100; y += pageH) out.push({ y, h: Math.min(pageH, boardH - y) });
-  return out;
+  const pageH = (p.h / p.w) * boardW;
+  const margin = Math.round(pageH * 0.05);
+  const tops = flowCuts(keep, boardH, pageH, 100, margin, groups);
+  const m = tops.length < 2 || !(pageH - 2 * margin > 40) ? 0 : margin;
+  return tops.map((y, i) => {
+    const at = i > 0 ? m : 0;
+    return { y, at, h: Math.max(0, Math.min(pageH - at, (i + 1 < tops.length ? tops[i + 1] : boardH) - y)) };
+  });
 }

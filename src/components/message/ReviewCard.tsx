@@ -16,7 +16,7 @@ const SEVERITY_CLS: Record<ReviewFinding["severity"], string> = {
 
 const send = (text: string) => window.dispatchEvent(new CustomEvent<string>(VISUAL_PROMPT_EVENT, { detail: text }));
 
-/** The /review report as a card, like Claude Code Desktop's: each finding opens in the diff or
+/** The /review report as a card: each finding opens in the diff or
  *  is fixed on its own, and all of them can be walked through in the diff or fixed at once. */
 export function ReviewCard({ content, closed }: { content: string; closed: boolean }) {
   const t = useTranslations().reviewCard;

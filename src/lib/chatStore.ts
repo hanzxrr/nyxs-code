@@ -26,7 +26,7 @@ export interface Chat extends ProjectSessionFields {
    *  drawn as a divider in the conversation. */
   compactions?: CompactionMark[];
   fileHistory?: SerializedFileHistory;
-  /** The session works in its own git worktree, like Claude Code Desktop's Worktree switch:
+  /** The session works in its own git worktree (the composer's Worktree switch):
    *  the agent, terminal, diff and PR bar use `path`, while the session stays listed (and
    *  saved) under its project, `workspace`. */
   worktree?: SessionWorktree;

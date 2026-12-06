@@ -1,4 +1,4 @@
-/** Rules for editing files in the Files panel, like Claude Code Desktop's file pane. */
+/** Rules for editing files in the Files panel. */
 import type { Token } from "@/lib/highlight";
 
 /** Splits highlighted tokens on newlines so each source line renders as its own row. */

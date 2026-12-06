@@ -7,7 +7,7 @@ import type { ArtboardItem } from "@/lib/artifacts/design/model";
 const board = (id: string, x: number, y: number, w = 390, h = 844): ArtboardItem => ({ kind: "artboard", id, x, y, w, h, source: "board", title: id });
 
 describe("design exports", () => {
-  it("reads artboards row by row, left to right, as Claude's", () => {
+  it("reads artboards row by row, left to right", () => {
     const list = [board("c", 900, 40), board("a", 0, 0), board("d", 0, 1000), board("b", 450, 10)];
     expect(readingOrder(list).map((b) => b.id)).toEqual(["a", "b", "c", "d"]);
   });
@@ -23,7 +23,7 @@ describe("design exports", () => {
     expect(defaultPaper("es-ES")).toBe("a4");
   });
 
-  it("keeps PNGs within Claude's limits", () => {
+  it("keeps PNGs within their size limits", () => {
     expect(pngFits(1440, 1024, 2)).toBe(true);
     expect(pngFits(7000, 800, 2)).toBe(false);
     expect(pngFits(11000, 11000, 1)).toBe(false);

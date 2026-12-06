@@ -11,7 +11,7 @@ type Var = { name: string; value: string };
 /** How many tweaks show as chips before "+n". */
 const CHIPS = 3;
 
-/** Claude's tweaks bar under an artboard on the canvas: its first tweaks as chips (name and value
+/** The tweaks bar under an artboard on the canvas: its first tweaks as chips (name and value
  *  or swatch) and how many more, each opening the Tweaks tab on it. Only for artboards with tweaks. */
 export function TweakBar({
   board,

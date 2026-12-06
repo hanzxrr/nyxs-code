@@ -84,7 +84,7 @@ export function useAppShortcuts(ref: RefObject<AppShortcutActions | null>) {
       // AltGr arrives as Ctrl+Alt on Windows and types characters (\ @ # | on a Spanish
       // keyboard): no shortcut uses Alt, so it's never one of them.
       if (e.altKey || e.getModifierState?.("AltGraph")) return;
-      // Session switching like Claude Code Desktop: Ctrl+Tab / Ctrl+Shift+Tab, and
+      // Session switching: Ctrl+Tab / Ctrl+Shift+Tab, and
       // Ctrl+Shift+] / [ by the key's place (its character changes with the layout and Shift).
       if (mod && e.key === "Tab") {
         e.preventDefault();
@@ -104,7 +104,7 @@ export function useAppShortcuts(ref: RefObject<AppShortcutActions | null>) {
       const run = ACTIONS[id];
       if (!run) return;
       if (id === "moveToBackground") {
-        // Like Claude Code Desktop: the open chat's running commands go on in the background.
+        // The open chat's running commands go on in the background.
         // Only taken when there is one, so the key stays the editor's and terminal's otherwise.
         if (e.target instanceof HTMLElement && e.target.closest(".xterm")) return;
         if (a.moveToBackground()) e.preventDefault();

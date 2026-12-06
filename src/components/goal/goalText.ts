@@ -3,8 +3,7 @@ import type { useTranslations } from "@/lib/i18n";
 
 type GoalT = ReturnType<typeof useTranslations>["goal"];
 
-/** A goal's time so far, by its largest unit ("20 s", "38 min", "1 h 05 min"), as Claude Code
- *  shows it. */
+/** A goal's time so far, by its largest unit ("20 s", "38 min", "1 h 05 min"). */
 export function goalDuration(t: GoalT, ms: number): string {
   if (ms < 60_000) return t.seconds.replace("{n}", String(Math.max(1, Math.round(ms / 1000))));
   const total = Math.round(ms / 60_000);

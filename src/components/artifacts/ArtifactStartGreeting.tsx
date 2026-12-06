@@ -5,7 +5,7 @@ import { useUserTheme } from "@/lib/theme";
 import { ARTIFACT_HUES, ARTIFACT_LOOK, startLine } from "./artifactKinds";
 import { CrayonIllustration } from "./crayonArt";
 
-/** A new artifact's empty chat, as Claude's: the kind's crayon drawing over one line that says
+/** A new artifact's empty chat: the kind's crayon drawing over one line that says
  *  what to do ("Describe an idea and turn it into a design"). */
 export function ArtifactStartGreeting() {
   const t = useTranslations().artifacts;

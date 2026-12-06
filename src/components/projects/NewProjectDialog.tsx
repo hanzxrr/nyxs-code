@@ -24,7 +24,7 @@ const MENU_ROW = "w-full flex items-center gap-2.5 px-2 py-1 rounded-[5px] text-
 const itemKey = (i: Item) => (i.kind === "repo" ? `repo:${i.url.toLowerCase()}` : `${i.kind}:${i.path.toLowerCase()}`);
 const itemLabel = (i: Item) => (i.kind === "repo" ? repoLabel(i.url) : i.kind === "local" ? i.path : workspaceName(i.path));
 
-/** "Nuevo proyecto", as in Claude: a name, what to work on, and context (repositories, files,
+/** "Nuevo proyecto": a name, what to work on, and context (repositories, files,
  *  folders, a local folder). Where threads run and their model live in the project's settings. */
 export function NewProjectDialog({ onClose, onCreate }: { onClose: () => void; onCreate: (input: NewProject) => Promise<unknown> }) {
   const t = useTranslations().projects;

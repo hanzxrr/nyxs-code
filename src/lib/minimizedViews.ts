@@ -1,7 +1,7 @@
 import { useSyncExternalStore } from "react";
 import type { SideCorner } from "@/lib/sideChat";
 
-/** The panels that can be minimized to a card in a corner of the chat (Claude's "Open minimized"). */
+/** The panels that can be minimized to a card in a corner of the chat ("Open minimized"). */
 export type MinimizableView = "preview" | "terminal";
 
 interface State {

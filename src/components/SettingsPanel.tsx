@@ -129,9 +129,9 @@ export function SettingsPanel({
     .filter((g) => g.items.length > 0);
 
   return (
-    // A dialog over the app, like Claude's (the title bar stays free so the window can still be
+    // A dialog over the app (the title bar stays free so the window can still be
     // moved; over an open website it waits for the page, or on Windows cuts a hole in it).
-    // Claude's size: room for a provider's accounts and models without scrolling; on a smaller
+    // Its size: room for a provider's accounts and models without scrolling; on a smaller
     // window it fills what there is (the backdrop keeps a margin around it).
     <Dialog open onClose={onClose} className="max-w-[1240px] h-[min(900px,100%)] overflow-hidden">
         <DialogHeader className="h-11 pl-4 pr-4 pt-0 pb-0 border-b border-bg-300">

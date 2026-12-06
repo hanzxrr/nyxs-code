@@ -34,8 +34,8 @@ function MarkSvg({ m }: { m: Mark }) {
   }
 }
 
-/** The image with drawing tools over it (pen, shapes, numbered steps), like Claude's image
- *  annotations; "Add to message" attaches the drawn copy as a PNG (or, with `saveLabel`, the
+/** The image with drawing tools over it (pen, shapes, numbered steps);
+ *  "Add to message" attaches the drawn copy as a PNG (or, with `saveLabel`, the
  *  button says that and the copy replaces the image it was drawn on). */
 export function ImageAnnotator({
   src,

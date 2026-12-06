@@ -317,7 +317,7 @@ export class ModHost {
     c.mods = c.mods.filter((m) => m !== mod);
     for (const [name, reg] of c.commands) if (reg.plugin === plugin) c.commands.delete(name);
     c.status.delete(plugin);
-    // A mod that unloads takes its theme with it, as in Claude Code.
+    // A mod that unloads takes its theme with it.
     if (c.theme?.plugin === plugin) c.theme = null;
     this.emit();
   }

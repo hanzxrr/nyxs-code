@@ -43,7 +43,7 @@ function pluginGlyph(text: string): LucideIcon {
 }
 
 /**
- * A plugin's logo: a neutral gray tile, the same for every plugin as in Claude's app, with a
+ * A plugin's logo: a neutral gray tile, the same for every plugin, with a
  * glyph for what it does.
  */
 export function PluginLogo({

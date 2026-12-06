@@ -44,7 +44,7 @@ export function TitleBar({
   showChanges = false,
   divider = false,
 }: {
-  /** A line under the bar across the window, as Claude draws it over a project's header and panel. */
+  /** A line under the bar across the window (over a project's header and panel). */
   divider?: boolean;
   onToggleSidebar?: () => void;
   /** The ☰ menu (File, Edit, View, Go, Help); none without it. */

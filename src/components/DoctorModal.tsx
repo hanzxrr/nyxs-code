@@ -308,8 +308,7 @@ export function DoctorModal({
   );
 }
 
-/** Help › Troubleshooting › Save logs, as in Claude Code Desktop: everything support needs in
- *  one zip. */
+/** Help › Troubleshooting › Save logs: everything support needs in one zip. */
 function SaveLogsFooter() {
   const t = useTranslations().logs;
   const [busy, setBusy] = useState(false);

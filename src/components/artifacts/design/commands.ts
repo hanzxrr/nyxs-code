@@ -1,6 +1,7 @@
 import { artifactLink } from "@/lib/artifacts/artifactStore";
-import { ask, type ElementInfo } from "@/lib/artifacts/design/boardBridge";
-import { designClip, copiedProps, setCopiedProps, setDesignClip } from "@/lib/artifacts/design/clipboard";
+import { hasCode, stripCode } from "@/lib/artifacts/design/pasteCode";
+import { ask, type ColorUse, type ElementInfo } from "@/lib/artifacts/design/boardBridge";
+import { clipText, designClip, copiedProps, mirrorDesignClip, setCopiedProps, setDesignClip } from "@/lib/artifacts/design/clipboard";
 import { boardPage, copyBoardPage, createBoardPage, editDesign } from "@/lib/artifacts/design/designStore";
 import { BLANK_BOARD_HTML, boxOf, shapeFillOf, type ArtboardItem, type CanvasItem, type DesignDoc, type ShapeItem } from "@/lib/artifacts/design/model";
 import {
@@ -16,6 +17,8 @@ import {
   newArtboard,
   pageOf,
   pasteItems,
+  piecesLimitText,
+  piecesRoom,
   removeFill,
   removeItems,
   reorderItems,
@@ -46,10 +49,14 @@ export interface CommandEnv {
   t: Record<string, string>;
   /** The canvas point at the middle of the view, for a paste with nothing selected. */
   viewCenter: () => { x: number; y: number };
+  /** A text box is being typed in (in an artboard, or a note): changes wait until it's done. */
+  textOpen?: () => boolean;
+  /** Artboards copied in another design run code: paste it, paste without it, or not paste. */
+  askPasteCode?: (count: number) => Promise<"code" | "plain" | null>;
 }
 
 const frame = frameFor;
-let lastNudge = 0;
+let lastNudge = { at: 0, key: "" };
 
 /** The editor's commands, shared by the shortcuts, the menus, the selection strip and the
  *  inspector, so each does the same thing wherever it's chosen. */
@@ -82,6 +89,11 @@ export function createCommands(env: CommandEnv) {
     if (el) await ask(frame(el.board), "loadFont", { family });
   };
 
+  /** Picks the selected element's parent (where an inherited value comes from). */
+  const selectParent = async () => {
+    const el = env.sel().el;
+    if (el) await ask(frame(el.board), "selectRel", { rel: "parent" });
+  };
   const elAction = async (name: string, arg?: unknown) => {
     const el = env.sel().el;
     if (!el) return null;
@@ -109,14 +121,19 @@ export function createCommands(env: CommandEnv) {
       const html = parts.join("\n");
       if (!html) return false;
       setDesignClip({ kind: "html", html });
-      await navigator.clipboard?.writeText(html).catch(() => {});
+      await mirrorDesignClip(html);
       return true;
     }
     const items = selectedItems();
     if (!items.length) return false;
+    // The system clipboard is written at once, while the key press still allows it.
+    const text = clipText(items);
+    const written = navigator.clipboard ? navigator.clipboard.writeText(text) : Promise.reject(new Error("no clipboard"));
+    written.catch(() => {});
     const pages: Record<string, string> = {};
     for (const b of items.filter((i): i is ArtboardItem => i.kind === "artboard")) pages[b.id] = await boardPage(b.source === "main" ? "main" : b.id).catch(() => BLANK_BOARD_HTML);
-    setDesignClip({ kind: "items", items: structuredClone(items), pages });
+    setDesignClip({ kind: "items", items: structuredClone(items), pages, from: env.artifactId });
+    await mirrorDesignClip(text, written);
     return true;
   };
 
@@ -135,7 +152,7 @@ export function createCommands(env: CommandEnv) {
     edit((d) => removeItems(d, env.pageId(), items.map((i) => i.id)));
     env.setSel(NOTHING);
     const one = items.length === 1 ? items[0] : null;
-    env.toast(one?.kind === "note" ? t.noteDeleted : one?.kind === "shape" && one.shape === "image" ? t.pictureDeleted : one?.kind === "shape" ? t.shapeDeleted : one?.kind === "artboard" ? t.artboardDeleted.replace("{title}", one.title) : t.deleted);
+    env.toast(one?.kind === "note" ? t.noteDeleted : one?.kind === "shape" && one.shape === "image" ? t.pictureDeleted : one?.kind === "shape" && one.shape === "video" ? t.videoDeleted : one?.kind === "shape" && one.shape === "link" ? t.linkCardDeleted.replace("{card}", one.title ?? "") : one?.kind === "shape" ? t.shapeDeleted : one?.kind === "artboard" ? t.artboardDeleted.replace("{title}", one.title) : t.deleted);
   };
 
   /** Paste here: the one copied element at a point of an artboard's page. */
@@ -162,7 +179,7 @@ export function createCommands(env: CommandEnv) {
         await ask(frame(board.id), "action", { target: "@body", name: "paste", arg: c.html });
         return;
       }
-      // Markup pasted on the canvas: a new artboard holding it, as Claude's "New artboard from the paste".
+      // Markup pasted on the canvas: a new artboard holding it.
       const d = env.doc();
       if (!d) return;
       const b = newArtboard(d, env.pageId(), at ?? env.viewCenter());
@@ -174,12 +191,22 @@ export function createCommands(env: CommandEnv) {
     }
     const d = env.doc();
     if (!d) return;
+    const full = piecesRoom(d, c.items.filter((i) => i.kind !== "artboard").length);
+    if (full) return env.toast(piecesLimitText(full, t));
+    // Artboards from another design that run code: only with the user's say-so.
+    let pages = c.pages;
+    const withCode = c.from && c.from !== env.artifactId ? Object.values(c.pages).filter(hasCode).length : 0;
+    if (withCode && env.askPasteCode) {
+      const how = await env.askPasteCode(withCode);
+      if (!how) return;
+      if (how === "plain") pages = Object.fromEntries(Object.entries(c.pages).map(([k, v]) => [k, hasCode(v) ? stripCode(v) : v]));
+    }
     const r = pasteItems(d, env.pageId(), c.items, at ? { at } : { dx: 16, dy: 16 });
-    for (const { from, to } of r.boards) await createBoardPage(to, c.pages[from] ?? BLANK_BOARD_HTML);
+    for (const { from, to } of r.boards) await createBoardPage(to, pages[from] ?? BLANK_BOARD_HTML);
     edit(() => r.doc);
     env.setSel({ items: r.ids, el: null });
     // A second paste lands 16 px further on.
-    if (!at) setDesignClip({ ...c, items: c.items.map((i) => ({ ...i, x: i.x + 16, y: i.y + 16 })) });
+    if (!at) setDesignClip({ ...c, items: c.items.map((i) => ({ ...i, x: i.x + 16, y: i.y + 16 })) }, true);
   };
 
   const duplicate = async () => {
@@ -190,6 +217,8 @@ export function createCommands(env: CommandEnv) {
     }
     const d = env.doc();
     if (!d || !selectedItems().length) return;
+    const full = piecesRoom(d, selectedItems().filter((i) => i.kind !== "artboard").length);
+    if (full) return env.toast(piecesLimitText(full, t));
     const r = duplicateItems(d, env.pageId(), env.sel().items);
     for (const { from, to } of r.boards) {
       const src = selectedItems().find((i) => i.id === from) as ArtboardItem | undefined;
@@ -205,6 +234,7 @@ export function createCommands(env: CommandEnv) {
       const html = await elAction("cut");
       if (typeof html === "string") {
         setDesignClip({ kind: "html", html });
+        void mirrorDesignClip(html);
         env.setSel(NOTHING);
         env.toast(t.cut);
       }
@@ -218,7 +248,7 @@ export function createCommands(env: CommandEnv) {
       const ids = unlocked().map((i) => i.id);
       edit((d) => removeItems(d, env.pageId(), ids));
       env.setSel(NOTHING);
-      env.toast(t.cut);
+      env.toast(t.cutCanvasToast);
     }
   };
 
@@ -235,7 +265,9 @@ export function createCommands(env: CommandEnv) {
     const el = env.sel().el;
     if (el) {
       const css = await elAction("copyProps");
-      if (typeof css === "string") setCopiedProps({ kind: "css", css });
+      // Said only when it happened.
+      if (typeof css !== "string") return;
+      setCopiedProps({ kind: "css", css });
     } else {
       const items = selectedItems();
       if (items.length !== 1) {
@@ -243,7 +275,8 @@ export function createCommands(env: CommandEnv) {
         return;
       }
       const s = styleOf(items[0]);
-      if (s) setCopiedProps({ kind: "piece", style: s });
+      if (!s) return;
+      setCopiedProps({ kind: "piece", style: s });
     }
     env.toast(t.propertiesCopied);
   };
@@ -255,22 +288,24 @@ export function createCommands(env: CommandEnv) {
       return;
     }
     const el = env.sel().el;
+    let n = 0;
     if (el) {
-      await elAction("pasteProps", p.kind === "css" ? p.css : null);
+      if ((await elAction("pasteProps", p.kind === "css" ? p.css : null)) === null) return env.toast(t.copyPropsFirst);
+      n = 1 + (el.more?.length ?? 0);
     } else if (p.kind === "piece") {
       edit((d) => applyStyle(d, env.pageId(), env.sel().items, p.style));
+      n = env.sel().items.length;
     }
-    env.toast(t.propertiesPasted);
+    if (n) env.toast(n > 1 ? t.propertiesPastedN.replace("{count}", String(n)) : t.propertiesPasted);
   };
 
   const order = async (o: Order) => {
     const el = env.sel().el;
-    if (el) {
-      await elAction(o === "front" ? "toFront" : o === "back" ? "toBack" : o);
-      return;
+    if (el) await elAction(o === "front" ? "toFront" : o === "back" ? "toBack" : o);
+    else {
+      if (!unlocked().length) return;
+      edit((d) => reorderItems(d, env.pageId(), unlocked().map((i) => i.id), o));
     }
-    if (!unlocked().length) return;
-    edit((d) => reorderItems(d, env.pageId(), unlocked().map((i) => i.id), o));
     env.toast(o === "front" ? t.broughtToFront : o === "back" ? t.sentToBack : o === "forward" ? t.broughtForward : t.sentBackward);
   };
 
@@ -335,7 +370,7 @@ export function createCommands(env: CommandEnv) {
   const align = async (a: Align) => {
     const el = env.sel().el;
     if (el?.more?.length) {
-      // Several elements line up with each other, as Claude's: each placed one moves to the edge
+      // Several elements line up with each other: each placed one moves to the edge
       // (or middle) of the box around them all.
       const all = [el.info, ...el.more];
       const x0 = Math.min(...all.map((i) => i.rect.x));
@@ -365,18 +400,22 @@ export function createCommands(env: CommandEnv) {
     edit((d) => alignItems(d, env.pageId(), env.sel().items, a));
   };
 
-  const nudge = async (dx: number, dy: number, reorder = false) => {
+  const nudge = async (dx: number, dy: number) => {
     const el = env.sel().el;
     if (el) {
-      for (const id of el.more?.length ? elTargets() : [el.info.id]) await ask(frame(el.board), "nudge", { target: id, dx, dy, reorder });
+      const targets = el.more?.length ? elTargets() : [el.info.id];
+      // Presses on the same elements merge into one undo step; another selection starts its own.
+      const key = `nudge-${targets.join(",")}`;
+      for (const id of targets) await ask(frame(el.board), "nudge", { target: id, dx, dy, key });
       return;
     }
     const ids = unlocked().map((i) => i.id);
     if (!ids.length) return;
-    // Presses this close together are one undo step, as Claude's (1200 ms).
+    // Presses this close together on the same selection are one undo step (1200 ms).
     const now = Date.now();
-    const merge = now - lastNudge < 1200;
-    lastNudge = now;
+    const key = ids.join(",");
+    const merge = now - lastNudge.at < 1200 && lastNudge.key === key;
+    lastNudge = { at: now, key };
     editDesign((d) => moveItems(d, env.pageId(), ids, dx, dy), { merge });
   };
 
@@ -404,7 +443,52 @@ export function createCommands(env: CommandEnv) {
     return { x, y, w: Math.max(...boxes.map((b) => b.x + b.w)) - x, h: Math.max(...boxes.map((b) => b.y + b.h)) - y };
   };
 
-  return { selectedItems, elAction, loadFont, elStyle, copy, cut, paste, pasteAt, del, duplicate, lock, copyProps, pasteProps, order, group, ungroup, flip, swap, noFill, align, nudge, copyLink, selectionBox };
+  // Chosen from a menu or a button while a text box is open, a change would land on half-typed
+  // text: the editor says so instead.
+  const guard =
+    <A extends unknown[], R>(fn: (...a: A) => Promise<R>) =>
+    async (...a: A): Promise<R | undefined> => {
+      if (env.textOpen?.()) {
+        env.toast(t.textBoxOpen);
+        return undefined;
+      }
+      return fn(...a);
+    };
+  /** The colors the selected element's page uses, most used first (the fill's page swatches). */
+  const pageColors = async (): Promise<string[]> => {
+    const el = env.sel().el;
+    if (!el) return [];
+    const list = (await ask<ColorUse[]>(frame(el.board), "colors").catch(() => null)) ?? [];
+    return [...list].sort((a, b) => b.uses - a.uses).map((c) => c.value);
+  };
+
+  return {
+    selectedItems,
+    pageColors,
+    elAction,
+    loadFont,
+    elStyle,
+    copy,
+    cut: guard(cut),
+    paste: guard(paste),
+    pasteAt: guard(pasteAt),
+    del: guard(del),
+    duplicate: guard(duplicate),
+    lock: guard(lock),
+    copyProps,
+    pasteProps: guard(pasteProps),
+    order: guard(order),
+    group: guard(group),
+    ungroup: guard(ungroup),
+    flip: guard(flip),
+    swap: guard(swap),
+    noFill,
+    align,
+    nudge,
+    copyLink,
+    selectionBox,
+    selectParent,
+  };
 }
 
 export type Commands = ReturnType<typeof createCommands>;

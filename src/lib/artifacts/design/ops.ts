@@ -1,6 +1,6 @@
 // The edits of a design document, as pure functions (one undo step each in the editor): adding,
 // moving, styling and removing the pieces on a page, their order, groups and flips; the pages;
-// the comments. They follow Claude's editor (offsets, limits, which pieces each one applies to).
+// the comments, with their offsets, limits and the pieces each one applies to.
 
 import {
   ARTBOARD_H,
@@ -54,14 +54,13 @@ export function cloneItems(items: CanvasItem[], dx: number, dy: number): CanvasI
     if (!groupIds.has(g)) groupIds.set(g, newId("g"));
     return groupIds.get(g)!;
   };
-  return items.map((i) => ({
-    ...structuredClone(i),
-    id: i.kind === "artboard" ? newId("board") : newId(i.kind),
-    x: i.x + dx,
-    y: i.y + dy,
-    ...(i.groups ? { groups: i.groups.map(regroup) } : {}),
-    ...(i.kind === "artboard" ? { source: "board" as const, handmade: true } : {}),
-  }));
+  // A copy is never locked, sits on whole pixels, and an artboard keeps whether it
+  // was made by hand rather than becoming hand-made.
+  return items.map((i) => {
+    const copy = { ...structuredClone(i), id: i.kind === "artboard" ? newId("board") : newId(i.kind), x: Math.round(i.x + dx), y: Math.round(i.y + dy) };
+    delete copy.locked;
+    return { ...copy, ...(i.groups ? { groups: i.groups.map(regroup) } : {}), ...(i.kind === "artboard" ? { source: "board" as const } : {}) } as CanvasItem;
+  });
 }
 
 export interface Duplicated {
@@ -304,7 +303,19 @@ export type PieceStyle = Partial<Pick<NoteItem, "size" | "bold" | "italic" | "co
 export function styleOf(i: CanvasItem): PieceStyle | null {
   if (i.kind === "note") return { size: i.size, bold: i.bold, italic: i.italic, color: i.color, fill: i.fill, list: i.list };
   if (i.kind === "shape") return { color: i.color, css: i.css ? { ...i.css } : undefined };
-  return { css: { radius: String(i.radius ?? 0) } };
+  return { css: { radius: JSON.stringify(i.radius ?? 0) } };
+}
+
+/** A copied artboard radius back: a number, or four (one per corner). */
+function readRadius(text: string): ArtboardItem["radius"] {
+  try {
+    const v: unknown = JSON.parse(text);
+    if (typeof v === "number") return v;
+    if (Array.isArray(v) && v.length === 4 && v.every((n) => typeof n === "number")) return v as [number, number, number, number];
+  } catch {
+    /* an old copy: a plain number */
+  }
+  return Number(text) || 0;
 }
 
 export function applyStyle(doc: DesignDoc, pageId: string, ids: readonly string[], s: PieceStyle): DesignDoc {
@@ -312,14 +323,14 @@ export function applyStyle(doc: DesignDoc, pageId: string, ids: readonly string[
     if (i.locked) return i;
     if (i.kind === "note") return { ...i, ...(s.size ? { size: s.size } : {}), bold: s.bold, italic: s.italic, color: s.color ?? i.color, fill: s.fill ?? i.fill, list: s.list };
     if (i.kind === "shape") return { ...i, color: s.color ?? i.color, css: s.css ? { ...s.css } : i.css };
-    if (i.kind === "artboard" && s.css?.radius !== undefined) return { ...i, radius: Number(s.css.radius) || 0 };
+    if (i.kind === "artboard" && s.css?.radius !== undefined) return { ...i, radius: readRadius(s.css.radius) };
     return i;
   });
 }
 
 // Pages
 
-/** Adds a page at the end with an empty artboard on it, as Claude does; null at the limit. */
+/** Adds a page at the end with an empty artboard on it; null at the limit. */
 export function addPage(doc: DesignDoc): { doc: DesignDoc; pageId: string; boardId: string } | null {
   if (doc.pages.length >= MAX_PAGES) return null;
   let n = 1;
@@ -342,7 +353,7 @@ export function movePage(doc: DesignDoc, pageId: string, dir: -1 | 1): DesignDoc
   return i < 0 ? doc : movePageTo(doc, pageId, i + dir);
 }
 
-/** Puts a page at a place in the list (as Claude's pages menu does when a row is dragged). */
+/** Puts a page at a place in the list. */
 export function movePageTo(doc: DesignDoc, pageId: string, to: number): DesignDoc {
   const i = doc.pages.findIndex((p) => p.id === pageId);
   if (i < 0 || to < 0 || to >= doc.pages.length || to === i) return doc;
@@ -385,6 +396,9 @@ export function newArtboard(doc: DesignDoc, pageId: string, box?: { x: number; y
 
 export const MAX_COMMENTS = 200;
 
+/** A comment's text past 4096 bytes (UTF-8) is too long to post. */
+export const commentTooLong = (text: string) => new TextEncoder().encode(text).length > 4096;
+
 export function addComment(doc: DesignDoc, c: Omit<DesignComment, "id" | "at" | "replies">): { doc: DesignDoc; id: string } | null {
   if (doc.comments.length >= MAX_COMMENTS) return null;
   const id = newId("c");
@@ -405,7 +419,7 @@ export function commentPoint(doc: DesignDoc, c: DesignComment): { x: number; y: 
   return board && c.rel ? { x: board.x + c.rel.x, y: board.y + c.rel.y } : { x: c.x, y: c.y };
 }
 
-/** A comment's pin dragged to another point, as Claude's: it sticks to what's there now (an
+/** A comment's pin dragged to another point: it sticks to what's there now (an
  *  artboard, where on it, or the canvas). Area comments stay where they are. */
 export function moveComment(doc: DesignDoc, id: string, to: { x: number; y: number; boardId?: string; label?: string; anchor?: string }): DesignDoc {
   const c = doc.comments.find((x) => x.id === id);
@@ -438,3 +452,19 @@ export function toggleReaction(doc: DesignDoc, id: string, emoji: string): Desig
 }
 
 export const removeComment = (doc: DesignDoc, id: string): DesignDoc => ({ ...doc, comments: doc.comments.filter((c) => c.id !== id) });
+
+/** How many loose pieces (notes, shapes, drawings, pictures) a canvas holds. */
+export const MAX_PIECES = 200;
+
+/** Whether `adding` more pieces fit: null when they do, else how many it holds and how many must
+ *  go first (for the limit message). */
+export function piecesRoom(doc: DesignDoc, adding: number): { held: number; extra: number } | null {
+  const held = doc.pages.reduce((n, p) => n + p.items.filter((i) => i.kind !== "artboard").length, 0);
+  return held + adding <= MAX_PIECES ? null : { held, extra: held + adding - MAX_PIECES };
+}
+
+/** What the editor says of a full canvas. */
+export function piecesLimitText(r: { held: number; extra: number }, t: Record<string, string>): string {
+  if (r.held >= MAX_PIECES) return t.piecesAtLimit.replace("{max}", String(MAX_PIECES));
+  return t.piecesOverLimit.replace("{held}", String(r.held)).replace("{max}", String(MAX_PIECES)).replace("{extra}", String(r.extra));
+}

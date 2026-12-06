@@ -1,4 +1,4 @@
-// The geometry of the canvas's tools, as Claude's editor: pencil strokes fitted to cubic Bézier
+// The geometry of the canvas's tools: pencil strokes fitted to cubic Bézier
 // curves (Schneider's method, 1.25 px of tolerance at the current zoom), snapping to the edges and
 // centres of other pieces (8 px on screen), and lines held to 45° steps with Shift.
 
@@ -146,7 +146,7 @@ export function fitStroke(points: P[], tolerance: number): string {
   const t2 = norm(sub(pts[pts.length - 2], pts[pts.length - 1]));
   let tol = tolerance;
   fit(pts, t1, t2, tol, curves);
-  // Too many pieces: loosen the fit (up to 16×), as Claude's.
+  // Too many pieces: loosen the fit (up to 16×).
   while (curves.length > 400 && tol < tolerance * 16) {
     tol *= 2;
     curves.length = 0;
@@ -182,41 +182,76 @@ export interface SnapGuide {
   gap?: number;
 }
 
-/** Where a box would sit with equal gaps to its neighbours along one axis (between two of them, or
- *  past a pair at the pair's own gap), as Claude's spacing guides; the move, how far it is and the
- *  gap markers. Only neighbours that share the box's band on the other axis count. */
-function equalSpacing(box: Box, targets: Box[], axis: "x" | "y"): { d: number; err: number; guides: SnapGuide[] } | null {
-  const pos = (b: Box) => (axis === "x" ? b.x : b.y);
-  const size = (b: Box) => (axis === "x" ? b.w : b.h);
-  const end = (b: Box) => pos(b) + size(b);
-  const across = (b: Box) => (axis === "x" ? [b.y, b.y + b.h] : [b.x, b.x + b.w]);
-  const [lo, hi] = across(box);
-  const row = targets
-    .filter((t) => {
-      const [a, b] = across(t);
-      return a < hi && b > lo;
-    })
-    .sort((a, b) => pos(a) - pos(b));
-  const at = (lo + hi) / 2;
-  const mark = (from: number, to: number): SnapGuide => ({ axis: axis === "x" ? "y" : "x", at, from, to, gap: to - from });
-  let best: { d: number; err: number; guides: SnapGuide[] } | null = null;
-  const consider = (p: number, guides: SnapGuide[]) => {
-    const err = Math.abs(p - pos(box));
-    if (!best || err < best.err) best = { d: p - pos(box), err, guides };
-  };
-  for (let i = 0; i + 1 < row.length; i++) {
-    const a = row[i];
-    const b = row[i + 1];
-    const space = pos(b) - end(a);
-    if (space < 0) continue;
-    // Between the two, with the same gap on each side.
-    const mid = (end(a) + pos(b) - size(box)) / 2;
-    if (mid >= end(a)) consider(mid, [mark(end(a), mid), mark(mid + size(box), pos(b))]);
-    // Past the pair, at the pair's gap.
-    consider(end(b) + space, [mark(end(a), pos(b)), mark(end(b), end(b) + space)]);
-    consider(pos(a) - space - size(box), [mark(pos(a) - space, pos(a)), mark(end(a), pos(b))]);
+/** Where a box would sit with equal gaps to its neighbours on each axis, for the spacing guides:
+ *  between its nearest neighbour on each side, past the pair before it at that pair's gap, or before
+ *  the pair after it. Only boxes sharing its band on the other axis count, and a box around it is a
+ *  bound, not a neighbour; the gaps are whole pixels and at least 1. Each axis's move is kept when
+ *  it's within `threshold`. */
+export function equalSpacing(box: Box, targets: Box[], threshold: number): { x?: number; y?: number; guides: SnapGuide[] } {
+  const out: { x?: number; y?: number; guides: SnapGuide[] } = { guides: [] };
+  for (const axis of ["x", "y"] as const) {
+    const pos = (b: Box) => (axis === "x" ? b.x : b.y);
+    const end = (b: Box) => (axis === "x" ? b.x + b.w : b.y + b.h);
+    const lo = (b: Box) => (axis === "x" ? b.y : b.x);
+    const hi = (b: Box) => (axis === "x" ? b.y + b.h : b.x + b.w);
+    const size = axis === "x" ? box.w : box.h;
+    const [m, b] = [lo(box), hi(box)];
+    const band = targets.filter((t) => lo(t) < b && hi(t) > m);
+    const around = (t: Box) => pos(t) <= pos(box) && end(t) >= end(box);
+    const wrap = band.filter(around).reduce<Box | null>((k, t) => (k === null || (axis === "x" ? t.w < k.w : t.h < k.h) ? t : k), null);
+    const near = band.filter((t) => !around(t) && (!wrap || (pos(t) >= pos(wrap) && end(t) <= end(wrap))));
+    const mid = (pos(box) + end(box)) / 2;
+    const before = near.filter((t) => (pos(t) + end(t)) / 2 < mid);
+    const after = near.filter((t) => (pos(t) + end(t)) / 2 >= mid);
+    const last = (list: Box[]) => list.reduce<Box | null>((k, t) => (k === null || end(t) > end(k) ? t : k), null);
+    const first = (list: Box[]) => list.reduce<Box | null>((k, t) => (k === null || pos(t) < pos(k) ? t : k), null);
+    const A = last(before);
+    const M = A && last(before.filter((t) => t !== A && end(t) <= pos(A)));
+    const D = first(after);
+    const V = D && first(after.filter((t) => t !== D && pos(t) >= end(D)));
+    // Where a marker sits across: the middle of what the two boxes share with the band.
+    const across = (k: Box | null, j: Box | null) => {
+      const top = Math.max(k ? lo(k) : m, j ? lo(j) : m);
+      const bottom = Math.min(k ? hi(k) : b, j ? hi(j) : b);
+      return top <= bottom ? (top + bottom) / 2 : (m + b) / 2;
+    };
+    const mark = (from: number, to: number, at: number, gap = Math.round(to - from)): SnapGuide => ({ axis: axis === "x" ? "y" : "x", at, from, to, gap });
+    const options: { adjust: number; between: boolean; guides: SnapGuide[] }[] = [];
+    if (A && D) {
+      const half = (pos(D) - end(A) - size) / 2;
+      const at = Math.round(end(A) + half);
+      if (Math.round(at - end(A)) >= 1 && Math.round(pos(D) - at - size) >= 1) options.push({ adjust: at - pos(box), between: true, guides: [mark(end(A), at, across(A, null)), mark(at + size, pos(D), across(null, D))] });
+    }
+    // Nothing else of the band inside the pair's gap (a box spanning it all doesn't count).
+    const clear = (from: number, to: number) => !near.some((t) => pos(t) < to && end(t) > from && !(pos(t) <= from && end(t) >= to));
+    if (A && M && clear(end(M), pos(A))) {
+      const gap = pos(A) - end(M);
+      const at = Math.round(end(A) + gap);
+      if (Math.round(gap) >= 1 && Math.round(at - end(A)) >= 1) {
+        const pair = mark(end(M), pos(A), across(M, A));
+        options.push({ adjust: at - pos(box), between: false, guides: [pair, mark(end(A), at, across(A, null), pair.gap)] });
+      }
+    }
+    if (D && V && clear(end(D), pos(V))) {
+      const gap = pos(V) - end(D);
+      const at = Math.round(pos(D) - gap - size);
+      if (Math.round(gap) >= 1 && Math.round(pos(D) - at - size) >= 1) {
+        const pair = mark(end(D), pos(V), across(D, V));
+        options.push({ adjust: at - pos(box), between: false, guides: [mark(at + size, pos(D), across(null, D), pair.gap), pair] });
+      }
+    }
+    let best: (typeof options)[number] | null = null;
+    for (const o of options) {
+      const a = Math.abs(o.adjust);
+      if (a > threshold) continue;
+      if (!best || a < Math.abs(best.adjust) - 0.5 || (Math.abs(a - Math.abs(best.adjust)) <= 0.5 && o.between && !best.between)) best = o;
+    }
+    if (best) {
+      out[axis] = best.adjust;
+      out.guides.push(...best.guides);
+    }
   }
-  return best;
+  return out;
 }
 
 /** Moves a box onto the nearest edge or centre of `targets` within `threshold` (canvas units), on
@@ -237,23 +272,30 @@ export function snapBox(box: Box, targets: Box[], threshold: number): { dx: numb
         if (e < best.ey) best = { ...best, ey: e, dy: ty - y, gy: ty };
       }
   }
-  // Equal spacing wins over an edge only when it's closer.
-  const sx = equalSpacing(box, targets, "x");
-  const sy = equalSpacing(box, targets, "y");
-  const spaceX = sx && sx.err <= threshold && sx.err < best.ex ? sx : null;
-  const spaceY = sy && sy.err <= threshold && sy.err < best.ey ? sy : null;
-  const dx = spaceX ? spaceX.d : best.ex <= threshold ? best.dx : 0;
-  const dy = spaceY ? spaceY.d : best.ey <= threshold ? best.dy : 0;
+  // Equal spacing wins over an edge when it's closer; when they land within half a pixel of each
+  // other, both show.
+  const sp = equalSpacing(box, targets, threshold);
+  const lineX = best.ex <= threshold;
+  const lineY = best.ey <= threshold;
+  const spaceX = sp.x !== undefined && (!lineX || Math.abs(sp.x) <= best.ex + 0.5);
+  const spaceY = sp.y !== undefined && (!lineY || Math.abs(sp.y) <= best.ey + 0.5);
+  const bothX = spaceX && lineX && Math.abs(Math.abs(sp.x ?? 0) - best.ex) <= 0.5;
+  const bothY = spaceY && lineY && Math.abs(Math.abs(sp.y ?? 0) - best.ey) <= 0.5;
+  const dx = spaceX ? (sp.x ?? 0) : lineX ? best.dx : 0;
+  const dy = spaceY ? (sp.y ?? 0) : lineY ? best.dy : 0;
   const guides: SnapGuide[] = [];
   const moved = { x: box.x + dx, y: box.y + dy, w: box.w, h: box.h };
-  if (spaceX) guides.push(...spaceX.guides.map((g) => ({ ...g, at: g.at + dy })));
-  if (spaceY) guides.push(...spaceY.guides.map((g) => ({ ...g, at: g.at + dx })));
-  if (!spaceX && best.ex <= threshold) {
+  for (const g of sp.guides) {
+    // A marker of an axis whose spacing didn't win doesn't show.
+    if (g.axis === "y" ? !spaceX : !spaceY) continue;
+    guides.push({ ...g, at: g.at + (g.axis === "y" ? dy : dx) });
+  }
+  if ((!spaceX || bothX) && lineX) {
     const near = targets.filter((t) => [t.x, t.x + t.w / 2, t.x + t.w].some((v) => Math.abs(v - best.gx) < 0.5));
     const ys2 = [moved.y, moved.y + moved.h, ...near.flatMap((t) => [t.y, t.y + t.h])];
     guides.push({ axis: "x", at: best.gx, from: Math.min(...ys2), to: Math.max(...ys2) });
   }
-  if (!spaceY && best.ey <= threshold) {
+  if ((!spaceY || bothY) && lineY) {
     const near = targets.filter((t) => [t.y, t.y + t.h / 2, t.y + t.h].some((v) => Math.abs(v - best.gy) < 0.5));
     const xs2 = [moved.x, moved.x + moved.w, ...near.flatMap((t) => [t.x, t.x + t.w])];
     guides.push({ axis: "y", at: best.gy, from: Math.min(...xs2), to: Math.max(...xs2) });

@@ -2,7 +2,7 @@ import { ICON_ALIASES, ICON_WORDS, PICKER_ICONS, PROJECT_COLOR_IDS, PROJECT_ICON
 
 export { PICKER_ICONS, PROJECT_COLOR_IDS, PROJECT_ICON_IDS, type ProjectColorId, type ProjectIconId };
 
-/** Claude's nine project colours as mid tones that read on both themes: the glyph takes the
+/** The nine project colours as mid tones that read on both themes: the glyph takes the
  *  colour, its square a tint of it. */
 export const PROJECT_COLORS: Record<ProjectColorId, string> = {
   gray: "#8a8a86",
@@ -65,13 +65,13 @@ function hash(s: string): number {
   return h;
 }
 
-/** Claude leaves these out of the icons a name falls back to: the default, the computers, and
- *  its newest icons. */
+/** Left out of the icons a name falls back to: the default, the computers, and the newest
+ *  icons. */
 const NOT_FALLBACK = new Set<ProjectIconId>(["Projects", "Computer", "ComputerClassic", "Brush", "PaintBucket", "Broom", "Ruler", "Printer", "HandWave", "Window", "Accessibility", "Numbers", "PercentSign", "Bug"]);
 const FALLBACK = PICKER_ICONS.filter((i) => !NOT_FALLBACK.has(i));
 const NOT_YELLOW = PROJECT_COLOR_IDS.filter((c) => c !== "yellow");
 
-/** The look Claude gives a project from its name as it is typed: the icon its last matching word
+/** The look a project gets from its name as it is typed: the icon its last matching word
  *  names (else one by the name's hash), and a colour by the hash (yellow traded for another).
  *  Undefined for an empty name. */
 export function projectAppearanceFromName(name: string): { icon: ProjectIconId; color: ProjectColorId } | undefined {

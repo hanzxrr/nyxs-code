@@ -22,7 +22,7 @@ function linkedRepos(project: Project, folder: string): ProjectRepo[] {
 
 const openPath = (path: string) => void invoke("agent_open_path", { path }).catch(() => {});
 
-/** Claude's Context tab: the project's instructions (opening its settings), then everything its
+/** The Context tab: the project's instructions (opening its settings), then everything its
  *  threads read, as one list: the linked folder, its repositories and its context files. */
 export function ProjectContextTab({
   entry,

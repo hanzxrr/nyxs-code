@@ -9,7 +9,7 @@ const CLOUD_DOCS_URL = "https://nyxs.dev/docs/cloud/";
 /** How long the pointer can be between the link and the card before it closes. */
 const CLOSE_DELAY_MS = 150;
 
-/** "en la nube" on the empty Projects page, as in Claude: an underlined link whose hover, focus
+/** "en la nube" on the empty Projects page: an underlined link whose hover, focus
  *  or click shows what cloud threads need and can't do, with a link to the docs. Not a plain
  *  tooltip (it has a link inside), so it's a small non-modal dialog the pointer and the keyboard
  *  can both enter. */

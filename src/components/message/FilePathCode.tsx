@@ -20,8 +20,8 @@ import {
 const CODE_CLS =
   "px-1 py-px rounded-[4px] [box-decoration-break:clone] border border-[color:var(--inline-code-border)] bg-[color:var(--inline-code-bg)] font-mono text-[12.5px] text-[color:var(--inline-code-fg)]";
 
-/** Inline code in a message. When it names a file or folder that exists, like Claude Code
- *  Desktop it opens on click and has a menu on right-click: attach it to the message, open it
+/** Inline code in a message. When it names a file or folder that exists, it opens
+ *  on click and has a menu on right-click: attach it to the message, open it
  *  in an editor, show it in the file manager, copy its path. */
 export function InlineCode({ text }: { text: string }) {
   const [ref] = useState<PathRef | null>(() => (clickablePaths() ? parsePathRef(text, currentWorkspace()) : null));

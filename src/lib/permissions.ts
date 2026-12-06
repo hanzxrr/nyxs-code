@@ -251,8 +251,8 @@ export function checkPermission(
   // The user's artifacts live in the app's data, not the project: making or changing one never asks.
   if (isArtifactToolName(toolName)) return "allow";
 
-  // The user's sessions, by either name: reading them is free, archiving one always asks, as in
-  // Claude Code Desktop (an explicit "always allow" above still counts).
+  // The user's sessions, by either name: reading them is free, archiving one always asks (an
+  // explicit "always allow" above still counts).
   const sessionTool = sessionToolFor(toolName);
   if (sessionTool?.readOnly) return "allow";
   // A project's coordination (threads, decisions, memory) never asks: each thread then works

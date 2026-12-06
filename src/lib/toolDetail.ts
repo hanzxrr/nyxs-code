@@ -457,8 +457,10 @@ export function describeToolCall(toolName: string, input: unknown): ToolCallLabe
       return { name: "CreateArtifact", detail: str(i.name).trim() };
     case "UpdateArtifact":
     case "ReadArtifact":
-    case "DesignArtboards":
       return { name: toolName, detail: str(i.artifact_id) };
+    // Its action too: only a change gives the card (a list or a read doesn't).
+    case "DesignArtboards":
+      return { name: toolName, detail: `${str(i.artifact_id)} ${str(i.action)}`.trim() };
     case "ListArtifacts":
       return { name: "ListArtifacts", detail: str(i.query) };
     // A project's thread: its card (see ThreadCards) is found by this title.

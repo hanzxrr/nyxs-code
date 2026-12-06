@@ -511,7 +511,7 @@ export async function runAssistantTurn(turn: AssistantTurn, env: TurnEnv): Promi
     }
     // Sub-agents still at work in the background each wake the chat with a turn when they end:
     // only the turn after the last one says the work is done. A goal still going is one piece of
-    // work too, as Claude Code's goal is one turn: the goal loop tells the user once it's met,
+    // work too: the goal loop tells the user once it's met,
     // can't be met or pauses (goalMode.ts).
     if (!controller.signal.aborted) {
       if (turnErrorBody) {

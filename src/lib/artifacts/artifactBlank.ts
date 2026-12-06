@@ -3,8 +3,8 @@ import type { ArtifactKind } from "./types";
 const esc = (s: string) => s.replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;").replace(/"/g, "&quot;");
 
 /**
- * The page of an artifact made from a "Make something new" tile, before anything is in it, as
- * Claude's empty canvas: a grey board, one line saying it's empty, and a button that asks Nyxs
+ * The page of an artifact made from a "Make something new" tile, before anything is in it, an
+ * empty canvas: a grey board, one line saying it's empty, and a button that asks Nyxs
  * for the first piece in the chat (`sendPrompt`, given to the page by the preview bridge).
  */
 export function blankArtifactPage(kind: ArtifactKind, text: string, action: string, lang: string): string {

@@ -7,7 +7,7 @@ export const DesignColors = createContext<string[]>([]);
 /** The fonts the design's pages use (the font field offers them first). */
 export const DesignFonts = createContext<string[]>([]);
 
-/** Fonts offered for any text, as Claude's "All fonts": the system's and Google Fonts' common ones. */
+/** Fonts offered for any text ("All fonts"): the system's and Google Fonts' common ones. */
 export const ALL_FONTS = [
   "Inter", "Roboto", "Open Sans", "Lato", "Montserrat", "Poppins", "DM Sans", "Manrope", "Space Grotesk", "IBM Plex Sans",
   "Work Sans", "Nunito", "Raleway", "Rubik", "Outfit", "Playfair Display", "Merriweather", "Lora", "Source Serif 4",
@@ -19,7 +19,7 @@ export const ALL_FONTS = [
 export const SYSTEM_FONTS = new Set(["Arial", "Helvetica", "Georgia", "Times New Roman", "Verdana", "Trebuchet MS", "system-ui"]);
 
 /** One of the design's type styles: the computed type of the first text of a kind (its first
- *  heading 1, paragraph, button…), as Claude's design-system styles. */
+ *  heading 1, paragraph, button…), as a design system's styles. */
 export interface TypeStyle {
   kind: string;
   fontFamily: string;
@@ -49,7 +49,7 @@ export function matchingStyle(styles: TypeStyle[], c: Record<string, string>): T
 
 export type ColorRole = "background" | "surface" | "text" | "muted" | "lines" | "accent" | "other";
 
-/** The roles of the colors a design uses, as Claude's Theme tab names them: the page's background,
+/** The roles of the colors a design uses, as the Theme tab names them: the page's background,
  *  surfaces, text and muted text, lines, accents (vivid colors), other. */
 export function colorRole(roles: Record<string, number>, hex: string): ColorRole {
   const { s, v } = hexToHsv(hex);
@@ -62,6 +62,6 @@ export function colorRole(roles: Record<string, number>, hex: string): ColorRole
   return "other";
 }
 
-/** The order Claude lists the roles in. */
+/** The order the Theme tab lists the roles in. */
 export const ROLE_ORDER: ColorRole[] = ["background", "surface", "text", "muted", "lines", "accent", "other"];
 

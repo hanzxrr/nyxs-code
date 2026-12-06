@@ -3,7 +3,7 @@ import { accountKey } from "@/lib/accountScope";
 import { parsePrUrl, prRefKey, type PrRef } from "@/lib/sessionPrLinks";
 import { gh } from "@/lib/prArchive";
 
-/** Auto-fix turned on for one pull request (its branch), like Claude Code Desktop's per-PR
+/** Auto-fix turned on for one pull request (its branch), a per-PR
  *  toggle: Nyxs asks the agent to fix the PR's failing checks, its merge conflicts and new
  *  review comments when the Git bar sees them, and turns on that branch keep the "watch the PR"
  *  instruction. Kept across restarts, with when it was turned on (ms; `true` from before). */

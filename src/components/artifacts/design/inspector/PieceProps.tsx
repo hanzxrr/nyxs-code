@@ -1,15 +1,17 @@
 import { Ban } from "@/components/artifacts/design/claudeIcons";
+import { StrokeStyleIcon } from "../panelIcons";
 import { shapeFillOf, strokeOf, type CanvasItem, type Head, type NoteItem, type ShapeItem, type StrokeStyle } from "@/lib/artifacts/design/model";
-import type { Box } from "@/lib/artifacts/design/geometry";
-import { DashIcon } from "../SelectionStrip";
+import { scalePath, type Box } from "@/lib/artifacts/design/geometry";
+import { assetUrl, saveAsset } from "@/lib/artifacts/design/assets";
+import { BorderAtGlyph, type BorderAt } from "../editorGlyphs";
 import { Choice, ColorField, NumInput, Row, Section, Segmented, Slider, TextInput, Toggle } from "./fields";
 
 const SHADOW = "0 2px 8px 0 #00000033";
 
-/** A canvas piece's properties, as Claude's table of canvas objects: a note's or text's size and
+/** A canvas piece's properties: a note's or text's size and
  *  weight; a shape's size, fill, opacity, corners, border and effects; a line's, arrow's or
  *  pencil stroke's stroke, thickness, style and arrowheads. */
-export function PieceProps({ item, box, onPatch, t }: { item: CanvasItem; box: Box; onPatch: (p: Partial<NoteItem> | Partial<ShapeItem>) => void; t: Record<string, string> }) {
+export function PieceProps({ item, box, onPatch, artifactId, t }: { item: CanvasItem; box: Box; onPatch: (p: Partial<NoteItem> | Partial<ShapeItem>) => void; artifactId?: string; t: Record<string, string> }) {
   const locked = !!item.locked;
   const position = (
     <>
@@ -17,13 +19,24 @@ export function PieceProps({ item, box, onPatch, t }: { item: CanvasItem; box: B
         <NumInput label={t.offsetX} prefix="X" value={Math.round(box.x)} disabled={locked} onChange={(v) => onPatch({ x: v })} />
         <NumInput label={t.offsetY} prefix="Y" value={Math.round(box.y)} disabled={locked} onChange={(v) => onPatch({ y: v })} />
       </Row>
-      {item.kind === "shape" && item.shape !== "line" && item.shape !== "arrow" && (
+      {item.kind === "shape" && item.shape !== "line" && item.shape !== "arrow" && item.shape !== "link" && (
         <Row label={t.rotation}>
           <NumInput label={t.rotation} value={item.rotate ?? 0} min={-180} max={180} unit="°" disabled={locked} onChange={(v) => onPatch({ rotate: v })} />
         </Row>
       )}
     </>
   );
+  // A link card keeps its size and takes no color: only where it sits.
+  if (item.kind === "shape" && item.shape === "link")
+    return (
+      <Section title={t.size}>
+        <Row label={t.size} title={t.linkCardSize}>
+          <NumInput label={t.width} prefix="W" value={Math.round(item.w)} disabled onChange={() => {}} />
+          <NumInput label={t.height} prefix="H" value={Math.round(item.h)} disabled onChange={() => {}} />
+        </Row>
+        {position}
+      </Section>
+    );
   if (item.kind === "note") {
     const face = `${item.bold ? "bold" : "regular"}${item.italic ? "-italic" : ""}`;
     return (
@@ -34,6 +47,10 @@ export function PieceProps({ item, box, onPatch, t }: { item: CanvasItem; box: B
           </Row>
           <Row label={t.height} title={item.style === "note" ? t.noteGrows : t.titleSize}>
             <NumInput label={t.height} value={Math.round(box.h)} unit="px" disabled onChange={() => {}} />
+          </Row>
+          {/* The tallest a note or title grows; empty, as tall as its text. */}
+          <Row label={t.maxHeight}>
+            <NumInput label={t.maxHeight} value={item.maxH ?? null} placeholder={t.none} min={24} max={8000} unit="px" disabled={locked} onChange={(v) => onPatch({ maxH: Math.round(v) })} onClear={() => onPatch({ maxH: undefined })} />
           </Row>
           {position}
         </Section>
@@ -97,7 +114,7 @@ export function PieceProps({ item, box, onPatch, t }: { item: CanvasItem; box: B
   );
   if (item.shape === "image" || item.shape === "video") {
     // A picture or video on the canvas: its size (it keeps its proportions), corners, alternative
-    // text; a video, how it plays (Claude's Media rows).
+    // text; a video, how it plays.
     const ratio = item.h > 0 ? item.w / item.h : 1;
     return (
       <>
@@ -117,20 +134,91 @@ export function PieceProps({ item, box, onPatch, t }: { item: CanvasItem; box: B
               <Row label={t.loop}>
                 <Toggle on={!!item.loop} label={t.loop} onChange={(on) => onPatch({ loop: on || undefined })} />
               </Row>
+              {/* A video that starts on its own does so muted. */}
               <Row label={t.sound}>
-                <Toggle on={!!item.sound} label={t.sound} onChange={(on) => onPatch({ sound: on || undefined })} />
+                <Toggle on={!!item.sound && !item.autoplay} label={t.sound} disabledWhy={item.autoplay ? t.turnOffAutoplayForSound : undefined} onChange={(on) => onPatch({ sound: on || undefined })} />
               </Row>
             </>
           )}
+          {/* Its file: an uploaded one; replacing it drops the crop. */}
+          <Row label={item.shape === "video" ? t.video : t.picture} title={t.canvasPictureSource}>
+            <span className="relative flex h-7 w-7 shrink-0 items-center justify-center overflow-hidden rounded-[6px] border border-bg-300 bg-bg-200">
+              {item.shape === "image" && item.src && artifactId && <img src={assetUrl(artifactId, item.src)} alt="" draggable={false} className="absolute inset-0 h-full w-full object-cover" />}
+            </span>
+            <label className="flex h-7 cursor-pointer items-center rounded-[6px] border border-bg-300 px-2 text-[12px] text-text-200 hover:bg-bg-200">
+              {t.replace}
+              <input
+                type="file"
+                accept={item.shape === "video" ? "video/mp4,video/quicktime,video/webm" : "image/*"}
+                className="hidden"
+                disabled={locked || !artifactId}
+                onChange={(e) => {
+                  const f = e.target.files?.[0];
+                  e.target.value = "";
+                  if (f && artifactId) void saveAsset(artifactId, f).then((src) => onPatch({ src, crop: undefined }));
+                }}
+              />
+            </label>
+          </Row>
+          <Row label={t.fit} title={item.crop ? t.fitCroppedCover : undefined}>
+            <Segmented
+              label={t.fit}
+              value={(["cover", "contain", "fill", "none"].includes(css["object-fit"] ?? "") ? css["object-fit"] : "cover") as "cover" | "contain" | "fill" | "none"}
+              options={[
+                { value: "cover", label: t.fitCover },
+                { value: "contain", label: t.fitContain },
+                { value: "fill", label: t.fitFill },
+                { value: "none", label: t.fitNone },
+              ]}
+              // A crop only holds while the picture covers its box.
+              onChange={(v) => onPatch({ css: { ...Object.fromEntries(Object.entries(css).filter(([k]) => k !== "object-fit")), ...(v === "cover" ? {} : { "object-fit": v }) }, ...(v === "cover" ? {} : { crop: undefined }) })}
+            />
+          </Row>
           <Row label={t.altText} title={t.altTextHint}>
             <TextInput label={t.altText} value={item.alt ?? ""} onCommit={(v) => onPatch({ alt: v.trim() })} />
           </Row>
-          <Row label={t.cornerRadius}>
-            <NumInput label={t.cornerRadius} value={parseFloat(css["border-radius"] ?? "0") || 0} min={0} max={999} unit="px" onChange={(v) => setCss("border-radius", v ? `${v}px` : null)} />
+        </Section>
+        <Section title={t.appearance}>
+          <Row label={t.fill} onReset={css.background ? () => setCss("background", null) : undefined} resetLabel={t.resetFill}>
+            <ColorField value={css.background && css.background !== "transparent" ? css.background : null} label={t.fill} none={t.noFill} onChange={(c) => setCss("background", c)} onClear={() => setCss("background", null)} />
           </Row>
           <Row label={t.opacity}>
             <Slider value={opacity} label={t.opacity} onChange={(v) => setCss("opacity", v >= 1 ? null : String(v))} />
           </Row>
+          <Row label={t.cornerRadius}>
+            <NumInput label={t.cornerRadius} value={parseFloat(css["border-radius"] ?? "0") || 0} min={0} max={999} unit="px" onChange={(v) => setCss("border-radius", v ? `${v}px` : null)} />
+          </Row>
+          <Row label={t.border}>
+            <Segmented
+              label={t.border}
+              value={css["border-style"] && css["border-style"] !== "none" ? (css["border-style"] as StrokeStyle) : ("none" as const)}
+              options={[
+                { value: "none" as const, label: t.noBorder, icon: <Ban className="h-3.5 w-3.5" /> },
+                ...(["solid", "dashed", "dotted"] as const).map((st) => ({ value: st, label: t[st], icon: <StrokeStyleIcon style={st} /> })),
+              ]}
+              onChange={(v) => {
+                const next = { ...css };
+                if (v === "none") {
+                  delete next["border-style"];
+                  delete next["border-width"];
+                  delete next["border-color"];
+                } else {
+                  next["border-style"] = v;
+                  next["border-width"] = next["border-width"] ?? "1px";
+                  next["border-color"] = next["border-color"] ?? "#141413";
+                }
+                onPatch({ css: next });
+              }}
+            />
+          </Row>
+          {css["border-style"] && css["border-style"] !== "none" && (
+            <Row label={t.color}>
+              <ColorField value={css["border-color"] ?? "#141413"} label={t.borderColor} onChange={(c) => setCss("border-color", c)} />
+              <div className="w-16 shrink-0">
+                <NumInput label={t.borderWidth} value={parseFloat(css["border-width"] ?? "1")} min={0} max={32} unit="px" onChange={(v) => setCss("border-width", `${v}px`)} />
+              </div>
+            </Row>
+          )}
         </Section>
         {effects}
       </>
@@ -147,17 +235,18 @@ export function PieceProps({ item, box, onPatch, t }: { item: CanvasItem; box: B
       onPatch({ headStart: start, headEnd: fin, shape: start === "none" && fin === "none" ? "line" : "arrow" });
     };
     const headOptions = [
-      { value: "none" as Head, label: t.none, icon: <Ban className="h-3.5 w-3.5" /> },
-      { value: "open" as Head, label: t.open, icon: <span className="text-[13px]">›</span> },
-      { value: "filled" as Head, label: t.filled, icon: <span className="text-[11px]">▶</span> },
+      { value: "none" as Head, label: t.none },
+      { value: "open" as Head, label: t.open },
+      { value: "filled" as Head, label: t.filled },
     ];
     return (
       <>
         <Section title={t.size}>
           {item.shape === "pen" && (
             <Row label={t.size}>
-              <NumInput label={t.width} prefix="W" value={Math.round(item.w)} min={2} max={8000} disabled={locked} onChange={(v) => onPatch({ w: v })} />
-              <NumInput label={t.height} prefix="H" value={Math.round(item.h)} min={2} max={8000} disabled={locked} onChange={(v) => onPatch({ h: v })} />
+              {/* The stroke stretches with its box. */}
+              <NumInput label={t.width} prefix="W" value={Math.round(item.w)} min={2} max={8000} disabled={locked} onChange={(v) => onPatch({ w: v, ...(item.d ? { d: scalePath(item.d, v / Math.max(1, item.w), 1) } : {}) })} />
+              <NumInput label={t.height} prefix="H" value={Math.round(item.h)} min={2} max={8000} disabled={locked} onChange={(v) => onPatch({ h: v, ...(item.d ? { d: scalePath(item.d, 1, v / Math.max(1, item.h)) } : {}) })} />
             </Row>
           )}
           {position}
@@ -170,7 +259,7 @@ export function PieceProps({ item, box, onPatch, t }: { item: CanvasItem; box: B
             <NumInput label={t.thickness} value={width} min={0.5} max={300} step={0.5} unit="px" onChange={(v) => setCss("stroke-width", String(v))} />
           </Row>
           <Row label={t.lineStyle}>
-            <Segmented label={t.lineStyle} value={style} options={(["solid", "dashed", "dotted"] as const).map((s) => ({ value: s, label: t[s], icon: <DashIcon style={s} /> }))} onChange={(v) => setCss("stroke-style", v === "solid" ? null : v)} />
+            <Segmented label={t.lineStyle} value={style} options={(["solid", "dashed", "dotted"] as const).map((s) => ({ value: s, label: t[s], icon: <StrokeStyleIcon style={s} /> }))} onChange={(v) => setCss("stroke-style", v === "solid" ? null : v)} />
           </Row>
           {heads && (
             <>
@@ -218,7 +307,7 @@ export function PieceProps({ item, box, onPatch, t }: { item: CanvasItem; box: B
             value={border ?? ("none" as const)}
             options={[
               { value: "none" as const, label: t.noBorder, icon: <Ban className="h-3.5 w-3.5" /> },
-              ...(["solid", "dashed", "dotted"] as const).map((s) => ({ value: s, label: t[s], icon: <DashIcon style={s} /> })),
+              ...(["solid", "dashed", "dotted"] as const).map((s) => ({ value: s, label: t[s], icon: <StrokeStyleIcon style={s} /> })),
             ]}
             onChange={(v) => {
               const next = { ...css };
@@ -242,6 +331,24 @@ export function PieceProps({ item, box, onPatch, t }: { item: CanvasItem; box: B
             </Row>
             <Row label={t.width}>
               <NumInput label={t.borderWidth} value={parseFloat(css["border-width"] ?? "1")} min={0} max={64} unit="px" onChange={(v) => setCss("border-width", `${v}px`)} />
+              {/* Where the border sits on the edge: inside, across it, or outside; each press the next. */}
+              {(() => {
+                const at = (css["border-position"] as BorderAt | undefined) ?? "inside";
+                const label = t.borderAlignment.replace("{option}", at === "inside" ? t.inside : at === "center" ? t.center : t.outside);
+                const next: Record<BorderAt, BorderAt> = { inside: "center", center: "outside", outside: "inside" };
+                return (
+                  <button
+                    type="button"
+                    aria-label={label}
+                    data-tooltip={label}
+                    disabled={locked}
+                    onClick={() => setCss("border-position", next[at] === "inside" ? null : next[at])}
+                    className="flex h-7 w-7 shrink-0 items-center justify-center rounded-[6px] text-text-300 hover:bg-bg-200 hover:text-text-100 disabled:opacity-40"
+                  >
+                    <BorderAtGlyph at={at} />
+                  </button>
+                );
+              })()}
             </Row>
           </>
         )}

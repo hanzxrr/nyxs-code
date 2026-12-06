@@ -5,7 +5,7 @@ import type { ArtifactType } from "@/lib/artifacts/types";
 
 type Icon = ComponentType<{ className?: string; strokeWidth?: number }>;
 
-/** Each kind's icon and colors, as Claude's tiles: a soft fill and a deep icon of one hue, darker
+/** Each kind's icon and colors: a soft fill and a deep icon of one hue, darker
  *  fill and lighter icon in the dark theme. */
 export const ARTIFACT_LOOK: Record<ArtifactType, { icon: Icon; tile: string; ink: string }> = {
   document: { icon: File, tile: "bg-[#d6e6fb] dark:bg-[#1f3a63]", ink: "text-[#2b62c6] dark:text-[#a9c8f5]" },

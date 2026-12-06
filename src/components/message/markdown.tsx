@@ -357,7 +357,7 @@ export const CodeBlock = memo(function CodeBlock({ lang, content, closed = true 
 
   const asMarkdown = lc === "markdown" || lc === "md" || (!CODE_LANGS.has(lc) && looksLikeMarkdown(content));
   const asProse = !asMarkdown && PROSE_LANGS.has(lc);
-  // Unboxed, like Claude Code: the block is only as wide as its longest line, so the copy icon
+  // Unboxed: the block is only as wide as its longest line, so the copy icon
   // sits right after the content; long lines wrap instead of scrolling, as the edit diffs do.
   return (
     <div className="relative my-4 w-fit max-w-full pl-4 pr-10">

@@ -2,7 +2,7 @@ import { useSyncExternalStore } from "react";
 import { accountKey } from "@/lib/accountScope";
 
 /** The composer's Worktree switch: whether the next new session works in its own git
- *  worktree. Off by default, like Claude Code Desktop, and kept as last set. */
+ *  worktree. Off by default, and kept as last set. */
 const KEY = "nyxs.sessionWorktree.v1";
 const listeners = new Set<() => void>();
 

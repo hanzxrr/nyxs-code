@@ -33,7 +33,7 @@ describe("countChecks", () => {
 });
 
 describe("openedPrs", () => {
-  it("links the PR a session opens, like Claude Code Desktop", () => {
+  it("links the PR a session opens", () => {
     expect(openedPrs("Bash gh pr create --fill")).toEqual([{ current: true }]);
     expect(openedPrs("Bash git push -u origin feat/x && gh pr create --title x --body y")).toEqual([{ current: true }]);
     expect(openedPrs("Bash gh pr create --fill --head someone:feat/y")).toEqual([{ branch: "feat/y" }]);

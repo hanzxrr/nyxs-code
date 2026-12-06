@@ -145,7 +145,7 @@ export function ProjectFrame({
     }
   };
 
-  // As Claude's: the panel runs the window's full height, its tabs level with the project's
+  // The panel runs the window's full height, its tabs level with the project's
   // header, which spans the conversation's column only.
   return (
     <div className="flex-1 flex min-h-0 min-w-0">
@@ -264,7 +264,7 @@ export function ProjectFrame({
             <Button variant="ghost" icon aria-label={t.settings} onClick={() => setEditing("general")}>
               <Settings className="h-4 w-4" />
             </Button>
-            {/* Open, the panel carries its own hide button, as Claude's. */}
+            {/* Open, the panel carries its own hide button. */}
             {panelHidden && (
               <Button variant="ghost" icon aria-label={th.showPanel} onClick={togglePanel}>
                 <PanelRight className="h-4 w-4" />

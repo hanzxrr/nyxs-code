@@ -29,7 +29,7 @@ interface ImportResult {
 const BROWSER_NAMES: Record<CookieSource["browser"], string> = { firefox: "Firefox", chrome: "Chrome", edge: "Edge", brave: "Brave" };
 
 /**
- * "Import cookies" of the built-in browser, as Claude Code Desktop has it: pick a browser on this
+ * "Import cookies" of the built-in browser: pick a browser on this
  * computer and the sites whose cookies come over, so they open signed in. They go into the cookie
  * profile the browser uses now (`profile`); unless the user keeps them, they last until Nyxs quits.
  */

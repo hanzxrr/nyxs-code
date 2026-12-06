@@ -60,7 +60,7 @@ export function useDemoState(): DemoState {
   );
 }
 
-/** "Record a skill" and `/demo`: shows what will be recorded first, as Claude does; the
+/** "Record a skill" and `/demo`: shows what will be recorded first; the
  *  recording starts from there (startDemo). A recording already going on is left alone. */
 export function askDemo(workspace: string, chatId: string | null): void {
   if (state.phase !== "idle" && state.phase !== "error") return;

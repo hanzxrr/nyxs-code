@@ -1,7 +1,7 @@
 import { useSyncExternalStore } from "react";
 import { accountKey } from "@/lib/accountScope";
 
-/** How much of each turn's work the chat shows, like Claude Code Desktop's Ctrl+O:
+/** How much of each turn's work the chat shows (Ctrl+O):
  *  normal folds the steps into one line, thinking also shows the model's reasoning, and
  *  verbose opens every step. */
 export type TranscriptView = "normal" | "thinking" | "verbose";

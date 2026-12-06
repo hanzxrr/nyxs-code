@@ -44,7 +44,7 @@ export interface ShortcutRowProps {
 }
 
 /** A shortcut the user can change: its keys, a pencil that records new ones and, once changed, a
- *  button back to the default. Like Claude's: a clash asks to Replace, reserved keys are refused. */
+ *  button back to the default. A clash asks to Replace, reserved keys are refused. */
 export function ShortcutRow({ id, label, bindings, nameOf, fixedName, onSave }: ShortcutRowProps) {
   const t = useTranslations().shortcutsModal;
   const [editing, setEditing] = useState<Editing | null>(null);

@@ -5,7 +5,7 @@ import { Button } from "@/components/ui/button";
 import { localizedError, useTranslations } from "@/lib/i18n";
 import { closeCliResume, listCliSessions, readCliSession, useCliResumeOpen, type CliMessage, type CliSessionSummary } from "@/lib/cliSessions";
 
-/** /resume, like Claude Code Desktop: the project's Claude Code sessions (terminal, Claude app,
+/** /resume: the project's Claude Code sessions (terminal, Claude app,
  *  other apps), any of which continues here as a chat. */
 export function CliResumeDialog(props: { workspace: string | null; onImport: (session: CliSessionSummary, messages: CliMessage[]) => void }) {
   // Mounted only while open, so each opening lists the sessions afresh.

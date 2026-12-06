@@ -9,7 +9,7 @@ const { getTranslations } = await import("@/lib/i18n");
 const none = { hooks: [], commands: [], agents: [], skills: [], mcpServers: [], outputStyles: [] };
 
 describe("what a plugin adds", () => {
-  it("lists its kinds in Claude's order, local and remote MCP servers apart", () => {
+  it("lists its kinds in a fixed order, local and remote MCP servers apart", () => {
     const parts = {
       ...none,
       hooks: [{ name: "./register.tsx" }],

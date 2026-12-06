@@ -1,5 +1,5 @@
 //! The agent's Computer tool: sees the screen and drives the mouse, the keyboard and the desktop's
-//! windows, so it can use desktop apps the way a person would (as in Claude's computer use).
+//! windows, so it can use desktop apps the way a person would.
 //!
 //! Coordinates the model sends are in the space of the screenshot it saw, not the screen's: a
 //! display is always shot at the same size (`fit`), so every call maps them back the same way
@@ -917,7 +917,7 @@ mod imp {
         }
     }
 
-    /// A key name (xdotool's, as Claude's computer use takes, or the usual ones) to its virtual
+    /// A key name (xdotool's, which computer-use models send, or the usual ones) to its virtual
     /// key, plus the modifiers the layout needs to type it ("+" is shift+= on a US keyboard).
     pub(super) fn vk_for(name: &str) -> Option<(u16, Vec<u16>)> {
         let lower = name.to_ascii_lowercase();

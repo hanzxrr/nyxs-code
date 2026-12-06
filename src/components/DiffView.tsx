@@ -8,7 +8,7 @@ import { diffWordMarks, foldDiff, splitTokens, type Ranges } from "@/lib/diffLay
 
 const marker = (type: DiffLine["type"]) => (type === "add" ? "+" : type === "del" ? "−" : "");
 
-/** One gutter, like Claude's: the line's number in the new file, and a removed line's in the old
+/** One gutter: the line's number in the new file, and a removed line's in the old
  *  one, so the numbers run on without repeating around the change. */
 function lineNumbers(diff: DiffLine[]): (number | undefined)[] {
   const hasLn = diff.some((l) => l.ln !== undefined);

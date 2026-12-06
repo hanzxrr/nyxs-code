@@ -42,7 +42,7 @@ async function open(html: string) {
 }
 
 describe("DesignEditor", () => {
-  it("opens a blank design as Claude's empty canvas, and adds an artboard", async () => {
+  it("opens a blank design as an empty canvas, and adds an artboard", async () => {
     await open(blank);
     expect(screen.getByText(t.emptyCanvas)).toBeTruthy();
     await act(async () => {
@@ -111,7 +111,7 @@ describe("DesignEditor", () => {
     expect(screen.getByRole("menuitem", { name: t.copyAsSvg })).toBeTruthy();
   });
 
-  it("opens the zoom and page menus with Claude's items", async () => {
+  it("opens the zoom and page menus with their items", async () => {
     await open(page);
     fireEvent.click(screen.getByRole("button", { name: t.zoom }));
     for (const name of [t.zoomIn, t.zoomOut, t.fit, t.zoomToSelection, t.designGuides]) expect(screen.getByRole(name === t.designGuides ? "menuitemcheckbox" : "menuitem", { name: new RegExp(name) })).toBeTruthy();

@@ -5,7 +5,7 @@ import { buildModel } from "./modelClient";
 import { getModel, PROVIDERS } from "./models";
 import type { Settings } from "./settings";
 
-/** The side chat, like Claude Code Desktop's /btw: a quick question that reads the open chat
+/** The side chat (/btw): a quick question that reads the open chat
  *  but adds nothing to it. It runs without tools and isn't saved. Each session has its own: it
  *  opens as a view of the session's side panel, or minimized as a card in a corner of the
  *  window, and switching sessions hides it until that session is back. */

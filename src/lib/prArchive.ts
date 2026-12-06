@@ -339,7 +339,7 @@ const flagValue = (args: string[], ...names: string[]): string | undefined => {
   return undefined;
 };
 
-/** The PRs a command opens with `gh pr create`, in order. Like Claude Code Desktop, a session
+/** The PRs a command opens with `gh pr create`, in order. A session
  *  shows the PR it opened and nothing else: pushing to a branch (someone else's PR included) or
  *  merging a PR doesn't make it the session's. The app's Create PR button runs this too. */
 export function openedPrs(command: string): PrTarget[] {
@@ -671,7 +671,7 @@ export async function fetchBranchPrDetails(workspace: string, branch: string, lo
 
 export type AutoMergeResult = { ok: true; merged?: boolean } | { ok: false; reason: "notAllowed" | "other"; message: string };
 
-/** "Merge when ready", like Claude Code Desktop: turns on GitHub's auto-merge for the PR (its
+/** "Merge when ready": turns on GitHub's auto-merge for the PR (its
  *  URL, which also finds a fork's PR in upstream) with a squash, or the base branch's merge queue
  *  when it has one; a PR that is already ready is merged right away. Off turns auto-merge back off. */
 export async function setPrAutoMerge(workspace: string, prUrl: string, on: boolean): Promise<AutoMergeResult> {

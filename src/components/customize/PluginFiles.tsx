@@ -219,7 +219,7 @@ function FileView({ root, path }: { root: string; path: string }) {
   );
 }
 
-/** A plugin's files, as Claude shows them: the version on top, the tree on the left and the
+/** A plugin's files: the version on top, the tree on the left and the
  *  chosen file on the right, a README rendered (or as text). */
 export function PluginFiles({
   root,
@@ -242,7 +242,7 @@ export function PluginFiles({
   const boxRef = useRef<HTMLDivElement>(null);
   const [height, setHeight] = useState<number | null>(null);
 
-  // The box reaches down to the bottom of the page, as Claude's does, and follows the window.
+  // The box reaches down to the bottom of the page, and follows the window.
   useLayoutEffect(() => {
     const box = boxRef.current;
     const scroller = box?.closest<HTMLElement>("#customize-scroll");
@@ -263,7 +263,7 @@ export function PluginFiles({
       if (!alive) return;
       setPaths(list);
       setSelected(firstFile(list));
-      // The first level of folders starts open, as in Claude's tree.
+      // The first level of folders starts open.
       setOpen(new Set(list.filter((p) => p.includes("/")).map((p) => p.split("/")[0])));
       onCount?.(list.length);
     });

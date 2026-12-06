@@ -5,7 +5,7 @@ import { getLanguage, getTranslations } from "@/lib/i18n";
 import { projectRoleOf } from "@/lib/projects/projectDirectory";
 import type { SessionToolDef } from "@/lib/sessionTools";
 
-// The turn's wrap-up (Claude Desktop's `wrap_up`): at the end of a turn that did work, the agent
+// The turn's wrap-up (`wrap_up`): at the end of a turn that did work, the agent
 // sums it up in two or three sentences, may ask one question, says whether it is blocked on the
 // user and offers one or two next steps as buttons. The chat draws it over the composer
 // (WrapUpTray) until the next message, and its first sentence becomes the session's status line

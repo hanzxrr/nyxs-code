@@ -36,7 +36,7 @@ export interface LeaveGuard {
   save: () => Promise<boolean>;
 }
 
-/** A file in the Files panel, editable like Claude Code Desktop's file pane: a transparent text
+/** A file in the Files panel, editable: a transparent text
  *  box over the highlighted code. Saves on its own after a pause (or with Save, when auto save is
  *  off in Settings), and never overwrites a change made on disk meanwhile without asking. */
 export function FileEditor({ path, diskText, diskMtime, readOnly, onLeaveGuard }: {

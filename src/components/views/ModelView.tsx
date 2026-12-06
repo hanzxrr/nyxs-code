@@ -39,7 +39,7 @@ function countTriangles(root: THREE.Object3D): number {
   return n;
 }
 
-/** The Files panel's 3D view (like Claude's): a glb, gltf, stl or obj on a turntable. Drag to
+/** The Files panel's 3D view: a glb, gltf, stl or obj on a turntable. Drag to
  *  rotate, scroll to zoom; the arrow keys rotate and Shift with an arrow moves it. */
 export default function ModelView({ base64, format, name }: { base64: string; format: ModelFormat; name: string }) {
   const t = useTranslations().views;

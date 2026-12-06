@@ -8,7 +8,7 @@ import type { Artifact } from "@/lib/artifacts/types";
 import { CascadeMenu, MenuItem, MenuSearch, MenuSeparator, MenuSub, type MenuAnchor } from "./CascadeMenu";
 import { ARTIFACT_KEYS, type ArtifactActions } from "./useArtifactActions";
 
-/** An artifact's menu, as Claude's: Pin to sidebar (P), Rename (R), Duplicate, Copy link (C),
+/** An artifact's menu: Pin to sidebar (P), Rename (R), Duplicate, Copy link (C),
  *  Share, Move to › Folder / Project, Delete. Opened from its "···" or a right click. */
 export function ArtifactMenu({ artifact, anchor, actions, onClose }: { artifact: Artifact; anchor: MenuAnchor; actions: ArtifactActions; onClose: () => void }) {
   const t = useTranslations().artifacts;

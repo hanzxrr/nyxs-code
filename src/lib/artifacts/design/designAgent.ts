@@ -7,8 +7,9 @@ import { boardPage, createBoardPage, designSnapshot, editDesign, reloadBoard, sa
 import { ARTBOARD_H, ARTBOARD_W, BLANK_BOARD_HTML, defaultDesign, MAIN_BOARD_ID, newId, nextBoardName, nextBoardSpot, normalizeDesign, type ArtboardItem, type DesignDoc } from "./model";
 import { addPage, mapItems, patchComment, patchItems, removeItems, replyToComment } from "./ops";
 import { refreshInstances } from "./frames";
+import { noteNyxsWork } from "./nyxsWork";
 
-// The agent's side of the Design editor, as Claude makes designs: artboards on pages of one
+// The agent's side of the Design editor: artboards on pages of one
 // canvas, each its own page of HTML. With the design open beside the chat the changes go through
 // the editor (one undo step each, shown at once); otherwise into its saved files.
 
@@ -85,13 +86,13 @@ const applyEdits = (html: string, edits: { old_string: string; new_string: strin
   return out;
 };
 
-/** Claude's way of building a design: artboards (screens, slides, posters, components) at their
+/** How the agent builds a design: artboards (screens, slides, posters, components) at their
  *  real sizes on the canvas's pages. */
 export const DESIGN_ARTBOARDS_TOOL: ArtifactToolDef = {
   name: "DesignArtboards",
   mcpName: "design_artboards",
   description:
-    'Work on a design artifact\'s canvas, as Claude\'s Design: its pages hold artboards, each a full HTML page shown at its own size (a screen, a slide, a poster, a component sheet). ' +
+    'Work on a design artifact\'s canvas: its pages hold artboards, each a full HTML page shown at its own size (a screen, a slide, a poster, a component sheet). ' +
     'action "list": the pages and their artboards (ids, titles, sizes) and the open comments. "read": an artboard\'s HTML. "add": a new artboard (title, width, height, html; page by id or a new page with new_page) placed to the right of the others. ' +
     '"update": change an artboard (html to replace it, or edits; title, width, height, prototype, component). "delete": remove one. "reply": answer a comment (comment_id, text); "resolve": mark one done once you made its change. ' +
     "Lay a flow out as several artboards side by side (one per screen or state) rather than one long page; mark the ones that should click through as prototype. Real content, exact sizes, no wireframes. " +
@@ -135,6 +136,8 @@ export const DESIGN_ARTBOARDS_TOOL: ArtifactToolDef = {
     if (!a) throw new Error(`No artifact ${id}. list_artifacts gives the ids.`);
     if (a.type !== "design") throw new Error(`${id} is a ${a.type}, not a design: use update_artifact.`);
     const action = str(input.action);
+    // The editor shows Nyxs at work on it until this turn ends.
+    noteNyxsWork(id, ctx.chat);
     let doc = await readDoc(id);
     const clamp = (n: number) => Math.round(Math.min(8000, Math.max(40, n)));
 
@@ -182,6 +185,7 @@ export const DESIGN_ARTBOARDS_TOOL: ArtifactToolDef = {
       };
       await createBoardPageFor(id, board.id, str(input.html).trim() ? str(input.html) : BLANK_BOARD_HTML);
       await writeDoc(id, mapItems(doc, pageId, (items) => [...items, board]));
+      noteNyxsWork(id, ctx.chat, board.id);
       requestShowArtifact({ chat: ctx.chat, id });
       return `Added artboard ${board.id} ("${board.title}", ${board.w}×${board.h}) to page ${pageId}.`;
     }
@@ -205,6 +209,7 @@ export const DESIGN_ARTBOARDS_TOOL: ArtifactToolDef = {
         if (patch.w !== undefined && patch.w !== board.w) next = reflowRow(next, pageId, board, patch.w - board.w);
         await writeDoc(id, next);
       }
+      noteNyxsWork(id, ctx.chat, board.id);
       requestShowArtifact({ chat: ctx.chat, id });
       return `Updated artboard ${board.id} ("${patch.title ?? board.title}").`;
     }

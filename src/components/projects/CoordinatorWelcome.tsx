@@ -3,8 +3,8 @@ import { ListChecks } from "lucide-react";
 import { getSession } from "@/lib/auth";
 import { useTranslations } from "@/lib/i18n";
 
-/** The greeting at the top of a project's coordinator, written by the app (not the model), as
- *  Claude's: what the coordinator does, where the threads show, and a question to start. */
+/** The greeting at the top of a project's coordinator, written by the app (not the model):
+ *  what the coordinator does, where the threads show, and a question to start. */
 export function CoordinatorWelcome() {
   const t = useTranslations().projects.welcome;
   const [name, setName] = useState<string | null>(null);

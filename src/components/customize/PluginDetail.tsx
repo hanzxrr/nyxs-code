@@ -135,7 +135,7 @@ function InstalledActions({ item, onError, onRemoved, checking }: {
 }
 
 /**
- * A plugin's page, laid out like Claude's: who publishes it and what it does on top, a summary
+ * A plugin's page: who publishes it and what it does on top, a summary
  * of what it adds (hooks, commands, agents, skills, MCP servers) with its facts on the side, its
  * files, and related plugins below. A plugin that isn't installed yet shows what its marketplace
  * says of it, with Install.
@@ -174,7 +174,7 @@ export function PluginDetail({
   );
 
   // Opening an installed plugin reads its marketplace again, so a newer version shows on Update
-  // (as Claude's page does) without waiting for the user to check by hand. Nothing installs here.
+  // without waiting for the user to check by hand. Nothing installs here.
   const installedHere = !!item?.installed;
   const [checking, setChecking] = useState(false);
   useEffect(() => {

@@ -70,7 +70,7 @@ export function ImageLightbox({
           />
         </>
       ) : (
-        // As in Claude's app: close and draw sit just right of the image, from its top edge down.
+        // Close and draw sit just right of the image, from its top edge down.
         // The image leaves room for them on both sides so the pair stays inside the window.
         <div className="relative" onClick={(e) => e.stopPropagation()}>
           <img

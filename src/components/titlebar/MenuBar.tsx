@@ -65,7 +65,7 @@ const keepFocus = (e: React.MouseEvent) => e.preventDefault();
 const PANEL = "rounded-[5px] border border-bg-300 bg-bg-100 shadow-lg p-1";
 const ROW = "flex items-center gap-2.5 w-full text-left px-2 py-1.5 rounded-[5px] text-[13px] transition-colors";
 
-/** The ☰ button, as in Claude's desktop app: File, Edit, View, Go and Help, each opening its items
+/** The ☰ button: File, Edit, View, Go and Help, each opening its items
  *  to the side. They run the same actions as the shortcuts they show, which follow the user's own
  *  (Keyboard shortcuts). */
 export function MenuBar({

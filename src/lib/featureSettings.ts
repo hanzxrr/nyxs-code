@@ -2,7 +2,7 @@ import { getMergedSnapshot } from "@/lib/settingsRuntime";
 import type { SearchChoice } from "@/lib/searchEngines";
 import { desktopOs } from "@/lib/desktopOs";
 
-/** The switches in Settings for what came from Claude Code Desktop, as they sit in settings.json,
+/** The feature switches in Settings, as they sit in settings.json,
  *  each with its default (all on: the behaviors work out of the box). */
 export interface FeatureSettings {
   browser?: { followTheme?: boolean; reloadOnTheme?: boolean; searchEngine?: string; customSearchUrl?: string; customSuggestUrl?: string };
@@ -35,7 +35,7 @@ export const splitView = () => snap().chat?.splitView ?? true;
 export const sessionRecap = () => snap().chat?.sessionRecap ?? true;
 /** The agent ends a turn that did work with a recap card and the session's status (turnWrapUp.ts). */
 export const turnWrapUp = () => snap().chat?.turnWrapUp ?? true;
-/** The Files panel saves edits on its own after a pause (Desktop's Auto save, on by default). */
+/** The Files panel saves edits on its own after a pause (Auto save, on by default). */
 export const autoSaveFiles = () => snap().files?.autoSave ?? true;
 /** Archiving a session with uncommitted files asks first. */
 export const warnUncommittedArchive = () => snap().sessions?.warnUncommittedArchive ?? true;

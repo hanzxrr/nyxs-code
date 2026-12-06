@@ -3,7 +3,7 @@ import { invoke } from "@/lib/ipc";
 import { listen } from "@tauri-apps/api/event";
 
 /**
- * Moving the agent's running commands to the background, as Claude Code Desktop does: the reply's
+ * Moving the agent's running commands to the background: the reply's
  * "Run in background" action and Ctrl+B move the commands a session has running now
  * (`agent_run_to_background`), and a command that reaches its time limit moves there by itself
  * instead of being stopped. A moved command goes on as a background shell; its result says so.

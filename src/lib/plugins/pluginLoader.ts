@@ -298,7 +298,7 @@ async function loadHooks(
   }
 }
 
-/** Stdio servers also get the folder as an environment variable, as Claude Code does. */
+/** Stdio servers also get the folder as an environment variable, CLAUDE_PLUGIN_ROOT. */
 function withPluginRoot(server: McpServerConfig, root: string): McpServerConfig {
   if (!("command" in server)) return server;
   return { ...server, env: { CLAUDE_PLUGIN_ROOT: root, ...server.env } };

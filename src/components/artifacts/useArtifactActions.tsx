@@ -18,7 +18,7 @@ import { setPanelVisual, usePanelVisual } from "@/lib/visualPanel";
 
 export type ArtifactAction = "pin" | "rename" | "duplicate" | "copyLink" | "share" | "delete";
 
-/** The letter that runs each action while an artifact's menu is open, as in Claude's app. */
+/** The letter that runs each action while an artifact's menu is open. */
 export const ARTIFACT_KEYS: Partial<Record<ArtifactAction, string>> = { pin: "P", rename: "R", copyLink: "C" };
 
 function fileNameOf(name: string): string {

@@ -3,7 +3,7 @@ import { useSyncExternalStore } from "react";
 /**
  * Commands the agent runs are stopped when one of their processes uses far more memory than the
  * computer has (src-tauri/src/agent/shell/memory_guard.rs), unless the user allowed more for the
- * session from the note under the stopped command, as in Claude Code Desktop. It lasts while
+ * session from the note under the stopped command. It lasts while
  * the app runs.
  */
 
@@ -44,7 +44,7 @@ export function memoryStopLine(stop: MemoryStop): string {
   return `[stopped for memory: ${stop.used_gb} GB used on this ${stop.installed_gb} GB computer]`;
 }
 
-/** What the agent is told, as Claude Code Desktop tells it, so it doesn't run the same thing again. */
+/** What the agent is told, so it doesn't run the same thing again. */
 export function memoryStopNote(stop: MemoryStop): string {
   return (
     `${memoryStopLine(stop)}\n` +

@@ -433,7 +433,7 @@ async function acquireProcess(t: ClaudeCodeTurn, resumeId: string | undefined, r
   const fullContext = !ephemeral && claudeCodeFullContext(settings);
   // The built-in browser, under the same setting as for the other models.
   const allowPreview = (settings as { allowPreview?: boolean }).allowPreview !== false;
-  // The user's sessions too, as Claude Code Desktop has them: without them, Claude answered "create
+  // The user's sessions too: without them, Claude answered "create
   // a new session" with one of its own sub-agents, which the user never sees in Recents.
   const sessions = !noTools && !ephemeral && !!t.chatKey;
   // The desktop (Computer tool), under its setting, as for the other models.
@@ -443,7 +443,7 @@ async function acquireProcess(t: ClaudeCodeTurn, resumeId: string | undefined, r
   const hostedMcp = [
     ...(!noTools && allowPreview ? [BROWSER_MCP_SERVER] : []),
     ...(sessions ? [SESSIONS_MCP_SERVER] : []),
-    // The user's artifacts, as Claude Desktop's Claude has them: they open beside this chat.
+    // The user's artifacts: they open beside this chat.
     ...(sessions ? [ARTIFACTS_MCP_SERVER] : []),
     ...(computer ? [COMPUTER_MCP_SERVER] : []),
     ...(video ? [VIDEO_MCP_SERVER] : []),

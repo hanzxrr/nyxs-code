@@ -1,5 +1,4 @@
-/** Sessions an agent started (CreateSession) are listed under the session that started them, as
- *  in Claude Code Desktop. */
+/** Sessions an agent started (CreateSession) are listed under the session that started them. */
 
 export interface TreeRow<T> {
   item: T;

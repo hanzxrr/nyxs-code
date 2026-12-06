@@ -21,7 +21,7 @@ function useMinuteClock(on: boolean): number {
   return now;
 }
 
-/** The goal set with `/goal`, above the composer, as Claude Code's goal panel: whether it's active,
+/** The goal set with `/goal`, above the composer: whether it's active,
  *  paused, achieved or couldn't be achieved, with its time, turns and tokens; what happens now
  *  (checking, waiting for background work, why it paused) and what the last check said. While the
  *  agent works toward it a light runs around the border; once met the border turns green and
@@ -64,7 +64,7 @@ export function GoalCard({
   const endedAt = met ? goal.metAt : failed ? goal.failedAt : undefined;
   const time = goalDuration(t, (endedAt ?? now) - goal.setAt);
   const meta = goalMeta(t, {
-    // Like Claude's panel: a paused goal shows no running clock.
+    // A paused goal shows no running clock.
     time: paused ? undefined : ended ? time : t.running.replace("{time}", time),
     turns: goal.turns,
     tokens: goalTokens(goal, sessionOutput),

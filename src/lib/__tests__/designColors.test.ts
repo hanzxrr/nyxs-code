@@ -49,7 +49,7 @@ describe("color editor", () => {
 });
 
 describe("theme roles", () => {
-  it("names colors as Claude's Theme tab: background, surface, text, muted, lines, accent", () => {
+  it("names colors by role: background, surface, text, muted, lines, accent", () => {
     expect(colorRole({ page: 1, fill: 1 }, "#faf9f5")).toBe("background");
     expect(colorRole({ fill: 3 }, "#f0eee6")).toBe("surface");
     expect(colorRole({ text: 9 }, "#141413")).toBe("text");

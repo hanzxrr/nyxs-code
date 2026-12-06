@@ -1,5 +1,5 @@
 //! Stops a command the agent started when one of its processes uses far more memory than the
-//! computer has, as Claude Code Desktop does: at least twice the installed memory, seen on two
+//! computer has: at least twice the installed memory, seen on two
 //! checks in a row so a passing spike isn't cut. The user can lift it for a session; the agent
 //! is told so it doesn't run the same command again as it was.
 

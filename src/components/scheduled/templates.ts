@@ -16,7 +16,7 @@ export interface TaskTemplate {
   cron: string;
 }
 
-// The minutes are off the hour on purpose, as in Claude: tasks made from the same template by
+// The minutes are off the hour on purpose: tasks made from the same template by
 // many people don't all start at once.
 export const TEMPLATES: TaskTemplate[] = [
   { id: "brief", icon: Sun, name: "tplBriefName", desc: "tplBriefDesc", prompt: "tplBriefPrompt", cron: "18 7 * * 1-5" },

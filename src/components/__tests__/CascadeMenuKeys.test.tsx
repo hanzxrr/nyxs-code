@@ -28,4 +28,19 @@ describe("CascadeMenu keyboard", () => {
     fireEvent.keyDown(document.activeElement!, { key: "Home" });
     expect(document.activeElement?.textContent).toContain("Small");
   });
+
+  it("says why an item is disabled on hover and to screen readers", async () => {
+    render(
+      <CascadeMenu anchor={{ point: { x: 10, y: 10 } }} onClose={() => {}}>
+        <MenuItem label="Delete" disabled reason="Locked: unlock first" onSelect={() => {}} />
+        <MenuItem label="Copy" reason="Not shown while enabled" onSelect={() => {}} />
+      </CascadeMenu>,
+    );
+    await act(async () => {});
+    const del = screen.getByRole("menuitem", { name: /Delete/ });
+    expect(del.textContent).toContain("Locked: unlock first");
+    expect(del.parentElement?.getAttribute("data-tooltip")).toBe("Locked: unlock first");
+    const copy = screen.getByRole("menuitem", { name: "Copy" });
+    expect(copy.parentElement?.getAttribute("data-tooltip")).toBeNull();
+  });
 });

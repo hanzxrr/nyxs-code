@@ -39,7 +39,7 @@ function settingsDefaultMode(): PermissionMode | null {
   return isPermissionMode(raw) ? raw : null;
 }
 
-/** The mode a new chat in `workspace` starts in. Like Claude Code Desktop: the one last chosen in
+/** The mode a new chat in `workspace` starts in: the one last chosen in
  *  that folder, else settings' `defaultMode`, else the last one chosen anywhere (what this used
  *  to remember for every folder), else Manual. */
 export function loadPermissionMode(workspace: string | null): PermissionMode {

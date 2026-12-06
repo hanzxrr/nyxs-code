@@ -28,7 +28,7 @@ describe("parseLaunchConfig", () => {
     expect(entries).toMatchObject([{ name: "api", command: 'node "server dir/index.js"', url: "http://127.0.0.1:8080/health", port: null, cwd: null }]);
   });
 
-  it("gives a server with no port Desktop's 3000, skips an entry with nowhere to open and a broken file", () => {
+  it("gives a server with no port 3000, skips an entry with nowhere to open and a broken file", () => {
     expect(parseLaunchConfig(`{ "configurations": [{ "name": "x", "runtimeExecutable": "npm" }] }`)[0]).toMatchObject({ port: 3000, url: "http://localhost:3000" });
     expect(parseLaunchConfig(`{ "configurations": [{ "name": "x" }] }`)).toEqual([]);
     expect(parseLaunchConfig("not json")).toEqual([]);

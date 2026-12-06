@@ -72,7 +72,7 @@ export function FilePreview({ path, label, refreshKey, workspace, onLeaveGuard }
     return () => { alive = false; };
   }, [path, refreshKey]);
 
-  // Like Claude Code Desktop, files inside the project can be edited; a cut-short view can't.
+  // Files inside the project can be edited; a cut-short view can't.
   const editable = loaded?.kind === "text" && !loaded.truncated && insideWorkspace(path, workspace);
   const encoding = loaded?.kind === "text" ? loaded.encoding : null;
   const readOnly = isViewOnlyConfig(path) || !!encoding;

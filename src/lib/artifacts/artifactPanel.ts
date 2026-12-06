@@ -2,8 +2,9 @@ import { useSyncExternalStore } from "react";
 import { panelVisualNow, setPanelVisual, type PanelVisual } from "@/lib/visualPanel";
 import { artifactById, artifactSrc, markArtifactOpened } from "./artifactStore";
 import type { Artifact } from "./types";
+import { noteNyxsWork } from "./design/nyxsWork";
 
-// An artifact open in the panel beside the chat, as Claude shows one next to its conversation.
+// An artifact open in the panel beside the chat, next to the conversation about it.
 // It takes the panel's visual view (visualPanel.ts), with the artifact's own header.
 
 /** Opens the Artifacts page ("View all artifacts" in an artifact's menu). */
@@ -66,7 +67,7 @@ const told = new Set<string>();
 
 /**
  * A message sent while an artifact is open beside the chat carries a note for the agent, once per
- * chat and artifact, as Claude starts a conversation about an artifact: which one it is, and that
+ * chat and artifact: which one it is, and that
  * a change asked for goes into it in place.
  */
 export function withOpenArtifactNote(modelText: string, chatId: string | null): string {
@@ -74,6 +75,8 @@ export function withOpenArtifactNote(modelText: string, chatId: string | null): 
   const a = id ? artifactById(id) : undefined;
   if (!a) return modelText;
   if (fresh === a.id) setFreshArtifact(null);
+  // A design shows Nyxs at work on it until this turn ends.
+  if (a.type === "design") noteNyxsWork(a.id, chatId);
   const key = `${chatId ?? "new"}:${a.id}`;
   if (told.has(key)) return modelText;
   told.add(key);

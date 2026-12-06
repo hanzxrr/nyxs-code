@@ -1,7 +1,7 @@
 import interUrl from "@fontsource-variable/inter/files/inter-latin-wght-normal.woff2?url";
 
 /** The app's look for the agent's visuals (```preview blocks). The names follow the design-token
- *  vocabulary models already know from Claude's visuals (--surface-1, --text-secondary,
+ *  vocabulary models already know (--surface-1, --text-secondary,
  *  --border, --bg-success…), filled with Nyxs' current theme, so a visual drops into the chat
  *  without looking embedded. The visual lives on another origin, so the font travels inside as a
  *  data URL; the Tabler icon font comes from its CDN. */

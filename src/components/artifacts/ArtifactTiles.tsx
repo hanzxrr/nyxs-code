@@ -8,7 +8,7 @@ import { ARTIFACT_LOOK, newLabel, typeAbout, typeName } from "./artifactKinds";
 import { TileCrayon } from "./crayonArt";
 import { CascadeMenu, MenuItem, type MenuAnchor } from "./CascadeMenu";
 
-/** Claude's "Make something new": a tile per kind in the user's order. Hovering one tells what
+/** "Make something new": a tile per kind in the user's order. Hovering one tells what
  *  it makes; a right click makes one or starts with a prompt; its "···" moves it and its pin
  *  puts it in the sidebar. */
 export function ArtifactTiles({ onStart, onPrompt }: { onStart: (kind: ArtifactKind) => void; onPrompt: (kind: ArtifactKind) => void }) {
@@ -34,10 +34,10 @@ function Tile({ kind, first, last, pinned, onStart, onPrompt }: { kind: Artifact
   const Icon = look.icon;
   const name = typeName(t, kind);
   const [hover, setHover] = useState(false);
-  // "···" moves the tile; a right click makes one or starts with a prompt, as in Claude.
+  // "···" moves the tile; a right click makes one or starts with a prompt.
   const [menu, setMenu] = useState<{ anchor: MenuAnchor; kind: "more" | "context" } | null>(null);
   const timer = useRef<ReturnType<typeof setTimeout> | null>(null);
-  // The description shows after a short rest on the tile, as Claude's (150 ms), and stays while
+  // The description shows after a short rest on the tile (150 ms), and stays while
   // the pointer moves into it.
   const enter = () => {
     if (timer.current) clearTimeout(timer.current);

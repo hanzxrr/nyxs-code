@@ -5,9 +5,9 @@ import { cn } from "@/lib/utils";
 import { isPinned, PROJECT_NOTIFY, type Project, type ProjectNotify } from "@/lib/projects/types";
 import { MENU_ITEM, MENU_PANEL, MENU_ROW, MENU_SEPARATOR, PROJECT_KEYS, type ProjectAction } from "./projectMenuKit";
 
-/** A project's options, as Claude's (its card on the Projects page and its name's chevron):
+/** A project's options (its card on the Projects page and its name's chevron):
  *  pin, unread, rename | notifications, then settings (the card) or send feedback (the header) |
- *  archive, delete. Claude's open-in-browser, copy link and members have no Nyxs counterpart. */
+ *  archive, delete. */
 export function ProjectMenuPanel({
   project,
   unread,

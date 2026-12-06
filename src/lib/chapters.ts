@@ -1,7 +1,7 @@
 import type { ChatMessage } from "@/components/Message";
 import type { SessionToolDef } from "@/lib/sessionTools";
 
-// Chapters of a session (Claude Desktop's `mark_chapter`): the agent marks where a phase of its
+// Chapters of a session (`mark_chapter`): the agent marks where a phase of its
 // work starts ("Research", "Implementation", "Verification"). The transcript draws a divider
 // there (ChapterDivider, in Message) and a floating index jumps between them (ChapterIndex).
 

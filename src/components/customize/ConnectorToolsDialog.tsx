@@ -4,7 +4,7 @@ import { Button } from "@/components/ui/button";
 import { useTranslations } from "@/lib/i18n";
 import { SearchBox } from "./ui";
 
-/** Every tool of a connector, with a search, as Claude's "Show all" opens them. */
+/** Every tool of a connector, with a search, as "Show all" opens them. */
 export function ConnectorToolsDialog({
   name,
   tools,

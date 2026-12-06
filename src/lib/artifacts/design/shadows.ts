@@ -1,4 +1,4 @@
-/** One shadow of a box-shadow or text-shadow list, as Claude's Effects rows edit it. */
+/** One shadow of a box-shadow or text-shadow list, as the Effects rows edit it. */
 export interface Shadow {
   inset: boolean;
   x: number;
@@ -9,7 +9,7 @@ export interface Shadow {
   color: string;
 }
 
-/** At most this many shadows per element, as Claude ("At most 8 per element"). */
+/** At most this many shadows per element ("At most 8 per element"). */
 export const MAX_SHADOWS = 8;
 
 /** Splits at the commas that aren't inside parentheses. */
@@ -58,7 +58,7 @@ export function shadowsCss(list: Shadow[], text = false): string | null {
     .join(", ");
 }
 
-/** The chip's summary, as Claude's: "0, 2 · 8px". */
+/** The chip's summary: "0, 2 · 8px". */
 export function shadowSummary(s: Shadow): string {
   return `${s.x}, ${s.y} · ${s.blur}px`;
 }

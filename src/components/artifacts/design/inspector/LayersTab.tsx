@@ -1,3 +1,4 @@
+import { plainNoteText } from "@/lib/artifacts/design/noteMarkup";
 import type { MenuTarget } from "../DesignMenus";
 import { useEffect, useState, type ComponentType } from "react";
 import {
@@ -56,7 +57,7 @@ const NODE_ICON: Record<string, Icon> = {
   component: Box,
 };
 
-/** Claude's color for components (`--cds-fill-pro`). */
+/** The components' color. */
 const COMPONENT = "text-[#785ee8]";
 
 function pieceIcon(i: CanvasItem): Icon {
@@ -65,9 +66,12 @@ function pieceIcon(i: CanvasItem): Icon {
   return i.shape === "image" ? Image : i.shape === "rect" ? Square : i.shape === "oval" ? Circle : i.shape === "line" ? Slash : i.shape === "arrow" ? ArrowUpRight : Pencil;
 }
 
-const ROW = "group/layer flex h-7 w-full items-center gap-1.5 rounded-[6px] pr-1 text-left text-[12px]";
+const ROW = "group/layer relative flex h-7 w-full items-center gap-1.5 rounded-[6px] pr-1 text-left text-[12px]";
+/** Layers that can hold others: a drop in their middle goes inside them. */
+const HOLDS = new Set(["column", "row", "frame", "grid", "list"]);
+type Where = "before" | "after" | "into";
 
-/** The page's layers, as Claude's: the loose pieces first, then each artboard, whose open one
+/** The page's layers: the loose pieces first, then each artboard, whose open one
  *  shows its page's tree. Click selects, double click renames, the eye hides, the lock unlocks. */
 export function LayersTab({
   page,
@@ -96,6 +100,23 @@ export function LayersTab({
   const [trees, setTrees] = useState<Record<string, LayerNode | null>>({});
   const [renaming, setRenaming] = useState<{ board: string; id: string; value: string } | null>(null);
   const [dragging, setDragging] = useState<string | null>(null);
+  // A layer dragged in an artboard's tree, and where it would land: before or after
+  // a layer (its top or bottom quarter), or into one that holds others (its middle).
+  const [dragNode, setDragNode] = useState<{ board: string; id: string } | null>(null);
+  const [drop, setDrop] = useState<{ board: string; id: string; where: Where } | null>(null);
+  const moveNode = async (from: { board: string; id: string }, to: { board: string; id?: string; where?: Where }) => {
+    if (from.board === to.board) {
+      if (to.id) await ask(frameFor(to.board), "action", { target: from.id, name: "place", arg: { ref: to.id, where: to.where } });
+      return;
+    }
+    // To another artboard: a copy there, then the original goes.
+    const html = await ask<string>(frameFor(from.board), "action", { target: from.id, name: "lift" });
+    if (!html) return;
+    const placed = await ask<string>(frameFor(to.board), "insert", { html });
+    if (!placed) return;
+    if (to.id) await ask(frameFor(to.board), "action", { target: placed, name: "place", arg: { ref: to.id, where: to.where } });
+    await ask(frameFor(from.board), "action", { target: from.id, name: "delete" });
+  };
   const selectedBoard = sel.el?.board ?? page.items.find((i) => i.kind === "artboard" && sel.items.includes(i.id))?.id;
   const shownBoards = page.items.filter((i): i is ArtboardItem => i.kind === "artboard" && (open[i.id] ?? i.id === selectedBoard));
 
@@ -122,7 +143,7 @@ export function LayersTab({
   const boards = page.items.filter((i): i is ArtboardItem => i.kind === "artboard").reverse();
   if (!page.items.length) return <EmptyHint hint={t.noElements} />;
 
-  const pieceName = (i: CanvasItem) => (i.kind === "note" ? i.text.split("\n")[0].slice(0, 40) || (i.style === "note" ? t.note : t.text) : i.kind === "shape" ? (i.shape === "image" ? i.alt || t.picture : (t[`shape_${i.shape}`] ?? i.shape)) : i.title);
+  const pieceName = (i: CanvasItem) => (i.kind === "note" ? plainNoteText(i.text).split("\n")[0].slice(0, 40) || (i.style === "note" ? t.note : t.text) : i.kind === "shape" ? (i.shape === "image" ? i.alt || t.picture : (t[`shape_${i.shape}`] ?? i.shape)) : i.title);
 
   const node = (board: string, n: LayerNode, depth: number) => {
     const isOpen = open[`${board}:${n.id}`] ?? depth < 1;
@@ -144,9 +165,42 @@ export function LayersTab({
             void ask(frameFor(board), "select", { target: n.id }).then(() => onMenu({ kind: "element", board, href: n.href }, e.clientX, e.clientY));
           }}
           onDoubleClick={() => setRenaming({ board, id: n.id, value: n.name || name })}
-          className={cn(ROW, on ? "bg-accent/15 text-text-100" : "text-text-200 hover:bg-bg-200", n.hidden && "opacity-50")}
+          draggable
+          onDragStart={(e) => {
+            e.stopPropagation();
+            setDragNode({ board, id: n.id });
+          }}
+          onDragOver={(e) => {
+            if (!dragNode || (dragNode.board === board && dragNode.id === n.id)) return;
+            e.preventDefault();
+            e.stopPropagation();
+            const r = e.currentTarget.getBoundingClientRect();
+            const f = (e.clientY - r.top) / r.height;
+            const holds = n.children.length > 0 || HOLDS.has(n.kind);
+            const where: Where = holds ? (f < 0.25 ? "before" : f > 0.75 ? "after" : "into") : f < 0.5 ? "before" : "after";
+            if (drop?.id !== n.id || drop.where !== where || drop.board !== board) setDrop({ board, id: n.id, where });
+          }}
+          onDrop={(e) => {
+            e.preventDefault();
+            e.stopPropagation();
+            if (dragNode && drop) void moveNode(dragNode, drop);
+            setDragNode(null);
+            setDrop(null);
+          }}
+          onDragEnd={() => {
+            setDragNode(null);
+            setDrop(null);
+          }}
+          className={cn(
+            ROW,
+            on ? "bg-accent/15 text-text-100" : "text-text-200 hover:bg-bg-200",
+            n.hidden && "opacity-50",
+            dragNode?.id === n.id && dragNode.board === board && "opacity-50",
+            drop?.id === n.id && drop.board === board && drop.where === "into" && "ring-2 ring-inset ring-accent",
+          )}
           style={{ paddingLeft: 6 + (depth + 1) * 16 }}
         >
+          {drop?.id === n.id && drop.board === board && drop.where !== "into" && <span aria-hidden className={cn("pointer-events-none absolute inset-x-1 h-0.5 rounded-full bg-accent", drop.where === "after" ? "-bottom-px" : "-top-px")} />}
           <button
             type="button"
             aria-label={(isOpen ? t.collapse : t.expand).replace("{name}", name)}
@@ -216,8 +270,12 @@ export function LayersTab({
           onDragStart={() => setDragging(i.id)}
           onDragOver={(e) => e.preventDefault()}
           onDrop={() => {
-            if (dragging && dragging !== i.id) onReorder(dragging, i.id);
+            // A layer dropped on another artboard's row moves into that artboard.
+            if (dragNode && isBoard && dragNode.board !== i.id) void moveNode(dragNode, { board: i.id });
+            else if (dragging && dragging !== i.id) onReorder(dragging, i.id);
             setDragging(null);
+            setDragNode(null);
+            setDrop(null);
           }}
           onClick={(e) => setSel({ items: e.shiftKey ? (on ? sel.items.filter((x) => x !== i.id) : [...sel.items, i.id]) : [i.id], el: null })}
           onDoubleClick={() => isBoard && onRenameBoard(i.id)}

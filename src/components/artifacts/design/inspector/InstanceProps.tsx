@@ -9,7 +9,7 @@ import { Choice, ColorField, NumInput, Row, Section, TextInput, Toggle } from ".
 
 const px = (v: string | undefined) => (v && v !== "auto" ? parseFloat(v) : null);
 
-/** A component instance's properties, as Claude's: its size, the component's props (set on the
+/** A component instance's properties: its size, the component's props (set on the
  *  instance, or the component's defaults) and "Edit {component} →" to open the component. */
 export function InstanceProps({ el, doc, cmd, onOpen, t }: { el: ElementInfo; doc: DesignDoc; cmd: Commands; onOpen: (name: string) => void; t: Record<string, string> }) {
   const name = el.attrs.name ?? "";
@@ -61,6 +61,30 @@ export function InstanceProps({ el, doc, cmd, onOpen, t }: { el: ElementInfo; do
         </Row>
         <Row label={t.height}>
           <NumInput label={t.height} value={px(el.computed.height)} min={0} unit="px" disabled={el.locked} onChange={(v) => cmd.elStyle({ height: `${v}px` })} onClear={() => cmd.elStyle({ height: null })} />
+        </Row>
+        {/* An instance is placed like any element; its insides belong to the component. */}
+        <Row label={t.position}>
+          <Choice
+            label={t.position}
+            value={el.computed.position}
+            options={[
+              { value: "static", label: t.inline },
+              { value: "relative", label: t.relative },
+              { value: "absolute", label: t.absolute },
+              { value: "fixed", label: t.fixedPos },
+              { value: "sticky", label: t.sticky },
+            ]}
+            onChange={(v) => cmd.elStyle(v === "static" ? { position: null, top: null, left: null, right: null, bottom: null } : { position: v })}
+          />
+        </Row>
+        {el.computed.position !== "static" && (
+          <Row label={t.offset}>
+            <NumInput label={t.offsetX} prefix="X" value={px(el.computed.left) ?? 0} unit="px" disabled={el.locked} onChange={(v) => cmd.elStyle({ left: `${v}px` })} />
+            <NumInput label={t.offsetY} prefix="Y" value={px(el.computed.top) ?? 0} unit="px" disabled={el.locked} onChange={(v) => cmd.elStyle({ top: `${v}px` })} />
+          </Row>
+        )}
+        <Row label={t.zIndex}>
+          <NumInput label={t.zIndex} value={el.computed.zIndex === "auto" ? null : Number(el.computed.zIndex)} placeholder="auto" step={1} disabled={el.locked} onChange={(v) => cmd.elStyle({ zIndex: String(Math.round(v)) })} onClear={() => cmd.elStyle({ zIndex: null })} />
         </Row>
       </Section>
       <Section title={t.componentProps.replace("{name}", name)}>

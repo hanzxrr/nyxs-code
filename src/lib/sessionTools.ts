@@ -9,7 +9,7 @@ import { MARK_CHAPTER_TOOL } from "@/lib/chapters";
 import { PROPOSE_GOAL_TOOL } from "@/lib/proposeGoal";
 import { checkSessionLanguage } from "@/lib/sessionLanguage";
 
-// The user's other sessions, as Claude Code Desktop gives them to Claude: list, read, message,
+// The user's other sessions, as the agent gets them: list, read, message,
 // create (nested under this one), rename and archive. One set of definitions serves the
 // built-in models (src/tools/Sessions) and the agents that run their own CLI (Claude Code,
 // Codex, ACP agents), which reach them through the `nyxs-sessions` MCP server Nyxs hosts

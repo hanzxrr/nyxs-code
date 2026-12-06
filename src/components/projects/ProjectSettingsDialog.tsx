@@ -31,7 +31,7 @@ import { WhereChoice } from "./WhereChoice";
 type Models = { id: string; name: string; provider?: string }[];
 
 const SECTION_ICONS: Record<ProjectSettingsSection, LucideIcon> = { general: Settings, memory: Brain, environment: Cloud, usage: ChartLine, advanced: Wrench };
-/** As Claude's: a small gap sets Environment and Usage apart from the sections before them. */
+/** A small gap sets Environment and Usage apart from the sections before them. */
 const GAP_BEFORE = new Set<ProjectSettingsSection>(["environment", "usage"]);
 
 /** The project's repositories with the linked folder and the first URL as edited here; the
@@ -48,7 +48,7 @@ function modelOptions(models: Models, value: string, defaultLabel: string) {
   return value && !models.some((m) => m.id === value) ? [...options, { id: value, label: value }] : options;
 }
 
-/** A project's settings, as Claude's: General, Memory, Environment, Usage and Advanced in a
+/** A project's settings: General, Memory, Environment, Usage and Advanced in a
  *  side navigation. What is edited is saved with Save; pausing, archiving, restarting and
  *  deleting act at once. */
 export function ProjectSettingsDialog({
@@ -303,7 +303,7 @@ function Row({ title, hint, children }: { title: string; hint?: string; children
   );
 }
 
-/** A text area with its count against its limit at its bottom right, as Claude's. */
+/** A text area with its count against its limit at its bottom right. */
 function CountedArea({ id, label, value, max, onChange, placeholder, rows, mono }: { id: string; label?: string; value: string; max: number; onChange: (v: string) => void; placeholder: string; rows: number; mono?: boolean }) {
   return (
     <div className="relative">
@@ -372,7 +372,7 @@ function FolderRow({ folder, onRemove }: { folder: string; onRemove: () => void 
   );
 }
 
-/** Under the memory, as Claude's: a request to the coordinator to change it, sent as the user's. */
+/** Under the memory: a request to the coordinator to change it, sent as the user's. */
 function AskChange({ coordinatorId }: { coordinatorId: string }) {
   const ts = useTranslations().projects.settingsDialog;
   const [text, setText] = useState("");

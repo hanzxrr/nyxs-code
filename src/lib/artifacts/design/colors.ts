@@ -43,8 +43,13 @@ export function contrast(a: string, b: string): number {
   return (Math.max(la, lb) + 0.05) / (Math.min(la, lb) + 0.05);
 }
 
-/** A readable shade of `color` on `ground` (4.5:1), darker or lighter, as "Use a readable shade". */
-export function readableShade(color: string, ground: string): string {
+/** The contrast a text needs: 3:1 when large (24px, or 18.66px bold), else 4.5:1. */
+export function minContrast(fontSize: number, fontWeight: number): number {
+  return fontSize >= 24 || (fontSize >= 18.66 && fontWeight >= 700) ? 3 : 4.5;
+}
+
+/** A readable shade of `color` on `ground` (`min`:1), darker or lighter, as "Use a readable shade". */
+export function readableShade(color: string, ground: string, min = 4.5): string {
   const base = toHex(color);
   const dark = luminance(toHex(ground)) > 0.4;
   for (let k = 0; k <= 1.0001; k += 0.05) {
@@ -54,7 +59,7 @@ export function readableShade(color: string, ground: string): string {
       return Math.round(v).toString(16).padStart(2, "0");
     });
     const hex = `#${c.join("")}`;
-    if (contrast(hex, ground) >= 4.5) return hex;
+    if (contrast(hex, ground) >= min) return hex;
   }
   return dark ? "#000000" : "#ffffff";
 }

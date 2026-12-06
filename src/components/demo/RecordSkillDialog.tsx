@@ -28,7 +28,7 @@ function useMicrophones(active: boolean): MediaDeviceInfo[] {
 }
 
 /**
- * "Record a skill" (the composer's + menu, `/demo`), as Claude's: what gets recorded and a
+ * "Record a skill" (the composer's + menu, `/demo`): what gets recorded and a
  * warning about what not to show, before anything is recorded. Recording starts with "Start
  * recording", with the microphone on or off and the one picked, both kept for next time.
  */

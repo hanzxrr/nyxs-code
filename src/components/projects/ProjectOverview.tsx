@@ -56,7 +56,7 @@ const ROW_TIME = "group-hover:invisible group-has-[.row-action:focus-visible]:in
 const ROW_ACTIONS = "opacity-0 group-hover:opacity-100 group-has-[.row-action:focus-visible]:opacity-100";
 const HEADER_ICON = "flex h-7 w-7 shrink-0 items-center justify-center rounded-[6px] text-text-400 transition-colors hover:bg-bg-200 hover:text-text-100";
 
-/** The project's panel, right of its conversation, as Claude's: Threads and Context tabs (and
+/** The project's panel, right of its conversation: Threads and Context tabs (and
  *  Scheduled tasks when added with "+"), the threads' search and filter, and buttons to widen or
  *  hide it. */
 export function ProjectOverview({
@@ -74,7 +74,7 @@ export function ProjectOverview({
 }: {
   entry: ProjectEntry;
   activeId: string | null;
-  /** A thread opened from the panel, as Claude opens them: its conversation takes the panel's
+  /** A thread opened from the panel: its conversation takes the panel's
    *  place, under "Threads › its title", and Threads goes back to the list. */
   openThread?: { id: string; pane: ReactNode; onClose: () => void };
   onOpenScheduled: () => void;
@@ -228,7 +228,7 @@ export function ProjectOverview({
                   aria-haspopup={x.id === "scheduled" ? "menu" : undefined}
                   onMouseDown={(e) => x.id === "scheduled" && viewMenu && e.stopPropagation()}
                   onClick={(e) => {
-                    // Like Claude's added views: the tab on screen opens its own menu.
+                    // The tab on screen opens its own menu.
                     if (x.id === "scheduled" && tab === "scheduled") {
                       const r = e.currentTarget.getBoundingClientRect();
                       setViewMenu(viewMenu ? null : { x: r.left, y: r.bottom + 4 });
@@ -326,7 +326,7 @@ export function ProjectOverview({
   );
 }
 
-/** Group by, sort by and what rows show, as Claude's panel filter; a dot on its button while any
+/** Group by, sort by and what rows show, as the panel's filter; a dot on its button while any
  *  differs from the defaults. */
 function ThreadsFilterMenu({ prefs, onChange }: { prefs: ThreadPanelPrefs; onChange: (p: ThreadPanelPrefs) => void }) {
   const tp = useTranslations().projects.panel;
@@ -707,7 +707,7 @@ function ScheduledTab({ folder, onOpenScheduled }: { folder: string | null; onOp
   );
 }
 
-/** No threads yet, as Claude shows it: three kinds of work a thread does (answer, browse, change
+/** No threads yet: three kinds of work a thread does (answer, browse, change
  *  code), each a tile with its badge, over one line, in the middle of the panel. */
 function NoThreads({ text }: { text: string }) {
   const tiles = [
@@ -732,7 +732,7 @@ function NoThreads({ text }: { text: string }) {
   );
 }
 
-/** An open thread's header in the panel, as Claude's: "Threads ›" back to the list, its mascot
+/** An open thread's header in the panel: "Threads ›" back to the list, its mascot
  *  and title (a double click renames it), then Resolve and its options menu. */
 function OpenThreadHeader({
   entry,

@@ -1,4 +1,4 @@
-// A pencil stroke's points, for Claude's vector mode: the path the pencil makes ("M x y" then
+// A pencil stroke's points, for the vector mode: the path the pencil makes ("M x y" then
 // "C c1 c2 end" segments) as anchors with their handles, edited and written back.
 
 export interface Anchor {
@@ -133,3 +133,72 @@ export function anchorsBounds(anchors: Anchor[]): { x: number; y: number; w: num
 }
 
 export const shiftAnchors = (anchors: Anchor[], dx: number, dy: number): Anchor[] => anchors.map((_, i) => i).reduce((acc, i) => moveAnchor(acc, i, dx, dy), anchors);
+
+type P = { x: number; y: number };
+const lerp = (a: P, b: P, t: number): P => ({ x: a.x + (b.x - a.x) * t, y: a.y + (b.y - a.y) * t });
+
+/** A segment's four points: a line's controls sit on its ends. */
+function segment(anchors: Anchor[], i: number): [P, P, P, P] {
+  const a = anchors[i];
+  const b = anchors[i + 1];
+  return [a, a.out ?? a, b.in ?? b, b];
+}
+
+function pointAt([p0, p1, p2, p3]: [P, P, P, P], t: number): P {
+  const q0 = lerp(p0, p1, t);
+  const q1 = lerp(p1, p2, t);
+  const q2 = lerp(p2, p3, t);
+  return lerp(lerp(q0, q1, t), lerp(q1, q2, t), t);
+}
+
+/** The place on the stroke nearest to `p`, within `reach`: its segment, where along it (0..1)
+ *  and the point; undefined when the stroke is farther. */
+export function nearestOnPath(anchors: Anchor[], p: P, reach: number): { seg: number; t: number; at: P } | undefined {
+  let best: { seg: number; t: number; at: P; d: number } | undefined;
+  for (let i = 0; i < anchors.length - 1; i++) {
+    const s = segment(anchors, i);
+    for (let k = 1; k < 64; k++) {
+      const t = k / 64;
+      const at = pointAt(s, t);
+      const d = Math.hypot(at.x - p.x, at.y - p.y);
+      if (d <= reach && (!best || d < best.d)) best = { seg: i, t, at, d };
+    }
+  }
+  return best && { seg: best.seg, t: best.t, at: { x: r1(best.at.x), y: r1(best.at.y) } };
+}
+
+/** Adds a point on segment `seg` at `t`, splitting its curve so the stroke keeps its shape. */
+export function insertAnchor(anchors: Anchor[], seg: number, t: number): Anchor[] {
+  const a = anchors[seg];
+  const b = anchors[seg + 1];
+  if (!a || !b) return anchors;
+  const round = (q: P) => ({ x: r1(q.x), y: r1(q.y) });
+  if (!a.out && !b.in) {
+    const at = round(lerp(a, b, t));
+    return [...anchors.slice(0, seg + 1), at, ...anchors.slice(seg + 1)];
+  }
+  const [p0, p1, p2, p3] = segment(anchors, seg);
+  const q0 = lerp(p0, p1, t);
+  const q1 = lerp(p1, p2, t);
+  const q2 = lerp(p2, p3, t);
+  const r0 = lerp(q0, q1, t);
+  const r2 = lerp(q1, q2, t);
+  const mid: Anchor = { ...round(lerp(r0, r2, t)), in: round(r0), out: round(r2) };
+  return [...anchors.slice(0, seg), { ...a, out: round(q0) }, mid, { ...b, in: round(q2) }, ...anchors.slice(seg + 2)];
+}
+
+/** Moves one handle alone: the point's other handle stays (Alt breaks a smooth point). */
+export function moveHandleAlone(anchors: Anchor[], i: number, which: "in" | "out", x: number, y: number): Anchor[] {
+  return anchors.map((a, n) => (n === i ? { ...a, [which]: { x, y } } : a));
+}
+
+/** Pulls handles out of a point toward `p` (Alt-drag on a point): the outgoing one there, the
+ *  incoming one mirrored, so the point turns smooth. */
+export function pullHandles(anchors: Anchor[], i: number, p: P): Anchor[] {
+  return anchors.map((a, n) => {
+    if (n !== i) return a;
+    const out = { x: r1(p.x), y: r1(p.y) };
+    const inn = { x: r1(2 * a.x - p.x), y: r1(2 * a.y - p.y) };
+    return { x: a.x, y: a.y, ...(n > 0 ? { in: inn } : {}), ...(n < anchors.length - 1 ? { out } : {}) };
+  });
+}

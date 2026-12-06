@@ -61,7 +61,7 @@ function CardRow({ label, children }: { label: string; children: React.ReactNode
 }
 
 /**
- * One connector's page, laid out like Claude's: who makes it and what it does on top, its
+ * One connector's page: who makes it and what it does on top, its
  * connector as a card that opens to its address, tools and sign-in, the facts on the side,
  * and related connectors below.
  */
@@ -93,10 +93,10 @@ export function ConnectorDetail({
   const tools = liveTools.length > 0 ? liveTools : (entry.tools ?? []);
   const error = connectors.error?.startsWith(`${entry.name}:`) ? connectors.error : null;
   const failed = !!server?.enabled && status?.state === "error";
-  // As in Claude, nothing says "Connecting…": Connect stays Connect while the sign-in is open in
+  // Nothing says "Connecting…": Connect stays Connect while the sign-in is open in
   // the browser (pressing it again starts over), and shows Connected once the connector is in.
   const linked = !!server?.enabled && !failed;
-  // A spinner for the few seconds the sign-in takes to open in the browser, as in Claude.
+  // A spinner for the few seconds the sign-in takes to open in the browser.
   const opening = connectors.opening === entry.name;
   const signIn: Record<ConnectorCatalogEntry["auth"], string> = {
     oauth: t.signInRequired,
@@ -113,7 +113,7 @@ export function ConnectorDetail({
     setAskClient(false);
     void connectors.connect(entry, client, t.missingClientId);
   };
-  /** Claude's "Connect": signs in at once, or first asks for the OAuth client a service needs. */
+  /** "Connect": signs in at once, or first asks for the OAuth client a service needs. */
   const onConnect = () => {
     if (failed) connectors.retry();
     else if (!server && needsClient) setAskClient(true);

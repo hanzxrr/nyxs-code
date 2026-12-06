@@ -16,7 +16,7 @@ export const DIFF_FLAGS = ["--no-textconv", "-M", "--ignore-cr-at-eol"];
 export const PLAIN_PATHS = ["-c", "core.quotepath=false"];
 
 /** "uncommitted": the working tree against HEAD. "branch": against where the branch left the
- *  default branch (its merge-base), so the branch's commits count too, like Claude Desktop. */
+ *  default branch (its merge-base), so the branch's commits count too. */
 export type DiffMode = "uncommitted" | "branch";
 
 const git = (cwd: string, args: string[]) => runGit(cwd, ["--no-optional-locks", ...args], 15_000);

@@ -35,7 +35,7 @@ function IconButton({ label, active, onClick, children }: { label: string; activ
 }
 
 /**
- * Plugins, laid out as Claude's page: the title with its menu, a toolbar (search, All ·
+ * Plugins: the title with its menu, a toolbar (search, All ·
  * Connectors · Skills, filter, Add), then the user's own plugins, connectors and skills and the
  * directory in sections. A plugin or connector opens its own page in place.
  */

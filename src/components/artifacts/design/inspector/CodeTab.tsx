@@ -5,7 +5,7 @@ import { codeOf, codeOwnsAttr, parseCode } from "@/lib/artifacts/design/code";
 import type { Commands } from "../commands";
 import { EmptyHint } from "./fields";
 
-/** The Code tab, as Claude's: the element's tag and its CSS and attributes in a field that
+/** The Code tab: the element's tag and its CSS and attributes in a field that
  *  applies as you type (220 ms after), with its error shown after 2 s; what it inherits below,
  *  each with a "+" to set it on the element. */
 export function CodeTab({ el, cmd, t }: { el: ElementInfo | null; cmd: Commands; t: Record<string, string> }) {
@@ -40,7 +40,7 @@ export function CodeTab({ el, cmd, t }: { el: ElementInfo | null; cmd: Commands;
         aria-label={t.cssAndAttributes}
         value={shown}
         spellCheck={false}
-        // A locked element shows its code but can't be changed here, as Claude's.
+        // A locked element shows its code but can't be changed here.
         readOnly={el.locked}
         placeholder={el.locked ? t.codeNothingSet : t.codePlaceholder}
         onFocus={() => {
@@ -72,7 +72,18 @@ export function CodeTab({ el, cmd, t }: { el: ElementInfo | null; cmd: Commands;
       )}
       {inherited && (
         <div data-testid="dc-code-inherited">
-          <p className="mb-1 text-[11px] text-text-400">{t.fromSource.replace("{source}", `<${inherited.tag}>`)}</p>
+          <div className="mb-1 flex items-center gap-1">
+            <p className="min-w-0 flex-1 text-[11px] text-text-400">{t.fromSource.replace("{source}", `<${inherited.tag}>`)}</p>
+            <button
+              type="button"
+              aria-label={t.selectSource.replace("{source}", `<${inherited.tag}>`)}
+              data-tooltip={t.selectSource.replace("{source}", `<${inherited.tag}>`)}
+              onClick={() => void cmd.selectParent()}
+              className="flex h-5 items-center rounded-[4px] px-1 font-mono text-[11px] text-text-300 hover:bg-bg-200 hover:text-text-100"
+            >
+              &lt;{inherited.tag}&gt;
+            </button>
+          </div>
           {(
             [
               ["color", inherited.color],

@@ -251,7 +251,7 @@ function cancelReprompt(chatId: string): void {
 const notifyDone = (env: GoalEnv, chatId: string) => (env.notifyDone ?? ((id) => void notifyTurnDone(id)))(chatId);
 
 /** A turn ended before the goal could be checked (a recoverable failure, a check that couldn't
- *  run): the agent is sent on after a moment, as Claude Code does, up to MAX_GOAL_INTERRUPTIONS
+ *  run): the agent is sent on after a moment, up to MAX_GOAL_INTERRUPTIONS
  *  in a row; true when it will be. `cause` is what the chat and the agent read. */
 function reprompt(chatId: string, env: GoalEnv, goal: ChatGoal, cause: string, agentCause = cause): boolean {
   const n = (goal.interruptions ?? 0) + 1;
@@ -274,8 +274,8 @@ function reprompt(chatId: string, env: GoalEnv, goal: ChatGoal, cause: string, a
 }
 
 /** After every turn of a chat with a goal: a stopped or failed turn pauses it; while background
- *  work the agent started still runs the check waits for it (checking in now and then, as Claude
- *  Code does); otherwise a finished turn is checked, and while the goal isn't met (and the user
+ *  work the agent started still runs the check waits for it (checking in now and then);
+ *  otherwise a finished turn is checked, and while the goal isn't met (and the user
  *  isn't already sending something) the agent gets another turn, up to MAX_GOAL_TURNS. */
 export async function goalTurnEnded(chatId: string, outcome: TurnOutcome, env: GoalEnv, failure?: TurnFailure): Promise<void> {
   const chat = env.liveChat(chatId);
@@ -307,7 +307,7 @@ export async function goalTurnEnded(chatId: string, outcome: TurnOutcome, env: G
 
   // Background work (sub-agents, commands) wakes the chat when it ends. Checking now found the
   // goal unmet and pushed the agent on, turn after turn, only for it to say it was waiting: the
-  // check waits, as Claude Code's does, and checks in with the agent if the wait grows long.
+  // check waits, and checks in with the agent if the wait grows long.
   const jobs = (env.backgroundJobs ?? claudeCodeJobs)(chatId);
   if (jobs.length) {
     const now = Date.now();
@@ -339,7 +339,7 @@ export async function goalTurnEnded(chatId: string, outcome: TurnOutcome, env: G
   const turns = now.goal.turns + 1;
   const done = progress(now.goal, now);
   if (!verdict) {
-    // As Claude Code: a check that couldn't run sends the agent on, a few times, then pauses.
+    // A check that couldn't run sends the agent on, a few times, then pauses.
     if (reprompt(chatId, env, now.goal, "", "the goal check could not complete")) return;
     patchGoal(env, chatId, { status: "paused", pausedBy: "unchecked", interruptions: undefined });
     addNotice(env, chatId, goalNotice({ state: "paused", pausedBy: "unchecked", turns: now.goal.turns, ...done }));

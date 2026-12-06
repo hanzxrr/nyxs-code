@@ -7,7 +7,7 @@ import { replyText } from "./promptSuggestion";
 import type { Settings } from "./settings";
 import { getMergedSnapshot } from "./settingsRuntime";
 
-// "Recap when you come back" (Claude Desktop 6): a session the user left for a while gets two or
+// "Recap when you come back": a session the user left for a while gets two or
 // three sentences on where it stands when they open it again. Asked of the cheap helper model,
 // as prompt suggestions are, and kept only in memory: opening a session doesn't save it.
 

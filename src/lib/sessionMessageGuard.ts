@@ -1,4 +1,4 @@
-/** Keeps sessions that message each other (SendToSession) from running away, like Claude's
+/** Keeps sessions that message each other (SendToSession) from running away, with
  *  "Not delivered: …" refusals: two agents answering each other forever, one agent flooding
  *  others, or a pile of messages waiting in a busy session. */
 
