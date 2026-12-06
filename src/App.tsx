@@ -144,6 +144,10 @@ import { projectById } from "@/lib/projects/projectStore";
 import { routinePaused } from "@/lib/projects/projectPause";
 import { useJsonStable, useStableHandlers, useStableSet } from "@/lib/stableProps";
 import { MountWhenOpened } from "@/components/MountWhenOpened";
+import { noteVoiceChatCreated, useVoiceTurns } from "@/lib/claudeVoice/voiceTurns";
+import { NEW_VOICE_CHAT } from "@/lib/claudeVoice/call";
+import { VOICE_EFFORT } from "@/lib/claudeVoice/speech";
+import { prewarmNewChat } from "@/lib/claudeCodePrewarm";
 
 const uid = () => Math.random().toString(36).slice(2, 11);
 
@@ -175,7 +179,7 @@ type SidebarHandlers = HandlersOf<
   | "onOpenSearch" | "onSectionChange" | "onNewChat" | "onSelectChat" | "onDeleteChat" | "onRenameChat" | "onRenameSession"
   | "onOpenSettings" | "onSelectSession" | "onDeleteSession" | "onRewindSession" | "onArchiveSession" | "onArchiveSessions"
   | "onDeleteSessions" | "onNewSideChat" | "onForkSession" | "onScheduleSession" | "onSkillFromSession" | "onCopySession"
-  | "onMoveSession" | "uncommittedFilesOf" | "onOpenHelp" | "onOpenArchived" | "onNewSessionIn" | "onOpenFolder" | "onRemoveProject"
+  | "onMoveSession" | "uncommittedFilesOf" | "onOpenHelp" | "onOpenShortcuts" | "onOpenPrivacy" | "onOpenArchived" | "onNewSessionIn" | "onOpenFolder" | "onRemoveProject"
 >;
 type ViewsPanelHandlers = HandlersOf<
   ComponentProps<typeof ViewsPanel>,
@@ -1042,7 +1046,10 @@ export default function App() {
     },
     modPrompt: (text, chatId) => modHost.submitPrompt(modKeyOf(chatId, workspace), text),
     modNotice: (chatId) => modHost.takeNotice(chatId),
-    chatCreated: (chatId) => modHost.adopt(draftModKey(workspace), chatId),
+    chatCreated: (chatId) => {
+      modHost.adopt(draftModKey(workspace), chatId);
+      noteVoiceChatCreated(chatId);
+    },
     resend: (payload, displayText, chatId) => handleSendRef.current?.(payload, displayText, chatId),
     askForWorkspace: async () => ((await confirmOpenProject()) ? pickAndTrustWorkspace() : null),
     refillInput: (payload) => fillInputRef.current?.(payload),
@@ -1064,6 +1071,11 @@ export default function App() {
   const handleSend = (payload: SendPayload, displayText?: string, chatId?: string | null): Promise<void> =>
     sendMessage(payload, displayText, sendEnv(), chatId);
   useEffect(() => { handleSendRef.current = handleSend; });
+  // A voice call's first sentence in a new session goes as the new-session composer sends it.
+  useVoiceTurns(setChats, liveChatsRef, {
+    start: (text) => void handleSend({ message: text, files: [], pastedContent: [], model: effectiveModel, isThinkingEnabled: false, voice: true }, undefined, null),
+    prewarm: () => void prewarmNewChat({ modelId: effectiveModel, effort: VOICE_EFFORT, planMode: permissionMode === "plan", workspace }),
+  });
 
   useEffect(() => onClaudeCodeWake(latestWake.wakeClaudeCode), [latestWake]);
   useEffect(() => {
@@ -1547,6 +1559,8 @@ export default function App() {
     },
     uncommittedFilesOf,
     onOpenHelp: () => setHelpOpen(true),
+    onOpenShortcuts: () => setShortcutsOpen(true),
+    onOpenPrivacy: () => navigate(navSnapshot({ settingsOpen: true, settingsSection: "privacidad" })),
     // "View all" in the organize menu: every session, archived ones included, on their own page.
     onOpenArchived: () => { refreshSessions(); navigate(navSnapshot({ section: "sessions", settingsOpen: false, settingsSection: undefined })); },
     onNewSessionIn: (ws) => {
@@ -1765,6 +1779,7 @@ export default function App() {
                   mascot="intro"
                   topBar={draftTopBar}
                   draftKey={`new:${workspace ?? ""}`}
+                  voiceChatId={usesClaudeCode && workspace ? NEW_VOICE_CHAT : undefined}
                 />
               </div>
             </div>

@@ -368,7 +368,10 @@ export async function streamClaudeCode(t: ClaudeCodeTurn): Promise<string> {
     }
   }
 
+  const asked = performance.now();
   const proc = await acquireProcess(t, resume, cut ? resumeAt : undefined);
+  // How long a turn waits for its process: the start of every reply, and of a voice call's.
+  void invoke("nyxs_log_frontend", { level: "info", message: `[claude-code] process ready in ${Math.round(performance.now() - asked)} ms` }).catch(() => undefined);
   const first = await runTurn(t, proc, userContent(current, priorContext(prior.slice(resumeIndex + 1)), prior), resume);
   if (!first.resumeMissing) return first.output;
   const retry = await runTurn(t, await acquireProcess(t, undefined), userContent(current, priorContext(prior), prior), undefined);
@@ -405,6 +408,66 @@ export function prewarmClaudeCode(t: Pick<ClaudeCodeTurn, "model" | "history" | 
     }
   })();
   prewarming.set(sessionId, run);
+}
+
+/** Processes started ahead for a new session's first turn, which has no session to resume or to
+ *  park them under: that turn takes one instead of waiting for one to start and connect its MCP
+ *  servers (two seconds or more). One per folder and model; let go when nothing takes them. */
+interface FreshAhead {
+  key: string;
+  ready: Promise<LiveProcess | null>;
+  timer: ReturnType<typeof setTimeout> | null;
+}
+const freshAhead: FreshAhead[] = [];
+const FRESH_AHEAD_IDLE_MS = 5 * 60 * 1000;
+const freshKey = (workspace: string | null | undefined, apiModel: string) => `${workspace ?? ""}
+${apiModel}`;
+
+/** Starts a process for the next new session in `t.workspace` with `t.model`: a voice call opened
+ *  in a new session (its first sentence makes the session), or a call's own voice, which runs
+ *  with no folder. */
+export function prewarmNewClaudeCodeSession(t: Pick<ClaudeCodeTurn, "model" | "workspace" | "planMode" | "effort" | "chatKey">): void {
+  if (remoteHostOf(t.workspace ?? undefined)) return;
+  const key = freshKey(t.workspace, t.model.apiModel);
+  if (freshAhead.some((e) => e.key === key)) return;
+  const entry: FreshAhead = { key, ready: Promise.resolve(null), timer: null };
+  const drop = () => {
+    const at = freshAhead.indexOf(entry);
+    if (at >= 0) freshAhead.splice(at, 1);
+    return at >= 0;
+  };
+  // A chat key so the process gets the session tools a real chat's has; the turn's own replaces it.
+  entry.ready = acquireProcess({ ...t, history: [], chatKey: t.chatKey ?? "new-session", onChunk: () => undefined }, undefined, undefined, true)
+    .then((proc) => {
+      entry.timer = setTimeout(() => {
+        if (drop()) retire(proc);
+      }, FRESH_AHEAD_IDLE_MS);
+      return proc;
+    })
+    .catch((e: unknown) => {
+      console.warn("starting Claude Code ahead of a new session failed", e);
+      drop();
+      return null;
+    });
+  freshAhead.push(entry);
+}
+
+/** The process started ahead for a new session in this folder with this model, when it runs
+ *  with `config` (or only its effort differs and it switches); null otherwise, and a mismatched
+ *  one is let go. */
+async function takeFreshAhead(key: string, config: string, to: Parameters<typeof switchInPlace>[2]): Promise<LiveProcess | null> {
+  const at = freshAhead.findIndex((e) => e.key === key);
+  if (at < 0) return null;
+  const [entry] = freshAhead.splice(at, 1);
+  const proc = await entry.ready;
+  if (entry.timer) clearTimeout(entry.timer);
+  if (!proc) return null;
+  if (!proc.exited && !proc.sink && (proc.config === config || (onlyEffortDiffers(proc.config, config) && (await switchInPlace(proc, config, to))))) {
+    proc.config = config;
+    return proc;
+  }
+  retire(proc);
+  return null;
 }
 
 /** The session's live process when it runs with this turn's settings; otherwise a new one resuming
@@ -489,14 +552,21 @@ async function acquireProcess(t: ClaudeCodeTurn, resumeId: string | undefined, r
 
   const existing = resumeId && !ephemeral && !resumeAt ? live.get(resumeId) : undefined;
   // Closing a process ends the background commands it runs. One running some takes the new
-  // model, mode and effort in place when those are all that changed.
-  const busy = !!existing && !existing.exited && !existing.sink && runningClaudeCodeTasks(existing.runId) > 0;
-  if (busy && existing.config !== config && (await switchInPlace(existing, config, { model: t.model.apiModel, permissionMode, effort, ultracode, fullContext }))) {
+  // model, mode and effort in place when those are all that changed. An idle one takes a new
+  // effort in place too: starting another costs a second or two before the reply, and a voice
+  // call's turns run at their own effort (VOICE_EFFORT) between the typed ones.
+  const usable = !!existing && !existing.exited && !existing.sink;
+  const busy = usable && runningClaudeCodeTasks(existing.runId) > 0;
+  const switchable = busy || (usable && onlyEffortDiffers(existing.config, config));
+  if (switchable && existing && existing.config !== config && (await switchInPlace(existing, config, { model: t.model.apiModel, permissionMode, effort, ultracode, fullContext }))) {
     existing.config = config;
     persistRuns();
   }
   let proc: LiveProcess;
-  if (existing && !existing.exited && !existing.sink && existing.config === config) {
+  const startedAhead = !resumeId && !resumeAt && !ephemeral && !ahead ? await takeFreshAhead(freshKey(workspace, t.model.apiModel), config, { model: t.model.apiModel, permissionMode, effort, ultracode, fullContext }) : null;
+  if (startedAhead) {
+    proc = startedAhead;
+  } else if (existing && !existing.exited && !existing.sink && existing.config === config) {
     forget(existing);
     proc = existing;
   } else {
@@ -514,6 +584,18 @@ async function acquireProcess(t: ClaudeCodeTurn, resumeId: string | undefined, r
 
 /** `config`'s fields Claude Code can change on a running process, by their place in it. */
 const SWITCHABLE = [1, 2, 3, 12, FULL_CONTEXT_FIELD];
+const EFFORT_FIELD = 3;
+
+/** Two process configs differ in their effort and nothing else. */
+function onlyEffortDiffers(a: string, b: string): boolean {
+  try {
+    const from = JSON.parse(a) as unknown[];
+    const to = JSON.parse(b) as unknown[];
+    return from.length === to.length && from[EFFORT_FIELD] !== to[EFFORT_FIELD] && from.every((v, i) => i === EFFORT_FIELD || JSON.stringify(v) === JSON.stringify(to[i]));
+  } catch {
+    return false;
+  }
+}
 
 /**
  * Changes a live process's model, permission mode, effort, Ultracode and window with Claude Code's own control

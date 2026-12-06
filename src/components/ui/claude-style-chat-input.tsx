@@ -20,6 +20,8 @@ import { SlashMenu, MentionMenu } from "./chat-input/SuggestionMenus";
 import { PlusMenu } from "./chat-input/PlusMenu";
 import { SessionFolderChips } from "./chat-input/SessionFolderChips";
 import { MicButton } from "./chat-input/VoiceControls";
+import { VoiceCallButton } from "./chat-input/VoiceCallButton";
+import { useVoiceCall } from "@/lib/claudeVoice/call";
 import { DictationWords } from "./chat-input/DictationWords";
 import { useDictationDots } from "./chat-input/useDictationDots";
 import { useInputDraft } from "./chat-input/useInputDraft";
@@ -100,6 +102,8 @@ interface ClaudeChatInputProps {
     sideChat?: boolean;
     /** The messages sent in this chat, oldest first: ↑ in the empty box brings them back. */
     history?: readonly string[];
+    /** The chat a voice call with claude.ai would talk in; set only on a Claude plan's chats. */
+    voiceChatId?: string;
 }
 
 export const ClaudeChatInput: React.FC<ClaudeChatInputProps> = ({
@@ -146,6 +150,7 @@ export const ClaudeChatInput: React.FC<ClaudeChatInputProps> = ({
     primary = true,
     sideChat = false,
     history,
+    voiceChatId,
 }) => {
     const t = useTranslations().chatInput;
     const enterNewline = (useSettings().settings as { enterNewline?: boolean }).enterNewline ?? false;
@@ -317,6 +322,8 @@ export const ClaudeChatInput: React.FC<ClaudeChatInputProps> = ({
 
     const voice = useVoiceInput({ textareaRef, onTranscript: handleTranscript, onLiveText: handleLiveText, onError: handleVoiceError });
     const { voiceState, stopVoice, getVoiceLevel } = voice;
+    const voiceCall = useVoiceCall();
+    const inVoiceCall = !!voiceChatId && voiceCall.chatId === voiceChatId && voiceCall.phase !== "idle" && voiceCall.phase !== "error";
     const { boxRef: dotsBoxRef, regionRef: dotsRegionRef, canvasRef: dotsCanvasRef, overlayRef: dotsOverlayRef, showWords: showDictatedWords } = useDictationDots(voiceState, getVoiceLevel, message);
 
     const handleSend = () => {
@@ -494,7 +501,9 @@ export const ClaudeChatInput: React.FC<ClaudeChatInputProps> = ({
                                 </button>
                             </div>
                         )}
-                        <MicButton voice={voice} />
+                        {/* In a call, its own microphone switch stands where dictation's was. */}
+                        {!inVoiceCall && <MicButton voice={voice} />}
+                        {voiceChatId && !sideChat && <VoiceCallButton chatId={voiceChatId} />}
                     </div>
 
                     {voiceError && (

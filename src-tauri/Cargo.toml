@@ -67,6 +67,9 @@ printpdf = "0.7"
 # text instead of the unusable file-data part. PDF/vision models keep the bytes.
 pdf-extract = "0.7"
 base64 = "0.22"
+# The sockets of voice calls with Claude (claude_voice.rs): Anthropic's dictation and read-aloud
+# services, which take the sign-in token in a header a webview's WebSocket can't set.
+tungstenite = { version = "0.27", default-features = false, features = ["handshake", "rustls-tls-webpki-roots"] }
 # Pseudo-terminal for the interactive in-app terminal (ConPTY on Windows, a real
 # PTY elsewhere). Lets PowerShell run as a true interactive shell with prompts,
 # colors and line editing instead of one-shot piped commands.

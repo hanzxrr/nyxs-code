@@ -38,6 +38,9 @@ export interface SendPayload {
     model: string;
     isThinkingEnabled: boolean;
     elements?: PickedElement[];
+    /** Said in a voice call (the sentence that opens a new session): sent as the call's other
+     *  sentences are (src/lib/claudeVoice). */
+    voice?: boolean;
 }
 
 export interface SessionUsage {

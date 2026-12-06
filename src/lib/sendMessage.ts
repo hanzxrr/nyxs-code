@@ -24,6 +24,7 @@ import { takePendingGoal } from "@/lib/goalMode";
 import { userSpokeIn } from "@/lib/sessionMessageGuard";
 import { routeToCloud } from "@/lib/projects/cloudRoute";
 import { withOpenArtifactNote } from "@/lib/artifacts/artifactPanel";
+import { VOICE_EFFORT, VOICE_TURN_NOTE } from "@/lib/claudeVoice/speech";
 
 export const newChatId = (chats: Chat[]) => generateUniqueWordSlug(new Set(chats.map((c) => c.id)));
 
@@ -147,8 +148,12 @@ export async function sendMessage(
   if (!out) return;
   // The user wrote here: agents messaging this session before isn't a loop any more.
   if (chatId) userSpokeIn(chatId);
-  const { userMessage: userMsg, modelImages, titleText } = out;
+  const { modelImages, titleText } = out;
   let { modelText } = out;
+  // Said in a voice call: shown with the voice glyph, answered in a spoken style at the call's
+  // effort, as the call's other sentences are.
+  const userMsg = payload.voice ? { ...out.userMessage, voice: true } : out.userMessage;
+  if (payload.voice) modelText += VOICE_TURN_NOTE;
   // An artifact open beside the chat: the agent learns which one the message is about.
   modelText = withOpenArtifactNote(modelText, chatId);
   // A project's cloud thread: its next turn runs in the Nyxs cloud, with the keys stored there.
@@ -223,5 +228,5 @@ ${notice}
   // The message is on its way: nothing gives it back to the chat box after this, and the chat shows
   // its images from their data, so the composer's thumbnails can go.
   releasePreviews(payload.files);
-  await env.streamTurn({ chatId, modelId, history, thinking: payload.isThinkingEnabled, workspace: turnDir, sessionWorkspace: workspace, snapshotId: userMsg.id, compaction });
+  await env.streamTurn({ chatId, modelId, history, thinking: payload.isThinkingEnabled, workspace: turnDir, sessionWorkspace: workspace, snapshotId: userMsg.id, compaction, ...(payload.voice ? { effort: VOICE_EFFORT } : {}) });
 }

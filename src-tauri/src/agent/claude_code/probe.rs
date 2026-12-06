@@ -98,6 +98,22 @@ pub(super) fn ensure_fresh_login(margin_ms: i64) {
     );
 }
 
+/// The Claude login's access token and its organization, renewed first when it is about to
+/// expire. Only where Claude Code keeps it in `.credentials.json` (Windows, Linux): on macOS it
+/// lives in the Keychain and this is None.
+pub(crate) fn claude_access_token() -> Option<(String, Option<String>)> {
+    ensure_fresh_login(SPAWN_REFRESH_MARGIN_MS);
+    let text = fs::read_to_string(credentials_path()?).ok()?;
+    let json: serde_json::Value = serde_json::from_str(&text).ok()?;
+    let oauth = json.get("claudeAiOauth")?;
+    let token = oauth.get("accessToken")?.as_str()?.to_string();
+    let org = oauth
+        .get("organizationUuid")
+        .and_then(|v| v.as_str())
+        .map(String::from);
+    Some((token, org))
+}
+
 #[tauri::command]
 pub async fn claude_code_keep_login_fresh() -> Result<(), String> {
     tauri::async_runtime::spawn_blocking(|| ensure_fresh_login(KEEPALIVE_REFRESH_MARGIN_MS))

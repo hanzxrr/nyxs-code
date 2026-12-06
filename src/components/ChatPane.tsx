@@ -199,6 +199,7 @@ export function ChatPane({
           lockWorkspace={chat.messages.length > 0}
           mascot={mascot}
           history={sentHistory}
+          voiceChatId={input.models.find((m) => m.id === paneInput.selectedModel)?.provider === "claude-code" ? chat.id : undefined}
         />
       </div>
     </section>

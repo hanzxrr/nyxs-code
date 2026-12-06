@@ -48,6 +48,7 @@ import { CutOffNotice } from "./message/CutOffNotice";
 import { OutputLimitNotice } from "./message/OutputLimitNotice";
 import type { OutputLimitHit } from "@/lib/agentTurn";
 import { isComposingKey } from "@/lib/imeKeys";
+import { ClaudeIcon } from "@/components/ui/ClaudeIcon";
 import { ariaKeys, useShortcutLabel } from "@/lib/keyBindings";
 import type { GoalNotice } from "@/lib/goal";
 
@@ -122,6 +123,10 @@ export interface ChatMessage {
    *  shown as a card naming that session, with a link to it. `content` keeps the quoted text the
    *  model reads. */
   fromSession?: { id: string; title: string; reply?: boolean };
+
+  /** Said in a voice call with claude.ai (src/lib/claudeVoice): the user's words as heard, or
+   *  Claude's spoken reply, drawn with the voice glyph beside it. */
+  voice?: boolean;
 
   /** A project thread's report (its `report` tool, or its turn ending), in the coordinator's
    *  conversation: drawn as the thread's card with the text under it. */
@@ -739,6 +744,7 @@ function MessageBody({
   // (Ctrl+B does the same from anywhere).
   const movable = useHasMovableCommand(streaming && !isUser ? chatId : undefined);
   const tBg = useTranslations().commandBackground;
+  const voiceReplyLabel = useTranslations().chatInput.voiceReply;
   const bgKeys = useShortcutLabel("moveToBackground");
 
   return (
@@ -789,6 +795,15 @@ function MessageBody({
                 <span className="text-[color:var(--link)]">{slashCommand.name}</span>
                 {slashCommand.args && ` ${slashCommand.args}`}
               </p>
+            ) : message.voice && !isUser ? (
+              <div className="flex gap-2">
+                <span role="img" aria-label={voiceReplyLabel} className="flex h-[1lh] shrink-0 items-center text-text-400">
+                  <ClaudeIcon name="Voice" className="w-4 h-4" />
+                </span>
+                <div className="min-w-0 flex-1 [&>*:first-child]:mt-0">
+                  {renderSegments(segments, endMap, streaming, toolData, todos, onOpenView, awaitingPermission, message.reasoningData ?? {}, message.reasoningTimes ?? {}, leadNotices, chatId, message.id)}
+                </div>
+              </div>
             ) : (
               renderSegments(segments, endMap, streaming, toolData, todos, onOpenView, awaitingPermission, message.reasoningData ?? {}, message.reasoningTimes ?? {}, leadNotices, chatId, message.id)
             )}

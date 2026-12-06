@@ -13,8 +13,8 @@ mod task_output;
 
 pub use install::*;
 pub(crate) use install::{locate_claude, open_terminal};
-pub(crate) use probe::with_login_refresh_held;
 pub use probe::*;
+pub(crate) use probe::{claude_access_token, with_login_refresh_held};
 pub use remote::*;
 pub use runs::*;
 pub use sandbox::*;

@@ -5,6 +5,7 @@ import { getContinuationMessage } from "@/lib/compact";
 import { withDocuments } from "@/lib/fileAttachments";
 import { pickedElementsOf, withElementShots, withPickedElements } from "@/lib/pickedElement";
 import { withoutOldToolImages } from "@/lib/toolImageHistory";
+import { VOICE_TURN_NOTE } from "@/lib/claudeVoice/speech";
 
 const REASONING_MARKER = /⟦REASONING⟧[\s\S]*?⟦\/REASONING⟧/g;
 
@@ -29,7 +30,9 @@ export function chatHistory(messages: ChatMessage[], summary = "", compactedUpTo
   if (summary) history.push({ role: "user", content: getContinuationMessage(summary) });
   // Only the latest tool screenshots, as the saved chat keeps: the older ones (a few hundred KB
   // each) went to the model on every turn until the context ran short.
-  for (const m of withoutOldToolImages(messages).slice(compactedUpTo)) {
+  const kept = withoutOldToolImages(messages).slice(compactedUpTo);
+  const latest = kept[kept.length - 1];
+  for (const m of kept) {
     // A notice only for the user (a goal met): nothing for the model.
     if (m.notice && !m.content.trim()) continue;
     if (m.role === "assistant" && m.responseMessages?.length) {
@@ -43,6 +46,8 @@ export function chatHistory(messages: ChatMessage[], summary = "", compactedUpTo
       const elements = m.role === "user" ? pickedElementsOf(m) : [];
       content = withPickedElements(content, elements);
       if (m.role === "user") content = withDocuments(content, m.documents);
+      // Said in a voice call: the reply is read aloud as it is written.
+      if (m.role === "user" && m.voice && m === latest) content += VOICE_TURN_NOTE;
       history.push({ role: m.role, content, images: m.role === "user" ? withElementShots(m.images, elements) : m.images });
     }
   }

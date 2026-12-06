@@ -17,6 +17,7 @@ import type { AskAnswer, AskQuestion } from "@/tools/AskUserQuestion/types";
 import { sessionTookMessages } from "@/lib/sessionMessageGuard";
 import { markRead, markReplied, noteDelivery } from "@/lib/sessionDelivery";
 import { routeToCloud } from "@/lib/projects/cloudRoute";
+import { VOICE_EFFORT } from "@/lib/claudeVoice/speech";
 
 interface Deps {
   streamAssistantTurn: (turn: AssistantTurn) => Promise<void>;
@@ -85,7 +86,10 @@ export function useSessionBridge(deps: Deps): void {
       await d().streamAssistantTurn({
         chatId: id,
         modelId,
-        effort: fresh?.effort,
+        // Said in a voice call: Claude's voice waits for the first sentence, and a low effort
+        // starts it sooner. Claude Code switches effort on the live process, so the next typed
+        // turn goes back to the session's own at no cost.
+        effort: messages.some((m) => m.voice) ? VOICE_EFFORT : fresh?.effort,
         history,
         thinking: false,
         workspace: fresh?.worktree?.path ?? fresh?.workspace ?? d().workspace,

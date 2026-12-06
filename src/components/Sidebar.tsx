@@ -1,8 +1,9 @@
 import { memo, useEffect, useMemo, useRef, useState, useSyncExternalStore, type DragEvent } from "react";
 import { useCloseOnBlur } from "@/lib/useCloseOnBlur";
 import { createPortal } from "react-dom";
-import { Plus, Search, Settings, Code2, Clock, Plug, Copy, ChevronDown, ChevronRight, Check, Languages, LifeBuoy, History, LogOut, Ellipsis, MessageSquareHeart, GitPullRequest, GitPullRequestDraft, GitPullRequestClosed, GitMerge, Folder, FolderOpen, Layers, Pin, Pencil, Trash2, X } from "lucide-react";
-import { LearnMoreMenu } from "@/components/sidebar/LearnMoreMenu";
+import { Plus, Search, Clock, Plug, Copy, ChevronDown, Check, Ellipsis, GitPullRequest, GitPullRequestDraft, GitPullRequestClosed, GitMerge, Folder, FolderOpen, Layers, Pin, Pencil, Trash2, X } from "lucide-react";
+import { HelpMenu } from "@/components/sidebar/HelpMenu";
+import { ClaudeIcon, type ClaudeIconName } from "@/components/ui/ClaudeIcon";
 import { NavRows } from "@/components/sidebar/NavRows";
 import { ProjectsList, type ProjectRowActions } from "@/components/sidebar/ProjectsList";
 import { ArtifactPinsList } from "@/components/artifacts/ArtifactPinsList";
@@ -61,18 +62,17 @@ export interface ChatSummary {
   title: string;
 }
 
+/** A row of the account menu, with one of Claude's interface glyphs in the label's colour. */
 function MenuItem({
-  icon: Icon,
+  glyph,
   label,
   shortcut,
-  arrow,
   onClick,
   close,
 }: {
-  icon: typeof Code2;
+  glyph: ClaudeIconName;
   label: string;
   shortcut?: string;
-  arrow?: boolean;
   onClick?: () => void;
   close: () => void;
 }) {
@@ -81,10 +81,9 @@ function MenuItem({
       onClick={() => { onClick?.(); close(); }}
       className="w-full flex items-center gap-2.5 px-2 py-1.5 rounded-[5px] text-[13px] text-text-100 hover:bg-bg-200 transition-colors"
     >
-      <Icon className="w-4 h-4 text-text-300 shrink-0" />
+      <ClaudeIcon name={glyph} className="w-5 h-5 text-text-200 shrink-0" />
       <span className="flex-1 text-left">{label}</span>
       {shortcut && <span className="text-[11px] text-text-500">{shortcut}</span>}
-      {arrow && <ChevronRight className="w-3.5 h-3.5 text-text-400" />}
     </button>
   );
 }
@@ -229,6 +228,10 @@ interface SidebarProps {
   sessionsLoaded?: boolean;
   onOpenArchived?: () => void;
   onOpenHelp?: () => void;
+  /** The keyboard shortcuts list (the account menu's Help › Keyboard shortcuts). */
+  onOpenShortcuts?: () => void;
+  /** Settings › Privacy (Help › Your privacy choices). */
+  onOpenPrivacy?: () => void;
   /** The project folders the user works in, listed even before they have a session. */
   projects?: string[];
   /** The folder the app is working in right now, marked in the list. */
@@ -371,6 +374,8 @@ function SidebarView({
   sessionsLoaded = true,
   onOpenArchived,
   onOpenHelp,
+  onOpenShortcuts,
+  onOpenPrivacy,
   projects = [],
   currentWorkspace,
   onNewSessionIn,
@@ -399,6 +404,7 @@ function SidebarView({
   };
   const tSearch = useTranslations().search;
   const searchKeys = useShortcutLabel("searchSessions");
+  const settingsKeys = useShortcutLabel("openSettings");
   const tTitle = useTranslations().titleBar;
 
   const [changelogOpen, setChangelogOpen] = useState(false);
@@ -1098,8 +1104,7 @@ function SidebarView({
             <div className="px-2 py-1.5 text-[12px] text-text-400 truncate" data-tooltip={user?.email ?? t.accountEmail}>
               {user?.email ?? t.accountEmail}
             </div>
-            <div className="h-px bg-bg-300 my-1" />
-            <MenuItem icon={Settings} label={t.settings} shortcut="Ctrl ," onClick={onOpenSettings} close={() => setAccountOpen(false)} />
+            <MenuItem glyph="Settings" label={t.settings} shortcut={settingsKeys} onClick={onOpenSettings} close={() => setAccountOpen(false)} />
 
             <div className="relative" onMouseEnter={openLang} onMouseLeave={closeLang}>
               <button
@@ -1109,9 +1114,9 @@ function SidebarView({
                   langOpen ? "bg-bg-200" : "hover:bg-bg-200",
                 )}
               >
-                <Languages className="w-4 h-4 text-text-300 shrink-0" />
+                <ClaudeIcon name="Globe" className="w-5 h-5 text-text-200 shrink-0" />
                 <span className="flex-1 text-left">{t.language}</span>
-                <ChevronRight className="w-3.5 h-3.5 text-text-400" />
+                <ClaudeIcon name="CaretRight" className="w-3.5 h-3.5 text-text-400" />
               </button>
               {langOpen && (
                 <div
@@ -1134,12 +1139,17 @@ function SidebarView({
               )}
             </div>
 
-            <MenuItem icon={LifeBuoy} label={t.getHelp} onClick={onOpenHelp} close={() => setAccountOpen(false)} />
-            <MenuItem icon={MessageSquareHeart} label={t.feedback} onClick={() => setFeedbackOpen(true)} close={() => setAccountOpen(false)} />
-            <MenuItem icon={History} label={t.viewChangelog} onClick={() => setChangelogOpen(true)} close={() => setAccountOpen(false)} />
-            <LearnMoreMenu language={language} close={() => setAccountOpen(false)} />
+            <HelpMenu
+              language={language}
+              close={() => setAccountOpen(false)}
+              onOpenHelp={onOpenHelp}
+              onOpenShortcuts={onOpenShortcuts}
+              onOpenChangelog={() => setChangelogOpen(true)}
+              onOpenPrivacy={onOpenPrivacy}
+            />
+            <MenuItem glyph="Comment" label={t.sendFeedback} onClick={() => setFeedbackOpen(true)} close={() => setAccountOpen(false)} />
             <div className="h-px bg-bg-300 my-1" />
-            <MenuItem icon={LogOut} label={t.logOut} onClick={() => void handleSignOut()} close={() => setAccountOpen(false)} />
+            <MenuItem glyph="Logout" label={t.logOut} onClick={() => void handleSignOut()} close={() => setAccountOpen(false)} />
           </div>
         )}
       </div>

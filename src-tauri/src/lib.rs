@@ -1,5 +1,6 @@
 mod agent;
 mod chunker;
+mod claude_voice;
 mod cli_sessions;
 mod clipboard_permission;
 mod code_search;
@@ -488,6 +489,9 @@ pub fn run() {
             music::music_allow_track,
             music::music_track_cover,
             music::music_page_run,
+            claude_voice::claude_voice_open,
+            claude_voice::claude_voice_send,
+            claude_voice::claude_voice_close,
             music::music_system_state,
             music::music_system_cover,
             music::music_system_control,

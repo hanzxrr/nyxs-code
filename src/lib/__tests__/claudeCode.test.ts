@@ -144,7 +144,7 @@ const { resumePointOf } = await import("@/lib/claudeCodeText");
 const { closeClaudeCodeChat } = await import("@/lib/claudeCode");
 const { sessionHead } = await import("@/lib/claudeCodeHeads");
 const { onClaudeCodeSuggestion, live, retire, checkMemory } = await import("@/lib/claudeCodeProcesses");
-const { prewarmClaudeCode } = await import("@/lib/claudeCode");
+const { prewarmClaudeCode, prewarmNewClaudeCodeSession } = await import("@/lib/claudeCode");
 const { addSessionFolder } = await import("@/lib/sessionFolders");
 
 const opus = CLAUDE_CODE_MODELS.find((m) => m.apiModel === "opus")!;
@@ -1304,12 +1304,17 @@ describe("streamClaudeCode", () => {
     expect(fake.defaultEffortCalls).toEqual([{ model: "opus", cwd: "C:/ws-cloned", untrustedProject: true }]);
   });
 
-  it("restarts the session with the new effort when it changes mid-chat", async () => {
+  it("switches the live process to the new effort when it changes mid-chat", async () => {
     let saved: ModelMessage[] = [];
     fake.onUser = () => {
       init("sess-effort");
       textDelta("ok");
       result("sess-effort");
+    };
+    const controls: Json[] = [];
+    fake.onInterrupt = (msg) => {
+      controls.push(msg.request as Json);
+      out({ type: "control_response", response: { subtype: "success", request_id: msg.request_id, response: {} } });
     };
     const base = { model: opus, workspace: "C:/ws", planMode: false };
     await streamClaudeCode({ ...base, effort: "medium", history: [userTurn("uno")], onChunk: () => {}, onMessages: (m) => (saved = m) });
@@ -1318,11 +1323,9 @@ describe("streamClaudeCode", () => {
 
     await streamClaudeCode({ ...base, effort: "extra", history, onChunk: () => {} });
 
-    expect(fake.starts.map((s) => [s.effort, s.resume])).toEqual([
-      ["medium", null],
-      ["xhigh", "sess-effort"],
-    ]);
-    expect(fake.closed).toContain(firstRun);
+    expect(fake.starts).toHaveLength(1);
+    expect(fake.closed).not.toContain(firstRun);
+    expect(controls).toEqual([{ subtype: "apply_flag_settings", settings: { effortLevel: "xhigh" } }]);
   });
 
   it("finishes the turn on result and reuses the live process for the next turn", async () => {
@@ -1414,6 +1417,21 @@ describe("Claude Code's process ahead of the turn and under memory pressure", ()
 
     await streamClaudeCode({ ...base, history: [...prior, userTurn("dos")], onChunk: () => {} });
     expect(fake.starts.length).toBe(starts);
+  });
+
+  it("starts a process ahead of a new session's first turn, which takes it at its own effort", async () => {
+    prewarmNewClaudeCodeSession({ ...base, workspace: "C:/ws-new", effort: "high" });
+    await vi.waitFor(() => expect(fake.starts.at(-1)).toMatchObject({ cwd: "C:/ws-new", resume: null }));
+    const starts = fake.starts.length;
+    fake.onUser = () => {
+      init("sess-new");
+      result("sess-new");
+    };
+    await streamClaudeCode({ ...base, workspace: "C:/ws-new", effort: "low", chatKey: "chat-new", history: [userTurn("hola")], onChunk: () => {} });
+    expect(fake.starts.length).toBe(starts);
+    // Another new session starts its own: the one ahead was taken.
+    await streamClaudeCode({ ...base, workspace: "C:/ws-new", chatKey: "chat-new-2", history: [userTurn("otra")], onChunk: () => {} });
+    expect(fake.starts.length).toBe(starts + 1);
   });
 
   it("starts nothing for a session with a live process or without a folder", async () => {

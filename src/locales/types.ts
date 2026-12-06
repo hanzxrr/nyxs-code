@@ -76,6 +76,10 @@ export interface Translations {
     deleteWithNested: string;
     showNested: string;
     hideNested: string;
+    help: string;
+    sendFeedback: string;
+    legal: string;
+    privacyChoices: string;
   };
   app: {
     splitClosePane: string;
@@ -300,6 +304,16 @@ export interface Translations {
     contextOf: string;
     codingRequestPlaceholder: string;
     slashCommandsPlaceholder: string;
+    voiceMode: string;
+    voiceModeStop: string;
+    voiceModeCancel: string;
+    voiceModeMute: string;
+    voiceModeUnmute: string;
+    voiceReply: string;
+    voiceErrorGeneric: string;
+    voiceErrorUnavailable: string;
+    voiceErrorNoMic: string;
+    voiceErrorSignIn: string;
   };
   views: {
     clearFinished: string;
@@ -2069,6 +2083,7 @@ export interface Translations {
     unsafePluginPath: string;
     localFolderOnly: string;
     oauthNeedsClient: string;
+    oauthTokenNotSaved: string;
     googleDataBlocked: string;
     checkoutCommitFailed: string;
     checkoutRefFailed: string;
