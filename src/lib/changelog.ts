@@ -68,7 +68,7 @@ export const CHANGELOG: ChangelogEntry[] = [
                 pose: "think",
                 label: {
                   "en-US": "Checking contrast", "es-ES": "Mido el contraste", "fr-FR": "Vérifie le contraste", "de-DE": "Prüft Kontrast", "it-IT": "Controllo il contrasto",
-                  "pt-BR": "Checando o contraste", "id-ID": "Mengecek kontras", "ja-JP": "コントラスト確認中", "ko-KR": "대비 확인 중", "hi-IN": "कंट्रास्ट जाँच रहा",
+                  "pt-BR": "Vendo o contraste", "id-ID": "Mengecek kontras", "ja-JP": "コントラスト確認中", "ko-KR": "대비 확인 중", "hi-IN": "कंट्रास्ट जाँच रहा",
                 },
               },
               {
@@ -112,15 +112,15 @@ export const CHANGELOG: ChangelogEntry[] = [
               {
                 pose: "think",
                 label: {
-                  "en-US": "render() takes 80%", "es-ES": "render() tarda el 80 %", "fr-FR": "render() prend 80 %", "de-DE": "render() braucht 80 %", "it-IT": "render() occupa l'80%",
-                  "pt-BR": "render() leva 80%", "id-ID": "render() makan 80%", "ja-JP": "render()が80%", "ko-KR": "render()가 80%", "hi-IN": "render() में 80%",
+                  "en-US": "render(): 80%", "es-ES": "render(): 80 %", "fr-FR": "render() : 80 %", "de-DE": "render(): 80 %", "it-IT": "render(): 80%",
+                  "pt-BR": "render(): 80%", "id-ID": "render(): 80%", "ja-JP": "render()が80%", "ko-KR": "render()가 80%", "hi-IN": "render() में 80%",
                 },
               },
               {
                 pose: "celebrate",
                 label: {
-                  "en-US": "Fixed, 3× faster", "es-ES": "Arreglado, 3× más rápido", "fr-FR": "Corrigé, 3× plus vite", "de-DE": "Behoben, 3× schneller", "it-IT": "Risolto, 3× più veloce",
-                  "pt-BR": "Corrigido, 3× mais rápido", "id-ID": "Beres, 3× lebih cepat", "ja-JP": "修正、3倍速く", "ko-KR": "수정, 3배 빨라짐", "hi-IN": "ठीक, 3× तेज़",
+                  "en-US": "Fixed, 3× faster", "es-ES": "3× más rápido", "fr-FR": "Corrigé, 3× plus vite", "de-DE": "3× schneller", "it-IT": "3× più veloce",
+                  "pt-BR": "3× mais rápido", "id-ID": "3× lebih cepat", "ja-JP": "修正、3倍速く", "ko-KR": "수정, 3배 빨라짐", "hi-IN": "ठीक, 3× तेज़",
                 },
               },
             ],
@@ -151,7 +151,7 @@ export const CHANGELOG: ChangelogEntry[] = [
                 pose: "code",
                 label: {
                   "en-US": "Placing the couple", "es-ES": "Coloco a la pareja", "fr-FR": "Place le couple", "de-DE": "Stellt das Paar auf", "it-IT": "Sistemo la coppia",
-                  "pt-BR": "Posicionando o casal", "id-ID": "Menata pasangan", "ja-JP": "2人を配置中", "ko-KR": "두 사람 배치 중", "hi-IN": "जोड़ी को रख रहा",
+                  "pt-BR": "Colocando o casal", "id-ID": "Menata pasangan", "ja-JP": "2人を配置中", "ko-KR": "두 사람 배치 중", "hi-IN": "जोड़ी को रख रहा",
                 },
               },
               {

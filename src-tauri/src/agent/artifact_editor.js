@@ -1769,7 +1769,7 @@
       // and where it was taken let the editor draw it at the pointer once it leaves the frame
       // (the frame stops hearing the pointer there) and drop it out with "dropOut".
       // Its looks go along, for the ghost drawn while it's carried out of the artboard.
-      post({ type: "elementDrag", on: true, w: drag.rect0.width, h: drag.rect0.height, ox: drag.x - drag.rect0.left, oy: drag.y - drag.rect0.top, copy: !!drag.alt, ghost: liftedStyled(drag.el) });
+      post({ type: "elementDrag", on: true, w: drag.rect0.width, h: drag.rect0.height, ox: drag.x - drag.rect0.left, oy: drag.y - drag.rect0.top, copy: !!drag.alt, ghost: new XMLSerializer().serializeToString(liftedClone(drag.el)) });
       drag.prevOpacity = el.style.opacity;
       drag.prevOutline = el.style.outline;
       el.style.opacity = ".55";
@@ -1858,7 +1858,8 @@
 
   /** The element for another artboard: its looks written on it, since that page lacks this one's
    *  classes, and sized and placed as `lifted`. */
-  function liftedStyled(el) {
+  /** The element's copy with its computed styles, sized as it shows and out of its layout. */
+  function liftedClone(el) {
     var r = el.getBoundingClientRect();
     var c = markupOf(el, true);
     ["position", "left", "top", "right", "bottom", "inset", "margin", "z-index", "float", "transform", "translate"].forEach(function (p) {
@@ -1868,7 +1869,11 @@
     c.style.width = Math.round(r.width) + "px";
     c.style.height = Math.round(r.height) + "px";
     c.style.margin = "0";
-    return c.outerHTML;
+    return c;
+  }
+
+  function liftedStyled(el) {
+    return liftedClone(el).outerHTML;
   }
 
   document.addEventListener(
