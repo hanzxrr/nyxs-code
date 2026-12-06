@@ -994,7 +994,7 @@ const t: Translations = {
       sandboxInstall: "Einrichten",
       sandboxInstalling: "Wird eingerichtet…",
       sandboxReady: "Auf diesem PC eingerichtet.",
-      intro: "Nutze deinen eigenen Claude Pro- oder Max-Plan über die offizielle Claude Code CLI. Jede Person meldet sich mit ihrem eigenen Konto an, und Nyxs sieht deine Zugangsdaten nie.",
+      intro: "Nutze deinen eigenen Claude Pro- oder Max-Plan über die offizielle Claude Code CLI. Jede Person meldet sich mit ihrem eigenen Konto an, und Nyxs speichert deine Zugangsdaten nie.",
       checking: "Claude Code wird geprüft…",
       notInstalled: "Claude Code ist auf diesem Computer nicht installiert.",
       installHint: "Ein Terminal mit dem offiziellen Installer von Anthropic wird geöffnet. Nyxs erkennt es automatisch, sobald er fertig ist.",
