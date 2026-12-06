@@ -298,7 +298,11 @@ export async function goalTurnEnded(chatId: string, outcome: TurnOutcome, env: G
     return;
   }
   // A message the user wrote since the last check-in lets the idle check-ins start over.
-  const lastUser = chat.messages.findLast((m) => m.role === "user" && !m.notice);
+  let lastUser: ChatMessage | undefined;
+  for (let i = chat.messages.length - 1; i >= 0 && !lastUser; i--) {
+    const m = chat.messages[i];
+    if (m.role === "user" && !m.notice) lastUser = m;
+  }
   if (goal.idleCheckins && (lastUser?.createdAt ?? 0) > (goal.lastCheckinAt ?? 0)) patchGoal(env, chatId, { idleCheckins: undefined });
 
   // Background work (sub-agents, commands) wakes the chat when it ends. Checking now found the

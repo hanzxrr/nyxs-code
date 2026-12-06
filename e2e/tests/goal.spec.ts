@@ -16,9 +16,13 @@ test("/goal keeps the agent working until the check finds the goal met", async (
 
   const card = page.getByRole("group", { name: "Goal" });
   await expect(card.getByText("the greeting says hola")).toBeVisible();
-  await expect(page.getByText("Goal not met yet: The greeting still says hello.")).toBeVisible();
-  await expect(card.getByRole("status")).toHaveText("Achieved in 2 turns");
-  await expect(page.getByText("Goal met in 2 turns")).toBeVisible();
+  // Each check is one line in the chat; its reason opens under it.
+  await expect(page.getByText("Goal not yet met… continuing")).toBeVisible();
+  await page.getByRole("button", { name: "Show the reason" }).first().click();
+  await expect(page.getByText("The greeting still says hello.")).toBeVisible();
+  await expect(card.getByText("Goal achieved")).toBeVisible();
+  await expect(card.getByText(/2 turns/)).toBeVisible();
+  await expect(page.getByText(/^\(.*2 turns.*\)$/)).toBeVisible();
 
   // The second turn was the goal's own, with what the check found.
   expect(model.requests).toHaveLength(2);
