@@ -1,4 +1,24 @@
 {
+ "0.8.80": {
+  "added": [
+   "Recorta imágenes y vídeos en el lienzo de un diseño: doble clic o Recortar, arrastra para encuadrar y amplía con la rueda; los vídeos se reproducen en bucle, con Reproducir/Pausa y una imagen de portada desde la barra.",
+   "Exporta las mesas de trabajo de un diseño desde el menú del artefacto como PNG, PDF o el proyecto entero (.zip), eligiendo qué mesas entran.",
+   "Edita los puntos de un dibujo dentro de una mesa de trabajo, enlaza otro artefacto con una tarjeta en el lienzo y elige si las mesas pegadas desde otro diseño conservan su código.",
+   "El agente puede perfilar una página en el navegador integrado para ver qué código se lleva el tiempo, y leer o ejecutar código dentro de una página incrustada de otro sitio (Windows).",
+   "Gmail se conecta con tu propio cliente de Google, creado en un paso con la configuración personal de Google; Google Calendar sigue funcionando como antes."
+  ],
+  "improved": [
+   "El inspector de diseño añade transformaciones, filtros, sombras de texto, contraste medido sobre el fondo real, celdas y extensiones de rejilla, listas, divisores, controles de formulario, espaciado y bordes por lados, y la edición de varias mesas a la vez.",
+   "Copiar como PNG es instantáneo y exacto, con fuentes, imágenes e iconos, y los PDF exportados mantienen los enlaces clicables y el texto buscable.",
+   "En un diseño, Ctrl+V pega lo que copiaste ahí y Ctrl+Shift+V pega desde el portapapeles del sistema, imágenes incluidas; arrastrar un campo numérico es un solo paso de deshacer.",
+   "En los shorts 3D los personajes se sientan en sillas, y las escenas se reproducen en el editor sin pararse en cada corte.",
+   "Un mensaje muestra una tarjeta por artefacto, y una opción de menú que no puedes usar explica por qué."
+  ],
+  "fixed": [
+   "Un archivo soltado en un diseño ya no se adjunta también al chat.",
+   "Al borrar un vídeo o una tarjeta de enlace en un diseño, el aviso dice qué se borró."
+  ]
+ },
  "0.8.79": {
   "added": [
    "Artefactos, como los de Claude: una página con todo lo que hizo el agente (documentos, diapositivas, hojas de cálculo, diseños, datos y pizarras), con búsqueda, filtros, carpetas y fijados en la barra lateral, y cada uno se abre junto al chat con sus versiones.",

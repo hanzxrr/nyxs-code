@@ -1,4 +1,24 @@
 {
+ "0.8.80": {
+  "added": [
+   "Pangkas gambar dan video di kanvas desain: klik dua kali atau Pangkas, seret untuk membingkai, perbesar dengan roda; video diputar berulang, dengan Putar/Jeda dan gambar sampul dari bilah.",
+   "Ekspor artboard desain dari menu artefak sebagai PNG, PDF, atau seluruh proyek (.zip), sambil memilih artboard mana yang masuk.",
+   "Edit titik-titik gambar di dalam artboard, tautkan artefak lain dengan kartu di kanvas, dan pilih apakah artboard yang ditempel dari desain lain tetap membawa kodenya.",
+   "Agen dapat memprofil halaman di peramban bawaan untuk melihat kode mana yang makan waktu, serta membaca atau menjalankan kode di halaman tersemat dari situs lain (Windows).",
+   "Gmail terhubung lewat klien Google milik Anda, dibuat dalam satu langkah dengan penyiapan pribadi Google; Google Kalender tetap berjalan seperti sebelumnya."
+  ],
+  "improved": [
+   "Inspektur desain kini punya transformasi, filter, bayangan teks, kontras yang diukur terhadap latar sebenarnya, sel dan rentang grid, daftar, pembatas, kontrol formulir, jarak dan batas per sisi, serta pengeditan beberapa artboard sekaligus.",
+   "Salin sebagai PNG instan dan persis, dengan font, gambar, dan ikon, dan PDF yang diekspor tetap punya tautan yang bisa diklik dan teks yang bisa dicari.",
+   "Di desain, Ctrl+V menempel yang Anda salin di sana dan Ctrl+Shift+V menempel dari papan klip sistem, termasuk gambar; menyeret kolom angka cukup satu langkah urung.",
+   "Di shorts 3D, karakter bisa duduk di kursi, dan adegan diputar di editor tanpa tersendat di tiap potongan.",
+   "Pesan menampilkan satu kartu per artefak, dan item menu yang tak bisa dipakai menjelaskan alasannya."
+  ],
+  "fixed": [
+   "Berkas yang dijatuhkan ke desain tidak lagi ikut dilampirkan ke obrolan.",
+   "Menghapus video atau kartu tautan di desain kini menyebut apa yang dihapus."
+  ]
+ },
  "0.8.79": {
   "added": [
    "Artefak seperti milik Claude: satu halaman berisi semua yang dibuat agen (dokumen, slide, spreadsheet, desain, data, dan papan tulis), dengan pencarian, filter, folder, dan sematan di bilah samping; masing-masing terbuka di samping obrolan beserta versinya.",

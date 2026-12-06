@@ -1,4 +1,24 @@
 {
+ "0.8.80": {
+  "added": [
+   "Recadre les images et les vidéos sur le canevas d'un design : double-clic ou Recadrer, fais glisser pour cadrer, zoome avec la molette ; les vidéos tournent en boucle, avec Lecture/Pause et une image de couverture depuis la barre.",
+   "Exporte les plans de travail d'un design depuis le menu de l'artefact en PNG, en PDF ou le projet entier (.zip), en choisissant lesquels inclure.",
+   "Modifie les points d'un dessin dans un plan de travail, relie un autre artefact avec une carte sur le canevas, et choisis si les plans collés depuis un autre design gardent leur code.",
+   "L'agent peut profiler une page dans le navigateur intégré pour voir quel code prend du temps, et lire ou exécuter du code dans une page intégrée d'un autre site (Windows).",
+   "Gmail se connecte via ton propre client Google, créé en une étape avec la configuration personnelle de Google ; Google Agenda fonctionne comme avant."
+  ],
+  "improved": [
+   "L'inspecteur de design ajoute les transformations, les filtres, les ombres de texte, le contraste mesuré sur le vrai fond, les cellules et étendues de grille, les listes, les séparateurs, les contrôles de formulaire, l'espacement et les bordures par côté, et la modification de plusieurs plans à la fois.",
+   "Copier en PNG est instantané et exact, avec polices, images et icônes, et les PDF exportés gardent leurs liens cliquables et leur texte consultable.",
+   "Dans un design, Ctrl+V colle ce que tu y as copié et Ctrl+Shift+V colle depuis le presse-papiers du système, images comprises ; faire glisser un champ numérique s'annule en une seule étape.",
+   "Dans les shorts 3D, les personnages s'assoient sur des chaises, et les scènes se lisent dans l'éditeur sans pause à chaque coupe.",
+   "Un message affiche une carte par artefact, et une option de menu indisponible dit pourquoi."
+  ],
+  "fixed": [
+   "Un fichier déposé sur un design n'est plus joint au chat en plus.",
+   "Supprimer une vidéo ou une carte de lien dans un design dit maintenant ce qui a été supprimé."
+  ]
+ },
  "0.8.79": {
   "added": [
    "Les artefacts, comme ceux de Claude : une page avec tout ce que l'agent a créé (documents, diapositives, feuilles de calcul, maquettes, données et tableaux blancs), avec recherche, filtres, dossiers et épingles dans la barre latérale, chacun s'ouvrant à côté du chat avec ses versions.",

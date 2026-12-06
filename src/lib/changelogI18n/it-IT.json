@@ -1,4 +1,24 @@
 {
+ "0.8.80": {
+  "added": [
+   "Ritaglia immagini e video sulla tela di un design: doppio clic o Ritaglia, trascina per inquadrare, zooma con la rotella; i video vanno in loop, con Riproduci/Pausa e un'immagine di copertina dalla barra.",
+   "Esporta le tavole di un design dal menu dell'artefatto come PNG, PDF o l'intero progetto (.zip), scegliendo quali tavole includere.",
+   "Modifica i punti di un disegno dentro una tavola, collega un altro artefatto con una scheda sulla tela e scegli se le tavole incollate da un altro design mantengono il loro codice.",
+   "L'agente può profilare una pagina nel browser integrato per vedere quale codice richiede tempo, e leggere o eseguire codice in una pagina incorporata da un altro sito (Windows).",
+   "Gmail si collega con il tuo client Google, creato in un passaggio con la configurazione personale di Google; Google Calendar funziona come prima."
+  ],
+  "improved": [
+   "L'ispettore di design aggiunge trasformazioni, filtri, ombre del testo, contrasto misurato sullo sfondo reale, celle ed estensioni della griglia, elenchi, divisori, controlli dei moduli, spaziatura e bordi per lato, e la modifica di più tavole insieme.",
+   "Copia come PNG è immediato ed esatto, con font, immagini e icone, e i PDF esportati mantengono i link cliccabili e il testo ricercabile.",
+   "In un design, Ctrl+V incolla ciò che hai copiato lì e Ctrl+Shift+V incolla dagli appunti di sistema, immagini comprese; trascinare un campo numerico è un solo passo di annullamento.",
+   "Negli short 3D i personaggi si siedono sulle sedie e le scene scorrono nell'editor senza pause a ogni stacco.",
+   "Un messaggio mostra una scheda per artefatto, e una voce di menu che non puoi usare spiega perché."
+  ],
+  "fixed": [
+   "Un file trascinato su un design non viene più allegato anche alla chat.",
+   "Eliminare un video o una scheda link in un design ora dice cosa è stato eliminato."
+  ]
+ },
  "0.8.79": {
   "added": [
    "Gli artefatti, come quelli di Claude: una pagina con tutto ciò che l'agente ha creato (documenti, slide, fogli di calcolo, design, dati e lavagne), con ricerca, filtri, cartelle e fissati nella barra laterale, e ognuno si apre accanto alla chat con le sue versioni.",

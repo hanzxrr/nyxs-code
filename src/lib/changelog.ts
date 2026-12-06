@@ -13,6 +13,214 @@ export interface ChangelogEntry {
 
 export const CHANGELOG: ChangelogEntry[] = [
   {
+    version: "0.8.80",
+    date: "December 6, 2026",
+    added: [
+      "Crop images and videos on a design's canvas: double-click or Crop, drag to frame, zoom with the wheel; videos play on a loop, with Play/Pause and a cover image from the toolbar.",
+      "Export a design's artboards from the artifact's menu as PNG, PDF or the whole project (.zip), choosing which artboards go in.",
+      "Edit the points of a drawing inside an artboard, link to another artifact with a card on the canvas, and choose whether artboards pasted from another design keep their code.",
+      "The agent can profile a page in the built-in browser to see which code takes the time, and read or run code inside a page embedded from another site (Windows).",
+      "Gmail connects through your own Google client, made in one step with Google's personal setup; Google Calendar keeps working as before.",
+    ],
+    improved: [
+      "The design inspector adds transforms, filters, text shadows, contrast measured against the real background, grid cells and spans, lists, dividers, form controls, per-side spacing and borders, and editing several artboards at once.",
+      "Copy as PNG is instant and exact, with fonts, images and icons, and PDF exports keep their links clickable and their text searchable.",
+      "In a design, Ctrl+V pastes what you copied there and Ctrl+Shift+V pastes from the system clipboard, images included; dragging a number field is a single undo step.",
+      "In 3D shorts characters sit on chairs, and scenes play in the editor without a pause at each cut.",
+      "A message shows one card per artifact, and a menu item you can't use says why.",
+    ],
+    fixed: [
+      "A file dropped on a design no longer gets attached to the chat too.",
+      "Deleting a video or a link card on a design now says what was deleted.",
+    ],
+    card: {
+      v: 1,
+      slides: [
+        {
+          title: {
+            "en-US": "Design editor, polished", "es-ES": "Editor de diseño mejorado", "fr-FR": "Éditeur de design affiné", "de-DE": "Besserer Design-Editor",
+            "it-IT": "Editor di design rifinito", "pt-BR": "Editor de design refinado", "id-ID": "Editor desain lebih rapi", "ja-JP": "デザインエディターを強化",
+            "ko-KR": "더 다듬어진 디자인 편집기", "hi-IN": "बेहतर डिज़ाइन एडिटर",
+          },
+          desc: {
+            "en-US": "Crop photos and videos, add effects, check contrast, export to PDF with links.",
+            "es-ES": "Recorta fotos y vídeos, añade efectos, mide el contraste y exporta a PDF.",
+            "fr-FR": "Recadre photos et vidéos, ajoute des effets, vérifie le contraste, exporte en PDF.",
+            "de-DE": "Fotos und Videos zuschneiden, Effekte, Kontrast prüfen, als PDF exportieren.",
+            "it-IT": "Ritaglia foto e video, aggiungi effetti, controlla il contrasto, esporta in PDF.",
+            "pt-BR": "Corte fotos e vídeos, adicione efeitos, veja o contraste e exporte em PDF.",
+            "id-ID": "Pangkas foto dan video, beri efek, cek kontras, lalu ekspor ke PDF.",
+            "ja-JP": "写真や動画の切り抜き、エフェクト、コントラスト確認、PDF書き出し。",
+            "ko-KR": "사진·동영상 자르기, 효과, 대비 확인, PDF 내보내기까지.",
+            "hi-IN": "फ़ोटो-वीडियो क्रॉप करें, इफ़ेक्ट जोड़ें, कंट्रास्ट जाँचें, PDF बनाएँ।",
+          },
+          scene: {
+            kind: "mascot",
+            steps: [
+              {
+                pose: "code",
+                label: {
+                  "en-US": "Cropping the photo", "es-ES": "Recorto la foto", "fr-FR": "Recadre la photo", "de-DE": "Schneidet Foto zu", "it-IT": "Ritaglio la foto",
+                  "pt-BR": "Cortando a foto", "id-ID": "Memangkas foto", "ja-JP": "写真を切り抜き中", "ko-KR": "사진 자르는 중", "hi-IN": "फ़ोटो क्रॉप कर रहा",
+                },
+              },
+              {
+                pose: "think",
+                label: {
+                  "en-US": "Checking contrast", "es-ES": "Mido el contraste", "fr-FR": "Vérifie le contraste", "de-DE": "Prüft Kontrast", "it-IT": "Controllo il contrasto",
+                  "pt-BR": "Checando o contraste", "id-ID": "Mengecek kontras", "ja-JP": "コントラスト確認中", "ko-KR": "대비 확인 중", "hi-IN": "कंट्रास्ट जाँच रहा",
+                },
+              },
+              {
+                pose: "celebrate",
+                label: {
+                  "en-US": "Exported as PDF", "es-ES": "Exportado a PDF", "fr-FR": "Exporté en PDF", "de-DE": "Als PDF exportiert", "it-IT": "Esportato in PDF",
+                  "pt-BR": "Exportado em PDF", "id-ID": "Diekspor ke PDF", "ja-JP": "PDFに書き出し完了", "ko-KR": "PDF로 내보냄", "hi-IN": "PDF में निर्यात",
+                },
+              },
+            ],
+          },
+        },
+        {
+          title: {
+            "en-US": "Find what slows a page", "es-ES": "Qué hace lenta una web", "fr-FR": "Ce qui ralentit une page", "de-DE": "Was Seiten bremst",
+            "it-IT": "Cosa rallenta una pagina", "pt-BR": "O que trava a página", "id-ID": "Apa yang bikin lambat", "ja-JP": "ページが遅い原因を特定",
+            "ko-KR": "페이지가 느린 이유 찾기", "hi-IN": "पेज धीमा क्यों है",
+          },
+          desc: {
+            "en-US": "The agent profiles a page in the built-in browser and sees which code takes the time.",
+            "es-ES": "El agente perfila una página en el navegador integrado y ve qué código tarda.",
+            "fr-FR": "L'agent profile une page dans le navigateur intégré et voit quel code est lent.",
+            "de-DE": "Der Agent misst eine Seite im Browser und sieht, welcher Code Zeit kostet.",
+            "it-IT": "L'agente profila una pagina nel browser integrato e vede quale codice è lento.",
+            "pt-BR": "O agente perfila uma página no navegador integrado e vê qual código demora.",
+            "id-ID": "Agen memprofil halaman di peramban bawaan dan melihat kode yang lambat.",
+            "ja-JP": "内蔵ブラウザーでページを計測し、時間のかかるコードを特定します。",
+            "ko-KR": "내장 브라우저에서 페이지를 측정해 오래 걸리는 코드를 찾아요.",
+            "hi-IN": "एजेंट बिल्ट-इन ब्राउज़र में पेज मापकर धीमा कोड ढूँढता है।",
+          },
+          scene: {
+            kind: "mascot",
+            steps: [
+              {
+                pose: "search",
+                label: {
+                  "en-US": "Profiling for 5 s", "es-ES": "Perfilo 5 s", "fr-FR": "Profile 5 s", "de-DE": "Misst 5 s", "it-IT": "Profilo 5 s",
+                  "pt-BR": "Perfilando 5 s", "id-ID": "Memprofil 5 dtk", "ja-JP": "5秒間計測中", "ko-KR": "5초 측정 중", "hi-IN": "5 सेकंड माप रहा",
+                },
+              },
+              {
+                pose: "think",
+                label: {
+                  "en-US": "render() takes 80%", "es-ES": "render() tarda el 80 %", "fr-FR": "render() prend 80 %", "de-DE": "render() braucht 80 %", "it-IT": "render() occupa l'80%",
+                  "pt-BR": "render() leva 80%", "id-ID": "render() makan 80%", "ja-JP": "render()が80%", "ko-KR": "render()가 80%", "hi-IN": "render() में 80%",
+                },
+              },
+              {
+                pose: "celebrate",
+                label: {
+                  "en-US": "Fixed, 3× faster", "es-ES": "Arreglado, 3× más rápido", "fr-FR": "Corrigé, 3× plus vite", "de-DE": "Behoben, 3× schneller", "it-IT": "Risolto, 3× più veloce",
+                  "pt-BR": "Corrigido, 3× mais rápido", "id-ID": "Beres, 3× lebih cepat", "ja-JP": "修正、3倍速く", "ko-KR": "수정, 3배 빨라짐", "hi-IN": "ठीक, 3× तेज़",
+                },
+              },
+            ],
+          },
+        },
+        {
+          title: {
+            "en-US": "Smoother 3D shorts", "es-ES": "Shorts 3D más fluidos", "fr-FR": "Shorts 3D plus fluides", "de-DE": "Flüssigere 3D-Shorts",
+            "it-IT": "Short 3D più fluidi", "pt-BR": "Shorts 3D mais fluidos", "id-ID": "Shorts 3D lebih mulus", "ja-JP": "3Dショートがなめらかに",
+            "ko-KR": "더 부드러운 3D 쇼츠", "hi-IN": "स्मूद 3D शॉर्ट्स",
+          },
+          desc: {
+            "en-US": "Characters sit on chairs, and 3D scenes play in the editor without a pause at each cut.",
+            "es-ES": "Los personajes se sientan en sillas y las escenas 3D ya no se paran en cada corte.",
+            "fr-FR": "Les personnages s'assoient, et les scènes 3D ne s'arrêtent plus à chaque coupe.",
+            "de-DE": "Figuren sitzen auf Stühlen, 3D-Szenen laufen ohne Hänger bei jedem Schnitt.",
+            "it-IT": "I personaggi si siedono e le scene 3D non si fermano più a ogni stacco.",
+            "pt-BR": "Os personagens sentam em cadeiras e as cenas 3D não travam mais a cada corte.",
+            "id-ID": "Karakter bisa duduk, dan adegan 3D tak lagi tersendat di tiap potongan.",
+            "ja-JP": "キャラクターが椅子に座り、3Dシーンはカットごとに止まりません。",
+            "ko-KR": "캐릭터가 의자에 앉고, 3D 장면이 컷마다 멈추지 않아요.",
+            "hi-IN": "किरदार कुर्सी पर बैठते हैं, 3D सीन हर कट पर नहीं रुकते।",
+          },
+          scene: {
+            kind: "mascot",
+            steps: [
+              {
+                pose: "code",
+                label: {
+                  "en-US": "Placing the couple", "es-ES": "Coloco a la pareja", "fr-FR": "Place le couple", "de-DE": "Stellt das Paar auf", "it-IT": "Sistemo la coppia",
+                  "pt-BR": "Posicionando o casal", "id-ID": "Menata pasangan", "ja-JP": "2人を配置中", "ko-KR": "두 사람 배치 중", "hi-IN": "जोड़ी को रख रहा",
+                },
+              },
+              {
+                pose: "think",
+                label: {
+                  "en-US": "Scene 2 of 4", "es-ES": "Escena 2 de 4", "fr-FR": "Scène 2 sur 4", "de-DE": "Szene 2 von 4", "it-IT": "Scena 2 di 4",
+                  "pt-BR": "Cena 2 de 4", "id-ID": "Adegan 2 dari 4", "ja-JP": "シーン2/4", "ko-KR": "장면 2/4", "hi-IN": "सीन 2 / 4",
+                },
+              },
+              {
+                pose: "celebrate",
+                label: {
+                  "en-US": "Short ready", "es-ES": "Short listo", "fr-FR": "Short prêt", "de-DE": "Short fertig", "it-IT": "Short pronto",
+                  "pt-BR": "Short pronto", "id-ID": "Short siap", "ja-JP": "ショート完成", "ko-KR": "쇼츠 완성", "hi-IN": "शॉर्ट तैयार",
+                },
+              },
+            ],
+          },
+        },
+        {
+          title: {
+            "en-US": "And also", "es-ES": "Y además", "fr-FR": "Et aussi", "de-DE": "Außerdem", "it-IT": "E inoltre",
+            "pt-BR": "E também", "id-ID": "Selain itu", "ja-JP": "そのほか", "ko-KR": "그 밖에", "hi-IN": "और भी",
+          },
+          desc: {
+            "en-US": "An improvement and a fix in this version.", "es-ES": "Una mejora y un arreglo en esta versión.", "fr-FR": "Une amélioration et une correction.",
+            "de-DE": "Eine Verbesserung und eine Korrektur.", "it-IT": "Un miglioramento e una correzione.", "pt-BR": "Uma melhoria e uma correção nesta versão.",
+            "id-ID": "Satu peningkatan dan satu perbaikan.", "ja-JP": "このバージョンの改善と修正。", "ko-KR": "이번 버전의 개선과 수정.", "hi-IN": "इस संस्करण में एक बेहतरी और एक सुधार।",
+          },
+          scene: {
+            kind: "list",
+            items: [
+              {
+                tag: "improved",
+                text: {
+                  "en-US": "Gmail connects through your own Google client.",
+                  "es-ES": "Gmail se conecta con tu propio cliente de Google.",
+                  "fr-FR": "Gmail se connecte via ton propre client Google.",
+                  "de-DE": "Gmail nutzt deinen eigenen Google-Client.",
+                  "it-IT": "Gmail si collega con il tuo client Google.",
+                  "pt-BR": "O Gmail conecta pelo seu próprio cliente Google.",
+                  "id-ID": "Gmail terhubung lewat klien Google milik Anda.",
+                  "ja-JP": "Gmailは自分のGoogleクライアントで接続。",
+                  "ko-KR": "Gmail은 내 Google 클라이언트로 연결돼요.",
+                  "hi-IN": "Gmail आपके अपने Google क्लाइंट से जुड़ता है।",
+                },
+              },
+              {
+                tag: "fixed",
+                text: {
+                  "en-US": "A file dropped on a design no longer lands in the chat.",
+                  "es-ES": "Un archivo soltado en un diseño ya no va al chat.",
+                  "fr-FR": "Un fichier déposé sur un design ne va plus au chat.",
+                  "de-DE": "Dateien auf einem Design landen nicht mehr im Chat.",
+                  "it-IT": "Un file trascinato su un design non va più in chat.",
+                  "pt-BR": "Um arquivo solto num design não vai mais para o chat.",
+                  "id-ID": "Berkas yang dijatuhkan ke desain tak masuk obrolan.",
+                  "ja-JP": "デザインに置いたファイルがチャットに入らなくなりました。",
+                  "ko-KR": "디자인에 놓은 파일이 더는 채팅에 붙지 않아요.",
+                  "hi-IN": "डिज़ाइन पर छोड़ी फ़ाइल अब चैट में नहीं जाती।",
+                },
+              },
+            ],
+          },
+        },
+      ],
+    },
+  },
+  {
     version: "0.8.79",
     date: "December 5, 2026",
     added: [

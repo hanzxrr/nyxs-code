@@ -1,4 +1,24 @@
 {
+ "0.8.80": {
+  "added": [
+   "Bilder und Videos auf der Arbeitsfläche eines Designs zuschneiden: Doppelklick oder Zuschneiden, ziehen zum Ausrichten, mit dem Mausrad zoomen; Videos laufen in Schleife, mit Wiedergabe/Pause und einem Titelbild aus der Leiste.",
+   "Die Zeichenflächen eines Designs aus dem Menü des Artefakts als PNG, PDF oder ganzes Projekt (.zip) exportieren und auswählen, welche dazugehören.",
+   "Die Punkte einer Zeichnung in einer Zeichenfläche bearbeiten, ein anderes Artefakt mit einer Karte auf der Arbeitsfläche verlinken und wählen, ob aus einem anderen Design eingefügte Zeichenflächen ihren Code behalten.",
+   "Der Agent kann eine Seite im integrierten Browser profilieren, um zu sehen, welcher Code Zeit kostet, und Code in einer eingebetteten Seite einer anderen Website lesen oder ausführen (Windows).",
+   "Gmail verbindet sich über deinen eigenen Google-Client, in einem Schritt mit Googles persönlicher Einrichtung erstellt; Google Kalender funktioniert wie bisher."
+  ],
+  "improved": [
+   "Der Design-Inspektor bietet Transformationen, Filter, Textschatten, Kontrast gemessen am echten Hintergrund, Rasterzellen und -spannen, Listen, Trennlinien, Formularelemente, Abstände und Rahmen pro Seite sowie das Bearbeiten mehrerer Zeichenflächen auf einmal.",
+   "Als PNG kopieren geht sofort und exakt, mit Schriften, Bildern und Symbolen, und exportierte PDFs behalten klickbare Links und durchsuchbaren Text.",
+   "In einem Design fügt Ctrl+V ein, was du dort kopiert hast, und Ctrl+Shift+V fügt aus der Systemzwischenablage ein, auch Bilder; ein Zahlenfeld zu ziehen ist ein einziger Rückgängig-Schritt.",
+   "In 3D-Shorts sitzen Figuren auf Stühlen, und Szenen laufen im Editor ohne Hänger bei jedem Schnitt.",
+   "Eine Nachricht zeigt eine Karte pro Artefakt, und ein Menüpunkt, den du nicht nutzen kannst, sagt warum."
+  ],
+  "fixed": [
+   "Eine auf ein Design gezogene Datei wird nicht mehr zusätzlich an den Chat angehängt.",
+   "Beim Löschen eines Videos oder einer Linkkarte in einem Design steht jetzt da, was gelöscht wurde."
+  ]
+ },
  "0.8.79": {
   "added": [
    "Artefakte wie bei Claude: eine Seite mit allem, was der Agent erstellt hat (Dokumente, Folien, Tabellen, Designs, Daten und Whiteboards), mit Suche, Filtern, Ordnern und Anheften in der Seitenleiste; jedes öffnet sich neben dem Chat mit seinen Versionen.",

@@ -1,4 +1,24 @@
 {
+ "0.8.80": {
+  "added": [
+   "Recorte imagens e vídeos na tela de um design: clique duplo ou Recortar, arraste para enquadrar e amplie com a roda; os vídeos tocam em loop, com Reproduzir/Pausar e uma imagem de capa pela barra.",
+   "Exporte as pranchetas de um design pelo menu do artefato como PNG, PDF ou o projeto inteiro (.zip), escolhendo quais pranchetas entram.",
+   "Edite os pontos de um desenho dentro de uma prancheta, vincule outro artefato com um cartão na tela e escolha se as pranchetas coladas de outro design mantêm o código.",
+   "O agente pode perfilar uma página no navegador integrado para ver qual código demora, e ler ou executar código dentro de uma página incorporada de outro site (Windows).",
+   "O Gmail conecta pelo seu próprio cliente Google, criado em um passo com a configuração pessoal do Google; o Google Agenda continua funcionando como antes."
+  ],
+  "improved": [
+   "O inspetor de design ganha transformações, filtros, sombras de texto, contraste medido sobre o fundo real, células e extensões de grade, listas, divisores, controles de formulário, espaçamento e bordas por lado, e a edição de várias pranchetas de uma vez.",
+   "Copiar como PNG é instantâneo e exato, com fontes, imagens e ícones, e os PDFs exportados mantêm os links clicáveis e o texto pesquisável.",
+   "Em um design, Ctrl+V cola o que você copiou ali e Ctrl+Shift+V cola da área de transferência do sistema, imagens incluídas; arrastar um campo numérico é um único passo de desfazer.",
+   "Nos shorts 3D os personagens sentam em cadeiras, e as cenas tocam no editor sem travar a cada corte.",
+   "Uma mensagem mostra um cartão por artefato, e um item de menu que você não pode usar diz por quê."
+  ],
+  "fixed": [
+   "Um arquivo solto num design não é mais anexado ao chat também.",
+   "Excluir um vídeo ou um cartão de link num design agora diz o que foi excluído."
+  ]
+ },
  "0.8.79": {
   "added": [
    "Artefatos, como os do Claude: uma página com tudo o que o agente criou (documentos, slides, planilhas, designs, dados e quadros brancos), com busca, filtros, pastas e fixados na barra lateral, e cada um abre ao lado do chat com suas versões.",
