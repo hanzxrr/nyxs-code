@@ -1,6 +1,7 @@
 import { describe, it, expect, vi } from "vitest";
 import {
   nativeToolSearchUnsupported,
+  openRouterAppHeaders,
   replayResponse,
   serialToolCallProviders,
   withFatalErrorShortCircuit,
@@ -107,6 +108,22 @@ describe("withUsageAccounting", () => {
     await f("u", json({ model: "m", usage: { include: false } }));
     expect(calls[0].body?.usage).toEqual({ include: true });
     expect(calls[1].body?.usage).toEqual({ include: false });
+  });
+});
+
+describe("openRouterAppHeaders", () => {
+  it("names Nyxs to OpenRouter, by provider or by a custom OpenRouter URL", () => {
+    const headers = openRouterAppHeaders("openrouter", "https://openrouter.ai/api/v1");
+    expect(headers).toEqual({
+      "HTTP-Referer": "https://nyxs.dev",
+      "X-OpenRouter-Title": "Nyxs",
+      "X-OpenRouter-Categories": "programming-app",
+    });
+    expect(openRouterAppHeaders("custom", "https://openrouter.ai/api/v1")).toEqual(headers);
+  });
+
+  it("sends nothing to other OpenAI-compatible providers", () => {
+    expect(openRouterAppHeaders("groq", "https://api.groq.com/openai/v1")).toBeUndefined();
   });
 });
 

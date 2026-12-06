@@ -5,6 +5,8 @@ import { type Settings } from "./settings";
 import { normalizeBaseUrl } from "./providerModels";
 import { type EffortLevel, effortRank } from "./effort";
 import {
+  isOpenRouter,
+  openRouterAppHeaders,
   withFatalErrorShortCircuit,
   withNativeToolSearchFallback,
   withSingleToolCalls,
@@ -145,8 +147,8 @@ export function buildModel(model: ModelInfo, settings: Settings) {
     case "openai-compatible": {
       const rawBaseUrl = cfg?.baseUrl || provider.defaultBaseUrl || "";
       const baseURL = rawBaseUrl ? normalizeBaseUrl(rawBaseUrl) : "";
-      const wantsCost = /openrouter/i.test(provider.id) || /openrouter/i.test(baseURL);
-      const baseFetch = wantsCost ? withUsageAccounting(safeFetch) : safeFetch;
+      const openRouter = isOpenRouter(provider.id, baseURL);
+      const baseFetch = openRouter ? withUsageAccounting(safeFetch) : safeFetch;
       return lazyModel(`${provider.id}.chat`, model.apiModel, async () => {
         const { createOpenAICompatible } = await loadSdk("openai-compatible");
         const client = createOpenAICompatible({
@@ -154,6 +156,7 @@ export function buildModel(model: ModelInfo, settings: Settings) {
           apiKey,
           baseURL,
           includeUsage: true,
+          headers: openRouterAppHeaders(provider.id, baseURL),
           fetch: withSingleToolCalls(withToolMedia(baseFetch, "openai", videoModelKey(model)), provider.id),
         });
         return client(model.apiModel);

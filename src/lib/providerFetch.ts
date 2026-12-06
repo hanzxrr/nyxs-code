@@ -22,6 +22,26 @@ export function withUsageAccounting(base: typeof fetch): typeof fetch {
   }) as typeof fetch;
 }
 
+/** Whether an OpenAI-compatible endpoint is OpenRouter, by provider id or by its URL. */
+export function isOpenRouter(providerId: string, baseURL: string): boolean {
+  return /openrouter/i.test(providerId) || /openrouter/i.test(baseURL);
+}
+
+/**
+ * OpenRouter's app attribution: with these headers its requests count for Nyxs on
+ * openrouter.ai/apps and in the model rankings. `HTTP-Referer` is the one that creates the app
+ * entry; the title alone does nothing. Only the app's own name and site go out, nothing about
+ * the user.
+ */
+export function openRouterAppHeaders(providerId: string, baseURL: string): Record<string, string> | undefined {
+  if (!isOpenRouter(providerId, baseURL)) return undefined;
+  return {
+    "HTTP-Referer": "https://nyxs.dev",
+    "X-OpenRouter-Title": "Nyxs",
+    "X-OpenRouter-Categories": "programming-app",
+  };
+}
+
 const PARALLEL_TOOL_ERROR_RE =
   /only supports? single tool.?calls?|single tool.?calls? at once|parallel[_ ]tool[_ ]calls?/i;
 
