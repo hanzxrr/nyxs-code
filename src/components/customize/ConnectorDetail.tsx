@@ -2,6 +2,7 @@ import { useState } from "react";
 import { ArrowLeft, ArrowUpRight, BadgeCheck, Check, ChevronDown, Copy, Info, Loader2, MoreHorizontal, Power, Trash2 } from "lucide-react";
 import { handleExternalLinkClick } from "@/lib/openExternal";
 import { cachedMcpTools, type ConnectorCatalogEntry } from "@/lib/mcp";
+import { connectorAccessToken } from "@/lib/connectorTokens";
 import { getLanguage, useTranslations } from "@/lib/i18n";
 import { cn } from "@/lib/utils";
 import { ConnectorLogo } from "./logos";
@@ -113,10 +114,13 @@ export function ConnectorDetail({
     setAskClient(false);
     void connectors.connect(entry, client, t.missingClientId);
   };
-  /** "Connect": signs in at once, or first asks for the OAuth client a service needs. */
-  const onConnect = () => {
-    if (failed) connectors.retry();
-    else if (!server && needsClient) setAskClient(true);
+  /** "Connect": signs in at once, or first asks for the OAuth client a service needs. A failed
+   *  sign-in connector with no token to send signs in again: retrying would fail the same way. */
+  const onConnect = async () => {
+    if (failed) {
+      if (entry.auth === "oauth" && (!server?.oauth || !(await connectorAccessToken(server.id)))) connect();
+      else connectors.retry();
+    } else if (!server && needsClient) setAskClient(true);
     else connect();
   };
 

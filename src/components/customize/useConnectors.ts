@@ -16,7 +16,8 @@ import {
   type ConnectorCatalogEntry,
 } from "@/lib/mcp";
 import { OAuthCancelledError, runMcpOAuth } from "@/lib/mcpOAuth";
-import { forgetConnectorTokens, saveConnectorTokens } from "@/lib/connectorTokens";
+import { connectorAccessToken, forgetConnectorTokens, saveConnectorTokens } from "@/lib/connectorTokens";
+import { LocalizedError } from "@/lib/localizedError";
 import { localizedError } from "@/lib/i18n";
 import type { CustomPrefill } from "@/components/settings/ConnectorDirectory";
 
@@ -98,7 +99,11 @@ export async function connectCatalogEntry(
 ): Promise<boolean> {
   // Called from outside the page too, before anything read the store.
   const existing = getState().servers.find((x) => x.url === entry.url);
-  if (existing) {
+  // What decides is the token, not the flag: one added by its URL alone, or saved as OAuth with
+  // a token the keychain never kept, answers 401 forever unless Connect signs in again. It signs
+  // in on that same connector, so the list doesn't grow a second one.
+  const holdsToken = existing?.oauth ? !!(await connectorAccessToken(existing.id)) : false;
+  if (existing && (entry.auth !== "oauth" || holdsToken)) {
     if (!existing.enabled) persist(state.servers.map((x) => (x.id === existing.id ? { ...x, enabled: true } : x)));
     return true;
   }
@@ -149,9 +154,21 @@ export async function connectCatalogEntry(
       ...clientOpts,
     });
     // The tokens go to the keychain; the connector only says it signs in with OAuth.
-    const id = crypto.randomUUID();
+    const id = existing?.id ?? crypto.randomUUID();
     await saveConnectorTokens(id, tokens);
-    persist([...state.servers, { id, name: entry.name, url: entry.url, oauth: true, enabled: true }]);
+    // A keychain that drops it leaves a connector that can only fail: better said than hidden.
+    if (!(await connectorAccessToken(id))) {
+      throw new LocalizedError(
+        "oauthTokenNotSaved",
+        { service: entry.name },
+        `${entry.name}'s sign-in worked, but its token couldn't be saved.`,
+      );
+    }
+    persist(
+      existing
+        ? state.servers.map((x) => (x.id === id ? { ...x, oauth: true, enabled: true } : x))
+        : [...state.servers, { id, name: entry.name, url: entry.url, oauth: true, enabled: true }],
+    );
     return true;
   } catch (e) {
     if (!(e instanceof OAuthCancelledError)) set({ error: `${entry.name}: ${localizedError(e)}` });

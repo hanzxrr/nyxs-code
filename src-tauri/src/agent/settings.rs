@@ -1,4 +1,4 @@
-use super::secret_vault::{SecretBackend, Vault};
+use super::secret_vault::{Chunked, SecretBackend, Vault};
 use super::vfs;
 use super::*;
 
@@ -146,7 +146,7 @@ pub fn nyxs_secret_get(app: AppHandle, account: String) -> Result<Option<String>
     if ONE_KEYCHAIN_ITEM {
         return with_vault(&backend, |v, b| v.get(b, &account));
     }
-    backend.get(&account)
+    Chunked(&backend).get(&account)
 }
 
 #[tauri::command(async)]
@@ -161,7 +161,7 @@ pub fn nyxs_secret_set(app: AppHandle, account: String, secret: String) -> Resul
     if ONE_KEYCHAIN_ITEM {
         return with_vault(&backend, |v, b| v.set(b, &account, &secret));
     }
-    backend.set(&account, &secret)
+    Chunked(&backend).set(&account, &secret)
 }
 
 #[tauri::command(async)]
@@ -176,5 +176,5 @@ pub fn nyxs_secret_delete(app: AppHandle, account: String) -> Result<(), String>
     if ONE_KEYCHAIN_ITEM {
         return with_vault(&backend, |v, b| v.delete(b, &account));
     }
-    backend.delete(&account)
+    Chunked(&backend).delete(&account)
 }

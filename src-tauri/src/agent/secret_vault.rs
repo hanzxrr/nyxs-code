@@ -95,6 +95,96 @@ impl Vault {
     }
 }
 
+/// UTF-16 units per keychain item. Windows' Credential Manager holds at most 2560 bytes per
+/// credential and `keyring` stores the text as UTF-16, so anything over 1280 characters (an
+/// OAuth token pair with a JWT, say) is refused; this leaves room below that.
+const CHUNK_UNITS: usize = 1200;
+
+/// What the main item holds when the secret lives in parts: this prefix and the part count.
+/// The control character keeps it from matching a real secret.
+const CHUNK_HEAD: &str = "\u{1}nyxs-parts:";
+
+fn part_account(account: &str, i: usize) -> String {
+    format!("{account}#part{i}")
+}
+
+fn split_utf16(secret: &str, max_units: usize) -> Vec<&str> {
+    let mut parts = Vec::new();
+    let (mut start, mut units) = (0, 0);
+    for (i, c) in secret.char_indices() {
+        if units + c.len_utf16() > max_units {
+            parts.push(&secret[start..i]);
+            (start, units) = (i, 0);
+        }
+        units += c.len_utf16();
+    }
+    parts.push(&secret[start..]);
+    parts
+}
+
+/// Splits a secret too long for one keychain item into several and joins them when read.
+/// Short secrets are stored exactly as before, so existing items read back unchanged.
+pub struct Chunked<'a>(pub &'a dyn SecretBackend);
+
+impl Chunked<'_> {
+    fn part_count(&self, account: &str) -> usize {
+        self.0
+            .get(account)
+            .ok()
+            .flatten()
+            .and_then(|head| head.strip_prefix(CHUNK_HEAD)?.parse().ok())
+            .unwrap_or(0)
+    }
+}
+
+impl SecretBackend for Chunked<'_> {
+    fn get(&self, account: &str) -> Result<Option<String>, String> {
+        let Some(head) = self.0.get(account)? else {
+            return Ok(None);
+        };
+        let Some(count) = head
+            .strip_prefix(CHUNK_HEAD)
+            .and_then(|n| n.parse::<usize>().ok())
+        else {
+            return Ok(Some(head));
+        };
+        let mut secret = String::new();
+        for i in 1..=count {
+            match self.0.get(&part_account(account, i))? {
+                Some(part) => secret.push_str(&part),
+                None => return Err(format!("Part {i} of the secret {account} is missing")),
+            }
+        }
+        Ok(Some(secret))
+    }
+
+    fn set(&self, account: &str, secret: &str) -> Result<(), String> {
+        let before = self.part_count(account);
+        let parts = split_utf16(secret, CHUNK_UNITS);
+        let now = if parts.len() > 1 { parts.len() } else { 0 };
+        if now == 0 {
+            self.0.set(account, secret)?;
+        } else {
+            // The parts first: the head points at them only once they're all saved.
+            for (i, part) in parts.iter().enumerate() {
+                self.0.set(&part_account(account, i + 1), part)?;
+            }
+            self.0.set(account, &format!("{CHUNK_HEAD}{now}"))?;
+        }
+        for i in now + 1..=before {
+            let _ = self.0.delete(&part_account(account, i));
+        }
+        Ok(())
+    }
+
+    fn delete(&self, account: &str) -> Result<(), String> {
+        for i in 1..=self.part_count(account) {
+            let _ = self.0.delete(&part_account(account, i));
+        }
+        self.0.delete(account)
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -218,5 +308,60 @@ mod tests {
         assert!(vault.get(&mem, "session").is_err());
         assert!(vault.set(&mem, "session", "tok").is_err());
         assert_eq!(mem.items.borrow()[VAULT_ACCOUNT], "{not json");
+    }
+
+    fn longest_item_units(mem: &Mem) -> usize {
+        mem.items
+            .borrow()
+            .values()
+            .map(|v| v.encode_utf16().count())
+            .max()
+            .unwrap_or(0)
+    }
+
+    #[test]
+    fn a_secret_too_long_for_one_item_is_kept_in_parts() {
+        let mem = Mem::default();
+        let token = format!("{{\"accessToken\":\"{}é\"}}", "x".repeat(3000));
+        Chunked(&mem).set("mcp-oauth:c1", &token).unwrap();
+        assert!(longest_item_units(&mem) <= 1280);
+        assert_eq!(mem.items.borrow().len(), 4);
+        assert_eq!(
+            Chunked(&mem).get("mcp-oauth:c1").unwrap().as_deref(),
+            Some(token.as_str())
+        );
+    }
+
+    #[test]
+    fn a_short_secret_is_stored_as_before() {
+        let mem = Mem::with(&[("session", "old")]);
+        assert_eq!(
+            Chunked(&mem).get("session").unwrap().as_deref(),
+            Some("old")
+        );
+        Chunked(&mem).set("session", "tok").unwrap();
+        assert_eq!(mem.items.borrow().len(), 1);
+        assert_eq!(mem.items.borrow()["session"], "tok");
+    }
+
+    #[test]
+    fn shortening_or_deleting_a_long_secret_leaves_no_parts() {
+        let mem = Mem::default();
+        Chunked(&mem).set("a", &"y".repeat(5000)).unwrap();
+        Chunked(&mem).set("a", &"z".repeat(1500)).unwrap();
+        assert_eq!(mem.items.borrow().len(), 3);
+        assert_eq!(Chunked(&mem).get("a").unwrap(), Some("z".repeat(1500)));
+        Chunked(&mem).set("a", "short").unwrap();
+        assert_eq!(mem.items.borrow().keys().collect::<Vec<_>>(), vec!["a"]);
+        Chunked(&mem).delete("a").unwrap();
+        assert!(mem.items.borrow().is_empty());
+    }
+
+    #[test]
+    fn a_missing_part_is_an_error_not_a_truncated_secret() {
+        let mem = Mem::default();
+        Chunked(&mem).set("a", &"y".repeat(3000)).unwrap();
+        mem.items.borrow_mut().remove("a#part2");
+        assert!(Chunked(&mem).get("a").is_err());
     }
 }
