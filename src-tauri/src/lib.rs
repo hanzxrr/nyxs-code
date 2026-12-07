@@ -1,4 +1,6 @@
 mod agent;
+// WebView2's named profiles: Windows only, like its aes-gcm dependency.
+#[cfg(windows)]
 mod browser_profiles;
 mod chunker;
 mod claude_voice;
