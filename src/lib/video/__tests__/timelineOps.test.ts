@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
 import type { Clip, Composition, Timeline, Track, TrackKind } from "../timelineSchema";
+import { speedAtFrame, speedCurveFrames, validateTimeline } from "../timelineSchema";
 import {
   addClip,
   addKeyframe,
@@ -237,6 +238,29 @@ describe("splitting", () => {
     expect(right).toMatchObject({ id: r.newClipId, from: 25, durationInFrames: 25, trimStart: 19 });
     // The keyframe before the cut becomes frame 0 with the value at the cut, so the fade looks the same.
     expect(right.opacity).toEqual({ keyframes: [{ frame: 0, value: 0.5 }, { frame: 15, value: 1 }] });
+  });
+
+  it("splits a speed curve between the halves, each playing as before, and stays valid", () => {
+    const curve = { points: [{ frame: 0, speed: 0.5 }, { frame: 99, speed: 1.5 }] };
+    const tl = make([track("v", "video", [{ ...video("a", 0, 100), speedCurve: curve } as Clip])]);
+    const r = splitClip(tl, "Main", "a", 50);
+    const [left, right] = comp(r.timeline).tracks[0].clips as Extract<Clip, { type: "video" }>[];
+    expect(validateTimeline(r.timeline).ok).toBe(true);
+    expect(left.speedCurve?.points.at(-1)?.frame).toBe(49);
+    expect(right.speedCurve?.points[0]).toEqual({ frame: 0, speed: speedAtFrame(curve.points, 50) });
+    expect(right.speedCurve?.points.at(-1)?.frame).toBe(49);
+    // The right half starts where the left half's source ended.
+    expect(right.trimStart).toBe(Math.round(speedCurveFrames(curve, 50)));
+  });
+
+  it("trims a curve with the clip's end", () => {
+    const curve = { points: [{ frame: 0, speed: 0.5 }, { frame: 99, speed: 1.5 }] };
+    const tl = make([track("v", "video", [{ ...video("a", 0, 100), speedCurve: curve } as Clip])]);
+    const t = trimClip(tl, "Main", "a", "end", 60);
+    const clip = comp(t).tracks[0].clips[0] as Extract<Clip, { type: "video" }>;
+    expect(clip.durationInFrames).toBe(60);
+    expect(clip.speedCurve?.points.at(-1)?.frame).toBe(59);
+    expect(validateTimeline(t).ok).toBe(true);
   });
 
   it("does nothing at the clip's edges", () => {

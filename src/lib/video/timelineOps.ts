@@ -23,7 +23,7 @@ import type {
   TrackKind,
   Transition,
 } from "./timelineSchema";
-import { clipEnd, defaultTransform, newId, resolveAnimatable } from "./timelineSchema";
+import { clipEnd, defaultTransform, newId, resolveAnimatable, speedAtFrame, speedCurveFrames, type SpeedCurve } from "./timelineSchema";
 
 export { clipEnd };
 
@@ -428,6 +428,26 @@ function playbackRate(clip: Clip): number {
   return clip.type === "video" ? clip.playbackRate ?? 1 : 1;
 }
 
+/**
+ * The part of a speed curve under clip frames `start` to `end` (exclusive), counted from 0: the
+ * points inside it, and one at each end with the speed the curve has there. Splitting or trimming
+ * a clip with a curve keeps each part playing exactly as before; left whole, the curve's points
+ * past the new end made the timeline invalid.
+ */
+export function sliceSpeedCurve(curve: SpeedCurve, start: number, end: number): SpeedCurve {
+  const last = Math.max(start, end - 1);
+  const inner = curve.points.filter((p) => p.frame > start && p.frame < last).map((p) => ({ frame: p.frame - start, speed: p.speed }));
+  const points = [{ frame: 0, speed: speedAtFrame(curve.points, start) }, ...inner];
+  if (last > start) points.push({ frame: last - start, speed: speedAtFrame(curve.points, last) });
+  return { points };
+}
+
+/** Source frames a video clip reads in its first `frames` frames: with a curve, its running sum. */
+function sourceFramesBefore(clip: Clip, frames: number): number {
+  if (clip.type === "video" && clip.speedCurve) return frames > 0 ? speedCurveFrames(clip.speedCurve, frames) : 0;
+  return frames * playbackRate(clip);
+}
+
 /** Bounds of an edge trim: neighbours on the track, at least 1 frame long, and for video/audio
  *  never before the start of the media or past its end. */
 export function trimBounds(tl: Timeline, comp: Composition, loc: ClipLocation, edge: "start" | "end"): { min: number; max: number } {
@@ -465,13 +485,28 @@ export function trimClip(tl: Timeline, compId: string, clipId: string, edge: "st
     if (edge === "end") {
       const durationInFrames = target - clip.from;
       if (durationInFrames === clip.durationInFrames) return null;
-      return replaceClip(comp, loc, capTransition({ ...clip, durationInFrames }));
+      const ended: Clip =
+        clip.type === "video" && clip.speedCurve && durationInFrames < clip.durationInFrames
+          ? { ...clip, durationInFrames, speedCurve: sliceSpeedCurve(clip.speedCurve, 0, durationInFrames) }
+          : { ...clip, durationInFrames };
+      return replaceClip(comp, loc, capTransition(ended));
     }
     const delta = target - clip.from;
     if (delta === 0) return null;
     let next: Clip = { ...clip, from: target, durationInFrames: clip.durationInFrames - delta };
     if (next.type === "video" || next.type === "audio") {
-      next = { ...next, trimStart: Math.max(0, Math.round(next.trimStart + delta * playbackRate(clip))) };
+      const earlier = clip.type === "video" && clip.speedCurve ? clip.speedCurve.points[0].speed : playbackRate(clip);
+      next = { ...next, trimStart: Math.max(0, Math.round(next.trimStart + (delta > 0 ? sourceFramesBefore(clip, delta) : delta * earlier))) };
+    }
+    // Cutting into a curve keeps the rest of it; pulling the start out earlier holds the first speed.
+    if (next.type === "video" && clip.type === "video" && clip.speedCurve) {
+      next = {
+        ...next,
+        speedCurve:
+          delta > 0
+            ? sliceSpeedCurve(clip.speedCurve, delta, clip.durationInFrames)
+            : { points: [{ frame: 0, speed: clip.speedCurve.points[0].speed }, ...clip.speedCurve.points.map((p) => ({ frame: p.frame - delta, speed: p.speed }))] },
+      };
     }
     next = shiftClipKeyframes(next, -delta);
     next = shiftCaptions(next, (delta * 1000) / comp.fps);
@@ -493,7 +528,11 @@ export function splitClipParts(clip: Clip, frame: number, fps: number, rightId =
   let right: Clip = { ...clip, id: rightId, from: at, durationInFrames: clip.durationInFrames - offset };
   delete right.transitionIn;
   if (right.type === "video" || right.type === "audio") {
-    right = { ...right, trimStart: Math.round(right.trimStart + offset * playbackRate(clip)) };
+    right = { ...right, trimStart: Math.round(right.trimStart + sourceFramesBefore(clip, offset)) };
+  }
+  if (clip.type === "video" && clip.speedCurve && left.type === "video" && right.type === "video") {
+    left = { ...left, speedCurve: sliceSpeedCurve(clip.speedCurve, 0, offset) };
+    right = { ...right, speedCurve: sliceSpeedCurve(clip.speedCurve, offset, clip.durationInFrames) };
   }
   if (left.type === "audio" && right.type === "audio") {
     left = { ...left, fadeOut: undefined };

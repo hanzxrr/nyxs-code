@@ -1,5 +1,5 @@
 import { clipEnd, newId, validateTimeline, type Asset, type Clip, type Track } from "@/lib/video/timelineSchema";
-import { assetFramesInComp } from "@/lib/video/timelineOps";
+import { assetFramesInComp, sliceSpeedCurve } from "@/lib/video/timelineOps";
 import { fitSpeedCurve } from "@/lib/video/speedCurve";
 
 /**
@@ -55,7 +55,12 @@ function fitToSource(clip: Clip, assetOf: (id: unknown) => Asset | undefined, fp
   const available = assetFramesInComp(assetOf(clip.assetId), fps) - (clip.trimStart ?? 0);
   if (!Number.isFinite(available) || available <= 0 || !(clip.durationInFrames > 0)) return clip;
   if (clip.type === "video" && clip.speedCurve) {
-    const fit = fitSpeedCurve(clip.speedCurve, clip.durationInFrames, Math.floor(available));
+    // A curve with points past the clip's end (a clip cut before splits carried curves) keeps
+    // only its part under the clip.
+    if (clip.speedCurve.points.some((p) => p.frame > clip.durationInFrames - 1)) {
+      clip = { ...clip, speedCurve: sliceSpeedCurve(clip.speedCurve, 0, clip.durationInFrames) };
+    }
+    const fit = fitSpeedCurve(clip.speedCurve!, clip.durationInFrames, Math.floor(available));
     return fit.frames === clip.durationInFrames ? clip : { ...clip, speedCurve: fit.curve, durationInFrames: fit.frames };
   }
   const rate = clip.type === "video" && clip.playbackRate && clip.playbackRate > 0 ? clip.playbackRate : 1;
