@@ -513,6 +513,7 @@ pub fn run() {
             video::video_import_media,
             video::video_list_media,
             video::video_thumbnails,
+            video::video_frames,
             video::video_waveform,
             video::video_render,
             video::video_render_cancel,

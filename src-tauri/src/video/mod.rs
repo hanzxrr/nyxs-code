@@ -220,6 +220,19 @@ pub async fn video_thumbnails(
     blocking(move || media::thumbnails(&app, &workspace, &slug, &asset_id, count)).await
 }
 
+/// Consecutive frames of a video asset (the timeline's frame strip), cached outside the project.
+#[tauri::command(async)]
+pub async fn video_frames(
+    app: AppHandle,
+    workspace: String,
+    slug: String,
+    asset_id: String,
+    from: u32,
+    count: u32,
+) -> Result<Vec<String>, String> {
+    blocking(move || media::frames(&app, &workspace, &slug, &asset_id, from, count)).await
+}
+
 #[tauri::command(async)]
 pub async fn video_waveform(
     app: AppHandle,

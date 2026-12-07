@@ -436,6 +436,136 @@ pub fn thumbnails(
         .collect())
 }
 
+/// When ffmpeg should start reading to land on `frame`, rounded down: rounded up, the last
+/// frame of a clip sits just past its own timestamp and ffmpeg finds nothing to write. The
+/// agent's contact sheet seeks to frames the same way, so a frame number gives the same picture
+/// in the timeline's frame strip and in the agent's review.
+pub fn frame_seek_secs(frame: u32, fps: f64) -> String {
+    let fps = if fps > 0.0 { fps } else { AUDIO_FPS };
+    format!("{:.3}", ((f64::from(frame) / fps) * 1000.0).floor() / 1000.0)
+}
+
+/// The file of one frame in the strip's cache.
+fn frame_path(out_dir: &Path, frame: u32) -> PathBuf {
+    out_dir.join(format!("{frame:06}.jpg"))
+}
+
+/// One ffmpeg for a whole block: `-ss` lands on the first frame and `-start_number` names each
+/// output after its own frame, so the files come out as the block's frames in order.
+/// `-fps_mode passthrough` keeps a variable frame rate from being padded with duplicates.
+fn frame_batch_args(from: u32, count: u32, seek: &str, file: &str, pattern: &str) -> Vec<String> {
+    [
+        "ffmpeg".to_string(),
+        "-v".to_string(),
+        "error".to_string(),
+        "-ss".to_string(),
+        seek.to_string(),
+        "-i".to_string(),
+        file.to_string(),
+        "-frames:v".to_string(),
+        count.to_string(),
+        "-fps_mode".to_string(),
+        "passthrough".to_string(),
+        "-vf".to_string(),
+        format!("scale=-2:{THUMB_HEIGHT}"),
+        "-q:v".to_string(),
+        "5".to_string(),
+        "-start_number".to_string(),
+        from.to_string(),
+        "-y".to_string(),
+        pattern.to_string(),
+    ]
+    .into()
+}
+
+/// `count` consecutive frames of a video asset starting at `from`, as JPEGs, cached under the
+/// project's data folder (never inside the project).
+pub fn frames(
+    app: &AppHandle,
+    workspace: &str,
+    slug: &str,
+    asset_id: &str,
+    from: u32,
+    count: u32,
+) -> Result<Vec<String>, String> {
+    let dir = project::project_dir(workspace, slug)?;
+    let (asset, file) = project::find_asset(&dir, asset_id)?;
+    if asset.get("kind").and_then(Value::as_str) != Some("video") {
+        return Err(format!("Asset {asset_id:?} is not a video."));
+    }
+    let fps = asset
+        .get("fps")
+        .and_then(Value::as_f64)
+        .filter(|f| *f > 0.0)
+        .unwrap_or(AUDIO_FPS);
+    let total = asset
+        .get("durationInFrames")
+        .and_then(Value::as_u64)
+        .unwrap_or(0) as u32;
+    let count = count.clamp(1, 64);
+    let (from, count) = if total == 0 {
+        (from, count)
+    } else {
+        let from = from.min(total - 1);
+        (from, count.min(total - from))
+    };
+    let out_dir = project::cache_dir(workspace, slug)?
+        .join("frames")
+        .join(format!("{}-{}", safe_id(asset_id), file_key(&file)));
+    let paths: Vec<PathBuf> = (0..count).map(|i| frame_path(&out_dir, from + i)).collect();
+    let as_strings = |paths: &[PathBuf]| {
+        paths
+            .iter()
+            .map(|p| p.to_string_lossy().into_owned())
+            .collect::<Vec<String>>()
+    };
+    if paths.iter().all(|p| p.is_file()) {
+        return Ok(as_strings(&paths));
+    }
+    fs::create_dir_all(&out_dir).map_err(|e| format!("Couldn't create {}: {e}", out_dir.display()))?;
+    let tools = runtime::tools_for(app, &dir)?;
+    let tc = env::toolchain();
+    let file_arg = file.to_string_lossy().into_owned();
+    // A whole block in one process: a process a frame costs ~100 ms each on Windows.
+    let pattern = out_dir.join("%06d.jpg").to_string_lossy().into_owned();
+    let batch = frame_batch_args(from, count, &frame_seek_secs(from, fps), &file_arg, &pattern);
+    let _ = env::run_capture(tc.remotion(&tools, &batch)?, FFMPEG_TIMEOUT);
+    // A variable frame rate can leave part of the block unwritten: the rest goes one by one.
+    for (i, path) in paths.iter().enumerate() {
+        if path.is_file() {
+            continue;
+        }
+        let frame = from + i as u32;
+        let args: Vec<String> = [
+            "ffmpeg".to_string(),
+            "-v".to_string(),
+            "error".to_string(),
+            "-ss".to_string(),
+            frame_seek_secs(frame, fps),
+            "-i".to_string(),
+            file_arg.clone(),
+            "-frames:v".to_string(),
+            "1".to_string(),
+            "-vf".to_string(),
+            format!("scale=-2:{THUMB_HEIGHT}"),
+            "-q:v".to_string(),
+            "5".to_string(),
+            "-y".to_string(),
+            path.to_string_lossy().into_owned(),
+        ]
+        .into();
+        let out = env::run_capture(tc.remotion(&tools, &args)?, FFMPEG_TIMEOUT)?;
+        if !out.ok() || !path.is_file() {
+            return Err(format!(
+                "ffmpeg couldn't read frame {frame} of {}: {}",
+                file.display(),
+                out.tail()
+            ));
+        }
+    }
+    Ok(as_strings(&paths))
+}
+
 /// The 16-bit samples of a PCM WAV. ffmpeg writing to a pipe can't go back to fill in sizes, so
 /// the `data` chunk runs to the end whatever its header says.
 pub fn wav_samples(bytes: &[u8]) -> Vec<i16> {
@@ -902,6 +1032,31 @@ mod tests {
 
         assert_eq!(parse_rate("0/0"), None);
         assert_eq!(parse_rate("25"), Some(25.0));
+    }
+
+    #[test]
+    fn seeks_to_the_frame_start_and_never_past_it() {
+        assert_eq!(frame_seek_secs(0, 30.0), "0.000");
+        assert_eq!(frame_seek_secs(30, 30.0), "1.000");
+        // 899 / 30 is 29.96666…: "29.967" is after the frame, and ffmpeg writes nothing.
+        assert_eq!(frame_seek_secs(899, 30.0), "29.966");
+        assert_eq!(frame_seek_secs(7, 0.0), "0.233");
+    }
+
+    #[test]
+    fn names_each_frame_after_its_number_and_reads_a_block_in_one_pass() {
+        let dir = Path::new("/cache/frames");
+        assert!(frame_path(dir, 0).ends_with("000000.jpg"));
+        assert!(frame_path(dir, 42).ends_with("000042.jpg"));
+        assert!(frame_path(dir, 1_000_000).ends_with("1000000.jpg"));
+
+        let args = frame_batch_args(240, 16, "8.000", "clip.mp4", "/cache/frames/%06d.jpg");
+        let value_of = |flag: &str| args.iter().position(|a| a == flag).map(|i| args[i + 1].as_str());
+        assert_eq!(value_of("-ss"), Some("8.000"));
+        assert_eq!(value_of("-frames:v"), Some("16"));
+        assert_eq!(value_of("-start_number"), Some("240"));
+        assert_eq!(value_of("-fps_mode"), Some("passthrough"));
+        assert_eq!(args.last().map(String::as_str), Some("/cache/frames/%06d.jpg"));
     }
 
     #[test]

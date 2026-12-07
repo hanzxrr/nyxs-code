@@ -4,7 +4,8 @@ import type { Asset, Clip, ClipType } from "@/lib/video/timelineSchema";
 import { assetFramesInComp, keyframeFrames } from "@/lib/video/timelineOps";
 import { cn } from "@/lib/utils";
 import { TRIM_HANDLE_PX } from "./geometry";
-import { useThumbnails, useWaveform, type MediaProject } from "./mediaCache";
+import { FRAME_STRIP_MIN_ZOOM, frameStrip } from "./frameStrip";
+import { useFrames, useThumbnails, useWaveform, type MediaProject } from "./mediaCache";
 
 export type ClipPart = "body" | "start" | "end";
 
@@ -166,9 +167,32 @@ export const TimelineClip = memo(function TimelineClip(p: TimelineClipProps) {
 
 type StripProps = TimelineClipProps & { width: number; visFrom: number; visTo: number };
 
+/** At a high zoom a video clip shows one whole frame per frame; otherwise fixed tiles along it. */
+function ThumbStrip(p: StripProps) {
+  return p.clip.type === "video" && p.zoom >= FRAME_STRIP_MIN_ZOOM ? <FrameStrip {...p} /> : <TileStrip {...p} />;
+}
+
+/** The exact frame at each timeline frame, whole and centered in its slot: the same frames the
+ *  agent gets from `contact_sheet`. Only the visible ones are asked for. */
+function FrameStrip(p: StripProps) {
+  const plan = frameStrip(p.clip, p.zoom, p.visFrom, p.visTo, p.fps, p.asset);
+  const urls = useFrames(p.project, p.asset?.id ?? null, plan?.blocks.join(",") ?? "", p.asset?.durationInFrames ?? 0);
+  if (!plan) return null;
+  return (
+    <div className="pointer-events-none absolute inset-0 opacity-70">
+      {plan.tiles.map((tile) => {
+        const url = urls.get(tile.frame);
+        return url ? (
+          <img key={tile.x} src={url} alt="" draggable={false} className="absolute top-0 h-full object-contain" style={{ left: tile.x, width: p.zoom }} />
+        ) : null;
+      })}
+    </div>
+  );
+}
+
 /** Video frames (or the image) tiled along the clip, each tile showing the source frame at its
  *  position. Only tiles on screen are drawn. */
-function ThumbStrip(p: StripProps) {
+function TileStrip(p: StripProps) {
   const tileH = p.height - 8;
   const tileW = Math.max(24, Math.round((tileH * 16) / 9));
   const isVideo = p.clip.type === "video";
