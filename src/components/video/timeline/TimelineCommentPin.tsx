@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useLayoutEffect, useRef, useState } from "react";
 import { Check, Sparkles } from "lucide-react";
 import { useLanguageSetting, useTranslations } from "@/lib/i18n";
 import { cn } from "@/lib/utils";
@@ -48,7 +48,12 @@ export function TimelineCommentPin({ comment, fps, zoom, selected, onContextMenu
   const color = resolved ? "var(--bg-300)" : "var(--warning)";
   const author = comment.author === "agent" ? t.commentByNyxs : t.commentByYou;
   const who = comment.resolution?.by === "agent" ? t.commentByNyxs : t.commentByYou;
-  const cardW = 320;
+  // The card is as wide as its buttons on one line (at least 320 px): placed with its real width.
+  const cardRef = useRef<HTMLDivElement>(null);
+  const [cardW, setCardW] = useState(320);
+  useLayoutEffect(() => {
+    if (at && cardRef.current) setCardW(cardRef.current.offsetWidth);
+  }, [at, resolved, t]);
   const left = Math.max(8, Math.min((at?.x ?? 0) - cardW / 2, window.innerWidth - cardW - 8));
 
   return (
@@ -58,7 +63,6 @@ export function TimelineCommentPin({ comment, fps, zoom, selected, onContextMenu
         role="button"
         tabIndex={-1}
         aria-label={`#${comment.number} ${t.comment}: ${comment.note}`}
-        data-tooltip={at ? undefined : `#${comment.number}`}
         className={cn("absolute bottom-[3px] z-[12] h-4 w-[18px] cursor-pointer rounded-[5px] text-center text-[10px] font-semibold leading-4", selected && "ring-1 ring-text-100")}
         style={{ left: comment.frame * zoom - 8, background: color, color: resolved ? "var(--text-300)" : "var(--bg-0)" }}
         onPointerDown={(e) => e.stopPropagation()}
@@ -77,8 +81,9 @@ export function TimelineCommentPin({ comment, fps, zoom, selected, onContextMenu
       </div>
       {at && (
         <div
-          className="fixed z-[91]"
-          style={{ left, top: Math.max(8, at.y - 8), width: cardW, transform: "translateY(-100%)" }}
+          ref={cardRef}
+          className="fixed z-[91] w-max min-w-[320px] max-w-[min(480px,calc(100vw-16px))]"
+          style={{ left, top: Math.max(8, at.y - 8), transform: "translateY(-100%)" }}
           onMouseEnter={() => window.clearTimeout(timer.current)}
           onMouseLeave={hide}
           data-webview-hole
@@ -111,7 +116,7 @@ export function TimelineCommentPin({ comment, fps, zoom, selected, onContextMenu
                   setAt(null);
                   onAsk(comment, at.x, at.y);
                 }}
-                className="flex h-[26px] items-center gap-1.5 rounded-[6px] border border-bg-300 bg-bg-200 px-2 text-[12.5px] text-text-200 hover:bg-bg-300"
+                className="flex h-[26px] shrink-0 items-center gap-1.5 whitespace-nowrap rounded-[6px] border border-bg-300 bg-bg-200 px-2 text-[12.5px] text-text-200 hover:bg-bg-300"
               >
                 <Sparkles className="h-3.5 w-3.5 text-text-400" aria-hidden />
                 {t.commentAsk}
@@ -122,16 +127,16 @@ export function TimelineCommentPin({ comment, fps, zoom, selected, onContextMenu
                   setAt(null);
                   onEdit(comment, at.x, at.y);
                 }}
-                className="h-[26px] rounded-[6px] px-2 text-[12.5px] text-text-300 hover:bg-bg-200 hover:text-text-100"
+                className="h-[26px] shrink-0 whitespace-nowrap rounded-[6px] px-2 text-[12.5px] text-text-300 hover:bg-bg-200 hover:text-text-100"
               >
                 {t.commentEdit}
               </button>
               {resolved ? (
-                <button type="button" onClick={() => onReopen(comment)} className="ml-auto h-[26px] rounded-[6px] px-2 text-[12.5px] text-text-300 hover:bg-bg-200 hover:text-text-100">
+                <button type="button" onClick={() => onReopen(comment)} className="ml-auto h-[26px] shrink-0 whitespace-nowrap rounded-[6px] px-2 text-[12.5px] text-text-300 hover:bg-bg-200 hover:text-text-100">
                   {t.commentReopen}
                 </button>
               ) : (
-                <button type="button" onClick={() => onResolve(comment)} className="ml-auto h-[26px] rounded-[6px] px-2 text-[12.5px] text-text-300 hover:bg-bg-200 hover:text-text-100">
+                <button type="button" onClick={() => onResolve(comment)} className="ml-auto h-[26px] shrink-0 whitespace-nowrap rounded-[6px] px-2 text-[12.5px] text-text-300 hover:bg-bg-200 hover:text-text-100">
                   {t.commentResolve}
                 </button>
               )}
