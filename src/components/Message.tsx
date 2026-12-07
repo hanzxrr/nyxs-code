@@ -18,6 +18,8 @@ import type { ToolDetail, Todo } from "@/lib/agentTools";
 import type { ImageAttachment } from "@/lib/ai";
 import { formatFileSize, type DocumentAttachment } from "@/lib/fileAttachments";
 import { pickedElementsOf, type PickedElement } from "@/lib/pickedElement";
+import type { VideoSelection } from "@/lib/video/editorSelection";
+import { VideoSelectionChip } from "@/components/video/VideoSelectionChip";
 import type { TextHighlight } from "@/lib/chatHighlights";
 import { ImageLightbox } from "@/components/ImageLightbox";
 import { ElementChip } from "@/components/ui/claude-style-chat-input";
@@ -75,6 +77,8 @@ export interface ChatMessage {
   documents?: DocumentAttachment[];
 
   elements?: PickedElement[];
+  /** What was selected in the video editor when the user sent this with "Ask Nyxs…". */
+  video?: VideoSelection;
 
   /** Text the user highlighted in this message while reading. */
   highlights?: TextHighlight[];
@@ -760,6 +764,11 @@ function MessageBody({
             {pickedElementsOf(message).map((el, i) => (
               <ElementChip key={`${i}-${el.selector}`} element={el} />
             ))}
+          </div>
+        )}
+        {isUser && message.video && (
+          <div className="mb-1.5 flex justify-end">
+            <VideoSelectionChip selection={message.video} />
           </div>
         )}
         {isUser && message.images && message.images.length > 0 && <MessageImages images={message.images} />}

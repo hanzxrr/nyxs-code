@@ -63,6 +63,7 @@ export function resendOf(
       ...textPayload(message, model),
       pastedContent: (original.pasted ?? []).map((content, i) => ({ id: `resend-${i}`, content, timestamp: new Date() })),
       elements: pickedElementsOf(original),
+      ...(original.video ? { video: original.video } : {}),
     },
   };
 }

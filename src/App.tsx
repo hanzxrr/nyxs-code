@@ -20,6 +20,7 @@ import { ArtifactStartGreeting } from "@/components/artifacts/ArtifactStartGreet
 import { ArtifactSurface } from "@/components/artifacts/ArtifactSurface";
 import { useArtifactOnScreen, useArtifactStart } from "@/components/artifacts/useArtifactStart";
 import { VISUAL_PROMPT_EVENT } from "@/lib/visualBridge";
+import { VIDEO_ASK_EVENT, type VideoAsk, type VideoSelection } from "@/lib/video/editorSelection";
 import { ChangelogModal } from "@/components/ChangelogModal";
 import { NEW_TERMINAL_EVENT } from "@/lib/terminalShortcut";
 import { TooltipLayer } from "@/components/TooltipLayer";
@@ -856,8 +857,8 @@ export default function App() {
     openView("diff");
   };
   // `sendPrompt(text)` from a visual: sent like a message the user typed.
-  const sendVisualPrompt = (text: string) => {
-    const payload = { message: text, files: [], pastedContent: [], model: effectiveModel, isThinkingEnabled: false };
+  const sendVisualPrompt = (text: string, video?: VideoSelection) => {
+    const payload = { message: text, files: [], pastedContent: [], model: effectiveModel, isThinkingEnabled: false, ...(video ? { video } : {}) };
     if (busy) queue.enqueue(payload);
     else void handleSendRef.current?.(payload);
   };
@@ -887,7 +888,16 @@ export default function App() {
   useEffect(() => {
     const onPrompt = (e: Event) => latestUi.sendVisualPrompt((e as CustomEvent<string>).detail);
     window.addEventListener(VISUAL_PROMPT_EVENT, onPrompt);
-    return () => window.removeEventListener(VISUAL_PROMPT_EVENT, onPrompt);
+    // The video editor's "Ask Nyxs…": the user's words, with what was selected there.
+    const onVideoAsk = (e: Event) => {
+      const { text, selection } = (e as CustomEvent<VideoAsk>).detail;
+      latestUi.sendVisualPrompt(text, selection);
+    };
+    window.addEventListener(VIDEO_ASK_EVENT, onVideoAsk);
+    return () => {
+      window.removeEventListener(VISUAL_PROMPT_EVENT, onPrompt);
+      window.removeEventListener(VIDEO_ASK_EVENT, onVideoAsk);
+    };
   }, [latestUi]);
 
   useEffect(() => {

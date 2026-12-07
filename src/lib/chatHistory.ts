@@ -4,6 +4,7 @@ import { stripToolMarkers } from "@/lib/chatMessages";
 import { getContinuationMessage } from "@/lib/compact";
 import { withDocuments } from "@/lib/fileAttachments";
 import { pickedElementsOf, withElementShots, withPickedElements } from "@/lib/pickedElement";
+import { withVideoSelection } from "@/lib/video/editorSelection";
 import { withoutOldToolImages } from "@/lib/toolImageHistory";
 import { VOICE_TURN_NOTE } from "@/lib/claudeVoice/speech";
 
@@ -45,7 +46,7 @@ export function chatHistory(messages: ChatMessage[], summary = "", compactedUpTo
       let content = m.role === "user" && m.pasted?.length ? [m.content, ...m.pasted].filter(Boolean).join("\n\n") : m.content;
       const elements = m.role === "user" ? pickedElementsOf(m) : [];
       content = withPickedElements(content, elements);
-      if (m.role === "user") content = withDocuments(content, m.documents);
+      if (m.role === "user") content = withVideoSelection(withDocuments(content, m.documents), m.video);
       // Said in a voice call: the reply is read aloud as it is written.
       if (m.role === "user" && m.voice && m === latest) content += VOICE_TURN_NOTE;
       history.push({ role: m.role, content, images: m.role === "user" ? withElementShots(m.images, elements) : m.images });

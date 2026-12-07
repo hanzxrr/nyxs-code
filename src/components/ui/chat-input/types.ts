@@ -1,4 +1,5 @@
 import type { PickedElement } from "@/lib/pickedElement";
+import type { VideoSelection } from "@/lib/video/editorSelection";
 
 export interface AttachedFile {
     id: string;
@@ -38,6 +39,8 @@ export interface SendPayload {
     model: string;
     isThinkingEnabled: boolean;
     elements?: PickedElement[];
+    /** Sent from the video editor's "Ask Nyxs…": what was selected there (src/lib/video/editorSelection). */
+    video?: VideoSelection;
     /** Said in a voice call (the sentence that opens a new session): sent as the call's other
      *  sentences are (src/lib/claudeVoice). */
     voice?: boolean;
