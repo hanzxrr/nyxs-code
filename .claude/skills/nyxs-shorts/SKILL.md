@@ -84,7 +84,10 @@ description: How the animated-shorts parts of Nyxs Video work (3D kit, voice, so
   then 1.8 s a sheet. Sheet by sheet with stills it was 27 s each (2026-12-03).
 - The bundle's key is the project's code and the runtime's folder name: after editing a test copy of the kit,
   delete the copy's `bundles` and `frames`, or it draws the old one.
-- The runtime's ffmpeg has no `rawvideo` muxer and no `fps` or `tile` filter; `-c:v rawvideo -f image2pipe` works.
+- The runtime's ffmpeg has no `rawvideo` muxer and no `fps`, `tile`, `pad` or `volumedetect` filter;
+  `-c:v rawvideo -f image2pipe` works, `-r N -fps_mode cfr` replaces `fps`, and a letterbox is drawn in JS
+  (`reframe.mjs` `padFrames`). List what it has with `ffmpeg -filters` before using a filter. Its `pan` wants
+  the gain first: `c0=0.5*c0`, not `c0*0.5`.
 - `videoTools.ts` is imported by the turn: a tool that calls a model loads `modelClient` and `turnStream` inside
   its `run`, or the imports close a circle and the app doesn't start.
 - Run review tasks with the runtime as the current folder: from elsewhere Remotion downloads its browser again.
