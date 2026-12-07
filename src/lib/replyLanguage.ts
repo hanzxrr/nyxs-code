@@ -101,6 +101,12 @@ const LOCALE_NAMES: Record<string, string> = {
 
 function proseOf(text: string): string {
   return text
+    // What isn't the user's own words: notices the app writes in English (a background command
+    // that finished, another session's message header) and lines they quoted ("> …", often a
+    // reply of the agent's they want in their language).
+    .replace(/<(task-notification|monitor-event)>[\s\S]*?<\/\1>/g, " ")
+    .replace(/^(?:Message|Reply) from the session "[^\n]*$/gm, " ")
+    .replace(/^\s*>.*$/gm, " ")
     .replace(/```[\s\S]*?(```|$)/g, " ")
     .replace(/`[^`\n]*`/g, " ")
     .replace(/https?:\/\/\S+/g, " ")

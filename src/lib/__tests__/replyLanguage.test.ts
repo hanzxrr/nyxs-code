@@ -60,6 +60,19 @@ describe("detectReplyLanguage", () => {
   });
 });
 
+describe("what isn't the user's own words", () => {
+  it("leaves out the lines they quote", () => {
+    const quoted = "> You're right, and that's how I found the mistake:\n> The sessions you switched yourself use your custom provider.\n\nesto en español";
+    expect(detectReplyLanguage(quoted)).toBe("Spanish");
+  });
+
+  it("leaves out the app's notices: a finished background command, another session's header", () => {
+    const notice = "<task-notification>\n<status>completed</status>\n<output-tail>\nall the tests passed and the build is ready for you\n</output-tail>\n</task-notification>";
+    expect(detectReplyLanguage(notice)).toBeNull();
+    expect(detectReplyLanguage('Reply from the session "Vídeo" (abc), which you created:\n\n> the work is done and committed')).toBeNull();
+  });
+});
+
 describe("languageName", () => {
   it("names a locale code", () => {
     expect(languageName("es-ES")).toBe("Spanish");

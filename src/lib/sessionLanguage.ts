@@ -11,7 +11,8 @@ import { detectReplyLanguage, replyLanguageFor } from "@/lib/replyLanguage";
 export async function userLanguageOf(chat: string | undefined): Promise<string | null> {
   if (!chat) return null;
   const read = await sessionBridge()?.read(chat, 40).catch(() => null);
-  const users = (read?.messages ?? []).filter((m) => m.role === "user" && !m.fromSession);
+  // A finished background command wakes the session with an English notice in the user's place.
+  const users = (read?.messages ?? []).filter((m) => m.role === "user" && !m.fromSession && !/<(task-notification|monitor-event)>/.test(m.content));
   const last = users.at(-1);
   return last ? replyLanguageFor(last.content, users.slice(0, -1)) : null;
 }
