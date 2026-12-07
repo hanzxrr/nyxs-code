@@ -1,0 +1,87 @@
+import { describe, expect, it, vi } from "vitest";
+
+const invoke = vi.fn();
+vi.mock("@/lib/ipc", () => ({ invoke: (...args: unknown[]) => invoke(...args) }));
+vi.mock("@tauri-apps/api/core", () => ({ convertFileSrc: (p: string) => `asset://${p}` }));
+
+import { VIDEO_TOOLS } from "@/lib/videoTools";
+import { addClip } from "@/lib/video/agentEdits";
+import { libraryListing } from "@/lib/video/libraryTool";
+import { TEMPLATE_FONTS, TEXT_TEMPLATES, templateClipInput, textTemplateClip } from "@/lib/video/textPresets";
+import { emptyTimeline, validateTimeline, type TextClip } from "@/lib/video/timelineSchema";
+import { GOOGLE_FONTS } from "@/components/video/inspector/fonts";
+import { LIBRARY_TABS } from "@/components/video/library/libraryTab";
+import en from "@/locales/en-US";
+import es from "@/locales/es-ES";
+
+const VERTICAL = { width: 1080, height: 1920, fps: 30 };
+
+describe("text templates", () => {
+  it("make the same clip for the same input, and a valid one on every format", () => {
+    for (const t of TEXT_TEMPLATES) {
+      expect(textTemplateClip(t, VERTICAL, { id: "x" })).toEqual(textTemplateClip(t, VERTICAL, { id: "x" }));
+      for (const size of [VERTICAL, { width: 1920, height: 1080, fps: 30 }, { width: 1080, height: 1080, fps: 60 }]) {
+        const tl = emptyTimeline({ ...size, durationInFrames: 600 });
+        const r = addClip(tl, "Main", { clip: templateClipInput(t, size, { text: "Hola" }, 0) }, 0);
+        expect(validateTimeline(r.timeline).ok).toBe(true);
+      }
+    }
+  });
+
+  it("only use fonts the inspector offers from Google Fonts, which player and render load alike", () => {
+    const google = new Set(GOOGLE_FONTS.map((f) => f.family));
+    for (const f of TEMPLATE_FONTS) expect(google.has(f)).toBe(true);
+    for (const t of TEXT_TEMPLATES) expect(TEMPLATE_FONTS).toContain(textTemplateClip(t, VERTICAL).style.fontFamily);
+  });
+
+  it("have the sizes, colours and animations the user approved", () => {
+    const title = textTemplateClip("big-title", VERTICAL);
+    expect(title.style).toMatchObject({ fontFamily: "Inter", fontWeight: 900, fontSize: 119, color: "#ffffff", align: "center", shadow: "0 15px 60px rgba(0,0,0,0.5)" });
+    expect(title.animation).toEqual({ in: { kind: "scale", durationInFrames: 12 }, out: { kind: "fade", durationInFrames: 8 } });
+    expect(title.durationInFrames).toBe(90);
+    expect(textTemplateClip("lower-third", VERTICAL).style).toMatchObject({ fontSize: 49, fontWeight: 600, background: "rgba(0,0,0,0.6)", radius: 8, align: "left" });
+    expect(textTemplateClip("typewriter", VERTICAL).animation?.in).toEqual({ kind: "typewriter", durationInFrames: 24 });
+    expect(textTemplateClip("word-by-word", VERTICAL).style).toMatchObject({ color: "#FFD60A", stroke: "#000000", fontWeight: 800 });
+    expect(textTemplateClip("quote", VERTICAL).style.fontFamily).toBe("Playfair Display");
+    expect(textTemplateClip("tag", VERTICAL, { text: "nuevo" }).text).toBe("NUEVO");
+    expect(textTemplateClip("big-number", VERTICAL).style).toMatchObject({ fontSize: 173, color: "#22c55e" });
+    expect(textTemplateClip("call-to-action", VERTICAL).style.background).toBe("#ff0033");
+    expect(textTemplateClip("big-title", { ...VERTICAL, fps: 60 }).animation?.in?.durationInFrames).toBe(24);
+  });
+
+  it("let the agent's own fields win over the template's", () => {
+    const input = templateClipInput("big-title", VERTICAL, { text: "Hi", from: 30, durationInFrames: 45, style: { color: "#ff0000" } }, 0) as Partial<TextClip>;
+    expect(input).toMatchObject({ text: "Hi", from: 30, durationInFrames: 45 });
+    expect(input.style).toMatchObject({ color: "#ff0000", fontWeight: 900, fontFamily: "Inter" });
+    expect(input.id).toBeUndefined();
+  });
+
+  it("have a name and a sample in the Text tab", () => {
+    for (const t of TEXT_TEMPLATES) {
+      expect(en.videoLibrary.textTemplates[t]).toBeTruthy();
+      expect(es.videoLibrary.textSamples[t]).toBeTruthy();
+    }
+  });
+});
+
+describe("the agent's library tool", () => {
+  it("is offered with add_clip's templates and set_view's media tabs", () => {
+    const props = (name: string) => (VIDEO_TOOLS.find((t) => t.name === name)!.inputSchema as { properties: Record<string, { enum?: string[] }> }).properties;
+    expect(props("add_clip").template.enum).toEqual([...TEXT_TEMPLATES]);
+    expect(props("set_view").media_tab.enum).toEqual([...LIBRARY_TABS]);
+    expect(VIDEO_TOOLS.find((t) => t.name === "library")?.readOnly).toBe(true);
+  });
+
+  it("lists every section with the tool for each, and finds by id or by name in the user's language", async () => {
+    invoke.mockResolvedValue({ dir: "C:/lib", takes: [{ id: "t1", kind: "thunder", prompt: "", file: "thunder/thunder-1.mp3", secs: 3.2, made: 1 }], missing: [] });
+    const all = await libraryListing({}, "es-ES");
+    for (const tool of ["sfx {kind, frame}", "music {mood}", 'keyframe {action: "preset", preset}', "set_transition", "add_clip {template"]) expect(all).toContain(tool);
+    expect(all).toMatch(/thunder,|thunder$|thunder /);
+    expect(all).toMatch(/rain \(loop\) \(not recorded yet/);
+    const found = await libraryListing({ query: "trueno" }, "es-ES");
+    expect(found).toContain("thunder");
+    expect(found).not.toContain("rain");
+    expect(await libraryListing({ section: "text", query: "cita" }, "es-ES")).toBe("Text templates, put with add_clip {template, clip: {text}}: quote.");
+    await expect(libraryListing({ section: "colors" }, "es-ES")).rejects.toThrow(/section must be one of/);
+  });
+});
