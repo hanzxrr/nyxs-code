@@ -67,6 +67,14 @@ function lufsLine(before: number, after: number): string {
   return `${n.format(before)} → ${n.format(after)} LUFS`;
 }
 
+/** What the leveling of a finished render says: still working, what was measured, or why not. */
+function soundLine(job: RenderJob, t: { levelingSound: string }): string {
+  if (job.leveling) return t.levelingSound;
+  if (job.loudnessError) return job.loudnessError;
+  const l = job.loudness!;
+  return lufsLine(l.before.lufs, l.after?.lufs ?? l.before.lufs);
+}
+
 function encoderLabel(encoder: string, t: { encoderGpu: string; encoderCpu: string }): string {
   if (encoder.endsWith("_nvenc")) return t.encoderGpu.replace("{name}", "NVENC");
   if (encoder.endsWith("_videotoolbox")) return t.encoderGpu.replace("{name}", "VideoToolbox");
@@ -119,9 +127,7 @@ function JobRow({ job, onPublish }: { job: RenderJob; onPublish: (videoPath: str
         </>
       )}
       {job.stage === "done" && job.normalize && (job.leveling || job.loudness || job.loudnessError) && (
-        <p className="mt-1 text-[11px] leading-snug text-text-400">
-          {job.leveling ? t.levelingSound : job.loudnessError ?? lufsLine(job.loudness!.before.lufs, job.loudness!.after?.lufs ?? job.loudness!.before.lufs)}
-        </p>
+        <p className="mt-1 text-[11px] leading-snug text-text-400">{soundLine(job, t)}</p>
       )}
       {job.notices?.map((code) => (
         <p key={code} className={cn("mt-1 text-[11px] leading-snug", code === "graphicsPlain" || code === "graphicsFailed" || code === "encoderFailed" ? "text-amber-700 dark:text-amber-400" : "text-text-400")}>{t.renderNotices[code]}</p>
