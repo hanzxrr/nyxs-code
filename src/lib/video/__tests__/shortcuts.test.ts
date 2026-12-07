@@ -23,6 +23,11 @@ describe("the editor's shortcuts", () => {
     expect(shortcutAction(key("Escape"))).toBe("escape");
   });
 
+  it("takes ? with the Shift every layout types it with", () => {
+    expect(shortcutAction(key("?", { shift: true }))).toBe("help");
+    expect(shortcutAction(key("I", { shift: true }))).toBeNull();
+  });
+
   it("leaves alone what no row claims", () => {
     expect(shortcutAction(key("x"))).toBeNull();
     expect(shortcutAction(key("z"))).toBeNull();

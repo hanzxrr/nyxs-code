@@ -212,7 +212,11 @@ export function VideoEditor({ workspace, project, start, onBack, viewButtons, pr
       case "shuttle-back": actions.shuttle(-1); break;
       case "shuttle-stop": actions.stopShuttle(); break;
       case "shuttle-forward": actions.shuttle(1); break;
-      // Edit keys are the timeline's; fullscreen is the player pane's.
+      // In, out and markers only need the playhead: they work from the player's buttons too.
+      case "in": void runVideoCommandHere("timeline.markIn"); break;
+      case "out": void runVideoCommandHere("timeline.markOut"); break;
+      case "marker": void runVideoCommandHere("marker.toggle"); break;
+      // Clip edits are the timeline's; fullscreen is the player pane's.
       default: handled = false;
     }
     if (handled) {

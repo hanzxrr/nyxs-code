@@ -197,10 +197,13 @@ export interface ShortcutEvent {
 export function shortcutAction(e: ShortcutEvent): ShortcutAction | null {
   const key = e.key.toLowerCase();
   const mod = e.ctrlKey || e.metaKey;
+  // A symbol like "?" already is the shifted key, and which keys need Shift for it depends on the
+  // layout (Shift+/ in English, Shift+' in Spanish): its Shift says nothing.
+  const symbol = key.length === 1 && key !== " " && key.toUpperCase() === key;
   for (const row of SHORTCUTS) {
     for (const binding of row.bindings) {
       if (binding.key !== key) continue;
-      if (!!binding.mod !== mod || !!binding.shift !== e.shiftKey || !!binding.alt !== e.altKey) continue;
+      if (!!binding.mod !== mod || (!symbol && !!binding.shift !== e.shiftKey) || !!binding.alt !== e.altKey) continue;
       return binding.action;
     }
   }
