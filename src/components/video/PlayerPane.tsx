@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useRef, useState, type ReactNode } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import {
   AlertTriangle,
   ChevronDown,
@@ -28,7 +28,9 @@ import { cn } from "@/lib/utils";
 import { ACTIVE_TOGGLE } from "@/lib/uiClasses";
 import { usePlayhead, useSelection, useTimeline, useTimelineStore } from "@/lib/video/timelineStore";
 import { Button } from "@/components/ui/button";
-import { DEFAULT_SPLIT, MAX_SPLIT, MIN_SPLIT, comparableClip, setCompare, useCompare, withoutEffects } from "@/lib/video/compare";
+import { DEFAULT_SPLIT, MAX_SPLIT, MIN_SPLIT, comparableClip, setCompare, useCompare, withoutEffects, type CompareState } from "@/lib/video/compare";
+import type { Composition } from "@/lib/video/timelineSchema";
+import { shortcutAction } from "@/lib/video/shortcuts";
 import { formatTimecode, parseTimecode } from "./timecode";
 import { useComparePlayer } from "./useComparePlayer";
 import { PLAYBACK_RATES, type PlayerActions, type PlayerState, type PlayerZoom } from "./usePlayer";
@@ -49,13 +51,11 @@ export function PlayerPane({ iframeRef, state, actions, poster }: Props) {
   const boxRef = useRef<HTMLDivElement>(null);
   const [fullscreen, setFullscreen] = useState(false);
   const comp = useTimelineStore((s) => s.timeline?.compositions.find((c) => c.id === s.compositionId) ?? null);
-  const playhead = usePlayhead();
   const inPoint = useTimelineStore((s) => s.inPoint);
   const outPoint = useTimelineStore((s) => s.outPoint);
   const fps = comp?.fps ?? 30;
   const duration = comp?.durationInFrames ?? 1;
 
-  const timeline = useTimeline();
   const selection = useSelection();
   const compare = useCompare();
   const stageRef = useRef<HTMLDivElement>(null);
@@ -68,49 +68,27 @@ export function PlayerPane({ iframeRef, state, actions, poster }: Props) {
     else if (selected.id !== compare.clipId) setCompare({ clipId: selected.id, split: compare.split });
   }, [compare, selected]);
 
-  // Keyed by the clip, not by the split: dragging the curtain must not reload the second player.
-  const compareClipId = compare?.clipId ?? null;
-  const stripped = useMemo(
-    () => (compareClipId && timeline && comp ? withoutEffects(timeline, comp.id, compareClipId) : null),
-    [compareClipId, timeline, comp],
-  );
-  const { ref: beforeRef } = useComparePlayer({
-    url: state.url,
-    timeline: stripped,
-    compositionId: comp?.id ?? null,
-    frame: playhead,
-    playing: state.playing,
-    rate: state.rate,
-    zoom: state.zoom,
-    active: !!compare,
-  });
-  const splitAt = (clientX: number) => {
-    const box = stageRef.current?.getBoundingClientRect();
-    if (!box || !compare || box.width === 0) return;
-    setCompare({ clipId: compare.clipId, split: (clientX - box.left) / box.width });
-  };
-  const startDrag = (e: React.PointerEvent) => {
-    if (!compare) return;
-    e.preventDefault();
-    splitAt(e.clientX);
-    const move = (ev: PointerEvent) => splitAt(ev.clientX);
-    const up = () => {
-      window.removeEventListener("pointermove", move);
-      window.removeEventListener("pointerup", up);
-    };
-    window.addEventListener("pointermove", move);
-    window.addEventListener("pointerup", up);
-  };
-
   useEffect(() => {
     const on = () => setFullscreen(document.fullscreenElement === boxRef.current);
     document.addEventListener("fullscreenchange", on);
     return () => document.removeEventListener("fullscreenchange", on);
   }, []);
-  const toggleFullscreen = () => {
+  const toggleFullscreen = useCallback(() => {
     if (document.fullscreenElement) void document.exitFullscreen();
     else void boxRef.current?.requestFullscreen().catch(() => {});
-  };
+  }, []);
+
+  // F, as the transport button says; the editor's own handler leaves it unhandled.
+  useEffect(() => {
+    const onKey = (e: KeyboardEvent) => {
+      if (e.defaultPrevented || shortcutAction(e) !== "fullscreen") return;
+      if ((e.target as HTMLElement | null)?.closest("input, textarea, select, [contenteditable='true']")) return;
+      e.preventDefault();
+      toggleFullscreen();
+    };
+    window.addEventListener("keydown", onKey);
+    return () => window.removeEventListener("keydown", onKey);
+  }, [toggleFullscreen]);
 
   const waiting = !state.ready && !state.startError && !state.timedOut && !state.sceneError;
   const VolumeIcon = state.muted || state.volume === 0 ? VolumeX : state.volume < 0.5 ? Volume1 : Volume2;
@@ -134,36 +112,15 @@ export function PlayerPane({ iframeRef, state, actions, poster }: Props) {
         )}
         {/* The clip without its effects, under the same frame, cut by the curtain. */}
         {compare && state.url && (
-          <>
-            <div className="pointer-events-none absolute inset-0 z-10" style={{ clipPath: `inset(0 ${(1 - compare.split) * 100}% 0 0)` }}>
-              <iframe
-                ref={beforeRef}
-                src={state.url}
-                title={`${t.playerTitle} · ${t.compareBefore}`}
-                sandbox="allow-scripts"
-                className="absolute inset-0 h-full w-full border-0 bg-transparent"
-              />
-            </div>
-            <div className="pointer-events-none absolute inset-y-0 z-20 w-px bg-accent" style={{ left: `${compare.split * 100}%` }} />
-            <div
-              role="separator"
-              aria-orientation="vertical"
-              aria-label={t.compareToggle}
-              aria-valuenow={Math.round(compare.split * 100)}
-              aria-valuemin={MIN_SPLIT * 100}
-              aria-valuemax={MAX_SPLIT * 100}
-              className="absolute inset-y-0 z-30 w-6 -translate-x-1/2 touch-none cursor-ew-resize"
-              style={{ left: `${compare.split * 100}%` }}
-              onPointerDown={startDrag}
-            >
-              <span className="pointer-events-none absolute left-1/2 top-1/2 flex h-6 w-6 -translate-x-1/2 -translate-y-1/2 items-center justify-center gap-px rounded-full border border-bg-300 bg-bg-100/95 text-text-300">
-                <ChevronLeft className="h-2.5 w-2.5" />
-                <ChevronRight className="h-2.5 w-2.5" />
-              </span>
-            </div>
-            <span className="pointer-events-none absolute left-2 top-2 z-20 rounded-[6px] bg-black/55 px-1.5 py-1 text-[11px] leading-none text-white/85">{t.compareBefore}</span>
-            <span className="pointer-events-none absolute right-2 top-2 z-20 rounded-[6px] bg-black/55 px-1.5 py-1 text-[11px] leading-none text-white/85">{t.compareAfter}</span>
-          </>
+          <CompareLayer
+            url={state.url}
+            compare={compare}
+            comp={comp}
+            playing={state.playing}
+            rate={state.rate}
+            zoom={state.zoom}
+            t={t}
+          />
         )}
         {/* The wait looks like the video: its latest still (or its background) where the canvas
             will be, fading out over the player once it has painted. */}
@@ -263,8 +220,7 @@ export function PlayerPane({ iframeRef, state, actions, poster }: Props) {
           <SkipForward className="h-3.5 w-3.5" />
         </IconBtn>
 
-        <TimecodeField frame={playhead} fps={fps} duration={duration} onSeek={actions.seek} hint={t.timecodeHint} />
-        <FrameField frame={playhead} fps={fps} duration={duration} onSeek={actions.seek} hint={t.timecodeHint} label={t.frame} />
+        <PlayheadReadout fps={fps} duration={duration} onSeek={actions.seek} hint={t.timecodeHint} label={t.frame} />
         {state.rate !== 1 && state.playing && (
           <span className="rounded-[4px] bg-bg-200 px-1 text-[11px] font-medium tabular-nums text-text-200">{state.rate}×</span>
         )}
@@ -321,6 +277,97 @@ export function PlayerPane({ iframeRef, state, actions, poster }: Props) {
           </IconBtn>
         </div>
       </div>
+    </div>
+  );
+}
+
+/** The playhead in the transport, on its own: playback moves it every frame and must re-render
+ *  this and nothing else of the pane. */
+function PlayheadReadout({ fps, duration, onSeek, hint, label }: { fps: number; duration: number; onSeek: (f: number) => void; hint: string; label: string }) {
+  const frame = usePlayhead();
+  return (
+    <>
+      <TimecodeField frame={frame} fps={fps} duration={duration} onSeek={onSeek} hint={hint} />
+      <FrameField frame={frame} fps={fps} duration={duration} onSeek={onSeek} hint={hint} label={label} />
+    </>
+  );
+}
+
+/** The clip without its effects, under the same frame, cut by the curtain. Its own island: it
+ *  follows the playhead every frame and keeps the second player alive while the curtain is open. */
+function CompareLayer({ url, compare, comp, playing, rate, zoom, t }: {
+  url: string;
+  compare: CompareState;
+  comp: Composition | null;
+  playing: boolean;
+  rate: number;
+  zoom: PlayerZoom;
+  t: ReturnType<typeof useTranslations>["videoPanel"];
+}) {
+  const playhead = usePlayhead();
+  const timeline = useTimeline();
+  const layerRef = useRef<HTMLDivElement>(null);
+  // Keyed by the clip, not by the split: dragging the curtain must not reload the second player.
+  const stripped = useMemo(
+    () => (timeline && comp ? withoutEffects(timeline, comp.id, compare.clipId) : null),
+    [timeline, comp, compare.clipId],
+  );
+  const { ref: beforeRef } = useComparePlayer({
+    url,
+    timeline: stripped,
+    compositionId: comp?.id ?? null,
+    frame: playhead,
+    playing,
+    rate,
+    zoom,
+    active: true,
+  });
+  const splitAt = (clientX: number) => {
+    const box = layerRef.current?.getBoundingClientRect();
+    if (!box || box.width === 0) return;
+    setCompare({ clipId: compare.clipId, split: (clientX - box.left) / box.width });
+  };
+  const startDrag = (e: React.PointerEvent) => {
+    e.preventDefault();
+    splitAt(e.clientX);
+    const move = (ev: PointerEvent) => splitAt(ev.clientX);
+    const up = () => {
+      window.removeEventListener("pointermove", move);
+      window.removeEventListener("pointerup", up);
+    };
+    window.addEventListener("pointermove", move);
+    window.addEventListener("pointerup", up);
+  };
+  return (
+    <div ref={layerRef} className="pointer-events-none absolute inset-0 z-10">
+      <div className="absolute inset-0" style={{ clipPath: `inset(0 ${(1 - compare.split) * 100}% 0 0)` }}>
+        <iframe
+          ref={beforeRef}
+          src={url}
+          title={`${t.playerTitle} · ${t.compareBefore}`}
+          sandbox="allow-scripts"
+          className="absolute inset-0 h-full w-full border-0 bg-transparent"
+        />
+      </div>
+      <div className="absolute inset-y-0 z-20 w-px bg-accent" style={{ left: `${compare.split * 100}%` }} />
+      <div
+        role="separator"
+        aria-orientation="vertical"
+        aria-label={t.compareToggle}
+        aria-valuenow={Math.round(compare.split * 100)}
+        aria-valuemin={MIN_SPLIT * 100}
+        aria-valuemax={MAX_SPLIT * 100}
+        className="pointer-events-auto absolute inset-y-0 z-30 w-6 -translate-x-1/2 touch-none cursor-ew-resize"
+        style={{ left: `${compare.split * 100}%` }}
+        onPointerDown={startDrag}
+      >
+        <span className="pointer-events-none absolute left-1/2 top-1/2 flex h-6 w-6 -translate-x-1/2 -translate-y-1/2 items-center justify-center gap-px rounded-full border border-bg-300 bg-bg-100/95 text-text-300">
+          <ChevronLeft className="h-2.5 w-2.5" />
+          <ChevronRight className="h-2.5 w-2.5" />
+        </span>
+      </div>
+      <span className="absolute left-2 top-2 z-20 rounded-[6px] bg-black/55 px-1.5 py-1 text-[11px] leading-none text-white/85">{t.compareBefore}</span>
+      <span className="absolute right-2 top-2 z-20 rounded-[6px] bg-black/55 px-1.5 py-1 text-[11px] leading-none text-white/85">{t.compareAfter}</span>
     </div>
   );
 }

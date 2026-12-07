@@ -2,6 +2,8 @@ import { useEffect, useLayoutEffect, useRef, type ComponentType } from "react";
 import { Keyboard } from "lucide-react";
 import type { Translations } from "@/lib/i18n";
 import { cn } from "@/lib/utils";
+import { getLanguage } from "@/lib/i18n";
+import { extraShortcutText, shortcutGroups, shortcutText, type ShortcutRow } from "@/lib/video/shortcuts";
 
 export interface MenuItem {
   label: string;
@@ -105,25 +107,20 @@ export function ContextMenu({ x, y, items, onClose }: { x: number; y: number; it
   );
 }
 
-/** The "?" button and its list of timeline shortcuts. */
+function ShortcutLine({ row, t }: { row: ShortcutRow; t: Translations["videoTimeline"] }) {
+  return (
+    <div className="flex items-center justify-between gap-3 px-1 py-[3px]">
+      <span className="min-w-0 text-[12px] leading-tight text-text-300">{shortcutText(row.label, t, getLanguage())}</span>
+      <kbd className="shrink-0 rounded-[4px] border border-bg-300 bg-bg-200 px-1.5 py-[1px] font-mono text-[10.5px] text-text-200">
+        {row.keys}
+      </kbd>
+    </div>
+  );
+}
+
+/** The "?" button and every shortcut of the editor, from `shortcuts.ts`. */
 export function ShortcutsPopover({ t, open, onOpenChange }: { t: Translations["videoTimeline"]; open: boolean; onOpenChange(open: boolean): void }) {
-  const rows: [string, string][] = [
-    ["S", t.scSplit],
-    ["Del", t.scDelete],
-    ["Shift+Del", t.scRippleDelete],
-    ["Ctrl+Z", t.scUndo],
-    ["Ctrl+Shift+Z", t.scRedo],
-    ["Ctrl+C / Ctrl+X / Ctrl+V", t.scClipboard],
-    ["Ctrl+D", t.scDuplicate],
-    ["Ctrl+A", t.scSelectAll],
-    ["M", t.scMarker],
-    ["I / O", t.scInOut],
-    ["← / →", t.scNudge],
-    ["Ctrl+Wheel", t.scZoom],
-    ["Shift+Click", t.scMultiSelect],
-    ["Alt", t.scNoSnap],
-    ["↕", t.scResizeTrack],
-  ];
+  const [playback, edit, timeline] = shortcutGroups();
   return (
     <div className="relative">
       <button
@@ -146,18 +143,26 @@ export function ShortcutsPopover({ t, open, onOpenChange }: { t: Translations["v
           <div
             data-mod-menu
             data-webview-hole
-            className="absolute bottom-full right-0 z-[91] mb-1 w-[300px] rounded-[8px] border border-bg-300 bg-bg-100 p-2 shadow-lg"
+            className="absolute bottom-full right-0 z-[91] mb-1 max-h-[70vh] w-[360px] overflow-auto rounded-[8px] border border-bg-300 bg-bg-100 p-2 shadow-lg [scrollbar-width:thin]"
           >
             <p className="px-1 pb-1.5 text-[12px] font-medium text-text-200">{t.shortcutsTitle}</p>
-            <div className="flex flex-col">
-              {rows.map(([keys, label]) => (
-                <div key={keys} className="flex items-center justify-between gap-3 rounded-[6px] px-1 py-[3px]">
-                  <span className="text-[12px] text-text-300">{label}</span>
-                  <kbd className="shrink-0 rounded-[4px] border border-bg-300 bg-bg-200 px-1.5 py-[1px] font-mono text-[10.5px] text-text-200">
-                    {keys}
-                  </kbd>
+            <div className="grid grid-cols-2 gap-x-3.5">
+              {[playback, edit].map(({ label, rows }) => (
+                <div key={label}>
+                  <p className="mx-1 mb-1 text-[10.5px] uppercase tracking-wide text-text-400">{extraShortcutText(label, getLanguage())}</p>
+                  {rows.map((row) => (
+                    <ShortcutLine key={row.keys} row={row} t={t} />
+                  ))}
                 </div>
               ))}
+              <div className="col-span-2">
+                <p className="mx-1 mb-1 mt-2 text-[10.5px] uppercase tracking-wide text-text-400">{extraShortcutText(timeline.label, getLanguage())}</p>
+                <div className="grid grid-cols-2 gap-x-3.5">
+                  {timeline.rows.map((row) => (
+                    <ShortcutLine key={row.keys} row={row} t={t} />
+                  ))}
+                </div>
+              </div>
             </div>
           </div>
         </>
