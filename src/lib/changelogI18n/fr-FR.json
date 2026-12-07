@@ -1,4 +1,27 @@
 {
+ "0.8.82": {
+  "added": [
+   "L'éditeur vidéo a une bibliothèque : sons et musique, 26 mouvements de caméra, 32 transitions, 30 titres animés, 24 styles de sous-titres et 12 looks de couleur, chacun essayé sur sa carte avant de l'ajouter.",
+   "Courbes de vitesse : un clip peut accélérer et ralentir en lui-même, tracé dans l'inspecteur.",
+   "Supprimez les silences avec un aperçu des coupes, et coupez une vidéo en effaçant des mots de sa transcription.",
+   "Recadrez une vidéo horizontale en 9:16 en suivant les visages qu'elle montre.",
+   "Épinglez des notes sur des images de la timeline et demandez à Nyxs de les régler, ou interrogez-le sur la sélection.",
+   "Un rideau avant/après pour les effets d'un clip, un compteur d'images où l'on peut saisir un numéro, une image par image au zoom, et une boucle limitée à la plage In/Out.",
+   "Orientez le son d'un clip à gauche ou à droite, et normalisez un rendu à -14 LUFS à la fin.",
+   "Avec un forfait Claude, la dictée utilise celle de Claude et connaît les noms de votre projet."
+  ],
+  "improved": [
+   "L'agent peut utiliser chaque commande de l'éditeur vidéo, avec le même résultat qu'un clic.",
+   "Le lecteur vidéo suit mieux pendant que l'agent édite, et une scène cassée s'affiche comme une note discrète au lieu de couvrir le lecteur.",
+   "Le panneau des raccourcis s'ouvre avec ? et passe au-dessus de toute la fenêtre.",
+   "Un tour continue quand la connexion au fournisseur se coupe en cours de route."
+  ],
+  "fixed": [
+   "Les sessions n'utilisent que les modèles que vous avez activés, et un modèle partagé par deux fournisseurs ne part plus chez le mauvais.",
+   "Une session qui écrit à une autre répond dans votre langue, pas dans celle d'un texte cité.",
+   "Les connecteurs dont la connexion refusait l'origine de l'app peuvent se connecter."
+  ]
+ },
  "0.8.81": {
   "added": [
    "Parlez à Claude de vive voix avec un forfait Claude : le bouton en forme d'onde à côté du micro lance un appel dans la session, Claude répond à voix haute avec sa propre voix pendant qu'il écrit, et il se tait si vous parlez par-dessus.",

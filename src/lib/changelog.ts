@@ -13,6 +13,189 @@ export interface ChangelogEntry {
 
 export const CHANGELOG: ChangelogEntry[] = [
   {
+    version: "0.8.82",
+    date: "December 7, 2026",
+    added: [
+      "The video editor has a library: sounds and music, 26 camera moves, 32 transitions, 30 animated titles, 24 caption styles and 12 colour looks, each tried on the card before it's added.",
+      "Speed curves: a clip can speed up and slow down inside itself, drawn in the inspector.",
+      "Remove silences, with a preview of the cuts, and cut a video by deleting words in its transcript.",
+      "Reframe a horizontal video to 9:16, following the faces in it.",
+      "Pin notes to frames of the timeline and ask Nyxs to resolve them, or ask about whatever is selected.",
+      "A before/after curtain for a clip's effects, a frame counter you can type in, one picture per frame when zoomed in, and a loop of just the In/Out span.",
+      "Pan a clip's sound to the left or right, and level a render to -14 LUFS when it finishes.",
+      "On a Claude plan, dictation uses Claude's own dictation and knows the names of your project.",
+    ],
+    improved: [
+      "The agent can use every control of the video editor, with the same result as clicking it.",
+      "The video player keeps up better while the agent edits, and a broken scene shows as a quiet note instead of covering the player.",
+      "The shortcuts panel opens with ? and sits over the whole window.",
+      "A turn keeps going when the provider's connection drops midway.",
+    ],
+    fixed: [
+      "Sessions only run on models you switched on, and a model two providers share no longer goes to the wrong one.",
+      "A session that writes to another one answers in your language, not in the language of a quoted text.",
+      "Connectors whose sign-in rejected the app's origin can sign in.",
+    ],
+    card: {
+      v: 1,
+      slides: [
+        {
+          title: {
+            "en-US": "A library for videos", "es-ES": "Biblioteca de vídeo", "fr-FR": "Bibliothèque vidéo", "de-DE": "Videobibliothek",
+            "it-IT": "Libreria video", "pt-BR": "Biblioteca de vídeo", "id-ID": "Pustaka video", "ja-JP": "動画ライブラリ",
+            "ko-KR": "동영상 라이브러리", "hi-IN": "वीडियो लाइब्रेरी",
+          },
+          desc: {
+            "en-US": "Sounds, camera moves, transitions, titles, captions and colour looks in one click.",
+            "es-ES": "Sonidos, movimientos, transiciones, títulos, subtítulos y color, a un clic.",
+            "fr-FR": "Sons, mouvements, transitions, titres, sous-titres et couleurs en un clic.",
+            "de-DE": "Sounds, Kamerafahrten, Übergänge, Titel, Untertitel und Farben per Klick.",
+            "it-IT": "Suoni, movimenti, transizioni, titoli, sottotitoli e colore in un clic.",
+            "pt-BR": "Sons, movimentos, transições, títulos, legendas e cores em um clique.",
+            "id-ID": "Suara, gerakan kamera, transisi, judul, teks, dan warna dalam satu klik.",
+            "ja-JP": "効果音、カメラワーク、トランジション、タイトル、字幕、色をワンクリックで。",
+            "ko-KR": "효과음, 카메라 무빙, 전환, 제목, 자막, 색감을 클릭 한 번으로.",
+            "hi-IN": "साउंड, कैमरा मूव, ट्रांज़िशन, टाइटल, कैप्शन और रंग, एक क्लिक में।",
+          },
+          scene: {
+            kind: "mascot",
+            steps: [
+              {
+                pose: "think",
+                label: {
+                  "en-US": "Picking a style…", "es-ES": "Eligiendo estilo…", "fr-FR": "Choix du style…", "de-DE": "Stil wählen…",
+                  "it-IT": "Scelgo lo stile…", "pt-BR": "Vendo estilos…", "id-ID": "Memilih gaya…", "ja-JP": "スタイルを選択中…",
+                  "ko-KR": "스타일 고르는 중…", "hi-IN": "स्टाइल चुन रहा है…",
+                },
+              },
+              {
+                pose: "celebrate",
+                label: {
+                  "en-US": "Captions added", "es-ES": "Subtítulos listos", "fr-FR": "Sous-titres prêts", "de-DE": "Untertitel fertig",
+                  "it-IT": "Sottotitoli fatti", "pt-BR": "Legendas prontas", "id-ID": "Teks siap", "ja-JP": "字幕を追加しました",
+                  "ko-KR": "자막 추가 완료", "hi-IN": "कैप्शन तैयार",
+                },
+              },
+            ],
+          },
+        },
+        {
+          title: {
+            "en-US": "Stronger editing", "es-ES": "Edición más potente", "fr-FR": "Montage plus puissant", "de-DE": "Stärkerer Schnitt",
+            "it-IT": "Montaggio più potente", "pt-BR": "Edição mais potente", "id-ID": "Edit lebih andal", "ja-JP": "編集がさらに強力に",
+            "ko-KR": "더 강력한 편집", "hi-IN": "और दमदार एडिटिंग",
+          },
+          desc: {
+            "en-US": "Speed curves, silence removal, a 9:16 reframe that follows faces and before/after.",
+            "es-ES": "Curvas de velocidad, quitar silencios, reencuadre 9:16 que sigue caras y antes/después.",
+            "fr-FR": "Courbes de vitesse, silences coupés, recadrage 9:16 qui suit les visages, avant/après.",
+            "de-DE": "Tempokurven, Pausen entfernen, 9:16-Zuschnitt mit Gesichtern und Vorher/Nachher.",
+            "it-IT": "Curve di velocità, via i silenzi, reframe 9:16 che segue i volti e prima/dopo.",
+            "pt-BR": "Curvas de velocidade, cortar silêncios, reenquadrar 9:16 seguindo rostos, antes/depois.",
+            "id-ID": "Kurva kecepatan, hapus jeda, bingkai 9:16 yang mengikuti wajah, sebelum/sesudah.",
+            "ja-JP": "速度カーブ、無音カット、顔を追う9:16リフレーム、ビフォー/アフター。",
+            "ko-KR": "속도 곡선, 무음 제거, 얼굴을 따라가는 9:16 리프레임, 전후 비교.",
+            "hi-IN": "स्पीड कर्व, साइलेंस हटाना, चेहरे के साथ 9:16 रीफ़्रेम और पहले/बाद।",
+          },
+          scene: { kind: "icon", icon: "image" },
+        },
+        {
+          title: {
+            "en-US": "Notes on the timeline", "es-ES": "Notas en el vídeo", "fr-FR": "Notes sur la vidéo", "de-DE": "Notizen im Video",
+            "it-IT": "Note sul video", "pt-BR": "Notas no vídeo", "id-ID": "Catatan di video", "ja-JP": "動画にメモ",
+            "ko-KR": "영상에 메모", "hi-IN": "वीडियो पर नोट्स",
+          },
+          desc: {
+            "en-US": "Pin a note to a frame and ask Nyxs to fix it: it can use every part of the editor.",
+            "es-ES": "Fija una nota en un fotograma y pide a Nyxs que lo arregle: usa todo el editor.",
+            "fr-FR": "Épinglez une note sur une image : Nyxs la règle et pilote tout l'éditeur.",
+            "de-DE": "Hefte Notizen an Frames und lass Nyxs sie lösen: Es steuert den ganzen Editor.",
+            "it-IT": "Fissa una nota su un fotogramma e chiedi a Nyxs di risolverla: usa tutto l'editor.",
+            "pt-BR": "Fixe uma nota num quadro e peça ao Nyxs para resolver: ele usa todo o editor.",
+            "id-ID": "Sematkan catatan di bingkai, minta Nyxs memperbaikinya: ia memakai seluruh editor.",
+            "ja-JP": "フレームにメモを残すと Nyxs が直します。エディタのすべてを操作できます。",
+            "ko-KR": "프레임에 메모를 남기면 Nyxs가 고칩니다. 편집기의 모든 기능을 다룹니다.",
+            "hi-IN": "फ़्रेम पर नोट लगाएँ, Nyxs उसे ठीक करेगा; वह पूरा एडिटर चलाता है।",
+          },
+          scene: {
+            kind: "reply",
+            quote: {
+              "en-US": "This cut feels slow", "es-ES": "Este corte va lento", "fr-FR": "Ce plan traîne", "de-DE": "Der Schnitt ist zäh",
+              "it-IT": "Questo taglio è lento", "pt-BR": "Esse corte está lento", "id-ID": "Potongan ini lambat", "ja-JP": "このカットは遅い",
+              "ko-KR": "이 컷이 느려요", "hi-IN": "यह कट धीमा है",
+            },
+          },
+        },
+        {
+          title: {
+            "en-US": "Dictate with Claude", "es-ES": "Dicta con Claude", "fr-FR": "Dictez avec Claude", "de-DE": "Mit Claude diktieren",
+            "it-IT": "Detta con Claude", "pt-BR": "Dite com o Claude", "id-ID": "Dikte dengan Claude", "ja-JP": "Claude で音声入力",
+            "ko-KR": "Claude로 받아쓰기", "hi-IN": "Claude से डिक्टेट करें",
+          },
+          desc: {
+            "en-US": "On a Claude plan, dictation is Claude's own and knows your project's names.",
+            "es-ES": "Con un plan de Claude, dictas con su motor y reconoce los nombres del proyecto.",
+            "fr-FR": "Avec un forfait Claude, le micro utilise sa dictée et connaît les noms du projet.",
+            "de-DE": "Mit Claude-Abo nutzt das Mikro Claudes Diktat und kennt die Namen im Projekt.",
+            "it-IT": "Con un piano Claude, il microfono usa la sua dettatura e conosce i nomi del progetto.",
+            "pt-BR": "Com um plano Claude, o microfone usa o ditado dele e conhece os nomes do projeto.",
+            "id-ID": "Dengan paket Claude, mikrofon memakai dikte Claude dan mengenali nama proyek.",
+            "ja-JP": "Claude のプランなら、マイクは Claude の音声入力でプロジェクト名も聞き取ります。",
+            "ko-KR": "Claude 요금제에서는 마이크가 Claude 받아쓰기로 프로젝트 이름도 알아듣습니다.",
+            "hi-IN": "Claude प्लान पर माइक Claude की डिक्टेशन से प्रोजेक्ट के नाम भी समझता है।",
+          },
+          scene: { kind: "icon", icon: "mic" },
+        },
+        {
+          title: {
+            "en-US": "And also", "es-ES": "Y además", "fr-FR": "Et aussi", "de-DE": "Außerdem", "it-IT": "E inoltre",
+            "pt-BR": "E também", "id-ID": "Selain itu", "ja-JP": "そのほか", "ko-KR": "그 밖에", "hi-IN": "और भी",
+          },
+          desc: {
+            "en-US": "Steadier turns and the right models.", "es-ES": "Turnos más estables y los modelos correctos.", "fr-FR": "Des réponses plus stables, les bons modèles.",
+            "de-DE": "Stabilere Antworten, die richtigen Modelle.", "it-IT": "Risposte più stabili e i modelli giusti.", "pt-BR": "Respostas mais estáveis e os modelos certos.",
+            "id-ID": "Jawaban lebih stabil dan model yang tepat.", "ja-JP": "より安定した応答と、正しいモデル。", "ko-KR": "더 안정적인 응답과 올바른 모델.", "hi-IN": "ज़्यादा स्थिर जवाब और सही मॉडल।",
+          },
+          scene: {
+            kind: "list",
+            items: [
+              {
+                tag: "improved",
+                text: {
+                  "en-US": "A turn keeps going if the provider's connection drops.",
+                  "es-ES": "Un turno sigue si se corta la conexión con el proveedor.",
+                  "fr-FR": "Une réponse continue si la connexion au fournisseur coupe.",
+                  "de-DE": "Antworten laufen weiter, wenn die Verbindung abbricht.",
+                  "it-IT": "Una risposta continua se cade la connessione.",
+                  "pt-BR": "A resposta continua se a conexão com o provedor cair.",
+                  "id-ID": "Jawaban tetap berlanjut jika koneksi penyedia putus.",
+                  "ja-JP": "プロバイダとの接続が切れても応答が続きます。",
+                  "ko-KR": "공급자 연결이 끊겨도 응답이 이어집니다.",
+                  "hi-IN": "कनेक्शन टूटे तो भी जवाब जारी रहता है।",
+                },
+              },
+              {
+                tag: "fixed",
+                text: {
+                  "en-US": "Sessions only use models you switched on.",
+                  "es-ES": "Las sesiones solo usan modelos que activaste.",
+                  "fr-FR": "Les sessions n'utilisent que vos modèles activés.",
+                  "de-DE": "Sitzungen nutzen nur aktivierte Modelle.",
+                  "it-IT": "Le sessioni usano solo i modelli attivati.",
+                  "pt-BR": "As sessões só usam modelos que você ativou.",
+                  "id-ID": "Sesi hanya memakai model yang Anda aktifkan.",
+                  "ja-JP": "セッションは有効にしたモデルだけを使います。",
+                  "ko-KR": "세션은 켜 둔 모델만 사용합니다.",
+                  "hi-IN": "सेशन सिर्फ़ चालू किए मॉडल इस्तेमाल करते हैं।",
+                },
+              },
+            ],
+          },
+        },
+      ],
+    },
+  },
+  {
     version: "0.8.81",
     date: "December 6, 2026",
     added: [

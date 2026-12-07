@@ -1,4 +1,27 @@
 {
+ "0.8.82": {
+  "added": [
+   "L'editor video ha una libreria: suoni e musica, 26 movimenti di camera, 32 transizioni, 30 titoli animati, 24 stili di sottotitoli e 12 look di colore, ognuno provato sulla sua scheda prima di aggiungerlo.",
+   "Curve di velocità: una clip può accelerare e rallentare al suo interno, disegnata nell'inspector.",
+   "Rimuovi i silenzi con un'anteprima dei tagli, e taglia un video cancellando parole dalla sua trascrizione.",
+   "Riadatta un video orizzontale a 9:16 seguendo i volti che compaiono.",
+   "Fissa note sui fotogrammi della timeline e chiedi a Nyxs di risolverle, oppure chiedigli della selezione.",
+   "Una tendina prima/dopo per gli effetti di una clip, un contatore di fotogrammi in cui scrivere, un'immagine per fotogramma con lo zoom e un loop solo del tratto In/Out.",
+   "Sposta l'audio di una clip a sinistra o a destra, e normalizza un render a -14 LUFS alla fine.",
+   "Con un piano Claude, la dettatura usa quella di Claude e conosce i nomi del tuo progetto."
+  ],
+  "improved": [
+   "L'agente può usare ogni comando dell'editor video, con lo stesso risultato di un clic.",
+   "Il player video regge meglio mentre l'agente modifica, e una scena rotta appare come un avviso discreto invece di coprire il player.",
+   "Il pannello delle scorciatoie si apre con ? e sta sopra tutta la finestra.",
+   "Una risposta continua quando la connessione con il provider cade a metà."
+  ],
+  "fixed": [
+   "Le sessioni usano solo i modelli che hai attivato, e un modello condiviso da due provider non finisce più su quello sbagliato.",
+   "Una sessione che scrive a un'altra risponde nella tua lingua, non in quella di un testo citato.",
+   "I connettori il cui accesso rifiutava l'origine dell'app ora possono collegarsi."
+  ]
+ },
  "0.8.81": {
   "added": [
    "Parla con Claude a voce con un piano Claude: il pulsante a onda accanto al microfono avvia una chiamata nella sessione, Claude risponde ad alta voce con la sua voce mentre scrive e, se gli parli sopra, si interrompe.",

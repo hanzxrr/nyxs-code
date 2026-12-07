@@ -1,4 +1,27 @@
 {
+ "0.8.82": {
+  "added": [
+   "Der Video-Editor hat eine Bibliothek: Sounds und Musik, 26 Kamerafahrten, 32 Übergänge, 30 animierte Titel, 24 Untertitelstile und 12 Farblooks, jeweils auf der Karte ausprobierbar, bevor du sie hinzufügst.",
+   "Tempokurven: Ein Clip kann in sich schneller und langsamer werden, gezeichnet im Inspektor.",
+   "Entferne Pausen mit einer Vorschau der Schnitte, und schneide ein Video, indem du Wörter im Transkript löschst.",
+   "Bringe ein Querformat-Video auf 9:16, das den Gesichtern darin folgt.",
+   "Hefte Notizen an Frames der Zeitleiste und lass Nyxs sie lösen, oder frag es zur aktuellen Auswahl.",
+   "Ein Vorher/Nachher-Vorhang für die Effekte eines Clips, ein Frame-Zähler zum Eintippen, ein Bild pro Frame beim Hineinzoomen und eine Schleife nur über den In/Out-Bereich.",
+   "Verschiebe den Ton eines Clips nach links oder rechts, und gleiche ein Rendering am Ende auf -14 LUFS aus.",
+   "Mit einem Claude-Abo nutzt das Diktat Claudes eigenes Diktat und kennt die Namen in deinem Projekt."
+  ],
+  "improved": [
+   "Der Agent kann jedes Bedienelement des Video-Editors nutzen, mit demselben Ergebnis wie ein Klick.",
+   "Der Videoplayer hält besser Schritt, während der Agent bearbeitet, und eine kaputte Szene erscheint als dezenter Hinweis, statt den Player zu verdecken.",
+   "Das Tastenkürzel-Panel öffnet sich mit ? und liegt über dem ganzen Fenster.",
+   "Eine Antwort läuft weiter, wenn die Verbindung zum Anbieter mittendrin abbricht."
+  ],
+  "fixed": [
+   "Sitzungen nutzen nur Modelle, die du aktiviert hast, und ein Modell, das zwei Anbieter haben, landet nicht mehr beim falschen.",
+   "Eine Sitzung, die einer anderen schreibt, antwortet in deiner Sprache, nicht in der eines zitierten Textes.",
+   "Connectors, deren Anmeldung den Ursprung der App ablehnte, können sich anmelden."
+  ]
+ },
  "0.8.81": {
   "added": [
    "Sprich mit Claude per Stimme in einem Claude-Abo: Der Wellen-Button neben dem Mikrofon startet einen Anruf in der Sitzung, Claude antwortet laut mit eigener Stimme, während er schreibt, und verstummt, wenn du dazwischensprichst.",

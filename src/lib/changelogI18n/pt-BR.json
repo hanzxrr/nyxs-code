@@ -1,4 +1,27 @@
 {
+ "0.8.82": {
+  "added": [
+   "O editor de vídeo ganhou uma biblioteca: sons e música, 26 movimentos de câmera, 32 transições, 30 títulos animados, 24 estilos de legenda e 12 looks de cor, cada um testado no seu cartão antes de adicionar.",
+   "Curvas de velocidade: um clipe pode acelerar e desacelerar dentro de si, desenhado no inspetor.",
+   "Remova silêncios com uma prévia dos cortes, e corte um vídeo apagando palavras da transcrição.",
+   "Reenquadre um vídeo horizontal para 9:16 seguindo os rostos que aparecem.",
+   "Fixe notas em quadros da linha do tempo e peça ao Nyxs para resolvê-las, ou pergunte sobre o que estiver selecionado.",
+   "Uma cortina antes/depois para os efeitos de um clipe, um contador de quadros em que dá para digitar, uma imagem por quadro com zoom e um loop só do trecho In/Out.",
+   "Leve o som de um clipe para a esquerda ou a direita, e nivele um render em -14 LUFS ao terminar.",
+   "Com um plano Claude, o ditado usa o do próprio Claude e conhece os nomes do seu projeto."
+  ],
+  "improved": [
+   "O agente pode usar todos os controles do editor de vídeo, com o mesmo resultado de um clique.",
+   "O player de vídeo acompanha melhor enquanto o agente edita, e uma cena quebrada aparece como um aviso discreto em vez de cobrir o player.",
+   "O painel de atalhos abre com ? e fica sobre a janela inteira.",
+   "Uma resposta continua quando a conexão com o provedor cai no meio."
+  ],
+  "fixed": [
+   "As sessões só usam modelos que você ativou, e um modelo que dois provedores têm não vai mais para o errado.",
+   "Uma sessão que escreve para outra responde no seu idioma, não no de um texto citado.",
+   "Conectores cujo login recusava a origem do app agora conseguem entrar."
+  ]
+ },
  "0.8.81": {
   "added": [
    "Fale com o Claude por voz com um plano Claude: o botão de onda ao lado do microfone inicia uma chamada na sessão, o Claude responde em voz alta com a própria voz enquanto escreve e, se você falar por cima, ele para.",

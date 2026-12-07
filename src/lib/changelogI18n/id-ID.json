@@ -1,4 +1,27 @@
 {
+ "0.8.82": {
+  "added": [
+   "Editor video kini punya pustaka: suara dan musik, 26 gerakan kamera, 32 transisi, 30 judul animasi, 24 gaya teks dan 12 tampilan warna, masing-masing bisa dicoba di kartunya sebelum ditambahkan.",
+   "Kurva kecepatan: klip bisa makin cepat dan melambat di dalamnya, digambar di inspektor.",
+   "Hapus jeda dengan pratinjau potongannya, dan potong video dengan menghapus kata di transkripnya.",
+   "Ubah bingkai video horizontal ke 9:16 yang mengikuti wajah di dalamnya.",
+   "Sematkan catatan di bingkai linimasa dan minta Nyxs menyelesaikannya, atau tanyakan tentang yang sedang dipilih.",
+   "Tirai sebelum/sesudah untuk efek klip, penghitung bingkai yang bisa diketik, satu gambar per bingkai saat diperbesar, dan pengulangan hanya untuk rentang In/Out.",
+   "Geser suara klip ke kiri atau kanan, dan ratakan hasil render ke -14 LUFS saat selesai.",
+   "Dengan paket Claude, dikte memakai dikte milik Claude dan mengenali nama-nama di proyek Anda."
+  ],
+  "improved": [
+   "Agen bisa memakai setiap kontrol editor video, dengan hasil yang sama seperti mengekliknya.",
+   "Pemutar video lebih lancar saat agen mengedit, dan adegan yang rusak tampil sebagai catatan kecil, bukan menutupi pemutar.",
+   "Panel pintasan terbuka dengan ? dan berada di atas seluruh jendela.",
+   "Jawaban tetap berlanjut saat koneksi ke penyedia terputus di tengah jalan."
+  ],
+  "fixed": [
+   "Sesi hanya berjalan dengan model yang Anda aktifkan, dan model yang dimiliki dua penyedia tidak lagi masuk ke penyedia yang salah.",
+   "Sesi yang menulis ke sesi lain menjawab dalam bahasa Anda, bukan bahasa teks yang dikutip.",
+   "Konektor yang proses masuknya menolak asal aplikasi kini bisa masuk."
+  ]
+ },
  "0.8.81": {
   "added": [
    "Bicara dengan Claude lewat suara di paket Claude: tombol gelombang di samping mikrofon memulai panggilan di sesi, Claude menjawab dengan suaranya sendiri sambil menulis, dan berhenti jika Anda menyela.",

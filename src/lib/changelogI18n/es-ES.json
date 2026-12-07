@@ -1,4 +1,27 @@
 {
+ "0.8.82": {
+  "added": [
+   "El editor de vídeo tiene una biblioteca: sonidos y música, 26 movimientos de cámara, 32 transiciones, 30 títulos animados, 24 estilos de subtítulos y 12 looks de color, cada uno probado en su tarjeta antes de añadirlo.",
+   "Curvas de velocidad: un clip puede acelerar y frenar dentro de sí mismo, dibujado en el inspector.",
+   "Quita los silencios con una vista previa de los cortes, y corta un vídeo borrando palabras de su transcripción.",
+   "Reencuadra un vídeo horizontal a 9:16 siguiendo las caras que aparecen.",
+   "Fija notas en fotogramas de la línea de tiempo y pide a Nyxs que las resuelva, o pregúntale por lo que tengas seleccionado.",
+   "Una cortina antes/después para los efectos de un clip, un contador de fotogramas en el que puedes escribir, una imagen por fotograma al acercar el zoom y un bucle solo del tramo In/Out.",
+   "Mueve el sonido de un clip a la izquierda o a la derecha, y nivela un render a -14 LUFS al terminar.",
+   "Con un plan de Claude, el dictado usa el de Claude y conoce los nombres de tu proyecto."
+  ],
+  "improved": [
+   "El agente puede usar todos los controles del editor de vídeo, con el mismo resultado que si hicieras clic.",
+   "El reproductor de vídeo va más fluido mientras el agente edita, y una escena rota se muestra como un aviso discreto en lugar de tapar el reproductor.",
+   "El panel de atajos se abre con ? y queda por encima de toda la ventana.",
+   "Un turno sigue adelante cuando la conexión con el proveedor se corta a mitad."
+  ],
+  "fixed": [
+   "Las sesiones solo usan modelos que activaste, y un modelo que comparten dos proveedores ya no va al equivocado.",
+   "Una sesión que escribe a otra responde en tu idioma, no en el de un texto citado.",
+   "Los conectores cuyo inicio de sesión rechazaba el origen de la app ya pueden conectarse."
+  ]
+ },
  "0.8.81": {
   "added": [
    "Habla con Claude por voz con un plan de Claude: el botón de onda junto al micrófono inicia una llamada en la sesión, Claude responde en voz alta con su propia voz mientras escribe, y si le hablas encima se calla.",
