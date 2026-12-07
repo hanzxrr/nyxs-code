@@ -1,7 +1,10 @@
-import { useEffect, useRef, useState, type ReactNode } from "react";
+import { useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import {
   AlertTriangle,
   ChevronDown,
+  ChevronLeft,
+  ChevronRight,
+  Columns2,
   Grid3x3,
   Loader2,
   Maximize,
@@ -23,9 +26,11 @@ import {
 import { useTranslations } from "@/lib/i18n";
 import { cn } from "@/lib/utils";
 import { ACTIVE_TOGGLE } from "@/lib/uiClasses";
-import { usePlayhead, useTimelineStore } from "@/lib/video/timelineStore";
+import { usePlayhead, useSelection, useTimeline, useTimelineStore } from "@/lib/video/timelineStore";
 import { Button } from "@/components/ui/button";
+import { DEFAULT_SPLIT, MAX_SPLIT, MIN_SPLIT, comparableClip, setCompare, useCompare, withoutEffects } from "@/lib/video/compare";
 import { formatTimecode, parseTimecode } from "./timecode";
+import { useComparePlayer } from "./useComparePlayer";
 import { PLAYBACK_RATES, type PlayerActions, type PlayerState, type PlayerZoom } from "./usePlayer";
 
 const ZOOMS: PlayerZoom[] = ["fit", 0.5, 1, 2];
@@ -48,6 +53,53 @@ export function PlayerPane({ iframeRef, state, actions, poster }: Props) {
   const fps = comp?.fps ?? 30;
   const duration = comp?.durationInFrames ?? 1;
 
+  const timeline = useTimeline();
+  const selection = useSelection();
+  const compare = useCompare();
+  const stageRef = useRef<HTMLDivElement>(null);
+  const selected = comparableClip(comp, selection.clipIds);
+
+  // The comparison follows the selection, and goes away with it.
+  useEffect(() => {
+    if (!compare) return;
+    if (!selected) setCompare(null);
+    else if (selected.id !== compare.clipId) setCompare({ clipId: selected.id, split: compare.split });
+  }, [compare, selected]);
+
+  // Keyed by the clip, not by the split: dragging the curtain must not reload the second player.
+  const compareClipId = compare?.clipId ?? null;
+  const stripped = useMemo(
+    () => (compareClipId && timeline && comp ? withoutEffects(timeline, comp.id, compareClipId) : null),
+    [compareClipId, timeline, comp],
+  );
+  const { ref: beforeRef, resetReady: beforeReload } = useComparePlayer({
+    url: state.url,
+    timeline: stripped,
+    compositionId: comp?.id ?? null,
+    frame: playhead,
+    playing: state.playing,
+    rate: state.rate,
+    zoom: state.zoom,
+    active: !!compare,
+  });
+  const splitAt = (clientX: number) => {
+    const box = stageRef.current?.getBoundingClientRect();
+    if (!box || !compare || box.width === 0) return;
+    setCompare({ clipId: compare.clipId, split: (clientX - box.left) / box.width });
+  };
+  const startDrag = (e: React.PointerEvent) => {
+    if (!compare) return;
+    e.preventDefault();
+    splitAt(e.clientX);
+    const move = (ev: PointerEvent) => splitAt(ev.clientX);
+    const up = () => {
+      window.removeEventListener("pointermove", move);
+      window.removeEventListener("pointerup", up);
+    };
+    window.addEventListener("pointermove", move);
+    window.addEventListener("pointerup", up);
+  };
+
   useEffect(() => {
     const on = () => setFullscreen(document.fullscreenElement === boxRef.current);
     document.addEventListener("fullscreenchange", on);
@@ -63,7 +115,7 @@ export function PlayerPane({ iframeRef, state, actions, poster }: Props) {
 
   return (
     <div ref={boxRef} className={cn("flex h-full min-h-0 flex-col", fullscreen && "bg-bg-100")}>
-      <div className="relative min-h-0 flex-1 overflow-hidden bg-bg-200/70 dark:bg-black/30">
+      <div ref={stageRef} className="relative min-h-0 flex-1 overflow-hidden bg-bg-200/70 dark:bg-black/30">
         {state.url && (
           <iframe
             ref={iframeRef}
@@ -77,6 +129,40 @@ export function PlayerPane({ iframeRef, state, actions, poster }: Props) {
             onLoad={actions.frameLoaded}
             className={cn("absolute inset-0 h-full w-full border-0 bg-transparent transition-opacity", state.ready || state.sceneError || state.timedOut ? "opacity-100" : "opacity-0")}
           />
+        )}
+        {/* The clip without its effects, under the same frame, cut by the curtain. */}
+        {compare && state.url && (
+          <>
+            <div className="pointer-events-none absolute inset-0 z-10" style={{ clipPath: `inset(0 ${(1 - compare.split) * 100}% 0 0)` }}>
+              <iframe
+                ref={beforeRef}
+                src={state.url}
+                title={`${t.playerTitle} · ${t.compareBefore}`}
+                sandbox="allow-scripts"
+                onLoad={beforeReload}
+                className="absolute inset-0 h-full w-full border-0 bg-transparent"
+              />
+            </div>
+            <div className="pointer-events-none absolute inset-y-0 z-20 w-px bg-accent" style={{ left: `${compare.split * 100}%` }} />
+            <div
+              role="separator"
+              aria-orientation="vertical"
+              aria-label={t.compareToggle}
+              aria-valuenow={Math.round(compare.split * 100)}
+              aria-valuemin={MIN_SPLIT * 100}
+              aria-valuemax={MAX_SPLIT * 100}
+              className="absolute inset-y-0 z-30 w-6 -translate-x-1/2 touch-none cursor-ew-resize"
+              style={{ left: `${compare.split * 100}%` }}
+              onPointerDown={startDrag}
+            >
+              <span className="pointer-events-none absolute left-1/2 top-1/2 flex h-6 w-6 -translate-x-1/2 -translate-y-1/2 items-center justify-center gap-px rounded-full border border-bg-300 bg-bg-100/95 text-text-300">
+                <ChevronLeft className="h-2.5 w-2.5" />
+                <ChevronRight className="h-2.5 w-2.5" />
+              </span>
+            </div>
+            <span className="pointer-events-none absolute left-2 top-2 z-20 rounded-[6px] bg-black/55 px-1.5 py-1 text-[11px] leading-none text-white/85">{t.compareBefore}</span>
+            <span className="pointer-events-none absolute right-2 top-2 z-20 rounded-[6px] bg-black/55 px-1.5 py-1 text-[11px] leading-none text-white/85">{t.compareAfter}</span>
+          </>
         )}
         {/* The wait looks like the video: its latest still (or its background) where the canvas
             will be, fading out over the player once it has painted. */}
@@ -215,6 +301,14 @@ export function PlayerPane({ iframeRef, state, actions, poster }: Props) {
             options={ZOOMS.map((z) => ({ value: String(z), label: z === "fit" ? t.zoomFit : `${z * 100}%` }))}
             onChange={(v) => actions.setZoom(v === "fit" ? "fit" : Number(v))}
           />
+          <IconBtn
+            label={compare || selected ? t.compareToggle : t.compareNeedsClip}
+            active={!!compare}
+            disabled={!compare && !selected}
+            onClick={() => (compare ? setCompare(null) : selected && setCompare({ clipId: selected.id, split: DEFAULT_SPLIT }))}
+          >
+            <Columns2 className="h-3.5 w-3.5" />
+          </IconBtn>
           <IconBtn label={t.safeAreas} active={state.safeAreas} onClick={() => actions.setSafeAreas(!state.safeAreas)}>
             <ScanLine className="h-3.5 w-3.5" />
           </IconBtn>

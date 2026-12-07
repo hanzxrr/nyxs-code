@@ -1,0 +1,64 @@
+import { useEffect, useRef, useState } from "react";
+import { isPlayerMessage, postToPlayer } from "@/lib/video/playerProtocol";
+import type { Timeline } from "@/lib/video/timelineSchema";
+
+interface Options {
+  /** The main player's page: the "before" side is the same player in a second iframe. */
+  url: string | null;
+  /** The document without the compared clip's effects, or null while there's nothing to show. */
+  timeline: Timeline | null;
+  compositionId: string | null;
+  frame: number;
+  playing: boolean;
+  rate: number;
+  zoom: "fit" | number;
+  active: boolean;
+}
+
+/** A second, muted player kept on the main one's frame and playback state. */
+export function useComparePlayer(o: Options) {
+  const ref = useRef<HTMLIFrameElement | null>(null);
+  const [ready, setReady] = useState(false);
+
+  useEffect(() => {
+    const onMessage = (event: MessageEvent) => {
+      if (event.source !== ref.current?.contentWindow || !isPlayerMessage(event.data)) return;
+      if (event.data.type === "ready") setReady(true);
+    };
+    window.addEventListener("message", onMessage);
+    return () => window.removeEventListener("message", onMessage);
+  }, []);
+
+  // Everything the page needs once it says "ready"; a new variant of the document reloads it.
+  useEffect(() => {
+    if (!ready || !o.timeline || !o.compositionId) return;
+    postToPlayer(ref.current, { type: "load", timeline: o.timeline, compositionId: o.compositionId });
+    postToPlayer(ref.current, { type: "setMuted", muted: true });
+    postToPlayer(ref.current, { type: "setVolume", volume: 0 });
+    postToPlayer(ref.current, { type: "setOverlay", safeAreas: false, grid: false, selectedClipId: null });
+    postToPlayer(ref.current, { type: "setPlaybackRate", rate: o.rate });
+    postToPlayer(ref.current, { type: "setZoom", zoom: o.zoom });
+    postToPlayer(ref.current, { type: "seek", frame: o.frame });
+    postToPlayer(ref.current, { type: o.playing ? "play" : "pause" });
+    // Frame, playing, rate and zoom keep arriving through their own effects below.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [ready, o.timeline, o.compositionId, o.url]);
+
+  useEffect(() => {
+    if (ready) postToPlayer(ref.current, { type: "seek", frame: o.frame });
+  }, [ready, o.frame]);
+
+  useEffect(() => {
+    if (ready) postToPlayer(ref.current, { type: o.playing ? "play" : "pause" });
+  }, [ready, o.playing]);
+
+  useEffect(() => {
+    if (ready) postToPlayer(ref.current, { type: "setPlaybackRate", rate: o.rate });
+  }, [ready, o.rate]);
+
+  useEffect(() => {
+    if (ready) postToPlayer(ref.current, { type: "setZoom", zoom: o.zoom });
+  }, [ready, o.zoom]);
+
+  return { ref, ready, resetReady: () => setReady(false) };
+}
