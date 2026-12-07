@@ -577,7 +577,7 @@ A video can't be changed here once it's on YouTube: the user does it in YouTube 
 - Clips: `add_clip`, `update_clip`, `move_clips`, `trim_clip`, `split_clips`, `duplicate_clips`, `delete_clips`, `select`.
 - The rest of the timeline: `track`, `marker`, `comment`, `keyframe`, `set_transition`, `effect`, `update_composition`, `undo`, `redo`.
 - Footage: `import_media`, `record`, `music`, `sfx`, `voice`, `voices`, `voice_add`, `voice_mark`, `add_scene`, `detach_audio`, `freeze_frame`, `set_speed`, `trim_to_in_out`, `remove_silences`, `transcript`, `cut_by_transcript`, `captions`, `reframe`.
-- Export (the final file only after the user's yes): `proxy`, `render`, `render_status`, `loudness` (a render's final level: -14 LUFS for YouTube), `still`, `export_standalone`. The first call that needs it installs the shared runtime once (a few minutes).
+- Export (the final file only after the user's yes): `proxy`, `render` (`normalize_lufs: true` levels the finished file to -14 LUFS and says what it measured before and after), `render_status`, `loudness` (a render's final level: -14 LUFS for YouTube), `still`, `export_standalone`. The first call that needs it installs the shared runtime once (a few minutes).
 - The channel's memory: `channel_read`, `channel_save`, `channel_results`, `channel_review`, `channel_weekly`, `channel_delete`.
 - YouTube: `publish_save`, `publish_list`, `publish_plan`, `publish_delete`, `publish_review` (the user uploads).
 - `batch`: several of them in one call, one undo step.
