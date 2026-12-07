@@ -22,6 +22,9 @@ export const PUNCH_FRAMES = 4;
 export const SHAKE_STEP = 2;
 const SHAKE_SEED = 7;
 export const MAX_AMOUNT = 3;
+/** How long a shake lasts unless told: an impact, not a whole shot of keyframes every 2 frames. */
+export const SHAKE_SECONDS = 2;
+const MAX_SHAKE_SECONDS = 10;
 
 const round = (v: number) => Math.round(v * 1000) / 1000;
 const kf = (frame: number, value: number, easing?: Easing): Keyframe<number> => ({ frame, value: round(value), ...(easing ? { easing } : {}) });
@@ -36,14 +39,15 @@ function nextRandom(s: { v: number }): number {
 /**
  * The transform a preset gives a clip of `durationInFrames`, from its `base` (the transform at its
  * first frame). Rotation and anchor stay as they are. `amount` scales the move (1 = the default);
- * `at` is the clip frame a punch zoom lands on.
+ * `at` is the clip frame a punch zoom lands on or a shake starts at; `shakeFrames` how long the
+ * shake lasts (the rest of the clip by default), after which the picture is still again.
  */
 export function motionTransform(
   preset: MotionPreset,
   base: ResolvedTransform,
   durationInFrames: number,
   comp: Pick<Composition, "width" | "height">,
-  opts: { amount?: number; at?: number } = {},
+  opts: { amount?: number; at?: number; shakeFrames?: number } = {},
 ): Transform {
   const a = opts.amount ?? 1;
   const last = Math.max(1, durationInFrames - 1);
@@ -68,12 +72,17 @@ export function motionTransform(
       return { x: ease(x, x - 0.03 * W * a, last), y: ease(y, y - 0.02 * H * a, last), scale: ease(s, s * (1 + 0.15 * a), last), ...keep };
     case "shake": {
       const seed = { v: SHAKE_SEED };
-      const xs: Keyframe<number>[] = [];
-      const ys: Keyframe<number>[] = [];
-      for (let f = 0; f <= last; f += SHAKE_STEP) {
+      const start = Math.max(0, Math.min(last - 1, Math.round(opts.at ?? 0)));
+      const end = Math.min(last, start + Math.max(SHAKE_STEP, Math.round(opts.shakeFrames ?? last)));
+      // Still on its first and last keyframe, so it holds its place before and after the shake.
+      const xs: Keyframe<number>[] = [kf(start, x)];
+      const ys: Keyframe<number>[] = [kf(start, y)];
+      for (let f = start + SHAKE_STEP; f < end; f += SHAKE_STEP) {
         xs.push(kf(f, x + (nextRandom(seed) - 0.5) * 0.04 * W * a));
         ys.push(kf(f, y + (nextRandom(seed) - 0.5) * 0.04 * H * a));
       }
+      xs.push(kf(end, x));
+      ys.push(kf(end, y));
       return { x: { keyframes: xs }, y: { keyframes: ys }, scale: round(s * (1 + 0.04 * a)), ...keep };
     }
     case "punch-zoom": {
@@ -85,7 +94,7 @@ export function motionTransform(
 }
 
 /** Puts a preset on a clip, replacing the keyframes of the transform values it moves. */
-export function applyMotionPreset(tl: Timeline, compId: string, input: { clip_id?: unknown; preset?: unknown; amount?: unknown; frame?: unknown }): EditResult {
+export function applyMotionPreset(tl: Timeline, compId: string, input: { clip_id?: unknown; preset?: unknown; amount?: unknown; frame?: unknown; seconds?: unknown }): EditResult {
   const comp = requireComp(tl, compId);
   const loc = requireClip(comp, input.clip_id);
   const clip = loc.clip;
@@ -100,13 +109,16 @@ export function applyMotionPreset(tl: Timeline, compId: string, input: { clip_id
   if (at !== undefined && (!Number.isFinite(at) || at < 0 || at >= clip.durationInFrames)) {
     throw new VideoToolError(`frame is relative to the clip's start: "${clip.id}" takes 0 to ${clip.durationInFrames - 1}, got ${JSON.stringify(input.frame)}.`);
   }
+  const seconds = input.seconds === undefined || input.seconds === null ? SHAKE_SECONDS : Number(input.seconds);
+  if (!Number.isFinite(seconds) || seconds <= 0 || seconds > MAX_SHAKE_SECONDS) throw new VideoToolError(`seconds must be above 0 and at most ${MAX_SHAKE_SECONDS}, got ${JSON.stringify(input.seconds)}.`);
   const base = resolveTransform(clip.transform, 0, comp);
-  const transform = motionTransform(input.preset, base, clip.durationInFrames, comp, { amount, at });
+  const transform = motionTransform(input.preset, base, clip.durationInFrames, comp, { amount, at, shakeFrames: Math.round(seconds * comp.fps) });
   const timeline = ops.updateClip(tl, compId, clip.id, { transform } as Partial<Clip>);
   const landed = input.preset === "punch-zoom" && typeof transform.scale === "object" ? transform.scale.keyframes : null;
+  const shook = input.preset === "shake" && typeof transform.x === "object" ? transform.x.keyframes : null;
   return {
     timeline,
     clipIds: [clip.id],
-    message: `Camera move ${input.preset}${amount !== 1 ? ` ×${amount}` : ""} on "${clip.id}" over its ${clip.durationInFrames} frames${landed ? `, zooming from clip frame ${landed[0].frame} to ${landed[1].frame}` : ""}: it replaced the keyframes of transform.x, y and scale.`,
+    message: `Camera move ${input.preset}${amount !== 1 ? ` ×${amount}` : ""} on "${clip.id}" over its ${clip.durationInFrames} frames${landed ? `, zooming from clip frame ${landed[0].frame} to ${landed[1].frame}` : ""}${shook ? `, shaking from clip frame ${shook[0].frame} to ${shook[shook.length - 1].frame} (pass seconds for longer, frame to start elsewhere)` : ""}: it replaced the keyframes of transform.x, y and scale.`,
   };
 }

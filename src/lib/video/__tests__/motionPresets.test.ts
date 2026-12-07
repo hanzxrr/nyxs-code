@@ -40,14 +40,27 @@ describe("camera move presets", () => {
     expect(keys(kb.y).map((k) => k.value)).toEqual([960, 960 - 38.4]);
   });
 
-  it("shake every two frames inside 2 % of the picture, from a fixed seed", () => {
+  it("shake every two frames inside 2 % of the picture, from a fixed seed, still before and after", () => {
     const s = motionTransform("shake", base, 90, COMP);
     expect(s.scale).toBe(1.04);
     const xs = keys(s.x);
-    expect(xs.map((k) => k.frame)).toEqual(Array.from({ length: 45 }, (_, i) => i * SHAKE_STEP));
+    expect(xs.map((k) => k.frame)).toEqual([...Array.from({ length: 45 }, (_, i) => i * SHAKE_STEP), 89]);
+    expect([xs[0].value, xs.at(-1)!.value]).toEqual([540, 540]);
     for (const k of xs) expect(Math.abs(k.value - 540)).toBeLessThanOrEqual(0.02 * 1080);
     for (const k of keys(s.y)) expect(Math.abs(k.value - 960)).toBeLessThanOrEqual(0.02 * 1920);
     expect(new Set(xs.map((k) => k.value)).size).toBeGreaterThan(30);
+  });
+
+  it("shake 2 s from where it is put unless told, so a long clip doesn't get thousands of keyframes", () => {
+    const tl = withClip({ type: "image", assetId: "a1", durationInFrames: 9000 } as Partial<Clip> & { type: "image" });
+    const r = applyMotionPreset(tl, "Main", { clip_id: "c1", preset: "shake", frame: 300 });
+    const xs = keys(r.timeline.compositions[0].tracks[0].clips[0].transform!.x);
+    expect([xs[0].frame, xs.at(-1)!.frame]).toEqual([300, 360]);
+    expect(xs.length).toBe(31);
+    expect(r.message).toMatch(/shaking from clip frame 300 to 360/);
+    const longer = applyMotionPreset(tl, "Main", { clip_id: "c1", preset: "shake", seconds: 5 });
+    expect(keys(longer.timeline.compositions[0].tracks[0].clips[0].transform!.x).at(-1)!.frame).toBe(150);
+    expect(() => applyMotionPreset(tl, "Main", { clip_id: "c1", preset: "shake", seconds: 60 })).toThrow(/at most 10/);
   });
 
   it("punch zoom lands in four frames where asked, and stays inside the clip", () => {
