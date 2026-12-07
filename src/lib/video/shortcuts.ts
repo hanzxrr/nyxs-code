@@ -4,8 +4,6 @@
  * editor does can't drift apart.
  */
 
-import type { LangCode, Translations } from "@/locales/types";
-
 export type ShortcutGroup = "playback" | "edit" | "timeline";
 
 export type ShortcutAction =
@@ -207,37 +205,6 @@ export function shortcutAction(e: ShortcutEvent): ShortcutAction | null {
     }
   }
   return null;
-}
-
-/** The labels the panel needs that the timeline's own texts don't have yet, in the ten
- *  languages the app speaks. The rest come from `videoTimeline`. */
-type ExtraRowLabel = "scPlay" | "scShuttle" | "scTenFrames" | "scStartEnd" | "scFullscreen" | "scHelp";
-type ExtraGroupLabel = "scGroupPlayback" | "scGroupEdit" | "scGroupTimeline";
-type ExtraLabel = ExtraRowLabel | ExtraGroupLabel;
-
-const EXTRA: Record<ExtraLabel, Record<LangCode, string>> = {
-  scPlay: { "en-US": "Play / pause", "es-ES": "Reproducir / pausa", "de-DE": "Abspielen / pausa", "fr-FR": "Lecture / pause", "it-IT": "Riproduci / pausa", "pt-BR": "Reproduzir / pausa", "id-ID": "Putar / jeda", "hi-IN": "चलाएँ / रोकें", "ja-JP": "再生 / 一時停止", "ko-KR": "재생 / 일시정지" },
-  scShuttle: { "en-US": "Speed down / stop / up", "es-ES": "Velocidad atrás / parar / adelante", "de-DE": "Langsamer / Stopp / schneller", "fr-FR": "Ralenti / pause / avance", "it-IT": "Rallenta / stop / accelera", "pt-BR": "Mais lento / parar / mais rápido", "id-ID": "Perlambat / berhenti / percepat", "hi-IN": "धीमा / रोकें / तेज़", "ja-JP": "減速 / 停止 / 加速", "ko-KR": "감속 / 정지 / 가속" },
-  scTenFrames: { "en-US": "Ten frames", "es-ES": "Diez fotogramas", "de-DE": "Zehn Bilder", "fr-FR": "Dix images", "it-IT": "Dieci fotogrammi", "pt-BR": "Dez quadros", "id-ID": "Sepuluh bingkai", "hi-IN": "दस फ़्रेम", "ja-JP": "10 フレーム", "ko-KR": "10 프레임" },
-  scStartEnd: { "en-US": "Start / end", "es-ES": "Principio / final", "de-DE": "Anfang / Ende", "fr-FR": "Début / fin", "it-IT": "Inizio / fine", "pt-BR": "Início / fim", "id-ID": "Awal / akhir", "hi-IN": "शुरुआत / अंत", "ja-JP": "先頭 / 末尾", "ko-KR": "처음 / 끝" },
-  scFullscreen: { "en-US": "Full screen", "es-ES": "Pantalla completa", "de-DE": "Vollbild", "fr-FR": "Plein écran", "it-IT": "Schermo intero", "pt-BR": "Tela cheia", "id-ID": "Layar penuh", "hi-IN": "फ़ुल स्क्रीन", "ja-JP": "全画面", "ko-KR": "전체 화면" },
-  scHelp: { "en-US": "These shortcuts", "es-ES": "Estos atajos", "de-DE": "Diese Tastenkürzel", "fr-FR": "Ces raccourcis", "it-IT": "Queste scorciatoie", "pt-BR": "Estes atalhos", "id-ID": "Pintasan ini", "hi-IN": "ये शॉर्टकट", "ja-JP": "このショートカット", "ko-KR": "이 단축키" },
-  scGroupPlayback: { "en-US": "Playback", "es-ES": "Reproducción", "de-DE": "Wiedergabe", "fr-FR": "Lecture", "it-IT": "Riproduzione", "pt-BR": "Reprodução", "id-ID": "Pemutaran", "hi-IN": "प्लेबैक", "ja-JP": "再生", "ko-KR": "재생" },
-  scGroupEdit: { "en-US": "Selection and editing", "es-ES": "Selección y edición", "de-DE": "Auswahl und Bearbeitung", "fr-FR": "Sélection et montage", "it-IT": "Selezione e montaggio", "pt-BR": "Seleção e edição", "id-ID": "Pilihan dan penyuntingan", "hi-IN": "चयन और संपादन", "ja-JP": "選択と編集", "ko-KR": "선택 및 편집" },
-  scGroupTimeline: { "en-US": "Timeline", "es-ES": "Línea de tiempo", "de-DE": "Zeitleiste", "fr-FR": "Chronologie", "it-IT": "Timeline", "pt-BR": "Linha do tempo", "id-ID": "Garis waktu", "hi-IN": "टाइमलाइन", "ja-JP": "タイムライン", "ko-KR": "타임라인" },
-};
-
-export function extraShortcutText(label: ExtraLabel, lang: LangCode): string {
-  return EXTRA[label][lang] ?? EXTRA[label]["en-US"];
-}
-
-function isExtraRow(label: ShortcutLabel): label is ExtraRowLabel {
-  return label in EXTRA;
-}
-
-/** A row's label: the extra ones from here, the rest from the timeline's own texts. */
-export function shortcutText(label: ShortcutLabel, t: Translations["videoTimeline"], lang: LangCode): string {
-  return isExtraRow(label) ? extraShortcutText(label, lang) : t[label];
 }
 
 /** The rows the panel draws, grouped in the order it shows them. */

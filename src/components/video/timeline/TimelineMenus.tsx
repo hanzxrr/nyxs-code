@@ -2,8 +2,7 @@ import { useEffect, useLayoutEffect, useRef, type ComponentType } from "react";
 import { Keyboard } from "lucide-react";
 import type { Translations } from "@/lib/i18n";
 import { cn } from "@/lib/utils";
-import { getLanguage } from "@/lib/i18n";
-import { extraShortcutText, shortcutGroups, shortcutText, type ShortcutRow } from "@/lib/video/shortcuts";
+import { shortcutGroups, type ShortcutRow } from "@/lib/video/shortcuts";
 
 export interface MenuItem {
   label: string;
@@ -110,7 +109,7 @@ export function ContextMenu({ x, y, items, onClose }: { x: number; y: number; it
 function ShortcutLine({ row, t }: { row: ShortcutRow; t: Translations["videoTimeline"] }) {
   return (
     <div className="flex items-center justify-between gap-3 px-1 py-[3px]">
-      <span className="min-w-0 text-[12px] leading-tight text-text-300">{shortcutText(row.label, t, getLanguage())}</span>
+      <span className="min-w-0 text-[12px] leading-tight text-text-300">{t[row.label]}</span>
       <kbd className="shrink-0 rounded-[4px] border border-bg-300 bg-bg-200 px-1.5 py-[1px] font-mono text-[10.5px] text-text-200">
         {row.keys}
       </kbd>
@@ -149,14 +148,14 @@ export function ShortcutsPopover({ t, open, onOpenChange }: { t: Translations["v
             <div className="grid grid-cols-2 gap-x-3.5">
               {[playback, edit].map(({ label, rows }) => (
                 <div key={label}>
-                  <p className="mx-1 mb-1 text-[10.5px] uppercase tracking-wide text-text-400">{extraShortcutText(label, getLanguage())}</p>
+                  <p className="mx-1 mb-1 text-[10.5px] uppercase tracking-wide text-text-400">{t[label]}</p>
                   {rows.map((row) => (
                     <ShortcutLine key={row.keys} row={row} t={t} />
                   ))}
                 </div>
               ))}
               <div className="col-span-2">
-                <p className="mx-1 mb-1 mt-2 text-[10.5px] uppercase tracking-wide text-text-400">{extraShortcutText(timeline.label, getLanguage())}</p>
+                <p className="mx-1 mb-1 mt-2 text-[10.5px] uppercase tracking-wide text-text-400">{t[timeline.label]}</p>
                 <div className="grid grid-cols-2 gap-x-3.5">
                   {timeline.rows.map((row) => (
                     <ShortcutLine key={row.keys} row={row} t={t} />
