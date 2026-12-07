@@ -13,18 +13,18 @@ the model you prefer, and <strong>every change it makes can be rewound.</strong>
 </p>
 
 <p>
-<a href="https://github.com/nyxs-code/nyxs-code/releases/latest"><img src="https://img.shields.io/github/v/release/nyxs-code/nyxs-code?label=release&color=6a4fcf" alt="Latest release"></a>
-<a href="https://github.com/nyxs-code/nyxs-code/releases"><img src="https://img.shields.io/github/downloads/nyxs-code/nyxs-code/total?color=6a4fcf" alt="Downloads"></a>
+<a href="https://github.com/nyxs-code/nyxs-code/releases/latest"><img src="docs/assets/readme/badges/release.svg" alt="Latest release"></a>
+<a href="https://github.com/nyxs-code/nyxs-code/releases"><img src="docs/assets/readme/badges/downloads.svg" alt="Downloads"></a>
 <a href="https://github.com/nyxs-code/nyxs-code/actions/workflows/ci.yml"><img src="https://github.com/nyxs-code/nyxs-code/actions/workflows/ci.yml/badge.svg" alt="CI"></a>
-<a href="LICENSE"><img src="https://img.shields.io/badge/license-MIT-blue" alt="License: MIT"></a>
-<img src="https://img.shields.io/badge/platforms-Windows%20%7C%20macOS-lightgrey" alt="Platforms: Windows and macOS">
+<a href="LICENSE"><img src="docs/assets/readme/badges/license.svg" alt="License: MIT"></a>
+<img src="docs/assets/readme/badges/platforms.svg" alt="Platforms: Windows and macOS">
 </p>
 
 <p>
-<a href="https://github.com/nyxs-code/nyxs-code/releases/latest"><img src="https://img.shields.io/badge/Download%20for%20Windows-6a4fcf?style=for-the-badge&logo=data:image/svg%2bxml;base64,PHN2ZyB4bWxucz0iaHR0cDovL3d3dy53My5vcmcvMjAwMC9zdmciIHZpZXdCb3g9IjAgMCAyNCAyNCIgZmlsbD0id2hpdGUiPjxwYXRoIGQ9Ik0wIDBoMTEuMzc3djExLjM3Mkgwem0xMi42MjMgMEgyNHYxMS4zNzJIMTIuNjIzek0wIDEyLjYyM2gxMS4zNzdWMjRIMHptMTIuNjIzIDBIMjRWMjRIMTIuNjIzeiIvPjwvc3ZnPg==" alt="Download for Windows"></a>
-<a href="https://github.com/nyxs-code/nyxs-code/releases/latest"><img src="https://img.shields.io/badge/Download%20for%20macOS-6a4fcf?style=for-the-badge&logo=apple&logoColor=white" alt="Download for macOS"></a>
-<a href="https://nyxs.dev"><img src="https://img.shields.io/badge/Website-1f1e1d?style=for-the-badge&logo=googlechrome&logoColor=white" alt="Website"></a>
-<a href="https://nyxs.dev/docs/"><img src="https://img.shields.io/badge/Docs-1f1e1d?style=for-the-badge&logo=readthedocs&logoColor=white" alt="Docs"></a>
+<a href="https://github.com/nyxs-code/nyxs-code/releases/latest"><img src="docs/assets/readme/badges/download-windows.svg" alt="Download for Windows"></a>
+<a href="https://github.com/nyxs-code/nyxs-code/releases/latest"><img src="docs/assets/readme/badges/download-macos.svg" alt="Download for macOS"></a>
+<a href="https://nyxs.dev"><img src="docs/assets/readme/badges/website.svg" alt="Website"></a>
+<a href="https://nyxs.dev/docs/"><img src="docs/assets/readme/badges/docs.svg" alt="Docs"></a>
 </p>
 
 <a href="https://nyxs.dev/docs/models/">

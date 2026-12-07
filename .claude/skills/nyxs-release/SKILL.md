@@ -85,7 +85,9 @@ All must pass. Fix failures before releasing.
    - Before the push, the cheap checks that CI fails on and the user's no-local-tests rule
      allows: `cargo fmt` in `src-tauri`, the update card's unit test and its audit (see
      `nyxs-update-card`). A red CI run costs a fix commit and another paid run.
-2. `node scripts/set-version.mjs X.Y.Z`, then commit it together with the changelog as
+2. `node scripts/set-version.mjs X.Y.Z`, then `node scripts/readme-badges.mjs` (the README's
+   badges are files in `docs/assets/readme/badges/`: shields.io was too slow for GitHub's image
+   proxy and they showed broken; rerun it if one wasn't fetched), then commit them together with the changelog as
    `Release vX.Y.Z: <3-5 highlights, comma separated>`.
 3. `git push origin main`
 4. **Wait for CI on that commit** (`gh run list --workflow CI --limit 1`, then
