@@ -50,6 +50,24 @@ export function curveUsage(curve: SpeedCurve, frames: number): number {
   return speedCurveFrames(curve, frames);
 }
 
+/**
+ * The curve and clip length that fit the source left after the trim (`available` frames). A curve
+ * that would read past the end of the file shortens the clip, as speeding up does in any editor,
+ * and keeps its shape: its points move with the new length. Without that the timeline was invalid
+ * and the player showed an error ("Acelerar" on a clip that already used its whole file).
+ */
+export function fitSpeedCurve(curve: SpeedCurve, frames: number, available: number): { curve: SpeedCurve; frames: number } {
+  const usage = curveUsage(curve, frames);
+  if (!(available > 0) || usage <= available) return { curve, frames };
+  const lastOld = Math.max(1, frames - 1);
+  const scaled = (n: number) => normalizeCurve(curve.points.map((p) => ({ frame: (p.frame * Math.max(1, n - 1)) / lastOld, speed: p.speed })), n);
+  // The average speed doesn't change when the curve is stretched, so the length scales with what's left.
+  let n = Math.max(1, Math.floor((frames * available) / usage));
+  let fitted = scaled(n);
+  while (n > 1 && curveUsage(fitted, n) > available) fitted = scaled(--n);
+  return { curve: fitted, frames: n };
+}
+
 export type SpeedPreset = "speedUp" | "slowDown" | "slowToNormal" | "normalToSlow";
 
 export const SPEED_PRESETS: SpeedPreset[] = ["speedUp", "slowDown", "slowToNormal", "normalToSlow"];

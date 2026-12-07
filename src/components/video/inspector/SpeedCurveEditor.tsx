@@ -1,8 +1,9 @@
-import { useState } from "react";
+import { useLayoutEffect, useRef, useState } from "react";
 import type { Translations } from "@/lib/i18n";
 import { cn } from "@/lib/utils";
 import { normalizeCurve, presetCurve, SPEED_MAX, SPEED_MIN, type SpeedCurve, type SpeedPreset } from "@/lib/video/speedCurve";
 
+/** The width it starts at; it then takes its column's whole width. */
 const W = 296;
 const H = 96;
 const PAD = 10;
@@ -12,10 +13,10 @@ const LOG_MAX = Math.log2(SPEED_MAX);
 type T = Translations["videoPanel"];
 
 const clamp = (v: number, a: number, b: number) => Math.min(b, Math.max(a, v));
-const xOf = (frame: number, frames: number) => PAD + (frame / Math.max(1, frames - 1)) * (W - PAD * 2);
+const xOf = (frame: number, frames: number, w: number) => PAD + (frame / Math.max(1, frames - 1)) * (w - PAD * 2);
 const yOf = (speed: number) => PAD + ((LOG_MAX - Math.log2(speed)) / (LOG_MAX - LOG_MIN)) * (H - PAD * 2);
 const speedOfY = (y: number) => 2 ** (LOG_MAX - ((clamp(y, PAD, H - PAD) - PAD) / (H - PAD * 2)) * (LOG_MAX - LOG_MIN));
-const frameOfX = (x: number, frames: number) => Math.round(clamp(((x - PAD) / (W - PAD * 2)) * (frames - 1), 0, frames - 1));
+const frameOfX = (x: number, frames: number, w: number) => Math.round(clamp(((x - PAD) / (w - PAD * 2)) * (frames - 1), 0, frames - 1));
 
 /**
  * The speed curve of a clip: a line in a logarithmic 0.25×–4× scale with points you drag. A click
@@ -43,6 +44,18 @@ export function SpeedCurveEditor({
 }) {
   const [selected, setSelected] = useState<number | null>(null);
   const [dragging, setDragging] = useState<number | null>(null);
+  // As wide as the inspector's column, which can be wider than the drawing's first width.
+  const boxRef = useRef<HTMLDivElement>(null);
+  const [w, setW] = useState(W);
+  useLayoutEffect(() => {
+    const el = boxRef.current;
+    if (!el) return;
+    const measure = () => setW(Math.max(160, Math.round(el.clientWidth)));
+    measure();
+    const ro = new ResizeObserver(measure);
+    ro.observe(el);
+    return () => ro.disconnect();
+  }, []);
   const points = curve.points;
   const set = (next: SpeedCurve) => onChange(normalizeCurve(next.points, frames));
 
@@ -52,7 +65,7 @@ export function SpeedCurveEditor({
   };
 
   const addAt = (x: number) => {
-    const frame = frameOfX(x, frames);
+    const frame = frameOfX(x, frames, w);
     if (points.some((p) => Math.abs(p.frame - frame) < 2)) return;
     // The speed the line has at that frame, so adding a point doesn't change the curve.
     const next = [...points, { frame, speed: speedAtLocal(points, frame) }].sort((a, b) => a.frame - b.frame);
@@ -76,11 +89,11 @@ export function SpeedCurveEditor({
   const over = used > available + 0.05;
 
   return (
-    <div>
+    <div ref={boxRef}>
       <svg
-        width={W}
+        width={w}
         height={H}
-        viewBox={`0 0 ${W} ${H}`}
+        viewBox={`0 0 ${w} ${H}`}
         tabIndex={0}
         role="application"
         aria-label={t.speedCurveLabel}
@@ -103,17 +116,17 @@ export function SpeedCurveEditor({
       >
         {lines.map((s) => (
           <g key={s}>
-            <line x1={PAD} y1={yOf(s)} x2={W - PAD} y2={yOf(s)} stroke="var(--bg-300)" strokeWidth={s === 1 ? 1 : 0.75} opacity={s === 1 ? 0.9 : 0.55} />
+            <line x1={PAD} y1={yOf(s)} x2={w - PAD} y2={yOf(s)} stroke="var(--bg-300)" strokeWidth={s === 1 ? 1 : 0.75} opacity={s === 1 ? 0.9 : 0.55} />
             <text x={PAD + 2} y={yOf(s) - 2} fontSize={9} fill="var(--text-400)" fontFamily="ui-monospace, monospace">
               {String(s).replace(".", ",")}×
             </text>
           </g>
         ))}
-        <polyline points={points.map((p) => `${xOf(p.frame, frames)},${yOf(p.speed)}`).join(" ")} fill="none" stroke="var(--accent)" strokeWidth={2} strokeLinejoin="round" />
+        <polyline points={points.map((p) => `${xOf(p.frame, frames, w)},${yOf(p.speed)}`).join(" ")} fill="none" stroke="var(--accent)" strokeWidth={2} strokeLinejoin="round" />
         {points.map((p, i) => (
           <circle
             key={`${p.frame}-${i}`}
-            cx={xOf(p.frame, frames)}
+            cx={xOf(p.frame, frames, w)}
             cy={yOf(p.speed)}
             r={4}
             fill={selected === i ? "var(--accent)" : "var(--bg-0)"}

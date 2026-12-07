@@ -4,6 +4,7 @@ import {
   curveFromPairs,
   curveUsage,
   defaultCurve,
+  fitSpeedCurve,
   normalizeCurve,
   presetCurve,
   SPEED_MAX,
@@ -155,5 +156,21 @@ describe("curveFromPairs", () => {
     expect(curveFromPairs([["0", 1]], 100)).toBeNull();
     expect(curveFromPairs([[0, Number.NaN]], 100)).toBeNull();
     expect(curveFromPairs([], 100)).toBeNull();
+  });
+});
+
+describe("fitSpeedCurve", () => {
+  it("leaves a curve that fits the source as it is", () => {
+    const curve = presetCurve("slowDown", 300);
+    expect(fitSpeedCurve(curve, 300, 1000)).toEqual({ curve, frames: 300 });
+  });
+
+  it("shortens the clip, keeping the curve's shape, when it would read past the end of the file", () => {
+    // Speed up on a clip that already uses its whole 388-frame file: 0.5x to 2x reads ~485 frames.
+    const fit = fitSpeedCurve(presetCurve("speedUp", 388), 388, 388);
+    expect(fit.frames).toBeLessThan(388);
+    expect(curveUsage(fit.curve, fit.frames)).toBeLessThanOrEqual(388);
+    expect(fit.curve.points.map((p) => p.speed)).toEqual([0.5, 2]);
+    expect(fit.curve.points.at(-1)?.frame).toBe(fit.frames - 1);
   });
 });

@@ -6,7 +6,7 @@
 import type { Clip, Composition, Effect, Keyframe, Marker, Timeline, Track, TrackKind, Transition } from "./timelineSchema";
 import { clipEnd, EFFECT_KINDS, newId, TRACK_KINDS, TRANSITION_KINDS, validateTimeline } from "./timelineSchema";
 import * as ops from "./timelineOps";
-import { curveFromPairs, curveUsage } from "./speedCurve";
+import { curveFromPairs, curveUsage, fitSpeedCurve } from "./speedCurve";
 
 /** A refusal the model can read and act on; nothing was changed. */
 export class VideoToolError extends Error {}
@@ -480,14 +480,20 @@ export function setSpeed(tl: Timeline, compId: string, input: Json): EditResult 
     if (!curve || curve.points.length < 2) {
       throw new VideoToolError("curve must be [[frame, speed], …] with at least two pairs, like [[0, 1], [60, 2]]; speed is 0.25 to 4 and frame is a frame of the clip.");
     }
-    const timeline = ops.updateClip(tl, compId, loc.clip.id, { speedCurve: curve, playbackRate: undefined });
-    const first = curve.points[0].speed;
-    const last = curve.points[curve.points.length - 1].speed;
-    const used = seconds(curveUsage(curve, loc.clip.durationInFrames));
+    // The same fit as the inspector: a curve past the end of the file shortens the clip.
+    const video = loc.clip.type === "video" ? loc.clip : undefined;
+    const asset = tl.assets.find((a) => a.id === video?.assetId);
+    const available = asset ? ops.assetFramesInComp(asset, comp.fps) - (video?.trimStart ?? 0) : 0;
+    const fit = fitSpeedCurve(curve, loc.clip.durationInFrames, Math.floor(available));
+    const shortened = fit.frames !== loc.clip.durationInFrames;
+    const timeline = ops.updateClip(tl, compId, loc.clip.id, { speedCurve: fit.curve, playbackRate: undefined, ...(shortened ? { durationInFrames: fit.frames } : {}) });
+    const first = fit.curve.points[0].speed;
+    const last = fit.curve.points[fit.curve.points.length - 1].speed;
+    const used = seconds(curveUsage(fit.curve, fit.frames));
     return {
       timeline,
       clipIds: [loc.clip.id],
-      message: `"${loc.clip.id}" now follows a ${curve.points.length}-point speed curve, ${first}× at its start to ${last}× at its end: it plays ${used} s of source over its ${seconds(loc.clip.durationInFrames)} s, and its length is unchanged.`,
+      message: `"${loc.clip.id}" now follows a ${fit.curve.points.length}-point speed curve, ${first}× at its start to ${last}× at its end: it plays ${used} s of source over its ${seconds(fit.frames)} s${shortened ? `; the curve read past the end of the file, so the clip was shortened from ${seconds(loc.clip.durationInFrames)} s, its points moved with it` : ", and its length is unchanged"}.`,
     };
   }
   const rate = Number(input.rate);

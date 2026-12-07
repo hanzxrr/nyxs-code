@@ -29,7 +29,7 @@ import { ColorInput, NumberInput, Row, Section, Segmented, Select, TextInput, To
 import { ClipIcon } from "../ClipIcon";
 import { ReframeDialog } from "./ReframeDialog";
 import { SpeedCurveEditor } from "./SpeedCurveEditor";
-import { curveUsage, defaultCurve } from "@/lib/video/speedCurve";
+import { curveUsage, defaultCurve, fitSpeedCurve } from "@/lib/video/speedCurve";
 import { useInspectorFocus } from "@/lib/video/inspectorFocus";
 import { keyLabels } from "./animatable";
 
@@ -165,7 +165,11 @@ function TimingSection({ ed, t, fps, asset }: { ed: ClipEditor; t: T; fps: numbe
               used={used}
               available={available}
               t={t}
-              onChange={(speedCurve) => ed.edit({ speedCurve }, "curve", "drag")}
+              onChange={(speedCurve) => {
+                // A curve past the end of the file shortens the clip instead of breaking the timeline.
+                const fit = fitSpeedCurve(speedCurve, clip.durationInFrames, Math.floor(available * fps));
+                ed.edit({ speedCurve: fit.curve, ...(fit.frames !== clip.durationInFrames ? { durationInFrames: fit.frames } : {}) }, "curve", "drag");
+              }}
               onRemove={() => ed.edit({ speedCurve: undefined }, "curve")}
             />
           )}
