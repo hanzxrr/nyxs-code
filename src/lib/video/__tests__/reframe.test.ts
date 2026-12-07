@@ -128,6 +128,29 @@ describe("planReframe and applyReframe", () => {
     expect(clip.transform).toMatchObject({ x: 540, y: 960, scale: 1.1 });
   });
 
+  it("keeps captions and titles in the same place of the new frame", () => {
+    const t = footage();
+    t.compositions[0].tracks.push({
+      id: "t",
+      name: "Text",
+      kind: "text",
+      clips: [
+        {
+          id: "cap",
+          type: "text",
+          from: 0,
+          durationInFrames: 300,
+          text: "Hola",
+          transform: { x: 960, y: { keyframes: [{ frame: 0, value: 842 }, { frame: 30, value: 540 }] }, scale: 1, rotation: 0 },
+        },
+      ],
+    } as never);
+    const plan = planReframe(t, "Main", options, new Map([["a", analysis(false, false)]]))!;
+    const cap = applyReframe(t, "Main", plan).compositions[0].tracks[1].clips[0];
+    expect(cap.transform?.x).toBe(540);
+    expect(cap.transform?.y).toEqual({ keyframes: [{ frame: 0, value: 1497 }, { frame: 30, value: 960 }] });
+  });
+
   it("is the same plan for the same frames, and null without an analysis", () => {
     const a = planReframe(footage(), "Main", options, new Map([["a", analysis()]]));
     const b = planReframe(footage(), "Main", options, new Map([["a", analysis()]]));

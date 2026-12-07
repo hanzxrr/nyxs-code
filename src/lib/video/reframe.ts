@@ -1,4 +1,4 @@
-import { clipEnd, type Timeline, type VideoClip } from "./timelineSchema";
+import { clipEnd, type Animatable, type Timeline, type VideoClip } from "./timelineSchema";
 import * as ops from "./timelineOps";
 
 /** The 9:16 reframe: which part of a horizontal picture follows the face, and the keyframes that
@@ -186,9 +186,27 @@ export function planReframe(
   return { width: REFRAME_WIDTH, height: REFRAME_HEIGHT, zoom, mode: options.mode, followed, clips: plans };
 }
 
-/** The timeline with the vertical composition, and every planned clip covered and following. */
+/** A position (or its keyframes) moved by `ratio`. */
+function scaled(v: Animatable<number>, ratio: number): Animatable<number> {
+  if (typeof v === "number") return Math.round(v * ratio);
+  return { keyframes: v.keyframes.map((k) => ({ ...k, value: Math.round(k.value * ratio) })) };
+}
+
+/** The timeline with the vertical composition, and every planned clip covered and following.
+ *  The other clips (captions, titles, footage left as it was) keep the same place relative to the
+ *  frame: a caption centered at 78% of the height stays centered at 78%. */
 export function applyReframe(tl: Timeline, compId: string, plan: ReframePlan): Timeline {
+  const before = ops.getComposition(tl, compId);
   let next = ops.updateComposition(tl, compId, { width: plan.width, height: plan.height });
+  if (before && (before.width !== plan.width || before.height !== plan.height)) {
+    const planned = new Set(plan.clips.map((p) => p.clipId));
+    const rx = plan.width / before.width;
+    const ry = plan.height / before.height;
+    for (const clip of before.tracks.flatMap((t) => t.clips)) {
+      if (planned.has(clip.id) || !clip.transform) continue;
+      next = ops.updateClip(next, compId, clip.id, { transform: { ...clip.transform, x: scaled(clip.transform.x, rx), y: scaled(clip.transform.y, ry) } });
+    }
+  }
   for (const p of plan.clips) {
     const comp = ops.getComposition(next, compId);
     const clip = comp?.tracks.flatMap((t) => t.clips).find((c) => c.id === p.clipId);
