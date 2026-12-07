@@ -15,6 +15,8 @@ const stream = await import("@/lib/claudeCodeStream");
 const { handleMessage, newTurnState, onControlRequest } = stream;
 type StreamTurn = import("@/lib/claudeCodeStream").StreamTurn;
 type ClaudeCodeTurn = import("@/lib/claudeCodeStream").ClaudeCodeTurn;
+type ShellChange = import("@/lib/shellChanges").ShellChange;
+const { createCliShellWatch } = await import("@/lib/cliShellChanges");
 
 /** A turn wired to plain recorders instead of the chat. */
 function turn(extra: Partial<ClaudeCodeTurn> = {}, opts: { promptEchoed?: boolean } = {}) {
@@ -182,6 +184,64 @@ describe("permission requests", () => {
     c.proc.exited = true;
     await onControlRequest(c, ask("Bash"));
     expect(proc.sent).toHaveLength(1);
+  });
+});
+
+describe("commands' changes", () => {
+
+  /** A turn whose shadow tree moves to `t1` once the command runs. */
+  function watched() {
+    const changes: ShellChange[] = [];
+    const tree = { now: "t0" };
+    const order: string[] = [];
+    const { c } = turn({ gate: async () => true });
+    c.shell = createCliShellWatch("C:/p", (ch) => changes.push(ch), {
+      snapshot: async () => {
+        order.push(`snapshot ${tree.now}`);
+        return tree.now;
+      },
+      diff: async () => ["src/locales/es-ES.ts"],
+      now: () => 1,
+    });
+    return { c, changes, tree, order };
+  }
+
+  it("records the files a script run with Bash changed, so a rewind puts them back", async () => {
+    const { c, changes, tree } = watched();
+    await handleMessage(c, { type: "stream_event", event: { type: "content_block_start", content_block: { type: "tool_use", id: "tu-1", name: "Bash", input: {} } } });
+    await handleMessage(c, {
+      type: "assistant",
+      message: { content: [{ type: "tool_use", id: "tu-1", name: "Bash", input: { command: "python add_keys.py src/locales" } }] },
+    });
+    tree.now = "t1";
+    await handleMessage(c, { type: "user", message: { content: [{ type: "tool_result", tool_use_id: "tu-1", content: "ok" }] } });
+    await c.shell!.finish();
+    expect(changes).toEqual([{ before: "t0", after: "t1", files: ["src/locales/es-ES.ts"], startedAt: 1, endedAt: 1 }]);
+  });
+
+  it("lets a command it asks permission for run only after the snapshot before it", async () => {
+    const { c, order } = watched();
+    await onControlRequest(c, {
+      type: "control_request",
+      request_id: "req-1",
+      request: { subtype: "can_use_tool", tool_name: "PowerShell", input: { command: "node gen.mjs" }, tool_use_id: "tu-9" },
+    });
+    order.push("allowed");
+    expect(order).toEqual(["snapshot t0", "allowed"]);
+    expect((proc.sent[0].response as Record<string, unknown>).response).toMatchObject({ behavior: "allow" });
+  });
+
+  it("records a sub-agent's commands too", async () => {
+    const { c, changes, tree } = watched();
+    await handleMessage(c, {
+      type: "assistant",
+      parent_tool_use_id: "agent-1",
+      message: { content: [{ type: "tool_use", id: "sub-1", name: "Bash", input: { command: "sed -i s/a/b/ x.ts" } }] },
+    });
+    tree.now = "t1";
+    await handleMessage(c, { type: "user", parent_tool_use_id: "agent-1", message: { content: [{ type: "tool_result", tool_use_id: "sub-1", content: "" }] } });
+    await c.shell!.finish();
+    expect(changes).toHaveLength(1);
   });
 });
 

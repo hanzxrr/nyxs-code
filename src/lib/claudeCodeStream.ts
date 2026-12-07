@@ -20,6 +20,8 @@ import { diffFromStructuredPatch, diffStatsOf, editStatsOfResult } from "./toolD
 import { INBOX_SETTLE_MS, sendTo, type Json, type LiveProcess } from "./claudeCodeProcesses";
 import { editedPath, resultText, shortError, toolLabel, userContent } from "./claudeCodeText";
 import { toolEndMarker, toolStartMarker } from "./toolMarkers";
+import type { CliShellWatch } from "./cliShellChanges";
+import type { ShellChange } from "./shellChanges";
 
 // What one Claude Code turn does with each message the CLI streams back: the turn's state in one
 // object (TurnState) and a handler per message type. runTurn in claudeCode.ts owns the process
@@ -65,6 +67,8 @@ export interface ClaudeCodeTurn {
   onTodos?: (todos: Todo[]) => void;
   onPlan?: (plan: string) => void;
   onFileEdit?: FileEditTracker;
+  /** A command of the turn (Bash, PowerShell) changed files: what a rewind puts back. */
+  onShellChange?: (change: ShellChange) => void;
   onReasoning?: (id: string, delta: string) => void;
   onMessages?: (messages: ModelMessage[]) => void;
   onCacheStats?: (stats: CacheStats) => void;
@@ -166,6 +170,8 @@ export interface StreamTurn {
   proc: LiveProcess;
   workspace: string | undefined;
   s: TurnState;
+  /** Snapshots around the turn's commands, when the chat keeps a file history. */
+  shell?: CliShellWatch;
   /** Ends the turn (its result arrived, the process exited, or the queue went quiet). */
   finish: () => void;
 }
@@ -211,7 +217,7 @@ export function setRetrying(c: StreamTurn, retry: { rateLimited: boolean; waitMs
 
 /** The answer to Claude Code asking whether a tool may run: the user's question and the plan
  *  are answered here, everything else goes through the chat's permission gate. */
-export async function decidePermission(c: StreamTurn, toolName: string, input: Json): Promise<Json> {
+export async function decidePermission(c: StreamTurn, toolName: string, input: Json, toolUseId?: string): Promise<Json> {
   if (toolName === "AskUserQuestion") {
     const questions = (Array.isArray(input.questions) ? input.questions : []) as AskQuestion[];
     const answers = c.t.askUser ? await c.t.askUser(questions) : null;
@@ -235,6 +241,12 @@ export async function decidePermission(c: StreamTurn, toolName: string, input: J
   const allowed = c.t.gate ? await c.t.gate(toolName, input) : true;
   if (!allowed) return { behavior: "deny", message: c.t.gate?.refusal?.(toolName, input) ?? "The user denied this action." };
   await trackEdit(c, editedPath(toolName, input));
+  if (toolUseId && c.shell) {
+    // The command runs once this is answered: not before the snapshot it is compared with.
+    c.shell.start(toolUseId, toolName, input);
+    c.shell.input(toolUseId, input);
+    await c.shell.ready(toolUseId);
+  }
   return { behavior: "allow", updatedInput: input };
 }
 
@@ -251,7 +263,8 @@ export async function onControlRequest(c: StreamTurn, msg: Json): Promise<void> 
   }
   let response: Json;
   try {
-    response = await decidePermission(c, String(request.tool_name ?? ""), (request.input ?? {}) as Json);
+    const toolUseId = typeof request.tool_use_id === "string" ? request.tool_use_id : undefined;
+    response = await decidePermission(c, String(request.tool_name ?? ""), (request.input ?? {}) as Json, toolUseId);
   } catch (err) {
     response = { behavior: "deny", message: err instanceof Error ? err.message : String(err) };
   }
@@ -270,6 +283,8 @@ export async function onToolUse(c: StreamTurn, block: ContentBlock): Promise<voi
   const id = block.id ?? "";
   const name = block.name ?? "";
   const input = block.input ?? {};
+  c.shell?.start(id, name, input);
+  c.shell?.input(id, input);
   if (!id || c.s.placed.has(id) || name === "AskUserQuestion" || name === "ExitPlanMode") return;
   if (input.run_in_background === true || name === "Monitor" || name === "ScheduleWakeup") c.proc.expectsWake = true;
   if (name === "Monitor" || name === "ScheduleWakeup") c.proc.wakeScheduled = true;
@@ -292,6 +307,7 @@ export async function onToolUse(c: StreamTurn, block: ContentBlock): Promise<voi
 
 export function onToolResult(c: StreamTurn, block: ContentBlock, toolResult: unknown): void {
   const id = block.tool_use_id ?? "";
+  c.shell?.end(id);
   const entry = c.s.placed.get(id);
   if (!entry) return;
   const text = resultText(block.content);
@@ -333,6 +349,13 @@ export function onStreamEvent(c: StreamTurn, event: Json): void {
       } else if (delta.type === "thinking_delta" && typeof delta.thinking === "string") {
         emitReasoning(c, delta.thinking);
       }
+      break;
+    }
+    case "content_block_start": {
+      // A tool call is named before its input is written and run: the earliest moment to take
+      // the snapshot its command's changes are measured from.
+      const block = (event.content_block ?? {}) as ContentBlock;
+      if (block.type === "tool_use" && block.id && block.name) c.shell?.start(block.id, block.name);
       break;
     }
     case "content_block_stop":
@@ -442,7 +465,18 @@ export function onResultMessage(c: StreamTurn, msg: Json): void {
 /** A subagent's own messages stay out of the chat, but the files it edits belong to this
  *  turn's changes: their results carry the exact patch. */
 export function onSubagentMessage(c: StreamTurn, msg: Json): void {
+  const blocks = ((msg.message as Json | undefined)?.content ?? []) as ContentBlock[];
+  if (msg.type === "assistant" && Array.isArray(blocks)) {
+    // Its commands change files of this turn too (the permission it asks, if any, waits for
+    // the snapshot: see decidePermission).
+    for (const b of blocks) {
+      if (b.type !== "tool_use" || !b.id || !b.name) continue;
+      c.shell?.start(b.id, b.name, b.input ?? {});
+      c.shell?.input(b.id, b.input ?? {});
+    }
+  }
   if (msg.type === "user") {
+    if (Array.isArray(blocks)) for (const b of blocks) if (b.type === "tool_result" && b.tool_use_id) c.shell?.end(b.tool_use_id);
     const edit = editStatsOfResult(msg.tool_use_result ?? msg.toolUseResult);
     if (edit) c.t.onSubagentEdit?.(edit);
   }

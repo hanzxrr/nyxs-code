@@ -13,6 +13,9 @@ import { stripAnsi } from "./ansi";
 import { persistedCache } from "./swrCache";
 import { setRunCwd } from "./claudeCodeTasks";
 import { sessionMovedOn, setSessionHead } from "./claudeCodeHeads";
+import { remoteHostOf } from "./remote";
+import { createCliShellWatch } from "./cliShellChanges";
+import type { ShellChange } from "./shellChanges";
 import {
   buildToolDetail,
   describeToolCall,
@@ -382,6 +385,8 @@ export interface AgentCliTurn {
   onContext?: (usedTokens: number) => void;
   onTodos?: (todos: Todo[]) => void;
   onFileEdit?: FileEditTracker;
+  /** A command of the turn changed files: what a rewind puts back. */
+  onShellChange?: (change: ShellChange) => void;
   onReasoning?: (id: string, delta: string) => void;
   onMessages?: (messages: ModelMessage[]) => void;
   onCacheStats?: (stats: CacheStats) => void;
@@ -574,6 +579,12 @@ export function createTurnOutput(t: AgentCliTurn) {
   let planEmitted = false;
   const placed = new Map<string, { name: string; detail: ToolDetail }>();
   const tracked = new Set<string>();
+  // These CLIs report a command once it already runs, so its snapshot may miss what it changed
+  // in its first moments: it still catches far more than nothing.
+  const shell =
+    workspace && t.onShellChange && !t.planMode && !t.ephemeral && !remoteHostOf(workspace)
+      ? createCliShellWatch(workspace, t.onShellChange)
+      : undefined;
   let retrying = false;
   const retried = () => {
     if (!retrying) return;
@@ -650,6 +661,7 @@ export function createTurnOutput(t: AgentCliTurn) {
     },
     async toolStart(id: string, name: string, input: Json) {
       if (!id || placed.has(id)) return;
+      shell?.start(id, name, input);
       const label = describeToolCall(name, input);
       if (reply && !reply.endsWith("\n")) reply += "\n\n";
       emit(toolStartMarker(id, label.name, label.detail));
@@ -664,6 +676,7 @@ export function createTurnOutput(t: AgentCliTurn) {
       if (EDIT_TOOLS.has(name)) void this.trackEdit(typeof input.file_path === "string" ? input.file_path : null);
     },
     toolEnd(id: string, ok: boolean, output = "") {
+      shell?.end(id);
       const entry = placed.get(id);
       if (!entry || entry.detail.endedAt) return;
       let detail: ToolDetail = { ...entry.detail, endedAt: Date.now() };
@@ -679,6 +692,7 @@ export function createTurnOutput(t: AgentCliTurn) {
      *  (not failed) if it was stopped or broke off. */
     endOpenTools(ok: boolean) {
       retried();
+      void shell?.finish();
       if (ok) {
         for (const id of placed.keys()) this.toolEnd(id, true);
         return;

@@ -108,6 +108,7 @@ export {
   type ClaudeCodeStatus,
 } from "./claudeCodeCli";
 import { remoteHostOf } from "./remote";
+import { createCliShellWatch } from "./cliShellChanges";
 import { claudeCodeSandboxMode } from "./claudeCodeSandbox";
 import { ensureRemoteClaude, ensureRemoteClaudeUnattended, forgetRemoteClaude } from "./remoteClaude";
 export {
@@ -170,6 +171,8 @@ async function runTurn(t: ClaudeCodeTurn, proc: LiveProcess, content: Json[] | n
     workspace: t.workspace || undefined,
     // A turn taken over from Claude Code has no prompt of ours to come back.
     s: newTurnState(proc.sessionId, !content),
+    // Not on a remote machine: the shadow snapshots read the folder on this one.
+    shell: t.workspace && t.onShellChange && !t.planMode && !remoteHostOf(t.workspace) ? createCliShellWatch(t.workspace, t.onShellChange) : undefined,
     finish: () => undefined,
   };
   const st = c.s;
@@ -249,6 +252,8 @@ async function runTurn(t: ClaudeCodeTurn, proc: LiveProcess, content: Json[] | n
   } finally {
     setCompacting(c, false);
     setRetrying(c, null);
+    // Before the turn's end is reported, so a rewind right after it already has its commands.
+    await c.shell?.finish();
     for (const off of releaseOnEnd) off?.();
     if (st.settleTimer) clearTimeout(st.settleTimer);
     t.signal?.removeEventListener("abort", onAbort);
