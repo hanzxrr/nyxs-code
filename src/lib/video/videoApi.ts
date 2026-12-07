@@ -90,6 +90,8 @@ export interface RenderOptions {
   fps?: number;
   audioCodec?: string;
   muted?: boolean;
+  /** Bring the finished mix to -14 LUFS once the render ends (the app's loudness task). */
+  normalize?: boolean;
   /** File name in the project's `out/`; the codec's extension is added. */
   outputName: string;
 }

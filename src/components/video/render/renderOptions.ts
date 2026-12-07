@@ -23,6 +23,8 @@ export function buildRenderOptions(p: {
   scale: number;
   range: [number, number] | null;
   includeAudio: boolean;
+  /** With sound: bring the finished mix to -14 LUFS (no effect on a silent render). */
+  normalize?: boolean;
   compositionId: string;
   outputName: string;
   gifFps?: number;
@@ -38,6 +40,7 @@ export function buildRenderOptions(p: {
     ...(p.range ? { frameRange: p.range } : {}),
     ...(p.format === "gif" && p.gifFps ? { fps: p.gifFps } : {}),
     ...(silent ? { muted: true } : {}),
+    ...(p.normalize && !silent ? { normalize: true } : {}),
     outputName: p.outputName,
   };
 }
