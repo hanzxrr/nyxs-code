@@ -36,7 +36,8 @@ fn safe_file(file: &str) -> Result<String, String> {
         .file_name()
         .and_then(|n| n.to_str())
         .unwrap_or("");
-    if name.is_empty() || name != file || !name.ends_with(".tsx") {
+    // A backslash is no separator on Linux or macOS: refuse both slashes on every system.
+    if name.is_empty() || name != file || name.contains(['/', '\\']) || !name.ends_with(".tsx") {
         return Err(format!(
             "A scene's file is a plain .tsx name inside scenes/, like \"Title.tsx\"; got {file:?}."
         ));
