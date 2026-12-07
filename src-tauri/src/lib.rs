@@ -1,4 +1,5 @@
 mod agent;
+mod browser_profiles;
 mod chunker;
 mod claude_voice;
 mod cli_sessions;

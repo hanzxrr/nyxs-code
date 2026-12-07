@@ -72,6 +72,40 @@ fn profiles_dir(app: &AppHandle) -> Result<PathBuf, String> {
         .join("browser"))
 }
 
+/// The WebView2 data folder of the app's own windows, which the browser's profiles live in too.
+#[cfg(windows)]
+fn app_web_dir(app: &AppHandle) -> Result<PathBuf, String> {
+    Ok(app
+        .path()
+        .app_local_data_dir()
+        .map_err(|e| e.to_string())?
+        .join("EBWebView"))
+}
+
+/// Gives a webview the cookie profile `profile` (never "private"). On Windows it's a named
+/// profile in the app's own WebView2 folder, so every tab shares the app's browser processes
+/// instead of starting another browser per profile (see browser_profiles.rs); a profile still in
+/// its old folder moves there first. Elsewhere it's a data folder of its own.
+fn with_profile(
+    app: &AppHandle,
+    builder: WebviewBuilder<tauri::Wry>,
+    profile: &str,
+) -> Result<WebviewBuilder<tauri::Wry>, String> {
+    let dir = profiles_dir(app)?.join(profile);
+    #[cfg(windows)]
+    {
+        let id = crate::browser_profiles::profile_id(profile);
+        match crate::browser_profiles::migrate(&dir, &app_web_dir(app)?, &id) {
+            Ok(()) => return Ok(builder.profile_identifier(id)),
+            // Its old folder is open in another Nyxs, or couldn't be read: used where it is this
+            // time, nothing lost, and the move is tried again next time.
+            Err(e) => log::warn!("browser profile not moved yet: {e}"),
+        }
+    }
+    std::fs::create_dir_all(&dir).map_err(|e| e.to_string())?;
+    Ok(builder.data_directory(dir))
+}
+
 /// The hidden webview of each cookie profile that imported cookies go into (cookie_import.rs).
 /// It stays open until Nyxs quits: the profile's browser process lives with it, so imported
 /// session cookies last exactly until then, whether or not a tab uses the profile.
@@ -101,10 +135,12 @@ pub(crate) fn cookie_keeper(
         *seq += 1;
         format!("preview-cookies-{}", *seq)
     };
-    let dir = profiles_dir(app)?.join(&profile);
-    std::fs::create_dir_all(&dir).map_err(|e| e.to_string())?;
     let blank = Url::parse("about:blank").map_err(|e| e.to_string())?;
-    let builder = WebviewBuilder::new(&label, WebviewUrl::External(blank)).data_directory(dir);
+    let builder = with_profile(
+        app,
+        WebviewBuilder::new(&label, WebviewUrl::External(blank)),
+        &profile,
+    )?;
     let wv = window
         .add_child(
             builder,
@@ -427,9 +463,7 @@ window.__nyxsNative = {};
     if profile == PRIVATE {
         builder = builder.incognito(true);
     } else {
-        let dir = profiles_dir(&app)?.join(&profile);
-        std::fs::create_dir_all(&dir).map_err(|e| e.to_string())?;
-        builder = builder.data_directory(dir);
+        builder = with_profile(&app, builder, &profile)?;
     }
     log::info!(
         "preview_open: creating child webview ({profile}) for {} at ({x},{y}) {width}x{height}",
@@ -1567,6 +1601,34 @@ fn clear_open_profile(wv: &tauri::Webview) -> Result<(), String> {
         .map_err(|_| "Clearing the browsing data didn't finish".to_string())?
 }
 
+/// Clears a named profile no tab has open, through a hidden webview made on it for that.
+#[cfg(windows)]
+fn clear_idle_profile(app: &AppHandle, id: [u8; 16]) -> Result<(), String> {
+    let window = app
+        .get_window("main")
+        .ok_or_else(|| "no main window".to_string())?;
+    let label = {
+        let mut seq = SEQ.lock().unwrap_or_else(|e| e.into_inner());
+        *seq += 1;
+        format!("preview-clear-{}", *seq)
+    };
+    let blank = Url::parse("about:blank").map_err(|e| e.to_string())?;
+    let builder = WebviewBuilder::new(&label, WebviewUrl::External(blank))
+        .profile_identifier(id)
+        .focused(false);
+    let wv = window
+        .add_child(
+            builder,
+            LogicalPosition::new(-10_000.0, -10_000.0),
+            LogicalSize::new(1.0, 1.0),
+        )
+        .map_err(|e| e.to_string())?;
+    let _ = wv.hide();
+    let cleared = clear_open_profile(&wv);
+    let _ = wv.close();
+    cleared
+}
+
 #[cfg(not(windows))]
 fn clear_open_profile(wv: &tauri::Webview) -> Result<(), String> {
     wv.clear_all_browsing_data().map_err(|e| e.to_string())
@@ -1595,6 +1657,20 @@ pub async fn preview_clear_data(app: AppHandle) -> Result<(), String> {
             let _ = wv.close();
         }
         active.push(profile);
+    }
+    // A profile no tab has open lives in the app's own WebView2, whose browser is running: it's
+    // opened out of sight for a moment and cleared through WebView2, never deleted under it.
+    #[cfg(windows)]
+    {
+        let open: Vec<[u8; 16]> = active
+            .iter()
+            .map(|p| crate::browser_profiles::profile_id(p))
+            .collect();
+        for id in crate::browser_profiles::profile_ids_in(&app_web_dir(&app)?) {
+            if !open.contains(&id) {
+                clear_idle_profile(&app, id)?;
+            }
+        }
     }
     let dir = profiles_dir(&app)?;
     if let Ok(entries) = std::fs::read_dir(&dir) {
