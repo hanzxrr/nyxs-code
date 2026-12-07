@@ -1,0 +1,73 @@
+---
+name: nyxs-video-editor
+description: How Nyxs Video's editor is built (timeline, inspector, library tabs, player page, Remotion engine, command registry, agent tools) and the traps met building it. Use whenever changing src/components/video/, src/lib/video/, src/lib/videoTools.ts, src-tauri/src/video/ or src-tauri/resources/video-template/nyxs/, adding an editor feature, a library card or a player behaviour, or testing the editor live.
+---
+
+# The video editor
+
+The shorts side (3D kit, voice, sfx, publishing, channel memory) has its own skill, `nyxs-shorts`.
+The agent's guide to the editor is `src/lib/video/skill/video.md` (`guide` tool): when a feature,
+tool or default changes, change the guide in the same commit.
+
+## Where things are
+
+- **Document**: `src/lib/video/timelineSchema.ts` (types + `validateTimeline`), `timelineOps.ts` (pure
+  edits), `timelineStore.ts` (the open document, undo, save). `src/components/video/timelineRepair.ts`
+  fixes a loaded document that no longer validates (e.g. a clip reading past its file).
+- **UI**: `src/components/video/` — `VideoEditor.tsx` (layout, editor-wide keys), `timeline/`, `inspector/`
+  (`ClipInspector.tsx`, `SpeedCurveEditor.tsx`, `ReframeDialog.tsx`…), `library/` (one `*Panel.tsx` + `*Actions.ts`
+  per tab: Captions, Color, Motion, Sounds, Texts, Transitions), `PlayerPane.tsx` (transport, compare curtain).
+- **Presets and looks**: `src/lib/video/*Presets.ts`, `captionStyles.ts`, `captionLook.ts`, `textLook.ts`,
+  `transitionLook.ts`, `tint.ts`.
+- **Player page and engine**: `src-tauri/resources/video-template/nyxs/player.tsx` (the iframe's Remotion
+  `<Player>`; messages in `src/lib/video/playerProtocol.ts`), `nyxs/engine/` (what the player AND the render
+  draw), and `nyxs/*.mjs` scripts the app runs with the runtime's Node (`render`, `reframe`, `review`…).
+- **Rust**: `src-tauri/src/video/` (media, pan WAVs, reframe model download, renders, loudness).
+- **Agent**: `src/lib/videoTools.ts` (tools), `src/lib/video/agentEdits.ts` (edits the tools and the UI share),
+  `src/lib/video/commands.ts` (the command registry the `editor` tool lists and runs).
+
+## Rules
+
+- **The agent can do everything the editor does, with the same result** (the user's rule). A new button, menu
+  entry, key or panel action goes through a shared function (`agentEdits`, a `*Actions.ts`, a registry command),
+  never logic only the component has; add or extend the tool and the guide. Same input → same timeline.
+- **One look, drawn three times alike.** Cards in the panel, the player and the render use the same look file.
+  The engine can't import from `src/`, so `captionLook.ts`, `textLook.ts`, `transitionLook.ts`, `tint.ts` and
+  `timelineSchema.ts` (↔ `engine/schema.ts`, below its header) are copies, and tests fail unless they are
+  byte-identical. Edit one, copy it over (`cp`), run the tests.
+- **Schema change** = type + `validateTimeline` check + both copies + a test; old documents must still load.
+- **Fonts on cards**: the CSP blocks Google Fonts. Cards use `@fontsource` packages imported by the panel;
+  Inter is bundled as `'Inter Variable'` (plain `'Inter'` falls back to a serif).
+- **Positions are composition pixels.** Anything that changes the composition's size (reframe) must move the
+  other clips with it (`applyReframe` scales x/y of every clip it doesn't reframe).
+- **The runtime's ffmpeg is cut down**: no `fps`, `pad`, `tile`, `volumedetect` filters, no `rawvideo` muxer
+  (`ffmpeg -filters` lists what exists). `pan` wants `c0=0.5*c0`. Try a new command with
+  `~/.nyxs/video-runtime/<hash>/node_modules/@remotion/compositor-win32-x64-msvc/ffmpeg.exe` before shipping it.
+
+## Player traps (all met in December 2026)
+
+- A message sent right after the first `load` arrives before `<Player>` mounts: `player.tsx` keeps a pending
+  seek/play and applies it when the handle comes (the compare curtain opened on frame 0 without it).
+- A `<Sequence>` that leaves the frame unmounts; coming back mounts a new `<video>`, black until it decodes.
+  Premount (1 s) covers playing forward; the In/Out loop passes `keepMounted` so clips inside the span stay.
+- `CurveVideo` (speed curves in the player) is one `<video>` that changes `playbackRate` and seeks only on drift.
+  Never start a seek while one is running during playback: on a long-GOP file each new seek cancelled the last
+  and the clip stayed black.
+- Long-GOP files (a keyframe every 8 s) take seconds to show after any jump back. Test with `-g 30` files.
+- SVG `url(#…)` filters (tints) work on playing video in WebView2; soft-light doesn't change pure primaries.
+
+## Keys
+
+`src/lib/video/shortcuts.ts` is the one list: the panel draws it and handlers ask `shortcutAction`. The
+timeline handles its own keys first; `VideoEditor.tsx` handles transport plus in/out/marker anywhere in the
+editor. Symbols (`?`) ignore Shift, whatever the layout.
+
+## Testing
+
+- Logic: vitest next to the file (`src/lib/video/__tests__`). Engine: `npx tsc -p
+  src-tauri/resources/video-template/tsconfig.json` (old errors in `kit3d` and missing `remotion` types are
+  known; look only at the files you touched).
+- Live: skill `nyxs-live-testing`. A change under `src-tauri/` (resources included) restarts the dev app and
+  closes the video view; a change in `src/lib/video` may reload the editor and empty undo and In/Out.
+- Things that cost money (ElevenLabs "Record", voice, Opus behind "Ask Nyxs…"): open them, don't send.
+- When a visible label or panel changes, update nyxs.dev's pictures (skill `nyxs-site-pictures`).
