@@ -524,7 +524,7 @@ async function reframeVertical(input: Json, ctx: VideoCallContext): Promise<Vide
     if (!plan) return { timeline: next, message: "Nothing to reframe: those clips are no longer there." };
     return {
       timeline: applyReframe(next, compId, plan),
-      message: `The composition is now ${plan.width}×${plan.height}; ${plan.clips.length} clip(s) follow the ${plan.followed}${plan.followed !== mode ? ` (asked for the ${mode}, none found)` : ""} with ${total(plan)} keyframes, zoom ${plan.zoom}%: ${plan.clips.map((c) => c.clipId).join(", ")}. Every other video clip is covered and centered. Detection took ${(tookMs / 1000).toFixed(1)} s.`,
+      message: `The composition is now ${plan.width}×${plan.height}; ${plan.clips.length} clip(s) follow the ${plan.followed}${plan.followed !== mode ? ` (asked for the ${mode}, none found)` : ""} with ${total(plan)} keyframes, zoom ${plan.zoom}%: ${plan.clips.map((c) => c.clipId).join(", ")}. Every other clip (captions, titles, footage not reframed) keeps its place relative to the new frame. Detection took ${(tookMs / 1000).toFixed(1)} s.`,
     };
   });
 }

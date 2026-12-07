@@ -388,7 +388,7 @@ role", `headline`, `tag`), social (`word-by-word` for a hook, `call-to-action`, 
 
 - `preview: true` says how many keyframes it would add and changes nothing: use it when the user hasn't seen the result or the clip is long; apply directly when they asked for it.
 - `follow`: `face` (with no face in any sampled frame it follows `subject`, then `center`, and says so), `subject` (movement), `center` (fixed crop). `zoom` 100–140 tightens the shot; `smoothing_ms` 200–1000 calms the move.
-- Every other video clip is set to cover and centered; text and other overlays are left where they are.
+- Every other clip (captions, titles, logos, footage not reframed) keeps its place relative to the frame: its x and y, keyframes too, scale with the new size, so a caption at 78 % of the height stays at 78 %. Their size doesn't change: check that wide titles still fit 1080 px.
 - For a composition that's already vertical, trim or move the clips instead: there is no reframe to make.
 
 ## Narration: `voice`
