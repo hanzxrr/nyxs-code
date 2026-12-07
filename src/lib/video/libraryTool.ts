@@ -3,15 +3,16 @@ import { loadLibrary, musicPreviewUrl, playPreview, stopPreview } from "@/compon
 import { VideoToolError } from "./agentEdits";
 import { MOTION_CATEGORIES, MOTION_PRESET_LIST, type MotionPreset } from "./motionPresets";
 import { MUSIC_MOODS, MUSIC_PREVIEW_SECS, SFX_GROUPS, SFX_LOOPS, isMusicMood, isSfxKind } from "./soundPresets";
-import { TEXT_TEMPLATES } from "./textPresets";
+import { TEXT_CATEGORIES, TEXT_TEMPLATE_LIST } from "./textPresets";
 import { COLOR_STYLES, STYLE_EFFECTS } from "./colorPresets";
 import { TRANSITION_CATEGORIES, TRANSITION_PRESETS } from "./transitionPresets";
+import { CAPTION_STYLE_LABEL_KEY, CAPTION_STYLES, type CaptionStyleId } from "./captionStyles";
 
 // The agent's view of the editor's media bin libraries: everything the Sounds, Motion,
 // Transitions, Text and Color tabs offer, listed and searched by id or name, and a sound played for the
 // user as hovering its row does. Each entry says which tool puts it in the video.
 
-export const LIBRARY_SECTIONS = ["sounds", "music", "motion", "transitions", "text", "color"] as const;
+export const LIBRARY_SECTIONS = ["sounds", "music", "motion", "transitions", "text", "color", "captions"] as const;
 type Section = (typeof LIBRARY_SECTIONS)[number];
 
 const MOTION_NOTES: Record<MotionPreset, string> = {
@@ -41,6 +42,22 @@ const MOTION_NOTES: Record<MotionPreset, string> = {
   "pop-in": "grows from nothing with a bounce",
   "drop-in": "falls in and bounces",
   "zoom-exit": "×1.4 and fades out over its last 12 frames",
+};
+
+/** What each caption style is for, so the agent can pick by the kind of video, not only by its name. */
+const CAPTION_NOTES: Record<CaptionStyleId, string> = {
+  classic: "bold white with a black outline, lower third; interviews, tutorials, anything that must read on any footage",
+  yellow: "white with the spoken word in yellow; fast talking and social video that needs a pulse",
+  karaoke: "white words filled in yellow as they are said; singing and music",
+  "one-word": "one big uppercase word at a time, bouncing; very short, punchy vertical video",
+  box: "white on a translucent black bar; busy or bright footage where contrast matters",
+  podcast: "white on a violet rounded box; podcasts, two speakers, quote clips",
+  shorts: "thick uppercase, two words per page; vertical shorts that must read on a phone",
+  serif: "elegant serif in warm white; cinematic, calm, lifestyle and wedding films",
+  neon: "glowing pink caps; music, nightlife, gaming and party edits",
+  typewriter: "monospaced letters typed in with the words' own timing; documentary, investigative, retro",
+  outline: "white with a violet outline; energetic, branded and promo cuts",
+  minimal: "small and quiet at the very bottom; clean, premium films that should not shout",
 };
 
 /** The libraries as text, filtered by section and by a query on ids and names (English and the user's language). */
@@ -98,13 +115,29 @@ export async function libraryListing(input: { section?: unknown; query?: unknown
     if (lines.length) out.push(`Transitions, put with set_transition {clip_id, preset} (or kind and direction), by category:`, ...lines);
   }
   if (want("text")) {
-    const templates = TEXT_TEMPLATES.filter((t) => hit(t, en.videoLibrary.textTemplates[t], mine.videoLibrary.textTemplates[t]));
-    if (templates.length) out.push(`Text templates, put with add_clip {template, clip: {text}}: ${templates.join(", ")}.`);
+    const lines: string[] = [];
+    for (const c of TEXT_CATEGORIES) {
+      if (category && category !== c) continue;
+      const names = [en.videoLibrary.textCategories[c], mine.videoLibrary.textCategories[c], c];
+      const templates = TEXT_TEMPLATE_LIST.filter((t) => t.category === c && hit(t.id, en.videoLibrary.textTemplates[t.id], mine.videoLibrary.textTemplates[t.id], ...names));
+      if (templates.length) lines.push(`  ${c} (${en.videoLibrary.textCategories[c]}): ${templates.map((t) => t.id).join(", ")}`);
+    }
+    if (lines.length) out.push(`Text templates, put with add_clip {template, clip: {text}}, by category:`, ...lines);
   }
   if (want("color")) {
     const styles = COLOR_STYLES.filter((c) => hit(c, en.videoLibrary.colorStyles[c], mine.videoLibrary.colorStyles[c]));
     const what = (c: (typeof COLOR_STYLES)[number]) => STYLE_EFFECTS[c].map((e) => ("amount" in e ? `${e.kind} ${e.amount as number}` : e.kind)).join(", ") || "no colour effects";
     if (styles.length) out.push(`Colour styles, put with effect {action: "style", style}: ${styles.map((c) => `${c} (${what(c)})`).join(", ")}.`);
+  }
+  if (want("captions")) {
+    const names = en.videoLibrary.captionStyles;
+    const mineNames = mine.videoLibrary.captionStyles;
+    const label = (id: CaptionStyleId) => CAPTION_STYLE_LABEL_KEY[id] as keyof typeof names;
+    const styles = CAPTION_STYLES.filter((s) => hit(s.id, names[label(s.id)], mineNames[label(s.id)]));
+    if (styles.length) {
+      out.push("Caption styles, made with captions {clip_id, style} (it transcribes and adds the clip) or put on an existing captions clip with update_clip {patch: its style, mode, maxWords, animation, uppercase and transform}:");
+      for (const s of styles) out.push(`  ${s.id} (${names[label(s.id)]}): ${CAPTION_NOTES[s.id]}`);
+    }
   }
   return out.length ? out.join("\n") : `Nothing in the libraries matches "${q}".`;
 }

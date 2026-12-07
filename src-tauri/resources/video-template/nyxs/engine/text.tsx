@@ -3,6 +3,7 @@ import { applyEasing } from "./schema";
 import type { TextAnimation, TextClip, TextStyle } from "./schema";
 import { clamp01 } from "./assets";
 import { cssFontFamily } from "./fonts";
+import { boxLook, countdownText, countText, fxLayer, gradientFill, TEXT_FX, type TextFx } from "./textLook";
 
 /** CSS for a TextStyle (the box that holds the text). */
 export function textStyleCss(style: TextStyle): React.CSSProperties {
@@ -80,7 +81,10 @@ export const TextContent: React.FC<{ clip: TextClip; frame: number }> = ({ clip,
   const inKind = clip.animation?.in?.kind;
   const outKind = clip.animation?.out?.kind;
   const block = mergeStyles(blockAnimationStyle(inKind, inP, true), blockAnimationStyle(outKind, 1 - outP, false));
-  const text = clip.text;
+  // The newer effects (textLook.ts): one per clip, the in one first.
+  const fx = (TEXT_FX as readonly string[]).includes(inKind ?? "") ? (inKind as TextFx) : (TEXT_FX as readonly string[]).includes(outKind ?? "") ? (outKind as TextFx) : null;
+  const fxShown = (inKind === fx ? applyEasing("ease-out", inP) : 1) * (outKind === fx ? 1 - applyEasing("ease-in", outP) : 1);
+  const text = fx === "count" ? countText(clip.text, fxShown) : fx === "countdown" ? countdownText(clip.text, inKind === "countdown" ? inP : outP) : clip.text;
 
   let body: React.ReactNode = text;
   if (inKind === "typewriter" || outKind === "typewriter") {
@@ -122,9 +126,27 @@ export const TextContent: React.FC<{ clip: TextClip; frame: number }> = ({ clip,
     });
   }
 
+  if (!fx && !clip.style.gradient && !clip.style.box) {
+    return (
+      <div style={{ ...textStyleCss(clip.style), width: "max-content" }}>
+        <div style={block}>{body}</div>
+      </div>
+    );
+  }
+  const layer = fx ? fxLayer(fx, fxShown, { text: clip.style.color, marker: clip.style.background }) : null;
+  const shape = boxLook(clip.style.box, clip.style.background);
+  const own = textStyleCss(clip.style);
+  // The marker is the box's colour, drawn as it sweeps rather than behind the whole box.
+  if (fx === "highlight") own.background = undefined;
+  if (clip.style.gradient) body = <span style={gradientFill(clip.style.gradient) as React.CSSProperties}>{body}</span>;
   return (
-    <div style={{ ...textStyleCss(clip.style), width: "max-content" }}>
-      <div style={block}>{body}</div>
+    <div style={{ ...own, ...(shape.box as React.CSSProperties), width: "max-content" }}>
+      <div style={{ ...block, position: "relative" }}>
+        {layer?.behind ? <span style={layer.css as React.CSSProperties} /> : null}
+        <span style={{ position: "relative" }}>{body}</span>
+        {layer && !layer.behind ? <span style={layer.css as React.CSSProperties} /> : null}
+      </div>
+      {shape.tail ? <span style={shape.tail as React.CSSProperties} /> : null}
     </div>
   );
 };
