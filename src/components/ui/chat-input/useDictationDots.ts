@@ -46,6 +46,30 @@ const hn = (a: number, b: number, c: number) => {
 
 const centre = (t: number, rw: number) => rw * (0.52 + 0.035 * Math.sin(t * 0.9) + 0.02 * Math.sin(t * 2.3 + 1));
 
+/** The colours the mound runs through, left to right, drifting slowly sideways. */
+const PALETTE = [
+  [79, 139, 255],
+  [139, 92, 246],
+  [236, 72, 153],
+  [249, 115, 22],
+  [250, 204, 21],
+  [52, 211, 153],
+  [34, 211, 238],
+];
+/** Colours read paler than the gray ink at the same alpha, so they get a little more. */
+const COLOUR_BOOST = 1.4;
+
+/** "r,g,b" at `k` along the palette (wrapping), shifted by time. */
+function hue(k: number, t: number): string {
+  const v = (((k + t * 0.04) % 1) + 1) % 1;
+  const p = v * PALETTE.length;
+  const i = Math.floor(p);
+  const f = p - i;
+  const a = PALETTE[i % PALETTE.length];
+  const b = PALETTE[(i + 1) % PALETTE.length];
+  return `${Math.round(a[0] + (b[0] - a[0]) * f)},${Math.round(a[1] + (b[1] - a[1]) * f)},${Math.round(a[2] + (b[2] - a[2]) * f)}`;
+}
+
 /** Height of the mound at `u` (px from the text area's left), before the envelope: a sand-pile
  *  with humps that wander over it, scaled by how loud the voice is. */
 function shape(u: number, t: number, rw: number, loud: number, still: boolean): number {
@@ -93,7 +117,6 @@ export function useDictationDots(voiceState: VoiceState, getLevel: () => number,
     particles: [] as Particle[],
     words: [] as string[],
     born: [] as number[],
-    ink: "236,236,236",
     dark: true,
     frame: 0,
     start: () => {},
@@ -107,7 +130,6 @@ export function useDictationDots(voiceState: VoiceState, getLevel: () => number,
       const m = /(\d+(?:\.\d+)?)\D+(\d+(?:\.\d+)?)\D+(\d+(?:\.\d+)?)/.exec(getComputedStyle(region).color);
       if (!m) return;
       const [r, g, b] = [Number(m[1]), Number(m[2]), Number(m[3])];
-      e.ink = `${r},${g},${b}`;
       // Light text means a dark theme: there the dots glow additively.
       e.dark = (0.299 * r + 0.587 * g + 0.114 * b) / 255 > 0.5;
     };
@@ -174,16 +196,18 @@ export function useDictationDots(voiceState: VoiceState, getLevel: () => number,
 
       ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
       ctx.clearRect(0, 0, w, h);
-      const ink = e.ink;
-      const strength = e.dark ? 0.6 : 0.55;
+      const strength = (e.dark ? 0.6 : 0.55) * COLOUR_BOOST;
+      const c = still ? rw * 0.52 : centre(t, rw);
+      // A dot's colour comes from where it sits across the mound (u: px from the text area's left).
+      const colourAt = (u: number) => hue((u - c) / (rw * 0.66) + 0.5, still ? 0 : t);
 
       if (env > 0.005 && rw > 0) {
         const cols = Math.floor(rw / PITCH);
         const pad = (rw - cols * PITCH) / 2;
-        const c = still ? rw * 0.52 : centre(t, rw);
         for (let ci = 0; ci < cols; ci++) {
           const u = pad + (ci + 0.5) * PITCH;
           const x = rx0 + u;
+          const ink = colourAt(u);
           const hp = env * MOUND_HEIGHT * shape(u, t, rw, loud, still);
           const floor = env * Math.exp(-(((u - c) / (rw * 0.33)) ** 8));
           for (let r = 0; r < ROWS; r++) {
@@ -231,6 +255,7 @@ export function useDictationDots(voiceState: VoiceState, getLevel: () => number,
           const u = age / p.dur;
           if (u > 1.45) continue;
           keep.push(p);
+          const ink = colourAt(p.x0 - rx0);
           // After landing, the dots linger over the word as a fading speck cloud.
           const fade = u <= 1 ? 1 : 1 - (u - 1) / 0.45;
           const [x, y] = at(p, Math.min(1, u));
@@ -263,7 +288,7 @@ export function useDictationDots(voiceState: VoiceState, getLevel: () => number,
         ctx.save();
         ctx.setTransform(1, 0, 0, 1, 0, 0);
         ctx.globalCompositeOperation = e.dark ? "lighter" : "source-over";
-        ctx.globalAlpha = e.dark ? 0.5 : 0.22;
+        ctx.globalAlpha = e.dark ? 0.5 : 0.35;
         ctx.filter = `blur(${(3 * dpr).toFixed(1)}px)`;
         ctx.drawImage(canvas, 0, 0);
         ctx.restore();
