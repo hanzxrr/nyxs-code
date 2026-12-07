@@ -320,7 +320,7 @@ export const ClaudeChatInput: React.FC<ClaudeChatInputProps> = ({
         clearAfterSend();
     };
 
-    const voice = useVoiceInput({ textareaRef, onTranscript: handleTranscript, onLiveText: handleLiveText, onError: handleVoiceError });
+    const voice = useVoiceInput({ textareaRef, onTranscript: handleTranscript, onLiveText: handleLiveText, onError: handleVoiceError, claude: !!voiceChatId });
     const { voiceState, stopVoice, getVoiceLevel } = voice;
     const voiceCall = useVoiceCall();
     const inVoiceCall = !!voiceChatId && voiceCall.chatId === voiceChatId && voiceCall.phase !== "idle" && voiceCall.phase !== "error";

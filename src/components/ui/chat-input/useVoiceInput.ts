@@ -1,6 +1,7 @@
 import React, { useState, useRef, useEffect, useCallback } from "react";
 import { VoiceRecorder, TranscribeError, transcribeBlob, MAX_SECONDS, listMicrophones, ensureMicPermission, type MicDevice, type TranscribeErrorReason } from "@/lib/transcribe";
 import { StreamingDictation, StreamUnavailable } from "@/lib/transcribeStream";
+import { ClaudeDictation, ClaudeDictationUnavailable } from "@/lib/claudeVoice/dictation";
 import { currentWorkspace } from "@/lib/filePaths";
 import { loadMicId, saveMicId } from "./storage";
 
@@ -22,6 +23,9 @@ interface VoiceInputOptions {
     onLiveText?: (text: string) => void;
     /** Why the dictation failed, so the box can say it instead of staying silent. */
     onError?: (reason: TranscribeErrorReason) => void;
+    /** The active model is on the user's Claude plan: dictate with Claude's own dictation (the
+     *  voice call's), and only fall back to Nyxs' transcription when it can't open. */
+    claude?: boolean;
 }
 
 /** A dictation in progress: live (streamed) or a recorded clip transcribed at the end. */
@@ -50,8 +54,18 @@ function dictationKeyterms(): string[] {
     return ["Nyxs", ...(project ? [project] : [])];
 }
 
-/** Opens live dictation, or the recorder when the backend has none. Throws without a mic. */
-async function openDictation(micId: string, onLiveText?: (text: string) => void): Promise<Dictation> {
+/** Opens Claude's dictation (on a Claude plan's model), else Nyxs' live dictation, else the
+ *  recorder when the backend has none. Throws without a mic. */
+async function openDictation(micId: string, onLiveText?: (text: string) => void, claude = false): Promise<Dictation> {
+    if (claude) {
+        const dictation = new ClaudeDictation((text) => onLiveText?.(text));
+        try {
+            await dictation.start(micId || undefined);
+            return dictation;
+        } catch (e) {
+            if (!(e instanceof ClaudeDictationUnavailable)) throw e;
+        }
+    }
     if (Date.now() >= streamUnavailableUntil) {
         const live = new StreamingDictation((text) => onLiveText?.(text));
         try {
@@ -69,7 +83,7 @@ async function openDictation(micId: string, onLiveText?: (text: string) => void)
 
 /** Dictation: the recorder, hold-to-record on the mic button, and the microphone menu. It works
  *  while the session is busy too, to dictate the next prompt or one to queue. */
-export function useVoiceInput({ textareaRef, onTranscript, onLiveText, onError }: VoiceInputOptions) {
+export function useVoiceInput({ textareaRef, onTranscript, onLiveText, onError, claude = false }: VoiceInputOptions) {
     const [voiceState, setVoiceState] = useState<"idle" | "recording" | "transcribing">("idle");
     const recorderRef = useRef<Dictation | null>(null);
     const startingVoiceRef = useRef(false);
@@ -86,10 +100,12 @@ export function useVoiceInput({ textareaRef, onTranscript, onLiveText, onError }
     const onTranscriptRef = useRef(onTranscript);
     const onLiveTextRef = useRef(onLiveText);
     const onErrorRef = useRef(onError);
+    const claudeRef = useRef(claude);
     useEffect(() => {
         onTranscriptRef.current = onTranscript;
         onLiveTextRef.current = onLiveText;
         onErrorRef.current = onError;
+        claudeRef.current = claude;
     });
 
     const startVoice = async () => {
@@ -101,7 +117,7 @@ export function useVoiceInput({ textareaRef, onTranscript, onLiveText, onError }
         // Listening shows at once: the microphone records while live dictation connects.
         setVoiceState("recording");
         // Promise handlers, not try/finally: the React Compiler can't compile those yet.
-        const recorder = await openDictation(micId, (text) => onLiveTextRef.current?.(text))
+        const recorder = await openDictation(micId, (text) => onLiveTextRef.current?.(text), claudeRef.current)
             .catch((e: unknown) => {
                 setVoiceState("idle");
                 onErrorRef.current?.(reasonOf(e));

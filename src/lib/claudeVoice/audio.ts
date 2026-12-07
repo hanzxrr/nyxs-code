@@ -24,14 +24,19 @@ export class VoiceMic {
   private buf = new Float32Array(1024);
   muted = false;
 
-  /** Opens it; rejects with "no_mic" when there is none or it isn't allowed. */
-  async start(onFrame: (pcm: ArrayBuffer) => void): Promise<void> {
+  /** Opens it (`deviceId`, or the system's default when that one is gone); rejects with
+   *  "no_mic" when there is none or it isn't allowed. */
+  async start(onFrame: (pcm: ArrayBuffer) => void, deviceId?: string): Promise<void> {
+    const audio: MediaTrackConstraints = { channelCount: 1, echoCancellation: true, noiseSuppression: true, autoGainControl: true };
     try {
-      this.stream = await navigator.mediaDevices.getUserMedia({
-        audio: { channelCount: 1, echoCancellation: true, noiseSuppression: true, autoGainControl: true },
-      });
+      this.stream = await navigator.mediaDevices.getUserMedia({ audio: deviceId ? { ...audio, deviceId: { exact: deviceId } } : audio });
     } catch {
-      throw new Error("no_mic");
+      try {
+        if (!deviceId) throw new Error("no_mic");
+        this.stream = await navigator.mediaDevices.getUserMedia({ audio });
+      } catch {
+        throw new Error("no_mic");
+      }
     }
     const ctx = new AudioContext();
     this.ctx = ctx;
