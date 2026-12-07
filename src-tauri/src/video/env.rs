@@ -1,7 +1,7 @@
 //! Finding Node/npm/npx and building the commands that run them: no console window on Windows,
 //! its own process group elsewhere (so a kill takes the whole tree), the user's login PATH.
 
-use std::io::Read;
+use std::io::{Read, Write};
 use std::path::{Path, PathBuf};
 use std::process::{Child, Command, Stdio};
 use std::time::{Duration, Instant};
@@ -172,11 +172,39 @@ pub(super) fn tail_lines(text: &str, n: usize) -> String {
 }
 
 /// Runs a command to the end, capturing its output, and kills its tree after `timeout`.
-pub(super) fn run_capture(mut cmd: Command, timeout: Duration) -> Result<Captured, String> {
-    cmd.stdout(Stdio::piped()).stderr(Stdio::piped());
+pub(super) fn run_capture(cmd: Command, timeout: Duration) -> Result<Captured, String> {
+    spawn_and_collect(cmd, None, timeout)
+}
+
+/// The same, feeding `input` to the command's stdin (a scene's source to check, for one).
+pub(super) fn run_capture_with_input(
+    cmd: Command,
+    input: &[u8],
+    timeout: Duration,
+) -> Result<Captured, String> {
+    spawn_and_collect(cmd, Some(input), timeout)
+}
+
+fn spawn_and_collect(
+    mut cmd: Command,
+    input: Option<&[u8]>,
+    timeout: Duration,
+) -> Result<Captured, String> {
+    cmd.stdin(if input.is_some() {
+        Stdio::piped()
+    } else {
+        Stdio::null()
+    })
+    .stdout(Stdio::piped())
+    .stderr(Stdio::piped());
     let mut child = cmd
         .spawn()
         .map_err(|e| format!("Couldn't start {:?}: {e}", cmd.get_program()))?;
+    if let (Some(input), Some(mut stdin)) = (input, child.stdin.take()) {
+        stdin
+            .write_all(input)
+            .map_err(|e| format!("Couldn't write to {:?}: {e}", cmd.get_program()))?;
+    }
     let out = drain(child.stdout.take());
     let err = drain(child.stderr.take());
     let start = Instant::now();

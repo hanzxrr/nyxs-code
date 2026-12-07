@@ -19,6 +19,7 @@ mod publish_check;
 mod publish_upload;
 mod render;
 mod runtime;
+mod scene_check;
 mod sfx_library;
 mod sources;
 mod sweep;
@@ -44,6 +45,7 @@ pub use project::{Preset, VideoProjectInfo};
 pub use publish::*;
 pub use render::RenderOpts;
 pub use runtime::RuntimeStatus;
+pub use scene_check::SceneCheck;
 
 async fn blocking<T: Send + 'static>(
     f: impl FnOnce() -> Result<T, String> + Send + 'static,
@@ -176,6 +178,19 @@ pub async fn video_player_kill(workspace: String, slug: String) -> Result<(), St
 /// The page is reloading (Ctrl+R): see `player::mark_all_idle`.
 pub fn player_mark_all_idle() {
     player::mark_all_idle();
+}
+
+/// Compiles a scene without writing anything: `code` checks a candidate before it replaces the
+/// file, and no code checks the file already in `scenes/`.
+#[tauri::command(async)]
+pub async fn video_check_scene(
+    app: AppHandle,
+    workspace: String,
+    slug: String,
+    file: String,
+    code: Option<String>,
+) -> Result<SceneCheck, String> {
+    blocking(move || scene_check::check(&app, &workspace, &slug, &file, code.as_deref())).await
 }
 
 #[tauri::command(async)]

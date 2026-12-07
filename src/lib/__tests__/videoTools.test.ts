@@ -2,6 +2,11 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 
 const files = new Map<string, string>();
 const openRequests: { chat?: string; slug: string }[] = [];
+/** What the player's build would answer for a scene, and every source it was asked to compile. */
+const checkAnswer = {
+  value: { ok: true, errors: [] as { file: string | null; line: number | null; column: number | null; text: string; lineText: string | null }[] },
+  checked: [] as string[],
+};
 
 vi.mock("@/lib/ipc", () => ({
   invoke: vi.fn(async (cmd: string, args: Record<string, unknown>) => {
@@ -16,6 +21,11 @@ vi.mock("@/lib/ipc", () => ({
       files.set(key, args.json as string);
       return undefined;
     }
+    if (cmd === "video_check_scene") {
+      checkAnswer.checked.push(String(args?.code ?? `${args?.file}`));
+      return checkAnswer.value;
+    }
+    if (cmd === "agent_write_file") return args.path as string;
     if (cmd === "video_runtime_status") return { installed: true };
     throw new Error(`unexpected command ${cmd}`);
   }),
@@ -28,6 +38,7 @@ vi.mock("@/lib/video/videoOpen", () => ({
 }));
 vi.mock("@/lib/workspace", () => ({ loadWorkspace: () => "/w" }));
 
+import { invoke } from "@/lib/ipc";
 import { emptyTimeline, type Timeline } from "@/lib/video/timelineSchema";
 import { checkPermission } from "@/lib/permissions";
 import { describeToolCall } from "@/lib/toolDetail";
@@ -67,6 +78,9 @@ function liveIo() {
 beforeEach(() => {
   files.clear();
   openRequests.length = 0;
+  checkAnswer.value = { ok: true, errors: [] };
+  checkAnswer.checked.length = 0;
+  vi.mocked(invoke).mockClear();
   resetVideoControlForTests();
   resetTimelineStoreForTests();
   setTimelineIo();
@@ -367,5 +381,41 @@ describe("what the scenes say about their own plan", () => {
   it("stops at a number of lines and says how many are left", () => {
     const many = Array.from({ length: 70 }, (_, i) => ({ code: "pop", severity: "high" as const, from: i, to: i, what: `leo appears at ${i}` }));
     expect(planText(many)).toMatch(/… and 10 more$/);
+  });
+});
+
+describe("a scene that would break the player", () => {
+  it("is compiled first, and invalid code writes nothing and adds no clip", async () => {
+    seed("p");
+    checkAnswer.value = {
+      ok: false,
+      errors: [{ file: "scenes/Bad.tsx", line: 3, column: 5, text: "Expected \")\" but found \";\"", lineText: "const n = (1;" }],
+    };
+    await expect(run("add_scene", { file: "Bad.tsx", code: "broken" })).rejects.toThrow(/doesn't compile[\s\S]*scenes\/Bad\.tsx:3:5[\s\S]*Expected/);
+    // Nothing reached the disk and the timeline is as it was.
+    expect(vi.mocked(invoke)).not.toHaveBeenCalledWith("agent_write_file", expect.anything());
+    expect(disk("p").compositions[0].tracks.every((t) => t.clips.length === 0)).toBe(true);
+  });
+
+  it("is written and added once it compiles", async () => {
+    seed("p");
+    const r = await run("add_scene", { file: "Good", code: "export const Good = () => null;" });
+    expect(checkAnswer.checked).toEqual(["export const Good = () => null;"]);
+    expect(vi.mocked(invoke)).toHaveBeenCalledWith("agent_write_file", expect.objectContaining({ path: expect.stringMatching(/\/scenes\/Good\.tsx$/) }));
+    const clips = disk("p").compositions[0].tracks.flatMap((t) => t.clips);
+    expect(clips).toHaveLength(1);
+    expect(clips[0]).toMatchObject({ type: "scene", file: "Good.tsx", exportName: "Good" });
+    expect(r.text).toMatch(/Added scene clip/);
+  });
+
+  it("lets the agent check a file already edited with the file tools, without changing it", async () => {
+    seed("p");
+    checkAnswer.value = { ok: false, errors: [{ file: "scenes/Title.tsx", line: 1, column: 1, text: "Could not resolve \"three\"", lineText: "import * as THREE from \"three\";" }] };
+    const r = await run("check_scene", { file: "Title.tsx" });
+    expect(r.text).toMatch(/does not compile[\s\S]*scenes\/Title\.tsx:1:1[\s\S]*Could not resolve/);
+    // Without code it checked the file itself, and wrote nothing.
+    expect(checkAnswer.checked).toEqual(["Title.tsx"]);
+    expect(vi.mocked(invoke)).not.toHaveBeenCalledWith("agent_write_file", expect.anything());
+    expect(disk("p").compositions[0].tracks.every((t) => t.clips.length === 0)).toBe(true);
   });
 });

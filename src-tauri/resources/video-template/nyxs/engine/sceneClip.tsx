@@ -1,6 +1,7 @@
 import React, { useEffect, useState } from "react";
 import { continueRender, delayRender } from "remotion";
 import { importScene } from "./sceneLoader";
+import { SceneBoundary, SceneUnavailable } from "./sceneBoundary";
 import { sceneModuleName } from "./schema";
 import type { SceneClip } from "./schema";
 
@@ -53,7 +54,19 @@ export const SceneContent: React.FC<{ clip: SceneClip }> = ({ clip }) => {
         if (!cancelled) setState({ key, component: pickExport(mod, clip) });
       })
       .catch((err: unknown) => {
-        if (!cancelled) setState({ key, error: err instanceof Error ? err : new Error(String(err)) });
+        if (cancelled) return;
+        const error = err instanceof Error ? err : new Error(String(err));
+        setState({ key, error });
+        if (typeof window !== "undefined") {
+          (window as Window & { __nyxsBoot?: { post?: (msg: Record<string, unknown>) => void } }).__nyxsBoot?.post?.({
+            type: "sceneError",
+            clipId: clip.id,
+            file: sceneModuleName(clip.file),
+            exportName: clip.exportName,
+            message: error.message,
+            ...(error.stack ? { stack: error.stack } : {}),
+          });
+        }
       })
       .finally(() => continueRender(handle));
     return () => {
@@ -62,8 +75,12 @@ export const SceneContent: React.FC<{ clip: SceneClip }> = ({ clip }) => {
     // Reload only when the file or export changes, not when props change.
   }, [key]);
 
-  if (state.key === key && state.error) throw state.error;
+  if (state.key === key && state.error) return <SceneUnavailable />;
   if (state.key !== key || !state.component) return null;
   const Component = state.component;
-  return <Component {...(clip.props ?? {})} />;
+  return (
+    <SceneBoundary clip={clip}>
+      <Component {...(clip.props ?? {})} />
+    </SceneBoundary>
+  );
 };

@@ -40,7 +40,7 @@ phase("node");
 const runtimeDir = path.resolve(nyxsDir, "..");
 
 function parseArgs(argv) {
-  const args = { port: 0, host: "127.0.0.1", outdir: null, watchStdin: false, project: null, entry: null, publicDir: null, nodePaths: [] };
+  const args = { port: 0, host: "127.0.0.1", outdir: null, watchStdin: false, project: null, entry: null, publicDir: null, nodePaths: [], checkScene: null };
   for (let i = 0; i < argv.length; i++) {
     const a = argv[i];
     const [flag, inline] = a.startsWith("--") && a.includes("=") ? [a.slice(0, a.indexOf("=")), a.slice(a.indexOf("=") + 1)] : [a, undefined];
@@ -59,6 +59,7 @@ function parseArgs(argv) {
     else if (flag === "--node-path") args.nodePaths.push(path.resolve(value()));
     else if (flag === "--watch-stdin") args.watchStdin = true;
     else if (flag === "--prebuild") args.prebuild = true;
+    else if (flag === "--check-scene") args.checkScene = value();
     else throw new Error(`Unknown argument: ${a}`);
   }
   if (!Number.isInteger(args.port) || args.port < 0 || args.port > 65535) throw new Error(`Invalid --port: ${args.port}`);
@@ -234,6 +235,17 @@ function formatErrors(errors) {
     .join("\n\n");
 }
 
+/** The scene files an error points at, so the app can show it on their clips. */
+function errorScenes(errors) {
+  const files = new Set();
+  for (const e of errors) {
+    if (!e.location?.file) continue;
+    const file = path.resolve(projectDir, e.location.file);
+    if (isInside(projectScenesDir, file)) files.add(path.basename(file));
+  }
+  return [...files];
+}
+
 let announceRebuild = false;
 let hadBundle = false;
 
@@ -246,10 +258,11 @@ const notifyPlugin = {
         buildState = { ...buildState, ok: false, error: formatErrors(result.errors) };
         rmSync(manifestFile, { force: true });
         process.stderr.write(`[nyxs-player] build failed:\n${buildState.error}\n`);
-        broadcast("build-error", { message: buildState.error });
+        broadcast("build-error", { message: buildState.error, files: errorScenes(result.errors) });
       } else {
         buildState = { ...buildState, ok: true, error: null };
         writeManifest(result.metafile);
+        pruneBundle(result.metafile?.outputs);
         if (announceRebuild) {
           process.stderr.write("[nyxs-player] rebuilt\n");
           broadcast("rebuilt", {});
@@ -284,6 +297,44 @@ function sceneTable(dir) {
   return sceneFiles(dir)
     .map((f) => `  ${JSON.stringify(f.replace(/\.tsx$/, ""))}: () => import(${JSON.stringify(path.join(dir, f))}),`)
     .join("\n");
+}
+
+/**
+ * `--check-scene <file>`: compiles one scene's source, read from stdin, in memory (nothing is
+ * written anywhere) and prints one JSON line with the errors. `add_scene` runs it before writing.
+ */
+async function checkScene(file, source) {
+  const esbuild = await importPackage("esbuild");
+  try {
+    await esbuild.build({
+      ...COMMON_OPTIONS,
+      absWorkingDir: projectDir,
+      stdin: { contents: source, resolveDir: projectScenesDir, sourcefile: path.join(projectScenesDir, file), loader: "tsx" },
+      write: false,
+      splitting: false,
+      sourcemap: false,
+      minify: false,
+      metafile: false,
+      nodePaths,
+      loader: {
+        ".png": "file", ".jpg": "file", ".jpeg": "file", ".gif": "file", ".webp": "file", ".avif": "file",
+        ".svg": "file", ".woff": "file", ".woff2": "file", ".ttf": "file", ".otf": "file", ".mp3": "file",
+        ".wav": "file", ".m4a": "file", ".mp4": "file", ".webm": "file", ".mov": "file", ".lottie": "file",
+        ".glb": "file", ".gltf": "file", ".txt": "text", ".md": "text",
+      },
+      plugins: [projectPlugin],
+    });
+    return { ok: true, errors: [] };
+  } catch (err) {
+    const errors = (err?.errors ?? []).map((e) => ({
+      file: e.location?.file ? path.relative(projectDir, path.resolve(projectDir, e.location.file)).split(path.sep).join("/") : null,
+      line: e.location?.line ?? null,
+      column: e.location ? e.location.column + 1 : null,
+      text: e.text,
+      lineText: e.location?.lineText ?? null,
+    }));
+    return { ok: errors.length === 0, errors: errors.length ? errors : [{ file: null, line: null, column: null, text: String(err?.message ?? err), lineText: null }] };
+  }
 }
 
 const projectPlugin = {
@@ -375,6 +426,24 @@ ${a.path.startsWith("remotion") ? "" : `export { default } from ${JSON.stringify
 /** What the bundle on disk was made from; `inputs` comes from esbuild's metafile. */
 function currentKey() {
   return { mode: usePrebuilt ? "prebuilt" : "full", core: prebuilt?.id ?? null, entry: entryFile, scenes: sceneFiles(projectScenesDir) };
+}
+
+/** Deletes bundle files the last successful build no longer produced (old chunks pile up). */
+function pruneBundle(outputs) {
+  if (!outputs) return;
+  const keep = new Set(Object.keys(outputs).map((f) => path.resolve(projectDir, f)));
+  const walk = (dir) => {
+    for (const entry of readdirSync(dir, { withFileTypes: true })) {
+      const file = path.join(dir, entry.name);
+      if (entry.isDirectory()) walk(file);
+      else if (!keep.has(path.resolve(file))) rmSync(file, { force: true });
+    }
+  };
+  try {
+    walk(bundleDir);
+  } catch {
+    // A file in use by the page; the next successful build prunes it.
+  }
 }
 
 function writeManifest(metafile) {
@@ -472,7 +541,7 @@ async function rebuild() {
     // Build errors are reported by notifyPlugin; this is for a missing esbuild and the like.
     if (!err?.errors) {
       buildState = { ...buildState, ok: false, error: String(err?.message ?? err) };
-      broadcast("build-error", { message: buildState.error });
+      broadcast("build-error", { message: buildState.error, files: [] });
     }
     settleBuild();
   } finally {
@@ -570,6 +639,23 @@ if (usePrebuilt && !prebuilt) {
 }
 phase("core-checked");
 
+if (args.checkScene) {
+  const source = await new Promise((resolve, reject) => {
+    let data = "";
+    process.stdin.setEncoding("utf8");
+    process.stdin.on("data", (chunk) => {
+      data += chunk;
+      if (data.length > 5_000_000) reject(new Error("The scene's source is too large to check."));
+    });
+    process.stdin.on("end", () => resolve(data));
+    process.stdin.on("error", reject);
+  });
+  const result = await checkScene(path.basename(args.checkScene), source);
+  // Wait for the pipe to take it: exiting right after a write can cut the line the app reads.
+  await new Promise((done) => process.stdout.write(`NYXS_SCENE_CHECK=${JSON.stringify(result)}\n`, done));
+  process.exit(0);
+}
+
 /** Starts the build the bundle on disk needs, if any. Never awaited by the server's startup. */
 async function prepareBundle() {
   await prebuiltReady;
@@ -582,7 +668,8 @@ async function prepareBundle() {
     phase("bundle-reused");
     return;
   }
-  rmSync(bundleDir, { recursive: true, force: true });
+  // Not cleared first: if this build fails, the files of the last one that worked stay here and
+  // the page can still play that version (the app shows a quiet warning instead).
   mkdirSync(bundleDir, { recursive: true });
   await rebuild();
   phase("first-build");
@@ -676,12 +763,14 @@ ${importMap}${preload}<script>
   }
   var es = new EventSource("/__nyxs/events");
   es.addEventListener("build-error", function (e) {
-    var message = JSON.parse(e.data).message;
-    boot.buildError = message;
-    if (boot.onBuildError) boot.onBuildError(message);
+    var data = JSON.parse(e.data);
+    var files = data.files || [];
+    boot.buildError = data.message;
+    boot.buildFiles = files;
+    if (boot.onBuildError) boot.onBuildError(data.message, files);
     else {
-      showStatic(message);
-      boot.post({ type: "error", message: "Build failed:\\n" + message });
+      showStatic(data.message);
+      boot.post({ type: "buildProblem", message: data.message, files: files });
     }
   });
   es.addEventListener("rebuilt", function () {

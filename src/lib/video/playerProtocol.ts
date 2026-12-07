@@ -9,6 +9,8 @@ export const PLAYER_MESSAGE_SOURCE = "nyxs-video";
 /** Messages Nyxs sends to the player iframe. */
 export type ToPlayerMessage =
   | { type: "load"; timeline: Timeline; compositionId: string }
+  /** The panned WAVs the app made, by asset id and pan ("-0.35"), as URLs the page can play. */
+  | { type: "setPanSources"; map: Record<string, Record<string, string>> }
   | { type: "play" }
   | { type: "pause" }
   | { type: "toggle" }
@@ -22,7 +24,9 @@ export type ToPlayerMessage =
   | { type: "setOverlay"; safeAreas: boolean; grid: boolean; selectedClipId: string | null }
   | { type: "setZoom"; zoom: "fit" | number }
   /** Shows one of the project's own compositions (adopted projects); a later `load` goes back to the timeline. */
-  | { type: "loadProjectComposition"; compositionId: string; inputProps?: Record<string, unknown> };
+  | { type: "loadProjectComposition"; compositionId: string; inputProps?: Record<string, unknown> }
+  /** The words the player draws inside a clip whose scene can't run (sent with `load`). */
+  | { type: "setUi"; sceneUnavailable: string };
 
 /** A composition the project registers in its own Root, as the player reports it. */
 export interface ProjectCompositionInfo {
@@ -46,6 +50,12 @@ export type FromPlayerMessage =
   | { type: "frame"; frame: number; playing: boolean }
   | { type: "ended" }
   | { type: "error"; message: string; stack?: string }
+  /** One scene failed on its own; the rest of the video keeps playing. */
+  | { type: "sceneError"; clipId: string; file: string; exportName: string; message: string; stack?: string }
+  /** That scene runs again (a later rebuild or a fix), so its issue can go away. */
+  | { type: "sceneOk"; clipId: string }
+  /** A build failed while the page runs; the last good bundle is still on screen. */
+  | { type: "buildProblem"; message: string; files: string[] }
   | { type: "clipClicked"; clipId: string }
   | { type: "transformDrag"; clipId: string; transform: Transform }
   | { type: "bundleRebuilt" }
@@ -62,6 +72,9 @@ const FROM_PLAYER_TYPES: ReadonlySet<string> = new Set<FromPlayerMessage["type"]
   "frame",
   "ended",
   "error",
+  "sceneError",
+  "sceneOk",
+  "buildProblem",
   "clipClicked",
   "transformDrag",
   "bundleRebuilt",

@@ -37,6 +37,8 @@ const PROJECT_BUNDLE = "/__nyxs/bundle/project.js";
 
 type ToPlayerMessage =
   | { type: "load"; timeline: Timeline; compositionId: string }
+  /** The panned WAVs the app made, by asset id and pan ("-0.35"); clips play them instead. */
+  | { type: "setPanSources"; map: Record<string, Record<string, string>> }
   | { type: "play" }
   | { type: "pause" }
   | { type: "toggle" }
@@ -49,6 +51,8 @@ type ToPlayerMessage =
   | { type: "setMuted"; muted: boolean }
   | { type: "setOverlay"; safeAreas: boolean; grid: boolean; selectedClipId: string | null }
   | { type: "setZoom"; zoom: "fit" | number }
+  /** Texts the player draws inside the video (a scene that can't render). */
+  | { type: "setUi"; sceneUnavailable: string }
   | { type: "loadProjectComposition"; compositionId: string; inputProps?: Record<string, unknown> };
 
 /** A composition registered by the project's own Root (adopted Remotion projects). */
@@ -70,6 +74,11 @@ type FromPlayerMessage =
   | { type: "frame"; frame: number; playing: boolean }
   | { type: "ended" }
   | { type: "error"; message: string; stack?: string }
+  /** A scene that failed on its own: that clip shows a quiet state, the video goes on. */
+  | { type: "sceneError"; clipId: string; file: string; exportName: string; message: string; stack?: string }
+  | { type: "sceneOk"; clipId: string }
+  /** The project's source didn't build; the last good version stays on screen. */
+  | { type: "buildProblem"; message: string; files: string[] }
   | { type: "clipClicked"; clipId: string }
   | { type: "transformDrag"; clipId: string; transform: Transform }
   | { type: "bundleRebuilt" }
@@ -80,7 +89,7 @@ type Boot = {
   buildError: string | null;
   rebuilt: boolean;
   saved: Partial<SavedState> | null;
-  onBuildError: ((message: string) => void) | null;
+  onBuildError: ((message: string, files: string[]) => void) | null;
   beforeReload: (() => void) | null;
   persist: (state: Partial<SavedState> | null, rebuilt: boolean) => void;
   post: (msg: Record<string, unknown>) => void;
@@ -89,6 +98,8 @@ type Boot = {
 declare global {
   interface Window {
     __nyxsBoot?: Boot;
+    /** Texts for what the player draws inside the video. */
+    __nyxsUi?: { sceneUnavailable?: string };
     /** Debug/test hook: send a protocol message as if it came from Nyxs. */
     nyxsPlayer?: { send: (msg: ToPlayerMessage) => void };
   }
@@ -125,6 +136,7 @@ type SavedState = {
   overlay: Overlay;
   zoom: "fit" | number;
   project: { compositionId: string; inputProps?: Record<string, unknown> } | null;
+  panSources: Record<string, Record<string, string>>;
 };
 
 // The page has an opaque origin (sandboxed iframe), where web storage throws; the boot script
@@ -570,15 +582,29 @@ const ErrorPanel: React.FC<{ title: string; message: string }> = ({ title, messa
     style={{
       position: "fixed",
       inset: 0,
+      display: "flex",
+      alignItems: "center",
+      justifyContent: "center",
       padding: 20,
-      overflow: "auto",
-      background: "rgba(20, 8, 10, 0.94)",
-      color: "#e8e8ec",
+      background: "rgba(12, 12, 14, 0.55)",
+      color: "#e6e6ea",
       zIndex: 10,
     }}
   >
-    <div style={{ fontSize: 14, fontWeight: 600, color: "#ff8a8a", marginBottom: 10 }}>{title}</div>
-    <pre style={{ margin: 0, whiteSpace: "pre-wrap", font: "12px/1.5 ui-monospace, Consolas, monospace" }}>{message}</pre>
+    <div
+      style={{
+        maxWidth: 560,
+        maxHeight: "70%",
+        overflow: "auto",
+        padding: "14px 16px",
+        border: "1px solid rgba(255, 255, 255, 0.14)",
+        borderRadius: 8,
+        background: "rgba(24, 24, 27, 0.94)",
+      }}
+    >
+      <div style={{ fontSize: 13, fontWeight: 500, color: "#c9c9d1", marginBottom: 6 }}>{title}</div>
+      <pre style={{ margin: 0, whiteSpace: "pre-wrap", font: "11.5px/1.5 ui-monospace, Consolas, monospace", color: "#a8a8b3" }}>{message}</pre>
+    </div>
   </div>
 );
 
@@ -591,11 +617,11 @@ const App: React.FC = () => {
   const [rate, setRate] = useState(saved.rate ?? 1);
   const [overlay, setOverlay] = useState<Overlay>(saved.overlay ?? { safeAreas: false, grid: false, selectedClipId: null });
   const [zoom, setZoom] = useState<"fit" | number>(saved.zoom ?? "fit");
-  const [buildError, setBuildError] = useState<string | null>(boot.buildError);
   const [runtimeError, setRuntimeError] = useState<string | null>(null);
   const runtimeErrorRef = useRef(false);
   const [loadError, setLoadError] = useState<string | null>(null);
   const [playerKey, setPlayerKey] = useState(0);
+  const [panSources, setPanSourcesState] = useState<Record<string, Record<string, string>>>(saved.panSources ?? {});
   const [override, setOverride] = useState<{ clipId: string; t: ResolvedTransform } | null>(null);
   const playerRef = useRef<PlayerRef | null>(null);
   // The Player's handle can arrive after the first commit; state makes the event effect re-run.
@@ -629,6 +655,7 @@ const App: React.FC = () => {
     overlay,
     zoom,
     project: projectRequest,
+    panSources,
   };
 
   // Keep everything across the reload that follows a rebuild (scenes or the project's code).
@@ -644,10 +671,15 @@ const App: React.FC = () => {
   }, []);
 
   useEffect(() => {
-    boot.onBuildError = (message) => {
-      setBuildError(message);
-      post({ type: "error", message: `Build failed:\n${message}` });
-    };
+    // A build that fails while the page runs leaves the last good bundle on screen: the app shows
+    // a quiet warning and the agent reads the details, instead of an error covering the video.
+    boot.onBuildError = (message, files) => post({ type: "buildProblem", message, files });
+    if (boot.buildError) {
+      post({ type: "buildProblem", message: boot.buildError, files: (boot as Boot & { buildFiles?: string[] }).buildFiles ?? [] });
+      // The page showed the build error before this bundle ran; the last good version plays now.
+      const panel = document.getElementById("nyxs-boot-error");
+      if (panel) panel.style.display = "none";
+    }
     return () => {
       boot.onBuildError = null;
     };
@@ -697,6 +729,9 @@ const App: React.FC = () => {
     (msg: ToPlayerMessage) => {
       const player = playerRef.current;
       switch (msg.type) {
+        case "setPanSources":
+          setPanSourcesState(msg.map ?? {});
+          break;
         case "load":
           loadedFromParent.current = true;
           setProjectRequest(null);
@@ -749,6 +784,9 @@ const App: React.FC = () => {
         case "setZoom":
           if (msg.zoom === "fit" || (typeof msg.zoom === "number" && msg.zoom > 0)) setZoom(msg.zoom);
           break;
+        case "setUi":
+          window.__nyxsUi = { sceneUnavailable: msg.sceneUnavailable };
+          break;
       }
     },
     [applyTimeline],
@@ -792,7 +830,7 @@ const App: React.FC = () => {
     const onError = (e: { detail: { error: Error } }) => {
       const { message, stack } = errorText(e.detail.error);
       runtimeErrorRef.current = true;
-      setRuntimeError(stack ?? message);
+      setRuntimeError(message);
       post({ type: "error", message, stack });
     };
     player.addEventListener("frameupdate", sendFrame);
@@ -981,8 +1019,8 @@ const App: React.FC = () => {
     [timeline, compositionId, override],
   );
   const inputProps = useMemo(
-    () => (effective && compositionId ? { compositionId, timeline: effective } : null),
-    [effective, compositionId],
+    () => (effective && compositionId ? { compositionId, timeline: effective, panSources } : null),
+    [effective, compositionId, panSources],
   );
 
   const fit = zoom === "fit";
@@ -990,13 +1028,13 @@ const App: React.FC = () => {
     ? { width: "100%", height: "100%" }
     : { width: (composition?.width ?? 0) * zoom, height: (composition?.height ?? 0) * zoom, flex: "none", margin: "auto" };
 
-  const errorView = buildError
-    ? { title: "Build error", message: buildError }
-    : showingProject && projectError
-      ? { title: "Project composition error", message: projectError }
-      : !showingProject && loadError
-        ? { title: "Timeline error", message: loadError }
-        : runtimeError
+  // Only what stops the picture entirely is drawn here; a scene's own failure shows inside its
+  // clip, and a failed build leaves the last good version playing (the app shows the details).
+  const errorView = showingProject && projectError
+    ? { title: "Project composition error", message: projectError }
+    : !showingProject && loadError
+      ? { title: "Timeline error", message: loadError }
+      : runtimeError
         ? { title: "Runtime error", message: runtimeError }
         : null;
 

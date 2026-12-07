@@ -508,6 +508,7 @@ pub fn run() {
             video::video_player_start,
             video::video_player_stop,
             video::video_player_kill,
+            video::video_check_scene,
             video::video_read_timeline,
             video::video_write_timeline,
             video::video_import_media,

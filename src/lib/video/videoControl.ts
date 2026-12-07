@@ -36,12 +36,40 @@ import {
 } from "./timelineStore";
 import { listProjects, readTimeline, writeTimeline, type VideoProjectInfo } from "./videoApi";
 
+/** Something the video can't play as it stands: one scene, or a build that didn't go through.
+ *  The player keeps working with the last good version, so these are shown quietly. */
+export interface SceneIssue {
+  /** `scene:<clipId>` or `build`. */
+  id: string;
+  kind: "scene" | "build";
+  clipId?: string;
+  file?: string;
+  exportName?: string;
+  message: string;
+  stack?: string;
+}
+
 /** The player of the open editor, as the tools drive it (see `usePlayer`). */
 export interface LivePlayer {
   workspace: string;
   slug: string;
   iframe(): HTMLIFrameElement | null;
-  state(): { ready: boolean; playing: boolean; loop: boolean; rate: number; volume: number; muted: boolean; zoom: "fit" | number; safeAreas: boolean; grid: boolean; sceneError: { message: string } | null; startError: string | null; timedOut: boolean; url: string | null };
+  state(): {
+    ready: boolean;
+    playing: boolean;
+    loop: boolean;
+    rate: number;
+    volume: number;
+    muted: boolean;
+    zoom: "fit" | number;
+    safeAreas: boolean;
+    grid: boolean;
+    sceneError: { message: string } | null;
+    sceneIssues: SceneIssue[];
+    startError: string | null;
+    timedOut: boolean;
+    url: string | null;
+  };
   actions(): {
     play(): void;
     pause(): void;
@@ -57,6 +85,7 @@ export interface LivePlayer {
     setZoom(zoom: "fit" | number): void;
     setSafeAreas(on: boolean): void;
     setGrid(on: boolean): void;
+    setFullscreen(on: boolean): void;
   };
   /** Hides the selection box, the grid and the safe areas in the picture while `run` captures. */
   cleanOverlay<T>(run: () => Promise<T>): Promise<T>;
@@ -73,6 +102,13 @@ export interface EditorShell {
   panels(): { bin: boolean; inspector: boolean };
   togglePanel(panel: "bin" | "inspector"): void;
   timelineWidth(): number;
+  /** Where the splitters are, in px; the player takes what is left. */
+  layout(): { bin: number; inspector: number; timeline: number };
+  setLayout(patch: { bin?: number; inspector?: number; timeline?: number }): void;
+  /** Puts the three areas back to their default sizes. */
+  resetLayout(): void;
+  /** Leaves the editor for the project list. */
+  back(): void;
 }
 
 let livePlayer: LivePlayer | null = null;
@@ -634,7 +670,12 @@ export function shellOnScreen(t: VideoTarget): EditorShell | null {
 
 /** The editor showing this project, on screen or not. */
 export function shellOf(t: VideoTarget): EditorShell | null {
-  return t.kind === "live" && shell && shell.slug === t.slug && norm(shell.workspace) === norm(t.workspace) ? shell : null;
+  return t.kind === "live" ? editorShellFor(t.workspace, t.slug) : null;
+}
+
+/** The editor of a project, for callers that only have its folder and slug. */
+export function editorShellFor(workspace: string, slug: string): EditorShell | null {
+  return shell && shell.slug === slug && norm(shell.workspace) === norm(workspace) ? shell : null;
 }
 
 /** A screen area for `preview_capture_png`, or null when `el` takes no room. */

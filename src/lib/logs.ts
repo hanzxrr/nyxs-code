@@ -20,6 +20,11 @@ function send(level: "error" | "warn", message: string): void {
   void invoke("nyxs_log_frontend", { level, message }).catch(() => undefined);
 }
 
+/** A warning worth keeping in Nyxs' log (same ceiling as the interface's own errors). */
+export function logFrontendWarning(message: string): void {
+  send("warn", message);
+}
+
 const describe = (e: unknown) =>
   e instanceof Error ? `${e.name}: ${e.message}${e.stack ? `\n${e.stack}` : ""}` : typeof e === "string" ? e : JSON.stringify(e);
 
