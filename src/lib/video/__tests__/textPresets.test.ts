@@ -7,7 +7,7 @@ vi.mock("@tauri-apps/api/core", () => ({ convertFileSrc: (p: string) => `asset:/
 import { VIDEO_TOOLS } from "@/lib/videoTools";
 import { addClip } from "@/lib/video/agentEdits";
 import { libraryListing } from "@/lib/video/libraryTool";
-import { TEMPLATE_FONTS, TEXT_CATEGORIES, TEXT_TEMPLATE_LIST, TEXT_TEMPLATES, templateClipInput, textTemplateClip } from "@/lib/video/textPresets";
+import { BOX_DEFAULT_BACKGROUND, DEFAULT_TEXT_GRADIENT, parseTextGradient, TEMPLATE_FONTS, TEXT_CATEGORIES, TEXT_TEMPLATE_LIST, TEXT_TEMPLATES, templateClipInput, textGradientCss, textTemplateClip } from "@/lib/video/textPresets";
 import { boxLook, countdownText, countText, fxLayer } from "@/lib/video/textLook";
 import { readFileSync } from "node:fs";
 import { emptyTimeline, validateTimeline, type TextClip } from "@/lib/video/timelineSchema";
@@ -147,6 +147,33 @@ describe("the text effects' look", () => {
     expect(fxLayer("spoiler", 1, { text: "#fff" })?.css.clipPath).toBe("inset(0 0 0 100.000%)");
     expect(boxLook("bubble", "#fff").tail?.background).toBe("#fff");
     expect(boxLook(undefined, "#fff")).toEqual({ box: {}, tail: null });
+  });
+});
+
+describe("the inspector's gradient and box fields", () => {
+  it("read every template's gradient back into its two stops and angle, and write it out the same", () => {
+    for (const t of TEXT_TEMPLATES) {
+      const { gradient } = textTemplateClip(t, VERTICAL).style;
+      if (!gradient) continue;
+      const parsed = parseTextGradient(gradient);
+      expect(parsed).not.toBeNull();
+      expect(textGradientCss(parsed!)).toBe(gradient);
+    }
+    expect(parseTextGradient("linear-gradient(90deg, #FF6A00, #EE0979)")).toEqual({ angle: 90, from: "#FF6A00", to: "#EE0979" });
+    expect(parseTextGradient("linear-gradient(-45deg, red, rgba(0,0,0,.5))")).toEqual({ angle: -45, from: "red", to: "rgba(0,0,0,.5)" });
+    expect(textGradientCss({ ...DEFAULT_TEXT_GRADIENT, angle: 180 })).toBe("linear-gradient(180deg, #FF6A00, #EE0979)");
+  });
+
+  it("leave a gradient it can't split alone (radial, three stops)", () => {
+    expect(parseTextGradient(undefined)).toBeNull();
+    expect(parseTextGradient("radial-gradient(#fff, #000)")).toBeNull();
+    expect(parseTextGradient("linear-gradient(90deg, #f00, #0f0, #00f)")).toBeNull();
+  });
+
+  it("paint a box when the text has no background, so choosing one shows something", () => {
+    expect(BOX_DEFAULT_BACKGROUND).toEqual({ ribbon: "#E63946", bubble: "#ffffff" });
+    expect(boxLook("ribbon", BOX_DEFAULT_BACKGROUND.ribbon).box.clipPath).toContain("polygon");
+    expect(boxLook("bubble", BOX_DEFAULT_BACKGROUND.bubble).tail?.background).toBe("#ffffff");
   });
 });
 

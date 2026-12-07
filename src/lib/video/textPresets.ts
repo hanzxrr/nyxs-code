@@ -203,6 +203,50 @@ export function textTemplateClip(template: TextTemplate, comp: Pick<Composition,
   };
 }
 
+/** A text gradient as the inspector edits it: two stops and the CSS angle. */
+export interface TextGradient {
+  /** Degrees, as in CSS `linear-gradient(<angle>deg, …)`. */
+  angle: number;
+  from: string;
+  to: string;
+}
+
+export const DEFAULT_TEXT_GRADIENT: TextGradient = { angle: 90, from: "#FF6A00", to: "#EE0979" };
+
+/** Reads a gradient back into its two stops and angle; null for anything else (radial, 3 stops…). */
+export function parseTextGradient(css: string | undefined): TextGradient | null {
+  const m = /^\s*linear-gradient\((.*)\)\s*$/i.exec(css ?? "");
+  if (!m) return null;
+  const parts = splitTopLevel(m[1]);
+  const angle = parts.length === 3 ? /^(-?\d+(?:\.\d+)?)deg$/i.exec(parts[0].trim()) : null;
+  return angle ? { angle: Number(angle[1]), from: parts[1].trim(), to: parts[2].trim() } : null;
+}
+
+/** Commas that separate the gradient's arguments, not the ones inside rgba(...). */
+function splitTopLevel(args: string): string[] {
+  const out: string[] = [];
+  let depth = 0;
+  let start = 0;
+  for (let i = 0; i < args.length; i++) {
+    const ch = args[i];
+    if (ch === "(") depth++;
+    else if (ch === ")") depth--;
+    else if (ch === "," && depth === 0) {
+      out.push(args.slice(start, i));
+      start = i + 1;
+    }
+  }
+  out.push(args.slice(start));
+  return out;
+}
+
+export function textGradientCss(g: TextGradient): string {
+  return `linear-gradient(${g.angle}deg, ${g.from}, ${g.to})`;
+}
+
+/** The background a box shape gets when the text has none, so choosing it shows something. */
+export const BOX_DEFAULT_BACKGROUND: Record<"ribbon" | "bubble", string> = { ribbon: "#E63946", bubble: "#ffffff" };
+
 /** add_clip's `clip` for a template: the template's clip under the agent's own fields (`text`,
  *  `from`, `durationInFrames`, and `style`, `transform` or `animation` merged a level down). */
 export function templateClipInput(template: TextTemplate, comp: Pick<Composition, "width" | "height" | "fps">, given: Record<string, unknown>, playhead: number): Record<string, unknown> {
