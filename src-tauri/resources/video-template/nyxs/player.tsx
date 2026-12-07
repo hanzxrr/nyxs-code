@@ -630,6 +630,9 @@ const App: React.FC = () => {
     playerRef.current = p;
     setPlayerHandle(p);
   }, []);
+  // A seek or play sent right after the first `load` arrives before the Player mounts: kept here and
+  // applied once it does, or a second player (the before/after curtain) would sit on frame 0.
+  const pendingRef = useRef<{ frame?: number; playing?: boolean }>({});
   const audioRef = useRef({ volume: saved.volume ?? 1, muted: saved.muted ?? false });
   const projectRef = useRef<CollectedComposition[]>([]);
   const [projectRequest, setProjectRequest] = useState<SavedState["project"]>(saved.project ?? null);
@@ -743,16 +746,20 @@ const App: React.FC = () => {
           }
           break;
         case "play":
-          player?.play();
+          if (player) player.play();
+          else pendingRef.current.playing = true;
           break;
         case "pause":
-          player?.pause();
+          if (player) player.pause();
+          else pendingRef.current.playing = false;
           break;
         case "toggle":
           player?.toggle();
           break;
         case "seek":
-          if (Number.isFinite(msg.frame)) player?.seekTo(Math.max(0, Math.round(msg.frame)));
+          if (!Number.isFinite(msg.frame)) break;
+          if (player) player.seekTo(Math.max(0, Math.round(msg.frame)));
+          else pendingRef.current.frame = Math.max(0, Math.round(msg.frame));
           break;
         case "setLoop":
           setLoop(!!msg.loop);
@@ -811,6 +818,11 @@ const App: React.FC = () => {
     if (!player) return;
     player.setVolume(audioRef.current.volume);
     if (audioRef.current.muted) player.mute();
+    const pending = pendingRef.current;
+    pendingRef.current = {};
+    if (pending.frame !== undefined) player.seekTo(pending.frame);
+    if (pending.playing === true) player.play();
+    else if (pending.playing === false) player.pause();
     let raf = 0;
     const sendFrame = () => {
       if (raf) return;
