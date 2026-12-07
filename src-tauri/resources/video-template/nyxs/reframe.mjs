@@ -128,21 +128,42 @@ export function motionBox(prev, cur, width, height) {
   };
 }
 
-/** The clip's frames as raw bgr24 at 320Ã—320, with ffmpeg, into a temp file that is removed. */
+/** Frames of `w`×`h` bgr24 placed in the middle of black SAMPLE squares, as `letterbox` says. */
+export function padFrames(bytes, w, h, padX, padY) {
+  const src = w * h * 3;
+  const count = Math.floor(bytes.length / src);
+  const out = Buffer.alloc(count * SAMPLE * SAMPLE * 3);
+  for (let i = 0; i < count; i++) {
+    for (let y = 0; y < h; y++) {
+      const from = i * src + y * w * 3;
+      bytes.copy(out, (i * SAMPLE * SAMPLE + (padY + y) * SAMPLE + padX) * 3, from, from + w * 3);
+    }
+  }
+  return out;
+}
+
+/** The clip's frames as raw bgr24 SAMPLE squares, with ffmpeg, through a temp file that is removed.
+ *  The runtime's ffmpeg has no `fps` or `pad` filter and no `rawvideo` muxer: the rate is an output
+ *  option, the frames go out through image2pipe and the letterbox is drawn here. */
 async function extractFrames(renderer, opts, work) {
   const raw = path.join(work, "frames.bgr");
-  const vf = `fps=${opts.fps},scale=${SAMPLE}:${SAMPLE}:force_original_aspect_ratio=decrease:flags=bilinear,pad=${SAMPLE}:${SAMPLE}:(ow-iw)/2:(oh-ih)/2:color=black,format=bgr24`;
+  const { scale, padX, padY } = letterbox(opts.width, opts.height);
+  const w = Math.round(opts.width * scale);
+  const h = Math.round(opts.height * scale);
   await ff(renderer, "ffmpeg", [
     "-y",
     "-ss", String(opts.fromMs / 1000),
     "-t", String((opts.toMs - opts.fromMs) / 1000),
     "-i", opts.file,
     "-an",
-    "-vf", vf,
-    "-f", "rawvideo",
+    "-vf", `scale=${w}:${h}:flags=bilinear,format=bgr24`,
+    "-r", String(opts.fps),
+    "-fps_mode", "cfr",
+    "-c:v", "rawvideo",
+    "-f", "image2pipe",
     raw,
   ]);
-  return raw;
+  return padFrames(fs.readFileSync(raw), w, h, padX, padY);
 }
 
 async function loadModel(opts) {
@@ -161,19 +182,18 @@ async function main() {
   if (!(opts.toMs > opts.fromMs)) throw new Error("The clip's range is empty.");
   const started = Date.now();
   let work = null;
-  let raw = opts.framesFile;
+  let bytes = opts.framesFile ? fs.readFileSync(opts.framesFile) : null;
   try {
-    if (!raw) {
+    if (!bytes) {
       const renderer = await loadPackage("@remotion/renderer", projectDir, true);
       work = fs.mkdtempSync(path.join(os.tmpdir(), "nyxs-reframe-"));
       emit({ type: "progress", stage: "frames", progress: 0.02 });
-      raw = await extractFrames(renderer, opts, work);
+      bytes = await extractFrames(renderer, opts, work);
     }
     emit({ type: "progress", stage: "detect", progress: 0.1 });
     const { api, session } = await loadModel(opts);
     const inputName = session.inputNames[0];
     const frameBytes = SAMPLE * SAMPLE * 3;
-    const bytes = fs.readFileSync(raw);
     const count = Math.floor(bytes.length / frameBytes);
     if (count === 0) throw new Error("The clip has no frames in that range.");
     const plane = SAMPLE * SAMPLE;
