@@ -1,6 +1,6 @@
 import { memo, type PointerEvent as ReactPointerEvent, type MouseEvent as ReactMouseEvent } from "react";
 import { AudioLines, Braces, Captions, Film, Image, Plus, Shapes, Type } from "lucide-react";
-import type { Asset, Clip, ClipType } from "@/lib/video/timelineSchema";
+import { speedAtFrame, type Asset, type Clip, type ClipType, type VideoClip } from "@/lib/video/timelineSchema";
 import { assetFramesInComp, keyframeFrames } from "@/lib/video/timelineOps";
 import { cn } from "@/lib/utils";
 import { TRIM_HANDLE_PX } from "./geometry";
@@ -139,6 +139,8 @@ export const TimelineClip = memo(function TimelineClip(p: TimelineClipProps) {
         </button>
       )}
 
+      {clip.type === "video" && clip.speedCurve && width > 24 && <SpeedMiniCurve clip={clip} width={width} height={height - 6} />}
+
       {p.showKeyframes && <KeyframeDiamonds {...p} width={width} />}
 
       {!p.locked && (
@@ -164,6 +166,26 @@ export const TimelineClip = memo(function TimelineClip(p: TimelineClipProps) {
     </div>
   );
 });
+
+/** The curve itself along the bottom of the clip, in the same 0.25×–4× logarithmic scale the
+ *  inspector draws, so a speed-up or a slow-down is visible without opening it. */
+function SpeedMiniCurve({ clip, width, height }: { clip: VideoClip; width: number; height: number }) {
+  const H = 15;
+  const frames = clip.durationInFrames;
+  const points = clip.speedCurve?.points ?? [];
+  const step = Math.max(1, Math.ceil(frames / 80));
+  const logMin = Math.log2(0.25);
+  const logMax = Math.log2(4);
+  const y = (speed: number) => 2 + (1 - (Math.log2(speed) - logMin) / (logMax - logMin)) * (H - 4);
+  const coords: string[] = [];
+  for (let f = 0; f < frames; f += step) coords.push(`${(f / Math.max(1, frames - 1)) * width},${y(speedAtFrame(points, f))}`);
+  coords.push(`${width},${y(speedAtFrame(points, frames - 1))}`);
+  return (
+    <svg className="pointer-events-none absolute inset-x-0 bottom-0" width={width} height={H} viewBox={`0 0 ${width} ${H}`} preserveAspectRatio="none" style={{ maxHeight: height / 2 }}>
+      <polyline points={coords.join(" ")} fill="none" stroke="var(--accent)" strokeWidth={1.5} vectorEffect="non-scaling-stroke" />
+    </svg>
+  );
+}
 
 type StripProps = TimelineClipProps & { width: number; visFrom: number; visTo: number };
 

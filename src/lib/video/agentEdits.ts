@@ -6,6 +6,7 @@
 import type { Clip, Composition, Effect, Keyframe, Marker, Timeline, Track, TrackKind, Transition } from "./timelineSchema";
 import { clipEnd, EFFECT_KINDS, newId, TRACK_KINDS, TRANSITION_KINDS, validateTimeline } from "./timelineSchema";
 import * as ops from "./timelineOps";
+import { curveFromPairs, curveUsage } from "./speedCurve";
 
 /** A refusal the model can read and act on; nothing was changed. */
 export class VideoToolError extends Error {}
@@ -461,8 +462,29 @@ export function setSpeed(tl: Timeline, compId: string, input: Json): EditResult 
   const loc = requireClip(comp, input.clip_id);
   requireUnlocked(loc.track);
   if (loc.clip.type !== "video") throw new VideoToolError(`Only video clips have a speed; "${loc.clip.id}" is ${loc.clip.type}.`);
+  const seconds = (frames: number) => (frames / comp.fps).toFixed(2);
+  if (input.clear === true) {
+    if (!loc.clip.speedCurve) throw new VideoToolError(`"${loc.clip.id}" has no speed curve; it plays at ${loc.clip.playbackRate ?? 1}×.`);
+    const timeline = ops.updateClip(tl, compId, loc.clip.id, { speedCurve: undefined });
+    return { timeline, clipIds: [loc.clip.id], message: `Removed the speed curve of "${loc.clip.id}"; it plays at ${loc.clip.playbackRate ?? 1}× again.` };
+  }
+  if (Array.isArray(input.curve)) {
+    const curve = curveFromPairs(input.curve, loc.clip.durationInFrames);
+    if (!curve || curve.points.length < 2) {
+      throw new VideoToolError("curve must be [[frame, speed], …] with at least two pairs, like [[0, 1], [60, 2]]; speed is 0.25 to 4 and frame is a frame of the clip.");
+    }
+    const timeline = ops.updateClip(tl, compId, loc.clip.id, { speedCurve: curve, playbackRate: undefined });
+    const first = curve.points[0].speed;
+    const last = curve.points[curve.points.length - 1].speed;
+    const used = seconds(curveUsage(curve, loc.clip.durationInFrames));
+    return {
+      timeline,
+      clipIds: [loc.clip.id],
+      message: `"${loc.clip.id}" now follows a ${curve.points.length}-point speed curve, ${first}× at its start to ${last}× at its end: it plays ${used} s of source over its ${seconds(loc.clip.durationInFrames)} s, and its length is unchanged.`,
+    };
+  }
   const rate = Number(input.rate);
-  if (!(rate >= 0.25 && rate <= 4)) throw new VideoToolError(`rate must be between 0.25 and 4, got ${JSON.stringify(input.rate)}.`);
+  if (!(rate >= 0.25 && rate <= 4)) throw new VideoToolError(`rate must be between 0.25 and 4 (or give curve: [[frame, speed], …]), got ${JSON.stringify(input.rate)}.`);
   const timeline = ops.setClipSpeed(tl, compId, loc.clip.id, rate);
   const after = ops.locateClip(ops.getComposition(timeline, compId)!, loc.clip.id)!.clip;
   return { timeline, clipIds: [loc.clip.id], message: `"${loc.clip.id}" plays at ${rate}×, now ${range(after)}; later clips on its track moved to follow.` };
