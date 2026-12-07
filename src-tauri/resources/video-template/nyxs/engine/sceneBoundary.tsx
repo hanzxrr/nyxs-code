@@ -38,15 +38,16 @@ export const SceneUnavailable: React.FC = () => (
       flexDirection: "column",
       alignItems: "center",
       justifyContent: "center",
-      gap: 8,
+      gap: 16,
       background: "rgba(16, 16, 18, 0.5)",
-      color: "rgba(255, 255, 255, 0.7)",
-      font: "500 14px/1.4 system-ui, -apple-system, Segoe UI, sans-serif",
+      color: "rgba(255, 255, 255, 0.72)",
+      // Composition pixels: at a 1080p composition shown in the panel this reads as ~14 px.
+      font: "500 36px/1.35 system-ui, -apple-system, Segoe UI, sans-serif",
       textAlign: "center",
       padding: "0 8%",
     }}
   >
-    <svg width="28" height="28" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.5" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+    <svg width="64" height="64" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.5" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
       <rect x="2.5" y="5" width="19" height="14" rx="2" />
       <path d="M7 5v14M17 5v14M2.5 9.5H7M2.5 14.5H7M17 9.5h4.5M17 14.5h4.5" />
       <path d="M10 12h4" />
