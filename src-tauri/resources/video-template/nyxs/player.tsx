@@ -42,6 +42,8 @@ type ToPlayerMessage =
   | { type: "toggle" }
   | { type: "seek"; frame: number }
   | { type: "setLoop"; loop: boolean }
+  /** The In/Out span to repeat while loop is on; null repeats the whole composition. */
+  | { type: "setLoopRange"; in: number | null; out: number | null }
   | { type: "setPlaybackRate"; rate: number }
   | { type: "setVolume"; volume: number }
   | { type: "setMuted"; muted: boolean }
@@ -116,6 +118,7 @@ type SavedState = {
   frame: number;
   playing: boolean;
   loop: boolean;
+  loopRange: { in: number; out: number } | null;
   rate: number;
   volume: number;
   muted: boolean;
@@ -584,6 +587,7 @@ const App: React.FC = () => {
   const [timeline, setTimeline] = useState<Timeline | null>(saved.timeline ?? null);
   const [compositionId, setCompositionId] = useState<string | null>(saved.compositionId ?? null);
   const [loop, setLoop] = useState(saved.loop ?? false);
+  const [loopRange, setLoopRange] = useState<{ in: number; out: number } | null>(saved.loopRange ?? null);
   const [rate, setRate] = useState(saved.rate ?? 1);
   const [overlay, setOverlay] = useState<Overlay>(saved.overlay ?? { safeAreas: false, grid: false, selectedClipId: null });
   const [zoom, setZoom] = useState<"fit" | number>(saved.zoom ?? "fit");
@@ -618,6 +622,7 @@ const App: React.FC = () => {
     frame: frameStore.get(),
     playing: false,
     loop,
+    loopRange,
     rate,
     volume: audioRef.current.volume,
     muted: audioRef.current.muted,
@@ -717,6 +722,13 @@ const App: React.FC = () => {
         case "setLoop":
           setLoop(!!msg.loop);
           break;
+        case "setLoopRange":
+          setLoopRange(
+            typeof msg.in === "number" && typeof msg.out === "number" && msg.out > msg.in
+              ? { in: Math.max(0, Math.round(msg.in)), out: Math.round(msg.out) }
+              : null,
+          );
+          break;
         case "setPlaybackRate":
           if (Number.isFinite(msg.rate) && msg.rate !== 0) setRate(Math.max(-4, Math.min(4, msg.rate)));
           break;
@@ -800,6 +812,26 @@ const App: React.FC = () => {
       player.removeEventListener("error", onError);
     };
   }, [playerHandle]);
+
+  // Repeating only the In/Out span: Remotion's own loop is off for it, so this takes the playhead
+  // back to In as it reaches Out (or the composition's end).
+  useEffect(() => {
+    const player = playerHandle;
+    if (!player || !loop || !loopRange) return;
+    const back = () => {
+      player.seekTo(loopRange.in);
+      if (!player.isPlaying()) void player.play();
+    };
+    const watch = () => {
+      if (player.isPlaying() && player.getCurrentFrame() >= loopRange.out) back();
+    };
+    player.addEventListener("frameupdate", watch);
+    player.addEventListener("ended", back);
+    return () => {
+      player.removeEventListener("frameupdate", watch);
+      player.removeEventListener("ended", back);
+    };
+  }, [playerHandle, loop, loopRange]);
 
   // The project's own compositions (its Root, through remotionShim). Sent once after `ready`.
   useEffect(() => {
@@ -984,7 +1016,7 @@ const App: React.FC = () => {
             compositionWidth={projectView.width}
             compositionHeight={projectView.height}
             fps={projectView.fps}
-            loop={loop}
+            loop={loop && !loopRange}
             playbackRate={rate}
             controls={false}
             clickToPlay={false}
@@ -1008,7 +1040,7 @@ const App: React.FC = () => {
             compositionWidth={composition.width}
             compositionHeight={composition.height}
             fps={composition.fps}
-            loop={loop}
+            loop={loop && !loopRange}
             playbackRate={rate}
             controls={false}
             clickToPlay={false}

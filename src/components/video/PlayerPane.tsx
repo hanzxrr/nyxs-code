@@ -50,6 +50,8 @@ export function PlayerPane({ iframeRef, state, actions, poster }: Props) {
   const [fullscreen, setFullscreen] = useState(false);
   const comp = useTimelineStore((s) => s.timeline?.compositions.find((c) => c.id === s.compositionId) ?? null);
   const playhead = usePlayhead();
+  const inPoint = useTimelineStore((s) => s.inPoint);
+  const outPoint = useTimelineStore((s) => s.outPoint);
   const fps = comp?.fps ?? 30;
   const duration = comp?.durationInFrames ?? 1;
 
@@ -268,7 +270,7 @@ export function PlayerPane({ iframeRef, state, actions, poster }: Props) {
         )}
 
         <div className="ml-auto flex items-center gap-0.5">
-          <IconBtn label={t.loop} active={state.loop} onClick={() => actions.setLoop(!state.loop)}>
+          <IconBtn label={inPoint !== null && outPoint !== null ? t.loopInOut : t.loop} active={state.loop} onClick={() => actions.setLoop(!state.loop)}>
             <Repeat className="h-3.5 w-3.5" />
           </IconBtn>
           <MiniSelect

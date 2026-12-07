@@ -14,6 +14,8 @@ export type ToPlayerMessage =
   | { type: "toggle" }
   | { type: "seek"; frame: number }
   | { type: "setLoop"; loop: boolean }
+  /** The In/Out span to repeat while loop is on; null repeats the whole composition. */
+  | { type: "setLoopRange"; in: number | null; out: number | null }
   | { type: "setPlaybackRate"; rate: number }
   | { type: "setVolume"; volume: number }
   | { type: "setMuted"; muted: boolean }

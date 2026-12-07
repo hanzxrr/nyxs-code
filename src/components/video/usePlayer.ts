@@ -117,6 +117,7 @@ export function usePlayer(workspace: string, slug: string, serverEpoch = 0, visi
     const st = stateRef.current;
     if (s.timeline && s.compositionId) send({ type: "load", timeline: s.timeline, compositionId: s.compositionId });
     send({ type: "setLoop", loop: st.loop });
+    send({ type: "setLoopRange", in: s.inPoint, out: s.outPoint });
     send({ type: "setPlaybackRate", rate: st.rate });
     send({ type: "setVolume", volume: st.volume });
     send({ type: "setMuted", muted: st.muted });
@@ -124,6 +125,13 @@ export function usePlayer(workspace: string, slug: string, serverEpoch = 0, visi
     send({ type: "setOverlay", safeAreas: st.safeAreas, grid: st.grid, selectedClipId: s.selection.clipIds.length === 1 ? s.selection.clipIds[0] : null });
     send({ type: "seek", frame: getPlayhead() });
   }, [send]);
+
+  // Repeating follows the In/Out span: marking or clearing it changes what the loop repeats.
+  const inPoint = useTimelineStore((s) => s.inPoint);
+  const outPoint = useTimelineStore((s) => s.outPoint);
+  useEffect(() => {
+    send({ type: "setLoopRange", in: inPoint, out: outPoint });
+  }, [inPoint, outPoint, send]);
 
   // The source is checked against the iframe that exists WHEN the message arrives. Capturing
   // the iframe when the effect ran lost every message: the iframe mounts only once the timeline
