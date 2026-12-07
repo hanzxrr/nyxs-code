@@ -51,9 +51,9 @@ beforeEach(() => {
 });
 
 describe("suggestNextPrompt", () => {
-  it("leaves Claude Code chats to the CLI's own guess", async () => {
-    expect(await suggestNextPrompt("cc:opus", settings, turns)).toBe("");
-    expect(backend.calls).toHaveLength(0);
+  it("asks Nyxs' backend for a Claude Code chat, never a run of the CLI", async () => {
+    await suggestNextPrompt("cc:opus", settings, turns);
+    expect(backend.calls).toHaveLength(1);
     expect(helper.calls).toHaveLength(0);
   });
 

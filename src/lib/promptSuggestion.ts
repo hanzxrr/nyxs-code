@@ -198,9 +198,11 @@ async function suggestFromBackend(prompt: string, signal?: AbortSignal): Promise
 }
 
 /** Guesses the user's next message for the chat box, for any provider. Claude Code chats get
- *  theirs from the CLI itself (onClaudeCodeSuggestion); API models ask a small model of their
- *  provider (or the helper model the user picked); other CLI agents ask the user's API helper
- *  model or else Nyxs' backend, since a run of their CLI per guess would spend the user's plan. */
+ *  theirs from the CLI itself first (onClaudeCodeSuggestion), and this only when it sends none:
+ *  the CLI holds its guess back for many reasons of its own (a weekly limit past its warning, a
+ *  cold cache, a remote flag). API models ask a small model of their provider (or the helper
+ *  model the user picked); CLI agents ask the user's API helper model or else Nyxs' backend,
+ *  since a run of their CLI per guess would spend the user's plan. */
 export async function suggestNextPrompt(
   modelId: string,
   settings: Settings,
@@ -211,7 +213,7 @@ export async function suggestNextPrompt(
   // what Gmail or Calendar returned.
   if (chatUsedGoogleData(turns.map((t) => t.content))) return "";
   const model = getModel(modelId, settings);
-  if (!model || model.provider === "claude-code") return "";
+  if (!model) return "";
   if (!worthGuessing(turns)) return "";
   const conversation = transcript(turns);
   if (!conversation) return "";

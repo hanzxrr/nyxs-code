@@ -3,6 +3,11 @@ import type { Chat } from "@/lib/chatStore";
 import { onClaudeCodeSuggestion } from "@/lib/claudeCodeProcesses";
 import { suggestNextPrompt } from "@/lib/promptSuggestion";
 import type { Settings } from "@/lib/settings";
+import { getModel } from "@/lib/models";
+
+/** How long a Claude Code chat waits for the CLI's guess, which forks the finished turn, before
+ *  asking for one of Nyxs'. */
+const CLI_SUGGESTION_WAIT_MS = 6000;
 
 interface PromptSuggestionInput {
   activeId: string | null;
@@ -19,6 +24,8 @@ interface PromptSuggestionInput {
 export function usePromptSuggestion({ activeId, streaming, enabled, chats, settings, model }: PromptSuggestionInput) {
   // One per chat: Claude Code sessions in the background finish, and guess, while another is open.
   const [byChat, setByChat] = useState<Record<string, { replyId: string; text: string }>>({});
+  const byChatRef = useRef(byChat);
+  useLayoutEffect(() => { byChatRef.current = byChat; });
   const ctxRef = useRef({ chats, settings, model });
   useLayoutEffect(() => { ctxRef.current = { chats, settings, model }; });
   const wasStreamingRef = useRef<{ id: string | null; on: boolean }>({ id: null, on: false });
@@ -28,16 +35,24 @@ export function usePromptSuggestion({ activeId, streaming, enabled, chats, setti
     if (streaming || !enabled || !activeId || prev.id !== activeId || !prev.on) return;
     const chatId = activeId;
     const ctrl = new AbortController();
+    // Claude Code sends its own guess a few seconds after the turn, or none when it holds it back
+    // (past its weekly limit's warning, among others): Nyxs only asks for one in its place.
+    const fromCli = getModel(ctxRef.current.model, ctxRef.current.settings)?.provider === "claude-code";
     // Lets the finished reply land in the chat before reading it.
     const timer = window.setTimeout(() => {
       const { chats, settings, model } = ctxRef.current;
       const messages = chats.find((c) => c.id === chatId)?.messages ?? [];
       const last = messages[messages.length - 1];
       if (!last || last.role !== "assistant" || last.streaming || !last.content.trim()) return;
+      if (fromCli && byChatRef.current[chatId]?.replyId === last.id) return;
       void suggestNextPrompt(model, settings, messages, ctrl.signal)
-        .then((text) => { if (text && !ctrl.signal.aborted) setByChat((all) => ({ ...all, [chatId]: { replyId: last.id, text } })); })
+        .then((text) => {
+          if (!text || ctrl.signal.aborted) return;
+          // The CLI's own guess, if it came meanwhile, wins.
+          setByChat((all) => (fromCli && all[chatId]?.replyId === last.id ? all : { ...all, [chatId]: { replyId: last.id, text } }));
+        })
         .catch(() => {});
-    }, 300);
+    }, fromCli ? CLI_SUGGESTION_WAIT_MS : 300);
     return () => { window.clearTimeout(timer); ctrl.abort(); };
   }, [streaming, activeId, enabled]);
 
