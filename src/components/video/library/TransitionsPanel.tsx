@@ -1,44 +1,34 @@
 import { useEffect, useRef, useState } from "react";
 import { Search, X } from "lucide-react";
-import { useTranslations, type Translations } from "@/lib/i18n";
+import { useTranslations } from "@/lib/i18n";
 import { cn } from "@/lib/utils";
-import { applyEasing, type TransitionKind } from "@/lib/video/timelineSchema";
+import { applyEasing } from "@/lib/video/timelineSchema";
 import { transitionLook, type Look } from "@/lib/video/transitionLook";
+import { OLD_TRANSITION_PRESETS, TRANSITION_CATEGORIES, TRANSITION_PRESETS, type TransitionCategory, type TransitionPreset } from "@/lib/video/transitionPresets";
 import { setTransitionDragData } from "../timeline/dnd";
-import { applyTransition, clearTransitionNotice, NEW_TRANSITIONS, selectedTransitionClips, TRANSITION_CARDS, useTransitionNotice } from "./transitionActions";
+import { CategoryChips } from "./CategoryChips";
+import { applyTransition, clearTransitionNotice, selectedTransitionClips, useTransitionNotice } from "./transitionActions";
 
-type Kind = (typeof TRANSITION_CARDS)[number];
-const LABEL_KEYS: Record<Kind, keyof Translations["videoPanel"]["transitions"]> = {
-  fade: "fade",
-  slide: "slide",
-  wipe: "wipe",
-  flip: "flip",
-  "clock-wipe": "clockWipe",
-  iris: "iris",
-  zoom: "zoom",
-  spin: "spin",
-  blur: "blur",
-  glitch: "glitch",
-  "dip-white": "dipWhite",
-  "dip-black": "dipBlack",
-};
-
-/** The Transitions tab: every transition, played on its card while hovered, dropped on the clip coming in. */
+/** The Transitions tab: every card, played while hovered, dropped on the clip coming in. */
 export function TransitionsPanel() {
   const t = useTranslations().videoLibrary;
-  const names = useTranslations().videoPanel.transitions;
   const [query, setQuery] = useState("");
+  const [category, setCategory] = useState<TransitionCategory | null>(null);
   const notice = useTransitionNotice();
   useEffect(() => () => clearTransitionNotice(), []);
   const q = query.trim().toLowerCase();
-  const shown = TRANSITION_CARDS.filter((k) => !q || names[LABEL_KEYS[k]].toLowerCase().includes(q) || k.replace(/-/g, " ").includes(q));
+  const found = TRANSITION_PRESETS.filter(
+    (p) => !q || t.transitionCards[p.id].toLowerCase().includes(q) || p.id.replace(/-/g, " ").includes(q) || t.transitionCategories[p.category].toLowerCase().includes(q),
+  );
+  const counts = Object.fromEntries(TRANSITION_CATEGORIES.map((c) => [c, found.filter((p) => p.category === c).length])) as Record<TransitionCategory, number>;
+  const shown = found.filter((p) => !category || p.category === category);
 
   return (
     <div className="flex h-full min-h-0 flex-col">
       <div className="flex h-9 shrink-0 items-center gap-1 pl-3 pr-1.5">
         <span className="flex-1 truncate text-[12px] font-medium text-text-200">{t.transitions}</span>
       </div>
-      <div className="shrink-0 px-2 pb-2">
+      <div className="shrink-0 space-y-1.5 px-2 pb-2">
         <div className="relative">
           <Search className="pointer-events-none absolute left-2 top-1/2 h-3.5 w-3.5 -translate-y-1/2 text-text-400" />
           <input
@@ -50,6 +40,7 @@ export function TransitionsPanel() {
             className="h-6 w-full rounded-[6px] border border-bg-300 bg-bg-0 pl-7 pr-2 text-[12px] text-text-100 outline-none placeholder:text-text-400 focus:border-accent/70"
           />
         </div>
+        <CategoryChips categories={TRANSITION_CATEGORIES} counts={counts} total={found.length} allLabel={t.allCategories} labels={t.transitionCategories} value={category} onChange={setCategory} />
       </div>
       {notice && (
         <div className="mx-2 mb-2 flex items-start gap-1 rounded-[6px] bg-red-500/10 px-2 py-1.5 text-[11.5px] leading-snug text-red-600 dark:text-red-400">
@@ -64,8 +55,8 @@ export function TransitionsPanel() {
           <p className="px-0.5 py-2 text-[11.5px] text-text-400">{t.noTransition}</p>
         ) : (
           <div className="grid grid-cols-2 gap-1.5">
-            {shown.map((k) => (
-              <TransitionCard key={k} kind={k} label={names[LABEL_KEYS[k]]} badge={NEW_TRANSITIONS.includes(k) ? t.newBadge : null} />
+            {shown.map((p) => (
+              <TransitionCard key={p.id} preset={p} label={t.transitionCards[p.id]} badge={OLD_TRANSITION_PRESETS.includes(p.id) ? null : t.newBadge} />
             ))}
           </div>
         )}
@@ -82,13 +73,16 @@ const LOOP = { hold: 15, length: 15, total: 60 };
 function setLook(el: HTMLElement, look: Look) {
   el.style.opacity = look.opacity === undefined ? "" : String(look.opacity);
   el.style.transform = look.transform ?? "";
+  el.style.transformOrigin = look.transformOrigin ?? "";
   el.style.filter = look.filter ?? "";
   el.style.clipPath = look.clipPath ?? "";
   el.style.maskImage = look.maskImage ?? "";
   el.style.setProperty("-webkit-mask-image", look.maskImage ?? "");
+  el.style.maskComposite = look.maskComposite ?? "";
+  el.style.setProperty("-webkit-mask-composite", look.maskComposite ? "source-in" : "");
 }
 
-function TransitionCard({ kind, label, badge }: { kind: Kind; label: string; badge: string | null }) {
+function TransitionCard({ preset, label, badge }: { preset: TransitionPreset; label: string; badge: string | null }) {
   const view = useRef<HTMLDivElement>(null);
   const out = useRef<HTMLDivElement>(null);
   const into = useRef<HTMLDivElement>(null);
@@ -96,17 +90,20 @@ function TransitionCard({ kind, label, badge }: { kind: Kind; label: string; bad
   const [hovered, setHovered] = useState(false);
 
   useEffect(() => {
+    const direction = "direction" in preset ? preset.direction : undefined;
     const draw = (tick: number) => {
       if (!view.current || !out.current || !into.current || !over.current) return;
       const f = tick % LOOP.total;
       const at = Math.max(0, Math.min(LOOP.length, f - LOOP.hold));
-      const p = applyEasing("ease-in-out", at / LOOP.length);
+      const linear = at / LOOP.length;
+      const p = applyEasing("ease-in-out", linear);
       const width = view.current.clientWidth || 99;
-      setLook(out.current, transitionLook(kind as Exclude<TransitionKind, "none">, "exiting", p, at, width));
-      const look = transitionLook(kind as Exclude<TransitionKind, "none">, "entering", p, at, width);
+      setLook(out.current, transitionLook(preset.kind, "exiting", p, at, width, { t: linear, direction }));
+      const look = transitionLook(preset.kind, "entering", p, at, width, { t: linear, direction });
       setLook(into.current, look);
       over.current.style.opacity = String(look.overlay?.opacity ?? 0);
       over.current.style.background = look.overlay?.background ?? "";
+      over.current.style.mixBlendMode = look.overlay?.blend ?? "";
     };
     if (!hovered) {
       draw(0);
@@ -120,15 +117,15 @@ function TransitionCard({ kind, label, badge }: { kind: Kind; label: string; bad
     };
     raf = requestAnimationFrame(step);
     return () => cancelAnimationFrame(raf);
-  }, [hovered, kind]);
+  }, [hovered, preset]);
 
   return (
     <div
       draggable
       onMouseEnter={() => setHovered(true)}
       onMouseLeave={() => setHovered(false)}
-      onDragStart={(e) => setTransitionDragData(e.dataTransfer, kind)}
-      onDoubleClick={() => applyTransition(kind, selectedTransitionClips())}
+      onDragStart={(e) => setTransitionDragData(e.dataTransfer, preset.id)}
+      onDoubleClick={() => applyTransition(preset.id, selectedTransitionClips())}
       className={cn("cursor-grab overflow-hidden rounded-[6px] border bg-bg-0 active:cursor-grabbing", hovered ? "border-text-400" : "border-bg-300")}
     >
       <div ref={view} className="relative aspect-video overflow-hidden bg-[#1a1a1a] [perspective:300px]">

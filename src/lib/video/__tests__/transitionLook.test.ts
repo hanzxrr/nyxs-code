@@ -19,7 +19,8 @@ describe("the transitions' look", () => {
   });
 
   it("covers every transition but none, and the engine draws the six newer ones with it", () => {
-    expect([...LOOK_KINDS].sort()).toEqual(["blur", "dip-black", "dip-white", "glitch", "spin", "zoom"]);
+    // Every kind but the six drawn by @remotion/transitions.
+    expect([...LOOK_KINDS].sort()).toEqual(KINDS.filter((k) => !["fade", "slide", "wipe", "flip", "clock-wipe", "iris"].includes(k)).sort());
     for (const k of KINDS) expect(() => transitionLook(k, "entering", 0.5, 7, 1080)).not.toThrow();
   });
 
@@ -33,6 +34,12 @@ describe("the transitions' look", () => {
       expect(before.opacity ?? 1).toBe(1);
       expect(before.clipPath).toBeUndefined();
     }
+    for (const k of LOOK_KINDS) {
+      const after = transitionLook(k, "entering", 1, 15, 1080, { t: 1 });
+      expect(after.maskImage, k).toBeUndefined();
+      expect(after.filter?.match(/blur\(([\d.]+)px\)/)?.[1] ?? "0.000", k).toBe("0.000");
+    }
+    expect(transitionLook("bounce", "entering", 1, 15, 1080, { t: 1 }).transform).toBe("translateX(0.000%)");
     expect(transitionLook("zoom", "entering", 1, 15, 1080).transform).toBe("scale(1)");
     expect(transitionLook("spin", "entering", 1, 15, 1080)).toEqual({ transform: "rotate(0.000deg) scale(1)", filter: "blur(0.000px)", opacity: 1 });
     expect(transitionLook("blur", "exiting", 0, 0, 1080).filter).toBe("blur(0.000px)");
@@ -83,5 +90,43 @@ describe("setting a transition", () => {
     expect(props.kind.enum).toEqual([...TRANSITION_KINDS]);
     const t = en.videoPanel.transitions as Record<string, string>;
     for (const k of KINDS) expect(t[k.replace(/-(\w)/g, (_, c: string) => c.toUpperCase())]).toBeTruthy();
+  });
+});
+
+describe("the Transitions tab's cards", () => {
+  it("are 32 in 7 categories, each a kind the schema knows, with a name in every language", async () => {
+    const { TRANSITION_PRESETS, TRANSITION_CATEGORIES } = await import("@/lib/video/transitionPresets");
+    expect(TRANSITION_PRESETS).toHaveLength(32);
+    expect(new Set(TRANSITION_PRESETS.map((p) => p.id)).size).toBe(32);
+    for (const p of TRANSITION_PRESETS) {
+      expect(TRANSITION_KINDS).toContain(p.kind);
+      expect(en.videoLibrary.transitionCards[p.id]).toBeTruthy();
+    }
+    for (const c of TRANSITION_CATEGORIES) {
+      expect(TRANSITION_PRESETS.some((p) => p.category === c)).toBe(true);
+      expect(en.videoLibrary.transitionCategories[c]).toBeTruthy();
+    }
+  });
+
+  it("move the way their direction says", () => {
+    expect(transitionLook("slide", "entering", 0.5, 7, 1080, { direction: "from-right" }).transform).toBe("translateX(50.000%)");
+    expect(transitionLook("slide", "exiting", 0.5, 7, 1080, { direction: "from-bottom" }).transform).toBe("translateY(-50.000%)");
+    expect(transitionLook("wipe", "entering", 0.25, 4, 1080, { direction: "from-bottom" }).clipPath).toBe("inset(75.000% 0 0 0)");
+    expect(transitionLook("circle", "entering", 0.5, 7, 1080).clipPath).toBe("circle(71.000% at 0% 100%)");
+    expect(transitionLook("circle", "entering", 0.5, 7, 1080, { direction: "from-top" }).clipPath).toBe("circle(71.000% at 50% 0%)");
+  });
+
+  it("bounce past the mark and settle, as the spring easing does", () => {
+    const xs = Array.from({ length: 16 }, (_, f) => Number(/(-?[\d.]+)%/.exec(transitionLook("bounce", "entering", 0, f, 1080, { t: f / 15 }).transform!)![1]));
+    expect(xs[0]).toBe(100);
+    expect(Math.min(...xs)).toBeLessThan(0);
+    expect(xs[15]).toBe(0);
+  });
+
+  it("are offered to the agent by set_transition's preset, giving the card's kind and direction", async () => {
+    const { TRANSITION_PRESET_IDS } = await import("@/lib/video/transitionPresets");
+    const tool = VIDEO_TOOLS.find((t) => t.name === "set_transition")!;
+    const props = (tool.inputSchema as { properties: Record<string, { enum?: string[] }> }).properties;
+    expect(props.preset.enum).toEqual(TRANSITION_PRESET_IDS);
   });
 });

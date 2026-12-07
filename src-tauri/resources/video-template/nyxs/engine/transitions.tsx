@@ -104,12 +104,15 @@ const LookWrap: React.FC<{ transition: Transition; direction: "entering" | "exit
   const d = transition.durationInFrames;
   const linear = Math.min(1, Math.max(0, frame / d));
   const at = Math.max(0, Math.min(d, Math.round(frame)));
-  const look: Look = transitionLook(transition.kind as LookKind, direction, applyEasing("ease-in-out", linear), at, width);
-  const { overlay, maskImage, ...style } = look;
+  const look: Look = transitionLook(transition.kind as LookKind, direction, applyEasing("ease-in-out", linear), at, width, { t: linear, direction: transition.direction });
+  const { overlay, maskImage, maskComposite, ...style } = look;
+  const mask = maskImage ? { maskImage, WebkitMaskImage: maskImage, ...(maskComposite ? { maskComposite, WebkitMaskComposite: "source-in" } : {}) } : {};
   return (
     <>
-      <AbsoluteFill style={{ ...style, ...(maskImage ? { maskImage, WebkitMaskImage: maskImage } : {}) }}>{children}</AbsoluteFill>
-      {overlay && overlay.opacity > 0 ? <AbsoluteFill style={{ background: overlay.background, opacity: overlay.opacity, pointerEvents: "none" }} /> : null}
+      <AbsoluteFill style={{ ...style, ...mask }}>{children}</AbsoluteFill>
+      {overlay && overlay.opacity > 0 ? (
+        <AbsoluteFill style={{ background: overlay.background, opacity: overlay.opacity, mixBlendMode: overlay.blend, pointerEvents: "none" }} />
+      ) : null}
     </>
   );
 };

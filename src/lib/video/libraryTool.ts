@@ -5,7 +5,7 @@ import { MOTION_PRESETS } from "./motionPresets";
 import { MUSIC_MOODS, MUSIC_PREVIEW_SECS, SFX_GROUPS, SFX_LOOPS, isMusicMood, isSfxKind } from "./soundPresets";
 import { TEXT_TEMPLATES } from "./textPresets";
 import { COLOR_STYLES, STYLE_EFFECTS } from "./colorPresets";
-import { TRANSITION_KINDS } from "./timelineSchema";
+import { TRANSITION_CATEGORIES, TRANSITION_PRESETS } from "./transitionPresets";
 
 // The agent's view of the editor's media bin libraries: everything the Sounds, Motion,
 // Transitions, Text and Color tabs offer, listed and searched by id or name, and a sound played for the
@@ -26,7 +26,7 @@ const MOTION_NOTES: Record<(typeof MOTION_PRESETS)[number], string> = {
 };
 
 /** The libraries as text, filtered by section and by a query on ids and names (English and the user's language). */
-export async function libraryListing(input: { section?: unknown; query?: unknown }, userLang: string): Promise<string> {
+export async function libraryListing(input: { section?: unknown; query?: unknown; category?: unknown }, userLang: string): Promise<string> {
   const section = input.section === undefined ? null : String(input.section);
   if (section !== null && !(LIBRARY_SECTIONS as readonly string[]).includes(section)) {
     throw new VideoToolError(`section must be one of ${LIBRARY_SECTIONS.join(", ")}, got ${JSON.stringify(input.section)}.`);
@@ -36,6 +36,7 @@ export async function libraryListing(input: { section?: unknown; query?: unknown
   const q = typeof input.query === "string" ? input.query.trim().toLowerCase() : "";
   const hit = (...names: string[]) => !q || names.some((n) => n.toLowerCase().includes(q));
   const want = (s: Section) => section === null || section === s;
+  const category = typeof input.category === "string" && input.category ? input.category : null;
   const out: string[] = [];
 
   if (want("sounds")) {
@@ -63,9 +64,14 @@ export async function libraryListing(input: { section?: unknown; query?: unknown
     if (presets.length) out.push(`Camera moves, put with keyframe {action: "preset", preset}: ${presets.map((p) => `${p} (${MOTION_NOTES[p]})`).join(", ")}.`);
   }
   if (want("transitions")) {
-    const key = (k: string) => k.replace(/-(\w)/g, (_, c: string) => c.toUpperCase()) as keyof typeof en.videoPanel.transitions;
-    const kinds = TRANSITION_KINDS.filter((k) => k !== "none" && hit(k, en.videoPanel.transitions[key(k)] ?? "", mine.videoPanel.transitions[key(k)] ?? ""));
-    if (kinds.length) out.push(`Transitions, put with set_transition {clip_id, kind}: ${kinds.join(", ")}.`);
+    const lines: string[] = [];
+    for (const c of TRANSITION_CATEGORIES) {
+      if (category && category !== c) continue;
+      const names = [en.videoLibrary.transitionCategories[c], mine.videoLibrary.transitionCategories[c], c];
+      const cards = TRANSITION_PRESETS.filter((p) => p.category === c && hit(p.id, p.kind, en.videoLibrary.transitionCards[p.id], mine.videoLibrary.transitionCards[p.id], ...names));
+      if (cards.length) lines.push(`  ${c} (${en.videoLibrary.transitionCategories[c]}): ${cards.map((p) => p.id).join(", ")}`);
+    }
+    if (lines.length) out.push(`Transitions, put with set_transition {clip_id, preset} (or kind and direction), by category:`, ...lines);
   }
   if (want("text")) {
     const templates = TEXT_TEMPLATES.filter((t) => hit(t, en.videoLibrary.textTemplates[t], mine.videoLibrary.textTemplates[t]));

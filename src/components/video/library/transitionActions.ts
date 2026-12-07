@@ -1,12 +1,8 @@
 import { useSyncExternalStore } from "react";
 import { setTransition } from "@/lib/video/agentEdits";
 import { getTimelineState, timelineActions } from "@/lib/video/timelineStore";
-import { TRANSITION_KINDS, type Clip, type Timeline, type TransitionKind } from "@/lib/video/timelineSchema";
-
-/** The kinds the Transitions tab shows, in its order. */
-export const TRANSITION_CARDS = TRANSITION_KINDS.filter((k): k is Exclude<TransitionKind, "none"> => k !== "none");
-/** Added in this version: their cards carry a "new" badge until the next one. */
-export const NEW_TRANSITIONS: readonly TransitionKind[] = ["zoom", "spin", "blur", "glitch", "dip-white", "dip-black"];
+import type { Clip, Timeline } from "@/lib/video/timelineSchema";
+import { presetTransition, transitionPreset } from "@/lib/video/transitionPresets";
 
 export const takesTransition = (clip: Clip) => clip.type !== "audio";
 
@@ -24,12 +20,13 @@ const subscribe = (l: () => void) => {
 export const useTransitionNotice = () => useSyncExternalStore(subscribe, () => notice);
 export const clearTransitionNotice = () => setNotice(null);
 
-/** Sets the transition into these clips, in one undo step, with the agent's `set_transition` code
- *  (half a second, its default direction). */
-export function applyTransition(kind: string, clipIds: string[]): boolean {
+/** Sets a card's transition into these clips, in one undo step, with the agent's `set_transition`
+ *  code (half a second, the card's direction). */
+export function applyTransition(presetId: string, clipIds: string[]): boolean {
   const s = getTimelineState();
   const comp = s.timeline?.compositions.find((c) => c.id === s.compositionId);
-  if (!comp || !(TRANSITION_CARDS as readonly string[]).includes(kind)) return false;
+  const preset = transitionPreset(presetId);
+  if (!comp || !preset) return false;
   const clips = comp.tracks.flatMap((t) => (t.locked ? [] : t.clips)).filter((c) => clipIds.includes(c.id) && takesTransition(c));
   if (clips.length === 0) {
     setNotice({ kind: "no-clip" });
@@ -40,7 +37,7 @@ export function applyTransition(kind: string, clipIds: string[]): boolean {
     let doc: Timeline = tl;
     for (const c of clips) {
       try {
-        doc = setTransition(doc, compId, { clip_id: c.id, kind }).timeline;
+        doc = setTransition(doc, compId, { clip_id: c.id, ...presetTransition(preset) }).timeline;
       } catch (e) {
         failure = e instanceof Error ? e.message : String(e);
         return tl;
