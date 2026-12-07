@@ -1,4 +1,6 @@
+import { useCallback } from "react";
 import type { Animatable } from "@/lib/video/timelineSchema";
+import { setPlayhead, usePlayhead } from "@/lib/video/timelineStore";
 import { adjacentKeys, hasKeyAt, isKeyframed, setValueAt, toggleKeyAt, valueAt } from "./animatable";
 import { KeyframeControls, NumberInput, Row, type KeyframeLabels } from "./fields";
 
@@ -6,10 +8,10 @@ export interface AnimRowProps {
   label: string;
   value: Animatable<number> | undefined;
   fallback: number;
-  /** The playhead relative to the clip's start. */
-  frameInClip: number;
+  /** The clip's first frame, so the row can follow the playhead. */
+  from: number;
+  durationInFrames: number;
   onChange: (v: Animatable<number>, phase: "drag" | "commit") => void;
-  onJump: (frameInClip: number) => void;
   labels: KeyframeLabels;
   min?: number;
   max?: number;
@@ -21,8 +23,12 @@ export interface AnimRowProps {
 }
 
 /** One animatable number: the value at the playhead, and its keyframe controls. Typing into a
- *  keyframed value writes the keyframe at the playhead. */
-export function AnimRow({ label, value, fallback, frameInClip, onChange, onJump, labels, min, max, step, precision, suffix, factor = 1 }: AnimRowProps) {
+ *  keyframed value writes the keyframe at the playhead. Subscribed to the playhead here, inside
+ *  the row, so playback repaints the animated values and not the inspector around them. */
+export function AnimRow({ label, value, fallback, from, durationInFrames, onChange, labels, min, max, step, precision, suffix, factor = 1 }: AnimRowProps) {
+  const playhead = usePlayhead();
+  const frameInClip = Math.min(Math.max(0, playhead - from), Math.max(0, durationInFrames - 1));
+  const jump = useCallback((frame: number) => setPlayhead(from + frame), [from]);
   const current = valueAt(value, frameInClip, fallback);
   const { prev, next } = adjacentKeys(value, frameInClip);
   return (
@@ -42,7 +48,7 @@ export function AnimRow({ label, value, fallback, frameInClip, onChange, onJump,
         animated={isKeyframed(value)}
         prev={prev}
         next={next}
-        onJump={onJump}
+        onJump={jump}
         onToggle={() => onChange(toggleKeyAt(value, frameInClip, fallback), "commit")}
         labels={labels}
       />

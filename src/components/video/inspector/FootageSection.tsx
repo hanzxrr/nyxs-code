@@ -1,9 +1,9 @@
-import { useState, type ReactNode } from "react";
+import { useState, useSyncExternalStore, type ReactNode } from "react";
 import { AudioLines, Camera, Loader2, Scissors, Snowflake, Unlink } from "lucide-react";
 import type { Translations } from "@/lib/i18n";
 import { cutRanges, silencesInClip, type FrameRange } from "@/lib/video/cutRanges";
 import { clipEnd, type Clip, type Composition, type Timeline } from "@/lib/video/timelineSchema";
-import { getPlayhead, timelineActions } from "@/lib/video/timelineStore";
+import { getPlayhead, subscribePlayhead, timelineActions } from "@/lib/video/timelineStore";
 import * as videoApi from "@/lib/video/videoApi";
 import { Button } from "@/components/ui/button";
 import { withAssets } from "../media";
@@ -27,15 +27,23 @@ async function frameImage(workspace: string, slug: string, comp: Composition, cl
   return videoApi.still(workspace, slug, comp.id, playhead, name);
 }
 
+/** Whether the playhead sits inside the clip. Follows it without repainting on every frame: it
+ *  only re-renders when the answer flips. */
+function useUnderPlayhead(clip: Pick<Clip, "from" | "durationInFrames">): boolean {
+  const from = clip.from;
+  const end = clipEnd(clip);
+  return useSyncExternalStore(subscribePlayhead, () => getPlayhead() >= from && getPlayhead() < end);
+}
+
 /** Editing helpers for footage: detach audio, freeze frame, extract a still, remove silences. */
-export function FootageSection({ clip, comp, timeline, playhead, workspace, slug, t }: { clip: Media; comp: Composition; timeline: Timeline; playhead: number; workspace: string; slug: string; t: T }) {
+export function FootageSection({ clip, comp, timeline, workspace, slug, t }: { clip: Media; comp: Composition; timeline: Timeline; workspace: string; slug: string; t: T }) {
   const [busy, setBusy] = useState<string | null>(null);
   const [note, setNote] = useState<{ text: string; error?: boolean } | null>(null);
   const [holdSecs, setHoldSecs] = useState(2);
   const [thresholdDb, setThresholdDb] = useState(-40);
   const [minSilenceMs, setMinSilenceMs] = useState(600);
   const [paddingMs, setPaddingMs] = useState(150);
-  const underPlayhead = playhead >= clip.from && playhead < clipEnd(clip);
+  const underPlayhead = useUnderPlayhead(clip);
   const base = (clip.name ?? clip.id).replace(/\.[^.]+$/, "").replace(/[^\w-]+/g, "-");
 
   const run = async (key: string, fn: () => Promise<string | null>) => {
