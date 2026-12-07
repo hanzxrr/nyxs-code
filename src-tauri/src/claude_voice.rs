@@ -167,13 +167,44 @@ fn pump(app: AppHandle, id: u64, mut ws: WebSocket<MaybeTlsStream<TcpStream>>, r
     );
 }
 
+const MAX_KEYTERMS: usize = 50;
+const MAX_KEYTERM_CHARS: usize = 50;
+
+/// Words the dictation should spell right, as Claude Code sends them: a JSON array in the
+/// `x-config-keyterms` header. A header must be visible ASCII, so other characters go as JSON
+/// `\u` escapes. At most `MAX_KEYTERMS` terms of at most `MAX_KEYTERM_CHARS` characters.
+fn keyterms_header(terms: &[String]) -> Option<String> {
+    let mut out = Vec::new();
+    for term in terms.iter().map(|t| t.trim()).filter(|t| !t.is_empty()).take(MAX_KEYTERMS) {
+        let mut quoted = String::from('"');
+        for ch in term.chars().take(MAX_KEYTERM_CHARS) {
+            match ch {
+                '"' => quoted.push_str(r#"\""#),
+                '\\' => quoted.push_str(r"\\"),
+                ' '..='~' => quoted.push(ch),
+                _ => {
+                    let mut buf = [0u16; 2];
+                    for unit in ch.encode_utf16(&mut buf) {
+                        quoted.push_str(&format!(r"\u{unit:04x}"));
+                    }
+                }
+            }
+        }
+        quoted.push('"');
+        out.push(quoted);
+    }
+    (!out.is_empty()).then(|| format!("[{}]", out.join(",")))
+}
+
 /// Opens a socket to `kind`'s service ("listen" or "speak") with the Claude sign-in. Answers its
 /// id once connected, or why it couldn't ("not_signed_in", "rejected", "unreachable").
+/// `keyterms` (dictation only) are words to spell right: the app's and the project's names.
 #[tauri::command(async)]
 pub fn claude_voice_open(
     app: AppHandle,
     kind: String,
     query: HashMap<String, String>,
+    keyterms: Option<Vec<String>>,
 ) -> Result<u64, String> {
     let (token, org) = crate::agent::claude_access_token().ok_or("not_signed_in")?;
     let url = url_of(&kind, &query, org.as_deref())?;
@@ -187,6 +218,13 @@ pub fn claude_voice_open(
         "anthropic-beta",
         HeaderValue::from_static("oauth-2025-04-20"),
     );
+    if kind == "listen" {
+        if let Some(value) = keyterms.as_deref().and_then(keyterms_header) {
+            if let Ok(value) = HeaderValue::from_str(&value) {
+                headers.insert("x-config-keyterms", value);
+            }
+        }
+    }
     let (ws, _) = tungstenite::connect(request).map_err(|e| match e {
         tungstenite::Error::Http(res) => {
             log::warn!("voice socket ({kind}) refused: {}", res.status());
@@ -244,6 +282,20 @@ mod tests {
             .unwrap()
             .starts_with("wss://api.anthropic.com/api/ws/text_to_speech/text_stream?"));
         assert!(url_of("../v1/messages", &q, None).is_err());
+    }
+
+    #[test]
+    fn keyterms_go_as_an_ascii_json_array() {
+        let terms = vec!["Nyxs".to_string(), " vidIQ ".to_string(), "Diseño \"A\"".to_string(), String::new()];
+        let header = keyterms_header(&terms).unwrap();
+        // ñ goes as its JSON escape, the quotes escaped.
+        assert_eq!(header, concat!(r#"["Nyxs","vidIQ","Dise"#, r"ñ", r#"o \"A\""]"#));
+        assert!(header.is_ascii());
+        assert_eq!(serde_json::from_str::<Vec<String>>(&header).unwrap()[2], "Diseño \"A\"");
+        assert!(keyterms_header(&[]).is_none());
+        let many: Vec<String> = (0..80).map(|i| format!("w{i}")).collect();
+        let parsed: Vec<String> = serde_json::from_str(&keyterms_header(&many).unwrap()).unwrap();
+        assert_eq!(parsed.len(), MAX_KEYTERMS);
     }
 
     #[test]

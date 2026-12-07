@@ -3,6 +3,9 @@ import { VoiceRecorder, TranscribeError, transcribeBlob, MAX_SECONDS, listMicrop
 import { StreamingDictation, StreamUnavailable } from "@/lib/transcribeStream";
 import { ClaudeDictation, ClaudeDictationUnavailable } from "@/lib/claudeVoice/dictation";
 import { currentWorkspace } from "@/lib/filePaths";
+import { loadMergedMcpServers } from "@/lib/mcp";
+import { getActiveModels } from "@/lib/models";
+import { loadSettings } from "@/lib/settings";
 import { loadMicId, saveMicId } from "./storage";
 
 const HOLD_TO_RECORD_MS = 350;
@@ -48,19 +51,27 @@ function reasonOf(e: unknown): TranscribeErrorReason {
     return e instanceof TranscribeError ? e.reason : "failed";
 }
 
-/** Words the transcriber should spell right: the app's name and the open project's. */
+/** Words the transcriber should spell right: the app's name, the open project's, the user's
+ *  connectors and switched-on models (names like vidIQ or DeepSeek a transcriber gets wrong). */
 function dictationKeyterms(): string[] {
-    const project = currentWorkspace()?.split(/[\\/]/).filter(Boolean).pop();
-    return ["Nyxs", ...(project ? [project] : [])];
+    const workspace = currentWorkspace();
+    const project = workspace?.split(/[\\/]/).filter(Boolean).pop();
+    const names = new Set<string>(["Nyxs", ...(project ? [project] : [])]);
+    try {
+        for (const server of loadMergedMcpServers(workspace)) names.add(server.name);
+        for (const model of getActiveModels(loadSettings())) names.add(model.name);
+    } catch {
+        // Settings that can't be read leave the app's and the project's names.
+    }
+    return [...names].filter((n) => n.length <= 50).slice(0, 50);
 }
-
 /** Opens Claude's dictation (on a Claude plan's model), else Nyxs' live dictation, else the
  *  recorder when the backend has none. Throws without a mic. */
 async function openDictation(micId: string, onLiveText?: (text: string) => void, claude = false): Promise<Dictation> {
     if (claude) {
         const dictation = new ClaudeDictation((text) => onLiveText?.(text));
         try {
-            await dictation.start(micId || undefined);
+            await dictation.start(micId || undefined, dictationKeyterms());
             return dictation;
         } catch (e) {
             if (!(e instanceof ClaudeDictationUnavailable)) throw e;

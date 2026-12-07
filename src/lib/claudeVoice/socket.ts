@@ -52,7 +52,8 @@ export class VoiceSocket {
     this.handlers = handlers;
   }
 
-  async open(service: VoiceService, query: Record<string, string>): Promise<void> {
+  /** `keyterms` (dictation only): words the service should spell right. */
+  async open(service: VoiceService, query: Record<string, string>, keyterms?: string[]): Promise<void> {
     // Listening first: the service may answer as soon as the socket opens.
     const early: Incoming[] = [];
     this.stop = await listen<Incoming>("claude-voice", ({ payload }) => {
@@ -60,7 +61,7 @@ export class VoiceSocket {
       else if (payload.id === this.id) this.receive(payload);
     });
     try {
-      this.id = await invoke<number>("claude_voice_open", { kind: service, query });
+      this.id = await invoke<number>("claude_voice_open", { kind: service, query, keyterms: keyterms?.length ? keyterms : null });
     } catch (e) {
       this.dispose();
       throw new VoiceSocketError(typeof e === "string" ? e : "unreachable");

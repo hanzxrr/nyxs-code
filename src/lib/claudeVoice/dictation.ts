@@ -62,7 +62,7 @@ export class ClaudeDictation {
 
   /** Opens the microphone and the socket together, so the first words aren't lost. Rejects with
    *  `ClaudeDictationUnavailable` when the socket can't open, or `TranscribeError("no-mic")`. */
-  async start(deviceId?: string): Promise<void> {
+  async start(deviceId?: string, keyterms: string[] = []): Promise<void> {
     const socket = new VoiceSocket({
       onMessage: (m) => this.onMessage(m),
       onClose: () => this.onAfterClose?.(true),
@@ -80,7 +80,7 @@ export class ClaudeDictation {
         client_platform: "desktop_app",
         forward_interims: "typed",
         use_case: "dictation",
-      })
+      }, keyterms)
       .then(() => {
         this.open = true;
         for (const frame of this.queue) socket.sendAudio(frame);
