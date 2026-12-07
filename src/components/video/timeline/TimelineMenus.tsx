@@ -1,4 +1,5 @@
-import { useEffect, useLayoutEffect, useRef, type ComponentType } from "react";
+import { useEffect, useLayoutEffect, useRef, useState, type ComponentType } from "react";
+import { createPortal } from "react-dom";
 import { Keyboard } from "lucide-react";
 import type { Translations } from "@/lib/i18n";
 import { cn } from "@/lib/utils";
@@ -120,9 +121,24 @@ function ShortcutLine({ row, t }: { row: ShortcutRow; t: Translations["videoTime
 /** The "?" button and every shortcut of the editor, from `shortcuts.ts`. */
 export function ShortcutsPopover({ t, open, onOpenChange }: { t: Translations["videoTimeline"]; open: boolean; onOpenChange(open: boolean): void }) {
   const [playback, edit, timeline] = shortcutGroups();
+  const buttonRef = useRef<HTMLButtonElement>(null);
+  // Drawn over the whole window, anchored above its button: inside the timeline, whose box
+  // clips what goes past its top, the panel opened hidden behind the player and the inspector.
+  const [anchor, setAnchor] = useState<{ right: number; bottom: number } | null>(null);
+  useLayoutEffect(() => {
+    if (!open) return;
+    const place = () => {
+      const r = buttonRef.current?.getBoundingClientRect();
+      if (r) setAnchor({ right: Math.max(8, window.innerWidth - r.right), bottom: window.innerHeight - r.top + 4 });
+    };
+    place();
+    window.addEventListener("resize", place);
+    return () => window.removeEventListener("resize", place);
+  }, [open]);
   return (
     <div className="relative">
       <button
+        ref={buttonRef}
         type="button"
         aria-label={t.shortcuts}
         aria-expanded={open}
@@ -136,13 +152,14 @@ export function ShortcutsPopover({ t, open, onOpenChange }: { t: Translations["v
       >
         <Keyboard className="h-3.5 w-3.5" />
       </button>
-      {open && (
+      {open && anchor && createPortal(
         <>
           <div className="fixed inset-0 z-[90]" onPointerDown={() => onOpenChange(false)} aria-hidden />
           <div
             data-mod-menu
             data-webview-hole
-            className="absolute bottom-full right-0 z-[91] mb-1 max-h-[70vh] w-[360px] overflow-auto rounded-[8px] border border-bg-300 bg-bg-100 p-2 shadow-lg [scrollbar-width:thin]"
+            style={{ right: anchor.right, bottom: anchor.bottom }}
+            className="fixed z-[91] max-h-[70vh] w-[360px] overflow-auto rounded-[8px] border border-bg-300 bg-bg-100 p-2 shadow-lg [scrollbar-width:thin]"
           >
             <p className="px-1 pb-1.5 text-[12px] font-medium text-text-200">{t.shortcutsTitle}</p>
             <div className="grid grid-cols-2 gap-x-3.5">
@@ -164,7 +181,8 @@ export function ShortcutsPopover({ t, open, onOpenChange }: { t: Translations["v
               </div>
             </div>
           </div>
-        </>
+        </>,
+        document.body,
       )}
     </div>
   );
