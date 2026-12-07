@@ -1,4 +1,15 @@
 {
+ "0.8.83": {
+  "added": [
+   "Volver a un mensaje anterior también deshace los cambios en archivos que hicieron los comandos de Claude Code, Codex y otros agentes CLI.",
+   "Los chats de Claude Code sugieren tu próximo mensaje aunque Claude Code se guarde su propia sugerencia."
+  ],
+  "improved": [
+   "El navegador integrado comparte el WebView2 de la app en vez de arrancar uno propio, así que usa menos memoria y aparece como un solo grupo en el Administrador de tareas; tus sesiones y contraseñas guardadas se van con él.",
+   "Mientras dictas, los puntos del cuadro de chat brillan en una franja de colores.",
+   "La página de un plugin solo muestra Actualizar cuando hay una versión más nueva."
+  ]
+ },
  "0.8.82": {
   "added": [
    "El editor de vídeo tiene una biblioteca: sonidos y música, 26 movimientos de cámara, 32 transiciones, 30 títulos animados, 24 estilos de subtítulos y 12 looks de color, cada uno probado en su tarjeta antes de añadirlo.",

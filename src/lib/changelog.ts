@@ -13,6 +13,170 @@ export interface ChangelogEntry {
 
 export const CHANGELOG: ChangelogEntry[] = [
   {
+    version: "0.8.83",
+    date: "December 7, 2026",
+    added: [
+      "Going back to an earlier message also undoes the file changes made by the commands of Claude Code, Codex and other CLI agents.",
+      "Claude Code chats suggest your next message even when Claude Code holds its own suggestion back.",
+    ],
+    improved: [
+      "The built-in browser shares the app's WebView2 instead of starting its own, so it uses less memory and shows as one group in Task Manager; your sessions and saved passwords move with it.",
+      "While you dictate, the dots in the chat box glow in a band of colours.",
+      "A plugin's page only shows Update when there's a newer version.",
+    ],
+    card: {
+      v: 1,
+      slides: [
+        {
+          title: {
+            "en-US": "Rewind undoes commands", "es-ES": "Deshacer también comandos", "fr-FR": "Retour arrière complet", "de-DE": "Befehle rückgängig",
+            "it-IT": "Annulla anche i comandi", "pt-BR": "Voltar desfaz comandos", "id-ID": "Batalkan perintah juga", "ja-JP": "コマンドも巻き戻し",
+            "ko-KR": "명령도 되돌리기", "hi-IN": "कमांड भी वापस",
+          },
+          desc: {
+            "en-US": "Going back also undoes what the commands of Claude Code and other CLIs changed.",
+            "es-ES": "Al volver atrás también se deshacen los comandos de Claude Code y otras CLI.",
+            "fr-FR": "Le retour arrière annule aussi les commandes de Claude Code et des CLI.",
+            "de-DE": "Zurückgehen macht auch Befehle von Claude Code und anderen CLIs rückgängig.",
+            "it-IT": "Tornare indietro annulla anche i comandi di Claude Code e delle altre CLI.",
+            "pt-BR": "Voltar também desfaz os comandos do Claude Code e de outras CLIs.",
+            "id-ID": "Kembali juga membatalkan perintah Claude Code dan CLI lainnya.",
+            "ja-JP": "戻ると、Claude Code など CLI のコマンドの変更も元に戻ります。",
+            "ko-KR": "되돌리면 Claude Code 등 CLI 명령의 변경도 되돌아갑니다.",
+            "hi-IN": "वापस जाने पर Claude Code और दूसरे CLI के कमांड भी पलट जाते हैं।",
+          },
+          scene: {
+            kind: "terminal",
+            lines: [
+              { kind: "cmd", text: "mv app.ts main.ts" },
+              { kind: "out", text: "rewind to this message" },
+              { kind: "ok", text: "app.ts restored" },
+            ],
+          },
+        },
+        {
+          title: {
+            "en-US": "Always a suggestion", "es-ES": "Siempre una sugerencia", "fr-FR": "Toujours une suggestion", "de-DE": "Immer ein Vorschlag",
+            "it-IT": "Sempre un suggerimento", "pt-BR": "Sempre uma sugestão", "id-ID": "Selalu ada saran", "ja-JP": "いつでも次の提案",
+            "ko-KR": "언제나 다음 제안", "hi-IN": "हमेशा एक सुझाव",
+          },
+          desc: {
+            "en-US": "Claude Code chats suggest your next message, even when the CLI offers none.",
+            "es-ES": "Claude Code te sugiere el próximo mensaje aunque la CLI no dé ninguno.",
+            "fr-FR": "Claude Code propose ton prochain message, même quand le CLI n'en donne pas.",
+            "de-DE": "Claude Code schlägt dir die nächste Nachricht vor, auch wenn die CLI schweigt.",
+            "it-IT": "Claude Code suggerisce il prossimo messaggio anche quando la CLI non lo fa.",
+            "pt-BR": "O Claude Code sugere sua próxima mensagem mesmo quando a CLI não sugere.",
+            "id-ID": "Claude Code menyarankan pesan berikutnya meski CLI tidak memberinya.",
+            "ja-JP": "CLI が提案を出さないときも、次のメッセージを提案します。",
+            "ko-KR": "CLI가 제안하지 않아도 다음 메시지를 제안합니다.",
+            "hi-IN": "CLI सुझाव न दे, तब भी अगला मैसेज सुझाया जाता है।",
+          },
+          scene: {
+            kind: "mascot",
+            steps: [
+              {
+                pose: "think",
+                label: {
+                  "en-US": "Next step…", "es-ES": "Siguiente paso…", "fr-FR": "Étape suivante…", "de-DE": "Nächster Schritt…",
+                  "it-IT": "Prossimo passo…", "pt-BR": "Próximo passo…", "id-ID": "Langkah berikut…", "ja-JP": "次の一手…",
+                  "ko-KR": "다음 단계…", "hi-IN": "अगला कदम…",
+                },
+              },
+              {
+                pose: "celebrate",
+                label: {
+                  "en-US": "Suggested", "es-ES": "Sugerido", "fr-FR": "Suggéré", "de-DE": "Vorgeschlagen",
+                  "it-IT": "Suggerito", "pt-BR": "Sugerido", "id-ID": "Disarankan", "ja-JP": "提案しました",
+                  "ko-KR": "제안 완료", "hi-IN": "सुझाव तैयार",
+                },
+              },
+            ],
+            placeholder: {
+              "en-US": "Run the tests", "es-ES": "Ejecuta los tests", "fr-FR": "Lance les tests", "de-DE": "Starte die Tests",
+              "it-IT": "Esegui i test", "pt-BR": "Rode os testes", "id-ID": "Jalankan tes", "ja-JP": "テストを実行",
+              "ko-KR": "테스트 실행해 줘", "hi-IN": "टेस्ट चलाओ",
+            },
+          },
+        },
+        {
+          title: {
+            "en-US": "Dictation in colour", "es-ES": "Dictado en color", "fr-FR": "Dictée en couleur", "de-DE": "Diktat in Farbe",
+            "it-IT": "Dettatura a colori", "pt-BR": "Ditado colorido", "id-ID": "Dikte berwarna", "ja-JP": "カラフルな音声入力",
+            "ko-KR": "컬러풀한 받아쓰기", "hi-IN": "रंगीन डिक्टेशन",
+          },
+          desc: {
+            "en-US": "While you dictate, the dots in the chat box glow in a band of colours.",
+            "es-ES": "Mientras dictas, los puntos del chat brillan en una franja de colores.",
+            "fr-FR": "Pendant la dictée, les points de la saisie brillent en couleurs.",
+            "de-DE": "Beim Diktieren leuchten die Punkte im Eingabefeld in Farben.",
+            "it-IT": "Mentre detti, i punti della chat brillano in una fascia di colori.",
+            "pt-BR": "Enquanto você dita, os pontos do chat brilham numa faixa de cores.",
+            "id-ID": "Saat mendikte, titik di kotak chat kini menyala dalam deretan warna.",
+            "ja-JP": "音声入力中、入力欄のドットが色とりどりに光ります。",
+            "ko-KR": "받아쓰는 동안 입력창의 점들이 여러 색으로 빛납니다.",
+            "hi-IN": "बोलते समय चैट बॉक्स के बिंदु रंगों में चमकते हैं।",
+          },
+          scene: {
+            kind: "reply",
+            quote: {
+              "en-US": "Make it colourful", "es-ES": "Ponle color", "fr-FR": "Mets de la couleur", "de-DE": "Mach es bunter",
+              "it-IT": "Dagli colore", "pt-BR": "Coloque cor", "id-ID": "Beri warna", "ja-JP": "色をつけて",
+              "ko-KR": "색을 넣어 줘", "hi-IN": "इसमें रंग भरो",
+            },
+            voice: true,
+          },
+        },
+        {
+          title: {
+            "en-US": "And also", "es-ES": "Y además", "fr-FR": "Et aussi", "de-DE": "Außerdem", "it-IT": "E inoltre",
+            "pt-BR": "E também", "id-ID": "Selain itu", "ja-JP": "そのほか", "ko-KR": "그 밖에", "hi-IN": "और भी",
+          },
+          desc: {
+            "en-US": "2 improvements in this version.", "es-ES": "2 mejoras en esta versión.", "fr-FR": "2 améliorations dans cette version.",
+            "de-DE": "2 Verbesserungen in dieser Version.", "it-IT": "2 miglioramenti in questa versione.", "pt-BR": "2 melhorias nesta versão.",
+            "id-ID": "2 peningkatan di versi ini.", "ja-JP": "このバージョンの改善点は2つ。", "ko-KR": "이번 버전의 개선 사항 2가지.", "hi-IN": "इस संस्करण में 2 सुधार।",
+          },
+          scene: {
+            kind: "list",
+            items: [
+              {
+                tag: "improved",
+                text: {
+                  "en-US": "The built-in browser uses less memory.",
+                  "es-ES": "El navegador integrado usa menos memoria.",
+                  "fr-FR": "Le navigateur intégré consomme moins de mémoire.",
+                  "de-DE": "Der eingebaute Browser braucht weniger Speicher.",
+                  "it-IT": "Il browser integrato usa meno memoria.",
+                  "pt-BR": "O navegador integrado usa menos memória.",
+                  "id-ID": "Browser bawaan memakai lebih sedikit memori.",
+                  "ja-JP": "内蔵ブラウザのメモリ使用量が減りました。",
+                  "ko-KR": "내장 브라우저의 메모리 사용량이 줄었습니다.",
+                  "hi-IN": "बिल्ट-इन ब्राउज़र अब कम मेमोरी लेता है।",
+                },
+              },
+              {
+                tag: "improved",
+                text: {
+                  "en-US": "A plugin's page only shows Update when there's a newer version.",
+                  "es-ES": "Un plugin solo muestra Actualizar si hay una versión nueva.",
+                  "fr-FR": "Un plugin n'affiche Mettre à jour que s'il y a du nouveau.",
+                  "de-DE": "Plugins zeigen Aktualisieren nur, wenn es Neues gibt.",
+                  "it-IT": "Un plugin mostra Aggiorna solo se c'è una versione nuova.",
+                  "pt-BR": "Um plugin só mostra Atualizar se houver versão nova.",
+                  "id-ID": "Plugin hanya menampilkan Perbarui jika ada versi baru.",
+                  "ja-JP": "プラグインの「更新」は新しい版があるときだけ表示。",
+                  "ko-KR": "플러그인의 업데이트 버튼은 새 버전이 있을 때만 보입니다.",
+                  "hi-IN": "प्लगइन में अपडेट तभी दिखता है जब नया वर्ज़न हो।",
+                },
+              },
+            ],
+          },
+        },
+      ],
+    },
+  },
+  {
     version: "0.8.82",
     date: "December 7, 2026",
     added: [

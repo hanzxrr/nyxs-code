@@ -1,4 +1,15 @@
 {
+ "0.8.83": {
+  "added": [
+   "Revenir à un message précédent annule aussi les modifications de fichiers faites par les commandes de Claude Code, Codex et des autres agents CLI.",
+   "Les chats Claude Code suggèrent ton prochain message même quand Claude Code garde sa propre suggestion pour lui."
+  ],
+  "improved": [
+   "Le navigateur intégré partage le WebView2 de l'app au lieu de lancer le sien : il consomme moins de mémoire et n'apparaît plus qu'en un seul groupe dans le Gestionnaire des tâches ; tes sessions et mots de passe enregistrés le suivent.",
+   "Pendant la dictée, les points de la zone de saisie brillent dans un dégradé de couleurs.",
+   "La page d'un plugin n'affiche Mettre à jour que lorsqu'une version plus récente existe."
+  ]
+ },
  "0.8.82": {
   "added": [
    "L'éditeur vidéo a une bibliothèque : sons et musique, 26 mouvements de caméra, 32 transitions, 30 titres animés, 24 styles de sous-titres et 12 looks de couleur, chacun essayé sur sa carte avant de l'ajouter.",

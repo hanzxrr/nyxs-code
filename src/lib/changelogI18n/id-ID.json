@@ -1,4 +1,15 @@
 {
+ "0.8.83": {
+  "added": [
+   "Kembali ke pesan sebelumnya juga membatalkan perubahan file yang dibuat oleh perintah Claude Code, Codex, dan agen CLI lainnya.",
+   "Chat Claude Code menyarankan pesan berikutnya meski Claude Code menahan sarannya sendiri."
+  ],
+  "improved": [
+   "Browser bawaan kini memakai WebView2 milik aplikasi alih-alih menjalankan miliknya sendiri, jadi memakai lebih sedikit memori dan tampil sebagai satu grup di Task Manager; sesi dan kata sandi tersimpanmu ikut pindah.",
+   "Saat kamu mendikte, titik di kotak chat menyala dalam deretan warna.",
+   "Halaman plugin hanya menampilkan Perbarui jika ada versi yang lebih baru."
+  ]
+ },
  "0.8.82": {
   "added": [
    "Editor video kini punya pustaka: suara dan musik, 26 gerakan kamera, 32 transisi, 30 judul animasi, 24 gaya teks dan 12 tampilan warna, masing-masing bisa dicoba di kartunya sebelum ditambahkan.",
