@@ -117,6 +117,8 @@ describe("error classification", () => {
   it("only retries transient stream failures", () => {
     expect(isTransientStreamError(new Error("Overloaded"))).toBe(true);
     expect(isTransientStreamError(new Error("socket hang up"))).toBe(true);
+    // Tauri's HTTP plugin, when the request never reached the provider.
+    expect(isTransientStreamError(new Error("error sending request for url (https://dashscope-intl.aliyuncs.com/compatible-mode/v1/chat/completions)"))).toBe(true);
     expect(isTransientStreamError(new Error("401 unauthorized"))).toBe(false);
     expect(isTransientStreamError(new Error("prompt is too long"))).toBe(false);
   });

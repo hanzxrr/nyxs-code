@@ -49,6 +49,24 @@ import { prepareTurnRequest } from "./turnRequest";
  *  turn can fill the window again after it was relieved once. */
 const MAX_OVERFLOW_RETRIES = 3;
 
+/** The waits before asking the provider again after a dropped connection or an overloaded
+ *  answer, one per retry: a blip passes on the first, an outage of a few seconds on the last. */
+const TRANSIENT_RETRY_DELAYS_MS = [2_000, 5_000, 15_000];
+
+/** Waits `ms`, or less if the user stops the turn meanwhile. */
+function abortableDelay(ms: number, signal?: AbortSignal): Promise<void> {
+  return new Promise((resolve) => {
+    if (signal?.aborted) return resolve();
+    const done = () => {
+      clearTimeout(timer);
+      signal?.removeEventListener("abort", done);
+      resolve();
+    };
+    const timer = setTimeout(done, ms);
+    signal?.addEventListener("abort", done, { once: true });
+  });
+}
+
 export interface StreamChatOptions {
   modelId: string;
   history: ChatTurn[];
@@ -464,10 +482,8 @@ async function agentTurn(
   let result = buildStream(convo);
   try {
     let overflowRetries = 0;
-    let transientRetried = false;
+    let transientRetries = 0;
     for (;;) {
-      const emittedBefore = full.length;
-      const stepsBefore = st.stepCount;
       try {
         await processStream(result);
         break;
@@ -476,7 +492,8 @@ async function agentTurn(
           persistInterrupted();
           throw err;
         }
-        const untouched = full.length === emittedBefore && st.stepCount === stepsBefore;
+        // Nothing of the step that failed reached the reply: asking again can't repeat any of it.
+        const stepUntouched = !st.stepText && !st.stepReasoning && !st.stepActed;
         if (overflowRetries < MAX_OVERFLOW_RETRIES && isContextOverflowError(err)) {
           overflowRetries++;
           // The steps this pass already took stay: the next pass goes on from them rather than
@@ -489,9 +506,19 @@ async function agentTurn(
             persistFailed(err);
             throw err;
           }
-        } else if (!transientRetried && untouched && isTransientStreamError(err)) {
-          transientRetried = true;
-          await new Promise((r) => setTimeout(r, 2000));
+        } else if (transientRetries < TRANSIENT_RETRY_DELAYS_MS.length && stepUntouched && isTransientStreamError(err)) {
+          // A dropped connection deep into a long turn used to end it: the steps already taken
+          // stay, as after an overflow, and the turn goes on from them after a short wait.
+          const wait = TRANSIENT_RETRY_DELAYS_MS[transientRetries++];
+          const done = mergePass(passSteps);
+          passSteps = [];
+          convo = [...convo, ...done];
+          turnMessages.push(...done);
+          await abortableDelay(wait, signal);
+          if (signal?.aborted) {
+            persistInterrupted();
+            throw err;
+          }
         } else {
           persistFailed(err);
           throw err;
