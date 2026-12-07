@@ -69,14 +69,14 @@ function templateClip(template: TextTemplate, sample: string, from: number) {
 
 /** The first eight cards as approved, drawn by hand on the 99-px-wide picture. */
 const LOOKS: Partial<Record<TextTemplate, { box: string; text: CSSProperties }>> = {
-  "big-title": { box: "left-1/2 top-1/2", text: { font: "900 16px Inter", color: "#fff", letterSpacing: "-0.5px", textShadow: "0 2px 8px rgba(0,0,0,.5)" } },
-  "lower-third": { box: "left-[6%] bottom-[14%]", text: { font: "600 8px Inter", color: "#fff", background: "rgba(0,0,0,.6)", padding: "3px 5px", borderRadius: 3 } },
-  typewriter: { box: "left-1/2 top-1/2", text: { font: "500 10px 'JetBrains Mono'", color: "#fff" } },
-  "word-by-word": { box: "left-1/2 top-1/2", text: { font: "800 11px Inter", color: "#FFD60A", WebkitTextStroke: "0.6px #000" } },
-  quote: { box: "left-1/2 top-1/2", text: { font: "700 11px 'Playfair Display'", color: "#fff" } },
-  tag: { box: "left-[7%] top-[12%]", text: { font: "700 7.5px Inter", color: "#fff", background: "#2a78d6", padding: "2px 5px", borderRadius: 3, letterSpacing: "1px" } },
-  "big-number": { box: "left-1/2 top-1/2", text: { font: "900 20px Inter", color: "#22c55e", letterSpacing: "-0.5px" } },
-  "call-to-action": { box: "left-1/2 bottom-[14%]", text: { font: "700 10px Inter", color: "#fff", background: "#ff0033", padding: "3px 8px", borderRadius: 3 } },
+  "big-title": { box: "left-1/2 top-1/2", text: { font: "900 16px 'Inter Variable', sans-serif", color: "#fff", letterSpacing: "-0.5px", textShadow: "0 2px 8px rgba(0,0,0,.5)" } },
+  "lower-third": { box: "left-[6%] bottom-[14%]", text: { font: "600 8px 'Inter Variable', sans-serif", color: "#fff", background: "rgba(0,0,0,.6)", padding: "3px 5px", borderRadius: 3 } },
+  typewriter: { box: "left-1/2 top-1/2", text: { font: "500 10px 'JetBrains Mono', monospace", color: "#fff" } },
+  "word-by-word": { box: "left-1/2 top-1/2", text: { font: "800 11px 'Inter Variable', sans-serif", color: "#FFD60A", WebkitTextStroke: "0.6px #000" } },
+  quote: { box: "left-1/2 top-1/2", text: { font: "700 11px 'Playfair Display', serif", color: "#fff" } },
+  tag: { box: "left-[7%] top-[12%]", text: { font: "700 7.5px 'Inter Variable', sans-serif", color: "#fff", background: "#2a78d6", padding: "2px 5px", borderRadius: 3, letterSpacing: "1px" } },
+  "big-number": { box: "left-1/2 top-1/2", text: { font: "900 20px 'Inter Variable', sans-serif", color: "#22c55e", letterSpacing: "-0.5px" } },
+  "call-to-action": { box: "left-1/2 bottom-[14%]", text: { font: "700 10px 'Inter Variable', sans-serif", color: "#fff", background: "#ff0033", padding: "3px 8px", borderRadius: 3 } },
 };
 
 /** The newer cards: the template's own style, at this share of its size on a short side of 1080. */
@@ -101,7 +101,8 @@ function derivedLook(clip: TextClip): { box: string; text: CSSProperties } {
   const s = clip.style;
   const px = (v: number) => `${(v * CARD_SCALE).toFixed(2)}px`;
   const text: CSSProperties = {
-    fontFamily: s.fontFamily === "Inter" ? "Inter" : `'${s.fontFamily}'`,
+    // The app bundles Inter as "Inter Variable": plain "Inter" fell back to a serif face.
+    fontFamily: s.fontFamily === "Inter" ? "'Inter Variable', sans-serif" : `'${s.fontFamily}', 'Inter Variable', sans-serif`,
     fontWeight: s.fontWeight,
     fontSize: px(s.fontSize),
     color: s.color,
