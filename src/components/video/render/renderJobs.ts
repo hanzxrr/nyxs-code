@@ -1,5 +1,6 @@
 import { useSyncExternalStore } from "react";
 import { onRenderProgress, render, renderCancel, still, type RenderNotice, type RenderOptions, type RenderProgress } from "@/lib/video/videoApi";
+import { loudness, type LoudnessResult } from "@/lib/video/sfxTool";
 
 export type RenderStage = RenderProgress["stage"] | "queued";
 
@@ -19,6 +20,11 @@ export interface RenderJob {
   encoder?: string;
   notices?: RenderNotice[];
   outputPath?: string;
+  /** The render asked for the mix at -14 LUFS; `leveling` while the loudness task runs. */
+  normalize?: boolean;
+  leveling?: boolean;
+  loudness?: LoudnessResult;
+  loudnessError?: string;
   error?: string;
   startedAt: number;
 }
@@ -59,8 +65,10 @@ function ensureListening() {
       outputPath: e.outputPath ?? undefined,
       error: e.error ?? undefined,
     };
-    if (jobs.some((j) => j.id === e.renderId)) patch(e.renderId, p);
-    else early.set(e.renderId, { ...early.get(e.renderId), ...p });
+    if (jobs.some((j) => j.id === e.renderId)) {
+      patch(e.renderId, p);
+      if (e.stage === "done") void levelRender(e.renderId);
+    } else early.set(e.renderId, { ...early.get(e.renderId), ...p });
   }).catch(() => {
     listening = false;
   });
@@ -80,6 +88,20 @@ export function isRenderActive(job: RenderJob): boolean {
   return job.stage === "queued" || job.stage === "bundling" || job.stage === "rendering" || job.stage === "encoding";
 }
 
+/** A finished render that asked for -14 LUFS is leveled in place by the same task the loudness
+ *  tool uses; the job keeps what was measured before and after. */
+async function levelRender(id: string) {
+  const job = jobs.find((j) => j.id === id);
+  if (!job?.normalize || job.leveling || job.loudness) return;
+  patch(id, { leveling: true });
+  try {
+    const r = await loudness(job.workspace, job.slug, { file: job.outputName, targetLufs: -14 });
+    patch(id, { leveling: false, loudness: r, outputPath: r.path });
+  } catch (e) {
+    patch(id, { leveling: false, loudnessError: e instanceof Error ? e.message : String(e) });
+  }
+}
+
 /** The renders of this run of the app, for a caller outside React. */
 export function getRenderJobs(): RenderJob[] {
   return jobs;
@@ -90,7 +112,7 @@ export async function startRender(workspace: string, slug: string, label: string
   ensureListening();
   const localId = `local-${Date.now().toString(36)}`;
   jobs = [
-    { id: localId, workspace, slug, label, outputName: opts.outputName, stage: "queued", progress: 0, renderedFrames: 0, totalFrames: 0, startedAt: Date.now() },
+    { id: localId, workspace, slug, label, outputName: opts.outputName, normalize: opts.normalize, stage: "queued", progress: 0, renderedFrames: 0, totalFrames: 0, startedAt: Date.now() },
     ...jobs,
   ];
   emit();
