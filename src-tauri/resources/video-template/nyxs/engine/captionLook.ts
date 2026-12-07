@@ -102,6 +102,9 @@ function activeCss(active: CaptionActiveLook | undefined, highlight: string): Cs
     css.transform = transforms.join(" ");
     css.transformOrigin = "50% 60%";
   }
+  // A transform doesn't move the words around it: a bigger word would cover the spaces beside
+  // it. Its growth, for a word of about two and a half em, goes to its sides as margin.
+  if (active.scale && active.scale > 1) css.margin = `0 ${Math.round((active.scale - 1) * 1.25 * 1000) / 1000}em`;
   if (active.background) {
     css.backgroundColor = active.background;
     css.borderRadius = `${active.radius ?? 0.18}em`;
