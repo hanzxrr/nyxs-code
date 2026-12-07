@@ -1,10 +1,13 @@
-import { MousePointer2 } from "lucide-react";
+import { useState } from "react";
+import { Crop, MousePointer2 } from "lucide-react";
 import { useTranslations, type Translations } from "@/lib/i18n";
+import { Button } from "@/components/ui/button";
 import { locateClip } from "@/lib/video/timelineOps";
-import { timelineActions, usePlayhead, useTimelineStore } from "@/lib/video/timelineStore";
+import { timelineActions, useTimelineStore } from "@/lib/video/timelineStore";
 import type { Composition } from "@/lib/video/timelineSchema";
 import { formatTimecode } from "../timecode";
 import { ClipInspector } from "./ClipInspector";
+import { ReframeDialog } from "./ReframeDialog";
 import { ColorInput, NumberInput, Row, Section, Select, TextInput } from "./fields";
 
 const FPS_OPTIONS = [23.976, 24, 25, 29.97, 30, 50, 60];
@@ -16,7 +19,6 @@ export function Inspector({ workspace, slug }: { workspace: string; slug: string
   const timeline = useTimelineStore((s) => s.timeline);
   const compositionId = useTimelineStore((s) => s.compositionId);
   const selection = useTimelineStore((s) => s.selection.clipIds);
-  const playhead = usePlayhead();
   const comp = timeline?.compositions.find((c) => c.id === compositionId) ?? null;
   if (!timeline || !comp) return null;
 
@@ -32,16 +34,18 @@ export function Inspector({ workspace, slug }: { workspace: string; slug: string
   } else {
     const loc = selection.length === 1 ? locateClip(comp, selection[0]) : null;
     body = loc ? (
-      <ClipInspector key={loc.clip.id} clip={loc.clip} comp={comp} timeline={timeline} playhead={playhead} workspace={workspace} slug={slug} />
+      <ClipInspector key={loc.clip.id} clip={loc.clip} comp={comp} timeline={timeline} workspace={workspace} slug={slug} />
     ) : (
-      <CompositionInspector comp={comp} t={t} />
+      <CompositionInspector comp={comp} t={t} workspace={workspace} slug={slug} />
     );
   }
 
   return <div className="h-full overflow-y-auto custom-scrollbar">{body}</div>;
 }
 
-function CompositionInspector({ comp, t }: { comp: Composition; t: Translations["videoPanel"] }) {
+function CompositionInspector({ comp, t, workspace, slug }: { comp: Composition; t: Translations["videoPanel"]; workspace: string; slug: string }) {
+  const [reframe, setReframe] = useState(false);
+  const video = comp.tracks.flatMap((tr) => tr.clips).find((c) => c.type === "video");
   const set = (patch: Partial<Omit<Composition, "id" | "tracks" | "markers">>, key: string) =>
     timelineActions.updateComposition(patch, `inspector:comp:${comp.id}:${key}`);
   const fpsOptions = FPS_OPTIONS.includes(comp.fps) ? FPS_OPTIONS : [...FPS_OPTIONS, comp.fps].sort((a, b) => a - b);
@@ -66,6 +70,13 @@ function CompositionInspector({ comp, t }: { comp: Composition; t: Translations[
       <Row label={t.background}>
         <ColorInput aria-label={t.background} value={comp.background} onChange={(c) => c && set({ background: c }, "background")} />
       </Row>
+      {video && video.type === "video" && (
+        <Button variant="secondary" className="mt-1 w-full" onClick={() => setReframe(true)}>
+          <Crop className="h-3.5 w-3.5" />
+          {t.reframeButton}
+        </Button>
+      )}
+      {reframe && video?.type === "video" && <ReframeDialog workspace={workspace} slug={slug} comp={comp} clip={video} onClose={() => setReframe(false)} />}
     </Section>
   );
 }

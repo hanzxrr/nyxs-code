@@ -21,7 +21,6 @@ import {
   Volume1,
   Volume2,
   VolumeX,
-  X,
 } from "lucide-react";
 import { useTranslations } from "@/lib/i18n";
 import { cn } from "@/lib/utils";
@@ -31,7 +30,10 @@ import { Button } from "@/components/ui/button";
 import { DEFAULT_SPLIT, MAX_SPLIT, MIN_SPLIT, comparableClip, setCompare, useCompare, withoutEffects, type CompareState } from "@/lib/video/compare";
 import type { Composition } from "@/lib/video/timelineSchema";
 import { shortcutAction } from "@/lib/video/shortcuts";
+import { runVideoCommandHere } from "@/lib/video/commands";
+import { setPlayerFullscreen, usePlayerFullscreen } from "@/lib/video/playerView";
 import { formatTimecode, parseTimecode } from "./timecode";
+import { SceneIssues } from "./SceneIssues";
 import { useComparePlayer } from "./useComparePlayer";
 import { PLAYBACK_RATES, type PlayerActions, type PlayerState, type PlayerZoom } from "./usePlayer";
 
@@ -49,7 +51,7 @@ interface Props {
 export function PlayerPane({ iframeRef, state, actions, poster }: Props) {
   const t = useTranslations().videoPanel;
   const boxRef = useRef<HTMLDivElement>(null);
-  const [fullscreen, setFullscreen] = useState(false);
+  const fullscreen = usePlayerFullscreen();
   const comp = useTimelineStore((s) => s.timeline?.compositions.find((c) => c.id === s.compositionId) ?? null);
   const inPoint = useTimelineStore((s) => s.inPoint);
   const outPoint = useTimelineStore((s) => s.outPoint);
@@ -68,15 +70,19 @@ export function PlayerPane({ iframeRef, state, actions, poster }: Props) {
     else if (selected.id !== compare.clipId) setCompare({ clipId: selected.id, split: compare.split });
   }, [compare, selected]);
 
+  // The store is what the transport's button, F and the agent set; the DOM follows it.
   useEffect(() => {
-    const on = () => setFullscreen(document.fullscreenElement === boxRef.current);
+    const box = boxRef.current;
+    const actual = document.fullscreenElement === box;
+    if (fullscreen && box && !actual) void box.requestFullscreen().catch(() => setPlayerFullscreen(false));
+    else if (!fullscreen && actual) void document.exitFullscreen().catch(() => {});
+  }, [fullscreen]);
+  useEffect(() => {
+    const on = () => setPlayerFullscreen(document.fullscreenElement === boxRef.current);
     document.addEventListener("fullscreenchange", on);
     return () => document.removeEventListener("fullscreenchange", on);
   }, []);
-  const toggleFullscreen = useCallback(() => {
-    if (document.fullscreenElement) void document.exitFullscreen();
-    else void boxRef.current?.requestFullscreen().catch(() => {});
-  }, []);
+  const toggleFullscreen = useCallback(() => void runVideoCommandHere("player.fullscreen"), []);
 
   // F, as the transport button says; the editor's own handler leaves it unhandled.
   useEffect(() => {
@@ -93,9 +99,15 @@ export function PlayerPane({ iframeRef, state, actions, poster }: Props) {
   const waiting = !state.ready && !state.startError && !state.timedOut && !state.sceneError;
   const VolumeIcon = state.muted || state.volume === 0 ? VolumeX : state.volume < 0.5 ? Volume1 : Volume2;
 
+  // A click lands inside the player's iframe, which keeps the focus and swallows the editor's
+  // shortcuts; the editor gets it back right after the click is handled.
   return (
     <div ref={boxRef} className={cn("flex h-full min-h-0 flex-col", fullscreen && "bg-bg-100")}>
-      <div ref={stageRef} className="relative min-h-0 flex-1 overflow-hidden bg-bg-200/70 dark:bg-black/30">
+      <div
+        ref={stageRef}
+        onPointerDown={() => requestAnimationFrame(() => document.querySelector<HTMLElement>("[data-video-keys]")?.focus())}
+        className="relative min-h-0 flex-1 overflow-hidden bg-bg-200/70 dark:bg-black/30"
+      >
         {state.url && (
           <iframe
             ref={iframeRef}
@@ -176,23 +188,6 @@ export function PlayerPane({ iframeRef, state, actions, poster }: Props) {
             </Button>
           </div>
         )}
-        {state.sceneError && (
-          <div className="absolute inset-x-2 top-2 max-h-[60%] overflow-auto rounded-[8px] border border-red-500/40 bg-bg-100/95 p-2.5 shadow-lg custom-scrollbar">
-            <div className="flex items-start gap-2">
-              <AlertTriangle className="mt-0.5 h-4 w-4 shrink-0 text-red-500" />
-              <div className="min-w-0 flex-1">
-                <p className="text-[12.5px] font-medium text-text-100">{t.sceneError}</p>
-                <p className="mt-0.5 whitespace-pre-wrap break-words font-mono text-[11.5px] leading-snug text-text-200">{state.sceneError.message}</p>
-                {state.sceneError.stack && (
-                  <pre className="mt-1 max-h-32 overflow-auto whitespace-pre-wrap font-mono text-[11px] leading-snug text-text-400 custom-scrollbar">{state.sceneError.stack}</pre>
-                )}
-              </div>
-              <button type="button" onClick={actions.dismissError} aria-label={t.dismiss} className="rounded-[6px] p-1 text-text-400 hover:bg-bg-200 hover:text-text-100">
-                <X className="h-3.5 w-3.5" />
-              </button>
-            </div>
-          </div>
-        )}
       </div>
 
       <div className="@container flex h-10 shrink-0 items-center gap-1 border-t border-bg-300/70 px-2">
@@ -221,6 +216,7 @@ export function PlayerPane({ iframeRef, state, actions, poster }: Props) {
         </IconBtn>
 
         <PlayheadReadout fps={fps} duration={duration} onSeek={actions.seek} hint={t.timecodeHint} label={t.frame} />
+        <SceneIssues issues={state.sceneIssues} />
         {state.rate !== 1 && state.playing && (
           <span className="rounded-[4px] bg-bg-200 px-1 text-[11px] font-medium tabular-nums text-text-200">{state.rate}×</span>
         )}

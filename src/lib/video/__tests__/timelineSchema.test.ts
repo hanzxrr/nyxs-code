@@ -227,6 +227,38 @@ describe("validateTimeline", () => {
     );
   });
 
+  it("counts the speed curve when checking a clip fits in its asset", () => {
+    const t = baseTimeline();
+    t.compositions[0].tracks[0].clips.push({
+      id: "v1",
+      type: "video",
+      assetId: "a-video",
+      from: 0,
+      durationInFrames: 200,
+      trimStart: 50,
+      speedCurve: { points: [{ frame: 0, speed: 1 }, { frame: 199, speed: 2 }] },
+    });
+    // 1× to 2× over 200 frames consumes 300 source frames, plus 50 trimmed: 350 of the 300 there are.
+    expect(errorsOf(t)).toContain(
+      'compositions[0].tracks[0].clips[0] (id "v1").durationInFrames: clip needs 350 frames of "intro.mp4" (trimStart 50 + 200 frames at 1.5x) but the asset has 300',
+    );
+  });
+
+  it("accepts a speed curve that fits", () => {
+    const t = baseTimeline();
+    t.compositions[0].tracks[0].clips.push({
+      id: "v1",
+      type: "video",
+      assetId: "a-video",
+      from: 0,
+      durationInFrames: 100,
+      trimStart: 0,
+      speedCurve: { points: [{ frame: 0, speed: 0.5 }, { frame: 99, speed: 1 }] },
+    });
+    // 0.5× to 1× over 100 frames consumes 75, well inside the 300 frames of the asset.
+    expect(errorsOf(t)).toEqual([]);
+  });
+
   it("checks keyframes, ranges and enums", () => {
     const t = baseTimeline();
     t.compositions[0].tracks[1].clips.push(
@@ -244,6 +276,23 @@ describe("validateTimeline", () => {
     expect(errors).toContain(`${p}.opacity.keyframes[1].value: must be <= 1, got 2`);
     expect(errors.some((e) => e.startsWith(`${p}.transitionIn.kind: expected one of "fade"`))).toBe(true);
     expect(errors).toContain(`${p}.transitionIn.durationInFrames: 60 is longer than the clip (30 frames)`);
+  });
+
+  it("takes a pan as one number and refuses keyframes on it", () => {
+    const t = baseTimeline();
+    t.compositions[0].tracks[0].clips.push({
+      id: "v1", type: "video", assetId: "a-video", from: 0, durationInFrames: 30, trimStart: 0, pan: -0.35,
+    } as never);
+    t.compositions[0].tracks[2].clips.push({
+      id: "a1", type: "audio", assetId: "a-song", from: 0, durationInFrames: 30, trimStart: 0,
+      pan: { keyframes: [{ frame: 0, value: -1 }, { frame: 10, value: 1 }] },
+    } as never);
+    t.compositions[0].tracks[2].clips.push({
+      id: "a2", type: "audio", assetId: "a-song", from: 60, durationInFrames: 30, trimStart: 0, pan: 2,
+    } as never);
+    const errors = errorsOf(t);
+    expect(errors).toContain('compositions[0].tracks[2].clips[0] (id "a1").pan: pan takes one number from -1 (left) to 1 (right); it can\'t be animated (each value is a panned WAV)');
+    expect(errors.some((e) => e.startsWith('compositions[0].tracks[2].clips[1] (id "a2").pan: must be <= 1'))).toBe(true);
   });
 
   it("rejects bad composition ids, duplicate ids and unsafe paths", () => {

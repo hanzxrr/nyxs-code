@@ -31,6 +31,8 @@ export const GOOGLE_FONTS: { family: string; category: "sans" | "serif" | "displ
   { family: "Libre Baskerville", category: "serif" },
   { family: "Bebas Neue", category: "display" },
   { family: "Anton", category: "display" },
+  { family: "Luckiest Guy", category: "display" },
+  { family: "Bangers", category: "display" },
   { family: "Oswald", category: "display" },
   { family: "Archivo Black", category: "display" },
   { family: "Righteous", category: "display" },

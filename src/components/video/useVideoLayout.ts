@@ -62,6 +62,17 @@ export function useVideoLayout(box: EditorBox) {
 
   const reset = useCallback((kind: VideoSplit) => {
     const next = { ...layoutRef.current, [kind]: DEFAULT_VIDEO_LAYOUT[kind] };
+    layoutRef.current = next;
+    setLayout(next);
+    persist(next);
+  }, []);
+
+  /** A size asked for from outside a drag (the agent's layout command), clamped like one. */
+  const resize = useCallback((kind: VideoSplit, px: number) => {
+    if (!Number.isFinite(px)) return;
+    const next = { ...layoutRef.current, [kind]: clampToRange(px, rangeNow(kind).range) };
+    if (next[kind] === layoutRef.current[kind]) return;
+    layoutRef.current = next;
     setLayout(next);
     persist(next);
   }, []);
@@ -113,10 +124,11 @@ export function useVideoLayout(box: EditorBox) {
 
   const toggle = useCallback((which: "binOpen" | "inspectorOpen") => {
     const next = { ...layoutRef.current, [which]: !layoutRef.current[which] };
+    layoutRef.current = next;
     setLayout(next);
     persist(next);
   }, []);
 
   const { sides, sizes } = fitted(layout, box);
-  return { layout, sizes, sides, range: (kind: VideoSplit) => splitRange(kind, box, sizes, sides), dragging, startDrag, onSplitKey, reset, toggle };
+  return { layout, sizes, sides, range: (kind: VideoSplit) => splitRange(kind, box, sizes, sides), dragging, startDrag, onSplitKey, reset, resize, toggle };
 }

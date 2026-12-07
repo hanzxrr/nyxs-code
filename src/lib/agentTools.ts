@@ -147,8 +147,9 @@ function blockInPlanMode(tools: ToolSet): void {
     const t = tools[name];
     const run = t.execute;
     if (!run) continue;
-    if (name === "VideoBatch") {
-      // A batch of only reads changes nothing, so it stays usable like the reads themselves.
+    if (name === "VideoBatch" || name === "VideoEditor") {
+      // A batch of only reads (or an editor call that only lists/reads) changes nothing, so it
+      // stays usable like the reads themselves.
       const def = videoToolFor(name);
       tools[name] = {
         ...t,

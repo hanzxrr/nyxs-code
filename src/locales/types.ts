@@ -2916,6 +2916,7 @@ export interface Translations {
     toStart: string;
     toEnd: string;
     loop: string;
+    loopInOut: string;
     playbackRate: string;
     volume: string;
     mute: string;
@@ -2928,6 +2929,10 @@ export interface Translations {
     exitFullscreen: string;
     frame: string;
     timecodeHint: string;
+    compareBefore: string;
+    compareAfter: string;
+    compareToggle: string;
+    compareNeedsClip: string;
     playerStarting: string;
     playerFailed: string;
     retry: string;
@@ -3012,6 +3017,14 @@ export interface Translations {
     lineHeight: string;
     letterSpacing: string;
     textBackground: string;
+    textGradient: string;
+    textGradientFrom: string;
+    textGradientTo: string;
+    textGradientAngle: string;
+    textBox: string;
+    boxNone: string;
+    boxRibbon: string;
+    boxBubble: string;
     padding: string;
     radius: string;
     shadow: string;
@@ -3031,6 +3044,11 @@ export interface Translations {
       blur: string;
       typewriter: string;
       words: string;
+      underline: string;
+      highlight: string;
+      count: string;
+      countdown: string;
+      spoiler: string;
     };
     transitionIn: string;
     transitions: {
@@ -3040,6 +3058,28 @@ export interface Translations {
       flip: string;
       clockWipe: string;
       iris: string;
+      zoom: string;
+      spin: string;
+      blur: string;
+      glitch: string;
+      dipWhite: string;
+      dipBlack: string;
+      flash: string;
+      lightLeak: string;
+      whip: string;
+      bounce: string;
+      diagonalWipe: string;
+      blinds: string;
+      bars: string;
+      checker: string;
+      circle: string;
+      heart: string;
+      star: string;
+      zoomOut: string;
+      zoomSpin: string;
+      rgbSplit: string;
+      cube: string;
+      pageTurn: string;
     };
     direction: string;
     directions: {
@@ -3063,6 +3103,18 @@ export interface Translations {
       dropShadow: string;
       chromaKey: string;
       vignette: string;
+      tint: string;
+    };
+    blend: string;
+    /** The tint effect's blend modes. */
+    blendModes: {
+      color: string;
+      softLight: string;
+      overlay: string;
+      multiply: string;
+      screen: string;
+      lighten: string;
+      darken: string;
     };
     amount: string;
     degrees: string;
@@ -3098,6 +3150,9 @@ export interface Translations {
     };
     highlightColor: string;
     captionsCount: string;
+    captionsAnimation: string;
+    captionsAnimations: Record<"none" | "pop" | "bounce" | "fade" | "typewriter", string>;
+    captionsUppercase: string;
     generateCaptions: string;
     clipTypes: {
       video: string;
@@ -3140,6 +3195,10 @@ export interface Translations {
     noInOut: string;
     noMarkers: string;
     includeAudio: string;
+    normalizeAudio: string;
+    normalizeHint: string;
+    levelingSound: string;
+    pan: string;
     outputName: string;
     outputHint: string;
     startRender: string;
@@ -3220,6 +3279,59 @@ export interface Translations {
     resizeTimeline: string;
     resizeMedia: string;
     resizeInspector: string;
+    inspectorTabProperties: string;
+    inspectorTabTranscript: string;
+    transcriptMeta: string;
+    transcriptFillers: string;
+    transcriptNoFillers: string;
+    transcriptFillersDone: string;
+    transcriptEmpty: string;
+    transcriptNoMedia: string;
+    transcriptTranscribe: string;
+    transcriptSelection: string;
+    transcriptSelectionOne: string;
+    transcriptSelectionHint: string;
+    transcriptCut: string;
+    transcriptDeleteKey: string;
+    reframeTitle: string;
+    reframeFollow: string;
+    reframeModeFace: string;
+    reframeModeSubject: string;
+    reframeModeCenter: string;
+    reframeSmoothing: string;
+    reframeZoom: string;
+    reframeClips: string;
+    reframeThisClip: string;
+    reframeAllClips: string;
+    reframeNote: string;
+    reframeApply: string;
+    reframeCancel: string;
+    reframeAnalyzing: string;
+    reframeNoFace: string;
+    reframeNoSubject: string;
+    reframeFailed: string;
+    reframeFace: string;
+    reframePreview: string;
+    reframeSecs: string;
+    reframePercent: string;
+    reframeButton: string;
+
+    speedFixed: string;
+    speedCurveMode: string;
+    speedCurveLabel: string;
+    speedPresetUp: string;
+    speedPresetDown: string;
+    speedPresetSlowToNormal: string;
+    speedPresetNormalToSlow: string;
+    speedUsage: string;
+    speedOver: string;
+    speedRemove: string;
+    captionsActiveBg: string;
+    captionsActiveScale: string;
+    captionsActiveGlow: string;
+    captionsDim: string;
+    captionsReveal: string;
+    captionsTilt: string;
   };
   videoAgent: {
     frameThumbnailAlt: string;
@@ -3271,6 +3383,16 @@ export interface Translations {
     zoomFit: string;
     shortcuts: string;
     shortcutsTitle: string;
+    /** The shortcut panel's own rows and section titles. */
+    scPlay: string;
+    scShuttle: string;
+    scTenFrames: string;
+    scStartEnd: string;
+    scFullscreen: string;
+    scHelp: string;
+    scGroupPlayback: string;
+    scGroupEdit: string;
+    scGroupTimeline: string;
     scSplit: string;
     scDelete: string;
     scRippleDelete: string;
@@ -3294,8 +3416,54 @@ export interface Translations {
     freezeFailed: string;
     trimToInOut: string;
     speed: string;
+    askNyxs: string;
+    askPlaceholder: string;
+    askDictate: string;
+    askStopDictating: string;
+    askSend: string;
+    askCancel: string;
+    selTitle: string;
+    selProject: string;
+    selClips: string;
+    selOneClip: string;
+    selClipsRow: string;
+    selPoint: string;
+    selTrack: string;
+    selPlayhead: string;
+    selInOut: string;
+    selFrame: string;
+    addComment: string;
+    comment: string;
+    commentPlaceholder: string;
+    commentSave: string;
+    commentEdit: string;
+    commentResolve: string;
+    commentReopen: string;
+    commentAsk: string;
+    commentAskText: string;
+    commentByYou: string;
+    commentByNyxs: string;
+    commentResolvedBy: string;
     kinds: { video: string; audio: string; text: string; overlay: string };
     clipTypes: { video: string; image: string; audio: string; text: string; shape: string; scene: string; captions: string };
+    silences: string;
+    silencesCount: string;
+    silencesCountOne: string;
+    silencesAllTracks: string;
+    silencesThreshold: string;
+    silencesMinLength: string;
+    silencesPadding: string;
+    silencesApply: string;
+    silencesApplyOne: string;
+    silencesCancel: string;
+    silencesClose: string;
+    silencesDetecting: string;
+    silencesNone: string;
+    silencesNoneHint: string;
+    silencesNoClip: string;
+    silencesFailed: string;
+    silencesDb: string;
+    silencesSecs: string;
   };
   mods: {
     consentQuestion: string;
@@ -5063,5 +5231,81 @@ export interface Translations {
     layoutGuides: string;
     videoDeleted: string;
     linkCardDeleted: string;
+  };
+  videoLibrary: {
+    sounds: string;
+    searchSounds: string;
+    effects: string;
+    music: string;
+    loop: string;
+    seconds: string;
+    record: string;
+    recording: string;
+    recordFailed: string;
+    musicHint: string;
+    addFailed: string;
+    loadFailed: string;
+    noResults: string;
+    dismiss: string;
+    motion: string;
+    searchMotion: string;
+    motionHint: string;
+    motionNoClip: string;
+    motionFailed: string;
+    noMotion: string;
+    /** One per preset of src/lib/video/motionPresets.ts MOTION_PRESETS. */
+    motionPresets: Record<"push-in" | "pull-out" | "punch-zoom" | "zoom-point" | "zoom-rotate" | "pan-right" | "pan-left" | "tilt-up" | "tilt-down" | "pan-diagonal" | "ken-burns" | "drift" | "orbit" | "dutch-tilt" | "sway" | "shake-soft" | "shake" | "shake-hard" | "earthquake" | "handheld" | "breathe" | "heartbeat" | "slam-in" | "pop-in" | "drop-in" | "zoom-exit", string>;
+    /** One per category of src/lib/video/motionPresets.ts MOTION_CATEGORIES. */
+    motionCategories: Record<"zoom" | "pan" | "rotation" | "shake" | "rhythm" | "in-out", string>;
+    transitions: string;
+    searchTransitions: string;
+    transitionHint: string;
+    transitionNoClip: string;
+    transitionFailed: string;
+    noTransition: string;
+    /** The badge on the transitions added in this version. */
+    newBadge: string;
+    texts: string;
+    searchTexts: string;
+    textHint: string;
+    noText: string;
+    /** One per template of src/lib/video/textPresets.ts TEXT_TEMPLATES. */
+    textTemplates: Record<"big-title" | "neon" | "gradient-title" | "ribbon-title" | "underline-title" | "glitch-title" | "lower-third" | "name-role" | "headline" | "tag" | "word-by-word" | "call-to-action" | "link-in-bio" | "question" | "speech-bubble" | "highlight" | "spoiler" | "big-number" | "count-up" | "countdown" | "price-tag" | "quote" | "big-quote" | "list-3" | "before-after" | "arrow-text" | "typewriter" | "type-erase" | "pop-title" | "fade-up", string>;
+    /** The words a dropped template starts with, to be typed over. */
+    textSamples: Record<"big-title" | "neon" | "gradient-title" | "ribbon-title" | "underline-title" | "glitch-title" | "lower-third" | "name-role" | "headline" | "tag" | "word-by-word" | "call-to-action" | "link-in-bio" | "question" | "speech-bubble" | "highlight" | "spoiler" | "big-number" | "count-up" | "countdown" | "price-tag" | "quote" | "big-quote" | "list-3" | "before-after" | "arrow-text" | "typewriter" | "type-erase" | "pop-title" | "fade-up", string>;
+    /** One per category of src/lib/video/textPresets.ts TEXT_CATEGORIES. */
+    textCategories: Record<"titles" | "labels" | "social" | "numbers" | "quotes" | "effects", string>;
+    captions: string;
+    captionHint: string;
+    captionWorking: string;
+    /** "{words}" = how many words were transcribed. */
+    captionCreated: string;
+    captionStyled: string;
+    captionNoClip: string;
+    captionNotSignedIn: string;
+    captionNoSpeech: string;
+    captionNoAudio: string;
+    /** "{error}" = what failed. */
+    captionFailed: string;
+    /** One per style of src/lib/video/captionStyles.ts CAPTION_STYLES. */
+    captionStyles: Record<"classic" | "yellow" | "karaoke" | "oneWord" | "box" | "podcast" | "shorts" | "serif" | "neon" | "typewriter" | "outline" | "minimal" | "hormozi" | "mrbeast" | "pillPurple" | "pillGreen" | "reveal" | "focus" | "gradient" | "comic" | "marker" | "film" | "retro" | "glow", string>;
+    color: string;
+    searchColor: string;
+    colorHint: string;
+    colorNoClip: string;
+    colorFailed: string;
+    noColor: string;
+    /** One per style of src/lib/video/colorPresets.ts COLOR_STYLES. */
+    colorStyles: Record<"original" | "vivid" | "warm" | "cinematic" | "faded" | "black-white" | "noir" | "vintage" | "cold" | "teal-orange" | "sunset" | "night", string>;
+    /** The first chip of a tab's categories. */
+    allCategories: string;
+    /** One per category of src/lib/video/transitionPresets.ts TRANSITION_CATEGORIES. */
+    transitionCategories: Record<"basic" | "push" | "wipes" | "shapes" | "zoom" | "effects" | "3d", string>;
+    /** One per card of TRANSITION_PRESETS. */
+    transitionCards: Record<"fade" | "dip-black" | "dip-white" | "flash" | "light-leak" | "push-right" | "push-left" | "push-up" | "push-down" | "whip" | "bounce" | "wipe-right" | "wipe-up" | "diagonal-wipe" | "clock-wipe" | "blinds" | "bars" | "checker" | "iris" | "circle" | "heart" | "star" | "zoom" | "zoom-out" | "spin" | "zoom-spin" | "blur" | "glitch" | "rgb-split" | "flip" | "cube" | "page-turn", string>;
+    groups: Record<"impacts" | "motion" | "nature" | "steps" | "signals" | "people" | "animals" | "objects", string>;
+    moods: Record<"confident" | "uplifting" | "calm" | "tense" | "playful" | "ambient", string>;
+    /** One per kind of src/lib/video/sfxTool.ts SFX_KINDS. */
+    kinds: Record<"hit" | "thud" | "punch" | "boom" | "cannon" | "crash" | "glass" | "crack" | "creak" | "hammer" | "chain" | "whoosh" | "whip" | "riser" | "pop" | "boing" | "slide_up" | "slide_down" | "splash" | "plop" | "bubbles" | "water" | "rain" | "wind" | "fire" | "thunder" | "sea" | "leaves" | "footsteps" | "running" | "march" | "gallop" | "steps_grass" | "steps_gravel" | "steps_wood" | "steps_snow" | "steps_water" | "bell" | "ding" | "chime" | "coin" | "tick" | "spark" | "electric" | "drum_roll" | "fail" | "surprise" | "suspense" | "laugh" | "gasp" | "cheer" | "boo" | "applause" | "crowd" | "breath" | "birds" | "crickets" | "bark" | "meow" | "purr" | "quack" | "cluck" | "crow" | "peep" | "honk" | "hoot" | "squawk" | "tweet" | "door_open" | "door_close" | "knock" | "paper" | "typewriter" | "camera" | "car" | "horn" | "train" | "cloth", string>;
   };
 }

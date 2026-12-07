@@ -1,7 +1,8 @@
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { accountKey } from "@/lib/accountScope";
 import { useTranslations } from "@/lib/i18n";
 import { cn } from "@/lib/utils";
+import { subscribeInspectorFocus } from "@/lib/video/inspectorFocus";
 import { useTimelineStore } from "@/lib/video/timelineStore";
 import { Inspector } from "./Inspector";
 import { TranscriptPanel } from "./TranscriptPanel";
@@ -31,6 +32,15 @@ export function InspectorColumn({ workspace, slug }: { workspace: string; slug: 
     setTabState(next);
     saveTab(next);
   };
+  // A jump from the clip menu or the agent lands on the Properties tab, where the rows are.
+  useEffect(
+    () =>
+      subscribeInspectorFocus(() => {
+        setTabState("properties");
+        saveTab("properties");
+      }),
+    [],
+  );
   const comp = useTimelineStore((s) => s.timeline?.compositions.find((c) => c.id === s.compositionId) ?? null);
   const tabs: [Tab, string][] = [
     ["properties", t.inspectorTabProperties],

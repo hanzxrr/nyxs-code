@@ -4,6 +4,8 @@ import { useTranslations } from "@/lib/i18n";
 import { cn } from "@/lib/utils";
 import type { Composition } from "@/lib/video/timelineSchema";
 import { Button } from "@/components/ui/button";
+import { panSourcesFor } from "@/lib/video/panSources";
+import { usePlayhead } from "@/lib/video/timelineStore";
 import { Dialog, DialogFooter, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { NumberInput, Select, Toggle } from "../inspector/fields";
 import { formatDuration, formatTimecode } from "../timecode";
@@ -17,7 +19,6 @@ interface Props {
   workspace: string;
   slug: string;
   comp: Composition;
-  playhead: number;
   inPoint: number | null;
   outPoint: number | null;
   /** Opens the queue once a render starts. */
@@ -29,8 +30,10 @@ export function RenderDialog(props: Props) {
   return <RenderDialogBody {...props} />;
 }
 
-function RenderDialogBody({ onClose, workspace, slug, comp, playhead, inPoint, outPoint, onStarted }: Props) {
+function RenderDialogBody({ onClose, workspace, slug, comp, inPoint, outPoint, onStarted }: Props) {
   const t = useTranslations().videoPanel;
+  // Only mounted while open: the dialog follows the playhead for the still's frame.
+  const playhead = usePlayhead();
   const [format, setFormat] = useState<RenderFormat>("h264");
   const [quality, setQuality] = useState<Quality>("high");
   const [scale, setScale] = useState(1);
@@ -40,6 +43,7 @@ function RenderDialogBody({ onClose, workspace, slug, comp, playhead, inPoint, o
   const [markerFrom, setMarkerFrom] = useState(markers[0]?.id ?? "");
   const [markerTo, setMarkerTo] = useState(markers[1]?.id ?? markers[0]?.id ?? "");
   const [includeAudio, setIncludeAudio] = useState(true);
+  const [normalize, setNormalize] = useState(false);
   const [gifFps, setGifFps] = useState(Math.min(15, comp.fps));
   const [name, setName] = useState(slugName(comp.name));
   const [error, setError] = useState<string | null>(null);
@@ -75,6 +79,8 @@ function RenderDialogBody({ onClose, workspace, slug, comp, playhead, inPoint, o
           scale,
           range: frameRange === "invalid" ? null : frameRange,
           includeAudio,
+          normalize: normalize && includeAudio,
+          panSources: panSourcesFor(workspace, slug),
           compositionId: comp.id,
           outputName: name.trim(),
           gifFps,
@@ -198,10 +204,21 @@ function RenderDialogBody({ onClose, workspace, slug, comp, playhead, inPoint, o
             </Field>
 
             {format !== "gif" && (
-              <label className="flex items-center justify-between gap-3">
-                <span className="text-[12.5px] text-text-200">{t.includeAudio}</span>
-                <Toggle on={includeAudio} onChange={setIncludeAudio} label={t.includeAudio} />
-              </label>
+              <>
+                <label className="flex items-center justify-between gap-3">
+                  <span className="text-[12.5px] text-text-200">{t.includeAudio}</span>
+                  <Toggle on={includeAudio} onChange={setIncludeAudio} label={t.includeAudio} />
+                </label>
+                {includeAudio && !isStill && (
+                  <>
+                    <label className="mt-3 flex items-center justify-between gap-3">
+                      <span className="text-[12.5px] text-text-200">{t.normalizeAudio}</span>
+                      <Toggle on={normalize} onChange={setNormalize} label={t.normalizeAudio} />
+                    </label>
+                    <p className="mt-1.5 text-[11.5px] leading-snug text-text-400">{t.normalizeHint}</p>
+                  </>
+                )}
+              </>
             )}
           </>
         )}

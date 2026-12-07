@@ -2,13 +2,15 @@ import { useEffect, useRef, useState, type ReactNode } from "react";
 import { AlertTriangle, ChevronLeft, Clapperboard, Download, Loader2, PanelLeft, PanelRight, Redo2, Square, Undo2, X, Wrench } from "lucide-react";
 import { useTranslations } from "@/lib/i18n";
 import { cn } from "@/lib/utils";
-import { checkExternalChange, closeTimeline, getTimelineState, openTimeline, SHOW_CLIP_PROPERTIES_EVENT, timelineActions, usePlayhead, useTimelineStore } from "@/lib/video/timelineStore";
+import { runVideoCommandHere } from "@/lib/video/commands";
+import { checkExternalChange, closeTimeline, getTimelineState, openTimeline, SHOW_CLIP_PROPERTIES_EVENT, timelineActions, useTimelineStore } from "@/lib/video/timelineStore";
 import { readTimeline, writeTimeline, type VideoProjectInfo } from "@/lib/video/videoApi";
 import { registerEditorShell, stopVideoAgent, useVideoAgentActivity } from "@/lib/video/videoControl";
+import { shortcutAction } from "@/lib/video/shortcuts";
 import { Button } from "@/components/ui/button";
-import { Inspector } from "./inspector/Inspector";
+import { InspectorColumn } from "./inspector/InspectorColumn";
 import { Select } from "./inspector/fields";
-import { MediaBin } from "./MediaBin";
+import { LibraryPanel } from "./library/LibraryPanel";
 import { useNewMedia } from "./useNewMedia";
 import { repairTimelineJson } from "./timelineRepair";
 import { ProjectMenu } from "./ProjectMenu";
@@ -51,7 +53,7 @@ export function VideoEditor({ workspace, project, start, onBack, viewButtons, pr
   const t = useTranslations().videoPanel;
   const slug = project.slug;
   const [box, setBox] = useState<EditorBox>({ width: 1200, height: 900 });
-  const { layout, sizes, sides, range, dragging, startDrag, onSplitKey, toggle } = useVideoLayout(box);
+  const { layout, sizes, sides, range, dragging, startDrag, onSplitKey, reset, resize, toggle } = useVideoLayout(box);
   const { width } = box;
   const rootRef = useRef<HTMLDivElement>(null);
   const [renderOpen, setRenderOpen] = useState(false);
@@ -92,7 +94,6 @@ export function VideoEditor({ workspace, project, start, onBack, viewButtons, pr
   const canRedo = useTimelineStore((s) => s.canRedo);
   const inPoint = useTimelineStore((s) => s.inPoint);
   const outPoint = useTimelineStore((s) => s.outPoint);
-  const playhead = usePlayhead();
   const comp = timeline?.compositions.find((c) => c.id === compositionId) ?? null;
   const activeRenders = useRenderJobs().filter((j) => j.workspace === workspace && j.slug === slug && isRenderActive(j)).length;
 
@@ -158,8 +159,8 @@ export function VideoEditor({ workspace, project, start, onBack, viewButtons, pr
   const { showBin, showInspector } = sides;
 
   // What the agent's video tools need of this editor; a ref, as it changes on every render.
-  const shellRef = useRef({ visible, chatId, showBin, showInspector, toggle });
-  useEffect(() => { shellRef.current = { visible, chatId, showBin, showInspector, toggle }; });
+  const shellRef = useRef({ visible, chatId, showBin, showInspector, toggle, sizes, resize, reset, back: onBack });
+  useEffect(() => { shellRef.current = { visible, chatId, showBin, showInspector, toggle, sizes, resize, reset, back: onBack }; });
   useEffect(
     () =>
       registerEditorShell({
@@ -171,6 +172,21 @@ export function VideoEditor({ workspace, project, start, onBack, viewButtons, pr
         panels: () => ({ bin: shellRef.current.showBin, inspector: shellRef.current.showInspector }),
         togglePanel: (panel) => shellRef.current.toggle(panel === "bin" ? "binOpen" : "inspectorOpen"),
         timelineWidth: () => rootRef.current?.clientWidth ?? 0,
+        layout: () => shellRef.current.sizes,
+        setLayout: (patch) => {
+          const s = shellRef.current;
+          for (const kind of ["bin", "inspector", "timeline"] as const) {
+            const px = patch[kind];
+            if (typeof px === "number") s.resize(kind, px);
+          }
+        },
+        resetLayout: () => {
+          const s = shellRef.current;
+          s.reset("bin");
+          s.reset("inspector");
+          s.reset("timeline");
+        },
+        back: () => shellRef.current.back(),
       }),
     [workspace, slug],
   );
@@ -182,23 +198,23 @@ export function VideoEditor({ workspace, project, start, onBack, viewButtons, pr
     if (e.defaultPrevented) return;
     const el = e.target as HTMLElement;
     if (el.closest("input, textarea, select, [contenteditable='true']")) return;
-    const mod = e.ctrlKey || e.metaKey;
-    const k = e.key;
     let handled = true;
-    if (mod && (k === "z" || k === "Z")) {
-      if (e.shiftKey) timelineActions.redo();
-      else timelineActions.undo();
-    } else if (mod && (k === "y" || k === "Y")) timelineActions.redo();
-    else if (mod) handled = false;
-    else if (k === " ") actions.toggle();
-    else if (k === "ArrowLeft") actions.step(e.shiftKey ? -10 : -1);
-    else if (k === "ArrowRight") actions.step(e.shiftKey ? 10 : 1);
-    else if (k === "Home") actions.toStart();
-    else if (k === "End") actions.toEnd();
-    else if (k === "j" || k === "J") actions.shuttle(-1);
-    else if (k === "k" || k === "K") actions.stopShuttle();
-    else if (k === "l" || k === "L") actions.shuttle(1);
-    else handled = false;
+    switch (shortcutAction(e)) {
+      case "undo": void runVideoCommandHere("history.undo"); break;
+      case "redo": void runVideoCommandHere("history.redo"); break;
+      case "play": actions.toggle(); break;
+      case "frame-back": actions.step(-1); break;
+      case "frame-forward": actions.step(1); break;
+      case "frame-back-ten": actions.step(-10); break;
+      case "frame-forward-ten": actions.step(10); break;
+      case "start": actions.toStart(); break;
+      case "end": actions.toEnd(); break;
+      case "shuttle-back": actions.shuttle(-1); break;
+      case "shuttle-stop": actions.stopShuttle(); break;
+      case "shuttle-forward": actions.shuttle(1); break;
+      // Edit keys are the timeline's; fullscreen is the player pane's.
+      default: handled = false;
+    }
     if (handled) {
       e.preventDefault();
       e.stopPropagation();
@@ -246,7 +262,7 @@ export function VideoEditor({ workspace, project, start, onBack, viewButtons, pr
   const compOptions = (timeline?.compositions ?? []).map((c) => ({ value: c.id, label: c.name || c.id }));
 
   return (
-    <div ref={rootRef} tabIndex={-1} onKeyDown={onKeyDown} className="flex h-full min-h-0 flex-col outline-none">
+    <div ref={rootRef} tabIndex={-1} onKeyDown={onKeyDown} data-video-keys className="flex h-full min-h-0 flex-col outline-none">
       <div className="flex h-11 shrink-0 items-center gap-1 border-b border-bg-300/70 pl-1.5 pr-1.5">
         <IconBtn label={t.backToProjects} onClick={onBack}>
           <ChevronLeft className="h-4 w-4" />
@@ -264,7 +280,7 @@ export function VideoEditor({ workspace, project, start, onBack, viewButtons, pr
             className="ml-1 max-w-[160px] flex-none"
             value={compositionId ?? ""}
             options={compOptions}
-            onChange={(id) => timelineActions.setComposition(id)}
+            onChange={(id) => void runVideoCommandHere("composition.show", { composition_id: id })}
           />
         )}
         {comp && (
@@ -288,17 +304,17 @@ export function VideoEditor({ workspace, project, start, onBack, viewButtons, pr
               </button>
             </span>
           )}
-          <IconBtn label={t.undo} kbd="Ctrl+Z" onClick={timelineActions.undo} disabled={!canUndo}>
+          <IconBtn label={t.undo} kbd="Ctrl+Z" onClick={() => void runVideoCommandHere("history.undo")} disabled={!canUndo}>
             <Undo2 className="h-3.5 w-3.5" />
           </IconBtn>
-          <IconBtn label={t.redo} kbd="Ctrl+Shift+Z" onClick={timelineActions.redo} disabled={!canRedo}>
+          <IconBtn label={t.redo} kbd="Ctrl+Shift+Z" onClick={() => void runVideoCommandHere("history.redo")} disabled={!canRedo}>
             <Redo2 className="h-3.5 w-3.5" />
           </IconBtn>
           <span className="mx-1 h-4 w-px bg-bg-300" />
-          <IconBtn label={t.toggleMedia} active={showBin} onClick={() => toggle("binOpen")} disabled={width < NARROW_BIN}>
+          <IconBtn label={t.toggleMedia} active={showBin} onClick={() => void runVideoCommandHere("view.panel", { panel: "bin" })} disabled={width < NARROW_BIN}>
             <PanelLeft className="h-3.5 w-3.5" />
           </IconBtn>
-          <IconBtn label={t.toggleInspector} active={showInspector} onClick={() => toggle("inspectorOpen")} disabled={width < NARROW_INSPECTOR}>
+          <IconBtn label={t.toggleInspector} active={showInspector} onClick={() => void runVideoCommandHere("view.panel", { panel: "inspector" })} disabled={width < NARROW_INSPECTOR}>
             <PanelRight className="h-3.5 w-3.5" />
           </IconBtn>
           <div className="relative">
@@ -381,7 +397,7 @@ export function VideoEditor({ workspace, project, start, onBack, viewButtons, pr
             {showBin && (
               <>
                 <aside className="min-w-0 shrink-0 overflow-hidden" style={{ width: sizes.bin }}>
-                  <MediaBin workspace={workspace} slug={slug} />
+                  <LibraryPanel workspace={workspace} slug={slug} />
                 </aside>
                 {splitter("bin")}
               </>
@@ -393,10 +409,7 @@ export function VideoEditor({ workspace, project, start, onBack, viewButtons, pr
               <>
                 {splitter("inspector")}
                 <aside className="min-w-0 shrink-0 overflow-hidden" style={{ width: sizes.inspector }}>
-                  <div className="flex h-9 items-center px-3 text-[12px] font-medium text-text-200">{t.inspector}</div>
-                  <div className="h-[calc(100%-2.25rem)]">
-                    <Inspector workspace={workspace} slug={slug} />
-                  </div>
+                  <InspectorColumn workspace={workspace} slug={slug} />
                 </aside>
               </>
             )}
@@ -420,7 +433,6 @@ export function VideoEditor({ workspace, project, start, onBack, viewButtons, pr
           workspace={workspace}
           slug={slug}
           comp={comp}
-          playhead={playhead}
           inPoint={inPoint}
           outPoint={outPoint}
           onStarted={() => setQueueOpen(true)}

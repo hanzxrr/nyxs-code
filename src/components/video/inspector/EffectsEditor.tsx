@@ -4,7 +4,8 @@ import { EFFECT_KINDS, type Animatable, type Effect, type EffectKind } from "@/l
 import { AnimRow } from "./AnimRow";
 import { keyLabels } from "./animatable";
 import { defaultEffect } from "./effects";
-import { ColorInput, NumberInput, Row, Section } from "./fields";
+import { ColorInput, NumberInput, Row, Section, Select } from "./fields";
+import { DEFAULT_TINT_BLEND, TINT_BLENDS, type TintBlend } from "@/lib/video/tint";
 
 type T = Translations["videoPanel"];
 
@@ -20,18 +21,30 @@ const LABEL_KEYS: Record<EffectKind, keyof T["effectKinds"]> = {
   "drop-shadow": "dropShadow",
   "chroma-key": "chromaKey",
   vignette: "vignette",
+  tint: "tint",
+};
+
+const BLEND_KEYS: Record<TintBlend, keyof T["blendModes"]> = {
+  color: "color",
+  "soft-light": "softLight",
+  overlay: "overlay",
+  multiply: "multiply",
+  screen: "screen",
+  lighten: "lighten",
+  darken: "darken",
 };
 
 interface Props {
   effects: Effect[];
   onChange: (effects: Effect[], phase: "drag" | "commit") => void;
-  frameInClip: number;
-  onJump: (frameInClip: number) => void;
+  /** The clip's first frame and length, for the rows that follow the playhead. */
+  from: number;
+  durationInFrames: number;
   t: T;
 }
 
 /** The clip's effects in the order they apply: add, tune, reorder, remove. */
-export function EffectsEditor({ effects, onChange, frameInClip, onJump, t }: Props) {
+export function EffectsEditor({ effects, onChange, from, durationInFrames, t }: Props) {
   const labels = keyLabels(t);
   const replace = (i: number, e: Effect, phase: "drag" | "commit" = "commit") => onChange(effects.map((x, j) => (j === i ? e : x)), phase);
   const move = (i: number, d: -1 | 1) => {
@@ -67,7 +80,7 @@ export function EffectsEditor({ effects, onChange, frameInClip, onJump, t }: Pro
       {effects.length === 0 && <p className="text-[12px] text-text-400">{t.noEffects}</p>}
       {effects.map((e, i) => {
         const anim = (label: string, value: Animatable<number>, fallback: number, set: (v: Animatable<number>) => Effect, opts: { min?: number; max?: number; step?: number; precision?: number; suffix?: string; factor?: number } = {}) => (
-          <AnimRow label={label} value={value} fallback={fallback} frameInClip={frameInClip} onJump={onJump} labels={labels} onChange={(v, p) => replace(i, set(v), p)} {...opts} />
+          <AnimRow label={label} value={value} fallback={fallback} from={from} durationInFrames={durationInFrames} labels={labels} onChange={(v, p) => replace(i, set(v), p)} {...opts} />
         );
         return (
           <div key={i} className="rounded-[6px] border border-bg-300/80 bg-bg-0/40 p-2">
@@ -111,6 +124,22 @@ export function EffectsEditor({ effects, onChange, frameInClip, onJump, t }: Pro
                   </Row>
                   <Row label={t.tolerance}>
                     <NumberInput aria-label={t.tolerance} value={e.tolerance * 100} min={0} max={100} suffix="%" onChange={(v, p) => replace(i, { ...e, tolerance: v / 100 }, p)} />
+                  </Row>
+                </>
+              )}
+              {e.kind === "tint" && (
+                <>
+                  <Row label={t.color}>
+                    <ColorInput aria-label={t.color} value={e.color} onChange={(color) => color && replace(i, { ...e, color })} />
+                  </Row>
+                  {anim(t.amount, e.amount, 0.5, (amount) => ({ ...e, amount }), { min: 0, max: 100, factor: 100, suffix: "%" })}
+                  <Row label={t.blend}>
+                    <Select
+                      aria-label={t.blend}
+                      value={e.blend ?? DEFAULT_TINT_BLEND}
+                      options={TINT_BLENDS.map((b) => ({ value: b, label: t.blendModes[BLEND_KEYS[b]] }))}
+                      onChange={(blend) => replace(i, { ...e, blend })}
+                    />
                   </Row>
                 </>
               )}

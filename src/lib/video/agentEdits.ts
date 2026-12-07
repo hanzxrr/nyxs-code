@@ -424,7 +424,14 @@ export function editEffect(tl: Timeline, compId: string, input: Json): EditResul
     return i;
   };
   let next: Effect[];
-  if (action === "remove") {
+  if (action === "move") {
+    const i = at();
+    const to = requireWhole(input.to, "to");
+    if (to >= effects.length) throw new VideoToolError(`"${loc.clip.id}" has ${effects.length} effects, so there is no index ${to} to move it to.`);
+    next = [...effects];
+    const [moved] = next.splice(i, 1);
+    next.splice(to, 0, moved);
+  } else if (action === "remove") {
     const i = at();
     next = effects.filter((_, n) => n !== i);
   } else {
@@ -434,7 +441,7 @@ export function editEffect(tl: Timeline, compId: string, input: Json): EditResul
     else if (action === "update") {
       const i = at();
       next = effects.map((e, n) => (n === i ? ({ ...e, ...effect } as Effect) : e));
-    } else throw new VideoToolError(`action must be add, update or remove, got ${JSON.stringify(input.action)}.`);
+    } else throw new VideoToolError(`action must be add, update, move or remove, got ${JSON.stringify(input.action)}.`);
   }
   const timeline = ops.updateClip(tl, compId, loc.clip.id, { effects: next } as Partial<Clip>);
   return { timeline, clipIds: [loc.clip.id], message: `Effects of "${loc.clip.id}": ${list(next.map((e) => e.kind))}.` };

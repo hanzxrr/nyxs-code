@@ -273,6 +273,14 @@ function handOver(workspace: string, slug: string): void {
   seedHistory(doc.past);
 }
 
+/** The live document of the project the editor has open, for the interface's own calls: the
+ *  same target the tools get, so a button and a tool run one function on one document. */
+export function currentLiveTarget(): VideoTarget {
+  const p = getTimelineState().project;
+  if (!p) throw new VideoToolError("The editor has no project open.");
+  return liveTarget(p.workspace, p.slug);
+}
+
 /** What the tools see of the document, wherever it is. */
 export interface VideoTarget {
   kind: "live" | "headless";

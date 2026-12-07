@@ -1,8 +1,9 @@
 import { memo, useState, type MouseEvent as ReactMouseEvent, type PointerEvent as ReactPointerEvent } from "react";
-import type { Marker } from "@/lib/video/timelineSchema";
+import type { Marker, TimelineComment } from "@/lib/video/timelineSchema";
 import { usePlayhead } from "@/lib/video/timelineStore";
 import { cn } from "@/lib/utils";
 import { RULER_HEIGHT, rulerLabel, rulerStep } from "./geometry";
+import { TimelineCommentPin } from "./TimelineCommentPin";
 
 export interface TimelineRulerProps {
   width: number;
@@ -14,6 +15,14 @@ export interface TimelineRulerProps {
   markers: Marker[];
   selectedMarkerId: string | null;
   editingMarkerId: string | null;
+  comments: TimelineComment[];
+  selectedCommentId: string | null;
+  onRulerContextMenu(e: ReactMouseEvent): void;
+  onCommentContextMenu(e: ReactMouseEvent, comment: TimelineComment): void;
+  onCommentAsk(comment: TimelineComment, x: number, y: number): void;
+  onCommentEdit(comment: TimelineComment, x: number, y: number): void;
+  onCommentResolve(comment: TimelineComment): void;
+  onCommentReopen(comment: TimelineComment): void;
   inPoint: number | null;
   outPoint: number | null;
   markerLabel: string;
@@ -41,6 +50,10 @@ export const TimelineRuler = memo(function TimelineRuler(p: TimelineRulerProps) 
       className="relative shrink-0 cursor-text border-b border-bg-300 bg-bg-100"
       style={{ width: p.width, height: RULER_HEIGHT }}
       onPointerDown={p.onScrubStart}
+      onContextMenu={(e) => {
+        e.preventDefault();
+        p.onRulerContextMenu(e);
+      }}
     >
       {/* Past the composition end. */}
       <div className="pointer-events-none absolute inset-y-0 right-0 bg-bg-200/70" style={{ left: endX }} />
@@ -79,6 +92,20 @@ export const TimelineRuler = memo(function TimelineRuler(p: TimelineRulerProps) 
         ))}
       {p.markers.map((m) => (
         <MarkerFlag key={m.id} marker={m} {...p} />
+      ))}
+      {p.comments.map((c) => (
+        <TimelineCommentPin
+          key={c.id}
+          comment={c}
+          fps={p.fps}
+          zoom={p.zoom}
+          selected={p.selectedCommentId === c.id}
+          onContextMenu={p.onCommentContextMenu}
+          onAsk={p.onCommentAsk}
+          onEdit={p.onCommentEdit}
+          onResolve={p.onCommentResolve}
+          onReopen={p.onCommentReopen}
+        />
       ))}
       <PlayheadHead zoom={p.zoom} />
     </div>

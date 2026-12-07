@@ -1,4 +1,4 @@
-//! The runtime's task scripts for the agent and the panel: a contact sheet, a check and a proxy for
+﻿//! The runtime's task scripts for the agent and the panel: a contact sheet, a check and a proxy for
 //! review (`nyxs/review.mjs`), a scripted browser recording (`nyxs/record.mjs`), an original music bed
 //! (`nyxs/music.mjs`), sound effects (`nyxs/sfx.mjs`) and a finished render's loudness
 //! (`nyxs/loudness.mjs`). Review images and proxies go to the project's cache; recordings and sound go
@@ -649,6 +649,36 @@ pub fn music(
     let tools = project::cache_dir(workspace, slug)?.join("tools");
     fs::create_dir_all(&tools).map_err(|e| format!("Couldn't create {}: {e}", tools.display()))?;
     let staged = tools.join(format!("{job}.wav"));
+    // The media bin's hover sample: kept in the project's cache, never in `media/`, and made once.
+    let preview = request.get("preview").and_then(Value::as_bool) == Some(true);
+    if preview {
+        if !mood.chars().all(|c| c.is_ascii_alphanumeric()) {
+            return Err(format!("Unknown mood {mood:?}."));
+        }
+        let seed = request.get("seed").and_then(Value::as_u64).unwrap_or(1);
+        let previews = project::cache_dir(workspace, slug)?.join("previews");
+        let target = previews.join(format!("music-{mood}-{seed}.wav"));
+        if !target.is_file() {
+            fs::create_dir_all(&previews)
+                .map_err(|e| format!("Couldn't create {}: {e}", previews.display()))?;
+            let request = with_fields(request, json!({ "output": staged.to_string_lossy() }))?;
+            run_task(
+                Task {
+                    runtime,
+                    script: "music.mjs",
+                    project: &dir,
+                    workspace,
+                    slug,
+                    job,
+                    request,
+                    timeout: MUSIC_TIMEOUT,
+                },
+                report,
+            )?;
+            move_file(&staged, &target)?;
+        }
+        return Ok(json!({ "path": target.to_string_lossy() }));
+    }
     let target = media_target(&dir, name.as_deref(), &format!("music-{mood}"), "wav")?;
     let request = with_fields(request, json!({ "output": staged.to_string_lossy() }))?;
     let event = run_task(
@@ -721,20 +751,27 @@ pub fn sfx(
     made
 }
 
-/// The render a path names: a file directly in the project's `out/`, never one elsewhere.
+/// The render a path names: a file directly in the project's `out/` or `drafts/`, never one
+/// elsewhere. A bare name is in `out/`; `out/` or `drafts/` in front says the folder.
 fn rendered_file(dir: &Path, path: &str) -> Result<PathBuf, String> {
     // Split by hand: on Windows `Path` would read `a:b` as drive `a:` and file `b`.
-    let name = path.trim().rsplit(['/', '\\']).next().unwrap_or("");
-    let file = dir.join("out").join(name);
-    if name.is_empty() || name == ".." || name.contains(':') || !file.is_file() {
+    let mut parts = path.trim().rsplit(['/', '\\']);
+    let name = parts.next().unwrap_or("");
+    let folder = match parts.next() {
+        None | Some("out") => "out",
+        Some("drafts") => "drafts",
+        Some(_) => "",
+    };
+    let file = dir.join(folder).join(name);
+    if folder.is_empty() || name.is_empty() || name == ".." || name.contains(':') || !file.is_file() {
         return Err(format!(
-            "There is no render {path:?} in the project's out/: render it first."
+            "There is no render {path:?} in the project's out/ or drafts/: render it first."
         ));
     }
     Ok(file)
 }
 
-/// Measures a render in `out/` and brings it to a target loudness, in place.
+/// Measures a render in `out/` or `drafts/` and brings it to a target loudness, in place.
 pub fn loudness(
     runtime: &Path,
     workspace: &str,
@@ -874,16 +911,22 @@ mod tests {
     }
 
     #[test]
-    fn only_renders_in_out_are_leveled() {
+    fn levels_renders_in_out_and_drafts_and_nothing_outside() {
         let dir = std::env::temp_dir().join(format!("nyxs-video-loud-{}", std::process::id()));
         let _ = fs::remove_dir_all(&dir);
         fs::create_dir_all(dir.join("out")).unwrap();
+        fs::create_dir_all(dir.join("drafts")).unwrap();
         fs::write(dir.join("out").join("a.mp4"), b"x").unwrap();
+        fs::write(dir.join("drafts").join("b.mp4"), b"x").unwrap();
         fs::write(dir.join("secret.mp4"), b"x").unwrap();
         let full = dir.join("out").join("a.mp4");
         assert_eq!(rendered_file(&dir, "a.mp4").unwrap(), full);
+        assert_eq!(rendered_file(&dir, "out/a.mp4").unwrap(), full);
         assert_eq!(rendered_file(&dir, &full.to_string_lossy()).unwrap(), full);
-        for bad in ["", "..", "../secret.mp4", "C:a.mp4", "out"] {
+        let draft = dir.join("drafts").join("b.mp4");
+        assert_eq!(rendered_file(&dir, "drafts/b.mp4").unwrap(), draft);
+        assert_eq!(rendered_file(&dir, &draft.to_string_lossy()).unwrap(), draft);
+        for bad in ["", "..", "../secret.mp4", "drafts/../secret.mp4", "videos/b.mp4", "C:a.mp4", "out", "drafts"] {
             assert!(rendered_file(&dir, bad).is_err(), "{bad:?}");
         }
         let _ = fs::remove_dir_all(&dir);

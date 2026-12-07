@@ -21,5 +21,7 @@ export function defaultEffect(kind: EffectKind): Effect {
       return { kind, color: "#00ff00", tolerance: 0.3 };
     case "vignette":
       return { kind, amount: 0.5 };
+    case "tint":
+      return { kind, color: "#2E6BD6", amount: 0.5, blend: "soft-light" };
   }
 }

@@ -12,6 +12,7 @@ import {
 } from "react";
 import {
   AlertTriangle,
+  Check,
   ClipboardPaste,
   Copy,
   CopyPlus,
@@ -24,7 +25,10 @@ import {
   Plus,
   Scissors,
   ListFilter,
+  MessageSquare,
+  RotateCcw,
   Snowflake,
+  Sparkles,
   Trash2,
   ZoomIn,
   Unlink,
@@ -32,8 +36,10 @@ import {
 } from "lucide-react";
 import { useTranslations } from "@/lib/i18n";
 import { invoke } from "@/lib/ipc";
+import { runVideoCommandHere } from "@/lib/video/commands";
 import { cn } from "@/lib/utils";
-import type { Asset, Clip, TrackKind } from "@/lib/video/timelineSchema";
+import type { Asset, Clip, TimelineComment, TrackKind } from "@/lib/video/timelineSchema";
+import { addCommentTo, commentsOf, removeCommentIn, reopenCommentIn, resolveCommentIn } from "@/lib/video/comments";
 import { TRACK_KINDS, newId } from "@/lib/video/timelineSchema";
 import * as ops from "@/lib/video/timelineOps";
 import {
@@ -51,13 +57,37 @@ import {
   useTimelineStore,
 } from "@/lib/video/timelineStore";
 import { TRACK_SIZES } from "@/lib/video/trackHeights";
+import { revealClipSection } from "@/lib/video/inspectorFocus";
+import { useTranscriptSelectionFrames } from "@/lib/video/transcriptSelection";
+import { useSilencePreview } from "@/lib/video/silencePreview";
+import { askNyxsAboutVideo, selectionOf, type VideoSelection } from "@/lib/video/editorSelection";
 import { HEADER_WIDTH, RULER_HEIGHT, TAIL_PX, fitZoom, layoutRows, rowAt, visibleClips } from "./geometry";
 import { TimelineClip } from "./TimelineClip";
 import { TimelineRuler } from "./TimelineRuler";
 import { TrackHeader } from "./TrackHeader";
 import { ContextMenu, ShortcutsPopover, type MenuItem } from "./TimelineMenus";
+import { shortcutAction } from "@/lib/video/shortcuts";
+import { SilenceButton } from "./SilenceButton";
+import { AskNyxsBox } from "./AskNyxsBox";
+import { TimelineCommentBox } from "./TimelineCommentBox";
 import { useTimelineInteractions, type MarqueeRect } from "./interactions";
-import { VIDEO_ASSET_MIME, VIDEO_CLIP_MIME, hasTimelineDragData } from "./dnd";
+import {
+  VIDEO_ASSET_MIME,
+  VIDEO_CAPTION_STYLE_MIME,
+  VIDEO_CLIP_MIME,
+  VIDEO_COLOR_MIME,
+  VIDEO_MOTION_MIME,
+  VIDEO_SOUND_MIME,
+  VIDEO_TRANSITION_MIME,
+  hasTimelineDragData,
+} from "./dnd";
+import { dropSound, type SoundDrag } from "../library/soundActions";
+import { applyMotion } from "../library/motionActions";
+import { applyTransition } from "../library/transitionActions";
+import { applyColor } from "../library/colorActions";
+import { applyCaptionStyle } from "../library/captionActions";
+import type { CaptionStyleId } from "@/lib/video/captionStyles";
+import { focusClipText } from "../library/textActions";
 import type { MediaProject } from "./mediaCache";
 import { formatTimecode } from "../timecode";
 
@@ -67,9 +97,11 @@ const VIEW_QUANTUM = 256;
 
 type MenuState =
   | { kind: "clip"; x: number; y: number; clipId: string }
-  | { kind: "lane"; x: number; y: number; frame: number }
+  | { kind: "lane"; x: number; y: number; frame: number; trackId?: string }
   | { kind: "track"; x: number; y: number; trackId: string }
   | { kind: "marker"; x: number; y: number; markerId: string }
+  | { kind: "ruler"; x: number; y: number; frame: number }
+  | { kind: "comment"; x: number; y: number; commentId: string }
   | { kind: "addTrack"; x: number; y: number };
 
 function isTypingTarget(el: EventTarget | null): boolean {
@@ -112,12 +144,18 @@ export function Timeline({ className }: TimelineProps) {
   const [guide, setGuide] = useState<number | null>(null);
   const [marquee, setMarquee] = useState<MarqueeRect | null>(null);
   const [menu, setMenu] = useState<MenuState | null>(null);
+  // "Ask Nyxs…" is open: where it was asked from and the selection frozen at that click.
+  const [ask, setAsk] = useState<{ x: number; y: number; selection: VideoSelection; initialText?: string } | null>(null);
+  // The note being written or edited, where the user right-clicked.
+  const [commentBox, setCommentBox] = useState<{ x: number; y: number; frame: number; commentId?: string; initial?: string } | null>(null);
   const [editingTrack, setEditingTrack] = useState<string | null>(null);
   const [editingMarker, setEditingMarker] = useState<string | null>(null);
   const [shortcutsOpen, setShortcutsOpen] = useState(false);
   const [dropRow, setDropRow] = useState<string | null>(null);
   const [actionError, setActionError] = useState<string | null>(null);
   const zoomAnchor = useRef<{ frame: number; offset: number } | null>(null);
+  const transcriptCut = useTranscriptSelectionFrames();
+  const silenceCut = useSilencePreview();
 
   const focus = useCallback(() => rootRef.current?.focus({ preventScroll: true }), []);
   const act = useTimelineInteractions({ lanes: lanesRef, scroller: scrollerRef, setGuide, setMarquee, focus });
@@ -247,36 +285,67 @@ export function Timeline({ className }: TimelineProps) {
 
   const onKeyDown = (e: ReactKeyboardEvent) => {
     if (isTypingTarget(e.target) || !comp) return;
-    const mod = e.ctrlKey || e.metaKey;
-    const key = e.key.toLowerCase();
+    const action = shortcutAction(e);
+    const step = action === "frame-back-ten" || action === "frame-forward-ten" ? 10 : 1;
     let handled = true;
-    if (mod && key === "z") {
-      if (e.shiftKey) timelineActions.redo();
-      else timelineActions.undo();
-    } else if (mod && key === "y") timelineActions.redo();
-    else if (mod && key === "c") timelineActions.copy();
-    else if (mod && key === "x") timelineActions.cut();
-    else if (mod && key === "v") timelineActions.paste();
-    else if (mod && key === "d") timelineActions.duplicateSelected();
-    else if (mod && key === "a") timelineActions.selectAll();
-    else if (mod) handled = false;
-    else if (key === "s") timelineActions.splitAtPlayhead();
-    else if (e.key === "Delete" || e.key === "Backspace") timelineActions.deleteSelected(e.shiftKey);
-    else if (key === "m") timelineActions.toggleMarkerAtPlayhead();
-    else if (key === "i") timelineActions.markIn();
-    else if (key === "o") timelineActions.markOut();
-    else if (e.key === "ArrowLeft" || e.key === "ArrowRight") {
-      const step = (e.key === "ArrowLeft" ? -1 : 1) * (e.shiftKey ? 10 : 1);
-      if (selection.clipIds.length) timelineActions.nudge(step);
-      else timelineActions.setPlayhead(getPlayhead() + step);
-    } else if (e.key === "Escape") timelineActions.clearSelection();
-    else if (e.key === "?") setShortcutsOpen((o) => !o);
-    else handled = false;
+    switch (action) {
+      case "undo": void runVideoCommandHere("history.undo"); break;
+      case "redo": void runVideoCommandHere("history.redo"); break;
+      case "copy": void runVideoCommandHere("clip.copy"); break;
+      case "cut": void runVideoCommandHere("clip.cut"); break;
+      case "paste": void runVideoCommandHere("clip.paste"); break;
+      case "duplicate": void runVideoCommandHere("clip.duplicateSelection"); break;
+      case "select-all": void runVideoCommandHere("selection.all"); break;
+      case "split": void runVideoCommandHere("clip.splitAtPlayhead"); break;
+      case "delete": void runVideoCommandHere("clip.deleteSelection"); break;
+      case "ripple-delete": void runVideoCommandHere("clip.deleteSelection", { ripple: true }); break;
+      case "marker": void runVideoCommandHere("marker.toggle"); break;
+      case "in": void runVideoCommandHere("timeline.markIn"); break;
+      case "out": void runVideoCommandHere("timeline.markOut"); break;
+      case "frame-back":
+      case "frame-forward":
+      case "frame-back-ten":
+      case "frame-forward-ten": {
+        const delta = (action === "frame-back" || action === "frame-back-ten" ? -1 : 1) * step;
+        if (selection.clipIds.length) timelineActions.nudge(delta);
+        else timelineActions.setPlayhead(getPlayhead() + delta);
+        break;
+      }
+      case "escape": void runVideoCommandHere("selection.clear"); break;
+      case "help": setShortcutsOpen((o) => !o); break;
+      // Transport keys belong to the editor around the timeline: it lets them through.
+      default: handled = false;
+    }
     if (handled) {
       e.preventDefault();
       e.stopPropagation();
     }
   };
+
+  // The selection as it is at the click, frozen: later changes while the box is open don't alter
+  // what the message says.
+  const askSelection = useCallback((extra?: { clipIds?: readonly string[]; point?: { frame: number; trackId?: string | null }; markerId?: string | null; commentId?: string | null }): VideoSelection | null => {
+    const s = getTimelineState();
+    const c = s.timeline && s.compositionId ? ops.getComposition(s.timeline, s.compositionId) : undefined;
+    if (!s.timeline || !c) return null;
+    return selectionOf(s.timeline, c, {
+      slug: s.project?.slug ?? "",
+      clipIds: extra?.clipIds ?? s.selection.clipIds,
+      playhead: getPlayhead(),
+      inPoint: s.inPoint,
+      outPoint: s.outPoint,
+      point: extra?.point,
+      markerId: extra?.markerId,
+      commentId: extra?.commentId,
+    });
+  }, []);
+  const askNyxs = useCallback(
+    (x: number, y: number, extra?: { clipIds?: readonly string[]; point?: { frame: number; trackId?: string | null }; markerId?: string | null; commentId?: string | null }) => {
+      const selection = askSelection(extra);
+      if (selection) setAsk({ x, y, selection });
+    },
+    [askSelection],
+  );
 
   const openClipMenu = useCallback((e: ReactMouseEvent, clipId: string) => {
     e.preventDefault();
@@ -295,28 +364,48 @@ export function Timeline({ className }: TimelineProps) {
     timelineActions.selectMarker(markerId);
     setMenu({ kind: "marker", x: e.clientX, y: e.clientY, markerId });
   }, []);
+  const openCommentMenu = useCallback((e: ReactMouseEvent, comment: TimelineComment) => {
+    e.preventDefault();
+    e.stopPropagation();
+    setMenu({ kind: "comment", x: e.clientX, y: e.clientY, commentId: comment.id });
+  }, []);
+  // The comment goes in the selection, so "resolve it" cannot mean another one.
+  const askAboutComment = useCallback(
+    (comment: TimelineComment, x: number, y: number) => {
+      const selection = askSelection({ clipIds: [], commentId: comment.id });
+      if (selection) setAsk({ x, y, selection, initialText: t.commentAskText });
+    },
+    [askSelection, t.commentAskText],
+  );
+  const writeComment = useCallback((frame: number, note: string) => {
+    timelineActions.apply((tl, cid) => addCommentTo(tl, cid, { frame, note, author: "user" }).timeline);
+  }, []);
+  const changeCommentNote = useCallback((commentId: string, note: string) => {
+    void runVideoCommandHere("comment.update", { comment: commentId, note });
+  }, []);
 
   const defaultTransition = useCallback((clipId: string) => {
     const c = getTimelineState();
     const comp = c.timeline && c.compositionId ? ops.getComposition(c.timeline, c.compositionId) : undefined;
-    timelineActions.setTransition(clipId, { kind: "fade", durationInFrames: Math.round((comp?.fps ?? 30) / 2) });
+    void runVideoCommandHere("clip.transition", { clip_id: clipId, kind: "fade", durationInFrames: Math.round((comp?.fps ?? 30) / 2) });
   }, []);
-  const removeTransition = useCallback((clipId: string) => timelineActions.setTransition(clipId, null), []);
+  const removeTransition = useCallback((clipId: string) => void runVideoCommandHere("clip.transition", { clip_id: clipId, kind: "none" }), []);
   const deleteKeyframe = useCallback((clipId: string, frame: number) => timelineActions.removeKeyframes(clipId, frame), []);
   const toggleTrackFlag = useCallback((trackId: string, flag: "hidden" | "muted" | "locked") => {
     const c = getTimelineState();
     const comp = c.timeline && c.compositionId ? ops.getComposition(c.timeline, c.compositionId) : undefined;
     const track = comp?.tracks.find((tr) => tr.id === trackId);
-    if (track) timelineActions.setTrackProps(trackId, { [flag]: !track[flag] });
+    if (track) void runVideoCommandHere("track.set", { track_id: trackId, [flag]: !track[flag] });
   }, []);
   const setTrackVolume = useCallback((trackId: string, volume: number) => timelineActions.setTrackProps(trackId, { volume }, `volume:${trackId}`), []);
   const renameTrack = useCallback((trackId: string, name: string) => {
-    timelineActions.renameTrack(trackId, name);
+    void runVideoCommandHere("track.rename", { track_id: trackId, name });
     setEditingTrack(null);
   }, []);
-  const resetTrackHeight = useCallback((trackId: string) => timelineActions.setTrackHeight(trackId, null), []);
+  const resetTrackHeight = useCallback((trackId: string) => void runVideoCommandHere("track.height", { track_id: trackId, height: null }), []);
+  const selectTrack = useCallback((trackId: string) => void runVideoCommandHere("selection.track", { track_id: trackId }), []);
   const renameMarker = useCallback((markerId: string, label: string) => {
-    timelineActions.updateMarker(markerId, { label });
+    void runVideoCommandHere("marker.update", { marker_id: markerId, label });
     setEditingMarker(null);
   }, []);
 
@@ -346,11 +435,47 @@ export function Timeline({ className }: TimelineProps) {
         timelineActions.placeAsset(assetId, trackId, frame, newTrackName(kind));
         return;
       }
+      const soundData = e.dataTransfer.getData(VIDEO_SOUND_MIME);
+      if (soundData) {
+        // Made by the same code as the agent's sfx and music tools; the bin shows its progress.
+        void dropSound(JSON.parse(soundData) as SoundDrag, frame, (err) => (err instanceof Error ? err.message : String(err)));
+        return;
+      }
+      const motionData = e.dataTransfer.getData(VIDEO_MOTION_MIME);
+      if (motionData) {
+        // A camera move goes on the clip under the pointer, as keyframe {action: "preset"} does.
+        const target = row?.track.clips.find((c) => frame >= c.from && frame < c.from + c.durationInFrames);
+        if (target) applyMotion((JSON.parse(motionData) as { preset: string }).preset, [target.id], frame);
+        return;
+      }
+      const transitionData = e.dataTransfer.getData(VIDEO_TRANSITION_MIME);
+      if (transitionData) {
+        // Into the clip under the pointer, as set_transition does.
+        const target = row?.track.clips.find((c) => frame >= c.from && frame < c.from + c.durationInFrames);
+        if (target) applyTransition((JSON.parse(transitionData) as { kind: string }).kind, [target.id]);
+        return;
+      }
+      const colorData = e.dataTransfer.getData(VIDEO_COLOR_MIME);
+      if (colorData) {
+        // On the clip under the pointer, as effect {action: "style"} does.
+        const target = row?.track.clips.find((c) => frame >= c.from && frame < c.from + c.durationInFrames);
+        if (target) applyColor((JSON.parse(colorData) as { style: string }).style, [target.id]);
+        return;
+      }
+      const captionData = e.dataTransfer.getData(VIDEO_CAPTION_STYLE_MIME);
+      if (captionData) {
+        // On the clip under the pointer: a captions clip is restyled, a video or audio one is
+        // transcribed. Anywhere else, the selection decides, as a double click does.
+        const target = row?.track.clips.find((c) => frame >= c.from && frame < c.from + c.durationInFrames);
+        void applyCaptionStyle((JSON.parse(captionData) as { style: CaptionStyleId }).style, target?.id);
+        return;
+      }
       const clipData = e.dataTransfer.getData(VIDEO_CLIP_MIME);
       if (clipData) {
         const clip = JSON.parse(clipData) as Clip;
         const placed = { ...clip, id: newId("clip"), from: frame } as Clip;
-        timelineActions.placeClip(placed, trackId, newTrackName(ops.trackKindForClip(clip.type)));
+        // A dropped title gets its text field focused, to type over the sample.
+        if (timelineActions.placeClip(placed, trackId, newTrackName(ops.trackKindForClip(clip.type))) && clip.type === "text") focusClipText();
       }
     } catch {
       // A malformed payload from another drag source: ignore it.
@@ -406,7 +531,7 @@ export function Timeline({ className }: TimelineProps) {
                   label: t.speed,
                   icon: Gauge,
                   disabled: locked,
-                  onSelect: () => {},
+                  onSelect: () => revealClipSection(m.clipId, "speed"),
                   chips: [0.5, 1, 1.5, 2].map((rate) => ({
                     label: `${rate}×`,
                     active: (clip.playbackRate ?? 1) === rate,
@@ -417,38 +542,40 @@ export function Timeline({ className }: TimelineProps) {
               ]
             : [];
         return [
-          { label: t.splitAtPlayhead, icon: Scissors, kbd: "S", disabled: !canSplit || locked, onSelect: () => timelineActions.splitAtPlayhead() },
-          { label: t.duplicate, icon: CopyPlus, kbd: "Ctrl+D", disabled: locked, onSelect: () => timelineActions.duplicateSelected() },
-          { label: t.copy, icon: Copy, kbd: "Ctrl+C", onSelect: () => timelineActions.copy() },
-          { label: t.trimToInOut, icon: Crop, disabled: locked || (inPoint === null && outPoint === null), onSelect: () => timelineActions.trimToInOut() },
+          { label: t.askNyxs, icon: Sparkles, onSelect: () => askNyxs(m.x, m.y) },
+          null,
+          { label: t.splitAtPlayhead, icon: Scissors, kbd: "S", disabled: !canSplit || locked, onSelect: () => void runVideoCommandHere("clip.splitAtPlayhead") },
+          { label: t.duplicate, icon: CopyPlus, kbd: "Ctrl+D", disabled: locked, onSelect: () => void runVideoCommandHere("clip.duplicateSelection") },
+          { label: t.copy, icon: Copy, kbd: "Ctrl+C", onSelect: () => void runVideoCommandHere("clip.copy") },
+          { label: t.trimToInOut, icon: Crop, disabled: locked || (inPoint === null && outPoint === null), onSelect: () => void runVideoCommandHere("timeline.trimToInOut") },
           null,
           ...footage,
           loc?.clip.transitionIn
             ? { label: t.removeTransition, disabled: locked, onSelect: () => removeTransition(m.clipId) }
             : { label: t.addTransition, disabled: locked || !prev, onSelect: () => defaultTransition(m.clipId) },
-          { label: t.properties, icon: ListFilter, onSelect: () => timelineActions.showProperties(m.clipId) },
+          { label: t.properties, icon: ListFilter, onSelect: () => void runVideoCommandHere("clip.showProperties", { clip_id: m.clipId }) },
           null,
-          { label: t.delete, icon: Trash2, kbd: "Del", danger: true, disabled: locked, onSelect: () => timelineActions.deleteSelected(false) },
-          { label: t.rippleDelete, kbd: "Shift+Del", danger: true, disabled: locked, onSelect: () => timelineActions.deleteSelected(true) },
+          { label: t.delete, icon: Trash2, kbd: "Del", danger: true, disabled: locked, onSelect: () => void runVideoCommandHere("clip.deleteSelection") },
+          { label: t.rippleDelete, kbd: "Shift+Del", danger: true, disabled: locked, onSelect: () => void runVideoCommandHere("clip.deleteSelection", { ripple: true }) },
         ];
       }
       case "lane":
         return [
+          { label: t.askNyxs, icon: Sparkles, onSelect: () => askNyxs(m.x, m.y, { clipIds: [], point: { frame: m.frame, trackId: m.trackId ?? null } }) },
+          null,
           {
             label: t.pasteHere,
             icon: ClipboardPaste,
             kbd: "Ctrl+V",
             disabled: !hasClipboard,
-            onSelect: () => {
-              timelineActions.setPlayhead(m.frame);
-              timelineActions.paste();
-            },
+            onSelect: () => void runVideoCommandHere("clip.paste", { frame: m.frame }),
           },
           {
             label: t.addMarker,
             icon: Flag,
-            onSelect: () => timelineActions.apply((tl, cid) => ops.addMarker(tl, cid, m.frame).timeline),
+            onSelect: () => void runVideoCommandHere("marker.add", { frame: m.frame }),
           },
+          { label: t.addComment, icon: MessageSquare, onSelect: () => setCommentBox({ x: m.x, y: m.y, frame: m.frame }) },
         ];
       case "track":
         return [
@@ -458,22 +585,42 @@ export function Timeline({ className }: TimelineProps) {
             icon: Plus,
             onSelect: () => {
               const index = c.tracks.findIndex((tr) => tr.id === m.trackId) + 1;
-              timelineActions.addTrack(kind, newTrackName(kind), index);
+              void runVideoCommandHere("track.add", { kind, name: newTrackName(kind), index });
             },
           })),
           null,
-          { label: t.deleteTrack, icon: Trash2, danger: true, onSelect: () => timelineActions.removeTrack(m.trackId) },
+          { label: t.deleteTrack, icon: Trash2, danger: true, onSelect: () => void runVideoCommandHere("track.remove", { track_id: m.trackId }) },
         ];
       case "marker":
         return [
+          { label: t.askNyxs, icon: Sparkles, onSelect: () => askNyxs(m.x, m.y, { clipIds: [], markerId: m.markerId }) },
+          null,
           { label: t.renameMarker, icon: Pencil, onSelect: () => setEditingMarker(m.markerId) },
-          { label: t.deleteMarker, icon: Trash2, danger: true, onSelect: () => timelineActions.removeMarker(m.markerId) },
+          { label: t.deleteMarker, icon: Trash2, danger: true, onSelect: () => void runVideoCommandHere("marker.remove", { marker_id: m.markerId }) },
         ];
+      case "ruler":
+        return [
+          { label: t.askNyxs, icon: Sparkles, onSelect: () => askNyxs(m.x, m.y, { clipIds: [], point: { frame: m.frame } }) },
+          { label: t.addComment, icon: MessageSquare, onSelect: () => setCommentBox({ x: m.x, y: m.y, frame: m.frame }) },
+        ];
+      case "comment": {
+        const comment = commentsOf(c).find((x) => x.id === m.commentId);
+        if (!comment) return [];
+        return [
+          { label: t.askNyxs, icon: Sparkles, onSelect: () => askAboutComment(comment, m.x, m.y) },
+          { label: t.commentEdit, icon: Pencil, onSelect: () => setCommentBox({ x: m.x, y: m.y, frame: comment.frame, commentId: comment.id, initial: comment.note }) },
+          comment.resolution
+            ? { label: t.commentReopen, icon: RotateCcw, onSelect: () => timelineActions.apply((tl, cid) => reopenCommentIn(tl, cid, comment.id)) }
+            : { label: t.commentResolve, icon: Check, onSelect: () => timelineActions.apply((tl, cid) => resolveCommentIn(tl, cid, comment.id, "user")) },
+          null,
+          { label: t.delete, icon: Trash2, danger: true, onSelect: () => timelineActions.apply((tl, cid) => removeCommentIn(tl, cid, comment.id)) },
+        ];
+      }
       case "addTrack":
         return TRACK_KINDS.map((kind) => ({
           label: kindName(kind),
           icon: Plus,
-          onSelect: () => timelineActions.addTrack(kind, newTrackName(kind)),
+          onSelect: () => void runVideoCommandHere("track.add", { kind, name: newTrackName(kind) }),
         }));
     }
   };
@@ -517,15 +664,17 @@ export function Timeline({ className }: TimelineProps) {
           }}
         />
         <span className="mx-1 h-4 w-px bg-bg-300" />
-        <ToolbarButton label={t.splitAtPlayhead} kbd="S" icon={Scissors} onClick={() => timelineActions.splitAtPlayhead()} />
+        <ToolbarButton label={t.splitAtPlayhead} kbd="S" icon={Scissors} onClick={() => void runVideoCommandHere("clip.splitAtPlayhead")} />
         <ToolbarButton
           label={t.delete}
           kbd="Del"
           icon={Trash2}
           disabled={selection.clipIds.length === 0}
-          onClick={() => timelineActions.deleteSelected(false)}
+          onClick={() => void runVideoCommandHere("clip.deleteSelection")}
         />
-        <ToolbarButton label={t.addMarker} kbd="M" icon={Flag} onClick={() => timelineActions.toggleMarkerAtPlayhead()} />
+        <ToolbarButton label={t.addMarker} kbd="M" icon={Flag} onClick={() => void runVideoCommandHere("marker.toggle")} />
+        <span className="mx-1 h-4 w-px bg-bg-300" />
+        {project && <SilenceButton workspace={project.workspace} slug={project.slug} comp={comp} />}
         {actionError && !externalError && !saveError && (
           <span className="ml-2 flex min-w-0 items-center gap-1.5 truncate text-[11.5px] text-danger" data-tooltip={actionError}>
             <AlertTriangle className="h-3.5 w-3.5 shrink-0" />
@@ -550,7 +699,7 @@ export function Timeline({ className }: TimelineProps) {
                 aria-label={t.trackSizes[size]}
                 aria-pressed={trackSize === size}
                 data-tooltip={t.trackSizes[size]}
-                onClick={() => timelineActions.setTrackSize(size)}
+                onClick={() => void runVideoCommandHere("view.trackSize", { size })}
                 className={cn(
                   "flex h-6 w-6 items-center justify-center rounded-[6px] text-[11px] font-medium uppercase hover:bg-bg-200",
                   trackSize === size ? "bg-accent/12 text-accent hover:bg-accent/18" : "text-text-300 hover:text-text-100",
@@ -561,7 +710,7 @@ export function Timeline({ className }: TimelineProps) {
             ))}
           </div>
           <span className="mx-1 h-4 w-px bg-bg-300" />
-          <ToolbarButton label={t.snapping} icon={Magnet} active={snapping} onClick={() => timelineActions.setSnapping(!snapping)} />
+          <ToolbarButton label={t.snapping} icon={Magnet} active={snapping} onClick={() => void runVideoCommandHere("view.snapping", { on: !snapping })} />
           <span className="mx-1 h-4 w-px bg-bg-300" />
           <ToolbarButton label={t.zoomOut} icon={ZoomOut} onClick={() => zoomAround(zoom / 1.5)} />
           <input
@@ -596,6 +745,14 @@ export function Timeline({ className }: TimelineProps) {
               markers={comp.markers}
               selectedMarkerId={selection.markerId}
               editingMarkerId={editingMarker}
+              comments={commentsOf(comp)}
+              selectedCommentId={null}
+              onRulerContextMenu={(e) => setMenu({ kind: "ruler", x: e.clientX, y: e.clientY, frame: Math.round(act.frameAt(e)) })}
+              onCommentContextMenu={openCommentMenu}
+              onCommentAsk={askAboutComment}
+              onCommentEdit={(comment, x, y) => setCommentBox({ x, y, frame: comment.frame, commentId: comment.id, initial: comment.note })}
+              onCommentResolve={(comment) => timelineActions.apply((tl, cid) => resolveCommentIn(tl, cid, comment.id, "user"))}
+              onCommentReopen={(comment) => timelineActions.apply((tl, cid) => reopenCommentIn(tl, cid, comment.id))}
               inPoint={inPoint}
               outPoint={outPoint}
               markerLabel={t.marker}
@@ -617,7 +774,7 @@ export function Timeline({ className }: TimelineProps) {
                   selected={selection.trackId === row.track.id}
                   editing={editingTrack === row.track.id}
                   t={t}
-                  onSelect={timelineActions.selectTrack}
+                  onSelect={selectTrack}
                   onEdit={setEditingTrack}
                   onRename={renameTrack}
                   onToggle={toggleTrackFlag}
@@ -634,7 +791,7 @@ export function Timeline({ className }: TimelineProps) {
                     <button
                       key={kind}
                       type="button"
-                      onClick={() => timelineActions.addTrack(kind, newTrackName(kind))}
+                      onClick={() => void runVideoCommandHere("track.add", { kind, name: newTrackName(kind) })}
                       className="flex items-center gap-2 rounded-[6px] px-2 py-1 text-left text-[12px] text-text-300 hover:bg-bg-200 hover:text-text-100"
                     >
                       <Plus className="h-3.5 w-3.5" />
@@ -652,7 +809,8 @@ export function Timeline({ className }: TimelineProps) {
               onPointerDown={act.lanePointerDown}
               onContextMenu={(e) => {
                 e.preventDefault();
-                setMenu({ kind: "lane", x: e.clientX, y: e.clientY, frame: Math.round(act.frameAt(e)) });
+                const row = rowAt(layout.rows, act.lanePoint(e).y);
+                setMenu({ kind: "lane", x: e.clientX, y: e.clientY, frame: Math.round(act.frameAt(e)), ...(row ? { trackId: row.track.id } : {}) });
               }}
               onDragOver={onDragOver}
               onDragLeave={() => setDropRow(null)}
@@ -719,6 +877,14 @@ export function Timeline({ className }: TimelineProps) {
                   )}
                 </>
               )}
+              {transcriptCut.map(([s, e]) => (
+                // What the Transcript tab's selected words would cut, on every track.
+                <div key={`t-${s}`} className="pointer-events-none absolute inset-y-0 z-10 border-x border-dashed border-red-500/80 bg-red-500/[0.18]" style={{ left: s * zoom, width: (e - s) * zoom }} />
+              ))}
+              {silenceCut.map(([s, e]) => (
+                // What the Silence button's preview would cut, on every track.
+                <div key={`s-${s}`} className="pointer-events-none absolute inset-y-0 z-10 border-x border-dashed border-red-500/80 bg-red-500/[0.18]" style={{ left: s * zoom, width: (e - s) * zoom }} />
+              ))}
               {guide !== null && (
                 <div className="pointer-events-none absolute inset-y-0 z-20 w-px bg-accent" style={{ left: guide * zoom }} />
               )}
@@ -738,6 +904,27 @@ export function Timeline({ className }: TimelineProps) {
       </div>
 
       {menu && <ContextMenu x={menu.x} y={menu.y} items={menuItems(menu)} onClose={() => setMenu(null)} />}
+      {ask && (
+        <AskNyxsBox
+          x={ask.x}
+          y={ask.y}
+          selection={ask.selection}
+          initialText={ask.initialText}
+          onSend={(text) => askNyxsAboutVideo({ text, selection: ask.selection })}
+          onClose={() => setAsk(null)}
+        />
+      )}
+      {commentBox && (
+        <TimelineCommentBox
+          x={commentBox.x}
+          y={commentBox.y}
+          frame={commentBox.frame}
+          fps={fps}
+          initial={commentBox.initial}
+          onSave={(note) => (commentBox.commentId ? changeCommentNote(commentBox.commentId, note) : writeComment(commentBox.frame, note))}
+          onClose={() => setCommentBox(null)}
+        />
+      )}
     </div>
   );
 }

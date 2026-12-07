@@ -1,9 +1,11 @@
-import { useState } from "react";
-import { AlignCenter, AlignLeft, AlignRight, Captions, Loader2 } from "lucide-react";
+import { useEffect, useRef, useState } from "react";
+import { AlignCenter, AlignLeft, AlignRight, Captions, Crop, Loader2 } from "lucide-react";
 import { useTranslations, type Translations } from "@/lib/i18n";
 import {
   defaultTransform,
   type Animatable,
+  type Asset,
+  type CaptionActiveStyle,
   type Clip,
   type Composition,
   type TextAnimation,
@@ -15,7 +17,8 @@ import {
   type TransitionKind,
 } from "@/lib/video/timelineSchema";
 import { CaptionsError, generateCaptions } from "@/lib/video/captions";
-import { checkExternalChange, flushSave, setPlayhead, timelineActions } from "@/lib/video/timelineStore";
+import { BOX_DEFAULT_BACKGROUND, DEFAULT_TEXT_GRADIENT, parseTextGradient, textGradientCss, type TextGradient } from "@/lib/video/textPresets";
+import { checkExternalChange, flushSave, timelineActions } from "@/lib/video/timelineStore";
 import { Button } from "@/components/ui/button";
 import { AnimRow } from "./AnimRow";
 import { EffectsEditor } from "./EffectsEditor";
@@ -24,6 +27,10 @@ import { FootageSection } from "./FootageSection";
 import { PropsForm } from "./PropsForm";
 import { ColorInput, NumberInput, Row, Section, Segmented, Select, TextInput, Toggle } from "./fields";
 import { ClipIcon } from "../ClipIcon";
+import { ReframeDialog } from "./ReframeDialog";
+import { SpeedCurveEditor } from "./SpeedCurveEditor";
+import { curveUsage, defaultCurve } from "@/lib/video/speedCurve";
+import { useInspectorFocus } from "@/lib/video/inspectorFocus";
 import { keyLabels } from "./animatable";
 
 type T = Translations["videoPanel"];
@@ -33,21 +40,18 @@ export interface ClipEditor {
   comp: Composition;
   /** Merges a patch into the clip. `phase: "drag"` edits coalesce into one undo step. */
   edit: (patch: Partial<Clip>, key: string, phase?: "drag" | "commit") => void;
-  frameInClip: number;
-  jump: (frameInClip: number) => void;
 }
 
 /** Everything about one selected clip. */
-export function ClipInspector({ clip, comp, timeline, playhead, workspace, slug }: { clip: Clip; comp: Composition; timeline: Timeline; playhead: number; workspace: string; slug: string }) {
+export function ClipInspector({ clip, comp, timeline, workspace, slug }: { clip: Clip; comp: Composition; timeline: Timeline; workspace: string; slug: string }) {
   const t = useTranslations().videoPanel;
-  const frameInClip = Math.min(Math.max(0, playhead - clip.from), Math.max(0, clip.durationInFrames - 1));
+  const [reframe, setReframe] = useState(false);
+  // No playhead here: each row that shows a value at the playhead subscribes to it on its own.
   const ed: ClipEditor = {
     clip,
     comp,
-    frameInClip,
     // Drags and the commit that ends them share a key, so a scrub is one undo step.
     edit: (patch, key) => void timelineActions.updateClip(clip.id, patch, `inspector:${clip.id}:${key}`),
-    jump: (f) => setPlayhead(clip.from + f),
   };
   const visual = clip.type !== "audio";
   const projectFonts = timeline.assets.filter((a) => a.kind === "font").map((a) => a.name);
@@ -64,12 +68,13 @@ export function ClipInspector({ clip, comp, timeline, playhead, workspace, slug 
           className="h-7 border-transparent bg-transparent text-[13px] font-medium hover:border-bg-300"
         />
       </div>
-      <TimingSection ed={ed} t={t} />
+      <TimingSection ed={ed} t={t} fps={comp.fps} asset={"assetId" in clip ? timeline.assets.find((a) => a.id === clip.assetId) : undefined} />
       {visual && <TransformSection ed={ed} t={t} />}
       {clip.type === "text" && <TextSection ed={ed} t={t} projectFonts={projectFonts} />}
       {clip.type === "captions" && <CaptionsSection ed={ed} t={t} projectFonts={projectFonts} />}
       {clip.type === "shape" && <ShapeSection ed={ed} t={t} />}
-      {(clip.type === "video" || clip.type === "image") && <FitSection ed={ed} t={t} />}
+      {(clip.type === "video" || clip.type === "image") && <FitSection ed={ed} t={t} onReframe={clip.type === "video" ? () => setReframe(true) : undefined} />}
+      {reframe && clip.type === "video" && <ReframeDialog workspace={workspace} slug={slug} comp={comp} clip={clip} onClose={() => setReframe(false)} />}
       {clip.type === "scene" && (
         <Section title={t.scene}>
           <Row label={t.sceneFile}>
@@ -80,15 +85,15 @@ export function ClipInspector({ clip, comp, timeline, playhead, workspace, slug 
       )}
       {(clip.type === "video" || clip.type === "audio") && <AudioSection ed={ed} t={t} workspace={workspace} slug={slug} />}
       {(clip.type === "video" || clip.type === "audio") && (
-        <FootageSection clip={clip} comp={comp} timeline={timeline} playhead={playhead} workspace={workspace} slug={slug} t={t} />
+        <FootageSection clip={clip} comp={comp} timeline={timeline} workspace={workspace} slug={slug} t={t} />
       )}
       {visual && <TransitionSection ed={ed} t={t} />}
       {visual && (
         <EffectsEditor
           effects={clip.effects ?? []}
           onChange={(effects, phase) => ed.edit({ effects: effects.length ? effects : undefined }, "effects", phase)}
-          frameInClip={frameInClip}
-          onJump={ed.jump}
+          from={clip.from}
+          durationInFrames={clip.durationInFrames}
           t={t}
         />
       )}
@@ -96,8 +101,31 @@ export function ClipInspector({ clip, comp, timeline, playhead, workspace, slug 
   );
 }
 
-function TimingSection({ ed, t }: { ed: ClipEditor; t: T }) {
+function TimingSection({ ed, t, fps, asset }: { ed: ClipEditor; t: T; fps: number; asset?: Asset }) {
   const { clip } = ed;
+  // What the curve consumes against what the asset has left after the trim, in seconds.
+  const assetFps = asset?.fps && asset.fps > 0 ? asset.fps : fps;
+  const trimStart = "trimStart" in clip ? clip.trimStart : 0;
+  const available = asset ? Math.max(0, (asset.durationInFrames ?? 0) / assetFps - trimStart / fps) : 0;
+  const used = clip.type === "video" && clip.speedCurve ? curveUsage(clip.speedCurve, clip.durationInFrames) / fps : 0;
+  // The clip menu's Speed entry and the agent ask for this row: bring it into view and mark it.
+  const focus = useInspectorFocus();
+  const speedRef = useRef<HTMLDivElement>(null);
+  useEffect(() => {
+    if (!focus || focus.clipId !== clip.id || focus.section !== "speed") return;
+    const el = speedRef.current;
+    if (!el) return;
+    el.scrollIntoView({ block: "nearest" });
+    el.style.boxShadow = "0 0 0 1px var(--accent)";
+    el.style.borderRadius = "6px";
+    const timer = window.setTimeout(() => {
+      el.style.boxShadow = "";
+    }, 1400);
+    return () => {
+      window.clearTimeout(timer);
+      el.style.boxShadow = "";
+    };
+  }, [focus, clip.id]);
   return (
     <Section title={t.timing}>
       <Row label={t.start}>
@@ -112,20 +140,47 @@ function TimingSection({ ed, t }: { ed: ClipEditor; t: T }) {
         </Row>
       )}
       {clip.type === "video" && (
-        <Row label={t.speed}>
-          <NumberInput aria-label={t.speed} value={clip.playbackRate ?? 1} min={0.25} max={4} step={0.05} precision={2} suffix="×" onChange={(v, p) => ed.edit({ playbackRate: v === 1 ? undefined : v }, "rate", p)} />
-        </Row>
+        <div ref={speedRef} data-inspector-section="speed">
+          <Row label={t.speed}>
+            <div className="flex w-full min-w-0 flex-col gap-1">
+              <Segmented
+                value={clip.speedCurve ? "curve" : "fixed"}
+                options={[{ value: "fixed", label: t.speedFixed }, { value: "curve", label: t.speedCurveMode }]}
+                onChange={(mode) =>
+                  mode === "curve"
+                    ? ed.edit({ speedCurve: defaultCurve(clip.durationInFrames), playbackRate: undefined }, "curve")
+                    : ed.edit({ speedCurve: undefined }, "curve")
+                }
+              />
+              {!clip.speedCurve && (
+                <NumberInput aria-label={t.speed} value={clip.playbackRate ?? 1} min={0.25} max={4} step={0.05} precision={2} suffix="×" onChange={(v, p) => ed.edit({ playbackRate: v === 1 ? undefined : v }, "rate", p)} />
+              )}
+            </div>
+          </Row>
+          {clip.speedCurve && (
+            <SpeedCurveEditor
+              curve={clip.speedCurve}
+              frames={clip.durationInFrames}
+              fps={fps}
+              used={used}
+              available={available}
+              t={t}
+              onChange={(speedCurve) => ed.edit({ speedCurve }, "curve", "drag")}
+              onRemove={() => ed.edit({ speedCurve: undefined }, "curve")}
+            />
+          )}
+        </div>
       )}
     </Section>
   );
 }
 
 function TransformSection({ ed, t }: { ed: ClipEditor; t: T }) {
-  const { clip, comp, frameInClip } = ed;
+  const { clip, comp } = ed;
   const tr: Transform = clip.transform ?? defaultTransform(comp);
   const set = (field: keyof Transform) => (v: Animatable<number>, phase: "drag" | "commit") =>
     ed.edit({ transform: { ...tr, [field]: v } }, `transform.${field}`, phase);
-  const common = { frameInClip, onJump: ed.jump, labels: keyLabels(t) };
+  const common = { from: clip.from, durationInFrames: clip.durationInFrames, labels: keyLabels(t) };
   return (
     <Section title={t.transform}>
       <AnimRow label={t.posX} value={tr.x} fallback={comp.width / 2} onChange={set("x")} suffix="px" {...common} />
@@ -154,7 +209,7 @@ function TransformSection({ ed, t }: { ed: ClipEditor; t: T }) {
   );
 }
 
-function FitSection({ ed, t }: { ed: ClipEditor; t: T }) {
+function FitSection({ ed, t, onReframe }: { ed: ClipEditor; t: T; onReframe?: () => void }) {
   const { clip } = ed;
   if (clip.type !== "video" && clip.type !== "image") return null;
   const kb = clip.type === "image" ? clip.kenBurns : undefined;
@@ -169,6 +224,12 @@ function FitSection({ ed, t }: { ed: ClipEditor; t: T }) {
           onChange={(fit) => ed.edit({ fit: fit === "cover" ? undefined : fit }, "fit")}
         />
       </Row>
+      {onReframe && (
+        <Button variant="secondary" className="mt-1 w-full" onClick={onReframe}>
+          <Crop className="h-3.5 w-3.5" />
+          {t.reframeButton}
+        </Button>
+      )}
       {clip.type === "image" && (
         <>
           <Row label={t.kenBurns}>
@@ -212,6 +273,11 @@ const ANIM_LABEL_KEYS: Record<TextAnimationKind, keyof T["animations"]> = {
   blur: "blur",
   typewriter: "typewriter",
   words: "words",
+  underline: "underline",
+  highlight: "highlight",
+  count: "count",
+  countdown: "countdown",
+  spoiler: "spoiler",
 };
 
 function TextSection({ ed, t, projectFonts }: { ed: ClipEditor; t: T; projectFonts: string[] }) {
@@ -252,7 +318,7 @@ function TextSection({ ed, t, projectFonts }: { ed: ClipEditor; t: T; projectFon
     <>
       <Section title={t.text}>
         <TextInput multiline aria-label={t.text} value={clip.text} placeholder={t.textPlaceholder} onCommit={(text) => ed.edit({ text } as Partial<Clip>, "text")} />
-        <TextStyleRows style={clip.style} onChange={(style, phase) => ed.edit({ style } as Partial<Clip>, "style", phase)} t={t} projectFonts={projectFonts} />
+        <TextStyleRows style={clip.style} onChange={(style, phase) => ed.edit({ style } as Partial<Clip>, "style", phase)} t={t} projectFonts={projectFonts} withLook />
       </Section>
       <Section title={t.animation}>
         {animRow("in", t.animationIn)}
@@ -264,12 +330,26 @@ function TextSection({ ed, t, projectFonts }: { ed: ClipEditor; t: T; projectFon
 
 const WEIGHTS = [100, 200, 300, 400, 500, 600, 700, 800, 900];
 
-/** The full TextStyle, shared by text and captions clips. */
-function TextStyleRows({ style, onChange, t, projectFonts }: { style: TextStyle; onChange: (s: TextStyle, phase: "drag" | "commit") => void; t: T; projectFonts: string[] }) {
+/** The full TextStyle, shared by text and captions clips. `withLook` adds the gradient and the
+ *  box shape, which only text clips draw. */
+function TextStyleRows({ style, onChange, t, projectFonts, withLook }: { style: TextStyle; onChange: (s: TextStyle, phase: "drag" | "commit") => void; t: T; projectFonts: string[]; withLook?: boolean }) {
   const set = <K extends keyof TextStyle>(key: K, value: TextStyle[K], phase: "drag" | "commit" = "commit") => {
     const next = { ...style, [key]: value };
     if (value === undefined) delete next[key];
     onChange(next, phase);
+  };
+  const grad = parseTextGradient(style.gradient);
+  const gradBase = grad ?? DEFAULT_TEXT_GRADIENT;
+  const setGrad = (patch: Partial<TextGradient>) => set("gradient", textGradientCss({ ...gradBase, ...patch }));
+  const setBox = (box: "none" | "ribbon" | "bubble") => {
+    // A box is only drawn over a background, so picking one paints it when the text had none.
+    if (box === "none") return set("box", undefined);
+    const patch: Partial<TextStyle> = { box };
+    if (!style.background) {
+      patch.background = BOX_DEFAULT_BACKGROUND[box];
+      patch.padding ??= Math.round(style.fontSize * 0.5);
+    }
+    onChange({ ...style, ...patch }, "commit");
   };
   return (
     <>
@@ -318,9 +398,50 @@ function TextStyleRows({ style, onChange, t, projectFonts }: { style: TextStyle;
           <NumberInput aria-label={t.radius} value={style.radius ?? 0} min={0} suffix="px" onChange={(v, p) => set("radius", v || undefined, p)} />
         </Row>
       )}
+      {withLook && (
+        <>
+          <Row label={t.textGradient}>
+            <Toggle on={!!style.gradient} label={t.textGradient} onChange={(on) => set("gradient", on ? textGradientCss(gradBase) : undefined)} />
+          </Row>
+          {style.gradient && (
+            <>
+              <Row label={`${t.textGradientFrom} · ${t.textGradientTo}`}>
+                <ColorInput aria-label={t.textGradientFrom} value={gradBase.from} onChange={(c) => c && setGrad({ from: c })} />
+                <ColorInput aria-label={t.textGradientTo} value={gradBase.to} onChange={(c) => c && setGrad({ to: c })} />
+              </Row>
+              <Row label={t.textGradientAngle}>
+                <NumberInput aria-label={t.textGradientAngle} value={gradBase.angle} min={-360} max={360} suffix="°" onChange={(v) => setGrad({ angle: v })} />
+              </Row>
+            </>
+          )}
+          <Row label={t.textBox}>
+            <Segmented
+              value={style.box ?? "none"}
+              options={[
+                { value: "none", label: t.boxNone },
+                { value: "ribbon", label: t.boxRibbon },
+                { value: "bubble", label: t.boxBubble },
+              ]}
+              onChange={setBox}
+            />
+          </Row>
+        </>
+      )}
       <Row label={t.stroke}>
         <ColorInput aria-label={t.stroke} allowEmpty value={style.stroke} onChange={(c) => set("stroke", c)} />
       </Row>
+      {style.stroke && (
+        <Row label={t.strokeWidth}>
+          <NumberInput
+            aria-label={t.strokeWidth}
+            value={style.strokeWidth ?? Math.max(1, Math.round(style.fontSize / 28)) * 2}
+            min={0}
+            max={80}
+            suffix="px"
+            onChange={(v, p) => set("strokeWidth", v, p)}
+          />
+        </Row>
+      )}
       <Row label={t.shadow}>
         <TextInput aria-label={t.shadow} value={style.shadow ?? ""} placeholder="0 4px 24px rgba(0,0,0,.5)" onCommit={(s) => set("shadow", s.trim() || undefined)} />
       </Row>
@@ -331,6 +452,12 @@ function TextStyleRows({ style, onChange, t, projectFonts }: { style: TextStyle;
 function CaptionsSection({ ed, t, projectFonts }: { ed: ClipEditor; t: T; projectFonts: string[] }) {
   const { clip } = ed;
   if (clip.type !== "captions") return null;
+  // The spoken word's look: an empty value drops that part, and nothing left drops the whole look.
+  const setActive = (patch: Partial<CaptionActiveStyle>, phase: "drag" | "commit" = "commit") => {
+    const next: CaptionActiveStyle = { ...clip.active, ...patch };
+    for (const k of Object.keys(next) as (keyof CaptionActiveStyle)[]) if (next[k] === undefined) delete next[k];
+    ed.edit({ active: Object.keys(next).length ? next : undefined } as Partial<Clip>, "active", phase);
+  };
   return (
     <Section title={t.captions}>
       <div className="text-[11.5px] text-text-400">{t.captionsCount.replace("{n}", String(clip.captions.length))}</div>
@@ -346,11 +473,60 @@ function CaptionsSection({ ed, t, projectFonts }: { ed: ClipEditor; t: T; projec
           onChange={(mode) => ed.edit({ mode } as Partial<Clip>, "mode")}
         />
       </Row>
+      <Row label={t.captionsAnimation}>
+        <Select
+          aria-label={t.captionsAnimation}
+          value={clip.animation ?? "none"}
+          options={(["none", "pop", "bounce", "fade", "typewriter"] as const).map((a) => ({ value: a, label: t.captionsAnimations[a] }))}
+          onChange={(animation) => ed.edit({ animation: animation === "none" ? undefined : animation } as Partial<Clip>, "animation")}
+        />
+      </Row>
+      <Row label={t.captionsUppercase}>
+        <Toggle on={clip.uppercase === true} onChange={(on) => ed.edit({ uppercase: on || undefined } as Partial<Clip>, "uppercase")} label={t.captionsUppercase} />
+      </Row>
       {clip.mode !== "line" && (
         <Row label={t.highlightColor}>
           <ColorInput aria-label={t.highlightColor} allowEmpty value={clip.highlightColor} onChange={(c) => ed.edit({ highlightColor: c } as Partial<Clip>, "highlight")} />
         </Row>
       )}
+      {clip.mode === "word-highlight" && (
+        <>
+          <Row label={t.captionsActiveBg}>
+            <ColorInput aria-label={t.captionsActiveBg} allowEmpty value={clip.active?.background} onChange={(c) => setActive({ background: c })} />
+          </Row>
+          <Row label={t.captionsActiveScale}>
+            <NumberInput
+              aria-label={t.captionsActiveScale}
+              value={Math.round((clip.active?.scale ?? 1) * 100)}
+              min={50}
+              max={200}
+              suffix="%"
+              onChange={(v, p) => setActive({ scale: v === 100 ? undefined : v / 100 }, p)}
+            />
+          </Row>
+          <Row label={t.captionsActiveGlow}>
+            <ColorInput aria-label={t.captionsActiveGlow} allowEmpty value={clip.active?.glow} onChange={(c) => setActive({ glow: c })} />
+          </Row>
+        </>
+      )}
+      {clip.mode !== "line" && (
+        <Row label={t.captionsDim}>
+          <NumberInput
+            aria-label={t.captionsDim}
+            value={Math.round((clip.dim ?? 1) * 100)}
+            min={0}
+            max={100}
+            suffix="%"
+            onChange={(v, p) => ed.edit({ dim: v === 100 ? undefined : v / 100 } as Partial<Clip>, "dim", p)}
+          />
+        </Row>
+      )}
+      <Row label={t.captionsReveal}>
+        <Toggle on={clip.reveal === true} onChange={(on) => ed.edit({ reveal: on || undefined } as Partial<Clip>, "reveal")} label={t.captionsReveal} />
+      </Row>
+      <Row label={t.captionsTilt}>
+        <NumberInput aria-label={t.captionsTilt} value={clip.tilt ?? 0} min={-45} max={45} suffix="°" onChange={(v, p) => ed.edit({ tilt: v || undefined } as Partial<Clip>, "tilt", p)} />
+      </Row>
       <TextStyleRows style={clip.style} onChange={(style, phase) => ed.edit({ style } as Partial<Clip>, "style", phase)} t={t} projectFonts={projectFonts} />
     </Section>
   );
@@ -394,7 +570,7 @@ function ShapeSection({ ed, t }: { ed: ClipEditor; t: T }) {
 }
 
 function AudioSection({ ed, t, workspace, slug }: { ed: ClipEditor; t: T; workspace: string; slug: string }) {
-  const { clip, comp, frameInClip } = ed;
+  const { clip, comp } = ed;
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [result, setResult] = useState<string | null>(null);
@@ -434,11 +610,30 @@ function AudioSection({ ed, t, workspace, slug }: { ed: ClipEditor; t: T; worksp
         min={0}
         max={200}
         suffix="%"
-        frameInClip={frameInClip}
-        onJump={ed.jump}
+        from={clip.from}
+        durationInFrames={clip.durationInFrames}
         labels={keyLabels(t)}
         onChange={(v, phase) => ed.edit({ volume: v === 1 ? undefined : v } as Partial<Clip>, "volume", phase)}
       />
+      {(clip.type === "audio" || (clip.type === "video" && !clip.speedCurve)) && (
+        // One value, not a curve: each pan is a whole WAV the app makes. Double-click centres it.
+        <Row label={t.pan}>
+          <input
+            type="range"
+            min={-1}
+            max={1}
+            step={0.05}
+            value={clip.pan ?? 0}
+            aria-label={t.pan}
+            onChange={(e) => ed.edit({ pan: Number(e.target.value) || undefined } as Partial<Clip>, "pan")}
+            onDoubleClick={() => ed.edit({ pan: undefined } as Partial<Clip>, "pan")}
+            className="h-1 min-w-0 flex-1 cursor-pointer accent-[var(--accent)]"
+          />
+          <span className="w-9 shrink-0 text-right font-mono text-[10.5px] tabular-nums text-text-400" onDoubleClick={() => ed.edit({ pan: undefined } as Partial<Clip>, "pan")}>
+            {clip.pan ? `${clip.pan > 0 ? "+" : "−"}${Math.abs(Math.round(clip.pan * 100))}%` : "0"}
+          </span>
+        </Row>
+      )}
       {clip.type === "audio" && (
         <Row label={`${t.fadeIn} · ${t.fadeOut}`}>
           <NumberInput aria-label={t.fadeIn} value={clip.fadeIn ?? 0} min={0} suffix="f" onChange={(v, p) => ed.edit({ fadeIn: v || undefined } as Partial<Clip>, "fadeIn", p)} />
@@ -462,6 +657,28 @@ const TRANSITION_LABEL_KEYS: Record<Exclude<TransitionKind, "none">, keyof T["tr
   flip: "flip",
   "clock-wipe": "clockWipe",
   iris: "iris",
+  zoom: "zoom",
+  spin: "spin",
+  blur: "blur",
+  glitch: "glitch",
+  "dip-white": "dipWhite",
+  "dip-black": "dipBlack",
+  flash: "flash",
+  "light-leak": "lightLeak",
+  whip: "whip",
+  bounce: "bounce",
+  "diagonal-wipe": "diagonalWipe",
+  blinds: "blinds",
+  bars: "bars",
+  checker: "checker",
+  circle: "circle",
+  heart: "heart",
+  star: "star",
+  "zoom-out": "zoomOut",
+  "zoom-spin": "zoomSpin",
+  "rgb-split": "rgbSplit",
+  cube: "cube",
+  "page-turn": "pageTurn",
 };
 
 const DIRECTIONS = ["from-left", "from-right", "from-top", "from-bottom"] as const;
@@ -477,7 +694,7 @@ function TransitionSection({ ed, t }: { ed: ClipEditor; t: T }) {
   const tr = clip.transitionIn && clip.transitionIn.kind !== "none" ? clip.transitionIn : undefined;
   const apply = (next: Transition | null) =>
     timelineActions.setTransition(clip.id, next, `inspector:${clip.id}:transition`);
-  const directional = tr && (tr.kind === "slide" || tr.kind === "wipe" || tr.kind === "flip");
+  const directional = tr && ["slide", "wipe", "flip", "whip", "bounce", "circle"].includes(tr.kind);
   return (
     <Section title={t.transitionIn} defaultOpen={!!tr}>
       <Row label={t.transitionIn}>

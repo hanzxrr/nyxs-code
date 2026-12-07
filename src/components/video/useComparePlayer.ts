@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import { isPlayerMessage, postToPlayer } from "@/lib/video/playerProtocol";
 import type { Timeline } from "@/lib/video/timelineSchema";
+import { createLoadSender, type LoadSender } from "./playerSync";
 
 interface Options {
   /** The main player's page: the "before" side is the same player in a second iframe. */
@@ -41,10 +42,22 @@ export function useComparePlayer(o: Options): ComparePlayer {
     return () => window.removeEventListener("message", onMessage);
   }, []);
 
+  // The document, coalesced as on the main player: the curtain follows an agent's burst of edits
+  // without reloading the second page for each one.
+  const loadsRef = useRef<LoadSender | null>(null);
+  useEffect(() => {
+    const loads = createLoadSender((msg) => postToPlayer(ref.current, msg));
+    loadsRef.current = loads;
+    return () => {
+      loads.cancel();
+      if (loadsRef.current === loads) loadsRef.current = null;
+    };
+  }, []);
+
   // Everything the page needs once it says "ready"; a new variant of the document reloads it.
   useEffect(() => {
     if (!ready || !o.timeline || !o.compositionId) return;
-    postToPlayer(ref.current, { type: "load", timeline: o.timeline, compositionId: o.compositionId });
+    loadsRef.current?.send(o.timeline, o.compositionId, { now: true });
     postToPlayer(ref.current, { type: "setMuted", muted: true });
     postToPlayer(ref.current, { type: "setVolume", volume: 0 });
     postToPlayer(ref.current, { type: "setOverlay", safeAreas: false, grid: false, selectedClipId: null });

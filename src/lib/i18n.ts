@@ -5,6 +5,7 @@ import { DEFAULT_LANG, isLangCode, loaded, loadLanguage } from "./i18nLocales";
 import { describeError } from "./ipc";
 import { LocalizedError } from "./localizedError";
 
+// Re-exported from the single source so UI code never reaches into the locales folder.
 export type { LangCode, Translations } from "../locales/types";
 export { DEFAULT_LANG, LANGUAGES, loadLanguage, loadAllLanguages } from "./i18nLocales";
 

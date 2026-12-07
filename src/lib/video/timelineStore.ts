@@ -539,6 +539,17 @@ function selectClips(clipIds: string[]): TimelineSelection {
 
 export const SHOW_CLIP_PROPERTIES_EVENT = "nyxs:video-clip-properties";
 
+/** The clipboard the timeline bar's Copy/Cut fill and Paste reads. The agent's commands use
+ *  this same one, so what it copies is what Ctrl+V pastes. */
+export function getClipboard(): ops.TimelineClipboard | null {
+  return clipboard;
+}
+
+export function setClipboard(board: ops.TimelineClipboard | null): void {
+  clipboard = board;
+  if (state.hasClipboard !== !!board) setState({ hasClipboard: !!board });
+}
+
 export const timelineActions = {
   undo,
   redo,
@@ -661,8 +672,7 @@ export const timelineActions = {
     const comp = currentComposition();
     const copied = comp ? ops.copyClips(comp, selectedIds()) : null;
     if (!copied) return false;
-    clipboard = copied;
-    setState({ hasClipboard: true });
+    setClipboard(copied);
     return true;
   },
   cut(): void {

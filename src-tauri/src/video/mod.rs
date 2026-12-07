@@ -17,6 +17,8 @@ mod project;
 mod publish;
 mod publish_check;
 mod publish_upload;
+mod reframe;
+mod reframe_engine;
 mod render;
 mod runtime;
 mod scene_check;
@@ -246,6 +248,18 @@ pub async fn video_frames(
     count: u32,
 ) -> Result<Vec<String>, String> {
     blocking(move || media::frames(&app, &workspace, &slug, &asset_id, from, count)).await
+}
+
+/// A clip's audio moved left or right: the asset as a stereo WAV in the project's cache.
+#[tauri::command(async)]
+pub async fn video_panned_audio(
+    app: AppHandle,
+    workspace: String,
+    slug: String,
+    asset_id: String,
+    pan: f64,
+) -> Result<String, String> {
+    blocking(move || media::panned_audio(&app, &workspace, &slug, &asset_id, pan)).await
 }
 
 #[tauri::command(async)]
@@ -686,6 +700,19 @@ pub async fn video_voice_list(
         )
     })
     .await
+}
+
+/// Finds the faces of a video asset between two times, for the 9:16 reframe. Progress and errors
+/// as any tool: `video-tool-progress` under `job_id`.
+#[tauri::command(async)]
+pub async fn video_reframe_detect(
+    app: AppHandle,
+    workspace: String,
+    slug: String,
+    request: serde_json::Value,
+    job_id: Option<String>,
+) -> Result<serde_json::Value, String> {
+    blocking(move || reframe::detect(&app, &workspace, &slug, &request, job_id)).await
 }
 
 #[tauri::command]

@@ -1,8 +1,13 @@
-import { useCallback, useEffect, useRef, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { useTranslations } from "@/lib/i18n";
+import { logFrontendWarning } from "@/lib/logs";
 import { isPlayerMessage, postToPlayer, type FromPlayerMessage, type ToPlayerMessage } from "@/lib/video/playerProtocol";
-import { getPlayhead, getTimelineState, setPlayhead, subscribePlayhead, timelineActions, useTimelineStore } from "@/lib/video/timelineStore";
-import { logVideoEvent, registerLivePlayer } from "@/lib/video/videoControl";
+import { setPlayerFullscreen } from "@/lib/video/playerView";
+import { panUrlsFor, subscribePanSources, usePanSources } from "@/lib/video/panSources";
+import { getPlayhead, getTimelineState, isGestureActive, setPlayhead, subscribePlayhead, timelineActions, useTimelineStore } from "@/lib/video/timelineStore";
+import { logVideoEvent, registerLivePlayer, type SceneIssue } from "@/lib/video/videoControl";
 import { acquirePlayer, releasePlayer, resetPlayer } from "./playerClient";
+import { createLoadSender, type LoadSender } from "./playerSync";
 
 /** How long the player may take to say "ready" before the panel shows what went wrong. */
 const READY_TIMEOUT_MS = 20_000;
@@ -26,6 +31,8 @@ export interface PlayerState {
   safeAreas: boolean;
   grid: boolean;
   sceneError: { message: string; stack?: string } | null;
+  /** Scenes that fail on their own and failed builds: the rest of the video keeps playing. */
+  sceneIssues: SceneIssue[];
   /** The iframe's page finished loading (its load event). */
   loaded: boolean;
   /** The last message the player sent, for the "didn't start" diagnosis. */
@@ -47,6 +54,7 @@ const INITIAL: PlayerState = {
   safeAreas: false,
   grid: false,
   sceneError: null,
+  sceneIssues: [],
   loaded: false,
   lastMessage: null,
   timedOut: false,
@@ -57,6 +65,7 @@ const INITIAL: PlayerState = {
 export function usePlayer(workspace: string, slug: string, serverEpoch = 0, visible = true) {
   const iframeRef = useRef<HTMLIFrameElement | null>(null);
   const [state, setState] = useState<PlayerState>(INITIAL);
+  const sceneUnavailable = useTranslations().videoPanel.sceneUnavailable;
   const [attempt, setAttempt] = useState(0);
   const stateRef = useRef(state);
   useEffect(() => { stateRef.current = state; }, [state]);
@@ -67,6 +76,26 @@ export function usePlayer(workspace: string, slug: string, serverEpoch = 0, visi
   const selectedClipId = useTimelineStore((s) => (s.selection.clipIds.length === 1 ? s.selection.clipIds[0] : null));
 
   const send = useCallback((msg: ToPlayerMessage) => postToPlayer(iframeRef.current, msg), []);
+
+  // The document goes to the player coalesced: a burst of edits (the agent's tools, an undo of one)
+  // reloads the composition once, with the last state, and a drag reloads it once per frame.
+  const loadsRef = useRef<LoadSender | null>(null);
+  useEffect(() => {
+    const loads = createLoadSender(send, { draggin: isGestureActive });
+    loadsRef.current = loads;
+    return () => {
+      loads.cancel();
+      if (loadsRef.current === loads) loadsRef.current = null;
+    };
+  }, [send]);
+  const sendLoad = useCallback<LoadSender["send"]>((tl, comp, opts) => loadsRef.current?.send(tl, comp, opts), []);
+
+  // Panned audio: the clips asking for it get a WAV, and each one ready reaches the page at once.
+  usePanSources(workspace, slug);
+  useEffect(() => {
+    const off = subscribePanSources(() => send({ type: "setPanSources", map: panUrlsFor(workspace, slug) ?? {} }));
+    return off;
+  }, [workspace, slug, send]);
 
   // The view stays mounted while hidden: it must not keep playing out of sight.
   const visibleRef = useRef(visible);
@@ -115,7 +144,9 @@ export function usePlayer(workspace: string, slug: string, serverEpoch = 0, visi
   const pushAll = useCallback(() => {
     const s = getTimelineState();
     const st = stateRef.current;
-    if (s.timeline && s.compositionId) send({ type: "load", timeline: s.timeline, compositionId: s.compositionId });
+    send({ type: "setUi", sceneUnavailable });
+    send({ type: "setPanSources", map: panUrlsFor(workspace, slug) ?? {} });
+    if (s.timeline && s.compositionId) sendLoad(s.timeline, s.compositionId, { now: true });
     send({ type: "setLoop", loop: st.loop });
     send({ type: "setLoopRange", in: s.inPoint, out: s.outPoint });
     send({ type: "setPlaybackRate", rate: st.rate });
@@ -124,7 +155,7 @@ export function usePlayer(workspace: string, slug: string, serverEpoch = 0, visi
     send({ type: "setZoom", zoom: st.zoom });
     send({ type: "setOverlay", safeAreas: st.safeAreas, grid: st.grid, selectedClipId: s.selection.clipIds.length === 1 ? s.selection.clipIds[0] : null });
     send({ type: "seek", frame: getPlayhead() });
-  }, [send]);
+  }, [sceneUnavailable, send, sendLoad, workspace, slug]);
 
   // Repeating follows the In/Out span: marking or clearing it changes what the loop repeats.
   const inPoint = useTimelineStore((s) => s.inPoint);
@@ -147,7 +178,8 @@ export function usePlayer(workspace: string, slug: string, serverEpoch = 0, visi
       if (msg.type !== "frame" && stateRef.current.lastMessage !== msg.type) patch({ lastMessage: msg.type });
       switch (msg.type) {
         case "ready":
-          patch({ ready: true, sceneError: null, timedOut: false });
+          // A new page: whatever the last one reported is gone (it says so again if it persists).
+          patch({ ready: true, sceneError: null, sceneIssues: [], timedOut: false });
           pushAll();
           // Play pressed during the wait; pushAll restored everything else.
           if (stateRef.current.playing && visibleRef.current) send({ type: "play" });
@@ -163,6 +195,25 @@ export function usePlayer(workspace: string, slug: string, serverEpoch = 0, visi
           patch({ sceneError: { message: msg.message, stack: msg.stack } });
           logVideoEvent(workspace, slug, { level: "error", source: /^Build failed/.test(msg.message) ? "build" : "scene", message: msg.stack ?? msg.message });
           break;
+        case "sceneError": {
+          const issue: SceneIssue = { id: `scene:${msg.clipId}`, kind: "scene", clipId: msg.clipId, file: msg.file, exportName: msg.exportName, message: msg.message, stack: msg.stack };
+          setState((s) => ({ ...s, sceneIssues: [...s.sceneIssues.filter((i) => i.id !== issue.id), issue] }));
+          logVideoEvent(workspace, slug, { level: "error", source: "scene", message: `scenes/${msg.file}#${msg.exportName} (clip ${msg.clipId}): ${msg.stack ?? msg.message}` });
+          logFrontendWarning(`[video] scene ${msg.file}#${msg.exportName} failed in clip ${msg.clipId}: ${msg.message}`);
+          break;
+        }
+        case "sceneOk": {
+          const id = `scene:${msg.clipId}`;
+          setState((s) => (s.sceneIssues.some((i) => i.id === id) ? { ...s, sceneIssues: s.sceneIssues.filter((i) => i.id !== id) } : s));
+          break;
+        }
+        case "buildProblem": {
+          const issue: SceneIssue = { id: "build", kind: "build", file: msg.files[0], message: msg.message };
+          setState((s) => ({ ...s, sceneIssues: [...s.sceneIssues.filter((i) => i.id !== "build"), issue] }));
+          logVideoEvent(workspace, slug, { level: "error", source: "build", message: msg.message });
+          logFrontendWarning(`[video] scene build failed${msg.files.length ? ` (${msg.files.join(", ")})` : ""}: ${msg.message.split("\n")[0]}`);
+          break;
+        }
         case "clipClicked":
           timelineActions.select([msg.clipId]);
           break;
@@ -171,7 +222,8 @@ export function usePlayer(workspace: string, slug: string, serverEpoch = 0, visi
           timelineActions.updateClip(msg.clipId, { transform: msg.transform }, `canvas:${msg.clipId}`);
           break;
         case "bundleRebuilt":
-          patch({ sceneError: null });
+          // The new build is in; what the old one couldn't compile says so again if it still does.
+          patch({ sceneError: null, sceneIssues: [] });
           pushAll();
           break;
       }
@@ -180,10 +232,10 @@ export function usePlayer(workspace: string, slug: string, serverEpoch = 0, visi
     return () => window.removeEventListener("message", onMessage);
   }, [patch, pushAll, send, workspace, slug]);
 
-  // The document and composition: an instant re-render in the player.
+  // The document and composition: the player redraws once per burst, always with the last one.
   useEffect(() => {
-    if (state.ready && timeline && compositionId) send({ type: "load", timeline, compositionId });
-  }, [state.ready, timeline, compositionId, send]);
+    if (state.ready && timeline && compositionId) sendLoad(timeline, compositionId);
+  }, [state.ready, timeline, compositionId, sendLoad]);
 
   // A playhead moved by the user (timeline, keys, inspector) is a seek; the player's own frames
   // are not sent back.
@@ -212,7 +264,9 @@ export function usePlayer(workspace: string, slug: string, serverEpoch = 0, visi
     send({ type: "setPlaybackRate", rate });
   }, [patch, send]);
 
-  const actions = {
+  // Stable while the hook lives (everything it touches is a ref or a stable callback), so the panel
+  // and the live player registration don't see it change on every frame or patch.
+  const actions = useMemo(() => ({
     toggle: () => {
       // Space always plays forward at the chosen speed, even after shuttling backwards.
       if (!stateRef.current.playing && stateRef.current.rate < 0) setRate(1);
@@ -260,13 +314,14 @@ export function usePlayer(workspace: string, slug: string, serverEpoch = 0, visi
     },
     setSafeAreas: (safeAreas: boolean) => patch({ safeAreas }),
     setGrid: (grid: boolean) => patch({ grid }),
+    setFullscreen: (on: boolean) => setPlayerFullscreen(on),
     dismissError: () => patch({ sceneError: null }),
     retry: () => {
       setState((s) => ({ ...s, url: null, startError: null, ready: false, playing: false, loaded: false, lastMessage: null, timedOut: false }));
       void resetPlayer(workspace, slug).then(() => setAttempt((a) => a + 1));
     },
     frameLoaded: () => patch({ loaded: true }),
-  };
+  }), [patch, wantPlaying, seek, setRate, send, workspace, slug]);
 
   // The agent's video tools drive this same player.
   const actionsRef = useRef(actions);

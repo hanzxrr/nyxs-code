@@ -19,10 +19,21 @@ Never render a full video just to check a frame: that's what `screenshot` and `c
 
 - **Errors say what to do.** An unknown clip id lists the valid ones, an overlap names the clip in the way and the next free frame, a locked track says how to unlock it. Read them and adapt; nothing changed when a tool refuses. Every edit is validated against the schema below.
 - **Don't edit `timeline.json` with file tools.** The editor holds the document. Use `update_clip` for anything a clip has, and `add_scene` for scene files. Scene code you change later with file tools is fine; the player rebuilds.
+- **What the user has selected.** `snapshot` carries a "Video editor selection" block: the selected clips with their tracks and frames, the spot or marker they right-clicked, the playhead and In/Out. A message sent with "Ask Nyxs…" from the timeline carries the same block before their words. That is what "here" means in "put a zoom here", and it is already there when you need it: which tool does the work is your call.
+- **The user's notes.** The user can pin notes to frames from the ruler ("this cut feels slow"). `snapshot` lists them with their number, frame and state — open, or resolved and what changed; a message sent with "Ask Nyxs…" from one names it too. When an edit answers a note, `comment` with `action: "resolve"` and `what_changed` closes it, so the note and the edit agree; `add`, `update`, `reopen` and `remove` do the rest. Whether a note is worth acting on is your call.
+- **The editor's own controls.** `editor` runs the same commands the editor's buttons, menus and keys run, by id: `editor {action: "list"}` gives every one with its arguments and what it does. Reach for it for what the other tools don't cover: `clip.copy`/`cut`/`paste` (the editor's own clipboard, the one Ctrl+V reads), `effect.move` for the order of a clip's effects, `selection.track`/`marker`/`all`, `layout.set` and `layout.reset` for the panel sizes, `player.fullscreen`, `render.open`/`reveal`/`clearFinished`, and the project's own `project.rename`, `duplicate`, `reveal`, `convert`, `install` and `delete`. Each is one undo step, exactly like the button; `commands: [...]` runs several as one. `project.delete` asks the user in the editor's own dialog and deletes nothing unless they accept it: never work around that.
 - **The user wins.** An edit waits for a drag they are doing. If they edited meanwhile, the tool result starts with a note: `snapshot` if it matters. If they press Stop, tools refuse until they write to you: tell them where you got to and wait. `undo` walks the same history they do, so it may take back their edit.
 - **A chat that isn't on screen** works out of sight, on the same project and history; the user sees the result when they go there. `screenshot` then renders with Remotion, and `transport` and `screenshot_editor` refuse. If the user closed the panel, it stays closed until you call `open_project`.
 - **Two sessions on one project** share the document and take turns, so nothing is overwritten; a note tells you when someone else changed it.
 - **Plan mode** lets you read, navigate and look; edits, renders and new projects are refused.
+
+## Frame by frame
+
+Zoomed in on the timeline (from 28 px a frame) each video frame shows its own whole thumbnail, and the frame number under the player takes any frame. You read those same frames with `contact_sheet` and `asset_id` + `frames: [n, …]`: the strip's frame n and the sheet's frame n are the same picture (both seek the asset's own frames the same way). `screenshot` with `frame` shows one frame of the composition.
+
+It helps for one or two frames with a question attached: did the hand cover the logo, is the cut on the right frame, does that frame flicker. Pass only those frames, and a `crop` when the detail is small. It doesn't help for pacing or "how does it look": a `contact_sheet` over the stretch, or the whole edit in one image, answers that without one decode per frame.
+
+The same goes for tuning a clip: `compare` (`clip_id`, `split`) shows one frame with the clip's effects and without them, side by side, the user's own button — it answers "is this better?" in one look. It isn't for comparing two different frames or two clips; a `contact_sheet` with both does that.
 
 ## Editing footage the user already has
 
@@ -32,9 +43,10 @@ Most requests are edits of an existing file ("cut the first 5 s of demo.mov and 
 2. **Watch it** before cutting: `screenshot` at several frames spread over the whole video (start, every ~10–20 %, end), so you know what's in it: shots, talking head vs screen recording, existing text, black frames. For speech, `captions` gives you the transcript with timestamps: the fastest way to find "the part where they talk about pricing".
 3. **Cut**:
    - Trim the start/end: `trim_clip` (it keeps the content in place), then `update_composition` with the new `durationInFrames`, or `set_in_out` and `trim_to_in_out`.
-   - Remove a middle part: `split_clips` on each side, then `delete_clips` with `ripple: true`. For removing words or pauses, prefer the tools that do it on all tracks at once: `remove_silences` (pauses; padding 100–200 ms sounds natural, 0–60 ms is a jump-cut style) and `cut_by_transcript` (phrases, filler words, whole sentences: needs a captions clip).
+   - Remove a middle part: `split_clips` on each side, then `delete_clips` with `ripple: true`. For removing words or pauses, prefer the tools that do it on all tracks at once: `remove_silences` (pauses; padding 100–200 ms sounds natural, 0–60 ms is a jump-cut style; `preview: true` first when the user should approve the result) and `cut_by_transcript` (`transcript` first, then `words` ranges, `phrases`, filler words or whole sentences: needs a captions clip).
    - Reorder: `move_clips`.
    - Speed: `set_speed` (0.25–4); hold a frame: `freeze_frame`.
+   - A speed that changes inside the clip: `set_speed` with `curve: [[frame, speed], …]` (frames of the clip, 0.25–4, at least two pairs; `clear: true` removes it). The clip keeps its length and plays more or less source, so it needs those source frames left after its trim. It is the same curve the editor draws in the Timing section, so the frame at N is the same in the agent's render and in the user's preview.
    - Separate the sound: `detach_audio`.
    - Crop/zoom: `update_clip` with `transform.scale` > 1 and `x/y` to reframe (e.g. 16:9 → 9:16 vertical: `update_composition` to 1080×1920, video `fit: "cover"`, `keyframe` on `transform.x` to follow the subject).
 4. **Add on top**: captions (`captions`, then restyle with `update_clip`), titles/lower thirds (text clips or the `LowerThird` scene), music on an audio track, a logo/end card.
@@ -43,6 +55,8 @@ Most requests are edits of an existing file ("cut the first 5 s of demo.mov and 
 7. **Export** with `render`, once the user has seen the result and said yes (same size and fps as the source unless asked; `h264` for sharing, `prores` if they will keep editing elsewhere).
 
 Keep the user's media untouched: every edit is in the document, so it can always be undone.
+
+**Pan** (`pan`, -1 left .. 1 right) is one number per clip, not an animation: each value is a panned WAV the app makes and caches, so keyframes on `pan` are rejected. Use it for a voice that sits to one side of a scene or two speakers placed apart. `0` (or leaving it out) changes nothing. A video with a `speedCurve` has no pan: the curve drives its own audio.
 
 ## Project layout
 
@@ -92,26 +106,35 @@ interface ClipBase {
   id: string; from: number; durationInFrames: number; name?: string;   // whole frames
   transform?: { x: A<number>; y: A<number>; scale: A<number>; rotation: A<number>; anchor?: "center" | "top-left" };
   opacity?: A<number>;      // 0..1
-  transitionIn?: { kind: "fade" | "slide" | "wipe" | "flip" | "clock-wipe" | "iris" | "none";
+  transitionIn?: { kind: "fade" | "slide" | "wipe" | "flip" | "clock-wipe" | "iris" | "zoom" | "spin" | "blur" | "glitch" | "dip-white" | "dip-black" | "none";
                    durationInFrames: number; direction?: "from-left" | "from-right" | "from-top" | "from-bottom" };
   effects?: Effect[];
 }
 type Clip =
-  | { type: "video"; assetId; trimStart: number; playbackRate?: number; volume?: A<number>; fit?: "cover" | "contain" | "fill" }
+  | { type: "video"; assetId; trimStart: number; playbackRate?: number; volume?: A<number>; pan?: number; fit?: "cover" | "contain" | "fill" }
   | { type: "image"; assetId; fit?; kenBurns?: { fromScale; toScale; fromX; toX; fromY; toY } }
-  | { type: "audio"; assetId; trimStart: number; volume?: A<number>; fadeIn?: number; fadeOut?: number }
+  | { type: "audio"; assetId; trimStart: number; volume?: A<number>; pan?: number; fadeIn?: number; fadeOut?: number }
   | { type: "text"; text: string; style: TextStyle; animation?: { in?: TextAnimation; out?: TextAnimation } }
   | { type: "shape"; shape: "rect" | "circle" | "line"; fill: string; stroke?; strokeWidth?; radius?; width: number; height: number }
   | { type: "scene"; file: string; exportName: string; props?: Record<string, unknown> }
-  | { type: "captions"; captions: Caption[]; style: TextStyle; mode: "line" | "word-highlight" | "karaoke"; highlightColor? };
+  | { type: "captions"; captions: Caption[]; style: TextStyle; mode: "line" | "word-highlight" | "karaoke"; highlightColor?; maxWords?: number; animation?: "none" | "pop" | "bounce" | "fade" | "typewriter"; uppercase?: boolean; active?: { color?; background?; scale?: number; radius?: number /*em*/; padding?: number /*em*/; glow?; skew?: number }; dim?: number /*0..1*/; reveal?: boolean; tilt?: number /*deg*/ };
   // (each also has the ClipBase fields)
 
 interface TextStyle {
   fontFamily: string; fontSize: number; fontWeight: number; color: string;
   align: "left" | "center" | "right"; lineHeight?: number; letterSpacing?: number;
   background?: string; padding?: number; radius?: number; shadow?: string; stroke?: string; maxWidth?: number;
+  gradient?: string;          // a CSS gradient painting the words instead of color
+  box?: "ribbon" | "bubble";  // the background box as a notched ribbon or a speech bubble with a tail
 }
-type TextAnimation = { kind: "fade" | "slide-up" | "slide-down" | "slide-left" | "slide-right" | "scale" | "blur" | "typewriter" | "words"; durationInFrames: number };
+// update_clip merges style, so gradient and box are set one field at a time, like any other:
+// patch {style: {gradient: "linear-gradient(90deg, #FF6A00, #EE0979)"}} or {style: {box: "ribbon",
+// background: "#E63946", padding: 40}} (a box needs a background to show), and null removes it.
+// The inspector has the same two fields on a text clip when you'd rather the user changed them.
+type TextAnimation = { kind: "fade" | "slide-up" | "slide-down" | "slide-left" | "slide-right" | "scale" | "blur" | "typewriter" | "words" | "underline" | "highlight" | "count" | "countdown" | "spoiler"; durationInFrames: number };
+// underline draws a line under the words; highlight sweeps style.background behind them like a marker; count
+// counts the first number in the text up from 0; countdown counts it down to 0 over the in-animation; spoiler
+// pulls a bar in the text colour off the words.
 interface Caption { text: string; startMs: number; endMs: number; timestampMs?: number; confidence?: number }
 
 // A<T>: a fixed value, or keyframes with frames RELATIVE to the clip start:
@@ -121,7 +144,9 @@ type Effect =
   | { kind: "blur"; amount: A<number> } | { kind: "brightness" | "contrast" | "saturate"; amount: A<number> }
   | { kind: "grayscale" | "sepia" | "invert"; amount: A<number> } | { kind: "hue-rotate"; degrees: A<number> }
   | { kind: "drop-shadow"; x: number; y: number; blur: number; color: string }
-  | { kind: "chroma-key"; color: string; tolerance: number } | { kind: "vignette"; amount: number };
+  | { kind: "chroma-key"; color: string; tolerance: number } | { kind: "vignette"; amount: number }
+  // A colour mixed into the picture (an SVG filter, so transparent parts stay clear): amount 0..1, blend "soft-light" by default.
+  | { kind: "tint"; color: string; amount: Animatable<number>; blend?: "color" | "soft-light" | "overlay" | "multiply" | "screen" | "lighten" | "darken" };
 ```
 
 The document, for `add_clip` and `update_clip`, whose fields are these. Rules the validator enforces (it tells you the path of each error):
@@ -322,14 +347,49 @@ export const Lobby: React.FC = () => (
 - **Contrast**: text over footage needs a shadow, a stroke, a dark gradient or a solid plate behind it. Check it in a still.
 - **Pacing**: a scene 2–4 s (fast social cuts 1–2 s); a text needs ~0.3 s per word + 1 s to be read. Animations in 10–20 frames at 30 fps, outs shorter than ins. Cut on the beat of the music when there is music. Hook in the first 1–2 s on social formats.
 - **Motion**: ease everything (`spring` with high damping, or ease-in-out keyframes); keep a slow push-in (scale 1 → 1.05–1.1) on still shots so nothing is dead; one moving focal point at a time; consistent transition style across the video (don't mix five kinds).
+- **Camera moves, ready made**: `keyframe` with `action: "preset"` puts one on a video, image, text or shape clip, the same keyframes as dropping it from the editor's Motion tab; `library` lists the 26 by category. Zoom: `push-in`, `pull-out` (×1.08), `punch-zoom` (×1.25 in 4 frames at `frame`, on a beat or a reveal), `zoom-point` (×1.5 towards `point`, a face or a detail), `zoom-rotate`. Pan: `pan-right`, `pan-left`, `tilt-up`, `tilt-down`, `pan-diagonal`, `ken-burns` for stills, `drift` and `orbit` to keep a long still alive. Rotation: `dutch-tilt` for unease, `sway`. Shake (2 s from `frame` unless `seconds`): `shake-soft`, `shake`, `shake-hard` for impacts, `earthquake`, and `handheld` over a whole shot for a documentary feel. Rhythm: `breathe`, `heartbeat` for tension. In and out: `slam-in`, `pop-in`, `drop-in` for things that arrive, `zoom-exit` to leave. `amount` scales any of them (0.5 subtler, at most 3); each replaces the keyframes of what it moves. Keyframe by hand when you need a path no preset makes; 3D scenes direct their own camera.
+- **Transitions** (`set_transition` with a `preset` card id, or `kind` and `direction`; the same as the editor's Transitions tab, 32 cards in 7 categories that `library` lists): a cut is the default, and a transition says something. `fade` for time passing, `dip-black` to end a chapter or open a memory, `dip-white` for a flash or a dream, `zoom` and `spin` for energy between fast social shots, `blur` for a soft change of place, `glitch` for tech, error or a twist, the directional ones (`push-*`, `wipe-*`, `flip`, `cube`) for lists and before/after, `flash` and `whip` on a beat, `light-leak` for warmth, `heart` and `star` only when the content is playful. Half a second unless the moment asks for more; keep one or two kinds per video.
+- **Text templates** (`add_clip` with `template` and `clip: {text}`, the same as the editor's Text tab; `library` lists the 30 by category): titles (`big-title`, `neon`, `gradient-title`, `ribbon-title`, `underline-title`, `glitch-title`), labels (`lower-third`, `name-role` with "name
+role", `headline`, `tag`), social (`word-by-word` for a hook, `call-to-action`, `link-in-bio`, `question`, `speech-bubble`, `highlight`, `spoiler` for a reveal), numbers (`big-number`, `count-up` for a stat, `countdown` from the number written, `price-tag`), quotes and lists (`quote`, `big-quote`, `list-3` with one line per point, `before-after`, `arrow-text`) and effects (`typewriter`, `type-erase`, `pop-title`, `fade-up`). Each is one ordinary text clip sized to the format; change any field with it or afterwards with `update_clip`. Write your own style when none fits.
+- **Colour styles** (`effect` with `action: "style"`, the same as the editor's Color tab): `vivid`, `warm`, `cinematic`, `faded`, `black-white`, `noir`, `vintage`, and with tints `cold`, `teal-orange` (teal shadows, orange highlights), `sunset`, `night`; `original` takes the style off. A style replaces only the clip's colour effects (brightness, contrast, saturate, grayscale, sepia, invert, hue-rotate, vignette, tint) and keeps blur, shadow and chroma key. For a colour cast no style gives, add a `tint` effect yourself. Give every shot of a video the same style; tune single effects afterwards with `effect` update.
+- **What the media panel offers**: `library` lists the sound effects (and which are recorded), music moods, camera moves, transitions, text templates and colour styles by id, searchable in English or the user's language, each with its tool; `play` lets the user hear a sound in the editor. `set_view` `media_tab` opens a tab for them to see it.
 - **Sound effects**: `sfx` places them by frame, leveled under a voice. One per thing that happens on screen, a background bed per place, and nothing on every cut. They are recordings from the user's sound library, made once with their ElevenLabs key; `describe` (in English) asks for one no kind covers. `sound_library` lists it, and removes the takes the user rejects; make new ones only when the user asks.
+- **The editor's Sounds tab** shows the same library grouped by kind and the six `music` moods; what the user drops there is what these tools make: an effect is `sfx` with `[{kind, frame}]` (its first take, seed 1), a mood is `music` with only that `mood`, which ducks under the "Voice" tracks when you don't pass `voice_ranges`. So "the thunder from the Sounds tab" is `sfx` kind `thunder`; you never need the tab, and nothing obliges you to use these sounds.
 - **Audio**: music at 0.3–0.6 under voice; duck it with volume keyframes around speech (−10 to −15 dB ≈ 0.3–0.2 of the level), fade in 0.5 s and out 1–2 s at the end; end on a musical phrase when possible.
 - **Color**: a palette of 2–3 colors plus neutrals, used consistently; the brand color for emphasis only.
 - **Ending**: hold the last frame (logo, call to action) for 1.5–3 s.
 
 ## Captions
 
-`captions` transcribes a video/audio clip's speech and adds a captions clip over it (word-level tokens, times in ms relative to the captions clip). Use mode `"word-highlight"` or `"karaoke"` for social, `"line"` for interviews/tutorials. Restyle it with `update_clip` afterwards (`style`, `transform`, `highlightColor`). If the transcript has errors, fix the `text` of the tokens in `captions`; keep the times.
+`captions` transcribes a video/audio clip's speech and adds a captions clip over it (word-level tokens, times in ms relative to the captions clip). Use mode `"word-highlight"` or `"karaoke"` for social, `"line"` for interviews/tutorials. Restyle it with `update_clip` afterwards (`style`, `transform`, `highlightColor`, `maxWords`, `animation`, `uppercase`). If the transcript has errors, fix the `text` of the tokens in `captions`; keep the times.
+
+- **Ready-made styles.** `captions {clip_id, style}` builds the captions clip with one of the editor's Subtitles-tab looks, through the same code the panel uses, so the result is identical. `library {section: "captions"}` lists the 24 ids with what each fits. Rebuilt originals: `classic`, `yellow`, `karaoke`, `one-word`, `box`, `podcast`, `shorts`, `serif`, `neon`, `typewriter`, `outline`, `minimal`; newer short-form looks: `hormozi`, `mrbeast`, `pill-purple`, `pill-green`, `reveal`, `focus`, `gradient`, `comic`, `marker`, `film`, `retro`, `glow`. Pick by the video, not by the name: punchy caps with a popping word for talking-head shorts, a pill for creator explainers, `focus` or `minimal` for calm content, `film` for long-form and translations. An existing captions clip takes a style with `update_clip` and the style's own fields; the ids are the same either way.
+- **The spoken word.** In `"word-highlight"` mode, `active` styles the word being said: `color`, a `background` pill (`radius`, `padding` in em), `scale` (1 = like the others), a `glow` colour, a `skew`. `dim` sets the opacity of the other words (karaoke: the ones not sung yet), `reveal: true` shows words only as they're said, and `tilt` slants the whole caption. `style.strokeWidth` (px) sets the outline's thickness and `style.gradient` paints the words with a gradient. The inspector has the same controls. Every style sits in the lower part of the frame (y ≥ 75 %) so it doesn't cover faces or what matters; move it with `transform.y` when the picture needs it.
+
+## Cutting by the transcript
+
+`transcript` reads the composition's speech from its captions as numbered words (`[12] the`), one paragraph per line with its m:ss: the same text the editor's Transcript tab shows. `cut_by_transcript` takes `words: [[first, last], …]` (indexes from `transcript`) and cuts them out of every unlocked track. The editor selects words and presses Delete with the same functions, so the same words give the same cut, padding included (40 ms by default, `padding_ms` to change it).
+
+- **When it helps**: the user names the words ("remove where they say X", "cut the aside about the weather", "no more 'um'"); the cut must land exactly on speech; or you want to read what's said before deciding what to cut. Read `transcript` once and cut by index in one call.
+- **When it doesn't**: the cut is defined by time or picture (a pause, a shot change, a beat): use `split_clips` or `set_in_out`/`trim_to_in_out`, and `remove_silences` for pauses. Without captions, making them for a single cut is rarely worth it: trim by frames instead. Don't transcribe just to have a transcript.
+- Its answer lists exactly which word ranges and which frames (before the cut) went. Indexes renumber with every cut, so read `transcript` again before a second cut by index; `phrases` (cut wherever they're said) and `remove_fillers` skip indexes when that's simpler.
+
+## Removing silences
+
+`remove_silences` finds the pauses under `threshold_db` (default −40), at least `min_silence_ms` long (default 600), and cuts them from every unlocked track, keeping `padding_ms` of air on each side (default 150) so speech isn't clipped. The editor's Remove silences button previews and applies the same cut: both detect and map the frames the same way, so the same settings remove exactly the same frames.
+
+- `preview: true` only says which frames it would remove and changes nothing. Use it when the user asked whether to do it, hasn't seen the result, or the cut is large; cut directly when they already asked for it.
+- The answer lists every frame range, and the same settings on an unchanged timeline remove exactly those. Raise `threshold_db` for a noisy room, lower it when quiet speech is being kept.
+- The button works on one clip (the selected one); the tool needs `clip_id` when there are several.
+
+## Vertical shorts: 9:16
+
+`reframe` turns the composition into 1080×1920 and keeps a face in frame: it finds the faces of the video clips with a pinned YuNet model (MIT, 233 KB, downloaded once under the app's data folder), takes the largest one at each sampled moment, smooths it with a fixed window and writes x/y keyframes (one every 0.4 s). The editor's Reframe to 9:16 dialog calls the same plan, so the same settings give the same keyframes.
+
+- `preview: true` says how many keyframes it would add and changes nothing: use it when the user hasn't seen the result or the clip is long; apply directly when they asked for it.
+- `follow`: `face` (with no face in any sampled frame it follows `subject`, then `center`, and says so), `subject` (movement), `center` (fixed crop). `zoom` 100–140 tightens the shot; `smoothing_ms` 200–1000 calms the move.
+- Every other video clip is set to cover and centered; text and other overlays are left where they are.
+- For a composition that's already vertical, trim or move the clips instead: there is no reframe to make.
 
 ## Narration: `voice`
 
@@ -515,8 +575,8 @@ A video can't be changed here once it's on YouTube: the user does it in YouTube 
 - Transport: `transport` (play, pause, loop, rate, volume, mute), `seek` (frame, timecode, step), `set_in_out`, `wait_for_frame`.
 - Bulk: `apply`.
 - Clips: `add_clip`, `update_clip`, `move_clips`, `trim_clip`, `split_clips`, `duplicate_clips`, `delete_clips`, `select`.
-- The rest of the timeline: `track`, `marker`, `keyframe`, `set_transition`, `effect`, `update_composition`, `undo`, `redo`.
-- Footage: `import_media`, `record`, `music`, `sfx`, `voice`, `voices`, `voice_add`, `voice_mark`, `add_scene`, `detach_audio`, `freeze_frame`, `set_speed`, `trim_to_in_out`, `remove_silences`, `cut_by_transcript`, `captions`.
+- The rest of the timeline: `track`, `marker`, `comment`, `keyframe`, `set_transition`, `effect`, `update_composition`, `undo`, `redo`.
+- Footage: `import_media`, `record`, `music`, `sfx`, `voice`, `voices`, `voice_add`, `voice_mark`, `add_scene`, `detach_audio`, `freeze_frame`, `set_speed`, `trim_to_in_out`, `remove_silences`, `transcript`, `cut_by_transcript`, `captions`, `reframe`.
 - Export (the final file only after the user's yes): `proxy`, `render`, `render_status`, `loudness` (a render's final level: -14 LUFS for YouTube), `still`, `export_standalone`. The first call that needs it installs the shared runtime once (a few minutes).
 - The channel's memory: `channel_read`, `channel_save`, `channel_results`, `channel_review`, `channel_weekly`, `channel_delete`.
 - YouTube: `publish_save`, `publish_list`, `publish_plan`, `publish_delete`, `publish_review` (the user uploads).

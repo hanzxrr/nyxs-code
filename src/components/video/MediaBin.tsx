@@ -12,6 +12,7 @@ import { setAssetDragData, setClipDragData } from "./timeline/dnd";
 import { ClipIcon } from "./ClipIcon";
 import { hasOsFiles, pathsOfDroppedFiles, withAssets } from "./media";
 import { formatDuration } from "./timecode";
+import { useAssetPreview } from "./useAssetPreview";
 
 type Filter = "all" | Asset["kind"];
 
@@ -229,8 +230,17 @@ function useThumbnail(workspace: string, slug: string, asset: Asset): string | n
 
 function AssetTile({ asset, workspace, slug, addLabel }: { asset: Asset; workspace: string; slug: string; addLabel: string }) {
   const thumb = useThumbnail(workspace, slug, asset);
+  const preview = useAssetPreview(workspace, slug, asset);
   const fps = asset.fps ?? 30;
   const placeable = asset.kind !== "font";
+  const seconds = asset.kind === "video" && asset.durationInFrames ? asset.durationInFrames / fps : 0;
+  // Scrub the card like a filmstrip: the frame under the pointer, without adding the clip.
+  const scrub = (e: React.PointerEvent<HTMLDivElement>) => {
+    if (!seconds) return;
+    const box = e.currentTarget.getBoundingClientRect();
+    const share = Math.min(1, Math.max(0, (e.clientX - box.left) / box.width));
+    preview.request(Math.min(share * seconds, seconds - 1 / fps));
+  };
 
   const addAtPlayhead = () => {
     timelineActions.placeAsset(asset.id, null, getPlayhead());
@@ -245,7 +255,11 @@ function AssetTile({ asset, workspace, slug, addLabel }: { asset: Asset; workspa
       onDoubleClick={placeable ? addAtPlayhead : undefined}
       className={cn("group relative overflow-hidden rounded-[6px] border border-bg-300 bg-bg-0", placeable && "cursor-grab active:cursor-grabbing")}
     >
-      <div className="relative aspect-video bg-bg-200/60">
+      <div
+        className="relative aspect-video bg-bg-200/60"
+        onPointerMove={seconds ? scrub : undefined}
+        onPointerLeave={seconds ? preview.reset : undefined}
+      >
         {thumb ? (
           <img src={thumb} alt="" draggable={false} className="absolute inset-0 h-full w-full object-cover" />
         ) : asset.kind === "font" ? (
@@ -255,6 +269,7 @@ function AssetTile({ asset, workspace, slug, addLabel }: { asset: Asset; workspa
             <ClipIcon type={asset.kind} className="h-5 w-5 text-text-400" />
           </span>
         )}
+        {preview.url && <img src={preview.url} alt="" draggable={false} className="absolute inset-0 h-full w-full object-cover" />}
         {asset.durationInFrames ? (
           <span className="absolute bottom-1 right-1 rounded-[4px] bg-black/60 px-1 text-[10.5px] font-medium tabular-nums text-white">
             {formatDuration(asset.durationInFrames, fps)}

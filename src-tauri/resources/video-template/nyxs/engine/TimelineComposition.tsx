@@ -2,6 +2,7 @@ import React, { useMemo } from "react";
 import { AbsoluteFill } from "remotion";
 import type { Asset, Timeline } from "./schema";
 import { useTimelineFonts } from "./fonts";
+import { setPanSources, type PanSources } from "./assets";
 import { TrackLayer } from "./Clip";
 
 /** Attribute on the composition root; the player measures it to map canvas coordinates. */
@@ -10,10 +11,13 @@ export const ROOT_ATTR = "data-nyxs-root";
 export type TimelineCompositionProps = {
   compositionId: string;
   timeline: Timeline;
+  /** The panned WAVs the app made, by asset id and pan; without them clips play un-panned. */
+  panSources?: PanSources;
 };
 
 /** Renders one composition of a timeline.json. Used by Root.tsx (render/studio) and the Nyxs player. */
-export const TimelineComposition: React.FC<TimelineCompositionProps> = ({ compositionId, timeline }) => {
+export const TimelineComposition: React.FC<TimelineCompositionProps> = ({ compositionId, timeline, panSources }) => {
+  setPanSources(panSources);
   const composition = timeline.compositions.find((c) => c.id === compositionId);
   if (!composition) {
     const ids = timeline.compositions.map((c) => `"${c.id}"`).join(", ");

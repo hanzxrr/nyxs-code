@@ -5,8 +5,7 @@ import { createTikTokStyleCaptions } from "@remotion/captions";
 import type { Caption as RemotionCaption, TikTokPage } from "@remotion/captions";
 import type { CaptionsClip } from "./schema";
 import { textStyleCss } from "./text";
-
-const DEFAULT_HIGHLIGHT = "#FFD60A";
+import { captionNeedsWords, captionWords, type CaptionLookInput } from "./captionLook";
 
 /** Ends a page every `maxWords` words, and at the end of a sentence so two never share one. */
 function breakPages(captions: RemotionCaption[], maxWords: number) {
@@ -82,50 +81,106 @@ export const CaptionsContent: React.FC<CaptionsProps> = (props) => (
   </>
 );
 
+/** Ease-out cubic, 0→1. */
+const easeOut = (k: number) => 1 - Math.pow(1 - Math.max(0, Math.min(1, k)), 3);
+
+/** How a page comes on screen, measured from its first millisecond. */
+function pageEnter(animation: CaptionsClip["animation"], ageMs: number): React.CSSProperties {
+  switch (animation) {
+    case "pop": {
+      const k = easeOut(ageMs / 160);
+      return { opacity: Math.min(1, ageMs / 80), transform: `scale(${0.72 + 0.28 * k})` };
+    }
+    case "bounce": {
+      const k = Math.min(1, ageMs / 260);
+      const s = k < 0.55 ? 0.55 + 0.6 * easeOut(k / 0.55) : 1.15 - 0.15 * easeOut((k - 0.55) / 0.45);
+      return { opacity: Math.min(1, ageMs / 70), transform: `scale(${s})` };
+    }
+    case "fade":
+      return { opacity: Math.min(1, ageMs / 220) };
+    default:
+      return {};
+  }
+}
+
 const CaptionsText: React.FC<CaptionsProps> = ({ clip, frame, fps }) => {
   const pages = useMemo(() => toPages(clip), [clip]);
   const ms = (frame / fps) * 1000;
   const page = pages.find((p) => ms >= p.startMs && ms < p.startMs + p.durationMs);
-  const highlight = clip.highlightColor ?? DEFAULT_HIGHLIGHT;
+  const shown = (text: string) => (clip.uppercase ? text.toUpperCase() : text);
   const base = textStyleCss(clip.style);
+  // A style with a box (black bar, podcast) hugs the words instead of covering the whole width.
+  const width = clip.style.background ? "max-content" : "100%";
+  const box: React.CSSProperties = { ...base, width, ...(clip.style.background ? { margin: "0 auto" } : null) };
 
   // Keep the box in place between pages so the clip stays selectable on the canvas.
   if (!page) return <div style={{ ...base, width: "100%", visibility: "hidden" }}>&nbsp;</div>;
 
-  if (clip.mode === "line") {
-    return <div style={{ ...base, width: "100%" }}>{page.text.trim()}</div>;
-  }
+  const enter = pageEnter(clip.animation, ms - page.startMs);
+  if (clip.tilt) enter.transform = `${enter.transform ?? ""} rotate(${clip.tilt}deg)`.trim();
+  const look: CaptionLookInput = {
+    mode: clip.mode,
+    highlightColor: clip.highlightColor,
+    active: clip.active,
+    dim: clip.dim,
+    reveal: clip.reveal,
+    gradient: clip.style.gradient,
+  };
 
-  return (
-    <div style={{ ...base, width: "100%" }}>
-      {page.tokens.map((token, i) => {
-        const text = i === 0 ? token.text.trimStart() : token.text;
-        const active = ms >= token.fromMs && ms < token.toMs;
-        if (clip.mode === "word-highlight") {
+  // Letters appear with the word's own time, as if typed.
+  if (clip.animation === "typewriter") {
+    return (
+      <div style={{ ...box, ...enter }}>
+        {page.tokens.map((token, i) => {
+          const text = shown(i === 0 ? token.text.trimStart() : token.text);
+          const f = token.toMs > token.fromMs ? Math.max(0, Math.min(1, (ms - token.fromMs) / (token.toMs - token.fromMs))) : ms >= token.fromMs ? 1 : 0;
+          const chars = Array.from(text);
+          const n = Math.floor(chars.length * f);
           return (
-            <span key={i} style={{ color: active ? highlight : undefined, whiteSpace: "pre" }}>
-              {text}
+            <span key={i} style={{ whiteSpace: "pre" }}>
+              {chars.slice(0, n).join("")}
+              <span style={{ visibility: "hidden" }}>{chars.slice(n).join("")}</span>
             </span>
           );
-        }
-        // Karaoke: words already sung are filled, the current one fills left to right. A clipped
-        // copy on top (instead of background-clip: text) keeps text strokes intact.
-        const p = ms >= token.toMs ? 1 : ms <= token.fromMs ? 0 : (ms - token.fromMs) / Math.max(1, token.toMs - token.fromMs);
-        const rest = Math.round((1 - p) * 1000) / 10;
-        return (
-          <span key={i} style={{ position: "relative", whiteSpace: "pre" }}>
-            {text}
-            {p > 0 ? (
-              <span
-                aria-hidden
-                style={{ position: "absolute", left: 0, top: 0, color: highlight, clipPath: `inset(-20% ${rest}% -20% 0)` }}
-              >
-                {text}
+        })}
+      </div>
+    );
+  }
+
+  if (!captionNeedsWords(look)) {
+    return <div style={{ ...box, ...enter }}>{shown(page.text.trim())}</div>;
+  }
+
+  const words = captionWords(
+    look,
+    page.tokens.map((token) => ({ text: shown(token.text), fromMs: token.fromMs, toMs: token.toMs })),
+    ms,
+  );
+  return (
+    <div style={{ ...box, ...enter }}>
+      {words.map((word, i) => (
+        <React.Fragment key={i}>
+          {word.space ? " " : null}
+          <span style={word.css as React.CSSProperties}>
+            {word.fill === undefined ? (
+              word.text
+            ) : (
+              // Karaoke: a clipped copy on top (rather than background-clip: text) keeps strokes whole.
+              <span style={{ position: "relative", display: "inline-block" }}>
+                {word.text}
+                {word.fill > 0 ? (
+                  <span
+                    aria-hidden
+                    style={{ position: "absolute", left: 0, top: 0, color: word.fillColor, clipPath: `inset(-20% ${Math.round((1 - word.fill) * 1000) / 10}% -20% 0)` }}
+                  >
+                    {word.text}
+                  </span>
+                ) : null}
               </span>
-            ) : null}
+            )}
           </span>
-        );
-      })}
+        </React.Fragment>
+      ))}
     </div>
   );
 };

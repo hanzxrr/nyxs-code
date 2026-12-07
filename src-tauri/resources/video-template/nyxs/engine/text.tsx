@@ -7,7 +7,7 @@ import { boxLook, countdownText, countText, fxLayer, gradientFill, TEXT_FX, type
 
 /** CSS for a TextStyle (the box that holds the text). */
 export function textStyleCss(style: TextStyle): React.CSSProperties {
-  const strokeWidth = Math.max(1, Math.round(style.fontSize / 28));
+  const strokeWidth = style.strokeWidth !== undefined ? style.strokeWidth / 2 : Math.max(1, Math.round(style.fontSize / 28));
   return {
     fontFamily: cssFontFamily(style.fontFamily),
     fontSize: style.fontSize,

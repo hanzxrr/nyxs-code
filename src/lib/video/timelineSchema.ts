@@ -25,6 +25,8 @@ export interface Composition {
   /** Index 0 = bottom layer, last = top layer. */
   tracks: Track[];
   markers: Marker[];
+  /** Notes the user left on a frame ("this cut feels slow"). Missing in files written before them. */
+  comments?: TimelineComment[];
 }
 
 export interface Marker {
@@ -32,6 +34,20 @@ export interface Marker {
   frame: number;
   label: string;
   color?: string;
+}
+
+/** A note pinned to a frame. Its `number` is kept for good, so "comment 2" always means the same
+ *  one, in the editor and for the agent. */
+export interface TimelineComment {
+  id: string;
+  number: number;
+  frame: number;
+  note: string;
+  author: "user" | "agent";
+  /** Epoch milliseconds. */
+  createdAt: number;
+  /** Set when it no longer needs attention; it stays, greyed, until deleted. */
+  resolution?: { by: "user" | "agent"; at: number; what?: string };
 }
 
 export type TrackKind = "video" | "audio" | "text" | "overlay";
@@ -79,6 +95,43 @@ interface ClipBase {
 export type Clip = VideoClip | ImageClip | AudioClip | TextClip | ShapeClip | SceneClip | CaptionsClip;
 export type ClipType = Clip["type"];
 
+/** A speed that changes inside a clip: the editor's curve, read by the player and the render. */
+export interface SpeedPoint {
+  /** Frames of the clip, from its start. */
+  frame: number;
+  /** 0.25..4. */
+  speed: number;
+}
+
+export interface SpeedCurve {
+  points: SpeedPoint[];
+}
+
+/** The speed at a frame of the clip, straight between the points around it. */
+export function speedAtFrame(points: SpeedPoint[], frame: number): number {
+  if (!points.length) return 1;
+  if (frame <= points[0].frame) return points[0].speed;
+  const last = points[points.length - 1];
+  if (frame >= last.frame) return last.speed;
+  for (let i = 1; i < points.length; i++) {
+    if (points[i].frame < frame) continue;
+    const a = points[i - 1];
+    const b = points[i];
+    const t = (frame - a.frame) / (b.frame - a.frame || 1);
+    return a.speed + (b.speed - a.speed) * t;
+  }
+  return last.speed;
+}
+
+/** The source frames a curve consumes over `frames` frames of the clip. The player, the render
+ *  and the editor all seek by this same sum. */
+export function speedCurveFrames(curve: SpeedCurve, frames: number): number {
+  const n = Math.max(1, frames);
+  let total = 0;
+  for (let f = 0; f < n; f++) total += speedAtFrame(curve.points, f);
+  return total;
+}
+
 export interface VideoClip extends ClipBase {
   type: "video";
   assetId: string;
@@ -86,7 +139,11 @@ export interface VideoClip extends ClipBase {
   trimStart: number;
   /** 0.25..4 */
   playbackRate?: number;
+  /** A speed that changes inside the clip; wins over `playbackRate` when present. */
+  speedCurve?: SpeedCurve;
   volume?: Animatable<number>;
+  /** -1 (left) .. 1 (right); played from a panned WAV the host hands over for the asset. */
+  pan?: number;
   fit?: "cover" | "contain" | "fill";
 }
 
@@ -104,6 +161,8 @@ export interface AudioClip extends ClipBase {
   /** Frames (at the composition fps) skipped at the start of the asset. */
   trimStart: number;
   volume?: Animatable<number>;
+  /** -1 (left) .. 1 (right); played from a panned WAV the host hands over for the asset. */
+  pan?: number;
   /** Frames. */
   fadeIn?: number;
   /** Frames. */
@@ -146,7 +205,38 @@ export interface CaptionsClip extends ClipBase {
   highlightColor?: string;
   /** How many words show at once (1 to 3 for shorts); by time when it's missing. */
   maxWords?: number;
+  /** How each page comes on screen; the words' own timing still drives highlights and karaoke. */
+  animation?: CaptionAnimation;
+  /** Shows the words in capitals, keeping the text as transcribed. */
+  uppercase?: boolean;
+  /** How the word being said looks in "word-highlight" mode (over `highlightColor`). */
+  active?: CaptionActiveStyle;
+  /** Opacity, 0 to 1, of the words not being said (karaoke: not sung yet). */
+  dim?: number;
+  /** Words show up as they're said. */
+  reveal?: boolean;
+  /** The whole caption slanted, degrees. */
+  tilt?: number;
 }
+
+/** The word being said. Sizes in em, so they follow the font size. */
+export interface CaptionActiveStyle {
+  color?: string;
+  /** A pill behind the word. */
+  background?: string;
+  /** 1 = the size of the other words. */
+  scale?: number;
+  /** Pill corners, em. */
+  radius?: number;
+  /** Pill padding left and right, em. */
+  padding?: number;
+  /** A coloured glow around the word. */
+  glow?: string;
+  /** Slant, degrees. */
+  skew?: number;
+}
+
+export type CaptionAnimation = "none" | "pop" | "bounce" | "fade" | "typewriter";
 
 export interface Caption {
   text: string;
@@ -173,7 +263,13 @@ export interface TextStyle {
   shadow?: string;
   /** Text outline color (2px, scaled with fontSize). */
   stroke?: string;
+  /** The outline's width, px; about 7 % of the font size when unset. */
+  strokeWidth?: number;
   maxWidth?: number;
+  /** A CSS gradient the words are painted with, instead of color. */
+  gradient?: string;
+  /** The box's shape: a ribbon with notched ends, or a speech bubble with a tail (needs background). */
+  box?: "ribbon" | "bubble";
 }
 
 export type TextAnimationKind =
@@ -185,7 +281,12 @@ export type TextAnimationKind =
   | "scale"
   | "blur"
   | "typewriter"
-  | "words";
+  | "words"
+  | "underline"
+  | "highlight"
+  | "count"
+  | "countdown"
+  | "spoiler";
 
 export type TextAnimation = { kind: TextAnimationKind; durationInFrames: number };
 
@@ -212,7 +313,7 @@ export interface Keyframe<T> {
 
 export type Easing = "linear" | "ease-in" | "ease-out" | "ease-in-out" | "spring";
 
-export type TransitionKind = "fade" | "slide" | "wipe" | "flip" | "clock-wipe" | "iris" | "none";
+export type TransitionKind = "fade" | "slide" | "wipe" | "flip" | "clock-wipe" | "iris" | "zoom" | "spin" | "blur" | "glitch" | "dip-white" | "dip-black" | "flash" | "light-leak" | "whip" | "bounce" | "diagonal-wipe" | "blinds" | "bars" | "checker" | "circle" | "heart" | "star" | "zoom-out" | "zoom-spin" | "rgb-split" | "cube" | "page-turn" | "none";
 
 /**
  * Plays over the first `durationInFrames` of the clip. If the previous clip on the track ends
@@ -236,14 +337,16 @@ export type Effect =
   | { kind: "hue-rotate"; degrees: Animatable<number> }
   | { kind: "drop-shadow"; x: number; y: number; blur: number; color: string }
   | { kind: "chroma-key"; color: string; tolerance: number }
-  | { kind: "vignette"; amount: number };
+  | { kind: "vignette"; amount: number }
+  /** A colour mixed in with a blend mode, amount 0..1 (blend "soft-light" by default). */
+  | { kind: "tint"; color: string; amount: Animatable<number>; blend?: "color" | "soft-light" | "overlay" | "multiply" | "screen" | "lighten" | "darken" };
 
 export type EffectKind = Effect["kind"];
 
 export const CLIP_TYPES: readonly ClipType[] = ["video", "image", "audio", "text", "shape", "scene", "captions"];
 export const TRACK_KINDS: readonly TrackKind[] = ["video", "audio", "text", "overlay"];
 export const EASINGS: readonly Easing[] = ["linear", "ease-in", "ease-out", "ease-in-out", "spring"];
-export const TRANSITION_KINDS: readonly TransitionKind[] = ["fade", "slide", "wipe", "flip", "clock-wipe", "iris", "none"];
+export const TRANSITION_KINDS: readonly TransitionKind[] = ["fade", "slide", "wipe", "flip", "clock-wipe", "iris", "zoom", "spin", "blur", "glitch", "dip-white", "dip-black", "flash", "light-leak", "whip", "bounce", "diagonal-wipe", "blinds", "bars", "checker", "circle", "heart", "star", "zoom-out", "zoom-spin", "rgb-split", "cube", "page-turn", "none"];
 export const TEXT_ANIMATION_KINDS: readonly TextAnimationKind[] = [
   "fade",
   "slide-up",
@@ -254,6 +357,11 @@ export const TEXT_ANIMATION_KINDS: readonly TextAnimationKind[] = [
   "blur",
   "typewriter",
   "words",
+  "underline",
+  "highlight",
+  "count",
+  "countdown",
+  "spoiler",
 ];
 export const EFFECT_KINDS: readonly EffectKind[] = [
   "blur",
@@ -267,6 +375,7 @@ export const EFFECT_KINDS: readonly EffectKind[] = [
   "drop-shadow",
   "chroma-key",
   "vignette",
+  "tint",
 ];
 
 /** True when the value is keyframed rather than a fixed value. */
@@ -449,6 +558,7 @@ export function emptyTimeline(opts: EmptyTimelineOptions): Timeline {
           { id: newId("track"), name: "Audio 1", kind: "audio", clips: [] },
         ],
         markers: [],
+        comments: [],
       },
     ],
     assets: [],
@@ -471,6 +581,16 @@ function show(v: unknown): string {
   } catch {
     return String(v);
   }
+}
+
+/** A pan is one number: each value is a whole panned file the app makes, so keyframes can't work. */
+function checkPan(c: Checker, pan: unknown, path: string) {
+  if (pan === undefined) return;
+  if (typeof pan !== "number") {
+    c.fail(path, `pan takes one number from -1 (left) to 1 (right); it can't be animated (each value is a panned WAV)`);
+    return;
+  }
+  c.number(pan, path, { min: -1, max: 1 });
 }
 
 /** Collects errors with a JSON path, e.g. `compositions[0].tracks[1].clips[2].from`. */
@@ -590,7 +710,22 @@ function checkTextStyle(c: Checker, s: unknown, path: string) {
   c.number(s.radius, `${path}.radius`, { optional: true, min: 0 });
   c.string(s.shadow, `${path}.shadow`, { optional: true });
   c.string(s.stroke, `${path}.stroke`, { optional: true });
+  c.number(s.strokeWidth, `${path}.strokeWidth`, { optional: true, min: 0 });
   c.number(s.maxWidth, `${path}.maxWidth`, { optional: true, min: 0, exclusiveMin: true });
+  c.string(s.gradient, `${path}.gradient`, { optional: true });
+  if (s.box !== undefined) c.oneOf(s.box, ["ribbon", "bubble"] as const, `${path}.box`);
+}
+
+function checkCaptionActive(c: Checker, a: unknown, path: string) {
+  if (a === undefined) return;
+  if (!c.object(a, path)) return;
+  c.string(a.color, `${path}.color`, { optional: true });
+  c.string(a.background, `${path}.background`, { optional: true });
+  c.number(a.scale, `${path}.scale`, { optional: true, min: 0.5, max: 2 });
+  c.number(a.radius, `${path}.radius`, { optional: true, min: 0, max: 2 });
+  c.number(a.padding, `${path}.padding`, { optional: true, min: 0, max: 2 });
+  c.string(a.glow, `${path}.glow`, { optional: true });
+  c.number(a.skew, `${path}.skew`, { optional: true, min: -30, max: 30 });
 }
 
 function checkTextAnimation(c: Checker, a: unknown, path: string, clipDuration: number) {
@@ -636,6 +771,11 @@ function checkEffect(c: Checker, e: unknown, path: string) {
       break;
     case "vignette":
       c.number(e.amount, `${path}.amount`, { min: 0, max: 1 });
+      break;
+    case "tint":
+      c.string(e.color, `${path}.color`);
+      c.animatable(e.amount, `${path}.amount`, { min: 0, max: 1 });
+      if (e.blend !== undefined) c.oneOf(e.blend, ["color", "soft-light", "overlay", "multiply", "screen", "lighten", "darken"] as const, `${path}.blend`);
       break;
   }
 }
@@ -700,16 +840,19 @@ function checkClip(
     return asset;
   };
 
-  const checkTrim = (asset: Obj | undefined, rate: number) => {
+  const checkTrim = (asset: Obj | undefined, rate: number, consumed?: number) => {
     if (!c.number(clip.trimStart, `${path}.trimStart`, { int: true, min: 0 })) return;
     if (!asset || !durOk || typeof asset.durationInFrames !== "number") return;
     const assetFps = typeof asset.fps === "number" && asset.fps > 0 ? asset.fps : compFps;
-    const needed = (((clip.trimStart as number) + duration * rate) * assetFps) / compFps;
+    const used = consumed ?? duration * rate;
+    // With a curve, say the average speed it comes to, since there is no single rate.
+    const shownRate = consumed === undefined ? rate : Math.round((consumed / Math.max(1, duration)) * 100) / 100;
+    const needed = (((clip.trimStart as number) + used) * assetFps) / compFps;
     const available = asset.durationInFrames as number;
     if (needed > available + 1) {
       c.fail(
         `${path}.durationInFrames`,
-        `clip needs ${Math.ceil(needed)} frames of "${String(asset.name ?? asset.id)}" (trimStart ${String(clip.trimStart)} + ${duration} frames at ${rate}x) but the asset has ${available}`,
+        `clip needs ${Math.ceil(needed)} frames of "${String(asset.name ?? asset.id)}" (trimStart ${String(clip.trimStart)} + ${duration} frames at ${shownRate}x) but the asset has ${available}`,
       );
     }
   };
@@ -718,8 +861,28 @@ function checkClip(
     case "video": {
       const asset = checkAsset("video");
       const rateOk = c.number(clip.playbackRate, `${path}.playbackRate`, { optional: true, min: 0.25, max: 4 });
-      checkTrim(asset, rateOk && typeof clip.playbackRate === "number" ? clip.playbackRate : 1);
+      const rate = rateOk && typeof clip.playbackRate === "number" ? clip.playbackRate : 1;
+      let consumed: number | undefined;
+      if (clip.speedCurve !== undefined && c.object(clip.speedCurve, `${path}.speedCurve`)) {
+        const curve = clip.speedCurve as unknown as SpeedCurve;
+        if (c.array(curve.points, `${path}.speedCurve.points`) && curve.points.length >= 2) {
+          let pointsOk = true;
+          curve.points.forEach((p, i) => {
+            if (!c.object(p, `${path}.speedCurve.points[${i}]`)) {
+              pointsOk = false;
+              return;
+            }
+            if (!c.number(p.frame, `${path}.speedCurve.points[${i}].frame`, { int: true, min: 0, max: Math.max(0, duration - 1) })) pointsOk = false;
+            if (!c.number(p.speed, `${path}.speedCurve.points[${i}].speed`, { min: 0.25, max: 4 })) pointsOk = false;
+          });
+          if (pointsOk) consumed = speedCurveFrames(curve, duration);
+        } else {
+          c.fail(`${path}.speedCurve.points`, "a speed curve needs at least two points");
+        }
+      }
+      checkTrim(asset, rate, consumed);
       c.animatable(clip.volume, `${path}.volume`, { optional: true, min: 0, max: 2 });
+      checkPan(c, clip.pan, `${path}.pan`);
       if (clip.fit !== undefined) c.oneOf(clip.fit, ["cover", "contain", "fill"] as const, `${path}.fit`);
       break;
     }
@@ -738,6 +901,7 @@ function checkClip(
       const asset = checkAsset("audio");
       checkTrim(asset, 1);
       c.animatable(clip.volume, `${path}.volume`, { optional: true, min: 0, max: 2 });
+      checkPan(c, clip.pan, `${path}.pan`);
       c.number(clip.fadeIn, `${path}.fadeIn`, { optional: true, int: true, min: 0 });
       c.number(clip.fadeOut, `${path}.fadeOut`, { optional: true, int: true, min: 0 });
       const fades = (typeof clip.fadeIn === "number" ? clip.fadeIn : 0) + (typeof clip.fadeOut === "number" ? clip.fadeOut : 0);
@@ -795,6 +959,12 @@ function checkClip(
       c.oneOf(clip.mode, ["line", "word-highlight", "karaoke"] as const, `${path}.mode`);
       c.string(clip.highlightColor, `${path}.highlightColor`, { optional: true });
       c.number(clip.maxWords, `${path}.maxWords`, { optional: true, min: 1, max: 20, int: true });
+      c.oneOf(clip.animation, ["none", "pop", "bounce", "fade", "typewriter"] as const, `${path}.animation`, true);
+      c.bool(clip.uppercase, `${path}.uppercase`);
+      checkCaptionActive(c, clip.active, `${path}.active`);
+      c.number(clip.dim, `${path}.dim`, { optional: true, min: 0, max: 1 });
+      c.bool(clip.reveal, `${path}.reveal`);
+      c.number(clip.tilt, `${path}.tilt`, { optional: true, min: -45, max: 45 });
       break;
     }
   }
@@ -862,6 +1032,25 @@ export function validateTimeline(json: unknown): ValidationResult {
           c.number(m.frame, `${mp}.frame`, { int: true, min: 0 });
           c.string(m.label, `${mp}.label`, { nonEmpty: false });
           c.string(m.color, `${mp}.color`, { optional: true });
+        });
+      }
+
+      // Optional: files written before comments existed don't have it.
+      if (comp.comments !== undefined && c.array(comp.comments, `${cp}.comments`)) {
+        comp.comments.forEach((cm, ci) => {
+          const kp = `${cp}.comments[${ci}]`;
+          if (!c.object(cm, kp)) return;
+          c.string(cm.id, `${kp}.id`);
+          c.number(cm.number, `${kp}.number`, { int: true, min: 1 });
+          c.number(cm.frame, `${kp}.frame`, { int: true, min: 0 });
+          c.string(cm.note, `${kp}.note`, { nonEmpty: true });
+          c.oneOf(cm.author, ["user", "agent"] as const, `${kp}.author`);
+          c.number(cm.createdAt, `${kp}.createdAt`, { min: 0 });
+          if (cm.resolution !== undefined && c.object(cm.resolution, `${kp}.resolution`)) {
+            c.oneOf(cm.resolution.by, ["user", "agent"] as const, `${kp}.resolution.by`);
+            c.number(cm.resolution.at, `${kp}.resolution.at`, { min: 0 });
+            c.string(cm.resolution.what, `${kp}.resolution.what`, { optional: true, nonEmpty: false });
+          }
         });
       }
 

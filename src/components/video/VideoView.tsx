@@ -26,6 +26,7 @@ import { ProjectPicker, type PendingProject, type ThumbUpdates } from "./Project
 import { VideoEditor, type EditorStart } from "./VideoEditor";
 import { useProjectActions } from "./useProjectActions";
 import { ConfirmDialog } from "@/components/ConfirmDialog";
+import { VideoConfirmHost } from "./VideoConfirmHost";
 import { useVideoRuntime } from "./runtimeState";
 import { RuntimePreparing } from "./VideoRuntime";
 
@@ -317,6 +318,7 @@ export function VideoView({ workspace, chatId, onClose, onToggleMaximize, maximi
       <>
         <VideoEditor key={`${workspace}|${project.slug}`} workspace={workspace} project={project} start={start} onBack={() => open(null)} viewButtons={viewButtons} projectActions={actions} visible={visible} thumbUpdate={thumbs[project.slug]} chatId={chatId} />
         {deleteDialog}
+        <VideoConfirmHost />
       </>
     );
   }
@@ -382,6 +384,7 @@ export function VideoView({ workspace, chatId, onClose, onToggleMaximize, maximi
       </div>
       <NewVideoDialog open={newOpen} onClose={() => setNewOpen(false)} onCreate={createNew} />
       {deleteDialog}
+      <VideoConfirmHost />
     </div>
   );
 }

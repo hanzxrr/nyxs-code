@@ -2,7 +2,7 @@ import { useSyncExternalStore } from "react";
 import { timelineActions } from "./timelineStore";
 
 /** The parts of the inspector a menu entry or the agent can jump to. */
-export type InspectorSection = "speed";
+export type InspectorSection = "speed" | "properties";
 
 export interface InspectorFocus {
   clipId: string;

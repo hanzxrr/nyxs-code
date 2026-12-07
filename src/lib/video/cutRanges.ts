@@ -82,7 +82,8 @@ export function silencesInClip(
   return normalizeRanges(out);
 }
 
-const norm = (w: string) =>
+/** A word as matching compares it: lower case, no accents, no punctuation. */
+export const norm = (w: string) =>
   w
     .toLowerCase()
     .normalize("NFD")
