@@ -177,9 +177,7 @@ export function PlayerPane({ iframeRef, state, actions, poster }: Props) {
         </IconBtn>
 
         <TimecodeField frame={playhead} fps={fps} duration={duration} onSeek={actions.seek} hint={t.timecodeHint} />
-        <span className="hidden text-[11.5px] tabular-nums text-text-400 @[560px]:inline">
-          {t.frame} {playhead} / {Math.max(0, duration - 1)}
-        </span>
+        <FrameField frame={playhead} fps={fps} duration={duration} onSeek={actions.seek} hint={t.timecodeHint} label={t.frame} />
         {state.rate !== 1 && state.playing && (
           <span className="rounded-[4px] bg-bg-200 px-1 text-[11px] font-medium tabular-nums text-text-200">{state.rate}×</span>
         )}
@@ -274,8 +272,17 @@ function MiniSelect({ label, value, options, onChange }: { label: string; value:
   );
 }
 
-/** HH:MM:SS:FF; click to type a timecode or a frame number. */
-function TimecodeField({ frame, fps, duration, onSeek, hint }: { frame: number; fps: number; duration: number; onSeek: (f: number) => void; hint: string }) {
+interface SeekFieldProps {
+  frame: number;
+  fps: number;
+  duration: number;
+  onSeek: (f: number) => void;
+  hint: string;
+}
+
+/** What both fields share: the text being typed, and on Enter or blur a seek read by
+ *  `parseTimecode`, as the agent's `seek` reads its timecode. Escape leaves the playhead. */
+function useSeekText({ fps, duration, onSeek }: SeekFieldProps) {
   const [text, setText] = useState<string | null>(null);
   const cancelled = useRef(false);
   const commit = () => {
@@ -286,27 +293,68 @@ function TimecodeField({ frame, fps, duration, onSeek, hint }: { frame: number; 
     cancelled.current = false;
     setText(null);
   };
+  const onKeyDown = (e: React.KeyboardEvent<HTMLInputElement>) => {
+    e.stopPropagation();
+    if (e.key === "Enter") e.currentTarget.blur();
+    if (e.key === "Escape") {
+      cancelled.current = true;
+      e.currentTarget.blur();
+    }
+  };
+  return { text, setText, commit, onKeyDown };
+}
+
+/** HH:MM:SS:FF; click to type a timecode or a frame number. */
+function TimecodeField(p: SeekFieldProps) {
+  const { text, setText, commit, onKeyDown } = useSeekText(p);
   return (
     <input
-      value={text ?? formatTimecode(frame, fps)}
-      aria-label={hint}
-      data-tooltip={text === null ? hint : undefined}
+      value={text ?? formatTimecode(p.frame, p.fps)}
+      aria-label={p.hint}
+      data-tooltip={text === null ? p.hint : undefined}
       onFocus={(e) => {
-        setText(formatTimecode(frame, fps));
+        setText(formatTimecode(p.frame, p.fps));
         requestAnimationFrame(() => e.target.select());
       }}
       onChange={(e) => setText(e.target.value)}
       onBlur={commit}
-      onKeyDown={(e) => {
-        e.stopPropagation();
-        if (e.key === "Enter") e.currentTarget.blur();
-        if (e.key === "Escape") {
-          cancelled.current = true;
-          e.currentTarget.blur();
-        }
-      }}
+      onKeyDown={onKeyDown}
       spellCheck={false}
       className="ml-1.5 h-7 w-[92px] shrink-0 rounded-[6px] border border-transparent bg-transparent px-1.5 font-mono text-[12.5px] tabular-nums text-text-100 outline-none hover:border-bg-300 focus:border-accent/70 focus:bg-bg-0"
     />
+  );
+}
+
+/** «f 367» (and «/ 899» when the bar has room), always shown; click to type a frame. */
+function FrameField(p: SeekFieldProps & { label: string }) {
+  const { text, setText, commit, onKeyDown } = useSeekText(p);
+  const last = Math.max(0, p.duration - 1);
+  if (text !== null) {
+    return (
+      <input
+        autoFocus
+        value={text}
+        aria-label={p.hint}
+        onFocus={(e) => e.target.select()}
+        onChange={(e) => setText(e.target.value)}
+        onBlur={commit}
+        onKeyDown={onKeyDown}
+        spellCheck={false}
+        className="h-7 w-16 shrink-0 rounded-[6px] border border-accent/70 bg-bg-0 px-1.5 font-mono text-[12.5px] tabular-nums text-text-100 outline-none"
+      />
+    );
+  }
+  return (
+    <button
+      type="button"
+      onClick={() => setText(String(p.frame))}
+      aria-label={`${p.label} ${p.frame} / ${last}`}
+      data-tooltip={p.hint}
+      className="flex h-7 shrink-0 items-center gap-[3px] rounded-[6px] border border-transparent px-1.5 font-mono text-[12.5px] tabular-nums text-text-200 hover:border-bg-300"
+    >
+      <span className="text-text-400">f</span>
+      {p.frame}
+      <span className="hidden text-[11.5px] text-text-400 @[560px]:inline">&nbsp;/ {last}</span>
+    </button>
   );
 }
