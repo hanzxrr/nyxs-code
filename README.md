@@ -72,8 +72,9 @@ the model you prefer, and <strong>every change it makes can be rewound.</strong>
   page to show it what you mean.
 - **Computer use:** the agent can operate desktop apps. Nyxs shrinks to a corner and a glowing
   frame marks the screen while it works.
-- **Video editor:** a timeline editor the agent drives: cuts, captions, silence removal,
-  transitions, music and rendering.
+- **Video editor:** a timeline editor the agent drives as fully as you do: cuts, speed curves,
+  silence removal, a 9:16 reframe that follows faces, caption styles, titles, transitions,
+  camera moves, colour looks, sound effects, music, notes pinned to frames and rendering.
 - Subagents and multi-agent workflows, and questions with options when it needs a decision.
 
 ### Working with the agent
@@ -157,7 +158,8 @@ in [`src/headless.ts`](src/headless.ts), with an example in
 
 The agent's turns go from your machine to the model provider you picked, or to the agent CLI
 you run. The Nyxs service (`api.nyxs.dev`) handles sign-in and a few built-in helpers, which
-receive the text or audio they work on: session titles, next-message suggestions, dictation,
+receive the text or audio they work on: session titles, next-message suggestions, dictation
+(with a model of the Claude plan, dictation goes to Anthropic instead, with your Claude sign-in),
 image descriptions for text-only models and embeddings for semantic search. It also receives
 token counts per model and the app version, for usage stats, and the feedback you choose to
 send.

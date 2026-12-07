@@ -73,7 +73,7 @@ recorded in `window.__E2E__.unknown`: add a stub to `e2e/backend.ts`.
 | `scripts/` | Release, versioning and build helpers |
 | `docs/assets/readme/` | Pictures used by the README |
 | `NYXS.md` | Project conventions, for people and agents working on Nyxs |
-| `.claude/skills/` | Task guides: dialogs, corner radius, tooltips, the Rust backend, releases… |
+| `.claude/skills/` | Task guides: dialogs, corner radius, tooltips, the Rust backend, the design and video editors, releases… |
 
 ## Releases
 
