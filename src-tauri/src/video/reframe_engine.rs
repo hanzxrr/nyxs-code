@@ -22,7 +22,8 @@ const MODEL_SIZE: u64 = 232_589;
 
 const ORT: &str = "https://cdn.jsdelivr.net/npm/onnxruntime-web@1.31.1/dist";
 /// `ort.node.min.mjs` imports this package; the voice unpacks it beside the engine for the same reason.
-const ORT_COMMON: &str = "https://registry.npmjs.org/onnxruntime-common/-/onnxruntime-common-1.31.1.tgz";
+const ORT_COMMON: &str =
+    "https://registry.npmjs.org/onnxruntime-common/-/onnxruntime-common-1.31.1.tgz";
 const ORT_COMMON_SHA256: &str = "967acac0c2a22122461e526aeda07305da7289d94f276920d8a6919483f07bfc";
 const ORT_COMMON_SIZE: u64 = 72_322;
 
@@ -67,10 +68,15 @@ fn is_there(path: &Path, size: u64) -> bool {
 /// The Onnx Runtime copy the local voice already downloaded, if there is one: the same version
 /// and files, so nothing is fetched twice.
 fn reused_ort() -> Option<PathBuf> {
-    let voice = crate::project_paths::home_dir()?.join(".nyxs").join("voice-engine");
+    let voice = crate::project_paths::home_dir()?
+        .join(".nyxs")
+        .join("voice-engine");
     for entry in fs::read_dir(voice).ok()? {
         let ort = entry.ok()?.path().join("ort");
-        if ORT_FILES.iter().all(|(name, _, size)| is_there(&ort.join(name), *size)) {
+        if ORT_FILES
+            .iter()
+            .all(|(name, _, size)| is_there(&ort.join(name), *size))
+        {
             return Some(ort);
         }
     }
@@ -98,7 +104,11 @@ fn missing_ort(dir: &Path) -> Vec<Fetch> {
             unpack: None,
         })
         .collect();
-    let common = dir.parent().unwrap_or(dir).join("node_modules").join("onnxruntime-common");
+    let common = dir
+        .parent()
+        .unwrap_or(dir)
+        .join("node_modules")
+        .join("onnxruntime-common");
     if !common.join("package.json").is_file() {
         out.push(Fetch {
             url: ORT_COMMON.into(),
@@ -126,7 +136,13 @@ pub fn ensure(cancelled: &AtomicBool, report: &dyn Fn(&str, f64)) -> Result<Path
     let ort = reused.clone().unwrap_or_else(|| dir.join("ort"));
     let mut downloads: Vec<Fetch> = Vec::new();
     if !is_there(&model, MODEL_SIZE) {
-        downloads.push(Fetch { url: MODEL.into(), to: model.clone(), sha256: MODEL_SHA256, size: MODEL_SIZE, unpack: None });
+        downloads.push(Fetch {
+            url: MODEL.into(),
+            to: model.clone(),
+            sha256: MODEL_SHA256,
+            size: MODEL_SIZE,
+            unpack: None,
+        });
     }
     if reused.is_none() {
         downloads.extend(missing_ort(&ort));
@@ -135,7 +151,10 @@ pub fn ensure(cancelled: &AtomicBool, report: &dyn Fn(&str, f64)) -> Result<Path
         return Ok(Paths { model, ort });
     }
     let total: u64 = downloads.iter().map(|d| d.size).sum();
-    let stage = format!("Downloading the face detector ({} MB)", (total / 1_000_000).max(1));
+    let stage = format!(
+        "Downloading the face detector ({} MB)",
+        (total / 1_000_000).max(1)
+    );
     let client = reqwest::blocking::Client::builder()
         .connect_timeout(Duration::from_secs(20))
         .timeout(Duration::from_secs(20 * 60))
@@ -143,9 +162,15 @@ pub fn ensure(cancelled: &AtomicBool, report: &dyn Fn(&str, f64)) -> Result<Path
         .map_err(|e| format!("Couldn't start the download: {e}"))?;
     let mut before = 0u64;
     for d in &downloads {
-        download(&client, &d.url, &d.to, d.sha256, d.size, cancelled, &|done| {
-            report(&stage, (before + done) as f64 / total as f64)
-        })?;
+        download(
+            &client,
+            &d.url,
+            &d.to,
+            d.sha256,
+            d.size,
+            cancelled,
+            &|done| report(&stage, (before + done) as f64 / total as f64),
+        )?;
         if let Some(to) = &d.unpack {
             let unpacked = unpack(&d.to, to);
             let _ = fs::remove_file(&d.to);
@@ -173,7 +198,10 @@ fn unpack(tgz: &Path, to: &Path) -> Result<(), String> {
         let Ok(rel) = path.strip_prefix("package") else {
             continue;
         };
-        if rel.components().any(|c| !matches!(c, std::path::Component::Normal(_))) {
+        if rel
+            .components()
+            .any(|c| !matches!(c, std::path::Component::Normal(_)))
+        {
             continue;
         }
         let target = staged.join(rel);
@@ -195,7 +223,10 @@ fn download(
     cancelled: &AtomicBool,
     progress: &dyn Fn(u64),
 ) -> Result<(), String> {
-    let name = to.file_name().map(|n| n.to_string_lossy().into_owned()).unwrap_or_default();
+    let name = to
+        .file_name()
+        .map(|n| n.to_string_lossy().into_owned())
+        .unwrap_or_default();
     let offline = |e: &dyn std::fmt::Display| {
         format!("Couldn't download the face detector ({name}): {e}. Check the internet connection and try again: it's only needed the first time.")
     };
@@ -204,10 +235,12 @@ fn download(
         return Err(offline(&format!("HTTP {}", res.status())));
     }
     if let Some(parent) = to.parent() {
-        fs::create_dir_all(parent).map_err(|e| format!("Couldn't create {}: {e}", parent.display()))?;
+        fs::create_dir_all(parent)
+            .map_err(|e| format!("Couldn't create {}: {e}", parent.display()))?;
     }
     let part = to.with_extension("part");
-    let mut file = fs::File::create(&part).map_err(|e| format!("Couldn't create {}: {e}", part.display()))?;
+    let mut file =
+        fs::File::create(&part).map_err(|e| format!("Couldn't create {}: {e}", part.display()))?;
     let mut hasher = Sha256::new();
     let mut done = 0u64;
     let mut buf = vec![0u8; 256 * 1024];
@@ -221,7 +254,8 @@ fn download(
             break;
         }
         hasher.update(&buf[..n]);
-        file.write_all(&buf[..n]).map_err(|e| format!("Couldn't write {name}: {e}"))?;
+        file.write_all(&buf[..n])
+            .map_err(|e| format!("Couldn't write {name}: {e}"))?;
         done += n as u64;
         progress(done.min(size));
     }
@@ -254,7 +288,10 @@ mod tests {
         for (name, _, size) in ORT_FILES {
             fs::write(dir.join(name), vec![0u8; *size as usize]).unwrap();
         }
-        let common = root.join("v").join("node_modules").join("onnxruntime-common");
+        let common = root
+            .join("v")
+            .join("node_modules")
+            .join("onnxruntime-common");
         fs::create_dir_all(&common).unwrap();
         fs::write(common.join("package.json"), b"{}").unwrap();
         assert!(missing_ort(&dir).is_empty());

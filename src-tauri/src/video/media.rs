@@ -442,7 +442,10 @@ pub fn thumbnails(
 /// in the timeline's frame strip and in the agent's review.
 pub fn frame_seek_secs(frame: u32, fps: f64) -> String {
     let fps = if fps > 0.0 { fps } else { AUDIO_FPS };
-    format!("{:.3}", ((f64::from(frame) / fps) * 1000.0).floor() / 1000.0)
+    format!(
+        "{:.3}",
+        ((f64::from(frame) / fps) * 1000.0).floor() / 1000.0
+    )
 }
 
 /// The file of one frame in the strip's cache.
@@ -522,13 +525,20 @@ pub fn frames(
     if paths.iter().all(|p| p.is_file()) {
         return Ok(as_strings(&paths));
     }
-    fs::create_dir_all(&out_dir).map_err(|e| format!("Couldn't create {}: {e}", out_dir.display()))?;
+    fs::create_dir_all(&out_dir)
+        .map_err(|e| format!("Couldn't create {}: {e}", out_dir.display()))?;
     let tools = runtime::tools_for(app, &dir)?;
     let tc = env::toolchain();
     let file_arg = file.to_string_lossy().into_owned();
     // A whole block in one process: a process a frame costs ~100 ms each on Windows.
     let pattern = out_dir.join("%06d.jpg").to_string_lossy().into_owned();
-    let batch = frame_batch_args(from, count, &frame_seek_secs(from, fps), &file_arg, &pattern);
+    let batch = frame_batch_args(
+        from,
+        count,
+        &frame_seek_secs(from, fps),
+        &file_arg,
+        &pattern,
+    );
     let _ = env::run_capture(tc.remotion(&tools, &batch)?, FFMPEG_TIMEOUT);
     // A variable frame rate can leave part of the block unwritten: the rest goes one by one.
     for (i, path) in paths.iter().enumerate() {
@@ -806,7 +816,11 @@ pub fn panned_audio(
     let key = format!("{pan:+.2}").replace('+', "p").replace('.', "_");
     let out = project::cache_dir(workspace, slug)?
         .join("pan")
-        .join(format!("{}-{}-{key}.wav", safe_id(asset_id), file_key(&file)));
+        .join(format!(
+            "{}-{}-{key}.wav",
+            safe_id(asset_id),
+            file_key(&file)
+        ));
     if out.is_file() {
         return Ok(out.to_string_lossy().into_owned());
     }
@@ -1125,12 +1139,19 @@ mod tests {
         assert!(frame_path(dir, 1_000_000).ends_with("1000000.jpg"));
 
         let args = frame_batch_args(240, 16, "8.000", "clip.mp4", "/cache/frames/%06d.jpg");
-        let value_of = |flag: &str| args.iter().position(|a| a == flag).map(|i| args[i + 1].as_str());
+        let value_of = |flag: &str| {
+            args.iter()
+                .position(|a| a == flag)
+                .map(|i| args[i + 1].as_str())
+        };
         assert_eq!(value_of("-ss"), Some("8.000"));
         assert_eq!(value_of("-frames:v"), Some("16"));
         assert_eq!(value_of("-start_number"), Some("240"));
         assert_eq!(value_of("-fps_mode"), Some("passthrough"));
-        assert_eq!(args.last().map(String::as_str), Some("/cache/frames/%06d.jpg"));
+        assert_eq!(
+            args.last().map(String::as_str),
+            Some("/cache/frames/%06d.jpg")
+        );
     }
 
     #[test]
@@ -1158,7 +1179,10 @@ mod tests {
         assert_eq!(pan_gains(-0.25), (1.0, 0.75));
         assert_eq!(pan_gains(3.0), (0.0, 1.0));
         let f = pan_filter(-0.5);
-        assert_eq!(f, "aformat=channel_layouts=stereo,pan=stereo|c0=1.0000*c0|c1=0.5000*c1");
+        assert_eq!(
+            f,
+            "aformat=channel_layouts=stereo,pan=stereo|c0=1.0000*c0|c1=0.5000*c1"
+        );
     }
 
     #[test]

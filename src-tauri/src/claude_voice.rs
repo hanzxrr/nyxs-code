@@ -175,7 +175,12 @@ const MAX_KEYTERM_CHARS: usize = 50;
 /// `\u` escapes. At most `MAX_KEYTERMS` terms of at most `MAX_KEYTERM_CHARS` characters.
 fn keyterms_header(terms: &[String]) -> Option<String> {
     let mut out = Vec::new();
-    for term in terms.iter().map(|t| t.trim()).filter(|t| !t.is_empty()).take(MAX_KEYTERMS) {
+    for term in terms
+        .iter()
+        .map(|t| t.trim())
+        .filter(|t| !t.is_empty())
+        .take(MAX_KEYTERMS)
+    {
         let mut quoted = String::from('"');
         for ch in term.chars().take(MAX_KEYTERM_CHARS) {
             match ch {
@@ -286,12 +291,23 @@ mod tests {
 
     #[test]
     fn keyterms_go_as_an_ascii_json_array() {
-        let terms = vec!["Nyxs".to_string(), " vidIQ ".to_string(), "Diseño \"A\"".to_string(), String::new()];
+        let terms = vec![
+            "Nyxs".to_string(),
+            " vidIQ ".to_string(),
+            "Diseño \"A\"".to_string(),
+            String::new(),
+        ];
         let header = keyterms_header(&terms).unwrap();
         // A non-ASCII letter goes as its JSON escape, the quotes escaped.
-        assert_eq!(header, concat!(r#"["Nyxs","vidIQ","Dise"#, r"\u00f1", r#"o \"A\""]"#));
+        assert_eq!(
+            header,
+            concat!(r#"["Nyxs","vidIQ","Dise"#, r"\u00f1", r#"o \"A\""]"#)
+        );
         assert!(header.is_ascii());
-        assert_eq!(serde_json::from_str::<Vec<String>>(&header).unwrap()[2], "Diseño \"A\"");
+        assert_eq!(
+            serde_json::from_str::<Vec<String>>(&header).unwrap()[2],
+            "Diseño \"A\""
+        );
         assert!(keyterms_header(&[]).is_none());
         let many: Vec<String> = (0..80).map(|i| format!("w{i}")).collect();
         let parsed: Vec<String> = serde_json::from_str(&keyterms_header(&many).unwrap()).unwrap();

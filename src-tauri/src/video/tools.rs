@@ -1,4 +1,4 @@
-﻿//! The runtime's task scripts for the agent and the panel: a contact sheet, a check and a proxy for
+//! The runtime's task scripts for the agent and the panel: a contact sheet, a check and a proxy for
 //! review (`nyxs/review.mjs`), a scripted browser recording (`nyxs/record.mjs`), an original music bed
 //! (`nyxs/music.mjs`), sound effects (`nyxs/sfx.mjs`) and a finished render's loudness
 //! (`nyxs/loudness.mjs`). Review images and proxies go to the project's cache; recordings and sound go
@@ -763,7 +763,8 @@ fn rendered_file(dir: &Path, path: &str) -> Result<PathBuf, String> {
         Some(_) => "",
     };
     let file = dir.join(folder).join(name);
-    if folder.is_empty() || name.is_empty() || name == ".." || name.contains(':') || !file.is_file() {
+    if folder.is_empty() || name.is_empty() || name == ".." || name.contains(':') || !file.is_file()
+    {
         return Err(format!(
             "There is no render {path:?} in the project's out/ or drafts/: render it first."
         ));
@@ -925,8 +926,20 @@ mod tests {
         assert_eq!(rendered_file(&dir, &full.to_string_lossy()).unwrap(), full);
         let draft = dir.join("drafts").join("b.mp4");
         assert_eq!(rendered_file(&dir, "drafts/b.mp4").unwrap(), draft);
-        assert_eq!(rendered_file(&dir, &draft.to_string_lossy()).unwrap(), draft);
-        for bad in ["", "..", "../secret.mp4", "drafts/../secret.mp4", "videos/b.mp4", "C:a.mp4", "out", "drafts"] {
+        assert_eq!(
+            rendered_file(&dir, &draft.to_string_lossy()).unwrap(),
+            draft
+        );
+        for bad in [
+            "",
+            "..",
+            "../secret.mp4",
+            "drafts/../secret.mp4",
+            "videos/b.mp4",
+            "C:a.mp4",
+            "out",
+            "drafts",
+        ] {
             assert!(rendered_file(&dir, bad).is_err(), "{bad:?}");
         }
         let _ = fs::remove_dir_all(&dir);

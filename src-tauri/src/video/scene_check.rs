@@ -90,7 +90,8 @@ fn parse_output(stdout: &[u8]) -> Result<SceneCheck, String> {
         .rev()
         .find_map(|line| line.strip_prefix(MARKER).map(str::to_string))
         .ok_or_else(|| "The scene check printed no result.".to_string())?;
-    serde_json::from_str(&answer).map_err(|e| format!("The scene check's result was unreadable: {e}"))
+    serde_json::from_str(&answer)
+        .map_err(|e| format!("The scene check's result was unreadable: {e}"))
 }
 
 #[cfg(test)]
@@ -100,7 +101,14 @@ mod tests {
     #[test]
     fn a_scene_file_is_a_plain_tsx_name() {
         assert_eq!(safe_file("Title.tsx").unwrap(), "Title.tsx");
-        for bad in ["", "scenes/Title.tsx", "../Title.tsx", "Title.jsx", "Title", "\\Title.tsx"] {
+        for bad in [
+            "",
+            "scenes/Title.tsx",
+            "../Title.tsx",
+            "Title.jsx",
+            "Title",
+            "\\Title.tsx",
+        ] {
             assert!(safe_file(bad).is_err(), "{bad:?} must be refused");
         }
     }
