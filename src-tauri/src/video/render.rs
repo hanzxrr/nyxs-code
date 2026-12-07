@@ -34,6 +34,8 @@ pub struct RenderOpts {
     pub fps: Option<f64>,
     pub audio_codec: Option<String>,
     pub muted: Option<bool>,
+    /// The panned WAVs the app made for this render, by asset id and pan, as file paths.
+    pub pan_sources: Option<Value>,
     pub output_name: String,
 }
 
@@ -161,6 +163,7 @@ pub fn script_opts(
         "everyNthFrame": every_nth,
         "audioCodec": opts.audio_codec,
         "muted": opts.muted.unwrap_or(false),
+        "panSources": opts.pan_sources,
         "output": output.to_string_lossy(),
         "bundleDir": bundle_dir.to_string_lossy(),
     })

@@ -25,6 +25,8 @@ export function buildRenderOptions(p: {
   includeAudio: boolean;
   /** With sound: bring the finished mix to -14 LUFS (no effect on a silent render). */
   normalize?: boolean;
+  /** The panned WAVs of the project, by asset id and pan (files the render copies into its bundle). */
+  panSources?: Record<string, Record<string, string>>;
   compositionId: string;
   outputName: string;
   gifFps?: number;
@@ -41,6 +43,7 @@ export function buildRenderOptions(p: {
     ...(p.format === "gif" && p.gifFps ? { fps: p.gifFps } : {}),
     ...(silent ? { muted: true } : {}),
     ...(p.normalize && !silent ? { normalize: true } : {}),
+    ...(p.panSources && !silent ? { panSources: p.panSources } : {}),
     outputName: p.outputName,
   };
 }

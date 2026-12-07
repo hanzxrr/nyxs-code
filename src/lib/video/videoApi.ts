@@ -92,6 +92,8 @@ export interface RenderOptions {
   muted?: boolean;
   /** Bring the finished mix to -14 LUFS once the render ends (the app's loudness task). */
   normalize?: boolean;
+  /** The panned WAVs the app made, by asset id and pan ("-0.35"), as URLs the engine plays. */
+  panSources?: Record<string, Record<string, string>>;
   /** File name in the project's `out/`; the codec's extension is added. */
   outputName: string;
 }
@@ -189,6 +191,10 @@ export const thumbnails = (workspace: string, slug: string, assetId: string, cou
 /** Cached peaks, 0 (silence) to 1 (full scale). */
 export const waveform = (workspace: string, slug: string, assetId: string, buckets: number) =>
   invoke<number[]>("video_waveform", { workspace, slug, assetId, buckets });
+
+/** The asset's audio balanced by `pan` (-1 left .. 1 right), as a cached stereo WAV. */
+export const pannedAudio = (workspace: string, slug: string, assetId: string, pan: number) =>
+  invoke<string>("video_panned_audio", { workspace, slug, assetId, pan });
 
 /** Silent stretches as `[start, end)` frame ranges at the asset's own fps. */
 export const detectSilences = (workspace: string, slug: string, assetId: string, thresholdDb: number, minDurationMs: number) =>

@@ -79,6 +79,26 @@ async function main() {
     onProgress: (percent) => emit({ type: "progress", stage: "bundling", progress: percent / 100 }),
   });
 
+  // Panned WAVs live in the app's cache; the bundle serves the copies, at a path the engine
+  // turns into a URL the same way it would a staticFile.
+  if (opts.panSources) {
+    const dir = path.join(serveUrl, "__nyxs-pan");
+    fs.mkdirSync(dir, { recursive: true });
+    const panSources = {};
+    for (const [assetId, byPan] of Object.entries(opts.panSources)) {
+      for (const [pan, file] of Object.entries(byPan ?? {})) {
+        const name = `${assetId.replace(/[^a-z0-9_-]/gi, "_")}-${pan.replace(/[^0-9.-]/g, "_")}.wav`;
+        try {
+          fs.copyFileSync(file, path.join(dir, name));
+          (panSources[assetId] ??= {})[pan] = `__nyxs-pan/${name}`;
+        } catch {
+          // A missing WAV plays the clip un-panned rather than failing the render.
+        }
+      }
+    }
+    inputProps = { ...inputProps, panSources };
+  }
+
   if (opts.list) {
     const all = await renderer.getCompositions(serveUrl, { inputProps });
     emit({
