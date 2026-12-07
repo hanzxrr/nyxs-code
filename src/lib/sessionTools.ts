@@ -136,7 +136,7 @@ export const SESSION_TOOLS: SessionToolDef[] = [
       const outcome = await bridge().send(ctx.chat, id, message);
       if (outcome === "queued" || outcome === "sent") noteMessageSent(from, id, outcome === "queued");
       if (outcome === "missing") throw new Error(`No session ${id}, or it is archived: the message wasn't delivered.`);
-      if (outcome === "unsupported") throw new Error(`Session ${id} uses a model that can't be messaged from here (no key, or an agent that runs its own terminal).`);
+      if (outcome === "unsupported") throw new Error(`Session ${id} uses a model that can't be messaged from here (not switched on in the model picker, no key, or an agent that runs its own terminal). Ask the user to pick a model in that session.`);
       const sentId = latestDeliveryId(ctx.chat, id);
       const marker = sentId ? ` ${deliveryMarker(sentId)}` : "";
       return outcome === "queued"
@@ -182,7 +182,7 @@ export const SESSION_TOOLS: SessionToolDef[] = [
       await gated(ctx, "CreateSession", { title, message, model, effort });
       const outcome = await bridge().create(ctx.chat, { title, message, model, effort, reportBack });
       if (outcome === "no-project") throw new Error("Sessions live in a project folder, and none is open.");
-      if (outcome === "unsupported") throw new Error("This session's model can't run a new session from here (no key, or an agent that runs its own terminal). Ask the user which model to use.");
+      if (outcome === "unsupported") throw new Error("This session's model can't run a new session from here (not switched on in the model picker, no key, or an agent that runs its own terminal). Ask the user which model to use.");
       if ("unknownModel" in outcome) {
         throw new Error(`No single model matches "${model}" (none does, or several providers have it), so the session wasn't created. Call it again with one of these ids; the ones that fit come first, and the part before ":" is the provider. If more than one fits, ask the user which provider:\n${outcome.unknownModel.slice(0, 40).join("\n")}`);
       }

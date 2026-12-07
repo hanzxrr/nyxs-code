@@ -1,17 +1,13 @@
-import { PROVIDERS, type ModelInfo } from "@/lib/models";
+import { getActiveModels, PROVIDERS, type ModelInfo } from "@/lib/models";
 import { hasKey, type Settings } from "@/lib/settings";
 import { EFFORT_LEVELS, type EffortLevel } from "@/lib/effort";
 
-/** The models a session started from another one can run on: with a key, and not an agent that
- *  runs its own terminal (those can't be driven from here). */
+/** The models a session started from another one can run on: the ones the user switched on (the
+ *  model picker's), with a key, and not an agent that runs its own terminal (those can't be
+ *  driven from here). A provider's listed models aren't all chosen ones: every model Alibaba
+ *  offers is in its list, and picking from all of them ran sessions on one the user never chose. */
 export function drivableModels(settings: Settings): ModelInfo[] {
-  const out: ModelInfo[] = [];
-  for (const [provider, cfg] of Object.entries(settings)) {
-    if (!hasKey(settings, provider as ModelInfo["provider"])) continue;
-    if (PROVIDERS[provider as ModelInfo["provider"]]?.kind === "agent-cli") continue;
-    for (const m of (cfg as { models?: ModelInfo[] }).models ?? []) out.push(m);
-  }
-  return out;
+  return getActiveModels(settings).filter((m) => hasKey(settings, m.provider) && PROVIDERS[m.provider]?.kind !== "agent-cli");
 }
 
 const norm = (s: string) => s.toLowerCase().replace(/[\s_\-.:/]+/g, "");

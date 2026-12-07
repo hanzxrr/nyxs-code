@@ -55,13 +55,15 @@ export function useSessionBridge(deps: Deps): void {
     const titleOf = (id: string) => live(id)?.title || summary(id)?.title || id;
     const busy = (id: string) => d().abortControllers.current.has(id);
 
-    /** The model a session's turns run on, if it can be driven from here: with a key, and not an
-     *  agent that runs its own terminal. */
+    /** The model a session's turns run on, if it can be driven from here: switched on in the
+     *  picker, with a key, and not an agent that runs its own terminal. A session whose model was
+     *  switched off isn't run on it, nor quietly on another one (which would bill another plan):
+     *  it can't be messaged until the user picks a model there. */
     const usableModel = (wanted: string | undefined): string | null => {
-      const modelId = wanted && getModel(wanted, d().settings) ? wanted : d().effectiveModel;
+      const modelId = wanted || d().effectiveModel;
       const model = getModel(modelId, d().settings);
       if (!model || !hasKey(d().settings, model.provider) || PROVIDERS[model.provider]?.kind === "agent-cli") return null;
-      return modelId;
+      return drivableModels(d().settings).some((m) => m.id === model.id) ? modelId : null;
     };
 
     /** Waits for the session's running turn (and any that follows it straight away) to end. */
