@@ -61,13 +61,14 @@ function jsonResponse(body: unknown, headers: Record<string, string> = {}): Resp
 }
 
 function fakeHttpServer(opts: { expireListOnce?: boolean; hang?: string } = {}) {
-  const calls: { method: string; session: string | null }[] = [];
+  const calls: { method: string; session: string | null; origin: string | null }[] = [];
   let sessions = 0;
   let expired = false;
   const fetchImpl = (async (_url: string | URL | Request, init?: RequestInit) => {
     const body = JSON.parse(String(init?.body));
     const session = new Headers(init?.headers).get("Mcp-Session-Id");
-    calls.push({ method: body.method, session });
+    const origin = new Headers(init?.headers).get("Origin");
+    calls.push({ method: body.method, session, origin });
     if (body.method === opts.hang) {
       return new Promise<Response>((_, reject) => {
         init?.signal?.addEventListener("abort", () => reject(new Error("aborted")));
@@ -179,6 +180,16 @@ describe("loadMcpTools routing", () => {
     expect(calls.map((c) => c.method)).toEqual(["initialize", "notifications/initialized", "tools/list"]);
   });
 
+  it("sends no origin: a server guarding against DNS rebinding refuses the webview's", async () => {
+    const { fetchImpl, calls } = fakeHttpServer();
+    const server = httpServer("origin-http");
+    await loadMcpTools([{ ...server, headers: { "X-Api-Key": "k" } }], { fetchImpl });
+    expect(calls.length).toBeGreaterThan(0);
+    // Present and empty: Tauri's HTTP plugin turns that into no header at all, while a missing
+    // one gets the webview's origin (`http://tauri.localhost`) put back in.
+    expect(calls.every((c) => c.origin === "")).toBe(true);
+  });
+
   it("restarts a stdio server that is no longer running and retries once", async () => {
     let failures = 0;
     const { impl, calls } = fakeInvoke(
@@ -230,7 +241,7 @@ describe("HTTP client", () => {
     const { tools, errors } = await loadMcpTools([httpServer("expire-http")], { fetchImpl });
     expect(errors).toEqual([]);
     expect(Object.keys(tools)).toHaveLength(1);
-    expect(calls).toEqual([
+    expect(calls.map(({ method, session }) => ({ method, session }))).toEqual([
       { method: "initialize", session: null },
       { method: "notifications/initialized", session: "s1" },
       { method: "tools/list", session: "s1" },
@@ -362,7 +373,7 @@ describe("tool cache", () => {
     const sse = (async (url: string | URL | Request, init?: RequestInit) => {
       const body = JSON.parse(String(init?.body));
       if (body.method !== "tools/list") return fetchImpl(url, init);
-      calls.push({ method: body.method, session: null });
+      calls.push({ method: body.method, session: null, origin: new Headers(init?.headers).get("Origin") });
       const events = [
         { jsonrpc: "2.0", method: "notifications/tools/list_changed" },
         { jsonrpc: "2.0", id: body.id, result: TOOL_LIST },

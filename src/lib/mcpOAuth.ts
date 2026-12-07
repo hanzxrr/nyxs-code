@@ -3,6 +3,7 @@ import { fetch as tauriFetch } from "@tauri-apps/plugin-http";
 import { closeOAuthPort } from "@/lib/auth";
 import { LocalizedError } from "@/lib/localizedError";
 import { connectorCallbackPage } from "@/lib/oauthPage";
+import { withoutWebviewOrigin } from "@/lib/webviewOrigin";
 
 export interface OAuthTokens {
   accessToken: string;
@@ -66,7 +67,8 @@ export function oauthScopesFor(
 }
 
 async function httpJson(url: string, init?: RequestInit): Promise<unknown> {
-  const res = await (tauriFetch as unknown as typeof fetch)(url, init);
+  // The sign-in endpoints are as native-client as the MCP server itself: no webview origin.
+  const res = await (tauriFetch as unknown as typeof fetch)(url, withoutWebviewOrigin(init));
   if (!res.ok) {
     const text = await res.text().catch(() => "");
     throw new Error(`${url} → HTTP ${res.status}${text ? `: ${text.slice(0, 200)}` : ""}`);

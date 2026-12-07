@@ -6,6 +6,7 @@ import { SOURCE_PRECEDENCE, getPerSourceSnapshot, settingsSnapshotFor } from "@/
 import { getCachedPluginComponents } from "@/lib/plugins/pluginLoader";
 import { connectorAccessToken, renewConnectorToken } from "@/lib/connectorTokens";
 import { getSecret, setSecret } from "@/lib/secureStore";
+import { withoutWebviewOrigin } from "@/lib/webviewOrigin";
 import {
   answerInputRequests,
   isGoogleWorkspaceMcp,
@@ -478,7 +479,7 @@ class McpHttpClient implements McpClient {
       : { jsonrpc: "2.0" as const, id, method, ...(params !== undefined ? { params } : {}) };
 
     const token = this.auth ? await this.auth.token() : null;
-    const res = await this.fetchImpl(this.url, {
+    const res = await this.fetchImpl(this.url, withoutWebviewOrigin({
       method: "POST",
       headers: {
         "Content-Type": "application/json",
@@ -490,7 +491,7 @@ class McpHttpClient implements McpClient {
       },
       body: JSON.stringify(body),
       signal,
-    });
+    }));
 
     // The access token expired or was revoked: renewed once, and the request goes again.
     if (res.status === 401 && this.auth && mayRenew && (await this.auth.renew())) {
