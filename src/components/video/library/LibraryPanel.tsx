@@ -1,12 +1,13 @@
 import { useState, type ReactNode } from "react";
-import { AudioLines, Folder, Move } from "lucide-react";
+import { AudioLines, Blend, Folder, Move } from "lucide-react";
 import { useTranslations } from "@/lib/i18n";
 import { cn } from "@/lib/utils";
 import { MediaBin } from "../MediaBin";
 import { MotionPanel } from "./MotionPanel";
 import { SoundsPanel } from "./SoundsPanel";
+import { TransitionsPanel } from "./TransitionsPanel";
 
-type Tab = "media" | "sounds" | "motion";
+type Tab = "media" | "sounds" | "motion" | "transitions";
 
 /** The editor's left column: the project's media and the ready-made libraries, one tab each. */
 export function LibraryPanel({ workspace, slug }: { workspace: string; slug: string }) {
@@ -17,6 +18,7 @@ export function LibraryPanel({ workspace, slug }: { workspace: string; slug: str
     { id: "media", label: tv.media, icon: <Folder className="h-[15px] w-[15px]" /> },
     { id: "sounds", label: tl.sounds, icon: <AudioLines className="h-[15px] w-[15px]" /> },
     { id: "motion", label: tl.motion, icon: <Move className="h-[15px] w-[15px]" /> },
+    { id: "transitions", label: tl.transitions, icon: <Blend className="h-[15px] w-[15px]" /> },
   ];
   return (
     <div className="flex h-full min-h-0 flex-col">
@@ -39,7 +41,7 @@ export function LibraryPanel({ workspace, slug }: { workspace: string; slug: str
         ))}
       </div>
       <div className="min-h-0 flex-1">
-        {tab === "media" ? <MediaBin workspace={workspace} slug={slug} /> : tab === "sounds" ? <SoundsPanel /> : <MotionPanel />}
+        {tab === "media" ? <MediaBin workspace={workspace} slug={slug} /> : tab === "sounds" ? <SoundsPanel /> : tab === "motion" ? <MotionPanel /> : <TransitionsPanel />}
       </div>
     </div>
   );

@@ -234,7 +234,7 @@ describe("validateTimeline", () => {
         id: "t1",
         from: 1.5,
         opacity: { keyframes: [{ frame: 10, value: 1 }, { frame: 5, value: 2 }] },
-        transitionIn: { kind: "zoom" as never, durationInFrames: 60 },
+        transitionIn: { kind: "melt" as never, durationInFrames: 60 },
       }),
     );
     const errors = errorsOf(t);

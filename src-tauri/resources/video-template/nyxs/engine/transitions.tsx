@@ -7,7 +7,8 @@ import { wipe } from "@remotion/transitions/wipe";
 import { flip } from "@remotion/transitions/flip";
 import { clockWipe } from "@remotion/transitions/clock-wipe";
 import { applyEasing } from "./schema";
-import type { Transition } from "./schema";
+import type { Transition } from "./schema";
+import { LOOK_KINDS, transitionLook, type Look, type LookKind } from "./transitionLook";
 
 type AnyPresentation = TransitionPresentation<Record<string, unknown>>;
 
@@ -68,6 +69,9 @@ export const TransitionWrap: React.FC<{
   height: number;
   children: React.ReactNode;
 }> = ({ transition, direction, frame, width, height, children }) => {
+  if ((LOOK_KINDS as readonly string[]).includes(transition.kind)) {
+    return <LookWrap transition={transition} direction={direction} frame={frame} width={width}>{children}</LookWrap>;
+  }
   const presentation = presentationFor(transition, width, height);
   if (!presentation) return <>{children}</>;
   const linear = Math.min(1, Math.max(0, frame / transition.durationInFrames));
@@ -85,5 +89,27 @@ export const TransitionWrap: React.FC<{
     >
       {children}
     </Component>
+  );
+};
+
+/** The newer kinds, drawn from `transitionLook`: the same CSS the media bin's cards show. Always
+ *  rendered, the identity at progress 0 and 1, so the subtree never remounts. */
+const LookWrap: React.FC<{ transition: Transition; direction: "entering" | "exiting"; frame: number; width: number; children: React.ReactNode }> = ({
+  transition,
+  direction,
+  frame,
+  width,
+  children,
+}) => {
+  const d = transition.durationInFrames;
+  const linear = Math.min(1, Math.max(0, frame / d));
+  const at = Math.max(0, Math.min(d, Math.round(frame)));
+  const look: Look = transitionLook(transition.kind as LookKind, direction, applyEasing("ease-in-out", linear), at, width);
+  const { overlay, maskImage, ...style } = look;
+  return (
+    <>
+      <AbsoluteFill style={{ ...style, ...(maskImage ? { maskImage, WebkitMaskImage: maskImage } : {}) }}>{children}</AbsoluteFill>
+      {overlay && overlay.opacity > 0 ? <AbsoluteFill style={{ background: overlay.background, opacity: overlay.opacity, pointerEvents: "none" }} /> : null}
+    </>
   );
 };
