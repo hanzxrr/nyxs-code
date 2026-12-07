@@ -754,6 +754,7 @@ mod tests {
             fps: Some(15.0),
             audio_codec: None,
             muted: Some(true),
+            pan_sources: None,
             output_name: "launch".into(),
         }
     }

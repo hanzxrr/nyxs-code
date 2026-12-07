@@ -769,6 +769,79 @@ pub fn extract_audio(
     Ok(out.to_string_lossy().into_owned())
 }
 
+/// The gain each channel keeps for a pan of -1 (left) .. 1 (right). Equal gain, not equal
+/// power, so a clip with no pan would sound exactly as loud as the original.
+pub fn pan_gains(pan: f64) -> (f64, f64) {
+    let p = pan.clamp(-1.0, 1.0);
+    (1.0 - p.max(0.0), 1.0 + p.min(0.0))
+}
+
+pub fn pan_filter(pan: f64) -> String {
+    let (gl, gr) = pan_gains(pan);
+    format!("aformat=channel_layouts=stereo,pan=stereo|c0=c0*{gl:.4}|c1=c1*{gr:.4}")
+}
+
+/// The asset's whole audio balanced by `pan` (-1 left .. 1 right) as a stereo WAV in the
+/// project's cache. The name carries the asset, its file and the pan, so clips and sessions
+/// share one file and a changed asset (another key) gets a new one.
+pub fn panned_audio(
+    app: &AppHandle,
+    workspace: &str,
+    slug: &str,
+    asset_id: &str,
+    pan: f64,
+) -> Result<String, String> {
+    if !(-1.0..=1.0).contains(&pan) || pan.abs() < 0.005 {
+        return Err(format!(
+            "pan goes from -1 (left) to 1 (right), and a pan of 0 changes nothing; got {pan}."
+        ));
+    }
+    let dir = project::project_dir(workspace, slug)?;
+    let (asset, file) = project::find_asset(&dir, asset_id)?;
+    let kind = asset.get("kind").and_then(Value::as_str).unwrap_or("");
+    if kind != "video" && kind != "audio" {
+        return Err(format!("Asset {asset_id:?} has no audio."));
+    }
+    let key = format!("{pan:+.2}").replace('+', "p").replace('.', "_");
+    let out = project::cache_dir(workspace, slug)?
+        .join("pan")
+        .join(format!("{}-{}-{key}.wav", safe_id(asset_id), file_key(&file)));
+    if out.is_file() {
+        return Ok(out.to_string_lossy().into_owned());
+    }
+    if let Some(parent) = out.parent() {
+        fs::create_dir_all(parent)
+            .map_err(|e| format!("Couldn't create {}: {e}", parent.display()))?;
+    }
+    let tools = runtime::tools_for(app, &dir)?;
+    let partial = out.with_extension("partial.wav");
+    let args: Vec<String> = vec![
+        "ffmpeg".into(),
+        "-v".into(),
+        "error".into(),
+        "-i".into(),
+        file.to_string_lossy().into_owned(),
+        "-vn".into(),
+        "-af".into(),
+        pan_filter(pan),
+        "-c:a".into(),
+        "pcm_s16le".into(),
+        "-y".into(),
+        partial.to_string_lossy().into_owned(),
+    ];
+    let res = env::run_capture(tc_remotion(&tools, &args)?, FFMPEG_TIMEOUT)?;
+    if !res.ok() || !partial.is_file() {
+        let _ = fs::remove_file(&partial);
+        return Err(format!(
+            "ffmpeg couldn't pan the audio of {}: {}",
+            file.display(),
+            res.tail()
+        ));
+    }
+    fs::rename(&partial, &out).map_err(|e| format!("Couldn't write {}: {e}", out.display()))?;
+    Ok(out.to_string_lossy().into_owned())
+}
+
 /// `[start, end)` ranges in seconds from ffmpeg's `silencedetect` lines on stderr. A silence
 /// still open at the end runs to `duration`.
 pub fn parse_silences(stderr: &str, duration: Option<f64>) -> Vec<(f64, f64)> {
@@ -1074,6 +1147,17 @@ mod tests {
         let b = new_id("asset");
         assert!(a.starts_with("asset-") && a.len() == 14);
         assert_ne!(a, b);
+    }
+
+    #[test]
+    fn balances_each_channel_by_the_pan() {
+        assert_eq!(pan_gains(0.0), (1.0, 1.0));
+        assert_eq!(pan_gains(-1.0), (1.0, 0.0));
+        assert_eq!(pan_gains(1.0), (0.0, 1.0));
+        assert_eq!(pan_gains(-0.25), (1.0, 0.75));
+        assert_eq!(pan_gains(3.0), (0.0, 1.0));
+        let f = pan_filter(-0.5);
+        assert_eq!(f, "aformat=channel_layouts=stereo,pan=stereo|c0=c0*1.0000|c1=c1*0.5000");
     }
 
     #[test]
