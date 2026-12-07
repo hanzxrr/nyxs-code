@@ -288,8 +288,8 @@ mod tests {
     fn keyterms_go_as_an_ascii_json_array() {
         let terms = vec!["Nyxs".to_string(), " vidIQ ".to_string(), "Diseño \"A\"".to_string(), String::new()];
         let header = keyterms_header(&terms).unwrap();
-        // ñ goes as its JSON escape, the quotes escaped.
-        assert_eq!(header, concat!(r#"["Nyxs","vidIQ","Dise"#, r"ñ", r#"o \"A\""]"#));
+        // A non-ASCII letter goes as its JSON escape, the quotes escaped.
+        assert_eq!(header, concat!(r#"["Nyxs","vidIQ","Dise"#, r"\u00f1", r#"o \"A\""]"#));
         assert!(header.is_ascii());
         assert_eq!(serde_json::from_str::<Vec<String>>(&header).unwrap()[2], "Diseño \"A\"");
         assert!(keyterms_header(&[]).is_none());
