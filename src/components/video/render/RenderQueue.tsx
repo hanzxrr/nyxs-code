@@ -1,7 +1,7 @@
 import { useEffect, useRef } from "react";
 import { CheckCircle2, CircleSlash, ExternalLink, FolderOpen, Loader2, Upload, X, XCircle } from "lucide-react";
 import { invoke } from "@/lib/ipc";
-import { useTranslations } from "@/lib/i18n";
+import { getLanguage, useTranslations } from "@/lib/i18n";
 import { cn } from "@/lib/utils";
 import { openPublishReview } from "@/lib/video/publishReview";
 import { openOutput } from "@/lib/video/videoApi";
@@ -62,6 +62,11 @@ export function RenderQueue({ workspace, slug, projectName, onClose, anchorRef }
   );
 }
 
+function lufsLine(before: number, after: number): string {
+  const n = new Intl.NumberFormat(getLanguage(), { minimumFractionDigits: 1, maximumFractionDigits: 1 });
+  return `${n.format(before)} → ${n.format(after)} LUFS`;
+}
+
 function encoderLabel(encoder: string, t: { encoderGpu: string; encoderCpu: string }): string {
   if (encoder.endsWith("_nvenc")) return t.encoderGpu.replace("{name}", "NVENC");
   if (encoder.endsWith("_videotoolbox")) return t.encoderGpu.replace("{name}", "VideoToolbox");
@@ -112,6 +117,11 @@ function JobRow({ job, onPublish }: { job: RenderJob; onPublish: (videoPath: str
             {job.etaSecs !== undefined && <span>{t.eta.replace("{eta}", formatEta(job.etaSecs))}</span>}
           </div>
         </>
+      )}
+      {job.stage === "done" && job.normalize && (job.leveling || job.loudness || job.loudnessError) && (
+        <p className="mt-1 text-[11px] leading-snug text-text-400">
+          {job.leveling ? t.levelingSound : job.loudnessError ?? lufsLine(job.loudness!.before.lufs, job.loudness!.after?.lufs ?? job.loudness!.before.lufs)}
+        </p>
       )}
       {job.notices?.map((code) => (
         <p key={code} className={cn("mt-1 text-[11px] leading-snug", code === "graphicsPlain" || code === "graphicsFailed" || code === "encoderFailed" ? "text-amber-700 dark:text-amber-400" : "text-text-400")}>{t.renderNotices[code]}</p>
