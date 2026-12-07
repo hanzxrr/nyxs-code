@@ -778,7 +778,8 @@ pub fn pan_gains(pan: f64) -> (f64, f64) {
 
 pub fn pan_filter(pan: f64) -> String {
     let (gl, gr) = pan_gains(pan);
-    format!("aformat=channel_layouts=stereo,pan=stereo|c0=c0*{gl:.4}|c1=c1*{gr:.4}")
+    // ffmpeg reads a gain before its channel ("0.5*c1"); after it is a syntax error.
+    format!("aformat=channel_layouts=stereo,pan=stereo|c0={gl:.4}*c0|c1={gr:.4}*c1")
 }
 
 /// The asset's whole audio balanced by `pan` (-1 left .. 1 right) as a stereo WAV in the
@@ -1157,7 +1158,7 @@ mod tests {
         assert_eq!(pan_gains(-0.25), (1.0, 0.75));
         assert_eq!(pan_gains(3.0), (0.0, 1.0));
         let f = pan_filter(-0.5);
-        assert_eq!(f, "aformat=channel_layouts=stereo,pan=stereo|c0=c0*1.0000|c1=c1*0.5000");
+        assert_eq!(f, "aformat=channel_layouts=stereo,pan=stereo|c0=1.0000*c0|c1=0.5000*c1");
     }
 
     #[test]
