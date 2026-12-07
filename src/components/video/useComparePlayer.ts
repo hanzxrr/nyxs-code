@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useRef, useState, type RefObject } from "react";
 import { isPlayerMessage, postToPlayer } from "@/lib/video/playerProtocol";
 import type { Timeline } from "@/lib/video/timelineSchema";
 
@@ -15,8 +15,16 @@ interface Options {
   active: boolean;
 }
 
+export interface ComparePlayer {
+  ref: RefObject<HTMLIFrameElement | null>;
+  /** The page said "ready": before that, messages to it would be lost. */
+  ready: boolean;
+  /** Its load event: a new page must be told the document and the playback state again. */
+  resetReady(): void;
+}
+
 /** A second, muted player kept on the main one's frame and playback state. */
-export function useComparePlayer(o: Options) {
+export function useComparePlayer(o: Options): ComparePlayer {
   const ref = useRef<HTMLIFrameElement | null>(null);
   const [ready, setReady] = useState(false);
 
