@@ -80,6 +80,7 @@ describe("selectionText", () => {
         `Clips: clip-b video "plano-producto.mp4" on track ${video}, 300–426.`,
         "Point: none.",
         "Marker: none.",
+        "Comment: none.",
         "Playhead: frame 132.",
         "In/out: none.",
       ].join("\n"),
@@ -89,8 +90,8 @@ describe("selectionText", () => {
   it("writes every line even when nothing is selected", () => {
     const { tl, comp } = project();
     const lines = selectionText(selectionOf(tl, comp, { ...input, clipIds: [] })).split("\n");
-    expect(lines).toHaveLength(6);
-    expect(lines.slice(1, 5)).toEqual(["Clips: none.", "Point: none.", "Marker: none.", "Playhead: frame 132."]);
+    expect(lines).toHaveLength(7);
+    expect(lines.slice(1, 6)).toEqual(["Clips: none.", "Point: none.", "Marker: none.", "Comment: none.", "Playhead: frame 132."]);
   });
 
   it("quotes the marker and the point with their track and frame", () => {
@@ -106,6 +107,21 @@ describe("selectionText", () => {
     comp.tracks[0].clips[0].name = 'a "quoted"\nname';
     const text = selectionText(selectionOf(tl, comp, { ...input, clipIds: ["clip-b"] }));
     expect(text.split("\n")[1]).toContain(`"a 'quoted' name"`);
+  });
+});
+
+describe("a comment as the selection", () => {
+  it("names the comment it was asked from, with its number, frame and note", () => {
+    const { tl, comp } = project();
+    comp.comments = [{ id: "comment-1", number: 2, frame: 132, note: 'el corte "se siente" lento', author: "user", createdAt: 1 }];
+    const text = selectionText(selectionOf(tl, comp, { ...input, clipIds: [], commentId: "comment-1" }));
+    expect(text).toContain(`Comment: #2 at frame 132 "el corte 'se siente' lento" (open).`);
+  });
+
+  it("says so when the comment is already resolved", () => {
+    const { tl, comp } = project();
+    comp.comments = [{ id: "comment-1", number: 1, frame: 10, note: "hola", author: "user", createdAt: 1, resolution: { by: "agent", at: 2 } }];
+    expect(selectionText(selectionOf(tl, comp, { ...input, clipIds: [], commentId: "comment-1" }))).toContain("Comment: #1 at frame 10 \"hola\" (resolved).");
   });
 });
 

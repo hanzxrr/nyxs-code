@@ -11,10 +11,10 @@ import { selectionWhat, selectionWhen } from "../videoSelectionLabel";
  * The box "Ask Nyxs…" opens where the user right-clicked: what goes with the message on top,
  * then what they write. Enter sends it to the chat with the selection taken at the click.
  */
-export function AskNyxsBox({ x, y, selection, onSend, onClose }: { x: number; y: number; selection: VideoSelection; onSend(text: string): void; onClose(): void }) {
+export function AskNyxsBox({ x, y, selection, initialText, onSend, onClose }: { x: number; y: number; selection: VideoSelection; initialText?: string; onSend(text: string): void; onClose(): void }) {
   const t = useTranslations().videoTimeline;
   const ref = useRef<HTMLDivElement>(null);
-  const [text, setText] = useState("");
+  const [text, setText] = useState(initialText ?? "");
   const [recording, setRecording] = useState<"off" | "on" | "busy">("off");
   const recorder = useRef<VoiceRecorder | null>(null);
   // A box closed while recording lets the microphone go.

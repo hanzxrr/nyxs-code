@@ -1,5 +1,6 @@
 import type { ClipType, Composition, Timeline } from "./timelineSchema";
 import { clipEnd } from "./timelineSchema";
+import { findComment, isResolved } from "./comments";
 
 /**
  * What the user has selected in the video editor, frozen at one moment: the clips, the spot or
@@ -16,6 +17,8 @@ export interface VideoSelection {
   /** A spot with no clip under it: a right-click on an empty part of a track. */
   point?: { frame: number; trackId?: string };
   marker?: { id: string; frame: number; label: string };
+  /** The timeline note it was asked from ("resolve comment 2"). */
+  comment?: { id: string; number: number; frame: number; note: string; resolved: boolean };
   playhead: number;
   inPoint: number | null;
   outPoint: number | null;
@@ -29,6 +32,7 @@ export interface SelectionInput {
   outPoint: number | null;
   point?: { frame: number; trackId?: string | null };
   markerId?: string | null;
+  commentId?: string | null;
 }
 
 const LABEL_MAX = 40;
@@ -58,6 +62,8 @@ export function selectionOf(tl: Timeline, comp: Composition, input: SelectionInp
   };
   if (input.point) sel.point = { frame: Math.max(0, Math.round(input.point.frame)), ...(input.point.trackId ? { trackId: input.point.trackId } : {}) };
   if (marker) sel.marker = { id: marker.id, frame: marker.frame, label: marker.label };
+  const comment = input.commentId ? findComment(comp, input.commentId) : undefined;
+  if (comment) sel.comment = { id: comment.id, number: comment.number, frame: comment.frame, note: comment.note, resolved: isResolved(comment) };
   return sel;
 }
 
@@ -79,12 +85,14 @@ export function selectionText(sel: VideoSelection): string {
     : "none";
   const point = sel.point ? `frame ${sel.point.frame}${sel.point.trackId ? ` on track ${sel.point.trackId}` : ""}` : "none";
   const marker = sel.marker ? `${sel.marker.id} at frame ${sel.marker.frame}${sel.marker.label ? ` "${sel.marker.label.replace(/"/g, "'")}"` : ""}` : "none";
+  const comment = sel.comment ? `#${sel.comment.number} at frame ${sel.comment.frame} "${sel.comment.note.replace(/\s+/g, " ").replace(/"/g, "'")}" (${sel.comment.resolved ? "resolved" : "open"})` : "none";
   const inOut = sel.inPoint === null && sel.outPoint === null ? "none" : `${sel.inPoint ?? 0}–${sel.outPoint ?? "end"}`;
   return [
     `Video editor selection: project videos/${sel.slug}, composition ${sel.compositionId} (${sel.fps} fps). Frames; ends are exclusive.`,
     `Clips: ${clips}.`,
     `Point: ${point}.`,
     `Marker: ${marker}.`,
+    `Comment: ${comment}.`,
     `Playhead: frame ${sel.playhead}.`,
     `In/out: ${inOut}.`,
   ].join("\n");
