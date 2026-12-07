@@ -27,6 +27,11 @@ function failureOf(name: string, err: unknown, workspace: string | null): Launch
   return { name, message, ...(host && program ? { missing: { program, host } } : {}) };
 }
 
+/** Whether something already answers at `url`: nothing to prepare or start then. */
+function answers(url: string, cwd: string): Promise<boolean> {
+  return invoke<string>("agent_wait_for_server", { url, cwd }).then(() => true, () => false);
+}
+
 /** The tab's dev servers: the ones in .claude/launch.json and whether they answer, the one
  *  saved for the preview, starting them, and the tab following the server that runs. */
 export function useDevServers({
@@ -172,8 +177,6 @@ export function useDevServers({
     killShell(boot.shellId);
   }, [boot]);
   const { prep, prepare, answerPrep, clearPrep } = useServerPrep(workspace);
-  /** Whether something already answers at `url`: nothing to prepare or start then. */
-  const answers = (url: string) => invoke<string>("agent_wait_for_server", { url, cwd: workspace }).then(() => true, () => false);
 
   useEffect(() => {
     if (!workspace) return;
@@ -227,7 +230,7 @@ export function useDevServers({
         const own = list.find((s) => s.status === "running" && (s.command === entry.command || s.command === moved[entry.name]?.command));
         let run = { command: entry.command, url: own ? moved[entry.name]?.url ?? entry.url : entry.url, env: entry.env };
         if (!own && entry.port) {
-          const taken = await invoke<string>("agent_wait_for_server", { url: entry.url, cwd: workspace }).then(() => true, () => false);
+          const taken = await answers(entry.url, workspace);
           // Another server of this launch.json, started by Nyxs, holds the port.
           const rival = taken
             ? launch.find((x) => x.name !== entry.name && x.port === entry.port && list.some((s) => s.status === "running" && s.command === x.command))
@@ -247,7 +250,7 @@ export function useDevServers({
         }
         const cwd = launchCwd(workspace, entry);
         const onShell = watchBoot(entry.name);
-        const go = own || (await answers(run.url)) || (await prepare(entry.name, cwd, run.command, onShell));
+        const go = own || (await answers(run.url, workspace)) || (await prepare(entry.name, cwd, run.command, onShell));
         if (go) {
           const url = await bootServer({
             command: run.command,
@@ -279,7 +282,7 @@ export function useDevServers({
     try {
       const shellId = list.find((s) => s.status === "running" && s.command === config.command)?.id;
       const onShell = watchBoot(config.command);
-      const go = shellId || (await answers(config.url)) || (await prepare(config.command, workspace, config.command, onShell));
+      const go = shellId || (await answers(config.url, workspace)) || (await prepare(config.command, workspace, config.command, onShell));
       if (go) {
         const url = await bootServer({
           command: config.command,

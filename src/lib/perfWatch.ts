@@ -135,6 +135,15 @@ export function describeStartup(m: StartupMarks): string {
   return `[startup] setup ${Math.round(m.setup)} ms, mounted ${Math.round(m.mount)} ms, sidebar painted ${Math.round(m.sidebar)} ms, ready to type ${Math.round(m.ready)} ms (since the process started)`;
 }
 
+/** The `[startup]` line of a reload: each stage since the reload started. */
+export function describeReload(m: Omit<StartupMarks, "setup">): string {
+  return `[startup] reload: mounted ${Math.round(m.mount)} ms, sidebar painted ${Math.round(m.sidebar)} ms, ready to type ${Math.round(m.ready)} ms (since the reload started)`;
+}
+
+/** Whether this document comes from a reload (Ctrl+R, or a full reload in dev). */
+const isReload = () =>
+  (performance.getEntriesByType?.("navigation")[0] as PerformanceNavigationTiming | undefined)?.type === "reload";
+
 /** What each stage looks like on screen. The sidebar and the composer belong to the main window
  *  only: another window (the quick prompt) never completes and logs nothing. */
 const STAGES: [keyof Omit<StartupMarks, "setup">, () => boolean][] = [
@@ -174,6 +183,12 @@ function watchStartup(): void {
     done = true;
     observer.disconnect();
     clearTimeout(give);
+    // On the process's clock a reload would also count the time the app was open before it,
+    // so it's timed from its own start (the page's clock), and it isn't the app's start-up.
+    if (isReload()) {
+      info(describeReload({ mount: seen.mount!, sidebar: seen.sidebar!, ready: seen.ready! }));
+      return;
+    }
     void invoke<{ sinceStartMs: number; setupMs: number }>("nyxs_startup_marks")
       .then((r) => {
         // The page's clock starts when its document did: line it up with the process's.

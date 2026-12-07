@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { blockCause, describeLongFrame, describeStartup, longFrameLogger, noteUiBlock, recentUiBlocks, type LongFrame } from "@/lib/perfWatch";
+import { blockCause, describeLongFrame, describeReload, describeStartup, longFrameLogger, noteUiBlock, recentUiBlocks, type LongFrame } from "@/lib/perfWatch";
 
 const frame = (duration: number, startTime = 12_300): LongFrame => ({
   startTime,
@@ -52,6 +52,12 @@ describe("the start-up line", () => {
   it("gives each stage since the process started", () => {
     expect(describeStartup({ setup: 412.4, mount: 903.6, sidebar: 1101, ready: 1290 })).toBe(
       "[startup] setup 412 ms, mounted 904 ms, sidebar painted 1101 ms, ready to type 1290 ms (since the process started)",
+    );
+  });
+
+  it("gives a reload's stages since the reload started", () => {
+    expect(describeReload({ mount: 2403.4, sidebar: 2410, ready: 2511.6 })).toBe(
+      "[startup] reload: mounted 2403 ms, sidebar painted 2410 ms, ready to type 2512 ms (since the reload started)",
     );
   });
 });

@@ -1,5 +1,12 @@
-@import "tailwindcss";
+/* Classes are only looked for in the app's own sources. From the repo root, the list of folders
+   Vite watches for new classes walked src-tauri's Rust build output too, and the first load in
+   dev waited about 50 s for it. */
+@import "tailwindcss" source(none);
 @import "tw-animate-css";
+@source "./";
+@source "../dev";
+@source "../index.html";
+@source "../quick.html";
 
 @custom-variant dark (&:is(.dark *));
 
