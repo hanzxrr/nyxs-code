@@ -95,7 +95,10 @@ async function levelRender(id: string) {
   if (!job?.normalize || job.leveling || job.loudness) return;
   patch(id, { leveling: true });
   try {
-    const r = await loudness(job.workspace, job.slug, { file: job.outputName, targetLufs: -14 });
+    // The file the render wrote ("out/name.mp4"): the output name alone has no extension and
+    // isn't found, and a draft lives in drafts/.
+    const file = job.outputPath ? job.outputPath.split(/[\\/]/).slice(-2).join("/") : job.outputName;
+    const r = await loudness(job.workspace, job.slug, { file, targetLufs: -14 });
     patch(id, { leveling: false, loudness: r, outputPath: r.path });
   } catch (e) {
     patch(id, { leveling: false, loudnessError: e instanceof Error ? e.message : String(e) });
