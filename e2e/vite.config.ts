@@ -23,13 +23,13 @@ function injectBootstrap(): Plugin {
 export default mergeConfig(
   base,
   defineConfig({
-    root: path.resolve(__dirname, ".."),
-    cacheDir: path.resolve(__dirname, "../node_modules/.vite-e2e"),
+    root: path.resolve(import.meta.dirname, ".."),
+    cacheDir: path.resolve(import.meta.dirname, "../node_modules/.vite-e2e"),
     plugins: [injectBootstrap()],
     resolve: {
       alias: {
         // Model and auth requests go through the page's own fetch, where Playwright routes them.
-        "@tauri-apps/plugin-http": path.resolve(__dirname, "shims/plugin-http.ts"),
+        "@tauri-apps/plugin-http": path.resolve(import.meta.dirname, "shims/plugin-http.ts"),
       },
     },
     server: { port: PORT, strictPort: true, hmr: false },

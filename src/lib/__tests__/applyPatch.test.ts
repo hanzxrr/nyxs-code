@@ -1,4 +1,5 @@
-import { describe, it, expect, vi, beforeEach } from "vitest";
+import { describe, it, expect, vi, beforeEach, type Mock } from "vitest";
+import type { PermissionGate } from "@/tools/gate";
 
 const invoke = vi.fn();
 
@@ -93,7 +94,7 @@ const exec = (tools: Tools, input: unknown, toolCallId = "c1") =>
 
 describe("applying a patch", () => {
   const files = new Map<string, string>();
-  let gate: ReturnType<typeof vi.fn>;
+  let gate: Mock<PermissionGate>;
   let edits: unknown[];
   let tracked: string[];
 

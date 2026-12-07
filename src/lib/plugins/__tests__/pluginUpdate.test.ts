@@ -28,12 +28,12 @@ vi.mock("@/lib/plugins/marketplace", () => {
   };
 });
 
-import { createFakeBackend, fileUrl, gitSetup, makeRepo, makeTempDir } from "./fakeBackend";
+import { REAL_PROCESSES, createFakeBackend, fileUrl, gitSetup, makeRepo, makeTempDir } from "./fakeBackend";
 import { refreshCatalog } from "../catalog";
 import { installPlugin, listInstalled } from "../install";
 import { checkPluginUpdates, updatePlugin } from "../update";
 
-describe("updating a plugin", () => {
+describe("updating a plugin", REAL_PROCESSES, () => {
   let backend: FakeBackend;
   let remotes: string;
   let repo: string;

@@ -27,12 +27,12 @@ vi.mock("@/lib/plugins/marketplace", () => ({
       : null,
 }));
 
-import { createFakeBackend, fileUrl, gitSetup, makeRepo, makeTempDir } from "./fakeBackend";
+import { REAL_PROCESSES, createFakeBackend, fileUrl, gitSetup, makeRepo, makeTempDir } from "./fakeBackend";
 import { refreshCatalog } from "../catalog";
 import { installPlugin } from "../install";
 import { updatePlugin } from "../update";
 
-describe("plugins are installed at the commit and ref their catalog names", () => {
+describe("plugins are installed at the commit and ref their catalog names", REAL_PROCESSES, () => {
   let backend: FakeBackend;
   let remotes: string;
   let repo: string;

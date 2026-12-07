@@ -21,6 +21,13 @@ export interface FakeBackend {
   cleanup: () => void;
 }
 
+/**
+ * Test options for suites that run the real git or npm: on Windows a single `npm pack` takes
+ * about 3s (over 40s for a whole test on a busy machine), and the default 5s budget is measured
+ * even while execSync blocks the event loop.
+ */
+export const REAL_PROCESSES = { timeout: 60_000 };
+
 const slash = (p: string) => p.replace(/\\/g, "/");
 
 export function makeTempDir(tag: string): string {

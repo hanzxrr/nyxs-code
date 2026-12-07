@@ -24,7 +24,7 @@ vi.mock("@/lib/plugins/marketplace", () => ({
   getMarketplace: async (name: string) => marketplaces.get(name) ?? null,
 }));
 
-import { createFakeBackend, fileUrl, makeRepo, makeTempDir } from "./fakeBackend";
+import { REAL_PROCESSES, createFakeBackend, fileUrl, makeRepo, makeTempDir } from "./fakeBackend";
 import {
   isSafeGitUrl,
   isSafeNpmPackage,
@@ -74,7 +74,7 @@ describe("catalog values are checked before they reach git or a folder name", ()
   });
 });
 
-describe("installing skills and plugins never goes through the shell", () => {
+describe("installing skills and plugins never goes through the shell", REAL_PROCESSES, () => {
   let backend: FakeBackend;
   let remotes: string;
 

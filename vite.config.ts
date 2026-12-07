@@ -10,7 +10,7 @@ const host = process.env.TAURI_DEV_HOST;
 type CspMap = Record<string, string | string[]>;
 
 function devContentSecurityPolicy(port: number): string | undefined {
-  const conf = JSON.parse(fs.readFileSync(path.resolve(__dirname, "src-tauri/tauri.conf.json"), "utf8"));
+  const conf = JSON.parse(fs.readFileSync(path.resolve(import.meta.dirname, "src-tauri/tauri.conf.json"), "utf8"));
   const csp: string | CspMap | null | undefined = conf.app?.security?.devCsp ?? conf.app?.security?.csp;
   if (!csp) return undefined;
   if (typeof csp === "string") return csp;
@@ -147,15 +147,15 @@ export default defineConfig({
   ],
   resolve: {
     alias: {
-      "@": path.resolve(__dirname, "./src"),
+      "@": path.resolve(import.meta.dirname, "./src"),
     },
   },
   build: {
     // The quick-prompt window has its own page, so it doesn't load the whole app.
     rolldownOptions: {
       input: {
-        main: path.resolve(__dirname, "index.html"),
-        quick: path.resolve(__dirname, "quick.html"),
+        main: path.resolve(import.meta.dirname, "index.html"),
+        quick: path.resolve(import.meta.dirname, "quick.html"),
       },
     },
   },

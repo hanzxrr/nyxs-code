@@ -20,7 +20,7 @@ vi.mock("@/lib/plugins/marketplace", () => ({
   getMarketplace: async (name: string) => state.marketplaces.get(name) ?? null,
 }));
 
-import { createFakeBackend, fileUrl, gitSetup, makeRepo, makeTempDir } from "./fakeBackend";
+import { REAL_PROCESSES, createFakeBackend, fileUrl, gitSetup, makeRepo, makeTempDir } from "./fakeBackend";
 import { refreshCatalog } from "../catalog";
 import { installPlugin } from "../install";
 
@@ -32,7 +32,7 @@ const CATALOG = JSON.stringify({
   ],
 });
 
-describe("plugins that live inside the marketplace's own repo", () => {
+describe("plugins that live inside the marketplace's own repo", REAL_PROCESSES, () => {
   let backend: FakeBackend;
   let remotes: string;
   let repo: string;

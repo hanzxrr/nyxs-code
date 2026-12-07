@@ -114,7 +114,8 @@ describe("the synthesized effects", () => {
       }
       expect(peak, kind).toBeLessThanOrEqual(10 ** (-3 / 20) + 1e-6);
     }
-  });
+    // Renders every effect in one go: about 3 s here, more on a busy CI runner.
+  }, 30_000);
 
   it("keep the length inside what makes sense, and name the kinds on a wrong one", () => {
     expect(renderSfx({ kind: "crowd", secs: 2 }).bus.length).toBe(2 * SR);

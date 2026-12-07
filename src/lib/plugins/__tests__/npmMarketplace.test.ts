@@ -28,7 +28,7 @@ vi.mock("@/lib/plugins/marketplace", () => ({
       : null,
 }));
 
-import { createFakeBackend, makeTempDir } from "./fakeBackend";
+import { REAL_PROCESSES, createFakeBackend, makeTempDir } from "./fakeBackend";
 import { refreshCatalog } from "../catalog";
 import { installPlugin } from "../install";
 
@@ -47,7 +47,7 @@ function publish(dir: string, version: string, plugins: Record<string, string>):
   }
 }
 
-describe("a marketplace published on npm", () => {
+describe("a marketplace published on npm", REAL_PROCESSES, () => {
   let backend: FakeBackend;
   let registry: string;
   const cache = () => `${backend.home}/.nyxs/plugins/marketplaces/npm-mp`;
