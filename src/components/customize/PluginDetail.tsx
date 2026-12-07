@@ -117,18 +117,18 @@ function InstalledActions({ item, onError, onRemoved, checking }: {
         </span>
       )}
       <PluginMenu item={item} actions={actions} withFolder onRemoved={onRemoved} />
-      <button
-        type="button"
-        onClick={() => void actions.update()}
-        disabled={!update || actions.busy || checking}
-        className={cn(
-          "inline-flex items-center gap-1.5 h-8 px-3 rounded-[6px] text-[14px] transition-opacity",
-          update ? "bg-text-100 text-bg-0 font-medium hover:opacity-90" : "bg-bg-200 text-text-400",
-        )}
-      >
-        {(checking || actions.busy) && <Loader2 className="w-3.5 h-3.5 animate-spin" />}
-        {update?.kind === "version" ? t.updateTo.replace("{version}", update.latest) : t.update}
-      </button>
+      {/* Like Claude's plugin page: Update only appears when the marketplace has something newer. */}
+      {update && (
+        <button
+          type="button"
+          onClick={() => void actions.update()}
+          disabled={actions.busy || checking}
+          className="inline-flex items-center gap-1.5 h-8 px-3 rounded-[6px] text-[14px] transition-opacity bg-text-100 text-bg-0 font-medium hover:opacity-90 disabled:opacity-60"
+        >
+          {(checking || actions.busy) && <Loader2 className="w-3.5 h-3.5 animate-spin" />}
+          {update.kind === "version" ? t.updateTo.replace("{version}", update.latest) : t.update}
+        </button>
+      )}
       {actions.dialogs}
     </div>
   );
