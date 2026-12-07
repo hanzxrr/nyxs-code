@@ -115,6 +115,7 @@ function sampleFor(trackId: string): Record<string, Record<string, unknown>> {
     "track.move": { track_id: trackId, index: 1 },
     "track.set": { track_id: trackId, hidden: true },
     "track.height": { track_id: trackId, height: 90 },
+    "marker.add": { frame: 20, label: "new" },
     "marker.toggle": {},
     "marker.update": { marker_id: "mk", label: "new" },
     "marker.remove": { marker_id: "mk" },

@@ -14,7 +14,7 @@ import type { Composition, Timeline } from "./timelineSchema";
 import type { TrackSize } from "./trackHeights";
 import { convertToLight, deleteProject, duplicateProject, install, listProjects, openOutput, renameProject, revealProject, type VideoProjectInfo } from "./videoApi";
 import { requestVideoOpen } from "./videoOpen";
-import { editorShellFor, playerOf, runEdit, shellOf, shellOnScreen, workspaceFor, type EditorShell, type LivePlayer, type VideoCallContext, type VideoTarget } from "./videoControl";
+import { currentLiveTarget, editorShellFor, playerOf, runEdit, shellOf, shellOnScreen, workspaceFor, type EditorShell, type LivePlayer, type VideoCallContext, type VideoTarget } from "./videoControl";
 
 type Input = Record<string, unknown>;
 
@@ -397,6 +397,8 @@ export const EDITOR_COMMANDS: EditorCommand[] = [
     readOnly: false,
     edit: (tl, compId, input, env) => {
       const ids = selectionOf(env);
+      const markerId = getTimelineState().selection.markerId;
+      if (!ids.length && markerId) return { timeline: ops.removeMarker(tl, compId, markerId), message: `Removed marker ${markerId}.` };
       if (!ids.length) throw new VideoToolError("Nothing is selected: select clips first (selection.clips) or pass clip_ids to the delete_clips tool.");
       const ripple = input.ripple === true;
       return {
@@ -559,6 +561,14 @@ export const EDITOR_COMMANDS: EditorCommand[] = [
   },
 
   // Markers and comments.
+  {
+    id: "marker.add",
+    group: "marker",
+    title: "Add a marker at a frame (the playhead by default).",
+    args: "{frame?: number, label?: string, color?: string}",
+    readOnly: false,
+    edit: (tl, compId, input, env) => edits.editMarker(tl, compId, { ...input, action: "add" }, targetOf(env).playhead()),
+  },
   {
     id: "marker.toggle",
     group: "marker",
@@ -947,6 +957,53 @@ export function updateComment(base: Timeline, compId: string, input: Input): Edi
 function unknownCommand(id: string): VideoToolError {
   const near = [...BY_ID.keys()].filter((k) => k.includes(id.split(".")[0])).slice(0, 8);
   return new VideoToolError(`There is no editor command "${id}".${near.length ? ` Its groups have: ${near.join(", ")}.` : ""} Run editor {action: "list"} for all of them.`);
+}
+
+/** The interface's way in: the same command the agent runs, on the document the editor has open
+ *  and as one undo step, exactly as its button always did. Panels, gestures and the inspector's
+ *  drags stay on the store: those group undo by their own rules. A refused action changes
+ *  nothing, which is what those buttons always did, so it returns no message. */
+export async function runVideoCommandHere(id: string, input: Input = {}): Promise<string> {
+  const cmd = editorCommand(id);
+  if (!cmd) return "";
+  let target: VideoTarget;
+  try {
+    target = currentLiveTarget();
+  } catch {
+    return "";
+  }
+  const host: VideoCommandHost = {
+    target: async () => target,
+    runTool: async (name) => {
+      if (name === "undo") timelineActions.undo();
+      else if (name === "redo") timelineActions.redo();
+      return "";
+    },
+  };
+  let player: LivePlayer | null;
+  try {
+    player = playerOf(target);
+  } catch {
+    player = null;
+  }
+  const env: CommandEnv = { ctx: { workspace: target.workspace }, input, host, target, shell: shellOf(target), player };
+  try {
+    if (cmd.needs === "editor" && !shellOnScreen(target)) return "";
+    if (cmd.needs === "player" && !player) return "";
+    if (cmd.edit) {
+      // Applied here, not in a microtask: the buttons changed the document before returning.
+      const base = target.timeline();
+      const result = cmd.edit(base, target.compositionId(), input, env);
+      const apply = (done: EditResult) => {
+        if (done.timeline !== base || done.select) void target.commit(done.timeline, { select: done.select });
+        return done.message;
+      };
+      return result instanceof Promise ? await result.then(apply) : apply(result);
+    }
+    return cmd.run ? await cmd.run(env) : "";
+  } catch {
+    return "";
+  }
 }
 
 /** Runs one registered command: through `runEdit` when it changes the document, so it is one
