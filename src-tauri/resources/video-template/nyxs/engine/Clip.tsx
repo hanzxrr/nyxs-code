@@ -2,7 +2,7 @@ import React from "react";
 import { Sequence, useCurrentFrame } from "remotion";
 import { clipEnd, resolveAnimatable, resolveTransform } from "./schema";
 import type { Asset, Clip, Composition, ShapeClip, Track, Transform, Transition } from "./schema";
-import { cssFilter, findEffect, Vignette } from "./effects";
+import { cssFilter, findEffect, TintDefs, Vignette } from "./effects";
 import { AudioContent, ImageContent, VideoContent } from "./media";
 import { TextContent } from "./text";
 import { CaptionsContent } from "./captions";
@@ -127,6 +127,7 @@ const ClipFrame: React.FC<ClipFrameProps> = ({ clip, track, composition, assets,
     >
       {content}
       {vignette ? <Vignette amount={vignette.amount} /> : null}
+      <TintDefs effects={clip.effects} frame={frame} />
     </div>
   );
 

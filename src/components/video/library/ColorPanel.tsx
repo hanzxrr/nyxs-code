@@ -2,7 +2,7 @@ import { useEffect, useState } from "react";
 import { Search, X } from "lucide-react";
 import { useTranslations } from "@/lib/i18n";
 import { cn } from "@/lib/utils";
-import { COLOR_STYLES, colorStyleCss, type ColorStyle } from "@/lib/video/colorPresets";
+import { COLOR_STYLES, colorStyleCss, OLD_COLOR_STYLES, type ColorStyle } from "@/lib/video/colorPresets";
 import { setColorDragData } from "../timeline/dnd";
 import { applyColor, clearColorNotice, selectedColorClips, useColorNotice } from "./colorActions";
 
@@ -47,7 +47,7 @@ export function ColorPanel() {
         ) : (
           <div className="grid grid-cols-2 gap-1.5">
             {shown.map((s) => (
-              <ColorCard key={s} style={s} label={t.colorStyles[s]} />
+              <ColorCard key={s} style={s} label={t.colorStyles[s]} badge={OLD_COLOR_STYLES.includes(s) ? null : t.newBadge} />
             ))}
           </div>
         )}
@@ -57,7 +57,7 @@ export function ColorPanel() {
   );
 }
 
-function ColorCard({ style, label }: { style: ColorStyle; label: string }) {
+function ColorCard({ style, label, badge }: { style: ColorStyle; label: string; badge: string | null }) {
   const [hovered, setHovered] = useState(false);
   const look = colorStyleCss(style);
   return (
@@ -70,13 +70,31 @@ function ColorCard({ style, label }: { style: ColorStyle; label: string }) {
       className={cn("cursor-grab overflow-hidden rounded-[6px] border bg-bg-0 active:cursor-grabbing", hovered ? "border-text-400" : "border-bg-300")}
     >
       <div className="relative aspect-video overflow-hidden">
+        {look.tints.length > 0 && (
+          // The same SVG filters as the engine's TintDefs.
+          <svg width="0" height="0" className="absolute" aria-hidden>
+            <defs>
+              {look.tints.map((f) => (
+                <filter key={f.id} id={f.id} x="0" y="0" width="1" height="1" colorInterpolationFilters="sRGB">
+                  <feFlood floodColor={f.color} result="tint" />
+                  <feBlend in="tint" in2="SourceGraphic" mode={f.blend} result="blended" />
+                  <feComposite in="blended" in2="SourceGraphic" operator="arithmetic" k1={0} k2={f.amount} k3={1 - f.amount} k4={0} result="mixed" />
+                  <feComposite in="mixed" in2="SourceAlpha" operator="in" />
+                </filter>
+              ))}
+            </defs>
+          </svg>
+        )}
         <div className="absolute inset-0 bg-[linear-gradient(180deg,#4a7fb5_0%,#f0a35e_55%,#4f7a3a_55%,#2f4a24_100%)]" style={{ filter: look.filter }}>
           <span className="absolute left-[62%] top-[26%] aspect-square w-[13%] rounded-full bg-[#ffd27a]" />
           <span className="absolute bottom-[45%] left-[10%] h-[22%] w-[28%] bg-[#3a4252] [clip-path:polygon(0_100%,50%_0,100%_100%)]" />
         </div>
         <div className="pointer-events-none absolute inset-0" style={{ background: look.vignette }} />
       </div>
-      <div className="truncate px-1.5 py-1 text-[11.5px] text-text-200">{label}</div>
+      <div className="flex items-center gap-1 px-1.5 py-1 text-[11.5px] text-text-200">
+        <span className="min-w-0 truncate">{label}</span>
+        {badge && <span className="shrink-0 text-[10.5px] text-accent">{badge}</span>}
+      </div>
     </div>
   );
 }

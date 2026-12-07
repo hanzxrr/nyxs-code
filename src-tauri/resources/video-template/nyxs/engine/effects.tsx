@@ -1,6 +1,7 @@
 import React, { useCallback, useRef } from "react";
 import { resolveAnimatable } from "./schema";
 import type { Effect } from "./schema";
+import { tintFilter } from "./tint";
 
 /** CSS `filter` for the clip's effects at a frame, or undefined when there is none. */
 export function cssFilter(effects: Effect[] | undefined, frame: number): string | undefined {
@@ -25,6 +26,9 @@ export function cssFilter(effects: Effect[] | undefined, frame: number): string 
       case "drop-shadow":
         parts.push(`drop-shadow(${e.x}px ${e.y}px ${e.blur}px ${e.color})`);
         break;
+      case "tint":
+        parts.push(`url(#${tintFilter(e.color, e.blend, resolveAnimatable(e.amount, frame)).id})`);
+        break;
       default:
         break;
     }
@@ -35,6 +39,30 @@ export function cssFilter(effects: Effect[] | undefined, frame: number): string 
 export function findEffect<K extends Effect["kind"]>(effects: Effect[] | undefined, kind: K): Extract<Effect, { kind: K }> | undefined {
   return effects?.find((e): e is Extract<Effect, { kind: K }> => e.kind === kind);
 }
+
+/** The SVG filters the clip's tints point to (cssFilter's url(#…)): the colour blended over the clip,
+ *  mixed back by amount, inside the clip's own alpha. */
+export const TintDefs: React.FC<{ effects: Effect[] | undefined; frame: number }> = ({ effects, frame }) => {
+  const tints = (effects ?? []).filter((e): e is Extract<Effect, { kind: "tint" }> => e.kind === "tint");
+  if (tints.length === 0) return null;
+  return (
+    <svg width="0" height="0" style={{ position: "absolute" }} aria-hidden>
+      <defs>
+        {tints.map((e, i) => {
+          const f = tintFilter(e.color, e.blend, resolveAnimatable(e.amount, frame));
+          return (
+            <filter key={i} id={f.id} x="0" y="0" width="1" height="1" colorInterpolationFilters="sRGB">
+              <feFlood floodColor={f.color} result="tint" />
+              <feBlend in="tint" in2="SourceGraphic" mode={f.blend} result="blended" />
+              <feComposite in="blended" in2="SourceGraphic" operator="arithmetic" k1={0} k2={f.amount} k3={1 - f.amount} k4={0} result="mixed" />
+              <feComposite in="mixed" in2="SourceAlpha" operator="in" />
+            </filter>
+          );
+        })}
+      </defs>
+    </svg>
+  );
+};
 
 /** Darkened edges over the clip box. */
 export const Vignette: React.FC<{ amount: number }> = ({ amount }) => {
