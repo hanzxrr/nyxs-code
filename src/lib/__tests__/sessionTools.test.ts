@@ -2,7 +2,7 @@ import { afterEach, describe, expect, it, vi } from "vitest";
 import type { ToolSet } from "ai";
 import { addSessionTools, CREATE_SESSION_TOOL } from "@/tools/Sessions/tool";
 import { reportMessage, setSessionBridge, type CreateOutcome, type SessionBridge } from "@/lib/sessionBridge";
-import { resolveEffort, resolveSessionModel } from "@/lib/sessionModels";
+import { resolveEffort, resolveSessionModel, sessionModelCandidates } from "@/lib/sessionModels";
 import type { ModelInfo } from "@/lib/models";
 import type { ToolContext } from "@/tools/context";
 import { handleSessionsMcp } from "@/lib/browserMcp";
@@ -146,6 +146,13 @@ describe("resolveSessionModel", () => {
     const cc = [m("claude-code:haiku", "Haiku 5.5", "claude-code"), m("claude-code:opus", "Opus 5.5", "claude-code")];
     expect(resolveSessionModel("anthropic:claude-haiku-5-5", cc)?.id).toBe("claude-code:haiku");
     expect(resolveSessionModel("haiku 5.5", cc)?.id).toBe("claude-code:haiku");
+  });
+
+  it("doesn't pick between two providers that have the same model", () => {
+    const both = [m("qwen:deepseek-v4.1-flash", "deepseek-v4.1-flash", "qwen"), m("custom:deepseek-v4.1-flash", "deepseek-v4.1-flash", "custom")];
+    expect(resolveSessionModel("DeepSeek V4.1 Flash", both)).toBeUndefined();
+    expect(resolveSessionModel("custom:deepseek-v4.1-flash", both)?.id).toBe("custom:deepseek-v4.1-flash");
+    expect(sessionModelCandidates("DeepSeek V4.1 Flash", [...models, ...both]).map((x) => x.id)).toEqual(["qwen:deepseek-v4.1-flash", "custom:deepseek-v4.1-flash"]);
   });
 
   it("reads effort levels in English and Spanish", () => {

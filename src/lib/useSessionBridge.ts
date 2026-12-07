@@ -5,7 +5,7 @@ import { stripToolMarkers } from "@/lib/chatMessages";
 import { getModel, PROVIDERS } from "@/lib/models";
 import { hasKey, type Settings } from "@/lib/settings";
 import { attributedMessage, reportMessage, setSessionBridge, type SendOutcome } from "@/lib/sessionBridge";
-import { drivableModels, resolveEffort, resolveSessionModel } from "@/lib/sessionModels";
+import { drivableModels, resolveEffort, resolveSessionModel, sessionModelCandidates } from "@/lib/sessionModels";
 import { EFFORT_LEVELS, type EffortLevel } from "@/lib/effort";
 import { newSessionId, saveSession, setSessionArchived, renameSession, type SessionSummary } from "@/lib/sessionStorage";
 import { workspaceName } from "@/lib/workspace";
@@ -222,7 +222,13 @@ export function useSessionBridge(deps: Deps): void {
         if (model?.trim()) {
           const models = drivableModels(d().settings);
           const found = resolveSessionModel(model, models);
-          if (!found) return { unknownModel: models.map((m) => `${m.name} (${m.id})`) };
+          if (!found) {
+            // The ones that fit go first: with the same model through two providers, the caller
+            // picks by id, and the id says which provider.
+            const fits = sessionModelCandidates(model, models);
+            const rest = models.filter((m) => !fits.includes(m));
+            return { unknownModel: [...fits, ...rest].map((m) => `${m.name} (${m.id})`) };
+          }
           modelId = found.id;
         } else {
           modelId = usableModel(parent?.model);

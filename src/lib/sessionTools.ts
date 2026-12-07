@@ -184,7 +184,7 @@ export const SESSION_TOOLS: SessionToolDef[] = [
       if (outcome === "no-project") throw new Error("Sessions live in a project folder, and none is open.");
       if (outcome === "unsupported") throw new Error("This session's model can't run a new session from here (no key, or an agent that runs its own terminal). Ask the user which model to use.");
       if ("unknownModel" in outcome) {
-        throw new Error(`No model matches "${model}", so the session wasn't created. Call it again with one of these (name or id):\n${outcome.unknownModel.slice(0, 40).join("\n")}`);
+        throw new Error(`No single model matches "${model}" (none does, or several providers have it), so the session wasn't created. Call it again with one of these ids; the ones that fit come first, and the part before ":" is the provider. If more than one fits, ask the user which provider:\n${outcome.unknownModel.slice(0, 40).join("\n")}`);
       }
       if ("unknownEffort" in outcome) throw new Error(`"${effort}" isn't an effort level (${outcome.unknownEffort.join(", ")}), so the session wasn't created.`);
       const runs = `on ${outcome.model}, ${outcome.effort} effort`;
