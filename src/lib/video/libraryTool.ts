@@ -1,7 +1,7 @@
 import { getTranslations } from "@/lib/i18n";
 import { loadLibrary, musicPreviewUrl, playPreview, stopPreview } from "@/components/video/library/soundActions";
 import { VideoToolError } from "./agentEdits";
-import { MOTION_PRESETS } from "./motionPresets";
+import { MOTION_CATEGORIES, MOTION_PRESET_LIST, type MotionPreset } from "./motionPresets";
 import { MUSIC_MOODS, MUSIC_PREVIEW_SECS, SFX_GROUPS, SFX_LOOPS, isMusicMood, isSfxKind } from "./soundPresets";
 import { TEXT_TEMPLATES } from "./textPresets";
 import { COLOR_STYLES, STYLE_EFFECTS } from "./colorPresets";
@@ -14,15 +14,33 @@ import { TRANSITION_CATEGORIES, TRANSITION_PRESETS } from "./transitionPresets";
 export const LIBRARY_SECTIONS = ["sounds", "music", "motion", "transitions", "text", "color"] as const;
 type Section = (typeof LIBRARY_SECTIONS)[number];
 
-const MOTION_NOTES: Record<(typeof MOTION_PRESETS)[number], string> = {
+const MOTION_NOTES: Record<MotionPreset, string> = {
   "push-in": "scale ×1.08 over the clip",
   "pull-out": "scale ×1.08 → 1",
+  "punch-zoom": "×1.25 in 4 frames at frame",
+  "zoom-point": "×1.5 towards point",
+  "zoom-rotate": "×1.1 turning 3°",
   "pan-right": "4 % of the frame, enlarged ×1.12",
   "pan-left": "4 % of the frame, enlarged ×1.12",
   "tilt-up": "4 % of the frame, enlarged ×1.12",
+  "tilt-down": "4 % of the frame, enlarged ×1.12",
+  "pan-diagonal": "3 % each way, enlarged ×1.12",
   "ken-burns": "scale ×1.15 with a slight drift",
-  shake: "2 s from frame, fixed pattern",
-  "punch-zoom": "×1.25 in 4 frames at frame",
+  drift: "slow wander over the whole clip",
+  orbit: "a small circle every 4 s",
+  "dutch-tilt": "held at −5°",
+  sway: "±2° every 3 s",
+  "shake-soft": "2 s from frame",
+  shake: "2 s from frame",
+  "shake-hard": "2 s from frame",
+  earthquake: "2 s from frame, mostly vertical",
+  handheld: "a held camera's wander over the whole clip",
+  breathe: "scale 1 → 1.03 every 3 s",
+  heartbeat: "two beats a second",
+  "slam-in": "from above the frame with a bounce",
+  "pop-in": "grows from nothing with a bounce",
+  "drop-in": "falls in and bounces",
+  "zoom-exit": "×1.4 and fades out over its last 12 frames",
 };
 
 /** The libraries as text, filtered by section and by a query on ids and names (English and the user's language). */
@@ -60,8 +78,14 @@ export async function libraryListing(input: { section?: unknown; query?: unknown
     if (moods.length) out.push(`Music moods, composed with music {mood}: ${moods.join(", ")}.`);
   }
   if (want("motion")) {
-    const presets = MOTION_PRESETS.filter((p) => hit(p, en.videoLibrary.motionPresets[p], mine.videoLibrary.motionPresets[p]));
-    if (presets.length) out.push(`Camera moves, put with keyframe {action: "preset", preset}: ${presets.map((p) => `${p} (${MOTION_NOTES[p]})`).join(", ")}.`);
+    const lines: string[] = [];
+    for (const c of MOTION_CATEGORIES) {
+      if (category && category !== c) continue;
+      const names = [en.videoLibrary.motionCategories[c], mine.videoLibrary.motionCategories[c], c];
+      const presets = MOTION_PRESET_LIST.filter((p) => p.category === c && hit(p.id, en.videoLibrary.motionPresets[p.id], mine.videoLibrary.motionPresets[p.id], ...names));
+      if (presets.length) lines.push(`  ${c} (${en.videoLibrary.motionCategories[c]}): ${presets.map((p) => `${p.id} (${MOTION_NOTES[p.id]})`).join(", ")}`);
+    }
+    if (lines.length) out.push(`Camera moves, put with keyframe {action: "preset", preset}, by category:`, ...lines);
   }
   if (want("transitions")) {
     const lines: string[] = [];

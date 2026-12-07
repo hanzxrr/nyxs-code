@@ -2,26 +2,32 @@ import { useEffect, useRef, useState } from "react";
 import { Search, X } from "lucide-react";
 import { useTranslations } from "@/lib/i18n";
 import { cn } from "@/lib/utils";
-import { MOTION_PRESETS, motionTransform, type MotionPreset } from "@/lib/video/motionPresets";
-import { resolveTransform } from "@/lib/video/timelineSchema";
+import { MOTION_CATEGORIES, MOTION_PRESET_LIST, motionOpacity, motionTransform, OLD_MOTION_PRESETS, type MotionCategory, type MotionPreset } from "@/lib/video/motionPresets";
+import { resolveAnimatable, resolveTransform } from "@/lib/video/timelineSchema";
 import { setMotionDragData } from "../timeline/dnd";
+import { CategoryChips } from "./CategoryChips";
 import { applyMotion, clearMotionNotice, selectedMotionClips, useMotionNotice } from "./motionActions";
 
 /** The Motion tab: camera moves, played on their card while hovered, dropped on a clip. */
 export function MotionPanel() {
   const t = useTranslations().videoLibrary;
   const [query, setQuery] = useState("");
+  const [category, setCategory] = useState<MotionCategory | null>(null);
   const notice = useMotionNotice();
   useEffect(() => () => clearMotionNotice(), []);
   const q = query.trim().toLowerCase();
-  const shown = MOTION_PRESETS.filter((p) => !q || t.motionPresets[p].toLowerCase().includes(q) || p.replace(/-/g, " ").includes(q));
+  const found = MOTION_PRESET_LIST.filter(
+    (p) => !q || t.motionPresets[p.id].toLowerCase().includes(q) || p.id.replace(/-/g, " ").includes(q) || t.motionCategories[p.category].toLowerCase().includes(q),
+  );
+  const counts = Object.fromEntries(MOTION_CATEGORIES.map((c) => [c, found.filter((p) => p.category === c).length])) as Record<MotionCategory, number>;
+  const shown = found.filter((p) => !category || p.category === category);
 
   return (
     <div className="flex h-full min-h-0 flex-col">
       <div className="flex h-9 shrink-0 items-center gap-1 pl-3 pr-1.5">
         <span className="flex-1 truncate text-[12px] font-medium text-text-200">{t.motion}</span>
       </div>
-      <div className="shrink-0 px-2 pb-2">
+      <div className="shrink-0 space-y-1.5 px-2 pb-2">
         <div className="relative">
           <Search className="pointer-events-none absolute left-2 top-1/2 h-3.5 w-3.5 -translate-y-1/2 text-text-400" />
           <input
@@ -33,6 +39,7 @@ export function MotionPanel() {
             className="h-6 w-full rounded-[6px] border border-bg-300 bg-bg-0 pl-7 pr-2 text-[12px] text-text-100 outline-none placeholder:text-text-400 focus:border-accent/70"
           />
         </div>
+        <CategoryChips categories={MOTION_CATEGORIES} counts={counts} total={found.length} allLabel={t.allCategories} labels={t.motionCategories} value={category} onChange={setCategory} />
       </div>
       {notice && (
         <div className="mx-2 mb-2 flex items-start gap-1 rounded-[6px] bg-red-500/10 px-2 py-1.5 text-[11.5px] leading-snug text-red-600 dark:text-red-400">
@@ -48,7 +55,7 @@ export function MotionPanel() {
         ) : (
           <div className="grid grid-cols-2 gap-1.5">
             {shown.map((p) => (
-              <MotionCard key={p} preset={p} label={t.motionPresets[p]} />
+              <MotionCard key={p.id} preset={p.id} label={t.motionPresets[p.id]} badge={OLD_MOTION_PRESETS.includes(p.id) ? null : t.newBadge} />
             ))}
           </div>
         )}
@@ -59,40 +66,50 @@ export function MotionPanel() {
 }
 
 /** The card's picture is a 16:9 "composition" this size; moves are drawn as a share of it. */
-const CARD = { width: 160, height: 90 };
+const CARD = { width: 160, height: 90, fps: 30 };
 const FPS = 30;
-/** Frames of the card's loop: most moves go there and back, the punch zoom lands and starts again. */
+/** Frames of the card's loop. A steady move goes there and back; a shake, a beat, an entrance or an exit plays from the start again. */
 const LOOP = { frames: 72, punch: 48, punchAt: 19 };
+const THERE_AND_BACK: readonly MotionPreset[] = ["push-in", "pull-out", "zoom-point", "zoom-rotate", "pan-right", "pan-left", "tilt-up", "tilt-down", "pan-diagonal", "ken-burns", "dutch-tilt"];
 
-/** The card's transform at `tick` frames since the hover began, from the preset's own keyframes. */
-function cardStyle(preset: MotionPreset, tick: number): string {
+/** The card's look at `tick` frames since the hover began, from the preset's own keyframes. */
+function cardLook(preset: MotionPreset, tick: number): { transform: string; opacity: string } {
   const punch = preset === "punch-zoom";
   const frames = punch ? LOOP.punch : LOOP.frames;
   const base = resolveTransform(undefined, 0, CARD);
   const tr = motionTransform(preset, base, frames, CARD, punch ? { at: LOOP.punchAt } : {});
-  let f = tick % (punch || preset === "shake" ? frames : 2 * (frames - 1));
+  const op = motionOpacity(preset, 1, frames, FPS);
+  let f = tick % (THERE_AND_BACK.includes(preset) ? 2 * (frames - 1) : frames);
   if (f >= frames) f = 2 * (frames - 1) - f;
   const now = resolveTransform(tr, f, CARD);
   const dx = ((now.x - CARD.width / 2) / CARD.width) * 100;
   const dy = ((now.y - CARD.height / 2) / CARD.height) * 100;
-  return `translate(${dx.toFixed(3)}%, ${dy.toFixed(3)}%) scale(${now.scale.toFixed(4)})`;
+  return {
+    transform: `translate(${dx.toFixed(3)}%, ${dy.toFixed(3)}%) rotate(${now.rotation.toFixed(3)}deg) scale(${now.scale.toFixed(4)})`,
+    opacity: op ? String(resolveAnimatable(op, f)) : "",
+  };
 }
 
-function MotionCard({ preset, label }: { preset: MotionPreset; label: string }) {
+function MotionCard({ preset, label, badge }: { preset: MotionPreset; label: string; badge: string | null }) {
   const scene = useRef<HTMLDivElement>(null);
   const [hovered, setHovered] = useState(false);
 
   useEffect(() => {
     const el = scene.current;
     if (!el) return;
+    const show = (tick: number) => {
+      const look = cardLook(preset, tick);
+      el.style.transform = look.transform;
+      el.style.opacity = look.opacity;
+    };
     if (!hovered) {
-      el.style.transform = cardStyle(preset, 0);
+      show(0);
       return;
     }
     let raf = 0;
     const start = performance.now();
     const step = (now: number) => {
-      el.style.transform = cardStyle(preset, Math.floor(((now - start) / 1000) * FPS));
+      show(Math.floor(((now - start) / 1000) * FPS));
       raf = requestAnimationFrame(step);
     };
     raf = requestAnimationFrame(step);
@@ -114,7 +131,10 @@ function MotionCard({ preset, label }: { preset: MotionPreset; label: string }) 
           <span className="absolute bottom-[42%] left-[12%] h-[20%] w-[22%] bg-[#2a2c33] [clip-path:polygon(0_100%,50%_0,100%_100%)]" />
         </div>
       </div>
-      <div className="truncate px-1.5 py-1 text-[11.5px] text-text-200">{label}</div>
+      <div className="flex items-center gap-1 px-1.5 py-1 text-[11.5px] text-text-200">
+        <span className="min-w-0 truncate">{label}</span>
+        {badge && <span className="shrink-0 text-[10.5px] text-accent">{badge}</span>}
+      </div>
     </div>
   );
 }

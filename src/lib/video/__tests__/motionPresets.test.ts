@@ -3,7 +3,7 @@ import { describe, expect, it, vi } from "vitest";
 vi.mock("@/lib/ipc", () => ({ invoke: vi.fn() }));
 
 import { VIDEO_TOOLS } from "@/lib/videoTools";
-import { applyMotionPreset, MOTION_PRESETS, motionTransform, PUNCH_FRAMES, SHAKE_STEP } from "@/lib/video/motionPresets";
+import { applyMotionPreset, MOTION_CATEGORIES, MOTION_PRESET_LIST, MOTION_PRESETS, motionTransform, PUNCH_FRAMES, SHAKE_STEP } from "@/lib/video/motionPresets";
 import { emptyTimeline, resolveTransform, validateTimeline, type Clip, type Keyframe, type Timeline } from "@/lib/video/timelineSchema";
 import en from "@/locales/en-US";
 
@@ -100,5 +100,72 @@ describe("putting a preset on a clip", () => {
     const props = (tool.inputSchema as { properties: Record<string, { enum?: string[] }> }).properties;
     expect(props.action.enum).toContain("preset");
     expect(props.preset.enum).toEqual([...MOTION_PRESETS]);
+  });
+});
+
+describe("the 26 camera moves", () => {
+  const all = MOTION_PRESET_LIST.map((p) => p.id);
+
+  it("are 26 in 6 categories, each with a name", () => {
+    expect(all).toHaveLength(26);
+    expect(new Set(all).size).toBe(26);
+    for (const c of MOTION_CATEGORIES) {
+      expect(MOTION_PRESET_LIST.some((p) => p.category === c)).toBe(true);
+      expect(en.videoLibrary.motionCategories[c]).toBeTruthy();
+    }
+    for (const p of all) expect(en.videoLibrary.motionPresets[p]).toBeTruthy();
+  });
+
+  it("give valid, increasing keyframes inside the clip, the same every time, on any clip", () => {
+    for (const p of all) {
+      for (const fps of [30, 60]) {
+        const t = motionTransform(p, base, 90, { ...COMP, fps });
+        expect(t).toEqual(motionTransform(p, base, 90, { ...COMP, fps }));
+        for (const v of [t.x, t.y, t.scale, t.rotation]) {
+          if (typeof v !== "object") continue;
+          const frames = v.keyframes.map((k) => k.frame);
+          expect(frames.every((f, i) => f >= 0 && f <= 89 && (i === 0 || f > frames[i - 1])), `${p} ${fps}`).toBe(true);
+        }
+      }
+      const r = applyMotionPreset(image(), "Main", { clip_id: "c1", preset: p });
+      expect(validateTimeline(r.timeline).ok, p).toBe(true);
+    }
+  });
+
+  it("keep a long clip's repeating moves to their turning points", () => {
+    for (const p of ["drift", "orbit", "sway", "breathe", "handheld"] as const) {
+      const t = motionTransform(p, base, 9000, { ...COMP, fps: 30 });
+      const counts = [t.x, t.y, t.scale, t.rotation].map((v) => (typeof v === "object" ? v.keyframes.length : 1));
+      expect(Math.max(...counts), p).toBeLessThan(460);
+    }
+  });
+
+  it("zoom to a point without moving it", () => {
+    const point = { x: 300, y: 500 };
+    const t = motionTransform("zoom-point", base, 90, COMP, { point });
+    const end = resolveTransform(t, 89, COMP);
+    // The point sits (point - centre) / scale from the clip's centre, both at the start and the end.
+    expect((point.x - end.x) / end.scale).toBeCloseTo(point.x - base.x, 3);
+    expect((point.y - end.y) / end.scale).toBeCloseTo(point.y - base.y, 3);
+    expect(end.scale).toBe(1.5);
+  });
+
+  it("enter with a bounce and leave fading", () => {
+    expect(keys(motionTransform("slam-in", base, 90, COMP).y)[0]).toEqual({ frame: 0, value: 960 - 1920, easing: "spring" });
+    expect(keys(motionTransform("pop-in", base, 90, COMP).scale).map((k) => k.value)).toEqual([0.01, 1]);
+    expect(motionTransform("dutch-tilt", base, 90, COMP)).toMatchObject({ rotation: -5, scale: 1.15 });
+    const r = applyMotionPreset(image(), "Main", { clip_id: "c1", preset: "zoom-exit" });
+    const clip = r.timeline.compositions[0].tracks[0].clips[0];
+    expect(clip.opacity).toEqual({ keyframes: [{ frame: 77, value: 1, easing: "ease-in" }, { frame: 89, value: 0 }] });
+    expect(keys(clip.transform!.scale).map((k) => k.value)).toEqual([1, 1.4]);
+    expect(r.message).toMatch(/and opacity/);
+  });
+
+  it("shake harder or softer, and an earthquake mostly up and down", () => {
+    const reach = (p: "shake-soft" | "shake" | "shake-hard" | "earthquake", axis: "x" | "y") =>
+      Math.max(...keys(motionTransform(p, base, 90, COMP)[axis]).map((k) => Math.abs(k.value - (axis === "x" ? 540 : 960)) / (axis === "x" ? 1080 : 1920)));
+    expect(reach("shake-soft", "x")).toBeLessThanOrEqual(0.01);
+    expect(reach("shake-hard", "x")).toBeGreaterThan(reach("shake", "x"));
+    expect(reach("earthquake", "y")).toBeGreaterThan(reach("earthquake", "x"));
   });
 });
