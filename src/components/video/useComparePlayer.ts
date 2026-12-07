@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState, type RefObject } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import { isPlayerMessage, postToPlayer } from "@/lib/video/playerProtocol";
 import type { Timeline } from "@/lib/video/timelineSchema";
 
@@ -16,17 +16,21 @@ interface Options {
 }
 
 export interface ComparePlayer {
-  ref: RefObject<HTMLIFrameElement | null>;
+  /** Pass it to the iframe's `ref`. */
+  ref: (node: HTMLIFrameElement | null) => void;
   /** The page said "ready": before that, messages to it would be lost. */
   ready: boolean;
-  /** Its load event: a new page must be told the document and the playback state again. */
-  resetReady(): void;
 }
 
 /** A second, muted player kept on the main one's frame and playback state. */
 export function useComparePlayer(o: Options): ComparePlayer {
   const ref = useRef<HTMLIFrameElement | null>(null);
   const [ready, setReady] = useState(false);
+  // A page that replaces another starts from zero: wait for its own "ready".
+  const attach = useCallback((node: HTMLIFrameElement | null) => {
+    ref.current = node;
+    if (node) setReady(false);
+  }, []);
 
   useEffect(() => {
     const onMessage = (event: MessageEvent) => {
@@ -68,5 +72,5 @@ export function useComparePlayer(o: Options): ComparePlayer {
     if (ready) postToPlayer(ref.current, { type: "setZoom", zoom: o.zoom });
   }, [ready, o.zoom]);
 
-  return { ref, ready, resetReady: () => setReady(false) };
+  return { ref: attach, ready };
 }

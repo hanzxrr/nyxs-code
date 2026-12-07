@@ -72,7 +72,7 @@ export function PlayerPane({ iframeRef, state, actions, poster }: Props) {
     () => (compareClipId && timeline && comp ? withoutEffects(timeline, comp.id, compareClipId) : null),
     [compareClipId, timeline, comp],
   );
-  const { ref: beforeRef, resetReady: beforeReload } = useComparePlayer({
+  const { ref: beforeRef } = useComparePlayer({
     url: state.url,
     timeline: stripped,
     compositionId: comp?.id ?? null,
@@ -139,7 +139,6 @@ export function PlayerPane({ iframeRef, state, actions, poster }: Props) {
                 src={state.url}
                 title={`${t.playerTitle} · ${t.compareBefore}`}
                 sandbox="allow-scripts"
-                onLoad={beforeReload}
                 className="absolute inset-0 h-full w-full border-0 bg-transparent"
               />
             </div>
