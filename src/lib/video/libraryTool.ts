@@ -4,13 +4,14 @@ import { VideoToolError } from "./agentEdits";
 import { MOTION_PRESETS } from "./motionPresets";
 import { MUSIC_MOODS, MUSIC_PREVIEW_SECS, SFX_GROUPS, SFX_LOOPS, isMusicMood, isSfxKind } from "./soundPresets";
 import { TEXT_TEMPLATES } from "./textPresets";
+import { COLOR_STYLES, STYLE_EFFECTS } from "./colorPresets";
 import { TRANSITION_KINDS } from "./timelineSchema";
 
 // The agent's view of the editor's media bin libraries: everything the Sounds, Motion,
-// Transitions and Text tabs offer, listed and searched by id or name, and a sound played for the
+// Transitions, Text and Color tabs offer, listed and searched by id or name, and a sound played for the
 // user as hovering its row does. Each entry says which tool puts it in the video.
 
-export const LIBRARY_SECTIONS = ["sounds", "music", "motion", "transitions", "text"] as const;
+export const LIBRARY_SECTIONS = ["sounds", "music", "motion", "transitions", "text", "color"] as const;
 type Section = (typeof LIBRARY_SECTIONS)[number];
 
 const MOTION_NOTES: Record<(typeof MOTION_PRESETS)[number], string> = {
@@ -69,6 +70,11 @@ export async function libraryListing(input: { section?: unknown; query?: unknown
   if (want("text")) {
     const templates = TEXT_TEMPLATES.filter((t) => hit(t, en.videoLibrary.textTemplates[t], mine.videoLibrary.textTemplates[t]));
     if (templates.length) out.push(`Text templates, put with add_clip {template, clip: {text}}: ${templates.join(", ")}.`);
+  }
+  if (want("color")) {
+    const styles = COLOR_STYLES.filter((c) => hit(c, en.videoLibrary.colorStyles[c], mine.videoLibrary.colorStyles[c]));
+    const what = (c: (typeof COLOR_STYLES)[number]) => STYLE_EFFECTS[c].map((e) => ("amount" in e ? `${e.kind} ${e.amount as number}` : e.kind)).join(", ") || "no colour effects";
+    if (styles.length) out.push(`Colour styles, put with effect {action: "style", style}: ${styles.map((c) => `${c} (${what(c)})`).join(", ")}.`);
   }
   return out.length ? out.join("\n") : `Nothing in the libraries matches "${q}".`;
 }
