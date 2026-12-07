@@ -2,24 +2,25 @@ import { useEffect, useState } from "react";
 import { Loader2, X } from "lucide-react";
 import { useTranslations, type Translations } from "@/lib/i18n";
 import { cn } from "@/lib/utils";
-import { CAPTION_STYLES, captionCardLook, captionCardPosition, type CaptionStyleDef, type CaptionStyleId } from "@/lib/video/captionStyles";
+import { CAPTION_STYLES, CAPTION_STYLE_LABEL_KEY, captionCardLook, captionCardPosition, type CaptionStyleDef, type CaptionStyleId } from "@/lib/video/captionStyles";
+import { captionNeedsWords, captionWords, type CaptionLookInput } from "@/lib/video/captionLook";
+// The cards draw each style in its own font. The app's security policy doesn't load Google Fonts,
+// so the faces the styles use come bundled, as Inter does (the video loads them from Google).
+import "@fontsource/montserrat/latin-800.css";
+import "@fontsource/montserrat/latin-900.css";
+import "@fontsource/poppins/latin-700.css";
+import "@fontsource/poppins/latin-800.css";
+import "@fontsource/poppins/latin-900.css";
+import "@fontsource/anton/latin-400.css";
+import "@fontsource/bebas-neue/latin-400.css";
+import "@fontsource/luckiest-guy/latin-400.css";
+import "@fontsource/bangers/latin-400.css";
+import "@fontsource/space-mono/latin-700.css";
+import "@fontsource/playfair-display/latin-600.css";
 import { setCaptionStyleDragData } from "../timeline/dnd";
 import { applyCaptionStyle, clearCaptionStyleNotice, useCaptionStyleNotice } from "./captionActions";
 
-const LABEL_KEYS: Record<CaptionStyleId, keyof Translations["videoLibrary"]["captionStyles"]> = {
-  classic: "classic",
-  yellow: "yellow",
-  karaoke: "karaoke",
-  "one-word": "oneWord",
-  box: "box",
-  podcast: "podcast",
-  shorts: "shorts",
-  serif: "serif",
-  neon: "neon",
-  typewriter: "typewriter",
-  outline: "outline",
-  minimal: "minimal",
-};
+const LABEL_KEYS = CAPTION_STYLE_LABEL_KEY as Record<CaptionStyleId, keyof Translations["videoLibrary"]["captionStyles"]>;
 
 /** The scene every card draws its sample on, so the styles compare like with like. */
 const SCENE = "radial-gradient(120% 90% at 18% 8%, #5a6478 0%, rgba(90,100,120,0) 55%), linear-gradient(160deg, #3a4658 0%, #7a5a45 52%, #23262c 100%)";
@@ -106,9 +107,21 @@ function CaptionCard({ def, label }: { def: CaptionStyleDef; label: string }) {
 }
 
 const easeOut = (k: number) => 1 - Math.pow(1 - Math.max(0, Math.min(1, k)), 3);
-const WORD_MS = 520;
+const WORD_MS = 420;
+const PHRASE = ["Esto", "lo", "cambia", "todo", "para", "siempre"];
 
-/** The sample phrase, drawn and played exactly as the style will on the video. */
+/** How a page comes on screen, as the engine's `pageEnter`. */
+function enterScale(animation: CaptionStyleDef["animation"], ageMs: number): { scale: number; opacity: number } {
+  if (animation === "pop") return { scale: 0.72 + 0.28 * easeOut(ageMs / 160), opacity: Math.min(1, ageMs / 80) };
+  if (animation === "bounce") {
+    const k = Math.min(1, ageMs / 260);
+    return { scale: k < 0.55 ? 0.55 + 0.6 * easeOut(k / 0.55) : 1.15 - 0.15 * easeOut((k - 0.55) / 0.45), opacity: Math.min(1, ageMs / 70) };
+  }
+  if (animation === "fade") return { scale: 1, opacity: Math.min(1, ageMs / 220) };
+  return { scale: 1, opacity: 1 };
+}
+
+/** The sample phrase, paged and timed like transcribed words, drawn by the same `captionWords` as the video. */
 function Sample({ def, hovered }: { def: CaptionStyleDef; hovered: boolean }) {
   const [tick, setTick] = useState(0);
   useEffect(() => {
@@ -123,73 +136,68 @@ function Sample({ def, hovered }: { def: CaptionStyleDef; hovered: boolean }) {
     return () => cancelAnimationFrame(raf);
   }, [hovered]);
 
-  const look = captionCardLook(def);
-  // Off the card the sample rests at its first frame, without an effect resetting anything.
-  const t = hovered ? tick : 0;
-  const words = def.id === "one-word" ? ["¡Hola!"] : def.id === "shorts" ? ["Esto", "cambia"] : ["Esto", "cambia", "todo"];
-  const active = hovered ? Math.floor(t / WORD_MS) % words.length : words.length - 1;
-  const phase = (t % (WORD_MS * 1.6)) / WORD_MS;
-  const typed = words.join(" ");
-  const typedShown = hovered ? Math.min(typed.length, Math.floor((t % 2600) / 26)) : Math.round(typed.length * 0.62);
+  const per = def.maxWords ?? PHRASE.length;
+  // Off the card the sample rests on its second word, without an effect resetting anything.
+  const ms = hovered ? tick % ((PHRASE.length + 1) * WORD_MS) : WORD_MS * 1.5;
+  const index = Math.min(PHRASE.length - 1, Math.floor(ms / WORD_MS));
+  const first = Math.floor(index / per) * per;
+  const tokens = PHRASE.slice(first, first + per).map((word, i) => ({
+    text: i ? ` ${word}` : word,
+    fromMs: (first + i) * WORD_MS,
+    toMs: (first + i + 1) * WORD_MS,
+  }));
+  const age = hovered ? ms - first * WORD_MS : 1000;
+  const enter = enterScale(def.animation, age);
+  const look: CaptionLookInput = { mode: def.mode, highlightColor: def.highlight, active: def.active, dim: def.dim, reveal: def.reveal, gradient: def.gradient };
+  const base = captionCardLook(def);
+  const style = {
+    ...base,
+    opacity: enter.opacity,
+    transform: [enter.scale !== 1 ? `scale(${enter.scale})` : "", base.transform ?? ""].join(" ").trim() || undefined,
+  };
 
-  let scale = 1;
-  if (hovered && def.animation === "bounce") {
-    const k = Math.min(1, phase / 0.55);
-    scale = k < 0.55 ? 0.55 + 0.6 * easeOut(k / 0.55) : 1.15 - 0.15 * easeOut((k - 0.55) / 0.45);
-  } else if (hovered && def.animation === "pop") {
-    scale = 0.82 + 0.18 * easeOut(phase / 0.4);
-  }
-
-  const body = (() => {
-    if (def.animation === "typewriter") {
-      return (
-        <>
-          {typed.slice(0, typedShown)}
-          {hovered && <span className="inline-block h-[11px] w-[6px] align-[-1px]" style={{ background: def.color }} />}
-        </>
-      );
-    }
-    if (def.mode === "line") {
-      const text = def.id === "one-word" || def.id === "shorts" ? words[active] : words.join(" ");
-      return text;
-    }
-    return words.map((word, i) => {
-      const space = i > 0 ? " " : "";
-      if (def.mode === "word-highlight") {
-        return (
-          <span key={i}>
-            {space}
-            <span style={{ color: i === active ? def.highlight : undefined }}>{word}</span>
-          </span>
-        );
-      }
-      // Karaoke: the word being sung fills left to right.
-      const fill = i !== active ? (i < active ? 1 : 0) : hovered ? Math.min(1, phase / 1.6) : 0.55;
-      return (
-        <span key={i} style={{ position: "relative", whiteSpace: "pre" }}>
-          {space}
-          {word}
-          {fill > 0 && (
-            <span
-              aria-hidden
-              style={{
-                position: "absolute",
-                left: 0,
-                top: 0,
-                color: def.highlight,
-                clipPath: `inset(-20% ${Math.round((1 - fill) * 1000) / 10}% -20% 0)`,
-              }}
-            >
-              {space}
-              {word}
+  if (def.animation === "typewriter") {
+    return (
+      <div style={style}>
+        {tokens.map((token, i) => {
+          const f = Math.max(0, Math.min(1, (ms - token.fromMs) / (token.toMs - token.fromMs)));
+          const chars = Array.from(token.text);
+          const n = Math.floor(chars.length * f);
+          return (
+            <span key={i} style={{ whiteSpace: "pre" }}>
+              {chars.slice(0, n).join("")}
+              <span style={{ visibility: "hidden" }}>{chars.slice(n).join("")}</span>
             </span>
-          )}
-        </span>
-      );
-    });
-  })();
-
+          );
+        })}
+      </div>
+    );
+  }
+  if (!captionNeedsWords(look)) return <div style={style}>{tokens.map((t) => t.text).join("")}</div>;
   return (
-    <div style={{ ...look, transform: scale === 1 ? undefined : `scale(${scale})`, whiteSpace: "pre" }}>{body}</div>
+    <div style={style}>
+      {captionWords(look, tokens, ms).map((word, i) => (
+        <span key={i}>
+          {word.space ? " " : null}
+          <span style={word.css as React.CSSProperties}>
+            {word.fill === undefined ? (
+              word.text
+            ) : (
+              <span style={{ position: "relative", display: "inline-block" }}>
+                {word.text}
+                {word.fill > 0 && (
+                  <span
+                    aria-hidden
+                    style={{ position: "absolute", left: 0, top: 0, color: word.fillColor, clipPath: `inset(-20% ${Math.round((1 - word.fill) * 1000) / 10}% -20% 0)` }}
+                  >
+                    {word.text}
+                  </span>
+                )}
+              </span>
+            )}
+          </span>
+        </span>
+      ))}
+    </div>
   );
 }

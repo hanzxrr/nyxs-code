@@ -12,7 +12,7 @@ describe("the library's captions section", () => {
     expect(text).toContain("captions {clip_id, style}");
     for (const id of CAPTION_STYLE_IDS) expect(text, id).toContain(id);
     expect(text).toContain("neon (");
-    expect(text).toContain("glowing pink");
+    expect(text).toContain("pink glow");
   });
 
   it("filters by the style's name in the user's language", async () => {
