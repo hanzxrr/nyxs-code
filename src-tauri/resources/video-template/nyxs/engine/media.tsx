@@ -109,7 +109,9 @@ const CurveVideo: React.FC<{
     v.volume = Math.max(0, Math.min(1, volume(frame) * (muted ? 0 : 1)));
     const advanced = Math.abs(frame - lastFrame.current) <= 2;
     lastFrame.current = frame;
-    if (Math.abs(v.currentTime - want) > CURVE_DRIFT_SECS) v.currentTime = want;
+    // While playing, a seek still decoding (a long GOP takes a second or more) is left to land:
+    // starting another one every few frames cancelled it each time and the clip stayed black.
+    if (Math.abs(v.currentTime - want) > CURVE_DRIFT_SECS && !(advanced && v.seeking)) v.currentTime = want;
     if (pauseTimer.current !== null) window.clearTimeout(pauseTimer.current);
     pauseTimer.current = null;
     if (advanced) {

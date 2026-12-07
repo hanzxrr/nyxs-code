@@ -13,10 +13,13 @@ export type TimelineCompositionProps = {
   timeline: Timeline;
   /** The panned WAVs the app made, by asset id and pan; without them clips play un-panned. */
   panSources?: PanSources;
+  /** The player's In/Out loop: media clips inside it stay mounted for the whole span, so jumping
+   *  back to In doesn't start a fresh, black <video>. Never set when rendering. */
+  keepMounted?: { in: number; out: number } | null;
 };
 
 /** Renders one composition of a timeline.json. Used by Root.tsx (render/studio) and the Nyxs player. */
-export const TimelineComposition: React.FC<TimelineCompositionProps> = ({ compositionId, timeline, panSources }) => {
+export const TimelineComposition: React.FC<TimelineCompositionProps> = ({ compositionId, timeline, panSources, keepMounted }) => {
   setPanSources(panSources);
   const composition = timeline.compositions.find((c) => c.id === compositionId);
   if (!composition) {
@@ -31,7 +34,7 @@ export const TimelineComposition: React.FC<TimelineCompositionProps> = ({ compos
       {composition.tracks.map((track) =>
         track.hidden ? null : (
           <AbsoluteFill key={track.id}>
-            <TrackLayer track={track} composition={composition} assets={assets} />
+            <TrackLayer track={track} composition={composition} assets={assets} keepMounted={keepMounted ?? null} />
           </AbsoluteFill>
         ),
       )}

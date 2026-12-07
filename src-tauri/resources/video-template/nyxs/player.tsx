@@ -1031,8 +1031,11 @@ const App: React.FC = () => {
     [timeline, compositionId, override],
   );
   const inputProps = useMemo(
-    () => (effective && compositionId ? { compositionId, timeline: effective, panSources } : null),
-    [effective, compositionId, panSources],
+    () =>
+      effective && compositionId
+        ? { compositionId, timeline: effective, panSources, keepMounted: loop && loopRange ? loopRange : null }
+        : null,
+    [effective, compositionId, panSources, loop, loopRange],
   );
 
   const fit = zoom === "fit";
