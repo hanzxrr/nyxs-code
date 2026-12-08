@@ -24,7 +24,9 @@ description: How the animated-shorts parts of Nyxs Video work (3D kit, voice, so
   `src-tauri/src/video/asset_library.rs` (catalog, search, Poly Haven and Sketchfab, checks), tools in
   `src/lib/video/assetLibraryTool.ts`, `nyxs/lib/assetLibrary.mjs` (the `public/library` link, the
   `/library/` route, the `<video>.assets.json` a render writes), `kit3d/library.ts` (`asset(id, file)`).
-  Credits of CC BY assets go into the description by themselves (`full_description`).
+  Credits of CC BY assets go into the description by themselves (`full_description`). The kit's own
+  pieces reach their models through `kitMedia` (older `media/<folder>/…` paths mapped to library ids);
+  `Model` hides each card's `hide` patterns, emissive maps off non-lamps, tyre and plate maps.
 - **Channel memory**: `src-tauri/src/video/channel.rs`, `src/lib/video/channel*.ts`. It goes by
   workspace folder.
 - **What the agent reads**: `src/lib/video/skill/video.md`. A rule that any user's short needs goes
@@ -32,6 +34,10 @@ description: How the animated-shorts parts of Nyxs Video work (3D kit, voice, so
 
 ## Rules the user set
 
+- The 3D world is realistic (`World look="real"` is the default: real materials, cars, trees, animals and
+  birds, the library's sky when a scene sets none); only the people stay cartoon, and they are always
+  `Figure` (2026-12-08). The flat card character and the old doll are deleted: never bring them back.
+  The drawn (`toon`) forms of the set stay for now.
 - Uploading takes the user's real press; the agent has no upload tool, and private is the default.
 - No robot on youtube.com or YouTube Studio: YouTube's terms forbid it. Official API only.
 - API data is shown, sorted, summed and averaged. Scores, predictions, grouping by our own tags and
@@ -84,7 +90,7 @@ description: How the animated-shorts parts of Nyxs Video work (3D kit, voice, so
 
 - A fault found by eye is worth a rule in `audit.mjs` with a test. Tune rules on two shorts: the approved one
   must come out nearly clean (12 lines for the pilot, 59 for the second short before its review, 2026-12-03).
-- A new kit piece that draws a character by other means than `Character` isn't noted: call `noteCharacter`.
+- A new kit piece that draws a person by other means than `Figure` isn't noted: call `noteFigure`.
 - Reviewing takes the check's frames: 1,794 frames in 87 to 98 s (RTX 5070, another session on the card), and
   then 1.8 s a sheet. Sheet by sheet with stills it was 27 s each (2026-12-03).
 - The bundle's key is the project's code and the runtime's folder name: after editing a test copy of the kit,
@@ -96,7 +102,7 @@ description: How the animated-shorts parts of Nyxs Video work (3D kit, voice, so
 - `videoTools.ts` is imported by the turn: a tool that calls a model loads `modelClient` and `turnStream` inside
   its `run`, or the imports close a circle and the app doesn't start.
 - Run review tasks with the runtime as the current folder: from elsewhere Remotion downloads its browser again.
-- A step's length comes from how far the foot goes back while it's on the ground (`strideOf`), and `Character`
+- A step's length comes from how far the foot goes back while it's on the ground (`strideOf`), and `Figure`
   adds up steps frame by frame. Counted from a fixed stride, the feet slid about twice too far; a test in
   `kit3d.test.ts` keeps them still (2026-12-03).
 - An arm in front of the face starts under the head: only its forearm and hand are drawn over it

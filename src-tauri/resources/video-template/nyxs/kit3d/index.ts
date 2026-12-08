@@ -1,4 +1,4 @@
-// "@nyxs/3d": flat drawn characters in a 3D world, for a project's scenes. The guide's "3d" section
+// "@nyxs/3d": cartoon people in a realistic 3D world, for a project's scenes. The guide's "3d" section
 // (src/lib/video/skill/video.md in Nyxs) documents it.
 export { World, useWorld } from "./World";
 export type { CharacterShadows, WorldProps, WorldState } from "./World";
