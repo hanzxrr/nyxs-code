@@ -4,15 +4,19 @@ import { useFrame } from "@react-three/fiber";
 import React, { useEffect, useMemo } from "react";
 import { useVideoConfig } from "remotion";
 import * as THREE from "three";
-import { ContactShadow } from "../Character";
+import { ContactShadow } from "../shadow";
 import { clamp, lerp, pathAt, pathDistance, rnd, smoother, type PathKey, type Vec3 } from "../math";
 import { NO_INK } from "../pipeline";
 import { blinkAt } from "../poses";
 import { shade } from "../puppet";
-import { useWorld } from "../World";
+import { useWorld, useWorldLook } from "../World";
 import { DUTY, HOP, HOP_GROUND, halfStep, legTurns, strideOf } from "./steps";
 import { featherTexture, furMaterial, type Eye, makeEyes, makeSkeleton, skinnedMeshes } from "./body";
 import { hexRgb, skinOf, type Coat, type Joint, type Muscle, type Skin } from "./mesh";
+import { furredMeshes, realEyes, realFeatherTexture, type FurSpec } from "./real";
+import { REAL_LOOKS } from "./realBirds";
+import { BIRD_MODELS } from "./realModels";
+import { Rigged } from "./rigged";
 
 /** What makes a kind of bird its own shape. Lengths are shares of the bird's length. */
 type Shape = {
@@ -40,9 +44,14 @@ type Shape = {
   /** Rocks from side to side as it walks. */
   waddle?: boolean;
 };
-type Look = Shape & {
+export type Look = Shape & {
   size: number; beat: number; top: string; belly: string; breast: string; head: string; wing: string; tips: string; tail: string; beak: string; legs: string; iris: string;
   comb?: number; combColor?: string; ring?: string; face?: string; coat?: Coat;
+  /** Real look: the tips of its body feathers lighter (+) or darker (-). */
+  edge?: number;
+  /** The long feathers of the inner wing, and the row over them: a pigeon's bars, a duck's speculum. */
+  secondaries?: string;
+  coverts?: string;
 };
 const SONGBIRD = { legSize: 1, fat: 1, neck: 0, headSize: 1, tailShape: "fan", bill: "point", billLong: 0.8, hops: true } as const;
 // Size is its length, in metres, from beak to tail.
@@ -156,9 +165,9 @@ function build(c: Look) {
           ];
   const comb: Muscle[] = c.comb
     ? [
-        ...[0, 1, 2, 3, 4].map((i): Muscle => ({ bone: "head", a: h([0, 0.655 + Math.sin((i / 4) * Math.PI) * 0.03 * c.comb!, 0.235 - i * 0.03]), b: h([0, 0.672 + Math.sin((i / 4) * Math.PI) * 0.045 * c.comb!, 0.228 - i * 0.03]), ra: 0.017 * c.comb!, rb: 0.012 * c.comb!, sx: 0.5, k: 0.012, color: c.combColor ?? "#d8322a" })),
-        { bone: "jaw", a: h([0.014, 0.52, 0.258]), b: h([0.014, 0.47 - 0.02 * c.comb, 0.255]), ra: 0.012 * c.comb, rb: 0.02 * c.comb, sx: 0.6, k: 0.01, color: c.combColor ?? "#d8322a", both: true },
-        { bone: "head", a: h([0.072, 0.55, 0.19]), ra: 0.017, sx: 0.5, k: 0.01, color: "#f4efe6", both: true },
+        ...[0, 1, 2, 3, 4].map((i): Muscle => ({ bone: "head", a: h([0, 0.655 + Math.sin((i / 4) * Math.PI) * 0.03 * c.comb!, 0.235 - i * 0.03]), b: h([0, 0.672 + Math.sin((i / 4) * Math.PI) * 0.045 * c.comb!, 0.228 - i * 0.03]), ra: 0.017 * c.comb!, rb: 0.012 * c.comb!, sx: 0.5, k: 0.012, color: c.combColor ?? "#d8322a", part: "comb" })),
+        { bone: "jaw", a: h([0.014, 0.52, 0.258]), b: h([0.014, 0.47 - 0.02 * c.comb, 0.255]), ra: 0.012 * c.comb, rb: 0.02 * c.comb, sx: 0.6, k: 0.01, color: c.combColor ?? "#d8322a", both: true, part: "comb" },
+        { bone: "head", a: h([0.072, 0.55, 0.19]), ra: 0.017, sx: 0.5, k: 0.01, color: "#f4efe6", both: true, part: "comb" },
       ]
     : [];
   const webs: Muscle[] = c.webbed ? [{ bone: "leg2L", a: l([0.058, 0.01, 0.04]), ra: 0.05, sx: 0.95, sy: 0.12, k: 0.012, color: c.legs, both: true }] : [];
@@ -205,7 +214,7 @@ function feathersOf(c: Look, wing: [Vec3, Vec3, Vec3, Vec3], at: (v: Vec3) => Ve
     }
     for (let i = 0; i < 9; i++) {
       const t = (i + 0.2) / 9;
-      put("wing1", along(wing[1], wing[2], t), { open: lerp(-98, -84, t), shut: lerp(-136, -156, t), length: lerp(0.29, 0.32, t), width: 0.088, lift: -0.004, tone: shade(c.wing, i % 2 ? -0.1 : -0.04) });
+      put("wing1", along(wing[1], wing[2], t), { open: lerp(-98, -84, t), shut: lerp(-136, -156, t), length: lerp(0.29, 0.32, t), width: 0.088, lift: -0.004, tone: shade(c.secondaries ?? c.wing, i % 2 ? -0.1 : -0.04) });
     }
     for (let i = 0; i < 4; i++) {
       const t = (i + 0.3) / 4;
@@ -215,7 +224,7 @@ function feathersOf(c: Look, wing: [Vec3, Vec3, Vec3, Vec3], at: (v: Vec3) => Ve
     for (const [row, long] of [[1, 0.17], [2, 0.105]] as const) {
       for (let i = 0; i < 8; i++) {
         const t = (i + 0.4) / 8;
-        put("wing1", along(wing[1], wing[2], t), { open: lerp(-100, -82, t), shut: lerp(-130, -152, t), length: long, width: 0.075, lift: 0.011 * row, tone: shade(c.wing, 0.05 * row + (i % 2 ? 0.02 : -0.02)) });
+        put("wing1", along(wing[1], wing[2], t), { open: lerp(-100, -82, t), shut: lerp(-130, -152, t), length: long, width: 0.075, lift: 0.011 * row, tone: shade(row === 1 && c.coverts ? c.coverts : c.wing, 0.05 * row + (i % 2 ? 0.02 : -0.02)) });
       }
       for (let i = 0; i < 5; i++) {
         const t = (i + 0.2) / 5;
@@ -257,19 +266,56 @@ function feathersOf(c: Look, wing: [Vec3, Vec3, Vec3, Vec3], at: (v: Vec3) => Ve
 const skins = new Map<string, Skin[]>();
 const FEATHER = new THREE.PlaneGeometry(1, 1, 1, 4).rotateX(-Math.PI / 2).translate(0, 0, -0.5);
 
-function birdBody(kind: BirdKind) {
-  const c: Look = LOOKS[kind];
+/** A bird's feathers on its body, for the real look: short, lying flat, with fluff only at the edges. */
+function plumageOf(c: Look, shape: ReturnType<typeof build>): FurSpec {
+  const downy = c.tailShape === "stub";
+  const k = downy ? 2.6 : 1;
+  return {
+    length: downy
+      ? [["leg1", 0], ["leg2", 0], ["jaw", 0], ["leg0", 0.08], ["head", 0.03], ["neck", 0.042], ["wing", 0.04], ["tail", 0.04], ["", 0.052]]
+      : [["leg1", 0], ["leg2", 0], ["jaw", 0], ["leg0", 0.022], ["head", 0.006], ["neck", 0.009], ["wing", 0.007], ["tail", 0.008], ["", 0.011]],
+    density: downy ? 520 : 380,
+    comb: downy ? 0.8 : 2.6,
+    shells: downy ? 18 : 8,
+    root: downy ? 0.75 : 0.82,
+    clump: 30,
+    roughness: 0.82,
+    sheen: 0.12,
+    bare: [
+      { at: shape.eye.at, r: shape.eye.r * 1.12, soft: shape.eye.r * 0.7 },
+      { at: [-shape.eye.at[0], shape.eye.at[1], shape.eye.at[2]], r: shape.eye.r * 1.12, soft: shape.eye.r * 0.7 },
+    ],
+    // Bigger birds have more feathers for their length.
+    plumage: downy ? undefined : { scale: 30 * (c.size / 0.16) ** 0.3, edge: c.edge ?? -0.25 },
+  };
+}
+
+function birdBody(kind: BirdKind, real: boolean) {
+  const c: Look = real ? { ...LOOKS[kind], ...REAL_LOOKS[kind] } : LOOKS[kind];
   const shape = build(c);
-  const had = skins.get(kind) ?? ["body", "beak"].map((part) => skinOf(shape.joints, shape.muscles, part, c.top, part === "body" ? 0.0135 : 0.006, part === "body" ? c.coat : undefined));
-  skins.set(kind, had);
+  const parts = c.comb ? ["body", "beak", "comb"] : ["body", "beak"];
+  const key = `${kind}|${real}`;
+  const had = skins.get(key) ?? parts.map((part) => skinOf(shape.joints, shape.muscles, part, c.top, part === "body" ? 0.0135 : 0.006, part === "body" ? c.coat : undefined));
+  skins.set(key, had);
   const { root, bones, skeleton } = makeSkeleton(shape.joints);
-  const fur = furMaterial(120, 0.12);
-  const dispose: { dispose: () => void }[] = [fur, ...skinnedMeshes(root, skeleton, had, fur)];
   const headAt = shape.joints.find((j) => j.name === "head")!.at;
-  const eyes = makeEyes(bones.get("head")!, headAt, shape.eye, c.face ?? c.head, dispose);
+  const dispose: { dispose: () => void }[] = [];
+  let eyes: { eye: THREE.Object3D; lid: THREE.Object3D }[];
+  let material: THREE.Material;
+  if (real) {
+    dispose.push(...furredMeshes(root, skeleton, shape.joints, had.map((skin, i) => ({ skin, bare: parts[i] !== "body" })), plumageOf(c, shape), 1, 0.5));
+    eyes = realEyes(bones.get("head")!, headAt, { ...shape.eye, white: shape.eye.iris }, shade(c.face ?? c.head, -0.35), dispose, 0.82);
+    material = new THREE.MeshStandardMaterial({ map: realFeatherTexture(), alphaTest: 0.5, side: THREE.DoubleSide, roughness: 0.72 });
+  } else {
+    const fur = furMaterial(120, 0.12);
+    dispose.push(fur, ...skinnedMeshes(root, skeleton, had, fur));
+    eyes = makeEyes(bones.get("head")!, headAt, shape.eye, c.face ?? c.head, dispose);
+    material = new THREE.MeshToonMaterial({ map: featherTexture(), alphaTest: 0.5, alphaToCoverage: true, side: THREE.DoubleSide, gradientMap: fur.gradientMap });
+  }
   const list = feathersOf(c, shape.wing, shape.at);
-  const material = new THREE.MeshToonMaterial({ map: featherTexture(), alphaTest: 0.5, alphaToCoverage: true, side: THREE.DoubleSide, gradientMap: fur.gradientMap });
   const feathers = new THREE.InstancedMesh(FEATHER, material, list.length);
+  // A chick's wings are stubs of down: no feathers of their own.
+  feathers.visible = !(real && c.tailShape === "stub");
   const tone = new THREE.Color();
   list.forEach((f, i) => feathers.setColorAt(i, tone.set(f.tone)));
   feathers.layers.set(NO_INK);
@@ -309,12 +355,20 @@ const X = new THREE.Vector3(1, 0, 0);
 const Y = new THREE.Vector3(0, 1, 0);
 const Z = new THREE.Vector3(0, 0, 1);
 
-/** A bird that stands, hops or walks, pecks, sings, swims and flies. */
-export const Bird: React.FC<BirdProps> = ({ kind = "sparrow", position = [0, 0, 0], path, turn = 0, action = "stand", look = [0, 0], mouth = 0, glide = 0, swim = false, size = 1, seed = 1, shadow = true }) => {
+/** A bird that stands, hops or walks, pecks, sings, swims and flies. In the real look, a model of the kind if there is one. */
+export const Bird: React.FC<BirdProps> = (props) => {
+  const model = useWorldLook() === "real" ? BIRD_MODELS[props.kind ?? "sparrow"] : undefined;
+  if (!model) return <DrawnBird {...props} />;
+  const { position, path, turn, action, size, seed, shadow } = props;
+  return <Rigged spec={model} position={position} path={path} turn={turn} doing={action === "eat" ? "eat" : "stand"} size={size} seed={seed} shadow={shadow} canFly />;
+};
+
+const DrawnBird: React.FC<BirdProps> = ({ kind = "sparrow", position = [0, 0, 0], path, turn = 0, action = "stand", look = [0, 0], mouth = 0, glide = 0, swim = false, size = 1, seed = 1, shadow = true }) => {
   const { frame } = useWorld();
   const { fps } = useVideoConfig();
   const c: Look = LOOKS[kind];
-  const body = useMemo(() => birdBody(kind), [kind]);
+  const real = useWorldLook() === "real";
+  const body = useMemo(() => birdBody(kind, real), [kind, real]);
   const shape: Shape = c;
   useEffect(() => () => body.dispose(), [body]);
   const scale = c.size * size;
@@ -389,14 +443,20 @@ export const Bird: React.FC<BirdProps> = ({ kind = "sparrow", position = [0, 0, 
     const wave = t * c.beat * Math.PI * 2;
     const beating = fly * (1 - glide * clamp(0.5 + 0.9 * Math.sin(t * 0.9 + seed)));
     const stroke = Math.sin(wave);
-    const peck = action === "eat" ? (1 - fly) * (1 - walking) * Math.max(0, Math.sin(t * 2.1 + Math.sin(t * 0.7) * 2)) ** 6 : 0;
+    // Real birds feed in bouts: the head stays low and pecks quickly, then comes up to look round.
+    const bout = smoother(clamp(0.8 + 1.6 * Math.sin(t * 0.7 + seed)));
+    const tap = Math.max(0, Math.sin(t * 10.5)) ** 3;
+    const feeding = real ? bout * (0.72 + 0.28 * tap) : Math.max(0, Math.sin(t * 2.1 + Math.sin(t * 0.7) * 2)) ** 6;
+    const peck = action === "eat" ? (1 - fly) * (1 - walking) * feeding : 0;
+    // Drawn, the head nods; real, the body tips over and the neck reaches down until the bill is on the ground.
+    const reach = real ? { pitch: 1.0, neck: 0.5, head: 0.12, down: 0.07 } : { pitch: 0.55, neck: 0.95, head: 0.5, down: 0.03 };
     const breath = Math.sin(t * 3.1) * (1 - fly);
     // Upright birds stand so; flying, every bird lies flat.
-    const pitch = -(shape.stance ?? 0) * (1 - fly) + fly * (0.52 - climb * 0.75) + peck * 0.55 - Math.sin(Math.PI * air) * 0.12 * walking;
+    const pitch = -(shape.stance ?? 0) * (1 - fly) + fly * (0.52 - climb * 0.75) + peck * reach.pitch - Math.sin(Math.PI * air) * 0.12 * walking;
     // Floating, its belly is under the water; walking, a duck rocks over each foot.
     const sink = swim ? hipY - 0.22 : 0;
     const rock = shape.waddle && !swim ? Math.sin(steps * Math.PI * 2) * 0.17 * walking : 0;
-    const pelvisY = hipY + up - sink + (swim ? Math.sin(t * 2.3) * 0.006 : 0) - stroke * 0.035 * beating + breath * 0.002 - peck * 0.03;
+    const pelvisY = hipY + up - sink + (swim ? Math.sin(t * 2.3) * 0.006 : 0) - stroke * 0.035 * beating + breath * 0.002 - peck * reach.down;
     body.bones.get("pelvis")!.position.set(0, pelvisY, -0.02);
     turnOf("pelvis", pitch, 0, -bank * fly + rock);
     // Birds look in jumps: a new place now and then, and still in between.
@@ -405,8 +465,8 @@ export const Bird: React.FC<BirdProps> = ({ kind = "sparrow", position = [0, 0, 
       const k = smoother((t * 1.15 - n) / 0.13);
       return lerp(rnd(salt, seed, n - 1) - 0.5, rnd(salt, seed, n) - 0.5, k) * (1 - fly) * (1 - peck);
     };
-    turnOf("neck", -pitch * 0.45 + peck * 0.95 + (hops ? 0 : Math.sin(steps * Math.PI * 4) * 0.16 * walking * (swim ? 0.3 : 1)) - (look[1] * Math.PI) / 360, (look[0] * Math.PI) / 360 + glance("ny") * 0.5);
-    turnOf("head", -pitch * 0.5 + peck * 0.5 + glance("hx") * 0.3 - (look[1] * Math.PI) / 360, (look[0] * Math.PI) / 360 + glance("hy") * 0.9, glance("hz") * 0.5);
+    turnOf("neck", -pitch * 0.45 + peck * reach.neck + (hops ? 0 : Math.sin(steps * Math.PI * 4) * 0.16 * walking * (swim ? 0.3 : 1)) - (look[1] * Math.PI) / 360, (look[0] * Math.PI) / 360 + glance("ny") * 0.5);
+    turnOf("head", -pitch * 0.5 + peck * reach.head + glance("hx") * 0.3 - (look[1] * Math.PI) / 360, (look[0] * Math.PI) / 360 + glance("hy") * 0.9, glance("hz") * 0.5);
     turnOf("jaw", clamp(typeof mouth === "function" ? mouth(frame) : mouth) * 0.45 + peck * 0.15);
     const flick = Math.max(0, Math.sin(t * 1.7 + seed)) ** 14 * Math.sin(t * 22) * 0.16 * (1 - fly);
     turnOf("tail", -fly * 0.14 + flick + stroke * 0.06 * beating - 0.12 * (1 - fly));

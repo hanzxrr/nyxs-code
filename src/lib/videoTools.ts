@@ -929,7 +929,7 @@ export const VIDEO_TOOLS: VideoToolDef[] = [
         : "Nothing found by the program. Look at it anyway.";
       const img = r.path ? await invoke<{ base64: string; mediaType: string }>("agent_read_image", { path: r.path, scope: null }) : null;
       return {
-        text: clip(`${head}\n${body}${img ? `\nThe image has frames ${r.framesShown.join(", ")}.` : ""}${planText(r.plan)}`),
+        text: clip(`${head}\n${body}${img ? `\nThe image has frames ${r.framesShown.join(", ")}.` : ""}${planText(r.plan)}${assetsText(r.assets)}`),
         ...(img ? { image: { data: img.base64, mediaType: img.mediaType }, thumbnail: r.path } : {}),
       };
     },
@@ -2031,6 +2031,20 @@ export const VIDEO_TOOLS: VideoToolDef[] = [
   ...CHANNEL_TOOLS,
   ...ASSET_TOOLS,
 ];
+
+/** What the frames loaded from the asset library, and what it still has to look at before a render. */
+function assetsText(assets: { id: string; status?: string; missing?: boolean }[] | undefined): string {
+  if (!assets?.length) return "";
+  const pending = assets.filter((a) => a.status === "pending").map((a) => a.id);
+  const missing = assets.filter((a) => a.missing).map((a) => a.id);
+  return [
+    `\nAsset library: ${assets.map((a) => a.id).join(", ")}.`,
+    pending.length ? `PENDING review (look at their textures and logos, then asset_library review before the render): ${pending.join(", ")}.` : "",
+    missing.length ? `NOT in the library (the render can't credit them): ${missing.join(", ")}.` : "",
+  ]
+    .filter(Boolean)
+    .join("\n");
+}
 
 async function historyStep(which: "undo" | "redo", input: Json, ctx: VideoCallContext): Promise<VideoToolResult> {
   const steps = Math.max(1, Math.min(50, Math.round(Number(input.steps) || 1)));

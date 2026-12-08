@@ -18,7 +18,7 @@ export type Leg = "FL" | "FR" | "HL" | "HR";
 export const LEGS: readonly Leg[] = ["FL", "FR", "HL", "HR"];
 
 /** A gait: where each leg is in the cycle, how long it stays down, and what the body does. */
-type Gait = { offset: Record<Leg, number>; duty: number; half: number; lift: number; bob: number; pitch: number; flex: number };
+export type Gait = { offset: Record<Leg, number>; duty: number; half: number; lift: number; bob: number; pitch: number; flex: number };
 // Half the way of a foot on the ground and how high it comes, in lengths of a leg.
 const WALK: Gait = { offset: { HL: 0, FL: 0.25, HR: 0.5, FR: 0.75 }, duty: 0.64, half: 0.34, lift: 0.13, bob: 0.012, pitch: 0.012, flex: 0.01 };
 const TROT: Gait = { offset: { HL: 0, FL: 0.5, HR: 0.5, FR: 1 }, duty: 0.46, half: 0.42, lift: 0.22, bob: 0.045, pitch: 0.01, flex: 0.02 };
@@ -29,16 +29,16 @@ const mixGait = (a: Gait, b: Gait, t: number): Gait => ({
   duty: lerp(a.duty, b.duty, t), half: lerp(a.half, b.half, t), lift: lerp(a.lift, b.lift, t), bob: lerp(a.bob, b.bob, t), pitch: lerp(a.pitch, b.pitch, t), flex: lerp(a.flex, b.flex, t),
 });
 
-/** `pace` is the speed in lengths of a leg a second: about 1.6 walks, 4.5 trots, 9 gallops. */
-export function gaitAt(pace: number): Gait {
+/** `pace` is the speed in lengths of a leg a second: about 1.6 walks, 4.5 trots, 9 gallops. `long` stretches each step. */
+export function gaitAt(pace: number, long = 1): Gait {
   const g = mixGait(mixGait(WALK, TROT, smoother((pace - 2.4) / 1.6)), GALLOP, smoother((pace - 6) / 2.2));
   // A slow walk takes short steps.
-  return { ...g, half: g.half * lerp(0.45, 1, clamp(pace / 1.4)), lift: g.lift * lerp(0.6, 1, clamp(pace / 1.2)) };
+  return { ...g, half: g.half * lerp(0.45, 1, clamp(pace / 1.4)) * long, lift: g.lift * lerp(0.6, 1, clamp(pace / 1.2)) };
 }
 
 /** Lengths of a leg that a whole cycle takes it: as far as a foot goes back while it's down. */
-export const strideOf = (pace: number): number => {
-  const g = gaitAt(pace);
+export const strideOf = (pace: number, long = 1): number => {
+  const g = gaitAt(pace, long);
   return (2 * g.half) / g.duty;
 };
 
@@ -79,13 +79,15 @@ export type AnimalPose = {
   /** -1..1 how happy: the tail goes up and wags. */
   mood: number;
   seed: number;
+  /** Steps this many times as long as the drawn animal's: a real dog reaches further and steps slower. */
+  long?: number;
 };
 
 /** What the bones turn (radians, around x, y, z) and where the root is. */
 export type Bones = { root: Vec3; turn: Record<string, Vec3> };
 
 /** Where a toe is in its own cycle, from where it stands: forwards and up, in lengths of a leg, and how it tips. */
-function toeAt(u: number, g: Gait): { z: number; y: number; tip: number } {
+export function toeAt(u: number, g: Gait): { z: number; y: number; tip: number } {
   if (u < g.duty) {
     const v = u / g.duty;
     return { z: g.half * (1 - 2 * v), y: 0, tip: 0.5 * smoother(clamp((v - 0.72) / 0.28)) };
@@ -98,7 +100,7 @@ export function bonesOf(q: Quadruped, p: AnimalPose): Bones {
   const at = Object.fromEntries(q.joints.map((j) => [j.name, j.at])) as Record<string, Vec3>;
   const turn: Record<string, Vec3> = {};
   const moving = smoother(clamp(p.pace / 0.5));
-  const g = gaitAt(p.pace);
+  const g = gaitAt(p.pace, p.long ?? 1);
   const L = q.reach;
   const still = 1 - moving;
   const sit = p.sit * still;

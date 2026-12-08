@@ -36,6 +36,8 @@ export type Light = {
   highlightTint: string;
   vignette: number;
   bloom: number;
+  /** 0..1: how much of a photographed sky (`Environment background`) shows over the painted one, and how much of its light reaches things. 1 by day, 0 at night. */
+  photoSky: number;
 };
 
 export const LIGHTS = {
@@ -45,6 +47,7 @@ export const LIGHTS = {
     skyTop: "#2f74d6", skyMid: "#6fb0ee", horizon: "#cfe6f5", fogNear: 28, fogFar: 260,
     disc: "#fff7d8", discSize: 1.6, stars: 0, lamps: 0,
     exposure: 1, saturation: 1.16, shadowLength: 1.6, contrast: 1.04, shadowTint: "#5a55a8", highlightTint: "#fff4dc", vignette: 0.12, bloom: 0.5,
+    photoSky: 1,
   },
   morning: {
     sunAzimuth: 62, sunElevation: 24, sunColor: "#ffe0ae", sunIntensity: 2.1,
@@ -52,6 +55,7 @@ export const LIGHTS = {
     skyTop: "#4f93dc", skyMid: "#a6cdea", horizon: "#ffe6c8", fogNear: 14, fogFar: 170,
     disc: "#fff0c0", discSize: 2, stars: 0, lamps: 0,
     exposure: 1.02, saturation: 1.1, shadowLength: 1.9, contrast: 1.02, shadowTint: "#6a62b4", highlightTint: "#ffeccb", vignette: 0.14, bloom: 0.6,
+    photoSky: 0.9,
   },
   sunset: {
     sunAzimuth: 112, sunElevation: 17, sunColor: "#ffb16b", sunIntensity: 2.45,
@@ -59,6 +63,7 @@ export const LIGHTS = {
     skyTop: "#4a3f93", skyMid: "#e0697f", horizon: "#ffc06a", fogNear: 20, fogFar: 190,
     disc: "#ffe3a0", discSize: 3.4, stars: 0.12, lamps: 0.55,
     exposure: 1, saturation: 1.08, shadowLength: 2.1, contrast: 1.05, shadowTint: "#4b3aa0", highlightTint: "#ffd9a0", vignette: 0.2, bloom: 0.75,
+    photoSky: 0.45,
   },
   night: {
     sunAzimuth: 120, sunElevation: 42, sunColor: "#a9c4ff", sunIntensity: 1.15,
@@ -66,6 +71,7 @@ export const LIGHTS = {
     skyTop: "#0b1440", skyMid: "#1c347f", horizon: "#3f65b4", fogNear: 14, fogFar: 150,
     disc: "#f2f5ff", discSize: 2.2, stars: 1, lamps: 1,
     exposure: 1.04, saturation: 1.14, shadowLength: 1.4, contrast: 1.06, shadowTint: "#1a2a86", highlightTint: "#dbe6ff", vignette: 0.26, bloom: 0.95,
+    photoSky: 0,
   },
   overcast: {
     sunAzimuth: 140, sunElevation: 60, sunColor: "#e8eef5", sunIntensity: 0.85,
@@ -73,6 +79,7 @@ export const LIGHTS = {
     skyTop: "#8fa6bd", skyMid: "#b4c4d2", horizon: "#d3dce2", fogNear: 10, fogFar: 120,
     disc: "#d3dce2", discSize: 0.01, stars: 0, lamps: 0.2,
     exposure: 0.98, saturation: 0.98, shadowLength: 0, contrast: 1.02, shadowTint: "#4d6388", highlightTint: "#f0f4f6", vignette: 0.18, bloom: 0.4,
+    photoSky: 0.3,
   },
   /** Rain clouds over everything: dark, cold and close. */
   storm: {
@@ -81,6 +88,7 @@ export const LIGHTS = {
     skyTop: "#39445c", skyMid: "#5d6c86", horizon: "#8f9db0", fogNear: 9, fogFar: 95,
     disc: "#8f9db0", discSize: 0.01, stars: 0, lamps: 0.75,
     exposure: 0.97, saturation: 0.92, shadowLength: 0, contrast: 1.06, shadowTint: "#2f3f70", highlightTint: "#dfe8f4", vignette: 0.26, bloom: 0.6,
+    photoSky: 0.12,
   },
   /** For interiors (`Room`): a soft key through a window and a warm bounce. */
   indoor: {
@@ -89,6 +97,7 @@ export const LIGHTS = {
     skyTop: "#6fb0ee", skyMid: "#a9d3f2", horizon: "#e6f0f2", fogNear: 60, fogFar: 400,
     disc: "#fff7d8", discSize: 0.01, stars: 0, lamps: 0.6,
     exposure: 1, saturation: 1.12, shadowLength: 0.6, contrast: 1.04, shadowTint: "#54429a", highlightTint: "#ffeccb", vignette: 0.22, bloom: 0.6,
+    photoSky: 1,
   },
 } satisfies Record<string, Light>;
 

@@ -292,6 +292,8 @@ export interface CheckResult {
   shots: number;
   /** Characters of the 3D kit it could measure. */
   characters: number;
+  /** The asset library's models, textures and skies the frames loaded (`pending` ones aren't reviewed yet). */
+  assets?: { id: string; name: string; license: string; credit: string; status?: string; missing?: boolean }[];
   graphics?: "gpu" | "cpu";
   notices?: RenderNotice[];
   elapsedMs: number;

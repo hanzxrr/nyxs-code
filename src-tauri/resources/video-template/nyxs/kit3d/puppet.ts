@@ -3,6 +3,7 @@
 // character can look anywhere between left, the camera and right.
 import { clamp, lerp, rnd, rnd1, smoother } from "./math";
 import { gripOfDrawing, type Big, type Grip } from "./grip";
+import type { HeldObject } from "./objects3d";
 import type { Face, Hand, Limb, Pose } from "./poses";
 import { CARD_H, CARD_W, CX, FLOOR, HANG_MAX, PALM, rigOf, type Arm, type HandGoal, type P, type Rig } from "./rig";
 
@@ -10,6 +11,7 @@ export type Hair = "none" | "tuft" | "short" | "bob" | "long" | "bun" | "curly" 
 export type Hat = "none" | "cap" | "beanie" | "topHat" | "crown" | "helmet" | "straw" | "chef" | "captain" | "bandana";
 export type Outfit = "tee" | "coat" | "suit" | "dress" | "overalls" | "robe" | "uniform";
 export type Beard = "none" | "moustache" | "full" | "stubble";
+export type Shoes = "boot" | "sneaker" | "dress" | "flat";
 
 /** What a character looks like. Colours are `#rrggbb`. */
 export type Design = {
@@ -24,6 +26,8 @@ export type Design = {
   bottom?: string;
   accent?: string;
   boots?: string;
+  /** What the feet wear in 3D; by default it follows the outfit. */
+  shoes?: Shoes;
   beard?: Beard;
   glasses?: boolean;
   /** 1 is average. */
@@ -224,6 +228,43 @@ export type Held = {
    * `heldSheet` does it for papers.
    */
   grip?: "wrap" | "edge";
+  /**
+   * A 3D object of one's own instead of the drawing (`heldObject`): its model, where it is taken and how it
+   * is carried. One with `both` takes both hands, whatever `hand` says.
+   */
+  object?: HeldObject;
+  /**
+   * A 3D object the kit draws in the hand instead of the drawing; the fingers close on it by themselves.
+   * "newspaper" and "box" take both hands, whatever `hand` says.
+   */
+  shape?:
+    | "mug"
+    | "briefcase"
+    | "glass"
+    | "bottle"
+    | "can"
+    | "phone"
+    | "book"
+    | "newspaper"
+    | "box"
+    | "waterBottle"
+    | "thermos"
+    | "coffeeCup"
+    | "tablet"
+    | "remote"
+    | "letter"
+    | "handbag"
+    | "bouquet"
+    | "hammer"
+    | "umbrella"
+    | "umbrellaClosed"
+    | "pan"
+    | "knife"
+    | "fork"
+    | "flashlight"
+    | "suitcase";
+  /** For a 3D prop: the handle's radius and which side of the hand its body lies on. */
+  handle?: { radius: number; normal: readonly [number, number, number] };
   /** With "edge", where the fingers point on the picture, in radians: into the thing. */
   into?: number;
   /** With "edge", how far its fingers come over the thing (37). */
@@ -283,7 +324,7 @@ export type Drawing = {
   frame: number;
 };
 
-export const DEFAULT_DESIGN: Required<Omit<Design, "height" | "noseColor">> = {
+export const DEFAULT_DESIGN: Required<Omit<Design, "height" | "noseColor" | "shoes">> = {
   skin: "#f3b98a", hair: "tuft", hairColor: "#5b3524", hat: "none", hatColor: "#d94b3d", outfit: "tee", top: "#e8543f", bottom: "#3f5f9e",
   accent: "#f6c445", boots: "#6b3f2a", beard: "none", glasses: false, wide: 1, headSize: 1, noseSize: 1,
 };

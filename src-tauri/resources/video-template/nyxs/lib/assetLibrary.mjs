@@ -69,7 +69,7 @@ export function assetsUsed(ids) {
   return [...ids].sort().map((id) => {
     try {
       const card = JSON.parse(fs.readFileSync(path.join(libraryItems(), id, "asset.json"), "utf8"));
-      return { id, name: card.name ?? id, license: card.license?.id ?? "", credit: card.credit ?? "", url: card.source?.url ?? "" };
+      return { id, name: card.name ?? id, license: card.license?.id ?? "", credit: card.credit ?? "", url: card.source?.url ?? "", status: card.status ?? "pending" };
     } catch {
       return { id, name: id, license: "", credit: "", url: "", missing: true };
     }

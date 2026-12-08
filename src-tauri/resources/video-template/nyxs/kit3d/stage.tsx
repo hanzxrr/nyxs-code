@@ -1,18 +1,23 @@
 // Pieces to build a place with. Sizes are metres; every piece stands on its `position`.
 import { useFrame, useThree, type ThreeElements } from "@react-three/fiber";
 import React, { useEffect, useMemo, useState } from "react";
-import { staticFile, useDelayRender, useRemotionEnvironment } from "remotion";
+import { useDelayRender, useRemotionEnvironment } from "remotion";
 import * as THREE from "three";
 import { edgeGeometry, litCardMaterial } from "./card";
-import { ContactShadow } from "./Character";
+import { ContactShadow } from "./shadow";
 import { rnd, rnd1, type Vec3 } from "./math";
 import { paint, type Paint } from "./paint";
 import { NO_INK } from "./pipeline";
 import { shade } from "./puppet";
 import { mixHex } from "./light";
-import { useWorld, useWorldInside } from "./World";
+import { useWorld, useWorldInside, useWorldLook } from "./World";
 import { SHUTTER, SHUTTER_GAP, shutterWidths } from "./facade";
 import { SEAT } from "./place";
+import {
+  PhotoToon, RealBall, RealBarrel, RealBlock, RealChair, RealCloud, RealCrate, RealFence, RealGround, RealHills, RealHouse, RealLamp, RealPost, RealRock,
+  RealRoom, RealSign, RealStrip, RealTable, RealWater,
+} from "./realset";
+import { kitMedia } from "./library";
 
 export type Place = { position?: Vec3; /** Degrees around the vertical. */ turn?: number; scale?: number };
 export const at = (p: Place) => ({
@@ -51,7 +56,23 @@ export type ToonProps = Omit<ThreeElements["meshToonMaterial"], "gradientMap" | 
 };
 
 /** The kit's material: two-tone paint that takes light, shadow and fog. Goes inside a <mesh>. */
-export const Toon: React.FC<ToonProps> = ({ color, paint: kind, repeat, upright, glow = 0, ...rest }) => (
+export const Toon: React.FC<ToonProps> = ({ color, paint: kind, repeat, upright, glow = 0, ...rest }) =>
+  useWorldLook() === "real" ? (
+    kind ? (
+      <PhotoToon paint={kind} color={color} repeat={repeat} upright={upright} glow={glow} {...(rest as Record<string, unknown>)} />
+    ) : (
+    <meshStandardMaterial
+      key={kind ? "painted-real" : "flat-real"}
+      color={kind ? "#ffffff" : (color ?? "#d9c9b0")}
+      map={kind ? paint(kind, color, repeat, upright) : null}
+      roughness={0.82}
+      metalness={0}
+      emissive={glow ? (color ?? "#ffffff") : "#000000"}
+      emissiveIntensity={glow}
+      {...(rest as object)}
+    />
+    )
+  ) : (
   <meshToonMaterial
     key={kind ? "painted" : "flat"}
     color={kind ? "#ffffff" : (color ?? "#d9c9b0")}
@@ -68,7 +89,7 @@ type Shape = Place & Pick<ToonProps, "color" | "paint" | "glow"> & { /** Metres 
 const shadows = (p: { noShadow?: boolean }) => ({ castShadow: !p.noShadow, receiveShadow: !p.noShadow });
 
 /** A box standing on its position: [width, height, depth]. */
-export const Block: React.FC<Shape & { size?: Vec3 }> = ({ size = [1, 1, 1], color, paint: kind, glow, tile = 2, noShadow, ...place }) => {
+const ToonBlock: React.FC<Shape & { size?: Vec3 }> = ({ size = [1, 1, 1], color, paint: kind, glow, tile = 2, noShadow, ...place }) => {
   const [w, h, d] = size;
   const reps: [number, number][] = [[d, h], [d, h], [w, d], [w, d], [w, h], [w, h]].map(([a, b]) => [a / tile, b / tile]);
   return (
@@ -82,7 +103,7 @@ export const Block: React.FC<Shape & { size?: Vec3 }> = ({ size = [1, 1, 1], col
 };
 
 /** A cylinder or cone standing on its position. */
-export const Post: React.FC<Shape & { radius?: number; topRadius?: number; height?: number; sides?: number }> = ({
+const ToonPost: React.FC<Shape & { radius?: number; topRadius?: number; height?: number; sides?: number }> = ({
   radius = 0.1, topRadius = radius, height = 1, sides = 20, color, paint: kind, glow, tile = 2, noShadow, ...place
 }) => (
   <group {...at(place)}>
@@ -93,7 +114,7 @@ export const Post: React.FC<Shape & { radius?: number; topRadius?: number; heigh
   </group>
 );
 
-export const Ball: React.FC<Shape & { radius?: number }> = ({ radius = 0.5, color, paint: kind, glow, tile = 2, noShadow, ...place }) => (
+const ToonBall: React.FC<Shape & { radius?: number }> = ({ radius = 0.5, color, paint: kind, glow, tile = 2, noShadow, ...place }) => (
   <group {...at(place)}>
     <mesh position-y={radius} {...shadows({ noShadow })}>
       <sphereGeometry args={[radius, 32, 24]} />
@@ -103,7 +124,7 @@ export const Ball: React.FC<Shape & { radius?: number }> = ({ radius = 0.5, colo
 );
 
 /** The floor of the world. */
-export const Ground: React.FC<{ paint?: Paint; color?: string; size?: number; tile?: number; y?: number }> = ({ paint: kind = "grass", color, size = 400, tile = 5, y = 0 }) => (
+const ToonGround: React.FC<{ paint?: Paint; color?: string; size?: number; tile?: number; y?: number }> = ({ paint: kind = "grass", color, size = 400, tile = 5, y = 0 }) => (
   <mesh rotation-x={-Math.PI / 2} position-y={y} receiveShadow>
     <planeGeometry args={[size, size]} />
     <Toon paint={kind} color={color} repeat={[size / tile, size / tile]} />
@@ -111,7 +132,7 @@ export const Ground: React.FC<{ paint?: Paint; color?: string; size?: number; ti
 );
 
 /** A flat strip on the ground: a road, a path, a rug. [width, length]; it runs along z before `turn`. */
-export const Strip: React.FC<Place & { size?: readonly [number, number]; paint?: Paint; color?: string; tile?: number }> = ({
+const ToonStrip: React.FC<Place & { size?: readonly [number, number]; paint?: Paint; color?: string; tile?: number }> = ({
   size = [3, 30], paint: kind = "dirt", color, tile = 3, ...place
 }) => (
   <group {...at(place)}>
@@ -172,7 +193,7 @@ function smoothNormals(g: THREE.BufferGeometry) {
   }
 }
 
-export const Rock: React.FC<Place & { size?: number; color?: string; seed?: number }> = ({ size = 0.6, color = "#9a95a0", seed = 1, ...place }) => (
+const ToonRock: React.FC<Place & { size?: number; color?: string; seed?: number }> = ({ size = 0.6, color = "#9a95a0", seed = 1, ...place }) => (
   <group {...at(place)}>
     <mesh geometry={lumpyCached(`rock${seed}`, 1, 0.4, true)} position-y={size * 0.28} scale={[size * 0.62, size * 0.46, size * 0.55]} castShadow receiveShadow>
       <Toon color={color} />
@@ -181,7 +202,7 @@ export const Rock: React.FC<Place & { size?: number; color?: string; seed?: numb
 );
 
 /** A puffy flat-bottomed cloud. It drifts with the frame. */
-export const Cloud: React.FC<{ position?: Vec3; size?: number; seed?: number; drift?: number; color?: string }> = ({ position = [0, 18, -60], size = 8, seed = 1, drift = 0.01, color }) => {
+const ToonCloud: React.FC<{ position?: Vec3; size?: number; seed?: number; drift?: number; color?: string }> = ({ position = [0, 18, -60], size = 8, seed = 1, drift = 0.01, color }) => {
   const { frame, light } = useWorld();
   const tone = color ?? mixHex(light.horizon, "#ffffff", 0.55);
   return (
@@ -196,7 +217,7 @@ export const Cloud: React.FC<{ position?: Vec3; size?: number; seed?: number; dr
 };
 
 /** A row of soft far hills, for the horizon. */
-export const Hills: React.FC<{ distance?: number; width?: number; height?: number; color?: string; seed?: number }> = ({ distance = 90, width = 260, height = 14, color = "#5f9a6a", seed = 1 }) => {
+const ToonHills: React.FC<{ distance?: number; width?: number; height?: number; color?: string; seed?: number }> = ({ distance = 90, width = 260, height = 14, color = "#5f9a6a", seed = 1 }) => {
   const geometry = useMemo(() => {
     const s = new THREE.Shape();
     const n = 90;
@@ -255,7 +276,7 @@ export type HouseProps = Place & {
 };
 
 /** A gabled house with a door, windows that light up at night, and a tiled roof. */
-export const House: React.FC<HouseProps> = ({
+const ToonHouse: React.FC<HouseProps> = ({
   size = [5, 3.6, 5], wall = "#f2dcae", wallPaint = "plaster", roof = "#c2523c", door = "#3f6f8f", trim = "#fff3dc", shutters = "#4f8a7a", chimney = true, floors = 1, ...place
 }) => {
   const [w, h, d] = size;
@@ -286,7 +307,7 @@ export const House: React.FC<HouseProps> = ({
         <group key={k} position={[0, h + rise + 0.06, 0]} rotation-z={-k * angle}>
           <mesh position={[(k * slope) / 2, 0, 0]} castShadow receiveShadow>
             <boxGeometry args={[slope, 0.18, d + over * 2]} />
-            <Toon color={roof} paint="tiles" repeat={[(d + 1) / 3.2, slope / 3.2]} upright />
+            <Toon color={roof} paint="roof" repeat={[(d + 1) / 3.2, slope / 3.2]} upright />
           </mesh>
         </group>
       ))}
@@ -311,7 +332,7 @@ export const House: React.FC<HouseProps> = ({
 };
 
 /** A wooden fence along x before `turn`. */
-export const Fence: React.FC<Place & { length?: number; height?: number; color?: string }> = ({ length = 6, height = 0.9, color = "#f4ead6", ...place }) => {
+const ToonFence: React.FC<Place & { length?: number; height?: number; color?: string }> = ({ length = 6, height = 0.9, color = "#f4ead6", ...place }) => {
   const n = Math.max(2, Math.round(length / 0.42));
   return (
     <group {...at(place)}>
@@ -324,7 +345,7 @@ export const Fence: React.FC<Place & { length?: number; height?: number; color?:
 };
 
 /** A street lamp; it glows and throws light when the light's `lamps` is up. */
-export const Lamp: React.FC<Place & { height?: number; color?: string; light?: string; reach?: number }> = ({ height = 3.2, color = "#3b3a52", light: tone = "#ffc870", reach = 9, ...place }) => {
+const ToonLamp: React.FC<Place & { height?: number; color?: string; light?: string; reach?: number }> = ({ height = 3.2, color = "#3b3a52", light: tone = "#ffc870", reach = 9, ...place }) => {
   const { light } = useWorld();
   const on = light.lamps;
   return (
@@ -365,7 +386,7 @@ export const Halo: React.FC<{ position?: Vec3; color?: string; size?: number; st
 );
 
 /** A flat sheet of water with moving ripples. */
-export const Water: React.FC<Place & { size?: readonly [number, number]; color?: string; speed?: number }> = ({ size = [30, 30], color = "#2f8fc4", speed = 1, ...place }) => {
+const ToonWater: React.FC<Place & { size?: readonly [number, number]; color?: string; speed?: number }> = ({ size = [30, 30], color = "#2f8fc4", speed = 1, ...place }) => {
   const { frame } = useWorld();
   const map = useMemo(() => {
     const t = paint("water", color, [size[0] / 6, size[1] / 6]).clone();
@@ -386,10 +407,15 @@ export const Water: React.FC<Place & { size?: readonly [number, number]; color?:
   );
 };
 
-export type RoomProps = Place & { size?: Vec3; wall?: string; wallPaint?: Paint; floor?: Paint; floorColor?: string; /** A window on the right wall lets the sun in. */ window?: boolean };
+export type RoomProps = Place & { size?: Vec3; wall?: string; wallPaint?: Paint; floor?: Paint; floorColor?: string; /** A window on the right wall lets the sun in. */ window?: boolean;
+  /** Real look only: a ceiling over the walls (default true); the front stays open for the camera. */
+  ceiling?: boolean;
+  /** Real look only: a lamp hanging from the ceiling, lit (brighter at night). */
+  lamp?: boolean;
+};
 
 /** An open room (no front wall, no ceiling): floor, back and side walls, skirting and a window. */
-export const Room: React.FC<RoomProps> = ({ size = [8, 4.4, 7], wall = "#e9b98a", wallPaint = "plaster", floor = "planks", floorColor, window: win = true, ...place }) => {
+const ToonRoom: React.FC<RoomProps> = ({ size = [8, 4.4, 7], wall = "#e9b98a", wallPaint = "plaster", floor = "planks", floorColor, window: win = true, ceiling: _c, lamp: _l, ...place }) => {
   const [w, h, d] = size;
   const t = 0.2;
   const ww = d * 0.34;
@@ -418,7 +444,7 @@ export const Room: React.FC<RoomProps> = ({ size = [8, 4.4, 7], wall = "#e9b98a"
   );
 };
 
-export const Table: React.FC<Place & { size?: Vec3; color?: string }> = ({ size = [1.8, 0.8, 1], color = "#9a6236", ...place }) => {
+const ToonTable: React.FC<Place & { size?: Vec3; color?: string }> = ({ size = [1.8, 0.8, 1], color = "#9a6236", ...place }) => {
   const [w, h, d] = size;
   return (
     <group {...at(place)}>
@@ -432,7 +458,7 @@ export const Table: React.FC<Place & { size?: Vec3; color?: string }> = ({ size 
  * A kitchen chair facing +z at `turn` 0, its seat's top at `seat` metres (`SEAT`, as the kit sits people). Give its
  * stage `chair(pos, turn)` at the same place: the seat mark and the solid that keeps walkers out of it.
  */
-export const Chair: React.FC<Place & { color?: string; seat?: number }> = ({ color = "#9a6236", seat = SEAT, ...place }) => (
+const ToonChair: React.FC<Place & { color?: string; seat?: number }> = ({ color = "#9a6236", seat = SEAT, ...place }) => (
   <group {...at(place)}>
     <Block position={[0, seat - 0.05, 0]} size={[0.44, 0.05, 0.44]} color={color} paint="wood" tile={0.8} />
     {[-1, 1].flatMap((x) => [-1, 1].map((z) => <Block key={`${x}${z}`} position={[x * 0.19, 0, z * 0.19]} size={[0.04, seat - 0.05, 0.04]} color={shade(color, -0.2)} />))}
@@ -440,7 +466,7 @@ export const Chair: React.FC<Place & { color?: string; seat?: number }> = ({ col
   </group>
 );
 
-export const Crate: React.FC<Place & { size?: number; color?: string }> = ({ size = 0.8, color = "#b98048", ...place }) => {
+const ToonCrate: React.FC<Place & { size?: number; color?: string }> = ({ size = 0.8, color = "#b98048", ...place }) => {
   const b = size * 0.12;
   return (
     <group {...at(place)}>
@@ -454,7 +480,7 @@ export const Crate: React.FC<Place & { size?: number; color?: string }> = ({ siz
   );
 };
 
-export const Barrel: React.FC<Place & { height?: number; color?: string }> = ({ height = 1, color = "#a5673a", ...place }) => {
+const ToonBarrel: React.FC<Place & { height?: number; color?: string }> = ({ height = 1, color = "#a5673a", ...place }) => {
   const geometry = useMemo(() => {
     const pts = Array.from({ length: 9 }, (_, i) => new THREE.Vector2(height * (0.3 + 0.085 * Math.sin((i / 8) * Math.PI)), (i / 8) * height));
     return new THREE.LatheGeometry([new THREE.Vector2(0, 0), ...pts, new THREE.Vector2(0, height)], 28);
@@ -469,7 +495,7 @@ export const Barrel: React.FC<Place & { height?: number; color?: string }> = ({ 
 };
 
 /** Picks up something that loads (a font, an image), holding the render and redrawing when it arrives. */
-function useLoaded<T>(key: string, load: () => Promise<T>): T | null {
+export function useLoaded<T>(key: string, load: () => Promise<T>): T | null {
   const { delayRender, continueRender, cancelRender } = useDelayRender();
   const { isRendering } = useRemotionEnvironment();
   const advance = useThree((s) => s.advance);
@@ -501,7 +527,7 @@ function useLoaded<T>(key: string, load: () => Promise<T>): T | null {
 }
 
 /** A flat board with words on it, readable in any light. */
-export const Sign: React.FC<Place & { text: string; width?: number; color?: string; ink?: string; fontFamily?: string; fontWeight?: number; post?: boolean; height?: number }> = ({
+const ToonSign: React.FC<Place & { text: string; width?: number; color?: string; ink?: string; fontFamily?: string; fontWeight?: number; post?: boolean; height?: number }> = ({
   text, width = 1.8, color = "#f6e2b0", ink = "#3a2030", fontFamily = "system-ui, sans-serif", fontWeight = 800, post = true, height = 1.3, ...place
 }) => {
   const lines = text.split("\n");
@@ -580,7 +606,7 @@ export const Cutout: React.FC<CutoutProps> = (p) => (p.draw ? <DrawnCutout {...p
 
 const PictureCutout: React.FC<CutoutProps & { src: string }> = ({ src, ...rest }) => {
   const texture = useLoaded(src, async () => {
-    const t = await new THREE.TextureLoader().loadAsync(/^(https?:|data:|blob:)/.test(src) ? src : staticFile(src));
+    const t = await new THREE.TextureLoader().loadAsync(kitMedia(src));
     t.colorSpace = THREE.SRGBColorSpace;
     t.anisotropy = 8;
     return t;
@@ -662,3 +688,25 @@ const CutoutCard: React.FC<Omit<CutoutProps, "src" | "draw"> & { texture: THREE.
     </>
   );
 };
+
+
+// Each piece in the world's look: drawn, or in real materials (realset.tsx) when the world is real. The real
+// one is looked up at render time: realset.tsx imports this file, so it may not be loaded yet when this one runs.
+export const Block: typeof ToonBlock = (p) => (useWorldLook() === "real" ? <RealBlock {...(p as React.ComponentProps<typeof RealBlock>)} /> : <ToonBlock {...p} />);
+export const Post: typeof ToonPost = (p) => (useWorldLook() === "real" ? <RealPost {...(p as React.ComponentProps<typeof RealPost>)} /> : <ToonPost {...p} />);
+export const Ball: typeof ToonBall = (p) => (useWorldLook() === "real" ? <RealBall {...(p as React.ComponentProps<typeof RealBall>)} /> : <ToonBall {...p} />);
+export const Ground: typeof ToonGround = (p) => (useWorldLook() === "real" ? <RealGround {...(p as React.ComponentProps<typeof RealGround>)} /> : <ToonGround {...p} />);
+export const Strip: typeof ToonStrip = (p) => (useWorldLook() === "real" ? <RealStrip {...(p as React.ComponentProps<typeof RealStrip>)} /> : <ToonStrip {...p} />);
+export const Rock: typeof ToonRock = (p) => (useWorldLook() === "real" ? <RealRock {...(p as React.ComponentProps<typeof RealRock>)} /> : <ToonRock {...p} />);
+export const Cloud: typeof ToonCloud = (p) => (useWorldLook() === "real" ? <RealCloud {...(p as React.ComponentProps<typeof RealCloud>)} /> : <ToonCloud {...p} />);
+export const Hills: typeof ToonHills = (p) => (useWorldLook() === "real" ? <RealHills {...(p as React.ComponentProps<typeof RealHills>)} /> : <ToonHills {...p} />);
+export const House: typeof ToonHouse = (p) => (useWorldLook() === "real" ? <RealHouse {...(p as React.ComponentProps<typeof RealHouse>)} /> : <ToonHouse {...p} />);
+export const Fence: typeof ToonFence = (p) => (useWorldLook() === "real" ? <RealFence {...(p as React.ComponentProps<typeof RealFence>)} /> : <ToonFence {...p} />);
+export const Lamp: typeof ToonLamp = (p) => (useWorldLook() === "real" ? <RealLamp {...(p as React.ComponentProps<typeof RealLamp>)} /> : <ToonLamp {...p} />);
+export const Water: typeof ToonWater = (p) => (useWorldLook() === "real" ? <RealWater {...(p as React.ComponentProps<typeof RealWater>)} /> : <ToonWater {...p} />);
+export const Room: typeof ToonRoom = (p) => (useWorldLook() === "real" ? <RealRoom {...(p as React.ComponentProps<typeof RealRoom>)} /> : <ToonRoom {...p} />);
+export const Table: typeof ToonTable = (p) => (useWorldLook() === "real" ? <RealTable {...(p as React.ComponentProps<typeof RealTable>)} /> : <ToonTable {...p} />);
+export const Chair: typeof ToonChair = (p) => (useWorldLook() === "real" ? <RealChair {...(p as React.ComponentProps<typeof RealChair>)} /> : <ToonChair {...p} />);
+export const Crate: typeof ToonCrate = (p) => (useWorldLook() === "real" ? <RealCrate {...(p as React.ComponentProps<typeof RealCrate>)} /> : <ToonCrate {...p} />);
+export const Barrel: typeof ToonBarrel = (p) => (useWorldLook() === "real" ? <RealBarrel {...(p as React.ComponentProps<typeof RealBarrel>)} /> : <ToonBarrel {...p} />);
+export const Sign: typeof ToonSign = (p) => (useWorldLook() === "real" ? <RealSign {...(p as React.ComponentProps<typeof RealSign>)} /> : <ToonSign {...p} />);

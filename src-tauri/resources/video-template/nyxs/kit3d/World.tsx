@@ -11,9 +11,13 @@ import { NO_INK, Pipeline, type InkOptions } from "./pipeline";
 import { flashAt, flashed, type Strike } from "./lightning";
 import { Bolts } from "./storm";
 import { BREEZE, windOf, type Wind, type WindPlan } from "./wind";
+import { asset, DEFAULT_SKY } from "./library";
+import { Environment } from "./realism";
 
 export type WorldState = { frame: number; light: Light; sun: Vec3; camera: CameraState; wind: Wind; /** 0..1 the light of a lightning. */ flash: number };
-type WorldInside = WorldState & { setShadow: SetShadow; characterShadows: CharacterShadows };
+type WorldInside = WorldState & { setShadow: SetShadow; characterShadows: CharacterShadows; look: WorldLook };
+/** "toon": painted, with ink (default). "real": physical materials lit by the sky, no ink on the set. */
+export type WorldLook = "toon" | "real";
 /** "everything": characters also shade each other. */
 export type CharacterShadows = boolean | "everything";
 
@@ -29,6 +33,11 @@ export function useWorld(): WorldState {
 /** Same, with what only the kit's own pieces need. */
 export function useWorldInside(): WorldInside {
   return useWorld() as WorldInside;
+}
+
+/** The world's look, or "real" outside a world. */
+export function useWorldLook(): WorldLook {
+  return (useContext(WorldContext) as WorldInside | null)?.look ?? "real";
 }
 
 export type WorldProps = {
@@ -48,6 +57,8 @@ export type WorldProps = {
   shadowRange?: number;
   /** Long shadows of characters on the set (default true). */
   characterShadows?: CharacterShadows;
+  /** "real" draws the set with physical materials lit by the sky and no ink; characters keep theirs. */
+  look?: WorldLook;
   children?: React.ReactNode;
 };
 
@@ -105,14 +116,14 @@ export const World: React.FC<WorldProps> = (props) => {
   );
 };
 
-const WorldContents: React.FC<WorldProps & InPreview> = ({ onPreviewDpr, onDrawn, camera: keys, light: plan = "day", shakes, wind = BREEZE, windTo = 0, lightning, ink, shadowRange = 22, characterShadows = true, children }) => {
+const WorldContents: React.FC<WorldProps & InPreview> = ({ onPreviewDpr, onDrawn, camera: keys, light: plan = "day", shakes, wind = BREEZE, windTo = 0, lightning, ink, shadowRange = 22, characterShadows = true, look = "real", children }) => {
   const frame = useCurrentFrame();
   const setShadow = useMemo(newSetShadow, []);
   const state = useMemo<WorldInside>(() => {
     const flash = flashAt(lightning, frame);
     const light = flashed(lightAt(plan, frame), flash);
-    return { frame, flash, light, sun: sunDirection(light), camera: cameraAt(keys, frame, shakes), wind: windOf(wind, windTo, frame), setShadow, characterShadows };
-  }, [frame, plan, keys, shakes, wind, windTo, lightning, setShadow, characterShadows]);
+    return { frame, flash, light, sun: sunDirection(light), camera: cameraAt(keys, frame, shakes), wind: windOf(wind, windTo, frame), setShadow, characterShadows, look };
+  }, [frame, plan, keys, shakes, wind, windTo, lightning, setShadow, characterShadows, look]);
   return (
     <WorldContext.Provider value={state}>
       <Rig />
@@ -120,7 +131,8 @@ const WorldContents: React.FC<WorldProps & InPreview> = ({ onPreviewDpr, onDrawn
       <Sun range={shadowRange} />
       {lightning?.length ? <Bolts strikes={lightning} cameraOf={(f) => cameraAt(keys, f, shakes)} /> : null}
       {children}
-      <Draw ink={ink} onPreviewDpr={onPreviewDpr} onDrawn={onDrawn} />
+      {look === "real" ? <Environment src={asset(DEFAULT_SKY.id, DEFAULT_SKY.file)} intensity={0.8} background backgroundIntensity={1} saturation={1.5} deepen={0.4} fallback /> : null}
+      <Draw ink={look === "real" ? { width: 0, ...ink } : ink} onPreviewDpr={onPreviewDpr} onDrawn={onDrawn} />
     </WorldContext.Provider>
   );
 };
@@ -180,6 +192,8 @@ void main() { vDir = position; gl_Position = projectionMatrix * modelViewMatrix 
 
 const Sky: React.FC = () => {
   const { light, sun, camera } = useWorld();
+  const scene = useThree((st) => st.scene);
+  const mesh = useRef<THREE.Mesh>(null);
   const material = useMemo(
     () =>
       new THREE.ShaderMaterial({
@@ -205,9 +219,12 @@ const Sky: React.FC = () => {
     un.sun.value.set(...(sun as [number, number, number]));
     un.discSize.value = light.discSize;
     un.stars.value = light.stars;
+    // A photographed sky (`Environment background`) covers the painted one by as much as the light lets it: all of it
+    // by day, none at night, where the painted stars and moon show.
+    if (mesh.current) mesh.current.visible = !scene.background && !(scene.userData.photoSky && light.photoSky >= 0.999);
   }, -9);
   return (
-    <mesh material={material} layers={NO_INK} renderOrder={-100} position={camera.pos as [number, number, number]} frustumCulled={false}>
+    <mesh ref={mesh} material={material} layers={NO_INK} renderOrder={-100} position={camera.pos as [number, number, number]} frustumCulled={false}>
       <sphereGeometry args={[600, 48, 32]} />
     </mesh>
   );
@@ -288,8 +305,8 @@ const Sun: React.FC<{ range: number }> = ({ range }) => {
         shadow-mapSize-width={SHADOW_MAP}
         shadow-mapSize-height={SHADOW_MAP}
         shadow-radius={1.6}
-        shadow-bias={-0.00012}
-        shadow-normalBias={0.035}
+        shadow-bias={-0.00005}
+        shadow-normalBias={0.005}
       />
     </>
   );

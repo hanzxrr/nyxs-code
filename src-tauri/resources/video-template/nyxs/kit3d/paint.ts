@@ -3,7 +3,8 @@ import * as THREE from "three";
 import { lerp, rnd, rnd1 } from "./math";
 import { shade } from "./puppet";
 
-export type Paint = "grass" | "dirt" | "sand" | "snow" | "cobble" | "brick" | "stone" | "planks" | "plaster" | "tiles" | "water" | "carpet" | "wood" | "asphalt" | "leaves";
+/** `tiles` are glazed floor and wall tiles (a kitchen, a bathroom); `roof` is a roof's clay tiles. */
+export type Paint = "grass" | "dirt" | "sand" | "snow" | "cobble" | "brick" | "stone" | "planks" | "plaster" | "tiles" | "roof" | "water" | "carpet" | "wood" | "asphalt" | "leaves";
 
 const SIZE = 512;
 type Ctx = CanvasRenderingContext2D;
@@ -95,9 +96,10 @@ function courses(c: Ctx, seed: string, rows: number, cols: number, color: string
   }
 }
 
-const DEFAULT_COLOR: Record<Paint, string> = {
+/** The colour each texture is painted in when none is asked; a photographed twin keeps its photo at this colour. */
+export const DEFAULT_COLOR: Record<Paint, string> = {
   grass: "#6fb04a", dirt: "#b98a58", sand: "#ecd29a", snow: "#eef3fb", cobble: "#9c98a4", brick: "#c0583e", stone: "#a39c98", planks: "#b07a45",
-  plaster: "#f0dcb4", tiles: "#c2523c", water: "#2f8fc4", carpet: "#b3424a", wood: "#8f5b34", asphalt: "#5c5a66", leaves: "#5fa048",
+  plaster: "#f0dcb4", tiles: "#e6e1d6", roof: "#c2523c", water: "#2f8fc4", carpet: "#b3424a", wood: "#8f5b34", asphalt: "#5c5a66", leaves: "#5fa048",
 };
 
 function draw(c: Ctx, kind: Paint, color: string) {
@@ -156,6 +158,23 @@ function draw(c: Ctx, kind: Paint, color: string) {
       courses(c, "st", 6, 4, color, shade(color, -0.42), { jitter: 10, round: 12, vary: 0.14 });
       return;
     case "tiles": {
+      // Square glazed tiles in a grid, a light joint between them and a shine across each.
+      const n = 4;
+      const t = SIZE / n;
+      c.fillStyle = shade(color, -0.22);
+      c.fillRect(0, 0, SIZE, SIZE);
+      for (let r = 0; r < n; r++)
+        for (let k = 0; k < n; k++) {
+          c.fillStyle = shade(color, rnd1("ft", r, k) * 0.06);
+          c.fillRect(k * t + 3, r * t + 3, t - 6, t - 6);
+          c.fillStyle = shade(color, 0.2);
+          c.globalAlpha = 0.5;
+          c.fillRect(k * t + 10, r * t + 10, t * 0.5, 6);
+          c.globalAlpha = 1;
+        }
+      return;
+    }
+    case "roof": {
       c.fillStyle = shade(color, -0.45);
       c.fillRect(0, 0, SIZE, SIZE);
       const rows = 8;

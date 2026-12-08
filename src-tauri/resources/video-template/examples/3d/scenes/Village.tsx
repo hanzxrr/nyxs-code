@@ -2,7 +2,7 @@
 // day that turns into night. Every piece comes from "@nyxs/3d"; nothing here runs on a clock.
 import React from "react";
 import {
-  Ball, Barrel, Burst, Bush, Character, Cloud, Crate, Dust, Fence, Flash, Ground, Hills, House, Lamp, Pine, Rock, Sign, Smoke, Sparks, Strip, Table, Tree,
+  Ball, Barrel, Burst, Bush, Cloud, Crate, Dust, Fence, Figure, Flash, Ground, Hills, House, Lamp, Pine, Rock, Sign, Smoke, Sparks, Strip, Table, Tree,
   Trail, Weather, World, clamp, pathAt, useWorld,
   type CameraKey, type Design, type LightKey, type PathKey, type Vec3,
 } from "@nyxs/3d";
@@ -42,7 +42,7 @@ export const Village: React.FC<{ sign?: string }> = ({ sign = "FREE\nBREAD" }) =
   <>
     <World camera={CAMERA} light={LIGHT} shakes={[{ at: HIT, strength: 0.07 }]}>
       <Place sign={sign} />
-      <Character
+      <Figure
         design={OTTO}
         path={WALK}
         seed={1}
@@ -51,8 +51,8 @@ export const Village: React.FC<{ sign?: string }> = ({ sign = "FREE\nBREAD" }) =
         expression={[{ at: 0, expression: "happy" }, { at: 72, expression: "confused" }, { at: 98, expression: "shock" }, { at: HIT, expression: "scared" }, { at: 150, expression: "laugh" }]}
         pose={[{ at: 0, pose: "stand" }, { at: 76, pose: "think" }, { at: 98, pose: "stand" }, { at: HIT - 2, pose: "hide", over: 5 }, { at: 150, pose: "cheer" }]}
       />
-      <Character design={VERA} position={[2.3, 0, 2.3]} seed={2} face={-0.55} expression={[{ at: 0, expression: "neutral" }, { at: HIT, expression: "shock" }, { at: 152, expression: "love" }]} pose={[{ at: 0, pose: "hips" }, { at: HIT, pose: "hide", over: 5 }, { at: 152, pose: "cheer" }]} />
-      <Character design={BAKER} position={[0.9, 0, -0.25]} seed={3} face={0} talk={false} expression={[{ at: 0, expression: "smug" }, { at: HIT + 4, expression: "happy" }]} pose={[{ at: 0, pose: "crossed" }, { at: 112, pose: "pointUp" }, { at: HIT - 5, pose: "point", over: 4 }, { at: 150, pose: "hips" }]} />
+      <Figure design={VERA} position={[2.3, 0, 2.3]} seed={2} turn={-50} expression={[{ at: 0, expression: "neutral" }, { at: HIT, expression: "shock" }, { at: 152, expression: "love" }]} pose={[{ at: 0, pose: "hips" }, { at: HIT, pose: "hide", over: 5 }, { at: 152, pose: "cheer" }]} />
+      <Figure design={BAKER} position={[0.9, 0, -0.25]} seed={3} turn={0} talk={false} expression={[{ at: 0, expression: "smug" }, { at: HIT + 4, expression: "happy" }]} pose={[{ at: 0, pose: "crossed" }, { at: 112, pose: "pointUp" }, { at: HIT - 5, pose: "point", over: 4 }, { at: 150, pose: "hips" }]} />
       <Loaf />
       <Trail from={0} to={70} path={otto} every={7} size={0.2} />
       <Burst at={HIT} position={[LOAF[0], 1.1, LOAF[2] - 0.4]} size={1.35} />

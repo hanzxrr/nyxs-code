@@ -3,47 +3,63 @@ import { useFrame } from "@react-three/fiber";
 import React, { useEffect, useMemo } from "react";
 import { useVideoConfig } from "remotion";
 import * as THREE from "three";
-import { ContactShadow } from "../Character";
+import { ContactShadow } from "../shadow";
 import { clamp, lerp, pathAt, pathDistance, smoother, type PathKey, type Vec3 } from "../math";
 import { blinkAt } from "../poses";
 import { NO_INK } from "../pipeline";
-import { useWorld } from "../World";
+import { useWorld, useWorldLook } from "../World";
 import { furMaterial, makeEyes, makeSkeleton, skinnedMeshes } from "./body";
+import { furredMeshes, realEyes } from "./real";
+import { REAL_BODY, REAL_EYES, REAL_FUR, REAL_STRIDE } from "./realSpecies";
+import { ANIMAL_MODELS, ANIMAL_TINTS } from "./realModels";
+import { Rigged } from "./rigged";
 import { skinOf, type Skin } from "./mesh";
 import { bonesOf, strideOf, type Action } from "./motion";
 import { SPECIES, type AnimalKind, type Species } from "./species";
 
 const skins = new Map<string, Skin[]>();
-function skinsOf(kind: AnimalKind, coat: string, species: Species): Skin[] {
-  const key = `${kind}|${coat}`;
+function skinsOf(kind: AnimalKind, coat: string, species: Species, real = false): Skin[] {
+  const key = `${kind}|${coat}|${real}`;
   let had = skins.get(key);
   if (!had) {
-    const c = species.coats[coat];
-    had = species.parts.map((part) => skinOf(species.joints, species.muscles(c.parts), part, c.base, part === "body" ? species.cell : species.cell * (part === "nose" ? 0.4 : 0.7), c.coat));
+    const c = (real && REAL_BODY[kind].coats?.[coat]) || species.coats[coat];
+    const muscles = real ? REAL_BODY[kind].muscles : species.muscles;
+    had = species.parts.map((part) => skinOf(species.joints, muscles(c.parts), part, c.base, part === "body" ? species.cell * (real ? 0.85 : 1) : species.cell * (part === "nose" ? 0.4 : 0.7), c.coat));
     skins.set(key, had);
   }
   return had;
 }
 
-function bodyOf(kind: AnimalKind, coat: string, species: Species) {
+function bodyOf(kind: AnimalKind, coat: string, species: Species, real: boolean) {
   const c = species.coats[coat];
   const at = new Map(species.joints.map((j) => [j.name, j.at]));
   const { root, bones, skeleton } = makeSkeleton(species.joints);
-  const fur = furMaterial(species.fur.fine, species.fur.strength);
-  const dispose: { dispose: () => void }[] = [fur, ...skinnedMeshes(root, skeleton, skinsOf(kind, coat, species), fur)];
   const head = bones.get("head")!;
   const h = at.get("head")!;
-  const eyes = makeEyes(head, h, species.eye, c.parts.lid ?? c.parts.brow ?? c.parts.top ?? c.base, dispose);
+  const dispose: { dispose: () => void }[] = [];
+  let eyes: { eye: THREE.Object3D; lid: THREE.Object3D }[];
+  if (real) {
+    const skins = skinsOf(kind, coat, species, true);
+    dispose.push(...furredMeshes(root, skeleton, species.joints, skins.map((skin, i) => ({ skin, bare: species.parts[i] === "nose" })), REAL_FUR[kind][coat]));
+    const e = REAL_EYES[kind];
+    eyes = realEyes(head, h, { ...species.eye, ...REAL_BODY[kind].eye }, e.rim, dispose, e.size);
+  } else {
+    const fur = furMaterial(species.fur.fine, species.fur.strength);
+    dispose.push(fur, ...skinnedMeshes(root, skeleton, skinsOf(kind, coat, species), fur));
+    eyes = makeEyes(head, h, species.eye, c.parts.lid ?? c.parts.brow ?? c.parts.top ?? c.base, dispose);
+  }
   const bristle = new THREE.MeshBasicMaterial({ color: "#f4efe8" });
-  dispose.push(bristle);
+  const whisker = new THREE.MeshStandardMaterial({ color: "#e9e4dc", roughness: 0.4 });
+  dispose.push(bristle, whisker);
   for (const w of species.whiskers ?? []) {
     const from = new THREE.Vector3(w.from[0] - h[0], w.from[1] - h[1], w.from[2] - h[2]);
     const to = new THREE.Vector3(w.to[0] - h[0], w.to[1] - h[1], w.to[2] - h[2]);
     const g = new THREE.CylinderGeometry(0.0002, 0.0007, from.distanceTo(to), 5);
-    const m = new THREE.Mesh(g, bristle);
+    const m = new THREE.Mesh<THREE.BufferGeometry, THREE.Material>(g, bristle);
     m.position.copy(from).lerp(to, 0.5);
     m.quaternion.setFromUnitVectors(new THREE.Vector3(0, 1, 0), to.clone().sub(from).normalize());
     m.layers.set(NO_INK);
+    if (real) m.material = whisker;
     head.add(m);
     dispose.push(g);
   }
@@ -87,13 +103,24 @@ function actionAt(a: AnimalProps["action"], frame: number): Record<Action, numbe
   return now;
 }
 
-/** An animal with a whole body, alive in its world. */
-export const Animal: React.FC<AnimalProps> = ({ kind, coat, position = [0, 0, 0], path, turn = 0, action, look = [0, 0], mouth = 0, mood = 0.25, size = 1, seed = 1, shadow = true }) => {
+/** An animal with a whole body, alive in its world. In the real look, a model of the kind if there is one. */
+export const Animal: React.FC<AnimalProps> = (props) => {
+  const model = useWorldLook() === "real" ? ANIMAL_MODELS[props.kind] : undefined;
+  if (!model) return <DrawnAnimal {...props} />;
+  const { kind, coat, position, path, turn, action, size, seed, shadow } = props;
+  const tints = ANIMAL_TINTS[kind] ?? {};
+  const tint = tints[coat && coat in tints ? coat : Object.keys(tints)[0]];
+  const doing = typeof action === "string" ? action : action?.map((k) => ({ at: k.at, doing: k.action, over: k.over }));
+  return <Rigged spec={model} tint={tint} position={position} path={path} turn={turn} doing={doing} size={size} seed={seed} shadow={shadow} />;
+};
+
+const DrawnAnimal: React.FC<AnimalProps> = ({ kind, coat, position = [0, 0, 0], path, turn = 0, action, look = [0, 0], mouth = 0, mood = 0.25, size = 1, seed = 1, shadow = true }) => {
   const { frame } = useWorld();
   const { fps } = useVideoConfig();
   const species: Species = SPECIES[kind];
   const name = coat && species.coats[coat] ? coat : Object.keys(species.coats)[0];
-  const body = useMemo(() => bodyOf(kind, name, species), [kind, name, species]);
+  const real = useWorldLook() === "real";
+  const body = useMemo(() => bodyOf(kind, name, species, real), [kind, name, species, real]);
   useEffect(() => () => body.dispose(), [body]);
 
   let at: Vec3 = path?.[0]?.pos ?? position;
@@ -101,6 +128,7 @@ export const Animal: React.FC<AnimalProps> = ({ kind, coat, position = [0, 0, 0]
   let speed = 0;
   let phase = 0;
   const reach = species.reach * size;
+  const long = real ? REAL_STRIDE[kind] : 1;
   if (path && path.length > 1) {
     at = pathAt(path, frame);
     const last = path[path.length - 1].at;
@@ -127,7 +155,7 @@ export const Animal: React.FC<AnimalProps> = ({ kind, coat, position = [0, 0, 0]
     for (let f = path[0].at; f < frame; f++) {
       const to = Math.min(f + 1, frame);
       const now = pathDistance(path, to);
-      phase += (now - before) / (strideOf(((now - before) / (to - f)) * fps / reach) * reach);
+      phase += (now - before) / (strideOf(((now - before) / (to - f)) * fps / reach, long) * reach);
       before = now;
     }
   }
@@ -136,7 +164,7 @@ export const Animal: React.FC<AnimalProps> = ({ kind, coat, position = [0, 0, 0]
     const does = actionAt(action, frame);
     const b = bonesOf(species, {
       pace: speed, phase, sit: does.sit, lie: does.lie, eat: does.eat, lookYaw: (look[0] * Math.PI) / 180, lookPitch: (look[1] * Math.PI) / 180,
-      mouth: clamp(typeof mouth === "function" ? mouth(frame) : mouth), time: frame / 30, mood, seed,
+      mouth: clamp(typeof mouth === "function" ? mouth(frame) : mouth), time: frame / 30, mood, seed, long,
     });
     for (const j of species.joints) {
       const bone = body.bones.get(j.name)!;

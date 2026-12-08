@@ -1,9 +1,9 @@
 import React, { createContext, useContext, useEffect } from "react";
 import * as Remotion from "remotion";
 import type { CameraKey } from "./camera";
-import { Character } from "./Character";
-import { issuesAt, type Scene } from "./direct";
-import type { Vec3 } from "./math";
+import { issuesAt, type ActorState, type Scene } from "./direct";
+import { Figure } from "./Figure";
+import { pathAt, type Vec3 } from "./math";
 import type { Stage } from "./place";
 import type { Held } from "./puppet";
 import { Post, Sign } from "./stage";
@@ -62,7 +62,7 @@ export const Directed: React.FC<DirectedProps> = ({ scene, shakes, children, ...
 export type ActorProps = {
   /** Its name in the scene's cast. */
   name: string;
-  /** What draws it: a character of the library, or the kit's `Character` with a `design`. */
+  /** What draws it: the kit's 3D `Figure` with a `design` (default), or a character of the library. */
   as?: React.ElementType;
   /** The drawings of the props it may hold, by the names the scene uses. */
   holding?: Record<string, Held | readonly Held[]>;
@@ -73,18 +73,37 @@ export type ActorProps = {
   [prop: string]: unknown;
 };
 
+/**
+ * Degrees a figure turns. Turned to someone or something, the scene gives the real bearing (`yaw`) and that is it:
+ * from the side, two people facing each other are seen in profile. Otherwise the scene's `face` says -1 (profile to
+ * screen left), 0 (to the camera) or 1 (profile to screen right), as seen from this frame's camera.
+ */
+function turnFor(now: ActorState, frame: number, camera: Vec3): number | undefined {
+  if (now.yaw !== undefined) return now.yaw;
+  if (now.face === "auto") return undefined;
+  const at = now.path?.length ? pathAt(now.path, frame) : (now.position ?? [0, 0, 0]);
+  const toCamera = (Math.atan2(camera[0] - at[0], camera[2] - at[2]) * 180) / Math.PI;
+  return toCamera + (now.face === "back" ? 180 : now.face * 90);
+}
+
 /** One of the scene's cast: where it is, what it does and what it holds on this frame. Nothing while it isn't in the scene. */
-export const Actor: React.FC<ActorProps> = ({ name, as: Drawn = Character, holding, holdAs = "hold", sway = 1.2, ...rest }) => {
+export const Actor: React.FC<ActorProps> = ({ name, as: Drawn = Figure, holding, holdAs = "hold", sway = 1.2, ...rest }) => {
   const scene = useScene();
-  const { frame } = useWorld();
-  const now = scene.actor(name, frame);
-  if (!now) return null;
+  const { frame, camera } = useWorld();
+  const found = scene.actor(name, frame);
+  if (!found) return null;
+  // `yaw` is the scene's, not a prop of what draws it: it becomes `turn`.
+  const { yaw, ...now } = found;
   const held = scene.held(name, frame).flatMap((prop) => {
     const drawing = holding?.[prop];
     if (!drawing) throw new Error(`${name} holds "${prop}" at frame ${frame} and <Actor> has no drawing for it: give it in \`holding\`.`);
     return drawing;
   });
-  return <Drawn tilt={sway * Math.sin(frame * 0.19 + now.seed * 1.7)} {...now} {...rest} {...(held.length ? { [holdAs]: held } : {})} />;
+  const lean = sway * Math.sin(frame * 0.19 + now.seed * 1.7);
+  // A figure turns in degrees round its feet and leans in radians; a library character takes the scene's own values.
+  // A library character takes `turn` (degrees) over its own 2D `face`, so the bearing reaches it too.
+  const own = Drawn === Figure ? { turn: turnFor(found, frame, camera.pos), tilt: (lean * Math.PI) / 180 } : { tilt: lean, ...(yaw !== undefined ? { turn: yaw } : {}) };
+  return <Drawn {...now} {...own} {...rest} {...(held.length ? { [holdAs]: held } : {})} />;
 };
 
 /**

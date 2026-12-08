@@ -15,7 +15,7 @@ export const PALM = 30;
 /** Radius that holds a closed hand, outline included. */
 export const HAND_R = 36;
 /** Design units from the floor to the underside of a sitting figure (hip at 930, thigh 28 thick). Short
- *  legs: a real chair is higher, so whoever sits on one is lifted onto it (`Character`'s `seat`). */
+ *  legs: a real chair is higher, so whoever sits on one is lifted onto it (`Figure`'s `seat`). */
 export const SIT_UNDER = FLOOR - (800 + 130 - 10 + 28);
 /** Design units the feet may hang under the floor and still be on the canvas, boot included. */
 export const HANG_MAX = CARD_H - FLOOR - 32;

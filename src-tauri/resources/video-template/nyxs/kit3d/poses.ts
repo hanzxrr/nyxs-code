@@ -59,7 +59,7 @@ export const EXPRESSIONS = {
 export type Expression = keyof typeof EXPRESSIONS;
 
 /** Degrees. `out` away from the body, `swing` forwards, `bend` at the elbow or knee. */
-export type Limb = { out: number; swing: number; bend: number; /** 0..1 an arm that goes up on its own side from every angle (a cheer), instead of forwards. */ up?: number; /** 0..1 it swings in depth, as a runner's does, and is seen from where the body is turned. */ deep?: number; /** Relaxed without it, and open when the arm is up. */ hand?: Hand; /** Of a leg. */ foot?: Foot };
+export type Limb = { out: number; swing: number; bend: number; /** 0..1 an arm that goes up on its own side from every angle (a cheer), instead of forwards. */ up?: number; /** 0..1 it swings in depth, as a runner's does, and is seen from where the body is turned. */ deep?: number; /** Degrees the forearm rolls around the upper arm, so the elbow can point forwards, backwards or out. */ twist?: number; /** Degrees the hand turns around the forearm. */ wrist?: number; /** Relaxed without it, and open when the arm is up. */ hand?: Hand; /** Of a leg. */ foot?: Foot };
 /** Where a foot goes, for a step. */
 export type Foot = {
   /** Units ahead of the hip. */
@@ -88,6 +88,13 @@ const POINTING: Hand = { curl: 1, spread: 0, index: 1 };
 export const handOf = (l: Limb): Hand => l.hand ?? mixHand(RELAXED, OPEN, clamp((l.up ?? 0) * 1.4));
 export const mixHand = (a: Hand, b: Hand, t: number): Hand => ({ curl: lerp(a.curl, b.curl, t), spread: lerp(a.spread, b.spread, t), index: lerp(a.index, b.index, t) });
 /** A hand that goes to the face. */
+/**
+ * A foot set down somewhere off the ground while standing (a step, a plank, a stool, a ball to kick from), instead of
+ * hanging from `legL`/`legR`. Metres from where the foot stands: `up`, `forward` (+ the way the body faces) and
+ * `out` (away from the other foot). The other foot stays planted and the body goes over it.
+ */
+export type Plant = { up: number; forward?: number; out?: number; /** 0..1, to ease it in; default 1. */ on?: number };
+
 export type Reach = {
   /** 0 no .. 1 there. */
   on: number;
@@ -122,9 +129,12 @@ export type Pose = {
   inR: number;
   reachL: Reach;
   reachR: Reach;
+  /** A foot set down on something (see `Plant`). */
+  plantL?: Plant;
+  plantR?: Plant;
 };
 
-const limb = (out = 0, swing = 0, bend = 0, up = 0, hand?: Hand): Limb => ({ out, swing, bend, up, ...(hand ? { hand } : {}) });
+const limb = (out = 0, swing = 0, bend = 0, up = 0, hand?: Hand, twist = 0, wrist = 0): Limb => ({ out, swing, bend, up, twist, wrist, ...(hand ? { hand } : {}) });
 const STAND: Pose = {
   lean: 0, bob: 0, squash: 0, headTilt: 0, headDrop: 0,
   armL: limb(16, 0, 10), armR: limb(16, 0, 10), legL: limb(5), legR: limb(5), sit: 0, inL: 0, inR: 0,
@@ -139,21 +149,32 @@ export const POSES = {
   pointUp: pose({ armR: limb(142, 150, 14, 1, POINTING), headTilt: -4 }),
   cheer: pose({ armL: limb(146, 150, 14, 1), armR: limb(146, 150, 14, 1), squash: -0.04, headTilt: -3 }),
   shrug: pose({ armL: limb(34, 18, 62, 0, OPEN), armR: limb(34, 18, 62, 0, OPEN), headTilt: 8, headDrop: -0.03 }),
-  think: pose({ armR: limb(30, 48, 110, 0, { curl: 0.85, spread: 0, index: 0.7 }), reachR: { on: 1, up: 0, out: 14 }, armL: limb(20, 34, 74), inL: 0.8, headTilt: 8 }),
-  hips: pose({ armL: limb(32, 0, 0, 0, FIST), inL: 0.14, armR: limb(32, 0, 0, 0, FIST), inR: 0.14 }),
-  crossed: pose({ armL: limb(22, 34, 78), armR: limb(22, 34, 78), inL: 1, inR: 1 }),
+  think: pose({ armR: limb(26, 40, 112, 0, { curl: 0.9, spread: 0, index: 0.6 }), reachR: { on: 1, up: 0, out: 8 }, armL: limb(22, 28, 78), inL: 0.5, headTilt: 8 }),
+  // Fists on the hips, elbows out and a little back; the roll brings each forearm in to the waist (with no bend
+  // and no roll the arms only hung by the sides).
+  hips: pose({ armL: limb(58, -25, 85, 0, FIST, -35), inL: 0.3, armR: limb(58, -25, 85, 0, FIST, 35), inR: 0.3 }),
+  // Folded on the chest: the forearms lie level, the left one over the right, each fist by the other elbow. The
+  // roll (`twist`) turns each forearm inwards; brought in with `inL`/`inR` alone they rose to the shoulders in an X.
+  crossed: pose({ armL: limb(30, 45, 57, 0, FIST, -45), armR: limb(30, 41, 41, 0, FIST, 45), inL: 0.35, inR: 0.35 }),
   carry: pose({ armL: limb(22, 34, 56), armR: limb(22, 34, 56), inL: 0.4, inR: 0.4, lean: -4 }),
   wave: pose({ armR: limb(120, 120, 42, 1) }),
   facepalm: pose({ armR: { ...limb(44, 60, 120), hand: { curl: 0, spread: 0.3, index: 0 } }, reachR: { on: 1, up: 0.84, out: 44, near: 1 }, headDrop: 0.13, headTilt: 7, lean: 5 }),
-  hide: pose({ armL: limb(60, 60, 110), armR: limb(60, 60, 110), reachL: { on: 1, up: 0.36, out: 36 }, reachR: { on: 1, up: 0.36, out: 36 }, headDrop: 0.08, squash: 0.07, lean: 4 }),
+  hide: pose({ armL: limb(55, 55, 115), armR: limb(55, 55, 115), reachL: { on: 1, up: 0.55, out: 30 }, reachR: { on: 1, up: 0.55, out: 30 }, headDrop: 0.08, squash: 0.07, lean: 4 }),
   sit: pose({ sit: 1, legL: limb(10, 82, -78), legR: limb(10, 82, -78), armL: limb(14, 26, 22), armR: limb(14, 26, 22) }),
   crouch: pose({ squash: 0.16, legL: limb(22, 24, -44), legR: limb(22, 24, -44), lean: 14 }),
   jump: pose({ bob: 0.35, armL: limb(118, 110, 20, 1), armR: limb(118, 110, 20, 1), legL: limb(20, -18, -52), legR: limb(14, 40, -62), squash: -0.06 }),
   fall: pose({ bob: 0.2, armL: limb(132, -120, 24, 1, OPEN), armR: limb(112, 110, 30, 1), legL: limb(34, -30, -30), legR: limb(38, 30, -40), headTilt: -10, lean: -12 }),
+  // Four arms that play with every angle: forward, back, across and high, each with its own roll and wrist.
+  armForward: pose({ armR: limb(12, 86, 10, 0, OPEN, 0), lean: 2 }),
+  armBack: pose({ armR: limb(14, -68, 12, 0, RELAXED, 0) }),
+  armAcross: pose({ armR: limb(2, 58, 24, 0, OPEN, 55), lean: 2 }),
+  armHigh: pose({ armR: limb(122, 18, 16, 1, OPEN, 0), headTilt: -4 }),
+  armElbowUp: pose({ armR: limb(72, 12, 108, 0, FIST, 70) }),
+  armWrist: pose({ armR: limb(34, 18, 62, 0, OPEN, 0, 80) }),
 } satisfies Record<string, Pose>;
 export type PoseName = keyof typeof POSES | "walk" | "run";
 
-export const mixLimb = (a: Limb, b: Limb, t: number): Limb => ({ out: lerp(a.out, b.out, t), swing: lerp(a.swing, b.swing, t), bend: lerp(a.bend, b.bend, t), up: lerp(a.up ?? 0, b.up ?? 0, t), deep: lerp(a.deep ?? 0, b.deep ?? 0, t), hand: mixHand(handOf(a), handOf(b), t), ...(a.foot || b.foot ? { foot: mixFoot(a.foot, b.foot, t) } : {}) });
+export const mixLimb = (a: Limb, b: Limb, t: number): Limb => ({ out: lerp(a.out, b.out, t), swing: lerp(a.swing, b.swing, t), bend: lerp(a.bend, b.bend, t), up: lerp(a.up ?? 0, b.up ?? 0, t), deep: lerp(a.deep ?? 0, b.deep ?? 0, t), twist: lerp(a.twist ?? 0, b.twist ?? 0, t), wrist: lerp(a.wrist ?? 0, b.wrist ?? 0, t), hand: mixHand(handOf(a), handOf(b), t), ...(a.foot || b.foot ? { foot: mixFoot(a.foot, b.foot, t) } : {}) });
 
 /** A leg with no step fades into one that has it. */
 function mixFoot(a: Foot | undefined, b: Foot | undefined, t: number): Foot {
@@ -180,7 +201,16 @@ export function mixPose(a: Pose, b: Pose, t: number): Pose {
     headTilt: lerp(a.headTilt, b.headTilt, t), headDrop: lerp(a.headDrop, b.headDrop, k), sway: lerp(a.sway ?? 0, b.sway ?? 0, k), sit: lerp(a.sit, b.sit, k),
     inL: lerp(a.inL, b.inL, k), inR: lerp(a.inR, b.inR, k), reachL: mixReach(a.reachL, b.reachL, k), reachR: mixReach(a.reachR, b.reachR, k),
     armL: mixLimb(a.armL, b.armL, t), armR: mixLimb(a.armR, b.armR, t), legL: mixLimb(a.legL, b.legL, k), legR: mixLimb(a.legR, b.legR, k),
+    plantL: mixPlant(a.plantL, b.plantL, k), plantR: mixPlant(a.plantR, b.plantR, k),
   };
+}
+
+/** A planted foot eases in and out where it is set, not from the ground under the other foot. */
+function mixPlant(a: Plant | undefined, b: Plant | undefined, t: number): Plant | undefined {
+  if (!a && !b) return undefined;
+  const from = a ?? { ...b!, on: 0 };
+  const to = b ?? { ...a!, on: 0 };
+  return { up: lerp(from.up, to.up, t), forward: lerp(from.forward ?? 0, to.forward ?? 0, t), out: lerp(from.out ?? 0, to.out ?? 0, t), on: lerp(from.on ?? 1, to.on ?? 1, t) };
 }
 
 export function mixFace(a: Face, b: Face, t: number): Face {
@@ -300,3 +330,8 @@ export function babbleAt(frame: number, seed: number): number {
   const at = (n: number) => (rnd("rest", seed, Math.floor(n / 7)) < 0.12 ? 0.04 : 0.12 + 0.78 * rnd("babble", seed, n));
   return lerp(at(i), at(i + 1), smoother((frame % step) / step));
 }
+
+/** An expression from a frame on. */
+export type ExpressionKey = { at: number; expression: Expression | Partial<Face> };
+/** A pose from a frame on. */
+export type PoseKey = { at: number; pose: PoseName | Partial<Pose>; /** Frames to reach it (default 8). */ over?: number };

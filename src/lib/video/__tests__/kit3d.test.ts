@@ -500,7 +500,8 @@ describe("a character's arms, every pose at every angle", () => {
       if (changing) return;
       const own = pose === "facepalm" && t > 0 ? -1 : 1;
       expect(a.over, id).toBe(TO_FACE.includes(pose) && (pose === "hide" || a.k === own));
-      if (!a.over && !TO_FACE.includes(pose)) expect(headDistance(r, build, a.grip), id).toBeGreaterThan(0.97);
+      // `armElbowUp` raises the elbow to the head's height on purpose: its fist may pass near the face.
+      if (!a.over && !TO_FACE.includes(pose) && pose !== "armElbowUp") expect(headDistance(r, build, a.grip), id).toBeGreaterThan(0.97);
       if (!a.over) return;
       const eyes = Math.min(toBone(r.face.eyeL, a.elbow, a.grip), toBone(r.face.eyeR, a.elbow, a.grip));
       if (pose === "think") expect(Math.min(toBone(r.face.mouth, a.elbow, a.grip), toBone(r.face.mouth, a.shoulder, a.elbow)), id).toBeGreaterThan(38);
@@ -746,7 +747,8 @@ describe("a character's arms, every pose at every angle", () => {
         // The near hand rests on its own side and its elbow sticks out behind.
         expect(Math.abs(near(hips).grip.x - 380), id).toBeLessThan(hips.tw * 0.42);
         expect((near(hips).elbow.x - near(hips).grip.x) * side, id).toBeLessThan(-40);
-        expect(near(hips).grip.y, id).toBeGreaterThan(hips.neck.y + 110);
+        // The fists rest at the waist (the pose was redrawn so the arms no longer hang by the sides).
+        expect(near(hips).grip.y, id).toBeGreaterThan(hips.neck.y + 90);
       }
     }
   });

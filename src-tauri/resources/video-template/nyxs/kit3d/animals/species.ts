@@ -19,12 +19,12 @@ export type Species = Quadruped & {
   whiskers?: readonly { from: Vec3; to: Vec3 }[];
 };
 
-const mix = (a: [number, number, number], b: [number, number, number], t: number): [number, number, number] => [lerp(a[0], b[0], t), lerp(a[1], b[1], t), lerp(a[2], b[2], t)];
-const step = (v: number, from: number, to: number) => {
+export const mix = (a: [number, number, number], b: [number, number, number], t: number): [number, number, number] => [lerp(a[0], b[0], t), lerp(a[1], b[1], t), lerp(a[2], b[2], t)];
+export const step = (v: number, from: number, to: number) => {
   const t = clamp((v - from) / (to - from));
   return t * t * (3 - 2 * t);
 };
-const noise = (x: number, y: number, z: number) =>
+export const noise = (x: number, y: number, z: number) =>
   Math.sin(x * 1.7 + Math.sin(y * 2.3 + z) * 1.3) * Math.sin(y * 1.9 + Math.sin(z * 2.1 - x) * 1.1) * Math.sin(z * 1.5 + Math.sin(x * 2.6 + y * 0.7));
 
 const legJoints = (name: string, parent: string, pts: [Vec3, Vec3, Vec3, Vec3]): Joint[] =>

@@ -5,7 +5,7 @@
 // area, and the plan is checked before a frame is drawn. Pure: no React, no three.
 import type { CameraKey, CameraState, Shake } from "./camera";
 import { cameraAt } from "./camera";
-import type { ExpressionKey, PoseKey } from "./Character";
+import type { ExpressionKey, PoseKey } from "./poses";
 import { clamp, glide, lerp, rad, smoother, type PathKey, type Vec3 } from "./math";
 import { EXPRESSIONS, POSES, babbleAt, type Expression, type Pose } from "./poses";
 import { SIT_UNDER } from "./rig";
@@ -15,7 +15,17 @@ import {
 } from "./place";
 
 export type Size = "face" | "close" | "medium" | "full" | "wide" | "far" | "detail";
-export type Side = "front" | "front-left" | "left" | "back-left" | "back" | "back-right" | "right" | "front-right";
+/**
+ * Where the camera stands. The first eight are sides of the STAGE, not of anybody: "front" is the stage's +z side,
+ * so someone who faces -z is seen "front" from behind. The four `facing…` ones go by the subject itself, by where it
+ * faces on that frame (where it walks, or the character or mark it turns or looks to): "facing" sees its face,
+ * "behind" its back, "facing-left" and "facing-right" three quarters, the camera moved towards its own left or right.
+ * Someone talking to another faces that other: "facing" would put the lens behind them (the plan says `covered`),
+ * so a conversation is framed "facing-left" or "facing-right".
+ */
+export type StageSide = "front" | "front-left" | "left" | "back-left" | "back" | "back-right" | "right" | "front-right";
+export type FacingSide = "facing" | "facing-left" | "facing-right" | "behind";
+export type Side = StageSide | FacingSide;
 export type Height = "low" | "eye" | "high" | "top";
 export type Pace = "stroll" | "walk" | "hurry" | "run" | number;
 /** A mark, a point, or a mark and metres from it: `["desk", 0.5, 0]`. */
@@ -32,7 +42,10 @@ const SIZES: Record<Exclude<Size, "detail">, { span: readonly [number, number]; 
   wide: { span: [0, 1.06], fill: 0.53, group: 0.56, thing: 0.2, fov: 42, blur: 0 },
   far: { span: [0, 1.06], fill: 0.29, group: 0.32, thing: 0.12, fov: 44, blur: 0 },
 };
-const SIDES: Record<Side, number> = { front: 0, "front-left": -35, left: -78, "back-left": -145, back: 180, "back-right": 145, right: 78, "front-right": 35 };
+const SIDES: Record<StageSide, number> = { front: 0, "front-left": -35, left: -78, "back-left": -145, back: 180, "back-right": 145, right: 78, "front-right": 35 };
+/** Degrees from where the subject faces. Facing +z, its own left is +x, which is +90 here. */
+const FACING: Record<FacingSide, number> = { facing: 0, "facing-left": 35, "facing-right": -35, behind: 180 };
+const isFacing = (s: unknown): s is FacingSide => typeof s === "string" && s in FACING;
 const HEIGHTS: Record<Height, number> = { low: -9, eye: 3, high: 24, top: 58 };
 const PACES: Record<Exclude<Pace, number>, number> = { stroll: 0.8, walk: 1.3, hurry: 2, run: 3.2 };
 const HEAD: readonly [number, number] = [0.64, 1];
@@ -44,7 +57,11 @@ export type ShotKey = {
   on: Target | readonly Target[];
   /** How much is seen: a face, head and shoulders, from the waist, the whole body, the body in its place, a far view. `detail` is a thing filling the picture. A number is the share of the safe height. */
   size?: Size | number;
-  /** The side the camera is on, or degrees (0 in front, 90 from +x). Two people with none given are seen along the line between them. */
+  /**
+   * The side the camera is on: a side of the stage ("front" is +z, whoever faces where), one that goes by the
+   * subject ("facing" sees its face, "behind" its back), or degrees round the stage (0 from +z, 90 from +x). Two
+   * people with none given are seen along the line between them.
+   */
   from?: Side | number;
   /** From under, level, from above, from the top; or degrees of elevation. */
   height?: Height | number;
@@ -151,6 +168,28 @@ export type Role = {
   beats?: readonly Beat[];
 };
 
+/** A typed lens in a directed scene: `lands: true` makes its `at` the frame it gets there, as a framing's. */
+export type TypedKey = CameraKey & { lands?: boolean };
+
+/**
+ * A piece of ground, in metres on the floor: a box between two corners, a circle, or a strip `w` wide between
+ * two points. `below`: it counts only for a camera lower than this (the top of what grows or stands there).
+ */
+export type Zone = ({ box: readonly [readonly [number, number], readonly [number, number]] } | { circle: readonly [number, number]; r: number } | { strip: readonly [readonly [number, number], readonly [number, number]]; w: number }) & { below?: number };
+
+const inZone = (z: Zone, p: Vec3): boolean => {
+  if ("box" in z) {
+    const [[x0, z0], [x1, z1]] = z.box;
+    return p[0] >= Math.min(x0, x1) && p[0] <= Math.max(x0, x1) && p[2] >= Math.min(z0, z1) && p[2] <= Math.max(z0, z1);
+  }
+  if ("circle" in z) return Math.hypot(p[0] - z.circle[0], p[2] - z.circle[1]) <= z.r;
+  const [[ax, az], [bx, bz]] = z.strip;
+  const l = Math.hypot(bx - ax, bz - az) || 1;
+  const u = ((p[0] - ax) * (bx - ax) + (p[2] - az) * (bz - az)) / l;
+  const v = Math.abs((p[0] - ax) * (bz - az) - (p[2] - az) * (bx - ax)) / l;
+  return u >= 0 && u <= l && v <= z.w / 2;
+};
+
 /** Something that opens, lights up or fills: 0 before `at`, 1 after `over` frames, and back to 0 from `until`. */
 export type Cue = number | { at: number; over?: number; until?: number };
 
@@ -159,7 +198,18 @@ export type SceneSpec = {
   /** Frames the scene lasts. */
   length: number;
   cast?: Record<string, Role>;
-  camera: readonly (ShotKey | CameraKey)[];
+  /**
+   * Framings (`on`: the kit finds the lens; `at` is the frame the camera GETS there) and typed lenses (`pos`/`look`).
+   * A typed lens is the kit's own `CameraKey`, whose `at` is where its move STARTS: give it `lands: true` and its `at`
+   * is where it lands, like a framing's, the move taking the same time a framing's would.
+   */
+  camera: readonly (ShotKey | TypedKey)[];
+  /**
+   * Ground the camera keeps out of (standing wheat, a pond, a crowd), and, when given, the only ground it may
+   * stand on. Each zone applies under its `below` height, if it has one: over it, the camera may fly.
+   */
+  cameraOut?: readonly Zone[];
+  cameraIn?: readonly Zone[];
   /** The camera never stops: long eased moves (two seconds or more) and, between them, a slow push on the framing. */
   flow?: boolean;
   /** Props that start on a thing or a mark: `{ logbook: "desk" }`. */
@@ -180,7 +230,13 @@ export type ActorState = {
   seed: number;
   position?: Vec3;
   path?: readonly PathKey[];
+  /** Relative to the camera of the frame: -1 profile to screen left, 0 to the camera, 1 to screen right. */
   face: number | "auto" | "back";
+  /**
+   * Where it faces in the world, in degrees (0 towards +z, 90 towards +x, as `Figure`'s `turn`), when it is turned to
+   * someone, a mark, a thing or a point: then this decides, and `face` is only how that looks from the camera.
+   */
+  yaw?: number;
   pose: readonly PoseKey[];
   expression: readonly ExpressionKey[];
   gaze: readonly [number, number];
@@ -390,7 +446,7 @@ export function direct(spec: SceneSpec): Scene {
     }
     return s;
   };
-  /** Metres a sitter is lifted onto a seat higher than its legs reach (as `Character` does). */
+  /** Metres a sitter is lifted onto a seat higher than its legs reach (as `Figure` does). */
   const liftOf = (p: Player, f: number) => {
     const s = seatOf(p, f);
     return s === undefined ? 0 : Math.max(0, s.h - (SIT_UNDER / 900) * p.height);
@@ -487,10 +543,68 @@ export function direct(spec: SceneSpec): Scene {
   // Less in a small place (a lift), where thirty centimetres from every wall would leave no room at all.
   const sides2 = [st.room?.x, st.room?.z].flatMap((r) => (r && r[0] !== null && r[1] !== null ? [r[1] - r[0]] : []));
   const margin = clamp(0.08 * Math.min(4, ...sides2), 0.1, 0.3);
-  const inRoom = (p: Vec3, pad = margin) => pastWall(p, pad) === null;
+  const cameraOut = spec.cameraOut ?? [];
+  const cameraIn = spec.cameraIn ?? [];
+  const under = (z: Zone, p: Vec3) => z.below === undefined || p[1] < z.below;
+  /** Why the camera may not stand at a point because of the scene's zones, or null. */
+  const zoneBlock = (p: Vec3): string | null => {
+    if (cameraOut.some((z) => inZone(z, p) && under(z, p))) return "into ground the scene keeps it out of (`cameraOut`)";
+    if (cameraIn.length && !cameraIn.some((z) => inZone(z, p)) && cameraIn.every((z) => under(z, p))) return "off the ground the scene keeps it on (`cameraIn`)";
+    return null;
+  };
+  /** A zone the camera clears by going higher. */
+  const overZone = (p: Vec3) => zoneBlock(p) !== null && [...cameraOut, ...cameraIn].some((z) => z.below !== undefined);
+  const inRoom = (p: Vec3, pad = margin) => pastWall(p, pad) === null && zoneBlock(p) === null;
   const inSolid = (p: Vec3) => solids.some(([, s]) => inBox(p, s) && p[1] > s.min[1] && p[1] < s.max[1]);
   /** Where a hold starts so that its slow push ends on the framing: `pushed` of the way further back. */
   const before = (pos: Vec3, look: Vec3, pushed: number): Vec3 => add(look, mul(sub(pos, look), 1 / (1 - pushed)));
+
+  /**
+   * Where someone faces on a frame, in the stage's degrees (0 towards +z, 90 towards +x), from the world alone:
+   * where it walks, the character, mark, thing or point it last turned or looked to, or where its last walk went.
+   * Null when the plan doesn't say (it faces the camera, or nothing was asked).
+   */
+  const headingAt = (name: string, f: number): number | null => {
+    const p = players[name];
+    if (!p) return null;
+    const deg = (d: Vec3) => (Math.hypot(d[0], d[2]) < 1e-4 ? null : (Math.atan2(d[0], d[2]) * 180) / Math.PI);
+    const leg = p.legs.find((l) => f >= l.from && f < l.to && l.total > 0.05);
+    if (leg) return deg(sub(anchor(name, Math.min(leg.to, f + 3)), anchor(name, Math.max(leg.from, f - 3))));
+    const here = anchor(name, f);
+    const toward = (t: Beat["turn"] | Beat["look"] | undefined): number | null | undefined => {
+      if (t === undefined || typeof t === "number" || t === "camera" || t === "back" || t === "hands") return undefined;
+      const point = Array.isArray(t) ? (t as Vec3) : typeof t === "string" && t in players ? anchor(t, f) : typeof t === "string" && st.marks[t] ? st.marks[t].pos : typeof t === "string" && st.things[t] ? st.things[t].pos : null;
+      return point ? deg(sub(point, here)) : undefined;
+    };
+    const last = [...p.beats].reverse().find((b) => b.at <= f && (b.turn !== undefined || b.look !== undefined || b.go !== undefined || b.enter !== undefined));
+    // Turned to the camera, or by a share of the picture: where that is in the world depends on the lens, not the plan.
+    const byLens = (b: { turn?: Beat["turn"]; look?: Beat["look"] }) => b.turn === "camera" || b.turn === "back" || typeof b.turn === "number" || (b.turn === undefined && b.look === "camera");
+    if (last ? byLens(last) : byLens(p.role)) return null;
+    const said = last ? (toward(last.turn) ?? toward(last.look)) : (toward(p.role.turn) ?? toward(p.role.look));
+    if (said !== undefined) return said;
+    const went = [...p.legs].reverse().find((l) => l.to <= f && l.total > 0.05);
+    if (went) {
+      const [a, b] = went.route.slice(-2);
+      return deg(sub(b, a));
+    }
+    return null;
+  };
+
+  const unknownFacing = new Set<number>();
+  /** The stage side a `facing…` framing stands on: by where its first character faces on that frame. */
+  const facingSide = (k: ShotKey, f: number): number => {
+    const side = k.from as FacingSide;
+    const who = subjects(k).find((t): t is string => typeof t === "string" && t in players);
+    const h = who === undefined ? null : headingAt(who, f);
+    if (h === null) {
+      if (!unknownFacing.has(k.at)) {
+        unknownFacing.add(k.at);
+        note("facing-unknown", "medium", k.at, k.at, `The ${label(k)} is "${side}", but the plan doesn't say where ${who ?? "its subject"} faces then (a walk, or a \`turn\`/\`look\` to someone or a mark): it is shot from the stage's front.`);
+      }
+      return FACING[side];
+    }
+    return h + FACING[side];
+  };
 
   const sizeOf = (k: ShotKey, single: boolean, kind: string) => {
     const person = kind === "actor" || kind === "mark";
@@ -545,7 +659,7 @@ export function direct(spec: SceneSpec): Scene {
       return { pos: before(pos, look, far), look, fov, focus, az: (Math.atan2(pos[0] - c[0], pos[2] - c[2]) * 180) / Math.PI, el: 0, fill: size.fill, pushed: far, tight: inRoom(pos) ? undefined : `the camera behind ${k.past} is outside the room: turn them round, or frame it from a side` };
     }
     // With no side asked, the front first; in a place too small for it, a corner gives more room than a wall.
-    let sides = k.from === undefined ? [0, -25, 25, -45, 45] : [typeof k.from === "number" ? k.from : SIDES[k.from]];
+    let sides = k.from === undefined ? [0, -25, 25, -45, 45] : [typeof k.from === "number" ? k.from : isFacing(k.from) ? facingSide(k, f) : SIDES[k.from]];
     /** Not across the room from the last framing: a camera that swings round to the other side reads as a spin. */
     const steady = (list: number[]) => (near === undefined ? list : [...list].sort((x, y) => apartOf(x, near) - apartOf(y, near)));
     if (as) sides = [as.az];
@@ -570,6 +684,11 @@ export function direct(spec: SceneSpec): Scene {
       // A lens under the floor looks at the ground from inside it.
       for (let i = 0; i < 5 && got.pos[1] < 0.22; i++) {
         el += clamp(((0.24 - got.pos[1]) / got.d) * 60, 1, 12);
+        got = fit(boxes, az, el, fov, fill, mid);
+      }
+      // Over a zone it may fly over (the wheat): up until it clears it, rather than to another side.
+      for (let i = 0; i < 10 && overZone(got.pos) && el < 75; i++) {
+        el += 6;
         got = fit(boxes, az, el, fov, fill, mid);
       }
       return { ...got, el, az };
@@ -614,24 +733,29 @@ export function direct(spec: SceneSpec): Scene {
     if (i > 0 && k.at <= spec.camera[i - 1].at) throw new Error(`The framing at ${k.at} isn't after the one before it (${spec.camera[i - 1].at}): give the framings in order.`);
   });
   /** Frames each move takes: it ends on the framing's own frame, and never starts before the last one ended. */
+  /** Keys whose `at` is where the camera gets there: framings, and typed lenses with `lands`. */
+  const lands = (k: ShotKey | TypedKey | undefined) => k !== undefined && ("on" in k || Boolean((k as TypedKey).lands));
   const overs = spec.camera.map((k, i) => {
-    if (!("on" in k)) return k.over ?? 23;
+    if (!lands(k)) return k.over ?? 23;
     const last = i > 0 ? spec.camera[i - 1].at : 0;
+    const cut = "on" in k ? k.cut : k.over === 0;
     // With flow a move takes two seconds or more and most of the gap; what is left, the last framing is held, still pushing in.
-    return i === 0 || k.cut ? 0 : Math.min(k.at - last, k.over ?? (spec.flow ? Math.max(60, Math.round((k.at - last) * 0.6)) : 24));
+    return i === 0 || cut ? 0 : Math.min(k.at - last, k.over ?? (spec.flow ? Math.max(60, Math.round((k.at - last) * 0.6)) : 24));
   });
   const camera: CameraKey[] = spec.camera.map((asked, i) => {
     if (!("on" in asked)) {
       landed.push(null);
       shotKeys.push(null);
-      return asked;
+      if (!asked.lands) return asked;
+      const { lands: _, ...key } = asked;
+      return { ...key, at: asked.at - overs[i], over: overs[i] };
     }
     let k = asked;
     const over = overs[i];
     const nextKey = spec.camera[i + 1];
     const next = nextKey?.at ?? length;
     /** The framing is held until the next move starts. */
-    const leaves = nextKey ? ("on" in nextKey ? nextKey.at - overs[i + 1] : nextKey.at) : length;
+    const leaves = nextKey ? (lands(nextKey) ? nextKey.at - overs[i + 1] : nextKey.at) : length;
     heldUntil.set(k.at, leaves);
     if (over > 0 && over < 12) note("quick-move", "medium", k.at - over, k.at, `The camera gets to the ${label(k)} in ${over} frames, which reads as a jerk: start it earlier, or make it a cut.`);
     // The kit's slow push starts past the middle of the move and goes on while the framing is held.
@@ -682,6 +806,23 @@ export function direct(spec: SceneSpec): Scene {
     };
   });
   const lens = (f: number) => cameraAt(camera, f, shakes);
+  // A typed lens moves from its `at` for `over` frames. Typed as if `at` were where it lands (as a framing's is),
+  // every move ends a stretch late and is still going when the next one starts.
+  // The usual way to type it wrong: each key's `over` is the gap since the key before, as if the move ended on `at`;
+  // then every framing lands one gap late, and the moves run back to back, so nothing overlaps to give it away.
+  const typedAsLanding = spec.camera.flatMap((asked, i) => (i > 0 && !("on" in asked) && !asked.lands && (asked.over ?? 23) > 1 && asked.over === asked.at - spec.camera[i - 1].at ? [asked.at] : []));
+  if (typedAsLanding.length) {
+    note("late-move", typedAsLanding.length > 1 ? "medium" : "low", typedAsLanding[0], typedAsLanding.at(-1)! + (spec.camera.find((k) => k.at === typedAsLanding.at(-1))?.over ?? 0), `The typed camera keys at @${typedAsLanding.join(", @")} each take as long as the gap since the key before: that is how a key that should ARRIVE on its \`at\` is written, but a typed key's \`at\` is where its move STARTS, so each gets there one gap late. Give them \`lands: true\` (and drop \`over\`), or start each move at the key before's \`at\`.`);
+  }
+  camera.forEach((c, i) => {
+    const asked = spec.camera[i];
+    if ("on" in asked || asked.lands) return;
+    const ends = c.at + (c.over ?? 23);
+    const next = camera[i + 1]?.at ?? length;
+    if (ends > next + 1) {
+      note("late-move", "medium", c.at, ends, `The typed camera key at @${c.at} moves until @${ends}, past @${next}, where the next move starts: a typed key's \`at\` is where its move STARTS (a framing's is where it lands). If @${c.at} is where it should arrive, give it \`lands: true\`.`);
+    }
+  });
 
   // Now the sides: a point beside where they go that the camera of that frame doesn't see. Straight across
   // the picture first; when a wall or the furniture is in the way, more and more towards or away from the
@@ -957,16 +1098,77 @@ export function direct(spec: SceneSpec): Scene {
     return step(was === null || since >= 8 ? now.v : lerp(was, now.v, smoother((since + 1) / 8)), 0.02);
   };
 
+  const degOf = (d: Vec3) => (Math.atan2(d[0], d[2]) * 180) / Math.PI;
+  /** Degrees from `a` to `b` the short way round. */
+  const turnBy = (a: number, b: number) => ((((b - a + 180) % 360) + 360) % 360) - 180;
+  /** Degrees the lens is at, seen from a point: where a figure turned "to the camera" faces. */
+  const lensSide = (pos: Vec3, f: number) => {
+    const c = lens(f);
+    return degOf(sub(c.pos, pos));
+  };
+  /** The turn that leads on a frame when it is towards something in the world: that thing and since when. */
+  const worldTurn = (p: Player, f: number): { yaw: number; at: number } | null => {
+    if (walking(p, f)) return null;
+    const t = tracks[p.name];
+    if (shotKeys.some((k, i) => k?.past === p.name && f >= k.at - 12 && f < (spec.camera[i + 1]?.at ?? length) - 12)) return null;
+    const turn = [...t.turns].sort((a, b) => a.at - b.at).filter((x) => x.at <= f).at(-1);
+    const look = t.looks.filter((x) => x.at <= f).at(-1)!;
+    if (!turn || turn.to === "free" || turn.at < look.at || turn.to === "back" || turn.to === "camera" || typeof turn.to === "number") return null;
+    const pos = where(p.name, f);
+    const target = pointOf(turn.to as Target, f, p.name);
+    if (!pos || !target || flat(pos, target) < 0.05) return null;
+    return { yaw: degOf(sub(target, pos)), at: turn.at };
+  };
+  /**
+   * Where it faces in the world, when it is turned to something: the real bearing, so it can be seen in profile or
+   * from behind as the place has it. Before, `face` (a share of the picture, at most a profile) did it, and someone
+   * turned to a person behind them still showed their face. Turns over 8 frames from wherever it faced before.
+   */
+  const yawOf = (p: Player, f: number): number | undefined => {
+    const now = worldTurn(p, f);
+    if (!now) {
+      // Leaving a turn to something for one by the camera ("camera", a share of the picture): from that bearing to
+      // where the new one is, over the same 8 frames, instead of a jump.
+      if (walking(p, f)) return undefined;
+      const cur = turned(p, f);
+      if (typeof cur.v !== "number" || cur.at - 1 < p.seen[0]) return undefined;
+      const since = f - cur.at - cur.late;
+      if (since >= 8) return undefined;
+      const left = yawOf(p, cur.at - 1);
+      if (left === undefined) return undefined;
+      if (since < 0) return left;
+      const pos = where(p.name, f)!;
+      const to = lensSide(pos, f) + cur.v * 90;
+      return left + turnBy(left, to) * smoother((since + 1) / 8);
+    }
+    const since = f - now.at;
+    if (since >= 8 || now.at - 1 < p.seen[0]) return now.yaw;
+    const pf = now.at - 1;
+    const pos = where(p.name, pf) ?? where(p.name, f)!;
+    let was: number;
+    const earlier = yawOf(p, pf);
+    if (earlier !== undefined) was = earlier;
+    else if (walking(p, pf)) was = degOf(sub(anchor(p.name, pf), anchor(p.name, pf - 2)));
+    else {
+      const v = face(p, pf);
+      const went = [...p.legs].reverse().find((l) => l.to <= pf && l.total > 0.05);
+      was = v === "back" ? lensSide(pos, pf) + 180 : v === "auto" ? (went ? degOf(sub(went.route.at(-1)!, went.route.at(-2)!)) : now.yaw) : lensSide(pos, pf) + v * 90;
+    }
+    return was + turnBy(was, now.yaw) * smoother((since + 1) / 8);
+  };
+
   const actor = (name: string, f: number): ActorState | null => {
     const p = player(name, "");
     if (f < p.seen[0] || f > p.seen[1]) return null;
     const t = tracks[name];
     const says = t.says.find((s) => f >= s.from && f < s.to);
+    const yaw = yawOf(p, f);
     return {
       name,
       seed: p.seed,
       ...(t.path.length ? { path: t.path } : { position: p.start ?? [0, 0, 0] }),
       face: face(p, f),
+      ...(yaw !== undefined ? { yaw } : {}),
       pose: t.pose,
       expression: t.expression,
       gaze: gaze(p, f),
@@ -1038,7 +1240,7 @@ export function direct(spec: SceneSpec): Scene {
   shotKeys.forEach((k, i) => {
     if (!k) return;
     const next = spec.camera[i + 1];
-    const nextOver = next && "on" in next ? camera[i + 1].over ?? 0 : 0;
+    const nextOver = next && lands(next) ? camera[i + 1].over ?? 0 : 0;
     const until = Math.max(k.at, (next?.at ?? length) - nextOver - 1);
     const on = subjects(k);
     const size = sizeOf(k, on.length === 1, kindOf(on[0], ""));
@@ -1107,6 +1309,9 @@ export function direct(spec: SceneSpec): Scene {
       note("camera-outside", "high", f, f, `The camera goes past the ${wall} at @${f}, on its way between two framings: it would look through it. Another \`from\` for one of them, or a cut.`);
     }
     if (c.pos[1] < 0.08 && !issues.some((x) => x.code === "camera-under")) note("camera-under", "high", f, f, `The camera goes under the floor at @${f}.`);
+    const zone = zoneBlock(c.pos);
+    if (zone && !issues.some((x) => x.code === "camera-zone" && Math.abs(x.to - f) <= 2)) note("camera-zone", "high", f, f, `The camera goes ${zone} at @${f}: another \`from\`, a higher \`height\`, or a framing nearer the subject.`);
+    else if (zone) issues.find((x) => x.code === "camera-zone" && Math.abs(x.to - f) <= 2)!.to = f;
   }
   // A seat with no solid round it is a chair anyone walks through, and its sitter walks in from anywhere.
   const sat = new Set(Object.values(players).flatMap((p) => [p.role.at, ...p.beats.map((b) => b.go ?? b.to)].filter((x): x is string => typeof x === "string" && Boolean(st.marks[x]?.seat))));
@@ -1158,6 +1363,46 @@ export function direct(spec: SceneSpec): Scene {
       else if (b.feel && r.y1 - r.y0 < 0.05) note("tiny-face", "low", b.at, b.at, `${p.name}'s face changes at @${b.at} but is ${Math.round((r.y1 - r.y0) * 100)} % of the picture: nobody will read it. A closer framing there.`);
     }
   }
+  // A line said with the back to the camera, or still walking (a walker faces where it goes): its mouth is the point
+  // of the shot and nobody sees it. Only while its face is in the picture: a voice off is fine.
+  for (const p of Object.values(players)) {
+    for (const s of tracks[p.name].says) {
+      let back: number | null = null;
+      let walk: number | null = null;
+      for (let f = s.from; f < s.to; f += 3) {
+        const pos = where(p.name, f);
+        if (!pos) continue;
+        const c = lens(f);
+        const r = rect(bodyBox(p.name, pos, f, HEAD), c);
+        if (!inPicture({ x: (r.x0 + r.x1) / 2, y: (r.y0 + r.y1) / 2, z: r.z })) continue;
+        const ahead = unit([c.look[0] - c.pos[0], 0, c.look[2] - c.pos[2]]);
+        if (walking(p, f)) {
+          walk ??= f;
+          const d = unit(sub(anchor(p.name, f + 2), anchor(p.name, Math.max(s.from, f - 2))));
+          if (dot(d, ahead) > 0.5) back ??= f;
+        } else {
+          const v = face(p, f);
+          // Turned to someone behind it on a slant, the kit draws it nearly from behind though `face` says profile:
+          // where it faces in the world against where the lens is tells.
+          const h = headingAt(p.name, f);
+          const lensSide = (Math.atan2(c.pos[0] - pos[0], c.pos[2] - pos[2]) * 180) / Math.PI;
+          if (v === "back" || (v === "auto" && afterWalk(p, f) === null) || (h !== null && apartOf(lensSide, h) > 115)) back ??= f;
+        }
+      }
+      if (back !== null) note("talks-back", "high", back, s.to, `${p.name} says a line with its back to the camera from @${back}: let it stop and \`turn\` to the camera or to someone in front of it, or frame it \`from: "facing"\`.`);
+      if (walk !== null) note("talks-walking", back !== null ? "low" : "medium", walk, s.to, `${p.name} is still walking while it talks from @${walk}, and a walker faces where it goes: let it arrive before the line (an earlier beat, a nearer mark or a faster \`pace\`).`);
+    }
+  }
+  // A framing that shows one person close, from behind, by a stage side: most often "front" taken for its face.
+  shotKeys.forEach((k, i) => {
+    if (!k || k.past !== undefined || isFacing(k.from) || !landed[i]) return;
+    const on = subjects(k).filter((t): t is string => typeof t === "string" && t in players);
+    const size = sizeOf(k, subjects(k).length === 1, kindOf(subjects(k)[0], "")).name;
+    if (on.length !== 1 || !["face", "close", "medium"].includes(size)) return;
+    const h = headingAt(on[0], k.at + 2);
+    if (h === null || apartOf(landed[i]!.az, h) < 120) return;
+    note("from-behind", "medium", k.at, k.at, `The ${label(k)} sees ${on[0]} from behind: \`from: "${typeof k.from === "string" ? k.from : k.from ?? "(none)"}"\` is a side of the stage, and ${on[0]} faces away from it then. For its face, \`from: "facing"\`.`);
+  });
   for (let i = 0; i < names.length; i++) {
     for (let j = i + 1; j < names.length; j++) {
       let run = 0;

@@ -9,7 +9,9 @@ import { flickerAt, type Strike } from "./lightning";
 import { lerp, rnd, rnd1, type Vec3 } from "./math";
 import { NO_INK } from "./pipeline";
 import { Cloud } from "./stage";
-import { useWorld } from "./World";
+import { DRY_GLSL, MAX_DRY, scattered, type Dry } from "./rainshared";
+import { RealPuddle, RealRain, RealStormClouds } from "./weatherreal";
+import { useWorld, useWorldLook } from "./World";
 
 const bolts = new Map<string, THREE.CanvasTexture>();
 function boltTexture(seed: string) {
@@ -96,18 +98,6 @@ export const Bolts: React.FC<{ strikes: readonly Strike[]; cameraOf: (frame: num
     </>
   );
 };
-
-/** A place where no rain falls: under a roof, a porch or an umbrella. */
-export type Dry = { at: readonly [number, number]; size: readonly [number, number]; height: number };
-const MAX_DRY = 4;
-
-const DRY_GLSL = /* glsl */ `
-uniform vec4 dry[${MAX_DRY}];
-uniform float dryTop[${MAX_DRY}];
-bool sheltered(vec3 p) {
-  for (int i = 0; i < ${MAX_DRY}; i++) if (p.y < dryTop[i] && abs(p.x - dry[i].x) < dry[i].z && abs(p.z - dry[i].y) < dry[i].w) return true;
-  return false;
-}`;
 
 const DROP_VERT = /* glsl */ `
 attribute vec4 aDrop;
@@ -210,20 +200,6 @@ void main() {
   gl_FragColor = vec4(tint, a * vAlpha * strength);
 }`;
 
-const QUAD = new THREE.PlaneGeometry(1, 1);
-
-function scattered(n: number, seed: number) {
-  const g = new THREE.InstancedBufferGeometry();
-  g.index = QUAD.index;
-  g.setAttribute("position", QUAD.attributes.position);
-  g.setAttribute("uv", QUAD.attributes.uv);
-  const at = new Float32Array(n * 4);
-  for (let i = 0; i < n * 4; i++) at[i] = rnd("rain", seed, i);
-  g.setAttribute("aDrop", new THREE.InstancedBufferAttribute(at, 4));
-  g.instanceCount = n;
-  return g;
-}
-
 export type RainProps = {
   /** 0.4 a drizzle, 1 rain (default), 2 a downpour. */
   amount?: number;
@@ -235,8 +211,12 @@ export type RainProps = {
   seed?: number;
 };
 
-/** Rain that leans with the wind and splashes on the ground. */
-export const Rain: React.FC<RainProps> = ({ amount = 1, range = 14, ground = 0, dry = [], seed = 1 }) => {
+export type { Dry };
+
+/** Rain that leans with the wind and splashes on the ground. In the real look, streaks and crowns of spray. */
+export const Rain: React.FC<RainProps> = (p) => (useWorldLook() === "real" ? <RealRain {...p} /> : <ToonRain {...p} />);
+
+const ToonRain: React.FC<RainProps> = ({ amount = 1, range = 14, ground = 0, dry = [], seed = 1 }) => {
   const { frame, camera, light, wind, flash } = useWorld();
   const n = Math.max(1, Math.round(2600 * Math.min(amount, 3)));
   const drops = useMemo(() => scattered(n, seed), [n, seed]);
@@ -330,8 +310,12 @@ void main() {
   gl_Position = projectionMatrix * viewMatrix * w;
 }`;
 
-/** A puddle that takes the colour of the sky, with the rings of the rain. */
-export const Puddle: React.FC<{ position?: Vec3; size?: readonly [number, number]; turn?: number; /** 0..1 rings of drops (default 1). */ rain?: number; seed?: number }> = ({ position = [0, 0, 0], size = [1.6, 1], turn = 0, rain = 1, seed = 1 }) => {
+type PuddleProps = { position?: Vec3; size?: readonly [number, number]; turn?: number; /** 0..1 rings of drops (default 1). */ rain?: number; seed?: number };
+
+/** A puddle with the rings of the rain. In the real look it mirrors the world; drawn, it takes the sky's colour. */
+export const Puddle: React.FC<PuddleProps> = (p) => (useWorldLook() === "real" ? <RealPuddle {...p} /> : <ToonPuddle {...p} />);
+
+const ToonPuddle: React.FC<PuddleProps> = ({ position = [0, 0, 0], size = [1.6, 1], turn = 0, rain = 1, seed = 1 }) => {
   const { frame, light } = useWorld();
   const material = useMemo(
     () =>
@@ -358,8 +342,12 @@ export const Puddle: React.FC<{ position?: Vec3; size?: readonly [number, number
   );
 };
 
-/** A roof of dark clouds that goes with the wind and lights up with the lightning. */
-export const StormClouds: React.FC<{ amount?: number; height?: number; color?: string; seed?: number }> = ({ amount = 1, height = 26, color, seed = 1 }) => {
+type StormCloudsProps = { amount?: number; height?: number; color?: string; seed?: number };
+
+/** A roof of dark clouds that goes with the wind and lights up with the lightning. In the real look, lit soft masses under a grey ceiling. */
+export const StormClouds: React.FC<StormCloudsProps> = (p) => (useWorldLook() === "real" ? <RealStormClouds {...p} /> : <ToonStormClouds {...p} />);
+
+const ToonStormClouds: React.FC<StormCloudsProps> = ({ amount = 1, height = 26, color, seed = 1 }) => {
   const { light, wind, flash } = useWorld();
   const tone = color ?? mixHex(mixHex(light.skyTop, "#3a4152", 0.55), "#dfe4ff", 0.45 * flash);
   const n = Math.round(16 * amount);
