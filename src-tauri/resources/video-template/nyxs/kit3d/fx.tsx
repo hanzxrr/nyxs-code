@@ -8,7 +8,8 @@ import { smoothAlpha } from "./card";
 import { clamp, dist3, pointAt, rnd, rnd1, smoother, type Point, type Vec3 } from "./math";
 import { NO_INK } from "./pipeline";
 import { Rain } from "./storm";
-import { useWorld } from "./World";
+import { RealFlakes } from "./weatherreal";
+import { useWorld, useWorldLook } from "./World";
 
 type Drawn = "puff" | "star" | "spark" | "burst" | "drop" | "flake" | "heart" | "note" | "leaf";
 const INK = "#2a1a2c";
@@ -52,7 +53,11 @@ function fxTexture(kind: Drawn, color: string) {
     path.bezierCurveTo(-62, 80, -70, -10, 0, -104);
   } else if (kind === "flake") {
     path.arc(0, 0, 70, 0, 7);
-    outline = 0;
+    // Snow gets a soft blue-grey rim, not the ink: plain white on a pale sky could not be seen at all.
+    // Glowing motes keep none.
+    const white = color.toLowerCase() === "#ffffff";
+    g.strokeStyle = "rgba(120,146,184,0.75)";
+    outline = white ? 5 : 0;
   } else if (kind === "heart") {
     path.moveTo(0, 92);
     path.bezierCurveTo(-150, -10, -80, -120, 0, -46);
@@ -147,118 +152,20 @@ const Bits: React.FC<{ kind: Drawn; color: string; bits: readonly Bit[]; glow?: 
 type Timed = { at: number; /** Frames it lasts. */ over?: number; position: Point; seed?: number };
 const life = (frame: number, at: number, over: number) => (frame < at || frame >= at + over ? -1 : (frame - at) / over);
 
-/** Ground dust: a kick, a landing, a fall. */
-export const Dust: React.FC<Timed & { size?: number; count?: number; color?: string; spread?: number }> = ({ at, over = 26, position, seed = 1, size = 0.5, count = 9, color = "#efe0c4", spread = 1 }) => {
-  const { frame } = useWorld();
-  const t = life(frame, at, over);
-  const bits: Bit[] = [];
-  if (t >= 0) {
-    const p = pointAt(position, at);
-    for (let i = 0; i < count; i++) {
-      const a = (i / count) * Math.PI * 2 + rnd1("da", seed, i) * 0.4;
-      const go = 1 - (1 - t) ** 3;
-      const r = spread * (0.35 + 0.65 * rnd("dr", seed, i)) * go;
-      const s = size * (0.6 + 0.6 * rnd("ds", seed, i)) * Math.min(1, t * 7) * (1 - smoother((t - 0.35) / 0.65));
-      bits.push({ pos: [p[0] + Math.cos(a) * r, p[1] + size * 0.25 + go * 0.35 * rnd("dy", seed, i), p[2] + Math.sin(a) * r * 0.6 + 0.1], size: s, spin: rnd1("dz", seed, i) * 3 + t });
-    }
-  }
-  return <Bits kind="puff" color={color} bits={bits} max={count} />;
-};
-
-/** Little puffs left behind by something that moves fast. */
-export const Trail: React.FC<{ from: number; to: number; path: (frame: number) => Vec3; every?: number; size?: number; color?: string; seed?: number }> = ({ from, to, path, every = 4, size = 0.28, color = "#efe0c4", seed = 1 }) => {
-  const { frame } = useWorld();
-  const over = 18;
-  const bits: Bit[] = [];
-  for (let f = from; f <= Math.min(to, frame); f += every) {
-    const t = life(frame, f, over);
-    if (t < 0) continue;
-    const p = path(f);
-    bits.push({ pos: [p[0] + rnd1("tx", seed, f) * 0.12, p[1] + size * 0.3 + t * 0.2, p[2] + rnd1("tz", seed, f) * 0.12], size: size * Math.min(1, t * 6) * (1 - smoother((t - 0.3) / 0.7)), spin: rnd1("ts", seed, f) * 3 });
-  }
-  return <Bits kind="puff" color={color} bits={bits} max={Math.ceil(over / every) + 2} />;
-};
-
-/** Smoke that rises for as long as it is on (a chimney, an engine). */
-export const Smoke: React.FC<{ position: Point; from?: number; to?: number; size?: number; color?: string; rise?: number; wind?: number; seed?: number }> = ({
-  position, from = -1000, to = 1e9, size = 0.5, color = "#e8e6ee", rise = 2.4, wind = 0.5, seed = 1,
-}) => {
-  const { frame } = useWorld();
-  const every = 9;
-  const over = 72;
-  const bits: Bit[] = [];
-  for (let f = Math.floor((frame - over) / every) * every; f <= frame; f += every) {
-    if (f < from || f > to) continue;
-    const t = life(frame, f, over);
-    if (t < 0) continue;
-    const p = pointAt(position, f);
-    bits.push({
-      pos: [p[0] + wind * t * t + rnd1("sx", seed, f) * 0.1, p[1] + rise * t, p[2] + rnd1("sz", seed, f) * 0.1],
-      size: size * (0.45 + 0.9 * Math.sqrt(t)) * Math.min(1, t * 8) * (1 - smoother((t - 0.55) / 0.45)), spin: rnd1("ss", seed, f) * 3 + t,
-    });
-  }
-  return <Bits kind="puff" color={color} bits={bits} max={Math.ceil(over / every) + 2} />;
-};
-
-/** Bright sparks that fly out and fall. */
-export const Sparks: React.FC<Timed & { count?: number; color?: string; power?: number; size?: number }> = ({ at, over = 30, position, seed = 1, count = 18, color = "#ffd25e", power = 2.6, size = 0.2 }) => {
-  const { frame } = useWorld();
-  const t = life(frame, at, over);
-  const bits: Bit[] = [];
-  if (t >= 0) {
-    const p = pointAt(position, at);
-    const s = (frame - at) / 30;
-    for (let i = 0; i < count; i++) {
-      const a = rnd("pa", seed, i) * Math.PI * 2;
-      const v = power * (0.4 + 0.6 * rnd("pv", seed, i));
-      const up = power * (0.4 + 0.9 * rnd("pu", seed, i));
-      bits.push({
-        pos: [p[0] + Math.cos(a) * v * s, Math.max(p[1] - 1, p[1] + up * s - 4.9 * s * s), p[2] + Math.sin(a) * v * s * 0.7],
-        size: size * (0.5 + 0.7 * rnd("pz", seed, i)) * (1 - smoother((t - 0.3) / 0.7)), spin: a + t * 3,
-      });
-    }
-  }
-  return <Bits kind="spark" color={color} bits={bits} max={count} glow={1.7} />;
-};
-
-/** A comic impact star: pops, holds and goes. */
-export const Burst: React.FC<Timed & { size?: number; color?: string }> = ({ at, over = 11, position, seed = 1, size = 1.4, color = "#ffcf3f" }) => {
-  const { frame } = useWorld();
-  const t = life(frame, at, over);
-  const bits: Bit[] = [];
-  if (t >= 0) {
-    const n = frame - at;
-    const pop = [0.55, 1.12, 1, 0.96][n] ?? 0.96;
-    bits.push({ pos: pointAt(position, at), size: size * pop * (1 - smoother((t - 0.6) / 0.4)), spin: rnd1("burst", seed) * 0.6 + n * 0.02 });
-  }
-  return <Bits kind="burst" color={color} bits={bits} max={1} />;
-};
-
-/** Little drawings that float up one after another: hearts, notes, stars. */
-export const Floaters: React.FC<{ kind?: "heart" | "note" | "star"; position: Point; from: number; to: number; color?: string; every?: number; size?: number; seed?: number }> = ({
-  kind = "heart", position, from, to, color = "#f0405a", every = 8, size = 0.28, seed = 1,
-}) => {
-  const { frame } = useWorld();
-  const over = 40;
-  const bits: Bit[] = [];
-  for (let f = from; f <= Math.min(to, frame); f += every) {
-    const t = life(frame, f, over);
-    if (t < 0) continue;
-    const p = pointAt(position, f);
-    const k = rnd1("fx", seed, f);
-    bits.push({ pos: [p[0] + k * 0.4 + Math.sin(t * 5 + k * 3) * 0.12, p[1] + t * 1.2, p[2] + 0.15], size: size * Math.min(1, t * 6) * (1 - smoother((t - 0.65) / 0.35)), spin: Math.sin(t * 6 + k) * 0.25 });
-  }
-  return <Bits kind={kind} color={color} bits={bits} max={Math.ceil(over / every) + 2} />;
-};
+// The effects are always realistic now: soft smoke and dust, glowing sparks, a fireball, solid hearts.
+export { RealBurst as Burst, RealDust as Dust, RealFloaters as Floaters, RealSmoke as Smoke, RealSparks as Sparks, RealTrail as Trail } from "./fxreal";
 
 /** Rain, snow, falling leaves or floating motes around whatever the camera looks at. */
 export const Weather: React.FC<WeatherProps> = (p) => (p.kind === "rain" ? <Rain amount={p.amount} range={p.range} seed={p.seed} /> : <Flakes {...p} kind={p.kind ?? "snow"} />);
 
 type WeatherProps = { kind?: "rain" | "snow" | "leaves" | "motes"; amount?: number; range?: number; seed?: number; color?: string };
-const Flakes: React.FC<WeatherProps & { kind: "snow" | "leaves" | "motes" }> = ({ kind, amount = 1, range = 12, seed = 1, color }) => {
+type FlakesProps = WeatherProps & { kind: "snow" | "leaves" | "motes" };
+/** In the real look: soft snow, photographed leaves, glinting motes. */
+const Flakes: React.FC<FlakesProps> = (p) => (useWorldLook() === "real" ? <RealFlakes {...p} /> : <ToonFlakes {...p} />);
+const ToonFlakes: React.FC<FlakesProps> = ({ kind, amount = 1, range = 12, seed = 1, color }) => {
   const { frame, camera } = useWorld();
   const setup = {
-    snow: { n: 200, fall: 1.1, size: 0.07, drift: 0.5, draw: "flake" as const, color: "#ffffff" },
+    snow: { n: 900, fall: 1.1, size: 0.12, drift: 0.5, draw: "flake" as const, color: "#ffffff" },
     leaves: { n: 46, fall: 0.9, size: 0.2, drift: 1, draw: "leaf" as const, color: "#e0842f" },
     motes: { n: 70, fall: -0.12, size: 0.05, drift: 0.35, draw: "flake" as const, color: "#ffe9b0" },
   }[kind];
@@ -302,22 +209,41 @@ export const Fade: React.FC<{ from: number; to: number; out?: boolean; color?: s
   return t > 0 ? <AbsoluteFill style={{ background: color, opacity: t }} /> : null;
 };
 
-/** Comic speed lines from the edges towards a point of the picture (0..1). Goes beside <World>. */
-export const SpeedLines: React.FC<{ from: number; to: number; center?: readonly [number, number]; color?: string; count?: number; seed?: number }> = ({ from, to, center = [0.5, 0.45], color = "#ffffff", count = 46, seed = 1 }) => {
+/** Speed lines from the edges towards a point of the picture (0..1), thin and soft like a streak of motion blur. Goes beside <World>. */
+export const SpeedLines: React.FC<{ from: number; to: number; center?: readonly [number, number]; color?: string; count?: number; seed?: number }> = ({
+  from, to, center = [0.5, 0.45], color = "#ffffff", count = 90, seed = 1,
+}) => {
   const frame = useCurrentFrame();
   if (frame < from || frame > to) return null;
-  const beat = Math.floor((frame - from) / 2);
+  const cx = center[0] * 100;
+  const cy = center[1] * 178;
   const shapes = Array.from({ length: count }, (_, i) => {
-    const a = (i / count) * Math.PI * 2 + rnd1("la", seed, i, beat) * 0.08;
-    const inner = 0.42 + 0.3 * rnd("li", seed, i, beat);
-    const w = 0.006 + 0.016 * rnd("lw", seed, i, beat);
+    const a = (i / count) * Math.PI * 2 + rnd1("la", seed, i, frame - from) * 0.05;
+    const inner = 0.22 + 0.3 * rnd("li", seed, i, frame - from);
+    const w = 0.003 + 0.006 * rnd("lw", seed, i, frame - from);
     const pt = (r: number, d: number) => `${(center[0] + Math.cos(a + d) * r) * 100},${(center[1] * 1.78 + Math.sin(a + d) * r * 1.78) * 100}`;
-    return <polygon key={i} points={`${pt(inner, 0)} ${pt(1.5, w)} ${pt(1.5, -w)}`} />;
+    return <polygon key={i} points={`${pt(inner, 0)} ${pt(1.5, w)} ${pt(1.5, -w)}`} fillOpacity={0.4 + 0.45 * rnd("lo", seed, i, frame - from)} />;
   });
+  const id = `speed${seed}`;
   return (
     <AbsoluteFill>
-      <svg viewBox="0 0 100 178" preserveAspectRatio="none" style={{ width: "100%", height: "100%" }} fill={color} fillOpacity={0.85}>
-        {shapes}
+      <svg viewBox="0 0 100 178" preserveAspectRatio="none" style={{ width: "100%", height: "100%" }}>
+        <defs>
+          <radialGradient id={`${id}g`} cx={cx} cy={cy} r={70} gradientUnits="userSpaceOnUse">
+            <stop offset="0.25" stopColor="#fff" stopOpacity={0} />
+            <stop offset="0.75" stopColor="#fff" stopOpacity={0.8} />
+            <stop offset="1" stopColor="#fff" stopOpacity={1} />
+          </radialGradient>
+          <mask id={`${id}m`}>
+            <rect x={0} y={0} width={100} height={178} fill={`url(#${id}g)`} />
+          </mask>
+          <filter id={`${id}b`} x="-10%" y="-10%" width="120%" height="120%">
+            <feGaussianBlur stdDeviation={0.22} />
+          </filter>
+        </defs>
+        <g mask={`url(#${id}m)`} filter={`url(#${id}b)`} fill={color}>
+          {shapes}
+        </g>
       </svg>
     </AbsoluteFill>
   );
