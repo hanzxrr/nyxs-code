@@ -426,7 +426,7 @@ A generated voice says the script, and the video is cut to it. Make the voice be
 
 ## Animated shorts: a true story in about a minute
 
-**Before this, topic "channel"**: call `channel_read`, and if the user gave no topic, propose three ideas. Then, for "make a short about X", "a story short", "a short like the history ones": one real, odd story told by a fast narrator over cartoon scenes. 1080×1920, 30 fps, 45 to 65 s. The voice starts on frame 0 and the video ends on its last word: no intro, logo, call to action or goodbye.
+**Before this, topic "channel"**: call `channel_read`, and if the user gave no topic, propose three ideas. Then, for "make a short about X", "a story short", "a short like the history ones": one real, odd story told by a fast narrator over 3D scenes (a realistic world, cartoon people). 1080×1920, 30 fps, 45 to 65 s. The voice starts on frame 0 and the video ends on its last word: no intro, logo, call to action or goodbye.
 
 Do it whole, from the idea to the render. Stop once, to have the script approved, if the user wants to approve it or hasn't said; "just do it" skips that stop. Keep a TodoWrite list of the ten steps. Keep the work files (facts, script, plan) next to the project, not in `scenes/` or `media/`.
 
@@ -490,8 +490,8 @@ A channel's own cast and sets live in `library/`, next to `videos/` in the user'
 - **Three openings.** Draw the first 3 seconds in three different ways (another first image, not another color): what the eye sees first, where the camera is, who is in it. Show the three first frames to the user side by side and let them choose.
 - **The storyboard.** Every shot placed, with its place, people, framing and light, and nothing moving yet. `contact_sheet` with `per_shot: true` gives one picture with a frame of each shot and the words said over it (write `shots.json` first). Read it as a stranger would: does each picture show its words, can you tell who is who, do two neighbors look the same, is any place bare (no wind, plants, animals or weather where they belong)? Then show it to the user and wait, unless they said not to ask.
 
-Read `guide` with topic "3d" for the toon scene kit, if the runtime has it; otherwise flat scenes with `add_scene`. One scene file per place, so a place is reused and not rebuilt. **Direct every scene with people by name** (`direct`, `Directed`, `Actor` in that topic) instead of typing camera and character positions: the storyboard sheet then comes with what the plan gets wrong. Clear what it calls high before showing the storyboard, and say which ones are meant.
-- Flat characters with a dark outline in a 3D world; strong contact shadow; background a little out of focus in close-ups; sharp in wide shots.
+Read `guide` with topic "3d" for the 3D kit, if the runtime has it; otherwise flat scenes with `add_scene`. One scene file per place, so a place is reused and not rebuilt. **Direct every scene with people by name** (`direct`, `Directed`, `Actor` in that topic) instead of typing camera and character positions: the storyboard sheet then comes with what the plan gets wrong. Clear what it calls high before showing the storyboard, and say which ones are meant.
+- Cartoon `Figure` people in a realistic world lit by its sky (real ground, trees, cars, animals, food); contact shadows; background a little out of focus in close-ups; sharp in wide shots.
 - Camera: cut on big changes of place or size; otherwise one eased glide of 18 to 40 frames. Holds creep in slowly, never dead still. An impact is a kick that flips sign each frame and dies in 7.
 - People: heads big (about a third of the height), walk steps of 9 to 12 frames with a bounce, a blink every 1 to 2 s, faces that change on the beat. Crowds move little, or they steal the shot.
 - Key action and faces inside the middle: out of the top 12 %, the bottom 28 % (captions and the app's buttons) and the right 15 %.

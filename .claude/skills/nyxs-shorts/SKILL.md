@@ -167,13 +167,11 @@ description: How the animated-shorts parts of Nyxs Video work (3D kit, voice, so
 - To see why a directed scene looks as it does, `scene.describe()`; to run a plan with no browser, build the
   stage and the `direct()` call in a scratch vitest file (the kit's pure files load there with `remotion`
   mocked) and delete it afterwards.
-- The kit's people have short legs: sitting, they are 0.1 of their height off the floor (`SIT_UNDER`), and a
-  real chair's seat is 0.45 m. A flat card at the seat mark stood in the chair, the seat across its waist
-  (shed-dulwich, 2026-12-06); the session that made it turned the chairs side-on and moved the marks in front of
-  them, which hid it. Now a seat mark carries its height, the sitter is lifted onto it and its card brought 0.26 m
-  towards the lens and shrunk by the same share (same picture, the chair behind it). Never dodge a cut by moving a
-  mark out of its chair. The card goes forward as the sitter nears its seat, not as it sits: forward only while
-  sitting, standing up left her inside the chair, its legs across hers (the user saw it, 2026-12-06).
+- A sitter must be lifted onto the seat's real height (a chair's is 0.45 m). Someone at a seat mark once stood
+  in the chair, the seat across the waist (shed-dulwich, 2026-12-06), and the session that made it turned the chairs
+  side-on and moved the marks in front of them, which only hid it. A seat mark carries its height and the sitter is
+  lifted onto it; never dodge a cut by moving a mark out of its chair. Check getting up too, not only sitting:
+  standing up once left a person inside the chair (the user saw it, 2026-12-06).
 - A walk to a seat inside a solid found no route and went straight through everything (the couple crossed a
   chair and the table). `routeRound` now goes out by the solid's side nearest the mark; `chair(pos, turn)` gives
   the seat and its solid together, and the plan says `seat-alone` for a seat with no solid. Anything someone walks
@@ -198,16 +196,11 @@ description: How the animated-shorts parts of Nyxs Video work (3D kit, voice, so
   `gl.info.programs` new after the first real draw and diffing their `cacheKey`s.
 - Measure the editor's playback with a host page that iframes the player, sends `load`/`seek`/`play` with
   `source: "nyxs-video"` and times the `frame` messages; a CPU profile needs Chrome by CDP
-  (`lib/cdp.mjs`'s `launchChrome` with `C:/Program Files/Google/Chrome/...`; Edge closed on start). The thread is
-  already full while playing a scene with characters: 60 % of it sending their cards to the card every frame.
-- Playing a 3D scene, the editor's main thread went on sending character cards to the card every frame: a
-  close-up drew the whole body at 1590x1905 (12 MB) for a picture 747 px tall, 21 MB at 840 px (shed-dulwich's
-  kitchen, 2026-12-06, RTX 5070). Measured before choosing, the player 840 px wide: as it was 44-47 ms a frame; card
-  sized for the pixels really on screen 42-43; a GPU canvas (no `willReadFrequently`) 63-70, worse, though the
-  main thread was free; premultiplied, unflipped uploads saved 15 % of the sending and change the edges; drawing
-  only the part the camera sees 34 ms (`seenWindow`, preview only, the long shadow from a small whole copy). The
-  size of what is sent is what counts. Check stills byte-identical against the version before, rebuilt by undoing
-  only the change: the kit has uncommitted work.
+  (`lib/cdp.mjs`'s `launchChrome` with `C:/Program Files/Google/Chrome/...`; Edge closed on start).
+- A texture redrawn every frame on a canvas and sent to the graphics card (a drawn face, a sign that changes) can
+  fill the editor's main thread: what counts is the size of what is sent, so draw only what the camera sees, at
+  the pixels it really takes on screen, and only in the preview (2026-12-06: 44-47 ms a frame down to 34). Check
+  stills byte-identical against the version before, rebuilt by undoing only the change.
 - The kit's code test forbids clocks and timers (`performance.now`, `setTimeout`): preview-only scheduling waits
   with `requestAnimationFrame` and budgets in bytes, never in milliseconds.
 - A test runtime: copy `entry/`, `nyxs/`, `package.json` and `tsconfig.json` of the template to a folder
