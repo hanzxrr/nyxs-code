@@ -12,7 +12,8 @@ import { MUSIC_MCP_SERVER } from "@/tools/Music/tool";
 import { CODE_SEARCH_MCP_SERVER } from "@/tools/toolNames";
 import { ARTIFACTS_MCP_SERVER, CREATE_ARTIFACT_MCP_TOOL } from "./artifacts/names";
 import { artifactsPrompt } from "./prompts/artifacts";
-import { connectorsPrompt, hostedConnectors, lendConnectorAsk } from "./connectorsMcp";
+import { connectorsPrompt, hostedConnectors, lendConnectorAsk, warmConnectorTools } from "./connectorsMcp";
+import { mcpToolsVersion } from "./mcp";
 import { isGoogleWorkspaceMcp } from "./mcpElicitation";
 import { claudeCodeAuth, claudeCodeKeepsGoogleData, withheldGoogleNote } from "./googleDataPolicy";
 import { priceForModel, costFromPrice } from "./pricing";
@@ -528,6 +529,12 @@ async function acquireProcess(t: ClaudeCodeTurn, resumeId: string | undefined, r
   const nyxsConnectors = hosted.filter(([, s]) => keepsGoogle || !isGoogleWorkspaceMcp(s.url)).map(([name]) => name);
   const withheldGoogle = keepsGoogle ? [] : hosted.filter(([, s]) => isGoogleWorkspaceMcp(s.url)).map(([, s]) => s.name);
   hostedMcp.push(...nyxsConnectors);
+  // The CLI lists a connector's tools once, when its process starts. Reading them again here,
+  // in the background, lets a list that changed since (a server that deployed new tools) start a
+  // fresh process on the turn after, through its version in `config`; an unchanged one doesn't.
+  const connectorServers = hosted.filter(([name]) => nyxsConnectors.includes(name)).map(([, s]) => s);
+  warmConnectorTools(connectorServers);
+  const connectorToolVersions = connectorServers.map((s) => mcpToolsVersion(s.id));
   // Background helpers (titles, suggestions) don't answer the user, so they don't draw previews.
   // Claude Code loads CLAUDE.md and AGENTS.md itself, but not NYXS.md, so that goes in here too.
   const appendSystemPrompt = ephemeral
@@ -553,7 +560,7 @@ async function acquireProcess(t: ClaudeCodeTurn, resumeId: string | undefined, r
   // So do the variables: `config` is kept in sessionStorage to find the process after a reload,
   // and a saved environment's values are often keys.
   // Trusting the folder, or its config changing, starts a fresh process the same way.
-  const config = JSON.stringify([workspace ?? "", t.model.apiModel, permissionMode, effort, noTools, hostedMcp, appendSystemPrompt && fingerprint(appendSystemPrompt), envFingerprint(env), t.maxTurns ?? null, untrustedProject, promptSuggestions, sandbox, ultracode, fullContext, addDirs]);
+  const config = JSON.stringify([workspace ?? "", t.model.apiModel, permissionMode, effort, noTools, hostedMcp, appendSystemPrompt && fingerprint(appendSystemPrompt), envFingerprint(env), t.maxTurns ?? null, untrustedProject, promptSuggestions, sandbox, ultracode, fullContext, addDirs, connectorToolVersions]);
 
   const existing = resumeId && !ephemeral && !resumeAt ? live.get(resumeId) : undefined;
   // Closing a process ends the background commands it runs. One running some takes the new

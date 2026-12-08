@@ -1,7 +1,7 @@
 import { BROWSER_MCP_SERVER, BROWSER_TOOLS, type BrowserStepGate } from "@/lib/browserTools";
 import { sessionToolsFor, SESSIONS_MCP_SERVER } from "@/lib/sessionTools";
 import { mcpNamer, projectPromptFor } from "@/lib/projects/projectPrompt";
-import { antigravityTurnFor, CHAT_MCP_SERVER, handleChatMcp } from "@/lib/chatMcp";
+import { CHAT_MCP_SERVER, gatedTurnFor, handleChatMcp, permissionDenied } from "@/lib/chatMcp";
 import { handleComputerMcp } from "@/lib/computerMcp";
 import { COMPUTER_MCP_SERVER } from "@/tools/Computer/actions";
 import { chatInPlanMode } from "@/lib/video/videoControl";
@@ -66,14 +66,14 @@ export async function handleBrowserMcp(message: Json, chat?: string): Promise<Js
       const def = BROWSER_TOOLS.find((d) => d.name === params.name);
       if (!def) return failure(id, -32602, `Unknown tool: ${String(params.name)}`);
       const args = (params.arguments ?? {}) as Json;
-      // Headless Antigravity is let through to every call (it can't ask), so the chat's own
-      // permission mode decides here: reading the page goes, acting on it may ask.
-      const agy = antigravityTurnFor(params);
+      // Headless Antigravity and Codex are let through to every call (they don't ask), so the
+      // chat's own permission mode decides here: reading the page goes, acting on it may ask.
+      const agy = gatedTurnFor(params, chat);
       const agyGate = agy?.gate;
       const denial = (name: string) => `Permission denied by the user for this ${name} action.`;
       // A batch is asked for step by step, under each step's own name.
       if (agyGate && def.name !== "batch" && !(await agyGate(`mcp__${BROWSER_MCP_SERVER}__${def.name}`, args))) {
-        return reply(id, { content: [{ type: "text", text: denial(def.name) }], isError: true });
+        return permissionDenied(id, def.name);
       }
       const stepGate: BrowserStepGate | undefined = agyGate
         ? async (step, input) => ((await agyGate(`mcp__${BROWSER_MCP_SERVER}__${step.name}`, input)) ? null : denial(step.name))
@@ -176,13 +176,13 @@ export async function handleVideoMcp(message: Json, chat?: string): Promise<Json
       if (!def) return failure(id, -32602, `Unknown tool: ${String(params.name)}`);
       const args = (params.arguments ?? {}) as Json;
       const refuse = (text: string) => reply(id, { content: [{ type: "text", text }], isError: true });
-      const agy = antigravityTurnFor(params);
+      const agy = gatedTurnFor(params, chat);
       const asking = chat ?? agy?.chatKey;
       const readOnly = videoCallReadOnly(def, args);
       // Not every CLI's plan mode reaches its MCP tools, so it is checked here as well.
       if (!readOnly && chatInPlanMode(asking)) return refuse(`${def.name} is blocked: plan mode is active, so nothing in the project may change yet. You can still read the project and look at frames.`);
       if (!readOnly && agy?.gate && !(await agy.gate(`mcp__${VIDEO_MCP_SERVER}__${def.name}`, args))) {
-        return refuse(`Permission denied by the user for this ${def.name} action.`);
+        return permissionDenied(id, def.name);
       }
       try {
         const out = await def.run(args, { chat: asking });
@@ -198,20 +198,36 @@ export async function handleVideoMcp(message: Json, chat?: string): Promise<Json
   }
 }
 
+type McpHandler = (message: Json, chat?: string) => Promise<Json>;
+
+/** Puts each tool call to `server` through the chat's permission check when the agent calling
+ *  doesn't ask the user itself (see gatedTurnFor); for the servers that don't check their calls
+ *  in their own way (the browser's batches step by step, plan mode's messages). */
+function withTurnGate(server: string, handler: McpHandler): McpHandler {
+  return async (message, chat) => {
+    const params = (message.params ?? {}) as Json;
+    if (message.method === "tools/call" && message.id != null) {
+      const gate = gatedTurnFor(params, chat)?.gate;
+      if (gate && !(await gate(`mcp__${server}__${String(params.name)}`, (params.arguments ?? {}) as Json))) return permissionDenied(message.id, String(params.name));
+    }
+    return handler(message, chat);
+  };
+}
+
 /** The MCP servers Nyxs hosts for an agent's chat. `chat` is the chat the agent runs in, so its
  *  tools act on that chat alone (unset for an agent with one config for every chat). */
-export const HOSTED_MCP_SERVERS: Record<string, (message: Json, chat?: string) => Promise<Json>> = {
+export const HOSTED_MCP_SERVERS: Record<string, McpHandler> = {
   [BROWSER_MCP_SERVER]: handleBrowserMcp,
-  [SESSIONS_MCP_SERVER]: handleSessionsMcp,
+  [SESSIONS_MCP_SERVER]: withTurnGate(SESSIONS_MCP_SERVER, handleSessionsMcp),
   [CHAT_MCP_SERVER]: handleChatMcp,
   [COMPUTER_MCP_SERVER]: handleComputerMcp,
   [VIDEO_MCP_SERVER]: handleVideoMcp,
-  [MUSIC_MCP_SERVER]: handleMusicMcp,
-  [CODE_SEARCH_MCP_SERVER]: handleCodeSearchMcp,
-  [ARTIFACTS_MCP_SERVER]: handleArtifactsMcp,
+  [MUSIC_MCP_SERVER]: withTurnGate(MUSIC_MCP_SERVER, handleMusicMcp),
+  [CODE_SEARCH_MCP_SERVER]: withTurnGate(CODE_SEARCH_MCP_SERVER, handleCodeSearchMcp),
+  [ARTIFACTS_MCP_SERVER]: withTurnGate(ARTIFACTS_MCP_SERVER, handleArtifactsMcp),
 };
 
 /** The handler of a hosted server: one of Nyxs' own, else one of the user's connectors. */
-export function hostedMcpHandler(name: string): ((message: Json, chat?: string) => Promise<Json>) | undefined {
+export function hostedMcpHandler(name: string): McpHandler | undefined {
   return Object.hasOwn(HOSTED_MCP_SERVERS, name) ? HOSTED_MCP_SERVERS[name] : connectorMcpHandler(name);
 }

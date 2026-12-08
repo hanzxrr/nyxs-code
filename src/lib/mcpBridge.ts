@@ -1,6 +1,6 @@
 import { invoke } from "@/lib/ipc";
 import { listen } from "@tauri-apps/api/event";
-import { HOSTED_MCP_SERVERS } from "./browserMcp";
+import { hostedMcpHandler } from "./browserMcp";
 import { BROWSER_MCP_SERVER } from "./browserTools";
 import { SESSIONS_MCP_SERVER } from "./sessionTools";
 import { CHAT_MCP_SERVER } from "./chatMcp";
@@ -42,7 +42,7 @@ export function listenForRequests(): void {
       id = message.id ?? null;
       // `/mcp/<server>/<chat>`: the chat whose agent is asking (see bridgeUrl).
       const [server, chat] = splitServer(payload.server);
-      const handler = HOSTED_MCP_SERVERS[server];
+      const handler = hostedMcpHandler(server);
       response = handler
         ? await handler(message, chat)
         : { jsonrpc: "2.0", id, error: { code: -32601, message: `Unknown MCP server: ${payload.server}` } };
@@ -68,7 +68,7 @@ export function startMcpBridge(): Promise<McpBridgeInfo> {
 
 /** A server's address for the agent of `chat`, so its tools act on that chat alone (its own
  *  browser). Without one (an `agy` started outside Nyxs) the conversation a call names tells
- *  the chat (see antigravityTurnFor), else they act on the chat on screen. */
+ *  the chat (see gatedTurnFor), else they act on the chat on screen. */
 export function bridgeUrl(info: McpBridgeInfo, server: string, chat?: string): string {
   const base = `http://127.0.0.1:${info.port}/mcp/${server}`;
   return chat ? `${base}/${encodeURIComponent(chat)}` : base;

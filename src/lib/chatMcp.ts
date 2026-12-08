@@ -22,8 +22,8 @@ export interface ChatTurnHooks {
   plan?: (plan: string) => void;
   /** The CLI's own conversation id, once known: Antigravity names it on each call. */
   conversationId?: string;
-  /** The chat's permission check, for the CLIs that can't ask the user themselves (headless
-   *  Antigravity): its calls to Nyxs' browser go through it. */
+  /** The chat's permission check, for the CLIs that don't ask the user before an MCP call
+   *  (headless Antigravity, Codex): their calls to the servers Nyxs hosts go through it. */
   gate?: (toolName: string, input: Json) => Promise<boolean>;
 }
 
@@ -69,20 +69,27 @@ function antigravityConversation(params: Json): string | undefined {
   return typeof id === "string" ? id : undefined;
 }
 
-/** The running Antigravity turn a call to another of Nyxs' servers comes from: its chat and
- *  permission check. Undefined for any other agent's call (Claude Code and Grok ask through
- *  their own permission requests). */
-export function antigravityTurnFor(params: Json): Pick<Registered, "chatKey" | "gate"> | undefined {
+/** The running turn whose permission check a call to another of Nyxs' servers must pass, with
+ *  its chat: for the agents that can't ask the user themselves, headless Antigravity (by the
+ *  conversation it names) and Codex, which runs MCP tools without asking (by the chat in its
+ *  address). Undefined for any other agent's call (Claude Code and Grok ask through their own
+ *  permission requests). */
+export function gatedTurnFor(params: Json, chat?: string): Pick<Registered, "chatKey" | "gate"> | undefined {
+  const gated = turns.filter((t) => t.gate);
+  const latest = (list: Registered[]) => list.reduce<Registered | undefined>((a, b) => (!a || b.seq > a.seq ? b : a), undefined);
   const conversation = antigravityConversation(params);
-  if (conversation === undefined) return undefined;
+  if (conversation === undefined) return chat ? latest(gated.filter((t) => t.chatKey === chat)) : undefined;
   // A subagent's calls name its own conversation and, as the root, the turn's.
   const root = ((params._meta ?? {}) as Json)["antigravity.google/root_conversation_id"];
   const ids = [conversation, ...(typeof root === "string" ? [root] : [])];
-  const gated = turns.filter((t) => t.gate);
-  const latest = (list: Registered[]) => list.reduce<Registered | undefined>((a, b) => (!a || b.seq > a.seq ? b : a), undefined);
   // A new conversation's id is only known once agy names it, so a turn still without one stands
   // in. Another conversation (agy run from a terminal on the same global config) is no turn's.
   return latest(gated.filter((t) => !!t.conversationId && ids.includes(t.conversationId))) ?? latest(gated.filter((t) => !t.conversationId));
+}
+
+/** What a call refused by the chat's permission check answers, as the agents' own refusals do. */
+export function permissionDenied(id: unknown, action: string): Json {
+  return { jsonrpc: "2.0", id, result: { content: [{ type: "text", text: `Permission denied by the user for this ${action} action.` }], isError: true } };
 }
 
 const QUESTIONS_SCHEMA: Json = {

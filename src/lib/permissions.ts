@@ -9,6 +9,7 @@ import { isProjectTool, sessionToolFor } from "./sessionTools";
 import { videoCallReadOnly, videoToolFor } from "./videoTools";
 import { isCodeSearchTool, isHistorySearchTool } from "@/tools/toolNames";
 import { isArtifactToolName } from "./artifacts/names";
+import { mcpToolReach } from "./mcpAnnotations";
 
 export type PermissionBehavior = "allow" | "deny" | "ask";
 
@@ -40,6 +41,12 @@ export function isDangerousCommand(cmd: string): boolean {
 
 export function isMcpTool(toolName: string): boolean {
   return toolName.startsWith("mcp__");
+}
+
+/** An MCP tool its server marks as sending or destroying something (`destructiveHint`): it asks
+ *  every time outside skip mode, so an "always allow" for it would never apply. */
+export function isDestructiveMcpTool(toolName: string): boolean {
+  return isMcpTool(toolName) && mcpToolReach(toolName) === "destructive";
 }
 
 export function isProtectedConfigPath(path: string): boolean {
@@ -229,6 +236,11 @@ export function checkPermission(
     if (analyzeCommand(key).risk === "destructive") return "ask";
   }
 
+  // An MCP tool whose server says it sends or destroys something (an email, an invitation) asks
+  // in every mode but skip, even under an "always allow" rule: what went out can't be taken back.
+  const mcpReach = isMcpTool(toolName) ? mcpToolReach(toolName) : null;
+  if (mcpReach === "destructive" && mode !== "skip") return mode === "plan" ? "deny" : "ask";
+
   if (mode !== "skip") {
     for (const rule of rules) {
       if (rule.behavior === "ask" && ruleMatches(rule, toolName, key, input)) return mode === "plan" ? "deny" : "ask";
@@ -293,7 +305,11 @@ export function checkPermission(
   if (toolName === "RequestPermission") return mode === "ask" ? "ask" : "allow";
 
   if (EXTERNAL_TOOLS.has(toolName) || isMcpTool(toolName)) {
+    // By what its server says: reading asks only in Manual, and plan mode refuses a change.
+    // A tool listed without annotations keeps asking as before, plan mode included.
+    if (mcpReach === "read") return mode === "ask" ? "ask" : "allow";
     if (mode === "skip") return "allow";
+    if (mcpReach === "write" && mode === "plan") return "deny";
     if (mode !== "auto") return "ask";
     return toolName === "WebFetch" && isPrivateNetworkUrl(key) ? "ask" : "allow";
   }

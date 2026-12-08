@@ -33,6 +33,23 @@ const fake = vi.hoisted(() => ({
   storage: new Map<string, string>(),
   /** What `system_memory_load` answers: the share of the PC's memory in use. */
   memoryLoad: 50 as number | null,
+  /** A connector the user signed in to in Nyxs, hosted for the CLI; none by default. */
+  connector: null as { id: string; name: string; url: string; enabled: boolean } | null,
+  /** How many times each connector's tool list changed (mcpToolsVersion). */
+  toolVersions: {} as Record<string, number>,
+  /** Connectors whose tools were read ahead of a turn (warmConnectorTools). */
+  warmed: [] as string[],
+}));
+
+vi.mock("@/lib/connectorsMcp", async (importOriginal) => ({
+  ...(await importOriginal<typeof import("@/lib/connectorsMcp")>()),
+  hostedConnectors: () => new Map(fake.connector ? [[fake.connector.name, fake.connector]] : []),
+  warmConnectorTools: (servers: { id: string }[]) => void fake.warmed.push(...servers.map((s) => s.id)),
+}));
+
+vi.mock("@/lib/mcp", async (importOriginal) => ({
+  ...(await importOriginal<typeof import("@/lib/mcp")>()),
+  mcpToolsVersion: (id: string) => fake.toolVersions[id] ?? 0,
 }));
 
 vi.mock("@/lib/environments", async (importOriginal) => ({
@@ -200,6 +217,9 @@ beforeEach(() => {
   fake.connectors = false;
   fake.folderSettings = {};
   fake.untrustedFolders.clear();
+  fake.connector = null;
+  fake.toolVersions = {};
+  fake.warmed = [];
 });
 
 describe("what Claude Code is started with", () => {
@@ -248,6 +268,28 @@ describe("what Claude Code is started with", () => {
 
     expect(fake.starts.map((s) => s.resume)).toEqual([null, "sess-edit"]);
     expect(fake.starts[1].appendSystemPrompt).toContain("Regla dos.");
+  });
+
+  it("starts a fresh process for a connector's tools only once their list really changed", async () => {
+    let saved: ModelMessage[] = [];
+    fake.connector = { id: "conn-tnp", name: "Pipeline", url: "https://mcp.example.test/mcp", enabled: true };
+    fake.onUser = answer("sess-tools");
+    // The hosted connector is named in an initialize request the CLI answers.
+    fake.onInterrupt = (msg) => out({ type: "control_response", response: { subtype: "success", request_id: msg.request_id, response: {} } });
+    const base = { model: opus, workspace: "C:/ws-tools", planMode: false, effort: "medium" as const };
+    await streamClaudeCode({ ...base, history: [userTurn("uno")], onChunk: () => {}, onMessages: (m) => (saved = m) });
+    const second: ChatTurn[] = [userTurn("uno"), { role: "assistant", content: "ok", messages: saved }, userTurn("dos")];
+    await streamClaudeCode({ ...base, history: second, onChunk: () => {}, onMessages: (m) => (saved = m) });
+
+    expect(fake.starts).toHaveLength(1);
+    expect(fake.starts[0].sdkMcpServers).toContain("Pipeline");
+    // Each turn reads the connector's tools again if they're stale, without waiting for it.
+    expect(fake.warmed).toEqual(["conn-tnp", "conn-tnp"]);
+
+    fake.toolVersions["conn-tnp"] = 1;
+    const third: ChatTurn[] = [...second, { role: "assistant", content: "ok", messages: saved }, userTurn("tres")];
+    await streamClaudeCode({ ...base, history: third, onChunk: () => {} });
+    expect(fake.starts.map((s) => s.resume)).toEqual([null, "sess-tools"]);
   });
 
   it("keeps the claude.ai connectors out unless the setting lets them in", async () => {

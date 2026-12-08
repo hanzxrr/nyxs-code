@@ -1,5 +1,5 @@
 import { z } from "zod";
-import { antigravityTurnFor } from "@/lib/chatMcp";
+import { gatedTurnFor } from "@/lib/chatMcp";
 import { chatInPlanMode } from "@/lib/video/videoControl";
 import { COMPUTER_LOOK_ACTIONS, COMPUTER_MCP_SERVER, COMPUTER_MCP_TOOL } from "@/tools/Computer/actions";
 import { getComputerDescription } from "@/tools/Computer/prompt";
@@ -7,8 +7,8 @@ import { computerInputSchema, computerPlanModeMessage, runComputer } from "@/too
 
 // The Computer tool as an MCP server Nyxs hosts, so the CLI agents (Claude Code, Codex, Grok,
 // the ACP ones) drive the desktop with the same code, frame, Esc and lock as the built-in models.
-// Their own permission prompts (answered through Nyxs) cover each call, except plan mode and
-// headless Antigravity, which are checked here.
+// Their own permission prompts (answered through Nyxs) cover each call, except plan mode,
+// headless Antigravity and Codex, which are checked here.
 
 type Json = Record<string, unknown>;
 
@@ -58,13 +58,13 @@ export async function handleComputerMcp(message: Json, chat?: string): Promise<J
         return reply({ content: [{ type: "text", text: `Invalid arguments: ${parsed.error.message}` }], isError: true });
       }
       const refuse = (text: string) => reply({ content: [{ type: "text", text }], isError: true });
-      const agy = antigravityTurnFor(params);
+      const agy = gatedTurnFor(params, chat);
       const asking = chat ?? agy?.chatKey;
       const looks = COMPUTER_LOOK_ACTIONS.has(parsed.data.action);
       // Not every CLI's plan mode reaches its MCP tools, so it is checked here as well.
       if (!looks && chatInPlanMode(asking)) return refuse(computerPlanModeMessage(parsed.data.action));
-      // Headless Antigravity is let through to every call (it can't ask), so the chat's own
-      // permission mode decides here, as for the browser.
+      // Headless Antigravity and Codex are let through to every call (they don't ask), so the
+      // chat's own permission mode decides here, as for the browser.
       if (agy?.gate && !(await agy.gate(`mcp__${COMPUTER_MCP_SERVER}__${COMPUTER_MCP_TOOL}`, parsed.data))) {
         return refuse(`Permission denied by the user for this ${parsed.data.action} action.`);
       }

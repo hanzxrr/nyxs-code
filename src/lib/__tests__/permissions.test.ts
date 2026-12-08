@@ -9,6 +9,7 @@ import {
   isProtectedConfigTarget,
   isPrivateNetworkUrl,
 } from "@/lib/permissions";
+import { rememberMcpAnnotations } from "@/lib/mcpAnnotations";
 
 describe("checkPermission — destructive Bash gate", () => {
   const ask = (command: string, mode = "auto") => checkPermission("Bash", { command }, mode as never, []);
@@ -239,6 +240,25 @@ describe("external tools: WebFetch, Skill and MCP", () => {
     expect(decide("mcp__github__create_issue", {}, "ask", server)).toBe("allow");
     expect(decide("mcp__slack__post", {}, "ask", server)).toBe("ask");
     expect(decide("mcp__github__delete_repo", {}, "skip", [{ toolName: "mcp__github__delete_repo", behavior: "deny" }])).toBe("deny");
+  });
+
+  it("follows what an MCP server says its tools do", () => {
+    rememberMcpAnnotations("mcp__mail__list_emails", { readOnlyHint: true });
+    rememberMcpAnnotations("mcp__mail__create_draft", { readOnlyHint: false, destructiveHint: false });
+    rememberMcpAnnotations("mcp__mail__send_email", { readOnlyHint: false, destructiveHint: true });
+    const modes = ["ask", "acceptEdits", "auto", "skip", "plan"];
+    const row = (tool: string, rules: Parameters<typeof checkPermission>[3] = []) => modes.map((m) => decide(tool, {}, m, rules));
+    // Reading asks only in Manual.
+    expect(row("mcp__mail__list_emails")).toEqual(["ask", "allow", "allow", "allow", "allow"]);
+    // Changing something follows the mode; plan mode refuses it.
+    expect(row("mcp__mail__create_draft")).toEqual(["ask", "ask", "allow", "allow", "deny"]);
+    // Sending asks in every mode but skip, even under an "always allow" for the whole server.
+    expect(row("mcp__mail__send_email")).toEqual(["ask", "ask", "ask", "allow", "deny"]);
+    expect(row("mcp__mail__send_email", [{ toolName: "mcp__mail__*", behavior: "allow" }])).toEqual(["ask", "ask", "ask", "allow", "deny"]);
+    expect(decide("mcp__mail__send_email", {}, "skip", [{ toolName: "mcp__mail__send_email", behavior: "deny" }])).toBe("deny");
+    // A tool listed again without annotations is back to the plain MCP rules.
+    rememberMcpAnnotations("mcp__mail__send_email", undefined);
+    expect(row("mcp__mail__send_email")).toEqual(["ask", "ask", "allow", "allow", "ask"]);
   });
 
   it("describes MCP calls with server, tool and arguments", () => {

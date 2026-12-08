@@ -1,7 +1,10 @@
-import { describe, it, expect, beforeEach, afterEach } from "vitest";
+import { describe, it, expect, beforeEach, afterEach, vi } from "vitest";
 import type { ToolSet } from "ai";
 import {
   MCP_TIMEOUTS,
+  MCP_TOOLS_TTL_MS,
+  mcpToolsVersion,
+  subscribeMcpStatuses,
   applyMcpIdleStop,
   clearMcpToolsCache,
   forgetMcpTools,
@@ -60,7 +63,7 @@ function jsonResponse(body: unknown, headers: Record<string, string> = {}): Resp
   return new Response(JSON.stringify(body), { status: 200, headers: { "content-type": "application/json", ...headers } });
 }
 
-function fakeHttpServer(opts: { expireListOnce?: boolean; hang?: string } = {}) {
+function fakeHttpServer(opts: { expireListOnce?: boolean; hang?: string; list?: () => unknown; down?: () => boolean } = {}) {
   const calls: { method: string; session: string | null; origin: string | null }[] = [];
   let sessions = 0;
   let expired = false;
@@ -69,6 +72,7 @@ function fakeHttpServer(opts: { expireListOnce?: boolean; hang?: string } = {}) 
     const session = new Headers(init?.headers).get("Mcp-Session-Id");
     const origin = new Headers(init?.headers).get("Origin");
     calls.push({ method: body.method, session, origin });
+    if (opts.down?.()) return new Response("Bad gateway", { status: 502 });
     if (body.method === opts.hang) {
       return new Promise<Response>((_, reject) => {
         init?.signal?.addEventListener("abort", () => reject(new Error("aborted")));
@@ -86,7 +90,7 @@ function fakeHttpServer(opts: { expireListOnce?: boolean; hang?: string } = {}) 
       expired = true;
       return new Response("Session not found", { status: 404 });
     }
-    if (body.method === "tools/list") return jsonResponse({ jsonrpc: "2.0", id: body.id, result: TOOL_LIST });
+    if (body.method === "tools/list") return jsonResponse({ jsonrpc: "2.0", id: body.id, result: opts.list?.() ?? TOOL_LIST });
     return jsonResponse({ jsonrpc: "2.0", id: body.id, error: { code: -32601, message: "nope" } });
   }) as typeof fetch;
   return { fetchImpl, calls };
@@ -390,5 +394,115 @@ describe("tool cache", () => {
     await new Promise((r) => setTimeout(r, 0));
     await loadMcpTools([server], { fetchImpl: sse, invokeImpl: noInvoke });
     expect(calls.filter((c) => c.method === "initialize")).toHaveLength(2);
+  });
+});
+
+describe("tool lists that go stale", () => {
+  const TWO_TOOLS = {
+    tools: [...TOOL_LIST.tools, { name: "read_email", description: "Read an email", inputSchema: { type: "object", properties: {} } }],
+  };
+  // Only the clock is faked: the fake servers' promises and timeouts run as usual.
+  const later = (ms: number) => vi.setSystemTime(Date.now() + ms);
+  const settle = () => new Promise((r) => setTimeout(r, 0));
+  const initializes = (calls: { method: string }[]) => calls.filter((c) => c.method === "initialize").length;
+
+  beforeEach(() => {
+    vi.useFakeTimers({ toFake: ["Date"] });
+  });
+
+  afterEach(() => {
+    vi.useRealTimers();
+  });
+
+  it("reads an HTTP server's list again in the background once it's stale, and the next turn gets the new tools", async () => {
+    let list: unknown = TOOL_LIST;
+    const { fetchImpl, calls } = fakeHttpServer({ list: () => list });
+    const server = httpServer("stale-http");
+    const deps = { fetchImpl, invokeImpl: noInvoke };
+    await loadMcpTools([server], deps);
+    const version = mcpToolsVersion("stale-http");
+
+    // The server deploys a tool without announcing it (listChanged: false).
+    list = TWO_TOOLS;
+    later(MCP_TOOLS_TTL_MS - 1_000);
+    expect(Object.keys((await loadMcpTools([server], deps)).tools)).toEqual(["mcp__remote__read_file"]);
+    expect(initializes(calls)).toBe(1);
+
+    later(2_000);
+    // The stale list is served at once, so the turn doesn't wait for the server.
+    const stale = await loadMcpTools([server], deps);
+    expect(Object.keys(stale.tools)).toEqual(["mcp__remote__read_file"]);
+    await settle();
+    const fresh = await loadMcpTools([server], deps);
+    expect(Object.keys(fresh.tools)).toEqual(["mcp__remote__read_file", "mcp__remote__read_email"]);
+    expect(fresh.errors).toEqual([]);
+    expect(initializes(calls)).toBe(2);
+    expect(mcpToolsVersion("stale-http")).toBe(version + 1);
+    expect(getMcpStatuses()["stale-http"]).toMatchObject({ state: "connected", toolCount: 2 });
+  });
+
+  it("keeps the same tools, with no status change or new version, when a stale list comes back the same", async () => {
+    const { fetchImpl, calls } = fakeHttpServer();
+    const server = httpServer("same-http");
+    const deps = { fetchImpl, invokeImpl: noInvoke };
+    const first = await loadMcpTools([server], deps);
+    const version = mcpToolsVersion("same-http");
+    let changes = 0;
+    const stop = subscribeMcpStatuses(() => changes++);
+
+    later(MCP_TOOLS_TTL_MS + 1);
+    await loadMcpTools([server], deps);
+    await settle();
+    const again = await loadMcpTools([server], deps);
+    await settle();
+    stop();
+
+    expect(initializes(calls)).toBe(2);
+    expect(again.tools.mcp__remote__read_file).toBe(first.tools.mcp__remote__read_file);
+    expect(mcpToolsVersion("same-http")).toBe(version);
+    expect(changes).toBe(0);
+    // Read again just now: the next turns don't read it again until another TTL goes by.
+    await loadMcpTools([server], deps);
+    expect(initializes(calls)).toBe(2);
+  });
+
+  it("keeps the tools that worked when the server can't be reached for a refresh", async () => {
+    let down = false;
+    const { fetchImpl, calls } = fakeHttpServer({ down: () => down });
+    const server = httpServer("flaky-http");
+    const deps = { fetchImpl, invokeImpl: noInvoke };
+    await loadMcpTools([server], deps);
+
+    down = true;
+    later(MCP_TOOLS_TTL_MS + 1);
+    await loadMcpTools([server], deps);
+    await settle();
+    const after = await loadMcpTools([server], deps);
+    expect(Object.keys(after.tools)).toEqual(["mcp__remote__read_file"]);
+    expect(after.errors).toEqual([]);
+    expect(getMcpStatuses()["flaky-http"]?.state).toBe("connected");
+    expect(initializes(calls)).toBe(2);
+  });
+
+  it("leaves stdio servers alone, which report a change themselves and may be asleep", async () => {
+    const { impl, calls } = fakeInvoke(stdioHandler());
+    const server = stdioServer("stale-stdio", { idleStopMinutes: 10 });
+    await loadMcpTools([server], { invokeImpl: impl });
+    later(MCP_TOOLS_TTL_MS * 3);
+    await loadMcpTools([server], { invokeImpl: impl });
+    await settle();
+    expect(calls.filter((c) => c.cmd === "mcp_stdio_start")).toHaveLength(1);
+  });
+
+  it("doesn't count a list read again after a forget as a change when it's the same", async () => {
+    const { fetchImpl } = fakeHttpServer();
+    const server = httpServer("forget-http");
+    const deps = { fetchImpl, invokeImpl: noInvoke };
+    await loadMcpTools([server], deps);
+    const version = mcpToolsVersion("forget-http");
+    forgetMcpTools("forget-http");
+    await loadMcpTools([server], deps);
+    await settle();
+    expect(mcpToolsVersion("forget-http")).toBe(version);
   });
 });

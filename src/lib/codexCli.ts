@@ -21,6 +21,8 @@ import type { PlanLimit, PlanUsage } from "./claudeCode";
 import { createCodexSubagents } from "./codexSubagents";
 import type { ModelInfo } from "./models";
 import { bridgeUrl, hostedServersFor, startMcpBridge } from "./mcpBridge";
+import { registerChatTurn } from "./chatMcp";
+import { hostedConnectors, lendConnectorAsk } from "./connectorsMcp";
 import { splitAnswer } from "./questionAnswers";
 
 /**
@@ -36,6 +38,8 @@ const PRIOR_CONTEXT_CHAR_BUDGET = 60_000;
 const INTERRUPT_GRACE_MS = 4000;
 const LABEL = "Codex CLI";
 const LOGIN_HINT = "Inicia sesión con «codex login».";
+/** As long as the bridge waits for the page's answer (an hour). */
+const TOOL_TIMEOUT_SEC = 3600;
 
 /** Opens the app-server and does its handshake: `initialize`, then the `initialized` notification. */
 async function openAppServer(cwd: string | null | undefined, onLine: (rpc: Rpc) => (line: string) => void): Promise<{ rpc: Rpc; proc: CliProcess }> {
@@ -60,15 +64,20 @@ function policyFor(t: AgentCliTurn): { approvalPolicy: string; sandbox: string }
   return { approvalPolicy: "on-request", sandbox: "workspace-write" };
 }
 
-/** Nyxs' own tools (the built-in browser) for this thread, as Codex config overrides. */
-async function mcpConfig(workspace: string | null | undefined, chat: string | undefined): Promise<Json | null> {
-  const names = hostedServersFor(workspace, chat);
+/** Nyxs' own tools (the built-in browser…) and the user's connectors for this thread, as Codex
+ *  config overrides. Codex runs MCP tools without asking, so every call is checked on Nyxs' side
+ *  against the chat's permissions (gatedTurnFor): connectors only go to a chat whose turn lends
+ *  that check, as an email sent can't be taken back. */
+async function mcpConfig(workspace: string | null | undefined, chat: string | undefined, gated: boolean): Promise<Json | null> {
+  const own = hostedServersFor(workspace, chat);
+  const names = [...own, ...(chat && gated ? hostedConnectors(own).keys() : [])];
   if (!names.length) return null;
   const info = await startMcpBridge().catch(() => null);
   if (!info) return null;
   return {
     mcp_servers: Object.fromEntries(
-      names.map((name) => [name, { url: bridgeUrl(info, name, chat), http_headers: { Authorization: `Bearer ${info.token}` } }]),
+      // A call may wait on the user's answer to a permission question, far past Codex's 60 s.
+      names.map((name) => [name, { url: bridgeUrl(info, name, chat), http_headers: { Authorization: `Bearer ${info.token}` }, tool_timeout_sec: TOOL_TIMEOUT_SEC }]),
     ),
   };
 }
@@ -136,6 +145,8 @@ export async function streamCodexCli(t: AgentCliTurn): Promise<string> {
   });
   // Files a pending change touches, by item, for its approval request (which names none).
   const changeFiles = new Map<string, string[]>();
+  /** The MCP servers Nyxs hosts for this thread, which check their calls themselves. */
+  const hostedNames = new Set<string>();
   const streamed = new Set<string>();
   let lastUsage: Json | null = null;
   // The thread's totals before this turn's first model call: its usage is what they grew by.
@@ -224,6 +235,23 @@ export async function streamCodexCli(t: AgentCliTurn): Promise<string> {
         }
         return result;
       }
+      case "mcpServer/elicitation/request": {
+        const meta = (params._meta ?? {}) as Json;
+        // Any other server's own form isn't something Nyxs can show yet.
+        if (meta.codex_approval_kind !== "mcp_tool_call") return { action: "decline" };
+        if (cancelled) return { action: "cancel" };
+        // Codex's own question before an MCP tool its server marks destructive. The servers Nyxs
+        // hosts check each call against the chat's permissions themselves (gatedTurnFor), so
+        // asking here too would ask the user twice; another server's call is checked here.
+        const server = String(params.serverName ?? "");
+        if (hostedNames.has(server)) return { action: "accept", content: {} };
+        // The tool is only named in the message: `Allow the x MCP server to run tool "y"?`
+        const tool = /run tool "([^"]+)"/.exec(String(params.message ?? ""))?.[1] ?? "";
+        const input = (meta.tool_params ?? {}) as Json;
+        const allowed = t.gate ? await t.gate(`mcp__${server}__${tool}`, input) : true;
+        if (cancelled) return { action: "cancel" };
+        return allowed ? { action: "accept", content: {} } : { action: "decline" };
+      }
       case "item/tool/requestUserInput": {
         const raw = (Array.isArray(params.questions) ? params.questions : []) as Json[];
         if (!t.askUser || !raw.length) return { answers: {} };
@@ -273,13 +301,20 @@ export async function streamCodexCli(t: AgentCliTurn): Promise<string> {
     exited = true;
     finish({ status: "failed", error: { message: proc.stderrTail.slice(-5).join("\n") || `${LABEL} terminó` } });
   });
+  // Codex calls the MCP servers Nyxs hosts without asking first: while the turn runs, its calls
+  // (and its sub-agents', which come from the same chat) go through the chat's permission check.
+  const gate = t.gate;
+  const chatTurn = gate && t.chatKey ? registerChatTurn(t.chatKey, { gate: async (name, input) => !cancelled && (await gate(name, input)) && !cancelled }) : null;
+  // The confirmations a connector's server asks for (Google's) are shown in the question card.
+  const returnAsk = lendConnectorAsk(t.chatKey, t.askUser);
 
   try {
     const account = await rpc.request("account/read", { refreshToken: false }, STARTUP_TIMEOUT_MS);
     if (!account.account && account.requiresOpenaiAuth !== false) throw new AgentCliAuthError(`${LABEL} no tiene una sesión iniciada. ${LOGIN_HINT}`);
 
     const policy = policyFor(t);
-    const config = await mcpConfig(t.workspace, t.chatKey);
+    const config = await mcpConfig(t.workspace, t.chatKey, !!t.gate);
+    for (const name of Object.keys((config?.mcp_servers ?? {}) as Json)) hostedNames.add(name);
     const model = t.model.apiModel !== AGENT_CLI_DEFAULT_MODEL ? t.model.apiModel : null;
     const threadParams: Json = { cwd: proc.cwd, model, ...policy, ...(config ? { config } : {}) };
     let since = resume.since;
@@ -334,6 +369,8 @@ export async function streamCodexCli(t: AgentCliTurn): Promise<string> {
     if (isAgentCliAuthFailure(said)) throw new AgentCliAuthError(`${LABEL} no tiene una sesión iniciada. ${LOGIN_HINT}`, { cause: err });
     throw err;
   } finally {
+    chatTurn?.release();
+    returnAsk();
     t.signal?.removeEventListener("abort", onAbort);
     if (killTimer) clearTimeout(killTimer);
     subagents.end();

@@ -5,6 +5,7 @@ import {
   EDIT_TOOLS,
   commandAnalysisFor,
   formatRule,
+  isDestructiveMcpTool,
   isProtectedConfigTarget,
   permissionKey,
   suggestPrefixRule,
@@ -53,7 +54,9 @@ export function PermissionCard({
   const key = permissionKey(toolName, input);
   const analysis = commandAnalysisFor(toolName, input);
   const protectedTarget = isProtectedConfigTarget(toolName, input);
-  const baseRisk: CommandRisk = analysis?.risk ?? (EDIT_TOOLS.has(toolName) ? "dangerous" : "safe");
+  // A connector's tool that sends or destroys something (an email) counts as a destructive
+  // command: it asks every time, so the card offers no "always allow".
+  const baseRisk: CommandRisk = analysis?.risk ?? (isDestructiveMcpTool(toolName) ? "destructive" : EDIT_TOOLS.has(toolName) ? "dangerous" : "safe");
   const risk: CommandRisk = protectedTarget && baseRisk === "safe" ? "dangerous" : baseRisk;
   const destructive = risk === "destructive";
   const prefixRule = suggestPrefixRule(toolName, input);

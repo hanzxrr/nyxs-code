@@ -2,6 +2,8 @@ import { fetch as tauriFetch } from "@tauri-apps/plugin-http";
 import type { AskUserFn } from "./agentTools";
 import { CONNECTOR_CATALOG, isMcpServerConfigured, loadMcpServers, loadMergedMcpServers, loadMcpTools, mcpToolName, normalizeNameForMCP, parseMcpToolName, type McpContentOutput, type McpServer } from "./mcp";
 import { askMcpApproval, isGoogleWorkspaceMcp, MCP_CALL, type McpApprovalAsk } from "./mcpElicitation";
+import { mcpAnnotationsFor } from "./mcpAnnotations";
+import { gatedTurnFor, permissionDenied } from "./chatMcp";
 
 /**
  * The user's connectors (Customize › Connectors: Gmail, Google Calendar…) for Claude Code. The
@@ -95,6 +97,12 @@ async function connectorTools(server: McpServer) {
   return loadMcpTools([server], { fetchImpl: (isTauri ? tauriFetch : fetch) as typeof fetch, toolImages: true });
 }
 
+/** Starts reading these connectors' tools without waiting: a first read the CLI's `tools/list`
+ *  then finds ready, or a list past its TTL read again, whose change moves `mcpToolsVersion`. */
+export function warmConnectorTools(servers: McpServer[]): void {
+  for (const server of servers) void connectorTools(server).catch(() => undefined);
+}
+
 function content(output: unknown): Json[] {
   if (typeof output === "string") return [{ type: "text", text: output }];
   const out = output as McpContentOutput;
@@ -134,20 +142,27 @@ export async function handleConnectorMcp(name: string, message: Json, chat?: str
       return reply(id, {
         tools: Object.entries(tools).map(([key, def]) => {
           const d = def as { description?: string; inputSchema?: { jsonSchema?: unknown } };
+          const annotations = mcpAnnotationsFor(key);
           return {
             name: parseMcpToolName(key)?.tool ?? key,
             description: d.description ?? "",
             inputSchema: d.inputSchema?.jsonSchema ?? { type: "object", properties: {} },
+            ...(annotations ? { annotations } : {}),
           };
         }),
       });
     }
     case "tools/call": {
       const { tools } = await connectorTools(server);
-      const tool = tools[mcpToolName(server.name, String(params.name))] as { [MCP_CALL]?: (args: unknown, ask?: McpApprovalAsk) => Promise<unknown> } | undefined;
+      const fullName = mcpToolName(server.name, String(params.name));
+      const tool = tools[fullName] as { [MCP_CALL]?: (args: unknown, ask?: McpApprovalAsk) => Promise<unknown> } | undefined;
       const call = tool?.[MCP_CALL];
       if (!call) return failure(id, -32602, `Unknown tool: ${String(params.name)}`);
-      // The CLI asked for permission already, through its own prompt.
+      // Claude Code asked for permission already, through its own prompt; Codex doesn't ask, so
+      // the chat's check decides here, by what the server says the tool does (its annotations,
+      // known now that its tools are loaded).
+      const gate = gatedTurnFor(params, chat)?.gate;
+      if (gate && !(await gate(fullName, (params.arguments ?? {}) as Json))) return permissionDenied(id, String(params.name));
       try {
         return reply(id, { content: content(await call(params.arguments ?? {}, askFor(chat))) });
       } catch (e) {

@@ -7,6 +7,7 @@ import { getCachedPluginComponents } from "@/lib/plugins/pluginLoader";
 import { connectorAccessToken, renewConnectorToken } from "@/lib/connectorTokens";
 import { getSecret, setSecret } from "@/lib/secureStore";
 import { withoutWebviewOrigin } from "@/lib/webviewOrigin";
+import { rememberMcpAnnotations } from "@/lib/mcpAnnotations";
 import {
   answerInputRequests,
   isGoogleWorkspaceMcp,
@@ -376,6 +377,7 @@ interface McpToolDef {
   name: string;
   description?: string;
   inputSchema?: Record<string, unknown>;
+  annotations?: Record<string, unknown>;
 }
 
 interface McpClient {
@@ -786,8 +788,14 @@ export function subscribeMcpStatuses(listener: () => void): () => void {
 const MCP_RETRY_BASE_MS = 5_000;
 const MCP_RETRY_MAX_MS = 5 * 60_000;
 
+/** How old an HTTP server's list may get before a turn reads it again in the background. Many
+ *  servers never send `notifications/tools/list_changed` (they declare `listChanged: false`), so
+ *  without this the tools they deploy stayed out of reach until the app was restarted. */
+export const MCP_TOOLS_TTL_MS = 30 * 60_000;
+
 /** A server's tools, kept while its connection lives: until the server says its list changed
- *  (`notifications/tools/list_changed`), it's stopped, or its config changes (another key). */
+ *  (`notifications/tools/list_changed`), it's stopped, or its config changes (another key). An
+ *  HTTP server's list is also read again once it's older than {@link MCP_TOOLS_TTL_MS}. */
 interface McpCacheEntry {
   serverId: string;
   at: number;
@@ -795,11 +803,32 @@ interface McpCacheEntry {
   error?: string;
   /** Failures in a row, for the retry delay. */
   failures?: number;
+  /** The listed tools as the server described them, to tell a list that changed from one that didn't. */
+  signature?: string;
 }
 
 const mcpToolsCache = new Map<string, McpCacheEntry>();
 /** Loads under way, so two turns starting together share one connection. */
 const mcpLoading = new Map<string, Promise<McpCacheEntry>>();
+/** Per server, the last list read and how many times it has changed since the app started. Kept
+ *  apart from the cache so forgetting a server's tools doesn't count as a change by itself. */
+const mcpToolVersions = new Map<string, { signature: string; version: number }>();
+
+/** How many times `serverId`'s tool list changed since the app started: Claude Code, which gets a
+ *  connector's tools once when its process starts, starts a fresh one when this moves. */
+export function mcpToolsVersion(serverId: string): number {
+  return mcpToolVersions.get(serverId)?.version ?? 0;
+}
+
+function noteToolsSignature(serverId: string, signature: string): void {
+  const known = mcpToolVersions.get(serverId);
+  if (!known) mcpToolVersions.set(serverId, { signature, version: 0 });
+  else if (known.signature !== signature) mcpToolVersions.set(serverId, { signature, version: known.version + 1 });
+}
+
+function toolsSignature(defs: McpToolDef[]): string {
+  return JSON.stringify(defs.map((d) => [d.name, d.description ?? "", d.inputSchema ?? null, d.annotations ?? null]));
+}
 
 function retryDelay(failures: number): number {
   return Math.min(MCP_RETRY_MAX_MS, MCP_RETRY_BASE_MS * 2 ** Math.max(0, failures - 1));
@@ -897,6 +926,7 @@ export function cachedMcpTools(servers: McpServer[], toolImages: boolean): Cache
 }
 
 function buildMcpTool(server: McpServer, def: McpToolDef, client: McpClient, toolImages: boolean) {
+  rememberMcpAnnotations(mcpToolName(server.name, def.name), def.annotations);
   const call = async (args: unknown, ask?: McpApprovalAsk) => formatMcpOutput(convertMcpResult(await client.callTool(def.name, args, ask)), toolImages);
   const tool = dynamicTool({
     description: def.description ?? `Tool "${def.name}" from MCP server "${server.name}".`,
@@ -908,12 +938,14 @@ function buildMcpTool(server: McpServer, def: McpToolDef, client: McpClient, too
   return Object.assign(tool, { [MCP_CALL]: call });
 }
 
-/** Connects to `server` and lists its tools, once at a time per key; the result is cached. */
-function loadServer(server: McpServer, deps: McpDeps, cacheKey: string): Promise<McpCacheEntry> {
+/** Connects to `server` and lists its tools, once at a time per key; the result is cached.
+ *  With `previous`, a working list being read again in the background: if the new one is the
+ *  same, or the server can't be reached, `previous` stays as it is, with no status change. */
+function loadServer(server: McpServer, deps: McpDeps, cacheKey: string, previous?: McpCacheEntry): Promise<McpCacheEntry> {
   const running = mcpLoading.get(cacheKey);
   if (running) return running;
   const failures = mcpToolsCache.get(cacheKey)?.failures ?? 0;
-  if (statusSnapshot[server.id]?.state !== "connected") {
+  if (!previous && statusSnapshot[server.id]?.state !== "connected") {
     setMcpStatus(server.id, { state: "connecting", toolCount: 0, at: Date.now() });
   }
   const load = (async (): Promise<McpCacheEntry> => {
@@ -922,12 +954,16 @@ function loadServer(server: McpServer, deps: McpDeps, cacheKey: string): Promise
       const client = createMcpClient(server, deps);
       await client.initialize();
       const defs = await client.listTools();
+      const signature = toolsSignature(defs);
+      if (previous && previous.signature === signature) return { ...previous, at: Date.now() };
       for (const def of defs) {
         serverTools[mcpToolName(server.name, def.name)] = buildMcpTool(server, def, client, !!deps.toolImages);
       }
       setMcpStatus(server.id, { state: "connected", toolCount: defs.length, at: Date.now() });
-      return { serverId: server.id, at: Date.now(), tools: serverTools };
+      return { serverId: server.id, at: Date.now(), tools: serverTools, signature };
     } catch (e) {
+      // A refresh that failed keeps the tools that worked; it's tried again after another TTL.
+      if (previous) return { ...previous, at: Date.now() };
       const reason = errorText(e);
       setMcpStatus(server.id, { state: "error", toolCount: 0, error: reason, at: Date.now() });
       return { serverId: server.id, at: Date.now(), tools: {}, error: `${server.name}: ${reason}`, failures: failures + 1 };
@@ -939,8 +975,15 @@ function loadServer(server: McpServer, deps: McpDeps, cacheKey: string): Promise
     if (mcpLoading.get(cacheKey) !== load) return;
     mcpLoading.delete(cacheKey);
     mcpToolsCache.set(cacheKey, entry);
+    if (entry.signature !== undefined) noteToolsSignature(entry.serverId, entry.signature);
   });
   return load;
+}
+
+/** A working HTTP list older than {@link MCP_TOOLS_TTL_MS}. Stdio servers are left alone: their
+ *  host reports a changed list itself, and reading it again would wake one stopped for idleness. */
+function isStale(server: McpServer, entry: McpCacheEntry): boolean {
+  return !entry.error && !isStdioServer(server) && Date.now() - entry.at >= MCP_TOOLS_TTL_MS;
 }
 
 export interface LoadMcpOptions {
@@ -965,6 +1008,8 @@ export async function loadMcpTools(
       const cached = mcpToolsCache.get(cacheKey);
       const retryDue = cached?.error ? Date.now() - cached.at >= retryDelay(cached.failures ?? 1) : false;
       if (cached && !retryDue) {
+        // Served as it is, so the turn doesn't wait; a newer list comes with the next one.
+        if (isStale(server, cached)) void loadServer(server, deps, cacheKey, cached);
         Object.assign(tools, cached.tools);
         if (cached.error) errors.push(cached.error);
         return;
