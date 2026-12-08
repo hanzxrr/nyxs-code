@@ -872,6 +872,17 @@ struct AgentCliRun {
     /// Kept between turns (an ACP agent the chat goes on prompting), so a reload detaches it
     /// rather than killing it.
     keep_alive: bool,
+    /// Stopping it closes its input and waits this long for it to exit before killing it.
+    exit_grace: Option<Duration>,
+}
+
+/// Codex's app-server exits by itself about a second after its input closes. Killing it at
+/// once could cut a token renewal after OpenAI rotated the token but before Codex saved it,
+/// which signs Codex out (see `codex_login`).
+const CODEX_EXIT_GRACE: Duration = Duration::from_secs(10);
+
+fn is_codex_app_server(cli: Cli, args: &[String]) -> bool {
+    cli == Cli::Codex && args.first().map(String::as_str) == Some("app-server")
 }
 
 /// How long a kept-alive run waits for a reloaded page to pick it up before it's stopped.
@@ -970,6 +981,9 @@ fn start_run(
                 .locate()
                 .ok_or_else(|| CmdError::cli_not_connected(cli.label()))?;
             let cwd = run_cwd(request.cwd.as_deref(), cli.id())?;
+            if is_codex_app_server(cli, &request.args) {
+                super::codex_login::ensure_fresh_codex_login(|| base_command(&bin));
+            }
             let mut cmd = base_command(&bin);
             cmd.envs(&env);
             cmd.args(&request.args)
@@ -1000,6 +1014,7 @@ fn start_run(
             child: child.clone(),
             channel: channel.clone(),
             keep_alive: request.keep_alive,
+            exit_grace: is_codex_app_server(cli, &request.args).then_some(CODEX_EXIT_GRACE),
         },
     );
 
@@ -1082,14 +1097,33 @@ pub fn agent_cli_close_input(run_id: String) {
 /// runs on the app's main thread.
 #[tauri::command]
 pub fn agent_cli_kill(run_id: String) -> bool {
-    let child = runs()
+    let run = runs()
         .lock()
         .unwrap_or_else(|e| e.into_inner())
-        .get(&run_id)
-        .map(|r| r.child.clone());
-    match child {
-        Some(child) => {
+        .get_mut(&run_id)
+        .map(|r| {
+            // With a grace, its input closes now so it can finish and exit by itself.
+            if r.exit_grace.is_some() {
+                r.input = None;
+            }
+            (r.child.clone(), r.exit_grace)
+        });
+    match run {
+        Some((child, grace)) => {
             std::thread::spawn(move || {
+                if let Some(grace) = grace {
+                    let start = Instant::now();
+                    while start.elapsed() < grace {
+                        let exited = child
+                            .lock()
+                            .map(|mut c| !matches!(c.try_wait(), Ok(None)))
+                            .unwrap_or(true);
+                        if exited {
+                            return;
+                        }
+                        std::thread::sleep(Duration::from_millis(100));
+                    }
+                }
                 if let Ok(mut c) = child.lock() {
                     c.kill_tree();
                 }

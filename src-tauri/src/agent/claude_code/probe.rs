@@ -67,11 +67,23 @@ fn login_expires_within(margin_ms: i64) -> bool {
 }
 
 static LOGIN_REFRESH: Mutex<()> = Mutex::new(());
+/// As long as another Nyxs may hold the lock: its refresh's timeout and exit.
+const LOGIN_LOCK_WAIT: Duration = Duration::from_secs(100);
 
-/// Runs `f` while no refresh Nyxs starts can rotate the Claude login: switching accounts reads
-/// and replaces it, and a refresh in between would leave the saved copy with a spent token.
+/// The lock every Nyxs on this computer takes before it refreshes or replaces the Claude login:
+/// the installed app and the one in development share it, and the `Mutex` only keeps one
+/// process's threads apart. None when another holds it past the wait; the caller goes on.
+fn login_lock() -> Option<crate::agent::login_lock::FileLock> {
+    let path = crate::agent::login_lock::login_lock_path("claude-code").ok()?;
+    crate::agent::login_lock::FileLock::acquire(&path, LOGIN_LOCK_WAIT)
+}
+
+/// Runs `f` while no refresh Nyxs starts (in this app or another) can rotate the Claude login:
+/// switching accounts reads and replaces it, and a refresh in between would leave the saved
+/// copy with a spent token.
 pub(crate) fn with_login_refresh_held<T>(f: impl FnOnce() -> T) -> T {
     let _guard = LOGIN_REFRESH.lock().unwrap_or_else(|e| e.into_inner());
+    let _lock = login_lock();
     f()
 }
 
@@ -85,6 +97,8 @@ pub(super) fn ensure_fresh_login(margin_ms: i64) {
         return;
     }
     let _guard = LOGIN_REFRESH.lock().unwrap_or_else(|e| e.into_inner());
+    let _lock = login_lock();
+    // Another thread, or another Nyxs, may have just refreshed it.
     if !login_expires_within(margin_ms) {
         return;
     }

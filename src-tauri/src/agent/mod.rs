@@ -102,9 +102,11 @@ mod claude_code;
 mod cli_accounts;
 mod cli_install;
 pub(crate) mod cli_process;
+mod codex_login;
 mod file_history;
 #[cfg(windows)]
 mod host_pipe;
+mod login_lock;
 mod managed_dirs;
 mod mcp_bridge;
 mod mockup;

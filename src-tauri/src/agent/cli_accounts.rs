@@ -9,6 +9,8 @@
 //! account only (see `agent_cli_status`).
 
 use super::claude_code::{locate_claude, open_terminal, with_login_refresh_held};
+use super::codex_login::codex_access_expiry_ms;
+use super::login_lock::FileLock;
 use super::*;
 use crate::error::CmdError;
 use serde::Deserialize;
@@ -214,12 +216,55 @@ pub(super) fn write_private(path: &Path, bytes: &[u8]) -> Result<(), String> {
     Ok(())
 }
 
-fn codex_home() -> Result<PathBuf, String> {
-    Ok(env_dir("CODEX_HOME").unwrap_or(home_dir()?.join(".codex")))
-}
-
 fn grok_home() -> Result<PathBuf, String> {
     Ok(env_dir("GROK_HOME").unwrap_or(home_dir()?.join(".grok")))
+}
+
+/// Where the CLIs keep their live sign-in and Nyxs its saved copies: the real places, or a
+/// test's own folders.
+struct Homes {
+    /// `~/.nyxs/agent-accounts`: one folder of saved accounts per CLI.
+    slots: PathBuf,
+    codex: PathBuf,
+    grok: PathBuf,
+    claude: ClaudeStore,
+}
+
+impl Homes {
+    fn live() -> Result<Self, String> {
+        Ok(Self {
+            slots: root_dir()?,
+            codex: super::codex_login::codex_home()?,
+            grok: grok_home()?,
+            claude: ClaudeStore::live()?,
+        })
+    }
+
+    /// The lock Nyxs' Codex renewal takes (`codex_login`): the same file for the real homes.
+    fn codex_login_lock(&self) -> PathBuf {
+        self.slots.join(".codex-login.lock")
+    }
+
+    fn slots_dir(&self, cli: AccountCli) -> Result<PathBuf, String> {
+        let dir = self.slots.join(cli.slug());
+        private_dir(&dir)?;
+        Ok(dir)
+    }
+
+    /// The files the CLI's live sign-in is read from.
+    fn live_files(&self, cli: AccountCli) -> Vec<PathBuf> {
+        match cli {
+            AccountCli::Claude => {
+                let mut files = vec![self.claude.config_file.clone()];
+                if self.claude.keychain_service.is_none() {
+                    files.push(self.claude.credentials_file());
+                }
+                files
+            }
+            AccountCli::Codex => vec![self.codex.join("auth.json")],
+            AccountCli::Grok => vec![self.grok.join("auth.json")],
+        }
+    }
 }
 
 // ── Claude Code's sign-in (Keychain on macOS, a file elsewhere) ─────────────
@@ -465,22 +510,62 @@ fn compose_claude_credentials(target: &Value, live: Option<&Value>) -> Value {
     Value::Object(composed)
 }
 
-/// Whether `candidate` holds an older rotation of the login than `saved`: another refresh
-/// token whose access token expires sooner. Its refresh token is spent; saving it over the
-/// newer one would make switching back sign the account out.
-fn claude_login_is_older(candidate: &Value, saved: &Value) -> bool {
-    let pair = |creds: &Value| {
-        let oauth = creds.get("claudeAiOauth")?;
-        let refresh = str_of(oauth, "refreshToken")?;
-        let expires = oauth.get("expiresAt")?.as_i64().filter(|ms| *ms > 0)?;
-        Some((refresh, expires))
-    };
-    match (pair(candidate), pair(saved)) {
+/// Whether `candidate` holds an older rotation of one account's login than `saved`: another
+/// refresh token whose access token expires sooner. Its refresh token is spent (each use
+/// rotates it): saving it over the newer one, or writing it back as the live sign-in, signs the
+/// account out ("Please log out and sign in again"). Unknown either way counts as not older.
+fn login_is_older(cli: AccountCli, candidate: &Value, saved: &Value) -> bool {
+    match (rotation(cli, candidate), rotation(cli, saved)) {
         (Some((cand_refresh, cand_expires)), Some((saved_refresh, saved_expires))) => {
             cand_refresh != saved_refresh && cand_expires < saved_expires
         }
         _ => false,
     }
+}
+
+/// A login's refresh token and when its access token expires (ms).
+fn rotation(cli: AccountCli, creds: &Value) -> Option<(String, i64)> {
+    match cli {
+        AccountCli::Claude => {
+            let oauth = creds.get("claudeAiOauth")?;
+            let expires = oauth.get("expiresAt")?.as_i64().filter(|ms| *ms > 0)?;
+            Some((str_of(oauth, "refreshToken")?, expires))
+        }
+        AccountCli::Codex => Some((
+            str_of(creds.get("tokens")?, "refresh_token")?,
+            codex_access_expiry_ms(creds)?,
+        )),
+        AccountCli::Grok => Some((
+            str_of(creds, "refresh_token")?,
+            utc_timestamp_ms(&str_of(creds, "expires_at")?)?,
+        )),
+    }
+}
+
+/// `2026-12-08T20:07:54.135683200Z` in ms since 1970, to the second. Only UTC (`Z`), as Grok
+/// writes it; anything else is None.
+fn utc_timestamp_ms(text: &str) -> Option<i64> {
+    let text = text.strip_suffix('Z').or_else(|| text.strip_suffix('z'))?;
+    let (date, time) = text.split_once(['T', 't'])?;
+    let mut d = date.splitn(3, '-').map(|p| p.parse::<i64>().ok());
+    let (y, m, day) = (d.next()??, d.next()??, d.next()??);
+    let mut t = time.splitn(3, ':');
+    let (hh, mm) = (
+        t.next()?.parse::<i64>().ok()?,
+        t.next()?.parse::<i64>().ok()?,
+    );
+    let ss = t.next()?.split('.').next()?.parse::<i64>().ok()?;
+    if !(1..=12).contains(&m) || !(1..=31).contains(&day) || hh > 23 || mm > 59 || ss > 60 {
+        return None;
+    }
+    // Days since 1970-01-01 in the proleptic Gregorian calendar (Howard Hinnant's algorithm).
+    let y = if m <= 2 { y - 1 } else { y };
+    let era = y.div_euclid(400);
+    let yoe = y - era * 400;
+    let doy = (153 * (if m > 2 { m - 3 } else { m + 9 }) + 2) / 5 + day - 1;
+    let doe = yoe * 365 + yoe / 4 - yoe / 100 + doy;
+    let days = era * 146_097 + doe - 719_468;
+    Some(((days * 24 + hh) * 60 + mm) * 60_000 + ss * 1000)
 }
 
 // ── Codex and Grok ──────────────────────────────────────────────────────────
@@ -581,52 +666,10 @@ fn parse_grok_auth(auth: Value) -> Option<Detected> {
 /// Grok's own lock on its `auth.json` (`auth.json.lock`), held while Nyxs rewrites the file.
 fn with_grok_lock<T>(home: &Path, f: impl FnOnce(&Path) -> Result<T, String>) -> Result<T, String> {
     fs::create_dir_all(home).map_err(|e| format!("Couldn't create {}: {e}", home.display()))?;
-    let lock = fs::OpenOptions::new()
-        .create(true)
-        .truncate(false)
-        .write(true)
-        .open(home.join("auth.json.lock"))
-        .map_err(|e| format!("Couldn't open Grok's lock: {e}"))?;
-    let deadline = Instant::now() + Duration::from_secs(5);
-    while !try_lock_exclusive(&lock) {
-        if Instant::now() >= deadline {
-            return Err("Grok CLI is saving its sign-in; try again in a moment".into());
-        }
-        std::thread::sleep(Duration::from_millis(25));
-    }
-    // Closing the handle (dropping `lock`) releases it.
+    // Dropping it releases the lock.
+    let _lock = FileLock::acquire(&home.join("auth.json.lock"), Duration::from_secs(5))
+        .ok_or("Grok CLI is saving its sign-in; try again in a moment")?;
     f(&home.join("auth.json"))
-}
-
-/// An exclusive lock on the file, not waiting for it: `flock` on unix and `LockFileEx` on
-/// Windows, what the CLIs' own lock crates use.
-#[cfg(unix)]
-fn try_lock_exclusive(file: &fs::File) -> bool {
-    use std::os::unix::io::AsRawFd;
-    // SAFETY: the descriptor belongs to `file`, which outlives the call.
-    unsafe { libc::flock(file.as_raw_fd(), libc::LOCK_EX | libc::LOCK_NB) == 0 }
-}
-
-#[cfg(windows)]
-fn try_lock_exclusive(file: &fs::File) -> bool {
-    use std::os::windows::io::AsRawHandle;
-    use windows_sys::Win32::Storage::FileSystem::{
-        LockFileEx, LOCKFILE_EXCLUSIVE_LOCK, LOCKFILE_FAIL_IMMEDIATELY,
-    };
-    use windows_sys::Win32::System::IO::OVERLAPPED;
-    // SAFETY: the handle belongs to `file`, which outlives the call; a zeroed OVERLAPPED
-    // locks from offset 0.
-    unsafe {
-        let mut overlapped: OVERLAPPED = std::mem::zeroed();
-        LockFileEx(
-            file.as_raw_handle() as _,
-            LOCKFILE_EXCLUSIVE_LOCK | LOCKFILE_FAIL_IMMEDIATELY,
-            0,
-            u32::MAX,
-            u32::MAX,
-            &mut overlapped,
-        ) != 0
-    }
 }
 
 /// Puts one issuer's entry in Grok's `auth.json` (None takes it out), leaving the others.
@@ -663,29 +706,46 @@ fn detect_at(cli: AccountCli, home: &Path) -> Option<Detected> {
     }
 }
 
-/// The account the CLI is signed in with now.
-fn detect_live(cli: AccountCli) -> Result<Option<Detected>, String> {
-    Ok(match cli {
-        AccountCli::Claude => detect_claude(&ClaudeStore::live()?),
-        AccountCli::Codex => detect_at(cli, &codex_home()?),
-        AccountCli::Grok => detect_at(cli, &grok_home()?),
-    })
+/// The account the CLI is signed in with now. A file that is there but can't be read (the CLI
+/// writing it as Nyxs reads) is read again, then an error: taking it for "signed out" would
+/// let a switch write a saved copy over a login that has since rotated.
+fn detect_live(h: &Homes, cli: AccountCli) -> Result<Option<Detected>, String> {
+    for attempt in 0..3 {
+        let found = match cli {
+            AccountCli::Claude => detect_claude(&h.claude),
+            AccountCli::Codex => detect_at(cli, &h.codex),
+            AccountCli::Grok => detect_at(cli, &h.grok),
+        };
+        let torn = h
+            .live_files(cli)
+            .into_iter()
+            .find(|f| f.exists() && read_json_object(f).is_none());
+        match torn {
+            Some(file) if found.is_none() => {
+                if attempt == 2 {
+                    return Err(format!(
+                        "{} couldn't be read; try again in a moment",
+                        file.display()
+                    ));
+                }
+                std::thread::sleep(Duration::from_millis(150));
+            }
+            _ => return Ok(found),
+        }
+    }
+    Ok(None)
 }
 
-fn slots_dir(cli: AccountCli) -> Result<PathBuf, String> {
-    let dir = root_dir()?.join(cli.slug());
-    private_dir(&dir)?;
-    Ok(dir)
-}
-
-fn read_slot(cli: AccountCli, id: &str) -> Option<Slot> {
-    let file = slots_dir(cli).ok()?.join(format!("{id}.json"));
+fn read_slot(h: &Homes, cli: AccountCli, id: &str) -> Option<Slot> {
+    let file = h.slots_dir(cli).ok()?.join(format!("{id}.json"));
     serde_json::from_slice(&fs::read(file).ok()?).ok()
 }
 
 /// Every saved account, in the order they were first saved.
-fn read_slots(cli: AccountCli) -> Vec<Slot> {
-    let Ok(entries) = slots_dir(cli).and_then(|d| fs::read_dir(d).map_err(|e| e.to_string()))
+fn read_slots(h: &Homes, cli: AccountCli) -> Vec<Slot> {
+    let Ok(entries) = h
+        .slots_dir(cli)
+        .and_then(|d| fs::read_dir(d).map_err(|e| e.to_string()))
     else {
         return Vec::new();
     };
@@ -703,14 +763,14 @@ fn read_slots(cli: AccountCli) -> Vec<Slot> {
     slots
 }
 
-/// Saves a sign-in as its account's slot (refreshing the tokens it had), returning its id.
-fn snapshot(cli: AccountCli, d: &Detected) -> Result<String, String> {
+/// Saves a sign-in as its account's slot (refreshing the tokens it had), returning its id. An
+/// older rotation than the one saved (read by another Nyxs before a refresh) isn't saved.
+fn snapshot(h: &Homes, cli: AccountCli, d: &Detected) -> Result<String, String> {
     let id = slot_id_for(cli, &d.account_key);
-    let existing = read_slot(cli, &id);
-    if cli == AccountCli::Claude
-        && existing
-            .as_ref()
-            .is_some_and(|s| claude_login_is_older(&d.credentials, &s.credentials))
+    let existing = read_slot(h, cli, &id);
+    if existing
+        .as_ref()
+        .is_some_and(|s| login_is_older(cli, &d.credentials, &s.credentials))
     {
         return Ok(id);
     }
@@ -731,15 +791,26 @@ fn snapshot(cli: AccountCli, d: &Detected) -> Result<String, String> {
         ),
     };
     let text = serde_json::to_string_pretty(&slot).map_err(|e| e.to_string())?;
-    write_private(&slots_dir(cli)?.join(format!("{id}.json")), text.as_bytes())?;
+    write_private(
+        &h.slots_dir(cli)?.join(format!("{id}.json")),
+        text.as_bytes(),
+    )?;
     Ok(id)
 }
 
-/// Makes a saved account the CLI's live sign-in.
-fn install(cli: AccountCli, slot: &Slot) -> Result<(), String> {
+/// Makes a saved account the CLI's live sign-in. Never over a newer rotation of that same
+/// account: the copy's refresh token would be spent and the CLI signed out.
+fn install(h: &Homes, cli: AccountCli, slot: &Slot) -> Result<(), String> {
+    if let Some(live) = detect_live(h, cli)? {
+        if live.account_key == slot.account_key
+            && login_is_older(cli, &slot.credentials, &live.credentials)
+        {
+            return Ok(());
+        }
+    }
     match cli {
         AccountCli::Claude => {
-            let store = ClaudeStore::live()?;
+            let store = &h.claude;
             // A config that exists but can't be read is left alone: writing only the identity
             // would wipe the rest of the user's Claude settings.
             let config = read_json_object(&store.config_file);
@@ -776,23 +847,23 @@ fn install(cli: AccountCli, slot: &Slot) -> Result<(), String> {
         AccountCli::Codex => {
             let text =
                 serde_json::to_string_pretty(&slot.credentials).map_err(|e| e.to_string())?;
-            write_private(&codex_home()?.join("auth.json"), text.as_bytes())
+            write_private(&h.codex.join("auth.json"), text.as_bytes())
         }
         AccountCli::Grok => {
             let key = slot
                 .store_key
                 .as_deref()
                 .ok_or("That saved Grok account names no issuer")?;
-            write_grok_entry(&grok_home()?, key, Some(&slot.credentials))
+            write_grok_entry(&h.grok, key, Some(&slot.credentials))
         }
     }
 }
 
 /// Signs the CLI out of its live account, so removing that account sticks.
-fn sign_out(cli: AccountCli, live: &Detected) -> Result<(), String> {
+fn sign_out(h: &Homes, cli: AccountCli, live: &Detected) -> Result<(), String> {
     match cli {
         AccountCli::Claude => {
-            let store = ClaudeStore::live()?;
+            let store = &h.claude;
             if let Some(mut creds) = store.read_credentials() {
                 // Only the account's login goes: MCP servers' OAuth in the same blob stays.
                 if let Some(map) = creds.as_object_mut() {
@@ -812,7 +883,7 @@ fn sign_out(cli: AccountCli, live: &Detected) -> Result<(), String> {
             }
             Ok(())
         }
-        AccountCli::Codex => match fs::remove_file(codex_home()?.join("auth.json")) {
+        AccountCli::Codex => match fs::remove_file(h.codex.join("auth.json")) {
             Err(e) if e.kind() != std::io::ErrorKind::NotFound => Err(e.to_string()),
             _ => Ok(()),
         },
@@ -821,63 +892,77 @@ fn sign_out(cli: AccountCli, live: &Detected) -> Result<(), String> {
                 .store_key
                 .as_deref()
                 .ok_or("Grok's sign-in names no issuer")?;
-            write_grok_entry(&grok_home()?, key, None)
+            write_grok_entry(&h.grok, key, None)
         }
     }
 }
 
-/// Claude's sign-in is read and replaced while Nyxs' own refreshes wait (see
-/// `with_login_refresh_held`); the others have nothing of Nyxs' to wait for.
-fn guarded<T>(cli: AccountCli, f: impl FnOnce() -> Result<T, String>) -> Result<T, String> {
+/// The sign-in is read and replaced while no Nyxs, this one or another on the computer,
+/// renews it: Claude's through `with_login_refresh_held`, Codex's under the lock its renewal
+/// takes (`codex_login`). Grok's own lock is taken where its file is written.
+fn guarded<T>(
+    h: &Homes,
+    cli: AccountCli,
+    f: impl FnOnce() -> Result<T, String>,
+) -> Result<T, String> {
     match cli {
         AccountCli::Claude => with_login_refresh_held(f),
-        _ => f(),
+        AccountCli::Codex => {
+            let _lock = FileLock::acquire(&h.codex_login_lock(), Duration::from_secs(100));
+            f()
+        }
+        AccountCli::Grok => f(),
     }
 }
 
-fn list_blocking(cli: AccountCli) -> Result<Vec<CliAccountRow>, String> {
-    let live_id = match detect_live(cli)? {
-        Some(d) => Some(snapshot(cli, &d)?),
+fn list_blocking(h: &Homes, cli: AccountCli) -> Result<Vec<CliAccountRow>, String> {
+    // A sign-in being written right now only means none is marked in use this time.
+    let live_id = match detect_live(h, cli).ok().flatten() {
+        Some(d) => Some(snapshot(h, cli, &d)?),
         None => None,
     };
-    Ok(read_slots(cli)
+    Ok(read_slots(h, cli)
         .iter()
         .map(|s| s.row(live_id.as_deref() == Some(s.id.as_str())))
         .collect())
 }
 
-fn activate_blocking(cli: AccountCli, id: &str) -> Result<Vec<CliAccountRow>, String> {
+fn activate_blocking(h: &Homes, cli: AccountCli, id: &str) -> Result<Vec<CliAccountRow>, String> {
     if !valid_id(id) {
         return Err("Unknown account".into());
     }
-    guarded(cli, || {
+    guarded(h, cli, || {
         // The live account is saved first with its newest tokens: it may have refreshed them
         // since the list was shown.
-        if let Some(d) = detect_live(cli)? {
-            snapshot(cli, &d)?;
+        if let Some(d) = detect_live(h, cli)? {
+            // Already the live one: its own files hold its newest tokens, and the saved copy
+            // may hold a refresh token the CLI has since used.
+            if snapshot(h, cli, &d)? == id {
+                return Ok(());
+            }
         }
-        let slot = read_slot(cli, id).ok_or("That saved account no longer exists")?;
-        install(cli, &slot)
+        let slot = read_slot(h, cli, id).ok_or("That saved account no longer exists")?;
+        install(h, cli, &slot)
     })?;
-    list_blocking(cli)
+    list_blocking(h, cli)
 }
 
-fn forget_blocking(cli: AccountCli, id: &str) -> Result<Vec<CliAccountRow>, String> {
+fn forget_blocking(h: &Homes, cli: AccountCli, id: &str) -> Result<Vec<CliAccountRow>, String> {
     if !valid_id(id) {
         return Err("Unknown account".into());
     }
-    guarded(cli, || {
-        if let Some(live) = detect_live(cli)? {
+    guarded(h, cli, || {
+        if let Some(live) = detect_live(h, cli)? {
             if slot_id_for(cli, &live.account_key) == id {
-                sign_out(cli, &live)?;
+                sign_out(h, cli, &live)?;
             }
         }
-        match fs::remove_file(slots_dir(cli)?.join(format!("{id}.json"))) {
+        match fs::remove_file(h.slots_dir(cli)?.join(format!("{id}.json"))) {
             Err(e) if e.kind() != std::io::ErrorKind::NotFound => Err(e.to_string()),
             _ => Ok(()),
         }
     })?;
-    list_blocking(cli)
+    list_blocking(h, cli)
 }
 
 // ── adding an account ───────────────────────────────────────────────────────
@@ -940,17 +1025,21 @@ fn login_script(cli: AccountCli, bin: &Path, home: &Path) -> String {
 
 /// What a finished sign-in leaves: its account saved, and made the live one when the CLI had
 /// none or it is the live account signing in again (its old tokens may be revoked).
-fn adopt_new_login(cli: AccountCli, home: &Path) -> Result<Option<CliAccountRow>, String> {
+fn adopt_new_login(
+    h: &Homes,
+    cli: AccountCli,
+    home: &Path,
+) -> Result<Option<CliAccountRow>, String> {
     let Some(d) = detect_at(cli, home) else {
         return Ok(None);
     };
-    guarded(cli, || {
-        let id = snapshot(cli, &d)?;
-        let live = detect_live(cli)?;
-        let slot = read_slot(cli, &id).ok_or("The new account couldn't be saved")?;
+    guarded(h, cli, || {
+        let id = snapshot(h, cli, &d)?;
+        let live = detect_live(h, cli)?;
+        let slot = read_slot(h, cli, &id).ok_or("The new account couldn't be saved")?;
         let make_live = live.as_ref().is_none_or(|l| l.account_key == d.account_key);
         if make_live {
-            install(cli, &slot)?;
+            install(h, cli, &slot)?;
         }
         Ok(Some(slot.row(make_live)))
     })
@@ -967,7 +1056,7 @@ pub struct CliAccountRequest {
 #[tauri::command]
 pub async fn cli_accounts_list(cli: String) -> Result<Vec<CliAccountRow>, String> {
     let cli = AccountCli::parse(&cli)?;
-    tauri::async_runtime::spawn_blocking(move || list_blocking(cli))
+    tauri::async_runtime::spawn_blocking(move || list_blocking(&Homes::live()?, cli))
         .await
         .map_err(|e| e.to_string())?
 }
@@ -979,7 +1068,8 @@ pub async fn cli_accounts_activate(
 ) -> Result<Vec<CliAccountRow>, CmdError> {
     let cli = AccountCli::parse(&request.cli)?;
     tauri::async_runtime::spawn_blocking(move || {
-        activate_blocking(cli, &request.id)
+        Homes::live()
+            .and_then(|h| activate_blocking(&h, cli, &request.id))
             .map_err(|e| CmdError::account_change_failed(cli.label(), e))
     })
     .await
@@ -993,7 +1083,8 @@ pub async fn cli_accounts_forget(
 ) -> Result<Vec<CliAccountRow>, CmdError> {
     let cli = AccountCli::parse(&request.cli)?;
     tauri::async_runtime::spawn_blocking(move || {
-        forget_blocking(cli, &request.id)
+        Homes::live()
+            .and_then(|h| forget_blocking(&h, cli, &request.id))
             .map_err(|e| CmdError::account_change_failed(cli.label(), e))
     })
     .await
@@ -1047,7 +1138,8 @@ pub async fn cli_accounts_add_poll(login_id: String) -> Result<Option<CliAccount
         .cloned()
         .ok_or_else(|| "That sign-in is no longer running".to_string())?;
     tauri::async_runtime::spawn_blocking(move || {
-        let added = adopt_new_login(cli, &home)
+        let added = Homes::live()
+            .and_then(|h| adopt_new_login(&h, cli, &home))
             .map_err(|e| CmdError::account_change_failed(cli.label(), e))?;
         if added.is_some() {
             logins()
@@ -1130,9 +1222,218 @@ mod tests {
     fn never_saves_an_older_claude_rotation_over_a_newer_one() {
         let older = json!({ "claudeAiOauth": { "refreshToken": "r1", "expiresAt": 100 } });
         let newer = json!({ "claudeAiOauth": { "refreshToken": "r2", "expiresAt": 200 } });
-        assert!(claude_login_is_older(&older, &newer));
-        assert!(!claude_login_is_older(&newer, &older));
-        assert!(!claude_login_is_older(&older, &older));
+        let claude = AccountCli::Claude;
+        assert!(login_is_older(claude, &older, &newer));
+        assert!(!login_is_older(claude, &newer, &older));
+        assert!(!login_is_older(claude, &older, &older));
+    }
+
+    /// A Codex `auth.json` for one ChatGPT account: its refresh token and when its access
+    /// token expires (seconds).
+    fn codex_auth(refresh: &str, expires_s: i64) -> Value {
+        json!({
+            "auth_mode": "chatgpt",
+            "last_refresh": "2026-12-08T19:51:14.876804600Z",
+            "tokens": {
+                "id_token": jwt(json!({
+                    "email": "ada@example.com",
+                    "https://api.openai.com/auth": { "chatgpt_account_id": "ws", "chatgpt_user_id": "u1" }
+                })),
+                "access_token": jwt(json!({ "exp": expires_s })),
+                "refresh_token": refresh,
+                "account_id": "ws",
+            }
+        })
+    }
+
+    fn grok_entry(refresh: &str, expires_at: &str) -> Value {
+        json!({ "key": "k", "user_id": "u-1", "email": "ada@x.ai", "refresh_token": refresh,
+                "expires_at": expires_at, "oidc_issuer": "https://auth.x.ai" })
+    }
+
+    const GROK_KEY: &str = "https://auth.x.ai::c";
+
+    fn test_homes(name: &str) -> (Homes, Cleanup) {
+        let dir = temp_dir(name);
+        let homes = Homes {
+            slots: dir.join("agent-accounts"),
+            codex: dir.join("codex"),
+            grok: dir.join("grok"),
+            claude: ClaudeStore::at(&dir.join("claude")),
+        };
+        fs::create_dir_all(&homes.codex).unwrap();
+        (homes, Cleanup(dir))
+    }
+
+    fn write_json(path: &Path, value: &Value) {
+        fs::create_dir_all(path.parent().unwrap()).unwrap();
+        fs::write(path, serde_json::to_vec_pretty(value).unwrap()).unwrap();
+    }
+
+    fn live_codex_refresh(h: &Homes) -> String {
+        let auth = read_json_object(&h.codex.join("auth.json")).unwrap();
+        auth["tokens"]["refresh_token"]
+            .as_str()
+            .unwrap()
+            .to_string()
+    }
+
+    /// A saved copy as Nyxs left it some time ago, whatever the live file holds now.
+    fn save_stale_slot(h: &Homes, cli: AccountCli, credentials: Value) -> String {
+        let d = match cli {
+            AccountCli::Codex => parse_codex_auth(credentials).unwrap(),
+            AccountCli::Grok => {
+                let mut file = serde_json::Map::new();
+                file.insert(GROK_KEY.to_string(), credentials);
+                parse_grok_auth(Value::Object(file)).unwrap()
+            }
+            AccountCli::Claude => unreachable!(),
+        };
+        let id = slot_id_for(cli, &d.account_key);
+        let slot = Slot {
+            id: id.clone(),
+            account_key: d.account_key,
+            email: d.email,
+            name: d.name,
+            plan: d.plan,
+            credentials: d.credentials,
+            claude_config: None,
+            store_key: d.store_key,
+            saved_at: 1,
+            created_at: Some(1),
+        };
+        write_json(
+            &h.slots_dir(cli).unwrap().join(format!("{id}.json")),
+            &serde_json::to_value(&slot).unwrap(),
+        );
+        id
+    }
+
+    #[test]
+    fn tells_codex_and_grok_rotations_apart() {
+        let codex = AccountCli::Codex;
+        let (old, new) = (codex_auth("r1", 1_000), codex_auth("r2", 2_000));
+        assert!(login_is_older(codex, &old, &new));
+        assert!(!login_is_older(codex, &new, &old));
+        assert!(!login_is_older(codex, &new, &new));
+        // An API key has no rotation to compare.
+        assert!(!login_is_older(
+            codex,
+            &json!({ "OPENAI_API_KEY": "sk-1" }),
+            &new
+        ));
+
+        let grok = AccountCli::Grok;
+        let old = grok_entry("a", "2026-11-30T20:02:13.724996100Z");
+        let new = grok_entry("b", "2026-12-08T20:07:54.1Z");
+        assert!(login_is_older(grok, &old, &new));
+        assert!(!login_is_older(grok, &new, &old));
+    }
+
+    #[test]
+    fn reads_utc_timestamps() {
+        assert_eq!(utc_timestamp_ms("1970-01-01T00:00:00Z"), Some(0));
+        assert_eq!(
+            utc_timestamp_ms("2026-12-08T20:07:54.135683200Z"),
+            Some(1_796_760_474_000)
+        );
+        assert_eq!(
+            utc_timestamp_ms("2000-03-01T00:00:00Z"),
+            Some(951_868_800_000)
+        );
+        assert_eq!(utc_timestamp_ms("2026-12-08T20:07:54+01:00"), None);
+        assert_eq!(utc_timestamp_ms("soon"), None);
+    }
+
+    /// Two Nyxs open at once: one read the sign-in before Codex renewed it and saves it after
+    /// the other saved the renewed one. The saved copy keeps the newer.
+    #[test]
+    fn a_late_older_codex_login_doesn_t_replace_the_newer_copy() {
+        let (h, _cleanup) = test_homes("codex-late");
+        let newer = parse_codex_auth(codex_auth("r2", 2_000)).unwrap();
+        let older = parse_codex_auth(codex_auth("r1", 1_000)).unwrap();
+        let id = snapshot(&h, AccountCli::Codex, &newer).unwrap();
+        assert_eq!(snapshot(&h, AccountCli::Codex, &older).unwrap(), id);
+        let saved = read_slot(&h, AccountCli::Codex, &id).unwrap();
+        assert_eq!(saved.credentials["tokens"]["refresh_token"], json!("r2"));
+    }
+
+    /// "Use" on the account already in use (shown as not in use while Codex was writing its
+    /// file) mustn't write back the copy, whose refresh token Codex has since used.
+    #[test]
+    fn using_the_account_in_use_keeps_its_live_login() {
+        let (h, _cleanup) = test_homes("codex-same");
+        let id = save_stale_slot(&h, AccountCli::Codex, codex_auth("r1", 1_000));
+        write_json(&h.codex.join("auth.json"), &codex_auth("r2", 2_000));
+        let rows = activate_blocking(&h, AccountCli::Codex, &id).unwrap();
+        assert_eq!(live_codex_refresh(&h), "r2");
+        assert!(rows.iter().any(|r| r.id == id && r.active));
+        // And the copy now holds the live tokens.
+        let saved = read_slot(&h, AccountCli::Codex, &id).unwrap();
+        assert_eq!(saved.credentials["tokens"]["refresh_token"], json!("r2"));
+    }
+
+    /// Codex rewriting `auth.json` as Nyxs reads it isn't "signed out": the switch stops
+    /// rather than writing the old copy over the login.
+    #[test]
+    fn a_half_written_live_file_stops_the_switch() {
+        let (h, _cleanup) = test_homes("codex-torn");
+        let id = save_stale_slot(&h, AccountCli::Codex, codex_auth("r1", 1_000));
+        let torn = br#"{"auth_mode":"chatgpt","tokens":{"refresh_token":"r2","acc"#;
+        fs::write(h.codex.join("auth.json"), torn).unwrap();
+        assert!(activate_blocking(&h, AccountCli::Codex, &id).is_err());
+        assert_eq!(fs::read(h.codex.join("auth.json")).unwrap(), torn);
+        // The list still loads, with nothing marked in use.
+        let rows = list_blocking(&h, AccountCli::Codex).unwrap();
+        assert!(rows.iter().all(|r| !r.active));
+    }
+
+    /// Whatever path installs a copy, it never goes over a newer rotation of the same account
+    /// (the Grok copy found on this computer was eight days and one rotation behind).
+    #[test]
+    fn never_installs_an_older_copy_over_the_same_account() {
+        let (h, _cleanup) = test_homes("install-guard");
+        let codex_id = save_stale_slot(&h, AccountCli::Codex, codex_auth("r1", 1_000));
+        write_json(&h.codex.join("auth.json"), &codex_auth("r2", 2_000));
+        let slot = read_slot(&h, AccountCli::Codex, &codex_id).unwrap();
+        install(&h, AccountCli::Codex, &slot).unwrap();
+        assert_eq!(live_codex_refresh(&h), "r2");
+
+        let grok_id = save_stale_slot(
+            &h,
+            AccountCli::Grok,
+            grok_entry("old", "2026-11-30T20:02:13.724996100Z"),
+        );
+        write_grok_entry(
+            &h.grok,
+            GROK_KEY,
+            Some(&grok_entry("new", "2026-12-08T20:07:54.135683200Z")),
+        )
+        .unwrap();
+        let slot = read_slot(&h, AccountCli::Grok, &grok_id).unwrap();
+        install(&h, AccountCli::Grok, &slot).unwrap();
+        let live = read_json_object(&h.grok.join("auth.json")).unwrap();
+        assert_eq!(live[GROK_KEY]["refresh_token"], json!("new"));
+    }
+
+    /// Switching to another account still writes that account's copy.
+    #[test]
+    fn switching_to_another_account_installs_it() {
+        let (h, _cleanup) = test_homes("codex-switch");
+        let mut other = codex_auth("b1", 1_000);
+        other["tokens"]["id_token"] = json!(jwt(json!({
+            "email": "bob@example.com",
+            "https://api.openai.com/auth": { "chatgpt_account_id": "ws", "chatgpt_user_id": "u2" }
+        })));
+        let bob = save_stale_slot(&h, AccountCli::Codex, other);
+        write_json(&h.codex.join("auth.json"), &codex_auth("r2", 2_000));
+        let rows = activate_blocking(&h, AccountCli::Codex, &bob).unwrap();
+        assert_eq!(live_codex_refresh(&h), "b1");
+        assert!(rows.iter().any(|r| r.id == bob && r.active));
+        // Ada's newest tokens were saved before the switch.
+        let ada = rows.iter().find(|r| r.id != bob).unwrap();
+        let saved = read_slot(&h, AccountCli::Codex, &ada.id).unwrap();
+        assert_eq!(saved.credentials["tokens"]["refresh_token"], json!("r2"));
     }
 
     #[test]
