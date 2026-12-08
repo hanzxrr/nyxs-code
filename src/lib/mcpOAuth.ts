@@ -29,12 +29,16 @@ interface AuthServerMeta {
   resourceScopes?: string[];
 }
 
+const DEFAULT_WAIT_MS = 300_000;
+
 export interface OAuthOptions {
   scopes?: string[];
   clientId?: string;
   clientSecret?: string;
   /** The loopback port the service registered as the callback; any free port when not given. */
   callbackPort?: number;
+  /** How long to wait for the browser to come back; `DEFAULT_WAIT_MS` when not given. */
+  waitMs?: number;
   /** The connector's logo and colour, for the page the browser shows when it comes back. */
   logo?: string;
   color?: string;
@@ -268,7 +272,7 @@ async function authorize(
   // Only the callback carrying this state is taken: another local connection to the port isn't.
   waiting.started = true;
   const page = await connectorCallbackPage(connectorName, { logo: opts.logo, color: opts.color });
-  const query = await invoke<string>("oauth_wait", { port, timeoutMs: 300_000, state, page });
+  const query = await invoke<string>("oauth_wait", { port, timeoutMs: opts.waitMs ?? DEFAULT_WAIT_MS, state, page });
   const cb = new URLSearchParams(query);
   if (cb.get("error")) throw new Error(cb.get("error_description") || cb.get("error") || "OAuth error");
   if (cb.get("state") !== state) throw new Error("OAuth state mismatch (posible intento de fijación).");

@@ -147,6 +147,7 @@ export async function connectCatalogEntry(
     const tokens = await runMcpOAuth(entry.url, entry.name, {
       scopes: entry.oauthScopes,
       callbackPort: entry.oauthCallbackPort,
+      waitMs: entry.oauthWaitMinutes ? entry.oauthWaitMinutes * 60_000 : undefined,
       logo: entry.logo,
       color: entry.color,
       signal: ctrl.signal,

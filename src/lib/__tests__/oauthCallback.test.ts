@@ -47,6 +47,16 @@ describe("the OAuth callback port", () => {
     expect(waits()).toEqual([{ port: 4321, timeoutMs: 300_000, state: sent, page: expect.any(Object) }]);
   });
 
+  it("waits longer for a connector approved in another app", async () => {
+    invoke.mockImplementation(async (cmd: string) => {
+      if (cmd === "oauth_reserve") return 4321;
+      if (cmd === "oauth_wait") return "error=access_denied";
+      return "";
+    });
+    await expect(runMcpOAuth("https://mcp.example.com/mcp", "Example", { ...app, waitMs: 600_000 })).rejects.toThrow("access_denied");
+    expect(waits()).toEqual([expect.objectContaining({ timeoutMs: 600_000 })]);
+  });
+
   it("comes back to a connector's fixed port, asked for again while an earlier sign-in holds it", async () => {
     let opened = "";
     let tries = 0;

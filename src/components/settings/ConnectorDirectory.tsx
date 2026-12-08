@@ -583,6 +583,7 @@ export function ConnectorDirectory() {
         const tokens = await runMcpOAuth(entry.url, entry.name, {
           scopes: entry.oauthScopes,
           callbackPort: entry.oauthCallbackPort,
+          waitMs: entry.oauthWaitMinutes ? entry.oauthWaitMinutes * 60_000 : undefined,
           logo: entry.logo,
           color: entry.color,
           ...clientOpts,
