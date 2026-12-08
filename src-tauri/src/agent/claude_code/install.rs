@@ -237,19 +237,53 @@ pub(crate) fn open_terminal(script: &str) -> Result<(), CmdError> {
         .map_err(CmdError::terminal_open_failed)
 }
 
+/// Opens Terminal on a throwaway `.command` file instead of scripting it with AppleScript:
+/// the signed (hardened runtime) app has no Apple Events entitlement, so macOS refused
+/// `osascript … tell application "Terminal"` without asking (-1743) while the spawn still
+/// succeeded, and the sign-in never opened. Opening a document needs no such permission, and
+/// `open` reports a failure.
 #[cfg(target_os = "macos")]
 pub(crate) fn open_terminal(script: &str) -> Result<(), CmdError> {
-    let escaped = script.replace('\\', "\\\\").replace('"', "\\\"");
-    Command::new("osascript")
-        .args([
-            "-e",
-            &format!("tell application \"Terminal\" to do script \"{escaped}\""),
-            "-e",
-            "tell application \"Terminal\" to activate",
-        ])
-        .spawn()
-        .map(|_| ())
-        .map_err(CmdError::terminal_open_failed)
+    use std::os::unix::fs::PermissionsExt;
+    let file = std::env::temp_dir().join(format!(
+        "nyxs-{}-{}.command",
+        std::process::id(),
+        std::time::SystemTime::now()
+            .duration_since(std::time::UNIX_EPOCH)
+            .map(|d| d.as_nanos())
+            .unwrap_or_default()
+    ));
+    std::fs::write(&file, command_file(script, login_path().as_deref()))
+        .map_err(CmdError::terminal_open_failed)?;
+    std::fs::set_permissions(&file, std::fs::Permissions::from_mode(0o700))
+        .map_err(CmdError::terminal_open_failed)?;
+    let status = Command::new("/usr/bin/open")
+        .args(["-a", "Terminal"])
+        .arg(&file)
+        .status()
+        .map_err(CmdError::terminal_open_failed)?;
+    if status.success() {
+        Ok(())
+    } else {
+        let _ = std::fs::remove_file(&file);
+        Err(CmdError::terminal_open_failed(format!(
+            "open exited with {status}"
+        )))
+    }
+}
+
+/// The `.command` file Terminal runs: it deletes itself, runs `script` with the PATH Nyxs found
+/// the CLI with (Terminal starts it outside the login shell, where Homebrew's node may be
+/// missing), then leaves the user's own shell open, as a typed command would.
+#[cfg(any(target_os = "macos", test))]
+fn command_file(script: &str, path: Option<&str>) -> String {
+    let mut out = String::from("#!/bin/sh\nrm -f \"$0\"\n");
+    if let Some(path) = path.filter(|p| !p.is_empty()) {
+        out.push_str(&format!("export PATH='{}'\n", path.replace('\'', "'\\''")));
+    }
+    out.push_str(script);
+    out.push_str("\nexec \"${SHELL:-/bin/zsh}\" -l\n");
+    out
 }
 
 #[cfg(all(unix, not(target_os = "macos")))]
@@ -288,6 +322,19 @@ pub fn claude_code_open_terminal(action: String) -> Result<(), CmdError> {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn the_mac_terminal_file_runs_the_sign_in_with_the_cli_path_and_cleans_up() {
+        let file = command_file(
+            "'/opt/my bin/claude' auth login",
+            Some("/opt/homebrew/bin:/it's"),
+        );
+        assert_eq!(
+            file,
+            "#!/bin/sh\nrm -f \"$0\"\nexport PATH='/opt/homebrew/bin:/it'\\''s'\n'/opt/my bin/claude' auth login\nexec \"${SHELL:-/bin/zsh}\" -l\n"
+        );
+        assert!(!command_file("x", None).contains("PATH"));
+    }
 
     #[test]
     fn probing_and_updating_return_once_the_cli_exits_though_a_grandchild_keeps_its_pipes() {
