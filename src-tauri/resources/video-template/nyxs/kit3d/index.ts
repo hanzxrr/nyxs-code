@@ -77,8 +77,12 @@ export { Rope, heldCamera, heldObject, heldPlank, heldRopeEnd, heldTape, heldYar
 export { CAMERA, PLANK, TAPE } from "./objects3d";
 export { METRE, graspBar, graspBox, graspCylinder, graspFlat, leftOf } from "./objects3d";
 export type { HeldObject, HeldObjectAt } from "./objects3d";
+export { FruitBowl, MarketCrate, MarketStall, Produce, PRODUCE_KINDS } from "./produce";
+export type { Cut, FruitBowlProps, MarketCrateProps, MarketStallProps, ProduceKind, ProduceProps } from "./produce";
 export { Crop } from "./crops";
 export type { CropKind, CropProps, Laid } from "./crops";
+export { Picture, WallClock } from "./walldecor";
+export type { ClockTime, FrameKind, PictureProps, WallClockProps } from "./walldecor";
 export { clock } from "./clock";
 export type { Clock, SpokenWord } from "./clock";
 export { asset, ASSET_MARK } from "./library";
