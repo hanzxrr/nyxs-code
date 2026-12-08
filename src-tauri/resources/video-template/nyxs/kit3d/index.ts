@@ -23,6 +23,9 @@ export type { Expression, Face, Limb, Plant, Pose, PoseName, Reach } from "./pos
 export { heldBook, heldBouquet, heldBox, heldBriefcase, heldDrink, heldHammer, heldHandbag, heldLetter, heldNewspaper, heldPhone, heldRemote, heldSheet, heldTablet, heldUpright, heldTool, heldUmbrella, heldClosedUmbrella, heldPan, heldFlashlight, heldSuitcase, heldCutlery } from "./held";
 export type { Drink, Sheet } from "./held";
 export { INK, shade } from "./puppet";
+// The drawn character on a canvas (the card), for prints and cut-outs: `drawPuppet` on a canvas scaled to design units,
+// `CARD_W` x `CARD_H` with `PAD_X` each side and `PAD_TOP` over it; `BODY_UNITS` is the character's height in them.
+export { BODY_UNITS, CARD_H, CARD_W, PAD_TOP, PAD_X, drawPuppet } from "./puppet";
 export type { Beard, Design, Drawing, ExtraAt, Hair, Hat, Held, HeldAt, Outfit, Worn, WornAt } from "./puppet";
 export { paint } from "./paint";
 export type { Paint } from "./paint";
@@ -44,6 +47,14 @@ export { Rigged } from "./animals/rigged";
 export type { Doing, RiggedProps, RiggedSpec, Tint } from "./animals/rigged";
 export { clamp, dist3, glide, lerp, lerp3, pathAt, pathDistance, rnd, rnd1, smoother } from "./math";
 export type { PathKey, Point, Vec2, Vec3 } from "./math";
+export { FINISHES, glossMaterial, useGlossLight } from "./gloss";
+export type { Finish, FinishName } from "./gloss";
+export { axles, bodyShape, BODIES, Car } from "./vehicles";
+export type { Body, CarDamage, CarKind, CarProps } from "./vehicles";
+export { drivePath, Vehicle, VEHICLE_KINDS, VEHICLE_SIZE } from "./fleet";
+export type { FleetModel, VehicleKind, VehicleProps } from "./fleet";
+export { Gantry, Guardrail, laneX, Poles, Road, roadWidth, SoundWall } from "./road";
+export type { PolesProps, RoadProps } from "./road";
 export { Environment, Lawn, Model, Surface } from "./realism";
 export type { ModelProps, SurfaceMaps } from "./realism";
 export type { WorldLook } from "./World";
