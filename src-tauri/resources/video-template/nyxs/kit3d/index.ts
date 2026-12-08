@@ -47,3 +47,4 @@ export type { AnimalKind } from "./animals/species";
 export { Burst, Dust, Fade, Flash, Floaters, Smoke, Sparks, SpeedLines, Trail, Weather } from "./fx";
 export { clamp, dist3, glide, lerp, lerp3, pathAt, pathDistance, rnd, rnd1, smoother } from "./math";
 export type { PathKey, Point, Vec2, Vec3 } from "./math";
+export { asset, ASSET_MARK } from "./library";

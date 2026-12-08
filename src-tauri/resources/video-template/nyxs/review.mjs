@@ -15,6 +15,7 @@ import { pathToFileURL } from "node:url";
 import { ensureBundle, loadPackage } from "./bundle.mjs";
 import { renderConcurrency } from "./encoder.mjs";
 import { withGraphics } from "./graphics.mjs";
+import { assetCollector, assetsUsed } from "./lib/assetLibrary.mjs";
 import { captionBox, captionPages, characterFindings, codesAt, editFindings, framesToSee, mergePlan, pictureFindings, sortFindings, withoutCuts } from "./lib/audit.mjs";
 import { chromeExecutable, emit, ff, pool, readRequest, runTask, runtimeDir, timecode } from "./lib/common.mjs";
 import { launchChrome, navigate, openPlainPage } from "./lib/cdp.mjs";
@@ -141,6 +142,12 @@ async function drawFrames(renderer, opened, frames, { opts, projectDir, graphics
     const at = text.indexOf(AUDIT_MARK);
     if (onNote && at >= 0) onNote(text.slice(at + AUDIT_MARK.length));
   };
+  // The library's assets these frames load, kept with them: frames drawn before don't log again.
+  const assets = assetCollector();
+  const logged = (log) => {
+    assets.onBrowserLog(log);
+    onBrowserLog(log);
+  };
   const browser = await renderer.openBrowser("chrome", { chromiumOptions: options.chromiumOptions });
   try {
     for (const frameRange of runs) {
@@ -153,20 +160,31 @@ async function drawFrames(renderer, opened, frames, { opts, projectDir, graphics
           keepFrame(dir, frame, buffer);
           reportDrawing(++done, frames.length);
         },
-        onBrowserLog,
+        onBrowserLog: logged,
       });
     }
     await pool(alone, graphics.concurrency(Math.max(2, Math.min(4, os.cpus().length >> 2))), async (frame) => {
       const part = path.join(dir, `.still-${frame}-${process.pid}.jpeg`);
-      await renderer.renderStill({ ...shared, output: part, frame, overwrite: true, puppeteerInstance: browser, onBrowserLog });
+      await renderer.renderStill({ ...shared, output: part, frame, overwrite: true, puppeteerInstance: browser, onBrowserLog: logged });
       fs.renameSync(part, framePath(dir, frame));
       reportDrawing(++done, frames.length);
     });
   } finally {
     await browser.close({ silent: true }).catch(() => {});
     if (said.length) fs.writeFileSync(planFile(dir), JSON.stringify(mergePlan(planOf(dir), said)));
+    if (assets.ids.size) fs.writeFileSync(assetsFileIn(dir), JSON.stringify([...new Set([...assetsSeen(dir), ...assets.ids])]));
   }
   return dir;
+}
+
+/** The library's assets the frames in a cache folder loaded. */
+const assetsFileIn = (dir) => path.join(dir, "assets.json");
+function assetsSeen(dir) {
+  try {
+    return JSON.parse(fs.readFileSync(assetsFileIn(dir), "utf8"));
+  } catch {
+    return [];
+  }
 }
 
 /** The project's shot list, when it keeps one: `shots.json`, { shots: [{ n, from, to, place? }] }. */
@@ -274,6 +292,7 @@ async function check(renderer, bundler, projectDir, opts) {
       frameRange: [first, last],
       shots: shots.length,
       characters: new Set(notes.map((n) => n.id)).size,
+      assets: assetsUsed(assetsSeen(dir)),
       ...drawnWith,
       elapsedMs: Date.now() - started,
     });

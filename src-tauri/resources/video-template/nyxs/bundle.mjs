@@ -7,6 +7,7 @@ import fs from "node:fs";
 import { createRequire } from "node:module";
 import path from "node:path";
 import { fileURLToPath, pathToFileURL } from "node:url";
+import { linkLibrary } from "./lib/assetLibrary.mjs";
 
 const runtimeDir = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..");
 const runtimeModules = path.join(runtimeDir, "node_modules");
@@ -73,6 +74,12 @@ export function withProject(config, projectDir, cacheDir, light) {
       modules: [...(resolve.modules ?? ["node_modules"]), runtimeModules],
     },
   };
+}
+
+/** The project's `media/` and the user's asset library, both reached through links. */
+function linkAll(serveUrl, projectDir) {
+  linkMedia(serveUrl, projectDir);
+  linkLibrary(serveUrl);
 }
 
 /** `media/` is reached through a junction in the bundle instead of being copied into it, so a
@@ -158,7 +165,7 @@ export async function ensureBundle({ bundle, projectDir, light, entryPoint, cach
   if (fs.existsSync(path.join(finalDir, "index.html"))) {
     const now = new Date();
     fs.utimesSync(finalDir, now, now);
-    if (light) linkMedia(finalDir, projectDir);
+    if (light) linkAll(finalDir, projectDir);
     return { serveUrl: finalDir, reused: true, key };
   }
   // Built aside and renamed, so a killed build or a parallel render never sees half a bundle. The
@@ -177,7 +184,7 @@ export async function ensureBundle({ bundle, projectDir, light, entryPoint, cach
       webpackOverride: (config) => withProject(config, projectDir, webpackCache, light),
       onProgress,
     });
-    if (light) linkMedia(staging, projectDir);
+    if (light) linkAll(staging, projectDir);
     try {
       fs.renameSync(staging, finalDir);
     } catch (e) {
@@ -189,7 +196,7 @@ export async function ensureBundle({ bundle, projectDir, light, entryPoint, cach
     fs.rmSync(emptyPublic, { recursive: true, force: true });
   }
   // The folder may have appeared since a bundle that had none was built.
-  if (light) linkMedia(finalDir, projectDir);
+  if (light) linkAll(finalDir, projectDir);
   prune(root, key);
   return { serveUrl: finalDir, reused: false, key };
 }

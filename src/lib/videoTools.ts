@@ -78,6 +78,7 @@ import { DEFAULT_SPLIT, clipOf, getCompare, setCompare } from "@/lib/video/compa
 import { rememberingPublishTools } from "@/lib/video/channelCapture";
 import { CHANNEL_TOOLS } from "@/lib/video/channelTool";
 import { PUBLISH_TOOLS } from "@/lib/video/publishTool";
+import { ASSET_TOOLS } from "@/lib/video/assetLibraryTool";
 import { VIDEO_SKILL } from "@/lib/video/videoSkill";
 import { voiceTools } from "@/lib/video/voiceTool";
 import { clipLimit, lookPrompt, pickVideoModel, stretchesOf, watchClip, watchSettings } from "@/lib/video/watchTool";
@@ -2028,6 +2029,7 @@ export const VIDEO_TOOLS: VideoToolDef[] = [
   ...voiceTools({ targetFor, compOf, ensureRuntime, withJob, edit }),
   ...rememberingPublishTools(PUBLISH_TOOLS),
   ...CHANNEL_TOOLS,
+  ...ASSET_TOOLS,
 ];
 
 async function historyStep(which: "undo" | "redo", input: Json, ctx: VideoCallContext): Promise<VideoToolResult> {

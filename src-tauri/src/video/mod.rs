@@ -3,6 +3,7 @@
 //! Remotion projects. The contract with the frontend is `docs/video-editor-spec.md`; the typed
 //! wrappers are `src/lib/video/videoApi.ts`.
 
+mod asset_library;
 mod channel;
 mod convert;
 #[cfg(test)]
@@ -569,6 +570,13 @@ pub async fn video_sound_library(
     user_id: Option<String>,
 ) -> Result<serde_json::Value, String> {
     blocking(move || sfx_library::run(&app, user_id.as_deref(), request)).await
+}
+
+/// The user's library of 3D models, textures and HDR skies: search it, search Poly Haven and
+/// Sketchfab, import, review and remove (see `asset_library.rs`).
+#[tauri::command(async)]
+pub async fn video_asset_library(request: serde_json::Value) -> Result<serde_json::Value, String> {
+    blocking(move || asset_library::run(request)).await
 }
 
 /// Measures a finished render's loudness and brings it to a target, in place.

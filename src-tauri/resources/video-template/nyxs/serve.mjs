@@ -30,6 +30,7 @@ import { createRequire } from "node:module";
 import { tmpdir } from "node:os";
 import path from "node:path";
 import { fileURLToPath, pathToFileURL } from "node:url";
+import { libraryItems } from "./lib/assetLibrary.mjs";
 import { COMMON_OPTIONS, PREBUILT_DIR, readPrebuilt, runPrebuild } from "./prebuild.mjs";
 
 const nyxsDir = path.dirname(fileURLToPath(import.meta.url));
@@ -918,6 +919,13 @@ const server = createServer(async (req, res) => {
         return send(res, 404, "Not found");
       }
       return serveFile(req, res, file, "no-store");
+    }
+
+    // The user's asset library, shared by every project (`asset()` in the kit).
+    if (p.startsWith("/library/")) {
+      const file = safeFile(libraryItems(), p.slice("/library".length));
+      if (!file) return send(res, 404, "Not found");
+      return serveFile(req, res, file, "no-cache");
     }
 
     if (!p.startsWith(publicPrefix)) return send(res, 404, "Not found");

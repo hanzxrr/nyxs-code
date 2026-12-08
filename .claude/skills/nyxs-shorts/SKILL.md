@@ -20,6 +20,11 @@ description: How the animated-shorts parts of Nyxs Video work (3D kit, voice, so
   `src/components/video/publish/`.
 - **Checker**: `nyxs/lib/audit.mjs` (rules, pure), `kit3d/audit.ts` (what the kit notes), `check` in `nyxs/review.mjs`; `nyxs/lib/frameCache.mjs` keeps the frames it drew for the sheets.
 - **Second look**: `src/lib/video/watchTool.ts`, a model that takes video watching the draft.
+- **Asset library** (real models, textures, HDR skies; `~/.nyxs/asset-library`, shared by every project):
+  `src-tauri/src/video/asset_library.rs` (catalog, search, Poly Haven and Sketchfab, checks), tools in
+  `src/lib/video/assetLibraryTool.ts`, `nyxs/lib/assetLibrary.mjs` (the `public/library` link, the
+  `/library/` route, the `<video>.assets.json` a render writes), `kit3d/library.ts` (`asset(id, file)`).
+  Credits of CC BY assets go into the description by themselves (`full_description`).
 - **Channel memory**: `src-tauri/src/video/channel.rs`, `src/lib/video/channel*.ts`. It goes by
   workspace folder.
 - **What the agent reads**: `src/lib/video/skill/video.md`. A rule that any user's short needs goes

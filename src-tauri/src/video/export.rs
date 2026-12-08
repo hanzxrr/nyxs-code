@@ -159,6 +159,10 @@ pub fn export_standalone(
             copy_tree(&from, &to, &[]).map_err(io)?;
         }
     }
+    // The library assets it uses, so the copy renders without the library of this computer.
+    if let Ok(lib) = super::asset_library::library_dir() {
+        super::asset_library::copy_for_project(&lib, &dir, &dest.join("public"))?;
+    }
     let overlay = template.join("standalone");
     if overlay.is_dir() {
         copy_tree(&overlay, &dest, &[]).map_err(io)?;

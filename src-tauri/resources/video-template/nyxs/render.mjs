@@ -15,6 +15,7 @@ import { fileURLToPath } from "node:url";
 import { ensureBundle, loadPackage } from "./bundle.mjs";
 import { encoderIn, forgetEncoder, hardwareEncoder, lowerPriority, pickEncoder, renderConcurrency, wholeScale, withEncoderArgs } from "./encoder.mjs";
 import { graphicsFor, isGraphicsError, lighterGraphics, withGraphics } from "./graphics.mjs";
+import { assetCollector, writeAssetsFile } from "./lib/assetLibrary.mjs";
 import { repaintWhole } from "./lib/fullRepaint.mjs";
 
 const emit = (event) => process.stdout.write(JSON.stringify(event) + "\n");
@@ -142,6 +143,8 @@ async function main() {
   // default is full-range BT.601), from frames captured without the JPEG loss its default has on ink
   // lines. Neither costs time. An adopted project keeps the Remotion it has, with its defaults.
   const picture = light ? { colorSpace: opts.codec === "gif" ? undefined : "bt709", jpegQuality: 100 } : {};
+  // The library's assets the scenes load, for the credits (lib/assetLibrary.mjs).
+  const assets = assetCollector();
   const encode = (plan, graphics, cancelSignal) =>
     renderer.renderMedia({
       ...picture,
@@ -168,6 +171,7 @@ async function main() {
       muted: Boolean(opts.muted),
       audioCodec: opts.audioCodec ?? undefined,
       overwrite: true,
+      onBrowserLog: assets.onBrowserLog,
       onProgress: ({ progress, renderedFrames, stitchStage }) =>
         emit({
           type: "progress",
@@ -237,6 +241,7 @@ async function main() {
       }
     }
   }
+  writeAssetsFile(opts.output, assets.ids);
   emit({ type: "done", output: opts.output });
 }
 
