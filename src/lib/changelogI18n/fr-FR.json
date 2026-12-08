@@ -1,4 +1,12 @@
 {
+ "0.8.84": {
+  "added": [
+   "The New Pipeline rejoint les connecteurs : connectez-vous avec votre e-mail professionnel, approuvez dans The New Pipeline et interrogez vos dossiers depuis le chat."
+  ],
+  "fixed": [
+   "Le navigateur intégré n'ouvre plus un onglet plusieurs fois par-dessus le chat, et y déplacer votre profil prend quelques secondes au lieu d'une demi-minute."
+  ]
+ },
  "0.8.83": {
   "added": [
    "Revenir à un message précédent annule aussi les modifications de fichiers faites par les commandes de Claude Code, Codex et des autres agents CLI.",

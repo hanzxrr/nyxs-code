@@ -1,4 +1,12 @@
 {
+ "0.8.84": {
+  "added": [
+   "The New Pipeline hadir di konektor: masuk dengan email kerja, setujui di The New Pipeline, lalu tanyakan kasus Anda dari chat."
+  ],
+  "fixed": [
+   "Browser bawaan tidak lagi membuka satu tab berkali-kali di atas chat, dan memindahkan profil Anda ke sana kini hanya beberapa detik, bukan setengah menit."
+  ]
+ },
  "0.8.83": {
   "added": [
    "Kembali ke pesan sebelumnya juga membatalkan perubahan file yang dibuat oleh perintah Claude Code, Codex, dan agen CLI lainnya.",

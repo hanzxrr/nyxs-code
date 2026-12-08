@@ -13,6 +13,92 @@ export interface ChangelogEntry {
 
 export const CHANGELOG: ChangelogEntry[] = [
   {
+    version: "0.8.84",
+    date: "December 8, 2026",
+    added: [
+      "The New Pipeline joins the connectors: sign in with your work email, approve it in The New Pipeline, and ask about your cases from the chat.",
+    ],
+    fixed: [
+      "The built-in browser no longer opens a tab several times over the chat, and moving your profile into it takes seconds instead of half a minute.",
+    ],
+    card: {
+      v: 1,
+      slides: [
+        {
+          title: {
+            "en-US": "The New Pipeline", "es-ES": "The New Pipeline", "fr-FR": "The New Pipeline", "de-DE": "The New Pipeline",
+            "it-IT": "The New Pipeline", "pt-BR": "The New Pipeline", "id-ID": "The New Pipeline", "ja-JP": "The New Pipeline",
+            "ko-KR": "The New Pipeline", "hi-IN": "The New Pipeline",
+          },
+          desc: {
+            "en-US": "Connect it with your work email and ask about your cases from the chat.",
+            "es-ES": "Conéctalo con tu correo de trabajo y pregunta por tus casos desde el chat.",
+            "fr-FR": "Connectez-le avec votre e-mail pro et interrogez vos dossiers dans le chat.",
+            "de-DE": "Mit der Arbeits-E-Mail verbinden und im Chat nach deinen Fällen fragen.",
+            "it-IT": "Collegalo con l'email di lavoro e chiedi dei tuoi casi dalla chat.",
+            "pt-BR": "Conecte com seu e-mail de trabalho e pergunte sobre seus casos no chat.",
+            "id-ID": "Hubungkan dengan email kerja dan tanyakan kasus Anda dari chat.",
+            "ja-JP": "仕事用メールで接続し、チャットから案件について質問できます。",
+            "ko-KR": "업무용 이메일로 연결하고 채팅에서 사건을 물어보세요.",
+            "hi-IN": "काम के ईमेल से जोड़ें और चैट से अपने केस पूछें।",
+          },
+          scene: {
+            kind: "mascot",
+            steps: [
+              {
+                pose: "search",
+                label: {
+                  "en-US": "Reading cases", "es-ES": "Leyendo casos", "fr-FR": "Lit les dossiers", "de-DE": "Liest Fälle",
+                  "it-IT": "Legge i casi", "pt-BR": "Lendo casos", "id-ID": "Membaca kasus", "ja-JP": "案件を確認中",
+                  "ko-KR": "사건 확인 중", "hi-IN": "केस पढ़ रहा है",
+                },
+              },
+              {
+                pose: "celebrate",
+                label: {
+                  "en-US": "98 cases", "es-ES": "98 casos", "fr-FR": "98 dossiers", "de-DE": "98 Fälle",
+                  "it-IT": "98 casi", "pt-BR": "98 casos", "id-ID": "98 kasus", "ja-JP": "98 件",
+                  "ko-KR": "사건 98건", "hi-IN": "98 केस",
+                },
+              },
+            ],
+          },
+        },
+        {
+          title: {
+            "en-US": "And also", "es-ES": "Y además", "fr-FR": "Et aussi", "de-DE": "Außerdem", "it-IT": "E inoltre",
+            "pt-BR": "E também", "id-ID": "Selain itu", "ja-JP": "そのほか", "ko-KR": "그 밖에", "hi-IN": "और भी",
+          },
+          desc: {
+            "en-US": "1 fix in this version.", "es-ES": "1 arreglo en esta versión.", "fr-FR": "1 correction dans cette version.",
+            "de-DE": "1 Korrektur in dieser Version.", "it-IT": "1 correzione in questa versione.", "pt-BR": "1 correção nesta versão.",
+            "id-ID": "1 perbaikan di versi ini.", "ja-JP": "このバージョンの修正は1つ。", "ko-KR": "이번 버전의 수정 사항 1가지.", "hi-IN": "इस संस्करण में 1 सुधार।",
+          },
+          scene: {
+            kind: "list",
+            items: [
+              {
+                tag: "fixed",
+                text: {
+                  "en-US": "The built-in browser no longer opens a tab twice.",
+                  "es-ES": "El navegador integrado ya no abre una pestaña dos veces.",
+                  "fr-FR": "Le navigateur intégré n'ouvre plus un onglet en double.",
+                  "de-DE": "Der eingebaute Browser öffnet Tabs nicht mehr doppelt.",
+                  "it-IT": "Il browser integrato non apre più una scheda due volte.",
+                  "pt-BR": "O navegador integrado não abre mais uma aba duas vezes.",
+                  "id-ID": "Browser bawaan tidak lagi membuka tab dua kali.",
+                  "ja-JP": "内蔵ブラウザがタブを二重に開かなくなりました。",
+                  "ko-KR": "내장 브라우저가 탭을 두 번 열지 않습니다.",
+                  "hi-IN": "बिल्ट-इन ब्राउज़र अब टैब दो बार नहीं खोलता।",
+                },
+              },
+            ],
+          },
+        },
+      ],
+    },
+  },
+  {
     version: "0.8.83",
     date: "December 7, 2026",
     added: [

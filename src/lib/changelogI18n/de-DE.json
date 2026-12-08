@@ -1,4 +1,12 @@
 {
+ "0.8.84": {
+  "added": [
+   "The New Pipeline kommt zu den Konnektoren: Melde dich mit deiner Arbeits-E-Mail an, bestätige in The New Pipeline und frag im Chat nach deinen Fällen."
+  ],
+  "fixed": [
+   "Der eingebaute Browser öffnet einen Tab nicht mehr mehrfach über dem Chat, und dein Profil dorthin zu verschieben dauert Sekunden statt einer halben Minute."
+  ]
+ },
  "0.8.83": {
   "added": [
    "Zurück zu einer früheren Nachricht macht auch die Dateiänderungen rückgängig, die Befehle von Claude Code, Codex und anderen CLI-Agenten vorgenommen haben.",

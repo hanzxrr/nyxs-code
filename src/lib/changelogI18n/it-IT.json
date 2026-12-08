@@ -1,4 +1,12 @@
 {
+ "0.8.84": {
+  "added": [
+   "The New Pipeline arriva tra i connettori: accedi con l'email di lavoro, approva in The New Pipeline e chiedi dei tuoi casi dalla chat."
+  ],
+  "fixed": [
+   "Il browser integrato non apre più una scheda più volte sopra la chat, e spostarci il tuo profilo richiede secondi invece di mezzo minuto."
+  ]
+ },
  "0.8.83": {
   "added": [
    "Tornare a un messaggio precedente annulla anche le modifiche ai file fatte dai comandi di Claude Code, Codex e degli altri agenti CLI.",
