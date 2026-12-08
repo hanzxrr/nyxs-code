@@ -117,14 +117,18 @@ function glbPlate(text: string) {
 }
 
 export const RealCar: React.FC<RealCarProps> = (p) => {
-  const own = useLoaded(`car ${CAR_MODELS[p.kind]}`, () => loadCar(CAR_MODELS[p.kind]));
-  const coupe = useLoaded(`car ${CAR_MODEL}`, () => loadCar(CAR_MODEL));
-  if (!own || !coupe) return null;
+  // The coupe is fetched only when the car has no model of its own: asking for it notes it as shown, and the
+  // video would credit a model it never showed.
+  const cars = useLoaded(`car ${CAR_MODELS[p.kind]}`, () =>
+    loadCar(CAR_MODELS[p.kind]).then(async (own) => ({ own, coupe: own.scene ? null : await loadCar(CAR_MODEL) })),
+  );
+  if (!cars) return null;
+  const { own, coupe } = cars;
   const b = BODIES[p.kind];
   return (
     <>
       <Contact length={b.length} width={b.width} />
-      {own.scene ? <ModelCar scene={own.scene} {...p} /> : <BuiltCar {...p} b={b} scene={coupe.scene} />}
+      {own.scene ? <ModelCar scene={own.scene} {...p} /> : <BuiltCar {...p} b={b} scene={coupe?.scene ?? null} />}
     </>
   );
 };
