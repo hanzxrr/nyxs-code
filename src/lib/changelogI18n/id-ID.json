@@ -1,4 +1,17 @@
 {
+ "0.8.86": {
+  "added": [
+   "Codex bisa memakai konektor Anda (Gmail, The New Pipeline, dan lainnya), dan bertanya sebelum alat mengirim atau mengubah sesuatu, seperti agen lainnya."
+  ],
+  "improved": [
+   "Alat baru dari konektor muncul dalam setengah jam, tanpa memulai ulang aplikasi.",
+   "Alat yang mengirim sesuatu, seperti email atau undangan, selalu bertanya sebelum berjalan kecuali izin dilewati, dan kartunya tidak lagi menawarkan Selalu izinkan."
+  ],
+  "fixed": [
+   "Akun Claude Code, Codex, dan Grok tidak lagi keluar sendiri: Nyxs membiarkan Codex menyelesaikan pembaruan login, tidak pernah memasang kembali salinan akun yang lebih lama, dan dua Nyxs yang terbuka tidak lagi memperbarui login yang sama bersamaan.",
+   "Kembang api tidak lagi menutupi jendela saat balasan mengatakan \"merged\", kecuali Anda memasang tema dengan /custom-theme; /fireworks auto on mengaktifkannya lagi tanpa tema."
+  ]
+ },
  "0.8.85": {
   "fixed": [
    "Di Mac, masuk ke Claude Code, menambahkan akun lain, atau masuk ke Codex atau Grok kembali membuka Terminal, bahkan jika Nyxs tidak pernah diizinkan mengendalikan Terminal."

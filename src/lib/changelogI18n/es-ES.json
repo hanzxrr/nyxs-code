@@ -1,4 +1,17 @@
 {
+ "0.8.86": {
+  "added": [
+   "Codex puede usar tus conectores (Gmail, The New Pipeline y los demás), y pregunta antes de que una herramienta envíe o cambie algo, como los otros agentes."
+  ],
+  "improved": [
+   "Las herramientas nuevas de un conector aparecen en menos de media hora, sin reiniciar la app.",
+   "Una herramienta que envía algo, como un correo o una invitación, siempre pregunta antes de ejecutarse salvo que se omitan los permisos, y su tarjeta ya no ofrece Permitir siempre."
+  ],
+  "fixed": [
+   "Las cuentas de Claude Code, Codex y Grok ya no se cierran solas: Nyxs deja que Codex termine de renovar su sesión, nunca vuelve a poner una copia más vieja de una cuenta, y dos Nyxs abiertos ya no renuevan la misma sesión a la vez.",
+   "Los fuegos artificiales ya no cubren la ventana cuando una respuesta dice \"merged\", salvo que tengas un tema puesto con /custom-theme; /fireworks auto on los vuelve a activar sin tema."
+  ]
+ },
  "0.8.85": {
   "fixed": [
    "En un Mac, iniciar sesión en Claude Code, añadir otra cuenta o iniciar sesión en Codex o Grok vuelve a abrir la Terminal, incluso donde Nyxs nunca tuvo permiso para controlar la Terminal."

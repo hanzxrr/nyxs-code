@@ -1,4 +1,17 @@
 {
+ "0.8.86": {
+  "added": [
+   "Codex può usare i tuoi connettori (Gmail, The New Pipeline e gli altri) e chiede prima che uno strumento invii o modifichi qualcosa, come gli altri agenti."
+  ],
+  "improved": [
+   "I nuovi strumenti di un connettore compaiono entro mezz'ora, senza riavviare l'app.",
+   "Uno strumento che invia qualcosa, come un'email o un invito, chiede sempre prima di eseguirsi a meno che i permessi non vengano ignorati, e la sua scheda non offre più Consenti sempre."
+  ],
+  "fixed": [
+   "Gli account di Claude Code, Codex e Grok non si disconnettono più da soli: Nyxs lascia che Codex finisca di rinnovare l'accesso, non rimette mai una copia più vecchia di un account, e due Nyxs aperti non rinnovano più lo stesso accesso contemporaneamente.",
+   "I fuochi d'artificio non coprono più la finestra quando una risposta dice \"merged\", a meno che tu non abbia impostato un tema con /custom-theme; /fireworks auto on li riattiva anche senza tema."
+  ]
+ },
  "0.8.85": {
   "fixed": [
    "Su un Mac, accedere a Claude Code, aggiungere un altro account o accedere a Codex o Grok riapre il Terminale, anche dove Nyxs non ha mai avuto il permesso di controllare il Terminale."

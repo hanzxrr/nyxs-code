@@ -1,4 +1,17 @@
 {
+ "0.8.86": {
+  "added": [
+   "Codex peut utiliser vos connecteurs (Gmail, The New Pipeline et les autres), et demande avant qu'un outil envoie ou modifie quelque chose, comme les autres agents."
+  ],
+  "improved": [
+   "Les nouveaux outils d'un connecteur apparaissent en moins d'une demi-heure, sans redémarrer l'app.",
+   "Un outil qui envoie quelque chose, comme un e-mail ou une invitation, demande toujours avant de s'exécuter sauf si les autorisations sont ignorées, et sa carte ne propose plus Toujours autoriser."
+  ],
+  "fixed": [
+   "Les comptes Claude Code, Codex et Grok ne se déconnectent plus tout seuls : Nyxs laisse Codex finir de renouveler sa connexion, ne remet jamais une copie plus ancienne d'un compte, et deux Nyxs ouverts ne renouvellent plus la même connexion en même temps.",
+   "Les feux d'artifice ne couvrent plus la fenêtre quand une réponse dit \"merged\", sauf si vous avez choisi un thème avec /custom-theme ; /fireworks auto on les rétablit sans thème."
+  ]
+ },
  "0.8.85": {
   "fixed": [
    "Sur un Mac, se connecter à Claude Code, ajouter un autre compte ou se connecter à Codex ou Grok ouvre de nouveau le Terminal, même là où Nyxs n'a jamais eu le droit de contrôler le Terminal."

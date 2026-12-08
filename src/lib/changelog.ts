@@ -13,6 +13,112 @@ export interface ChangelogEntry {
 
 export const CHANGELOG: ChangelogEntry[] = [
   {
+    version: "0.8.86",
+    date: "December 8, 2026",
+    added: [
+      "Codex can use your connectors (Gmail, The New Pipeline and the rest), and asks before a tool sends or changes something, like the other agents.",
+    ],
+    improved: [
+      "A connector's new tools show up within half an hour, without restarting the app.",
+      "A tool that sends something, like an email or an invitation, always asks before it runs unless permissions are skipped, and its card no longer offers Always allow.",
+    ],
+    fixed: [
+      "Claude Code, Codex and Grok accounts no longer sign themselves out: Nyxs lets Codex finish renewing its sign-in, never puts an older copy of an account back, and two open copies of Nyxs no longer renew the same sign-in at once.",
+      "Fireworks no longer cover the window when a reply says \"merged\" unless you set a theme with /custom-theme; /fireworks auto on brings them back without one.",
+    ],
+    card: {
+      v: 1,
+      slides: [
+        {
+          title: {
+            "en-US": "Connectors in Codex", "es-ES": "Conectores en Codex", "fr-FR": "Connecteurs dans Codex", "de-DE": "Konnektoren in Codex",
+            "it-IT": "Connettori in Codex", "pt-BR": "Conectores no Codex", "id-ID": "Konektor di Codex", "ja-JP": "Codex でコネクタ",
+            "ko-KR": "Codex에서 커넥터", "hi-IN": "Codex में कनेक्टर",
+          },
+          desc: {
+            "en-US": "Codex can use Gmail, The New Pipeline and more, and asks before sending.",
+            "es-ES": "Codex usa Gmail, The New Pipeline y más, y pregunta antes de enviar algo.",
+            "fr-FR": "Codex utilise Gmail, The New Pipeline et plus, et demande avant d'envoyer.",
+            "de-DE": "Codex nutzt Gmail, The New Pipeline und mehr und fragt vor dem Senden.",
+            "it-IT": "Codex usa Gmail, The New Pipeline e altro, e chiede prima di inviare.",
+            "pt-BR": "O Codex usa Gmail, The New Pipeline e mais, e pergunta antes de enviar.",
+            "id-ID": "Codex memakai Gmail, The New Pipeline, dan lainnya, dan bertanya sebelum mengirim.",
+            "ja-JP": "Codex で Gmail や The New Pipeline などを使え、送信前に確認します。",
+            "ko-KR": "Codex가 Gmail, The New Pipeline 등을 쓰고, 보내기 전에 물어봅니다.",
+            "hi-IN": "Codex अब Gmail, The New Pipeline आदि चलाता है और भेजने से पहले पूछता है।",
+          },
+          scene: {
+            kind: "mascot",
+            steps: [
+              {
+                pose: "search",
+                label: {
+                  "en-US": "Reading email", "es-ES": "Leyendo correo", "fr-FR": "Lit le courriel", "de-DE": "Liest E-Mail",
+                  "it-IT": "Legge la posta", "pt-BR": "Lendo e-mail", "id-ID": "Membaca email", "ja-JP": "メールを確認中",
+                  "ko-KR": "메일 읽는 중", "hi-IN": "ईमेल पढ़ रहा है",
+                },
+              },
+              {
+                pose: "think",
+                label: {
+                  "en-US": "Asks to send", "es-ES": "Pide permiso", "fr-FR": "Demande l'accord", "de-DE": "Fragt vorher",
+                  "it-IT": "Chiede prima", "pt-BR": "Pede permissão", "id-ID": "Minta izin", "ja-JP": "送信前に確認",
+                  "ko-KR": "보내기 전 확인", "hi-IN": "पहले पूछता है",
+                },
+              },
+            ],
+          },
+        },
+        {
+          title: {
+            "en-US": "And also", "es-ES": "Y además", "fr-FR": "Et aussi", "de-DE": "Außerdem", "it-IT": "E inoltre",
+            "pt-BR": "E também", "id-ID": "Selain itu", "ja-JP": "そのほか", "ko-KR": "그 밖에", "hi-IN": "और भी",
+          },
+          desc: {
+            "en-US": "2 improvements in this version.", "es-ES": "2 mejoras en esta versión.", "fr-FR": "2 améliorations dans cette version.",
+            "de-DE": "2 Verbesserungen in dieser Version.", "it-IT": "2 miglioramenti in questa versione.", "pt-BR": "2 melhorias nesta versão.",
+            "id-ID": "2 peningkatan di versi ini.", "ja-JP": "このバージョンの改善点は2つ。", "ko-KR": "이번 버전의 개선 사항 2가지.", "hi-IN": "इस संस्करण में 2 सुधार।",
+          },
+          scene: {
+            kind: "list",
+            items: [
+              {
+                tag: "improved",
+                text: {
+                  "en-US": "A connector's new tools show up without restarting.",
+                  "es-ES": "Las herramientas nuevas de un conector aparecen sin reiniciar.",
+                  "fr-FR": "Les nouveaux outils d'un connecteur, sans redémarrer.",
+                  "de-DE": "Neue Tools eines Konnektors erscheinen ohne Neustart.",
+                  "it-IT": "I nuovi strumenti di un connettore compaiono senza riavviare.",
+                  "pt-BR": "Ferramentas novas de um conector aparecem sem reiniciar.",
+                  "id-ID": "Alat baru konektor muncul tanpa memulai ulang.",
+                  "ja-JP": "コネクタの新しいツールが再起動なしで使えます。",
+                  "ko-KR": "커넥터의 새 도구가 재시작 없이 나타납니다.",
+                  "hi-IN": "कनेक्टर के नए टूल बिना रीस्टार्ट के दिखते हैं।",
+                },
+              },
+              {
+                tag: "improved",
+                text: {
+                  "en-US": "Sending an email always asks first.",
+                  "es-ES": "Enviar un correo siempre pide permiso antes.",
+                  "fr-FR": "Envoyer un e-mail demande toujours l'accord avant.",
+                  "de-DE": "Eine E-Mail zu senden fragt immer zuerst.",
+                  "it-IT": "Inviare un'email chiede sempre prima il permesso.",
+                  "pt-BR": "Enviar um e-mail sempre pede permissão antes.",
+                  "id-ID": "Mengirim email selalu meminta izin dulu.",
+                  "ja-JP": "メール送信は必ず事前に確認します。",
+                  "ko-KR": "메일 보내기 전에는 항상 확인합니다.",
+                  "hi-IN": "ईमेल भेजने से पहले हमेशा पूछा जाता है।",
+                },
+              },
+            ],
+          },
+        },
+      ],
+    },
+  },
+  {
     version: "0.8.85",
     date: "December 8, 2026",
     fixed: [
