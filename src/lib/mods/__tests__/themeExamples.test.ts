@@ -139,4 +139,27 @@ describe("theme-examples, the official plugin", () => {
     expect(await h2.host.runCommand("chat-2", "custom-theme", "off")).toMatch(/^Theme cleared for this project/);
     expect(h2.host.theme("chat-2")).toBeNull();
   }, 30_000);
+
+  it("sets off no show on \"merged\" in a window with no theme (Nyxs' change)", async () => {
+    const { host } = makeHost({ mods: [mod()], exists: (p) => p === "/proj" });
+    await host.activate("chat-1");
+    await host.responded("chat-1", "All five PRs are merged.");
+    expect(host.theme("chat-1")).toBeNull();
+  }, 30_000);
+
+  it("sets off a show on \"merged\" over a theme the person chose", async () => {
+    const { host } = makeHost({ mods: [mod()], exists: (p) => p === "/proj" });
+    await host.activate("chat-1");
+    await host.runCommand("chat-1", "custom-theme", "koi-mosaic");
+    await host.responded("chat-1", "All five PRs are merged.");
+    expect(sceneOf(host.theme("chat-1"))).toMatch(/^koi-mosaic.+/);
+  }, 30_000);
+
+  it("sets off a show on \"merged\" without a theme once auto is turned on", async () => {
+    const { host } = makeHost({ mods: [mod()], exists: (p) => p === "/proj" });
+    await host.activate("chat-1");
+    expect(await host.runCommand("chat-1", "fireworks", "auto on")).toMatch(/with or without a theme/);
+    await host.responded("chat-1", "All five PRs are merged.");
+    expect(sceneOf(host.theme("chat-1"))).toBe("fireworks-night");
+  }, 30_000);
 });

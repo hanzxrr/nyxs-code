@@ -719,7 +719,21 @@ async function fireworks($: EngineInterface): Promise<string> {
  */
 async function goesOffByItself($: EngineInterface): Promise<boolean> {
   try {
-    return (await $.store.get(AUTO_KEY)) !== 'off'
+    const auto = await $.store.get(AUTO_KEY)
+
+    if (auto === 'off') {
+      return false
+    }
+
+    if (auto === 'on') {
+      return true
+    }
+
+    // Nyxs' change: unasked, a show goes off only over a theme the person chose. Nyxs ships this plugin to everyone, and a
+    // window that never asked for a theme got a night sky over its light panels whenever a reply said "merged".
+    const now = await read($, choice)
+
+    return themeOf(now.preview ?? now.applied) !== undefined
   } catch {
     return false
   }
@@ -738,14 +752,14 @@ async function fireworksCommand($: EngineInterface, args: string): Promise<strin
   }
 
   try {
-    await (words === 'auto off' ? $.store.set(AUTO_KEY, 'off') : $.store.delete(AUTO_KEY))
+    await $.store.set(AUTO_KEY, words === 'auto off' ? 'off' : 'on')
   } catch (error) {
     return `That could not be kept: ${reasonOf(error)}`
   }
 
   return words === 'auto off'
     ? 'Fireworks no longer go off by themselves. /fireworks still starts a show.'
-    : 'Fireworks go off again when Claude says "merged".'
+    : 'Fireworks go off whenever Claude says "merged", with or without a theme.'
 }
 
 type CardElements = Pick<
@@ -909,7 +923,7 @@ export const register: Register = on => {
       await $.command.register({
         name: FIREWORKS_COMMAND,
         description:
-          'Fireworks behind the chat for a few seconds, over the theme if there is one (they also go off when Claude says "merged": /fireworks auto off stops that)',
+          'Fireworks behind the chat for a few seconds, over the theme if there is one (with a theme on, they also go off when Claude says "merged": /fireworks auto off stops that, /fireworks auto on makes it happen without a theme too)',
       })
     } catch (error) {
       void $.ui.toast(`theme-examples: /${FIREWORKS_COMMAND} is not available (${String(error)})`)

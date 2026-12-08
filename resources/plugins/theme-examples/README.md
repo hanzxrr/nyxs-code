@@ -14,8 +14,8 @@ This plugin is an example of what a plugin can do with the backdrop of the deskt
 - `/custom-theme <name> session` applies it to this session only.
 - `/custom-theme off` clears the project's theme. Other open sessions of the project that have no choice of their own clear at their next turn.
 - `/custom-theme off session` clears this session alone. The project keeps its theme.
-- `/fireworks` sets off a short show over the theme. One also goes off when Claude says "merged". One show runs at a time.
-- `/fireworks auto off` turns off the show that goes off on "merged", and `/fireworks auto on` turns it on again. `/fireworks` itself still sets off a show.
+- `/fireworks` sets off a short show over the theme. While a theme is on, one also goes off when Claude says "merged". One show runs at a time.
+- `/fireworks auto off` turns off the show that goes off on "merged", and `/fireworks auto on` makes it go off on "merged" even without a theme. `/fireworks` itself still sets off a show. (Nyxs' change: in the original, the show on "merged" went off with no theme set too, unless turned off.)
 
 ## Light and dark windows
 
