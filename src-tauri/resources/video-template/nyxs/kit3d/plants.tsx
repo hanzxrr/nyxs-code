@@ -9,12 +9,13 @@ import { NO_INK } from "./pipeline";
 import { shade } from "./puppet";
 import { Toon, at, toonRamp, type Place } from "./stage";
 import { GUST_GLSL, windAt } from "./wind";
-import { useWorld } from "./World";
+import { RealBush, RealGrass, RealPine, RealTree, type Bloom } from "./plantsreal";
+import { useWorld, useWorldLook } from "./World";
 
 type Uniforms = { windTime: { value: number }; windStrength: { value: number }; windDir: { value: THREE.Vector2 } };
 const windUniforms = (): Uniforms => ({ windTime: { value: 0 }, windStrength: { value: 0 }, windDir: { value: new THREE.Vector2(1, 0) } });
 
-function useWindUniforms() {
+export function useWindUniforms() {
   const { frame, wind } = useWorld();
   const uniforms = useMemo(windUniforms, []);
   useFrame(() => {
@@ -26,7 +27,7 @@ function useWindUniforms() {
 }
 
 /** The wind at a piece, as that piece sees it once turned. */
-function useWind(place: Place, amount = 1) {
+export function useWind(place: Place, amount = 1) {
   const { frame, wind } = useWorld();
   const [x, , z] = place.position ?? [0, 0, 0];
   const a = ((place.turn ?? 0) * Math.PI) / 180;
@@ -37,7 +38,7 @@ function useWind(place: Place, amount = 1) {
   };
 }
 
-type Kind = "leaves" | "needles" | "bush";
+export type Kind = "leaves" | "needles" | "bush" | "frond" | "blooms";
 
 const drawings = new Map<string, THREE.CanvasTexture>();
 /** A spray that grows up from the middle of the bottom. White and greys: each one takes its own green. */
@@ -49,7 +50,62 @@ function sprayTexture(kind: Kind) {
   const g = c.getContext("2d")!;
   g.lineJoin = g.lineCap = "round";
   const ink = "#566b4f";
-  if (kind === "needles") {
+  if (kind === "frond") {
+    // A palm leaf: a rib that arches over, with long leaflets hanging from both sides of it.
+    const rib = (u: number) => ({ x: 128 + Math.sin(u * 1.2) * 26 * u, y: 250 - u * 232 });
+    for (const pass of [0, 1]) {
+      for (let i = 1; i < 26; i++) {
+        const u = i / 26;
+        const r = rib(u);
+        for (const k of [-1, 1]) {
+          const long = lerp(70, 26, u) * (0.85 + 0.25 * rnd("frond", i, k));
+          const a = k * lerp(1.15, 0.6, u);
+          g.beginPath();
+          g.moveTo(r.x, r.y);
+          g.quadraticCurveTo(r.x + Math.sin(a) * long * 0.6, r.y - Math.cos(a) * long * 0.3, r.x + Math.sin(a) * long, r.y + long * 0.22);
+          g.lineWidth = pass ? 9 : 16;
+          g.strokeStyle = pass ? ["#ffffff", "#e8f1e2", "#f6faf2"][i % 3] : ink;
+          g.stroke();
+        }
+      }
+      g.beginPath();
+      for (let i = 0; i <= 20; i++) {
+        const r = rib(i / 20);
+        if (i) g.lineTo(r.x, r.y);
+        else g.moveTo(r.x, r.y);
+      }
+      g.lineWidth = pass ? 6 : 12;
+      g.strokeStyle = pass ? "#dfe9d6" : ink;
+      g.stroke();
+    }
+  } else if (kind === "blooms") {
+    // A cluster of small five-petal flowers on a few leaves: white, so each takes its own colour; the
+    // middles are drawn grey, a darker shade of it.
+    for (let i = 0; i < 5; i++) {
+      const x = 128 + rnd1("bloom-x", i) * 70;
+      const y = 150 - rnd("bloom-y", i) * 90;
+      const r = 26 + rnd("bloom-r", i) * 12;
+      g.save();
+      g.translate(x, y);
+      g.rotate(rnd("bloom-a", i) * 2);
+      const p = new Path2D();
+      for (let k = 0; k < 5; k++) {
+        const a = (k / 5) * Math.PI * 2;
+        p.moveTo(Math.cos(a) * r * 0.55 + r * 0.42, Math.sin(a) * r * 0.55);
+        p.arc(Math.cos(a) * r * 0.55, Math.sin(a) * r * 0.55, r * 0.42, 0, 7);
+      }
+      g.lineWidth = 9;
+      g.strokeStyle = ink;
+      g.stroke(p);
+      g.fillStyle = "#ffffff";
+      g.fill(p);
+      g.beginPath();
+      g.arc(0, 0, r * 0.3, 0, 7);
+      g.fillStyle = "#8a8a8a";
+      g.fill();
+      g.restore();
+    }
+  } else if (kind === "needles") {
     const needles: [number, number, number, number, number][] = [];
     for (let i = 0; i < 17; i++) {
       const u = i / 16;
@@ -156,7 +212,7 @@ function barkTexture() {
 }
 
 /** A branch through `points`, as thick as `radius` says from 0 to 1. */
-function branch(points: Vec3[], radius: (u: number) => number, rings: number, sides: number) {
+export function branch(points: Vec3[], radius: (u: number) => number, rings: number, sides: number) {
   const curve = new THREE.CatmullRomCurve3(points.map((p) => new THREE.Vector3(...p)));
   const g = new THREE.TubeGeometry(curve, rings, 1, sides, false);
   const pos = g.attributes.position;
@@ -173,7 +229,7 @@ function branch(points: Vec3[], radius: (u: number) => number, rings: number, si
   return g;
 }
 
-function joined(parts: THREE.BufferGeometry[]) {
+export function joined(parts: THREE.BufferGeometry[]) {
   const flat = parts.map((p) => (p.index ? p.toNonIndexed() : p));
   const out = new THREE.BufferGeometry();
   for (const [name, size] of [["position", 3], ["normal", 3], ["uv", 2]] as const) {
@@ -188,11 +244,11 @@ function joined(parts: THREE.BufferGeometry[]) {
   return out;
 }
 
-type Blob = { at: Vec3; r: number; flat: number };
-type Spray = { at: THREE.Vector3; axis: THREE.Vector3; normal: THREE.Vector3; size: number; tone: string; seed: number };
+export type Blob = { at: Vec3; r: number; flat: number };
+export type Spray = { at: THREE.Vector3; axis: THREE.Vector3; normal: THREE.Vector3; size: number; tone: string; seed: number };
 
 /** Sprays all over the outside of some balls. */
-function sprayed(id: string, blobs: Blob[], n: number, size: number, color: string): Spray[] {
+export function sprayed(id: string, blobs: Blob[], n: number, size: number, color: string): Spray[] {
   const middle = new THREE.Vector3();
   for (const b of blobs) middle.add(new THREE.Vector3(...b.at));
   middle.divideScalar(blobs.length);
@@ -223,7 +279,7 @@ function sprayed(id: string, blobs: Blob[], n: number, size: number, color: stri
 
 const CARD = new THREE.PlaneGeometry(1, 1, 1, 3).translate(0, 0.42, 0);
 
-function sprayGeometry(sprays: Spray[]) {
+export function sprayGeometry(sprays: Spray[]) {
   const g = new THREE.InstancedBufferGeometry();
   g.index = CARD.index;
   g.setAttribute("position", CARD.attributes.position);
@@ -248,7 +304,7 @@ function sprayGeometry(sprays: Spray[]) {
  * Stands each card so that it points where its spray grows, as seen from whoever looks: the camera, or the sun
  * when it draws the shadows. Then the wind pushes it, more at its tip.
  */
-const STAND = /* glsl */ `
+export const STAND = /* glsl */ `
   mat3 turned = mat3(modelMatrix);
   float grown = length(turned[0]);
   vec3 rootW = (modelMatrix * vec4(aRoot, 1.0)).xyz;
@@ -269,17 +325,21 @@ const STAND = /* glsl */ `
   standing += vec3(windDir.x, -0.12, windDir.y) * blow.x * far * (0.16 + 0.22 * tip * tip) + viewUp * blow.y * far * 0.07;
   vec3 transformed = transpose(turned) * (standing - modelMatrix[3].xyz) / (grown * grown);`;
 
-const ATTRIBUTES = /* glsl */ `
+export const ATTRIBUTES = /* glsl */ `
 attribute vec3 aRoot;
 attribute vec3 aAxis;
 attribute vec3 aNormal;
 attribute vec2 aSize;
 ${GUST_GLSL}`;
 
-const Sprays: React.FC<{ geometry: THREE.BufferGeometry; kind: Kind }> = ({ geometry, kind }) => {
+export const Sprays: React.FC<{ geometry: THREE.BufferGeometry; kind: Kind }> = ({ geometry, kind }) => {
   const uniforms = useWindUniforms();
+  const real = useWorldLook() === "real";
   const [material, depth] = useMemo(() => {
-    const m = new THREE.MeshToonMaterial({ map: sprayTexture(kind), gradientMap: toonRamp(), vertexColors: true, alphaTest: 0.5, alphaToCoverage: true });
+    // In the real look leaves take the sky's light and a little of the sun through them.
+    const m = real
+      ? new THREE.MeshStandardMaterial({ map: sprayTexture(kind), vertexColors: true, alphaTest: 0.5, alphaToCoverage: true, roughness: 0.75, emissive: "#29420f", emissiveIntensity: 0.35 })
+      : new THREE.MeshToonMaterial({ map: sprayTexture(kind), gradientMap: toonRamp(), vertexColors: true, alphaTest: 0.5, alphaToCoverage: true });
     m.onBeforeCompile = (sh) => {
       Object.assign(sh.uniforms, uniforms);
       sh.vertexShader = sh.vertexShader
@@ -294,7 +354,7 @@ const Sprays: React.FC<{ geometry: THREE.BufferGeometry; kind: Kind }> = ({ geom
       sh.vertexShader = sh.vertexShader.replace("#include <common>", `#include <common>\n${ATTRIBUTES}`).replace("#include <begin_vertex>", STAND);
     };
     return [m, d] as const;
-  }, [kind, uniforms]);
+  }, [kind, uniforms, real]);
   useEffect(
     () => () => {
       material.dispose();
@@ -305,7 +365,7 @@ const Sprays: React.FC<{ geometry: THREE.BufferGeometry; kind: Kind }> = ({ geom
   return <mesh geometry={geometry} material={material} customDepthMaterial={depth} layers={NO_INK} castShadow receiveShadow />;
 };
 
-const Core: React.FC<{ geometry: THREE.BufferGeometry; color: string }> = ({ geometry, color }) => (
+export const Core: React.FC<{ geometry: THREE.BufferGeometry; color: string }> = ({ geometry, color }) => (
   // No ink: its lines would show between the leaves.
   <mesh geometry={geometry} layers={NO_INK} userData={{ set: true }} castShadow receiveShadow>
     <Toon color={color} />
@@ -313,33 +373,39 @@ const Core: React.FC<{ geometry: THREE.BufferGeometry; color: string }> = ({ geo
 );
 
 const ball = new THREE.IcosahedronGeometry(1, 3);
-const coreOf = (blobs: Blob[], k: number) =>
+export const coreOf = (blobs: Blob[], k: number) =>
   joined(blobs.map((b) => ball.clone().scale(b.r * k, b.r * b.flat * k, b.r * k).translate(...(b.at as [number, number, number]))));
 
-function useBuilt<T extends Record<string, THREE.BufferGeometry>>(build: () => T, deps: React.DependencyList): T {
+export function useBuilt<T extends Record<string, THREE.BufferGeometry>>(build: () => T, deps: React.DependencyList): T {
   const made = useMemo(build, deps);
   useEffect(() => () => Object.values(made).forEach((g) => g.dispose()), [made]);
   return made;
 }
 
-const Bark: React.FC<{ geometry: THREE.BufferGeometry; color: string }> = ({ geometry, color }) => (
+export const Bark: React.FC<{ geometry: THREE.BufferGeometry; color: string }> = ({ geometry, color }) => (
   <mesh geometry={geometry} castShadow receiveShadow>
-    <meshToonMaterial color={color} map={barkTexture()} gradientMap={toonRamp()} />
+    {useWorldLook() === "real" ? <meshStandardMaterial color={color} map={barkTexture()} roughness={0.9} /> : <meshToonMaterial color={color} map={barkTexture()} gradientMap={toonRamp()} />}
   </mesh>
 );
 
-/** A leafy tree: bark, roots, branches and a crown of leaves. */
-export const Tree: React.FC<Place & { height?: number; color?: string; trunk?: string; seed?: number; sway?: number }> = ({
+type TreeProps = Place & { height?: number; color?: string; trunk?: string; seed?: number; sway?: number };
+
+/** A leafy tree. In the real look a scanned tree, `seed` picking which and how it stands. */
+export const Tree: React.FC<TreeProps> = (p) => (useWorldLook() === "real" ? <RealTree {...p} /> : <ToonTree {...p} />);
+
+/** A drawn tree: bark, roots, branches and a crown of leaves. */
+const ToonTree: React.FC<TreeProps> = ({
   height = 4.5, color = "#6db04a", trunk = "#8f5f40", seed = 1, sway = 1, ...place
 }) => {
   const built = useBuilt(() => {
     const id = `tree${seed}`;
     const h = height;
     const blobs: Blob[] = [{ at: [rnd1(id, "cx") * 0.03 * h, 0.67 * h, 0], r: 0.21 * h, flat: 0.9 }];
-    for (let i = 0; i < 6; i++) {
-      const a = ((i + rnd(id, "ra", i) * 0.6) / 6) * Math.PI * 2;
-      const far = h * lerp(0.17, 0.24, rnd(id, "rf", i));
-      blobs.push({ at: [Math.cos(a) * far, h * lerp(0.53, 0.68, rnd(id, "ry", i)), Math.sin(a) * far], r: h * lerp(0.12, 0.165, rnd(id, "rr", i)), flat: 0.84 });
+    // Seven boughs of uneven reach and height, so the crown is not a clover from every side.
+    for (let i = 0; i < 7; i++) {
+      const a = ((i + rnd(id, "ra", i) * 0.6) / 7) * Math.PI * 2;
+      const far = h * lerp(0.15, 0.25, rnd(id, "rf", i));
+      blobs.push({ at: [Math.cos(a) * far, h * lerp(0.5, 0.66, rnd(id, "ry", i)), Math.sin(a) * far], r: h * lerp(0.11, 0.165, rnd(id, "rr", i)), flat: 0.84 });
     }
     for (let i = 0; i < 4; i++) {
       const a = ((i + rnd(id, "ta", i) * 0.7) / 4) * Math.PI * 2;
@@ -352,26 +418,32 @@ export const Tree: React.FC<Place & { height?: number; color?: string; trunk?: s
       const a = (i / 5) * Math.PI * 2 + rnd(id, "root", i);
       wood.push(branch([[0, 0.05 * h, 0], [Math.cos(a) * 0.05 * h, 0.022 * h, Math.sin(a) * 0.05 * h], [Math.cos(a) * 0.12 * h, -0.016 * h, Math.sin(a) * 0.12 * h]], (u) => h * lerp(0.03, 0.006, u), 6, 8));
     }
-    for (const b of blobs.slice(1, 7)) {
-      const from = 0.3 + 0.16 * rnd(id, "bf", b.r);
-      wood.push(branch([[bend[0], from * h, bend[1]], [b.at[0] * 0.45, (from * h + b.at[1]) / 2 - 0.015 * h, b.at[2] * 0.45], [b.at[0] * 0.96, b.at[1], b.at[2] * 0.96]], (u) => h * lerp(0.02, 0.007, u), 8, 7));
+    // Limbs fork low enough to show under the crown, then climb into their bough.
+    for (const b of blobs.slice(1, 8)) {
+      const from = 0.27 + 0.1 * rnd(id, "bf", b.r);
+      wood.push(branch([[bend[0], from * h, bend[1]], [b.at[0] * 0.5, (from * h + b.at[1]) / 2 - 0.03 * h, b.at[2] * 0.5], [b.at[0] * 0.9, b.at[1] - 0.02 * h, b.at[2] * 0.9]], (u) => h * lerp(0.024, 0.008, u), 10, 8));
     }
-    return { wood: joined(wood), core: coreOf(blobs, 0.56), leaves: sprayGeometry(sprayed(id, blobs, 1250, h * 0.1, color)) };
+    // A fuller core and more leaves: the dark core showed through as holes.
+    return { wood: joined(wood), core: coreOf(blobs, 0.68), leaves: sprayGeometry(sprayed(id, blobs, 1750, h * 0.1, color)) };
   }, [height, color, seed]);
   const wind = useWind(place, sway)(seed);
   return (
     <group {...at(place)}>
       <group rotation={[wind.z * 0.03 + wind.flutter * 0.004, 0, -wind.x * 0.03 + wind.flutter * 0.006]}>
         <Bark geometry={built.wood} color={trunk} />
-        <Core geometry={built.core} color={shade(color, -0.26)} />
+        <Core geometry={built.core} color={shade(color, -0.2)} />
         <Sprays geometry={built.leaves} kind="leaves" />
       </group>
     </group>
   );
 };
 
-/** A conifer: tiers of boughs that hang from a trunk. */
-export const Pine: React.FC<Place & { height?: number; color?: string; trunk?: string; seed?: number }> = ({ height = 5, color = "#4d8f5f", trunk = "#7d5238", seed = 1, ...place }) => {
+type PineProps = Place & { height?: number; color?: string; trunk?: string; seed?: number };
+
+/** A conifer: tiers of boughs that hang from a trunk. In the real look, of photographed sprigs. */
+export const Pine: React.FC<PineProps> = (p) => (useWorldLook() === "real" ? <RealPine {...p} /> : <ToonPine {...p} />);
+
+const ToonPine: React.FC<PineProps> = ({ height = 5, color = "#4d8f5f", trunk = "#7d5238", seed = 1, ...place }) => {
   const built = useBuilt(() => {
     const id = `pine${seed}`;
     const h = height;
@@ -423,23 +495,52 @@ export const Pine: React.FC<Place & { height?: number; color?: string; trunk?: s
   );
 };
 
-export const Bush: React.FC<Place & { size?: number; color?: string; seed?: number }> = ({ size = 0.9, color = "#67a84a", seed = 1, ...place }) => {
+/** Sprays low on a plant grow out and up: pointing down they went through the ground and cut it off in a line. */
+function offTheGround(sprays: Spray[], size: number) {
+  return sprays
+    .filter((s) => s.at.y > size * 0.07)
+    .map((s) => {
+      if (s.at.y < size * 0.32 && s.axis.y < 0.25) s.axis.setY(0.25).normalize();
+      return s;
+    });
+}
+
+type BushProps = Place & {
+  size?: number;
+  color?: string;
+  seed?: number;
+  /** The colour of its flowers: a rose or hydrangea bush. */
+  flowers?: string;
+  /** In the real look, which flowers: by default blues and violets are hydrangeas, the rest roses. */
+  bloom?: Bloom;
+};
+
+/** A round garden bush. In the real look, of photographed leaves. */
+export const Bush: React.FC<BushProps> = (p) => (useWorldLook() === "real" ? <RealBush {...p} /> : <ToonBush {...p} />);
+
+const ToonBush: React.FC<BushProps> = ({
+  size = 0.9, color = "#67a84a", seed = 1, flowers, ...place
+}) => {
   const built = useBuilt(() => {
     const id = `bush${seed}`;
-    const blobs: Blob[] = [{ at: [0, size * 0.34, 0], r: size * 0.46, flat: 0.86 }];
-    for (let i = 0; i < 5; i++) {
-      const a = ((i + rnd(id, "a", i) * 0.6) / 5) * Math.PI * 2;
-      const far = size * lerp(0.34, 0.5, rnd(id, "f", i));
-      blobs.push({ at: [Math.cos(a) * far, size * lerp(0.2, 0.36, rnd(id, "y", i)), Math.sin(a) * far * 0.8], r: size * lerp(0.26, 0.36, rnd(id, "r", i)), flat: 0.82 });
+    const blobs: Blob[] = [{ at: [0, size * 0.36, 0], r: size * 0.46, flat: 0.86 }];
+    const n = 5 + Math.round(rnd(id, "n") * 2);
+    for (let i = 0; i < n; i++) {
+      const a = ((i + rnd(id, "a", i) * 0.6) / n) * Math.PI * 2;
+      const far = size * lerp(0.32, 0.5, rnd(id, "f", i));
+      blobs.push({ at: [Math.cos(a) * far, size * lerp(0.24, 0.42, rnd(id, "y", i)), Math.sin(a) * far * 0.8], r: size * lerp(0.24, 0.36, rnd(id, "r", i)), flat: 0.82 });
     }
-    return { core: coreOf(blobs, 0.56), leaves: sprayGeometry(sprayed(id, blobs, 480, size * 0.26, color).filter((s) => s.at.y > size * 0.02)) };
-  }, [size, color, seed]);
+    const out: Record<string, THREE.BufferGeometry> = { core: coreOf(blobs, 0.64), leaves: sprayGeometry(offTheGround(sprayed(id, blobs, 760, size * 0.2, color), size)) };
+    if (flowers) out.blooms = sprayGeometry(sprayed(`${id}f`, blobs.map((b) => ({ ...b, r: b.r * 1.06 })), 150, size * 0.27, flowers).filter((s) => s.at.y > size * 0.22));
+    return out;
+  }, [size, color, seed, flowers]);
   const wind = useWind(place)(seed);
   return (
     <group {...at(place)}>
       <group rotation={[wind.z * 0.04, 0, -wind.x * 0.04 + wind.flutter * 0.01]}>
-        <Core geometry={built.core} color={shade(color, -0.26)} />
+        <Core geometry={built.core} color={shade(color, -0.2)} />
         <Sprays geometry={built.leaves} kind="bush" />
+        {built.blooms ? <Sprays geometry={built.blooms} kind="blooms" /> : null}
       </group>
     </group>
   );
@@ -455,28 +556,39 @@ function tuftTexture(tall: boolean) {
   c.width = c.height = 256;
   const g = c.getContext("2d")!;
   g.lineJoin = g.lineCap = "round";
-  const n = tall ? 7 : 6;
+  // Blades fan out from a narrow root, so the tuft grows from a point instead of standing on a cut edge.
+  const n = tall ? 11 : 9;
   const blades = Array.from({ length: n }, (_, i) => {
-    const u = (i / (n - 1)) * 2 - 1;
-    return { x: 128 + u * 54, tip: 128 + u * (tall ? 84 : 104) + rnd1("tuft-x", key, i) * 12, up: (tall ? 222 : 190) * (1 - 0.42 * Math.abs(u)) * (0.86 + 0.14 * rnd("tuft-y", key, i)), w: 17, dark: i % 2 };
-  }).sort((a, b) => b.dark - a.dark);
-  for (const pass of [0, 1]) {
-    for (const b of blades) {
-      const p = new Path2D();
-      p.moveTo(b.x - b.w, 262);
-      p.quadraticCurveTo(b.x - b.w * 0.7, 262 - b.up * 0.6, b.tip, 256 - b.up);
-      p.quadraticCurveTo(b.x + b.w * 1.1, 262 - b.up * 0.5, b.x + b.w, 262);
-      p.closePath();
-      if (pass === 0) {
-        g.lineWidth = 11;
-        g.strokeStyle = "#3f5a44";
-        g.stroke(p);
-      } else {
-        g.fillStyle = b.dark ? "#d3dfcc" : "#ffffff";
-        g.fill(p);
-      }
-    }
+    const u = (i / (n - 1)) * 2 - 1 + rnd1("tuft-u", key, i) * 0.08;
+    return {
+      x: 128 + u * 20,
+      tip: 128 + u * (tall ? 92 : 102) + rnd1("tuft-x", key, i) * 16,
+      up: (tall ? 238 : 204) * (1 - 0.4 * Math.abs(u)) * (0.72 + 0.28 * rnd("tuft-y", key, i)),
+      w: 11 + 5 * rnd("tuft-w", key, i),
+      back: rnd("tuft-b", key, i) < 0.45,
+    };
+  }).sort((a, b) => Number(b.back) - Number(a.back));
+  for (const b of blades) {
+    const lean = b.tip - b.x;
+    const p = new Path2D();
+    p.moveTo(b.x - b.w, 262);
+    p.quadraticCurveTo(b.x - b.w * 0.5 + lean * 0.2, 262 - b.up * 0.62, b.tip, 258 - b.up);
+    p.quadraticCurveTo(b.x + b.w * 0.9 + lean * 0.38, 262 - b.up * 0.46, b.x + b.w, 262);
+    p.closePath();
+    g.lineWidth = 6;
+    g.strokeStyle = "#4d6b4f";
+    g.stroke(p);
+    g.fillStyle = b.back ? "#dfe9d8" : "#ffffff";
+    g.fill(p);
   }
+  // Darker at the root, where the blades shade each other.
+  g.globalCompositeOperation = "source-atop";
+  const dark = g.createLinearGradient(0, 256, 0, 170);
+  dark.addColorStop(0, "rgba(40,66,38,0.22)");
+  dark.addColorStop(1, "rgba(40,66,38,0)");
+  g.fillStyle = dark;
+  g.fillRect(0, 150, 256, 106);
+  g.globalCompositeOperation = "source-over";
   const t = new THREE.CanvasTexture(c);
   t.colorSpace = THREE.SRGBColorSpace;
   t.anisotropy = 4;
@@ -508,8 +620,11 @@ export type GrassProps = {
   clear?: (x: number, z: number) => boolean;
 };
 
-/** Tufts of grass that the wind crosses. They cost next to nothing: they move on the graphics card. */
-export const Grass: React.FC<GrassProps> = ({ position = [0, 0, 0], size = [14, 10], density = 4, height = 0.2, color = "#7cc04f", seed = 1, clear }) => {
+/** Tufts of grass that the wind crosses. In the real look, clumps of real blades. */
+export const Grass: React.FC<GrassProps> = (p) => (useWorldLook() === "real" ? <RealGrass {...p} /> : <ToonGrass {...p} />);
+
+/** Drawn tufts. They cost next to nothing: they move on the graphics card. */
+const ToonGrass: React.FC<GrassProps> = ({ position = [0, 0, 0], size = [14, 10], density = 4, height = 0.2, color = "#7cc04f", seed = 1, clear }) => {
   const mesh = useRef<THREE.InstancedMesh>(null);
   const max = Math.min(6000, Math.max(1, Math.round(size[0] * size[1] * density)));
   const tall = height > 0.35;
@@ -548,7 +663,8 @@ export const Grass: React.FC<GrassProps> = ({ position = [0, 0, 0], size = [14, 
       if (clear?.(x, z)) continue;
       const k = height * (0.7 + 0.6 * rnd("gk", seed, i));
       const wide = k * (tall ? 0.8 : 1.15) * (0.85 + 0.3 * rnd("gf", seed, i));
-      m.makeScale(wide, k, wide).setPosition(x, py, z);
+      // A little sunk, so the root sits in the ground.
+      m.makeScale(wide, k, wide).setPosition(x, py - k * 0.05, z);
       im.setMatrixAt(n, m);
       im.setColorAt(n, tone.set(shade(color, rnd1("gc", seed, i) * 0.1)));
       n++;

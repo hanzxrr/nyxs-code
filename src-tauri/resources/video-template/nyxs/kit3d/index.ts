@@ -34,6 +34,10 @@ export {
   toonRamp,
 } from "./stage";
 export type { CutoutProps, HouseProps, RoomProps, ToonProps } from "./stage";
+export { Bush, Grass, Pine, Tree } from "./plants";
+export { Cactus, Flower, FlowerBed, Palm, PottedPlant } from "./flora";
+export type { CactusKind, FlowerKind, PotPlant } from "./flora";
+export type { GrassProps } from "./plants";
 export { flashAt } from "./lightning";
 export type { Strike } from "./lightning";
 export { Puddle, Rain, StormClouds } from "./storm";
@@ -73,8 +77,8 @@ export { Rope, heldCamera, heldObject, heldPlank, heldRopeEnd, heldTape, heldYar
 export { CAMERA, PLANK, TAPE } from "./objects3d";
 export { METRE, graspBar, graspBox, graspCylinder, graspFlat, leftOf } from "./objects3d";
 export type { HeldObject, HeldObjectAt } from "./objects3d";
+export { Crop } from "./crops";
+export type { CropKind, CropProps, Laid } from "./crops";
 export { clock } from "./clock";
 export type { Clock, SpokenWord } from "./clock";
-export { Bush, Grass, Pine, Tree } from "./plants";
-export type { GrassProps } from "./plants";
 export { asset, ASSET_MARK } from "./library";
