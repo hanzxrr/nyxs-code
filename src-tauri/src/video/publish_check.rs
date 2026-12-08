@@ -104,9 +104,79 @@ pub struct Check {
     pub description: String,
 }
 
-/// The description with its sources at the end. Links in a Short's description can't be clicked,
-/// but they can be read and copied.
+/// One library asset a video shows, as the render noted it (`nyxs/lib/assetLibrary.mjs`).
+#[derive(serde::Deserialize, Default)]
+#[serde(default)]
+pub struct UsedAsset {
+    pub id: String,
+    pub name: String,
+    pub license: String,
+    pub credit: String,
+    /// Gone from the library when the video was rendered: its credit is unknown.
+    pub missing: bool,
+}
+
+/// The library assets a video shows, from the `<video>.assets.json` its render wrote beside it (none
+/// for a video rendered without one).
+pub fn used_assets(video_path: &str) -> Vec<UsedAsset> {
+    #[derive(serde::Deserialize)]
+    struct File {
+        assets: Vec<UsedAsset>,
+    }
+    if video_path.trim().is_empty() {
+        return Vec::new();
+    }
+    fs::read(format!("{}.assets.json", video_path.trim()))
+        .ok()
+        .and_then(|b| serde_json::from_slice::<File>(&b).ok())
+        .map(|f| f.assets)
+        .unwrap_or_default()
+}
+
+/// The credit lines a video owes: one per CC BY asset it shows (CC0 owes none).
+pub fn credits(video_path: &str) -> Vec<String> {
+    let mut out: Vec<String> = used_assets(video_path)
+        .into_iter()
+        .filter(|a| a.license != "CC0-1.0" && !a.credit.trim().is_empty())
+        .map(|a| a.credit.trim().to_string())
+        .collect();
+    out.dedup();
+    out
+}
+
+/// The description with its sources at the end, and after them the credits of the library's CC BY
+/// models the video shows, always from the file as it is now. Links in a Short's description
+/// can't be clicked, but they can be read and copied.
 pub fn full_description(p: &Package) -> String {
+    let text = description_with_sources(p);
+    let owed = credits(&p.video_path);
+    if owed.is_empty() {
+        return text;
+    }
+    let label = match p.credits_label.trim() {
+        "" => "Credits:",
+        l => l,
+    };
+    let block = format!(
+        "{label}
+{}",
+        owed.join(
+            "
+"
+        )
+    );
+    if text.is_empty() {
+        block
+    } else {
+        format!(
+            "{text}
+
+{block}"
+        )
+    }
+}
+
+fn description_with_sources(p: &Package) -> String {
     let lines: Vec<String> = p
         .sources
         .iter()
@@ -166,6 +236,19 @@ pub fn text_issues(p: &Package, publish_at_utc: Option<&str>, now_secs: i64) -> 
             "angleBrackets",
             "YouTube doesn't take < or > in the title or the description.",
         ));
+    }
+    for a in used_assets(&p.video_path)
+        .iter()
+        .filter(|a| a.missing || (a.license != "CC0-1.0" && a.credit.trim().is_empty()))
+    {
+        let name = if a.name.is_empty() { &a.id } else { &a.name };
+        out.push(
+            Issue::error(
+                "creditUnknown",
+                format!("The video shows {name}, whose credit isn't known: it left the asset library before the render."),
+            )
+            .with("name", name.as_str()),
+        );
     }
     if !p.sources.iter().any(|s| !s.url.trim().is_empty()) {
         out.push(Issue::warning(

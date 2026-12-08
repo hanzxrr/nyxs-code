@@ -2853,6 +2853,7 @@ const t: Translations = {
       descriptionTooLong: "स्रोतों सहित विवरण {length} बाइट का है; अधिकतम {max}।",
       angleBrackets: "YouTube शीर्षक या विवरण में < या > स्वीकार नहीं करता।",
       noSources: "कोई स्रोत नहीं है।",
+      creditUnknown: "वीडियो में {name} दिखता है, पर उसका श्रेय पता नहीं: रेंडर के समय वह मॉडल लाइब्रेरी में नहीं था।",
       languageMissing: "भाषा चुनें।",
       aiUnanswered: "इस सवाल का जवाब दें।",
       kidsUnanswered: "इस सवाल का जवाब दें।",

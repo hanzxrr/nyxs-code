@@ -104,6 +104,7 @@ const FIELD_OF: Record<string, PublishField> = {
   descriptionTooLong: "description",
   angleBrackets: "description",
   noSources: "sources",
+  creditUnknown: "description",
   languageMissing: "language",
   aiUnanswered: "ai",
   kidsUnanswered: "kids",

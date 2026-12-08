@@ -108,6 +108,67 @@ fn puts_the_sources_under_the_description() {
 }
 
 #[test]
+fn puts_the_credits_of_the_models_the_video_shows_last() {
+    let t = Temp::new();
+    let video = t.0.join("short.mp4");
+    let mut p = package();
+    p.video_path = video.to_string_lossy().into_owned();
+    p.sources_label = "Fuentes:".into();
+    p.credits_label = "Créditos:".into();
+    // No file beside the video: nothing owed, as before.
+    assert_eq!(
+        full_description(&p),
+        "Two pump to the gills.
+
+Fuentes:
+Smithsonian: https://example.org/octopus"
+    );
+    fs::write(
+        format!("{}.assets.json", video.display()),
+        r#"{"assets":[
+            {"id":"polyhaven.clean_asphalt","name":"Clean Asphalt","license":"CC0-1.0","credit":"Clean Asphalt, de Dimitrios Savva (Poly Haven), CC0"},
+            {"id":"sketchfab.urban-10","name":"Urban '10","license":"CC-BY-4.0","credit":"Urban '10, de Daniel Zhabotinsky (Sketchfab), CC BY 4.0"},
+            {"id":"khronos.car-concept","name":"CarConcept","license":"CC-BY-4.0","credit":"CarConcept, de Eric Chadwick (Khronos glTF Sample Assets), CC BY 4.0"}
+        ]}"#,
+    )
+    .unwrap();
+    assert_eq!(
+        full_description(&p),
+        "Two pump to the gills.
+
+Fuentes:
+Smithsonian: https://example.org/octopus
+
+Créditos:
+Urban '10, de Daniel Zhabotinsky (Sketchfab), CC BY 4.0
+CarConcept, de Eric Chadwick (Khronos glTF Sample Assets), CC BY 4.0"
+    );
+    assert!(!text_issues(&p, None, NOW)
+        .iter()
+        .any(|i| i.code == "creditUnknown"));
+    p.credits_label.clear();
+    assert!(full_description(&p).contains(
+        "
+
+Credits:
+Urban '10"
+    ));
+    // An asset that had left the library when the video was rendered: its credit can't be given.
+    fs::write(
+        format!("{}.assets.json", video.display()),
+        r#"{"assets":[{"id":"sketchfab.gone","name":"sketchfab.gone","license":"","credit":"","missing":true}]}"#,
+    )
+    .unwrap();
+    let issues = text_issues(&p, None, NOW);
+    let unknown = issues
+        .iter()
+        .find(|i| i.code == "creditUnknown")
+        .expect("creditUnknown");
+    assert_eq!(unknown.level, Level::Error);
+    assert_eq!(unknown.params["name"], "sketchfab.gone");
+}
+
+#[test]
 fn counts_the_title_in_characters_and_the_description_in_bytes() {
     let mut p = package();
     p.title = "ñ".repeat(100);

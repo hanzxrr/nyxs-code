@@ -83,6 +83,7 @@ export function applyPackageInput(old: PublishPackage, input: Json, resolve: (pa
   if (input.description !== undefined) p.description = text("description");
   if (input.sources !== undefined) p.sources = readSources(input.sources);
   if (input.sources_label !== undefined) p.sourcesLabel = text("sources_label");
+  if (input.credits_label !== undefined) p.creditsLabel = text("credits_label");
   if (input.language !== undefined) p.language = text("language");
   if (input.category !== undefined) {
     if (!PUBLISH_CATEGORIES.includes(input.category as PublishCategory)) throw new VideoToolError(`category is one of YouTube's ids: ${PUBLISH_CATEGORIES.join(", ")}.`);
@@ -181,6 +182,7 @@ export const PUBLISH_TOOLS: VideoToolDef[] = [
       description: { type: "string", description: "Without the sources, which go under it. No hashtags." },
       sources: { type: "array", items: { type: "object", properties: { title: { type: "string" }, url: { type: "string" } }, additionalProperties: false }, description: "Where the facts come from." },
       sources_label: { type: "string", description: "What goes before them, in the video's language: \"Fuentes:\"." },
+      credits_label: { type: "string", description: "What goes before the credits of the CC BY models the video shows, in its language: \"Créditos:\". The credits themselves go in by themselves, from the render." },
       language: { type: "string", description: "The video's language: \"en\", \"es-ES\"." },
       category: { type: "string", enum: [...PUBLISH_CATEGORIES], description: "YouTube's category, 27 by default: 27 Education, 1 Film & Animation, 2 Autos & Vehicles, 10 Music, 15 Pets & Animals, 17 Sports, 19 Travel & Events, 20 Gaming, 22 People & Blogs, 23 Comedy, 24 Entertainment, 25 News & Politics, 26 Howto & Style, 28 Science & Technology." },
       realistic_ai: { type: ["boolean", "null"], description: "Whether it shows realistic scenes, people or events made or altered with AI. A clearly unreal animation doesn't count." },

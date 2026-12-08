@@ -2853,6 +2853,7 @@ const t: Translations = {
       descriptionTooLong: "説明と出典は {length} バイトです。上限は {max} バイトです。",
       angleBrackets: "タイトルと説明に < と > は使えません。",
       noSources: "出典がありません。",
+      creditUnknown: "動画に {name} が映っていますが、クレジットが分かりません。レンダリング時にモデルライブラリにありませんでした。",
       languageMissing: "言語を選んでください。",
       aiUnanswered: "この質問に答えてください。",
       kidsUnanswered: "この質問に答えてください。",

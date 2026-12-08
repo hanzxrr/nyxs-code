@@ -34,6 +34,9 @@ export interface PublishPackage {
   sources: PublishSource[];
   /** What goes before the sources, in the video's language. */
   sourcesLabel: string;
+  /** What goes before the credits of the library's CC BY models the video shows, in its language.
+   *  The credits themselves are added by the backend from the render's `<video>.assets.json`. */
+  creditsLabel: string;
   language: string;
   category: PublishCategory;
   realisticAi: boolean | null;
@@ -96,6 +99,7 @@ export const emptyPackage = (): PublishPackage => ({
   description: "",
   sources: [],
   sourcesLabel: "",
+  creditsLabel: "",
   language: "",
   category: "27",
   realisticAi: null,

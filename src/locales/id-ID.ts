@@ -2853,6 +2853,7 @@ const t: Translations = {
       descriptionTooLong: "Deskripsi beserta sumbernya {length} byte; maksimum {max}.",
       angleBrackets: "YouTube tidak menerima < atau > di judul atau deskripsi.",
       noSources: "Tidak ada sumber.",
+      creditUnknown: "Video menampilkan {name}, tetapi kreditnya tidak diketahui: saat dirender, model itu sudah tidak ada di pustaka.",
       languageMissing: "Pilih bahasa.",
       aiUnanswered: "Jawab pertanyaan ini.",
       kidsUnanswered: "Jawab pertanyaan ini.",

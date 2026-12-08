@@ -2853,6 +2853,7 @@ const t: Translations = {
       descriptionTooLong: "La description avec ses sources fait {length} octets ; le maximum est {max}.",
       angleBrackets: "YouTube n'accepte ni < ni > dans le titre ou la description.",
       noSources: "Elle n'a pas de sources.",
+      creditUnknown: "La vidéo montre {name}, mais on ne sait pas à qui l'attribuer : il n'était plus dans la bibliothèque de modèles au moment du rendu.",
       languageMissing: "Choisis la langue.",
       aiUnanswered: "Réponds à cette question.",
       kidsUnanswered: "Réponds à cette question.",

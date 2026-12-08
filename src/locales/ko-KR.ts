@@ -2853,6 +2853,7 @@ const t: Translations = {
       descriptionTooLong: "설명과 출처가 {length}바이트입니다. 최대 {max}바이트입니다.",
       angleBrackets: "제목과 설명에는 <와 >를 쓸 수 없습니다.",
       noSources: "출처가 없습니다.",
+      creditUnknown: "영상에 {name}이(가) 나오지만 출처 표시를 알 수 없습니다. 렌더링할 때 모델 라이브러리에 없었습니다.",
       languageMissing: "언어를 선택하세요.",
       aiUnanswered: "이 질문에 답하세요.",
       kidsUnanswered: "이 질문에 답하세요.",

@@ -2833,6 +2833,7 @@ export interface Translations {
       descriptionTooLong: string;
       angleBrackets: string;
       noSources: string;
+      creditUnknown: string;
       languageMissing: string;
       aiUnanswered: string;
       kidsUnanswered: string;

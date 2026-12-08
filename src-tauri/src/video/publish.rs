@@ -112,6 +112,9 @@ pub struct Package {
     pub sources: Vec<Source>,
     /// What goes before the sources in the description ("Sources:"), in the video's language.
     pub sources_label: String,
+    /// What goes before the credits of the library's CC BY models the video shows ("Credits:"), in
+    /// the video's language. The credits themselves come from the render (`<video>.assets.json`).
+    pub credits_label: String,
     /// BCP-47 language of the video and its texts.
     pub language: String,
     pub category: Category,
