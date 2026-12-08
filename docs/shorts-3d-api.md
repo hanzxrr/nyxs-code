@@ -141,6 +141,7 @@ flat), `beard` (none moustache full stubble), `glasses`, `wide` (1), `headSize` 
 | `talk` | `true` (made-up syllables), or `(frame) => 0..1` from the voice's word times. `mouth={false}` draws none |
 | `gaze`, `blink`, `seed` | Where the pupils point `[x, y]` -1..1; blinks; its own rhythm of blinks and breath, one per person |
 | `tilt`, `scale` | Lean of the whole body (radians), size |
+| `still` | No breathing or shifting of weight: a statue, a waxwork, a mannequin (with `blink={false}`) |
 | `seat` / `seatAt` | Height of the seat when it sits (0.45 is `Chair`), and the seat's anchor; `direct()` sets both from a mark's `seat` |
 | `hold` | Things held: the `held*` helpers below, or `heldObject` for a model of one's own |
 | `onHead` / `onBody` | 3D pieces worn, in the head's or body's own space (`FIGURE_AT`, `FIGURE_UNITS`); `ears={false}` under hair that covers them |

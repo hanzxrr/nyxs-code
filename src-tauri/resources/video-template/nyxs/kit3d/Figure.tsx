@@ -1170,6 +1170,12 @@ export type FigureProps = {
   /** `false` hides the ears: someone whose hair (worn with `onHead`) covers them. */
   ears?: boolean;
   /**
+   * `true`: it doesn't breathe or shift its weight while it stands, so it stays exactly in its pose from frame to
+   * frame, for a statue, a waxwork or a mannequin. Pair it with `blink={false}`; a pose, a walk or `talk` still
+   * move it as they say.
+   */
+  still?: boolean;
+  /**
    * Called every frame, before it is drawn, with where each palm and the head are in the world (metres)
    * and how they are turned (a hand's fingers along its -y, its palm facing -z): to tie a rope to a hand
    * (`Rope`) or keep something with it.
@@ -1213,6 +1219,7 @@ export const Figure: React.FC<FigureProps> = ({
   onBody,
   ears: showEars = true,
   onHands,
+  still = false,
 }) => {
   const { frame: worldFrame, sun } = useWorld();
   const compFrame = useCompositionFrame();
@@ -1286,13 +1293,10 @@ export const Figure: React.FC<FigureProps> = ({
   const pelvisYaw = going && going.on > 0.01 ? going.on * 4.5 * Math.sin(phase * Math.PI * 2) : 0;
   const chestYaw = -pelvisYaw * 0.55;
 
-  let p = breathe(
-    going && going.on > 0
-      ? mixPose(basePose, walkPose(going.phase, walk?.energy ?? (going as { energy?: number }).energy ?? 1), going.on)
-      : basePose,
-    frame,
-    seed,
-  );
+  const posed = going && going.on > 0
+    ? mixPose(basePose, walkPose(going.phase, walk?.energy ?? (going as { energy?: number }).energy ?? 1), going.on)
+    : basePose;
+  let p = still ? posed : breathe(posed, frame, seed);
 
   // Speech and facial expression.
   const baseFace = resolveFaceAt(expression, frame);
@@ -1928,7 +1932,7 @@ export const Figure: React.FC<FigureProps> = ({
   }
   const on = going?.on ?? 0;
   // Over the foot that bears the weight, smoothly; standing, a slow shift from one leg to the other.
-  let sway = steps ? on * (p.sway || 7 * Math.sin(phase * Math.PI * 2)) : Math.sin(frame * 0.018 + seed * 2.1) * 2.4;
+  let sway = steps ? on * (p.sway || 7 * Math.sin(phase * Math.PI * 2)) : still ? 0 : Math.sin(frame * 0.018 + seed * 2.1) * 2.4;
   // A real gait turns the hips one way and the shoulders the other, rolls the body over the stance foot and
   // keeps the head level; a load on one arm drops that shoulder and leans the body away from it.
   const loadK = hold?.length ? (hold.some((h) => h.hand === "R") ? 1 : -1) : 0;
