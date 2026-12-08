@@ -1,4 +1,9 @@
 {
+ "0.8.85": {
+  "fixed": [
+   "Mac에서 Claude Code 로그인, 다른 계정 추가, Codex나 Grok 로그인을 하면 Nyxs에 터미널 제어 권한을 준 적이 없어도 다시 터미널이 열립니다."
+  ]
+ },
  "0.8.84": {
   "added": [
    "커넥터에 The New Pipeline이 추가되었습니다. 업무용 이메일로 로그인하고 The New Pipeline에서 승인하면 채팅에서 사건을 물어볼 수 있습니다."

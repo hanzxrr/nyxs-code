@@ -1,4 +1,9 @@
 {
+ "0.8.85": {
+  "fixed": [
+   "Auf einem Mac öffnet die Anmeldung bei Claude Code, das Hinzufügen eines weiteren Kontos oder die Anmeldung bei Codex oder Grok wieder das Terminal, auch wenn Nyxs das Terminal nie steuern durfte."
+  ]
+ },
  "0.8.84": {
   "added": [
    "The New Pipeline kommt zu den Konnektoren: Melde dich mit deiner Arbeits-E-Mail an, bestätige in The New Pipeline und frag im Chat nach deinen Fällen."

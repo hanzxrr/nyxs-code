@@ -13,6 +13,45 @@ export interface ChangelogEntry {
 
 export const CHANGELOG: ChangelogEntry[] = [
   {
+    version: "0.8.85",
+    date: "December 8, 2026",
+    fixed: [
+      "On a Mac, signing in to Claude Code, adding another account, or signing in to Codex or Grok opens Terminal again, even where Nyxs was never allowed to control Terminal.",
+    ],
+    card: {
+      v: 1,
+      slides: [
+        {
+          title: {
+            "en-US": "Sign-in fixed on Mac", "es-ES": "Inicio de sesión en Mac", "fr-FR": "Connexion réparée sur Mac", "de-DE": "Mac-Anmeldung repariert",
+            "it-IT": "Accesso su Mac sistemato", "pt-BR": "Login no Mac corrigido", "id-ID": "Login di Mac diperbaiki", "ja-JP": "Mac のサインインを修正",
+            "ko-KR": "Mac 로그인 수정", "hi-IN": "Mac पर साइन-इन ठीक",
+          },
+          desc: {
+            "en-US": "On a Mac, Claude Code's sign-in opens Terminal again, with no extra permission.",
+            "es-ES": "En Mac, iniciar sesión en Claude Code vuelve a abrir la Terminal sin pedir permisos.",
+            "fr-FR": "Sur Mac, la connexion à Claude Code rouvre le Terminal sans autorisation de plus.",
+            "de-DE": "Am Mac öffnet die Anmeldung bei Claude Code wieder das Terminal, ohne Extra-Rechte.",
+            "it-IT": "Su Mac, l'accesso a Claude Code riapre il Terminale senza permessi aggiuntivi.",
+            "pt-BR": "No Mac, entrar no Claude Code volta a abrir o Terminal, sem permissões extras.",
+            "id-ID": "Di Mac, masuk ke Claude Code kembali membuka Terminal tanpa izin tambahan.",
+            "ja-JP": "Mac で Claude Code にサインインすると、追加の許可なしでターミナルが開きます。",
+            "ko-KR": "Mac에서 Claude Code 로그인 시 추가 권한 없이 터미널이 다시 열립니다.",
+            "hi-IN": "Mac पर Claude Code में साइन-इन अब बिना अतिरिक्त अनुमति के Terminal खोलता है।",
+          },
+          scene: {
+            kind: "terminal",
+            lines: [
+              { kind: "cmd", text: "claude auth login" },
+              { kind: "out", text: "Opening browser to sign in…" },
+              { kind: "ok", text: "Signed in to Claude" },
+            ],
+          },
+        },
+      ],
+    },
+  },
+  {
     version: "0.8.84",
     date: "December 8, 2026",
     added: [
