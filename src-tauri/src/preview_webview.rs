@@ -39,6 +39,23 @@ struct Page {
 static PAGES: Mutex<Option<HashMap<String, Page>>> = Mutex::new(None);
 static SEQ: Mutex<u32> = Mutex::new(0);
 
+type TabLock = std::sync::Arc<tauri::async_runtime::Mutex<()>>;
+
+/// Opening and closing a tab take turns. A webview takes a while to make (a profile's first move
+/// into the app's WebView2 took 37 s), and the panel asks again with new bounds meanwhile: each
+/// of those calls found no page yet and made another webview, left showing over the app.
+static TAB_LOCKS: Mutex<Option<HashMap<String, TabLock>>> = Mutex::new(None);
+
+fn tab_lock(tab: &str) -> TabLock {
+    TAB_LOCKS
+        .lock()
+        .unwrap_or_else(|e| e.into_inner())
+        .get_or_insert_with(HashMap::new)
+        .entry(tab.to_string())
+        .or_default()
+        .clone()
+}
+
 fn with_pages<R>(f: impl FnOnce(&mut HashMap<String, Page>) -> R) -> R {
     f(PAGES
         .lock()
@@ -347,6 +364,9 @@ pub async fn preview_open(
     // off the window) must leave it where it is.
     let focus = focus.unwrap_or(!hidden);
     claim(&tab);
+    // A call that waited finds the page the one before it made, and only moves it.
+    let lock = tab_lock(&tab);
+    let _turn = lock.lock().await;
 
     if let Some(wv) = find(&app, &tab) {
         let (same_profile, same_url) = with_pages(|pages| {
@@ -1072,6 +1092,9 @@ pub fn preview_claim(tabs: Vec<String>) {
 
 #[tauri::command]
 pub async fn preview_close(app: AppHandle, tab: String) -> Result<(), String> {
+    // After an opening still under way: closed before it, its page would show up afterwards.
+    let lock = tab_lock(&tab);
+    let _turn = lock.lock().await;
     if let Some(wv) = find(&app, &tab) {
         crate::preview_cdp::forget(wv.label());
         crate::preview_devtools::forget(wv.label());

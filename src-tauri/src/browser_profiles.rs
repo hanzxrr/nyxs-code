@@ -60,7 +60,10 @@ pub(crate) fn profile_ids_in(web: &Path) -> Vec<[u8; 16]> {
         .collect()
 }
 
-/// Caches the copy leaves behind: WebView2 rebuilds them, and they're most of a profile's size.
+/// Caches the copy leaves behind, by their path in the profile: WebView2 and the sites rebuild
+/// them, and they're most of a profile's size. Sites' offline caches (Service Worker's
+/// CacheStorage) were 314 of the 367 MB of the "shared" profile, and copying them held the
+/// browser blank for 37 s; the workers' registrations (Service Worker/Database) move.
 const NOT_COPIED: &[&str] = &[
     "Cache",
     "Code Cache",
@@ -70,7 +73,15 @@ const NOT_COPIED: &[&str] = &[
     "DawnWebGPUCache",
     "GrShaderCache",
     "ShaderCache",
+    "Service Worker/CacheStorage",
+    "Service Worker/ScriptCache",
 ];
+
+/// Whether the copy leaves the entry at `rel` (its path inside the profile) behind.
+fn not_copied(rel: &Path) -> bool {
+    let rel = rel.to_string_lossy().replace('\\', "/");
+    NOT_COPIED.contains(&rel.as_str())
+}
 
 /// The encrypted columns of a profile's databases: (file, table, column).
 const ENCRYPTED: &[(&str, &str, &str)] = &[
@@ -125,24 +136,25 @@ pub(crate) fn migrate(old: &Path, web: &Path, id: &[u8; 16]) -> Result<(), Strin
 /// Copies a profile folder but its caches. Fails on a file it can't read: a browser still has the
 /// old folder open (an older Nyxs running beside this one).
 fn copy_profile(from: &Path, to: &Path) -> Result<(), String> {
-    fn walk(from: &Path, to: &Path, top: bool) -> std::io::Result<()> {
+    fn walk(from: &Path, to: &Path, rel: &Path) -> std::io::Result<()> {
         std::fs::create_dir_all(to)?;
         for entry in std::fs::read_dir(from)? {
             let entry = entry?;
             let name = entry.file_name();
-            if top && NOT_COPIED.iter().any(|n| name == *n) {
+            let rel = rel.join(&name);
+            if not_copied(&rel) {
                 continue;
             }
             let (src, dst) = (entry.path(), to.join(&name));
             if entry.file_type()?.is_dir() {
-                walk(&src, &dst, false)?;
+                walk(&src, &dst, &rel)?;
             } else {
                 std::fs::copy(&src, &dst)?;
             }
         }
         Ok(())
     }
-    walk(from, to, true).map_err(|e| format!("couldn't copy the browser profile: {e}"))
+    walk(from, to, Path::new("")).map_err(|e| format!("couldn't copy the browser profile: {e}"))
 }
 
 fn reencrypt_profile(dir: &Path, old_key: &[u8; 32], new_key: &[u8; 32]) -> Result<(), String> {
@@ -329,6 +341,42 @@ mod tests {
         let ids = profile_ids_in(&web);
         let _ = std::fs::remove_dir_all(&web);
         assert_eq!(ids, vec![id]);
+    }
+
+    #[test]
+    fn the_copy_leaves_caches_behind_and_keeps_what_sites_need() {
+        let root = std::env::temp_dir().join(format!("nyxs-copy-{}", std::process::id()));
+        let _ = std::fs::remove_dir_all(&root);
+        let (from, to) = (root.join("old"), root.join("new"));
+        for file in [
+            "Network/Cookies",
+            "Login Data",
+            "Service Worker/Database/MANIFEST",
+            "Service Worker/CacheStorage/abc/index",
+            "Service Worker/ScriptCache/index",
+            "Cache/Cache_Data/f_000001",
+            "IndexedDB/https_a.test_0/LOG",
+        ] {
+            let path = from.join(file);
+            std::fs::create_dir_all(path.parent().unwrap()).unwrap();
+            std::fs::write(path, b"x").unwrap();
+        }
+        copy_profile(&from, &to).unwrap();
+        let has = |file: &str| to.join(file).exists();
+        let kept = [
+            has("Network/Cookies"),
+            has("Login Data"),
+            has("Service Worker/Database/MANIFEST"),
+            has("IndexedDB/https_a.test_0/LOG"),
+        ];
+        let left = [
+            has("Service Worker/CacheStorage"),
+            has("Service Worker/ScriptCache"),
+            has("Cache"),
+        ];
+        let _ = std::fs::remove_dir_all(&root);
+        assert_eq!(kept, [true; 4]);
+        assert_eq!(left, [false; 3]);
     }
 
     #[test]
