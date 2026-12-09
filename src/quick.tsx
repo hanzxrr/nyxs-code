@@ -8,12 +8,14 @@ import { initTheme } from "./lib/theme";
 import { installFrontendLogging } from "./lib/logs";
 import { initAppearance } from "./lib/appearance";
 import { getLanguage, loadLanguage } from "./lib/i18n";
+import { installNativeContextMenuGuard } from "./lib/nativeContextMenu";
 
 // The quick-prompt window's own entry (quick.html): it used to load the whole app in a second
 // WebView at start-up only to draw this box.
 installFrontendLogging();
 initTheme();
 initAppearance();
+installNativeContextMenuGuard();
 
 void loadLanguage(getLanguage()).then(() => {
   createRoot(document.getElementById("root")!).render(
