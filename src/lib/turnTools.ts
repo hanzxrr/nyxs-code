@@ -13,7 +13,6 @@ import type { AgentRunner } from "./orchestrator";
 import type { RunnerDeps } from "./orchestratorRunner";
 import { supportsNativeToolSearch } from "./promptPrefix";
 import { nativeToolSearchUnsupported } from "./providerFetch";
-import { classifyFailure, formatRecoveryHint } from "./recovery";
 import type { Settings } from "./settings";
 import { collectText } from "./turnStream";
 import { DEFER_LOCAL_TOOLS, EXTRACT_SYSTEM } from "./turnSupport";
@@ -50,24 +49,16 @@ export function createExtractor(o: {
   };
 }
 
-/** Gates the MCP tools that loaded and reports the servers that didn't. A server's own
+/** Gates the MCP tools that loaded. A server that didn't connect is only recorded: every turn
+ *  connects every enabled connector, whatever the message is about, so a warning in the reply
+ *  would be noise there; the Connectors page shows each one's state. A server's own
  *  confirmations (Gmail's "Allow once") are asked with the chat's question card. */
-export function connectMcpTools(
-  loaded: { tools: ToolSet; errors: string[] },
-  gate: PermissionGate | undefined,
-  warn: (text: string) => void,
-  askUser?: AskUserFn,
-): ToolSet {
+export function connectMcpTools(loaded: { tools: ToolSet; errors: string[] }, gate: PermissionGate | undefined, askUser?: AskUserFn): ToolSet {
   const { tools, errors } = loaded;
   for (const server of new Set(Object.keys(tools).map((k) => k.split("__")[1]).filter(Boolean))) {
     emitEvent({ type: "mcp.connected", server });
   }
-  for (const err of errors) {
-    emitEvent({ type: "mcp.server_failed", server: String(err) });
-    const finding = classifyFailure(String(err));
-    const hint = finding ? ` — ${formatRecoveryHint(finding)}` : "";
-    warn(`\n\n> ⚠️ MCP — couldn't connect to ${err}${hint}\n\n`);
-  }
+  for (const err of errors) emitEvent({ type: "mcp.server_failed", server: String(err) });
   return gateToolSet(withMcpApproval(tools, askUser ? askMcpApproval(askUser) : undefined), gate);
 }
 

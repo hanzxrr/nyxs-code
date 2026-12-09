@@ -4,6 +4,7 @@ import { userSkillsDir, userAttachmentsDir, userForeignSkillsDirs } from "@/lib/
 import { getModel, getActiveModels, supportsImages, supportsPdf, supportsVideo, videoModelKey, PROVIDERS, type ModelInfo } from "./models";
 import { buildTools, usesApplyPatch, type AgentPathScope } from "./agentTools";
 import { detectReplyLanguage } from "./replyLanguage";
+import { currentUserProfilePrompt } from "./prompts/userProfile";
 import { buildSystemPromptCacheBlocks, modelFamilyOf } from "./systemPrompt";
 import { projectFilesDirFor, projectPromptFor } from "./projects/projectPrompt";
 import { scanInjectedState, stripProviderExecutedParts, type InjectedState } from "./promptPrefix";
@@ -244,6 +245,7 @@ For a multi-dimension code review, or whenever the user asks to "use Workflow", 
     leanReasoning: model.provider === "minimax-anthropic",
     modelFamily: modelFamilyOf(model.provider, model.apiModel),
     patchEdits,
+    userProfile: await currentUserProfilePrompt(),
   });
   const mainSystem = systemBlocks.join("\n\n");
 
@@ -312,7 +314,7 @@ For a multi-dimension code review, or whenever the user asks to "use Workflow", 
       })
     : {};
 
-  const mcpTools = isTauri && enabledMcpServers.length > 0 ? connectMcpTools(mcpLoaded, gate, o.onChunk, askUser) : {};
+  const mcpTools = isTauri && enabledMcpServers.length > 0 ? connectMcpTools(mcpLoaded, gate, askUser) : {};
 
   const tools: ToolSet = { ...localTools, ...mcpTools, ...(deps.extraTools ?? {}) };
 

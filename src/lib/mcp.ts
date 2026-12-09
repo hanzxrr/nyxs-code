@@ -220,12 +220,39 @@ export const CONNECTOR_CATALOG: ConnectorCatalogEntry[] = [
 
 const STORAGE_KEY = "optimicer.mcp.v1";
 
+const isLocalUrl = (url: string) => /^https?:\/\/(localhost|127\.0\.0\.1|\[::1\])(:\d+)?\//i.test(url.trim());
+
+/** A catalog connector added while its server was being tested locally keeps pointing at the
+ *  developer's machine (`http://localhost:4100/…`) after the catalog moved to the real address,
+ *  and fails on every turn. It goes back to the catalog's address, and the OAuth client the local
+ *  server registered is dropped so the real one registers its own. */
+export function withCatalogUrls(servers: McpServer[], catalog: ConnectorCatalogEntry[] = CONNECTOR_CATALOG): { servers: McpServer[]; changed: boolean } {
+  let changed = false;
+  const out = servers.map((s) => {
+    if (isStdioServer(s) || !isLocalUrl(s.url)) return s;
+    const entry = catalog.find((c) => c.name === s.name && !isLocalUrl(c.url));
+    if (!entry) return s;
+    changed = true;
+    const { oauthClientId: _id, oauthClientSecret: _secret, ...rest } = s;
+    return {
+      ...rest,
+      url: entry.url,
+      ...(entry.oauthClientId ? { oauthClientId: entry.oauthClientId } : {}),
+      ...(entry.oauthClientSecret ? { oauthClientSecret: entry.oauthClientSecret } : {}),
+    };
+  });
+  return { servers: out, changed };
+}
+
 export function loadMcpServers(): McpServer[] {
   try {
     const raw = localStorage.getItem(accountKey(STORAGE_KEY));
     if (!raw) return [];
     const parsed = JSON.parse(raw);
-    return Array.isArray(parsed) ? (parsed as McpServer[]) : [];
+    if (!Array.isArray(parsed)) return [];
+    const { servers, changed } = withCatalogUrls(parsed as McpServer[]);
+    if (changed) localStorage.setItem(accountKey(STORAGE_KEY), JSON.stringify(servers));
+    return servers;
   } catch {
     return [];
   }

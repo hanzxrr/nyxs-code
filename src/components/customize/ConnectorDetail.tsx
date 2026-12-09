@@ -3,6 +3,7 @@ import { ArrowLeft, ArrowUpRight, BadgeCheck, Check, ChevronDown, Copy, Info, Lo
 import { handleExternalLinkClick } from "@/lib/openExternal";
 import { cachedMcpTools, type ConnectorCatalogEntry } from "@/lib/mcp";
 import { connectorAccessToken } from "@/lib/connectorTokens";
+import { connectorFailure } from "@/lib/connectorFailure";
 import { getLanguage, useTranslations } from "@/lib/i18n";
 import { cn } from "@/lib/utils";
 import { ConnectorLogo } from "./logos";
@@ -130,7 +131,12 @@ export function ConnectorDetail({
     setTimeout(() => setCopied(false), 1200);
   };
 
-  const state = failed ? t.connectionFailed : linked ? t.connected : server ? t.turnedOff : t.notConnected;
+  // A failure says what happened in words, like Claude's connector page; the server's own error
+  // stays on the badge's tooltip.
+  const failure = failed && status?.state === "error" ? connectorFailure(status.error) : null;
+  const failureLabel = failure === "signInExpired" ? t.signInExpired : failure === "unreachable" ? t.unreachable : t.connectionFailed;
+  const failureHelp = failure === "signInExpired" ? t.signInExpiredHelp : failure === "unreachable" ? t.unreachableHelp : t.failedHelp;
+  const state = failed ? failureLabel : linked ? t.connected : server ? t.turnedOff : t.notConnected;
   const action = failed ? t.reconnect : server && !server.enabled ? t.turnOn : t.connect;
   const published = monthYear(entry.addedAt, getLanguage());
   const links = [
@@ -221,7 +227,6 @@ export function ConnectorDetail({
       </div>
 
       {error && <p className="text-[13px] text-red-400 mt-4 break-words">{error}</p>}
-      {failed && status?.state === "error" && <p className="text-[13px] text-amber-500 mt-4 break-words">{status.error}</p>}
 
       <div className="grid grid-cols-1 md:grid-cols-[minmax(0,1fr)_260px] gap-x-10 gap-y-8 pt-7">
         <div className="min-w-0">
@@ -232,7 +237,16 @@ export function ConnectorDetail({
             <div className="flex items-center gap-2.5 pl-4 pr-2 py-2">
               <ConnectorLogo entry={entry} size={20} />
               <span className="flex-1 min-w-0 truncate text-[14px] font-medium text-text-100">{entry.name}</span>
-              <span className={cn("text-[13px]", failed ? "text-amber-500" : "text-text-400")}>{state}</span>
+              {failed ? (
+                <span
+                  className="inline-flex h-6 items-center rounded-[6px] bg-amber-500/15 px-2 text-[12px] font-medium text-amber-700 dark:text-amber-300"
+                  data-tooltip={status?.state === "error" ? status.error : undefined}
+                >
+                  {state}
+                </span>
+              ) : (
+                <span className="text-[13px] text-text-400">{state}</span>
+              )}
               {!linked && (
                 <button
                   type="button"
@@ -254,6 +268,7 @@ export function ConnectorDetail({
                 <ChevronDown className={cn("w-4 h-4 transition-transform", expanded && "rotate-180")} />
               </button>
             </div>
+            {failed && <p className="pl-[46px] pr-4 pb-2 text-[13px] text-text-300">{failureHelp}</p>}
             {expanded && (
               <dl className="pl-12 pr-4 pb-3">
                 <CardRow label={t.connectorUrl}>
