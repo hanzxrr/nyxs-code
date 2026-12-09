@@ -52,6 +52,10 @@ export const autoApproveReadOnly = () => snap().permissions?.autoApproveReadOnly
 /** The agent's Music tool, on unless `allowMusic` is set to false. */
 export const musicToolEnabled = () => (getMergedSnapshot() as { allowMusic?: boolean }).allowMusic !== false;
 
+/** The WhatsApp connector (the agent reads the user's own chats). Off until the user turns it on
+ *  in Plugins › Connectors › WhatsApp and links their phone; it is an unofficial client. */
+export const whatsappEnabled = () => (getMergedSnapshot() as { allowWhatsApp?: boolean }).allowWhatsApp === true;
+
 export const computerUseEnabled = () =>
   (getMergedSnapshot() as { allowComputerUse?: boolean }).allowComputerUse === true &&
   desktopOs() !== "linux";

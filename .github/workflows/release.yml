@@ -224,6 +224,13 @@ jobs:
           path: src-tauri/remote/dist
           merge-multiple: true
 
+      # The WhatsApp helper (src-tauri/whatsapp, Go + whatsmeow), bundled as a resource like the SSH
+      # helpers, for this job's target only. The runner images ship Go, and GOTOOLCHAIN=auto (the
+      # default) fetches the version go.mod asks for. Pure Go, so no C toolchain per target.
+      - name: Build the WhatsApp helper
+        shell: bash
+        run: node scripts/build-whatsapp-helper.mjs --target ${{ matrix.target }}
+
       - name: Align version with the tag
         shell: bash
         run: |
@@ -320,6 +327,15 @@ jobs:
           $c | ConvertTo-Json -Depth 100 | Set-Content $f -Encoding utf8
           Write-Host "Windows binaries will be signed by Artifact Signing ($env:SIGNING_ACCOUNT / $env:SIGNING_PROFILE)."
 
+      # Tauri signs only the app and the installer; the helper rides along as a resource, and an
+      # unsigned .exe the app starts is what antivirus software flags first.
+      - name: Sign the WhatsApp helper
+        if: matrix.kind == 'windows'
+        shell: pwsh
+        run: |
+          & pwsh -NoProfile -NonInteractive -File (Join-Path $env:RUNNER_TEMP "artifact-signing\sign.ps1") src-tauri/whatsapp/dist/nyxs-whatsapp.exe
+          if ($LASTEXITCODE -ne 0) { throw "Couldn't sign nyxs-whatsapp.exe." }
+
       # Windows: retry the build — signing and its RFC3161 timestamp can throttle
       # when many files are signed quickly, failing signtool mid-bundle. A retry
       # almost always succeeds (the Rust compile is cached).
@@ -364,7 +380,7 @@ jobs:
             echo "APPLE_SIGN=0" >> "$GITHUB_ENV"
             exit 0
           fi
-          # The macOS nyxs-remote helpers ride inside the .app as resources, and
+          # The macOS nyxs-remote helpers and nyxs-whatsapp ride inside the .app as resources, and
           # notarization refuses an unsigned Mach-O anywhere in the bundle. Sign them
           # here from a throwaway keychain (by certificate hash, not by name), then
           # delete that keychain so Tauri's own import is the only identity left.
@@ -383,7 +399,7 @@ jobs:
           rm -f "$RUNNER_TEMP/cert.p12"
           HASH=$(security find-identity -v -p codesigning "$KC" | awk '/Developer ID Application/ {print $2; exit}')
           [ -n "$HASH" ] || { echo "No Developer ID Application identity in the certificate."; exit 1; }
-          for f in src-tauri/remote/dist/nyxs-remote-macos-*; do
+          for f in src-tauri/remote/dist/nyxs-remote-macos-* src-tauri/whatsapp/dist/nyxs-whatsapp; do
             codesign --force --options runtime --timestamp --keychain "$KC" --sign "$HASH" "$f"
             codesign --verify --strict --verbose=2 "$f"
           done

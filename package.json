@@ -6,7 +6,7 @@
   "type": "module",
   "scripts": {
     "dev": "vite",
-    "dev:tauri": "node scripts/build-remote-helpers.mjs --if-stale && node scripts/dev-server.mjs",
+    "dev:tauri": "node scripts/build-remote-helpers.mjs --if-stale && node scripts/build-whatsapp-helper.mjs --if-stale && node scripts/dev-server.mjs",
     "build": "tsc -b && vite build",
     "lint": "eslint .",
     "preview": "vite preview",
@@ -16,7 +16,8 @@
     "test:e2e": "playwright test",
     "test:e2e-native": "node e2e-native/run.ts",
     "release:notes": "node scripts/release-notes.mjs",
-    "remote:build": "node scripts/build-remote-helpers.mjs"
+    "remote:build": "node scripts/build-remote-helpers.mjs",
+    "whatsapp:build": "node scripts/build-whatsapp-helper.mjs"
   },
   "dependencies": {
     "@ai-sdk/anthropic": "^3.0.81",

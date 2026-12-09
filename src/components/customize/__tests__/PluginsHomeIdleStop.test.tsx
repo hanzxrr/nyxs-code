@@ -41,6 +41,7 @@ function setup(servers: McpServer[], statuses: Record<string, McpServerStatus> =
       catalog={[]}
       marketplaces={[]}
       onOpenConnector={() => {}}
+      onOpenWhatsApp={() => {}}
       onOpenPlugin={() => {}}
       onOpenCatalogPlugin={() => {}}
       error={null}

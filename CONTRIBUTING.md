@@ -14,7 +14,9 @@ Found a security issue? Please don't open a public issue: report it privately th
 
 **Requirements:** Node.js (see [`.nvmrc`](.nvmrc)) with npm, and Rust stable. On Windows,
 WebView2 (preinstalled on Windows 10/11) and the MSVC build tools; on macOS, the Xcode command
-line tools.
+line tools. Optional: [Go](https://go.dev/dl/), for the WhatsApp connector's helper
+(`src-tauri/whatsapp`), which `tauri dev` builds when it changes; without Go the app runs and
+only that connector is missing.
 
 ```bash
 git clone https://github.com/nyxs-code/nyxs-code.git

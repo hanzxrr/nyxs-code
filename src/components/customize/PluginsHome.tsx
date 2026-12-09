@@ -23,6 +23,7 @@ import type { CatalogEntry } from "./usePluginCatalog";
 import { usePluginActions } from "./usePluginActions";
 import { notifyPluginsChanged, type PluginItem } from "./usePluginsData";
 import type { Connectors } from "./useConnectors";
+import { useWhatsAppConnector, WHATSAPP_CONNECTOR, type WhatsAppConnector } from "./useWhatsAppConnector";
 
 /** Todo · Conectores · Skills. */
 export type Scope = "all" | "connectors" | "skills";
@@ -320,6 +321,44 @@ function YourConnector({ server, connectors, readOnly, onOpen }: {
   );
 }
 
+/** WhatsApp among the user's connectors once it's turned on: its link's state and Unlink. */
+function YourWhatsApp({ wa, onOpen }: { wa: WhatsAppConnector; onOpen: () => void }) {
+  const tr = useTranslations();
+  const t = tr.customizePage;
+  const w = tr.whatsapp;
+  const connected = wa.linked && wa.link.state === "connected";
+  const note = connected ? null : wa.linked ? w.reconnecting : wa.pairing ? w.scanTitle : null;
+  return (
+    <YourRow
+      logo={<ConnectorLogo entry={WHATSAPP_CONNECTOR} size={28} />}
+      name={WHATSAPP_CONNECTOR.name}
+      verified={false}
+      meta={<Meta kind={t.connectorKind} by={{ text: t.byDeveloper.replace("{name}", "Nyxs") }} badge={w.builtIn} />}
+      onOpen={onOpen}
+      right={
+        <>
+          {note && (
+            <span className="max-w-[200px] truncate h-5 inline-flex items-center px-1.5 rounded-[4px] bg-bg-200 text-[11px] text-text-400">{note}</span>
+          )}
+          <MoreButton>
+            {(close) => (
+              <>
+                <MenuItem icon={<Info className="w-4 h-4" />} label={t.details} onClick={() => { close(); onOpen(); }} />
+                <MenuItem
+                  danger
+                  icon={<Trash2 className="w-4 h-4" />}
+                  label={wa.linked ? w.unlink : w.cancel}
+                  onClick={() => { close(); if (wa.linked) void wa.unlink(); else wa.cancel(); }}
+                />
+              </>
+            )}
+          </MoreButton>
+        </>
+      }
+    />
+  );
+}
+
 /** An installed plugin, or a skill of the user's, this project's or Nyxs'. */
 function YourPlugin({ item, onError, onOpen }: {
   item: PluginItem;
@@ -416,6 +455,7 @@ export function PluginsHome({
   catalog,
   marketplaces,
   onOpenConnector,
+  onOpenWhatsApp,
   onOpenPlugin,
   onOpenCatalogPlugin,
   onStartChat,
@@ -433,6 +473,8 @@ export function PluginsHome({
   catalog: CatalogEntry[] | null;
   marketplaces: KnownMarketplace[];
   onOpenConnector: (entry: ConnectorCatalogEntry) => void;
+  /** Opens WhatsApp's own page: it links with a QR code, not through the catalog's MCP flow. */
+  onOpenWhatsApp: () => void;
   onOpenPlugin: (item: PluginItem) => void;
   onOpenCatalogPlugin: (entry: CatalogEntry) => void;
   onStartChat?: (title: string, prompt: string) => void;
@@ -444,6 +486,7 @@ export function PluginsHome({
   const [confirm, confirmElement] = useConfirm();
   const withConnectors = scope !== "skills";
   const withPlugins = scope !== "connectors";
+  const wa = useWhatsAppConnector();
 
   const installedOf = (e: CatalogEntry) =>
     items?.find((it) => it.kind === "plugin" && it.installed?.marketplace === e.marketplace && it.installed.plugin === e.name);
@@ -465,6 +508,24 @@ export function PluginsHome({
       adding: connectors.opening === c.name,
     };
   };
+  // Nyxs' own WhatsApp connector, listed with the catalog's: new, in its category and in searches.
+  const whatsappEntry: DirEntry = {
+    key: "builtin:whatsapp",
+    name: WHATSAPP_CONNECTOR.name,
+    description: tr.whatsapp.shortDesc,
+    verified: false,
+    logo: (size) => <ConnectorLogo entry={WHATSAPP_CONNECTOR} size={size} />,
+    kind: t.connectorKind,
+    by: { text: t.byDeveloper.replace("{name}", "Nyxs") },
+    open: onOpenWhatsApp,
+    // Linking needs the code on its page, so "+" opens the page and starts it there.
+    add: wa.enabled ? undefined : () => { wa.linkPhone(); onOpenWhatsApp(); },
+    addLabel: t.connect,
+  };
+  const whatsappMatches = (q: string, f: ConnectorFilter) =>
+    (f.category === null || f.category === WHATSAPP_CONNECTOR.category) &&
+    (f.kind === "all" || f.kind === "new") &&
+    (!q || "whatsapp".includes(q) || tr.whatsapp.shortDesc.toLowerCase().includes(q));
   const pluginEntry = (e: CatalogEntry): DirEntry => {
     const mine = installedOf(e);
     const src = mine?.source ?? sourceOf(null, e.homepage, marketplaces.find((m) => m.name === e.marketplace));
@@ -504,6 +565,7 @@ export function PluginsHome({
   const yours: { key: string; name: string; node: ReactNode }[] = [
     ...(withConnectors
       ? [
+          ...(wa.enabled ? [{ key: "builtin:whatsapp", name: WHATSAPP_CONNECTOR.name, node: <YourWhatsApp key="builtin:whatsapp" wa={wa} onOpen={onOpenWhatsApp} /> }] : []),
           ...connectors.servers.map((s) => ({
             key: `s:${s.id}`,
             name: s.name,
@@ -543,9 +605,12 @@ export function PluginsHome({
     new: {
       title: t.whatsNew,
       entries: withConnectors
-        ? CONNECTOR_CATALOG.filter(isNewConnector)
-            .sort((a, b) => (b.addedAt ?? "").localeCompare(a.addedAt ?? ""))
-            .map(connectorEntry)
+        ? [
+            whatsappEntry,
+            ...CONNECTOR_CATALOG.filter(isNewConnector)
+              .sort((a, b) => (b.addedAt ?? "").localeCompare(a.addedAt ?? ""))
+              .map(connectorEntry),
+          ]
         : [],
       shown: 6,
     },
@@ -557,6 +622,7 @@ export function PluginsHome({
   ].filter((c, i, all) => all.findIndex((x) => x.toLowerCase() === c.toLowerCase()) === i)
     .sort((a, b) => a.localeCompare(b, getLanguage()));
   const inCategory = (name: string): DirEntry[] => [
+    ...(withConnectors && name.toLowerCase() === WHATSAPP_CONNECTOR.category.toLowerCase() ? [whatsappEntry] : []),
     ...(withConnectors ? popular.filter((c) => c.category?.toLowerCase() === name.toLowerCase()).map(connectorEntry) : []),
     ...(withPlugins ? (catalog ?? []).filter((e) => e.category && prettyCategory(e.category).toLowerCase() === name.toLowerCase()).map(pluginEntry) : []),
   ];
@@ -581,6 +647,7 @@ export function PluginsHome({
   if (q || filtering) {
     const matches = (s: string | undefined) => !!s && s.toLowerCase().includes(q);
     const results: DirEntry[] = [
+      ...(withConnectors && whatsappMatches(q, filter) ? [whatsappEntry] : []),
       ...(withConnectors ? filterConnectors(query, filter).map(connectorEntry) : []),
       ...(withPlugins && !filtering
         ? (catalog ?? []).filter((e) => matches(e.name) || matches(e.description) || matches(e.category) || e.keywords.some(matches)).map(pluginEntry)

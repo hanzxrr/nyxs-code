@@ -25,6 +25,10 @@ function isMusicToolName(toolName: string): boolean {
   return toolName === "Music" || toolName === "mcp__nyxs-music__music";
 }
 
+function isWhatsAppToolName(toolName: string): boolean {
+  return toolName === "WhatsApp" || toolName === "mcp__nyxs-whatsapp__whatsapp";
+}
+
 /** How far each mode lets the agent go on its own, from plan (nothing changes) to skip. */
 const MODE_REACH: Record<string, number> = { plan: 0, ask: 1, acceptEdits: 2, auto: 3, skip: 4 };
 
@@ -255,6 +259,14 @@ export function checkPermission(
 
   // Playing a song touches nothing, and asking first would defeat "put on some music".
   if (isMusicToolName(toolName)) return "allow";
+
+  // WhatsApp: reading the copy on this computer is free. A reply asks the user on the chat's card
+  // itself, in every mode (tools/WhatsApp/tool.ts), so asking here too would ask twice; plan mode
+  // refuses it.
+  if (isWhatsAppToolName(toolName)) {
+    const reply = (input as { action?: unknown } | null)?.action === "reply";
+    return reply && mode === "plan" ? "deny" : "allow";
+  }
 
   // Searching the project's code only reads it, like Grep, and leaves out files a deny rule hides;
   // its history is the project's own sessions, memories and commits.

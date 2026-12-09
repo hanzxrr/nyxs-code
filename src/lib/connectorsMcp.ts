@@ -80,6 +80,13 @@ export function lendConnectorAsk(chat: string | undefined, askUser: AskUserFn | 
   };
 }
 
+/** The question card a running turn lent to `chat`, for Nyxs' own servers that must ask the user
+ *  themselves (a WhatsApp reply); undefined when no turn of that chat is running. */
+export function lentAskUser(chat: string | undefined): AskUserFn | undefined {
+  const list = chat ? asks.get(chat) : undefined;
+  return list?.length ? list[list.length - 1] : undefined;
+}
+
 function askFor(chat: string | undefined): McpApprovalAsk | undefined {
   const list = chat ? asks.get(chat) : undefined;
   return list?.length ? askMcpApproval(list[list.length - 1]) : undefined;

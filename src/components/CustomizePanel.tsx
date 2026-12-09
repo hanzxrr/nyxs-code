@@ -12,6 +12,7 @@ import { usePluginsData, notifyPluginsChanged } from "@/components/customize/use
 import { usePluginCatalog } from "@/components/customize/usePluginCatalog";
 import { PluginsHome, type HomeView, type Scope } from "@/components/customize/PluginsHome";
 import { ConnectorDetail } from "@/components/customize/ConnectorDetail";
+import { WhatsAppDetail } from "@/components/customize/WhatsAppDetail";
 import { PluginDetail, type PluginTarget } from "@/components/customize/PluginDetail";
 import { AddMarketplaceDialog } from "@/components/customize/AddMarketplaceDialog";
 import { connectorCategories, kindCount, NO_FILTER, type ConnectorFilter, type ConnectorKind } from "@/components/customize/connectorData";
@@ -56,6 +57,7 @@ export function CustomizePanel({
   const [filter, setFilter] = useState<ConnectorFilter>(NO_FILTER);
   const [view, setView] = useState<HomeView>(null);
   const [detail, setDetail] = useState<ConnectorCatalogEntry | null>(null);
+  const [whatsappOpen, setWhatsappOpen] = useState(false);
   const [pluginPage, setPluginPage] = useState<PluginTarget | null>(null);
   const [addMarketplaceOpen, setAddMarketplaceOpen] = useState(false);
   const [checking, setChecking] = useState(false);
@@ -145,6 +147,10 @@ export function CustomizePanel({
             backLabel={t.plugins}
             onError={plugins.setError}
           />
+        </div>
+      ) : whatsappOpen ? (
+        <div className="px-10 pt-12 pb-16">
+          <WhatsAppDetail onBack={() => setWhatsappOpen(false)} backLabel={t.plugins} />
         </div>
       ) : detail ? (
         <div className="px-10 pt-12 pb-16">
@@ -277,6 +283,7 @@ export function CustomizePanel({
               catalog={catalog.entries}
               marketplaces={catalog.marketplaces}
               onOpenConnector={openDetail}
+              onOpenWhatsApp={() => { setWhatsappOpen(true); toTop(); }}
               onOpenPlugin={(it) => it.installed && openPlugin({ marketplace: it.installed.marketplace, name: it.installed.plugin })}
               onOpenCatalogPlugin={(e) => openPlugin({ marketplace: e.marketplace, name: e.name })}
               onStartChat={onStartChat}
@@ -295,6 +302,7 @@ export function CustomizePanel({
             setAddMarketplaceOpen(false);
             setPluginPage(null);
             setDetail(null);
+            setWhatsappOpen(false);
             setScope("skills");
             changeView({ kind: "section", id: "workflows" });
           }}

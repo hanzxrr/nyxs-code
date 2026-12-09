@@ -172,3 +172,24 @@ jobs:
 
       - name: Tests
         run: cargo test --locked
+
+  whatsapp:
+    # The WhatsApp helper (src-tauri/whatsapp, Go + whatsmeow). Pure Go, so building it on one OS
+    # checks every target's code. The runner image ships Go; GOTOOLCHAIN=auto gets go.mod's version.
+    runs-on: ubuntu-22.04
+    timeout-minutes: 15
+    defaults:
+      run:
+        working-directory: src-tauri/whatsapp
+    steps:
+      - name: Checkout
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+
+      - name: Format, vet and build
+        run: |
+          unformatted=$(gofmt -l .)
+          if [ -n "$unformatted" ]; then echo "Run gofmt -w on: $unformatted"; exit 1; fi
+          go vet ./...
+          for target in windows/amd64 darwin/arm64 darwin/amd64; do
+            CGO_ENABLED=0 GOOS=${target%/*} GOARCH=${target#*/} go build -o /dev/null .
+          done
