@@ -224,9 +224,16 @@ jobs:
           path: src-tauri/remote/dist
           merge-multiple: true
 
+      # The macOS runner images don't ship Go (v0.8.89's first build failed there): set up the
+      # version go.mod asks for on every target.
+      - name: Setup Go
+        uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5 # v7.1.0
+        with:
+          go-version-file: src-tauri/whatsapp/go.mod
+          cache-dependency-path: src-tauri/whatsapp/go.sum
+
       # The WhatsApp helper (src-tauri/whatsapp, Go + whatsmeow), bundled as a resource like the SSH
-      # helpers, for this job's target only. The runner images ship Go, and GOTOOLCHAIN=auto (the
-      # default) fetches the version go.mod asks for. Pure Go, so no C toolchain per target.
+      # helpers, for this job's target only. Pure Go, so no C toolchain per target.
       - name: Build the WhatsApp helper
         shell: bash
         run: node scripts/build-whatsapp-helper.mjs --target ${{ matrix.target }}
