@@ -70,7 +70,7 @@
     "targets": "all",
     "createUpdaterArtifacts": true,
     "publisher": "Nyxs Code",
-    "resources": ["remote/dist/*", "resources/video-template/**/*"],
+    "resources": ["remote/dist/*", "whatsapp/dist/*", "resources/video-template/**/*"],
     "icon": [
       "icons/32x32.png",
       "icons/128x128.png",
@@ -80,13 +80,21 @@
     ],
     "windows": {
       "nsis": {
-        "installerHooks": "./windows/installer-hooks.nsh"
+        "installerHooks": "./windows/installer-hooks.nsh",
+        "sidebarImage": "./installer/sidebar.bmp",
+        "headerImage": "./installer/header.bmp"
       },
       "digestAlgorithm": "sha256",
       "timestampUrl": "http://timestamp.digicert.com"
     },
     "macOS": {
-      "entitlements": "./Entitlements.plist"
+      "entitlements": "./Entitlements.plist",
+      "dmg": {
+        "background": "./installer/dmg-background.png",
+        "windowSize": { "width": 660, "height": 400 },
+        "appPosition": { "x": 194, "y": 214 },
+        "applicationFolderPosition": { "x": 466, "y": 214 }
+      }
     },
     "android": {
       "debugApplicationIdSuffix": ".debug"

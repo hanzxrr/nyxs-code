@@ -8,11 +8,15 @@ import { chatInPlanMode } from "@/lib/video/videoControl";
 import { VIDEO_MCP_SERVER, VIDEO_RULES, VIDEO_TOOLS, videoCallReadOnly } from "@/lib/videoTools";
 import { handleMusicMcp } from "@/lib/musicMcp";
 import { MUSIC_MCP_SERVER } from "@/tools/Music/tool";
+import { handleWhatsAppMcp } from "@/lib/whatsappMcp";
+import { WHATSAPP_MCP_SERVER } from "@/tools/WhatsApp/tool";
 import { connectorMcpHandler } from "@/lib/connectorsMcp";
 import { handleCodeSearchMcp } from "@/lib/codeSearchMcp";
 import { CODE_SEARCH_MCP_SERVER } from "@/tools/toolNames";
 import { handleArtifactsMcp } from "@/lib/artifacts/artifactsMcp";
 import { ARTIFACTS_MCP_SERVER } from "@/lib/artifacts/names";
+import { handleImageGenMcp } from "@/lib/imageGenMcp";
+import { IMAGE_GEN_MCP_SERVER } from "@/tools/ImageGen/tool";
 
 // The built-in browser as an MCP server that Nyxs hosts itself, for Claude Code. The CLI is
 // started with `--mcp-config {"mcpServers":{"nyxs-browser":{"type":"sdk",...}}}` and sends each
@@ -223,6 +227,8 @@ export const HOSTED_MCP_SERVERS: Record<string, McpHandler> = {
   [COMPUTER_MCP_SERVER]: handleComputerMcp,
   [VIDEO_MCP_SERVER]: handleVideoMcp,
   [MUSIC_MCP_SERVER]: withTurnGate(MUSIC_MCP_SERVER, handleMusicMcp),
+  [IMAGE_GEN_MCP_SERVER]: withTurnGate(IMAGE_GEN_MCP_SERVER, handleImageGenMcp),
+  [WHATSAPP_MCP_SERVER]: withTurnGate(WHATSAPP_MCP_SERVER, handleWhatsAppMcp),
   [CODE_SEARCH_MCP_SERVER]: withTurnGate(CODE_SEARCH_MCP_SERVER, handleCodeSearchMcp),
   [ARTIFACTS_MCP_SERVER]: withTurnGate(ARTIFACTS_MCP_SERVER, handleArtifactsMcp),
 };

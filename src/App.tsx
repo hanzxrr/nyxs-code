@@ -36,6 +36,7 @@ import { getActiveModels, getModel, getContextWindow, modelLogo, PROVIDERS } fro
 import { loadSettings, type Settings } from "@/lib/settings";
 import { loadEffort, saveEffort, type EffortLevel } from "@/lib/effort";
 import { loadWorkspace } from "@/lib/workspace";
+import { startupSettingsSection } from "@/lib/onboarding";
 import { useSettings } from "@/lib/useSettings";
 import { requestSettingHighlight } from "@/lib/settingsHighlight";
 import { useSessionStates } from "@/lib/sessionState";
@@ -178,7 +179,7 @@ type TitleBarHandlers = HandlersOf<ComponentProps<typeof TitleBarBase>, "onWhats
 type SidebarHandlers = HandlersOf<
   ComponentProps<typeof Sidebar>,
   | "onOpenSearch" | "onSectionChange" | "onNewChat" | "onSelectChat" | "onDeleteChat" | "onRenameChat" | "onRenameSession"
-  | "onOpenSettings" | "onSelectSession" | "onDeleteSession" | "onRewindSession" | "onArchiveSession" | "onArchiveSessions"
+  | "onOpenSettings" | "onOpenUsage" | "onSelectSession" | "onDeleteSession" | "onRewindSession" | "onArchiveSession" | "onArchiveSessions"
   | "onDeleteSessions" | "onNewSideChat" | "onForkSession" | "onScheduleSession" | "onSkillFromSession" | "onCopySession"
   | "onMoveSession" | "uncommittedFilesOf" | "onOpenHelp" | "onOpenShortcuts" | "onOpenPrivacy" | "onOpenArchived" | "onNewSessionIn" | "onOpenFolder" | "onRemoveProject"
 >;
@@ -237,8 +238,9 @@ export default function App() {
   const [effort, setEffort] = useState<EffortLevel>(() => loadEffort());
 
   const [settings, setSettings] = useState<Settings>(() => loadSettings());
-  const [settingsOpen, setSettingsOpen] = useState(false);
-  const [settingsSection, setSettingsSection] = useState<string | undefined>(undefined);
+  // The welcome's last page can ask for a Settings section on the way in (adding API keys).
+  const [settingsSection, setSettingsSection] = useState<string | undefined>(startupSettingsSection);
+  const [settingsOpen, setSettingsOpen] = useState(() => settingsSection !== undefined);
   const [manageModelsOpen, setManageModelsOpen] = useState(false);
   const [doctorOpen, setDoctorOpen] = useState(false);
   const [helpOpen, setHelpOpen] = useState(false);
@@ -1518,6 +1520,7 @@ export default function App() {
     onRenameChat: renameChat,
     onRenameSession: (id, title) => { void renameSavedSession(id, title); },
     onOpenSettings: () => navigate(navSnapshot({ settingsOpen: true, settingsSection: undefined })),
+    onOpenUsage: () => navigate(navSnapshot({ settingsOpen: true, settingsSection: "uso" })),
     onSelectSession: (id) => { void resumeSession(id, sessions.find((s) => s.id === id)?.workspace); },
     onDeleteSession: (id, withNested) => {
       void sessionActions.deleteSession(id, !!withNested, sessionActionsEnv()).catch((e) => console.error("deleting session failed", e));

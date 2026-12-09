@@ -6,9 +6,11 @@ import { CLI_VIDEO_PROMPT, VIDEO_MCP_SERVER } from "./videoTools";
 import { CLI_SESSIONS_PROMPT as CLAUDE_SESSIONS_PROMPT, SESSIONS_MCP_SERVER } from "./sessionTools";
 import { mcpNamer, projectPromptFor } from "./projects/projectPrompt";
 import { getMergedSnapshot, settingsFor } from "./settingsRuntime";
-import { computerUseEnabled, musicToolEnabled } from "./featureSettings";
+import { computerUseEnabled, musicToolEnabled, whatsappEnabled } from "./featureSettings";
 import { COMPUTER_MCP_SERVER } from "@/tools/Computer/actions";
 import { MUSIC_MCP_SERVER } from "@/tools/Music/tool";
+import { IMAGE_GEN_MCP_SERVER, imageGenAvailable } from "@/tools/ImageGen/tool";
+import { WHATSAPP_MCP_SERVER } from "@/tools/WhatsApp/tool";
 import { CODE_SEARCH_MCP_SERVER } from "@/tools/toolNames";
 import { ARTIFACTS_MCP_SERVER, CREATE_ARTIFACT_MCP_TOOL } from "./artifacts/names";
 import { artifactsPrompt } from "./prompts/artifacts";
@@ -19,6 +21,7 @@ import { claudeCodeAuth, claudeCodeKeepsGoogleData, withheldGoogleNote } from ".
 import { priceForModel, costFromPrice } from "./pricing";
 import { VISUAL_PREVIEW_PROMPT } from "./prompts/visualPreview";
 import { LANGUAGE_RULE } from "./prompts/languageRule";
+import { currentUserProfilePrompt } from "./prompts/userProfile";
 import { PR_CREATED_PROMPT } from "./prCreatedTag";
 import { projectInstructionsSection } from "./systemPrompt";
 import { cachedNyxsMemory } from "./preflight";
@@ -309,7 +312,13 @@ async function runTurn(t: ClaudeCodeTurn, proc: LiveProcess, content: Json[] | n
   // flat fee), priced by the real model since the chat's id is only an alias like "opus".
   const price = priceForModel("anthropic", st.servedModel || t.model.apiModel);
   const costUsd = price
-    ? costFromPrice(price, { inputTokens: turnInput, outputTokens: turnOutput, cacheReadTokens: read, cacheWriteTokens: created })
+    ? costFromPrice(price, {
+        inputTokens: turnInput,
+        outputTokens: turnOutput,
+        cacheReadTokens: read,
+        cacheWriteTokens: created,
+        cacheWrite1hTokens: usage.cache_creation?.ephemeral_1h_input_tokens ?? 0,
+      })
     : 0;
   t.onCacheStats?.({
     readTokens: read,
@@ -518,6 +527,10 @@ async function acquireProcess(t: ClaudeCodeTurn, resumeId: string | undefined, r
     ...(video ? [VIDEO_MCP_SERVER] : []),
     // A chat without a folder can ask for music too; background helpers can't.
     ...(!ephemeral && musicToolEnabled() ? [MUSIC_MCP_SERVER] : []),
+    // Pictures, with the user's OpenAI or Google key.
+    ...(!noTools && !ephemeral && imageGenAvailable() ? [IMAGE_GEN_MCP_SERVER] : []),
+    // The user's linked WhatsApp, once they turned it on in Plugins › Connectors › WhatsApp.
+    ...(!noTools && !ephemeral && whatsappEnabled() ? [WHATSAPP_MCP_SERVER] : []),
     // The project's code search, as the built-in models have it (retrieve_context).
     ...(!noTools && !ephemeral && (settings as { rag?: { enabled?: boolean } }).rag?.enabled !== false ? [CODE_SEARCH_MCP_SERVER] : []),
   ];
@@ -537,10 +550,11 @@ async function acquireProcess(t: ClaudeCodeTurn, resumeId: string | undefined, r
   const connectorToolVersions = connectorServers.map((s) => mcpToolsVersion(s.id));
   // Background helpers (titles, suggestions) don't answer the user, so they don't draw previews.
   // Claude Code loads CLAUDE.md and AGENTS.md itself, but not NYXS.md, so that goes in here too.
+  const userProfile = ephemeral ? "" : await currentUserProfilePrompt();
   const appendSystemPrompt = ephemeral
     ? null
     : appendPromptFor(
-        [LANGUAGE_RULE, VISUAL_PREVIEW_PROMPT, ...(sessions ? [CLAUDE_SESSIONS_PROMPT, artifactsPrompt(`mcp__${ARTIFACTS_MCP_SERVER}__${CREATE_ARTIFACT_MCP_TOOL}`), projectPromptFor(t.chatKey, mcpNamer(`mcp__${SESSIONS_MCP_SERVER}__`))].filter(Boolean) : []), ...(video ? [CLI_VIDEO_PROMPT] : []), ...(nyxsConnectors.length ? [connectorsPrompt(nyxsConnectors)] : []), ...(withheldGoogle.length ? [withheldGoogleNote(withheldGoogle)] : []), ...(noTools ? [] : [PR_CREATED_PROMPT])].join("\n\n"),
+        [LANGUAGE_RULE, VISUAL_PREVIEW_PROMPT, ...(userProfile ? [userProfile] : []), ...(sessions ? [CLAUDE_SESSIONS_PROMPT, artifactsPrompt(`mcp__${ARTIFACTS_MCP_SERVER}__${CREATE_ARTIFACT_MCP_TOOL}`), projectPromptFor(t.chatKey, mcpNamer(`mcp__${SESSIONS_MCP_SERVER}__`))].filter(Boolean) : []), ...(video ? [CLI_VIDEO_PROMPT] : []), ...(nyxsConnectors.length ? [connectorsPrompt(nyxsConnectors)] : []), ...(withheldGoogle.length ? [withheldGoogleNote(withheldGoogle)] : []), ...(noTools ? [] : [PR_CREATED_PROMPT])].join("\n\n"),
         workspace ? await cachedNyxsMemory(workspace).catch(() => "") : "",
       );
   // A session started from a saved environment runs Claude Code with its variables; changing

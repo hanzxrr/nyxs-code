@@ -47,6 +47,7 @@ mod update_prep;
 mod video;
 mod wake_timer;
 mod walk;
+mod whatsapp;
 mod worktree;
 
 #[cfg(windows)]
@@ -351,6 +352,8 @@ pub fn run() {
             agent::nyxs_artifact_asset_read,
             agent::nyxs_artifact_board_delete,
             agent::nyxs_artifact_save_bytes,
+            agent::nyxs_generated_image_save,
+            agent::nyxs_chat_image_read,
             agent::nyxs_artifact_save_zip,
             agent::nyxs_design_fetch_resource,
             agent::nyxs_read_settings,
@@ -498,6 +501,9 @@ pub fn run() {
             music::music_system_state,
             music::music_system_cover,
             music::music_system_control,
+            whatsapp::whatsapp_call,
+            whatsapp::whatsapp_stop,
+            whatsapp::whatsapp_forget,
             video::video_check_env,
             video::video_runtime_status,
             video::video_runtime_install,

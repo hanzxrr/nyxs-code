@@ -2,7 +2,7 @@ import type { ToolSet } from "ai";
 import { isAutoApprovableReadOnly } from "@/lib/bashSafety";
 import { lspConfig } from "@/lib/lsp";
 import { ragConfig } from "@/lib/rag";
-import { computerUseEnabled, musicToolEnabled } from "@/lib/featureSettings";
+import { computerUseEnabled, musicToolEnabled, whatsappEnabled } from "@/lib/featureSettings";
 import { getMergedSnapshot } from "@/lib/settingsRuntime";
 import { addAgentTools } from "@/tools/Agent/tool";
 import { APPLY_PATCH_TOOL_NAME, createApplyPatchTool } from "@/tools/ApplyPatch/tool";
@@ -33,6 +33,8 @@ import { addVideoTools } from "@/tools/Video/tool";
 import { videoCallReadOnly, videoEditToolNames, videoToolFor } from "@/lib/videoTools";
 import { createWatchVideoTool } from "@/tools/WatchVideo/tool";
 import { createMusicTool } from "@/tools/Music/tool";
+import { IMAGE_GEN_TOOL, createImageGenTool, imageGenAvailable } from "@/tools/ImageGen/tool";
+import { createWhatsAppTool } from "@/tools/WhatsApp/tool";
 import { createWebFetchTool } from "@/tools/WebFetch/tool";
 import { createWebSearchTool } from "@/tools/WebSearch/tool";
 import { createWriteTool } from "@/tools/Write/tool";
@@ -104,6 +106,13 @@ export function buildTools(toolOptions: BuildToolsOptions): ToolSet {
   }
 
   if (musicToolEnabled()) tools.Music = createMusicTool();
+
+  // Only with an OpenAI or Google key to make the picture with.
+  if (imageGenAvailable()) tools[IMAGE_GEN_TOOL] = createImageGenTool();
+
+  // Off until the user links their phone in Plugins › Connectors › WhatsApp.
+  // A reply waits on the chat's question card; without one (background helpers) it's refused.
+  if (whatsappEnabled()) tools.WhatsApp = createWhatsAppTool(askUser);
 
   if (gate) addRequestPermissionTools(tools, ctx);
 

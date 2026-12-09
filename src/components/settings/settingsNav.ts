@@ -12,6 +12,7 @@ export const NAV: { group?: string; items: { id: SectionId; label: string; badge
       { id: "general", label: "General" },
       { id: "cuenta", label: "Account" },
       { id: "providers", label: "Providers" },
+      { id: "uso", label: "Usage" },
       { id: "privacidad", label: "Privacy" },
       { id: "nube", label: "Cloud" },
       { id: "code", label: "Code" },

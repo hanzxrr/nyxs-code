@@ -8,23 +8,27 @@ import { AuthGate } from "./components/AuthGate";
 import { ErrorBoundary } from "./components/ErrorBoundary";
 import { WorkGuard } from "./components/WorkGuard";
 import { MissedRoutines } from "./components/scheduled/MissedRoutines";
+import { OnboardingGate } from "./components/onboarding/OnboardingGate";
 import { invoke } from "@/lib/ipc";
 import { initTheme, restorePersistedTheme } from "./lib/theme";
 import { installFrontendLogging } from "./lib/logs";
 import { splashGone } from "./lib/splash";
 import { initAppearance } from "./lib/appearance";
 import { installMacKeyGuard } from "./lib/macKeyGuard";
+import { installNativeContextMenuGuard } from "./lib/nativeContextMenu";
 import { hydrateProviderKeys } from "./lib/settings";
 import { getCurrentUserId, getToken } from "./lib/auth";
 import { adoptLegacyAccountData } from "./lib/accountScope";
 import { runMigrations } from "./lib/migrations";
 import { refreshNotificationPrefs } from "./lib/notificationPrefs";
 import { runHeadless, type HeadlessArgs } from "./headless";
+import { installWhatsAppAutoStart } from "./lib/whatsapp";
 import { getLanguage, loadLanguage } from "./lib/i18n";
 
 installFrontendLogging();
 initTheme();
 initAppearance();
+installNativeContextMenuGuard();
 if (/Mac/i.test(navigator.platform || navigator.userAgent)) installMacKeyGuard();
 
 function mount(): void {
@@ -32,9 +36,11 @@ function mount(): void {
     <StrictMode>
       <ErrorBoundary>
         <AuthGate>
-          <App />
-          <WorkGuard />
-          <MissedRoutines />
+          <OnboardingGate>
+            <App />
+            <WorkGuard />
+            <MissedRoutines />
+          </OnboardingGate>
         </AuthGate>
       </ErrorBoundary>
     </StrictMode>,
@@ -80,6 +86,7 @@ function mount(): void {
     return;
   }
   mount();
+  installWhatsAppAutoStart();
   // The quick-prompt window (its own entry, quick.html) is built once this one is drawn and
   // idle, not alongside it at start-up; the shortcut builds it if it comes first.
   const prewarmQuick = () => void invoke("quick_prewarm").catch(() => undefined);

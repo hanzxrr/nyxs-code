@@ -197,6 +197,8 @@ interface SidebarProps {
   onDeleteChat: (id: string) => void;
   onRenameChat: (id: string, title: string) => void;
   onOpenSettings: () => void;
+  /** Settings opened on Usage and limits (the account menu's Usage). */
+  onOpenUsage?: () => void;
   sessions?: SessionSummary[];
   archivedSessions?: SessionSummary[];
   sessionStates?: Record<string, SessionState>;
@@ -353,6 +355,7 @@ function SidebarView({
   onDeleteChat,
   onRenameChat,
   onOpenSettings,
+  onOpenUsage,
   sessions = [],
   archivedSessions = [],
   sessionStates,
@@ -1105,6 +1108,7 @@ function SidebarView({
               {user?.email ?? t.accountEmail}
             </div>
             <MenuItem glyph="Settings" label={t.settings} shortcut={settingsKeys} onClick={onOpenSettings} close={() => setAccountOpen(false)} />
+            {onOpenUsage && <MenuItem glyph="UsageGaugeMiddle" label={t.usage} onClick={onOpenUsage} close={() => setAccountOpen(false)} />}
 
             <div className="relative" onMouseEnter={openLang} onMouseLeave={closeLang}>
               <button

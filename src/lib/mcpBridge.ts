@@ -5,10 +5,12 @@ import { BROWSER_MCP_SERVER } from "./browserTools";
 import { SESSIONS_MCP_SERVER } from "./sessionTools";
 import { CHAT_MCP_SERVER } from "./chatMcp";
 import { getMergedSnapshot } from "./settingsRuntime";
-import { computerUseEnabled, musicToolEnabled } from "./featureSettings";
+import { computerUseEnabled, musicToolEnabled, whatsappEnabled } from "./featureSettings";
 import { COMPUTER_MCP_SERVER } from "@/tools/Computer/actions";
 import { VIDEO_MCP_SERVER } from "./videoTools";
 import { MUSIC_MCP_SERVER } from "@/tools/Music/tool";
+import { IMAGE_GEN_MCP_SERVER, imageGenAvailable } from "@/tools/ImageGen/tool";
+import { WHATSAPP_MCP_SERVER } from "@/tools/WhatsApp/tool";
 import { CODE_SEARCH_MCP_SERVER } from "@/tools/toolNames";
 import { ARTIFACTS_MCP_SERVER } from "./artifacts/names";
 
@@ -90,8 +92,12 @@ function splitServer(path: string): [string, string | undefined] {
  *  and the browser setting allows it, as for Claude Code. */
 export function hostedServersFor(workspace: string | null | undefined, chat?: string): string[] {
   const allowPreview = (getMergedSnapshot() as { allowPreview?: boolean }).allowPreview !== false;
-  // Music needs no folder: a chat without one can ask for a song too.
-  const music = musicToolEnabled() ? [MUSIC_MCP_SERVER] : [];
+  // Music, WhatsApp and pictures need no folder: a chat without one can ask for them too.
+  const music = [
+    ...(musicToolEnabled() ? [MUSIC_MCP_SERVER] : []),
+    ...(whatsappEnabled() ? [WHATSAPP_MCP_SERVER] : []),
+    ...(imageGenAvailable() ? [IMAGE_GEN_MCP_SERVER] : []),
+  ];
   if (!workspace) return music;
   // The sessions tools act for one chat, so an agent that can't say which one doesn't get them.
   return [

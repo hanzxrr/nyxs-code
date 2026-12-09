@@ -19,6 +19,7 @@ import { ComingSoonSettings } from "./settings/ComingSoonSettings";
 import { LspSettingsSection, RagSettingsSection, WorkflowSettingsSection } from "./settings/CapabilitySettings";
 import { PermissionRulesSection } from "./settings/PermissionRulesSection";
 import { ProvidersSection } from "./settings/ProvidersSection";
+import { UsageSection } from "./settings/usage/UsageSection";
 import { Placeholder } from "./settings/settingsControls";
 import { NAV, NAV_ICON, SECTION_LABEL_KEY, fold, type SectionId } from "./settings/settingsNav";
 
@@ -92,6 +93,9 @@ export function SettingsPanel({
 
       case "nube":
         return <CloudSettingsSection settings={settings} />;
+
+      case "uso":
+        return <UsageSection settings={settings} />;
 
       case "conectores":
         return <McpServersSection />;
