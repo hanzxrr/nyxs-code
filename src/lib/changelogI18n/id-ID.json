@@ -1,50 +1,81 @@
 {
- "0.8.87": {
+ "0.8.89": {
   "added": [
-   "Video bisa dibuat di dunia 3D yang realistis: langit hasil foto yang mengikuti waktu dalam sehari, tekstur nyata, pohon dan tanaman hasil pindai, mobil, bus, dan truk sungguhan, anjing, kucing, dan burung, makanan, tanaman pangan, serta efek seperti api, asap, dan kembang api, sementara karakter Anda tetap digambar dalam 3D.",
-   "Pustaka bersama menyimpan setiap model 3D, tekstur, dan langit sekali saja untuk semua proyek Anda; agen video mencari di sana lebih dulu, lalu di Poly Haven dan Sketchfab, dan menyimpan apa yang diunduhnya untuk video berikutnya.",
-   "Deskripsi YouTube sebuah video otomatis mencantumkan kredit untuk model CC BY yang tampil di video tersebut.",
-   "Karakter bisa memegang objek 3D apa pun dengan genggaman alami, menumpukan kaki di anak tangga atau papan, dan memakai aksesori seperti kumis yang bergerak mengikuti suara."
+   "Agen bisa membuat gambar di chat dengan kunci OpenAI atau Google milikmu, dan gambar yang dibuat Codex dan Antigravity dengan alat mereka sendiri juga muncul, lengkap dengan kanvas yang menampilkan proses pembuatan gambarnya.",
+   "Gambar apa pun yang ditunjuk agen, baik di web maupun di komputermu, tampil di chat: klik untuk melihatnya dalam ukuran besar, atau arahkan kursor ke gambar untuk mengunduhnya.",
+   "Pengaturan › Penggunaan dan batas menampilkan token kamu per hari, penyedia, dan model, berapa biayanya jika dihitung dengan harga API, serta sisa kuota setiap paket yang terhubung, diperbarui secara langsung; halaman ini juga bisa dibuka dari menu akun.",
+   "Konektor WhatsApp: tautkan ponselmu dengan kode QR, lalu agen bisa membaca chat dan membalasnya, dengan meminta izinmu sebelum setiap pesan yang dikirim.",
+   "Akun baru mendapat sambutan singkat untuk mengatur bahasa, profil, tampilan, dan alat, dan kini nama, pekerjaan, serta instruksimu memandu setiap agen."
   ],
   "improved": [
-   "Karakter kartu yang datar kini menjadi figur 3D dengan desain yang sama.",
-   "Adegan yang diarahkan membuat karakter menghadap siapa pun yang mereka lihat, memberi peringatan saat seseorang berbicara membelakangi kamera, dan menjaga kamera agar tidak masuk ke tempat yang tidak semestinya."
+   "Tampilan di Pengaturan › Umum kini dipilih lewat kartu yang menampilkan pratinjau setiap tema.",
+   "Biaya setara API kini menghitung harga sebagian besar penyedia dan model, termasuk endpoint kustom, dengan harga yang diperbarui setiap hari.",
+   "Konektor yang gagal terhubung kini menjelaskan alasannya di halamannya sendiri, dengan tombol Hubungkan ulang, alih-alih memberi peringatan di setiap balasan.",
+   "Penginstal Windows dan image disk Mac kini tampil dengan nuansa langit malam khas Nyxs.",
+   "Klik kanan di aplikasi tidak lagi membuka menu halaman browser."
+  ],
+  "fixed": [
+   "Penulisan cache satu jam Claude Code kini dihitung dengan tarif sebenarnya dalam biaya.",
+   "Konektor yang ditambahkan saat servernya sedang diuji secara lokal tidak lagi terus mengarah ke server uji tersebut."
+  ]
+ },
+ "0.8.88": {
+  "improved": [
+   "Pemutar video memutar adegan 3D realistis jauh lebih mulus, dan perpindahan ke shot baru langsung menampilkannya.",
+   "Mengedit adegan langsung memperbaruinya di pemutar tanpa memuat ulang halaman.",
+   "Render dan peninjauan frame video 3D hanya membuka tab browser sebanyak yang diizinkan memori yang tersedia."
+  ],
+  "fixed": [
+   "Shot 3D tidak lagi tetap hitam di pemutar sampai potongan berikutnya, atau setelah agen mengedit adegan.",
+   "Setelah pembaruan, file yang dihapus oleh versi baru tidak lagi ikut masuk ke mesin video."
+  ]
+ },
+ "0.8.87": {
+  "added": [
+   "Video bisa dibuat di dunia 3D yang realistis: langit hasil foto yang mengikuti waktu, tekstur nyata, pohon dan tanaman hasil pindai, mobil, bus, dan truk sungguhan, anjing, kucing, dan burung, makanan, tanaman ladang, serta efek seperti api, asap, dan kembang api, sementara karaktermu tetap digambar dalam 3D.",
+   "Pustaka bersama menyimpan setiap model 3D, tekstur, dan langit cukup sekali untuk semua proyekmu; agen video mencarinya di sana lebih dulu, lalu di Poly Haven dan Sketchfab, dan menyimpan yang diunduhnya untuk video berikutnya.",
+   "Deskripsi YouTube sebuah video otomatis mencantumkan kredit untuk model CC BY yang tampil di video tersebut.",
+   "Karakter bisa memegang objek 3D apa pun dengan genggaman alami, menumpukan kaki di anak tangga atau papan, dan memakai aksesori seperti kumis yang ikut bergerak mengikuti suara."
+  ],
+  "improved": [
+   "Karakter kartu datar kini menjadi figur 3D dengan desain yang sama.",
+   "Adegan yang diarahkan memutar karakter menghadap siapa pun yang mereka lihat, memberi peringatan saat seseorang berbicara membelakangi kamera, dan menjaga kamera agar tidak masuk ke tempat yang seharusnya tidak dimasuki."
   ]
  },
  "0.8.86": {
   "added": [
-   "Codex bisa memakai konektor Anda (Gmail, The New Pipeline, dan lainnya), dan bertanya dulu sebelum sebuah alat mengirim atau mengubah sesuatu, seperti agen lainnya."
+   "Codex bisa memakai konektormu (Gmail, The New Pipeline, dan lainnya), dan meminta izin sebelum sebuah alat mengirim atau mengubah sesuatu, seperti agen lainnya."
   ],
   "improved": [
-   "Alat baru dari sebuah konektor muncul dalam setengah jam, tanpa perlu memulai ulang aplikasi.",
-   "Alat yang mengirim sesuatu, seperti email atau undangan, selalu bertanya sebelum berjalan kecuali izin dilewati, dan kartunya tidak lagi menawarkan Selalu izinkan."
+   "Alat baru dari sebuah konektor muncul dalam waktu setengah jam, tanpa perlu memulai ulang aplikasi.",
+   "Alat yang mengirim sesuatu, seperti email atau undangan, selalu meminta izin sebelum dijalankan kecuali izin dilewati, dan kartunya tidak lagi menawarkan Selalu izinkan."
   ],
   "fixed": [
    "Akun Claude Code, Codex, dan Grok tidak lagi keluar sendiri: Nyxs membiarkan Codex menyelesaikan pembaruan login-nya, tidak pernah mengembalikan salinan akun yang lebih lama, dan dua jendela Nyxs yang terbuka tidak lagi memperbarui login yang sama secara bersamaan.",
-   "Kembang api tidak lagi menutupi jendela saat balasan berisi kata \"merged\", kecuali Anda memasang tema dengan /custom-theme; /fireworks auto on memunculkannya kembali tanpa tema."
+   "Kembang api tidak lagi menutupi jendela saat balasan berisi \"merged\" kecuali kamu sudah mengatur tema dengan /custom-theme; /fireworks auto on memunculkannya kembali tanpa tema."
   ]
  },
  "0.8.85": {
   "fixed": [
-   "Di Mac, masuk ke Claude Code, menambahkan akun lain, atau masuk ke Codex atau Grok kembali membuka Terminal, bahkan di tempat Nyxs tidak pernah diizinkan mengendalikan Terminal."
+   "Di Mac, masuk ke Claude Code, menambahkan akun lain, atau masuk ke Codex atau Grok kembali membuka Terminal, bahkan jika Nyxs tidak pernah diizinkan mengendalikan Terminal."
   ]
  },
  "0.8.84": {
   "added": [
-   "The New Pipeline bergabung dengan konektor: masuk dengan email kantor Anda, setujui di The New Pipeline, lalu tanyakan kasus-kasus Anda dari chat."
+   "The New Pipeline hadir di konektor: masuk dengan email kerja, setujui di The New Pipeline, lalu tanyakan kasus Anda dari chat."
   ],
   "fixed": [
-   "Peramban bawaan tidak lagi membuka satu tab berkali-kali di atas chat, dan memindahkan profil Anda ke sana hanya butuh beberapa detik, bukan setengah menit."
+   "Browser bawaan tidak lagi membuka satu tab berkali-kali di atas chat, dan memindahkan profil Anda ke sana kini hanya beberapa detik, bukan setengah menit."
   ]
  },
  "0.8.83": {
   "added": [
-   "Kembali ke pesan sebelumnya juga membatalkan perubahan berkas yang dibuat oleh perintah Claude Code, Codex, dan agen CLI lainnya.",
-   "Chat Claude Code menyarankan pesan Anda berikutnya meski Claude Code menahan sarannya sendiri."
+   "Kembali ke pesan sebelumnya juga membatalkan perubahan file yang dibuat oleh perintah Claude Code, Codex, dan agen CLI lainnya.",
+   "Chat Claude Code menyarankan pesan berikutnya meski Claude Code menahan sarannya sendiri."
   ],
   "improved": [
-   "Peramban bawaan memakai WebView2 milik aplikasi alih-alih menjalankan miliknya sendiri, jadi lebih hemat memori dan tampil sebagai satu grup di Task Manager; sesi dan kata sandi tersimpan Anda ikut pindah bersamanya.",
-   "Saat Anda mendikte, titik-titik di kotak pesan berpendar dalam pita warna-warni.",
+   "Browser bawaan kini memakai WebView2 milik aplikasi alih-alih menjalankan miliknya sendiri, jadi memakai lebih sedikit memori dan tampil sebagai satu grup di Task Manager; sesi dan kata sandi tersimpanmu ikut pindah.",
+   "Saat kamu mendikte, titik di kotak chat menyala dalam deretan warna.",
    "Halaman plugin hanya menampilkan Perbarui jika ada versi yang lebih baru."
   ]
  },

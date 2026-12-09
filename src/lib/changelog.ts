@@ -13,6 +13,184 @@ export interface ChangelogEntry {
 
 export const CHANGELOG: ChangelogEntry[] = [
   {
+    version: "0.8.89",
+    date: "December 9, 2026",
+    added: [
+      "Agents can make pictures in the chat with your OpenAI or Google key, and the pictures Codex and Antigravity make with their own tools show up too, with a canvas that shows the picture being made.",
+      "Any picture an agent points to, on the web or on your computer, shows in the chat: click it to see it large, or hover it to download it.",
+      "Settings › Usage and limits shows your tokens by day, provider and model, what they would cost at API prices, and how much of each connected plan is left, updated live; the account menu opens it too.",
+      "A WhatsApp connector: link your phone with a QR code and the agent can read your chats and reply, asking you before every message it sends.",
+      "New accounts get a short welcome that sets your language, profile, look and tools, and your name, work and instructions now guide every agent.",
+    ],
+    improved: [
+      "Appearance in Settings › General is now picked from cards that preview each theme.",
+      "The API-equivalent cost now prices most providers and models, custom endpoints included, with prices updated every day.",
+      "A connector that can't connect explains why on its own page, with Reconnect, instead of warning in every reply.",
+      "The Windows installer and the Mac disk image now wear Nyxs' night-sky look.",
+      "Right-clicking the app no longer opens the browser's page menu.",
+    ],
+    fixed: [
+      "Claude Code's one-hour cache writes are priced at their real rate in the cost.",
+      "A connector added while its server was tested locally no longer keeps pointing at that test server.",
+    ],
+    card: {
+      v: 1,
+      slides: [
+        {
+          title: {
+            "en-US": "Pictures in the chat", "es-ES": "Imágenes en el chat", "fr-FR": "Images dans le chat", "de-DE": "Bilder im Chat",
+            "it-IT": "Immagini nella chat", "pt-BR": "Imagens no chat", "id-ID": "Gambar di obrolan", "ja-JP": "チャットに画像",
+            "ko-KR": "채팅 속 이미지", "hi-IN": "चैट में तस्वीरें",
+          },
+          desc: {
+            "en-US": "Agents make pictures and show any image; hover one to download it.",
+            "es-ES": "Los agentes crean imágenes y muestran cualquiera; pasa el ratón para descargarla.",
+            "fr-FR": "Les agents créent des images et en affichent ; survolez-en une pour la télécharger.",
+            "de-DE": "Agenten erstellen Bilder und zeigen sie an; zum Laden mit der Maus darauf.",
+            "it-IT": "Gli agenti creano immagini e le mostrano; passaci sopra per scaricarle.",
+            "pt-BR": "Os agentes criam imagens e mostram qualquer uma; passe o mouse para baixar.",
+            "id-ID": "Agen membuat gambar dan menampilkannya; arahkan kursor untuk mengunduh.",
+            "ja-JP": "エージェントが画像を作って表示。カーソルを合わせて保存できます。",
+            "ko-KR": "에이전트가 이미지를 만들고 보여 줍니다. 마우스를 올려 저장하세요.",
+            "hi-IN": "एजेंट तस्वीरें बनाते और दिखाते हैं; माउस ले जाकर डाउनलोड करें।",
+          },
+          scene: {
+            kind: "mascot",
+            steps: [
+              {
+                pose: "code",
+                label: {
+                  "en-US": "Making a picture", "es-ES": "Creando imagen", "fr-FR": "Crée une image", "de-DE": "Malt ein Bild",
+                  "it-IT": "Crea un'immagine", "pt-BR": "Criando imagem", "id-ID": "Membuat gambar", "ja-JP": "画像を作成中",
+                  "ko-KR": "이미지 만드는 중", "hi-IN": "तस्वीर बन रही",
+                },
+              },
+              {
+                pose: "celebrate",
+                label: {
+                  "en-US": "Picture ready", "es-ES": "Imagen lista", "fr-FR": "Image prête", "de-DE": "Bild fertig",
+                  "it-IT": "Immagine pronta", "pt-BR": "Imagem pronta", "id-ID": "Gambar siap", "ja-JP": "画像が完成",
+                  "ko-KR": "이미지 완성", "hi-IN": "तस्वीर तैयार",
+                },
+              },
+            ],
+          },
+        },
+        {
+          title: {
+            "en-US": "Usage and limits", "es-ES": "Uso y límites", "fr-FR": "Usage et limites", "de-DE": "Nutzung und Limits",
+            "it-IT": "Utilizzo e limiti", "pt-BR": "Uso e limites", "id-ID": "Pemakaian & batas", "ja-JP": "使用量と上限",
+            "ko-KR": "사용량과 한도", "hi-IN": "उपयोग और सीमाएँ",
+          },
+          desc: {
+            "en-US": "Tokens by day and model, their API cost and your plans' limits, live.",
+            "es-ES": "Tokens por día y modelo, su coste por API y los límites de tus planes, al momento.",
+            "fr-FR": "Jetons par jour et modèle, leur coût API et les limites de vos forfaits, en direct.",
+            "de-DE": "Tokens pro Tag und Modell, ihr API-Preis und deine Tariflimits, live.",
+            "it-IT": "Token per giorno e modello, costo API e limiti dei tuoi piani, in tempo reale.",
+            "pt-BR": "Tokens por dia e modelo, o custo por API e os limites dos seus planos, ao vivo.",
+            "id-ID": "Token per hari dan model, biaya API, dan batas paketmu, langsung.",
+            "ja-JP": "日別・モデル別のトークン、API換算の費用、プランの上限をリアルタイムで。",
+            "ko-KR": "일별·모델별 토큰, API 비용, 요금제 한도를 실시간으로.",
+            "hi-IN": "दिन और मॉडल के टोकन, API लागत और प्लान की सीमाएँ, तुरंत।",
+          },
+          scene: { kind: "icon", icon: "gauge" },
+        },
+        {
+          title: {
+            "en-US": "WhatsApp connector", "es-ES": "Conector de WhatsApp", "fr-FR": "Connecteur WhatsApp", "de-DE": "WhatsApp-Connector",
+            "it-IT": "Connettore WhatsApp", "pt-BR": "Conector do WhatsApp", "id-ID": "Konektor WhatsApp", "ja-JP": "WhatsApp コネクタ",
+            "ko-KR": "WhatsApp 커넥터", "hi-IN": "WhatsApp कनेक्टर",
+          },
+          desc: {
+            "en-US": "Link your phone and the agent reads your chats; it asks before each reply.",
+            "es-ES": "Vincula tu móvil y el agente lee tus chats; te pregunta antes de cada respuesta.",
+            "fr-FR": "Liez votre téléphone : l'agent lit vos discussions et demande avant de répondre.",
+            "de-DE": "Handy koppeln: der Agent liest Chats und fragt vor jeder Antwort.",
+            "it-IT": "Collega il telefono: l'agente legge le chat e chiede prima di rispondere.",
+            "pt-BR": "Vincule o celular: o agente lê suas conversas e pergunta antes de responder.",
+            "id-ID": "Tautkan ponsel: agen membaca obrolan dan bertanya sebelum membalas.",
+            "ja-JP": "スマホを連携するとチャットを読み、返信の前に毎回確認します。",
+            "ko-KR": "휴대폰을 연결하면 채팅을 읽고, 답장 전마다 물어봅니다.",
+            "hi-IN": "फ़ोन जोड़ें: एजेंट चैट पढ़ता है और हर जवाब से पहले पूछता है।",
+          },
+          scene: {
+            kind: "reply",
+            quote: {
+              "en-US": "Are we still on for 5 pm?", "es-ES": "¿Seguimos a las 5?", "fr-FR": "Toujours ok pour 17 h ?", "de-DE": "Bleibt es bei 17 Uhr?",
+              "it-IT": "Confermi per le 17?", "pt-BR": "Ainda às 17h?", "id-ID": "Jadi jam 5 sore?", "ja-JP": "17時のままで大丈夫？",
+              "ko-KR": "5시 그대로죠?", "hi-IN": "क्या 5 बजे ही मिलेंगे?",
+            },
+          },
+        },
+        {
+          title: {
+            "en-US": "A new welcome", "es-ES": "Nueva bienvenida", "fr-FR": "Nouvel accueil", "de-DE": "Neuer Empfang",
+            "it-IT": "Nuovo benvenuto", "pt-BR": "Nova boas-vindas", "id-ID": "Sambutan baru", "ja-JP": "新しいようこそ画面",
+            "ko-KR": "새 환영 화면", "hi-IN": "नया स्वागत",
+          },
+          desc: {
+            "en-US": "Set your language, profile and look once; your profile guides every agent.",
+            "es-ES": "Elige idioma, perfil y aspecto una vez; tu perfil guía a todos los agentes.",
+            "fr-FR": "Choisissez langue, profil et style une fois ; votre profil guide chaque agent.",
+            "de-DE": "Sprache, Profil und Look einmal wählen; dein Profil leitet jeden Agenten.",
+            "it-IT": "Scegli lingua, profilo e aspetto una volta; il profilo guida ogni agente.",
+            "pt-BR": "Escolha idioma, perfil e visual uma vez; seu perfil guia todos os agentes.",
+            "id-ID": "Atur bahasa, profil, dan tampilan sekali; profilmu memandu tiap agen.",
+            "ja-JP": "言語・プロフィール・見た目を一度設定。プロフィールが全エージェントの指針に。",
+            "ko-KR": "언어·프로필·모양을 한 번 정하면 프로필이 모든 에이전트를 안내합니다.",
+            "hi-IN": "भाषा, प्रोफ़ाइल और रूप एक बार चुनें; प्रोफ़ाइल हर एजेंट को राह दिखाती है।",
+          },
+          scene: { kind: "mascot", steps: [{ pose: "wave" }] },
+        },
+        {
+          title: {
+            "en-US": "And also", "es-ES": "Y además", "fr-FR": "Et aussi", "de-DE": "Außerdem",
+            "it-IT": "E inoltre", "pt-BR": "E também", "id-ID": "Dan juga", "ja-JP": "そのほか",
+            "ko-KR": "그리고", "hi-IN": "और भी",
+          },
+          desc: {
+            "en-US": "Theme cards in Settings and connectors that explain why they failed.",
+            "es-ES": "Tarjetas de tema en Ajustes y conectores que explican por qué fallan.",
+            "fr-FR": "Cartes de thème dans Réglages et connecteurs qui expliquent leurs erreurs.",
+            "de-DE": "Theme-Karten in den Einstellungen; Connectoren erklären Fehler.",
+            "it-IT": "Schede dei temi nelle Impostazioni e connettori che spiegano gli errori.",
+            "pt-BR": "Cartões de tema nos Ajustes e conectores que explicam por que falham.",
+            "id-ID": "Kartu tema di Pengaturan dan konektor yang menjelaskan kegagalannya.",
+            "ja-JP": "設定のテーマカードと、失敗理由を示すコネクタ。",
+            "ko-KR": "설정의 테마 카드와 실패 이유를 알려 주는 커넥터.",
+            "hi-IN": "सेटिंग्स में थीम कार्ड और विफलता का कारण बताने वाले कनेक्टर।",
+          },
+          scene: {
+            kind: "list",
+            items: [
+              {
+                tag: "improved",
+                text: {
+                  "en-US": "Pick a theme from cards that preview it", "es-ES": "Elige el tema con tarjetas de vista previa",
+                  "fr-FR": "Choisissez le thème avec des aperçus", "de-DE": "Theme per Vorschaukarte wählen",
+                  "it-IT": "Scegli il tema da schede con anteprima", "pt-BR": "Escolha o tema em cartões com prévia",
+                  "id-ID": "Pilih tema dari kartu pratinjau", "ja-JP": "プレビュー付きカードでテーマを選択",
+                  "ko-KR": "미리보기 카드로 테마 선택", "hi-IN": "पूर्वावलोकन कार्ड से थीम चुनें",
+                },
+              },
+              {
+                tag: "fixed",
+                text: {
+                  "en-US": "Connectors no longer warn in every reply", "es-ES": "Los conectores ya no avisan en cada respuesta",
+                  "fr-FR": "Les connecteurs n'alertent plus à chaque réponse", "de-DE": "Connectoren warnen nicht mehr ständig",
+                  "it-IT": "I connettori non avvisano più a ogni risposta", "pt-BR": "Conectores não avisam mais em cada resposta",
+                  "id-ID": "Konektor tak lagi memberi peringatan tiap balasan", "ja-JP": "コネクタが毎回警告しなくなりました",
+                  "ko-KR": "커넥터가 매 답변마다 경고하지 않음", "hi-IN": "कनेक्टर अब हर जवाब में चेतावनी नहीं देते",
+                },
+              },
+            ],
+          },
+        },
+      ],
+    },
+  },
+  {
     version: "0.8.88",
     date: "December 9, 2026",
     improved: [

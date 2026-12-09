@@ -1,51 +1,82 @@
 {
+ "0.8.89": {
+  "added": [
+   "Agenten können mit deinem OpenAI- oder Google-Schlüssel Bilder im Chat erstellen, und auch die Bilder, die Codex und Antigravity mit ihren eigenen Tools erzeugen, erscheinen dort – auf einer Leinwand, die zeigt, wie das Bild entsteht.",
+   "Jedes Bild, auf das ein Agent verweist, ob im Web oder auf deinem Computer, wird im Chat angezeigt: Klicke darauf, um es groß zu sehen, oder fahre mit der Maus darüber, um es herunterzuladen.",
+   "Einstellungen › Nutzung und Limits zeigt deine Tokens nach Tag, Anbieter und Modell, was sie zu API-Preisen kosten würden und wie viel von jedem verbundenen Plan noch übrig ist – live aktualisiert; auch das Kontomenü öffnet die Seite.",
+   "Ein WhatsApp-Connector: Verknüpfe dein Handy per QR-Code, und der Agent kann deine Chats lesen und antworten – vor jeder Nachricht, die er sendet, fragt er dich.",
+   "Neue Konten erhalten eine kurze Begrüßung, die Sprache, Profil, Aussehen und Tools einrichtet, und dein Name, deine Arbeit und deine Anweisungen leiten jetzt jeden Agenten."
+  ],
+  "improved": [
+   "Das Erscheinungsbild unter Einstellungen › Allgemein wählst du jetzt über Karten mit einer Vorschau jedes Themes.",
+   "Die API-äquivalenten Kosten berechnen jetzt Preise für die meisten Anbieter und Modelle, eigene Endpunkte eingeschlossen, mit täglich aktualisierten Preisen.",
+   "Ein Connector, der keine Verbindung herstellen kann, erklärt den Grund auf seiner eigenen Seite, mit Erneut verbinden, statt in jeder Antwort zu warnen.",
+   "Der Windows-Installer und das Mac-Disk-Image tragen jetzt den Nachthimmel-Look von Nyxs.",
+   "Ein Rechtsklick in der App öffnet nicht mehr das Seitenmenü des Browsers."
+  ],
+  "fixed": [
+   "Schreibvorgänge in den Ein-Stunden-Cache von Claude Code werden in den Kosten zu ihrem echten Preis berechnet.",
+   "Ein Connector, der hinzugefügt wurde, während sein Server lokal getestet wurde, zeigt nicht mehr weiter auf diesen Testserver."
+  ]
+ },
+ "0.8.88": {
+  "improved": [
+   "Der Videoplayer spielt realistische 3D-Szenen deutlich flüssiger ab, und ein Schnitt auf eine neue Einstellung zeigt diese sofort.",
+   "Wenn du eine Szene bearbeitest, wird sie im Player aktualisiert, ohne die Seite neu zu laden.",
+   "Renderings und Frame-Prüfungen von 3D-Videos öffnen nur so viele Browser-Tabs, wie der freie Arbeitsspeicher zulässt."
+  ],
+  "fixed": [
+   "3D-Einstellungen bleiben im Player nicht mehr bis zum nächsten Schnitt schwarz, und auch nicht, nachdem der Agent eine Szene bearbeitet hat.",
+   "Nach einem Update landen Dateien, die die neue Version entfernt hat, nicht mehr in der Video-Engine."
+  ]
+ },
  "0.8.87": {
   "added": [
    "Videos können in einer realistischen 3D-Welt entstehen: ein fotografierter Himmel, der der Tageszeit folgt, echte Texturen, gescannte Bäume und Pflanzen, echte Autos, Busse und Lkw, Hunde, Katzen und Vögel, Essen, Feldfrüchte und Effekte wie Feuer, Rauch und Feuerwerk – während deine Figuren gezeichnet in 3D bleiben.",
    "Eine gemeinsame Bibliothek speichert jedes 3D-Modell, jede Textur und jeden Himmel nur einmal für alle deine Projekte; der Video-Agent sucht zuerst dort, dann bei Poly Haven und Sketchfab, und behält, was er herunterlädt, für das nächste Video.",
-   "Die YouTube-Beschreibung eines Videos nennt von selbst die Urheber der Modelle unter CC BY, die darin zu sehen sind.",
-   "Figuren können jedes 3D-Objekt mit natürlichem Griff halten, einen Fuß auf eine Stufe oder ein Brett stellen und Accessoires wie einen Schnurrbart tragen, der sich mit der Stimme bewegt."
+   "Die YouTube-Beschreibung eines Videos nennt von selbst die CC BY-Modelle, die im Video zu sehen sind.",
+   "Figuren können jedes 3D-Objekt mit natürlichem Griff halten, einen Fuß auf eine Stufe oder ein Brett stellen und Accessoires tragen, etwa einen Schnurrbart, der sich mit der Stimme bewegt."
   ],
   "improved": [
-   "Die flachen Kartenfiguren sind jetzt 3D-Figuren mit demselben Design.",
-   "Inszenierte Szenen drehen Figuren zu demjenigen, den sie ansehen, warnen, wenn jemand mit dem Rücken zur Kamera spricht, und halten die Kamera aus Bereichen heraus, in die sie nicht gehört."
+   "Die flachen Pappfiguren sind jetzt 3D-Figuren mit demselben Design.",
+   "Inszenierte Szenen drehen Figuren zu der Person, die sie ansehen, warnen, wenn jemand mit dem Rücken zur Kamera spricht, und halten die Kamera von Orten fern, an die sie nicht gehört."
   ]
  },
  "0.8.86": {
   "added": [
-   "Codex kann deine Connectors nutzen (Gmail, The New Pipeline und die übrigen) und fragt wie die anderen Agenten nach, bevor ein Werkzeug etwas sendet oder ändert."
+   "Codex kann deine Connectoren nutzen (Gmail, The New Pipeline und die übrigen) und fragt wie die anderen Agenten nach, bevor ein Tool etwas sendet oder ändert."
   ],
   "improved": [
-   "Neue Werkzeuge eines Connectors erscheinen innerhalb einer halben Stunde, ohne die App neu zu starten.",
-   "Ein Werkzeug, das etwas sendet, etwa eine E-Mail oder eine Einladung, fragt immer nach, bevor es läuft, außer die Berechtigungen werden übersprungen, und seine Karte bietet kein Immer erlauben mehr an."
+   "Neue Tools eines Connectors erscheinen innerhalb einer halben Stunde, ohne die App neu zu starten.",
+   "Ein Tool, das etwas versendet, etwa eine E-Mail oder eine Einladung, fragt immer vor der Ausführung, außer wenn Berechtigungen übersprungen werden, und seine Karte bietet nicht mehr Immer erlauben an."
   ],
   "fixed": [
-   "Konten von Claude Code, Codex und Grok melden sich nicht mehr von selbst ab: Nyxs lässt Codex die Erneuerung seiner Anmeldung abschließen, spielt nie eine ältere Kopie eines Kontos zurück, und zwei offene Instanzen von Nyxs erneuern nicht mehr gleichzeitig dieselbe Anmeldung.",
-   "Das Feuerwerk verdeckt das Fenster nicht mehr, wenn eine Antwort „merged“ sagt, außer du legst mit /custom-theme ein Theme fest; /fireworks auto on holt es auch ohne Theme zurück."
+   "Konten von Claude Code, Codex und Grok melden sich nicht mehr von selbst ab: Nyxs lässt Codex die Erneuerung seiner Anmeldung abschließen, stellt nie eine ältere Kopie eines Kontos wieder her, und zwei geöffnete Nyxs-Instanzen erneuern nicht mehr gleichzeitig dieselbe Anmeldung.",
+   "Feuerwerk verdeckt das Fenster nicht mehr, wenn eine Antwort \"merged\" enthält, außer du hast mit /custom-theme ein Theme festgelegt; /fireworks auto on holt es auch ohne Theme zurück."
   ]
  },
  "0.8.85": {
   "fixed": [
-   "Auf dem Mac öffnen die Anmeldung bei Claude Code, das Hinzufügen eines weiteren Kontos und die Anmeldung bei Codex oder Grok wieder Terminal, auch wo Nyxs nie erlaubt wurde, Terminal zu steuern."
+   "Auf einem Mac öffnet die Anmeldung bei Claude Code, das Hinzufügen eines weiteren Kontos oder die Anmeldung bei Codex oder Grok wieder das Terminal, auch wenn Nyxs das Terminal nie steuern durfte."
   ]
  },
  "0.8.84": {
   "added": [
-   "The New Pipeline kommt zu den Connectors hinzu: Melde dich mit deiner geschäftlichen E-Mail an, bestätige den Zugriff in The New Pipeline und frag im Chat nach deinen Fällen."
+   "The New Pipeline kommt zu den Konnektoren: Melde dich mit deiner Arbeits-E-Mail an, bestätige in The New Pipeline und frag im Chat nach deinen Fällen."
   ],
   "fixed": [
-   "Der integrierte Browser öffnet einen Tab nicht mehr mehrfach über dem Chat, und das Übertragen deines Profils dauert Sekunden statt einer halben Minute."
+   "Der eingebaute Browser öffnet einen Tab nicht mehr mehrfach über dem Chat, und dein Profil dorthin zu verschieben dauert Sekunden statt einer halben Minute."
   ]
  },
  "0.8.83": {
   "added": [
-   "Wenn du zu einer früheren Nachricht zurückgehst, werden auch die Dateiänderungen der Befehle von Claude Code, Codex und anderen CLI-Agenten rückgängig gemacht.",
-   "Chats mit Claude Code schlagen dir deine nächste Nachricht vor, auch wenn Claude Code seinen eigenen Vorschlag zurückhält."
+   "Zurück zu einer früheren Nachricht macht auch die Dateiänderungen rückgängig, die Befehle von Claude Code, Codex und anderen CLI-Agenten vorgenommen haben.",
+   "Claude-Code-Chats schlagen deine nächste Nachricht vor, auch wenn Claude Code seinen eigenen Vorschlag zurückhält."
   ],
   "improved": [
-   "Der integrierte Browser teilt sich das WebView2 der App, statt ein eigenes zu starten, braucht dadurch weniger Speicher und erscheint im Task-Manager als eine Gruppe; deine Sitzungen und gespeicherten Passwörter ziehen mit um.",
-   "Während du diktierst, leuchten die Punkte im Nachrichtenfeld in einem Farbband.",
-   "Die Seite eines Plugins zeigt Aktualisieren nur an, wenn es eine neuere Version gibt."
+   "Der eingebaute Browser nutzt das WebView2 der App, statt ein eigenes zu starten: Er braucht weniger Speicher und erscheint im Task-Manager als eine einzige Gruppe; deine Sitzungen und gespeicherten Passwörter ziehen mit um.",
+   "Beim Diktieren leuchten die Punkte im Eingabefeld in einem Farbverlauf.",
+   "Die Seite eines Plugins zeigt Aktualisieren nur, wenn es eine neuere Version gibt."
   ]
  },
  "0.8.82": {

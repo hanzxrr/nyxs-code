@@ -1,50 +1,81 @@
 {
+ "0.8.89": {
+  "added": [
+   "Los agentes pueden crear imágenes en el chat con tu clave de OpenAI o de Google, y también aparecen las que Codex y Antigravity crean con sus propias herramientas, en un lienzo que muestra la imagen mientras se genera.",
+   "Cualquier imagen que señale un agente, de la web o de tu ordenador, se muestra en el chat: haz clic para verla en grande o pasa el cursor por encima para descargarla.",
+   "Ajustes › Uso y límites muestra tus tokens por día, proveedor y modelo, lo que costarían a precios de API y cuánto te queda de cada plan conectado, actualizado en directo; también se abre desde el menú de la cuenta.",
+   "Un conector de WhatsApp: vincula tu teléfono con un código QR y el agente podrá leer tus chats y responder, pidiéndote permiso antes de cada mensaje que envíe.",
+   "Las cuentas nuevas reciben una breve bienvenida para elegir idioma, perfil, aspecto y herramientas, y tu nombre, tu trabajo y tus instrucciones guían ahora a todos los agentes."
+  ],
+  "improved": [
+   "La apariencia en Ajustes › General se elige ahora con tarjetas que previsualizan cada tema.",
+   "El coste equivalente en API calcula ahora el precio de la mayoría de proveedores y modelos, incluidos los endpoints personalizados, con precios actualizados cada día.",
+   "Un conector que no logra conectarse explica el motivo en su propia página, con Reconectar, en lugar de avisar en cada respuesta.",
+   "El instalador de Windows y la imagen de disco de Mac lucen ahora el cielo nocturno de Nyxs.",
+   "Hacer clic derecho en la app ya no abre el menú de página del navegador."
+  ],
+  "fixed": [
+   "Las escrituras en la caché de una hora de Claude Code se calculan a su precio real en el coste.",
+   "Un conector añadido mientras su servidor se probaba en local ya no sigue apuntando a ese servidor de pruebas."
+  ]
+ },
+ "0.8.88": {
+  "improved": [
+   "El reproductor de vídeo reproduce las escenas 3D realistas con mucha más fluidez, y un corte a un plano nuevo lo muestra al instante.",
+   "Al editar una escena, se actualiza en el reproductor sin recargar la página.",
+   "Los renderizados y las revisiones de fotogramas de vídeos 3D abren solo tantas pestañas del navegador como permite la memoria libre."
+  ],
+  "fixed": [
+   "Los planos 3D ya no se quedan en negro en el reproductor hasta el siguiente corte, ni después de que el agente edite una escena.",
+   "Tras una actualización, los archivos que la nueva versión eliminó ya no acaban en el motor de vídeo."
+  ]
+ },
  "0.8.87": {
   "added": [
    "Los vídeos pueden hacerse en un mundo 3D realista: un cielo fotografiado que sigue la hora del día, texturas reales, árboles y plantas escaneados, coches, autobuses y camiones reales, perros, gatos y pájaros, comida, cultivos y efectos como fuego, humo y fuegos artificiales, mientras tus personajes siguen dibujados en 3D.",
-   "Una biblioteca compartida guarda una sola vez cada modelo 3D, textura y cielo para todos tus proyectos; el agente de vídeo busca primero en ella, luego en Poly Haven y Sketchfab, y guarda lo que descarga para el siguiente vídeo.",
-   "La descripción de YouTube de un vídeo da crédito por sí sola a los modelos CC BY que aparecen en él.",
-   "Los personajes pueden sostener cualquier objeto 3D con un agarre natural, apoyar un pie en un escalón o una tabla, y llevar accesorios como un bigote que se mueve con la voz."
+   "Una biblioteca compartida guarda cada modelo 3D, textura y cielo una sola vez para todos tus proyectos; el agente de vídeo busca primero en ella, luego en Poly Haven y Sketchfab, y conserva lo que descarga para el siguiente vídeo.",
+   "La descripción de YouTube de un vídeo da crédito, por sí sola, a los modelos CC BY que aparecen en él.",
+   "Los personajes pueden sostener cualquier objeto 3D con un agarre natural, apoyar un pie en un escalón o una tabla y llevar accesorios como un bigote que se mueve con la voz."
   ],
   "improved": [
-   "Los personajes planos de tarjeta ahora son figuras 3D que conservan el mismo diseño.",
+   "Los personajes planos de cartón son ahora figuras 3D que conservan el mismo diseño.",
    "Las escenas dirigidas giran a los personajes hacia quien miran, avisan cuando alguien habla de espaldas a la cámara y mantienen la cámara fuera de los sitios donde no debe entrar."
   ]
  },
  "0.8.86": {
   "added": [
-   "Codex puede usar tus conectores (Gmail, The New Pipeline y los demás), y pregunta antes de que una herramienta envíe o cambie algo, como los otros agentes."
+   "Codex puede usar tus conectores (Gmail, The New Pipeline y los demás) y pregunta antes de que una herramienta envíe o cambie algo, como los demás agentes."
   ],
   "improved": [
    "Las herramientas nuevas de un conector aparecen en menos de media hora, sin reiniciar la app.",
    "Una herramienta que envía algo, como un correo o una invitación, siempre pregunta antes de ejecutarse salvo que se omitan los permisos, y su tarjeta ya no ofrece Permitir siempre."
   ],
   "fixed": [
-   "Las cuentas de Claude Code, Codex y Grok ya no cierran sesión solas: Nyxs deja que Codex termine de renovar su inicio de sesión, nunca vuelve a poner una copia más antigua de una cuenta, y dos copias abiertas de Nyxs ya no renuevan el mismo inicio de sesión a la vez.",
-   "Los fuegos artificiales ya no cubren la ventana cuando una respuesta dice \"merged\", salvo que pongas un tema con /custom-theme; /fireworks auto on los recupera sin tema."
+   "Las cuentas de Claude Code, Codex y Grok ya no cierran sesión solas: Nyxs deja que Codex termine de renovar su inicio de sesión, nunca restaura una copia antigua de una cuenta, y dos copias abiertas de Nyxs ya no renuevan el mismo inicio de sesión a la vez.",
+   "Los fuegos artificiales ya no cubren la ventana cuando una respuesta dice \"merged\", salvo que hayas puesto un tema con /custom-theme; /fireworks auto on los recupera sin él."
   ]
  },
  "0.8.85": {
   "fixed": [
-   "En Mac, iniciar sesión en Claude Code, añadir otra cuenta o iniciar sesión en Codex o Grok vuelve a abrir Terminal, incluso donde Nyxs nunca tuvo permiso para controlar Terminal."
+   "En un Mac, iniciar sesión en Claude Code, añadir otra cuenta o iniciar sesión en Codex o Grok vuelve a abrir la Terminal, incluso donde Nyxs nunca tuvo permiso para controlar la Terminal."
   ]
  },
  "0.8.84": {
   "added": [
-   "The New Pipeline se suma a los conectores: inicia sesión con tu correo del trabajo, apruébalo en The New Pipeline y pregunta por tus casos desde el chat."
+   "The New Pipeline llega a los conectores: inicia sesión con tu correo de trabajo, apruébalo en The New Pipeline y pregunta por tus casos desde el chat."
   ],
   "fixed": [
-   "El navegador integrado ya no abre varias copias de una pestaña encima del chat, y pasar tu perfil a él tarda segundos en lugar de medio minuto."
+   "El navegador integrado ya no abre una pestaña varias veces sobre el chat, y mover tu perfil a él tarda segundos en lugar de medio minuto."
   ]
  },
  "0.8.83": {
   "added": [
-   "Volver a un mensaje anterior también deshace los cambios en archivos hechos por los comandos de Claude Code, Codex y otros agentes CLI.",
-   "Los chats de Claude Code te sugieren el siguiente mensaje aunque Claude Code se guarde su propia sugerencia."
+   "Volver a un mensaje anterior también deshace los cambios en archivos que hicieron los comandos de Claude Code, Codex y otros agentes CLI.",
+   "Los chats de Claude Code sugieren tu próximo mensaje aunque Claude Code se guarde su propia sugerencia."
   ],
   "improved": [
-   "El navegador integrado comparte el WebView2 de la app en lugar de arrancar el suyo, así que usa menos memoria y aparece como un solo grupo en el Administrador de tareas; tus sesiones y contraseñas guardadas se pasan con él.",
-   "Mientras dictas, los puntos del cuadro de mensaje brillan con una franja de colores.",
+   "El navegador integrado comparte el WebView2 de la app en vez de arrancar uno propio, así que usa menos memoria y aparece como un solo grupo en el Administrador de tareas; tus sesiones y contraseñas guardadas se van con él.",
+   "Mientras dictas, los puntos del cuadro de chat brillan en una franja de colores.",
    "La página de un plugin solo muestra Actualizar cuando hay una versión más nueva."
   ]
  },
