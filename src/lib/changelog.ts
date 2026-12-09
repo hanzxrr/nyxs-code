@@ -13,6 +13,159 @@ export interface ChangelogEntry {
 
 export const CHANGELOG: ChangelogEntry[] = [
   {
+    version: "0.8.87",
+    date: "December 9, 2026",
+    added: [
+      "Videos can be made in a realistic 3D world: a photographed sky that follows the time of day, real textures, scanned trees and plants, real cars, buses and trucks, dogs, cats and birds, food, crops, and effects like fire, smoke and fireworks, while your characters stay drawn in 3D.",
+      "A shared library keeps every 3D model, texture and sky once for all your projects; the video agent searches it first, then Poly Haven and Sketchfab, and keeps what it downloads for the next video.",
+      "A video's YouTube description credits, on its own, the CC BY models the video shows.",
+      "Characters can hold any 3D object with a natural grip, rest a foot on a step or a plank, and wear accessories such as a moustache that moves with the voice.",
+    ],
+    improved: [
+      "The flat card characters are now 3D figures that keep the same design.",
+      "Directed scenes turn characters to face whoever they look at, warn when someone talks with their back to the camera, and keep the camera out of places it shouldn't enter.",
+    ],
+    card: {
+      v: 1,
+      slides: [
+        {
+          title: {
+            "en-US": "Realistic 3D videos", "es-ES": "Vídeos 3D realistas", "fr-FR": "Vidéos 3D réalistes", "de-DE": "Realistische 3D-Videos",
+            "it-IT": "Video 3D realistici", "pt-BR": "Vídeos 3D realistas", "id-ID": "Video 3D realistis", "ja-JP": "リアルな3D動画",
+            "ko-KR": "사실적인 3D 영상", "hi-IN": "असली जैसे 3D वीडियो",
+          },
+          desc: {
+            "en-US": "Real sky, trees, cars, animals and fire, with your characters still drawn in 3D.",
+            "es-ES": "Cielo, árboles, coches, animales y fuego reales; tus personajes siguen dibujados en 3D.",
+            "fr-FR": "Ciel, arbres, voitures, animaux et feu réels ; vos personnages restent dessinés en 3D.",
+            "de-DE": "Echter Himmel, Bäume, Autos, Tiere und Feuer; deine Figuren bleiben gezeichnet.",
+            "it-IT": "Cielo, alberi, auto, animali e fuoco reali; i personaggi restano disegnati in 3D.",
+            "pt-BR": "Céu, árvores, carros, animais e fogo reais; seus personagens seguem desenhados em 3D.",
+            "id-ID": "Langit, pohon, mobil, hewan, dan api yang nyata; tokohmu tetap digambar 3D.",
+            "ja-JP": "本物のような空、木、車、動物、炎。キャラクターは3Dの絵のままです。",
+            "ko-KR": "실제 같은 하늘, 나무, 자동차, 동물, 불. 캐릭터는 그대로 3D 그림입니다.",
+            "hi-IN": "असली जैसा आसमान, पेड़, गाड़ियां, जानवर और आग; किरदार 3D चित्र ही रहते हैं।",
+          },
+          scene: {
+            kind: "mascot",
+            steps: [
+              {
+                pose: "search",
+                label: {
+                  "en-US": "Picking a tree", "es-ES": "Elige un árbol", "fr-FR": "Choisit un arbre", "de-DE": "Wählt einen Baum",
+                  "it-IT": "Sceglie un albero", "pt-BR": "Escolhe a árvore", "id-ID": "Memilih pohon", "ja-JP": "木を選んでいます",
+                  "ko-KR": "나무를 고르는 중", "hi-IN": "पेड़ चुन रहा है",
+                },
+              },
+              {
+                pose: "code",
+                label: {
+                  "en-US": "Lighting the sky", "es-ES": "Ilumina el cielo", "fr-FR": "Éclaire le ciel", "de-DE": "Setzt das Licht",
+                  "it-IT": "Accende il cielo", "pt-BR": "Ilumina o céu", "id-ID": "Mengatur cahaya", "ja-JP": "空を照らしています",
+                  "ko-KR": "하늘을 밝히는 중", "hi-IN": "रोशनी सेट कर रहा",
+                },
+              },
+              {
+                pose: "celebrate",
+                label: {
+                  "en-US": "Rendered in 2K", "es-ES": "Listo en 2K", "fr-FR": "Prêt en 2K", "de-DE": "Fertig in 2K",
+                  "it-IT": "Pronto in 2K", "pt-BR": "Pronto em 2K", "id-ID": "Selesai dalam 2K", "ja-JP": "2Kで完成",
+                  "ko-KR": "2K로 완성", "hi-IN": "2K में तैयार",
+                },
+              },
+            ],
+          },
+        },
+        {
+          title: {
+            "en-US": "A library of 3D models", "es-ES": "Biblioteca de modelos 3D", "fr-FR": "Une bibliothèque 3D", "de-DE": "3D-Modell-Bibliothek",
+            "it-IT": "Libreria di modelli 3D", "pt-BR": "Biblioteca de modelos 3D", "id-ID": "Pustaka model 3D", "ja-JP": "3Dモデルのライブラリ",
+            "ko-KR": "3D 모델 라이브러리", "hi-IN": "3D मॉडल लाइब्रेरी",
+          },
+          desc: {
+            "en-US": "The agent reuses saved models, finds missing ones online and keeps them for next time.",
+            "es-ES": "El agente reutiliza los modelos guardados, busca en internet los que faltan y los guarda.",
+            "fr-FR": "L'agent réutilise vos modèles, trouve en ligne ceux qui manquent et les garde.",
+            "de-DE": "Der Agent nutzt gespeicherte Modelle, sucht fehlende online und behält sie.",
+            "it-IT": "L'agente riusa i modelli salvati, cerca online quelli mancanti e li conserva.",
+            "pt-BR": "O agente reusa os modelos salvos, busca online os que faltam e os guarda.",
+            "id-ID": "Agen memakai ulang model tersimpan, mencari yang kurang daring, lalu menyimpannya.",
+            "ja-JP": "保存済みのモデルを再利用し、足りないものはネットで探して保存します。",
+            "ko-KR": "저장된 모델을 다시 쓰고, 없는 모델은 온라인에서 찾아 저장합니다.",
+            "hi-IN": "एजेंट सहेजे मॉडल दोबारा इस्तेमाल करता है, बाकी ऑनलाइन ढूंढकर सहेजता है।",
+          },
+          scene: {
+            kind: "mascot",
+            steps: [
+              {
+                pose: "search",
+                label: {
+                  "en-US": "Searching models", "es-ES": "Busca modelos", "fr-FR": "Cherche un modèle", "de-DE": "Sucht Modelle",
+                  "it-IT": "Cerca modelli", "pt-BR": "Busca modelos", "id-ID": "Mencari model", "ja-JP": "モデルを検索中",
+                  "ko-KR": "모델 검색 중", "hi-IN": "मॉडल खोज रहा है",
+                },
+              },
+              {
+                pose: "celebrate",
+                label: {
+                  "en-US": "Saved for later", "es-ES": "Guardado", "fr-FR": "Enregistré", "de-DE": "Gespeichert",
+                  "it-IT": "Salvato", "pt-BR": "Salvo", "id-ID": "Tersimpan", "ja-JP": "保存しました",
+                  "ko-KR": "저장됨", "hi-IN": "सहेज लिया",
+                },
+              },
+            ],
+          },
+        },
+        {
+          title: {
+            "en-US": "And also", "es-ES": "Y además", "fr-FR": "Et aussi", "de-DE": "Außerdem", "it-IT": "E inoltre",
+            "pt-BR": "E também", "id-ID": "Selain itu", "ja-JP": "そのほか", "ko-KR": "그 밖에", "hi-IN": "और भी",
+          },
+          desc: {
+            "en-US": "2 more changes in this version.", "es-ES": "2 cambios más en esta versión.", "fr-FR": "2 autres changements dans cette version.",
+            "de-DE": "2 weitere Änderungen in dieser Version.", "it-IT": "Altre 2 novità in questa versione.", "pt-BR": "Mais 2 mudanças nesta versão.",
+            "id-ID": "2 perubahan lain di versi ini.", "ja-JP": "このバージョンのその他の変更2つ。", "ko-KR": "이번 버전의 다른 변경 2가지.", "hi-IN": "इस संस्करण में 2 और बदलाव।",
+          },
+          scene: {
+            kind: "list",
+            items: [
+              {
+                tag: "new",
+                text: {
+                  "en-US": "YouTube descriptions credit the CC BY models a video shows.",
+                  "es-ES": "La descripción de YouTube cita los modelos CC BY.",
+                  "fr-FR": "La description YouTube crédite les modèles CC BY de la vidéo.",
+                  "de-DE": "YouTube-Beschreibungen nennen die CC-BY-Modelle des Videos.",
+                  "it-IT": "La descrizione YouTube cita i modelli CC BY del video.",
+                  "pt-BR": "A descrição do YouTube credita os modelos CC BY do vídeo.",
+                  "id-ID": "Deskripsi YouTube mencantumkan kredit model CC BY di video.",
+                  "ja-JP": "YouTubeの説明に動画のCC BYモデルのクレジットを入れます。",
+                  "ko-KR": "YouTube 설명에 영상 속 CC BY 모델 출처를 넣습니다.",
+                  "hi-IN": "YouTube विवरण में वीडियो के CC BY मॉडलों का श्रेय जुड़ता है।",
+                },
+              },
+              {
+                tag: "new",
+                text: {
+                  "en-US": "Codex can use your connectors, and asks before sending.",
+                  "es-ES": "Codex usa tus conectores y pregunta antes de enviar algo.",
+                  "fr-FR": "Codex utilise vos connecteurs et demande avant d'envoyer.",
+                  "de-DE": "Codex nutzt deine Konnektoren und fragt vor dem Senden.",
+                  "it-IT": "Codex usa i tuoi connettori e chiede prima di inviare.",
+                  "pt-BR": "O Codex usa seus conectores e pergunta antes de enviar.",
+                  "id-ID": "Codex memakai konektormu dan bertanya sebelum mengirim.",
+                  "ja-JP": "Codexがコネクタを使い、送信前に確認します。",
+                  "ko-KR": "Codex가 커넥터를 쓰고, 보내기 전에 물어봅니다.",
+                  "hi-IN": "Codex आपके कनेक्टर चलाता है और भेजने से पहले पूछता है।",
+                },
+              },
+            ],
+          },
+        },
+      ],
+    },
+  },
+  {
     version: "0.8.86",
     date: "December 8, 2026",
     added: [

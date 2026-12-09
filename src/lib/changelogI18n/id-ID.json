@@ -1,38 +1,50 @@
 {
- "0.8.86": {
+ "0.8.87": {
   "added": [
-   "Codex bisa memakai konektor Anda (Gmail, The New Pipeline, dan lainnya), dan bertanya sebelum alat mengirim atau mengubah sesuatu, seperti agen lainnya."
+   "Video bisa dibuat di dunia 3D yang realistis: langit hasil foto yang mengikuti waktu dalam sehari, tekstur nyata, pohon dan tanaman hasil pindai, mobil, bus, dan truk sungguhan, anjing, kucing, dan burung, makanan, tanaman pangan, serta efek seperti api, asap, dan kembang api, sementara karakter Anda tetap digambar dalam 3D.",
+   "Pustaka bersama menyimpan setiap model 3D, tekstur, dan langit sekali saja untuk semua proyek Anda; agen video mencari di sana lebih dulu, lalu di Poly Haven dan Sketchfab, dan menyimpan apa yang diunduhnya untuk video berikutnya.",
+   "Deskripsi YouTube sebuah video otomatis mencantumkan kredit untuk model CC BY yang tampil di video tersebut.",
+   "Karakter bisa memegang objek 3D apa pun dengan genggaman alami, menumpukan kaki di anak tangga atau papan, dan memakai aksesori seperti kumis yang bergerak mengikuti suara."
   ],
   "improved": [
-   "Alat baru dari konektor muncul dalam setengah jam, tanpa memulai ulang aplikasi.",
+   "Karakter kartu yang datar kini menjadi figur 3D dengan desain yang sama.",
+   "Adegan yang diarahkan membuat karakter menghadap siapa pun yang mereka lihat, memberi peringatan saat seseorang berbicara membelakangi kamera, dan menjaga kamera agar tidak masuk ke tempat yang tidak semestinya."
+  ]
+ },
+ "0.8.86": {
+  "added": [
+   "Codex bisa memakai konektor Anda (Gmail, The New Pipeline, dan lainnya), dan bertanya dulu sebelum sebuah alat mengirim atau mengubah sesuatu, seperti agen lainnya."
+  ],
+  "improved": [
+   "Alat baru dari sebuah konektor muncul dalam setengah jam, tanpa perlu memulai ulang aplikasi.",
    "Alat yang mengirim sesuatu, seperti email atau undangan, selalu bertanya sebelum berjalan kecuali izin dilewati, dan kartunya tidak lagi menawarkan Selalu izinkan."
   ],
   "fixed": [
-   "Akun Claude Code, Codex, dan Grok tidak lagi keluar sendiri: Nyxs membiarkan Codex menyelesaikan pembaruan login, tidak pernah memasang kembali salinan akun yang lebih lama, dan dua Nyxs yang terbuka tidak lagi memperbarui login yang sama bersamaan.",
-   "Kembang api tidak lagi menutupi jendela saat balasan mengatakan \"merged\", kecuali Anda memasang tema dengan /custom-theme; /fireworks auto on mengaktifkannya lagi tanpa tema."
+   "Akun Claude Code, Codex, dan Grok tidak lagi keluar sendiri: Nyxs membiarkan Codex menyelesaikan pembaruan login-nya, tidak pernah mengembalikan salinan akun yang lebih lama, dan dua jendela Nyxs yang terbuka tidak lagi memperbarui login yang sama secara bersamaan.",
+   "Kembang api tidak lagi menutupi jendela saat balasan berisi kata \"merged\", kecuali Anda memasang tema dengan /custom-theme; /fireworks auto on memunculkannya kembali tanpa tema."
   ]
  },
  "0.8.85": {
   "fixed": [
-   "Di Mac, masuk ke Claude Code, menambahkan akun lain, atau masuk ke Codex atau Grok kembali membuka Terminal, bahkan jika Nyxs tidak pernah diizinkan mengendalikan Terminal."
+   "Di Mac, masuk ke Claude Code, menambahkan akun lain, atau masuk ke Codex atau Grok kembali membuka Terminal, bahkan di tempat Nyxs tidak pernah diizinkan mengendalikan Terminal."
   ]
  },
  "0.8.84": {
   "added": [
-   "The New Pipeline hadir di konektor: masuk dengan email kerja, setujui di The New Pipeline, lalu tanyakan kasus Anda dari chat."
+   "The New Pipeline bergabung dengan konektor: masuk dengan email kantor Anda, setujui di The New Pipeline, lalu tanyakan kasus-kasus Anda dari chat."
   ],
   "fixed": [
-   "Browser bawaan tidak lagi membuka satu tab berkali-kali di atas chat, dan memindahkan profil Anda ke sana kini hanya beberapa detik, bukan setengah menit."
+   "Peramban bawaan tidak lagi membuka satu tab berkali-kali di atas chat, dan memindahkan profil Anda ke sana hanya butuh beberapa detik, bukan setengah menit."
   ]
  },
  "0.8.83": {
   "added": [
-   "Kembali ke pesan sebelumnya juga membatalkan perubahan file yang dibuat oleh perintah Claude Code, Codex, dan agen CLI lainnya.",
-   "Chat Claude Code menyarankan pesan berikutnya meski Claude Code menahan sarannya sendiri."
+   "Kembali ke pesan sebelumnya juga membatalkan perubahan berkas yang dibuat oleh perintah Claude Code, Codex, dan agen CLI lainnya.",
+   "Chat Claude Code menyarankan pesan Anda berikutnya meski Claude Code menahan sarannya sendiri."
   ],
   "improved": [
-   "Browser bawaan kini memakai WebView2 milik aplikasi alih-alih menjalankan miliknya sendiri, jadi memakai lebih sedikit memori dan tampil sebagai satu grup di Task Manager; sesi dan kata sandi tersimpanmu ikut pindah.",
-   "Saat kamu mendikte, titik di kotak chat menyala dalam deretan warna.",
+   "Peramban bawaan memakai WebView2 milik aplikasi alih-alih menjalankan miliknya sendiri, jadi lebih hemat memori dan tampil sebagai satu grup di Task Manager; sesi dan kata sandi tersimpan Anda ikut pindah bersamanya.",
+   "Saat Anda mendikte, titik-titik di kotak pesan berpendar dalam pita warna-warni.",
    "Halaman plugin hanya menampilkan Perbarui jika ada versi yang lebih baru."
   ]
  },

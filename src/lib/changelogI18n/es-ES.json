@@ -1,4 +1,16 @@
 {
+ "0.8.87": {
+  "added": [
+   "Los vídeos pueden hacerse en un mundo 3D realista: un cielo fotografiado que sigue la hora del día, texturas reales, árboles y plantas escaneados, coches, autobuses y camiones reales, perros, gatos y pájaros, comida, cultivos y efectos como fuego, humo y fuegos artificiales, mientras tus personajes siguen dibujados en 3D.",
+   "Una biblioteca compartida guarda una sola vez cada modelo 3D, textura y cielo para todos tus proyectos; el agente de vídeo busca primero en ella, luego en Poly Haven y Sketchfab, y guarda lo que descarga para el siguiente vídeo.",
+   "La descripción de YouTube de un vídeo da crédito por sí sola a los modelos CC BY que aparecen en él.",
+   "Los personajes pueden sostener cualquier objeto 3D con un agarre natural, apoyar un pie en un escalón o una tabla, y llevar accesorios como un bigote que se mueve con la voz."
+  ],
+  "improved": [
+   "Los personajes planos de tarjeta ahora son figuras 3D que conservan el mismo diseño.",
+   "Las escenas dirigidas giran a los personajes hacia quien miran, avisan cuando alguien habla de espaldas a la cámara y mantienen la cámara fuera de los sitios donde no debe entrar."
+  ]
+ },
  "0.8.86": {
   "added": [
    "Codex puede usar tus conectores (Gmail, The New Pipeline y los demás), y pregunta antes de que una herramienta envíe o cambie algo, como los otros agentes."
@@ -8,31 +20,31 @@
    "Una herramienta que envía algo, como un correo o una invitación, siempre pregunta antes de ejecutarse salvo que se omitan los permisos, y su tarjeta ya no ofrece Permitir siempre."
   ],
   "fixed": [
-   "Las cuentas de Claude Code, Codex y Grok ya no se cierran solas: Nyxs deja que Codex termine de renovar su sesión, nunca vuelve a poner una copia más vieja de una cuenta, y dos Nyxs abiertos ya no renuevan la misma sesión a la vez.",
-   "Los fuegos artificiales ya no cubren la ventana cuando una respuesta dice \"merged\", salvo que tengas un tema puesto con /custom-theme; /fireworks auto on los vuelve a activar sin tema."
+   "Las cuentas de Claude Code, Codex y Grok ya no cierran sesión solas: Nyxs deja que Codex termine de renovar su inicio de sesión, nunca vuelve a poner una copia más antigua de una cuenta, y dos copias abiertas de Nyxs ya no renuevan el mismo inicio de sesión a la vez.",
+   "Los fuegos artificiales ya no cubren la ventana cuando una respuesta dice \"merged\", salvo que pongas un tema con /custom-theme; /fireworks auto on los recupera sin tema."
   ]
  },
  "0.8.85": {
   "fixed": [
-   "En un Mac, iniciar sesión en Claude Code, añadir otra cuenta o iniciar sesión en Codex o Grok vuelve a abrir la Terminal, incluso donde Nyxs nunca tuvo permiso para controlar la Terminal."
+   "En Mac, iniciar sesión en Claude Code, añadir otra cuenta o iniciar sesión en Codex o Grok vuelve a abrir Terminal, incluso donde Nyxs nunca tuvo permiso para controlar Terminal."
   ]
  },
  "0.8.84": {
   "added": [
-   "The New Pipeline llega a los conectores: inicia sesión con tu correo de trabajo, apruébalo en The New Pipeline y pregunta por tus casos desde el chat."
+   "The New Pipeline se suma a los conectores: inicia sesión con tu correo del trabajo, apruébalo en The New Pipeline y pregunta por tus casos desde el chat."
   ],
   "fixed": [
-   "El navegador integrado ya no abre una pestaña varias veces sobre el chat, y mover tu perfil a él tarda segundos en lugar de medio minuto."
+   "El navegador integrado ya no abre varias copias de una pestaña encima del chat, y pasar tu perfil a él tarda segundos en lugar de medio minuto."
   ]
  },
  "0.8.83": {
   "added": [
-   "Volver a un mensaje anterior también deshace los cambios en archivos que hicieron los comandos de Claude Code, Codex y otros agentes CLI.",
-   "Los chats de Claude Code sugieren tu próximo mensaje aunque Claude Code se guarde su propia sugerencia."
+   "Volver a un mensaje anterior también deshace los cambios en archivos hechos por los comandos de Claude Code, Codex y otros agentes CLI.",
+   "Los chats de Claude Code te sugieren el siguiente mensaje aunque Claude Code se guarde su propia sugerencia."
   ],
   "improved": [
-   "El navegador integrado comparte el WebView2 de la app en vez de arrancar uno propio, así que usa menos memoria y aparece como un solo grupo en el Administrador de tareas; tus sesiones y contraseñas guardadas se van con él.",
-   "Mientras dictas, los puntos del cuadro de chat brillan en una franja de colores.",
+   "El navegador integrado comparte el WebView2 de la app en lugar de arrancar el suyo, así que usa menos memoria y aparece como un solo grupo en el Administrador de tareas; tus sesiones y contraseñas guardadas se pasan con él.",
+   "Mientras dictas, los puntos del cuadro de mensaje brillan con una franja de colores.",
    "La página de un plugin solo muestra Actualizar cuando hay una versión más nueva."
   ]
  },
