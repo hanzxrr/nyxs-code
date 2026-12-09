@@ -5,6 +5,7 @@
 // retroreflective sign. Textures are Poly Haven's (CC0). Same measures as the drawn pieces in road.tsx.
 import React, { useEffect, useMemo } from "react";
 import * as THREE from "three";
+import { copyMap } from "./maps";
 import { rnd, type Vec3 } from "./math";
 import { loadTexture } from "./realism";
 import { metreUV } from "./realhome";
@@ -21,10 +22,7 @@ function usePhoto(base: string, repeat: readonly [number, number] | null) {
     if (!maps) return null;
     return maps.map((t) => {
       if (!repeat) return t;
-      const u = t.clone();
-      u.repeat.set(repeat[0], repeat[1]);
-      u.needsUpdate = true;
-      return u;
+      return copyMap(t, (u) => u.repeat.set(repeat[0], repeat[1]));
     }) as [THREE.Texture, THREE.Texture, THREE.Texture];
   }, [maps, repeat?.[0], repeat?.[1]]);
 }
@@ -129,9 +127,7 @@ export const RealRoad: React.FC<RealRoadProps> = ({ length, lanes, laneWidth, sh
   const stones = useMemo(() => (gravel ? new THREE.MeshStandardMaterial({ map: gravel[0], normalMap: gravel[1], roughnessMap: gravel[2], color: "#bdb6aa" }) : null), [gravel]);
   const lines = paintTexture(lanes, laneWidth, shoulder, divider);
   const paint = useMemo(() => {
-    const t = lines.clone();
-    t.repeat.set(1, length / CYCLE);
-    t.needsUpdate = true;
+    const t = copyMap(lines, (u) => u.repeat.set(1, length / CYCLE));
     return new THREE.MeshStandardMaterial({ map: t, transparent: true, depthWrite: false, roughness: wet ? 0.2 : 0.62, metalness: 0, polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -2 });
   }, [lines, length, wet]);
   useEffect(() => () => {

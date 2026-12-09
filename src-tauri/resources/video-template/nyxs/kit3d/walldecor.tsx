@@ -3,6 +3,7 @@
 // look they are in physical materials (oak or metal frame, glass that catches the sky); in the drawn one, in Toon.
 import React, { useEffect, useMemo } from "react";
 import * as THREE from "three";
+import { copyMap } from "./maps";
 import { RoundedBoxGeometry } from "three/examples/jsm/geometries/RoundedBoxGeometry.js";
 import { type Vec3 } from "./math";
 import { shade } from "./puppet";
@@ -46,12 +47,9 @@ export const Picture: React.FC<PictureProps> = ({ size = [0.6, 0.45], draw, src,
   const depth = frame === "none" ? 0.012 : Math.max(0.025, b * 0.7);
   const inner: [number, number] = [w - b * 2, h - b * 2];
   const art: [number, number] = [inner[0] - mat * 2, inner[1] - mat * 2];
-  const image = useLoaded(src ? `picture ${src}` : "picture none", async () => (src ? loadTexture(src, true).then((t) => {
-    const c = t.clone();
+  const image = useLoaded(src ? `picture ${src}` : "picture none", async () => (src ? loadTexture(src, true).then((t) => copyMap(t, (c) => {
     c.wrapS = c.wrapT = THREE.ClampToEdgeWrapping;
-    c.needsUpdate = true;
-    return c;
-  }) : null));
+  })) : null));
   const drawn = useMemo(() => {
     if (!draw) return null;
     const c = document.createElement("canvas");

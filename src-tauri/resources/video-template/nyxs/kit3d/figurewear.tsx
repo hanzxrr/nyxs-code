@@ -4,6 +4,7 @@
 // `WearOnBody`. Nothing here changes the figure itself.
 import React, { createContext, useContext, useEffect, useMemo } from "react";
 import * as THREE from "three";
+import { copyMap } from "./maps";
 import { FIGURE_UNITS, Inked, headFront, paint, type BodyAt } from "./Figure";
 import { useCompositionFrame } from "./audit";
 import { clamp, lerp } from "./math";
@@ -152,9 +153,7 @@ export const HandlebarMoustache: React.FC<{ lift?: (frame: number) => number; co
   const mat = useMemo(() => {
     const m = paint("#ffffff", { map: hairLines(color), grain: 0.1, shine: 0.05, gloss: 24 });
     // The lines run along the tube: a few times over its length, once round it.
-    m.map = m.map!.clone();
-    m.map.repeat.set(4, 1);
-    m.map.needsUpdate = true;
+    m.map = copyMap(m.map!, (u) => u.repeat.set(4, 1));
     return m;
   }, [color]);
   // No shadow of its own: on the chin it would read as a dark beard.

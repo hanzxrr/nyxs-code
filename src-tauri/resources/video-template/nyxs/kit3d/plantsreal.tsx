@@ -4,6 +4,8 @@
 // the whole plant leans by its matrix (so its shadow leans too) and the leaves flutter on the graphics card.
 import React, { useEffect, useLayoutEffect, useMemo, useRef } from "react";
 import * as THREE from "three";
+import { builtOnce } from "./built";
+import { copyMap } from "./maps";
 import { GLTFLoader } from "three/examples/jsm/loaders/GLTFLoader.js";
 import { lerp, rnd, rnd1 } from "./math";
 import { NO_INK } from "./pipeline";
@@ -146,10 +148,9 @@ export function useMaps(color: string, normal?: string): Maps | null {
     if (!t) return null;
     const [c, n] = t.map((x) => {
       if (!x) return null;
-      const u = x.clone();
-      u.wrapS = u.wrapT = THREE.ClampToEdgeWrapping;
-      u.needsUpdate = true;
-      return u;
+      return copyMap(x, (u) => {
+        u.wrapS = u.wrapT = THREE.ClampToEdgeWrapping;
+      });
     });
     return { map: c!, normalMap: n ?? undefined };
   }, [t]);
@@ -192,12 +193,7 @@ export const PhotoBark: React.FC<{ geometry: THREE.BufferGeometry; tint?: string
   );
   const material = useMemo(() => {
     if (!t) return null;
-    const [c, n] = t.map((x) => {
-      const u = x.clone();
-      u.repeat.set(tile[0], tile[1]);
-      u.needsUpdate = true;
-      return u;
-    });
+    const [c, n] = t.map((x) => copyMap(x, (u) => u.repeat.set(tile[0], tile[1])));
     return new THREE.MeshStandardMaterial({ map: c, normalMap: n, color: tint, roughness: 0.95 });
   }, [t, tint, tile[0], tile[1]]);
   useEffect(() => () => material?.dispose(), [material]);
@@ -277,7 +273,8 @@ const Sprigs: React.FC<{ cards: Card[]; texture: string; normal?: string; tint: 
 
 /** A conifer: tiers of drooping boughs clothed in photographed sprigs, on a barked trunk. */
 export const RealPine: React.FC<Place & { height?: number; color?: string; trunk?: string; seed?: number }> = ({ height = 5, color, seed = 1, ...place }) => {
-  const built = useMemo(() => {
+  // The same pine every time it mounts: built once (built.ts), so a cut to it doesn't stop the shot before.
+  const built = useMemo(() => builtOnce(`realpine|${height}|${seed}`, () => {
     const id = `rpine${seed}`;
     const h = height;
     const cards: Card[] = [];
@@ -317,11 +314,7 @@ export const RealPine: React.FC<Place & { height?: number; color?: string; trunk
     for (let k = 0; k < 4; k++) cards.push({ at: new THREE.Vector3(0, h * 0.9, 0), along: new THREE.Vector3(Math.cos(k * 1.6) * 0.15, 1, Math.sin(k * 1.6) * 0.15).normalize(), roll: k * 0.8, long: h * 0.11, tone: 1 });
     const trunk = branch([[0, -0.02 * h, 0], [rnd1(id, "px") * 0.01 * h, 0.3 * h, 0], [0, 0.95 * h, 0]], (t) => h * (lerp(0.028, 0.002, t ** 0.8) + 0.014 * Math.max(0, 1 - t * 8) ** 2), 14, 10);
     return { cards, trunk, boughs: joined(boughs) };
-  }, [height, seed]);
-  useEffect(() => () => {
-    built.trunk.dispose();
-    built.boughs.dispose();
-  }, [built]);
+  }), [height, seed]);
   return (
     <Leaning place={place} give={0.028} seed={seed + height}>
       <PhotoBark geometry={built.trunk} tint="#a8988a" tile={[1, 3]} />
@@ -544,9 +537,16 @@ export const RealGrass: React.FC<{ position?: [number, number, number] | readonl
   useEffect(() => () => material.dispose(), [material]);
   const mesh = useRef<THREE.InstancedMesh>(null);
   const [px, py, pz] = position;
+  // A place passes `clear` written inline, a new function every frame: as a dependency it laid out every blade
+  // again (and sent them all to the card) at each frame, the editor at 20 frames a second (agloe, 2026-12-09).
+  // The lawn follows its code, not its identity; the newest one is read when it is laid out.
+  const clearNow = useRef(clear);
+  clearNow.current = clear;
+  const clearCode = clear ? String(clear) : "";
   useLayoutEffect(() => {
     const im = mesh.current;
     if (!im) return;
+    const clear = clearNow.current;
     const green = new THREE.Color(base);
     const dry = new THREE.Color(tall ? "#b4a061" : "#9c9a52");
     const c = new THREE.Color();
@@ -578,6 +578,6 @@ export const RealGrass: React.FC<{ position?: [number, number, number] | readonl
     im.count = n;
     im.instanceMatrix.needsUpdate = true;
     if (im.instanceColor) im.instanceColor.needsUpdate = true;
-  }, [count, px, py, pz, size[0], size[1], height, tall, base, seed, clear]);
+  }, [count, px, py, pz, size[0], size[1], height, tall, base, seed, clearCode]);
   return <instancedMesh ref={mesh} args={[BLADE, material, count]} layers={NO_INK} frustumCulled={false} receiveShadow />;
 };

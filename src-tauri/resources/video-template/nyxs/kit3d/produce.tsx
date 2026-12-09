@@ -258,7 +258,6 @@ const fleshPicture = (name: string, paint: Paint) => {
 // --------------------------------------------------------------------------------------------- builds
 
 const leafGreen = () => phys({ color: "#3f6e24", roughness: 0.55, side: THREE.DoubleSide, sheen: 0.4, sheenColor: new THREE.Color("#a9c98a") });
-const stemWood = () => phys({ color: "#5a4128", roughness: 0.8 });
 
 function buildOrange(): Part[] {
   const body = blob((d) => d.multiplyScalar(1 + 0.0025 * fbm(d.x * 5, d.y * 5, d.z * 5, 3)).multiply(new THREE.Vector3(1, 0.94, 1)), 128, 96);

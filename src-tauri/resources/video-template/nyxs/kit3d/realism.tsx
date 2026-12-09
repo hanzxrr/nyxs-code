@@ -3,7 +3,9 @@
 // `<World look="real">`.
 import { useFrame, useThree } from "@react-three/fiber";
 import React, { useEffect, useLayoutEffect, useMemo } from "react";
+import { useRemotionEnvironment } from "remotion";
 import * as THREE from "three";
+import { copyMap } from "./maps";
 import { GLTFLoader } from "three/examples/jsm/loaders/GLTFLoader.js";
 import { HDRLoader } from "three/examples/jsm/loaders/HDRLoader.js";
 import { rnd, type Vec3 } from "./math";
@@ -14,6 +16,24 @@ import { useWorld } from "./World";
 import { asset, hideTest, kitMedia, libraryIdOf } from "./library";
 
 const url = (src: string) => (kitMedia(src));
+
+/** Skies lit for a renderer (PMREM), by their picture: kept in the editor while that renderer lives. */
+const litSkies = new WeakMap<THREE.WebGLRenderer, WeakMap<THREE.Texture, THREE.Texture>>();
+
+const skies = new Map<string, Promise<THREE.Texture>>();
+/** An HDR sky, read once: each world read and decoded it again. Marked as a picture from a file (World keeps those). */
+function loadSky(src: string) {
+  let p = skies.get(src);
+  if (!p) {
+    p = new HDRLoader().loadAsync(url(src)).then((t) => {
+      t.userData.fromFile = true;
+      return t;
+    });
+    p.catch(() => skies.delete(src));
+    skies.set(src, p);
+  }
+  return p;
+}
 
 /** An HDR sky (`media/x.hdr`) as the light that fills shadows and what shiny things reflect. */
 export const Environment: React.FC<{
@@ -35,15 +55,25 @@ export const Environment: React.FC<{
   const gl = useThree((s) => s.gl);
   const scene = useThree((s) => s.scene);
   const { light } = useWorld();
-  const hdr = useLoaded(src, () => new HDRLoader().loadAsync(url(src)));
+  const hdr = useLoaded(src, () => loadSky(src));
+  // In the editor every world shares one renderer (World): a sky is lit for it once and kept, not at every cut.
+  const { isRendering } = useRemotionEnvironment();
+  const keep = !isRendering;
   const env = useMemo(() => {
     if (!hdr) return null;
     hdr.mapping = THREE.EquirectangularReflectionMapping;
+    const kept = keep ? litSkies.get(gl)?.get(hdr) : undefined;
+    if (kept) return kept;
     const pm = new THREE.PMREMGenerator(gl);
     const t = pm.fromEquirectangular(hdr).texture;
     pm.dispose();
+    if (keep) {
+      let skies = litSkies.get(gl);
+      if (!skies) litSkies.set(gl, (skies = new WeakMap()));
+      skies.set(hdr, t);
+    }
     return t;
-  }, [hdr, gl]);
+  }, [hdr, gl, keep]);
   useLayoutEffect(() => {
     if (fallback) return;
     scene.userData.ownSky = (scene.userData.ownSky ?? 0) + 1;
@@ -63,7 +93,9 @@ export const Environment: React.FC<{
       scene.userData.photoSky = false;
     };
   }, [env, scene, intensity, turn, background, light.photoSky]);
-  useEffect(() => () => env?.dispose(), [env]);
+  useEffect(() => () => {
+    if (!keep) env?.dispose();
+  }, [env, keep]);
   return background && hdr ? <PhotoSky map={hdr} intensity={backgroundIntensity} saturation={saturation} deepen={deepen} turn={turn} fallback={fallback} /> : null;
 };
 
@@ -306,10 +338,7 @@ export const Surface: React.FC<Place & { size: readonly [number, number]; maps: 
     if (!loaded) return null;
     const [c, n, r] = loaded.map((t) => {
       if (!t) return null;
-      const u = t.clone();
-      u.repeat.set(size[0] / tile, size[1] / tile);
-      u.needsUpdate = true;
-      return u;
+      return copyMap(t, (u) => u.repeat.set(size[0] / tile, size[1] / tile));
     });
     return new THREE.MeshStandardMaterial({ map: c, normalMap: n, roughnessMap: r, roughness, color: tint, metalness: 0 });
   }, [loaded, size[0], size[1], tile, tint, roughness]);

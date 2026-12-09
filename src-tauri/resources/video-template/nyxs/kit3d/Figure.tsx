@@ -5,8 +5,9 @@
 // leg one bent tube from a round shoulder or hip. Ink as an inverted shell; a soft sheen like vinyl.
 import { useFrame } from "@react-three/fiber";
 import React, { useEffect, useMemo } from "react";
-import { useVideoConfig } from "remotion";
+import { useRemotionEnvironment, useVideoConfig } from "remotion";
 import * as THREE from "three";
+import { builtOnce } from "./built";
 import { SVGLoader } from "three/examples/jsm/loaders/SVGLoader.js";
 import { noteFigure, noteId, useCompositionFrame } from "./audit";
 import type { ExpressionKey, PoseKey } from "./poses";
@@ -790,7 +791,13 @@ type MeasuredHeld = {
   span: number;
 };
 
-const HELD_CACHE = new WeakMap<Held["draw"], { key: string; val: MeasuredHeld }>();
+/**
+ * Measured drawings, a few ways each: the hand asks with its own grip and the body with its base one, and with a
+ * single slot each call threw the other's away, so a held map was drawn, read pixel by pixel and sent to the card
+ * again at every frame (agloe, 2026-12-09).
+ */
+const HELD_CACHE = new WeakMap<Held["draw"], Map<string, MeasuredHeld>>();
+const HELD_WAYS = 8;
 
 /**
  * Renders a `Held` item's 2D drawing into a high-res canvas, measures its pixel silhouette with `gripOfDrawing`
@@ -798,8 +805,9 @@ const HELD_CACHE = new WeakMap<Held["draw"], { key: string; val: MeasuredHeld }>
  */
 function measureHeld(h: Held, at: HeldAt): MeasuredHeld {
   const key = `${at.other.x.toFixed(1)},${at.other.y.toFixed(1)}|${at.angle.toFixed(2)}|${h.grip ?? ""}|${h.into ?? ""}|${h.span ?? ""}|${h.reach ?? ""}`;
-  const cached = HELD_CACHE.get(h.draw);
-  if (cached && cached.key === key) return cached.val;
+  let ways = HELD_CACHE.get(h.draw);
+  const cached = ways?.get(key);
+  if (cached) return cached;
 
   const S = 512;
   const span = 520; // design units covered by the canvas (-260..260)
@@ -828,7 +836,10 @@ function measureHeld(h: Held, at: HeldAt): MeasuredHeld {
 
   const edgeGeo = edgeGeometry(canvas, [-span / 2, -span / 2, span, span], 14);
   const val: MeasuredHeld = { tex, edgeGeo, grip, span };
-  HELD_CACHE.set(h.draw, { key, val });
+  if (!ways) HELD_CACHE.set(h.draw, (ways = new Map()));
+  ways.set(key, val);
+  // The oldest way goes; its picture stays with whoever still draws it.
+  if (ways.size > HELD_WAYS) ways.delete(ways.keys().next().value!);
   return val;
 }
 
@@ -989,20 +1000,6 @@ export const Prop: React.FC<{ kind: PropKind; position?: Vec3; turn?: number; si
       <group position-y={-PROP_BASE[kind]}>
         <group rotation={(PROP_LIE[kind] ?? ORIGIN) as [number, number, number]}>{model}</group>
       </group>
-    </group>
-  );
-};
-
-/** A cylinder from `a` to `b`, built at its real length so the ink is not stretched by a scale. */
-const Rod: React.FC<{ a: THREE.Vector3; b: THREE.Vector3; r: number; material: THREE.Material; ink?: number }> = ({ a, b, r, material, ink = 1.5 }) => {
-  const len = Math.max(a.distanceTo(b), 0.5);
-  const geo = useMemo(() => new THREE.CylinderGeometry(r, r * 0.94, len, 14), [r, Math.round(len * 4)]);
-  useEffect(() => () => geo.dispose(), [geo]);
-  const mid = a.clone().lerp(b, 0.5);
-  const q = new THREE.Quaternion().setFromUnitVectors(new THREE.Vector3(0, 1, 0), b.clone().sub(a).normalize());
-  return (
-    <group position={mid} quaternion={q}>
-      <Inked geometry={geo} material={material} ink={ink} />
     </group>
   );
 };
@@ -1370,24 +1367,28 @@ export const Figure: React.FC<FigureProps> = ({
   }), [s.skin, s.noseColor, sleeve, trouser, s.boots, s.hairColor, s.hatColor, s.hat, s.accent, s.top]);  const moustache = useMemo(() => (s.beard === "moustache" || s.beard === "full" ? solid(pathShapes(flipPath(moustachePath(), 1, -1)), 12, 5) : null), [s.beard]);
 
   // Head: plain skin, with the face as a decal over it. Reuse one canvas and redraw when expression/mouth changes.
-  const skull = useMemo(() => skullGeometry(), []);
+  const skull = useMemo(() => builtOnce("figure skull", () => skullGeometry()), []);
   const decal = useMemo(() => faceDecal(), []);
+  // The face is drawn again, and sent to the card whole, at every blink and mouth move. In the editor a head is a
+  // few hundred pixels at most: 1024 sends a quarter (2048 cost 16 MB, three times a second, in agloe).
+  const { isRendering } = useRemotionEnvironment();
+  const faceSize = isRendering ? 2048 : 1024;
   const faceCanvas = useMemo(() => {
     const el = document.createElement("canvas");
-    el.width = 2048;
-    el.height = 2048;
+    el.width = faceSize;
+    el.height = faceSize;
     const t = new THREE.CanvasTexture(el);
     t.colorSpace = THREE.SRGBColorSpace;
     t.anisotropy = 8;
-    return { el, t };
-  }, []);
+    return { el, t, size: faceSize };
+  }, [faceSize]);
   useEffect(() => () => faceCanvas.t.dispose(), [faceCanvas]);
   const faceKey = `${s.hairColor}|${s.hair}|${s.headSize}|${s.skin}|${s.beard}|${face.eye.toFixed(3)}|${face.eyeOpen.toFixed(3)}|${face.pupil.toFixed(3)}|${face.brow.toFixed(3)}|${face.browTilt.toFixed(3)}|${face.mouth.toFixed(3)}|${face.mouthOpen.toFixed(3)}|${face.mouthWidth.toFixed(3)}|${face.teeth.toFixed(2)}|${face.blush.toFixed(2)}|${face.arcs.toFixed(2)}|${face.out.toFixed(2)}|${gaze[0].toFixed(3)}|${gaze[1].toFixed(3)}|${mouth}`;
   useMemo(() => {
     const c = faceCanvas.el.getContext("2d")!;
     c.setTransform(1, 0, 0, 1, 0, 0);
-    c.clearRect(0, 0, 2048, 2048);
-    onFace(c, 2048);
+    c.clearRect(0, 0, faceCanvas.size, faceCanvas.size);
+    onFace(c, faceCanvas.size);
     drawFace(c, s, face, gaze, mouth);
     faceCanvas.t.needsUpdate = true;
   }, [faceCanvas, faceKey]);

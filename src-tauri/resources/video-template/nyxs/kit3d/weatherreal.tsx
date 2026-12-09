@@ -5,6 +5,7 @@
 import { useFrame } from "@react-three/fiber";
 import React, { useEffect, useLayoutEffect, useMemo, useRef } from "react";
 import * as THREE from "three";
+import { copyMap } from "./maps";
 import { Reflector } from "three/examples/jsm/objects/Reflector.js";
 import { mixHex } from "./light";
 import { clamp, dist3, lerp, rnd, rnd1, type Vec3 } from "./math";
@@ -543,12 +544,11 @@ const RealLeaves: React.FC<{ amount: number; range: number; seed: number; color?
   const mesh = useRef<THREE.InstancedMesh>(null);
   const material = useMemo(() => {
     if (!t) return null;
-    const [c, nm] = t.map((x) => {
-      const u = x.clone();
-      u.wrapS = u.wrapT = THREE.ClampToEdgeWrapping;
-      u.needsUpdate = true;
-      return u;
-    });
+    const [c, nm] = t.map((x) =>
+      copyMap(x, (u) => {
+        u.wrapS = u.wrapT = THREE.ClampToEdgeWrapping;
+      }),
+    );
     return new THREE.MeshStandardMaterial({ map: c, normalMap: nm, alphaTest: 0.5, alphaToCoverage: true, roughness: 0.75, side: THREE.DoubleSide });
   }, [t]);
   useEffect(() => () => material?.dispose(), [material]);

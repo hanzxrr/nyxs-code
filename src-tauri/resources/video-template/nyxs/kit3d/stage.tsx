@@ -604,14 +604,24 @@ export type CutoutProps = {
 /** A flat picture standing in the scene as a card: lit, with its shadow. With `billboard={false}`, a cardboard cutout. */
 export const Cutout: React.FC<CutoutProps> = (p) => (p.draw ? <DrawnCutout {...p} draw={p.draw} /> : p.src ? <PictureCutout {...p} src={p.src} /> : null);
 
+const pictures = new Map<string, Promise<THREE.Texture>>();
+/** A cutout's picture, read once and shared by every cutout and world that shows it (the editor keeps it on the card). */
+function loadPicture(src: string) {
+  let p = pictures.get(src);
+  if (!p) {
+    p = new THREE.TextureLoader().loadAsync(kitMedia(src)).then((t) => {
+      t.colorSpace = THREE.SRGBColorSpace;
+      t.anisotropy = 8;
+      return t;
+    });
+    p.catch(() => pictures.delete(src));
+    pictures.set(src, p);
+  }
+  return p;
+}
+
 const PictureCutout: React.FC<CutoutProps & { src: string }> = ({ src, ...rest }) => {
-  const texture = useLoaded(src, async () => {
-    const t = await new THREE.TextureLoader().loadAsync(kitMedia(src));
-    t.colorSpace = THREE.SRGBColorSpace;
-    t.anisotropy = 8;
-    return t;
-  });
-  useEffect(() => () => texture?.dispose(), [texture]);
+  const texture = useLoaded(src, () => loadPicture(src));
   return texture ? <CutoutCard {...rest} texture={texture} stamp={0} /> : null;
 };
 

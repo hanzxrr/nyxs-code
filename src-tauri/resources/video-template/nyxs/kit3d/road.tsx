@@ -2,6 +2,7 @@
 // their sagging wires and an overhead sign. A road runs along z before `turn`, like `Strip`.
 import React, { useEffect, useMemo } from "react";
 import * as THREE from "three";
+import { copyMap } from "./maps";
 import { glossMaterial, useGlossLight } from "./gloss";
 import { rnd, rnd1, type Vec3 } from "./math";
 import { paint } from "./paint";
@@ -96,12 +97,7 @@ const ToonRoad: React.FC<RoadProps> = ({ length = 240, lanes = 2, laneWidth = 3.
   useGlossLight(light, sun);
   const width = lanes * laneWidth + 2 * shoulder;
   const lines = markingTexture(lanes, laneWidth, shoulder, divider);
-  const lineMap = useMemo(() => {
-    const t = lines.clone();
-    t.repeat.set(1, length / CYCLE);
-    t.needsUpdate = true;
-    return t;
-  }, [lines, length]);
+  const lineMap = useMemo(() => copyMap(lines, (u) => u.repeat.set(1, length / CYCLE)), [lines, length]);
   useEffect(() => () => lineMap.dispose(), [lineMap]);
   const surface = useMemo(() => {
     const base = paint("asphalt", wet ? shade(color, -0.25) : color, [width / 4, length / 4]);

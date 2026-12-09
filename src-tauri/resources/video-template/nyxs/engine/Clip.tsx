@@ -165,7 +165,8 @@ export const TrackLayer: React.FC<{
             : undefined;
         const durationInFrames = clip.durationInFrames + (exitTransition ? exitTransition.durationInFrames : 0);
         const media = clip.type === "video" || clip.type === "audio" || clip.type === "scene";
-        let premount = media ? composition.fps : 0;
+        // A 3D scene needs longer than a file to be ready to draw (models, sky, programs): two seconds ahead.
+        let premount = media ? composition.fps * (clip.type === "scene" ? 2 : 1) : 0;
         let postmount = 0;
         // Inside a playing loop, a media clip that ended or hasn't started yet is still needed on
         // the next pass: keep it mounted from In to Out instead of loading it again each time.

@@ -5,7 +5,7 @@ import React, { useMemo, useRef } from "react";
 import { AbsoluteFill, interpolate, useCurrentFrame } from "remotion";
 import * as THREE from "three";
 import { smoothAlpha } from "./card";
-import { clamp, dist3, pointAt, rnd, rnd1, smoother, type Point, type Vec3 } from "./math";
+import { clamp, dist3, rnd, rnd1, type Vec3 } from "./math";
 import { NO_INK } from "./pipeline";
 import { Rain } from "./storm";
 import { RealFlakes } from "./weatherreal";
@@ -148,9 +148,6 @@ const Bits: React.FC<{ kind: Drawn; color: string; bits: readonly Bit[]; glow?: 
     </instancedMesh>
   );
 };
-
-type Timed = { at: number; /** Frames it lasts. */ over?: number; position: Point; seed?: number };
-const life = (frame: number, at: number, over: number) => (frame < at || frame >= at + over ? -1 : (frame - at) / over);
 
 // The effects are always realistic now: soft smoke and dust, glowing sparks, a fireball, solid hearts.
 export { RealBurst as Burst, RealDust as Dust, RealFloaters as Floaters, RealSmoke as Smoke, RealSparks as Sparks, RealTrail as Trail } from "./fxreal";

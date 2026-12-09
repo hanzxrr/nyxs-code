@@ -5,6 +5,7 @@
 import { useFrame } from "@react-three/fiber";
 import React, { useEffect, useMemo } from "react";
 import * as THREE from "three";
+import { copyMap } from "./maps";
 import { GLTFLoader } from "three/examples/jsm/loaders/GLTFLoader.js";
 import { RoundedBoxGeometry } from "three/examples/jsm/geometries/RoundedBoxGeometry.js";
 import { rnd, rnd1, type Vec3 } from "./math";
@@ -126,11 +127,10 @@ export type PhotoOptions = {
 function makePhotoMaterial(maps: THREE.Texture[] | null, photo: Photo, kind: Paint | null, color: string | undefined, o: PhotoOptions) {
   const set = (t: THREE.Texture | undefined) => {
     if (!t) return null;
-    const u = t.clone();
-    u.repeat.set(o.repeat?.[0] ?? 1, o.repeat?.[1] ?? 1);
-    if (o.upright) u.rotation = Math.PI / 2;
-    u.needsUpdate = true;
-    return u;
+    return copyMap(t, (u) => {
+      u.repeat.set(o.repeat?.[0] ?? 1, o.repeat?.[1] ?? 1);
+      if (o.upright) u.rotation = Math.PI / 2;
+    });
   };
   const m = new THREE.MeshStandardMaterial({
     map: photo.plain ? null : set(maps?.[0]),
@@ -336,9 +336,7 @@ function waterNormalMap() {
 
 /** Deep water that mirrors the sky: its colour shows straight down, the sky at a slant. */
 function waterMaterial(color = "#2f8fc4", repeat: readonly [number, number] = [4, 4]) {
-  const nm = waterNormalMap().clone();
-  nm.repeat.set(repeat[0], repeat[1]);
-  nm.needsUpdate = true;
+  const nm = copyMap(waterNormalMap(), (u) => u.repeat.set(repeat[0], repeat[1]));
   const deep = new THREE.Color(mixHex(color, "#0b2530", 0.72));
   return new THREE.MeshPhysicalMaterial({ color: deep, roughness: 0.06, metalness: 0, normalMap: nm, normalScale: new THREE.Vector2(0.35, 0.35), clearcoat: 1, clearcoatRoughness: 0.03, ior: 1.33, specularIntensity: 1, envMapIntensity: 1.2 });
 }
@@ -349,10 +347,7 @@ export const RealWater: React.FC<Place & { size?: readonly [number, number]; col
   const m = useMemo(() => waterMaterial(color, [size[0] / 5, size[1] / 5]), [color, size[0], size[1]]);
   // A second, finer layer of waves moving the other way: the surface never repeats as one sheet.
   const fine = useMemo(() => {
-    const t = waterNormalMap().clone();
-    t.repeat.set(size[0] / 1.7, size[1] / 1.7);
-    t.needsUpdate = true;
-    return t;
+    return copyMap(waterNormalMap(), (u) => u.repeat.set(size[0] / 1.7, size[1] / 1.7));
   }, [size[0], size[1]]);
   useEffect(() => () => { m.dispose(); fine.dispose(); }, [m, fine]);
   useEffect(() => {
@@ -486,9 +481,7 @@ export const RealBall: React.FC<Shape & { radius?: number }> = ({ radius = 0.5, 
   const photo = usePhotoMaterial(kind ?? null, color, { repeat: [(radius * 6.28) / photoMetres(kind ?? null), (radius * 3.14) / photoMetres(kind ?? null)], glow });
   const rubber = useMemo(() => {
     if (!grain) return null;
-    const n = grain[1].clone();
-    n.repeat.set(radius * 9, radius * 4.5);
-    n.needsUpdate = true;
+    const n = copyMap(grain[1], (u) => u.repeat.set(radius * 9, radius * 4.5));
     const m = new THREE.MeshPhysicalMaterial({ color, roughness: 0.55, normalMap: n, normalScale: new THREE.Vector2(0.6, 0.6), clearcoat: 0.35, clearcoatRoughness: 0.35, sheen: 0.2, sheenRoughness: 0.6 });
     if (glow) {
       m.emissive.set(color);
@@ -868,10 +861,10 @@ export const RealSign: React.FC<Place & { text: string; width?: number; color?: 
     const t = new THREE.CanvasTexture(c);
     t.colorSpace = THREE.SRGBColorSpace;
     t.anisotropy = 8;
-    const n = maps[1].clone();
-    n.repeat.set(width / PAINTED_WOOD.metres, boardH / PAINTED_WOOD.metres);
-    n.rotation = Math.PI / 2;
-    n.needsUpdate = true;
+    const n = copyMap(maps[1], (u) => {
+      u.repeat.set(width / PAINTED_WOOD.metres, boardH / PAINTED_WOOD.metres);
+      u.rotation = Math.PI / 2;
+    });
     return new THREE.MeshStandardMaterial({ map: t, normalMap: n, roughness: 0.75 });
   }, [maps, text, color, ink, fontFamily, fontWeight, boardH, width, ready]);
   const edge = usePainted(PAINTED_WOOD, shade(color, -0.25), 0.8);
@@ -1103,12 +1096,7 @@ export const RealHills: React.FC<{ distance?: number; width?: number; height?: n
   useEffect(() => () => geometry.dispose(), [geometry]);
   const m = useMemo(() => {
     if (!land) return null;
-    const [c, n] = land.map((x) => {
-      const u = x.clone();
-      u.repeat.set(width / 30, 2);
-      u.needsUpdate = true;
-      return u;
-    });
+    const [c, n] = land.map((x) => copyMap(x, (u) => u.repeat.set(width / 30, 2)));
     return new THREE.MeshStandardMaterial({ map: c, normalMap: n, roughness: 1, color: color ? tintFor({ dir: "", metres: 1, base: "#5f9a6a" }, null, color) : new THREE.Color("#9fb58a") });
   }, [land, width, color]);
   useEffect(() => () => m?.dispose(), [m]);

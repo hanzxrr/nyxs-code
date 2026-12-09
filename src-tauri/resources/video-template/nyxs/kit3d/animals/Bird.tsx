@@ -269,7 +269,6 @@ const FEATHER = new THREE.PlaneGeometry(1, 1, 1, 4).rotateX(-Math.PI / 2).transl
 /** A bird's feathers on its body, for the real look: short, lying flat, with fluff only at the edges. */
 function plumageOf(c: Look, shape: ReturnType<typeof build>): FurSpec {
   const downy = c.tailShape === "stub";
-  const k = downy ? 2.6 : 1;
   return {
     length: downy
       ? [["leg1", 0], ["leg2", 0], ["jaw", 0], ["leg0", 0.08], ["head", 0.03], ["neck", 0.042], ["wing", 0.04], ["tail", 0.04], ["", 0.052]]
