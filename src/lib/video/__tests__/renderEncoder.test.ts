@@ -57,8 +57,16 @@ describe("render encoder", () => {
     expect(encoder.withEncoderArgs(args, ["-cq", "18"])).toEqual(["-c:v", "h264_nvenc", "-pix_fmt", "yuv420p", "-cq", "18", "-y", "out.mp4"]);
   });
 
-  it("caps the concurrency", () => {
-    expect([1, 4, 8, 16, 32].map(encoder.renderConcurrency)).toEqual([1, 2, 3, 5, 6]);
+  it("caps the concurrency by cores and by free memory, harder for 3D scenes", () => {
+    const GB = 1024 ** 3;
+    const plenty = { free: 64 * GB };
+    expect([1, 4, 8, 16, 32].map((n) => encoder.renderConcurrency(n, plenty))).toEqual([1, 2, 3, 5, 6]);
+    const scenes = { compositions: [{ tracks: [{ clips: [{ type: "video" }, { type: "scene" }] }] }] };
+    // 3D worlds hold about 2.5 GB a tab: 12 GB free leaves room for two, a 2D video for five.
+    expect(encoder.renderConcurrency(16, { timeline: scenes, free: 12 * GB })).toBe(2);
+    expect(encoder.renderConcurrency(16, { timeline: { compositions: [{ tracks: [{ clips: [{ type: "video" }] }] }] }, free: 12 * GB })).toBe(5);
+    // Never none.
+    expect(encoder.renderConcurrency(16, { timeline: scenes, free: 1 * GB })).toBe(1);
   });
 
   const pick = (dir: string, probe: () => Promise<void>, now = 1000, extra = {}) =>

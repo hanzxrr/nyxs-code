@@ -95,8 +95,17 @@ export function withEncoderArgs(args, extra) {
  * on 16 threads, 5 kept 94-96% of the speed. The knee is capture and video
  * decoding, which don't scale past that.
  */
-export function renderConcurrency(cpus) {
-  return Math.min(6, Math.max(1, Math.ceil(cpus * 0.3)));
+export function renderConcurrency(cpus, { timeline = null, free = os.freemem() } = {}) {
+  const byCpu = Math.min(6, Math.max(1, Math.ceil(cpus * 0.3)));
+  // And by memory: a tab drawing a realistic 3D scene holds about 2.5 GB, and six filled 20 of 32 GB and stalled
+  // the PC (agloe, 2026-12-09). At most half of what is free; a 2D video's tabs are far lighter.
+  const perTab = hasScenes(timeline) ? 2.5 * 1024 ** 3 : 0.6 * 1024 ** 3;
+  return Math.max(1, Math.min(byCpu, Math.floor((free * 0.5) / perTab)));
+}
+
+/** Whether a timeline draws scenes (the 3D kit's worlds are the heavy ones). */
+function hasScenes(timeline) {
+  return (timeline?.compositions ?? []).some((c) => (c.tracks ?? []).some((t) => (t.clips ?? []).some((k) => k.type === "scene")));
 }
 
 /** Below normal for this process; Chrome, ffmpeg and the compositor inherit it, so the rest of the PC goes first. */

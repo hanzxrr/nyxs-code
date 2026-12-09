@@ -153,7 +153,7 @@ async function drawFrames(renderer, opened, frames, { opts, projectDir, graphics
     for (const frameRange of runs) {
       await renderer.renderFrames({
         ...shared, frameRange, outputDir: null, muted: true, puppeteerInstance: browser,
-        concurrency: graphics.concurrency(renderConcurrency(os.cpus().length)),
+        concurrency: graphics.concurrency(renderConcurrency(os.cpus().length, { timeline: inputProps.timeline })),
         onStart: () => {},
         onFrameUpdate: () => {},
         onFrameBuffer: (buffer, frame) => {
@@ -491,7 +491,7 @@ async function proxy(renderer, bundler, projectDir, opts) {
         frameRange: range,
         everyNthFrame: nth,
         ...graphics.options,
-        concurrency: graphics.concurrency(renderConcurrency(os.cpus().length)),
+        concurrency: graphics.concurrency(renderConcurrency(os.cpus().length, { timeline: inputProps.timeline })),
         onStart: () => {},
         onFrameUpdate: (n) =>
           emit({ type: "progress", stage: "rendering", progress: n / total, renderedFrames: n, totalFrames: total }),

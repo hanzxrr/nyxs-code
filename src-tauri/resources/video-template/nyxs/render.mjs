@@ -158,7 +158,7 @@ async function main() {
       videoBitrate: plan?.videoBitrate,
       hardwareAcceleration: plan ? "required" : "disable",
       ...graphics.options,
-      concurrency: graphics.concurrency(renderConcurrency(os.cpus().length)),
+      concurrency: graphics.concurrency(renderConcurrency(os.cpus().length, { timeline: inputProps.timeline })),
       // The command Remotion really runs, so the label can't claim a GPU it didn't use.
       ffmpegOverride: ({ args }) => {
         const used = encoderIn(args);
