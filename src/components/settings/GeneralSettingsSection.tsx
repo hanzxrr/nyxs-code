@@ -1,5 +1,5 @@
 import { useState, useEffect, useRef, type ReactNode } from "react";
-import { Monitor, Sun, Moon, Heart, Play } from "lucide-react";
+import { Play } from "lucide-react";
 import { loadGlobalConfig, updateGeneralPreferences, type GeneralPreferences } from "@/lib/globalConfig";
 import { NOTIFICATION_DEFAULTS, resolveNotificationSound, type NotificationKind } from "@/lib/notificationPrefs";
 import { NOTIFICATION_SOUND_IDS, playNotificationSound } from "@/lib/notificationSounds";
@@ -7,15 +7,16 @@ import { SystemNotifyWarning } from "./SystemNotifyWarning";
 import { useTranslations, type Translations } from "@/lib/i18n";
 import { getMe, updateName, userInitials, type AuthUser } from "@/lib/auth";
 import { useTheme, type ThemePreference } from "@/lib/theme";
+import { WORK_ROLES, resetOnboarding } from "@/lib/onboarding";
 import { useSettings } from "@/lib/useSettings";
 import { ThemeColorsCard } from "./ThemeColorsCard";
+import { ThemeModeCards } from "./ThemeModeCards";
 import { TitleGenerationRow } from "./TitleGenerationRow";
 import { SettingSelect } from "./SettingSelect";
 import { SettingsToggle } from "./settingsControls";
 import { fieldInputClass } from "./fieldClasses";
 import { useSaveOnLeave } from "./useSaveOnLeave";
 
-const WORK_ROLES = ["engineering", "design", "product", "research", "education", "other"] as const;
 const CHAT_FONTS = ["system", "serif", "mono"] as const;
 const APPEARANCE_PREFS: ThemePreference[] = ["auto", "light", "dark", "pink"];
 
@@ -35,6 +36,7 @@ function GeneralFieldLabel({ children }: { children: ReactNode }) {
 export function GeneralSettingsSection() {
   const g = useTranslations().settings.generalPage;
   const a = useTranslations().settings.appearance;
+  const o = useTranslations().onboarding;
   const { preference, resolved: resolvedTheme, setPreference } = useTheme();
   const { settings, update } = useSettings();
   const promptSuggestions = (settings as { promptSuggestions?: boolean }).promptSuggestions ?? true;
@@ -163,27 +165,17 @@ export function GeneralSettingsSection() {
       <section>
         <h3 className="text-sm font-semibold text-text-100 mb-2">{g.preferences}</h3>
         <div className="divide-y divide-bg-300 border-t border-bg-300">
-          <div className="flex items-center justify-between gap-4 py-3">
-            <span className="text-sm text-text-100">{g.appearance}</span>
-            <div className="flex items-center gap-0.5 p-0.5 rounded-lg bg-bg-200 border border-bg-300">
-              {APPEARANCE_PREFS.map((pref) => {
-                const Icon = pref === "auto" ? Monitor : pref === "light" ? Sun : pref === "pink" ? Heart : Moon;
-                const label = pref === "auto" ? a.auto : pref === "light" ? a.light : pref === "pink" ? a.pink : a.dark;
-                const selected = appearanceValue === pref;
-                return (
-                  <button
-                    key={pref}
-                    type="button"
-                    onClick={() => setPreference(pref)}
-                    className={`p-2 rounded-md transition-colors ${selected ? "bg-bg-0 text-text-100 shadow-sm" : "text-text-400 hover:text-text-200"}`}
-                    data-tooltip={label}
-                    aria-label={label}
-                  >
-                    <Icon className="w-4 h-4" />
-                  </button>
-                );
-              })}
-            </div>
+          <div className="pt-3 pb-4">
+            <p className="text-sm text-text-100 mb-2.5">{g.appearance}</p>
+            <ThemeModeCards
+              ariaLabel={g.appearance}
+              value={appearanceValue}
+              onChange={setPreference}
+              options={APPEARANCE_PREFS.map((id) => ({
+                id,
+                label: id === "auto" ? a.auto : id === "light" ? a.light : id === "pink" ? a.pink : a.dark,
+              }))}
+            />
           </div>
           {/* Only the mode in use (in Auto, the one the system is in). Pink and high contrast keep
               their own palettes, so there is nothing to tune there. */}
@@ -224,6 +216,19 @@ export function GeneralSettingsSection() {
             />
           </div>
           <TitleGenerationRow />
+          <div className="flex items-start justify-between gap-4 py-4">
+            <div className="min-w-0 flex-1">
+              <p className="text-sm font-medium text-text-100">{o.replayTitle}</p>
+              <p className="text-[12px] text-text-400 mt-0.5">{o.replayDesc}</p>
+            </div>
+            <button
+              type="button"
+              onClick={() => void resetOnboarding().then(() => window.location.reload())}
+              className="shrink-0 h-8 px-3 rounded-[6px] border border-bg-300 bg-bg-100 text-[13px] text-text-100 hover:bg-bg-200 transition-colors"
+            >
+              {o.replayAction}
+            </button>
+          </div>
         </div>
       </section>
 
