@@ -48,7 +48,8 @@ describe("repainting the captions", () => {
     for (let pages = 1; pages <= 16; pages++) {
       for (let f = 0; f + pages < colour.length; f++) if (colour[f] === colour[f + pages]) throw new Error(`${pages} pages: frames ${f} and ${f + pages} are alike`);
     }
-  });
+    // 600 frames drawn: close to 5 s on a CI runner, so it gets its own limit.
+  }, 30_000);
 
   it("stays out of the editor, and of clips that flip", () => {
     expect(boxOf(false, 10)).toBeNull();

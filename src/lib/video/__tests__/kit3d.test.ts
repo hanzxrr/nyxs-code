@@ -782,7 +782,8 @@ describe("a character's arms, every pose at every angle", () => {
         for (const b of Object.keys(poses)) smooth((u) => points(rigOf(BUILDS.girl, mixPose(poses[a], poses[b], u), t)), 40, 30, `${a} to ${b} at ${t}`);
       }
     }
-  });
+    // Thousands of rigs: about 4 s on a CI runner, so the default 5 s fails on a slow one.
+  }, 30_000);
 
   it("have hands that open, close and point little by little, and thumbs that never jump over", () => {
     expect(handOf(POSES.stand.armR).curl).toBeGreaterThan(0.1);
