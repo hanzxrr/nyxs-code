@@ -56,6 +56,27 @@ tool or default changes, change the guide in the same commit.
 - Long-GOP files (a keyframe every 8 s) take seconds to show after any jump back. Test with `-g 30` files.
 - SVG `url(#…)` filters (tints) work on playing video in WebView2; soft-light doesn't change pure primaries.
 
+## 3D scenes in the player (December 2026, agloe: shots black for their whole 4 s, 20 fps)
+
+- **One WebGL context for every `<World>`** (`kit3d/World.tsx` `previewRenderer`): each draws with the shared
+  renderer and copies its picture to its own canvas. A renderer per world rebuilt every program, texture and sky
+  at each cut. A render (`isRendering`) keeps a renderer per world.
+- **A world on screen always draws**; only a premounted one (hidden, 2 s before its cut, `engine/Clip.tsx`) waits
+  for its warm-up, and draws once, hidden, so the cut shows it at once.
+- **Pictures from files stay on the card** in the editor (`keepPicturesInEditor`): R3F frees a material's
+  textures on unmount. Copy a texture with `copyMap` (`kit3d/maps.ts`), never `clone()` + `needsUpdate`: three
+  marks the shared picture as changed and sends it again.
+- **Heavy shapes that come out the same are built once**: `builtOnce(key, build)` (`kit3d/built.ts`). Never use
+  a function prop as an effect or memo dependency (scenes pass them inline: `RealGrass` `clear` laid out every
+  blade at every frame); depend on what it means (`String(fn)`) and read the newest through a ref.
+- **The kit, three, R3F and `@remotion/three` live in the prebuilt core** (`prebuild.mjs` `SHARED`), not in the
+  scenes bundle: a scene edit swaps the scenes in place (`reloadScenes`, `rebuilt` with `scenesOnly`) and the page,
+  its renderer and what it loaded stay. A page reload threw all of it away.
+- **Measuring it**: the built-in browser draws nothing while the user looks at another chat. Serve the project
+  with a copy of the runtime (`serve.mjs --project … --outdir <temp>`) and drive Edge with Playwright, always with
+  `--mute-audio` and the player muted. Count draws, shader links and `texSubImage2D` per 250 ms and rAF stalls;
+  a CDP CPU profile names the rest. Another session rendering (`review.mjs`) skews every number: wait for it.
+
 ## Keys
 
 `src/lib/video/shortcuts.ts` is the one list: the panel draws it and handlers ask `shortcutAction`. The
@@ -64,9 +85,9 @@ editor. Symbols (`?`) ignore Shift, whatever the layout.
 
 ## Testing
 
-- Logic: vitest next to the file (`src/lib/video/__tests__`). Engine: `npx tsc -p
-  src-tauri/resources/video-template/tsconfig.json` (old errors in `kit3d` and missing `remotion` types are
-  known; look only at the files you touched).
+- Logic: vitest next to the file (`src/lib/video/__tests__`). Engine and kit: `tsc -p tsconfig.json` in a folder
+  that has the template and the runtime's `node_modules` (the template itself has none, so every package is
+  "not found" there). It must report no errors at all: fix any you meet, old ones too.
 - Live: skill `nyxs-live-testing`. A change under `src-tauri/` (resources included) restarts the dev app and
   closes the video view; a change in `src/lib/video` may reload the editor and empty undo and In/Out.
 - Things that cost money (ElevenLabs "Record", voice, Opus behind "Ask Nyxs…"): open them, don't send.

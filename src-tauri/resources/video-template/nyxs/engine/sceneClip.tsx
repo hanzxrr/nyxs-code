@@ -1,4 +1,4 @@
-import React, { useEffect, useState } from "react";
+import React, { useEffect, useState, useSyncExternalStore } from "react";
 import { continueRender, delayRender } from "remotion";
 import { importScene } from "./sceneLoader";
 import { SceneBoundary, SceneUnavailable } from "./sceneBoundary";
@@ -8,6 +8,23 @@ import type { SceneClip } from "./schema";
 type SceneModule = Record<string, unknown>;
 
 const modules = new Map<string, Promise<SceneModule>>();
+
+/** Bumped when the page swaps in rebuilt scenes (prebuild.mjs `reloadScenes`): every scene clip loads its file again. */
+let scenesVersion = 0;
+const onScenes = new Set<() => void>();
+if (typeof window !== "undefined") {
+  window.addEventListener("nyxs:scenes", () => {
+    scenesVersion++;
+    modules.clear();
+    onScenes.forEach((f) => f());
+  });
+}
+const subscribeScenes = (f: () => void) => {
+  onScenes.add(f);
+  return () => {
+    onScenes.delete(f);
+  };
+};
 
 function loadScene(file: string): Promise<SceneModule> {
   const name = sceneModuleName(file);
@@ -40,7 +57,8 @@ function pickExport(mod: SceneModule, clip: SceneClip): React.ComponentType<Reco
 
 /** Renders a scene (the project's scenes/ or a built-in one), holding the render until it is loaded. */
 export const SceneContent: React.FC<{ clip: SceneClip }> = ({ clip }) => {
-  const key = `${sceneModuleName(clip.file)}#${clip.exportName}`;
+  const version = useSyncExternalStore(subscribeScenes, () => scenesVersion, () => 0);
+  const key = `${sceneModuleName(clip.file)}#${clip.exportName}@${version}`;
   const [state, setState] = useState<State>({ key: "" });
   const [initialHandle] = useState(() => delayRender(`Loading scene ${clip.file}`, { timeoutInMilliseconds: 60_000 }));
   const [initialUsed] = useState(() => ({ current: false }));
@@ -76,7 +94,9 @@ export const SceneContent: React.FC<{ clip: SceneClip }> = ({ clip }) => {
   }, [key]);
 
   if (state.key === key && state.error) return <SceneUnavailable />;
-  if (state.key !== key || !state.component) return null;
+  // While an edited version of the same scene loads, the one before stays on screen.
+  const sameScene = state.key.replace(/@\d+$/, "") === key.replace(/@\d+$/, "");
+  if (!state.component || (state.key !== key && !sameScene)) return null;
   const Component = state.component;
   return (
     <SceneBoundary clip={clip}>

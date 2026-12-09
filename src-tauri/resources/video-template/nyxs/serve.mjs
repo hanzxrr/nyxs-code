@@ -266,7 +266,7 @@ const notifyPlugin = {
         pruneBundle(result.metafile?.outputs);
         if (announceRebuild) {
           process.stderr.write("[nyxs-player] rebuilt\n");
-          broadcast("rebuilt", {});
+          broadcast("rebuilt", { scenesOnly: scenesOnly() });
         }
       }
       settleBuild();
@@ -394,11 +394,13 @@ ${a.path.startsWith("remotion") ? "" : `export { default } from ${JSON.stringify
 
     // The 3D kit's packages, for the same reason: a folder above a light project may have its own.
     build.onResolve({ filter: /^(three|@react-three\/fiber)$/ }, async (a) => {
+      // With the prebuilt core the page has them (and the kit) once, through its import map.
+      if (shared.has(a.path)) return { path: a.path, external: true };
       if (!light || a.pluginData?.nyxsCore) return undefined;
       const core = await build.resolve(a.path, { kind: a.kind, resolveDir: runtimeDir, pluginData: { nyxsCore: true } });
       return core.errors.length === 0 ? { path: core.path, sideEffects: core.sideEffects } : undefined;
     });
-    build.onResolve({ filter: /^@nyxs\/3d$/ }, () => ({ path: path.join(nyxsDir, "kit3d", "index.ts") }));
+    build.onResolve({ filter: /^@nyxs\/3d$/ }, (a) => (shared.has(a.path) ? { path: a.path, external: true } : { path: path.join(nyxsDir, "kit3d", "index.ts") }));
 
     build.onResolve({ filter: /^@project(\/.*)?$/ }, (a) => ({ path: path.join(projectDir, a.path.slice("@project".length)) }));
 
@@ -476,6 +478,9 @@ function bundleIsFresh() {
     return false;
   }
 }
+
+/** A rebuild that only touched the scenes, which the page can swap without reloading: the kit is in the core. */
+const scenesOnly = () => usePrebuilt && light && !entryFile && !!prebuilt?.imports?.["@nyxs/3d"];
 
 /** With the prebuilt core, a light project without scene files needs no bundle at all. */
 const needsBundle = () => !usePrebuilt || !!entryFile || sceneFiles(projectScenesDir).length > 0;
@@ -601,7 +606,7 @@ function applyChange(announce) {
     rmSync(bundleDir, { recursive: true, force: true });
     mkdirSync(bundleDir, { recursive: true });
     knownInputs = new Set();
-    broadcast("rebuilt", {});
+    broadcast("rebuilt", { scenesOnly: scenesOnly() });
   }
   hadBundle = needed;
 }
@@ -774,8 +779,16 @@ ${importMap}${preload}<script>
       boot.post({ type: "buildProblem", message: data.message, files: files });
     }
   });
-  es.addEventListener("rebuilt", function () {
+  es.addEventListener("rebuilt", function (e) {
     boot.buildError = null;
+    var data = {};
+    try { data = JSON.parse(e.data || "{}"); } catch (err) {}
+    // Only the scenes changed, and the kit lives in the prebuilt core: swap them in place, keeping the page.
+    if (data.scenesOnly && boot.reloadScenes && boot.reloadScenes()) {
+      showStatic(null);
+      boot.post({ type: "bundleRebuilt" });
+      return;
+    }
     if (boot.beforeReload) boot.beforeReload();
     else boot.persist(null, true);
     location.reload();
@@ -821,14 +834,24 @@ function safeFile(root, urlPath) {
 
 /** Streams a file with HTTP Range support (video seeking needs it). */
 function serveFile(req, res, file, cacheControl) {
-  const size = statSync(file).size;
+  const stat = statSync(file);
+  const size = stat.size;
   const type = MIME[path.extname(file).toLowerCase()] ?? "application/octet-stream";
+  // "no-cache" asks the browser to check before reusing a file; without a tag to check it fetched every model and
+  // texture whole again at each reload of the player.
+  const etag = `W/"${size.toString(16)}-${Math.floor(stat.mtimeMs).toString(16)}"`;
   const headers = {
     "Content-Type": type,
     "Accept-Ranges": "bytes",
     "Cache-Control": cacheControl,
+    ETag: etag,
+    "Last-Modified": stat.mtime.toUTCString(),
     ...CORS,
   };
+  if (cacheControl !== "no-store" && req.headers["if-none-match"] === etag) {
+    res.writeHead(304, { ETag: etag, "Cache-Control": cacheControl, ...CORS });
+    return res.end();
+  }
   const range = req.headers.range;
   if (range) {
     const m = /^bytes=(\d*)-(\d*)$/.exec(range);
@@ -865,6 +888,12 @@ const server = createServer(async (req, res) => {
     if (req.method !== "GET" && req.method !== "HEAD") return send(res, 405, "Method not allowed");
     const url = new URL(req.url ?? "/", "http://localhost");
     const p = url.pathname;
+
+    // The browser asks for it when the player is opened on its own: no icon, and no 404 in its console.
+    if (p === "/favicon.ico") {
+      res.writeHead(204, { "Cache-Control": "public, max-age=86400", ...CORS });
+      return res.end();
+    }
 
     if (p === "/" || p === "/index.html") {
       // Only the very first open of a runtime without its prebuilt core can wait here.

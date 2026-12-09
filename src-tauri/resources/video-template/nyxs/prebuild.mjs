@@ -29,7 +29,16 @@ const SHARED = {
   "react-dom/client": "react-dom-client",
   remotion: "remotion",
   "remotion/no-react": "remotion-no-react",
+  // The 3D kit and what it draws with live once in the page too, out of the project's scenes: a scene edit swaps
+  // the scenes alone, and the kit keeps its renderer, the textures on the card and the models it loaded.
+  three: "three",
+  "@react-three/fiber": "react-three-fiber",
+  "@remotion/three": "remotion-three",
+  "@nyxs/3d": "nyxs-3d",
 };
+
+/** Shared packages that are ES modules: re-exported as they are (the others get named exports made for them). */
+const ESM_SHARED = new Set(["remotion", "remotion/no-react", "three", "@react-three/fiber", "@remotion/three"]);
 
 export const PREBUILT_DIR = "prebuilt";
 
@@ -68,7 +77,7 @@ export function sourceStamp(runtime = runtimeDir) {
     hash.update(path.relative(runtime, file).split(path.sep).join("/"));
     hash.update(readFileSync(file));
   }
-  for (const name of ["remotion", "react", "react-dom", "@remotion/player"]) {
+  for (const name of ["remotion", "react", "react-dom", "@remotion/player", "three", "@react-three/fiber", "@remotion/three"]) {
     try {
       hash.update(`${name}@${JSON.parse(readFileSync(path.join(runtime, "node_modules", name, "package.json"), "utf8")).version}`);
     } catch {
@@ -90,7 +99,8 @@ export function readPrebuilt(runtime = runtimeDir) {
 
 /** A wrapper module with real named exports: esbuild can't re-export CommonJS names to ESM. */
 function vendorModule(name, runtime) {
-  if (name.startsWith("remotion")) return `export * from ${JSON.stringify(name)};\n`;
+  if (name === "@nyxs/3d") return `export * from ${JSON.stringify(path.join(runtime, "nyxs", "kit3d", "index.ts"))};\n`;
+  if (ESM_SHARED.has(name)) return `export * from ${JSON.stringify(name)};\n`;
   const require = createRequire(path.join(runtime, "noop.js"));
   const keys = Object.keys(require(name)).filter((k) => k !== "default" && k !== "__esModule");
   const lines = keys.map((k, i) => `const e${i} = mod[${JSON.stringify(k)}];\nexport { e${i} as ${JSON.stringify(k)} };`);
@@ -104,19 +114,37 @@ function sceneLoaderModule(scenesDir) {
     .join("\n");
   // The project's scenes are a separate bundle, fetched by URL only when a scene clip mounts, so
   // a stale or slow project build never delays the player.
+  // A scene edit swaps the scenes in place (\`reloadScenes\`, called by the page when the server rebuilt them): the
+  // next import asks for a new URL, and the engine mounts its scene clips again. Reloading the page threw away the
+  // kit's renderer and everything it had on the card, and the editor went black at every save.
   return `const builtin = {\n${builtin}\n};
 const url = "/__nyxs/bundle/scenes.js";
 let project;
+let version = 0;
+let sheet;
 function projectScenes() {
   if (!project) {
-    project = import(url);
+    project = import(version ? url + "?v=" + version : url);
     const link = document.createElement("link");
     link.rel = "stylesheet";
     link.crossOrigin = "anonymous";
-    link.href = "/__nyxs/bundle/scenes.css";
+    link.href = "/__nyxs/bundle/scenes.css" + (version ? "?v=" + version : "");
+    link.onload = () => {
+      if (sheet && sheet !== link) sheet.remove();
+      sheet = link;
+    };
     document.head.appendChild(link);
   }
   return project;
+}
+if (typeof window !== "undefined") {
+  const boot = (window.__nyxsBoot = window.__nyxsBoot || {});
+  boot.reloadScenes = () => {
+    version++;
+    project = undefined;
+    window.dispatchEvent(new Event("nyxs:scenes"));
+    return true;
+  };
 }
 export async function importScene(name) {
   const { scenes } = await projectScenes();
