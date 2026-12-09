@@ -73,6 +73,9 @@ export interface AntigravitySubagentsOptions {
   stopTurn: () => boolean;
   /** Reads a transcript's end (the `claude_code_task_output` command); null when it can't. */
   read?: (path: string) => Promise<string | null>;
+  /** A sub-agent finished (by its conversation id): the turn closes its row then, since agy marks
+   *  the launch itself done at once. */
+  onChildDone?: (conversationId: string) => void;
 }
 
 /**
@@ -83,6 +86,7 @@ export interface AntigravitySubagentsOptions {
 export function createAntigravitySubagents(o: AntigravitySubagentsOptions) {
   const read = o.read ?? ((path: string) => invoke<string | null>("claude_code_task_output", { path }).catch(() => null));
   const children = new Map<string, { taskId: string; path: string; running: boolean }>();
+  const done = (id: string) => o.onChildDone?.(id);
   let timer: ReturnType<typeof setInterval> | null = null;
 
   const poll = async () => {
@@ -97,6 +101,7 @@ export function createAntigravitySubagents(o: AntigravitySubagentsOptions) {
           if (idle) {
             child.running = false;
             finishCliSubagent(child.taskId, "completed");
+            done(child.taskId.slice("agy-".length));
           }
         }),
     );
@@ -136,7 +141,10 @@ export function createAntigravitySubagents(o: AntigravitySubagentsOptions) {
       if (finished) {
         await poll();
         for (const child of children.values()) {
-          if (child.running) finishCliSubagent(child.taskId, "completed");
+          if (child.running) {
+            finishCliSubagent(child.taskId, "completed");
+            done(child.taskId.slice("agy-".length));
+          }
           child.running = false;
         }
       }

@@ -845,6 +845,27 @@ describe("Codex CLI through its app-server", () => {
     expect(onContext).toHaveBeenLastCalledWith(1000);
   });
 
+  it("draws a picture Codex makes as one being made, then shows it in the reply", async () => {
+    const chunks: string[] = [];
+    appServer({
+      onTurn: () => {
+        note("item/started", { item: { id: "ig1", type: "imageGeneration", status: "inProgress", revisedPrompt: null, failure: null, generationId: null, result: "" } });
+        setTimeout(() => {
+          note("item/completed", {
+            item: { id: "ig1", type: "imageGeneration", status: "completed", revisedPrompt: "A warm sunset over a calm sea", failure: null, generationId: "g1", savedPath: "C:/Users/me/.codex/generated_images/ig1 final.png", result: "" },
+          });
+          note("item/agentMessage/delta", { itemId: "m1", delta: "Aquí tienes tu atardecer." });
+          note("turn/completed", { turn: { id: "tu1", status: "completed", items: [] } });
+        }, 10);
+      },
+    });
+    const full = await streamCodexCli({ model: codexModel, history: [userTurn("un atardecer")], planMode: false, effort: "medium", onChunk: (c) => chunks.push(c) });
+    expect(full).toContain("⟦TOOL⟧ig1⟦SEP⟧GenerateImage");
+    expect(full).toContain("⟦TOOLEND⟧ig1⟦SEP⟧ok");
+    // Where Codex saved it, with its space kept in the address.
+    expect(full).toContain("![A warm sunset over a calm sea](C:/Users/me/.codex/generated_images/ig1%20final.png)");
+  });
+
   it("says when Codex isn't signed in", async () => {
     appServer({ account: null, onTurn: () => {} });
     await expect(streamCodexCli({ model: codexModel, history: [userTurn("hi")], planMode: false, effort: "medium", onChunk: () => {} })).rejects.toBeInstanceOf(AgentCliAuthError);
@@ -1094,6 +1115,34 @@ describe("Antigravity CLI in headless mode", () => {
     const opts = (saved[0] as { providerOptions: Record<string, Json> }).providerOptions.antigravityCli;
     expect(opts).toMatchObject({ sessionId: "c10" });
     expect(opts.guide).not.toBe("an-older-guide");
+  });
+
+  it("shows its image sub-agent as a picture being made until the sub-agent is done", async () => {
+    const chunks: string[] = [];
+    const run = streamAntigravityCli({ model: agyModel, history: [userTurn("un atardecer")], planMode: false, permissionMode: "auto", effort: "low", onChunk: (c) => chunks.push(c) });
+    await started();
+    await vi.waitFor(() => expect(fake.stdin).toHaveLength(1));
+    // As a real run sent it: the launch names only the tool; the step that follows says which.
+    emit({ event: "step_update", step_update: { step_index: 2, state: "ACTIVE", step_type: "tool", tool_name: "invoke_subagent" } });
+    expect(chunks.join("")).not.toContain("⟦TOOL⟧s2");
+    emit({
+      event: "step_update",
+      step_update: {
+        step_index: 2,
+        state: "DONE",
+        step_type: "subagent",
+        tool_name: "invoke_subagent",
+        subagent_info: { subagents: [{ type_name: "image-generator", role: "Generador de imágenes", initial_prompt: "Un atardecer sobre el mar", conversation_id: "child-1" }] },
+      },
+    });
+    const text = chunks.join("");
+    expect(text).toContain("⟦TOOL⟧s2⟦SEP⟧GenerateImage⟦SEP⟧Un atardecer sobre el mar⟦/TOOL⟧");
+    // The launch is done at once; the picture isn't.
+    expect(text).not.toContain("⟦TOOLEND⟧s2");
+    emit({ event: "result", result: { conversation_id: "c1", status: "SUCCESS", response: "ok" } });
+    exit(0);
+    await run;
+    expect(chunks.join("")).toContain("⟦TOOLEND⟧s2⟦SEP⟧ok");
   });
 
   it("closes a tool still running when the run breaks off as stopped, not failed", async () => {

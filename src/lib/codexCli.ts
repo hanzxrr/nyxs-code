@@ -24,6 +24,7 @@ import { bridgeUrl, hostedServersFor, startMcpBridge } from "./mcpBridge";
 import { registerChatTurn } from "./chatMcp";
 import { hostedConnectors, lendConnectorAsk } from "./connectorsMcp";
 import { splitAnswer } from "./questionAnswers";
+import { invoke } from "./ipc";
 
 /**
  * OpenAI's Codex CLI driven through its app-server (`codex app-server`): JSON-RPC over stdio,
@@ -102,6 +103,9 @@ function toolOfItem(item: Json): { name: string; input: Json } | null {
     // Starting a sub-agent; Codex's other agent calls (wait, sendInput…) stay out of the reply.
     case "collabAgentToolCall":
       return item.tool === "spawnAgent" ? { name: "Agent", input: { description: String(item.prompt ?? ""), prompt: String(item.prompt ?? "") } } : null;
+    // Codex's own image model: drawn as Nyxs' image tool, with the canvas of a picture being made.
+    case "imageGeneration":
+      return { name: "GenerateImage", input: { prompt: String(item.revisedPrompt ?? "") } };
     default:
       return null;
   }
@@ -109,6 +113,7 @@ function toolOfItem(item: Json): { name: string; input: Json } | null {
 
 function itemSucceeded(item: Json): boolean {
   if (item.type === "mcpToolCall") return !item.error && item.status !== "failed";
+  if (item.type === "imageGeneration") return !item.failure && item.status !== "failed";
   if (item.type === "commandExecution") return item.status === "completed" && (item.exitCode == null || item.exitCode === 0);
   return item.status !== "failed" && item.status !== "declined";
 }
@@ -120,6 +125,22 @@ function itemOutput(item: Json): string {
 }
 
 const num = (v: unknown) => (typeof v === "number" ? v : 0);
+
+/** A picture Codex made, added to the reply as `![…](path)` so it shows like any other image:
+ *  from where Codex saved it, else (only the image's data came) saved by Nyxs first. The caption
+ *  is the start of the prompt it was made from. */
+async function showGeneratedImage(item: Json, out: { text: (delta: string) => void }): Promise<void> {
+  let path = typeof item.savedPath === "string" ? item.savedPath : "";
+  if (!path && typeof item.result === "string" && item.result) {
+    const data = item.result.replace(/^data:[^,]*,/, "");
+    path = await invoke<string>("nyxs_generated_image_save", { data, ext: "png" }).catch(() => "");
+  }
+  if (!path) return;
+  const prompt = String(item.revisedPrompt ?? "").replace(/\s+/g, " ").trim();
+  const caption = (prompt.length > 80 ? `${prompt.slice(0, 77).trimEnd()}…` : prompt).replace(/[[\]]/g, "") || "Image";
+  // A space would end the address in markdown.
+  out.text(`\n\n![${caption}](${path.replace(/ /g, "%20")})\n\n`);
+}
 
 const USAGE_FIELDS = ["inputTokens", "cachedInputTokens", "cacheWriteInputTokens", "outputTokens", "reasoningOutputTokens", "totalTokens"];
 
@@ -148,6 +169,8 @@ export async function streamCodexCli(t: AgentCliTurn): Promise<string> {
   /** The MCP servers Nyxs hosts for this thread, which check their calls themselves. */
   const hostedNames = new Set<string>();
   const streamed = new Set<string>();
+  // Pictures being added to the reply: the turn waits for them before it ends.
+  const pictures: Promise<void>[] = [];
   let lastUsage: Json | null = null;
   // The thread's totals before this turn's first model call: its usage is what they grew by.
   // `last` is only the latest call, and a turn with tools makes several.
@@ -192,6 +215,8 @@ export async function streamCodexCli(t: AgentCliTurn): Promise<string> {
             void out.toolStart(String(item.id), tool.name, tool.input);
           }
           out.toolEnd(String(item.id), itemSucceeded(item), itemOutput(item));
+          // Codex shows a picture it made in its own app; here the reply shows it, as any image.
+          if (item.type === "imageGeneration" && itemSucceeded(item)) pictures.push(showGeneratedImage(item, out));
         }
         break;
       }
@@ -359,6 +384,7 @@ export async function streamCodexCli(t: AgentCliTurn): Promise<string> {
       });
     }
     if (threadId && !t.ephemeral) t.onMessages?.([sessionMessage("codex", threadId, out.reply.trim(), undefined, t.chatKey)]);
+    await Promise.all(pictures);
     return out.full;
   } catch (err) {
     out.endOpenTools(false);

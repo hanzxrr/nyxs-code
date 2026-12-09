@@ -34,6 +34,8 @@ import { isShellLang } from "./message/commandRun";
 import { InlinePreview } from "./message/InlinePreview";
 import { ReviewCard } from "./message/ReviewCard";
 import { WorkTrace, ReasoningSummary, type TraceNotice } from "./message/WorkTrace";
+import { ImageGenerationCard } from "./message/ImageGenerationCard";
+import { isImageGenTool } from "@/tools/ImageGen/names";
 import { LiveStatus } from "./message/LiveStatus";
 import { livePhaseOf, tokensLabel, withTurnStatus, type ReasoningTimes, type WorkItem } from "./message/liveFormat";
 import { TurnChanges } from "./message/TurnChanges";
@@ -454,6 +456,11 @@ function renderSegments(
             onOpenView={onOpenView}
           />,
         );
+      }
+      // A picture being made, under the steps rather than inside them: folding the steps doesn't
+      // hide it, and it goes once the picture is done (the reply then shows it).
+      for (const it of items) {
+        if (it.kind === "tool" && streaming && !endMap.has(it.id) && isImageGenTool(it.name)) out.push(<ImageGenerationCard key={`image-gen-${it.id}`} />);
       }
       // The sub-agents this stretch started, in one card that keeps following them after the turn.
       const toolIds = items.filter((it) => it.kind === "tool").map((it) => it.id);

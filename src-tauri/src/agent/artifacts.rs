@@ -755,6 +755,51 @@ pub fn nyxs_artifact_save_zip(path: String, files: Vec<ZipEntry>) -> Result<(), 
     fs::write(&path, bytes).map_err(|e| format!("Couldn't save {path}: {e}"))
 }
 
+const MAX_GENERATED_IMAGE_BYTES: usize = 25 * 1024 * 1024;
+
+/// `~/.nyxs[/accounts/<uid>]/generated-images`: the pictures the image tool makes. Machine state
+/// like the artifacts, so it stays out of the user's projects; the chat offers to save a copy
+/// wherever they want. Tests point `NYXS_PROJECTS_ROOT` at a temp folder.
+fn generated_images_root() -> Result<PathBuf, String> {
+    match std::env::var("NYXS_PROJECTS_ROOT") {
+        Ok(p) if !p.is_empty() => Ok(PathBuf::from(p).join(".generated-images")),
+        _ => Ok(account_scoped(home_dir()?.join(".nyxs")).join("generated-images")),
+    }
+}
+
+fn save_generated_image_in(root: &Path, data: &str, ext: &str) -> Result<String, String> {
+    use base64::Engine;
+    let ext = ext.trim().trim_start_matches('.').to_ascii_lowercase();
+    if !matches!(ext.as_str(), "png" | "jpg" | "jpeg" | "webp") {
+        return Err(format!("Unsupported image type: {ext}"));
+    }
+    let bytes = base64::engine::general_purpose::STANDARD
+        .decode(data.trim())
+        .map_err(|_| "The image isn't valid base64".to_string())?;
+    if bytes.is_empty() || bytes.len() > MAX_GENERATED_IMAGE_BYTES {
+        return Err("The image is empty or too large".to_string());
+    }
+    fs::create_dir_all(root).map_err(|e| format!("Couldn't create {}: {e}", root.display()))?;
+    // Milliseconds plus the nanoseconds' low bits: two pictures made in the same turn don't collide.
+    let now = std::time::SystemTime::now()
+        .duration_since(std::time::UNIX_EPOCH)
+        .unwrap_or_default();
+    let name = format!(
+        "image-{}-{:05x}.{ext}",
+        now.as_millis(),
+        now.subsec_nanos() & 0xfffff
+    );
+    let path = root.join(name);
+    fs::write(&path, bytes).map_err(|e| format!("Couldn't save {}: {e}", path.display()))?;
+    Ok(path.to_string_lossy().into_owned())
+}
+
+/// Saves a picture the image tool made (`data` is base64) and returns where it is.
+#[tauri::command(async)]
+pub fn nyxs_generated_image_save(data: String, ext: String) -> Result<String, String> {
+    save_generated_image_in(&generated_images_root()?, &data, &ext)
+}
+
 /// Writes a file the user chose to save an export to (a PNG, a PDF): `data` is base64.
 #[tauri::command(async)]
 pub fn nyxs_artifact_save_bytes(path: String, data: String) -> Result<(), String> {
@@ -825,6 +870,18 @@ mod tests {
     }
 
     const PNG: &str = "iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNk+M9QDwADhgGAWjR9awAAAABJRU5ErkJggg==";
+
+    #[test]
+    fn saves_generated_images_under_their_own_folder() {
+        let root = Root::new("generated");
+        let dir = root.0.join("generated-images");
+        let path = save_generated_image_in(&dir, PNG, ".PNG").unwrap();
+        assert!(path.ends_with(".png"));
+        assert!(Path::new(&path).starts_with(&dir));
+        assert!(fs::read(&path).unwrap().starts_with(b"\x89PNG"));
+        assert!(save_generated_image_in(&dir, PNG, "exe").is_err());
+        assert!(save_generated_image_in(&dir, "not base64!", "png").is_err());
+    }
 
     #[test]
     fn lists_only_artifacts_with_valid_details() {

@@ -10,6 +10,7 @@ import type { ToolEnd } from "./parse";
 import { DiffView } from "@/components/DiffView";
 import { EditDiffCard, LineCounts } from "./EditGroup";
 import { MemoryStopNote } from "./MemoryStopNote";
+import { isImageGenTool } from "@/tools/ImageGen/names";
 import { BackgroundMoveNote } from "./BackgroundMoveNote";
 import { deliveryIdIn, useDeliveryState } from "@/lib/sessionDelivery";
 import { useMovedState } from "./useMovedState";
@@ -41,7 +42,7 @@ export function ToolChip({
   info: ToolDetail | undefined;
   awaitingPermission?: boolean;
 }) {
-  const Icon = TOOL_ICONS[name] ?? Wrench;
+  const Icon = TOOL_ICONS[isImageGenTool(name) ? "GenerateImage" : name] ?? Wrench;
   const toolVerbs = useTranslations().toolVerbs;
   const tUi = useTranslations().chatUi;
   const tMsg = useTranslations().message;

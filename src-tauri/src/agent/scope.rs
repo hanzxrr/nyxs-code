@@ -224,6 +224,34 @@ pub(crate) fn confine(path: &str, scope: Option<&str>) -> Result<(), String> {
     confine_to(path, scope, true)
 }
 
+/// Where an image the chat shows may be read from: any absolute local path, since showing a
+/// picture only draws it for the user. A path through `..` is refused, and so is a network share
+/// no project lives on: reaching an SMB server makes Windows answer with the user's NTLM hash.
+/// A remote project's path keeps the usual rules.
+pub(crate) fn confine_displayed_image(path: &str) -> Result<(), String> {
+    if crate::remote::is_remote(path) {
+        return confine(path, None);
+    }
+    let target = Path::new(path);
+    if !target.is_absolute() {
+        return Err(format!("Access denied: \"{path}\" isn't an absolute path."));
+    }
+    if target
+        .components()
+        .any(|c| matches!(c, Component::ParentDir))
+    {
+        return Err(format!("Access denied: \"{path}\" contains '..'."));
+    }
+    if let Some(share) = share_of(target) {
+        if !share_is_allowed(&share, None, true) {
+            return Err(format!(
+                "Access denied: \"{path}\" is on a network share or device outside the project."
+            ));
+        }
+    }
+    Ok(())
+}
+
 fn confine_to(path: &str, scope: Option<&str>, allow_read_only: bool) -> Result<(), String> {
     if crate::remote::is_remote(path) {
         return confine_remote(path, scope);
@@ -1001,6 +1029,26 @@ mod tests {
             None
         )
         .is_ok());
+    }
+
+    #[test]
+    fn a_shown_image_may_be_anywhere_local_but_not_on_a_share() {
+        let local = if cfg!(windows) {
+            r"C:\Users\me\.gemini\antigravity-cli\brain\x\sunset.jpg"
+        } else {
+            "/home/me/.gemini/brain/sunset.jpg"
+        };
+        assert!(confine_displayed_image(local).is_ok());
+        let up = if cfg!(windows) {
+            r"C:\Users\me\..\other\a.png"
+        } else {
+            "/home/me/../other/a.png"
+        };
+        assert!(confine_displayed_image(up).is_err());
+        assert!(confine_displayed_image("relative/a.png").is_err());
+        if cfg!(windows) {
+            assert!(confine_displayed_image(r"\evil-server\share\a.png").is_err());
+        }
     }
 
     #[cfg(windows)]

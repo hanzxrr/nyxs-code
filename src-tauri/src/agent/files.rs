@@ -467,8 +467,23 @@ pub struct ImageRead {
 
 #[tauri::command(async)]
 pub fn agent_read_image(path: String, scope: Option<String>) -> Result<ImageRead, CmdError> {
-    use base64::Engine;
     confine(&path, scope.as_deref())?;
+    read_image(&path)
+}
+
+/// An image a chat reply shows (`![…](path)`), wherever on this computer it is: a CLI agent saves
+/// the pictures it makes in its own folders (`~/.gemini/…`, `~/.codex/…`), outside the project the
+/// agent's tools are confined to. Only image files, only to draw them in the chat; network shares
+/// stay refused (see `confine_displayed_image`).
+#[tauri::command(async)]
+pub fn nyxs_chat_image_read(path: String) -> Result<ImageRead, CmdError> {
+    confine_displayed_image(&path)?;
+    read_image(&path)
+}
+
+fn read_image(path: &str) -> Result<ImageRead, CmdError> {
+    use base64::Engine;
+    let path = path.to_string();
     let lower = path.to_lowercase();
     let media_type = if lower.ends_with(".png") {
         "image/png"

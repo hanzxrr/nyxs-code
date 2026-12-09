@@ -82,6 +82,10 @@ export async function streamAntigravityCli(t: AgentCliTurn): Promise<string> {
   });
 
   let subagents: ReturnType<typeof createAntigravitySubagents> | null = null;
+  // Rows of pictures being made by agy's image sub-agent, and that sub-agent's conversation → row,
+  // so the row ends when the picture is done rather than when the launch is.
+  const imageRows = new Set<string>();
+  const imageChildren = new Map<string, string>();
   const onEvent = (raw: string) => {
     let msg: Json;
     try {
@@ -103,11 +107,26 @@ export async function streamAntigravityCli(t: AgentCliTurn): Promise<string> {
         if (type === "tool" || step.tool_name || step.tool_info) {
           const info = (step.tool_info ?? {}) as Json;
           const name = String(step.tool_name ?? info.name ?? "tool");
-          const params = (info.parameters && typeof info.parameters === "object" ? info.parameters : {}) as Json;
+          // A sub-agent's launch says what kind it is in its tool parameters or, on the `subagent`
+          // step of the same index, in its own words (type_name, role, initial_prompt).
+          const sub = (((step.subagent_info as Json | undefined)?.subagents ?? []) as Json[])[0];
+          const params = {
+            ...(sub ? { TypeName: sub.type_name, Role: sub.role, Prompt: sub.initial_prompt } : {}),
+            ...((info.parameters && typeof info.parameters === "object" ? info.parameters : {}) as Json),
+          } as Json;
           const id = `s${String(step.step_index ?? name)}`;
+          // Known only by name so far: wait for the step that says which sub-agent it is, so a
+          // picture's row starts as one (its name can't change once it is in the reply).
+          if (name === "invoke_subagent" && !out.has(id) && !params.TypeName && !params.Role && step.state !== "DONE") break;
           const tool = nyxsTool("", name, params);
-          if (!out.has(id)) void out.toolStart(id, tool.name, tool.input);
-          if (step.state === "DONE") {
+          if (!out.has(id)) {
+            void out.toolStart(id, tool.name, tool.input);
+            if (name === "invoke_subagent" && tool.name === "GenerateImage") imageRows.add(id);
+          }
+          if (sub && imageRows.has(id) && typeof sub.conversation_id === "string") imageChildren.set(sub.conversation_id, id);
+          // agy marks a sub-agent's launch done at once; a picture's row stays "being made" until
+          // its sub-agent finishes (or the reply ends).
+          if (step.state === "DONE" && !imageRows.has(id)) {
             const error = info.error as Json | undefined;
             out.toolEnd(id, !error, error ? String(error.message ?? error.type ?? "Error") : outputText(info.output));
           }
@@ -166,7 +185,14 @@ export async function streamAntigravityCli(t: AgentCliTurn): Promise<string> {
       },
       env,
     );
-    subagents = createAntigravitySubagents({ runId: proc.runId, stopTurn: () => abortChatTurn(t.chatKey) });
+    subagents = createAntigravitySubagents({
+      runId: proc.runId,
+      stopTurn: () => abortChatTurn(t.chatKey),
+      onChildDone: (child) => {
+        const row = imageChildren.get(child);
+        if (row) out.toolEnd(row, true);
+      },
+    });
     await proc.send(prompt);
   } catch (err) {
     turn?.release();
@@ -225,11 +251,16 @@ export async function streamAntigravityCli(t: AgentCliTurn): Promise<string> {
   const usage = (final.usage ?? {}) as Record<string, number | undefined>;
   if (usage.input_tokens !== undefined || usage.output_tokens !== undefined) {
     const read = usage.cache_read_tokens ?? 0;
-    t.onContext?.(usage.input_tokens ?? 0);
+    const reported = usage.input_tokens ?? 0;
+    // `inputTokens` here includes the cached part, as every adapter reports it. Antigravity's
+    // input is taken to include it already (as Gemini's prompt count does), but a cache read
+    // larger than the input can only mean it doesn't: then the two add up.
+    const input = read > reported ? reported + read : reported;
+    t.onContext?.(input);
     t.onCacheStats?.({
       readTokens: read,
       creationTokens: 0,
-      inputTokens: usage.input_tokens ?? 0,
+      inputTokens: input,
       outputTokens: (usage.output_tokens ?? 0) + (usage.thinking_tokens ?? 0),
     });
   }

@@ -39,6 +39,8 @@ Design system for explainers (the styles are already loaded):
 - Interactivity: \`sendPrompt("text")\` sends that text to the chat as the user's next message (use it for "apply this one ↗", follow-ups); \`openLink(url)\` or a normal <a href> opens a site. Do filtering, toggles and math in JS instead.
 - Round every number you display. Validate inputs before acting on them.
 
+Images: to show the user a picture (one a tool made or saved, a screenshot, a photo or diagram on the web), put \`![short description](path or https URL)\` on its own line. A path can be absolute or relative to the project. Use it for real pictures; a visual you draw yourself goes in a preview block.
+
 How to answer:
 - ONE preview block per answer. Several ideas, options or states go together in that single block, stacked vertically, each under a short muted label (12px, \`--text-secondary\`) like "Current", "1 · PR identity", "2 · Next step". When you are proposing changes to something that exists, put the current version first as the reference.
 - Inside the visual only the visual and those labels: no paragraphs, no explanations, no pros and cons.

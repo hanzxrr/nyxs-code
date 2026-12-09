@@ -8,6 +8,7 @@ import { useTranslations } from "@/lib/i18n";
 import { parseAlign } from "@/lib/markdownTable";
 import { MarkdownTable } from "./MarkdownTable";
 import { InlineCode } from "./FilePathCode";
+import { ChatImage } from "./ChatImage";
 import { currentWorkspace, openPathRef, parsePathRef, pathKind } from "@/lib/filePaths";
 
 export const Highlighted = memo(function Highlighted({ code, lang }: { code: string; lang: string }) {
@@ -51,10 +52,11 @@ function BlockCode({ code, lang, closed }: { code: string; lang: string; closed:
   return <>{liveChunks(code).map((c, i) => <Highlighted key={i} code={c} lang={lang} />)}</>;
 }
 
-// The last one is a bare http(s) URL, without the punctuation that usually follows a link in
-// prose (a final ".", ",", ")"...).
+// Then a bare http(s) URL, without the punctuation that usually follows a link in prose (a final
+// ".", ",", ")"...), and last an image, `![description](path or URL)`: it starts one character
+// before its "[", so it wins over the plain link that would otherwise match there.
 const INLINE =
-  /\*\*([^*]+)\*\*|`([^`]+)`|\*([^*\n]+)\*|_([^_\n]+)_|\[([^\]]+)\]\(([^)\s]+)\)|(https?:\/\/[^\s<>()[\]`]*[^\s<>()[\]`.,;:!?'"]|nyxs:\/\/artifact\/[A-Za-z0-9_-]+(?:#(?:page|artboard|comment)-[A-Za-z0-9_-]+)?)/g;
+  /\*\*([^*]+)\*\*|`([^`]+)`|\*([^*\n]+)\*|_([^_\n]+)_|\[([^\]]+)\]\(([^)\s]+)\)|(https?:\/\/[^\s<>()[\]`]*[^\s<>()[\]`.,;:!?'"]|nyxs:\/\/artifact\/[A-Za-z0-9_-]+(?:#(?:page|artboard|comment)-[A-Za-z0-9_-]+)?)|!\[([^\]]*)\]\(<?([^)\s>]+)>?(?:\s+"[^"]*")?\)/g;
 
 const LINK_CLS = "text-[color:var(--link)] hover:underline underline-offset-2 cursor-pointer";
 
@@ -118,6 +120,8 @@ function renderInline(text: string, keyPrefix: string, streaming = false): React
       const end = INLINE.lastIndex;
       nodes.push(<em key={key}>{renderInline((m[3] ?? m[4])!, key, streaming)}</em>);
       INLINE.lastIndex = end;
+    } else if (m[9] !== undefined) {
+      nodes.push(<ChatImage key={key} src={m[9]} alt={m[8] ?? ""} />);
     } else if (m[5] !== undefined || m[7] !== undefined) {
       const url = m[6] ?? m[7]!;
       nodes.push(

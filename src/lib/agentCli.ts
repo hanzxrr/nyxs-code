@@ -722,6 +722,16 @@ export function nyxsTool(kind: string, name: string, input: Json, path?: string 
     const args = (input.Arguments && typeof input.Arguments === "object" ? input.Arguments : {}) as Json;
     return { name: `mcp__${str("ServerName")}__${str("ToolName")}`, input: args };
   }
+  // A picture being made: Antigravity hands it to its image sub-agent (TypeName
+  // "image-generator", its arguments quoted once more), other CLIs call a tool named for it. The
+  // chat draws it as Nyxs' own GenerateImage, with the canvas that shows it is being made.
+  const unquoted = (v: string) => v.replace(/^"(.*)"$/s, "$1");
+  if (name === "invoke_subagent" && /image/i.test(`${str("TypeName")} ${str("Role")}`)) {
+    return { name: "GenerateImage", input: { prompt: unquoted(str("Prompt")) } };
+  }
+  if (/^(generate_?image|image_?gen(eration)?|imagegen)$/i.test(name)) {
+    return { name: "GenerateImage", input: { ...input, prompt: unquoted(str("prompt", "Prompt", "description")) } };
+  }
   const file = path || str("file_path", "path", "Path", "TargetFile", "AbsolutePath", "file", "filePath", "target_file");
   const k = `${kind} ${name}`.toLowerCase();
   // Antigravity's own names: run_command, write_to_file, replace_file_content, view_file,

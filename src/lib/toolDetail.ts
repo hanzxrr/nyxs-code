@@ -385,6 +385,10 @@ export function describeToolCall(toolName: string, input: unknown): ToolCallLabe
       return { name: "WatchVideo", detail: str(i.file_path) };
     case "VideoCreate":
       return { name: toolName, detail: str(i.name) };
+    // What the picture shows, on one line.
+    case "GenerateImage":
+    case "mcp__nyxs-image__generate_image":
+      return { name: "GenerateImage", detail: str(i.prompt).replace(/\s+/g, " ").trim() };
     case "VideoStill": {
       const frames = Array.isArray(i.frames) ? i.frames.join(", ") : "";
       return { name: toolName, detail: frames ? `${str(i.project)} · ${frames}` : str(i.project) };
