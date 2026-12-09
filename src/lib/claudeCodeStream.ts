@@ -48,6 +48,8 @@ export interface ResultMessage {
     output_tokens?: number;
     cache_read_input_tokens?: number;
     cache_creation_input_tokens?: number;
+    /** How the cache write splits by lifetime (an hour costs more than five minutes). */
+    cache_creation?: { ephemeral_5m_input_tokens?: number; ephemeral_1h_input_tokens?: number };
   };
 }
 

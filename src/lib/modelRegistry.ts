@@ -16,8 +16,13 @@ const REGISTRY_URL = "https://models.dev/api.json";
 const STORAGE_KEY = "nyxs.modelRegistry.v3";
 const MAX_AGE_MS = 24 * 60 * 60 * 1000;
 
+/** Fired when a fresh copy of models.dev arrives, so what shows prices can price again. */
+export const REGISTRY_EVENT = "nyxs:model-registry-updated";
+
 const PROVIDER_ALIASES: Record<string, string[]> = {
   anthropic: ["anthropic"],
+  // Claude Code runs Anthropic's models; its ids are aliases ("opus") or the API's own names.
+  "claude-code": ["anthropic"],
   "minimax-anthropic": ["minimax"],
   openai: ["openai"],
   google: ["google"],
@@ -121,6 +126,7 @@ export function ensureModelRegistry(fetchImpl: typeof fetch): Promise<void> {
       } catch {
         /* storage full or unavailable: keep the in-memory copy */
       }
+      if (typeof window !== "undefined") window.dispatchEvent(new Event(REGISTRY_EVENT));
     } catch {
       /* offline: keep whatever we had */
     } finally {
@@ -247,4 +253,41 @@ function modalityByName(key: Modality): Map<string, boolean> {
   for (const [name, v] of votes) map.set(name, v.yes > v.no);
   modalityIndexes[key] = { for: index, map };
   return map;
+}
+
+/** The labs that make the models, whose own price is the list price wherever else a model is
+ *  served (a reseller, a custom endpoint, a CLI). */
+const LAB_PROVIDERS = ["anthropic", "openai", "google", "xai", "deepseek", "mistral", "alibaba", "moonshotai", "zhipuai", "minimax", "meta-llama", "cohere", "amazon-bedrock"];
+
+type Cost = NonNullable<RegistryModel["cost"]>;
+
+/** A model's API price per million tokens, as models.dev lists it, for the API-equivalent cost.
+ *  The provider's own listing first (the price that provider charges); then the lab that makes
+ *  the model; then, for a model only hosts list (an open-weights one on a custom endpoint), the
+ *  middle price among the hosts that charge for it, so one free tier or one expensive reseller
+ *  doesn't decide. Null when nobody lists it. */
+export function registryPrice(provider: string, apiModel: string): Cost | null {
+  if (!index || !apiModel) return null;
+  const ids = candidates(apiModel);
+  for (const p of PROVIDER_ALIASES[provider] ?? [provider]) {
+    const models = index[p];
+    if (!models) continue;
+    for (const id of ids) if (models[id]?.cost) return models[id].cost!;
+  }
+  const names = [...new Set(ids.map(bareName))];
+  for (const lab of LAB_PROVIDERS) {
+    const models = index[lab];
+    if (!models) continue;
+    for (const id of [...ids, ...names]) if (models[id]?.cost) return models[id].cost!;
+  }
+  for (const name of names) {
+    const found: Cost[] = [];
+    for (const models of Object.values(index)) {
+      for (const [id, m] of Object.entries(models)) if (m.cost && bareName(id) === name) found.push(m.cost);
+    }
+    const paid = found.filter((c) => c.input > 0 || c.output > 0);
+    const pool = paid.length ? paid : found;
+    if (pool.length) return pool.sort((a, b) => a.input + a.output - (b.input + b.output))[Math.floor((pool.length - 1) / 2)];
+  }
+  return null;
 }

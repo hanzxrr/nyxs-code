@@ -1,4 +1,4 @@
-import { lookupRegistryModel } from "./modelRegistry";
+import { registryPrice } from "./modelRegistry";
 
 export interface ModelPrice {
   input: number;
@@ -37,8 +37,10 @@ const PRICING: Array<{ match: RegExp; price: ModelPrice }> = [
   { match: /grok-2|grok-beta/i, price: { input: 2, output: 10 } },
 ];
 
+/** A model's API list price: models.dev's (fetched again every day), else the built-in table
+ *  below for the few models it may not know. */
 export function priceForModel(provider: string, apiModel: string): ModelPrice | null {
-  return lookupRegistryModel(provider, apiModel)?.cost ?? modelPricing(apiModel);
+  return registryPrice(provider, apiModel) ?? modelPricing(apiModel);
 }
 
 export function costFromPrice(p: ModelPrice, usage: CostInput): number {
@@ -47,7 +49,10 @@ export function costFromPrice(p: ModelPrice, usage: CostInput): number {
   const fullInput = Math.max(0, usage.inputTokens - cacheRead - cacheWrite);
   const cacheReadRate = p.cacheRead ?? p.input * 0.1;
   const cacheWriteRate = p.cacheWrite ?? p.input * 1.25;
-  return (fullInput * p.input + cacheRead * cacheReadRate + cacheWrite * cacheWriteRate + usage.outputTokens * p.output) / 1_000_000;
+  // Anthropic bills a cache written for an hour at twice the input price (five minutes: 1.25×).
+  const hour = Math.min(cacheWrite, usage.cacheWrite1hTokens ?? 0);
+  const writeCost = (cacheWrite - hour) * cacheWriteRate + hour * p.input * 2;
+  return (fullInput * p.input + cacheRead * cacheReadRate + writeCost + usage.outputTokens * p.output) / 1_000_000;
 }
 
 export function modelPricing(modelId: string): ModelPrice | null {
@@ -63,6 +68,8 @@ export interface CostInput {
   outputTokens: number;
   cacheReadTokens?: number;
   cacheWriteTokens?: number;
+  /** The part of `cacheWriteTokens` written with a one-hour lifetime. */
+  cacheWrite1hTokens?: number;
 }
 
 export function estimateCostUsd(modelId: string, usage: CostInput): number {

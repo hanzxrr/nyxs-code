@@ -41,7 +41,9 @@ import type { TurnInbox } from "@/lib/turnInbox";
 import { withThreadScope } from "@/lib/projects/threadScope";
 import { pausedProjectOf, withPausedNotice } from "@/lib/projects/projectPause";
 import { limitWaitNotice, scheduleLimitContinue, usageLimitHit } from "@/lib/projects/limitContinue";
-import { withTurnUsage } from "@/lib/projects/projectUsage";
+import { totalsOfTurn, withTurnUsage } from "@/lib/projects/projectUsage";
+import { recordTurnUsage } from "@/lib/usageLog";
+import { costFromPrice, priceForModel } from "@/lib/pricing";
 import { patchSessionMeta } from "@/lib/sessionStorage";
 import { withWorktreeScope, type WorktreeScope } from "@/lib/worktreeScope";
 import { createSessionWorktree } from "@/lib/worktree";
@@ -505,6 +507,26 @@ export async function runAssistantTurn(turn: AssistantTurn, env: TurnEnv): Promi
       // A project's Usage reads saved threads from their meta, and one nobody has open may not be
       // saved again for a while.
       if (live?.projectId) void patchSessionMeta(turn.sessionWorkspace ?? live.workspace ?? null, chatId, { usageTotals }).catch(() => undefined);
+      // The Usage page's daily log. A stopped turn still spent its tokens, so it counts too.
+      // Counting is a side note: it never gets in the way of ending the turn.
+      try {
+        const model = getModel(turn.modelId, env.settings);
+        const price = model ? priceForModel(model.provider, model.apiModel) : null;
+        const costUsd =
+          usage.costUsd ??
+          (price ? costFromPrice(price, { inputTokens: usage.inputTokens, outputTokens: usage.outputTokens, cacheReadTokens: usage.readTokens, cacheWriteTokens: usage.creationTokens }) : 0);
+        const startedAt = live?.messages.find((m) => m.id === assistantId)?.startedAt;
+        recordTurnUsage({
+          provider: model?.provider ?? "",
+          model: model?.apiModel ?? turn.modelId,
+          label: model?.name,
+          totals: totalsOfTurn(usage),
+          costUsd,
+          durationMs: startedAt ? Date.now() - startedAt : 0,
+        });
+      } catch {
+        /* the page misses this turn */
+      }
     }
     if (!controller.signal.aborted && usage) {
       void reportUsage(turn.modelId, usage.inputTokens ?? 0, usage.outputTokens ?? 0);
