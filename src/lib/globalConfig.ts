@@ -44,6 +44,9 @@ export interface GlobalConfig {
   numStartups?: number;
   lastSeenChangelogVersion?: string;
   theme?: string;
+  /** The welcome pages shown once to a new account (onboarding.ts). `existing`: the account
+   *  already had data when they were added, so they were never shown. */
+  onboarding?: { completedAt: number; skipped?: boolean; existing?: boolean };
   [key: string]: unknown;
 }
 

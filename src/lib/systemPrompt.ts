@@ -38,6 +38,8 @@ export interface SystemPromptInput {
   leanReasoning?: boolean;
   /** The model changes files with apply_patch instead of Write/Edit/MultiEdit (usesApplyPatch). */
   patchEdits?: boolean;
+  /** "About the user": their name, work and own instructions (prompts/userProfile.ts). */
+  userProfile?: string;
 }
 
 const sectionCache = new Map<string, string>();
@@ -259,6 +261,7 @@ export function getSystemPromptSections(input: SystemPromptInput): SystemPromptS
     leanReasoning = false,
     modelFamily = "anthropic",
     patchEdits = false,
+    userProfile = "",
   } = input;
   // The few places that name the file tools, for a model that has apply_patch instead.
   const fileTools = (text: string) =>
@@ -314,6 +317,15 @@ export function getSystemPromptSections(input: SystemPromptInput): SystemPromptS
       return `# Environment\n${cwdLine}${foldersLine}\nOperating system: ${os}. The shell used by the tools is ${shell}.${remoteLine}`;
     }),
   });
+
+  if (userProfile.trim()) {
+    sections.push({
+      id: "user-profile",
+      isDynamic: true,
+      dynamicReason: "the user edits their profile in Settings",
+      content: memo(`user-profile:${userProfile.trim()}`, () => userProfile.trim()),
+    });
+  }
 
   if (skillsListing.trim()) {
     sections.push({

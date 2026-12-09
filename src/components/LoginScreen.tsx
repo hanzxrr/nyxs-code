@@ -3,7 +3,7 @@ import { TitleBar } from "./TitleBar";
 import { signInWithGoogle, type AuthUser } from "@/lib/auth";
 import { localizedError, useTranslations } from "@/lib/i18n";
 
-function GoogleIcon() {
+export function GoogleIcon() {
   return (
     <svg className="w-4 h-4" viewBox="0 0 18 18" aria-hidden="true">
       <path fill="#4285F4" d="M17.64 9.2c0-.64-.06-1.25-.16-1.84H9v3.48h4.84a4.14 4.14 0 0 1-1.8 2.72v2.26h2.92c1.71-1.57 2.68-3.89 2.68-6.62z" />

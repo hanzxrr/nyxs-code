@@ -78,7 +78,7 @@ export function SettingSelect<T extends string>({
         <div
           data-mod-menu
           role="menu"
-          className={`absolute ${align === "left" ? "left-0" : "right-0"} top-full mt-1.5 z-50 p-1.5 rounded-[8px] border border-bg-300 bg-bg-100 shadow-2xl max-h-72 overflow-y-auto custom-scrollbar ${wide ? "w-80" : "min-w-[11rem]"}`}
+          className={`absolute ${align === "left" ? "left-0" : "right-0"} top-full mt-1.5 z-50 p-1.5 rounded-[8px] border border-bg-300 bg-bg-100 shadow-2xl max-h-72 overflow-y-auto custom-scrollbar ${wide ? "w-80" : "w-max min-w-[11rem] max-w-[20rem]"}`}
         >
           {options.map((o) => {
             const active = o.id === value;
