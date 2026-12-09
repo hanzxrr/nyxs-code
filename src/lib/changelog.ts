@@ -13,6 +13,19 @@ export interface ChangelogEntry {
 
 export const CHANGELOG: ChangelogEntry[] = [
   {
+    version: "0.8.88",
+    date: "December 9, 2026",
+    improved: [
+      "The video player plays realistic 3D scenes much more smoothly, and a cut to a new shot shows it at once.",
+      "Editing a scene updates it in the player without reloading the page.",
+      "Renders and frame reviews of 3D videos open only as many browser tabs as the free memory allows.",
+    ],
+    fixed: [
+      "3D shots no longer stay black in the player until their next cut, or after the agent edits a scene.",
+      "After an update, files the new version removed no longer end up in the video engine.",
+    ],
+  },
+  {
     version: "0.8.87",
     date: "December 9, 2026",
     added: [
