@@ -139,8 +139,28 @@ fn in_use_if_ready(dir: &Path) -> bool {
     }
 }
 
-/// Every file of the template, sorted, relative with `/`.
+include!(concat!(std::env!("OUT_DIR"), "/video_template_files.rs"));
+
+/// Every file of the template, sorted, relative with `/`. A published build keeps only the files it
+/// shipped (build.rs): an update installs over the old app and leaves behind the files a version
+/// removed, which the runtime copied and counted too (kit3d/Character.tsx after 0.8.87).
 fn template_files(dir: &Path) -> Vec<String> {
+    let found = files_in(dir);
+    if cfg!(debug_assertions) {
+        return found;
+    }
+    shipped_only(found, SHIPPED_TEMPLATE_FILES)
+}
+
+fn shipped_only(found: Vec<String>, shipped: &[&str]) -> Vec<String> {
+    found
+        .into_iter()
+        .filter(|f| shipped.binary_search(&f.as_str()).is_ok())
+        .collect()
+}
+
+/// Every file under `dir`, sorted, relative with `/`.
+fn files_in(dir: &Path) -> Vec<String> {
     fn walk(base: &Path, dir: &Path, out: &mut Vec<String>) {
         let Ok(entries) = fs::read_dir(dir) else {
             return;
@@ -656,6 +676,26 @@ mod tests {
         let f = lock_file(&lock_path(dir)).unwrap();
         f.lock_shared().unwrap();
         f
+    }
+
+    #[test]
+    fn a_published_build_ignores_template_files_an_update_left_behind() {
+        // The list build.rs writes: sorted (looked up by binary search), with the engine and the kit in it.
+        assert!(SHIPPED_TEMPLATE_FILES.windows(2).all(|w| w[0] < w[1]));
+        assert!(SHIPPED_TEMPLATE_FILES.contains(&"nyxs/kit3d/World.tsx"));
+        assert!(SHIPPED_TEMPLATE_FILES.contains(&"package.json"));
+        assert!(!SHIPPED_TEMPLATE_FILES
+            .iter()
+            .any(|f| f.starts_with("node_modules/")));
+        let found = vec![
+            "nyxs/kit3d/Character.tsx".to_string(),
+            "nyxs/kit3d/World.tsx".to_string(),
+            "package.json".to_string(),
+        ];
+        assert_eq!(
+            shipped_only(found, &["nyxs/kit3d/World.tsx", "package.json"]),
+            ["nyxs/kit3d/World.tsx", "package.json"]
+        );
     }
 
     #[test]
