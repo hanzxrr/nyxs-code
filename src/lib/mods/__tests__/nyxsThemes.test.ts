@@ -47,6 +47,17 @@ describe("Nyxs' own themes in /custom-theme", () => {
     expect(source).toContain("prefers-reduced-motion: reduce");
   }, 60_000);
 
+  it("answers /custom-theme first even when it's installed after the session loaded, as on the first start after an update", async () => {
+    const installed = [ref("theme-examples", EXAMPLES)];
+    const { host } = makeHost({ mods: installed, exists: (p) => p === "/proj" });
+    await host.activate("chat-1");
+    installed.push(ref("nyxs-themes", OURS));
+    await host.reloadInstalled();
+
+    expect(await host.runCommand("chat-1", "custom-theme", "sakura-drift")).toMatch(/^Sakura Drift applied to this project/);
+    expect(host.theme("chat-1")?.args.backdrop).toMatchObject({ scene: "sakura-drift" });
+  }, 60_000);
+
   it("takes a near miss of its own name as meant, and names its themes when nothing matches", async () => {
     const { host } = makeHost({ mods: mods(), exists: (p) => p === "/proj" });
     await host.activate("chat-1");

@@ -298,6 +298,10 @@ export class ModHost {
       for (const [name, reg] of c.commands) if (reg.plugin === ref.plugin) c.commands.delete(name);
       c.status.delete(ref.plugin);
       c.mods = c.mods.map((m) => (m === old ? mod : m));
+    } else if (LOADS_FIRST.has(ref.plugin)) {
+      // Also when it comes later than the rest, as a bundled plugin installed on the first start
+      // after an update does: at the end of the chain theme-examples would refuse its names first.
+      c.mods.unshift(mod);
     } else {
       c.mods.push(mod);
     }
