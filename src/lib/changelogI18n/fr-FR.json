@@ -1,4 +1,15 @@
 {
+ "0.8.91": {
+  "added": [
+   "Koi Pond, Star Chart, Sea Sparkle et les six autres thèmes animés du plugin theme-examples bougent désormais dans Nyxs comme dans l'app de Claude : les koïs nagent, les étoiles se tracent et les scènes suivent votre pointeur."
+  ],
+  "improved": [
+   "Un thème animé affiche son image fixe jusqu'à ce qu'il soit prêt, se met en pause quand la fenêtre est cachée et reste immobile quand votre système demande de réduire les animations."
+  ],
+  "fixed": [
+   "/custom-theme sakura-drift fonctionne sur tous les ordinateurs : l'app publiée ne pouvait pas installer les thèmes propres à Nyxs."
+  ]
+ },
  "0.8.90": {
   "added": [
    "Sakura Drift, un nouveau thème pour les fenêtres claires : des branches de cerisier en fleurs sur un papier doux, avec des pétales qui tombent pendant que vous travaillez. Appliquez-le avec /custom-theme sakura-drift."

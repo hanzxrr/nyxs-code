@@ -1,4 +1,15 @@
 {
+ "0.8.91": {
+  "added": [
+   "Koi Pond, Star Chart, Sea Sparkle, dan enam tema animasi lain dari plugin theme-examples kini bergerak di Nyxs seperti di aplikasi Claude: koi berenang, bintang dipetakan, dan adegan mengikuti kursormu."
+  ],
+  "improved": [
+   "Tema animasi menampilkan gambar diamnya sampai siap, berhenti sejenak saat jendela tersembunyi, dan tetap diam saat sistemmu meminta mengurangi gerakan."
+  ],
+  "fixed": [
+   "/custom-theme sakura-drift berjalan di semua komputer: aplikasi yang dirilis tidak bisa memasang tema bawaan Nyxs."
+  ]
+ },
  "0.8.90": {
   "added": [
    "Sakura Drift, tema baru untuk jendela terang: dahan sakura yang mekar di atas kertas lembut, dengan kelopak yang berguguran saat kamu bekerja. Terapkan dengan /custom-theme sakura-drift."

@@ -1,4 +1,15 @@
 {
+ "0.8.91": {
+  "added": [
+   "theme-examples 플러그인의 Koi Pond, Star Chart, Sea Sparkle 등 9개의 애니메이션 테마가 이제 Claude 앱처럼 Nyxs에서도 움직입니다. 잉어가 헤엄치고 별이 그려지며 장면이 포인터를 따라갑니다."
+  ],
+  "improved": [
+   "애니메이션 테마는 준비될 때까지 정지 이미지를 보여 주고, 창이 숨겨져 있는 동안 일시 정지하며, 시스템이 동작 줄이기를 요청하면 멈춰 있습니다."
+  ],
+  "fixed": [
+   "/custom-theme sakura-drift가 모든 컴퓨터에서 작동합니다. 배포된 앱이 Nyxs 자체 테마를 설치하지 못했습니다."
+  ]
+ },
  "0.8.90": {
   "added": [
    "Sakura Drift: 밝은 창을 위한 새 테마. 부드러운 종이 위에 활짝 핀 벚나무 가지가 뻗고, 작업하는 동안 꽃잎이 흩날립니다. /custom-theme sakura-drift 로 적용하세요."

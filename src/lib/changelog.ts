@@ -13,6 +13,108 @@ export interface ChangelogEntry {
 
 export const CHANGELOG: ChangelogEntry[] = [
   {
+    version: "0.8.91",
+    date: "December 10, 2026",
+    added: [
+      "Koi Pond, Star Chart, Sea Sparkle and the six other animated themes of the theme-examples plugin now move in Nyxs as they do in Claude's app: the koi swim, the stars are charted and the scenes follow your pointer.",
+    ],
+    improved: [
+      "An animated theme shows its still picture until it's ready, pauses while the window is hidden and stays still when your system asks to reduce motion.",
+    ],
+    fixed: [
+      "/custom-theme sakura-drift works on every computer: the published app couldn't install Nyxs' own themes.",
+    ],
+    card: {
+      v: 1,
+      slides: [
+        {
+          title: {
+            "en-US": "Themes that move", "es-ES": "Temas que se mueven", "fr-FR": "Des thèmes animés", "de-DE": "Themes in Bewegung",
+            "it-IT": "Temi in movimento", "pt-BR": "Temas que se movem", "id-ID": "Tema yang bergerak", "ja-JP": "動くテーマ",
+            "ko-KR": "움직이는 테마", "hi-IN": "चलती थीम",
+          },
+          desc: {
+            "en-US": "Koi Pond, Star Chart and seven more come alive and follow your pointer.",
+            "es-ES": "Koi Pond, Star Chart y siete más cobran vida y siguen tu puntero.",
+            "fr-FR": "Koi Pond, Star Chart et sept autres s'animent et suivent le pointeur.",
+            "de-DE": "Koi Pond, Star Chart und sieben weitere leben und folgen dem Zeiger.",
+            "it-IT": "Koi Pond, Star Chart e altri sette si animano e seguono il puntatore.",
+            "pt-BR": "Koi Pond, Star Chart e mais sete ganham vida e seguem o ponteiro.",
+            "id-ID": "Koi Pond, Star Chart, dan tujuh lainnya hidup dan mengikuti kursor.",
+            "ja-JP": "Koi Pond や Star Chart など9つが動き出し、ポインターに反応します。",
+            "ko-KR": "Koi Pond, Star Chart 등 9개 테마가 살아 움직이며 포인터를 따라갑니다.",
+            "hi-IN": "Koi Pond, Star Chart और सात अन्य थीम चलती हैं और पॉइंटर का पीछा करती हैं।",
+          },
+          scene: {
+            kind: "mascot",
+            steps: [
+              {
+                pose: "think",
+                label: {
+                  "en-US": "Picking a theme", "es-ES": "Eligiendo tema", "fr-FR": "Choix du thème", "de-DE": "Wählt ein Theme",
+                  "it-IT": "Sceglie il tema", "pt-BR": "Escolhendo tema", "id-ID": "Memilih tema", "ja-JP": "テーマを選択中",
+                  "ko-KR": "테마 고르는 중", "hi-IN": "थीम चुन रहे",
+                },
+              },
+              {
+                pose: "celebrate",
+                label: {
+                  "en-US": "Koi Pond", "es-ES": "Koi Pond", "fr-FR": "Koi Pond", "de-DE": "Koi Pond",
+                  "it-IT": "Koi Pond", "pt-BR": "Koi Pond", "id-ID": "Koi Pond", "ja-JP": "Koi Pond",
+                  "ko-KR": "Koi Pond", "hi-IN": "Koi Pond",
+                },
+              },
+            ],
+          },
+        },
+        {
+          title: {
+            "en-US": "And also", "es-ES": "Y además", "fr-FR": "Et aussi", "de-DE": "Außerdem",
+            "it-IT": "E inoltre", "pt-BR": "E também", "id-ID": "Dan juga", "ja-JP": "そのほか",
+            "ko-KR": "그 밖에", "hi-IN": "और भी",
+          },
+          desc: {
+            "en-US": "Sakura Drift works on every computer, and animations rest when hidden.",
+            "es-ES": "Sakura Drift funciona en todos los equipos y la animación descansa oculta.",
+            "fr-FR": "Sakura Drift marche partout, et l'animation se met en pause cachée.",
+            "de-DE": "Sakura Drift läuft überall, und Animationen pausieren im Hintergrund.",
+            "it-IT": "Sakura Drift funziona ovunque e l'animazione si ferma se nascosta.",
+            "pt-BR": "Sakura Drift funciona em todo computador e a animação pausa oculta.",
+            "id-ID": "Sakura Drift jalan di semua komputer, animasi berhenti saat tersembunyi.",
+            "ja-JP": "Sakura Drift がどのPCでも動き、非表示中はアニメーションが休みます。",
+            "ko-KR": "Sakura Drift가 모든 PC에서 작동하고, 숨겨지면 애니메이션이 쉽니다.",
+            "hi-IN": "Sakura Drift हर कंप्यूटर पर चलती है, छिपने पर एनिमेशन रुकता है।",
+          },
+          scene: {
+            kind: "list",
+            items: [
+              {
+                tag: "fixed",
+                text: {
+                  "en-US": "/custom-theme sakura-drift works everywhere", "es-ES": "/custom-theme sakura-drift funciona en todos",
+                  "fr-FR": "/custom-theme sakura-drift marche partout", "de-DE": "/custom-theme sakura-drift läuft überall",
+                  "it-IT": "/custom-theme sakura-drift funziona ovunque", "pt-BR": "/custom-theme sakura-drift funciona em todos",
+                  "id-ID": "/custom-theme sakura-drift jalan di mana saja", "ja-JP": "/custom-theme sakura-drift がどこでも動作",
+                  "ko-KR": "/custom-theme sakura-drift 어디서나 작동", "hi-IN": "/custom-theme sakura-drift हर जगह चलता है",
+                },
+              },
+              {
+                tag: "improved",
+                text: {
+                  "en-US": "Animations pause while the window is hidden", "es-ES": "La animación se pausa con la ventana oculta",
+                  "fr-FR": "L'animation se met en pause fenêtre cachée", "de-DE": "Animationen pausieren bei verstecktem Fenster",
+                  "it-IT": "L'animazione si ferma a finestra nascosta", "pt-BR": "A animação pausa com a janela oculta",
+                  "id-ID": "Animasi berhenti saat jendela tersembunyi", "ja-JP": "ウィンドウ非表示中はアニメーション停止",
+                  "ko-KR": "창이 숨겨지면 애니메이션 일시 정지", "hi-IN": "विंडो छिपने पर एनिमेशन रुकता है",
+                },
+              },
+            ],
+          },
+        },
+      ],
+    },
+  },
+  {
     version: "0.8.90",
     date: "December 10, 2026",
     added: [
