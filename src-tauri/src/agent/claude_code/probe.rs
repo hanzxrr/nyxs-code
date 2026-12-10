@@ -34,16 +34,14 @@ fn bare_probe_args() -> Vec<String> {
     .collect()
 }
 
-fn credentials_path() -> Option<PathBuf> {
-    let dir = std::env::var_os("CLAUDE_CONFIG_DIR")
-        .map(PathBuf::from)
-        .or_else(|| home_dir().ok().map(|h| h.join(".claude")))?;
-    Some(dir.join(".credentials.json"))
+/// The sign-in where Claude Code keeps it: on macOS that's the Keychain, not the file, so reading
+/// only `.credentials.json` there found nobody signed in (voice mode said to sign in).
+fn credentials() -> Option<serde_json::Value> {
+    crate::agent::cli_accounts::live_claude_credentials()
 }
 
 fn login_expiry() -> Option<i64> {
-    let text = fs::read_to_string(credentials_path()?).ok()?;
-    let json: serde_json::Value = serde_json::from_str(&text).ok()?;
+    let json = credentials()?;
     let oauth = json.get("claudeAiOauth")?;
     let refreshable = oauth
         .get("refreshToken")
@@ -117,8 +115,7 @@ pub(super) fn ensure_fresh_login(margin_ms: i64) {
 /// lives in the Keychain and this is None.
 pub(crate) fn claude_access_token() -> Option<(String, Option<String>)> {
     ensure_fresh_login(SPAWN_REFRESH_MARGIN_MS);
-    let text = fs::read_to_string(credentials_path()?).ok()?;
-    let json: serde_json::Value = serde_json::from_str(&text).ok()?;
+    let json = credentials()?;
     let oauth = json.get("claudeAiOauth")?;
     let token = oauth.get("accessToken")?.as_str()?.to_string();
     let org = oauth

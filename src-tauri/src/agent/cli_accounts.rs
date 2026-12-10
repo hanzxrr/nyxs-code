@@ -342,6 +342,12 @@ impl ClaudeStore {
     }
 }
 
+/// The live Claude Code sign-in (`claudeAiOauth` and the rest), read where Claude Code itself
+/// keeps it: the macOS Keychain, or `.credentials.json` elsewhere (and on a Mac without the item).
+pub(crate) fn live_claude_credentials() -> Option<Value> {
+    ClaudeStore::live().ok()?.read_credentials()
+}
+
 /// Claude Code's Keychain item: `Claude Code-credentials`, suffixed with the first 8 hex of
 /// sha256(config folder) when `CLAUDE_CONFIG_DIR` points elsewhere.
 fn claude_keychain_service(config_dir: Option<&Path>) -> String {
