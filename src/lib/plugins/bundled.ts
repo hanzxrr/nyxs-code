@@ -30,15 +30,26 @@ const OWNED = new Set<string>(["nyxs-themes"]);
 
 // Loaded only when a plugin is installed: they never reach the app's start.
 const FILES = import.meta.glob("/resources/plugins/**/*", { query: "?raw", import: "default" }) as Record<string, () => Promise<string>>;
-const MANIFESTS = import.meta.glob("/resources/plugins/*/.claude-plugin/plugin.json", { query: "?raw", import: "default" }) as Record<string, () => Promise<string>>;
+/**
+ * The manifests, imported one by one: the production build's glob leaves out `.claude-plugin/`
+ * (a dot folder) even when the pattern names it, while the dev server and the tests keep it. In
+ * 0.8.90 that made every install of a bundled plugin fail in the published app, so nyxs-themes
+ * never got installed there. Typed by BUNDLED, so a plugin added there without its line fails tsc.
+ */
+const MANIFESTS: Record<(typeof BUNDLED)[number], () => Promise<string>> = {
+  "theme-examples": () => import("../../../resources/plugins/theme-examples/.claude-plugin/plugin.json?raw").then((m) => m.default),
+  "nyxs-themes": () => import("../../../resources/plugins/nyxs-themes/.claude-plugin/plugin.json?raw").then((m) => m.default),
+};
 
 /** A bundled plugin's files, relative to its folder. */
 export function bundledFiles(name: string): Record<string, () => Promise<string>> {
   const prefix = `/resources/plugins/${name}/`;
   const out: Record<string, () => Promise<string>> = {};
-  for (const [path, load] of Object.entries({ ...FILES, ...MANIFESTS })) {
+  for (const [path, load] of Object.entries(FILES)) {
     if (path.startsWith(prefix)) out[path.slice(prefix.length)] = load;
   }
+  const manifest = (MANIFESTS as Record<string, () => Promise<string>>)[name];
+  if (manifest) out[".claude-plugin/plugin.json"] = manifest;
   return out;
 }
 
