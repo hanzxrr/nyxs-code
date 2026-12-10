@@ -1,8 +1,9 @@
-import { useEffect, useState, useSyncExternalStore, type CSSProperties } from "react";
+import { useEffect, useRef, useState, useSyncExternalStore, type CSSProperties } from "react";
 import { convertFileSrc } from "@tauri-apps/api/core";
 import { modHost } from "@/lib/mods/io";
 import { isElement, type Backdrop, type Gradient, type RenderNode, type StandingTheme } from "@/lib/mods/types";
 import { svgSource } from "@/lib/mods/svg";
+import { ShaderLayer } from "./ShaderLayer";
 
 /** The design system's names a still ground may color with, as Nyxs paints them. */
 const NAMED: Record<string, string> = {
@@ -108,6 +109,21 @@ function sceneSvg(tree: RenderNode | null): { source: string; alt: string } | nu
   return null;
 }
 
+/** The `Shader` over the scene's Svg, if the hook drew one: its module and the values it feeds it. */
+function sceneShader(tree: RenderNode | null): { module: string; values?: Record<string, number> } | null {
+  if (!tree || !isElement(tree)) return null;
+  if (tree.$el === "Shader" && typeof tree.props.module === "string") {
+    const v = tree.props.values;
+    const values = v && typeof v === "object" ? Object.fromEntries(Object.entries(v as Record<string, unknown>).filter((e): e is [string, number] => typeof e[1] === "number")) : undefined;
+    return { module: tree.props.module, values };
+  }
+  for (const c of tree.children) {
+    const found = sceneShader(c);
+    if (found) return found;
+  }
+  return null;
+}
+
 /**
  * What a mod's theme draws behind the whole window: a live scene its `Backdrop` hook draws, or a
  * still ground. It sits under everything (the app's root is its own stacking context) and lets
@@ -124,9 +140,14 @@ export function ModBackdrop({ hidden = false }: { hidden?: boolean }) {
   // and a scene's picture stays until the new one is in (the same scene is the same picture).
   const [shown, setShown] = useState(theme);
   const [svg, setSvg] = useState<{ source: string; alt: string } | null>(null);
+  const [shader, setShader] = useState<{ module: string; values?: Record<string, number> } | null>(null);
+  const still = useRef<HTMLImageElement>(null);
   if (settled && theme !== shown) {
     setShown(theme);
-    if (!sceneOf(theme)) setSvg(null);
+    if (!sceneOf(theme)) {
+      setSvg(null);
+      setShader(null);
+    }
   }
 
   useEffect(() => {
@@ -136,6 +157,7 @@ export function ModBackdrop({ hidden = false }: { hidden?: boolean }) {
       if (!live) return;
       const found = sceneSvg(tree);
       setSvg(found && found.source.length <= 131_072 ? found : null);
+      setShader(found ? sceneShader(tree) : null);
     });
     return () => {
       live = false;
@@ -149,7 +171,8 @@ export function ModBackdrop({ hidden = false }: { hidden?: boolean }) {
   if (!ground && !(scene && svg)) return null;
   return (
     <div aria-hidden className="pointer-events-none fixed inset-0 -z-10 overflow-hidden" style={ground ?? undefined}>
-      {scene && svg && <img src={svgSource(svg.source)} alt={svg.alt} draggable={false} className="h-full w-full select-none object-cover" />}
+      {scene && svg && <img ref={still} src={svgSource(svg.source)} alt={svg.alt} draggable={false} className="h-full w-full select-none object-cover" />}
+      {scene && svg && shader && <ShaderLayer key={`${shown.root}|${shader.module}`} root={shown.root} entry={shown.entry} module={shader.module} values={shader.values} still={still} />}
     </div>
   );
 }

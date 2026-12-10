@@ -61,3 +61,4 @@ src-tauri/*.key
 test-results
 playwright-report
 __pycache__/
+dev/.shader-stills/

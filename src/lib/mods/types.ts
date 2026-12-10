@@ -65,6 +65,8 @@ export interface StandingTheme {
   plugin: string;
   /** The mod's folder, where a still ground's image is read from. */
   root: string;
+  /** Its hooks module, relative to `root`: a `Shader`'s module path is relative to its folder. */
+  entry?: string;
   args: ThemeArgs;
 }
 

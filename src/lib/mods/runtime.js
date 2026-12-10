@@ -87,7 +87,8 @@ function __plain(v) {
 
 // ---- Elements and JSX ----
 
-var __ELEMENT_NAMES = ["Box", "Text", "Button", "Svg", "Link", "Markdown", "Progress", "Code", "Input", "Select", "Image", "Raster", "Spacer", "Newline", "Divider"];
+// Shader: a theme's scene played on the GPU over its Svg (src/lib/mods/shader/), Backdrop only.
+var __ELEMENT_NAMES = ["Box", "Text", "Button", "Svg", "Shader", "Link", "Markdown", "Progress", "Code", "Input", "Select", "Image", "Raster", "Spacer", "Newline", "Divider"];
 var __elements = {};
 __ELEMENT_NAMES.forEach(function (name) {
   var make = function (props) {

@@ -590,7 +590,7 @@ export class ModHost {
     switch (path) {
       case "theme.set": {
         const a = checkTheme(args[0]);
-        c.theme = { plugin, root: ref.root, args: a };
+        c.theme = { plugin, root: ref.root, entry: ref.entry, args: a };
         this.emit();
         return { isDrawn: true, requestId: a.backdrop && (a.backdrop.scene ?? a.backdrop.id) ? "backdrop" : "theme" };
       }
