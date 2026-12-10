@@ -106,7 +106,9 @@ function timed<T>(work: Promise<T>, ms: number): Promise<T> {
 
 interface Session {
   yt: Innertube;
-  minter: WebPoMinter;
+  /** BotGuard's minter, started with the first song: a search needs no token, and a webview where
+   *  BotGuard fails (as WebKit's may) can still search. */
+  minter: () => Promise<WebPoMinter>;
   /** The version YouTube Music's own page reports now; media requests carry it. */
   clientVersion: string;
 }
@@ -159,7 +161,19 @@ async function createSession(): Promise<Session> {
   const clientVersion = /"INNERTUBE_CLIENT_VERSION":"([\d.]+)"/.exec(home)?.[1] ?? Constants.CLIENTS.YTMUSIC.VERSION;
   const [lang, region] = (navigator.language || "en-US").split("-");
   const yt = await Innertube.create({ fetch: siteFetch, retrieve_player: true, player_id: playerId, lang, location: region });
-  const minter = await createMinter(yt);
+  let made: Promise<WebPoMinter> | null = null;
+  const minter = () => {
+    if (!made) {
+      const next = createMinter(yt);
+      made = next;
+      // A failed start is tried again with the next song, not kept.
+      next.catch((e: unknown) => {
+        note(`BotGuard failed: ${describe(e)}`);
+        if (made === next) made = null;
+      });
+    }
+    return made;
+  };
   return { yt, minter, clientVersion };
 }
 
@@ -198,7 +212,8 @@ interface OpenedStream {
 /** Asks for a song and starts its audio at `startTimeMs`, with a new session when `fresh`. */
 async function openStream(id: string, startTimeMs: number, fresh = false): Promise<OpenedStream> {
   const s = await timed(session(fresh), OPEN_TIMEOUT_MS);
-  const poToken = await timed(s.minter.mintAsWebsafeString(id), OPEN_TIMEOUT_MS);
+  const minter = await timed(s.minter(), OPEN_TIMEOUT_MS);
+  const poToken = await timed(minter.mintAsWebsafeString(id), OPEN_TIMEOUT_MS);
   const res = await timed(s.yt.actions.execute("/player", {
     videoId: id,
     racyCheckOk: true,
@@ -221,7 +236,7 @@ async function openStream(id: string, startTimeMs: number, fresh = false): Promi
     poToken,
     fetchFunction: fetch.bind(window),
     clientInfo: { clientName: WEB_REMIX_ID, clientVersion: s.clientVersion },
-    callbacks: { onMintPoToken: () => s.minter.mint(id) },
+    callbacks: { onMintPoToken: () => minter.mint(id) },
   });
   const { audioStream, selectedFormats } = stream.start({
     enabledTrackTypes: EnabledTrackTypes.AUDIO_ONLY,
@@ -653,7 +668,8 @@ async function findSongs(query: string): Promise<FoundSong[]> {
     found.clear();
     for (const song of songs) found.set(song.track.id, song.track);
     return songs;
-  } catch {
+  } catch (e) {
+    note(`search failed: ${describe(e)}`);
     throw new EngineError("search_failed");
   }
 }

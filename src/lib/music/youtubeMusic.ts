@@ -58,11 +58,21 @@ export class YoutubeMusicError extends Error {
 
 const delay = (ms: number) => new Promise((r) => setTimeout(r, ms));
 
+/**
+ * Runs `script` in the page and gives its value. The page hands it back as JSON text: macOS's
+ * WebKit turns a result into JSON itself and fails on a value JSON has no room for (NaN, an
+ * undefined entry), which closed the app; JSON.stringify writes those as null on every system.
+ */
+export function asJsonText(script: string): string {
+  return `(() => { try { return JSON.stringify((${script}) ?? null); } catch (e) { return "null"; } })()`;
+}
+
 async function run<T>(script: string): Promise<T | null> {
-  const raw = await invoke<string>("music_page_run", { script });
-  // The webview answers with JSON; a page still loading can answer nothing.
+  const raw = await invoke<string>("music_page_run", { script: asJsonText(script) });
+  // A page still loading can answer nothing.
   try {
-    return JSON.parse(raw) as T;
+    const outer: unknown = JSON.parse(raw);
+    return (typeof outer === "string" ? JSON.parse(outer) : outer) as T;
   } catch {
     return null;
   }

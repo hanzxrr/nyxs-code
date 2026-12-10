@@ -149,3 +149,12 @@ describe("the engine's fingerprint", () => {
     expect(fingerprint("a")).not.toBe(fingerprint("b"));
   });
 });
+
+describe("the page's answers", () => {
+  it("come back as JSON text, with what JSON can't hold (NaN, undefined) as null", async () => {
+    const { asJsonText } = await import("../youtubeMusic");
+    expect((0, eval)(asJsonText("({ position: NaN, duration: 3, cover: undefined })"))).toBe('{"position":null,"duration":3}');
+    expect((0, eval)(asJsonText("undefined"))).toBe("null");
+    expect((0, eval)(asJsonText("(() => { throw new Error('x') })()"))).toBe("null");
+  });
+});
