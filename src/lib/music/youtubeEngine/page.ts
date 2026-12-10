@@ -158,6 +158,9 @@ async function createSession(): Promise<Session> {
   // The site's home names the player script and the client version it runs today.
   const home = await (await fetch(`${ORIGIN}/`)).text();
   const playerId = /\/s\/player\/([\w-]+)\//.exec(home)?.[1];
+  // A home without the player is a page Google shows instead (an "outdated browser" one, as macOS's
+  // WebKit got before it said it's Safari): its title goes to the log.
+  if (!playerId) note(`home without a player: ${(/<title>([^<]{0,80})/.exec(home)?.[1] ?? "no title").trim()}`);
   const clientVersion = /"INNERTUBE_CLIENT_VERSION":"([\d.]+)"/.exec(home)?.[1] ?? Constants.CLIENTS.YTMUSIC.VERSION;
   const [lang, region] = (navigator.language || "en-US").split("-");
   const yt = await Innertube.create({ fetch: siteFetch, retrieve_player: true, player_id: playerId, lang, location: region });

@@ -99,6 +99,14 @@ fn app_web_dir(app: &AppHandle) -> Result<PathBuf, String> {
         .join("EBWebView"))
 }
 
+/// What a browser tab says it is on macOS. WKWebView's own user agent has no `Version/… Safari/…`
+/// part, and Google's sites take it for an outdated browser: YouTube Music answered "Tu navegador
+/// está obsoleto" without its player, so music never searched or played on a Mac. It is Safari's
+/// engine, so it says it's Safari (whose macOS version is frozen at 10_15_7 in its user agent).
+#[cfg(target_os = "macos")]
+const MAC_SAFARI_UA: &str =
+    "Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/18.0 Safari/605.1.15";
+
 /// Gives a webview the cookie profile `profile` (never "private"). On Windows it's a named
 /// profile in the app's own WebView2 folder, so every tab shares the app's browser processes
 /// instead of starting another browser per profile (see browser_profiles.rs); a profile still in
@@ -484,6 +492,10 @@ window.__nyxsNative = {};
         builder = builder.incognito(true);
     } else {
         builder = with_profile(&app, builder, &profile)?;
+    }
+    #[cfg(target_os = "macos")]
+    {
+        builder = builder.user_agent(MAC_SAFARI_UA);
     }
     log::info!(
         "preview_open: creating child webview ({profile}) for {} at ({x},{y}) {width}x{height}",
