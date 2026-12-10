@@ -356,6 +356,7 @@ pub fn run() {
             agent::nyxs_chat_image_read,
             agent::nyxs_artifact_save_zip,
             agent::nyxs_design_fetch_resource,
+            agent::nyxs_home_dir,
             agent::nyxs_read_settings,
             agent::nyxs_write_settings,
             agent::nyxs_secret_get,

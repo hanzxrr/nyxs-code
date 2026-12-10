@@ -9,7 +9,9 @@ export async function pluginsRoot(): Promise<string> {
   if (!isTauri) {
     throw new Error("Plugins require the Nyxs desktop app.");
   }
-  const home = await homeDir();
+  // The backend's home (USERPROFILE/HOME), which a test run's NYXS_DATA_DIR moves; Tauri's
+  // homeDir() ignores it on Windows. An older backend without the command falls back to it.
+  const home = (await invoke<string>("nyxs_home_dir").catch(() => null)) || (await homeDir());
   if (!home) throw new Error("Could not resolve home directory.");
   return `${home.replace(/[\\/]+$/, "")}/.nyxs/plugins`;
 }

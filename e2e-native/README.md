@@ -53,6 +53,15 @@ A failed check saves `failure.png` and `failure.txt` (the window's text) next to
 which is kept. A run takes about a minute once built; the first build in `target-e2e` takes
 several.
 
+## The plugins Nyxs ships
+
+`node e2e-native/bundledPlugins.ts [--no-build]` starts the app as someone updating from an older
+version: theme-examples installed and enabled, nyxs-themes never seen. It checks that the first
+start installs and turns on nyxs-themes and that `/custom-theme sakura-drift` applies its theme.
+`NYXS_THEME_EXAMPLES_DIR` seeds another theme-examples, such as the marketplace's newer one. Only
+a release-like build shows what the production bundle leaves out (0.8.90 shipped without the
+plugins' `.claude-plugin/` manifests, which the dev server and the unit tests had).
+
 ## CI
 
 Not in CI yet: the job would build the whole app (about 15–20 minutes on a runner) and depends on

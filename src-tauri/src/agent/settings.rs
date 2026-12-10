@@ -21,6 +21,14 @@ fn settings_path(source: &str, workspace: Option<&str>) -> Result<String, String
     }
 }
 
+/// The home folder as the backend uses it (`USERPROFILE`/`HOME`), for the frontend's paths under
+/// `~/.nyxs`. Tauri's own `homeDir()` asks Windows for the profile folder and ignores those
+/// variables, so a test run (`NYXS_DATA_DIR`) reached the user's real plugins with it.
+#[tauri::command]
+pub fn nyxs_home_dir() -> Result<String, String> {
+    Ok(home_dir()?.to_string_lossy().to_string())
+}
+
 #[tauri::command(async)]
 pub fn nyxs_read_settings(source: String, workspace: Option<String>) -> Result<String, String> {
     let path = settings_path(&source, workspace.as_deref())?;
