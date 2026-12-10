@@ -1,4 +1,12 @@
 {
+ "0.8.92": {
+  "fixed": [
+   "이제 Mac에서도 음악이 YouTube Music을 검색하고 재생합니다. Google 사이트가 Mac의 Nyxs 브라우저를 오래된 브라우저로 여겼습니다.",
+   "Mac의 음성 모드가 Claude Code가 macOS 키체인에 보관하는 Claude Code 로그인을 찾아, 로그인을 요구하지 않습니다.",
+   "Mac에서 Google과 YouTube가 더 이상 내장 브라우저를 오래되었다고 하지 않습니다.",
+   "YouTube Music 검색이 노래 재생에만 필요한 작업을 기다리지 않으며, 실패는 로그에 기록됩니다."
+  ]
+ },
  "0.8.91": {
   "added": [
    "theme-examples 플러그인의 Koi Pond, Star Chart, Sea Sparkle 등 9개의 애니메이션 테마가 이제 Claude 앱처럼 Nyxs에서도 움직입니다. 잉어가 헤엄치고 별이 그려지며 장면이 포인터를 따라갑니다."

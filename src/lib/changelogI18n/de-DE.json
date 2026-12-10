@@ -1,4 +1,12 @@
 {
+ "0.8.92": {
+  "fixed": [
+   "Musik sucht und spielt YouTube Music auf dem Mac: Googles Seiten hielten den Browser von Nyxs dort für veraltet.",
+   "Der Sprachmodus findet auf dem Mac deine Claude-Code-Anmeldung, die Claude Code im macOS-Schlüsselbund speichert, statt dich zur Anmeldung aufzufordern.",
+   "Google und YouTube halten den eingebauten Browser auf dem Mac nicht mehr für veraltet.",
+   "Eine Suche in YouTube Music wartet nicht mehr auf das, was nur das Abspielen eines Songs braucht, und ihre Fehler landen im Protokoll."
+  ]
+ },
  "0.8.91": {
   "added": [
    "Koi Pond, Star Chart, Sea Sparkle und die sechs anderen animierten Themes des Plugins theme-examples bewegen sich jetzt in Nyxs wie in Claudes App: Die Kois schwimmen, die Sterne werden eingezeichnet und die Szenen folgen deinem Zeiger."

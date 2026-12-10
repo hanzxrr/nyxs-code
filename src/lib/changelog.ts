@@ -13,6 +13,97 @@ export interface ChangelogEntry {
 
 export const CHANGELOG: ChangelogEntry[] = [
   {
+    version: "0.8.92",
+    date: "December 10, 2026",
+    fixed: [
+      "Music searches and plays YouTube Music on a Mac: Google's sites took Nyxs' browser there for an outdated one.",
+      "Voice mode on a Mac finds your Claude Code sign-in, which Claude Code keeps in the macOS Keychain, instead of asking you to sign in.",
+      "Google and YouTube no longer say the built-in browser is outdated on a Mac.",
+      "A YouTube Music search no longer waits on what only playing a song needs, and its failures are noted in the log.",
+    ],
+    card: {
+      v: 1,
+      slides: [
+        {
+          title: {
+            "en-US": "Music on your Mac", "es-ES": "Música en tu Mac", "fr-FR": "La musique sur Mac", "de-DE": "Musik auf dem Mac",
+            "it-IT": "Musica sul tuo Mac", "pt-BR": "Música no seu Mac", "id-ID": "Musik di Mac", "ja-JP": "Mac で音楽",
+            "ko-KR": "Mac에서 음악", "hi-IN": "Mac पर संगीत",
+          },
+          desc: {
+            "en-US": "YouTube Music searches and plays on a Mac, as it does on Windows.",
+            "es-ES": "YouTube Music busca y reproduce en Mac, igual que en Windows.",
+            "fr-FR": "YouTube Music cherche et joue sur Mac, comme sous Windows.",
+            "de-DE": "YouTube Music sucht und spielt auf dem Mac wie unter Windows.",
+            "it-IT": "YouTube Music cerca e riproduce su Mac, come su Windows.",
+            "pt-BR": "O YouTube Music busca e toca no Mac, como no Windows.",
+            "id-ID": "YouTube Music mencari dan memutar di Mac, seperti di Windows.",
+            "ja-JP": "Mac でも Windows と同じく YouTube Music を検索・再生できます。",
+            "ko-KR": "Mac에서도 Windows처럼 YouTube Music을 검색하고 재생합니다.",
+            "hi-IN": "Mac पर भी YouTube Music Windows की तरह खोजता और चलाता है।",
+          },
+          scene: {
+            kind: "reactions",
+            steps: [
+              {
+                pose: "celebrate",
+                text: {
+                  "en-US": "play some lofi", "es-ES": "pon algo de lofi", "fr-FR": "mets du lofi", "de-DE": "spiel etwas lofi",
+                  "it-IT": "metti un po' di lofi", "pt-BR": "toca um lofi", "id-ID": "putar lagu lofi", "ja-JP": "lofi をかけて",
+                  "ko-KR": "로파이 틀어 줘", "hi-IN": "कुछ lofi चलाओ",
+                },
+              },
+            ],
+          },
+        },
+        {
+          title: {
+            "en-US": "And also", "es-ES": "Y además", "fr-FR": "Et aussi", "de-DE": "Außerdem",
+            "it-IT": "E inoltre", "pt-BR": "E também", "id-ID": "Dan juga", "ja-JP": "そのほか",
+            "ko-KR": "그 밖에", "hi-IN": "और भी",
+          },
+          desc: {
+            "en-US": "Voice mode finds your Claude Code sign-in on a Mac.",
+            "es-ES": "El modo de voz encuentra tu sesión de Claude Code en Mac.",
+            "fr-FR": "Le mode vocal trouve votre session Claude Code sur Mac.",
+            "de-DE": "Der Sprachmodus findet deine Claude-Code-Anmeldung auf dem Mac.",
+            "it-IT": "La modalità vocale trova il tuo accesso a Claude Code su Mac.",
+            "pt-BR": "O modo de voz encontra seu login do Claude Code no Mac.",
+            "id-ID": "Mode suara menemukan login Claude Code-mu di Mac.",
+            "ja-JP": "音声モードが Mac の Claude Code のログインを見つけます。",
+            "ko-KR": "음성 모드가 Mac의 Claude Code 로그인을 찾습니다.",
+            "hi-IN": "वॉइस मोड Mac पर आपका Claude Code साइन-इन ढूँढ लेता है।",
+          },
+          scene: {
+            kind: "list",
+            items: [
+              {
+                tag: "fixed",
+                text: {
+                  "en-US": "Voice mode on a Mac, no sign-in asked", "es-ES": "Modo de voz en Mac sin pedir sesión",
+                  "fr-FR": "Mode vocal sur Mac sans connexion", "de-DE": "Sprachmodus am Mac ohne Anmeldung",
+                  "it-IT": "Modalità vocale su Mac senza accesso", "pt-BR": "Modo de voz no Mac sem pedir login",
+                  "id-ID": "Mode suara di Mac tanpa diminta login", "ja-JP": "Mac の音声モードでログイン不要に",
+                  "ko-KR": "Mac 음성 모드, 로그인 요청 없음", "hi-IN": "Mac पर वॉइस मोड, साइन-इन नहीं माँगता",
+                },
+              },
+              {
+                tag: "fixed",
+                text: {
+                  "en-US": "The Mac browser isn't called outdated", "es-ES": "El navegador del Mac ya no es \"obsoleto\"",
+                  "fr-FR": "Le navigateur Mac n'est plus « obsolète »", "de-DE": "Mac-Browser gilt nicht mehr als veraltet",
+                  "it-IT": "Il browser del Mac non è più \"obsoleto\"", "pt-BR": "O navegador do Mac não é mais \"antigo\"",
+                  "id-ID": "Browser Mac tak lagi disebut usang", "ja-JP": "Mac のブラウザが古いと言われない",
+                  "ko-KR": "Mac 브라우저가 구버전으로 안 보임", "hi-IN": "Mac ब्राउज़र अब पुराना नहीं कहलाता",
+                },
+              },
+            ],
+          },
+        },
+      ],
+    },
+  },
+  {
     version: "0.8.91",
     date: "December 10, 2026",
     added: [
