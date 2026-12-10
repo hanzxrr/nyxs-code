@@ -1,4 +1,15 @@
 {
+ "0.8.90": {
+  "added": [
+   "Sakura Drift, un nuovo tema per finestre chiare: rami di ciliegio in fiore su carta morbida, con petali che cadono mentre lavori. Applicalo con /custom-theme sakura-drift."
+  ],
+  "improved": [
+   "/custom-theme trova un tema anche con un piccolo refuso nel nome, e il suo elenco include i temi di Nyxs."
+  ],
+  "fixed": [
+   "I temi inclusi in Nyxs ora si aggiornano insieme all'app invece di restare alla versione installata la prima volta."
+  ]
+ },
  "0.8.89": {
   "added": [
    "Gli agenti possono creare immagini nella chat con la tua chiave OpenAI o Google, e compaiono anche le immagini che Codex e Antigravity creano con i loro strumenti, con una tela che mostra l'immagine mentre prende forma.",
@@ -32,50 +43,50 @@
  },
  "0.8.87": {
   "added": [
-   "I video possono essere ambientati in un mondo 3D realistico: un cielo fotografato che segue l'ora del giorno, texture reali, alberi e piante scansionati, auto, autobus e camion veri, cani, gatti e uccelli, cibo, coltivazioni ed effetti come fuoco, fumo e fuochi d'artificio, mentre i tuoi personaggi restano disegnati in 3D.",
+   "I video possono svolgersi in un mondo 3D realistico: un cielo fotografato che segue l'ora del giorno, texture reali, alberi e piante scansionati, auto, autobus e camion veri, cani, gatti e uccelli, cibo, colture ed effetti come fuoco, fumo e fuochi d'artificio, mentre i tuoi personaggi restano disegnati in 3D.",
    "Una libreria condivisa conserva una sola volta ogni modello 3D, texture e cielo per tutti i tuoi progetti; l'agente video cerca prima lì, poi su Poly Haven e Sketchfab, e tiene ciò che scarica per il video successivo.",
-   "La descrizione YouTube di un video cita da sola i modelli CC BY che compaiono nel video.",
+   "La descrizione YouTube di un video cita da sola gli autori dei modelli CC BY che compaiono nel video.",
    "I personaggi possono tenere in mano qualsiasi oggetto 3D con una presa naturale, appoggiare un piede su un gradino o un'asse e indossare accessori come dei baffi che si muovono con la voce."
   ],
   "improved": [
-   "I personaggi piatti a cartoncino ora sono figure 3D che mantengono lo stesso design.",
+   "I personaggi piatti a scheda ora sono figure 3D che mantengono lo stesso design.",
    "Le scene dirette girano i personaggi verso chi stanno guardando, avvisano quando qualcuno parla di spalle alla telecamera e tengono la telecamera fuori dai punti in cui non dovrebbe entrare."
   ]
  },
  "0.8.86": {
   "added": [
-   "Codex può usare i tuoi connettori (Gmail, The New Pipeline e gli altri) e, come gli altri agenti, chiede conferma prima che uno strumento invii o modifichi qualcosa."
+   "Codex può usare i tuoi connettori (Gmail, The New Pipeline e gli altri) e chiede prima che uno strumento invii o modifichi qualcosa, come gli altri agenti."
   ],
   "improved": [
    "I nuovi strumenti di un connettore compaiono entro mezz'ora, senza riavviare l'app.",
-   "Uno strumento che invia qualcosa, come un'email o un invito, chiede sempre conferma prima di essere eseguito, a meno che i permessi non vengano saltati, e la sua scheda non offre più Consenti sempre."
+   "Uno strumento che invia qualcosa, come un'email o un invito, chiede sempre prima di essere eseguito, a meno che i permessi non vengano saltati, e la sua scheda non offre più Consenti sempre."
   ],
   "fixed": [
-   "Gli account di Claude Code, Codex e Grok non si disconnettono più da soli: Nyxs lascia che Codex finisca di rinnovare l'accesso, non ripristina mai una copia più vecchia di un account e due copie di Nyxs aperte non rinnovano più lo stesso accesso contemporaneamente.",
-   "I fuochi d'artificio non coprono più la finestra quando una risposta dice \"merged\", a meno che tu non abbia impostato un tema con /custom-theme; /fireworks auto on li riattiva anche senza tema."
+   "Gli account di Claude Code, Codex e Grok non si disconnettono più da soli: Nyxs lascia che Codex finisca di rinnovare il proprio accesso, non ripristina mai una copia più vecchia di un account e due istanze aperte di Nyxs non rinnovano più lo stesso accesso contemporaneamente.",
+   "I fuochi d'artificio non coprono più la finestra quando una risposta dice \"merged\", a meno che tu non imposti un tema con /custom-theme; /fireworks auto on li riattiva anche senza tema."
   ]
  },
  "0.8.85": {
   "fixed": [
-   "Su un Mac, accedere a Claude Code, aggiungere un altro account o accedere a Codex o Grok riapre il Terminale, anche dove Nyxs non ha mai avuto il permesso di controllare il Terminale."
+   "Su Mac, accedere a Claude Code, aggiungere un altro account o accedere a Codex o Grok apre di nuovo Terminal, anche dove Nyxs non ha mai avuto il permesso di controllare Terminal."
   ]
  },
  "0.8.84": {
   "added": [
-   "The New Pipeline arriva tra i connettori: accedi con l'email di lavoro, approva in The New Pipeline e chiedi dei tuoi casi dalla chat."
+   "The New Pipeline si aggiunge ai connettori: accedi con la tua email di lavoro, approva l'accesso in The New Pipeline e chiedi dei tuoi casi dalla chat."
   ],
   "fixed": [
-   "Il browser integrato non apre più una scheda più volte sopra la chat, e spostarci il tuo profilo richiede secondi invece di mezzo minuto."
+   "Il browser integrato non apre più una scheda più volte sopra la chat, e trasferirvi il tuo profilo richiede pochi secondi invece di mezzo minuto."
   ]
  },
  "0.8.83": {
   "added": [
    "Tornare a un messaggio precedente annulla anche le modifiche ai file fatte dai comandi di Claude Code, Codex e degli altri agenti CLI.",
-   "Le chat di Claude Code suggeriscono il tuo prossimo messaggio anche quando Claude Code tiene per sé il proprio suggerimento."
+   "Le chat di Claude Code ti suggeriscono il prossimo messaggio anche quando Claude Code tiene per sé il proprio suggerimento."
   ],
   "improved": [
-   "Il browser integrato condivide il WebView2 dell'app invece di avviarne uno suo, quindi usa meno memoria e compare come un solo gruppo in Gestione attività; le tue sessioni e le password salvate lo seguono.",
-   "Mentre detti, i punti nella casella della chat brillano in una fascia di colori.",
+   "Il browser integrato condivide il WebView2 dell'app invece di avviarne uno suo, quindi usa meno memoria e compare come un unico gruppo in Gestione attività; le tue sessioni e le password salvate si spostano con lui.",
+   "Mentre detti, i puntini nella casella dei messaggi si illuminano con una fascia di colori.",
    "La pagina di un plugin mostra Aggiorna solo quando c'è una versione più recente."
   ]
  },

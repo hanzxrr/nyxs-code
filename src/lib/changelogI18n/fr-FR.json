@@ -1,4 +1,15 @@
 {
+ "0.8.90": {
+  "added": [
+   "Sakura Drift, un nouveau thème pour les fenêtres claires : des branches de cerisier en fleurs sur un papier doux, avec des pétales qui tombent pendant que vous travaillez. Appliquez-le avec /custom-theme sakura-drift."
+  ],
+  "improved": [
+   "/custom-theme trouve un thème même avec une petite faute de frappe dans son nom, et sa liste inclut les thèmes de Nyxs."
+  ],
+  "fixed": [
+   "Les thèmes fournis avec Nyxs se mettent désormais à jour avec l'application au lieu de rester à la version installée la première fois."
+  ]
+ },
  "0.8.89": {
   "added": [
    "Les agents peuvent créer des images dans le chat avec votre clé OpenAI ou Google, et celles que Codex et Antigravity créent avec leurs propres outils s'affichent aussi, dans un canevas qui montre l'image en cours de création.",
@@ -33,50 +44,50 @@
  "0.8.87": {
   "added": [
    "Les vidéos peuvent se dérouler dans un monde 3D réaliste : un ciel photographié qui suit l'heure de la journée, de vraies textures, des arbres et des plantes scannés, de vraies voitures, de vrais bus et camions, des chiens, des chats et des oiseaux, de la nourriture, des cultures et des effets comme le feu, la fumée et les feux d'artifice, tandis que vos personnages restent dessinés en 3D.",
-   "Une bibliothèque partagée conserve chaque modèle 3D, texture et ciel une seule fois pour tous vos projets ; l'agent vidéo y cherche d'abord, puis sur Poly Haven et Sketchfab, et garde ce qu'il télécharge pour la vidéo suivante.",
+   "Une bibliothèque partagée conserve une seule fois chaque modèle 3D, texture et ciel pour tous vos projets ; l'agent vidéo y cherche d'abord, puis sur Poly Haven et Sketchfab, et garde ce qu'il télécharge pour la vidéo suivante.",
    "La description YouTube d'une vidéo crédite d'elle-même les modèles CC BY qui y apparaissent.",
    "Les personnages peuvent tenir n'importe quel objet 3D avec une prise naturelle, poser un pied sur une marche ou une planche, et porter des accessoires comme une moustache qui bouge avec la voix."
   ],
   "improved": [
-   "Les personnages en carton plat sont désormais des figurines 3D qui gardent le même design.",
-   "Les scènes dirigées tournent les personnages vers ceux qu'ils regardent, signalent quand quelqu'un parle dos à la caméra et empêchent la caméra d'entrer là où elle ne devrait pas."
+   "Les personnages plats en carte sont désormais des figurines 3D qui gardent le même design.",
+   "Les scènes dirigées tournent les personnages vers celui qu'ils regardent, préviennent quand quelqu'un parle dos à la caméra et empêchent la caméra d'entrer là où elle ne devrait pas."
   ]
  },
  "0.8.86": {
   "added": [
-   "Codex peut utiliser vos connecteurs (Gmail, The New Pipeline et les autres), et demande avant qu'un outil envoie ou modifie quelque chose, comme les autres agents."
+   "Codex peut utiliser vos connecteurs (Gmail, The New Pipeline et les autres) et demande avant qu'un outil envoie ou modifie quelque chose, comme les autres agents."
   ],
   "improved": [
-   "Les nouveaux outils d'un connecteur apparaissent en moins d'une demi-heure, sans redémarrer l'app.",
+   "Les nouveaux outils d'un connecteur apparaissent en moins d'une demi-heure, sans redémarrer l'application.",
    "Un outil qui envoie quelque chose, comme un e-mail ou une invitation, demande toujours avant de s'exécuter, sauf si les autorisations sont ignorées, et sa carte ne propose plus Toujours autoriser."
   ],
   "fixed": [
-   "Les comptes Claude Code, Codex et Grok ne se déconnectent plus tout seuls : Nyxs laisse Codex finir de renouveler sa connexion, ne remet jamais en place une ancienne copie d'un compte, et deux instances ouvertes de Nyxs ne renouvellent plus la même connexion en même temps.",
-   "Les feux d'artifice ne recouvrent plus la fenêtre quand une réponse contient « merged », sauf si vous avez défini un thème avec /custom-theme ; /fireworks auto on les réactive sans thème."
+   "Les comptes Claude Code, Codex et Grok ne se déconnectent plus tout seuls : Nyxs laisse Codex terminer le renouvellement de sa connexion, ne remet jamais une copie plus ancienne d'un compte, et deux instances ouvertes de Nyxs ne renouvellent plus la même connexion en même temps.",
+   "Les feux d'artifice ne couvrent plus la fenêtre quand une réponse dit « merged », sauf si vous définissez un thème avec /custom-theme ; /fireworks auto on les rétablit sans thème."
   ]
  },
  "0.8.85": {
   "fixed": [
-   "Sur un Mac, se connecter à Claude Code, ajouter un autre compte ou se connecter à Codex ou Grok ouvre de nouveau le Terminal, même là où Nyxs n'a jamais eu le droit de contrôler le Terminal."
+   "Sur Mac, se connecter à Claude Code, ajouter un autre compte ou se connecter à Codex ou Grok ouvre de nouveau Terminal, même là où Nyxs n'a jamais été autorisé à contrôler Terminal."
   ]
  },
  "0.8.84": {
   "added": [
-   "The New Pipeline rejoint les connecteurs : connectez-vous avec votre e-mail professionnel, approuvez dans The New Pipeline et interrogez vos dossiers depuis le chat."
+   "The New Pipeline rejoint les connecteurs : connectez-vous avec votre e-mail professionnel, approuvez l'accès dans The New Pipeline et posez des questions sur vos dossiers depuis le chat."
   ],
   "fixed": [
-   "Le navigateur intégré n'ouvre plus un onglet plusieurs fois par-dessus le chat, et y déplacer votre profil prend quelques secondes au lieu d'une demi-minute."
+   "Le navigateur intégré n'ouvre plus plusieurs copies d'un onglet par-dessus le chat, et y transférer votre profil prend quelques secondes au lieu d'une demi-minute."
   ]
  },
  "0.8.83": {
   "added": [
    "Revenir à un message précédent annule aussi les modifications de fichiers faites par les commandes de Claude Code, Codex et des autres agents CLI.",
-   "Les chats Claude Code suggèrent ton prochain message même quand Claude Code garde sa propre suggestion pour lui."
+   "Les chats Claude Code vous suggèrent votre prochain message même quand Claude Code garde sa propre suggestion pour lui."
   ],
   "improved": [
-   "Le navigateur intégré partage le WebView2 de l'app au lieu de lancer le sien : il consomme moins de mémoire et n'apparaît plus qu'en un seul groupe dans le Gestionnaire des tâches ; tes sessions et mots de passe enregistrés le suivent.",
-   "Pendant la dictée, les points de la zone de saisie brillent dans un dégradé de couleurs.",
-   "La page d'un plugin n'affiche Mettre à jour que lorsqu'une version plus récente existe."
+   "Le navigateur intégré partage le WebView2 de l'application au lieu de lancer le sien : il consomme moins de mémoire et apparaît comme un seul groupe dans le Gestionnaire des tâches ; vos sessions et mots de passe enregistrés le suivent.",
+   "Pendant que vous dictez, les points de la zone de message s'illuminent d'une bande de couleurs.",
+   "La page d'un plugin n'affiche Mettre à jour que s'il existe une version plus récente."
   ]
  },
  "0.8.82": {

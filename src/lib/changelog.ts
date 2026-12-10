@@ -13,6 +13,108 @@ export interface ChangelogEntry {
 
 export const CHANGELOG: ChangelogEntry[] = [
   {
+    version: "0.8.90",
+    date: "December 10, 2026",
+    added: [
+      "Sakura Drift, a new theme for light windows: cherry boughs in bloom on soft paper, with petals drifting down as you work. Apply it with /custom-theme sakura-drift.",
+    ],
+    improved: [
+      "/custom-theme finds a theme even with a small typo in its name, and its list includes Nyxs' own themes.",
+    ],
+    fixed: [
+      "The themes that come with Nyxs now update along with the app instead of staying at the version first installed.",
+    ],
+    card: {
+      v: 1,
+      slides: [
+        {
+          title: {
+            "en-US": "Sakura Drift theme", "es-ES": "Tema Sakura Drift", "fr-FR": "Thème Sakura Drift", "de-DE": "Theme Sakura Drift",
+            "it-IT": "Tema Sakura Drift", "pt-BR": "Tema Sakura Drift", "id-ID": "Tema Sakura Drift", "ja-JP": "テーマ Sakura Drift",
+            "ko-KR": "Sakura Drift 테마", "hi-IN": "Sakura Drift थीम",
+          },
+          desc: {
+            "en-US": "Cherry blossoms and falling petals for light windows: /custom-theme sakura-drift.",
+            "es-ES": "Cerezos en flor y pétalos que caen, en ventana clara: /custom-theme sakura-drift.",
+            "fr-FR": "Cerisiers en fleurs et pétales qui tombent : /custom-theme sakura-drift.",
+            "de-DE": "Kirschblüten und fallende Blätter, hell: /custom-theme sakura-drift.",
+            "it-IT": "Ciliegi in fiore e petali che cadono: /custom-theme sakura-drift.",
+            "pt-BR": "Cerejeiras em flor e pétalas caindo: /custom-theme sakura-drift.",
+            "id-ID": "Bunga sakura dan kelopak berguguran: /custom-theme sakura-drift.",
+            "ja-JP": "桜の枝と舞う花びらの明るいテーマ。/custom-theme sakura-drift",
+            "ko-KR": "벚꽃과 흩날리는 꽃잎의 밝은 테마. /custom-theme sakura-drift",
+            "hi-IN": "चेरी के फूल और गिरती पंखुड़ियाँ: /custom-theme sakura-drift",
+          },
+          scene: {
+            kind: "mascot",
+            steps: [
+              {
+                pose: "think",
+                label: {
+                  "en-US": "Picking a theme", "es-ES": "Eligiendo tema", "fr-FR": "Choix du thème", "de-DE": "Wählt ein Theme",
+                  "it-IT": "Sceglie il tema", "pt-BR": "Escolhendo tema", "id-ID": "Memilih tema", "ja-JP": "テーマを選択中",
+                  "ko-KR": "테마 고르는 중", "hi-IN": "थीम चुन रहे",
+                },
+              },
+              {
+                pose: "celebrate",
+                label: {
+                  "en-US": "Sakura Drift", "es-ES": "Sakura Drift", "fr-FR": "Sakura Drift", "de-DE": "Sakura Drift",
+                  "it-IT": "Sakura Drift", "pt-BR": "Sakura Drift", "id-ID": "Sakura Drift", "ja-JP": "Sakura Drift",
+                  "ko-KR": "Sakura Drift", "hi-IN": "Sakura Drift",
+                },
+              },
+            ],
+          },
+        },
+        {
+          title: {
+            "en-US": "And also", "es-ES": "Y además", "fr-FR": "Et aussi", "de-DE": "Außerdem",
+            "it-IT": "E inoltre", "pt-BR": "E também", "id-ID": "Dan juga", "ja-JP": "そのほか",
+            "ko-KR": "그 밖에", "hi-IN": "और भी",
+          },
+          desc: {
+            "en-US": "Typos in theme names forgiven, and themes that update with the app.",
+            "es-ES": "Los nombres de tema con erratas funcionan y los temas se actualizan con la app.",
+            "fr-FR": "Les fautes dans les noms de thème passent, et les thèmes suivent l'app.",
+            "de-DE": "Tippfehler im Theme-Namen klappen, Themes werden mit aktualisiert.",
+            "it-IT": "I nomi dei temi con refusi funzionano e i temi si aggiornano con l'app.",
+            "pt-BR": "Nomes de tema com erro de digitação funcionam e os temas se atualizam.",
+            "id-ID": "Salah ketik nama tema tetap jalan, dan tema ikut diperbarui.",
+            "ja-JP": "テーマ名の打ち間違いも通り、テーマはアプリと一緒に更新。",
+            "ko-KR": "테마 이름 오타도 통하고, 테마가 앱과 함께 업데이트됩니다.",
+            "hi-IN": "थीम नाम की टाइपो चल जाती है, और थीम ऐप के साथ अपडेट होती हैं।",
+          },
+          scene: {
+            kind: "list",
+            items: [
+              {
+                tag: "improved",
+                text: {
+                  "en-US": "/custom-theme forgives a typo in the name", "es-ES": "/custom-theme acepta erratas en el nombre",
+                  "fr-FR": "/custom-theme accepte une faute de frappe", "de-DE": "/custom-theme verzeiht Tippfehler",
+                  "it-IT": "/custom-theme accetta un refuso nel nome", "pt-BR": "/custom-theme aceita erro de digitação",
+                  "id-ID": "/custom-theme menerima salah ketik", "ja-JP": "/custom-theme が打ち間違いを許容",
+                  "ko-KR": "/custom-theme가 오타를 허용", "hi-IN": "/custom-theme टाइपो स्वीकार करता है",
+                },
+              },
+              {
+                tag: "fixed",
+                text: {
+                  "en-US": "Nyxs' themes update with the app", "es-ES": "Los temas de Nyxs se actualizan con la app",
+                  "fr-FR": "Les thèmes de Nyxs suivent l'app", "de-DE": "Nyxs-Themes werden mit aktualisiert",
+                  "it-IT": "I temi di Nyxs si aggiornano con l'app", "pt-BR": "Os temas do Nyxs se atualizam com o app",
+                  "id-ID": "Tema Nyxs ikut diperbarui", "ja-JP": "Nyxs のテーマがアプリと共に更新",
+                  "ko-KR": "Nyxs 테마가 앱과 함께 업데이트", "hi-IN": "Nyxs थीम ऐप के साथ अपडेट होती हैं",
+                },
+              },
+            ],
+          },
+        },
+      ],
+    },
+  },
+  {
     version: "0.8.89",
     date: "December 9, 2026",
     added: [

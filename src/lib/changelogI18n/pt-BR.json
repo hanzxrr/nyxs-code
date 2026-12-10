@@ -1,4 +1,15 @@
 {
+ "0.8.90": {
+  "added": [
+   "Sakura Drift, um novo tema para janelas claras: galhos de cerejeira em flor sobre papel suave, com pétalas caindo enquanto você trabalha. Aplique com /custom-theme sakura-drift."
+  ],
+  "improved": [
+   "/custom-theme encontra um tema mesmo com um pequeno erro de digitação no nome, e a lista inclui os temas do próprio Nyxs."
+  ],
+  "fixed": [
+   "Os temas que vêm com o Nyxs agora são atualizados junto com o app, em vez de ficarem na versão instalada pela primeira vez."
+  ]
+ },
  "0.8.89": {
   "added": [
    "Os agentes podem criar imagens no chat com sua chave da OpenAI ou do Google, e as imagens que o Codex e o Antigravity criam com suas próprias ferramentas também aparecem, com uma tela que mostra a imagem sendo criada.",
@@ -32,50 +43,50 @@
  },
  "0.8.87": {
   "added": [
-   "Os vídeos podem se passar em um mundo 3D realista: um céu fotografado que acompanha a hora do dia, texturas reais, árvores e plantas escaneadas, carros, ônibus e caminhões de verdade, cachorros, gatos e pássaros, comida, plantações e efeitos como fogo, fumaça e fogos de artifício, enquanto seus personagens continuam desenhados em 3D.",
-   "Uma biblioteca compartilhada guarda cada modelo 3D, textura e céu uma única vez para todos os seus projetos; o agente de vídeo procura nela primeiro, depois no Poly Haven e no Sketchfab, e guarda o que baixar para o próximo vídeo.",
-   "A descrição de um vídeo no YouTube dá crédito, automaticamente, aos modelos CC BY que aparecem no vídeo.",
-   "Os personagens podem segurar qualquer objeto 3D com uma pegada natural, apoiar um pé num degrau ou numa tábua e usar acessórios como um bigode que se mexe com a voz."
+   "Os vídeos podem ser feitos em um mundo 3D realista: um céu fotografado que acompanha a hora do dia, texturas reais, árvores e plantas escaneadas, carros, ônibus e caminhões reais, cachorros, gatos e pássaros, comida, plantações e efeitos como fogo, fumaça e fogos de artifício, enquanto seus personagens continuam desenhados em 3D.",
+   "Uma biblioteca compartilhada guarda cada modelo 3D, textura e céu uma única vez para todos os seus projetos; o agente de vídeo procura nela primeiro, depois no Poly Haven e no Sketchfab, e guarda o que baixa para o próximo vídeo.",
+   "A descrição do YouTube de um vídeo dá crédito, sozinha, aos modelos CC BY que aparecem nele.",
+   "Os personagens podem segurar qualquer objeto 3D com uma pegada natural, apoiar um pé em um degrau ou em uma tábua e usar acessórios como um bigode que se mexe com a voz."
   ],
   "improved": [
-   "Os personagens planos de papelão agora são figuras 3D que mantêm o mesmo design.",
+   "Os personagens planos de cartão agora são figuras 3D que mantêm o mesmo visual.",
    "As cenas dirigidas viram os personagens para quem eles estão olhando, avisam quando alguém fala de costas para a câmera e mantêm a câmera fora de lugares onde ela não deveria entrar."
   ]
  },
  "0.8.86": {
   "added": [
-   "O Codex pode usar seus conectores (Gmail, The New Pipeline e os demais) e, como os outros agentes, pede confirmação antes que uma ferramenta envie ou altere algo."
+   "O Codex pode usar seus conectores (Gmail, The New Pipeline e os demais) e pergunta antes que uma ferramenta envie ou altere algo, como os outros agentes."
   ],
   "improved": [
-   "As novas ferramentas de um conector aparecem em até meia hora, sem reiniciar o app.",
-   "Uma ferramenta que envia algo, como um e-mail ou um convite, sempre pede confirmação antes de rodar, a menos que as permissões sejam ignoradas, e o card dela não oferece mais Sempre permitir."
+   "As ferramentas novas de um conector aparecem em até meia hora, sem reiniciar o app.",
+   "Uma ferramenta que envia algo, como um e-mail ou um convite, sempre pergunta antes de rodar, a menos que as permissões sejam ignoradas, e o cartão dela não oferece mais Sempre permitir."
   ],
   "fixed": [
-   "As contas do Claude Code, Codex e Grok não se desconectam mais sozinhas: o Nyxs deixa o Codex terminar de renovar o login, nunca restaura uma cópia mais antiga de uma conta, e duas cópias abertas do Nyxs não renovam mais o mesmo login ao mesmo tempo.",
-   "Os fogos de artifício não cobrem mais a janela quando uma resposta diz \"merged\", a menos que você tenha definido um tema com /custom-theme; /fireworks auto on os traz de volta mesmo sem tema."
+   "As contas do Claude Code, do Codex e do Grok não saem mais sozinhas: o Nyxs deixa o Codex terminar de renovar o login, nunca restaura uma cópia mais antiga de uma conta, e duas cópias abertas do Nyxs não renovam mais o mesmo login ao mesmo tempo.",
+   "Os fogos de artifício não cobrem mais a janela quando uma resposta diz \"merged\", a menos que você defina um tema com /custom-theme; /fireworks auto on os traz de volta sem tema."
   ]
  },
  "0.8.85": {
   "fixed": [
-   "Em um Mac, entrar no Claude Code, adicionar outra conta ou entrar no Codex ou no Grok volta a abrir o Terminal, mesmo onde o Nyxs nunca teve permissão para controlar o Terminal."
+   "No Mac, entrar no Claude Code, adicionar outra conta ou entrar no Codex ou no Grok volta a abrir o Terminal, mesmo onde o Nyxs nunca teve permissão para controlar o Terminal."
   ]
  },
  "0.8.84": {
   "added": [
-   "O The New Pipeline chega aos conectores: entre com seu e-mail de trabalho, aprove no The New Pipeline e pergunte sobre seus casos pelo chat."
+   "The New Pipeline chega aos conectores: entre com seu e-mail de trabalho, aprove o acesso no The New Pipeline e pergunte sobre seus casos pelo chat."
   ],
   "fixed": [
-   "O navegador integrado não abre mais uma aba várias vezes sobre o chat, e mover seu perfil para ele leva segundos em vez de meio minuto."
+   "O navegador integrado não abre mais várias cópias de uma aba por cima do chat, e mover seu perfil para ele leva segundos em vez de meio minuto."
   ]
  },
  "0.8.83": {
   "added": [
-   "Voltar a uma mensagem anterior também desfaz as mudanças em arquivos feitas pelos comandos do Claude Code, do Codex e de outros agentes CLI.",
-   "Os chats do Claude Code sugerem sua próxima mensagem mesmo quando o Claude Code guarda a própria sugestão."
+   "Voltar a uma mensagem anterior também desfaz as alterações em arquivos feitas pelos comandos do Claude Code, do Codex e de outros agentes de CLI.",
+   "Os chats do Claude Code sugerem sua próxima mensagem mesmo quando o Claude Code guarda a própria sugestão para si."
   ],
   "improved": [
-   "O navegador integrado compartilha o WebView2 do app em vez de iniciar o seu próprio, então usa menos memória e aparece como um só grupo no Gerenciador de Tarefas; suas sessões e senhas salvas vão junto.",
-   "Enquanto você dita, os pontos na caixa do chat brilham numa faixa de cores.",
+   "O navegador integrado compartilha o WebView2 do app em vez de iniciar o seu próprio, então usa menos memória e aparece como um só grupo no Gerenciador de Tarefas; suas sessões e senhas salvas vão junto com ele.",
+   "Enquanto você dita, os pontinhos na caixa de mensagem brilham em uma faixa de cores.",
    "A página de um plugin só mostra Atualizar quando há uma versão mais nova."
   ]
  },
