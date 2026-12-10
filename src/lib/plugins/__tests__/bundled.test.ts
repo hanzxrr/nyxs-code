@@ -28,6 +28,14 @@ import { createFakeBackend } from "./fakeBackend";
 import { bundledFiles, installBundledPlugins } from "../bundled";
 import { readInstalled, uninstallPlugin } from "../install";
 import { installedPluginsPath, writeJsonFile } from "../paths";
+
+const EXAMPLES = "theme-examples@claude-plugins-official";
+const OURS = "nyxs-themes@claude-plugins-official";
+const entryOf = async (id: string) => (await readInstalled()).plugins.find((p) => p.id === id)!;
+const restart = async () => {
+  vi.resetModules();
+  await (await import("../bundled")).installBundledPlugins();
+};
 import { loadPluginComponents } from "../pluginLoader";
 
 describe("plugins Nyxs ships installed", () => {
@@ -43,22 +51,21 @@ describe("plugins Nyxs ships installed", () => {
 
   it("installs it on the first start, enabled, as the official marketplace's", async () => {
     await installBundledPlugins();
-    const [entry] = (await readInstalled()).plugins;
-    expect(entry).toMatchObject({ id: "theme-examples@claude-plugins-official", plugin: "theme-examples", marketplace: "claude-plugins-official" });
+    const entry = await entryOf(EXAMPLES);
+    expect(entry).toMatchObject({ plugin: "theme-examples", marketplace: "claude-plugins-official" });
     expect(fs.existsSync(`${entry.installLocation}/hooks/register.tsx`)).toBe(true);
-    expect(state.enabled).toContain("theme-examples@claude-plugins-official");
+    expect(state.enabled).toEqual(expect.arrayContaining([EXAMPLES, OURS]));
     const { mods } = await loadPluginComponents();
-    expect(mods.map((m) => m.plugin)).toEqual(["theme-examples"]);
+    expect(mods.map((m) => m.plugin).sort()).toEqual(["nyxs-themes", "theme-examples"]);
   });
 
   it("brings a copy an earlier release shipped up to this one's, and leaves one the user updated", async () => {
     const setVersion = async (version: string) => {
       const file = await readInstalled();
-      file.plugins[0].version = version;
+      file.plugins.find((p) => p.id === EXAMPLES)!.version = version;
       await writeJsonFile(await installedPluginsPath(), file);
-      vi.resetModules();
-      await (await import("../bundled")).installBundledPlugins();
-      return (await readInstalled()).plugins[0];
+      await restart();
+      return entryOf(EXAMPLES);
     };
     const shipped = await setVersion("0.4.3");
     expect(shipped.version).toMatch(/\+nyxs\.\d+$/);
@@ -66,11 +73,21 @@ describe("plugins Nyxs ships installed", () => {
     expect((await setVersion("0.5.0")).version).toBe("0.5.0");
   });
 
+  it("keeps Nyxs' own plugin identical to the one the app ships, even at the same version, and keeps it off if turned off", async () => {
+    const entry = await entryOf(OURS);
+    const register = `${entry.installLocation}/hooks/register.tsx`;
+    const shipped = fs.readFileSync(register, "utf8");
+    fs.writeFileSync(register, "// an older build's copy");
+    state.enabled = state.enabled.filter((id) => id !== OURS);
+    await restart();
+    expect(fs.readFileSync(register, "utf8")).toBe(shipped);
+    expect(state.enabled).not.toContain(OURS);
+  });
+
   it("doesn't come back once the user uninstalled it", async () => {
-    await uninstallPlugin("theme-examples@claude-plugins-official");
-    vi.resetModules();
-    const again = await import("../bundled");
-    await again.installBundledPlugins();
+    await uninstallPlugin(EXAMPLES);
+    await uninstallPlugin(OURS);
+    await restart();
     expect((await readInstalled()).plugins).toEqual([]);
   });
 });

@@ -14,13 +14,19 @@ import { pluginId } from "./schema";
  */
 
 const MARKETPLACE = DEFAULT_MARKETPLACES[0].name;
-const BUNDLED = ["theme-examples"] as const;
+const BUNDLED = ["theme-examples", "nyxs-themes"] as const;
 const SEEDED_FILE = "bundled-seeded.json";
 /**
  * Versions earlier releases shipped. A copy still at one of them gets the one this release ships
  * (which carries Nyxs' changes, `+nyxs.N`); one the user updated from the marketplace stays.
  */
 const SHIPPED_BEFORE: Record<string, string[]> = { "theme-examples": ["0.4.3"] };
+/**
+ * Nyxs' own plugins, on no marketplace: nothing else would ever update them, so the installed copy is
+ * brought to the one this build ships whenever any file differs, at every start, same version or not.
+ * One the user uninstalled stays uninstalled, and turning it off is kept.
+ */
+const OWNED = new Set<string>(["nyxs-themes"]);
 
 // Loaded only when a plugin is installed: they never reach the app's start.
 const FILES = import.meta.glob("/resources/plugins/**/*", { query: "?raw", import: "default" }) as Record<string, () => Promise<string>>;
@@ -43,16 +49,24 @@ async function seededList(): Promise<string[]> {
 
 let running: Promise<void> | null = null;
 
-/** Writes a bundled plugin into the cache; its version and folder. */
-async function writeBundled(name: string): Promise<{ version: string; dest: string }> {
+/**
+ * Writes a bundled plugin into the cache; its version, folder and whether any file was written. With
+ * `onlyChanged`, a file already there with the same text is left alone.
+ */
+async function writeBundled(name: string, onlyChanged = false): Promise<{ version: string; dest: string; wrote: boolean }> {
   const files = bundledFiles(name);
   const manifest = JSON.parse(await files[".claude-plugin/plugin.json"]()) as { version?: string };
   const version = manifest.version ?? "0.0.0";
   const dest = await pluginInstallDir(MARKETPLACE, name, version);
+  let wrote = false;
   for (const [rel, load] of Object.entries(files)) {
-    await invoke("agent_write_file", { path: `${dest}/${rel}`, content: await load() });
+    const path = `${dest}/${rel}`;
+    const content = await load();
+    if (onlyChanged && (await invoke<string>("nyxs_read_text", { path }).catch(() => null)) === content) continue;
+    await invoke("agent_write_file", { path, content });
+    wrote = true;
   }
-  return { version, dest };
+  return { version, dest, wrote };
 }
 
 /**
@@ -68,11 +82,13 @@ export function installBundledPlugins(): Promise<void> {
       const id = pluginId(name, MARKETPLACE);
       if (seeded.includes(id)) {
         const entry = (await readInstalled()).plugins.find((p) => p.id === id);
-        if (!entry || !SHIPPED_BEFORE[name]?.includes(entry.version ?? "")) continue;
-        const { version, dest } = await writeBundled(name);
+        const owned = OWNED.has(name);
+        if (!entry || (!owned && !SHIPPED_BEFORE[name]?.includes(entry.version ?? ""))) continue;
+        const { version, dest, wrote } = await writeBundled(name, owned);
+        if (wrote) changed = true;
         const file = await readInstalled();
         const now = file.plugins.find((p) => p.id === id);
-        if (now && now.version !== version) {
+        if (now && (now.version !== version || now.installLocation !== dest)) {
           now.version = version;
           now.installLocation = dest;
           await writeJsonFile(await installedPluginsPath(), file);

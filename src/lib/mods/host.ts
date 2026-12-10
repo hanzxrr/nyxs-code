@@ -114,6 +114,8 @@ export interface BandRow {
 const WAIT_MS = { render: 3000, prompt: 5000, command: 15000 } as const;
 /** Sessions whose mods stay loaded; past it the longest unused session's Workers stop. */
 const LIVE_SESSIONS = 6;
+/** Mods that load before the rest, so they hear the events (a command) first. */
+const LOADS_FIRST = new Set(["nyxs-themes"]);
 const THEME_ATTRS = new Set(["backdrop", "overrideColorScheme", "colors"]);
 const BACKDROP_ATTRS = new Set(["scene", "id", "glass", "colorScheme", "color", "gradient", "vector", "image"]);
 const COMMAND_NAME = /^[a-z0-9][a-z0-9:_-]{0,63}$/i;
@@ -265,7 +267,9 @@ export class ModHost {
   }
 
   private async loadAll(c: Ctx): Promise<void> {
-    const refs = [...(await this.io.installedMods())];
+    // Nyxs' own themes go first: they answer /custom-theme for their names and pass the rest on
+    // to theme-examples, which would otherwise refuse a name it doesn't know.
+    const refs = [...(await this.io.installedMods())].sort((a, b) => Number(!LOADS_FIRST.has(a.plugin)) - Number(!LOADS_FIRST.has(b.plugin)));
     const { chatId, cliSessionId } = this.infoOf(c.key);
     if (chatId) {
       const dev = await this.io.devMods(chatId, cliSessionId ?? null);
