@@ -30,7 +30,7 @@ import { shortFileList } from "@/lib/archiveGuard";
 import { updateSettingsForSource } from "@/lib/settingsRuntime";
 import { UpdateAlert } from "@/components/UpdateAlert";
 import { ChangelogModal } from "@/components/ChangelogModal";
-import { getSession, signOut, userInitials, AUTH_CHANGED_EVENT, type AuthUser } from "@/lib/auth";
+import { getSession, signOut, AUTH_CHANGED_EVENT, type AuthUser } from "@/lib/auth";
 import { FeedbackModal } from "@/components/FeedbackModal";
 import { ConfirmDialog } from "@/components/ConfirmDialog";
 import { Button } from "@/components/ui/button";
@@ -44,6 +44,7 @@ import { deleteTargetOf, nestSessions } from "@/lib/sessionTree";
 import { SESSION_DRAG_TYPE } from "@/lib/useSplitView";
 import { isComposingKey } from "@/lib/imeKeys";
 import { useShortcutLabel } from "@/lib/keyBindings";
+import { UserAvatar } from "./settings/UserAvatar";
 
 /** How far each level of nested sessions is indented, in px. */
 const NEST_INDENT = 14;
@@ -1089,13 +1090,7 @@ function SidebarView({
           onClick={() => setAccountOpen((o) => !o)}
           className="max-w-full inline-flex items-center gap-2 px-2 py-1 rounded-[5px] hover:bg-bg-200 transition-colors"
         >
-          {user?.picture ? (
-            <img src={user.picture} alt="" className="w-5 h-5 shrink-0 rounded-full object-cover" referrerPolicy="no-referrer" draggable={false} />
-          ) : (
-            <span className="w-5 h-5 shrink-0 rounded-full bg-accent flex items-center justify-center text-[9px] font-bold text-bg-0">
-              {user ? userInitials(user) : t.productInitials}
-            </span>
-          )}
+          <UserAvatar user={user} fallback={t.productInitials} className="w-5 h-5 text-[9px] font-bold" />
           <span className="min-w-0 text-left text-sm leading-5 text-text-100 truncate">
             {user ? (user.name || user.email) : t.productLabel}
           </span>

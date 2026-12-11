@@ -72,6 +72,7 @@ ICONS = {
     "Hand": ("Hand", 0, None),
     "Hash": ("FrameHash", 0, None),
     "Image": ("Image", 0, None),
+    "Search": ("Search", 0, None),
     "ImageUp": ("Upload", 0, None),
     "Italic": ("TextItalics", 0, None),
     "LayoutGrid": ("Grid", 0, None),

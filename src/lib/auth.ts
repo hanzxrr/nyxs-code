@@ -26,6 +26,9 @@ export interface AuthUser {
   email: string;
   name?: string;
   picture?: string;
+  /** The profile picture chosen in the app (a pixel avatar id or a photo as a `data:` image);
+   *  null when none is chosen, missing from a server that doesn't keep it yet. */
+  avatar?: string | null;
   orgId?: string;
   createdAt?: string;
 }
@@ -117,6 +120,19 @@ export function userInitials(user: { name?: string; email: string }): string {
 export async function getMe(): Promise<AuthUser> {
   const res = await authedFetch("/api/me");
   if (!res.ok) throw new Error(`me_failed_${res.status}`);
+  return (await res.json()) as AuthUser;
+}
+
+/** Saves the chosen profile picture on the account (null goes back to the account's own). Null
+ *  when the server doesn't keep avatars yet, so the caller keeps it on this computer only. */
+export async function updateAvatar(avatar: string | null): Promise<AuthUser | null> {
+  const res = await authedFetch("/api/me/avatar", {
+    method: "PUT",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({ avatar }),
+  });
+  if (res.status === 404 || res.status === 405) return null;
+  if (!res.ok) throw new Error(`avatar_failed_${res.status}`);
   return (await res.json()) as AuthUser;
 }
 

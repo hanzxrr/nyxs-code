@@ -7,7 +7,7 @@ const state = vi.hoisted(() => ({ settings: {} as Record<string, unknown>, updat
 
 vi.mock("@/lib/useSettings", () => ({ useSettings: () => ({ settings: state.settings, update: state.update }) }));
 
-const { ComingSoonSettings } = await import("@/components/settings/ComingSoonSettings");
+const { CodeSettingsSection } = await import("@/components/settings/CodeSettingsSection");
 
 afterEach(() => {
   cleanup();
@@ -19,7 +19,7 @@ const t = getTranslations("en-US").codeSettings;
 
 describe("the read-only commands switch", () => {
   it("is on until turned off, and turning it off writes the user layer's permissions", () => {
-    render(<ComingSoonSettings />);
+    render(<CodeSettingsSection />);
     const toggle = screen.getByRole("switch", { name: t.readOnlyAutoTitle });
     expect(toggle.getAttribute("aria-checked")).toBe("true");
     fireEvent.click(toggle);
@@ -28,7 +28,7 @@ describe("the read-only commands switch", () => {
 
   it("shows what settings.json says", () => {
     state.settings = { permissions: { autoApproveReadOnly: false } };
-    render(<ComingSoonSettings />);
+    render(<CodeSettingsSection />);
     const toggle = screen.getByRole("switch", { name: t.readOnlyAutoTitle });
     expect(toggle.getAttribute("aria-checked")).toBe("false");
     fireEvent.click(toggle);

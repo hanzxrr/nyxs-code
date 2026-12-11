@@ -13,8 +13,7 @@ const merged = {
 const update = vi.fn(async () => {});
 vi.mock("@/lib/useSettings", () => ({ useSettings: () => ({ settings: merged, update }) }));
 
-const { RagSettingsSection, WorkflowSettingsSection, LspSettingsSection } = await import("../CapabilitySettings");
-const { ComingSoonSettings } = await import("../ComingSoonSettings");
+const { CodeSettingsSection } = await import("../CodeSettingsSection");
 const { getTranslations } = await import("@/lib/i18n");
 
 afterEach(() => {
@@ -27,25 +26,12 @@ const flip = (view: ReturnType<typeof render>, label: string) => fireEvent.click
 describe("a settings switch", () => {
   it("writes only its own key to the user's settings, not the project's values beside it", () => {
     const c = getTranslations("en-US");
-    let view = render(<RagSettingsSection />);
-    flip(view, c.ragSettings.enable);
+    const view = render(<CodeSettingsSection />);
+    flip(view, c.ragSettings.title);
     expect(update).toHaveBeenLastCalledWith({ rag: { enabled: false } }, "user");
-    cleanup();
-
-    view = render(<WorkflowSettingsSection />);
-    flip(view, c.settings.capabilitiesPage.workflowEnable);
+    flip(view, c.settings.capabilitiesPage.workflowTitle);
     expect(update).toHaveBeenLastCalledWith({ workflow: { enabled: false } }, "user");
-    cleanup();
-
-    view = render(<LspSettingsSection />);
-    flip(view, c.settings.capabilitiesPage.lspEnable);
-    expect(update).toHaveBeenLastCalledWith({ lsp: { enabled: false } }, "user");
-    cleanup();
-
-    view = render(<ComingSoonSettings />);
     flip(view, c.codeSettings.prCreateTitle);
     expect(update).toHaveBeenLastCalledWith({ pullRequests: { autoCreate: true } }, "user");
-    flip(view, c.codeSettings.worktreeIsolateTitle);
-    expect(update).toHaveBeenLastCalledWith({ worktree: { isolateSubagents: true } }, "user");
   });
 });

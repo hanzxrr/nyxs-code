@@ -31,6 +31,9 @@ export interface GeneralPreferences {
   }>;
   /** A `NotificationSoundId`; "none" keeps notifications silent. */
   notificationSound?: string;
+  /** The profile picture chosen in Settings › Account: a pixel avatar's id (`px-…`) or an
+   *  uploaded photo as a `data:` image. Unset, the account's own picture shows. */
+  avatar?: string;
   privacy?: Partial<{
     telemetry: boolean;
     crashReports: boolean;

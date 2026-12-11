@@ -15,7 +15,7 @@ vi.mock("@/lib/openExternal", () => ({
 const { VoiceSettingsSection } = await import("../VoiceSettingsSection");
 const { BackendError } = await import("@/lib/ipc");
 const { getTranslations } = await import("@/lib/i18n");
-const { NAV } = await import("../settingsNav");
+const { resolveSection } = await import("../settingsNav");
 const t = getTranslations("en-US");
 
 const settle = () => act(async () => {});
@@ -47,9 +47,8 @@ async function openDialog(name = "ElevenLabs") {
 }
 
 describe("VoiceSettingsSection", () => {
-  it("is in Settings, after Music", () => {
-    const ids = NAV.flatMap((g) => g.items.map((i) => i.id));
-    expect(ids[ids.indexOf("musica") + 1]).toBe("voz");
+  it("is in Settings › Capabilities, where its old link still leads", () => {
+    expect(resolveSection("voz")).toEqual({ section: "capacidades", anchor: "voice" });
   });
 
   it("shows the free voice and which services are connected", async () => {

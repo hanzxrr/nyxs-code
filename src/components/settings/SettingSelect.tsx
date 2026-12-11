@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState } from "react";
 import { Check, ChevronDown } from "lucide-react";
+import { ChevronDown as CaretDown } from "@/components/artifacts/design/claudeIcons";
 
 export interface SettingSelectOption<T extends string> {
   id: T;
@@ -18,6 +19,8 @@ export function SettingSelect<T extends string>({
   ariaLabel,
   align = "right",
   pill = false,
+  pane = false,
+  placeholder,
 }: {
   value: T;
   options: SettingSelectOption<T>[];
@@ -26,6 +29,10 @@ export function SettingSelect<T extends string>({
   align?: "left" | "right";
   /** A filled gray button, for a row of choices side by side (a scheduled task's trigger). */
   pill?: boolean;
+  /** The settings pane's look: 14 px text and a caret, no fill (an empty value shows dimmed). */
+  pane?: boolean;
+  /** Shown dimmed while `value` matches no option. */
+  placeholder?: string;
 }) {
   const [open, setOpen] = useState(false);
   const ref = useRef<HTMLDivElement>(null);
@@ -46,7 +53,8 @@ export function SettingSelect<T extends string>({
     };
   }, [open]);
 
-  const current = options.find((o) => o.id === value) ?? options[0];
+  const match = options.find((o) => o.id === value);
+  const current = match ?? (placeholder ? undefined : options[0]);
   const wide = options.some((o) => o.description);
 
   return (
@@ -67,12 +75,20 @@ export function SettingSelect<T extends string>({
         aria-haspopup="menu"
         aria-expanded={open}
         aria-label={ariaLabel}
-        className={`inline-flex items-center gap-1.5 h-8 px-3 rounded-md text-[13px] text-text-100 transition-colors whitespace-nowrap ${
-          pill ? (open ? "bg-bg-300" : "bg-bg-200 hover:bg-bg-300") : open ? "bg-bg-200" : "hover:bg-bg-200"
-        }`}
+        className={
+          pane
+            ? `inline-flex items-center gap-1.5 h-[27px] pl-2 pr-1 rounded-[8px] text-[14px] whitespace-nowrap transition-colors ${current ? "text-text-100" : "text-text-300"} ${open ? "bg-text-100/[0.05]" : "hover:bg-text-100/[0.05]"}`
+            : `inline-flex items-center gap-1.5 h-8 px-3 rounded-md text-[13px] text-text-100 transition-colors whitespace-nowrap ${
+                pill ? (open ? "bg-bg-300" : "bg-bg-200 hover:bg-bg-300") : open ? "bg-bg-200" : "hover:bg-bg-200"
+              }`
+        }
       >
-        {current?.label}
-        <ChevronDown className={`w-3.5 h-3.5 text-text-400 transition-transform ${open ? "rotate-180" : ""}`} />
+        {current?.label ?? placeholder}
+        {pane ? (
+          <CaretDown className="size-4 text-text-300" />
+        ) : (
+          <ChevronDown className={`w-3.5 h-3.5 text-text-400 transition-transform ${open ? "rotate-180" : ""}`} />
+        )}
       </button>
       {open && (
         <div

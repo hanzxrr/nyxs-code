@@ -2,7 +2,7 @@
 import { act, cleanup, fireEvent, render } from "@testing-library/react";
 import { afterEach, beforeAll, beforeEach, describe, expect, it } from "vitest";
 
-const { CodeAppearanceSettings } = await import("../CodeAppearanceSettings");
+const { AppearanceSettingsSection } = await import("../AppearanceSettingsSection");
 const { getTranslations, setLanguage } = await import("@/lib/i18n");
 const { getThemePreference, setThemePreference } = await import("@/lib/theme");
 
@@ -24,7 +24,7 @@ const label = () => getTranslations("en-US").codeSettings.highContrastTitle;
 
 function flip(from: Parameters<typeof setThemePreference>[0]) {
   setThemePreference(from);
-  const view = render(<CodeAppearanceSettings />);
+  const view = render(<AppearanceSettingsSection />);
   const toggle = () => view.getByRole("switch", { name: label() });
   act(() => fireEvent.click(toggle()));
   const on = getThemePreference();

@@ -9,14 +9,15 @@ vi.mock("@/lib/appearance", async (orig) => ({ ...(await orig<typeof import("@/l
 const updateGeneralPreferences = vi.fn(async (_p: unknown) => {});
 vi.mock("@/lib/globalConfig", async (orig) => ({
   ...(await orig<typeof import("@/lib/globalConfig")>()),
-  loadGlobalConfig: async () => ({ general: { displayName: "Ana" } }),
+  loadGlobalConfig: async () => ({ general: { displayName: "Ana", customInstructions: "Be brief" } }),
   updateGeneralPreferences: (p: unknown) => updateGeneralPreferences(p),
 }));
 vi.mock("@/lib/auth", async (orig) => ({ ...(await orig<typeof import("@/lib/auth")>()), getMe: async () => { throw new Error("offline"); } }));
 
-const { ComingSoonSettings } = await import("../ComingSoonSettings");
-const { CodeAppearanceSettings } = await import("../CodeAppearanceSettings");
-const { GeneralSettingsSection } = await import("../GeneralSettingsSection");
+const { CodeSettingsSection } = await import("../CodeSettingsSection");
+const { AppearanceSettingsSection } = await import("../AppearanceSettingsSection");
+const { ProfileRows } = await import("../AccountSection");
+const { YourNyxsSection } = await import("../YourNyxsSection");
 
 afterEach(() => {
   cleanup();
@@ -27,7 +28,7 @@ afterEach(() => {
 
 describe("Settings text fields", () => {
   it("write nothing when the user only passes through them", () => {
-    const view = render(<ComingSoonSettings />);
+    const view = render(<CodeSettingsSection />);
     for (const placeholder of ["~/.nyxs/worktree", "Nyxs"]) {
       const field = view.getByPlaceholderText(placeholder);
       fireEvent.focus(field);
@@ -38,22 +39,28 @@ describe("Settings text fields", () => {
   });
 
   it("save what was typed when Settings closes before the field lost focus", () => {
-    let view = render(<ComingSoonSettings />);
+    let view = render(<CodeSettingsSection />);
     fireEvent.change(view.getByPlaceholderText("Nyxs"), { target: { value: "feat " } });
     view.unmount();
     expect(update).toHaveBeenCalledWith({ worktree: { branchPrefix: "feat" } }, "user");
 
-    view = render(<CodeAppearanceSettings />);
+    view = render(<AppearanceSettingsSection />);
     fireEvent.change(view.getByPlaceholderText("e.g. JetBrains Mono"), { target: { value: "Fira Code" } });
     view.unmount();
     expect(setAppearance).toHaveBeenCalledWith({ codeFont: "Fira Code" });
   });
 
   it("save the profile's name and instructions when Settings closes", async () => {
-    const view = render(<GeneralSettingsSection />);
+    let view = render(<ProfileRows account={null} />);
     const name = await view.findByDisplayValue("Ana");
     fireEvent.change(name, { target: { value: "Ana María" } });
     view.unmount();
     expect(updateGeneralPreferences).toHaveBeenCalledWith({ displayName: "Ana María" });
+
+    view = render(<YourNyxsSection />);
+    const instructions = await view.findByDisplayValue("Be brief");
+    fireEvent.change(instructions, { target: { value: "Be brief and kind" } });
+    view.unmount();
+    expect(updateGeneralPreferences).toHaveBeenCalledWith({ customInstructions: "Be brief and kind" });
   });
 });

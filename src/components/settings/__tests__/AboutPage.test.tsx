@@ -79,11 +79,6 @@ describe("AboutPage", () => {
     expect(onWhatsNew).toHaveBeenCalledTimes(1);
   });
 
-  it("reports the core as connected once the backend answers", async () => {
-    await mount();
-    expect(screen.getByText(a.coreConnected)).toBeTruthy();
-  });
-
   it("shows the technical details on request, with the Tauri version", async () => {
     await mount();
     expect(screen.queryByText("2.11.2")).toBeNull();

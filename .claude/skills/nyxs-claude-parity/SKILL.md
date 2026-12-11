@@ -109,4 +109,7 @@ claim too early. What worked:
 
 Agents card and background state, New sessions card, wrap-up card over the composer, Ultracode
 switch, the sidebar's organize menu in the project row, the Sessions page ("View all"), the
-Artifacts page and the design editor (see `nyxs-design-editor`).
+Artifacts page and the design editor (see `nyxs-design-editor`), and the Settings dialog
+(`settingsNav.ts`: Claude's groups and order; Code split into its groups; options Claude keeps
+out of its UI live only in `~/.nyxs/settings.json`, opened by the "Edit" row; old section ids
+still resolve through `LEGACY_SECTIONS`).

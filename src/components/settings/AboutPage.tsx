@@ -19,8 +19,8 @@ interface DeviceDetails {
   total_memory?: string;
 }
 
-/** Settings › About: the installed version and its updates, the core that runs the agents, where
- *  the data lives, and the details to attach to a bug report. */
+/** Settings › Desktop app: the installed version and its updates, where the data lives, and the
+ *  details to attach to a bug report. */
 export function AboutPage({ onWhatsNew }: { onWhatsNew?: () => void }) {
   const t = useTranslations();
   const a = t.settings.aboutPage;
@@ -29,7 +29,6 @@ export function AboutPage({ onWhatsNew }: { onWhatsNew?: () => void }) {
   const [version, setVersion] = useState<string | null>(null);
   const [tauriVersion, setTauriVersion] = useState<string | null>(null);
   const [device, setDevice] = useState<DeviceDetails | null>(null);
-  const [core, setCore] = useState<"checking" | "ok" | "down">("checking");
   const [dataDir, setDataDir] = useState("");
   const [open, setOpen] = useState(false);
   const [copied, setCopied] = useState(false);
@@ -42,10 +41,9 @@ export function AboutPage({ onWhatsNew }: { onWhatsNew?: () => void }) {
     void getVersion().then((v) => { if (alive) setVersion(v); }, () => {});
     void getTauriVersion().then((v) => { if (alive) setTauriVersion(v); }, () => {});
     void userNyxsDir().then((d) => { if (alive) setDataDir(d); }, () => {});
-    // The backend answers this only while the core runs, so its answer is also the core's status.
     void invoke<DeviceDetails>("device_info").then(
-      (d) => { if (alive) { setDevice(d ?? {}); setCore("ok"); } },
-      () => { if (alive) setCore("down"); },
+      (d) => { if (alive) setDevice(d ?? {}); },
+      () => {},
     );
     return () => { alive = false; };
   }, []);
@@ -104,19 +102,11 @@ export function AboutPage({ onWhatsNew }: { onWhatsNew?: () => void }) {
     void navigator.clipboard.writeText(text).then(() => setCopied(true), () => {});
   };
 
-  const coreStatus = core === "ok"
-    ? { label: a.coreConnected, cls: "bg-green-500/10 text-green-500" }
-    : core === "down"
-      ? { label: a.coreDisconnected, cls: "bg-red-500/10 text-red-500" }
-      : { label: a.coreChecking, cls: "bg-bg-300 text-text-400" };
-
   return (
     <div className="space-y-8">
-      <h2 className="text-[18px] font-medium text-text-100">{t.settings.about}</h2>
-
       <div className="rounded-[8px] bg-bg-200 px-4 py-4">
         <div className="flex items-center gap-3">
-          <NyxsMascot mood="rest" size={40} />
+          <NyxsMascot mood="rest" size={52} />
           <div className="min-w-0 flex-1">
             <p className="text-sm font-medium text-text-100">Nyxs</p>
             <p className="text-[12px] text-text-400 mt-0.5">{a.tagline}</p>
@@ -141,10 +131,6 @@ export function AboutPage({ onWhatsNew }: { onWhatsNew?: () => void }) {
         </Row>
 
         <Row title={a.credits} desc={a.creditsDesc} />
-
-        <Row title={a.core} desc={a.coreDesc}>
-          <span className={`rounded-[6px] px-2 py-0.5 text-[12px] ${coreStatus.cls}`}>{coreStatus.label}</span>
-        </Row>
 
         <Row title={a.data} desc={a.dataDesc}>
           <Button disabled={!dataDir} onClick={() => void invoke("agent_open_path", { path: dataDir }).catch(() => undefined)}>

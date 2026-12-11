@@ -6,7 +6,7 @@ import { PROVIDERS, type ProviderId } from "@/lib/models";
 import type { Settings } from "@/lib/settings";
 import { deleteCloudSecret, listCloudSecrets, putCloudSecrets } from "@/lib/cloud/cloudApi";
 import { CLI_CLOUD_KEYS, GITHUB_CLOUD_KEY, cloudSupport, providerCloudKey } from "@/lib/cloud/cloudCredentials";
-import { SectionTitle, SettingsToggle, DisabledToggle } from "./settingsControls";
+import { SettingsToggle, DisabledToggle } from "./settingsControls";
 import { disconnectGithub, useGithubStatus } from "@/lib/githubAuth";
 import { ConnectGithubRow } from "@/components/projects/GithubConnect";
 import { fieldInputClass } from "./fieldClasses";
@@ -182,8 +182,8 @@ export function CloudSettingsSection({ settings }: { settings: Settings }) {
 
   return (
     <div className="space-y-10">
-      <SectionTitle>{c.nav}</SectionTitle>
-      <p className="text-sm text-text-300 leading-relaxed -mt-6">{c.intro}</p>
+      <h3 className="text-base font-semibold text-text-100">{t.codeSettings.cloudTitle}</h3>
+      <p className="text-[12px] text-text-400 leading-relaxed -mt-9">{c.intro}</p>
 
       <GithubAccountSection />
 

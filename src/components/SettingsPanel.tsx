@@ -1,27 +1,24 @@
 import { useState, type Dispatch, type SetStateAction } from "react";
-import { Search } from "lucide-react";
 import { Dialog, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { type Settings } from "@/lib/settings";
 import { type PermissionRule } from "@/lib/permissions";
+import { requestSettingHighlight } from "@/lib/settingsHighlight";
 import { ConnectorDirectory, McpServersSection } from "./settings/ConnectorDirectory";
 import { useTranslations } from "@/lib/i18n";
 import { PluginsPanel } from "@/components/PluginsPanel";
 import { AccountSection } from "./settings/AccountSection";
-import { GeneralSettingsSection } from "./settings/GeneralSettingsSection";
-import { AboutPage } from "./settings/AboutPage";
-import { MusicSettingsSection } from "./settings/MusicSettingsSection";
-import { VoiceSettingsSection } from "./settings/VoiceSettingsSection";
+import { AppearanceSettingsSection } from "./settings/AppearanceSettingsSection";
+import { YourNyxsSection } from "./settings/YourNyxsSection";
+import { CapabilitiesSection } from "./settings/CapabilitiesSection";
+import { NotificationsSection } from "./settings/NotificationsSection";
 import { PrivacySection } from "./settings/PrivacySection";
-import { CloudSettingsSection } from "./settings/CloudSettingsSection";
-import { WorkspaceSettingsSection } from "./settings/WorkspaceSettingsSection";
-import { CodeAppearanceSettings } from "./settings/CodeAppearanceSettings";
-import { ComingSoonSettings } from "./settings/ComingSoonSettings";
-import { LspSettingsSection, RagSettingsSection, WorkflowSettingsSection } from "./settings/CapabilitySettings";
-import { PermissionRulesSection } from "./settings/PermissionRulesSection";
+import { CodeSettingsSection } from "./settings/CodeSettingsSection";
+import { DesktopAppSection } from "./settings/DesktopAppSection";
 import { ProvidersSection } from "./settings/ProvidersSection";
 import { UsageSection } from "./settings/usage/UsageSection";
-import { Placeholder } from "./settings/settingsControls";
-import { NAV, NAV_ICON, SECTION_LABEL_KEY, fold, type SectionId } from "./settings/settingsNav";
+import { NAV, SECTION_LABEL_KEY, fold, resolveSection, type SectionId } from "./settings/settingsNav";
+import { SettingsNavIcon } from "./settings/settingsNavIcons";
+import { Search } from "./artifacts/design/claudeIcons";
 
 interface SettingsPanelProps {
   open: boolean;
@@ -34,6 +31,7 @@ interface SettingsPanelProps {
   onClearRules?: () => void;
   workspace?: string | null;
 
+  /** A section id, or one from before the menu was regrouped (see LEGACY_SECTIONS). */
   initialSection?: string;
 
   onSectionChange?: (sectionId: string) => void;
@@ -65,7 +63,12 @@ export function SettingsPanel({
   const [shownFor, setShownFor] = useState<string | undefined>(undefined);
   if (wanted !== shownFor) {
     setShownFor(wanted);
-    if (wanted) setActive(wanted as SectionId);
+    if (wanted) {
+      const { section, anchor } = resolveSection(wanted);
+      // The group an old link pointed at (Cloud, Music, Voice) scrolls into view once its page mounts.
+      if (anchor) requestSettingHighlight(anchor);
+      setActive(section);
+    }
   }
   const [query, setQuery] = useState("");
 
@@ -73,58 +76,36 @@ export function SettingsPanel({
 
   const content = () => {
     switch (active) {
-      case "general":
-        return <GeneralSettingsSection />;
-
-      case "acerca":
-        return <AboutPage onWhatsNew={onWhatsNew} />;
-
-      case "musica":
-        return <MusicSettingsSection />;
-
-      case "voz":
-        return <VoiceSettingsSection />;
-
       case "cuenta":
         return <AccountSection title={t.account} />;
-
-      case "privacidad":
-        return <PrivacySection title={t.privacy} workspace={workspace} />;
-
-      case "nube":
-        return <CloudSettingsSection settings={settings} />;
-
       case "uso":
         return <UsageSection settings={settings} />;
-
-      case "conectores":
-        return <McpServersSection />;
-
+      case "apariencia":
+        return <AppearanceSettingsSection />;
+      case "tunyxs":
+        return <YourNyxsSection />;
+      case "capacidades":
+        return <CapabilitiesSection />;
+      case "notificaciones":
+        return <NotificationsSection />;
+      case "privacidad":
+        return <PrivacySection title={t.privacy} workspace={workspace} />;
       case "extensiones":
         return <PluginsPanel />;
-
       case "code":
         return (
-          <div className="space-y-8">
-            <WorkspaceSettingsSection providerSettings={settings} workspace={workspace} />
-
-            <CodeAppearanceSettings />
-
-            <RagSettingsSection />
-
-            <LspSettingsSection workspace={workspace} />
-
-            <WorkflowSettingsSection workspace={workspace} />
-
-            <ComingSoonSettings />
-
-            <PermissionRulesSection rules={rules} onDeleteRule={onDeleteRule} onClearRules={onClearRules} />
-          </div>
+          <CodeSettingsSection
+            providerSettings={settings}
+            rules={rules}
+            onDeleteRule={onDeleteRule}
+            onClearRules={onClearRules}
+            onOpenSection={selectSection}
+          />
         );
-
-      default: {
-        return <Placeholder label={t[SECTION_LABEL_KEY[active]] as string} />;
-      }
+      case "escritorio":
+        return <DesktopAppSection onWhatsNew={onWhatsNew} />;
+      default:
+        return null;
     }
   };
 
@@ -143,41 +124,40 @@ export function SettingsPanel({
         </DialogHeader>
 
         <div className="flex flex-1 min-h-0">
-          <nav className="w-56 shrink-0 flex flex-col border-r border-bg-300">
-            <div className="p-2.5 pb-1">
-              <div className="relative">
-                <Search className="absolute left-2.5 top-1/2 -translate-y-1/2 w-3.5 h-3.5 text-text-400 pointer-events-none" />
+          <nav className="w-[215px] shrink-0 flex flex-col border-r border-text-100/[0.07]">
+            <div className="px-4 pt-3 pb-1">
+              <label className="flex h-[27px] items-center gap-2 rounded-[8px] px-2 bg-text-100/[0.05] ring-1 ring-inset ring-text-100/[0.08] focus-within:ring-accent transition-shadow">
+                <Search className="w-4 h-4 shrink-0 text-text-400" />
                 <input
                   value={query}
                   onChange={(e) => setQuery(e.target.value)}
                   placeholder={t.searchSettings}
                   aria-label={t.searchSettings}
                   spellCheck={false}
-                  className="w-full h-8 pl-8 pr-2.5 rounded-md border border-bg-300 bg-bg-100 text-[13px] text-text-100 placeholder:text-text-500 outline-none focus:border-accent transition-colors"
+                  className="min-w-0 flex-1 bg-transparent text-[14px] text-text-100 placeholder:text-text-400 outline-none"
                 />
-              </div>
+              </label>
             </div>
-            <div className="flex-1 overflow-y-auto custom-scrollbar px-2.5 py-2 space-y-4">
+            <div className="flex-1 overflow-y-auto custom-scrollbar px-4 pt-2 pb-4">
+              {/* Groups split by an inset line, without headings. */}
               {groups.map((g, gi) => (
                 <div key={gi}>
-                  <p className="px-2 mb-1 text-[12px] text-text-400">{g.group ? t.desktopApp : t.title}</p>
-                  <div className="space-y-0.5">
-                    {g.items.map((it) => {
-                      const Icon = NAV_ICON[it.id];
-                      return (
+                  {gi > 0 && <div className="mx-3 my-3 border-t border-text-100/[0.1]" />}
+                  <ul className="flex flex-col gap-px">
+                    {g.items.map((it) => (
+                      <li key={it.id}>
                         <button
-                          key={it.id}
                           onClick={() => selectSection(it.id)}
                           aria-current={active === it.id ? "page" : undefined}
-                          className={`w-full flex items-center gap-2.5 px-2 py-1.5 rounded-md text-[13px] text-left transition-colors ${active === it.id ? "bg-bg-200 text-text-100" : "text-text-200 hover:bg-bg-200 hover:text-text-100"}`}
+                          className={`w-full flex min-h-[31px] items-center gap-2 rounded-[8px] py-1 pl-2 pr-1.5 text-left text-[14px] leading-5 font-[450] text-text-100 transition-colors ${active === it.id ? "bg-text-100/10" : "hover:bg-text-100/[0.05]"}`}
                         >
-                          <Icon className="w-4 h-4 shrink-0 text-text-300" strokeWidth={1.75} />
-                          <span className="flex-1 truncate">{t[SECTION_LABEL_KEY[it.id]] as string}</span>
-                          {it.badge && <span className="px-1.5 py-0.5 rounded text-[9px] font-semibold uppercase bg-bg-300 text-text-400">{it.badge}</span>}
+                          <SettingsNavIcon section={it.id} className="size-5 shrink-0" />
+                          <span className="min-w-0 flex-1 break-words">{t[SECTION_LABEL_KEY[it.id]] as string}</span>
+                          {it.badge && <span className="rounded-[6px] px-1.5 py-0.5 text-[11px] bg-text-100/[0.07] text-text-400">{it.badge}</span>}
                         </button>
-                      );
-                    })}
-                  </div>
+                      </li>
+                    ))}
+                  </ul>
                 </div>
               ))}
             </div>
@@ -188,7 +168,7 @@ export function SettingsPanel({
           {active === "providers" ? (
             <ProvidersSection settings={settings} onChange={onChange} />
           ) : (
-            <div className="flex-1 min-w-0 overflow-y-auto custom-scrollbar px-8 py-7">{content()}</div>
+            <div className="flex-1 min-w-0 overflow-y-auto custom-scrollbar pl-4 pr-6 pt-4 pb-6">{content()}</div>
           )}
         </div>
     </Dialog>
