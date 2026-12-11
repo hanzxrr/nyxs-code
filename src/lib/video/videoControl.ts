@@ -538,6 +538,17 @@ export function noteSeen(ctx: VideoCallContext, t: VideoTarget): void {
   lastSeen.set(seenKey(ctx, t), t.timeline());
 }
 
+/**
+ * The editor changed the document by itself (it added a file that appeared in media/, most often one an agent's tool
+ * just wrote: a narration, music, a sound): no chat counts that as someone else's edit. Before, the next call of the
+ * agent that wrote the file read "the user or another session edited it" and stopped to look (short 15, 2026-12-10).
+ */
+export function followEditor(before: Timeline, after: Timeline): void {
+  if (before === after) return;
+  const was = serializeTimeline(before);
+  for (const [key, seen] of lastSeen) if (seen === before || serializeTimeline(seen) === was) lastSeen.set(key, after);
+}
+
 function staleNote(ctx: VideoCallContext, t: VideoTarget): string {
   const seen = lastSeen.get(seenKey(ctx, t));
   // By content: a reload of what this chat wrote is a new object and no news.

@@ -386,9 +386,9 @@ describe("people who walk", () => {
   it("tell how high the seat is: a kitchen chair by default, kept while getting up", () => {
     const scene = direct({ stage: ROOM, length: 400, cast: { ana: { at: "chair", beats: [{ at: 200, go: "far" }] } }, camera: [{ at: 0, on: "ana", size: "wide" }] });
     expect(scene.actor("ana", 0)!.seat).toBe(0.45);
-    // Where it is, so the card stays in front of the chair while it gets up and walks clear of it.
-    expect(scene.actor("ana", 0)!.seatAt).toEqual([0.2, 0, 1.6]);
-    expect(scene.actor("ana", 205)!.seatAt).toEqual([0.2, 0, 1.6]);
+    // Where it is and how high its top is, so the figure sits on it and stays clear of the chair while it gets up.
+    expect(scene.actor("ana", 0)!.seatAt).toEqual([0.2, 0.45, 1.6]);
+    expect(scene.actor("ana", 205)!.seatAt).toEqual([0.2, 0.45, 1.6]);
     expect(scene.actor("ana", 280)!.seat).toBeUndefined();
   });
 });
@@ -639,5 +639,156 @@ describe("the recipe the agent reads", () => {
     const listed = (after: string) => /\(`([a-zA-Z ]+)`\)/.exec(guide.slice(guide.indexOf(after)))![1].split(" ").sort();
     expect(listed("gestures that end by themselves")).toEqual([...ACT_NAMES.gestures].sort());
     expect(listed("ways to stand that stay")).toEqual([...ACT_NAMES.stances].sort());
+  });
+});
+
+describe("sitting on a chair", () => {
+  // A chair facing +x at the middle, and a door in front of it: whoever comes in walks to the chair's front.
+  const seats = () => {
+    const c = chair([0, 0], 90);
+    return stage({ marks: { seat: c.mark, door: [3, 0.4], side: [0, 2.5] }, things: { lamp: { pos: [0, 1.2, -2.5], size: 0.4 } }, solids: { chair: c.solid } });
+  };
+  const yawAt = (scene: AnyScene, name: string, f: number) => scene.actor(name, f)!.yaw as number;
+  const turnOf = (deg: number) => ((((deg + 180) % 360) + 360) % 360) - 180;
+  const seatedAt = (scene: AnyScene, name: string, f: number) =>
+    scene
+      .actor(name, f)!
+      .pose.filter((k: { at: number }) => k.at <= f)
+      .every((k: { at: number; pose: string | { sit?: number } }) => k.pose === "sit" || (typeof k.pose === "object" && k.pose.sit === 1));
+
+  it("knows which way a seat faces, from chair() or from where the mark sits in its solid", () => {
+    expect(seats().marks.seat.face).toBe(90);
+    const s = stage({ marks: { bench: { pos: [0, -0.07], seat: 0.5 } }, solids: { bench: [[-0.3, 0, -0.3], [0.3, 0.9, 0.3]] } });
+    expect(Math.abs(turnOf(s.marks.bench.face - 180))).toBeLessThan(1);
+  });
+
+  it("stops in front of the chair, turns its back to it standing, and only then sits down onto it", () => {
+    const scene = direct({ stage: seats(), length: 200, cast: { ana: { at: "door", beats: [{ at: 4, go: "seat" }] } }, camera: [{ at: 0, on: "ana", size: "wide" }] });
+    const seat = seats().marks.seat.pos;
+    // Find the frame it arrives: where it stops moving in front of the seat.
+    let arrive = 4;
+    while (arrive < 199 && pathAt(scene.actor("ana", arrive)!.path, arrive)[0] > pathAt(scene.actor("ana", arrive + 1)!.path, arrive + 1)[0] + 1e-6) arrive++;
+    const stop = scene.where("ana", arrive)!;
+    // In front of the chair (the chair faces +x), out of its solid.
+    expect(stop[0]).toBeGreaterThan(seat[0] + 0.25);
+    // It came walking towards -x and ends facing +x, the chair's way, before it is seated.
+    expect(Math.abs(turnOf(yawAt(scene, "ana", arrive) - -90))).toBeLessThan(25);
+    expect(Math.abs(turnOf(yawAt(scene, "ana", arrive + 10) - 90))).toBeLessThan(2);
+    // Then it goes back onto the seat while it sits, and is on it.
+    const end = scene.where("ana", arrive + 30)!;
+    expect(Math.hypot(end[0] - seat[0], end[2] - seat[2])).toBeLessThan(0.01);
+    expect(scene.actor("ana", arrive + 30)!.seatAt).toEqual([seat[0], 0.45, seat[2]]);
+    // Its body never turns while it is seated: from the moment it starts to sit, it faces the chair's way.
+    for (let f = arrive + 10; f < 200; f += 5) expect(Math.abs(turnOf(yawAt(scene, "ana", f) - 90)), `frame ${f}`).toBeLessThan(2);
+  });
+
+  it("keeps a sitter's body to the chair's front when it looks or is turned elsewhere; only the head goes", () => {
+    const scene = direct({
+      stage: seats(),
+      length: 200,
+      cast: { ana: { at: "seat", look: "lamp", beats: [{ at: 40, look: "bob", turn: "bob" }, { at: 90, look: "camera" }] }, bob: { at: "side" } },
+      camera: [{ at: 0, on: ["ana", "bob"], size: "wide" }],
+    });
+    for (const f of [0, 20, 50, 100, 150]) expect(Math.abs(turnOf(yawAt(scene, "ana", f) - 90)), `frame ${f}`).toBeLessThan(1);
+  });
+
+  it("does a standing gesture or way to stand with its upper body only while seated, and stays seated", () => {
+    const scene = direct({
+      stage: seats(),
+      length: 300,
+      cast: { ana: { at: "seat", beats: [{ at: 20, do: "think" }, { at: 80, do: "point" }, { at: 160, do: "shrug" }, { at: 220, do: "hide" }] } },
+      camera: [{ at: 0, on: "ana", size: "wide" }],
+    });
+    for (let f = 0; f < 300; f += 10) expect(seatedAt(scene, "ana", f), `frame ${f}`).toBe(true);
+    // Its arms still do the gesture.
+    const think = scene.actor("ana", 40)!.pose.find((k: { at: number }) => k.at === 20)!.pose as { armR: { bend: number } };
+    expect(think.armR.bend).toBeGreaterThan(90);
+  });
+});
+
+describe("getting up from a chair", () => {
+  const seats = () => {
+    const c = chair([0, 0], 90);
+    return stage({ marks: { seat: c.mark, far: [3, 2] }, solids: { chair: c.solid } });
+  };
+  const turnOf = (deg: number) => ((((deg + 180) % 360) + 360) % 360) - 180;
+
+  it("stands while its hips go forward to the chair's front, and only then walks off", () => {
+    const st = seats();
+    const scene = direct({ stage: st, length: 200, cast: { ana: { at: "seat", beats: [{ at: 40, go: "far" }] } }, camera: [{ at: 0, on: "ana", size: "wide" }] });
+    // Walked there first, sat, then gets up: the case a later pass sent back into the seat.
+    const after = direct({ stage: st, length: 400, cast: { ana: { at: "far", beats: [{ at: 4, go: "seat" }, { at: 200, go: "far" }] } }, camera: [{ at: 0, on: "ana", size: "wide" }] });
+    for (let f = 1; f < 400; f++) {
+      const [a, b] = [after.where("ana", f - 1)!, after.where("ana", f)!];
+      expect(Math.hypot(b[0] - a[0], b[2] - a[2]), `frame ${f}`).toBeLessThan(0.08);
+    }
+    const seat = st.marks.seat.pos;
+    expect(scene.where("ana", 39)).toEqual(seat);
+    // Twelve frames to get up: going forward (+x, the chair's way), out of the chair's solid at the end.
+    const up = scene.where("ana", 52)!;
+    expect(up[0]).toBeGreaterThan(st.solids.chair.max[0]);
+    expect(Math.abs(up[2] - seat[2])).toBeLessThan(0.01);
+    // Facing the chair's way while it gets up.
+    for (const f of [40, 45, 50]) expect(Math.abs(turnOf((scene.actor("ana", f)!.yaw as number) - 90)), `frame ${f}`).toBeLessThan(1);
+    // No jump anywhere: the walk starts where getting up left it (a later pass once sent it back to the seat).
+    for (let f = 1; f < 200; f++) {
+      const [a, b] = [scene.where("ana", f - 1)!, scene.where("ana", f)!];
+      expect(Math.hypot(b[0] - a[0], b[2] - a[2]), `frame ${f}`).toBeLessThan(0.08);
+    }
+    // Never inside the chair once it is up and walking.
+    const { min, max } = st.solids.chair;
+    for (let f = 52; f < 200; f += 2) {
+      const p = scene.where("ana", f)!;
+      expect(p[0] > min[0] && p[0] < max[0] && p[2] > min[2] && p[2] < max[2], `frame ${f}`).toBe(false);
+    }
+  });
+
+  it("`do: \"stand\"` gets it up to the chair's front too, not standing in the chair", () => {
+    const st = seats();
+    const scene = direct({ stage: st, length: 120, cast: { ana: { at: "seat", beats: [{ at: 30, do: "stand" }] } }, camera: [{ at: 0, on: "ana", size: "wide" }] });
+    expect(scene.where("ana", 100)![0]).toBeGreaterThan(st.solids.chair.max[0]);
+  });
+});
+
+describe("crouching", () => {
+  it("the crouch pose squats: hips down, so it doesn't read as standing", async () => {
+    const { POSES, mixPose } = await kit("poses");
+    expect(POSES.crouch.squat).toBeGreaterThan(0.7);
+    expect(mixPose(POSES.stand, POSES.crouch, 0.5).squat).toBeCloseTo(POSES.crouch.squat / 2, 2);
+    expect(mixPose(POSES.stand, POSES.point, 0.5).squat).toBeUndefined();
+  });
+});
+
+describe("a model's parts", () => {
+  it("move, turn and hide by name, in metres of the model's place, and go back when left out", async () => {
+    const THREE = await import("three");
+    const { partsAtRest, poseParts } = await kit("modelParts");
+    // A model scaled to half its size (as `length` does), with a piece inside a group.
+    const holder = new THREE.Group();
+    holder.scale.setScalar(0.5);
+    const board = new THREE.Group();
+    board.name = "Board";
+    board.position.set(0, 2, 0);
+    const pawn = new THREE.Mesh();
+    pawn.name = "pawn_white_01";
+    pawn.position.set(1, 0, 0);
+    board.add(pawn);
+    holder.add(board);
+    const rest = partsAtRest(holder);
+    const world = () => {
+      holder.updateMatrixWorld(true);
+      return pawn.getWorldPosition(new THREE.Vector3()).toArray().map((v: number) => Math.round(v * 1000) / 1000);
+    };
+    expect(world()).toEqual([0.5, 1, 0]);
+    poseParts(rest, { pawn: { move: [0, 0.3, -0.2], turn: 90, hide: false } });
+    expect(world()).toEqual([0.5, 1.3, -0.2]);
+    const yaw = new THREE.Euler().setFromQuaternion(pawn.getWorldQuaternion(new THREE.Quaternion()), "YXZ").y;
+    expect(Math.round((yaw * 180) / Math.PI)).toBe(90);
+    poseParts(rest, { pawn_white_01: { hide: true } });
+    expect(pawn.visible).toBe(false);
+    poseParts(rest, undefined);
+    expect(world()).toEqual([0.5, 1, 0]);
+    expect(pawn.visible).toBe(true);
+    expect(() => poseParts(rest, { king: {} })).toThrow(/no part "king".*Board, pawn_white_01/);
   });
 });

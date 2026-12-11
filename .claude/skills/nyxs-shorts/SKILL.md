@@ -172,6 +172,19 @@ description: How the animated-shorts parts of Nyxs Video work (3D kit, voice, so
   side-on and moved the marks in front of them, which only hid it. A seat mark carries its height and the sitter is
   lifted onto it; never dodge a cut by moving a mark out of its chair. Check getting up too, not only sitting:
   standing up once left a person inside the chair (the user saw it, 2026-12-06).
+- Seats face somewhere (`Mark.face`; `chair()` sets it, `stage()` infers it from the mark's place in its solid) and the
+  kit does the sitting: walk to the chair's front, turn standing, sit back onto it; seated the body keeps the seat's way
+  whatever `look`/`turn` say, and gestures keep the seated legs (short 15, 2026-12-10: Napoleon and Babbage went through
+  chair backs, stood on the seat doing "think", and a session hid it by starting people seated and cutting the walk; the
+  user wants the real sit, never the walk removed). `Figure`'s lift was `fullHeight * SIT_UNDER` (card units times
+  metres): always 0, so any seat but 0.45 m was wrong; it is `unit * FIGURE_SEAT` now. Long clothes hung straight
+  through the seat; seated they lie on it (`drapeOver`'s `seated`). Checked in a scratch scene, side and front, coat,
+  robe and dress: `kit3dDirect.test.ts` "sitting on a chair". Getting up is the same backwards (`Leg.rise`); a second pass
+  that re-routes legs from where the previous one left them sent the walk back into the seat (0.4 m jump on the first
+  step) until it read `leg.rise.front`: test a rise after a walk to the seat, not only from a starting seat. `crouch` is
+  a real squat now (`Pose.squat`, feet kept down by IK in `Figure`); `Model`'s `parts` moves nodes by name
+  (`modelParts.ts`, pure, tested). Demo of all of it: a scratch project rendered with `review.mjs` `proxy`, 690 frames
+  at 1080x1920 in 78 s (RTX 5070, 2026-12-10).
 - A walk to a seat inside a solid found no route and went straight through everything (the couple crossed a
   chair and the table). `routeRound` now goes out by the solid's side nearest the mark; `chair(pos, turn)` gives
   the seat and its solid together, and the plan says `seat-alone` for a seat with no solid. Anything someone walks

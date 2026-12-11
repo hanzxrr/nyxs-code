@@ -42,8 +42,9 @@ import { invoke } from "@/lib/ipc";
 import { emptyTimeline, type Timeline } from "@/lib/video/timelineSchema";
 import { checkPermission } from "@/lib/permissions";
 import { describeToolCall } from "@/lib/toolDetail";
-import { closeTimeline, getTimelineState, openTimeline, resetTimelineStoreForTests, setTimelineIo } from "@/lib/video/timelineStore";
-import { noteVideoChatTurn, resetVideoControlForTests, setVideoChatContext, stopVideoAgent, targetFor } from "@/lib/video/videoControl";
+import { closeTimeline, getTimelineState, openTimeline, resetTimelineStoreForTests, setTimelineIo, timelineActions } from "@/lib/video/timelineStore";
+import { addAssetOnce } from "@/lib/video/timelineOps";
+import { followEditor, noteVideoChatTurn, resetVideoControlForTests, setVideoChatContext, stopVideoAgent, targetFor } from "@/lib/video/videoControl";
 import { handleVideoMcp } from "@/lib/browserMcp";
 import { builtinVideoToolName, planText, VIDEO_TOOLS, videoCallReadOnly, videoToolFor, type VideoToolResult } from "@/lib/videoTools";
 
@@ -282,6 +283,34 @@ describe("routing", () => {
     expect(disk("p").compositions[0].tracks.flatMap((t) => t.clips).map((c) => c.id).sort()).toEqual(["a", "b", "c"]);
     const next = await run("update_clip", { clip_id: "a", patch: { text: "A2" } }, "chat-b");
     expect(next.text).toMatch(/document changed since your last call/);
+  });
+
+  it("a file the editor adds from media/ by itself isn't reported as someone else's edit; the user's edit is", async () => {
+    seed("p");
+    liveIo();
+    await openTimeline("/w", "p");
+    setVideoChatContext({ active: () => "chat-a", workspaceOf: () => "/w" });
+    await run("add_clip", { clip: { id: "a", type: "text", text: "A", from: 0, durationInFrames: 30 } }, "chat-a");
+    // What useNewMedia does when a narration the agent's tool wrote appears in media/.
+    const before = getTimelineState().timeline!;
+    timelineActions.apply((tl) => ({ ...tl, assets: [...tl.assets, { id: "auto", kind: "audio", src: "media/Narration.wav", name: "Narration", durationInFrames: 90 }] }));
+    followEditor(before, getTimelineState().timeline!);
+    const quiet = await run("update_clip", { clip_id: "a", patch: { text: "A2" } }, "chat-a");
+    expect(quiet.text).not.toMatch(/document changed/);
+    timelineActions.apply((tl) => ({ ...tl, compositions: tl.compositions.map((c) => ({ ...c, name: "Renamed by the user" })) }));
+    const told = await run("update_clip", { clip_id: "a", patch: { text: "A3" } }, "chat-a");
+    expect(told.text).toMatch(/document changed since your last call/);
+    await closeTimeline();
+  });
+
+  it("a tool's file the editor already added under its own id stays one asset", () => {
+    const tl = emptyTimeline({ width: 1920, height: 1080, fps: 30, durationInFrames: 300 });
+    const auto = { ...tl, assets: [{ id: "auto", kind: "audio" as const, src: "media/Narration.wav", name: "Narration", durationInFrames: 90 }] };
+    const next = addAssetOnce(auto, { id: "voice-1", kind: "audio", src: "media/narration.wav", name: "Narration", durationInFrames: 90 });
+    expect(next.assets.map((a) => a.id)).toEqual(["voice-1"]);
+    // One a clip already plays stays.
+    const used = { ...auto, compositions: auto.compositions.map((c, i) => (i ? c : { ...c, tracks: [{ id: "t", kind: "audio" as const, name: "A", clips: [{ id: "c", type: "audio" as const, assetId: "auto", from: 0, durationInFrames: 90, trimStart: 0 }] }] })) } as Timeline;
+    expect(addAssetOnce(used, { id: "voice-1", kind: "audio", src: "media/Narration.wav", name: "Narration", durationInFrames: 90 }).assets.map((a) => a.id)).toEqual(["auto", "voice-1"]);
   });
 
   it("the headless document picks up a change made to the file", async () => {

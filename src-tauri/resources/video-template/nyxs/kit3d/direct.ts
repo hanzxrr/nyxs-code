@@ -8,7 +8,7 @@ import { cameraAt } from "./camera";
 import type { ExpressionKey, PoseKey } from "./poses";
 import { clamp, glide, lerp, rad, smoother, type PathKey, type Vec3 } from "./math";
 import { EXPRESSIONS, POSES, babbleAt, type Expression, type Pose } from "./poses";
-import { SIT_UNDER } from "./rig";
+import { FIGURE_SEAT } from "./rig";
 import {
   SAFE_TALL, SAFE_WIDE, UP, add, along, axes, blocks, cross, crosses, dot, flat, inBox, len, lengthOf, mul, project, routeRound, seatHeight, sightThrough, stage, step, sub, unit, walked,
   type Lens, type Mark, type Safe, type Solid, type Stage,
@@ -269,7 +269,39 @@ export type Scene = {
 };
 
 type Box = { c: Vec3; w: number; h: number };
-type Leg = { from: number; to: number; route: Vec3[]; total: number; kind: "go" | "enter" | "exit"; side?: "left" | "right"; pace: Pace | undefined; fixed: boolean; seat: boolean; seatHeight?: number; seatAt?: Vec3 };
+type Leg = {
+  from: number;
+  to: number;
+  route: Vec3[];
+  total: number;
+  kind: "go" | "enter" | "exit";
+  side?: "left" | "right";
+  pace: Pace | undefined;
+  fixed: boolean;
+  seat: boolean;
+  seatHeight?: number;
+  seatAt?: Vec3;
+  /** Degrees the seat it walks to faces: it turns that way standing, and only then sits. */
+  seatFace?: number;
+  /** Where it stops in front of that seat, to turn its back to it and sit down onto it. */
+  front?: Vec3;
+  /** The frame of the beat that made it: a walk from a seat starts `SEAT_DOWN` frames after its beat. */
+  beat: number;
+  /** Getting up from a seat first: from `from` the hips go from the seat to its front while it stands. */
+  rise?: { from: number; seat: Vec3; front: Vec3; face: number };
+};
+
+/**
+ * Sitting down as people do: they stop in front of the chair, turn their back to it (`SEAT_TURN` frames) and lower
+ * themselves onto the seat (`SEAT_DOWN` frames), the hips going back `SEAT_FRONT` metres. Before, a walker sat facing
+ * the way it came (into the chair's back) and turned after, seated, through the back (short 15, 2026-12-10).
+ */
+const SEAT_TURN = 10;
+const SEAT_DOWN = 12;
+const SEAT_FRONT = 0.4;
+// Getting up is the same backwards: it stands while its hips go forward to the seat's front (`SEAT_DOWN` frames), and
+// only then walks. Before, it walked off from inside the chair while it stood up, and \`do: "stand"\` left it standing
+// in the chair.
 
 const listed = (kind: string, name: string, all: string[], where: string) => `No ${kind} "${name}"${where}. ${all.length ? `There ${all.length === 1 ? "is" : "are"}: ${all.join(", ")}.` : `There are none.`}`;
 
@@ -376,12 +408,55 @@ export function direct(spec: SceneSpec): Scene {
   const rests = (prop: string, f: number) => ownerAt(prop, f)?.on ?? null;
 
   const speedOf = (pace: Pace | undefined) => (typeof pace === "number" ? pace : PACES[pace ?? "walk"]);
+  /** Where someone who stopped in front of a seat is while it turns and sits down onto it. */
+  const settleAt = (leg: Leg, f: number): Vec3 => {
+    const k = smoother(clamp((f - leg.to - SEAT_TURN) / SEAT_DOWN, 0, 1));
+    return [lerp(leg.front![0], leg.seatAt![0], k), 0, lerp(leg.front![2], leg.seatAt![2], k)];
+  };
+  const sitting = (p: Player, f: number): boolean => {
+    let sat = Boolean(p.role.sit) || Boolean(markOf(p.role.at)?.seat);
+    for (const b of p.beats) {
+      if (b.at > f) break;
+      if (b.sit !== undefined) sat = b.sit;
+      if (b.enter !== undefined || b.go !== undefined || b.exit !== undefined || b.do === "stand") sat = false;
+    }
+    const last = [...p.legs].reverse().find((l) => f >= l.to);
+    const walking = p.legs.some((l) => f >= l.from && f < l.to);
+    // Getting up (a walk's first frames, or standing) since it sat there leaves the seat.
+    const up = (b: Beat) => b.sit === false || b.go !== undefined || b.exit !== undefined || b.enter !== undefined || b.do === "stand";
+    if (!walking && last?.seat && !p.beats.some((b) => up(b) && b.at >= last.to && b.at <= f)) sat = true;
+    return sat;
+  };
+  /** Where someone getting up from a seat is: from the seat to its front as it stands. */
+  const riseAt = (leg: Leg, f: number): Vec3 => {
+    const r = leg.rise!;
+    const k = smoother(clamp((f - r.from) / SEAT_DOWN, 0, 1));
+    return [lerp(r.seat[0], r.front[0], k), 0, lerp(r.seat[2], r.front[2], k)];
+  };
+  /** In front of a seat that faces `face`, when that isn't inside something (a table). */
+  const frontOf = (seat: Vec3, face: number): Vec3 | undefined => {
+    const ahead: Vec3 = [seat[0] + Math.sin(rad(face)) * SEAT_FRONT, 0, seat[2] + Math.cos(rad(face)) * SEAT_FRONT];
+    return solids.some(([, s]) => blocks(s) && inBox(ahead, s)) ? undefined : ahead;
+  };
+  /** The seat it is on just before frame `f`, when that seat faces somewhere and has room in front to get up. */
+  const risingFrom = (p: Player, f: number): Leg["rise"] | undefined => {
+    if (!sitting(p, f - 1)) return undefined;
+    const last = [...p.legs].reverse().find((l) => l.to <= f - 1);
+    const seat = last ? (last.seat && last.seatFace !== undefined && last.seatAt ? { at: last.seatAt, face: last.seatFace } : undefined) : (() => {
+      const m = markOf(p.role.at);
+      return seatHeight(m) !== undefined && m!.face !== undefined && p.start ? { at: p.start, face: m!.face } : undefined;
+    })();
+    const front = seat && frontOf(seat.at, seat.face);
+    return seat && front ? { from: f, seat: seat.at, front, face: seat.face } : undefined;
+  };
   const at = (p: Player, f: number, legs: readonly Leg[], real: boolean): Vec3 | null => {
     let pos = p.start;
     for (const leg of legs) {
+      if (leg.rise && f >= leg.rise.from && f < leg.from) return real ? riseAt(leg, f) : leg.rise.seat;
       if (f < leg.from) break;
       if (!real && leg.kind === "enter") pos = leg.route[leg.route.length - 1];
       else if (!real && leg.kind === "exit") pos = leg.route[0];
+      else if (f >= leg.to && leg.front && leg.seatAt) pos = real ? settleAt(leg, f) : leg.seatAt;
       else pos = f >= leg.to ? leg.route[leg.route.length - 1] : along(leg.route, walked((f - leg.from) / Math.max(1, leg.to - leg.from)) * leg.total);
     }
     return pos;
@@ -394,21 +469,34 @@ export function direct(spec: SceneSpec): Scene {
     let here = p.start;
     for (const b of p.beats) {
       const target = b.enter !== undefined ? b.to : (b.go ?? b.exit);
-      if (target === undefined) continue;
+      // Seated, a walk or standing up starts by getting up to the seat's front.
+      const rise = b.enter === undefined && (target !== undefined || b.do === "stand" || b.sit === false) ? risingFrom(p, b.at) : undefined;
+      if (target === undefined) {
+        if (rise) p.legs.push({ from: b.at + SEAT_DOWN, to: b.at + SEAT_DOWN + 2, route: [rise.front, rise.front], total: 0, kind: "go", pace: undefined, fixed: true, seat: false, beat: b.at, rise });
+        if (rise) here = rise.front;
+        continue;
+      }
       const kind = b.enter !== undefined ? "enter" : b.go !== undefined ? "go" : "exit";
       const side = isSide(b.enter) ? b.enter : isSide(b.exit) ? b.exit : undefined;
-      const origin = b.enter !== undefined ? (isSide(b.enter) ? place(b.to!, p.name) : place(b.enter, p.name)) : (at(p, b.at, p.legs, true) ?? here);
+      const start = rise ? b.at + SEAT_DOWN : b.at;
+      const origin = rise ? rise.front : b.enter !== undefined ? (isSide(b.enter) ? place(b.to!, p.name) : place(b.enter, p.name)) : (at(p, b.at, p.legs, true) ?? here);
       if (!origin) throw new Error(`${p.name} walks at ${b.at} before it is anywhere: start it with \`at\` or with an \`enter\`.`);
       const end = kind === "exit" && side ? origin : place(kind === "enter" ? b.to! : (target as Place), p.name);
-      const route = side ? [origin, end] : (routeRound(origin, end, solids.map(([, s]) => s)) ?? [origin, end]);
-      if (!side && route.length === 2 && solids.some(([, s]) => blocks(s) && crosses(origin, end, s))) {
-        const hit = solids.find(([, s]) => blocks(s) && crosses(origin, end, s))![0];
+      const seatMark = markOf(kind === "enter" ? b.to : (target as Place));
+      const seatFace = seatHeight(seatMark) === undefined ? undefined : seatMark!.face;
+      // Walking to a seat that faces somewhere, it stops in front of it; when that is inside something (a table), at the seat.
+      const front = seatFace === undefined ? undefined : frontOf(end, seatFace);
+      const stop = front ?? end;
+      const route = side ? [origin, stop] : (routeRound(origin, stop, solids.map(([, s]) => s)) ?? [origin, stop]);
+      if (!side && route.length === 2 && solids.some(([, s]) => blocks(s) && crosses(origin, stop, s))) {
+        const hit = solids.find(([, s]) => blocks(s) && crosses(origin, stop, s))![0];
         note("through", "high", b.at, b.at, `${p.name} walks through "${hit}" and there is no way round it: use marks on the same side of it.`);
       }
       const total = lengthOf(route);
       if (b.arrive !== undefined && b.arrive <= b.at) throw new Error(`${p.name}'s walk at ${b.at} arrives at ${b.arrive}: it has to be later.`);
       const seatTop = seatHeight(markOf(kind === "enter" ? b.to : (target as Place)));
-      p.legs.push({ from: b.at, to: b.arrive ?? b.at + framesFor(total, b.pace), route, total, kind, side, pace: b.pace, fixed: b.arrive !== undefined, seat: seatTop !== undefined, seatHeight: seatTop, seatAt: seatTop === undefined ? undefined : end });
+      if (b.arrive !== undefined && b.arrive <= start) throw new Error(`${p.name} gets up from the seat at ${b.at} and walks until ${start}: \`arrive\` at ${b.arrive} is too soon.`);
+      p.legs.push({ from: start, to: b.arrive ?? start + framesFor(total, b.pace), route, total, kind, side, pace: b.pace, fixed: b.arrive !== undefined, seat: seatTop !== undefined, seatHeight: seatTop, seatAt: seatTop === undefined ? undefined : end, seatFace, front, beat: b.at, rise });
       here = end;
       if (kind === "enter" && p.seen[0] === 0 && p.start === null) p.seen[0] = b.at;
     }
@@ -419,18 +507,6 @@ export function direct(spec: SceneSpec): Scene {
     return at(p, f, p.legs, false) ?? p.legs[0]?.route.at(-1) ?? [0, 0, 0];
   };
 
-  const sitting = (p: Player, f: number): boolean => {
-    let sat = Boolean(p.role.sit) || Boolean(markOf(p.role.at)?.seat);
-    for (const b of p.beats) {
-      if (b.at > f) break;
-      if (b.sit !== undefined) sat = b.sit;
-      if (b.enter !== undefined || b.go !== undefined || b.exit !== undefined) sat = false;
-    }
-    const last = [...p.legs].reverse().find((l) => f >= l.to);
-    const walking = p.legs.some((l) => f >= l.from && f < l.to);
-    if (!walking && last?.seat && !p.beats.some((b) => b.sit === false && b.at >= last.to && b.at <= f)) sat = true;
-    return sat;
-  };
 
   /**
    * The seat it is on, walking to, or just got up from, and where it is: kept while it walks away from it, as
@@ -449,7 +525,7 @@ export function direct(spec: SceneSpec): Scene {
   /** Metres a sitter is lifted onto a seat higher than its legs reach (as `Figure` does). */
   const liftOf = (p: Player, f: number) => {
     const s = seatOf(p, f);
-    return s === undefined ? 0 : Math.max(0, s.h - (SIT_UNDER / 900) * p.height);
+    return s === undefined ? 0 : Math.max(0, s.h - (FIGURE_SEAT / 900) * p.height);
   };
 
   const bodyBox = (name: string, pos: Vec3, f: number, span: readonly [number, number]): Box => {
@@ -855,7 +931,8 @@ export function direct(spec: SceneSpec): Scene {
     p.legs.forEach((leg, i) => {
       const end = leg.route[leg.route.length - 1];
       // A walk that starts while the last one is still going starts from where it got to.
-      const from = (i > 0 ? at(p, leg.from, p.legs.slice(0, i), true) : null) ?? leg.route[0];
+      // One that gets up from a seat first starts at the seat's front, where getting up left it.
+      const from = leg.rise ? leg.rise.front : ((i > 0 ? at(p, leg.from, p.legs.slice(0, i), true) : null) ?? leg.route[0]);
       if (leg.kind === "enter" && leg.side) leg.route = [beside(lens(leg.from), end, leg.side, p), end];
       else if (leg.kind === "exit" && leg.side) {
         // Out of the picture when it gets there, and the camera may have moved by then.
@@ -915,11 +992,13 @@ export function direct(spec: SceneSpec): Scene {
     let stance: keyof typeof POSES = p.role.sit || markOf(p.role.at)?.seat ? "sit" : "stand";
     let mood: Expression = p.role.feel ?? "neutral";
     const first = p.seen[0];
-    if (p.role.do && actOf(p.role.do).stays) stance = actOf(p.role.do).pose ?? stance;
-    t.pose.push({ at: first, pose: stance });
+    const opening = p.role.do && actOf(p.role.do).stays ? actOf(p.role.do).pose : undefined;
+    if (opening && (stance !== "sit" || opening === "stand")) stance = opening;
     t.expression.push({ at: first, expression: mood });
     t.looks.push({ at: first, to: p.role.look ?? "ahead" });
     if (p.role.turn !== undefined) t.turns.push({ at: first, to: p.role.turn });
+    /** A way to stand taken while seated (think, arms crossed): its upper body over the seated legs. */
+    let held: Pose | null = null;
     /** A gesture's way back, dropped when something else starts before it. */
     let back: PoseKey | null = null;
     let calm: ExpressionKey | null = null;
@@ -929,14 +1008,34 @@ export function direct(spec: SceneSpec): Scene {
       t.pose.push(key);
     };
     const over = (base: keyof typeof POSES, change: Partial<Pose>): Pose => ({ ...POSES[base], ...change });
+    /**
+     * Most gestures are whole standing poses: done seated, they stood the sitter up on the seat (short 15, frame 467).
+     * Seated, only their upper body is taken; the legs, the seat and the height stay the sitter's.
+     */
+    const seatedAs = (key: keyof typeof POSES): keyof typeof POSES | Pose => {
+      if (stance !== "sit" || key === "sit") return key;
+      const sit = POSES.sit;
+      const g = POSES[key];
+      return { ...g, legL: sit.legL, legR: sit.legR, sit: sit.sit, bob: sit.bob, squash: Math.min(g.squash, 0.06), sway: 0, plantL: undefined, plantR: undefined };
+    };
+    // Seated from the start with a way to stand (think, arms crossed): its upper body, still seated.
+    if (opening && stance === "sit" && opening !== "sit") held = seatedAs(opening) as Pose;
+    t.pose.push({ at: first, pose: held ?? stance });
     const gesture = (b: Beat, act: Act) => {
       const a = actOf(act);
       const lasts = b.for ?? a.for ?? 0;
-      const base = POSES[stance];
+      const base: Pose = held ?? POSES[stance];
       const lastKey = t.pose[t.pose.length - 1];
       // A small move the other way first: without it a gesture starts from nothing and looks mechanical.
-      if (a.windup && b.at - 4 > lastKey.at + 2 && b.at - 4 >= first) pose({ at: b.at - 4, pose: over(stance, { squash: base.squash + 0.045, lean: base.lean - 2.5, headDrop: base.headDrop + 0.02 }), over: 4 });
+      if (a.windup && b.at - 4 > lastKey.at + 2 && b.at - 4 >= first) pose({ at: b.at - 4, pose: { ...base, squash: base.squash + 0.045, lean: base.lean - 2.5, headDrop: base.headDrop + 0.02 }, over: 4 });
       if (a.stays) {
+        if (stance === "sit" && a.pose !== "stand") {
+          // Seated, a way to stand is its arms and head; getting up is \`do: "stand"\` or a walk.
+          held = a.pose === "sit" ? null : (seatedAs(a.pose!) as Pose);
+          pose({ at: b.at, pose: held ?? "sit", over: a.over });
+          return;
+        }
+        held = null;
         stance = a.pose!;
         pose({ at: b.at, pose: stance, over: a.over });
         return;
@@ -946,18 +1045,18 @@ export function direct(spec: SceneSpec): Scene {
         const beat = act === "laugh" ? 5 : act === "wave" ? 6 : 4;
         for (let f = b.at, i = 0; f < end; f += beat, i++) {
           const odd = i % 2 === 1;
-          if (act === "laugh") pose({ at: f, pose: over(stance, { squash: odd ? 0.035 : -0.03, bob: odd ? 0 : 0.03, headTilt: odd ? 5 : -5, lean: base.lean - 3 }), over: beat });
-          else if (act === "nod") pose({ at: f, pose: over(stance, { headDrop: odd ? 0 : 0.07, lean: base.lean + (odd ? 0 : 3) }), over: beat });
-          else if (act === "no") pose({ at: f, pose: over(stance, { headTilt: odd ? 7 : -7 }), over: beat });
+          if (act === "laugh") pose({ at: f, pose: { ...base, squash: odd ? 0.035 : -0.03, bob: odd ? 0 : 0.03, headTilt: odd ? 5 : -5, lean: base.lean - 3 }, over: beat });
+          else if (act === "nod") pose({ at: f, pose: { ...base, headDrop: odd ? 0 : 0.07, lean: base.lean + (odd ? 0 : 3) }, over: beat });
+          else if (act === "no") pose({ at: f, pose: { ...base, headTilt: odd ? 7 : -7 }, over: beat });
           else pose({ at: f, pose: over("wave", { armR: { ...POSES.wave.armR, bend: odd ? 16 : 46 }, legL: base.legL, legR: base.legR, sit: base.sit }), over: beat });
         }
       } else if (act === "stamp") {
-        pose({ at: b.at, pose: over(stance, { squash: 0.12, legR: limb(8, 30, -50), lean: base.lean + 6 }), over: 2 });
+        pose({ at: b.at, pose: { ...base, squash: 0.12, ...(stance === "sit" ? {} : { legR: limb(8, 30, -50) }), lean: base.lean + 6 }, over: 2 });
         shakes.push({ at: b.at + 2, strength: 0.05, over: 6 });
-      } else if (act === "bow") pose({ at: b.at, pose: over(stance, { lean: 28, headDrop: 0.06 }), over: a.over });
-      else if (act === "reach") pose({ at: b.at, pose: over(stance, { armR: limb(64, 70, 14), lean: base.lean + 6 }), over: a.over });
-      else pose({ at: b.at, pose: a.pose!, over: a.over });
-      back = { at: end, pose: stance, over: 10 };
+      } else if (act === "bow") pose({ at: b.at, pose: { ...base, lean: 28, headDrop: 0.06 }, over: a.over });
+      else if (act === "reach") pose({ at: b.at, pose: { ...base, armR: limb(64, 70, 14), lean: base.lean + 6 }, over: a.over });
+      else pose({ at: b.at, pose: seatedAs(a.pose!), over: a.over });
+      back = { at: end, pose: held ?? stance, over: 10 };
       t.pose.push(back);
     };
     const feel = (atFrame: number, e: Expression, until?: number) => {
@@ -972,20 +1071,24 @@ export function direct(spec: SceneSpec): Scene {
     };
     if (p.role.do && !actOf(p.role.do).stays) gesture({ at: first, do: p.role.do }, p.role.do);
     for (const b of p.beats) {
-      const leg = p.legs.find((l) => l.from === b.at && (b.enter !== undefined || b.go !== undefined || b.exit !== undefined));
+      const leg = p.legs.find((l) => l.beat === b.at);
       if (leg) {
         if (stance === "sit") {
           stance = "stand";
-          pose({ at: b.at, pose: "stand", over: 8 });
+          held = null;
+          pose({ at: b.at, pose: "stand", over: leg.rise ? SEAT_DOWN : 8 });
         }
         if (leg.seat) {
           stance = "sit";
-          pose({ at: leg.to - 4, pose: "sit", over: 10 });
+          held = null;
+          if (leg.seatFace === undefined) pose({ at: leg.to - 4, pose: "sit", over: 10 });
+          else pose({ at: leg.to + SEAT_TURN, pose: "sit", over: SEAT_DOWN });
         }
         t.turns.push({ at: leg.to, to: "free" });
       }
       if (b.sit !== undefined) {
         stance = b.sit ? "sit" : "stand";
+        held = null;
         pose({ at: b.at, pose: stance, over: 10 });
       }
       if (b.do) gesture(b, b.do);
@@ -1008,13 +1111,24 @@ export function direct(spec: SceneSpec): Scene {
     t.pose.sort((a, b) => a.at - b.at);
     t.expression.sort((a, b) => a.at - b.at);
     if (p.legs.length) {
-      const keys: PathKey[] = [{ at: Math.min(first, p.legs[0].from), pos: p.legs[0].route[0] }];
+      const l0 = p.legs[0];
+      const keys: PathKey[] = [{ at: Math.min(first, l0.rise?.from ?? l0.from), pos: l0.rise?.seat ?? l0.route[0] }];
       for (const leg of p.legs) {
+        // Getting up first: from the seat to its front.
+        if (leg.rise) {
+          if (keys[keys.length - 1].at < leg.rise.from) keys.push({ at: leg.rise.from, pos: leg.rise.seat });
+          for (let f = leg.rise.from + 3; f < leg.from; f += 3) keys.push({ at: f, pos: riseAt(leg, f) });
+        }
         const startPos = at(p, leg.from, p.legs, true)!;
         if (keys[keys.length - 1].at < leg.from) keys.push({ at: leg.from, pos: startPos, ease: "linear" });
         // Sampled, because a walk round a corner has to slow down only at its two ends.
         for (let f = leg.from + 3; f < leg.to; f += 3) keys.push({ at: f, pos: at(p, f, p.legs, true)!, ease: "linear" });
         keys.push({ at: leg.to, pos: leg.route[leg.route.length - 1], ease: "linear" });
+        // Turned round in front of the seat, it goes back onto it as it sits down.
+        if (leg.front && leg.seatAt) {
+          const next = p.legs[p.legs.indexOf(leg) + 1]?.from ?? Infinity;
+          for (let f = leg.to + SEAT_TURN; f <= leg.to + SEAT_TURN + SEAT_DOWN && f < next; f += 3) keys.push({ at: f, pos: settleAt(leg, f) });
+        }
       }
       t.path = keys;
     }
@@ -1120,11 +1234,34 @@ export function direct(spec: SceneSpec): Scene {
     return { yaw: degOf(sub(target, pos)), at: turn.at };
   };
   /**
+   * Seated on a seat that faces somewhere, the body faces that way: a \`look\` or a \`turn\` moves only the head. Before,
+   * a sitter faced the camera or what it looked at, and its body went through the chair's back (short 15, 2026-12-10).
+   * Arriving at the seat, it turns there from the way it walked, standing, before it sits.
+   */
+  const seatYaw = (p: Player, f: number): number | undefined => {
+    const rising = p.legs.find((l) => l.rise && f >= l.rise.from && f < l.from);
+    if (rising) return rising.rise!.face;
+    if (walking(p, f) || !sitting(p, f)) return undefined;
+    const last = [...p.legs].reverse().find((l) => l.to <= f);
+    if (!last) {
+      const m = markOf(p.role.at);
+      return seatHeight(m) === undefined ? undefined : m!.face;
+    }
+    if (!last.seat || last.seatFace === undefined) return undefined;
+    const since = f - last.to;
+    if (since >= SEAT_TURN || last.total < 0.05) return last.seatFace;
+    const [a, b] = last.route.slice(-2);
+    const came = degOf(sub(b, a));
+    return came + turnBy(came, last.seatFace) * smoother((since + 1) / SEAT_TURN);
+  };
+  /**
    * Where it faces in the world, when it is turned to something: the real bearing, so it can be seen in profile or
    * from behind as the place has it. Before, `face` (a share of the picture, at most a profile) did it, and someone
    * turned to a person behind them still showed their face. Turns over 8 frames from wherever it faced before.
    */
   const yawOf = (p: Player, f: number): number | undefined => {
+    const settled = seatYaw(p, f);
+    if (settled !== undefined) return settled;
     const now = worldTurn(p, f);
     if (!now) {
       // Leaving a turn to something for one by the camera ("camera", a share of the picture): from that bearing to
@@ -1173,7 +1310,7 @@ export function direct(spec: SceneSpec): Scene {
       expression: t.expression,
       gaze: gaze(p, f),
       ...(says ? { talk: says.mouth ?? ((frame: number) => babbleAt(frame, p.seed)) } : {}),
-      ...(seatOf(p, f) ? { seat: seatOf(p, f)!.h, seatAt: seatOf(p, f)!.at } : {}),
+      ...(seatOf(p, f) ? { seat: seatOf(p, f)!.h, seatAt: [seatOf(p, f)!.at[0], seatOf(p, f)!.h, seatOf(p, f)!.at[2]] as Vec3 } : {}),
     };
   };
 

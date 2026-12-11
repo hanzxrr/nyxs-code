@@ -19,6 +19,15 @@ const internals = (Remotion as unknown as { Internals?: { useTimelinePosition?: 
  */
 export const useCompositionFrame = (): number | null => (auditing() && internals?.useTimelinePosition ? internals.useTimelinePosition() : null);
 
+/**
+ * The frames a figure goes by. It is drawn at its world's frame, that of the `<Sequence>` it is in, as the
+ * camera is: a scene that starts later in the video plays from its own 0, in a check as in a render. In a
+ * check it is also noted at the composition's frame (`at`), which is where the notes say it is; null outside one.
+ */
+export function useFigureFrames(worldFrame: number): { frame: number; at: number | null } {
+  return { frame: worldFrame, at: useCompositionFrame() };
+}
+
 function hash(text: string) {
   let h = 2166136261;
   for (let i = 0; i < text.length; i++) h = Math.imul(h ^ text.charCodeAt(i), 16777619);

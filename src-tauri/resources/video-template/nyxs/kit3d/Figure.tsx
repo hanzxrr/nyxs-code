@@ -9,7 +9,7 @@ import { useRemotionEnvironment, useVideoConfig } from "remotion";
 import * as THREE from "three";
 import { builtOnce } from "./built";
 import { SVGLoader } from "three/examples/jsm/loaders/SVGLoader.js";
-import { noteFigure, noteId, useCompositionFrame } from "./audit";
+import { noteFigure, noteId, useFigureFrames } from "./audit";
 import type { ExpressionKey, PoseKey } from "./poses";
 import { edgeGeometry } from "./card";
 import { gripOfDrawing, type Big, type Grip } from "./grip";
@@ -94,7 +94,7 @@ import { ANKLE_Y, pathWalkAt, walkAt, type Walk } from "./stride3d";
 import { EXPRESSIONS, POSES, babbleAt, blinkAt, breathe, handOf, mixFace, mixHand, mixPose, walkPose, type Expression, type Face, type Hand as HandPose, type Limb, type Pose, type PoseName, type Reach } from "./poses";
 import { DEFAULT_DESIGN, INK, shade, type Design, type Drawing, type Held, type HeldAt, type Shoes, type Worn } from "./puppet";
 import { NO_INK } from "./pipeline";
-import { SIT_UNDER, type P } from "./rig";
+import { FIGURE_SEAT, type P } from "./rig";
 import { useWorld } from "./World";
 
 /** Design units, as the card draws them. */
@@ -104,6 +104,8 @@ const TW = 176;
 const NECK = 500;
 const SHOULDER_Y = 478;
 const HIP_Y = 250;
+/** Units the hips go down at a full `squat`. */
+const SQUAT_DROP = 118;
 const FOOT_Y = 34;
 const LEG = 112;
 const BONE = 102;
@@ -1219,8 +1221,8 @@ export const Figure: React.FC<FigureProps> = ({
   still = false,
 }) => {
   const { frame: worldFrame, sun } = useWorld();
-  const compFrame = useCompositionFrame();
-  const frame = compFrame || worldFrame;
+  // Drawn at the world's frame, noted in a check at the composition's: the two differ inside a <Sequence>.
+  const { frame, at: compFrame } = useFigureFrames(worldFrame);
   const { fps } = useVideoConfig();
   const root = React.useRef<THREE.Group>(null);
   useFrame(() => {
@@ -1281,10 +1283,11 @@ export const Figure: React.FC<FigureProps> = ({
   const sit = clamp(basePose.sit ?? 0);
   const walked = walk
     ? walkAt(walk, frame, unit)
-    : path && path.length > 0 && sit < 0.5
+    : path && path.length > 0 && sit < (seatAt ? 0.02 : 0.5)
       ? pathWalkAt(path, frame, fps, unit, runFrom)
       : null;
-  const going = walked && sit < 0.5 ? walked : null;
+  // On its way down onto a seat (or up from it) the hips move along the path without steps.
+  const going = walked && sit < (seatAt ? 0.02 : 0.5) ? walked : null;
   // The hips turn with the stride and the chest answers against them; the head stays level as it goes.
   const phase = going?.phase ?? 0;
   const pelvisYaw = going && going.on > 0.01 ? going.on * 4.5 * Math.sin(phase * Math.PI * 2) : 0;
@@ -1327,10 +1330,14 @@ export const Figure: React.FC<FigureProps> = ({
   const rawPos: Vec3 = going
     ? going.pos
     : seatAt && sit > 0.01
-      ? [seatAt[0], Math.max(0, seatAt[1] - fullHeight * SIT_UNDER) * sit, seatAt[2]]
+      ? (() => {
+          // Sitting down from in front of the seat, the hips go back onto it along the path; then it stays there.
+          const on = path && path.length > 0 ? pathAt(path, frame) : seatAt;
+          return [on[0], Math.max(0, (seatAt[1] > 0 ? seatAt[1] : seat) - unit * FIGURE_SEAT) * sit, on[2]] as Vec3;
+        })()
       : path && path.length > 0
         ? pathAt(path, frame)
-        : [position[0], position[1] + Math.max(0, seat - fullHeight * SIT_UNDER) * sit, position[2]];
+        : [position[0], position[1] + Math.max(0, seat - unit * FIGURE_SEAT) * sit, position[2]];
 
   const angle = (() => {
     if (turn !== undefined) return typeof turn === "function" ? turn(frame) : turn;
@@ -1944,12 +1951,22 @@ export const Figure: React.FC<FigureProps> = ({
   const drop = ankles
     ? Math.min(0, ...ankles.map((a) => a.y + Math.sqrt(Math.max(0, reach * reach - a.z * a.z)) - HIP_Y))
     : 0;
-  let lift = steps ? drop : -p.bob * H;
+  // Crouching: the hips go down with the feet kept on the floor (only standing still, not walking or seated).
+  const squat = !ankles && sit < 0.1 ? clamp(p.squat ?? 0) : 0;
+  let lift = steps ? drop : -p.bob * H - squat * SQUAT_DROP;
   // Where the hips are pushed forward to reach a planted foot (see `standLegs`).
   let hipZ = 0;
   const legs = ankles
     ? ankles.map((a, i) => reachLeg((i ? 1 : -1) * tw * 0.27 + sway * 0.4, HIP_Y + lift, a, steps![i].tilt))
-    : (() => {
+    : squat > 0.01
+      ? [-1, 1].map((k, i) => {
+          // The feet stay down, a little apart; the knees go forward. Eased in from the legs as they hang.
+          const hang = leg(k, i ? p.legR : p.legL, lift);
+          const down = reachLeg(k * tw * 0.27 + sway * 0.4, HIP_Y + lift, new THREE.Vector3(k * (tw * 0.27 + squat * 18), ANKLE_Y, squat * 10), 0);
+          const w = smoother(clamp(squat / 0.2));
+          return { h: hang.h.clone().lerp(down.h, w), kn: hang.kn.clone().lerp(down.kn, w), f: hang.f.clone().lerp(down.f, w), tilt: 0 };
+        })
+      : (() => {
         // Standing, a lifted or planted foot puts the weight on the other one (see `standLegs`).
         const st = standLegs([leg(-1, p.legL, lift), leg(1, p.legR, lift)], p, tw, lift, unit, sit);
         sway += st.shift;
@@ -1966,7 +1983,10 @@ export const Figure: React.FC<FigureProps> = ({
       .multiply(new THREE.Matrix4().makeTranslation(-sway, -(lift + HIP_Y), -hipZ));
     const inBody = legs.map((g) => [g.h, g.kn, g.f].map((v) => v.clone().applyMatrix4(toBody)));
     const swing = going ? going.on * 7 * Math.sin(going.phase * Math.PI * 4 - 1.4) : 0;
-    drapeOver(torso, torsoRest, inBody, 27 * limbW, HIP_Y + 30, swing);
+    // Seated, where the seat's top is in the body's own units: the figure was lifted onto it (or not, on a low one).
+    const seatTop = (seatAt && seatAt[1] > 0 ? seatAt[1] : seat) / unit - rawPos[1] / unit - lift;
+    const knee = inBody[0][1].clone().add(inBody[1][1]).multiplyScalar(0.5);
+    drapeOver(torso, torsoRest, inBody, 27 * limbW, HIP_Y + 30, swing, sit > 0.01 ? { sit, seatTop, knee } : undefined);
   }
   // The neck runs from inside the collar to inside the chin, so neither end shows.
   const neckFrom = NECK - 22;
@@ -2131,7 +2151,12 @@ function intoTorso(g: THREE.BufferGeometry, p: THREE.Vector3, r: number) {
  * back go out as far as a leg there needs, and the hem swings a little after the steps. `base` is the garment at rest;
  * `legs` are the legs' joints in the torso's own space.
  */
-function drapeOver(g: THREE.BufferGeometry, base: Float32Array, legs: THREE.Vector3[][], legR: number, hipY: number, swing: number) {
+/**
+ * Long clothes (coat, robe, dress) over the legs. `seated`: the cloth goes forward over the lap to the knees and hangs
+ * in front of the shins; what is behind the seat's front edge stops on the seat's top. Hanging straight from the hips,
+ * a seated coat, robe or dress went down through the seat and the chair (short 15, 2026-12-10).
+ */
+function drapeOver(g: THREE.BufferGeometry, base: Float32Array, legs: THREE.Vector3[][], legR: number, hipY: number, swing: number, seated?: { sit: number; seatTop: number; knee: THREE.Vector3 }) {
   const pos = g.attributes.position as THREE.BufferAttribute;
   const hem = g.userData.hem as number;
   const rows = new Map<number, [number, number]>();
@@ -2192,7 +2217,23 @@ function drapeOver(g: THREE.BufferGeometry, base: Float32Array, legs: THREE.Vect
     // From the hips down the cloth hangs more freely: the reach of the legs, and a sway that grows to the hem.
     const down = clamp((hipY - y) / (hipY - hem));
     const [front, back] = panel(Math.max(y, hem + 22));
-    pos.setXYZ(i, x, y, z * (z > 0 ? front : back) + swing * down * down);
+    const hung = z * (z > 0 ? front : back) + swing * down * down;
+    if (!seated) {
+      pos.setXYZ(i, x, y, hung);
+      continue;
+    }
+    const { sit, seatTop, knee } = seated;
+    // How much of the front this point is: 1 down its middle, 0 at the sides and behind.
+    const deep = torsoSize(g, Math.max(y, hem + 22))?.rz ?? 1;
+    const ahead = smoother(clamp(z / deep));
+    // The lap: from just under the waist the front goes out over the thighs to the knees.
+    const lap = clamp((hipY - y) / 50);
+    const kneeFront = knee.z + legR + 8;
+    const zs = Math.max(hung, lerp(hung, kneeFront * ahead, lap));
+    // Over the seat (behind its front edge, a little behind the knees) nothing goes under its top.
+    // Kept in order a few units over it: all flat on one height, the ink's normals went wild in black spots.
+    const ys = zs < knee.z - 20 && y < seatTop + 10 ? seatTop + 2 + 8 * clamp((y - hem) / Math.max(1, seatTop + 10 - hem)) : y;
+    pos.setXYZ(i, x, lerp(y, ys, sit), lerp(hung, zs, sit));
   }
   pos.needsUpdate = true;
   weldNormals(g);

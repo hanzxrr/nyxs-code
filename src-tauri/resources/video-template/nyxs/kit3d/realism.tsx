@@ -11,6 +11,9 @@ import { HDRLoader } from "three/examples/jsm/loaders/HDRLoader.js";
 import { rnd, type Vec3 } from "./math";
 import { at, useLoaded, type Place } from "./stage";
 import { NO_INK } from "./pipeline";
+import { partsAtRest, poseParts, type ModelPart, type PartRest } from "./modelParts";
+
+export type { ModelPart } from "./modelParts";
 import { GUST_GLSL } from "./wind";
 import { useWorld } from "./World";
 import { asset, hideTest, kitMedia, libraryIdOf } from "./library";
@@ -215,10 +218,18 @@ export type ModelProps = Place & {
    * story's own. `draw` paints the new picture; without it the material is left a plain colour.
    */
   replace?: readonly { match: string; color?: string; draw?: (c: CanvasRenderingContext2D, w: number, h: number) => void; size?: readonly [number, number] }[];
+  /**
+   * Pieces of the model moved on their own, by the name of their node (exact, or a word of it): a chess piece swept off
+   * the board, a door, a wheel. `move` is metres in the model's place (as `position`), `turn` degrees round the
+   * upright through the piece, `tilt` degrees forward (x) and sideways (z), `hide` takes it away. Say them every frame
+   * from the scene's own frame: a piece left out goes back to where the model has it. A piece inside a moved piece
+   * goes with it. A wrong name throws with the names the model has.
+   */
+  parts?: Record<string, ModelPart>;
 };
 
 /** A model made in a 3D program, with its own materials, casting and taking shadows. */
-export const Model: React.FC<ModelProps> = ({ src, length, front = 0, recolor, contact = true, replace, ...place }) => {
+export const Model: React.FC<ModelProps> = ({ src, length, front = 0, recolor, contact = true, replace, parts, ...place }) => {
   const original = useLoaded(src, () => loadModel(src));
   const model = useMemo(() => {
     if (!original) return null;
@@ -263,8 +274,14 @@ export const Model: React.FC<ModelProps> = ({ src, length, front = 0, recolor, c
     m.position.set(-(box.min.x + size.x / 2), -box.min.y, -(box.min.z + size.z / 2));
     holder.scale.setScalar(k);
     holder.userData.foot = [size.x * k, size.z * k];
+    holder.userData.parts = partsAtRest(holder);
     return holder;
   }, [original, length, front, recolor?.match, recolor?.color, replace]);
+  // Every frame draws from here, so the parts are set during the render, as the frame says.
+  if (model && (parts || (model.userData.posed as boolean | undefined))) {
+    poseParts(model.userData.parts as Map<string, PartRest>, parts);
+    model.userData.posed = Boolean(parts);
+  }
   return model ? (
     <group {...at(place)}>
       <primitive object={model} />

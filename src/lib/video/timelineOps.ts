@@ -1278,7 +1278,7 @@ export function freezeFrame(
       return e;
     }) as Clip["effects"],
   });
-  const withAsset = tl.assets.some((a) => a.id === still.id) ? tl : { ...tl, assets: [...tl.assets, still] };
+  const withAsset = addAssetOnce(tl, still);
   const timeline = withComp(withAsset, compId, (c) => {
     const tracks = c.tracks.map((tr) => {
       if (tr.locked) return tr;
@@ -1349,6 +1349,18 @@ export function timelineProblems(tl: Timeline): string[] {
  * the same kind where it fits, or to a new track of that kind added right above. Returns the
  * same reference when nothing was wrong.
  */
+/**
+ * Adds an asset a tool made, once. The open editor adds files that appear in media/ by itself (`useNewMedia`), under
+ * ids of its own: when it got to the tool's file first, that copy (with no clip on it yet) gives way to the tool's,
+ * instead of the project keeping the same file twice.
+ */
+export function addAssetOnce(tl: Timeline, asset: Asset): Timeline {
+  if (tl.assets.some((a) => a.id === asset.id)) return tl;
+  const used = new Set(tl.compositions.flatMap((c) => c.tracks.flatMap((t) => t.clips.map((x) => ("assetId" in x ? x.assetId : undefined)))));
+  const src = asset.src.toLowerCase();
+  return { ...tl, assets: [...tl.assets.filter((a) => a.src.toLowerCase() !== src || used.has(a.id)), asset] };
+}
+
 export function repairTimeline(tl: Timeline): Timeline {
   if (timelineProblems(tl).length === 0) return tl;
   const compositions = tl.compositions.map((comp) => {

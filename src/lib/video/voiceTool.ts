@@ -4,7 +4,7 @@ import type { VideoToolDef, VideoToolResult } from "@/lib/videoTools";
 import * as edits from "./agentEdits";
 import { VideoToolError, type EditResult } from "./agentEdits";
 import { buildCaptionsClip, insertCaptionsClip, toCaptions, type CaptionsMode } from "./captions";
-import { assetFramesInComp, locateClip } from "./timelineOps";
+import { addAssetOnce, assetFramesInComp, locateClip } from "./timelineOps";
 import { newId, type Asset, type AudioClip, type CaptionsClip, type Clip, type Composition, type TextStyle, type Timeline } from "./timelineSchema";
 import type { VideoCallContext, VideoTarget } from "./videoControl";
 
@@ -511,7 +511,7 @@ const overlaps = (a: Clip, from: number, end: number) => a.from < end && from < 
 
 const stemId = (clipId: string, speaker: string) => `${clipId}-by-${speaker.replace(/[^\p{L}\p{N}]+/gu, "-")}`;
 
-const withAsset = (tl: Timeline, asset: Asset): Timeline => (tl.assets.some((a) => a.id === asset.id) ? tl : { ...tl, assets: [...tl.assets, asset] });
+const withAsset = (tl: Timeline, asset: Asset): Timeline => addAssetOnce(tl, asset);
 
 /** Puts each character's file on a track of its own, in step with the narrator's clip. */
 function placeStems(tl: Timeline, compId: string, clipId: string, made: VoiceResult, playhead: number): Timeline {

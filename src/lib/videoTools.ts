@@ -678,7 +678,7 @@ function rangeArg(input: Json, comp: Composition): [number, number] {
   return [a, b];
 }
 
-const addAsset = (tl: Timeline, asset: Asset): Timeline => (tl.assets.some((a) => a.id === asset.id) ? tl : { ...tl, assets: [...tl.assets, asset] });
+const addAsset = (tl: Timeline, asset: Asset): Timeline => ops.addAssetOnce(tl, asset);
 
 /** The skill, whole or one section ("schema", "remotion", "footage"…). */
 function guideText(topic: unknown): string {

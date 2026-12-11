@@ -132,6 +132,11 @@ export type Pose = {
   /** A foot set down on something (see `Plant`). */
   plantL?: Plant;
   plantR?: Plant;
+  /**
+   * 0 standing .. 1 down on the heels: the 3D figure's hips go down and its knees forward with the feet kept on the
+   * floor. Before, `crouch` only bent the knees a little and the figure still read as standing (short 15, 2026-12-10).
+   */
+  squat?: number;
 };
 
 const limb = (out = 0, swing = 0, bend = 0, up = 0, hand?: Hand, twist = 0, wrist = 0): Limb => ({ out, swing, bend, up, twist, wrist, ...(hand ? { hand } : {}) });
@@ -161,7 +166,7 @@ export const POSES = {
   facepalm: pose({ armR: { ...limb(44, 60, 120), hand: { curl: 0, spread: 0.3, index: 0 } }, reachR: { on: 1, up: 0.84, out: 44, near: 1 }, headDrop: 0.13, headTilt: 7, lean: 5 }),
   hide: pose({ armL: limb(55, 55, 115), armR: limb(55, 55, 115), reachL: { on: 1, up: 0.55, out: 30 }, reachR: { on: 1, up: 0.55, out: 30 }, headDrop: 0.08, squash: 0.07, lean: 4 }),
   sit: pose({ sit: 1, legL: limb(10, 82, -78), legR: limb(10, 82, -78), armL: limb(14, 26, 22), armR: limb(14, 26, 22) }),
-  crouch: pose({ squash: 0.16, legL: limb(22, 24, -44), legR: limb(22, 24, -44), lean: 14 }),
+  crouch: pose({ squat: 0.85, squash: 0.04, legL: limb(22, 24, -44), legR: limb(22, 24, -44), lean: 24, headTilt: -6, armL: limb(20, 48, 40), armR: limb(20, 48, 40) }),
   jump: pose({ bob: 0.35, armL: limb(118, 110, 20, 1), armR: limb(118, 110, 20, 1), legL: limb(20, -18, -52), legR: limb(14, 40, -62), squash: -0.06 }),
   fall: pose({ bob: 0.2, armL: limb(132, -120, 24, 1, OPEN), armR: limb(112, 110, 30, 1), legL: limb(34, -30, -30), legR: limb(38, 30, -40), headTilt: -10, lean: -12 }),
   // Four arms that play with every angle: forward, back, across and high, each with its own roll and wrist.
@@ -202,6 +207,7 @@ export function mixPose(a: Pose, b: Pose, t: number): Pose {
     inL: lerp(a.inL, b.inL, k), inR: lerp(a.inR, b.inR, k), reachL: mixReach(a.reachL, b.reachL, k), reachR: mixReach(a.reachR, b.reachR, k),
     armL: mixLimb(a.armL, b.armL, t), armR: mixLimb(a.armR, b.armR, t), legL: mixLimb(a.legL, b.legL, k), legR: mixLimb(a.legR, b.legR, k),
     plantL: mixPlant(a.plantL, b.plantL, k), plantR: mixPlant(a.plantR, b.plantR, k),
+    ...(a.squat || b.squat ? { squat: lerp(a.squat ?? 0, b.squat ?? 0, k) } : {}),
   };
 }
 

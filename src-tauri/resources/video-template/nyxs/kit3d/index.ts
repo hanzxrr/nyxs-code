@@ -62,7 +62,7 @@ export type { FleetModel, VehicleKind, VehicleProps } from "./fleet";
 export { Gantry, Guardrail, laneX, Poles, Road, roadWidth, SoundWall } from "./road";
 export type { PolesProps, RoadProps } from "./road";
 export { Environment, Lawn, Model, Surface } from "./realism";
-export type { ModelProps, SurfaceMaps } from "./realism";
+export type { ModelPart, ModelProps, SurfaceMaps } from "./realism";
 export type { WorldLook } from "./World";
 export { ConcreteWall, Home, metreUV } from "./realhome";
 export { WoodTable } from "./propsreal";

@@ -1,6 +1,7 @@
 import * as edits from "./agentEdits";
 import type { EditResult } from "./agentEdits";
 import { SFX_KINDS, type SfxKind } from "./sfxTool";
+import { addAssetOnce } from "./timelineOps";
 import { newId, type Asset, type Composition, type Timeline } from "./timelineSchema";
 import type { MusicMood, MusicResult } from "./videoApi";
 
@@ -48,7 +49,7 @@ export function voiceRangesOf(comp: Composition): [number, number][] {
   return merged.map(([a, b]) => [a / comp.fps, b / comp.fps]);
 }
 
-const addAsset = (tl: Timeline, asset: Asset): Timeline => (tl.assets.some((a) => a.id === asset.id) ? tl : { ...tl, assets: [...tl.assets, asset] });
+const addAsset = (tl: Timeline, asset: Asset): Timeline => addAssetOnce(tl, asset);
 
 /** Puts a composed piece on an audio track from frame 0, its volume ducking under the voice. */
 export function placeMusic(tl: Timeline, compId: string, m: MusicResult, playhead: number, addMarkers = false): EditResult & { clipId: string } {

@@ -6,17 +6,17 @@ import React, { createContext, useContext, useEffect, useMemo } from "react";
 import * as THREE from "three";
 import { copyMap } from "./maps";
 import { FIGURE_UNITS, Inked, headFront, paint, type BodyAt } from "./Figure";
-import { useCompositionFrame } from "./audit";
+import { useFigureFrames } from "./audit";
 import { clamp, lerp } from "./math";
 import { INK, shade } from "./puppet";
 import { useWorld } from "./World";
 
 const { H, W, NECK, HIP_Y } = FIGURE_UNITS;
 
-/** The frame the figure is drawn at: the composition's, or the world's outside one. */
+/** The frame the figure is drawn at: its world's, as the figure itself (`useFigureFrames`). */
 export function useWearFrame() {
   const { frame } = useWorld();
-  return useCompositionFrame() || frame;
+  return useFigureFrames(frame).frame;
 }
 
 /**

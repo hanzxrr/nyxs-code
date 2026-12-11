@@ -17,6 +17,12 @@ export const HAND_R = 36;
 /** Design units from the floor to the underside of a sitting figure (hip at 930, thigh 28 thick). Short
  *  legs: a real chair is higher, so whoever sits on one is lifted onto it (`Figure`'s `seat`). */
 export const SIT_UNDER = FLOOR - (800 + 130 - 10 + 28);
+/**
+ * Of the 3D `Figure` (900 units tall): units from the floor to under its thighs when it sits with nothing under it.
+ * A seat higher than that (in metres, times the height over 900) lifts it by the difference. 238 puts a 1.7 m
+ * figure on a kitchen chair (0.45 m) as it was drawn before seats had heights of their own.
+ */
+export const FIGURE_SEAT = 238;
 /** Design units the feet may hang under the floor and still be on the canvas, boot included. */
 export const HANG_MAX = CARD_H - FLOOR - 32;
 

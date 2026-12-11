@@ -28,7 +28,7 @@ describe("heavy video jobs take turns", () => {
     expect(JSON.parse(readFileSync(file, "utf8"))).toMatchObject({ pid: process.pid, task: "proxy", project: "agloe" });
     const heard: string[] = [];
     let second: { release: () => void } | null = null;
-    const waiting = takeHeavyLock(file, { task: "check", pollMs: 10, onWait: (s: string) => heard.push(s), isAlive: () => true }).then((t) => (second = t));
+    const waiting = takeHeavyLock(file, { task: "check", pollMs: 10, onWait: (s: string) => heard.push(s), isAlive: () => true }).then((t: { release: () => void }) => (second = t));
     await new Promise((r) => setTimeout(r, 60));
     expect(second).toBeNull();
     expect(heard).toEqual(["waiting for proxy of agloe to finish"]);

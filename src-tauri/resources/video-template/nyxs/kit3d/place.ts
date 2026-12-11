@@ -19,7 +19,17 @@ export const step = (v: number, q: number) => Math.round(v / q) * q;
  * chair, `SEAT`); put it at the middle of the seat, inside the chair's solid. `out`: out of sight (behind a
  * door), so coming in from it isn't a pop.
  */
-export type Mark = { pos: Vec3; note?: string; seat?: boolean | number; out?: boolean };
+export type Mark = {
+  pos: Vec3;
+  note?: string;
+  seat?: boolean | number;
+  /**
+   * Of a seat: degrees its chair faces (0 = +z, as `<Chair turn>`). Whoever sits there faces the same way, whatever they
+   * look at. Without it, `stage()` takes it from the solid round the seat (the mark sits towards the chair's front).
+   */
+  face?: number;
+  out?: boolean;
+};
 /** Metres from the floor to the top of a kitchen chair's seat: a mark's `seat: true`. */
 export const SEAT = 0.45;
 /**
@@ -31,7 +41,7 @@ export function chair(pos: readonly [number, number], turn = 0, seat = SEAT): { 
   const a = rad(turn);
   const half = 0.25;
   return {
-    mark: { pos: [pos[0] + Math.sin(a) * 0.08, 0, pos[1] + Math.cos(a) * 0.08], seat },
+    mark: { pos: [pos[0] + Math.sin(a) * 0.08, 0, pos[1] + Math.cos(a) * 0.08], seat, face: turn },
     solid: { min: [pos[0] - half, 0, pos[1] - half], max: [pos[0] + half, seat + 0.5, pos[1] + half] },
   };
 }
@@ -74,6 +84,15 @@ export function stage(input: { marks?: Record<string, MarkInput>; things?: Recor
     const mark: Mark = "pos" in m ? { ...m, pos: onFloor(m.pos) } : { pos: onFloor(m) };
     const inside = Object.entries(solids).find(([, s]) => blocks(s) && !mark.seat && inBox(mark.pos, s));
     if (inside) throw new Error(`The mark "${name}" is inside the solid "${inside[0]}": nobody can stand there. Move it out, or mark it as a seat.`);
+    if (mark.seat && mark.face === undefined) {
+      // A seat put a little towards its chair's front, as `chair()` does, faces that way.
+      const round = Object.values(solids).find((s) => blocks(s) && inBox(mark.pos, s));
+      if (round) {
+        const dx = mark.pos[0] - (round.min[0] + round.max[0]) / 2;
+        const dz = mark.pos[2] - (round.min[2] + round.max[2]) / 2;
+        if (Math.hypot(dx, dz) > 0.03) mark.face = (Math.atan2(dx, dz) * 180) / Math.PI;
+      }
+    }
     marks[name] = mark;
   }
   const things: Record<string, Thing> = {};

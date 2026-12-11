@@ -2,6 +2,7 @@ import { useEffect } from "react";
 import { subscribeFsChange } from "@/lib/fsWatch";
 import type { Asset } from "@/lib/video/timelineSchema";
 import { getTimelineState, isGestureActive, timelineActions } from "@/lib/video/timelineStore";
+import { followEditor } from "@/lib/video/videoControl";
 import { importMedia, listMedia, type MediaFile } from "@/lib/video/videoApi";
 import { withAssets } from "./media";
 
@@ -90,10 +91,14 @@ export function useNewMedia(workspace: string, slug: string, ready: boolean): vo
       }
       const usable = added.filter(isUsableAsset);
       if (!usable.length) return;
+      const before = getTimelineState().timeline;
       timelineActions.apply((tl) => {
         const known = new Set(tl.assets.map((a) => key(a.src)));
         return withAssets(tl, usable.filter((a) => !known.has(key(a.src))));
       });
+      // Not an edit of anybody's: the agents' calls don't report it as one.
+      const after = getTimelineState().timeline;
+      if (before && after) followEditor(before, after);
     };
 
     const scan = async () => {

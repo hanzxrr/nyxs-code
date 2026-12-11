@@ -2,7 +2,7 @@ import { invoke } from "@/lib/ipc";
 import { getCurrentUserId } from "@/lib/auth";
 import * as edits from "./agentEdits";
 import { VideoToolError, type EditResult } from "./agentEdits";
-import { assetFramesInComp } from "./timelineOps";
+import { addAssetOnce, assetFramesInComp } from "./timelineOps";
 import { newId, type Asset, type Clip, type Composition, type Timeline } from "./timelineSchema";
 
 // Sound effects for the agent's `sfx` tool: what it asked for, as the fewest files to make
@@ -125,7 +125,7 @@ const isSfxTrack = (name: string) => name === TRACK_NAME || name.startsWith(`${T
 /** Adds the cues to the timeline. With `replace`, the effects this tool placed before go first. */
 export function placeCues(tl: Timeline, compId: string, cues: SfxCue[], result: SfxResult, replace: boolean, playhead: number): EditResult {
   let doc: Timeline = tl;
-  for (const s of result.sounds) if (!doc.assets.some((a) => a.id === s.asset.id)) doc = { ...doc, assets: [...doc.assets, s.asset] };
+  for (const s of result.sounds) doc = addAssetOnce(doc, s.asset);
   const before = edits.requireComp(doc, compId);
   const old = replace ? before.tracks.filter((t) => isSfxTrack(t.name) && !t.locked).flatMap((t) => t.clips.filter((c) => c.id.startsWith("sfx-")).map((c) => c.id)) : [];
   if (old.length) doc = edits.deleteClips(doc, compId, { clip_ids: old }).timeline;

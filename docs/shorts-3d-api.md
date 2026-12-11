@@ -103,7 +103,11 @@ built.
     right at the end of it. With no `from`, it keeps to the side of the last framing.
   - **Walks.** `go`, `enter`, `exit` become sampled `path` keys round the solids. An end inside a
     solid (a `seat` mark in its chair) is reached from that solid's side nearest the mark, round the
-    rest, and only then in; before, no route was found and the walk went straight through. A side
+    rest, and only then in; before, no route was found and the walk went straight through. A seat that
+    faces somewhere (a mark's `face`, from `chair()` or from where it sits in its solid) is walked to its
+    front (`SEAT_FRONT`, 0.4 m); there the walker turns its back to it standing (`SEAT_TURN` frames) and
+    goes back onto it as it sits (`SEAT_DOWN`), and while seated its body faces the seat's way whatever
+    `look` and `turn` say (`seatYaw`). Gestures done seated keep the seated legs (`seatedAs`). A side
     (`"left"`, `"right"`) is found with the camera of that frame, which is found first from where
     people are going: somebody coming in counts as already there, somebody leaving as still there.
   - **Acting.** `do` becomes `PoseKey`s (a wind-up, the pose, the way back), `feel` `ExpressionKey`s,
@@ -142,7 +146,7 @@ flat), `beard` (none moustache full stubble), `glasses`, `wide` (1), `headSize` 
 | `gaze`, `blink`, `seed` | Where the pupils point `[x, y]` -1..1; blinks; its own rhythm of blinks and breath, one per person |
 | `tilt`, `scale` | Lean of the whole body (radians), size |
 | `still` | No breathing or shifting of weight: a statue, a waxwork, a mannequin (with `blink={false}`) |
-| `seat` / `seatAt` | Height of the seat when it sits (0.45 is `Chair`), and the seat's anchor; `direct()` sets both from a mark's `seat` |
+| `seat` / `seatAt` | Height of the seat when it sits (0.45 is `Chair`), and the seat's anchor `[x, top, z]`; `direct()` sets both from a mark's `seat`. Seated, long clothes lie on the seat and fall over the knees |
 | `hold` | Things held: the `held*` helpers below, or `heldObject` for a model of one's own |
 | `onHead` / `onBody` | 3D pieces worn, in the head's or body's own space (`FIGURE_AT`, `FIGURE_UNITS`); `ears={false}` under hair that covers them |
 | `wear`, `extra` | Accessories drawn on a canvas for the head, torso or hips, and extra details drawn on the figure |
