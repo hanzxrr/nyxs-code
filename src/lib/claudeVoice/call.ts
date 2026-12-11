@@ -8,6 +8,8 @@ import { VoiceSocket, VoiceSocketError } from "./socket";
 import { Speaker } from "./speaker";
 import { noteComposerTyping } from "@/lib/claudeCodePrewarm";
 import { invoke } from "@/lib/ipc";
+import { holdTurnDone } from "@/lib/notify";
+import { DoneCue } from "./doneCue";
 
 // A voice call with Claude in one chat, on the user's Claude plan: Anthropic's dictation hears
 // the user, each finished sentence goes to the chat as the user's message, the session's own
@@ -112,6 +114,8 @@ class Call {
    *  its voice starts, to see where a reply's wait goes. */
   private timing: { from: number; at: number; steps: string[] } | null = null;
   private saidAny = false;
+  /** The turn's "finished" chime, kept until the voice has read the whole reply. */
+  private doneCue = new DoneCue();
 
   private mark(step: string): void {
     if (this.timing) this.timing.steps.push(`${step} ${Math.round(performance.now() - this.timing.from)} ms`);
@@ -153,6 +157,11 @@ class Call {
     if (!this.live) return this.end();
     await this.mic.start((frame) => this.listen?.sendAudio(frame));
     if (!this.live) return this.end();
+    holdTurnDone((chatId, alert) => {
+      if (!this.live || chatId !== this.chatId) return false;
+      this.doneCue.hold(alert);
+      return true;
+    });
     // The session's Claude Code process starts now, as when the user starts typing, so the first
     // sentence doesn't wait for it. A new session gets one with no session yet, which its first
     // sentence takes.
@@ -199,6 +208,7 @@ class Call {
   private async ask(text: string): Promise<void> {
     const id = `voice-${Date.now()}-${Math.random().toString(36).slice(2, 7)}`;
     this.endSpeech();
+    this.doneCue.drop();
     this.asked = id;
     this.timing = { from: performance.now(), at: Date.now(), steps: [] };
     this.saidAny = false;
@@ -275,6 +285,8 @@ class Call {
   private tick(): void {
     if (!this.live) return;
     this.follow();
+    // After `follow`: the reply's last words are queued by now, so the voice counts as busy with them.
+    this.doneCue.tick({ speaking: this.speaker.busy, awaiting: this.asked !== null });
     const speaking = this.player.speaking;
     if (speaking && this.timing) {
       this.mark("voice");
@@ -289,6 +301,8 @@ class Call {
 
   end(): void {
     this.live = false;
+    holdTurnDone(null);
+    this.doneCue.flush();
     for (const t of this.timers) clearInterval(t);
     this.timers = [];
     this.listen?.close();

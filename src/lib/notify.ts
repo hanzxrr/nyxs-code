@@ -105,12 +105,23 @@ async function alertUser(kind: NotificationKind, body: string, chatId?: string, 
 
 const tr = () => getTranslations(getLanguage()).notify;
 
+/** Takes a chat's "finished" alert to give it later, or answers false to let it go now. */
+export type TurnDoneHold = (chatId: string, alert: () => void) => boolean;
+let turnDoneHold: TurnDoneHold | null = null;
+
+/** A voice call in a chat gives its "finished" alert itself, once Claude's voice has read the reply. */
+export function holdTurnDone(hold: TurnDoneHold | null): void {
+  turnDoneHold = hold;
+}
+
 /** A turn that ended with a wrap-up says where it stands instead of "finished", and its next
  *  steps come as buttons that send them to the session without opening it. */
 export async function notifyTurnDone(chatId?: string): Promise<void> {
   const wrapUp = chatId ? wrapUpStatus(chatId) : undefined;
   const actions = wrapUp?.actions?.map((a) => ({ id: WRAP_UP_ACTION_PREFIX + a, label: wrapUpLabel(a) }));
-  await alertUser("responseCompletions", wrapUp?.line || tr().taskFinished, chatId, actions?.length ? actions : undefined);
+  const alert = () => alertUser("responseCompletions", wrapUp?.line || tr().taskFinished, chatId, actions?.length ? actions : undefined);
+  if (chatId && turnDoneHold?.(chatId, () => void alert())) return;
+  await alert();
 }
 
 /** A turn the computer's sleep cut fails once it wakes: its reply is marked as cut instead, and
