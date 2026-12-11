@@ -23,6 +23,7 @@ import { runMigrations } from "./lib/migrations";
 import { refreshNotificationPrefs } from "./lib/notificationPrefs";
 import { runHeadless, type HeadlessArgs } from "./headless";
 import { installWhatsAppAutoStart } from "./lib/whatsapp";
+import { installDesktopIntegration } from "./lib/desktopIntegration";
 import { getLanguage, loadLanguage } from "./lib/i18n";
 
 installFrontendLogging();
@@ -82,11 +83,14 @@ function mount(): void {
   });
   const [headless] = await Promise.all([headlessArgs, account, keys, language]);
   if (headless) {
+    playSplash();
     await runHeadless(headless);
     return;
   }
   mount();
+  playSplash();
   installWhatsAppAutoStart();
+  installDesktopIntegration();
   // The quick-prompt window (its own entry, quick.html) is built once this one is drawn and
   // idle, not alongside it at start-up; the shortcut builds it if it comes first.
   const prewarmQuick = () => void invoke("quick_prewarm").catch(() => undefined);
@@ -95,10 +99,24 @@ function mount(): void {
   else window.setTimeout(prewarmQuick, 2000);
 })();
 
-const SPLASH_MIN_MS = 1900;
-const splash = document.getElementById("nyxs-splash");
-if (splash) {
-  window.setTimeout(() => {
+/** A beat on the empty background (the logo has already shrunk away) before the fade. */
+const SPLASH_HOLD_MS = 100;
+/** Never wait longer than this once the animation has started, even if it never reports its end. */
+const SPLASH_MAX_MS = 5000;
+/** If start-up never gets to play the splash (an error before mount), it still goes away. */
+const SPLASH_FALLBACK_MS = 10000;
+let splashStarted = false;
+
+/** Plays the start-up splash's logo animation (#nyxs-splash in index.html, held still until
+ *  `.nyxs-go`) and fades the splash out once it has played whole. It starts once the app has
+ *  mounted and the page is idle: during start-up the main thread is too busy to draw it, and an
+ *  animation started earlier was seen half done and cut off. */
+function playSplash(): void {
+  const splash = document.getElementById("nyxs-splash");
+  if (!splash || splashStarted) return;
+  splashStarted = true;
+  const wait = (ms: number) => new Promise<void>((done) => window.setTimeout(done, ms));
+  const hide = () => {
     splash.classList.add("nyxs-hide");
     // The browser's websites, drawn over everything, show once it has faded out (splash.ts).
     let gone = false;
@@ -110,5 +128,19 @@ if (splash) {
     };
     splash.addEventListener("transitionend", remove, { once: true });
     window.setTimeout(remove, 700);
-  }, SPLASH_MIN_MS);
+  };
+  const go = () => {
+    splash.classList.add("nyxs-go");
+    const played = Promise.all(splash.getAnimations({ subtree: true }).map((a) => a.finished))
+      .then(() => wait(SPLASH_HOLD_MS))
+      .catch(() => undefined);
+    void Promise.race([played, wait(SPLASH_MAX_MS)]).then(hide);
+  };
+  // Two frames after the page goes idle, so the app's first render is out of the way.
+  const afterIdle = (run: () => void) => {
+    if (typeof window.requestIdleCallback === "function") window.requestIdleCallback(run, { timeout: 1500 });
+    else window.setTimeout(run, 300);
+  };
+  afterIdle(() => requestAnimationFrame(() => requestAnimationFrame(go)));
 }
+window.setTimeout(playSplash, SPLASH_FALLBACK_MS);

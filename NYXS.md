@@ -115,9 +115,10 @@ work around them on your own; if a task seems to need it, ask the user first.
 
 ### Startup
 
-- **The splash stays at least 1.9 s** (`SPLASH_MIN_MS` in `src/main.tsx`), the length of the logo
-  animation in `index.html`, so the animation is always seen whole. Don't shorten or remove it to
-  speed up startup.
+- **The splash's logo animation plays whole** (`playSplash` in `src/main.tsx`): `index.html` holds
+  it still, it starts once the app has mounted and the page is idle (earlier, start-up froze it
+  halfway), and the splash fades only after it has ended. Don't shorten or remove it to speed up
+  startup. Animate only transform, opacity and clip-path there.
 
 ### Chat
 
