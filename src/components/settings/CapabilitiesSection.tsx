@@ -7,6 +7,7 @@ import { playVoicePreview, stopVoicePreview, usePlayingVoice } from "@/lib/voice
 import { AudioLines } from "@/components/artifacts/design/claudeIcons";
 import { MusicSettingsSection } from "./MusicSettingsSection";
 import { VoiceSettingsSection } from "./VoiceSettingsSection";
+import { VoiceCallAccessRow } from "./VoiceCallAccessRow";
 import { SettingSelect } from "./SettingSelect";
 import { PaneGroup, PaneRow, SettingsToggle } from "./settingsControls";
 import { useSettingAnchor } from "./useSettingAnchor";
@@ -87,6 +88,7 @@ export function CapabilitiesSection() {
 
       <div ref={voiceAnchor} className="mb-8">
         <PaneGroup title={cp.voice}>
+          <VoiceCallAccessRow />
           <PaneRow label={cp.spokenLanguage}>
             <SettingSelect<string>
               pane

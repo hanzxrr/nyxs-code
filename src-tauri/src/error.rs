@@ -70,6 +70,52 @@ impl CmdError {
         .with("detail", detail)
     }
 
+    // ── Voice calls with Claude (the `user:voice` scope on the Claude Code login)
+
+    /// No Claude Code login with a refresh token to add voice calls to.
+    pub fn voice_not_signed_in() -> Self {
+        Self::new(
+            "voiceNotSignedIn",
+            "Sign in to Claude Code with your Claude account to turn on voice calls".into(),
+        )
+    }
+
+    /// The login can't be opened for writing: nothing was changed.
+    pub fn voice_login_locked(detail: impl fmt::Display) -> Self {
+        Self::new(
+            "voiceLoginLocked",
+            format!("Voice calls weren't turned on, and the Claude login wasn't changed: {detail}"),
+        )
+        .with("detail", detail)
+    }
+
+    /// Anthropic didn't add voice calls to the login.
+    pub fn voice_scope_refused(detail: impl fmt::Display) -> Self {
+        Self::new(
+            "voiceScopeRefused",
+            format!("Claude didn't turn on voice calls for this account: {detail}"),
+        )
+        .with("detail", detail)
+    }
+
+    /// The renewed login couldn't be saved where Claude Code reads it.
+    /// With `kept_copy`, the account's saved copy in Settings → Agents holds it.
+    pub fn voice_login_unsaved(detail: impl fmt::Display, kept_copy: bool) -> Self {
+        if kept_copy {
+            Self::new(
+                "voiceLoginKeptCopy",
+                format!("The renewed Claude login couldn't be saved ({detail}). Pick the account again in Settings → Agents to put it back."),
+            )
+            .with("detail", detail)
+        } else {
+            Self::new(
+                "voiceLoginUnsaved",
+                format!("The renewed Claude login couldn't be saved ({detail}). Sign in to Claude Code again."),
+            )
+            .with("detail", detail)
+        }
+    }
+
     /// Switching, adding or removing one of a CLI's saved accounts failed.
     pub fn account_change_failed(name: &str, detail: impl fmt::Display) -> Self {
         Self::new(

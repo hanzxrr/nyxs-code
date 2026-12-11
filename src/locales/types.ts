@@ -1174,6 +1174,12 @@ export interface Translations {
       speedNormal: string;
       speedFast: string;
       voiceServices: string;
+      voiceCalls: string,
+      voiceCallsDesc: string,
+      voiceCallsOn: string,
+      voiceCallsSignIn: string,
+      voiceCallsEnable: string,
+      voiceCallsEnabling: string,
     };
     yourNyxsPane: {
       instructions: string;
@@ -2884,6 +2890,11 @@ export interface Translations {
     invalidUrl: string;
     serverExited: string;
     serverTimeout: string;
+    voiceNotSignedIn: string;
+    voiceLoginLocked: string;
+    voiceScopeRefused: string;
+    voiceLoginKeptCopy: string;
+    voiceLoginUnsaved: string;
   };
   filePath: {
     open: string;

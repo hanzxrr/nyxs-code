@@ -11,6 +11,8 @@ import { noteComposerTyping } from "@/lib/claudeCodePrewarm";
 import { invoke } from "@/lib/ipc";
 import { holdTurnDone } from "@/lib/notify";
 import { DoneCue } from "./doneCue";
+import { LiveCall } from "./live/liveCall";
+import type { LiveErrorCode } from "./live/protocol";
 
 // A voice call with Claude in one chat, on the user's Claude plan: Anthropic's dictation hears
 // the user, each finished sentence goes to the chat as the user's message, the session's own
@@ -321,8 +323,84 @@ function join(a: string, b: string): string {
   return [a.trim(), b.trim()].filter(Boolean).join(" ");
 }
 
-let call: Call | null = null;
+let call: Call | LiveCall | null = null;
 let errorTimer: ReturnType<typeof setTimeout> | null = null;
+
+/** The code the call's button shows for a live call's error. */
+function liveErrorCode(code: LiveErrorCode): string {
+  if (code === "no_mic") return "no_mic";
+  if (code === "unavailable") return "rejected";
+  if (code === "signed_out") return "not_signed_in";
+  return "socket";
+}
+
+/** Sends what the assistant hands over to the chat, as the person's spoken message. */
+async function sendSpoken(chatId: string, text: string): Promise<{ chatId: string; messageId: string; queued: boolean } | null> {
+  if (chatId === NEW_VOICE_CHAT) {
+    const made = (await starter?.start(text)) ?? null;
+    if (!made) return null;
+    set({ chatId: made });
+    const first = reader?.(made)?.find((m) => m.role === "user");
+    if (!first) return null;
+    sink?.(made, [{ type: "spoken", id: first.id }]);
+    return { chatId: made, messageId: first.id, queued: false };
+  }
+  const bridge = sessionBridge();
+  if (!bridge) return null;
+  const id = `voice-${Date.now()}-${Math.random().toString(36).slice(2, 7)}`;
+  const outcome = await bridge.send(undefined, chatId, text, { message: { id, content: text, voice: true } });
+  if (outcome === "missing" || outcome === "unsupported") return null;
+  return { chatId, messageId: id, queued: outcome === "queued" };
+}
+
+/** A call on Claude's own voice mode (live/liveCall.ts). Answers false when the built-in browser
+ *  has no claude.ai login, so the caller falls back to the dictation-and-voice call. */
+async function startLive(chatId: string): Promise<boolean> {
+  const voice = voiceSettings(getLanguage());
+  let connected = false;
+  let signedOut = false;
+  const mine: LiveCall = new LiveCall(chatId, {
+    phase(phase, level) {
+      if (call !== mine) return;
+      if (phase !== "connecting") connected = true;
+      set({ phase, level });
+    },
+    heard(text) {
+      if (call !== mine) return;
+      sink?.(mine.chatId, text ? [{ type: "heard", text }] : [{ type: "heard_end" }]);
+    },
+    ended(error) {
+      if (call !== mine) return;
+      holdTurnDone(null);
+      sink?.(mine.chatId, [{ type: "heard_end" }]);
+      call = null;
+      if (error === "signed_out" && !connected) signedOut = true;
+      else if (error) fail(liveErrorCode(error));
+      else set(IDLE);
+    },
+    read: (id) => reader?.(id),
+    send: sendSpoken,
+  });
+  call = mine;
+  // Claude's voice tells the person when a request is done: no "finished" alert on top of it.
+  holdTurnDone((id) => call === mine && id === mine.chatId);
+  if (chatId !== NEW_VOICE_CHAT) noteComposerTyping(chatId);
+  else starter?.prewarm();
+  try {
+    await mine.start({ voice: voice.voice.id, language: voice.language, speed: VOICE_SPEEDS[voice.speed] });
+  } catch {
+    if (call === mine) {
+      mine.end();
+      call = null;
+      holdTurnDone(null);
+    }
+    return false;
+  }
+  // The engine reports a missing login within a moment of starting.
+  const since = Date.now();
+  while (call === mine && !connected && !signedOut && Date.now() - since < 4000) await new Promise((r) => setTimeout(r, 100));
+  return !signedOut;
+}
 
 function fail(code: string): void {
   call?.end();
@@ -338,6 +416,9 @@ function fail(code: string): void {
 export async function startVoiceCall(chatId: string): Promise<void> {
   if (call) return;
   if (errorTimer) clearTimeout(errorTimer);
+  set({ ...IDLE, chatId, phase: "connecting" });
+  if (await startLive(chatId)) return;
+  if (state.phase === "idle" && state.chatId === null) return;
   const mine = new Call(chatId);
   call = mine;
   set({ ...IDLE, chatId, phase: "connecting" });

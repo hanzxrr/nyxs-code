@@ -348,6 +348,92 @@ pub(crate) fn live_claude_credentials() -> Option<Value> {
     ClaudeStore::live().ok()?.read_credentials()
 }
 
+/// The live Claude login, opened for a rewrite that must not be lost. Renewing a login spends
+/// its refresh token, so the new one has to land on disk: the file is opened for writing before
+/// anything is asked of the server, and a file that can't be opened stops the change before it
+/// starts. Saving replaces the file whole, and when that fails (on Windows the Claude Code
+/// processes keep it open) rewrites it in place through the handle held since then.
+pub(crate) struct LiveClaudeLogin {
+    store: ClaudeStore,
+    /// None when the login lives in the macOS Keychain.
+    file: Option<fs::File>,
+    credentials: Value,
+}
+
+pub(crate) fn open_live_claude_login() -> Result<LiveClaudeLogin, String> {
+    let store = ClaudeStore::live()?;
+    if let Some(service) = &store.keychain_service {
+        if keychain_has(service) {
+            let credentials = keychain_read(service)
+                .ok_or("Couldn't read the Claude Code login from the macOS Keychain")?;
+            return Ok(LiveClaudeLogin {
+                store,
+                file: None,
+                credentials,
+            });
+        }
+    }
+    let path = store.credentials_file();
+    let mut file = fs::OpenOptions::new()
+        .read(true)
+        .write(true)
+        .open(&path)
+        .map_err(|e| format!("Couldn't open {} for writing: {e}", path.display()))?;
+    let mut text = String::new();
+    std::io::Read::read_to_string(&mut file, &mut text)
+        .map_err(|e| format!("Couldn't read {}: {e}", path.display()))?;
+    let credentials = serde_json::from_str::<Value>(text.trim_start_matches('\u{feff}'))
+        .ok()
+        .filter(Value::is_object)
+        .ok_or_else(|| format!("{} isn't a JSON object", path.display()))?;
+    Ok(LiveClaudeLogin {
+        store,
+        file: Some(file),
+        credentials,
+    })
+}
+
+impl LiveClaudeLogin {
+    pub(crate) fn credentials(&self) -> &Value {
+        &self.credentials
+    }
+
+    /// Saves `creds` where the login was read from.
+    pub(crate) fn save(mut self, creds: &Value) -> Result<(), String> {
+        let text = creds.to_string();
+        let Some(file) = self.file.as_mut() else {
+            let service = self
+                .store
+                .keychain_service
+                .as_deref()
+                .ok_or("There's no place to save the Claude Code login")?;
+            return keychain_write(service, &text);
+        };
+        match write_private(&self.store.credentials_file(), text.as_bytes()) {
+            Ok(()) => Ok(()),
+            Err(replaced) => rewrite_in_place(file, text.as_bytes())
+                .map_err(|e| format!("{replaced}; writing it in place failed too: {e}")),
+        }
+    }
+}
+
+fn rewrite_in_place(file: &mut fs::File, bytes: &[u8]) -> std::io::Result<()> {
+    use std::io::{Seek, SeekFrom, Write};
+    file.seek(SeekFrom::Start(0))?;
+    file.write_all(bytes)?;
+    file.set_len(bytes.len() as u64)?;
+    file.sync_all()
+}
+
+/// Keeps `creds` (a renewed login that couldn't be saved where Claude Code reads it) as the live
+/// account's saved copy, so switching to that account in Settings › Agents puts it back.
+pub(crate) fn keep_claude_login_copy(creds: &Value) -> Result<(), String> {
+    let h = Homes::live()?;
+    let mut d = detect_claude(&h.claude).ok_or("No Claude Code account is signed in")?;
+    d.credentials = creds.clone();
+    snapshot(&h, AccountCli::Claude, &d).map(|_| ())
+}
+
 /// Claude Code's Keychain item: `Claude Code-credentials`, suffixed with the first 8 hex of
 /// sha256(config folder) when `CLAUDE_CONFIG_DIR` points elsewhere.
 fn claude_keychain_service(config_dir: Option<&Path>) -> String {
@@ -1498,6 +1584,28 @@ mod tests {
             );
             assert_eq!(found.claude_config.unwrap()["userID"], json!("x"));
         }
+    }
+
+    #[test]
+    fn a_login_is_rewritten_in_place_through_the_handle_held() {
+        let dir =
+            std::env::temp_dir().join(format!("nyxs-inplace-{}-{}", std::process::id(), now_ms()));
+        fs::create_dir_all(&dir).unwrap();
+        let path = dir.join(".credentials.json");
+        fs::write(
+            &path,
+            br#"{"claudeAiOauth":{"refreshToken":"a-much-longer-old-token"}}"#,
+        )
+        .unwrap();
+        let mut held = fs::OpenOptions::new()
+            .read(true)
+            .write(true)
+            .open(&path)
+            .unwrap();
+        rewrite_in_place(&mut held, br#"{"r":"new"}"#).unwrap();
+        drop(held);
+        assert_eq!(fs::read_to_string(&path).unwrap(), r#"{"r":"new"}"#);
+        let _ = fs::remove_dir_all(&dir);
     }
 
     #[test]

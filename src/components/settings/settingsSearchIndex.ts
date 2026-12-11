@@ -87,6 +87,7 @@ export const SETTINGS_SEARCH_INDEX: SettingsSearchEntry[] = [
   row("capacidades", (t) => t.settings.capabilitiesPane.artifacts, (t) => [t.settings.capabilitiesPane.artifactsDesc]),
   row("capacidades", (t) => t.settings.capabilitiesPane.inlineVisuals, (t) => [t.settings.capabilitiesPane.inlineVisualsDesc]),
   row("capacidades", (t) => t.settings.capabilitiesPane.voice),
+  row("capacidades", (t) => t.settings.capabilitiesPane.voiceCalls),
   row("capacidades", (t) => t.settings.capabilitiesPane.spokenLanguage),
   row("capacidades", (t) => t.settings.capabilitiesPane.style),
   row("capacidades", (t) => t.settings.capabilitiesPane.speed),

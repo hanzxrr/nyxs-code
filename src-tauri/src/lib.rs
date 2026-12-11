@@ -5,6 +5,8 @@ mod autostart;
 mod browser_profiles;
 mod chunker;
 mod claude_voice;
+mod claude_voice_access;
+mod claude_voice_live;
 mod cli_sessions;
 mod clipboard_permission;
 mod code_search;
@@ -510,6 +512,10 @@ pub fn run() {
             claude_voice::claude_voice_open,
             claude_voice::claude_voice_send,
             claude_voice::claude_voice_close,
+            claude_voice_access::claude_voice_access,
+            claude_voice_access::claude_voice_enable,
+            claude_voice_live::claude_voice_live_run,
+            claude_voice_live::claude_voice_live_allow_mic,
             music::music_system_state,
             music::music_system_cover,
             music::music_system_control,
