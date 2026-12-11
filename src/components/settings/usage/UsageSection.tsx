@@ -1,12 +1,13 @@
-import { useEffect, useMemo, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import { useTranslations } from "@/lib/i18n";
 import type { Settings } from "@/lib/settings";
-import { backfillUsageLog, dayKey, loadUsageLog, USAGE_LOG_EVENT, type UsageRecord } from "@/lib/usageLog";
+import { dayKey, loadUsageLog, rebuildUsageHistory, usageHistoryRebuilt, USAGE_LOG_EVENT, type SessionUsageHistory, type UsageRecord } from "@/lib/usageLog";
 import { summarize, withCosts } from "@/lib/usageStats";
 import { priceForModel } from "@/lib/pricing";
 import { REGISTRY_EVENT } from "@/lib/modelRegistry";
 import { warmModelRegistry } from "@/lib/ai";
-import { listSessionsByState } from "@/lib/sessionStorage";
+import { listSessionsByState, readSessionUsage } from "@/lib/sessionStorage";
+import { getModel } from "@/lib/models";
 import { loadRecentWorkspaces } from "@/lib/workspace";
 import { SegmentedControl } from "../settingsControls";
 import { RANGE_DAYS, type UsageRange } from "./usageFormat";
@@ -16,7 +17,35 @@ import { UsageQuota } from "./UsageQuota";
 
 /** Settings › Usage and limits: the tokens Nyxs' turns used, by day, provider and model, what they
  *  would cost at API prices, and how much of each connected plan's limits is gone. */
+/** Every saved session's replies (four sessions read at a time), then the log's history rebuilt
+ *  from them, each under its session's provider and model. */
+async function readUsageHistory(settings: Settings): Promise<boolean> {
+  const { active, archived } = await listSessionsByState(loadRecentWorkspaces());
+  const all = [...active, ...archived];
+  const history: SessionUsageHistory[] = [];
+  for (let i = 0; i < all.length; i += 4) {
+    const batch = await Promise.all(
+      all.slice(i, i + 4).map(async (s) => {
+        const read = await readSessionUsage(s.workspace ?? null, s.id);
+        return { model: read?.model, replies: read?.replies ?? [], fallback: { modifiedAt: s.modifiedAt, usageTotals: s.usageTotals } };
+      }),
+    );
+    history.push(...batch);
+  }
+  return rebuildUsageHistory(history, (id) => {
+    const m = getModel(id, settings);
+    if (m) return { provider: m.provider, model: m.apiModel, label: m.name };
+    const cut = id.indexOf(":");
+    return cut > 0 ? { provider: id.slice(0, cut), model: id.slice(cut + 1) } : { provider: "", model: id };
+  });
+}
+
 export function UsageSection({ settings }: { settings: Settings }) {
+  // Read by the one-time history rebuild, started from an effect that runs once.
+  const settingsRef = useRef(settings);
+  useEffect(() => {
+    settingsRef.current = settings;
+  });
   const t = useTranslations().usage;
   const [tab, setTab] = useState<"summary" | "analytics">("summary");
   const [range, setRange] = useState<UsageRange>("30");
@@ -41,10 +70,8 @@ export function UsageSection({ settings }: { settings: Settings }) {
     window.addEventListener(REGISTRY_EVENT, repriced);
     void warmModelRegistry();
     const priceClock = window.setInterval(() => void warmModelRegistry(), 3_600_000);
-    // The first time, the sessions saved before the log existed fill it in.
-    void listSessionsByState(loadRecentWorkspaces())
-      .then(({ active, archived }) => backfillUsageLog([...active, ...archived]))
-      .catch(() => false);
+    // The first time, the sessions saved before the log existed fill in the days before it.
+    if (!usageHistoryRebuilt()) void readUsageHistory(settingsRef.current).catch(() => false);
     return () => {
       window.removeEventListener(USAGE_LOG_EVENT, sync);
       window.removeEventListener("storage", fromElsewhere);

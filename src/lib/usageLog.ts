@@ -1,5 +1,5 @@
 import { accountKey } from "@/lib/accountScope";
-import type { TokenTotals } from "@/lib/projects/projectUsage";
+import { totalsOfTurn, type TokenTotals } from "@/lib/projects/projectUsage";
 
 /** One day's use of one model: the turns that ended that day, their tokens split as the
  *  project's Usage splits them, what they would cost at API prices, and the longest turn. */
@@ -17,8 +17,8 @@ export interface UsageRecord {
   cacheWrite: number;
   costUsd: number;
   longestMs: number;
-  /** Filled in from a session's saved totals (before the log existed): its day is the session's
-   *  last change and its model is unknown. */
+  /** Rebuilt from a saved session (before the log existed): from its replies (their day, the
+   *  session's model), or from its totals alone (its last change, no model). */
   backfilled?: boolean;
 }
 
@@ -98,22 +98,62 @@ export function recordTurnUsage(t: { provider: string; model: string; label?: st
   write(map);
 }
 
-const BACKFILL_KEY = "nyxs.usageLog.backfilled.v1";
+const HISTORY_KEY = "nyxs.usageLog.history.v2";
 
-/** Once per account: the sessions saved before the log existed, each counted on the day it last
- *  changed, so the page doesn't start empty. Turns and cost aren't known for them. */
-export function backfillUsageLog(sessions: { modifiedAt: number; usageTotals?: TokenTotals }[]): boolean {
-  if (localStorage.getItem(accountKey(BACKFILL_KEY))) return false;
+/** A saved session as the history needs it: its model and, per reply, when it ran and what it
+ *  spent; `fallback` its saved totals, for a session whose replies don't say. */
+export interface SessionUsageHistory {
+  model?: string;
+  replies: { at: number; usage: { inputTokens: number; outputTokens: number; readTokens: number; creationTokens: number; costUsd?: number } }[];
+  fallback?: { modifiedAt: number; usageTotals?: TokenTotals };
+}
+
+/** Whether the history has been rebuilt for this account (so the sessions needn't be read). */
+export function usageHistoryRebuilt(): boolean {
+  return typeof localStorage === "undefined" || !!localStorage.getItem(accountKey(HISTORY_KEY));
+}
+
+/** Once per account: the sessions' replies from before the log started, each on the day it ran,
+ *  under its session's provider and model, with its turn and cost. Replaces the first fill-in,
+ *  which put every older session's totals on the day it last changed with no provider. Days the
+ *  log already counts are left alone, so nothing is counted twice. */
+export function rebuildUsageHistory(
+  sessions: SessionUsageHistory[],
+  resolve: (modelId: string) => { provider: string; model: string; label?: string },
+): boolean {
+  if (usageHistoryRebuilt()) return false;
   const map = read();
+  for (const [k, r] of Object.entries(map)) if (r.backfilled) delete map[k];
+  const logged = Object.values(map).map((r) => r.day).sort();
+  const logStart = logged[0] ?? null;
+  const before = (day: string) => logStart === null || day < logStart;
+  const add = (day: string, who: { provider: string; model: string; label?: string }, totals: TokenTotals, costUsd: number, turns: number) => {
+    const key = `${day}|${who.provider}|${who.model}`;
+    const r = map[key] ?? { day, provider: who.provider, model: who.model, turns: 0, input: 0, output: 0, cacheRead: 0, cacheWrite: 0, costUsd: 0, longestMs: 0, backfilled: true };
+    map[key] = {
+      ...r,
+      ...(who.label ? { label: who.label } : {}),
+      turns: r.turns + turns,
+      input: r.input + num(totals.input),
+      output: r.output + num(totals.output),
+      cacheRead: r.cacheRead + num(totals.cacheRead),
+      cacheWrite: r.cacheWrite + num(totals.cacheWrite),
+      costUsd: r.costUsd + num(costUsd),
+    };
+  };
   for (const s of sessions) {
-    const t = s.usageTotals;
-    if (!t) continue;
-    const day = dayKey(s.modifiedAt);
-    const key = `${day}||`;
-    const r = map[key] ?? { day, provider: "", model: "", turns: 0, input: 0, output: 0, cacheRead: 0, cacheWrite: 0, costUsd: 0, longestMs: 0, backfilled: true };
-    map[key] = { ...r, input: r.input + num(t.input), output: r.output + num(t.output), cacheRead: r.cacheRead + num(t.cacheRead), cacheWrite: r.cacheWrite + num(t.cacheWrite) };
+    const who = s.model ? resolve(s.model) : { provider: "", model: "" };
+    if (s.replies.length) {
+      for (const { at, usage } of s.replies) {
+        const day = dayKey(at);
+        if (before(day)) add(day, who, totalsOfTurn(usage), usage.costUsd ?? 0, 1);
+      }
+    } else if (s.fallback?.usageTotals) {
+      const day = dayKey(s.fallback.modifiedAt);
+      if (before(day)) add(day, { provider: "", model: "" }, s.fallback.usageTotals, 0, 0);
+    }
   }
-  localStorage.setItem(accountKey(BACKFILL_KEY), "1");
+  localStorage.setItem(accountKey(HISTORY_KEY), "1");
   write(map);
   return true;
 }

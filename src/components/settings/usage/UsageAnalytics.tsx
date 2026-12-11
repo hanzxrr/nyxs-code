@@ -1,4 +1,4 @@
-import { useMemo, useRef, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import { Info } from "lucide-react";
 import { useTranslations } from "@/lib/i18n";
 import type { UsageGroup, UsageSummary } from "@/lib/usageStats";
@@ -88,40 +88,130 @@ function AreaChart({ days, metric }: { days: UsageSummary["days"]; metric: Metri
 
 type Slice = { id: string; provider: string; name: string; sub?: string; tokens: number; color: string };
 
-/** A ring of ticks, each slice's share in its colour; hovering a row of the legend lights it. */
-function Ring({ slices, total, hot }: { slices: Slice[]; total: number; hot: number | null }) {
+const RING_N = 120;
+const RING_C = 120; // centre of the ring in its 240 px box
+const RING_IN = 84;
+const RING_OUT = 110;
+
+/** How far the tick under the pointer reaches out past the ring, in px. */
+const TICK_REACH = 22;
+
+const reducedMotion = () =>
+  typeof document !== "undefined" &&
+  (document.documentElement.dataset.reduceMotion === "on" ||
+    (document.documentElement.dataset.reduceMotion !== "off" && window.matchMedia?.("(prefers-reduced-motion: reduce)").matches));
+
+/** How far each tick reaches out, 0…1: all the way for the tick under the pointer, a little for
+ *  the one on each side of it, easing as the pointer moves and back to 0 when it leaves. */
+function useTickGlow(count: number, pointer: number | null): number[] {
+  const [glow, setGlow] = useState<number[]>(() => Array(count).fill(0));
+  const current = useRef<number[]>(glow);
+  const frame = useRef(0);
+  useEffect(() => {
+    const target = (i: number) => {
+      if (pointer === null) return 0;
+      const d = Math.min(Math.abs(i - pointer), count - Math.abs(i - pointer)); // around the ring
+      return d === 0 ? 1 : d === 1 ? 0.3 : 0;
+    };
+    // With reduced motion the first frame jumps straight to the end.
+    const instant = reducedMotion();
+    // Time from the frames themselves: their clock may not be performance.now()'s.
+    let last: number | null = null;
+    const step = (now: number) => {
+      const dt = last === null ? 16 : Math.min(100, Math.max(0, now - last));
+      const k = instant ? 1 : 1 - Math.exp(-dt / 60);
+      last = now;
+      let moving = false;
+      const next = Array.from({ length: count }, (_, i) => {
+        const goal = target(i);
+        const v = current.current[i] ?? 0;
+        const n = v + (goal - v) * k;
+        if (Math.abs(goal - n) > 0.004) {
+          moving = true;
+          return n;
+        }
+        return goal;
+      });
+      current.current = next;
+      setGlow(next);
+      if (moving) frame.current = requestAnimationFrame(step);
+    };
+    frame.current = requestAnimationFrame(step);
+    return () => cancelAnimationFrame(frame.current);
+  }, [count, pointer]);
+  return glow;
+}
+
+/** A ring of ticks, each slice's share in its colour. Pointing at the ring stretches out the tick
+ *  under the pointer (its neighbours a little) and names that slice in the middle and below;
+ *  pointing at a row of the legend dims the other slices. */
+function Ring({ slices, total, hot, onHot }: { slices: Slice[]; total: number; hot: number | null; onHot: (i: number | null) => void }) {
   const t = useTranslations().usage;
-  const N = 120;
+  const f = useUsageFormat();
   const ticks: { a: number; color: string; slice: number }[] = [];
   let k = 0;
   slices.forEach((s, si) => {
-    const count = Math.max(s.tokens > 0 ? 1 : 0, Math.round((s.tokens / (total || 1)) * N));
-    for (let j = 0; j < count && k < N; j++, k++) ticks.push({ a: (k / N) * Math.PI * 2 - Math.PI / 2, color: s.color, slice: si });
+    const count = Math.max(s.tokens > 0 ? 1 : 0, Math.round((s.tokens / (total || 1)) * RING_N));
+    for (let j = 0; j < count && k < RING_N; j++, k++) ticks.push({ a: (k / RING_N) * Math.PI * 2 - Math.PI / 2, color: s.color, slice: si });
   });
+  const [pointer, setPointer] = useState<number | null>(null);
+  const glow = useTickGlow(RING_N, pointer);
   const focus = hot !== null ? slices[hot] : slices[0];
   const pct = focus && total ? Math.round((focus.tokens / total) * 100) : 0;
+
+  const onMove = (e: React.PointerEvent<HTMLDivElement>) => {
+    const r = e.currentTarget.getBoundingClientRect();
+    const dx = e.clientX - (r.left + RING_C);
+    const dy = e.clientY - (r.top + RING_C);
+    const dist = Math.hypot(dx, dy);
+    if (dist < RING_IN - 14 || dist > RING_OUT + 30) return leave();
+    const turn = (Math.atan2(dy, dx) + Math.PI / 2 + Math.PI * 2) % (Math.PI * 2);
+    const at = Math.floor((turn / (Math.PI * 2)) * RING_N) % RING_N;
+    setPointer(at);
+    onHot(ticks[at] ? ticks[at].slice : null);
+  };
+  const leave = () => {
+    setPointer(null);
+    onHot(null);
+  };
+
   return (
-    <div className="relative h-60 w-60 shrink-0">
-      <svg width={240} height={240} aria-hidden key={slices.map((s) => s.id).join("|")}>
-        {ticks.map((tk, i) => (
-          <line
-            key={i}
-            x1={120 + Math.cos(tk.a) * 84}
-            y1={120 + Math.sin(tk.a) * 84}
-            x2={120 + Math.cos(tk.a) * 110}
-            y2={120 + Math.sin(tk.a) * 110}
-            stroke={tk.color}
-            strokeWidth={2.6}
-            strokeLinecap="round"
-            className="usage-tick transition-opacity duration-200"
-            style={{ animationDelay: `${i * 5}ms`, opacity: hot === null || hot === tk.slice ? 1 : 0.18 }}
-          />
-        ))}
+    <div className="relative h-60 w-60 shrink-0" onPointerMove={onMove} onPointerLeave={leave}>
+      <svg width={240} height={240} aria-hidden overflow="visible" key={slices.map((s) => s.id).join("|")}>
+        {ticks.map((tk, i) => {
+          const g = glow[i] ?? 0;
+          const inner = RING_IN;
+          const outer = RING_OUT + TICK_REACH * g;
+          return (
+            <line
+              key={i}
+              x1={RING_C + Math.cos(tk.a) * inner}
+              y1={RING_C + Math.sin(tk.a) * inner}
+              x2={RING_C + Math.cos(tk.a) * outer}
+              y2={RING_C + Math.sin(tk.a) * outer}
+              stroke={tk.color}
+              strokeWidth={2.6}
+              strokeLinecap="round"
+              className="usage-tick transition-opacity duration-200"
+              style={{ animationDelay: `${i * 5}ms`, opacity: hot === null || hot === tk.slice ? 1 : 0.18 }}
+            />
+          );
+        })}
       </svg>
-      <div className="absolute inset-0 flex flex-col items-center justify-center">
+      <div className="pointer-events-none absolute inset-0 flex flex-col items-center justify-center">
         <span className="text-[28px] font-semibold text-text-100 tabular-nums">{pct}%</span>
         <span className="mt-0.5 max-w-[120px] truncate text-center text-[12px] text-text-400">{hot !== null && focus ? focus.name : t.metricTokens}</span>
       </div>
+      {hot !== null && focus && (
+        <span
+          className="app-tooltip pointer-events-none absolute left-1/2 top-[188px] z-10 flex -translate-x-1/2 items-center gap-1.5 whitespace-nowrap px-2.5 py-1.5 text-[12px] shadow-xl"
+          role="status"
+        >
+          <ProviderLogo provider={focus.provider} className="w-3.5 h-3.5" />
+          <span>{focus.name}</span>
+          <span className="font-semibold tabular-nums">{f.tokens(focus.tokens)}</span>
+        </span>
+      )}
     </div>
   );
 }
@@ -225,7 +315,7 @@ export function UsageAnalytics({ summary, rangeControl }: { summary: UsageSummar
         </div>
         {slices.length ? (
           <div className="mt-5 grid grid-cols-[260px_minmax(0,1fr)] items-center gap-10">
-            <Ring slices={slices} total={summary.tokens} hot={hot} />
+            <Ring slices={slices} total={summary.tokens} hot={hot} onHot={setHot} />
             <div>
               {slices.map((s, i) => (
                 <div

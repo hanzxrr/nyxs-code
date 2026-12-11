@@ -494,6 +494,34 @@ export async function readSession(
   return chatWith(messages);
 }
 
+/** What a saved session spent, for the Usage page's history: its model and, per reply, when it
+ *  ran and its tokens. Quiet on purpose: a file that can't be read is skipped (null), with no
+ *  notice, since nobody opened it. */
+export async function readSessionUsage(
+  workspace: string | null,
+  sessionId: string,
+): Promise<{ model?: string; replies: { at: number; usage: NonNullable<ChatMessage["usage"]> }[] } | null> {
+  if (!isTauri || !workspace) return null;
+  try {
+    const whole = await invoke<SessionFiles>("nyxs_session_read", { workspace, sessionId });
+    if (whole.error) return null;
+    let model: string | undefined;
+    try {
+      model = (JSON.parse(whole.meta || "{}") as SessionMeta).model;
+    } catch {
+      model = undefined;
+    }
+    const replies: { at: number; usage: NonNullable<ChatMessage["usage"]> }[] = [];
+    for (const m of parseLines(whole.transcript.split(/\r?\n/))) {
+      const at = m.startedAt ?? m.createdAt;
+      if (m.role === "assistant" && m.usage && typeof at === "number") replies.push({ at, usage: m.usage });
+    }
+    return { model, replies };
+  } catch {
+    return null;
+  }
+}
+
 export async function listSessions(workspace: string | null): Promise<SessionSummary[]> {
   if (!isTauri || !workspace) return [];
   interface RawSummary {
