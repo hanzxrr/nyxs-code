@@ -97,10 +97,14 @@ export function withEncoderArgs(args, extra) {
  */
 export function renderConcurrency(cpus, { timeline = null, free = os.freemem() } = {}) {
   const byCpu = Math.min(6, Math.max(1, Math.ceil(cpus * 0.3)));
-  // And by memory: a tab drawing a realistic 3D scene holds about 2.5 GB, and six filled 20 of 32 GB and stalled
-  // the PC (agloe, 2026-12-09). At most half of what is free; a 2D video's tabs are far lighter.
-  const perTab = hasScenes(timeline) ? 2.5 * 1024 ** 3 : 0.6 * 1024 ** 3;
-  return Math.max(1, Math.min(byCpu, Math.floor((free * 0.5) / perTab)));
+  // And by memory: six 3D tabs filled 20 of 32 GB and stalled the PC (agloe, 2026-12-09). At most half
+  // of what is free.
+  return Math.max(1, Math.min(byCpu, Math.floor((free * 0.5) / tabMemory(timeline))));
+}
+
+/** What one headless tab drawing this timeline holds: about 2.5 GB with a realistic 3D scene, far less without. */
+export function tabMemory(timeline) {
+  return hasScenes(timeline) ? 2.5 * 1024 ** 3 : 0.6 * 1024 ** 3;
 }
 
 /** Whether a timeline draws scenes (the 3D kit's worlds are the heavy ones). */

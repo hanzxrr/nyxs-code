@@ -193,6 +193,8 @@ pub fn parse_script_line(line: &str) -> Option<ScriptEvent> {
             let stage = match v.get("stage").and_then(Value::as_str) {
                 Some("bundling") => "bundling",
                 Some("encoding") => "encoding",
+                // Another heavy video job on the computer goes first (`nyxs/lib/heavyLock.mjs`).
+                Some(s) if super::tools::is_waiting(s) => "queued",
                 _ => "rendering",
             };
             Some(ScriptEvent::Progress {
@@ -232,10 +234,11 @@ pub fn eta(elapsed: Duration, progress: f64) -> Option<u64> {
 }
 
 fn overall(stage: &str, progress: f64) -> f64 {
-    let p = if stage == "bundling" {
-        BUNDLE_SHARE * progress
-    } else {
-        BUNDLE_SHARE + (1.0 - BUNDLE_SHARE) * progress
+    let p = match stage {
+        "bundling" => BUNDLE_SHARE * progress,
+        // Waiting comes right after bundling: the bar stays where bundling left it.
+        "queued" => BUNDLE_SHARE,
+        _ => BUNDLE_SHARE + (1.0 - BUNDLE_SHARE) * progress,
     };
     (p * 1000.0).round() / 1000.0
 }
@@ -434,7 +437,10 @@ pub fn start(
                 rendered,
                 total,
             } => {
-                if stage != "bundling" && frames_start.is_none() {
+                if stage == "queued" {
+                    // The time left is measured from when its turn comes.
+                    frames_start = None;
+                } else if stage != "bundling" && frames_start.is_none() {
                     frames_start = Some(Instant::now());
                 }
                 let p = RenderProgress {
@@ -855,6 +861,19 @@ mod tests {
         );
         assert_eq!(parse_script_line(r#"{"type":"notice"}"#), None);
         assert_eq!(parse_script_line("Downloading Chrome Headless Shell"), None);
+        // Another heavy job's turn: the queue shows it waiting, the bar where bundling left it.
+        assert_eq!(
+            parse_script_line(
+                r#"{"type":"progress","stage":"waiting for render of agloe to finish","progress":0}"#
+            ),
+            Some(ScriptEvent::Progress {
+                stage: "queued",
+                progress: 0.0,
+                rendered: 0,
+                total: 0
+            })
+        );
+        assert_eq!(overall("queued", 0.0), overall("bundling", 1.0));
     }
 
     #[cfg(windows)]

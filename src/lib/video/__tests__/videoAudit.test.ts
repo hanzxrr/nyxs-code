@@ -208,6 +208,8 @@ describe("the frames a review keeps", () => {
   it("draws neighbours together and lone frames as stills", () => {
     expect(runsOf([1, 2, 3, 4, 9, 20, 21])).toEqual({ runs: [[1, 4]], alone: [9, 20, 21] });
     expect(runsOf([7], 1)).toEqual({ runs: [[7, 7]], alone: [] });
+    // A proxy's every-other frame: neighbours are two apart, and a gap a check left drawn splits the run.
+    expect(runsOf([0, 2, 4, 6, 8, 14, 16], 4, 2)).toEqual({ runs: [[0, 8]], alone: [14, 16] });
     expect(frameWidth(240, 1080)).toBe(270);
     expect(frameWidth(300, 1080)).toBe(480);
     expect(frameWidth(1200, 1080)).toBe(1080);

@@ -13,10 +13,11 @@ import os from "node:os";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
 import { ensureBundle, loadPackage } from "./bundle.mjs";
-import { encoderIn, forgetEncoder, hardwareEncoder, lowerPriority, pickEncoder, renderConcurrency, wholeScale, withEncoderArgs } from "./encoder.mjs";
+import { encoderIn, forgetEncoder, hardwareEncoder, lowerPriority, pickEncoder, renderConcurrency, tabMemory, wholeScale, withEncoderArgs } from "./encoder.mjs";
 import { graphicsFor, isGraphicsError, lighterGraphics, withGraphics } from "./graphics.mjs";
 import { assetCollector, writeAssetsFile } from "./lib/assetLibrary.mjs";
 import { repaintWhole } from "./lib/fullRepaint.mjs";
+import { heavyTurn } from "./lib/heavyLock.mjs";
 
 const emit = (event) => process.stdout.write(JSON.stringify(event) + "\n");
 const runtimeDir = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..");
@@ -135,6 +136,9 @@ async function main() {
     emit({ type: "done", output: opts.output });
     return;
   }
+
+  // A video takes its turn with every other heavy job on the computer; a still is one light tab.
+  await heavyTurn({ runtimeDir, task: "render", projectDir, perTab: tabMemory(inputProps.timeline), emit });
 
   const range = opts.frameRange ?? null;
   const totalFrames = range ? range[1] - range[0] + 1 : composition.durationInFrames;

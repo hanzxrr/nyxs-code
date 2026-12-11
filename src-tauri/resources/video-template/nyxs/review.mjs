@@ -13,7 +13,7 @@ import os from "node:os";
 import path from "node:path";
 import { pathToFileURL } from "node:url";
 import { ensureBundle, loadPackage } from "./bundle.mjs";
-import { renderConcurrency } from "./encoder.mjs";
+import { renderConcurrency, tabMemory } from "./encoder.mjs";
 import { withGraphics } from "./graphics.mjs";
 import { assetCollector, assetsUsed } from "./lib/assetLibrary.mjs";
 import { captionBox, captionPages, characterFindings, codesAt, editFindings, framesToSee, mergePlan, pictureFindings, sortFindings, withoutCuts } from "./lib/audit.mjs";
@@ -21,6 +21,7 @@ import { chromeExecutable, emit, ff, pool, readRequest, runTask, runtimeDir, tim
 import { launchChrome, navigate, openPlainPage } from "./lib/cdp.mjs";
 import { frameFolder, framePath, frameWidth, keepFrame, missingFrames, runsOf } from "./lib/frameCache.mjs";
 import { repaintWhole } from "./lib/fullRepaint.mjs";
+import { heavyTurn } from "./lib/heavyLock.mjs";
 
 const MAX_SHEET_WIDTH = 1920;
 const MAX_FRAMES = 100;
@@ -93,8 +94,13 @@ async function openComposition(renderer, bundler, projectDir, opts) {
     onProgress: (p) => emit({ type: "progress", stage: "bundling", progress: p / 100 }),
   });
   const composition = await renderer.selectComposition({ serveUrl, id: opts.compositionId, inputProps });
-  return { serveUrl, inputProps, composition, reused, key, request: { renderer, runtimeDir, projectDir, light } };
+  // Drawing waits for every other heavy video job on the computer; the process gives the turn back as it ends.
+  const { waitedMs } = await heavyTurn({ runtimeDir, task: opts.task, projectDir, perTab: tabMemory(inputProps.timeline), emit });
+  return { serveUrl, inputProps, composition, reused, key, waitedMs, waited: waitedField(waitedMs), request: { renderer, runtimeDir, projectDir, light } };
 }
+
+/** How long a task waited for its turn, in its answer when it was long enough to notice. */
+const waitedField = (ms) => (ms >= 1000 ? { waitedSecs: Math.round(ms / 1000) } : {});
 
 /** How the kit's notes start in the page's logs (kit3d/audit.ts). */
 const AUDIT_MARK = "[nyxs-audit]";
@@ -119,12 +125,12 @@ const reportDrawing = (n, total) => emit({ type: "progress", stage: "rendering",
  * the ones already there. Neighbours are drawn by tabs that stay open, which takes a small part of what
  * a still takes; with `onNote` all are drawn and the kit tells what is in each.
  */
-async function drawFrames(renderer, opened, frames, { opts, projectDir, graphics, width, onNote }) {
+async function drawFrames(renderer, opened, frames, { opts, projectDir, graphics, width, onNote, step = 1 }) {
   const { serveUrl, composition, inputProps } = opened;
   const dir = frameFolder({ ...opts, projectDir, bundleKey: opened.key, timeline: inputProps.timeline, width, drawnWith: `${graphics.hardware}|${graphics.effort}` });
   const missing = onNote ? frames : missingFrames(dir, frames);
   if (!missing.length) return dir;
-  const { runs, alone } = runsOf(missing, onNote ? 1 : 4);
+  const { runs, alone } = runsOf(missing, onNote ? 1 : 4, step);
   const { envVariables, ...options } = graphics.options;
   const shared = { serveUrl, composition, inputProps, imageFormat: "jpeg", jpegQuality: 82, scale: width / composition.width, ...options, envVariables: { ...envVariables, NYXS_PLAN: "1", ...(onNote ? { NYXS_AUDIT: "1" } : {}) } };
   let done = frames.length - missing.length;
@@ -152,7 +158,7 @@ async function drawFrames(renderer, opened, frames, { opts, projectDir, graphics
   try {
     for (const frameRange of runs) {
       await renderer.renderFrames({
-        ...shared, frameRange, outputDir: null, muted: true, puppeteerInstance: browser,
+        ...shared, frameRange, everyNthFrame: step, outputDir: null, muted: true, puppeteerInstance: browser,
         concurrency: graphics.concurrency(renderConcurrency(os.cpus().length, { timeline: inputProps.timeline })),
         onStart: () => {},
         onFrameUpdate: () => {},
@@ -294,6 +300,7 @@ async function check(renderer, bundler, projectDir, opts) {
       characters: new Set(notes.map((n) => n.id)).size,
       assets: assetsUsed(assetsSeen(dir)),
       ...drawnWith,
+      ...opened.waited,
       elapsedMs: Date.now() - started,
     });
   } finally {
@@ -380,6 +387,7 @@ async function contactSheet(renderer, bundler, projectDir, opts) {
     let drawnWith = {};
     let plan = [];
     let crop = null;
+    let waited = {};
     const layout = (n) => {
       const columns = sheetColumns(n, aspect, opts.columns);
       const fit = Math.floor(MAX_SHEET_WIDTH / columns);
@@ -408,6 +416,7 @@ async function contactSheet(renderer, bundler, projectDir, opts) {
       const { inputProps, composition } = opened;
       const { fps } = composition;
       reused = opened.reused;
+      waited = opened.waited;
       crop = cropBox(opts.crop);
       aspect = crop ? ((crop[2] - crop[0]) * composition.width) / ((crop[3] - crop[1]) * composition.height) : composition.width / composition.height;
       const comp = inputProps.timeline?.compositions?.find((c) => c.id === opts.compositionId);
@@ -444,6 +453,7 @@ async function contactSheet(renderer, bundler, projectDir, opts) {
       bundleReused: reused,
       ...(crop ? { crop } : {}),
       ...drawnWith,
+      ...waited,
       ...(plan.length ? { plan } : {}),
       elapsedMs: Date.now() - started,
       frames: tiles.map(({ frame, shot, timecode: tc, timeSecs, clips }) => ({
@@ -461,8 +471,9 @@ async function contactSheet(renderer, bundler, projectDir, opts) {
 
 async function proxy(renderer, bundler, projectDir, opts) {
   const started = Date.now();
-  const { serveUrl, inputProps, composition, reused, request } = await openComposition(renderer, bundler, projectDir, opts);
-  const bundledAt = Date.now();
+  const opened = await openComposition(renderer, bundler, projectDir, opts);
+  const { serveUrl, inputProps, composition, reused, request } = opened;
+  const bundledAt = Date.now() - opened.waitedMs;
   const end = composition.durationInFrames - 1;
   const range = opts.frameRange
     ? [Math.min(Math.max(0, opts.frameRange[0]), end), Math.min(Math.max(0, opts.frameRange[1]), end)]
@@ -471,37 +482,24 @@ async function proxy(renderer, bundler, projectDir, opts) {
   const nth = Math.max(1, Math.round(composition.fps / (opts.fps ?? 12)));
   const fps = composition.fps / nth;
   const scale = Math.min(1, (opts.height ?? 360) / composition.height);
-  const total = Math.floor((range[1] - range[0]) / nth) + 1;
+  const wanted = Array.from({ length: Math.floor((range[1] - range[0]) / nth) + 1 }, (_, i) => range[0] + i * nth);
+  const roundEven = (n) => Math.max(2, Math.trunc(n / 2) * 2);
+  const [outWidth, outHeight] = [roundEven(Math.round(composition.width * scale)), roundEven(Math.round(composition.height * scale))];
   const work = fs.mkdtempSync(path.join(os.tmpdir(), "nyxs-proxy-"));
   try {
-    const frames = path.join(work, "frames");
     let used;
-    const { drawnWith } = await drawn(request, async (graphics) => {
-      fs.rmSync(frames, { recursive: true, force: true });
-      fs.mkdirSync(frames);
+    // Drawn into the frame cache a check or a contact sheet of the same picture fills: frames they already
+    // drew aren't drawn again, and the next proxy of this edit reuses these.
+    const { result: dir, drawnWith } = await drawn(request, (graphics) => {
       used = graphics;
-      await renderer.renderFrames({
-        serveUrl,
-        composition,
-        inputProps,
-        outputDir: frames,
-        imageFormat: "jpeg",
-        jpegQuality: 70,
-        scale,
-        frameRange: range,
-        everyNthFrame: nth,
-        ...graphics.options,
-        concurrency: graphics.concurrency(renderConcurrency(os.cpus().length, { timeline: inputProps.timeline })),
-        onStart: () => {},
-        onFrameUpdate: (n) =>
-          emit({ type: "progress", stage: "rendering", progress: n / total, renderedFrames: n, totalFrames: total }),
-      });
+      return drawFrames(renderer, opened, wanted, { opts, projectDir, graphics, width: frameWidth(composition.width * scale, composition.width), step: nth });
     });
-    const stills = fs.readdirSync(frames).filter((f) => f.endsWith(".jpeg")).sort();
+    const stills = wanted.filter((f) => fs.existsSync(framePath(dir, f)));
     if (!stills.length) throw new Error("The proxy rendered no frames.");
     const list = path.join(work, "list.txt");
-    const entry = (f) => `file '${path.join(frames, f).replace(/\\/g, "/")}'\nduration ${(1 / fps).toFixed(6)}`;
+    const entry = (f) => `file '${framePath(dir, f).replace(/\\/g, "/")}'\nduration ${(1 / fps).toFixed(6)}`;
     fs.writeFileSync(list, stills.map(entry).join("\n"));
+    const total = wanted.length;
     emit({ type: "progress", stage: "encoding", progress: 1, renderedFrames: total, totalFrames: total });
     let audio = null;
     if (opts.audio) {
@@ -512,20 +510,21 @@ async function proxy(renderer, bundler, projectDir, opts) {
     await ff(renderer, "ffmpeg", [
       "-v", "error", "-y", "-f", "concat", "-safe", "0", "-i", list,
       ...(audio ? ["-i", audio, "-c:a", "copy", "-shortest"] : []),
-      "-vf", "scale=trunc(iw/2)*2:trunc(ih/2)*2,format=yuv420p",
+      // Kept frames are a little wider than the proxy (the cache's widths): brought down to its size.
+      "-vf", `scale=${outWidth}:${outHeight}:flags=area,format=yuv420p`,
       "-c:v", "libx264", "-preset", "ultrafast", "-crf", "28", "-r", String(fps), "-movflags", "+faststart", opts.output,
     ]);
-    const roundEven = (n) => Math.trunc(n / 2) * 2;
     emit({
       type: "done",
       output: opts.output,
-      width: roundEven(Math.round(composition.width * scale)),
-      height: roundEven(Math.round(composition.height * scale)),
+      width: outWidth,
+      height: outHeight,
       fps: Math.round(fps * 1000) / 1000,
       frames: stills.length,
       frameRange: range,
       bundleReused: reused,
       ...drawnWith,
+      ...opened.waited,
       bundleMs: bundledAt - started,
       elapsedMs: Date.now() - started,
     });

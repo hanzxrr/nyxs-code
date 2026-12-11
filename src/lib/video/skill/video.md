@@ -289,6 +289,7 @@ export const Arrival: React.FC = () => (
 - **Same rules as any scene**: no `Math.random`, clock, `useState` timers or fiber's `state.clock`. `rnd("seed", i)` gives 0..1. Raw three objects created in a component go in `useMemo`. Few extra lights, only `pointLight`.
 - **One World per moment**: two 3D clips on screen at once cost double; cut instead of crossfading long. Cut by camera key inside a scene when the place is the same.
 - Rendering uses the graphics card when there is one and software when not (same picture, several times slower). Look with `screenshot` and `contact_sheet`, then a short `proxy`.
+- **One heavy job at a time on the computer**: `render`, `proxy`, `check` and a composition's `contact_sheet` take turns with each other, across projects, sessions and Nyxs windows (each tab of a 3D world holds about 2.5 GB). While one waits, its progress says "waiting for …"; its answer says how long it waited. Starting more at once doesn't go faster, it only queues them. `proxy` reuses the frames a `check` or `contact_sheet` of the same edit already drew.
 
 ### Real models, textures and skies: the asset library
 The user's **asset library** (`~/.nyxs/asset-library`, shared by every project; not the channel's `library/` of characters and places) keeps the 3D models, photographed textures and HDR skies stories have needed. It grows story by story: what one fetches, the next reuses.
@@ -521,7 +522,7 @@ Then `contact_sheet` with one frame per shot, then one for the first 3 s at 6 fr
 
 **Somebody else's eyes**, when the user named a model that takes video for it: `second_look` has it watch the draft moving. It finds what still frames hide and it's wrong at times, so look at each thing it says. Once per draft is enough. It doesn't hear.
 
-Fix and look again. Then show the user the draft (`proxy` with sound) and **wait for their yes before `render`**: "you choose, don't ask me" skips other questions, never this one, and a full-size file made without it isn't a draft. After the yes, `render` (h264, high, 1080×1920 or more, never an enlarged draft), look at ink edges and text at 100 %, and `loudness` on the file: -14 LUFS.
+Fix and look again. Then show the user the draft (the whole video: `render` with `scale: 0.5` and `output_name: "drafts/<name>"`, sound included; `proxy` with sound only for a stretch of a few seconds) and **wait for their yes before the final `render`**: "you choose, don't ask me" skips other questions, never this one, and a full-size file made without it isn't a draft. After the yes, `render` (h264, high, 1080×1920 or more, never an enlarged draft), look at ink edges and text at 100 %, and `loudness` on the file: -14 LUFS.
 
 ### 10. Title and description
 - Title: 3 to 7 words, the paradox without the answer ("The Warship That Sank in Front of Everyone"). No hashtags in it, no all caps, no lie.

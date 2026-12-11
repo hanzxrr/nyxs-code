@@ -40,6 +40,11 @@ tool or default changes, change the guide in the same commit.
   Inter is bundled as `'Inter Variable'` (plain `'Inter'` falls back to a serif).
 - **Positions are composition pixels.** Anything that changes the composition's size (reframe) must move the
   other clips with it (`applyReframe` scales x/y of every clip it doesn't reframe).
+- **Heavy jobs take turns on the whole computer**: `render.mjs` (videos, not stills) and every `review.mjs` task
+  that draws a composition call `heavyTurn` (`nyxs/lib/heavyLock.mjs`) before opening tabs: a lock file beside
+  every runtime version (`~/.nyxs/video-runtime/heavy.lock`), then memory for one tab. While waiting they emit
+  `progress` with a stage starting "waiting"; `tools.rs` restarts its timeout on those, `render.rs` shows
+  "queued". A new script that opens Remotion tabs on a composition takes its turn the same way.
 - **The runtime's ffmpeg is cut down**: no `fps`, `pad`, `tile`, `volumedetect` filters, no `rawvideo` muxer
   (`ffmpeg -filters` lists what exists). `pan` wants `c0=0.5*c0`. Try a new command with
   `~/.nyxs/video-runtime/<hash>/node_modules/@remotion/compositor-win32-x64-msvc/ffmpeg.exe` before shipping it.

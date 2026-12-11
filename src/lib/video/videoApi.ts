@@ -102,7 +102,8 @@ export type RenderNotice = "graphicsCpu" | "graphicsOnePage" | "graphicsPlain" |
 
 export interface RenderProgress {
   renderId: string;
-  stage: "bundling" | "rendering" | "encoding" | "done" | "error" | "cancelled";
+  /** `queued` while another heavy video job on the computer draws first. */
+  stage: "queued" | "bundling" | "rendering" | "encoding" | "done" | "error" | "cancelled";
   /** 0..1 of the whole job, bundling included. */
   progress: number;
   renderedFrames: number;
@@ -259,6 +260,8 @@ export interface ContactSheetResult {
   /** What the directed scenes among those frames say about their own plan. */
   plan?: CheckFinding[];
   elapsedMs: number;
+  /** Seconds it waited for another heavy video job on this computer to finish first. */
+  waitedSecs?: number;
 }
 
 /**
@@ -297,6 +300,8 @@ export interface CheckResult {
   graphics?: "gpu" | "cpu";
   notices?: RenderNotice[];
   elapsedMs: number;
+  /** Seconds it waited for another heavy video job on this computer to finish first. */
+  waitedSecs?: number;
 }
 
 /** Every frame drawn once, with the faults a program finds in them. The frames stay for `contactSheet`. */
@@ -328,6 +333,8 @@ export interface ProxyResult {
   notices?: RenderNotice[];
   bundleMs: number;
   elapsedMs: number;
+  /** Seconds it waited for another heavy video job on this computer to finish first. */
+  waitedSecs?: number;
 }
 
 /** A small review clip, from disk like `contactSheet`. Timeline edits reuse the bundle. */

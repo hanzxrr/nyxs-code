@@ -209,6 +209,11 @@ function describeTrack(comp: Composition, i: number): string {
 }
 
 /** What a render, a proxy or a sheet couldn't do on the graphics card, for the agent. */
+/** A review that waited its turn says so: starting another meanwhile only queues it behind. */
+function waitedLine(waitedSecs: number | undefined): string {
+  return waitedSecs ? ` It waited ${waitedSecs} s for another render or review on this computer to finish first.` : "";
+}
+
 function noticeLine(notices: readonly RenderNotice[] | undefined): string {
   const words: Record<RenderNotice, string> = {
     graphicsCpu: "drawn on the CPU (no usable graphics card: slower, same picture)",
@@ -905,7 +910,7 @@ export const VIDEO_TOOLS: VideoToolDef[] = [
         contactSheet(t.workspace, t.slug, { ...(assetId ? { assetId } : { compositionId: t.compositionId() }), count: input.count, frames: input.frames, frameRange: input.frame_range, perShot: input.per_shot === true, columns: input.columns, thumbWidth: input.thumb_width, crop: input.crop } as ContactSheetRequest, jobId),
       );
       const img = await invoke<{ base64: string; mediaType: string }>("agent_read_image", { path: sheet.path, scope: null });
-      return { text: `${sheet.frames.length} frames, ${sheet.width}x${sheet.height}, rendered from the saved timeline: ${sheet.frames.map((f) => `${f.frame} (${f.timecode})`).join(", ")}.${noticeLine(sheet.notices)}${planText(sheet.plan)}`, image: { data: img.base64, mediaType: img.mediaType }, thumbnail: sheet.path };
+      return { text: `${sheet.frames.length} frames, ${sheet.width}x${sheet.height}, rendered from the saved timeline: ${sheet.frames.map((f) => `${f.frame} (${f.timecode})`).join(", ")}.${noticeLine(sheet.notices)}${waitedLine(sheet.waitedSecs)}${planText(sheet.plan)}`, image: { data: img.base64, mediaType: img.mediaType }, thumbnail: sheet.path };
     },
   },
   {
@@ -923,7 +928,7 @@ export const VIDEO_TOOLS: VideoToolDef[] = [
       const count = (s: CheckFinding["severity"]) => r.findings.filter((x) => x.severity === s).length;
       const shown = r.findings.slice(0, MAX_FINDINGS).map(findingLine);
       const left = r.findings.length - shown.length;
-      const head = `${r.frames} frames (${r.frameRange[0]} to ${r.frameRange[1]}), ${r.shots} shots, ${r.characters} characters measured, in ${Math.round(r.elapsedMs / 1000)} s.${noticeLine(r.notices)}`;
+      const head = `${r.frames} frames (${r.frameRange[0]} to ${r.frameRange[1]}), ${r.shots} shots, ${r.characters} characters measured, in ${Math.round(r.elapsedMs / 1000)} s.${noticeLine(r.notices)}${waitedLine(r.waitedSecs)}`;
       const body = r.findings.length
         ? `${count("high")} high, ${count("medium")} medium, ${count("low")} low. Each is a place to look at, not always a fault:\n${shown.join("\n")}${left > 0 ? `\n… and ${left} more` : ""}`
         : "Nothing found by the program. Look at it anyway.";
@@ -1015,7 +1020,7 @@ export const VIDEO_TOOLS: VideoToolDef[] = [
       await ensureRuntime(ctx.toolCallId);
       await t.flush();
       const p = await withJob(ctx, (jobId) => proxy(t.workspace, t.slug, { compositionId: t.compositionId(), frameRange: input.frame_range as [number, number] | undefined, height: input.height as number | undefined, fps: input.fps as number | undefined, audio: input.audio as boolean | undefined }, jobId));
-      return { text: `Preview ready in ${Math.round(p.elapsedMs / 100) / 10} s: ${p.path} (${p.width}x${p.height}, ${p.fps} fps, ${p.frames} frames).${noticeLine(p.notices)}` };
+      return { text: `Preview ready in ${Math.round(p.elapsedMs / 100) / 10} s: ${p.path} (${p.width}x${p.height}, ${p.fps} fps, ${p.frames} frames).${noticeLine(p.notices)}${waitedLine(p.waitedSecs)}` };
     },
   },
   {

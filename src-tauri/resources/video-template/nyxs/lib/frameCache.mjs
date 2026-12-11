@@ -66,17 +66,20 @@ export function keepFrame(dir, frame, buffer) {
 
 export const missingFrames = (dir, frames) => frames.filter((f) => !fs.existsSync(framePath(dir, f)));
 
-/** Neighbours together: a run is drawn by tabs that stay open, a lone frame is a still. */
-export function runsOf(frames, least = 4) {
+/**
+ * Neighbours together: a run is drawn by tabs that stay open, a lone frame is a still. With `step`,
+ * neighbours are `step` frames apart (a proxy's every-nth frame), and a run [a, b] holds a, a+step… b.
+ */
+export function runsOf(frames, least = 4, step = 1) {
   const runs = [];
   for (const f of [...frames].sort((a, b) => a - b)) {
     const last = runs.at(-1);
-    if (last && f === last[1] + 1) last[1] = f;
+    if (last && f === last[1] + step) last[1] = f;
     else runs.push([f, f]);
   }
-  const long = ([a, b]) => b - a + 1 >= least;
+  const long = ([a, b]) => (b - a) / step + 1 >= least;
   return {
     runs: runs.filter(long),
-    alone: runs.filter((r) => !long(r)).flatMap(([a, b]) => Array.from({ length: b - a + 1 }, (_, i) => a + i)),
+    alone: runs.filter((r) => !long(r)).flatMap(([a, b]) => Array.from({ length: (b - a) / step + 1 }, (_, i) => a + i * step)),
   };
 }

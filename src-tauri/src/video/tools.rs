@@ -92,6 +92,12 @@ pub fn parse_progress(job: &str, event: &Value) -> Option<ToolProgress> {
     })
 }
 
+/// A script waiting for its turn on the computer (`nyxs/lib/heavyLock.mjs`): another render or review
+/// is drawing, or there isn't memory for one more tab yet.
+pub fn is_waiting(stage: &str) -> bool {
+    stage.starts_with("waiting")
+}
+
 /// Runs a script to its end. Its temp files (a recording's frames, Chrome's profile) live in a work
 /// folder in the cache, removed afterwards even when the script is killed halfway.
 pub(super) fn run_task(task: Task, report: Report) -> Result<Value, String> {
@@ -138,13 +144,21 @@ fn run_in(task: &Task, work: &Path, report: Report) -> Result<Value, String> {
 
     let finished = Arc::new(AtomicBool::new(false));
     let timed_out = Arc::new(AtomicBool::new(false));
+    // The time limit is for the work: waiting for another heavy video job's turn (the script says so
+    // every few seconds) starts it again.
+    let clock = Arc::new(Mutex::new(Instant::now()));
     let watchdog = {
-        let (child, finished, timed_out) = (child.clone(), finished.clone(), timed_out.clone());
+        let (child, finished, timed_out, clock) = (
+            child.clone(),
+            finished.clone(),
+            timed_out.clone(),
+            clock.clone(),
+        );
         let timeout = task.timeout;
         std::thread::spawn(move || {
-            let start = Instant::now();
             while !finished.load(Ordering::SeqCst) {
-                if start.elapsed() > timeout {
+                let started = *clock.lock().unwrap_or_else(|e| e.into_inner());
+                if started.elapsed() > timeout {
                     timed_out.store(true, Ordering::SeqCst);
                     crate::agent::kill_tree(&mut child.lock().unwrap_or_else(|e| e.into_inner()));
                     return;
@@ -167,6 +181,7 @@ fn run_in(task: &Task, work: &Path, report: Report) -> Result<Value, String> {
 
     let mut done = None;
     let mut script_error = None;
+    let mut was_waiting = false;
     if let Some(out) = stdout {
         for line in BufReader::new(out).lines().map_while(Result::ok) {
             let Ok(event) = serde_json::from_str::<Value>(line.trim()) else {
@@ -175,6 +190,11 @@ fn run_in(task: &Task, work: &Path, report: Report) -> Result<Value, String> {
             match event.get("type").and_then(Value::as_str) {
                 Some("progress") => {
                     if let Some(p) = parse_progress(task.job, &event) {
+                        let waiting = is_waiting(&p.stage);
+                        if waiting || was_waiting {
+                            *clock.lock().unwrap_or_else(|e| e.into_inner()) = Instant::now();
+                        }
+                        was_waiting = waiting;
                         report(p);
                     }
                 }
