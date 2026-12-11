@@ -1,4 +1,34 @@
 {
+ "0.8.94": {
+  "added": [
+   "La recherche des Réglages trouve n'importe quel réglage sur n'importe quelle page, l'ouvre et met la ligne en évidence.",
+   "Choisissez ce qui se passe quand vous demandez à une session quelque chose sans rapport : demander d'abord, le faire là, ou ouvrir une nouvelle session.",
+   "Les appels vocaux parlent votre langue avec la voix et la vitesse choisies dans Réglages › Capacités, et vous pouvez écouter chaque voix avant de choisir.",
+   "Les pages, images, PDF et vidéos que l'agent écrit s'ouvrent d'eux-mêmes dans le navigateur intégré.",
+   "La vue Focus de la transcription n'affiche que vos messages et les réponses.",
+   "Nyxs peut démarrer à l'ouverture de session, rester dans la zone de notification et utiliser vos propres raccourcis d'Entrée rapide et de dictée.",
+   "Exportez vos données dans un zip avec vos chats, artefacts et réglages, sans clés ni jetons.",
+   "Des modèles par défaut pour les coordinateurs et les fils de projet, et un moyen d'y ramener les fils actifs.",
+   "Activez ou désactivez les artefacts, les visuels dans le chat, la recherche dans les chats et la mémoire automatique de Claude Code."
+  ],
+  "improved": [
+   "Chaque page des Réglages suit la mise en page, les textes et les valeurs par défaut de Claude, une page à la fois.",
+   "Fournisseurs est une liste avec une page pour chaque fournisseur, ses comptes et ses modèles.",
+   "Utilisation montre les limites de chaque forfait et où va votre rythme, votre activité et l'usage par fournisseur et par modèle.",
+   "Plug-ins dans les Réglages liste vos connecteurs, skills et plug-ins, les actifs d'abord, et les marketplaces d'où ils viennent.",
+   "Les notifications se choisissent par type : désactivées, badge ou bannières ; l'app ne clignote que pour les autorisations et les questions.",
+   "Une police pour les réponses, une taille de police pour le code et une option pour descendre à la fin à l'envoi.",
+   "Les pull requests ouvertes automatiquement démarrent en brouillon, et les sessions sont étiquetées par statut par défaut.",
+   "Une barre latérale vide indique où apparaîtront vos sessions, sur un petit ciel nocturne.",
+   "Un nouvel écran de démarrage : les deux pièces du N s'assemblent et « Nyxs » apparaît avec un éclat violet.",
+   "Les agents continuent à travailler après avoir créé une session quand il leur reste du travail."
+  ],
+  "fixed": [
+   "Les forfaits Claude s'appellent Pro, Max et Ultra ; un compte Ultra n'apparaît plus comme Max.",
+   "L'appel vocal utilisait la voix anglaise même quand l'app était dans une autre langue.",
+   "Le réglage de police du chat ne faisait rien ; les réponses utilisent maintenant la police choisie."
+  ]
+ },
  "0.8.93": {
   "added": [
    "Les Paramètres sont regroupés comme dans l'app de bureau de Claude : Compte, Fournisseurs et Utilisation ; Apparence, Votre Nyxs, Capacités, Notifications et Confidentialité ; Plugins et Nyxs Code ; et Application de bureau.",

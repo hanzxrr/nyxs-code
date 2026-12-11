@@ -1,4 +1,34 @@
 {
+ "0.8.94": {
+  "added": [
+   "La ricerca delle Impostazioni trova qualsiasi impostazione in qualsiasi pagina, la apre ed evidenzia la riga.",
+   "Scegli cosa succede quando chiedi a una sessione qualcosa che non c'entra: chiedere prima, farlo lì o aprire una nuova sessione.",
+   "Le chiamate vocali parlano la tua lingua con la voce e la velocità scelte in Impostazioni › Funzionalità, e puoi ascoltare ogni voce prima di sceglierla.",
+   "Pagine, immagini, PDF e video scritti dall'agente si aprono da soli nel browser integrato.",
+   "La vista Focus della trascrizione mostra solo i tuoi messaggi e le risposte.",
+   "Nyxs può avviarsi all'accesso, restare nell'area di notifica e usare le tue scorciatoie per Inserimento rapido e dettatura.",
+   "Esporta i tuoi dati in uno zip con chat, artefatti e impostazioni, senza chiavi né token.",
+   "Modelli predefiniti per coordinatori e thread dei progetti, e un modo per riportarvi i thread attivi.",
+   "Attiva o disattiva artefatti, grafici nella chat, ricerca nelle chat e memoria automatica di Claude Code."
+  ],
+  "improved": [
+   "Ogni pagina delle Impostazioni segue layout, testi e valori predefiniti di Claude, una pagina alla volta.",
+   "Provider è un elenco con una pagina per ogni provider, i suoi account e i suoi modelli.",
+   "Utilizzo mostra i limiti di ogni piano e dove porta il tuo ritmo, la tua attività e l'uso per provider e modello.",
+   "Plugin nelle Impostazioni elenca connettori, skill e plugin, prima quelli attivi, e i marketplace da cui arrivano.",
+   "Le notifiche si scelgono per tipo tra disattivate, badge o banner; l'app lampeggia solo per autorizzazioni e domande.",
+   "Un font per le risposte, una dimensione del font per il codice e un'opzione per scorrere in fondo all'invio.",
+   "Le pull request aperte automaticamente partono come bozze, e le sessioni sono etichettate per stato per impostazione predefinita.",
+   "Una barra laterale vuota indica dove appariranno le tue sessioni, su un piccolo cielo notturno.",
+   "Una nuova schermata iniziale: i due pezzi della N si uniscono e \"Nyxs\" appare con un bagliore viola.",
+   "Gli agenti continuano a lavorare dopo aver creato una sessione se hanno ancora lavoro da fare."
+  ],
+  "fixed": [
+   "I piani Claude si chiamano Pro, Max e Ultra; un account Ultra non appare più come Max.",
+   "La chiamata vocale usava la voce inglese anche con l'app in un'altra lingua.",
+   "L'impostazione del font della chat non faceva nulla; ora le risposte usano il font scelto."
+  ]
+ },
  "0.8.93": {
   "added": [
    "Le Impostazioni sono raggruppate come nell'app desktop di Claude: Account, Provider e Utilizzo; Aspetto, Il tuo Nyxs, Funzionalità, Notifiche e Privacy; Plugin e Nyxs Code; e App desktop.",

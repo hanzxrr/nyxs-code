@@ -1,4 +1,34 @@
 {
+ "0.8.94": {
+  "added": [
+   "Die Suche in den Einstellungen findet jede Einstellung auf jeder Seite, öffnet sie und hebt die Zeile hervor.",
+   "Lege fest, was passiert, wenn du eine Sitzung um etwas anderes bittest: erst fragen, dort erledigen oder eine neue Sitzung starten.",
+   "Sprachanrufe sprechen deine Sprache mit der Stimme und dem Tempo, die du in Einstellungen › Fähigkeiten wählst, und du kannst jede Stimme vorher anhören.",
+   "Seiten, Bilder, PDFs und Videos, die der Agent schreibt, öffnen sich von selbst im integrierten Browser.",
+   "Die Fokus-Ansicht des Verlaufs zeigt nur deine Nachrichten und die Antworten.",
+   "Nyxs kann beim Anmelden starten, im Infobereich bleiben und deine eigenen Kurzbefehle für Schnelleingabe und Diktat nutzen.",
+   "Exportiere deine Daten als ZIP mit Chats, Artefakten und Einstellungen, ohne Schlüssel und Tokens.",
+   "Standardmodelle für Projektkoordinatoren und Threads und eine Möglichkeit, aktive Threads darauf zurückzusetzen.",
+   "Artefakte, Grafiken im Chat, die Chatsuche und das automatische Gedächtnis von Claude Code lassen sich ein- und ausschalten."
+  ],
+  "improved": [
+   "Jede Einstellungsseite folgt Claudes Layout, Texten und Standardwerten, Seite für Seite.",
+   "Anbieter ist eine Liste mit einer eigenen Seite für jeden Anbieter, seine Konten und Modelle.",
+   "Nutzung zeigt die Limits jedes Plans und wohin dein Tempo führt, deine Aktivität und die Nutzung nach Anbieter und Modell.",
+   "Plugins in den Einstellungen listet deine Konnektoren, Skills und Plugins, aktive zuerst, und die Marktplätze, aus denen sie kommen.",
+   "Mitteilungen lassen sich pro Art wählen: aus, Badge oder Banner; die App blinkt nur bei Berechtigungen und Fragen.",
+   "Eine Schrift für Antworten, eine Schriftgröße für Code und eine Option, beim Senden ans Ende zu scrollen.",
+   "Automatisch geöffnete Pull-Requests starten als Entwurf, und Sitzungen werden standardmäßig nach Status gekennzeichnet.",
+   "Eine leere Seitenleiste zeigt, wo deine Sitzungen erscheinen werden, über einem kleinen Nachthimmel.",
+   "Ein neuer Startbildschirm: Die zwei Teile des N fügen sich zusammen und „Nyxs“ erscheint mit violettem Glanz.",
+   "Agenten arbeiten nach dem Erstellen einer Sitzung weiter, wenn noch Arbeit übrig ist."
+  ],
+  "fixed": [
+   "Claude-Pläne heißen Pro, Max und Ultra; ein Ultra-Konto erscheint nicht mehr als Max.",
+   "Der Sprachanruf nutzte die englische Stimme, auch wenn die App in einer anderen Sprache war.",
+   "Die Chat-Schrift-Einstellung bewirkte nichts; Antworten nutzen jetzt die gewählte Schrift."
+  ]
+ },
  "0.8.93": {
   "added": [
    "Die Einstellungen sind gruppiert wie in Claudes Desktop-App: Konto, Anbieter und Nutzung; Darstellung, Dein Nyxs, Funktionen, Benachrichtigungen und Datenschutz; Plugins und Nyxs Code; und Desktop-App.",

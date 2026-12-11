@@ -1,4 +1,34 @@
 {
+ "0.8.94": {
+  "added": [
+   "Pencarian di Pengaturan menemukan pengaturan apa pun di halaman mana pun, membukanya, dan menyorot barisnya.",
+   "Pilih apa yang terjadi saat Anda meminta sesi melakukan hal yang tidak terkait: tanya dulu, kerjakan di sana, atau buka sesi baru.",
+   "Panggilan suara memakai bahasa Anda dengan suara dan kecepatan yang Anda pilih di Pengaturan › Kemampuan, dan Anda bisa mendengar tiap suara sebelum memilih.",
+   "Halaman, gambar, PDF, dan video yang ditulis agen terbuka sendiri di browser bawaan.",
+   "Tampilan Fokus pada transkrip hanya menampilkan pesan Anda dan balasannya.",
+   "Nyxs bisa mulai saat login, tetap di baki sistem, dan memakai pintasan Entri cepat dan dikte milik Anda.",
+   "Ekspor data Anda sebagai zip berisi chat, artefak, dan pengaturan, tanpa kunci dan token.",
+   "Model default untuk koordinator dan utas proyek, dan cara mengembalikan utas aktif ke model tersebut.",
+   "Aktifkan atau nonaktifkan artefak, visual di chat, pencarian chat, dan memori otomatis Claude Code."
+  ],
+  "improved": [
+   "Setiap halaman Pengaturan mengikuti tata letak, teks, dan nilai default Claude, satu per satu.",
+   "Penyedia adalah daftar dengan halaman sendiri untuk tiap penyedia, akun, dan modelnya.",
+   "Penggunaan menampilkan batas tiap paket dan arah laju Anda, aktivitas Anda, serta penggunaan per penyedia dan model.",
+   "Plugin di Pengaturan menampilkan konektor, skill, dan plugin Anda, yang aktif lebih dulu, serta marketplace asalnya.",
+   "Notifikasi dipilih per jenis: mati, lencana, atau banner; aplikasi hanya berkedip untuk izin dan pertanyaan.",
+   "Font untuk balasan, ukuran font untuk kode, dan opsi untuk menggulir ke bawah saat mengirim.",
+   "Pull request yang dibuka otomatis dimulai sebagai draf, dan sesi diberi label status secara default.",
+   "Bilah samping yang kosong menunjukkan di mana sesi Anda akan muncul, di atas langit malam kecil.",
+   "Layar pembuka baru: dua bagian huruf N menyatu dan \"Nyxs\" muncul dengan kilau ungu.",
+   "Agen tetap bekerja setelah membuat sesi jika masih ada pekerjaan."
+  ],
+  "fixed": [
+   "Paket Claude bernama Pro, Max, dan Ultra; akun Ultra tidak lagi tampil sebagai Max.",
+   "Panggilan suara memakai suara bahasa Inggris meski aplikasi dalam bahasa lain.",
+   "Pengaturan font chat tidak berfungsi; sekarang balasan memakai font yang Anda pilih."
+  ]
+ },
  "0.8.93": {
   "added": [
    "Pengaturan dikelompokkan seperti di aplikasi desktop Claude: Akun, Penyedia, dan Penggunaan; Tampilan, Nyxs Anda, Kemampuan, Notifikasi, dan Privasi; Plugin dan Nyxs Code; serta Aplikasi desktop.",

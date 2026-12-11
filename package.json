@@ -1,7 +1,7 @@
 {
   "name": "optimicer",
   "private": true,
-  "version": "0.8.93",
+  "version": "0.8.94",
   "license": "MIT",
   "type": "module",
   "scripts": {

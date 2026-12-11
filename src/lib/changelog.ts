@@ -13,6 +13,255 @@ export interface ChangelogEntry {
 
 export const CHANGELOG: ChangelogEntry[] = [
   {
+    "version": "0.8.94",
+    "date": "December 11, 2026",
+    "added": [
+      "Search in Settings finds any setting on any page, opens it and lights the row up.",
+      "Choose what happens when you ask a session for something unrelated: ask first, do it there, or start a new session.",
+      "Voice calls speak your language with the voice and speed you pick in Settings › Capabilities, and you can hear each voice before choosing.",
+      "Pages, images, PDFs and videos the agent writes open in the built-in browser on their own.",
+      "A Focus transcript view shows only your messages and the replies.",
+      "Nyxs can start at login, live in the system tray, and use your own Quick Entry and dictation shortcuts.",
+      "Export your data as a zip with your chats, artifacts and settings, with keys and tokens left out.",
+      "Default models for project coordinators and threads, and a way to reset active threads to them.",
+      "Turn artifacts, inline visuals, chat search and Claude Code's auto memory on or off."
+    ],
+    "improved": [
+      "Every Settings page follows Claude's layout, texts and defaults, one page at a time.",
+      "Providers is a list with its own page for each provider, its accounts and its models.",
+      "Usage shows each plan's limits with where your pace is heading, your activity, and use by provider and model.",
+      "Plugins in Settings lists your connectors, skills and plugins, active ones first, and the marketplaces they come from.",
+      "Notifications choose per kind between off, a badge or banners; the app only flashes for permissions and questions.",
+      "A response font, a code font size and an option to scroll to the end when you send.",
+      "Auto-opened pull requests start as drafts, and sessions are labelled by state by default.",
+      "An empty sidebar says where your sessions will show up, over a small night sky.",
+      "A new splash: the two pieces of the N come together and \"Nyxs\" is revealed with a violet shine.",
+      "Agents keep working after creating a session when they still have work to do."
+    ],
+    "fixed": [
+      "Claude plans are named Pro, Max and Ultra; an Ultra account no longer shows as Max.",
+      "The voice call used the English voice even when the app was in another language.",
+      "The chat font setting did nothing; replies now use the response font you choose."
+    ],
+    "card": {
+      "v": 1,
+      "slides": [
+        {
+          "title": {
+            "en-US": "Search any setting",
+            "es-ES": "Busca cualquier ajuste",
+            "fr-FR": "Cherchez un réglage",
+            "de-DE": "Jede Einstellung finden",
+            "it-IT": "Cerca ogni impostazione",
+            "pt-BR": "Busque qualquer ajuste",
+            "id-ID": "Cari pengaturan apa pun",
+            "ja-JP": "どの設定も検索",
+            "ko-KR": "모든 설정 검색",
+            "hi-IN": "कोई भी सेटिंग खोजें"
+          },
+          "desc": {
+            "en-US": "Type in Settings' search box: it opens the page and lights the row up.",
+            "es-ES": "Escribe en el buscador de Ajustes: abre la página y resalta la fila.",
+            "fr-FR": "Tapez dans la recherche des réglages : la page s’ouvre et la ligne s’allume.",
+            "de-DE": "Tippe ins Suchfeld der Einstellungen: Die Seite öffnet sich, die Zeile leuchtet.",
+            "it-IT": "Scrivi nella ricerca delle impostazioni: apre la pagina ed evidenzia la riga.",
+            "pt-BR": "Digite na busca dos Ajustes: abre a página e destaca a linha.",
+            "id-ID": "Ketik di kolom cari Pengaturan: halamannya terbuka dan barisnya disorot.",
+            "ja-JP": "設定の検索欄に入力すると、そのページが開いて行が光ります。",
+            "ko-KR": "설정 검색창에 입력하면 해당 페이지가 열리고 행이 강조됩니다.",
+            "hi-IN": "सेटिंग्स की खोज में लिखें: पेज खुलेगा और पंक्ति चमकेगी।"
+          },
+          "scene": {
+            "kind": "icon",
+            "icon": "search"
+          }
+        },
+        {
+          "title": {
+            "en-US": "Unrelated? New session",
+            "es-ES": "¿Otra cosa? Sesión nueva",
+            "fr-FR": "Autre sujet, autre session",
+            "de-DE": "Anderes? Neue Sitzung",
+            "it-IT": "Altro? Nuova sessione",
+            "pt-BR": "Outro assunto? Nova sessão",
+            "id-ID": "Hal lain? Sesi baru",
+            "ja-JP": "別件？新しいセッション",
+            "ko-KR": "다른 일? 새 세션",
+            "hi-IN": "कुछ और? नया सेशन"
+          },
+          "desc": {
+            "en-US": "Ask for something else and Nyxs asks first, does it there or starts a new session.",
+            "es-ES": "Pide otra cosa y Nyxs pregunta, la hace ahí o abre una sesión nueva.",
+            "fr-FR": "Demandez autre chose : Nyxs demande, le fait ici ou ouvre une session.",
+            "de-DE": "Bitte um etwas anderes: Nyxs fragt, erledigt es dort oder startet neu.",
+            "it-IT": "Chiedi altro e Nyxs chiede, lo fa lì o apre una nuova sessione.",
+            "pt-BR": "Peça outra coisa e o Nyxs pergunta, faz ali ou abre uma nova sessão.",
+            "id-ID": "Minta hal lain, Nyxs bertanya, mengerjakannya di sana, atau buka sesi baru.",
+            "ja-JP": "別件を頼むと、確認するか、その場でやるか、新しいセッションを開きます。",
+            "ko-KR": "다른 일을 요청하면 먼저 묻거나, 그 자리에서 하거나, 새 세션을 엽니다.",
+            "hi-IN": "कुछ और माँगें तो Nyxs पूछेगा, वहीं करेगा या नया सेशन खोलेगा।"
+          },
+          "scene": {
+            "kind": "mascot",
+            "steps": [
+              {
+                "pose": "think",
+                "label": {
+                  "en-US": "Unrelated task…",
+                  "es-ES": "Tarea aparte…",
+                  "fr-FR": "Autre tâche…",
+                  "de-DE": "Andere Aufgabe…",
+                  "it-IT": "Altro compito…",
+                  "pt-BR": "Outra tarefa…",
+                  "id-ID": "Tugas lain…",
+                  "ja-JP": "別のタスク…",
+                  "ko-KR": "다른 작업…",
+                  "hi-IN": "अलग काम…"
+                }
+              },
+              {
+                "pose": "celebrate",
+                "label": {
+                  "en-US": "New session",
+                  "es-ES": "Sesión nueva",
+                  "fr-FR": "Nouvelle session",
+                  "de-DE": "Neue Sitzung",
+                  "it-IT": "Nuova sessione",
+                  "pt-BR": "Nova sessão",
+                  "id-ID": "Sesi baru",
+                  "ja-JP": "新しいセッション",
+                  "ko-KR": "새 세션",
+                  "hi-IN": "नया सेशन"
+                }
+              }
+            ]
+          }
+        },
+        {
+          "title": {
+            "en-US": "Voices in your language",
+            "es-ES": "Voces en tu idioma",
+            "fr-FR": "Voix dans votre langue",
+            "de-DE": "Stimmen in deiner Sprache",
+            "it-IT": "Voci nella tua lingua",
+            "pt-BR": "Vozes no seu idioma",
+            "id-ID": "Suara dalam bahasa Anda",
+            "ja-JP": "あなたの言語の声",
+            "ko-KR": "내 언어의 음성",
+            "hi-IN": "आपकी भाषा में आवाज़"
+          },
+          "desc": {
+            "en-US": "Pick the language, voice and speed of voice calls, and hear each voice first.",
+            "es-ES": "Elige idioma, voz y velocidad de las llamadas, y escucha cada voz antes.",
+            "fr-FR": "Choisissez langue, voix et vitesse des appels, et écoutez chaque voix.",
+            "de-DE": "Wähle Sprache, Stimme und Tempo der Anrufe und hör jede Stimme vorher.",
+            "it-IT": "Scegli lingua, voce e velocità delle chiamate e ascolta ogni voce prima.",
+            "pt-BR": "Escolha idioma, voz e velocidade das chamadas e ouça cada voz antes.",
+            "id-ID": "Pilih bahasa, suara, dan kecepatan panggilan, dan dengarkan dulu tiap suara.",
+            "ja-JP": "通話の言語・声・速さを選び、選ぶ前に声を試聴できます。",
+            "ko-KR": "통화 언어, 음성, 속도를 고르고 미리 들어볼 수 있습니다.",
+            "hi-IN": "कॉल की भाषा, आवाज़ और गति चुनें, पहले हर आवाज़ सुनें।"
+          },
+          "scene": {
+            "kind": "icon",
+            "icon": "mic"
+          }
+        },
+        {
+          "title": {
+            "en-US": "Files open by themselves",
+            "es-ES": "Archivos que se abren solos",
+            "fr-FR": "Fichiers ouverts d’office",
+            "de-DE": "Dateien öffnen sich",
+            "it-IT": "File aperti da soli",
+            "pt-BR": "Arquivos abrem sozinhos",
+            "id-ID": "File terbuka sendiri",
+            "ja-JP": "ファイルが自動で開く",
+            "ko-KR": "파일이 자동으로 열림",
+            "hi-IN": "फ़ाइलें अपने-आप खुलती हैं"
+          },
+          "desc": {
+            "en-US": "Pages, images, PDFs and videos the agent writes open in the built-in browser.",
+            "es-ES": "Las páginas, imágenes, PDF y vídeos que escribe el agente se abren en el navegador.",
+            "fr-FR": "Pages, images, PDF et vidéos créés par l’agent s’ouvrent dans le navigateur.",
+            "de-DE": "Seiten, Bilder, PDFs und Videos des Agenten öffnen sich im Browser.",
+            "it-IT": "Pagine, immagini, PDF e video scritti dall’agente si aprono nel browser.",
+            "pt-BR": "Páginas, imagens, PDFs e vídeos do agente abrem no navegador integrado.",
+            "id-ID": "Halaman, gambar, PDF, dan video buatan agen terbuka di browser bawaan.",
+            "ja-JP": "エージェントが書いたページ・画像・PDF・動画が内蔵ブラウザで開きます。",
+            "ko-KR": "에이전트가 만든 페이지, 이미지, PDF, 동영상이 내장 브라우저에서 열립니다.",
+            "hi-IN": "एजेंट के बनाए पेज, इमेज, PDF और वीडियो ब्राउज़र में खुलते हैं।"
+          },
+          "scene": {
+            "kind": "icon",
+            "icon": "globe"
+          }
+        },
+        {
+          "title": {
+            "en-US": "And also",
+            "es-ES": "Y además",
+            "fr-FR": "Et aussi",
+            "de-DE": "Außerdem",
+            "it-IT": "E inoltre",
+            "pt-BR": "E também",
+            "id-ID": "Dan juga",
+            "ja-JP": "ほかにも",
+            "ko-KR": "그리고",
+            "hi-IN": "और भी"
+          },
+          "desc": {
+            "en-US": "Every Settings page redone, and Claude plans named right.",
+            "es-ES": "Todas las páginas de Ajustes rehechas y los planes de Claude bien nombrados.",
+            "fr-FR": "Toutes les pages des réglages refaites et les forfaits Claude bien nommés.",
+            "de-DE": "Alle Einstellungsseiten neu, Claude-Pläne richtig benannt.",
+            "it-IT": "Tutte le pagine delle impostazioni rifatte e i piani Claude ben nominati.",
+            "pt-BR": "Todas as páginas dos Ajustes refeitas e os planos Claude bem nomeados.",
+            "id-ID": "Semua halaman Pengaturan dibuat ulang dan paket Claude dinamai benar.",
+            "ja-JP": "設定の全ページを刷新し、Claude のプラン名も正しく。",
+            "ko-KR": "모든 설정 페이지를 새로 만들고 Claude 요금제 이름도 바로잡았습니다.",
+            "hi-IN": "सभी सेटिंग पेज नए, और Claude प्लान के सही नाम।"
+          },
+          "scene": {
+            "kind": "list",
+            "items": [
+              {
+                "tag": "new",
+                "text": {
+                  "en-US": "Start at login and system tray",
+                  "es-ES": "Inicio con el sistema y bandeja",
+                  "fr-FR": "Lancement au démarrage et barre système",
+                  "de-DE": "Autostart und Infobereich",
+                  "it-IT": "Avvio automatico e area di notifica",
+                  "pt-BR": "Iniciar com o sistema e bandeja",
+                  "id-ID": "Mulai saat login dan baki sistem",
+                  "ja-JP": "ログイン時に起動、システムトレイ",
+                  "ko-KR": "로그인 시 시작, 시스템 트레이",
+                  "hi-IN": "लॉगिन पर शुरू और सिस्टम ट्रे"
+                }
+              },
+              {
+                "tag": "fixed",
+                "text": {
+                  "en-US": "Ultra plans no longer show as Max",
+                  "es-ES": "Los planes Ultra ya no salen como Max",
+                  "fr-FR": "Les forfaits Ultra ne s’affichent plus en Max",
+                  "de-DE": "Ultra-Pläne erscheinen nicht mehr als Max",
+                  "it-IT": "I piani Ultra non appaiono più come Max",
+                  "pt-BR": "Planos Ultra não aparecem mais como Max",
+                  "id-ID": "Paket Ultra tak lagi tampil sebagai Max",
+                  "ja-JP": "Ultra プランが Max と表示されなくなりました",
+                  "ko-KR": "Ultra 요금제가 더 이상 Max로 표시되지 않음",
+                  "hi-IN": "Ultra प्लान अब Max नहीं दिखते"
+                }
+              }
+            ]
+          }
+        }
+      ]
+    }
+  },
+  {
     "version": "0.8.93",
     "date": "December 10, 2026",
     "added": [

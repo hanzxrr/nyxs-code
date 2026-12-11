@@ -1,4 +1,34 @@
 {
+ "0.8.94": {
+  "added": [
+   "A busca dos Ajustes encontra qualquer ajuste em qualquer página, abre e destaca a linha.",
+   "Escolha o que acontece quando você pede a uma sessão algo não relacionado: perguntar antes, fazer ali ou abrir uma nova sessão.",
+   "As chamadas de voz falam seu idioma com a voz e a velocidade escolhidas em Ajustes › Recursos, e você pode ouvir cada voz antes de escolher.",
+   "Páginas, imagens, PDFs e vídeos que o agente escreve abrem sozinhos no navegador integrado.",
+   "A visualização Foco da transcrição mostra só suas mensagens e as respostas.",
+   "O Nyxs pode iniciar com o sistema, ficar na bandeja e usar seus próprios atalhos de Entrada rápida e ditado.",
+   "Exporte seus dados em um zip com chats, artefatos e ajustes, sem chaves nem tokens.",
+   "Modelos padrão para coordenadores e threads de projeto, e uma forma de voltar as threads ativas para eles.",
+   "Ative ou desative artefatos, gráficos no chat, busca nos chats e a memória automática do Claude Code."
+  ],
+  "improved": [
+   "Cada página dos Ajustes segue o layout, os textos e os padrões do Claude, uma página por vez.",
+   "Provedores é uma lista com uma página própria para cada provedor, suas contas e seus modelos.",
+   "Uso mostra os limites de cada plano e para onde vai seu ritmo, sua atividade e o uso por provedor e modelo.",
+   "Plugins nos Ajustes lista seus conectores, skills e plugins, primeiro os ativos, e os marketplaces de onde vêm.",
+   "As notificações são escolhidas por tipo entre desativadas, selo ou banners; o app só pisca para permissões e perguntas.",
+   "Uma fonte para as respostas, um tamanho de fonte para o código e uma opção para rolar até o fim ao enviar.",
+   "Pull requests abertos automaticamente começam como rascunho, e as sessões são rotuladas por status por padrão.",
+   "Uma barra lateral vazia diz onde suas sessões vão aparecer, sobre um pequeno céu noturno.",
+   "Uma nova tela de abertura: as duas peças do N se juntam e \"Nyxs\" aparece com um brilho violeta.",
+   "Os agentes continuam trabalhando depois de criar uma sessão quando ainda têm trabalho."
+  ],
+  "fixed": [
+   "Os planos do Claude se chamam Pro, Max e Ultra; uma conta Ultra não aparece mais como Max.",
+   "A chamada de voz usava a voz em inglês mesmo com o app em outro idioma.",
+   "O ajuste de fonte do chat não fazia nada; agora as respostas usam a fonte escolhida."
+  ]
+ },
  "0.8.93": {
   "added": [
    "As Configurações são agrupadas como no app de desktop do Claude: Conta, Provedores e Uso; Aparência, Seu Nyxs, Recursos, Notificações e Privacidade; Plugins e Nyxs Code; e Aplicativo de desktop.",
