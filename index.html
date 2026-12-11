@@ -34,10 +34,13 @@
       }
       #nyxs-splash .mark img {
         position: absolute; inset: 0; width: 84px; height: 84px; image-rendering: -webkit-optimize-contrast;
-        opacity: 0; animation: 3s cubic-bezier(.3,1.35,.5,1) forwards;
+        opacity: 0;
       }
-      #nyxs-splash .mark .half-l { clip-path: polygon(0 0,40% 0,57% 100%,0 100%); animation-name: nyxs-inL; }
-      #nyxs-splash .mark .half-r { clip-path: polygon(40% 0,100% 0,100% 100%,57% 100%); animation-name: nyxs-inR; }
+      /* Each piece's animation is written whole, with its name: the production build's CSS
+         minifier turns a shorthand without a name into "animation: none", and the logo then
+         never showed in the installed app. */
+      #nyxs-splash .mark .half-l { clip-path: polygon(0 0,40% 0,57% 100%,0 100%); animation: nyxs-inL 3s cubic-bezier(.3,1.35,.5,1) forwards; }
+      #nyxs-splash .mark .half-r { clip-path: polygon(40% 0,100% 0,100% 100%,57% 100%); animation: nyxs-inR 3s cubic-bezier(.3,1.35,.5,1) forwards; }
 
       #nyxs-splash .wm {
         width: 98px; margin-left: 14px; flex: none; clip-path: inset(0 100% 0 0);
