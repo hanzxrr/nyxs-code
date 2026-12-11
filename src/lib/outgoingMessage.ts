@@ -1,7 +1,7 @@
 import type { ChatMessage } from "@/components/Message";
 import type { SendPayload } from "@/components/ui/claude-style-chat-input";
 import type { ImageAttachment } from "@/lib/ai";
-import { saveAttachment, toDocumentAttachments, withDocuments } from "@/lib/fileAttachments";
+import { saveAttachment, toDocumentAttachments, withDocuments, withPasted } from "@/lib/fileAttachments";
 import { toImageAttachments } from "@/lib/imageAttachments";
 import { withElementShots, withPickedElements } from "@/lib/pickedElement";
 import { withVideoSelection } from "@/lib/video/editorSelection";
@@ -24,7 +24,7 @@ export async function outgoingMessage(payload: SendPayload, shown?: string): Pro
   const text = payload.message.trim();
   const pasted = payload.pastedContent.map((p) => p.content);
   const pastedJoined = pasted.join("\n\n");
-  const combined = [text, pastedJoined].filter(Boolean).join("\n\n");
+  const combined = withPasted(text, pasted);
   const images = await toImageAttachments(payload.files);
   const documents = await toDocumentAttachments(payload.files, saveAttachment);
   const elements = payload.elements ?? [];

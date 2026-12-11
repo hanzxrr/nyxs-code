@@ -2,7 +2,7 @@ import type { ChatMessage } from "@/components/Message";
 import type { ChatTurn } from "@/lib/ai";
 import { stripToolMarkers } from "@/lib/chatMessages";
 import { getContinuationMessage } from "@/lib/compact";
-import { withDocuments } from "@/lib/fileAttachments";
+import { withDocuments, withPasted } from "@/lib/fileAttachments";
 import { pickedElementsOf, withElementShots, withPickedElements } from "@/lib/pickedElement";
 import { withVideoSelection } from "@/lib/video/editorSelection";
 import { withoutOldToolImages } from "@/lib/toolImageHistory";
@@ -43,7 +43,7 @@ export function chatHistory(messages: ChatMessage[], summary = "", compactedUpTo
       // step was kept): its text, without the markers that place the chat's cards.
       history.push({ role: "assistant", content: stripToolMarkers(m.content.replace(REASONING_MARKER, "")), images: m.images });
     } else {
-      let content = m.role === "user" && m.pasted?.length ? [m.content, ...m.pasted].filter(Boolean).join("\n\n") : m.content;
+      let content = m.role === "user" ? withPasted(m.content, m.pasted) : m.content;
       const elements = m.role === "user" ? pickedElementsOf(m) : [];
       content = withPickedElements(content, elements);
       if (m.role === "user") content = withVideoSelection(withDocuments(content, m.documents), m.video);

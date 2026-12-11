@@ -18,7 +18,7 @@ describe("outgoingMessage", () => {
   it("shows the typed text and gives the model the pasted text too", async () => {
     const out = (await outgoingMessage(payload("  arregla esto ", ["error en la línea 3"])))!;
     expect(out.userMessage).toMatchObject({ role: "user", content: "arregla esto", pasted: ["error en la línea 3"] });
-    expect(out.modelText).toBe("arregla esto\n\nerror en la línea 3");
+    expect(out.modelText).toBe("arregla esto\n\n<pasted-text>\nerror en la línea 3\n</pasted-text>");
     expect(out.titleText).toBe("arregla esto");
     expect(out.modelImages).toBeUndefined();
   });

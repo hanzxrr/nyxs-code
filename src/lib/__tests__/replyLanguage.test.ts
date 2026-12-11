@@ -71,6 +71,31 @@ describe("what isn't the user's own words", () => {
     expect(detectReplyLanguage(notice)).toBeNull();
     expect(detectReplyLanguage('Reply from the session "Vídeo" (abc), which you created:\n\n> the work is done and committed')).toBeNull();
   });
+
+  it("leaves out a picked page element, attached files and the app's notes", async () => {
+    const { withPickedElements } = await import("@/lib/pickedElement");
+    const { withVideoSelection } = await import("@/lib/video/editorSelection");
+    const ask = "investiga que pasa casi todos los dias parece que hay algo que pasa casi todos los dias por la madrugada";
+    const email = "Every office service went Down at the same minute and all of them came back. The monitor is on the AI server, and you should check it when it fails.";
+    const picked = withPickedElements(ask, [{ selector: "div.rps_e1ce", path: "body > div", text: email, html: `<div>${email}</div>`, siblings: `<p>${email}</p>`, screenshot: "data:image/png;base64,AA" }]);
+    expect(detectReplyLanguage(picked)).toBe("Spanish");
+    const two = withPickedElements(ask, [
+      { selector: "p", path: "body > p", text: email, html: "<p></p>", screenshot: "data:image/png;base64,AA" },
+      { selector: "span", path: "body > span", text: email, html: "<span></span>" },
+    ]);
+    expect(detectReplyLanguage(two)).toBe("Spanish");
+    const attached = `${ask}\n\n<attached-file name="log.txt" type="text/plain" size="9">\n${email}\n</attached-file>\n\n<system-reminder>\nThe user said this in a voice call: keep it short and the spoken part brief.\n</system-reminder>\n\n[Nyxs: the user has their artifact a1 open beside this chat. When they ask to make a change, make it in that artifact.]`;
+    expect(detectReplyLanguage(attached)).toBe("Spanish");
+    const sel = { slug: "demo", compositionId: "main", fps: 30, clips: [{ id: "c1", type: "text", label: "Open the app and tell me what you see", trackId: "t1", from: 0, to: 30 }], point: null, marker: null, comment: null, playhead: 0, inPoint: null, outPoint: null };
+    expect(detectReplyLanguage(withVideoSelection("haz que el texto sea más grande", sel as never))).toBe("Spanish");
+  });
+
+  it("leaves out pasted text: an English log pasted under a Spanish question", async () => {
+    const { withPasted } = await import("@/lib/fileAttachments");
+    const log = "Error: the build failed because the module was not found. Check that you installed it and that the path is right, then run it again.\n".repeat(3);
+    expect(detectReplyLanguage(withPasted("por qué falla esto", [log]))).toBe("Spanish");
+    expect(detectReplyLanguage(withPasted("", [log]))).toBeNull();
+  });
 });
 
 describe("languageName", () => {

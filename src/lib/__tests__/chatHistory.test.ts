@@ -47,7 +47,7 @@ describe("chatHistory", () => {
   it("keeps a reply's model messages and folds pasted text into the user's", () => {
     const responseMessages = [{ role: "assistant", content: "x" }] as ModelMessage[];
     const { history } = chatHistory([user("u1", { pasted: ["pegado"] }), reply("a1", { responseMessages })]);
-    expect(history[0].content).toBe("pide u1\n\npegado");
+    expect(history[0].content).toBe("pide u1\n\n<pasted-text>\npegado\n</pasted-text>");
     expect(history[1].messages).toBe(responseMessages);
   });
 

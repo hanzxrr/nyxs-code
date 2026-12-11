@@ -104,8 +104,15 @@ function proseOf(text: string): string {
     // What isn't the user's own words: notices the app writes in English (a background command
     // that finished, another session's message header) and lines they quoted ("> …", often a
     // reply of the agent's they want in their language).
-    .replace(/<(task-notification|monitor-event)>[\s\S]*?<\/\1>/g, " ")
+    .replace(/<(task-notification|monitor-event|system-reminder|attached-file|pasted-text)\b[^>]*>[\s\S]*?<\/\1>/g, " ")
     .replace(/^(?:Message|Reply) from the session "[^\n]*$/gm, " ")
+    // What the app puts around the message: a page element picked in the browser (its text is the
+    // page's, often English: a Spanish question about an English email was answered in English),
+    // the video editor's selection, the note on an open artifact.
+    .replace(/^(?:Elemento|Ruta|Texto|Estilos calculados): .*$/gm, " ")
+    .replace(/^(?:Hermanos:|\[\d+\/\d+\]|\((?:Se adjunta una captura|Captura adjunta)[^\n]*\))\s*$/gm, " ")
+    .replace(/^(?:Video editor selection|Clips|Point|Marker|Comment|Playhead|In\/out): .*$/gm, " ")
+    .replace(/^\[Nyxs: .*\]$/gm, " ")
     .replace(/^\s*>.*$/gm, " ")
     .replace(/```[\s\S]*?(```|$)/g, " ")
     .replace(/`[^`\n]*`/g, " ")
@@ -142,7 +149,7 @@ export function languageName(locale: string): string {
 }
 
 export function languageCheckNote(language: string): string {
-  return `<system-reminder>Language check: the user's latest message is in ${language}. Write your ENTIRE reply — your reasoning, the opening message, every progress update, the final summary and anything you send to another session — in ${language}, regardless of the language of earlier messages, tool results, files, memory or these instructions. File, function and library names do NOT change this.</system-reminder>`;
+  return `<system-reminder>Language check: the user's latest message is in ${language}. Write your ENTIRE reply — your reasoning, the opening message, every progress update, the final summary and anything you send to another session — in ${language}, regardless of the language of earlier messages, the text in attached images or pasted content, tool results, files, memory or these instructions. File, function and library names do NOT change this.</system-reminder>`;
 }
 
 /** The language to answer `message` in: its own, or when it names none (a bare "ok", a number, a

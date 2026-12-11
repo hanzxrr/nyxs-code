@@ -32,7 +32,7 @@
   "messages": [
     {
       "role": "user",
-      "content": "<system-reminder>Language check: the user's latest message is in English. Write your ENTIRE reply — your reasoning, the opening message, every progress update, the final summary and anything you send to another session — in English, regardless of the language of earlier messages, tool results, files, memory or these instructions. File, function and library names do NOT change this.</system-reminder>"
+      "content": "<system-reminder>Language check: the user's latest message is in English. Write your ENTIRE reply — your reasoning, the opening message, every progress update, the final summary and anything you send to another session — in English, regardless of the language of earlier messages, the text in attached images or pasted content, tool results, files, memory or these instructions. File, function and library names do NOT change this.</system-reminder>"
     },
     {
       "role": "assistant",

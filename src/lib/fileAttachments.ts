@@ -112,6 +112,13 @@ function documentBlock(d: DocumentAttachment): string {
   return `${head}>\nThe user attached this file, but it is not text and could not be saved for you to open.\n</attached-file>`;
 }
 
+/** The user's words with the text they pasted after them, each paste in its own tag: what they
+ *  pasted (a log, an email) is material, not their message, and must not set the reply's language. */
+export function withPasted(text: string, pasted: string[] | undefined): string {
+  const blocks = (pasted ?? []).filter((p) => p.trim()).map((p) => `<pasted-text>\n${p}\n</pasted-text>`);
+  return [text, ...blocks].filter(Boolean).join("\n\n");
+}
+
 export function withDocuments(content: string, docs: DocumentAttachment[] | undefined): string {
   if (!docs?.length) return content;
   return [content, docs.map(documentBlock).join("\n\n")].filter(Boolean).join("\n\n");
