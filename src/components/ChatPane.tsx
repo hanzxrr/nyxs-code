@@ -189,6 +189,7 @@ export function ChatPane({
         visibleCount={visibleCount}
         onShowEarlier={showEarlierMessages}
         onJumpToEnd={followOutput}
+        mascotRoom={!!mascot}
       />
       {/* Only the focused pane: the prompts' handlers act on the open chat. */}
       {focused && (

@@ -66,6 +66,9 @@ interface ChatTranscriptProps {
   /** Sends a reply about the text the user selected. */
   onReplyToSelection: ComponentProps<typeof SelectionReply>["onReply"];
   onHighlightsChange: (messageId: string, highlights: TextHighlight[]) => void;
+  /** The mascot stands on the composer and rises over the end of the chat: leave it room, so
+   *  the last message and its buttons don't end up behind it. */
+  mascotRoom?: boolean;
 }
 
 /** The open chat's conversation: its messages, the queued ones, the minimap, highlights and
@@ -102,6 +105,7 @@ export function ChatTranscript({
   onJumpToEnd,
   onReplyToSelection,
   onHighlightsChange,
+  mascotRoom = false,
 }: ChatTranscriptProps) {
   const tApp = useTranslations().app;
   const dynamic = useAppearance().dynamicConversations;
@@ -130,8 +134,9 @@ export function ChatTranscript({
     <>
       <div className="relative flex min-h-0 flex-1 flex-col">
         {/* px-8: room for the message minimap on the right (and the same on the left, so the
-            text stays centered over the composer) when the window is narrower than the chat. */}
-        <div ref={scrollRef} onScroll={onScroll} className="flex-1 overflow-y-auto custom-scrollbar px-8 py-4" style={{ zoom }}>
+            text stays centered over the composer) when the window is narrower than the chat.
+            pb-14 with the mascot: its tallest pose (arms up, sparks) plus a little air. */}
+        <div ref={scrollRef} onScroll={onScroll} className={cn("flex-1 overflow-y-auto custom-scrollbar px-8 pt-4", mascotRoom ? "pb-14" : "pb-4")} style={{ zoom }}>
           <CommandRunContext.Provider value={runEnv}>
             <div className={cn(widthClass, "mx-auto")}>
               {chat.projectRole === "coordinator" && messages.length <= visibleCount && <CoordinatorWelcome />}
