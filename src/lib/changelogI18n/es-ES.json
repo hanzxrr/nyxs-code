@@ -1,4 +1,24 @@
 {
+ "0.8.93": {
+  "added": [
+   "Los Ajustes se agrupan como en la app de escritorio de Claude: Cuenta, Proveedores y Uso; Apariencia, Tu Nyxs, Capacidades, Notificaciones y Privacidad; Plugins y Nyxs Code; y Aplicación de escritorio.",
+   "Elige un avatar pixel o sube una foto para tu perfil en Ajustes › Cuenta; se guarda en tu cuenta y también se ve en la barra lateral.",
+   "Bandi, una nueva mascota pixel, ocupa el lugar de Mango sobre el cuadro de mensaje y reacciona a lo que hace Nyxs."
+  ],
+  "improved": [
+   "Uso reconstruye tu historial a partir de tus sesiones guardadas: cada respuesta en el día en que ocurrió, con su proveedor y su modelo, en lugar de un único bloque de «Sesiones anteriores».",
+   "Al pasar el puntero por el anillo de distribución de tokens en Uso, se alza la rayita que tienes debajo y se nombra su segmento.",
+   "Cuenta sigue el diseño de Claude y se abre al instante con lo último que mostró, sin spinner.",
+   "Las opciones avanzadas de Nyxs Code (servidores de lenguaje, el límite de agentes en paralelo, sub-agentes aislados) pasan a settings.json, que se abre desde Ajustes › Nyxs Code › Editar.",
+   "Cada chat conserva su propio visual en el panel lateral al cambiar de chat.",
+   "DeepSeek V4 en un endpoint personalizado respeta el selector de esfuerzo.",
+   "Las escenas 3D del editor de vídeo son más realistas, y los trabajos de vídeo pesados esperan su turno en todo el ordenador."
+  ],
+  "fixed": [
+   "Los errores de inicio de sesión y de los conectores se muestran en el idioma de la app.",
+   "En una llamada de voz, el aviso de «terminado» suena solo cuando la voz de Claude ha acabado."
+  ]
+ },
  "0.8.92": {
   "fixed": [
    "La música busca y reproduce YouTube Music en Mac: las webs de Google tomaban el navegador de Nyxs allí por uno obsoleto.",

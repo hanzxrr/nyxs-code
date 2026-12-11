@@ -13,6 +13,214 @@ export interface ChangelogEntry {
 
 export const CHANGELOG: ChangelogEntry[] = [
   {
+    "version": "0.8.93",
+    "date": "December 10, 2026",
+    "added": [
+      "Settings are grouped like Claude's desktop app: Account, Providers and Usage; Appearance, Your Nyxs, Capabilities, Notifications and Privacy; Plugins and Code; and Desktop app.",
+      "Choose a pixel avatar or upload a photo for your profile in Settings › Account; it's saved on your account and shows in the sidebar too.",
+      "Bandi, a new pixel mascot, stands on the message box in place of Mango and reacts to what Nyxs is doing."
+    ],
+    "improved": [
+      "Usage rebuilds your history from your saved sessions: every reply on the day it ran, under its provider and model, instead of one \"Earlier sessions\" lump.",
+      "Pointing at the token distribution ring in Usage lifts the tick under the pointer and names its slice.",
+      "Account follows Claude's layout and opens at once with what it showed last, instead of a spinner.",
+      "Code's advanced options (language servers, the parallel agents cap, isolated sub-agents) now live in settings.json, opened from Settings › Code › Edit.",
+      "Each chat keeps its own visual in the side panel when you switch chats.",
+      "DeepSeek V4 on a custom endpoint follows the effort picker.",
+      "The video editor's 3D scenes look more realistic, and heavy video jobs wait their turn across the whole computer."
+    ],
+    "fixed": [
+      "Sign-in and connector errors show in the app's language.",
+      "In a voice call, the \"finished\" chime plays only after Claude's voice is done."
+    ],
+    "card": {
+      "v": 1,
+      "slides": [
+        {
+          "title": {
+            "en-US": "Settings, regrouped",
+            "es-ES": "Ajustes reorganizados",
+            "fr-FR": "Réglages réorganisés",
+            "de-DE": "Einstellungen neu",
+            "it-IT": "Impostazioni riordinate",
+            "pt-BR": "Ajustes reorganizados",
+            "id-ID": "Pengaturan ditata ulang",
+            "ja-JP": "設定を整理",
+            "ko-KR": "설정 재구성",
+            "hi-IN": "सेटिंग्स नए ढंग से"
+          },
+          "desc": {
+            "en-US": "Clearer groups for account, appearance, notifications, code and the desktop app.",
+            "es-ES": "Grupos más claros: cuenta, apariencia, notificaciones, código y app de escritorio.",
+            "fr-FR": "Des groupes plus clairs : compte, apparence, notifications, code et app de bureau.",
+            "de-DE": "Klarere Gruppen für Konto, Darstellung, Mitteilungen, Code und Desktop-App.",
+            "it-IT": "Gruppi più chiari: account, aspetto, notifiche, codice e app desktop.",
+            "pt-BR": "Grupos mais claros: conta, aparência, notificações, código e app de desktop.",
+            "id-ID": "Grup lebih jelas: akun, tampilan, notifikasi, kode, dan aplikasi desktop.",
+            "ja-JP": "アカウント、外観、通知、コード、デスクトップアプリをわかりやすく整理。",
+            "ko-KR": "계정, 모양, 알림, 코드, 데스크톱 앱을 더 알기 쉽게 정리했습니다.",
+            "hi-IN": "खाता, रूप, सूचनाएँ, कोड और डेस्कटॉप ऐप के लिए साफ़ समूह।"
+          },
+          "scene": {
+            "kind": "icon",
+            "icon": "layers"
+          }
+        },
+        {
+          "title": {
+            "en-US": "Your own avatar",
+            "es-ES": "Tu propio avatar",
+            "fr-FR": "Votre propre avatar",
+            "de-DE": "Dein eigener Avatar",
+            "it-IT": "Il tuo avatar",
+            "pt-BR": "Seu próprio avatar",
+            "id-ID": "Avatar milikmu",
+            "ja-JP": "自分のアバター",
+            "ko-KR": "나만의 아바타",
+            "hi-IN": "आपका अपना अवतार"
+          },
+          "desc": {
+            "en-US": "Pick a pixel creature or upload a photo. It's saved on your account.",
+            "es-ES": "Elige una criatura pixel o sube una foto. Se guarda en tu cuenta.",
+            "fr-FR": "Choisissez une créature pixel ou une photo, gardée dans votre compte.",
+            "de-DE": "Wähle ein Pixelwesen oder lade ein Foto hoch. Es bleibt im Konto.",
+            "it-IT": "Scegli una creatura pixel o carica una foto. Resta nel tuo account.",
+            "pt-BR": "Escolha uma criatura pixel ou envie uma foto. Fica salvo na conta.",
+            "id-ID": "Pilih makhluk piksel atau unggah foto. Tersimpan di akunmu.",
+            "ja-JP": "ピクセルのキャラか写真を選べます。アカウントに保存されます。",
+            "ko-KR": "픽셀 캐릭터를 고르거나 사진을 올리세요. 계정에 저장됩니다.",
+            "hi-IN": "पिक्सेल जीव चुनें या फ़ोटो लगाएँ। यह आपके खाते में रहता है।"
+          },
+          "scene": {
+            "kind": "icon",
+            "icon": "image"
+          }
+        },
+        {
+          "title": {
+            "en-US": "Meet Bandi",
+            "es-ES": "Conoce a Bandi",
+            "fr-FR": "Voici Bandi",
+            "de-DE": "Das ist Bandi",
+            "it-IT": "Ecco Bandi",
+            "pt-BR": "Conheça o Bandi",
+            "id-ID": "Kenalan dengan Bandi",
+            "ja-JP": "Bandi が登場",
+            "ko-KR": "Bandi를 만나보세요",
+            "hi-IN": "मिलिए Bandi से"
+          },
+          "desc": {
+            "en-US": "A new pixel mascot stands on your message box and follows what Nyxs does.",
+            "es-ES": "Una nueva mascota pixel vive sobre el cuadro de mensaje y sigue a Nyxs.",
+            "fr-FR": "Une nouvelle mascotte pixel se tient sur la zone de message et suit Nyxs.",
+            "de-DE": "Ein neues Pixel-Maskottchen steht auf dem Eingabefeld und folgt Nyxs.",
+            "it-IT": "Una nuova mascotte pixel sta sulla casella dei messaggi e segue Nyxs.",
+            "pt-BR": "Um novo mascote pixel fica na caixa de mensagem e acompanha o Nyxs.",
+            "id-ID": "Maskot piksel baru berdiri di kotak pesan dan mengikuti kerja Nyxs.",
+            "ja-JP": "新しいピクセルのマスコットが入力欄の上で Nyxs の動きに反応します。",
+            "ko-KR": "새 픽셀 마스코트가 입력창 위에서 Nyxs의 작업을 따라 합니다.",
+            "hi-IN": "नया पिक्सेल मैस्कॉट संदेश बॉक्स पर रहकर Nyxs के साथ चलता है।"
+          },
+          "scene": {
+            "kind": "icon",
+            "icon": "sparkles"
+          }
+        },
+        {
+          "title": {
+            "en-US": "Your full usage",
+            "es-ES": "Todo tu uso",
+            "fr-FR": "Tout votre usage",
+            "de-DE": "Deine ganze Nutzung",
+            "it-IT": "Tutto il tuo utilizzo",
+            "pt-BR": "Todo o seu uso",
+            "id-ID": "Seluruh pemakaianmu",
+            "ja-JP": "使用量をすべて表示",
+            "ko-KR": "전체 사용량",
+            "hi-IN": "आपका पूरा उपयोग"
+          },
+          "desc": {
+            "en-US": "Usage rebuilds your past days from your sessions, by provider and model.",
+            "es-ES": "Uso rehace tus días anteriores desde tus sesiones, por proveedor y modelo.",
+            "fr-FR": "Utilisation retrace vos jours passés, par fournisseur et par modèle.",
+            "de-DE": "Nutzung zeigt frühere Tage aus deinen Sitzungen, nach Anbieter und Modell.",
+            "it-IT": "Utilizzo ricostruisce i giorni passati, per provider e per modello.",
+            "pt-BR": "O Uso refaz seus dias anteriores a partir das sessões, por provedor e modelo.",
+            "id-ID": "Penggunaan menyusun ulang hari-harimu dari sesi, per penyedia dan model.",
+            "ja-JP": "過去のセッションから、プロバイダー別・モデル別に使用量を再構成します。",
+            "ko-KR": "지난 세션으로 사용량을 제공자와 모델별로 다시 계산합니다.",
+            "hi-IN": "उपयोग पिछले दिनों को सत्रों से, प्रदाता और मॉडल के अनुसार फिर बनाता है।"
+          },
+          "scene": {
+            "kind": "icon",
+            "icon": "gauge"
+          }
+        },
+        {
+          "title": {
+            "en-US": "And also",
+            "es-ES": "Y además",
+            "fr-FR": "Et aussi",
+            "de-DE": "Außerdem",
+            "it-IT": "E inoltre",
+            "pt-BR": "E também",
+            "id-ID": "Dan juga",
+            "ja-JP": "そのほか",
+            "ko-KR": "그 밖에",
+            "hi-IN": "और भी"
+          },
+          "desc": {
+            "en-US": "Panels stay put when you switch chats, and errors speak your language.",
+            "es-ES": "Los paneles se quedan al cambiar de chat y los errores hablan tu idioma.",
+            "fr-FR": "Les panneaux restent quand vous changez de chat ; les erreurs, dans votre langue.",
+            "de-DE": "Panels bleiben beim Chatwechsel, Fehler kommen in deiner Sprache.",
+            "it-IT": "I pannelli restano quando cambi chat e gli errori sono nella tua lingua.",
+            "pt-BR": "Os painéis ficam ao trocar de chat e os erros falam o seu idioma.",
+            "id-ID": "Panel tetap saat ganti chat, dan pesan error memakai bahasamu.",
+            "ja-JP": "チャットを切り替えてもパネルはそのまま。エラーもあなたの言語で。",
+            "ko-KR": "채팅을 바꿔도 패널이 유지되고 오류도 내 언어로 표시됩니다.",
+            "hi-IN": "चैट बदलने पर पैनल बने रहते हैं, त्रुटियाँ आपकी भाषा में आती हैं।"
+          },
+          "scene": {
+            "kind": "list",
+            "items": [
+              {
+                "tag": "improved",
+                "text": {
+                  "en-US": "Each chat keeps its own side panel",
+                  "es-ES": "Cada chat conserva su panel lateral",
+                  "fr-FR": "Chaque chat garde son panneau",
+                  "de-DE": "Jeder Chat behält sein Seitenpanel",
+                  "it-IT": "Ogni chat tiene il suo pannello",
+                  "pt-BR": "Cada chat mantém seu painel lateral",
+                  "id-ID": "Tiap chat menyimpan panel sampingnya",
+                  "ja-JP": "チャットごとにサイドパネルを保持",
+                  "ko-KR": "채팅마다 사이드 패널 유지",
+                  "hi-IN": "हर चैट अपना साइड पैनल रखती है"
+                }
+              },
+              {
+                "tag": "fixed",
+                "text": {
+                  "en-US": "Sign-in errors in your language",
+                  "es-ES": "Errores de inicio de sesión en tu idioma",
+                  "fr-FR": "Erreurs de connexion dans votre langue",
+                  "de-DE": "Anmeldefehler in deiner Sprache",
+                  "it-IT": "Errori di accesso nella tua lingua",
+                  "pt-BR": "Erros de login no seu idioma",
+                  "id-ID": "Error login dalam bahasamu",
+                  "ja-JP": "ログインのエラーをあなたの言語で",
+                  "ko-KR": "로그인 오류를 내 언어로",
+                  "hi-IN": "साइन-इन त्रुटियाँ आपकी भाषा में"
+                }
+              }
+            ]
+          }
+        }
+      ]
+    }
+  },
+  {
     version: "0.8.92",
     date: "December 10, 2026",
     fixed: [

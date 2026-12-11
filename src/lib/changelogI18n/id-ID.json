@@ -1,4 +1,24 @@
 {
+ "0.8.93": {
+  "added": [
+   "Pengaturan dikelompokkan seperti di aplikasi desktop Claude: Akun, Penyedia, dan Penggunaan; Tampilan, Nyxs Anda, Kemampuan, Notifikasi, dan Privasi; Plugin dan Nyxs Code; serta Aplikasi desktop.",
+   "Pilih avatar piksel atau unggah foto untuk profilmu di Pengaturan › Akun; tersimpan di akunmu dan juga tampil di bilah samping.",
+   "Bandi, maskot piksel baru, menggantikan Mango di atas kotak pesan dan bereaksi terhadap apa yang dikerjakan Nyxs."
+  ],
+  "improved": [
+   "Penggunaan menyusun ulang riwayatmu dari sesi yang tersimpan: setiap balasan pada hari terjadinya, dengan penyedia dan modelnya, alih-alih satu blok \"Sesi sebelumnya\".",
+   "Mengarahkan penunjuk ke cincin distribusi token di Penggunaan mengangkat garis di bawah penunjuk dan menyebut bagiannya.",
+   "Akun mengikuti tata letak Claude dan langsung terbuka dengan tampilan terakhirnya, tanpa indikator memuat.",
+   "Opsi lanjutan Nyxs Code (server bahasa, batas agen paralel, sub-agen terisolasi) kini ada di settings.json, dibuka dari Pengaturan › Nyxs Code › Edit.",
+   "Setiap chat menyimpan visualnya sendiri di panel samping saat kamu berganti chat.",
+   "DeepSeek V4 di endpoint kustom mengikuti pemilih tingkat usaha.",
+   "Adegan 3D di editor video tampak lebih realistis, dan pekerjaan video berat menunggu gilirannya di seluruh komputer."
+  ],
+  "fixed": [
+   "Error login dan konektor ditampilkan dalam bahasa aplikasi.",
+   "Dalam panggilan suara, bunyi \"selesai\" baru terdengar setelah suara Claude selesai."
+  ]
+ },
  "0.8.92": {
   "fixed": [
    "Musik kini mencari dan memutar YouTube Music di Mac: situs Google menganggap browser Nyxs di sana sudah usang.",

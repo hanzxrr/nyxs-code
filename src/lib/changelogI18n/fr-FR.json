@@ -1,4 +1,24 @@
 {
+ "0.8.93": {
+  "added": [
+   "Les Paramètres sont regroupés comme dans l'app de bureau de Claude : Compte, Fournisseurs et Utilisation ; Apparence, Votre Nyxs, Capacités, Notifications et Confidentialité ; Plugins et Nyxs Code ; et Application de bureau.",
+   "Choisissez un avatar pixel ou importez une photo pour votre profil dans Paramètres › Compte ; il est enregistré dans votre compte et s'affiche aussi dans la barre latérale.",
+   "Bandi, une nouvelle mascotte pixel, remplace Mango sur la zone de message et réagit à ce que fait Nyxs."
+  ],
+  "improved": [
+   "Utilisation reconstruit votre historique à partir de vos sessions enregistrées : chaque réponse le jour où elle a eu lieu, avec son fournisseur et son modèle, au lieu d'un seul bloc « Sessions antérieures ».",
+   "Survoler l'anneau de répartition des tokens dans Utilisation soulève le trait sous le pointeur et nomme sa part.",
+   "Compte suit la mise en page de Claude et s'ouvre aussitôt avec ce qu'il affichait, sans indicateur de chargement.",
+   "Les options avancées de Nyxs Code (serveurs de langage, nombre maximal d'agents en parallèle, sous-agents isolés) sont désormais dans settings.json, ouvert depuis Paramètres › Nyxs Code › Modifier.",
+   "Chaque chat garde son propre visuel dans le panneau latéral quand vous changez de chat.",
+   "DeepSeek V4 sur un endpoint personnalisé suit le sélecteur d'effort.",
+   "Les scènes 3D de l'éditeur vidéo sont plus réalistes, et les tâches vidéo lourdes attendent leur tour sur tout l'ordinateur."
+  ],
+  "fixed": [
+   "Les erreurs de connexion et des connecteurs s'affichent dans la langue de l'app.",
+   "Pendant un appel vocal, le son « terminé » ne retentit qu'une fois la voix de Claude finie."
+  ]
+ },
  "0.8.92": {
   "fixed": [
    "La musique cherche et joue YouTube Music sur Mac : les sites de Google prenaient le navigateur de Nyxs pour un navigateur obsolète.",
