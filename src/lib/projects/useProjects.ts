@@ -24,6 +24,8 @@ import { trustWorkspace } from "@/lib/globalConfig";
 import { pausedProjectOf, withPausedNotice } from "./projectPause";
 import { limitContinueAt, startLimitContinue } from "./limitContinue";
 import { totalsOfMessages } from "./projectUsage";
+import { coordinatorStartModel, threadDefaultEffort, threadDefaultModel, threadModelCandidates } from "./projectModelDefaults";
+import { getActiveModels } from "@/lib/models";
 import type { Project, ProjectRole, ProjectSessionFields, ThreadSettings, ThreadStatus, ThreadWhere } from "./types";
 
 /** What the projects need from App, filled in an effect (App's handlers aren't passed during
@@ -288,7 +290,7 @@ export function useProjects(deps: Deps) {
             message: instructions,
             workspace: folder,
             model: wanted,
-            effort: effort ?? project.defaults.effort,
+            effort: effort ?? threadDefaultEffort(project),
             reportBack: false,
             prepare: async (id, workspace) => {
               noteProjectRole(id, project.id, "thread");
@@ -316,9 +318,14 @@ export function useProjects(deps: Deps) {
               };
             },
           });
-        let out = await create(model ?? project.defaults.model);
-        // The project's default model may be gone: the coordinator's then.
-        if (typeof out === "object" && "unknownModel" in out && !model && project.defaults.model) out = await create(undefined);
+        // Unnamed, the project's model, else the global default; one that is gone falls to the
+        // next, and the last to the coordinator's.
+        const candidates = model ? [model] : [...threadModelCandidates(project), undefined];
+        let out = await create(candidates[0]);
+        for (const next of candidates.slice(1)) {
+          if (!(typeof out === "object" && "unknownModel" in out)) break;
+          out = await create(next);
+        }
         if (out === "no-project") return { error: "The project has no folder on this computer." };
         if (out === "unsupported") return { error: "This model can't run a thread from here (no key, or an agent that runs its own terminal). Ask the user which model to use." };
         if ("unknownModel" in out) return { error: `No model matches "${model}". Call it again with one of these (name or id):\n${out.unknownModel.slice(0, 40).join("\n")}` };
@@ -343,6 +350,29 @@ export function useProjects(deps: Deps) {
       setSessionModel: async (id, model, effort) => {
         if (live(id)) patchChat(id, (c) => ({ ...c, model, effort }));
         await patchSessionMeta(workspaceOf(id), id, { model, effort });
+      },
+
+      resetThreadModels: async (ids) => {
+        let changed = 0;
+        for (const id of ids) {
+          const project = projectById(projectRoleOf(id)?.projectId);
+          const coordinatorModel = project ? live(project.coordinatorChatId)?.model : undefined;
+          const before = live(id)?.threadSettings ?? savedRef.current.find((s) => s.id === id)?.threadSettings ?? findThread(id)?.settings;
+          const { model: _model, effort: _effort, ...kept } = before ?? {};
+          const patch = {
+            model: threadDefaultModel(project, coordinatorModel, d().effectiveModel),
+            effort: threadDefaultEffort(project),
+            threadSettings: Object.keys(kept).length ? kept : undefined,
+          };
+          if (live(id)) patchChat(id, (c) => ({ ...c, ...patch }));
+          await patchSessionMeta(workspaceOf(id), id, patch).catch(() => undefined);
+          changed++;
+        }
+        if (changed) {
+          relist();
+          app()?.refreshSessions();
+        }
+        return changed;
       },
 
       sessionUsage: (id) => {
@@ -453,7 +483,7 @@ export function useProjects(deps: Deps) {
       title: project.name,
       workspace,
       messages: [],
-      model: input.model ?? d.effectiveModel,
+      model: coordinatorStartModel(input.model, d.effectiveModel, (id) => getActiveModels(d.settings).some((m) => m.id === id)),
       ...(input.effort ? { effort: input.effort } : {}),
       projectId: id,
       projectRole: "coordinator",
@@ -493,9 +523,9 @@ export function useProjects(deps: Deps) {
     };
     if ((next.settings?.model ?? "") !== (before?.model ?? "")) {
       const coordinatorModel = d.liveChatsRef.current?.find((c) => c.id === project?.coordinatorChatId)?.model;
-      patch.model = next.settings?.model ?? project?.defaults.model ?? coordinatorModel ?? d.effectiveModel;
+      patch.model = next.settings?.model ?? threadDefaultModel(project, coordinatorModel, d.effectiveModel);
     }
-    if ((next.settings?.effort ?? "") !== (before?.effort ?? "")) patch.effort = next.settings?.effort ?? project?.defaults.effort;
+    if ((next.settings?.effort ?? "") !== (before?.effort ?? "")) patch.effort = next.settings?.effort ?? threadDefaultEffort(project);
     if (chat) {
       const apply = (c: Chat) => (c.id === threadId ? { ...c, ...patch } : c);
       d.setChats((prev) => prev.map(apply));

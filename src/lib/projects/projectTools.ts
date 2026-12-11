@@ -69,7 +69,7 @@ const COORDINATOR_OWN_TOOLS: SessionToolDef[] = [
     description:
       "Open a thread for one real task of the project: a separate Nyxs session, in its own git worktree of the project folder, that works on it in its own turns and reports back here as a message. " +
       "One thread per independent task; for several unrelated tasks, call it once for each. Its instructions are all it knows: it can't see this conversation. " +
-      "After starting threads, end your turn with one short line instead of waiting.",
+      "Don't wait for a thread you started: if you still have other work (another thread to start, something else the user asked), carry on with it; only when nothing is left, end your turn with one short line.",
     inputSchema: {
       type: "object",
       properties: {
@@ -108,7 +108,7 @@ const COORDINATOR_OWN_TOOLS: SessionToolDef[] = [
           : out.branch
             ? `in its own worktree, on branch ${out.branch}`
             : "in the project folder (no worktree: it isn't a git repository)";
-      return `Started the thread "${title}" (${out.id}) on ${out.model}, ${out.effort} effort, ${where}. It is working on it now; its report will arrive here as a message, so end your turn with one short line.`;
+      return `Started the thread "${title}" (${out.id}) on ${out.model}, ${out.effort} effort, ${where}. It is working on it now; its report will arrive here as a message. Don't wait for it: carry on with the rest of your work, if any is left; otherwise end your turn with one short line.`;
     },
   }),
   def("message_thread", {

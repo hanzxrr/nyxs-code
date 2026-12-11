@@ -1,12 +1,13 @@
 export const SITE_BASE = "https://nyxs.dev";
 export const GITHUB_REPO_URL = "https://github.com/nyxs-code/nyxs-code";
 
-export type SitePage = "docs" | "quickstart" | "shortcuts" | "blog" | "privacy" | "terms";
+export type SitePage = "docs" | "quickstart" | "shortcuts" | "permissionModes" | "blog" | "privacy" | "terms";
 
 const PATHS: Record<SitePage, string> = {
   docs: "/docs/",
   quickstart: "/docs/quickstart/",
   shortcuts: "/docs/keyboard-shortcuts/",
+  permissionModes: "/docs/permission-modes/",
   blog: "/blog/",
   privacy: "/legal/privacy/",
   terms: "/legal/terms/",

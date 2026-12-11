@@ -2,7 +2,12 @@ import { afterEach, describe, expect, it, vi } from "vitest";
 
 const chime = vi.hoisted(() => vi.fn());
 vi.mock("@/lib/notificationSounds", () => ({ playNotificationSound: chime }));
-vi.mock("@/lib/notificationPrefs", () => ({ isNotificationEnabled: () => true, getNotificationSound: () => "chime" }));
+vi.mock("@/lib/notificationPrefs", () => ({
+  isNotificationEnabled: () => true,
+  getNotificationSound: () => "chime",
+  getNotificationLevel: () => "banner",
+  isScheduledChat: () => false,
+}));
 vi.mock("@/lib/projects/projectNotify", () => ({ projectAllowsNotification: () => true }));
 vi.mock("@/lib/turnWrapUp", () => ({ wrapUpStatus: () => undefined, wrapUpLabel: (a: string) => a }));
 vi.mock("@/lib/sessionHost", () => ({ CONTINUE_CUT_ACTION: "continue", WRAP_UP_ACTION_PREFIX: "wrap:", markCutBySleep: () => false }));

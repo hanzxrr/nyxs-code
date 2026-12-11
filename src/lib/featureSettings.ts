@@ -9,7 +9,7 @@ export interface FeatureSettings {
   chat?: { clickablePaths?: boolean; planLimitWarning?: boolean; splitView?: boolean; sessionRecap?: boolean; turnWrapUp?: boolean };
   files?: { autoSave?: boolean };
   /** `archiveInactiveDays`: archive sessions unused this many days (0 or unset: never). */
-  sessions?: { warnUncommittedArchive?: boolean; archiveInactiveDays?: number; keepAwakeWhileWorking?: boolean };
+  sessions?: { warnUncommittedArchive?: boolean; archiveInactiveDays?: number; keepAwakeWhileWorking?: boolean; keepAwakeOnBattery?: boolean };
   permissions?: { rememberModePerFolder?: boolean; defaultMode?: string; autoApproveReadOnly?: boolean };
 }
 
@@ -41,6 +41,8 @@ export const autoSaveFiles = () => snap().files?.autoSave ?? true;
 export const warnUncommittedArchive = () => snap().sessions?.warnUncommittedArchive ?? true;
 /** The computer doesn't go to sleep while a session works (useKeepAwakeWhileWorking.ts). */
 export const keepAwakeWhileWorking = () => snap().sessions?.keepAwakeWhileWorking ?? true;
+/** It also stays awake while running on battery; off, only while plugged in. */
+export const keepAwakeOnBattery = () => snap().sessions?.keepAwakeOnBattery ?? true;
 /** A new chat starts in the mode last used in its folder. */
 export const rememberModePerFolder = () => snap().permissions?.rememberModePerFolder ?? true;
 /** In "Accept edits", read-only shell commands (`isAutoApprovableReadOnly`) run without asking.

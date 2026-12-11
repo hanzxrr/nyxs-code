@@ -9,6 +9,7 @@ import {
   previewWorkspace,
   registerPreviewBrowser,
   registerPreviewTab,
+  reloadPreviewFile,
   setPreviewFront,
   setPreviewSlots,
   showAgentTab,
@@ -64,6 +65,21 @@ describe("previewControl", () => {
     expect(await ensurePreview()).toBe(site);
     offMail.off();
     offSite.off();
+  });
+
+  it("reloads the tab that shows a written file where it is, and only that one", () => {
+    setPreviewSlots({ files: "views-20" });
+    const site = { ...page("site", false, { kind: "local", url: "site/index.html" }), reload: vi.fn(async () => "ok") };
+    const pic = { ...page("pic", true, { kind: "file", url: "D:\\project\\out\\chart.png" }), reload: vi.fn(async () => "ok") };
+    const b = browser("views-20", { site, pic }, { front: "pic", visible: true });
+    expect(reloadPreviewFile("files", "D:/project/site/index.html")).toBe(true);
+    expect(site.reload).toHaveBeenCalledTimes(1);
+    expect(b.handle.focusTab).not.toHaveBeenCalled();
+    expect(reloadPreviewFile("files", "d:\\PROJECT\\out\\chart.png")).toBe(true);
+    expect(pic.reload).toHaveBeenCalledTimes(1);
+    expect(reloadPreviewFile("files", "D:/project/other.html")).toBe(false);
+    expect(reloadPreviewFile("nobody", "D:/project/site/index.html")).toBe(false);
+    b.off();
   });
 
   it("waits for a background chat's browser to start", async () => {

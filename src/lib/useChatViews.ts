@@ -37,6 +37,11 @@ export function withView(cur: ChatViews, v: ViewId): Partial<ChatViews> {
   return { views: [...cur.views, v].slice(-MAX_PANES) };
 }
 
+/** Whether the browser can come up in the panel without closing another view. */
+export function autoOpenFits(cur: ChatViews): boolean {
+  return !cur.open || cur.views.includes("preview") || cur.views.length < MAX_PANES;
+}
+
 export function withoutView(cur: ChatViews, v: ViewId): Partial<ChatViews> {
   const rest = cur.views.filter((x) => x !== v);
   return rest.length ? { views: rest } : { open: false };
@@ -152,9 +157,11 @@ export function useChatViews(activeId: string | null, workspace: string | null, 
   const setViewsOpen = useCallback((open: boolean) => patchViews(() => ({ open })), [patchViews]);
   /** Opens a page in the browser of `chat`: the panel comes up for the chat on screen, and a chat
    *  in the background loads it out of sight, never in the browser the user is looking at. */
-  const showPreviewOf = useCallback((chat: string, previewFile: string) => {
+  const showPreviewOf = useCallback((chat: string, previewFile: string, opts?: { auto?: boolean }) => {
     if (chat === viewKeyRef.current) {
-      patchViews((cur) => ({ previewFile, ...withView(cur, "preview") }));
+      // A file the agent wrote doesn't push out a view the user has open: with the panel full,
+      // the browser takes the file without coming up.
+      patchViews((cur) => ({ previewFile, ...(opts?.auto && !autoOpenFits(cur) ? {} : withView(cur, "preview")) }));
       return;
     }
     setViewsByChat((prev) => {

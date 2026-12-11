@@ -15,4 +15,11 @@ describe("attentionCount", () => {
     expect(attentionCount(new Set(), new Set(["a", "d"]), new Set(["d"]), statuses)).toBe(3);
     expect(attentionCount(new Set(["c"]), new Set(), new Set(), statuses)).toBe(1);
   });
+
+  it("leaves out permissions or questions whose notifications are off", () => {
+    const counts = { permission: false, question: true };
+    expect(attentionCount(new Set(), new Set(["a"]), new Set(["b"]), {}, counts)).toBe(1);
+    expect(attentionCount(new Set(), new Set(["a"]), new Set(["a"]), {}, counts)).toBe(1);
+    expect(attentionCount(new Set(), new Set(["a"]), new Set(), {}, counts)).toBe(0);
+  });
 });

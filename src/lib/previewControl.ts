@@ -227,6 +227,27 @@ export async function previewForAddress(address: string, chat?: string, timeoutM
   return waitFor(() => browser.tabs.get(tab) ?? null, timeoutMs, NOT_OPEN);
 }
 
+const filePathKey = (p: string) => p.replace(/\\/g, "/").replace(/\/+/g, "/").toLowerCase();
+
+/** Reloads the tab of `chat`'s browser that shows the local file `path` (absolute), where it
+ *  is, without bringing it to the front. Says whether a tab showed it. */
+export function reloadPreviewFile(chat: string, path: string): boolean {
+  const browser = browserFor(chat);
+  if (!browser) return false;
+  const ws = browser.handle?.workspace() ?? null;
+  const want = filePathKey(path);
+  for (const controller of browser.tabs.values()) {
+    const page = controller.info();
+    if (page.kind !== "local" && page.kind !== "file") continue;
+    const shown = page.url.replace(/[?#].*$/, "");
+    const abs = /^[a-zA-Z]:[\\/]/.test(shown) || shown.startsWith("/") || !ws ? shown : `${ws}/${shown}`;
+    if (filePathKey(abs) !== want) continue;
+    void controller.reload().catch(() => undefined);
+    return true;
+  }
+  return false;
+}
+
 /** Brings the agent's tab to the front of its browser, for what needs it drawn (a screenshot). */
 export function showAgentTab(chat?: string): void {
   const browser = browserFor(chat);

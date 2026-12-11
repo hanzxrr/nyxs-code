@@ -1,6 +1,7 @@
 import { useSyncExternalStore } from "react";
 import type { ChatMessage } from "@/components/Message";
 import { getLanguage } from "@/lib/i18n";
+import { VOICE_SPEEDS, voiceSettings } from "@/lib/capabilitySettings";
 import { sessionBridge } from "@/lib/sessionBridge";
 import { VoiceMic, VoicePlayer, VOICE_RATE } from "./audio";
 import { sayableUpTo, speakable } from "./speech";
@@ -47,7 +48,6 @@ const KEEP_ALIVE_MS = 4000;
 const ERROR_MS = 6000;
 /** Words heard over Claude's voice before it stops: a cough or a word of agreement doesn't. */
 const BARGE_IN_WORDS = 2;
-const VOICE = "buttery";
 
 let state: CallState = IDLE;
 const listeners = new Set<() => void>();
@@ -120,11 +120,14 @@ class Call {
   private mark(step: string): void {
     if (this.timing) this.timing.steps.push(`${step} ${Math.round(performance.now() - this.timing.from)} ms`);
   }
-  private language = getLanguage().split("-")[0];
+  // Settings › Capabilities › Voice, read when the call starts: the spoken language (else the
+  // app's), Claude's voice and how fast it speaks.
+  private voice = voiceSettings(getLanguage());
+  private language = this.voice.language;
   private speaker = new Speaker(this.player, {
     output_format: this.player.outputFormat,
-    voice: VOICE,
-    tts_speed: "1.00",
+    voice: this.voice.voice.id,
+    tts_speed: VOICE_SPEEDS[this.voice.speed].toFixed(2),
     language: this.language,
     client_platform: "desktop_app",
   });

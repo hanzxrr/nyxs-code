@@ -3,6 +3,7 @@ import { act, cleanup, fireEvent, render } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import type { ChatMessage } from "@/components/Message";
 import { useChatScroll } from "../useChatScroll";
+import { setAppearance } from "../appearance";
 
 const CLIENT_HEIGHT = 500;
 const NO_MESSAGES: ChatMessage[] = [];
@@ -35,6 +36,31 @@ function LongChat() {
       <div />
     </div>
   );
+}
+
+function MessagesChat({ messages }: { messages: ChatMessage[] }) {
+  const { scrollRef, handleChatScroll } = useChatScroll("sending", messages);
+  return (
+    <div ref={scrollRef} data-testid="scroller" onScroll={handleChatScroll}>
+      <div />
+    </div>
+  );
+}
+
+const msg = (id: string, role: "user" | "assistant", extra: Partial<ChatMessage> = {}) => ({ id, role, content: id, ...extra }) as ChatMessage;
+const READ: ChatMessage[] = [msg("q1", "user"), msg("a1", "assistant")];
+
+/** A chat the user scrolled up in to read, then sends `next` (or receives it). */
+function sendWhileReading(next: ChatMessage) {
+  const view = render(<MessagesChat messages={READ} />);
+  const el = view.getByTestId("scroller");
+  Object.defineProperty(el, "clientHeight", { configurable: true, value: CLIENT_HEIGHT });
+  setContentHeight(el, 2000);
+  userScrollsTo(el, 1500);
+  userScrollsTo(el, 400);
+  setContentHeight(el, 2400);
+  view.rerender(<MessagesChat messages={[...READ, next]} />);
+  return el.scrollTop;
 }
 
 function openChat() {
@@ -127,6 +153,24 @@ describe("useChatScroll", () => {
     rerender(<Chat id="b" />);
     contentResizes(el, 1900);
     expect(el.scrollTop).toBe(1900);
+  });
+
+  it("takes a user reading above down to the message they send", () => {
+    setAppearance({ scrollOnSend: true });
+    expect(sendWhileReading(msg("q2", "user"))).toBe(2400);
+  });
+
+  it("leaves a user reading above where they are when sending with Scroll to the bottom on send off", () => {
+    setAppearance({ scrollOnSend: false });
+    expect(sendWhileReading(msg("q2", "user"))).toBe(400);
+    setAppearance({ scrollOnSend: true });
+  });
+
+  it("doesn't count what another session or the app adds as sending", () => {
+    setAppearance({ scrollOnSend: true });
+    expect(sendWhileReading(msg("s1", "user", { fromSession: { id: "x", title: "Other" } }))).toBe(400);
+    cleanup();
+    expect(sendWhileReading(msg("a2", "assistant"))).toBe(400);
   });
 
   it("opens a long chat with its last messages and draws more when the user scrolls to the top", () => {

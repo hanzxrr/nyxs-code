@@ -25,6 +25,7 @@ import { addRetrieveContextTools } from "@/tools/RetrieveContext/tool";
 import { addSessionSearchTools } from "@/tools/SessionSearch/tool";
 import { addSessionTools } from "@/tools/Sessions/tool";
 import { addArtifactTools } from "@/tools/Artifacts/tool";
+import { artifactsEnabled } from "@/lib/capabilitySettings";
 import { createShowPaneTool, SHOW_PANE_TOOL_NAME } from "@/tools/ShowPane/tool";
 import { sessionBridge } from "@/lib/sessionBridge";
 import { addSkillTools } from "@/tools/Skill/tool";
@@ -134,7 +135,8 @@ export function buildTools(toolOptions: BuildToolsOptions): ToolSet {
 
   // The user's artifacts, for a chat the app shows or a headless run (`app -p`, whose artifacts
   // land on the Artifacts page); not for a sub-agent.
-  if (ctx.sessionKey && (sessionBridge() || ctx.sessionKey.startsWith("headless-"))) addArtifactTools(tools, ctx);
+  // Settings › Capabilities › Artifacts off: no artifact tools.
+  if (ctx.sessionKey && (sessionBridge() || ctx.sessionKey.startsWith("headless-")) && artifactsEnabled(ctx.workspace)) addArtifactTools(tools, ctx);
 
   // The chat's own panel, so only for a session the app shows (not a sub-agent or a headless run).
   if (ctx.sessionKey && sessionBridge()) tools[SHOW_PANE_TOOL_NAME] = createShowPaneTool(ctx);

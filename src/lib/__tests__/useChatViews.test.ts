@@ -78,6 +78,17 @@ describe("useChatViews", () => {
     expect(result.current.previewSlots.find((p) => p.slot === result.current.currentViews?.slot)?.previewFile).toBe("index.html");
   });
 
+  it("brings up the browser for a file the agent wrote only when it closes no other view", () => {
+    const { result } = renderHook(() => useChatViews("w", "D:\\w", () => "D:\\w"));
+    act(() => result.current.showPreviewOf("w", "D:\\w\\a.html", { auto: true }));
+    expect(result.current.openViews).toEqual(["preview"]);
+    act(() => result.current.patchViews(() => ({ views: ["diff", "terminal", "files", "video"] })));
+    act(() => result.current.showPreviewOf("w", "D:\\w\\b.png", { auto: true }));
+    // The four views stay; the browser still takes the file.
+    expect(result.current.openViews).toEqual(["diff", "terminal", "files", "video"]);
+    expect(result.current.previewSlots.find((p) => p.slot === result.current.currentViews?.slot)?.previewFile).toBe("D:\\w\\b.png");
+  });
+
   it("shows the agent's pane in its own chat's panel, and Changes the way the user opens it", () => {
     const { result, rerender } = renderHook(({ id }) => useChatViews(id, "D:/p", () => "D:/p"), { initialProps: { id: "pane-shown" as string | null } });
     act(() => requestShowPane({ chat: "pane-busy", pane: "terminal" }));

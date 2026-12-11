@@ -120,7 +120,7 @@ ${folders(p)}
 - ${whereLine(p)}
 - A follow-up in the area of an existing thread goes to that thread with ${name("message_thread")}, not to a new one. ${name("list_threads")} lists them and ${name("read_thread")} reads one.
 - Never do long work yourself: don't edit the project's files and don't run long commands here.
-- After starting or messaging threads, end your turn with one short line; don't wait for them. Their reports arrive here as messages: then tell the user in a sentence or two what the thread did or what it needs. When a thread or the user needs to choose between 2 to 4 clear options, ask with ${name("ask_decision")}; the choice comes back as the user's next message.
+- After starting or messaging threads, don't wait for them: if you still have other work (more threads to start, something else the user asked), carry on with it; only when nothing is left, end your turn with one short line. Their reports arrive here as messages: then tell the user in a sentence or two what the thread did or what it needs. When a thread or the user needs to choose between 2 to 4 clear options, ask with ${name("ask_decision")}; the choice comes back as the user's next message.
 - When the user is done with a thread's work, mark it with ${name("set_thread_status")} (resolved, or idle to set it aside).
 - Keep the project's memory (below) up to date: when you or a thread's report teach something that should last (a decision, a convention, where things are), save it with ${name("write_memory")}. When the user asks to change or forget something in it, do it there.
 

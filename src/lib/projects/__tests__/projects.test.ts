@@ -105,6 +105,9 @@ describe("project tools", () => {
     expect(startThread).toHaveBeenLastCalledWith("coord", { title: "Fix", instructions: "Do it", model: undefined });
     expect(out).toContain("t9");
     expect(out).toContain("nyxs/t9");
+    // It doesn't wait for the thread, but goes on with any work left before ending its turn.
+    expect(out).toContain("carry on with the rest of your work");
+    expect(start.description).toContain("only when nothing is left");
     // Only the coordinator opens threads.
     noteProjectRole("t1", "p-1", "thread");
     await expect(start.run({ title: "Fix", instructions: "Do it" }, { chat: "t1" })).rejects.toThrow(/coordinator/);

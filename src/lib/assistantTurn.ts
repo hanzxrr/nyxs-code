@@ -13,6 +13,7 @@ import type { EffortLevel } from "@/lib/effort";
 import { getLanguage, getTranslations, localizedError } from "@/lib/i18n";
 import { forgetApiTurn, rememberApiTurn } from "@/lib/interruptedTurns";
 import { trackAgentWrites } from "@/lib/agentWrites";
+import { createAutoOpener } from "@/lib/autoOpenFiles";
 import { contestedShellFiles, fileActivity, noteToolActivity } from "@/lib/fileActivity";
 import {
   fileHistoryMakeSnapshot,
@@ -114,7 +115,7 @@ export interface TurnEnv {
   /** The chat messages for queued items the model received. */
   queuedAsMessages: (items: { id: string }[]) => ChatMessage[];
   /** The turn's Preview tool: `chatId` is the chat it runs in, on screen or not. */
-  showPreview: (chatId: string, path: string) => void;
+  showPreview: (chatId: string, path: string, opts?: { auto?: boolean }) => void;
   /** Files changed: the diff views read them again. */
   filesChanged: () => void;
   backgroundShell: (chatId: string, event: BackgroundShellEvent) => void;
@@ -256,6 +257,8 @@ export async function runAssistantTurn(turn: AssistantTurn, env: TurnEnv): Promi
       })
     : null;
   const turnFiles = new Set<string>();
+  // Pages, pictures, PDFs and videos the agent writes open in the chat's browser.
+  const autoOpen = createAutoOpener(chatId, workspace, { open: (path) => env.showPreview(chatId, path, { auto: true }) });
 
   const stream = createStreamBuffer({
     content: (delta) => patchReply((m) => ({ ...m, content: m.content + delta })),
@@ -354,6 +357,7 @@ export async function runAssistantTurn(turn: AssistantTurn, env: TurnEnv): Promi
         pushCalls?.(id, detail);
         noteToolActivity(fileActivity, chatId, id, detail);
         agentWrites?.tool(detail);
+        void autoOpen(id, detail);
         // A tool from before a split (a background sub-agent) keeps reporting to its own part.
         const owner = toolOwners.get(id) ?? assistantId;
         toolOwners.set(id, owner);

@@ -4,12 +4,12 @@ import { projectById } from "./projectStore";
 
 /** Whether a notification of `kind` from this session reaches the user under its project's
  *  setting (the Projects page's Notifications menu). Sessions outside a project always pass.
- *  "Needs you" is a question or a permission request: `codePermissionRequests`. */
+ *  "Needs you" is a question or a permission request. */
 export function projectAllowsNotification(chatId: string | undefined, kind: NotificationKind): boolean {
   const role = projectRoleOf(chatId);
   if (!role) return true;
   const level = projectById(role.projectId)?.notify ?? "coordinator";
-  const needsYou = kind === "codePermissionRequests";
+  const needsYou = kind === "codePermissionRequests" || kind === "questions";
   if (level === "all") return true;
   if (level === "none") return false;
   if (level === "needsYou") return needsYou;

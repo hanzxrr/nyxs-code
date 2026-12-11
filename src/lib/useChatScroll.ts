@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useLayoutEffect, useRef, useState } from "react";
 import type { ChatMessage } from "@/components/Message";
+import { getAppearance } from "@/lib/appearance";
 
 /** Messages rendered when a chat opens: about a screen and a half of a long session, so it opens
  *  at once. Scrolling up to the top draws more. */
@@ -17,6 +18,10 @@ export function messagesToShowFor(messages: ChatMessage[], query: string): numbe
   const first = messages.findIndex((m) => typeof m.content === "string" && m.content.toLowerCase().includes(q));
   return first < 0 ? 0 : messages.length - first;
 }
+
+/** Messages the user wrote: not the app's notices or what another session sent. */
+const sentByUser = (messages: ChatMessage[] | undefined): number =>
+  messages?.reduce((n, m) => (m.role === "user" && !m.notice && !m.fromSession ? n + 1 : n), 0) ?? 0;
 
 /** Growth this soon after a click or key press in the chat is the user opening something (a tool's
  *  details, a message to edit): the chat stays put so what they opened doesn't jump away. */
@@ -101,9 +106,16 @@ export function useChatScroll(activeId: string | null, messages: ChatMessage[] |
     lastScrollTopRef.current = 0;
     lastUserActionRef.current = Number.NEGATIVE_INFINITY;
   }, [activeId]);
+  // A message the user just sent takes the chat down to it (Scroll to the bottom on send); with
+  // that setting off, a user reading above stays where they are.
+  const sentRef = useRef({ chat: activeId, count: sentByUser(messages) });
   useEffect(() => {
+    const count = sentByUser(messages);
+    const before = sentRef.current;
+    sentRef.current = { chat: activeId, count };
+    if (before.chat === activeId && count > before.count && getAppearance().scrollOnSend) stickToBottomRef.current = true;
     if (stickToBottomRef.current) pinToEnd();
-  }, [messages, pinToEnd]);
+  }, [activeId, messages, pinToEnd]);
 
   // Some content takes its height after the messages render, with no new message to trigger the
   // effect above: a visual loads its iframe and reports its size, an image decodes.

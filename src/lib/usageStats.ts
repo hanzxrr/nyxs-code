@@ -1,5 +1,6 @@
 import { dayKey, type UsageRecord } from "@/lib/usageLog";
 import { costFromPrice, type ModelPrice } from "@/lib/pricing";
+import type { PlanLimit } from "@/lib/claudeCode";
 
 export interface TokenSplit {
   input: number;
@@ -126,6 +127,47 @@ export function windowElapsed(resetsAt: string | null, windowMs: number, now = D
   const end = new Date(resetsAt).getTime();
   if (!Number.isFinite(end)) return null;
   return Math.max(0, Math.min(1, 1 - (end - now) / windowMs));
+}
+
+export type LimitPace =
+  | { state: "ok"; resetsAt: number }
+  | { state: "ahead"; hitsAt: number }
+  | { state: "hit"; resetsAt: number };
+
+/** Where a plan limit is heading at the pace so far in its window: reached already, reaching it
+ *  before the window turns over (and when), or fine until the reset. Null without a reset time,
+ *  or too early in the window (under 5 % of it, or under 10 % used) to tell. */
+export function limitPace(utilization: number, resetsAt: string | null, windowMs: number, now = Date.now()): LimitPace | null {
+  if (!resetsAt) return null;
+  const end = new Date(resetsAt).getTime();
+  if (!Number.isFinite(end)) return null;
+  if (utilization >= 100) return { state: "hit", resetsAt: end };
+  const start = end - windowMs;
+  const spent = now - start;
+  if (spent < windowMs * 0.05 || utilization < 10) return { state: "ok", resetsAt: end };
+  const hitsAt = start + (spent * 100) / utilization;
+  return hitsAt < end ? { state: "ahead", hitsAt } : { state: "ok", resetsAt: end };
+}
+
+const HOUR = 3_600_000;
+/** How long each kind of plan limit's window lasts (a billing period has no fixed one). */
+export const PLAN_WINDOW_MS: Record<PlanLimit["kind"], number | null> = { session: 5 * HOUR, weekly: 168 * HOUR, model: 168 * HOUR, period: null };
+
+/** A plan limit's pace (limitPace) over its own window. */
+export function planLimitPace(l: PlanLimit, now = Date.now()): LimitPace | null {
+  const w = PLAN_WINDOW_MS[l.kind];
+  return w ? limitPace(l.utilization, l.resetsAt, w, now) : null;
+}
+
+/** An account's state in one sentence, from its most pressing limit: one reached, else the one
+ *  that would be reached first at this pace, else fine until the latest reset. */
+export function accountPace(limits: PlanLimit[], now = Date.now()): LimitPace | null {
+  const paces = limits.map((l) => planLimitPace(l, now)).filter((p): p is LimitPace => p !== null);
+  const hit = paces.filter((p) => p.state === "hit").sort((a, b) => b.resetsAt - a.resetsAt)[0];
+  if (hit) return hit;
+  const ahead = paces.filter((p) => p.state === "ahead").sort((a, b) => a.hitsAt - b.hitsAt)[0];
+  if (ahead) return ahead;
+  return paces.filter((p) => p.state === "ok").sort((a, b) => b.resetsAt - a.resetsAt)[0] ?? null;
 }
 
 /** Spanish-style compact counts as the page shows them: "3,22 mil M", "808,8 M", "257,9 k". The

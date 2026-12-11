@@ -6,6 +6,7 @@ import { resolveEffort, resolveSessionModel, sessionModelCandidates } from "@/li
 import type { ModelInfo } from "@/lib/models";
 import type { ToolContext } from "@/tools/context";
 import { handleSessionsMcp } from "@/lib/browserMcp";
+import { CLI_SESSIONS_PROMPT, SESSION_TOOLS } from "@/lib/sessionTools";
 
 const created: CreateOutcome = { id: "brave-otter", model: "Claude Opus 4.5", effort: "high" };
 
@@ -77,6 +78,20 @@ describe("CreateSession", () => {
     expect(out).toContain("brave-otter");
     expect(out).toContain("Claude Opus 4.5, high effort");
     expect(out).toContain("arrive here");
+  });
+
+  it("doesn't tell the agent to stop: it goes on with the rest of its work, and ends with one line only when none is left", async () => {
+    setSessionBridge(bridge());
+    const out = await run(CREATE_SESSION_TOOL, { title: "Saludo", message: "Di hola" });
+    expect(out).not.toMatch(/end your turn now/i);
+    expect(out).toContain("Don't wait for it");
+    expect(out).toContain("carry on with the rest of your work");
+    const def = SESSION_TOOLS.find((d) => d.mcpName === "create_session")!;
+    for (const text of [def.description, CLI_SESSIONS_PROMPT]) {
+      expect(text).toContain("carry on with it");
+      expect(text).toContain("only when nothing is left, end your turn");
+      expect(text).not.toMatch(/until it does|instead of waiting/);
+    }
   });
 
   it("passes on the model and effort the user asked for", async () => {

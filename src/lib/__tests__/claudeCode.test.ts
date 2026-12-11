@@ -135,6 +135,7 @@ vi.mock("@/lib/settingsRuntime", async (importOriginal) => ({
     perSource: {},
     projectTrusted: !fake.untrustedFolders.has(ws ?? ""),
   }),
+  settingsSnapshotFor: (ws?: string | null) => ({ merged: { ...fake.folderSettings[ws ?? ""] }, perSource: {}, projectTrusted: true }),
 }));
 
 const {
@@ -237,6 +238,28 @@ describe("what Claude Code is started with", () => {
     expect(append).toContain("# Project instructions (from NYXS.md)");
     expect(append.endsWith("Usa pnpm, nunca npm.")).toBe(true);
     expect(append).toContain("# Working with this user");
+  });
+
+  it("tells the session what to do with an unrelated request, as the folder's settings say", async () => {
+    const marks = {
+      ask: "ask whether to do it here or in a new session",
+      here: "do it here, in this session",
+      newSession: "don't do it here: start a new session for it with mcp__nyxs-sessions__create_session",
+    } as const;
+    // A session with a chat gets the sessions server, so the CLI is initialized first.
+    fake.onInterrupt = (msg) => out({ type: "control_response", response: { subtype: "success", request_id: msg.request_id, response: {} } });
+    for (const policy of ["ask", "here", "newSession"] as const) {
+      const ws = `C:/ws-unrelated-${policy}`;
+      fake.folderSettings[ws] = policy === "ask" ? {} : { sessions: { unrelatedTask: policy } };
+      fake.onUser = answer(`sess-unrelated-${policy}`);
+      const before = fake.starts.length;
+      await streamClaudeCode({ model: opus, history: [userTurn("hola")], workspace: ws, planMode: false, effort: "medium", onChunk: () => {}, chatKey: `chat-unrelated-${policy}` });
+      const append = fake.starts[before].appendSystemPrompt as string;
+      expect(append).toContain("# Unrelated requests");
+      expect(append).toContain(marks[policy]);
+      for (const other of (["ask", "here", "newSession"] as const).filter((p) => p !== policy)) expect(append).not.toContain(marks[other]);
+    }
+    expect((fake.starts.at(-3)!.appendSystemPrompt as string)).toContain("mcp__nyxs-sessions__propose_task");
   });
 
   it("gives the session the folders added to it, and a fresh process once one more is added", async () => {

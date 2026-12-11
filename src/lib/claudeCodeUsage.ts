@@ -1,4 +1,5 @@
 import { invoke } from "@/lib/ipc";
+import { planName } from "@/lib/planNames";
 import type { ModelMessage } from "ai";
 import { accountKey } from "./accountScope";
 import { claudeFolderUntrusted } from "./claudeCodeModels";
@@ -256,7 +257,8 @@ function parsePlanUsage(body: Json): PlanUsage | null {
       ? (rl.model_scoped as Json[]).map((m) => window("model", m, String(m.display_name ?? "")))
       : []),
   ].filter((l): l is PlanLimit => l !== null);
-  return { subscription: typeof body.subscription_type === "string" ? body.subscription_type : null, limits };
+  const tier = [body.rate_limit_tier, body.plan_tier].find((v): v is string => typeof v === "string");
+  return { subscription: typeof body.subscription_type === "string" ? planName(body.subscription_type, tier) : null, limits };
 }
 
 const PLAN_USAGE_TTL_MS = 60_000;

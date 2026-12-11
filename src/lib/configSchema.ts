@@ -174,8 +174,11 @@ export const pullRequestsSchema = z
     autoFix: z.boolean().default(false),
 
     autoArchive: z.boolean().default(false),
+
+    // Auto-opened pull requests start as drafts.
+    draft: z.boolean().default(true),
   })
-  .default({ autoCreate: false, autoFix: false, autoArchive: false });
+  .default({ autoCreate: false, autoFix: false, autoArchive: false, draft: true });
 
 export const SETTINGS_FIELDS = {
 
@@ -198,7 +201,7 @@ export const SETTINGS_FIELDS = {
   // The connectors of the user's claude.ai account inside Claude Code runs.
   claudeAiConnectors: z.boolean().default(false),
 
-  classifySessionStates: z.boolean().default(false),
+  classifySessionStates: z.boolean().default(true),
 
   promptSuggestions: z.boolean().default(true),
 

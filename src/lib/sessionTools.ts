@@ -20,7 +20,7 @@ export const SESSIONS_MCP_SERVER = "nyxs-sessions";
 /** Added to the system prompt of an agent with its own CLI (Claude Code): its sessions are
  *  Nyxs's, reached through this MCP server, not its own sub-agents. */
 export const CLI_SESSIONS_PROMPT = `# The user's sessions
-You run inside Nyxs, which keeps the user's conversations as sessions listed in its Recents. When the user asks you to create, start or open a new session (in Spanish "nueva sesión", often typed "sesion" or "secion"), call mcp__${SESSIONS_MCP_SERVER}__create_session right away, with the model and effort they named in their own words if they named any: don't use the Agent/Task tool for it, and don't look anything up first. Its first reply comes back to you as a message, so end your turn with one short line until it does. To read, message, rename or archive their other sessions, use the other mcp__${SESSIONS_MCP_SERVER}__ tools.`;
+You run inside Nyxs, which keeps the user's conversations as sessions listed in its Recents. When the user asks you to create, start or open a new session (in Spanish "nueva sesión", often typed "sesion" or "secion"), call mcp__${SESSIONS_MCP_SERVER}__create_session right away, with the model and effort they named in their own words if they named any: don't use the Agent/Task tool for it, and don't look anything up first. Don't wait for it: if you still have other work (something else the user asked, or what you were doing), carry on with it; only when nothing is left, end your turn with one short line. Its first reply comes back to you as a message, and you tell the user what it said then. To read, message, rename or archive their other sessions, use the other mcp__${SESSIONS_MCP_SERVER}__ tools.`;
 
 export interface SessionToolRun {
   /** The chat the agent runs in. */
@@ -152,7 +152,7 @@ export const SESSION_TOOLS: SessionToolDef[] = [
       "Use it whenever the user asks to create, start or open a new session or chat (in Spanish \"nueva sesión\", often typed \"sesion\" or \"secion\"), and for a task that should run apart from this conversation. " +
       "Call it straight away: there is nothing to look up first, not the project, not model ids. " +
       "It runs on this session's model and effort; pass model or effort only when the user asks for others, in the user's own words. " +
-      "Its first reply comes back here as a message, so you can tell the user what it said; until then, end your turn with one short line instead of waiting. " +
+      "Don't wait for it or its reply: if you still have other work (something else the user asked, or what you were doing), carry on with it; only when nothing is left, end your turn with one short line. Its first reply comes back here as a message, and you tell the user what it said then. " +
       "For several sessions, call it once for each. This is not a sub-agent: for research inside this conversation, use your Task/Agent tool instead.",
     inputSchema: {
       type: "object",
@@ -189,7 +189,7 @@ export const SESSION_TOOLS: SessionToolDef[] = [
       if ("unknownEffort" in outcome) throw new Error(`"${effort}" isn't an effort level (${outcome.unknownEffort.join(", ")}), so the session wasn't created.`);
       const runs = `on ${outcome.model}, ${outcome.effort} effort`;
       return reportBack
-        ? `Created the session "${title}" (${outcome.id}), ${runs}. Its agent is answering it now and its reply will arrive here as a message: end your turn now.`
+        ? `Created the session "${title}" (${outcome.id}), ${runs}. Its agent is answering it now and its reply will arrive here as a message. Don't wait for it: carry on with the rest of your work, if any is left; otherwise end your turn with one short line.`
         : `Created the session "${title}" (${outcome.id}), ${runs}; its agent is answering it now. Read it later to see its reply.`;
     },
   },

@@ -8,6 +8,7 @@ import { cloudThreadEvents, createCloudThread, followCloudThread, sendCloudMessa
 import { cloudSupport, sanitizedCloudSettings } from "@/lib/cloud/cloudCredentials";
 import { applyCloudEvents, threadStatusOfCloud, type CloudEffect } from "./cloudThreads";
 import { noteProjectRole } from "./projectDirectory";
+import { threadDefaultEffort, threadDefaultModel } from "./projectModelDefaults";
 import type { StartThreadOutcome, StartThreadRequest } from "./projectHost";
 import { projectFolder, projectMemory } from "./projectStore";
 import { filesSection } from "./projectPrompt";
@@ -163,7 +164,7 @@ export function createCloudThreads(h: CloudHelpers) {
     if (!folder) return { error: "The project has no folder on this computer to keep the thread's conversation in." };
     const settings = h.settings();
     const models = getActiveModels(settings);
-    const wanted = req.model ?? project.defaults.model ?? h.live(coordinatorId)?.model ?? h.effectiveModel();
+    const wanted = req.model ?? threadDefaultModel(project, h.live(coordinatorId)?.model, h.effectiveModel());
     const model = req.model ? resolveSessionModel(req.model, models) : (getModel(wanted, settings) ?? resolveSessionModel(wanted, models));
     if (!model) return { error: `No model matches "${wanted}". Call it again with one of these (name or id):\n${models.slice(0, 40).map((m) => `${m.name} (${m.id})`).join("\n")}` };
     const support = cloudSupport(model.provider, settings);
@@ -175,7 +176,7 @@ export function createCloudThreads(h: CloudHelpers) {
             : `${model.name}'s agent isn't available in the Nyxs cloud yet (only Claude Code and Codex are). Pick another model or run the thread here ("where": "local").`,
       };
     }
-    const effort = (req.effort ? resolveEffort(req.effort) : undefined) ?? project.defaults.effort ?? h.live(coordinatorId)?.effort;
+    const effort = (req.effort ? resolveEffort(req.effort) : undefined) ?? threadDefaultEffort(project) ?? h.live(coordinatorId)?.effort;
     let created: { id: string };
     try {
       created = await createCloudThread({

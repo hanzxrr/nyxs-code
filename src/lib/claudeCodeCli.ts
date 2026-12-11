@@ -1,4 +1,5 @@
 import { invoke } from "@/lib/ipc";
+import { planName } from "@/lib/planNames";
 import { fetch as tauriFetch } from "@tauri-apps/plugin-http";
 import { runningClaudeCodeTasks } from "./claudeCodeTasks";
 import { live, procs, retire } from "./claudeCodeProcesses";
@@ -151,12 +152,12 @@ export function startClaudeCodeMaintenance(): () => void {
   };
 }
 
-/** Who is signed in to Claude Code (email, or the organization) and their plan ("Max"). */
+/** Who is signed in to Claude Code (email, or the organization) and their plan ("Pro", "Max",
+ *  "Ultra"). */
 export function claudeCodeAccount(status: ClaudeCodeStatus): { who: string; plan: string } {
   const auth = status.auth ?? {};
   const pick = (k: string) => (typeof auth[k] === "string" ? (auth[k] as string) : "");
-  const plan = pick("subscriptionType");
-  return { who: pick("email") || pick("emailAddress") || pick("orgName"), plan: plan && plan.charAt(0).toUpperCase() + plan.slice(1) };
+  return { who: pick("email") || pick("emailAddress") || pick("orgName"), plan: planName(pick("subscriptionType"), pick("planTier")) };
 }
 
 export function claudeCodeAccountLabel(status: ClaudeCodeStatus): string {

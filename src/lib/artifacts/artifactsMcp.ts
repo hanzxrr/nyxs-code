@@ -1,6 +1,7 @@
 import { ARTIFACT_TOOLS, ARTIFACTS_INSTRUCTIONS, ARTIFACTS_MCP_SERVER } from "./artifactTools";
 import { sessionBridge } from "@/lib/sessionBridge";
 import { CREATE_ARTIFACT_MCP_TOOL } from "./names";
+import { artifactsEnabled } from "@/lib/capabilitySettings";
 
 // The artifact tools as an MCP server Nyxs hosts, so the agents with their own CLI (Claude Code,
 // Codex, the ACP ones) make artifacts on the same page as the built-in models.
@@ -26,6 +27,8 @@ export async function handleArtifactsMcp(message: Json, chat?: string): Promise<
     case "ping":
       return reply({});
     case "tools/list":
+      // Settings › Capabilities › Artifacts off: none offered.
+      if (!artifactsEnabled(chat ? (sessionBridge()?.workspaceOf?.(chat) ?? null) : undefined)) return reply({ tools: [] });
       return reply({
         tools: ARTIFACT_TOOLS.map((def) => ({
           name: def.mcpName,
@@ -41,6 +44,7 @@ export async function handleArtifactsMcp(message: Json, chat?: string): Promise<
       if (!def) return { jsonrpc: "2.0", id, error: { code: -32602, message: `Unknown tool: ${String(params.name)}` } };
       try {
         const workspace = chat ? (sessionBridge()?.workspaceOf?.(chat) ?? null) : null;
+        if (!artifactsEnabled(chat ? workspace : undefined)) return reply({ content: [{ type: "text", text: "Artifacts are turned off in Settings › Capabilities." }], isError: true });
         const text = await def.run((params.arguments ?? {}) as Json, { chat, workspace });
         return reply({ content: [{ type: "text", text }] });
       } catch (e) {

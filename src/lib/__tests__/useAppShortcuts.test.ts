@@ -50,6 +50,24 @@ const altGr = (key: string, code: string, flagged = true): KeyboardEventInit =>
 afterEach(cleanup);
 
 describe("useAppShortcuts", () => {
+  it("Ctrl+D toggles dictation in the chat box being typed in, and leaves the key alone elsewhere", () => {
+    mount();
+    const box = document.createElement("div");
+    box.setAttribute("data-composer", "");
+    const textarea = document.createElement("textarea");
+    box.appendChild(textarea);
+    document.body.appendChild(box);
+    const heard = vi.fn();
+    box.addEventListener("nyxs:toggle-dictation", heard);
+    textarea.focus();
+    const inBox = new KeyboardEvent("keydown", { key: "d", code: "KeyD", ctrlKey: true, bubbles: true, cancelable: true });
+    textarea.dispatchEvent(inBox);
+    expect(heard).toHaveBeenCalledOnce();
+    expect(inBox.defaultPrevented).toBe(true);
+    box.remove();
+    expect(press({ key: "d", code: "KeyD", ctrlKey: true }).defaultPrevented).toBe(false);
+  });
+
   it("Ctrl+B moves running commands to the background, and is left alone when there are none", () => {
     const a = mount();
     expect(press({ key: "b", code: "KeyB", ctrlKey: true }).defaultPrevented).toBe(false);

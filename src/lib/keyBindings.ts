@@ -25,9 +25,13 @@ export const SHORTCUT_IDS = [
   "modeMenu",
   "modelMenu",
   "effort",
+  "dictation",
 ] as const;
 
 export type ShortcutId = (typeof SHORTCUT_IDS)[number];
+
+/** Sent (bubbling) from a chat box's `[data-composer]` element by the dictation shortcut. */
+export const TOGGLE_DICTATION_EVENT = "nyxs:toggle-dictation";
 
 /** A key combination as it's stored and shown in tooltips: "Ctrl+Shift+D", "Ctrl+`", "F6".
  *  Ctrl stands for Cmd on macOS too. */
@@ -54,6 +58,7 @@ export const DEFAULT_BINDINGS: Record<ShortcutId, Chord> = {
   modeMenu: "Ctrl+Shift+M",
   modelMenu: "Ctrl+Shift+I",
   effort: "Ctrl+Shift+E",
+  dictation: "Ctrl+D",
 };
 
 /** The user's changes (settings.json `shortcuts`): a chord, or null for no shortcut. */

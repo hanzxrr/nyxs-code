@@ -40,6 +40,9 @@ export interface ProjectHost {
   sessionModel?(chatId: string): { model?: string; effort?: EffortLevel } | null;
   /** Sets them, in the live chat and its saved meta (unset: the app's). */
   setSessionModel?(chatId: string, model: string | undefined, effort: EffortLevel | undefined): Promise<void>;
+  /** Puts these threads back on their default model and effort (projectModelDefaults.ts), dropping
+   *  the ones set in their own settings; returns how many it changed. */
+  resetThreadModels?(threadIds: string[]): Promise<number>;
   /** The session's tokens so far, live or saved; null when nothing is known. */
   sessionUsage?(chatId: string): TokenTotals | null;
 }

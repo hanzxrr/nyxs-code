@@ -2,11 +2,12 @@ import { useSyncExternalStore } from "react";
 import { accountKey } from "@/lib/accountScope";
 
 /** How much of each turn's work the chat shows (Ctrl+O):
- *  normal folds the steps into one line, thinking also shows the model's reasoning, and
- *  verbose opens every step. */
-export type TranscriptView = "normal" | "thinking" | "verbose";
+ *  normal folds the steps into one line, focus hides them and keeps only the messages and the
+ *  cards that ask the user something, thinking also shows the model's reasoning, and verbose opens
+ *  every step. */
+export type TranscriptView = "normal" | "focus" | "thinking" | "verbose";
 
-const ORDER: TranscriptView[] = ["normal", "thinking", "verbose"];
+const ORDER: TranscriptView[] = ["normal", "focus", "thinking", "verbose"];
 const KEY = "nyxs.transcriptView.v1";
 
 const read = (): TranscriptView => {

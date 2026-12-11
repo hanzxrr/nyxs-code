@@ -1,12 +1,16 @@
 import { invoke } from "@/lib/ipc";
 import { isPermissionGranted, requestPermission, sendNotification } from "@tauri-apps/plugin-notification";
 import {
+  getNotificationLevel,
   getNotificationSound,
   isNotificationEnabled,
+  isScheduledChat,
+  type LevelKind,
   type NotificationKind,
 } from "@/lib/notificationPrefs";
 import { playNotificationSound } from "@/lib/notificationSounds";
 import { projectAllowsNotification } from "@/lib/projects/projectNotify";
+import { projectRoleOf } from "@/lib/projects/projectDirectory";
 import { getAppearance } from "@/lib/appearance";
 import { getLanguage, getTranslations } from "@/lib/i18n";
 import { wrapUpLabel, wrapUpStatus } from "@/lib/turnWrapUp";
@@ -91,16 +95,38 @@ function lookingAt(chatId: string | undefined): boolean {
 
 const clip = (s: string) => (s.length > 120 ? `${s.slice(0, 117)}…` : s);
 
+/** The switch a session's finished turn or update goes by: a scheduled task's session goes by
+ *  "Scheduled tasks", a project's by "Projects", any other by its own kind. */
+export function activityKind(kind: "responseCompletions" | "codeUpdates", chatId?: string): NotificationKind {
+  if (isScheduledChat(chatId)) return "scheduledTasks";
+  if (projectRoleOf(chatId)) return "projects";
+  return kind;
+}
+
 /** A session that finishes or needs you while you aren't looking at it
  *  (the window in the background, or another session on screen) sends a system notification
- *  titled with its name. One you're looking at only chimes. */
-async function alertUser(kind: NotificationKind, body: string, chatId?: string, actions?: NotifyButton[]): Promise<void> {
+ *  titled with its name. One you're looking at only chimes. `needsYou` (a permission or a
+ *  question) also flashes the taskbar button when Nyxs is in the background. */
+async function alertUser(
+  kind: NotificationKind,
+  body: string,
+  chatId?: string,
+  actions?: NotifyButton[],
+  needsYou = false,
+): Promise<void> {
   if (!isNotificationEnabled(kind) || !projectAllowsNotification(chatId, kind)) return;
   playNotificationSound(getNotificationSound());
   if (lookingAt(chatId)) return;
-  if (typeof document !== "undefined" && !document.hasFocus()) await requestWindowAttention();
+  if (needsYou && typeof document !== "undefined" && !document.hasFocus()) await requestWindowAttention();
   const title = (chatId && titleOf(chatId)?.trim()) || "Nyxs";
   await systemNotify(title, clip(body), chatId, actions);
+}
+
+/** A permission request or a question: nothing when its level is off, only the taskbar count
+ *  (attentionBadge) at "badge only", the banner at "banners". */
+async function alertNeedsYou(level: LevelKind, body: string, chatId?: string, actions?: NotifyButton[]): Promise<void> {
+  if (getNotificationLevel(level) !== "banner") return;
+  await alertUser(level === "permission" ? "codePermissionRequests" : "questions", body, chatId, actions, true);
 }
 
 const tr = () => getTranslations(getLanguage()).notify;
@@ -119,7 +145,7 @@ export function holdTurnDone(hold: TurnDoneHold | null): void {
 export async function notifyTurnDone(chatId?: string): Promise<void> {
   const wrapUp = chatId ? wrapUpStatus(chatId) : undefined;
   const actions = wrapUp?.actions?.map((a) => ({ id: WRAP_UP_ACTION_PREFIX + a, label: wrapUpLabel(a) }));
-  const alert = () => alertUser("responseCompletions", wrapUp?.line || tr().taskFinished, chatId, actions?.length ? actions : undefined);
+  const alert = () => alertUser(activityKind("responseCompletions", chatId), wrapUp?.line || tr().taskFinished, chatId, actions?.length ? actions : undefined);
   if (chatId && turnDoneHold?.(chatId, () => void alert())) return;
   await alert();
 }
@@ -130,20 +156,20 @@ export async function notifyTurnError(body: string, chatId?: string): Promise<vo
   const cut = chatId ? takeSleepCut(chatId) : null;
   if (chatId && cut && markCutBySleep(chatId, cut)) {
     const label = getTranslations(getLanguage()).chatUi.continueReply;
-    await alertUser("codeUpdates", tr().cutBySleep, chatId, [{ id: CONTINUE_CUT_ACTION, label }]);
+    await alertUser(activityKind("codeUpdates", chatId), tr().cutBySleep, chatId, [{ id: CONTINUE_CUT_ACTION, label }]);
     return;
   }
-  await alertUser("codeUpdates", body, chatId);
+  await alertUser(activityKind("codeUpdates", chatId), body, chatId);
 }
 
 export async function notifyQuestion(question: string, chatId?: string): Promise<void> {
-  await alertUser("codePermissionRequests", question.trim() || tr().question, chatId);
+  await alertNeedsYou("question", question.trim() || tr().question, chatId);
 }
 
 /** A thread's reminder came due (its menu's "Add reminder"): it comes back as a finished turn does. */
 export async function notifyThreadReminder(title: string, chatId: string): Promise<void> {
   const body = getTranslations(getLanguage()).projects.panel.reminderNotice.replace("{title}", title);
-  await alertUser("responseCompletions", body, chatId);
+  await alertUser(activityKind("responseCompletions", chatId), body, chatId);
 }
 
 /** The buttons of a permission's notification, and what usePermissionPrompts does with each. */
@@ -157,5 +183,5 @@ export async function notifyPermissionRequest(label: string, chatId?: string): P
         { id: PERMISSION_ACTIONS.deny, label: tb.deny },
       ]
     : undefined;
-  await alertUser("codePermissionRequests", tr().permission.replace("{action}", label), chatId, actions);
+  await alertNeedsYou("permission", tr().permission.replace("{action}", label), chatId, actions);
 }

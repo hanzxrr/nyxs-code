@@ -5,7 +5,7 @@ import { cycleComposerEffort, openComposerMenu } from "@/lib/composerMenus";
 import { cycleThemePreference } from "@/lib/theme";
 import { cycleTranscriptView } from "@/lib/transcriptView";
 import { toggleSideChat } from "@/lib/sideChat";
-import { isRecordingShortcut, shortcutFor, type ShortcutId } from "@/lib/keyBindings";
+import { TOGGLE_DICTATION_EVENT, isRecordingShortcut, shortcutFor, type ShortcutId } from "@/lib/keyBindings";
 
 export interface AppShortcutActions {
   /** A reply or `/compact` is running in the open chat (Escape stops it). */
@@ -101,6 +101,14 @@ export function useAppShortcuts(ref: RefObject<AppShortcutActions | null>) {
       if (!mod && !/^F\d/.test(e.key)) return;
       const id = shortcutFor(e);
       if (!id) return;
+      if (id === "dictation") {
+        // Starts or stops dictation in the chat box being typed in; elsewhere the key is free.
+        const box = e.target instanceof HTMLElement ? e.target.closest<HTMLElement>("[data-composer]") : null;
+        if (!box) return;
+        e.preventDefault();
+        box.dispatchEvent(new CustomEvent(TOGGLE_DICTATION_EVENT, { bubbles: true }));
+        return;
+      }
       const run = ACTIONS[id];
       if (!run) return;
       if (id === "moveToBackground") {

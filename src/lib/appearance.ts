@@ -19,8 +19,12 @@ export type CodeTheme =
   | "gruvbox-light"
   | "ayu-light";
 
+/** The font of the agent's replies: the interface's, a serif or a monospace one. */
+export type ResponseFont = "default" | "serif" | "mono";
+
 export interface AppearancePrefs {
   interfaceFont: InterfaceFont;
+  responseFont: ResponseFont;
   codeFont: string;
   transcriptTextSize: TranscriptTextSize;
   chatWidth: ChatWidth;
@@ -36,23 +40,40 @@ export interface AppearancePrefs {
   themeSoundVolume: AmbientVolume;
   /** Older messages out of view aren't drawn (CSS content-visibility), so long chats stay smooth. */
   dynamicConversations: boolean;
+  /** High contrast: when the system asks for it, or always (theme.ts paints it). */
+  contrast: Contrast;
+  /** Pixels of code in code blocks, diffs, open files, command output and the terminal. */
+  codeFontSize: CodeFontSize;
+  /** Sending a message scrolls the chat down to it; off, the view stays where it is. */
+  scrollOnSend: boolean;
 }
+
+export type Contrast = "system" | "increased";
+
+export const CODE_FONT_SIZES = [11, 12, 13, 14, 15, 16, 18, 20] as const;
+export type CodeFontSize = (typeof CODE_FONT_SIZES)[number];
+export const DEFAULT_CODE_FONT_SIZE: CodeFontSize = 13;
 
 export type ReduceMotion = "system" | "on" | "off";
 
 export const DEFAULT_APPEARANCE: AppearancePrefs = {
   interfaceFont: "sans",
+  responseFont: "default",
   codeFont: "",
   transcriptTextSize: "medium",
   chatWidth: "comfortable",
   codeThemeDark: "dark-plus",
   codeThemeLight: "github-light",
-  requestAttention: true,
+  // Off until chosen: the taskbar button flashes only for those who ask for it.
+  requestAttention: false,
   reduceMotion: "system",
   keepPopups: false,
   themeSound: "off",
   themeSoundVolume: "medium",
   dynamicConversations: true,
+  contrast: "system",
+  codeFontSize: DEFAULT_CODE_FONT_SIZE,
+  scrollOnSend: true,
 };
 
 export interface CodePalette {
@@ -159,7 +180,9 @@ export function codePaletteFor(id: CodeTheme): CodePalette {
 const SANS_STACK = '"Inter Variable", "Inter", "Onest", system-ui, sans-serif';
 const SYSTEM_STACK =
   'system-ui, -apple-system, "Segoe UI", Roboto, Helvetica, Arial, sans-serif';
-const MONO_STACK =
+/** The serif the app bundles for prose (index.css's --font-serif). */
+export const SERIF_STACK = '"Source Serif 4", Georgia, serif';
+export const MONO_STACK =
   'ui-monospace, SFMono-Regular, Menlo, Consolas, "Liberation Mono", monospace';
 
 export const APPEARANCE_KEY = "nyxs.appearance.v1";
@@ -183,7 +206,10 @@ export function getAppearance(): AppearancePrefs {
     const raw = localStorage.getItem(APPEARANCE_KEY);
     if (!raw) return { ...DEFAULT_APPEARANCE };
     const parsed = JSON.parse(raw) as Partial<AppearancePrefs>;
-    return { ...DEFAULT_APPEARANCE, ...parsed };
+    const prefs = { ...DEFAULT_APPEARANCE, ...parsed };
+    if (!CODE_FONT_SIZES.includes(prefs.codeFontSize)) prefs.codeFontSize = DEFAULT_CODE_FONT_SIZE;
+    if (prefs.contrast !== "increased") prefs.contrast = "system";
+    return prefs;
   } catch {
     return { ...DEFAULT_APPEARANCE };
   }
@@ -196,6 +222,9 @@ export function applyAppearance(prefs: AppearancePrefs): void {
     "--ui-font",
     prefs.interfaceFont === "system" ? SYSTEM_STACK : SANS_STACK,
   );
+  // The replies' text (`.reply-text`); unset, it keeps the interface's font.
+  if (prefs.responseFont === "default") root.style.removeProperty("--reply-font");
+  else root.style.setProperty("--reply-font", prefs.responseFont === "serif" ? SERIF_STACK : MONO_STACK);
   // index.css reads it: "on" stills the app like the system setting, "off" ignores the system's.
   root.dataset.reduceMotion = prefs.reduceMotion;
   const code = prefs.codeFont.trim();
@@ -203,7 +232,14 @@ export function applyAppearance(prefs: AppearancePrefs): void {
     "--code-font",
     code ? `"${code.replace(/"/g, "")}", ${MONO_STACK}` : MONO_STACK,
   );
+  // CODE_TEXT reads it; the smaller step keeps diffs and tool output a pixel under the rest.
+  root.style.setProperty("--code-font-size", `${prefs.codeFontSize}px`);
+  root.style.setProperty("--code-font-size-sm", `${prefs.codeFontSize - 1}px`);
 }
+
+/** Font size classes for code: the Code font size setting (13px by default), and a pixel less. */
+export const CODE_TEXT = "text-[length:var(--code-font-size,13px)]";
+export const CODE_TEXT_SM = "text-[length:var(--code-font-size-sm,12px)]";
 
 let lastMode: "light" | "dark" = "dark";
 

@@ -2,6 +2,7 @@ import { useCallback, useEffect, useRef, useState } from "react";
 import { localizedError } from "@/lib/i18n";
 import {
   cachedClaudePlanUsage,
+  claudeCodeAccount,
   fetchClaudePlanUsage,
   getClaudeCodeStatus,
   onClaudePlanUsage,
@@ -33,6 +34,13 @@ const isFresh = () => {
   const last = lastStatus.get("claude");
   return !!last && phaseOf(last.value) === "ready" && Date.now() - last.at < STATUS_TTL_MS;
 };
+
+/** The plan of the account Claude Code was last seen signed in with ("Ultra"), from its own
+ *  status, which tells the upper tiers apart; empty before the first check. */
+export function lastClaudeCodePlan(): string {
+  const last = lastStatus.get("claude")?.value;
+  return last ? claudeCodeAccount(last).plan : "";
+}
 
 /** `reuse` starts from the last status, checking again only when it's stale (the settings);
  *  the connect dialog always checks, since its `onReady` connects. */

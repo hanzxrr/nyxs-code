@@ -28,7 +28,16 @@ export interface GeneralPreferences {
     codePermissionRequests: boolean;
     /** Also notify for a session you aren't looking at while Nyxs is in front. */
     otherSessions: boolean;
+    /** A question in a session. Unset, it follows `codePermissionRequests`, which used to cover it. */
+    questions: boolean;
+    /** A scheduled task's session finishing or failing. */
+    scheduledTasks: boolean;
+    /** A project's sessions finishing or failing (the project's own menu narrows it further). */
+    projects: boolean;
   }>;
+  /** How a permission request or a question reaches you: not at all, only as the count on the
+   *  app's taskbar icon, or as a banner too. Unset, it follows the matching switch above. */
+  notificationLevels?: Partial<Record<"permission" | "question", "off" | "badge" | "banner">>;
   /** A `NotificationSoundId`; "none" keeps notifications silent. */
   notificationSound?: string;
   /** The profile picture chosen in Settings › Account: a pixel avatar's id (`px-…`) or an
@@ -121,12 +130,15 @@ export async function updateGeneralPreferences(
     notifications: partial.notifications
       ? { ...prev.notifications, ...partial.notifications }
       : prev.notifications,
+    notificationLevels: partial.notificationLevels
+      ? { ...prev.notificationLevels, ...partial.notificationLevels }
+      : prev.notificationLevels,
     privacy: partial.privacy
       ? { ...prev.privacy, ...partial.privacy }
       : prev.privacy,
   };
   await saveGlobalConfig({ ...cfg, general: next });
-  if (partial.notifications || "notificationSound" in partial) {
+  if (partial.notifications || partial.notificationLevels || "notificationSound" in partial) {
     const { refreshNotificationPrefs } = await import("@/lib/notificationPrefs");
     await refreshNotificationPrefs();
   }

@@ -3,6 +3,7 @@ import { HISTORY_KINDS } from "@/lib/rag";
 import { sessionBridge } from "@/lib/sessionBridge";
 import { loadWorkspace } from "@/lib/workspace";
 import { CODE_SEARCH_MCP_SERVER, CODE_SEARCH_MCP_TOOL, HISTORY_SEARCH_TOOL_NAME } from "@/tools/toolNames";
+import { chatSearchEnabled } from "@/lib/memorySettings";
 
 // The project's searches as an MCP server Nyxs hosts, so the CLI agents (Claude Code, Codex,
 // Grok, the ACP ones) have them as the built-in models do: its code (keyword index plus the
@@ -76,13 +77,18 @@ export async function handleCodeSearchMcp(message: Json, chat?: string): Promise
             annotations: { readOnlyHint: true, openWorldHint: false },
             _meta: { "anthropic/alwaysLoad": true },
           },
-          {
-            name: HISTORY_SEARCH_TOOL_NAME,
-            description: HISTORY_SEARCH_DESCRIPTION,
-            inputSchema: HISTORY_SCHEMA,
-            annotations: { readOnlyHint: true, openWorldHint: false },
-            _meta: { "anthropic/alwaysLoad": true },
-          },
+          // Settings › Your Nyxs › "Search and reference chats" off: not offered.
+          ...(chatSearchEnabled(workspaceOf(chat))
+            ? [
+                {
+                  name: HISTORY_SEARCH_TOOL_NAME,
+                  description: HISTORY_SEARCH_DESCRIPTION,
+                  inputSchema: HISTORY_SCHEMA,
+                  annotations: { readOnlyHint: true, openWorldHint: false },
+                  _meta: { "anthropic/alwaysLoad": true },
+                },
+              ]
+            : []),
         ],
       });
     case "tools/call": {
@@ -96,6 +102,7 @@ export async function handleCodeSearchMcp(message: Json, chat?: string): Promise
       if (!workspace) return text("There is no project folder open to search.", true);
       try {
         if (name === HISTORY_SEARCH_TOOL_NAME) {
+          if (!chatSearchEnabled(workspace)) return text("Searching earlier sessions is turned off in Settings › Your Nyxs.", true);
           return text(await searchHistoryText(workspace, { query: args.query, limit: limitOf(args.limit), kind: strOf(args.kind) }));
         }
         return text(await searchCodeText(workspace, { query: args.query, limit: limitOf(args.limit), path: strOf(args.path) }, deniedReadIn(workspace)));

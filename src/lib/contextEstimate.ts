@@ -163,7 +163,7 @@ interface PromptSettings {
   outputStyle?: unknown;
   workflow?: { enabled?: boolean };
   generation?: { maxOutputTokens?: number };
-  pullRequests?: { autoCreate?: boolean; autoFix?: boolean };
+  pullRequests?: { autoCreate?: boolean; autoFix?: boolean; draft?: boolean };
   toolAccessMode?: "onDemand" | "preloaded";
 }
 
@@ -233,6 +233,7 @@ ${mcpServers.map((s) => `- ${s.name}`).join("\n")}`
     gitRepo: Boolean(workspace),
     confirmBeforeWrite: false,
     autoPullRequest: merged.pullRequests?.autoCreate ?? false,
+    autoPullRequestDraft: merged.pullRequests?.draft ?? true,
     autoFixPullRequest: merged.pullRequests?.autoFix ?? false,
     date: new Date().toISOString().slice(0, 10),
     leanReasoning: model.provider === "minimax-anthropic",

@@ -1,6 +1,6 @@
-import { useEffect, useSyncExternalStore } from "react";
+import { useEffect, useState, useSyncExternalStore } from "react";
 import { invoke } from "@/lib/ipc";
-import { keepAwakeWhileWorking } from "@/lib/featureSettings";
+import { keepAwakeOnBattery, keepAwakeWhileWorking } from "@/lib/featureSettings";
 import { subscribeSettings } from "@/lib/settingsRuntime";
 
 /** How long the computer stays awake after the last turn ends: a queued message or the next
@@ -9,14 +9,46 @@ export const RELEASE_DELAY_MS = 30_000;
 
 const isTauri = typeof window !== "undefined" && "__TAURI_INTERNALS__" in window;
 
+interface BatteryLike extends EventTarget {
+  charging: boolean;
+}
+
+/** Whether the computer runs on battery right now (false on a desktop or where the webview
+ *  can't tell), followed as it's plugged in and out. Only watched while `watch` is set. */
+export function useOnBattery(watch: boolean): boolean {
+  const [onBattery, setOnBattery] = useState(false);
+  useEffect(() => {
+    if (!watch) return;
+    const getBattery = (navigator as Navigator & { getBattery?: () => Promise<BatteryLike> }).getBattery;
+    if (typeof getBattery !== "function") return;
+    let battery: BatteryLike | null = null;
+    let alive = true;
+    const read = () => battery && setOnBattery(!battery.charging);
+    void getBattery.call(navigator).then((b) => {
+      if (!alive) return;
+      battery = b;
+      read();
+      b.addEventListener("chargingchange", read);
+    }).catch(() => undefined);
+    return () => {
+      alive = false;
+      battery?.removeEventListener("chargingchange", read);
+    };
+  }, [watch]);
+  return watch && onBattery;
+}
+
 /**
  * Keeps the computer from going to sleep while any session has a turn running (a routine runs as
  * one), and lets it sleep again once all are idle (keep_awake.rs). The title bar's switch is a
- * separate reason the backend keeps: this never turns it off. Settings › Sessions can turn this
- * off.
+ * separate reason the backend keeps: this never turns it off. Settings › Nyxs Code › Sleep can
+ * turn this off, or keep it only while the computer is plugged in.
  */
 export function useKeepAwakeWhileWorking(working: boolean): void {
-  const enabled = useSyncExternalStore(subscribeSettings, keepAwakeWhileWorking);
+  const setting = useSyncExternalStore(subscribeSettings, keepAwakeWhileWorking);
+  const onBatteryToo = useSyncExternalStore(subscribeSettings, keepAwakeOnBattery);
+  const onBattery = useOnBattery(setting && !onBatteryToo);
+  const enabled = setting && !(onBattery && !onBatteryToo);
   const on = enabled && working;
   useEffect(() => {
     if (!isTauri) return;

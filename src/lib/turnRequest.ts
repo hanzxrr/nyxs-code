@@ -7,6 +7,7 @@ import { detectReplyLanguage } from "./replyLanguage";
 import { currentUserProfilePrompt } from "./prompts/userProfile";
 import { buildSystemPromptCacheBlocks, modelFamilyOf } from "./systemPrompt";
 import { projectFilesDirFor, projectPromptFor } from "./projects/projectPrompt";
+import { projectRoleOf } from "./projects/projectDirectory";
 import { scanInjectedState, stripProviderExecutedParts, type InjectedState } from "./promptPrefix";
 import { getMergedSnapshot, settingsFor } from "./settingsRuntime";
 import { getOutputStyle } from "./outputStyles";
@@ -238,6 +239,8 @@ For a multi-dimension code review, or whenever the user asks to "use Workflow", 
     workflowInstructions,
     autoPullRequest:
       (mergedSettings as { pullRequests?: { autoCreate?: boolean } }).pullRequests?.autoCreate ?? false,
+    autoPullRequestDraft:
+      (mergedSettings as { pullRequests?: { draft?: boolean } }).pullRequests?.draft ?? true,
     autoFixPullRequest:
       ((mergedSettings as { pullRequests?: { autoFix?: boolean } }).pullRequests?.autoFix ?? false) ||
       prAutoFixOn(workspace ?? null, branchOfGitContext(gitContext)),
@@ -246,6 +249,8 @@ For a multi-dimension code review, or whenever the user asks to "use Workflow", 
     modelFamily: modelFamilyOf(model.provider, model.apiModel),
     patchEdits,
     userProfile: await currentUserProfilePrompt(),
+    // A project's coordinator and threads hand out work through the project instead.
+    unrelatedTask: projectRoleOf(sessionKey) ? null : undefined,
   });
   const mainSystem = systemBlocks.join("\n\n");
 

@@ -5,6 +5,8 @@ import { BROWSER_MCP_SERVER } from "./browserTools";
 import { CLI_VIDEO_PROMPT, VIDEO_MCP_SERVER } from "./videoTools";
 import { CLI_SESSIONS_PROMPT as CLAUDE_SESSIONS_PROMPT, SESSIONS_MCP_SERVER } from "./sessionTools";
 import { mcpNamer, projectPromptFor } from "./projects/projectPrompt";
+import { projectRoleOf } from "./projects/projectDirectory";
+import { unrelatedTaskPolicy, unrelatedTaskPrompt } from "./unrelatedTask";
 import { getMergedSnapshot, settingsFor } from "./settingsRuntime";
 import { computerUseEnabled, musicToolEnabled, whatsappEnabled } from "./featureSettings";
 import { COMPUTER_MCP_SERVER } from "@/tools/Computer/actions";
@@ -20,6 +22,8 @@ import { isGoogleWorkspaceMcp } from "./mcpElicitation";
 import { claudeCodeAuth, claudeCodeKeepsGoogleData, withheldGoogleNote } from "./googleDataPolicy";
 import { priceForModel, costFromPrice } from "./pricing";
 import { VISUAL_PREVIEW_PROMPT } from "./prompts/visualPreview";
+import { artifactsEnabled, inlineVisualsEnabled } from "./capabilitySettings";
+import { autoMemoryEnabled } from "./memorySettings";
 import { LANGUAGE_RULE } from "./prompts/languageRule";
 import { currentUserProfilePrompt } from "./prompts/userProfile";
 import { USER_TRUST_PROMPT } from "./prompts/userTrust";
@@ -555,7 +559,7 @@ async function acquireProcess(t: ClaudeCodeTurn, resumeId: string | undefined, r
   const appendSystemPrompt = ephemeral
     ? null
     : appendPromptFor(
-        [LANGUAGE_RULE, USER_TRUST_PROMPT, VISUAL_PREVIEW_PROMPT, ...(userProfile ? [userProfile] : []), ...(sessions ? [CLAUDE_SESSIONS_PROMPT, artifactsPrompt(`mcp__${ARTIFACTS_MCP_SERVER}__${CREATE_ARTIFACT_MCP_TOOL}`), projectPromptFor(t.chatKey, mcpNamer(`mcp__${SESSIONS_MCP_SERVER}__`))].filter(Boolean) : []), ...(video ? [CLI_VIDEO_PROMPT] : []), ...(nyxsConnectors.length ? [connectorsPrompt(nyxsConnectors)] : []), ...(withheldGoogle.length ? [withheldGoogleNote(withheldGoogle)] : []), ...(noTools ? [] : [PR_CREATED_PROMPT])].join("\n\n"),
+        [LANGUAGE_RULE, USER_TRUST_PROMPT, ...(inlineVisualsEnabled(workspace) ? [VISUAL_PREVIEW_PROMPT] : []), ...(userProfile ? [userProfile] : []), ...(sessions ? [CLAUDE_SESSIONS_PROMPT, projectRoleOf(t.chatKey) ? "" : unrelatedTaskPrompt(unrelatedTaskPolicy(workspace), { createSession: `mcp__${SESSIONS_MCP_SERVER}__create_session`, proposeTask: `mcp__${SESSIONS_MCP_SERVER}__propose_task` }), artifactsEnabled(workspace) ? artifactsPrompt(`mcp__${ARTIFACTS_MCP_SERVER}__${CREATE_ARTIFACT_MCP_TOOL}`) : "", projectPromptFor(t.chatKey, mcpNamer(`mcp__${SESSIONS_MCP_SERVER}__`))].filter(Boolean) : []), ...(video ? [CLI_VIDEO_PROMPT] : []), ...(nyxsConnectors.length ? [connectorsPrompt(nyxsConnectors)] : []), ...(withheldGoogle.length ? [withheldGoogleNote(withheldGoogle)] : []), ...(noTools ? [] : [PR_CREATED_PROMPT])].join("\n\n"),
         workspace ? await cachedNyxsMemory(workspace).catch(() => "") : "",
       );
   // A session started from a saved environment runs Claude Code with its variables; changing
@@ -570,7 +574,9 @@ async function acquireProcess(t: ClaudeCodeTurn, resumeId: string | undefined, r
   const addDirs = noTools || ephemeral || remoteHostOf(workspace) ? [] : [...sessionFolders(t.chatKey)];
   // The user's hooks (~/.claude/settings.json) run inside Nyxs' sessions too; this lets one tell
   // and step aside: `[ -n "$NYXS_CLAUDE_CODE" ] && exit 0`.
-  const env = { NYXS_CLAUDE_CODE: "1", ...(connectors ? {} : { ENABLE_CLAUDEAI_MCP_SERVERS: "false" }), ...sessionEnv };
+  // Settings › Nyxs Code › Auto memory off: Claude Code neither saves nor reads its notes.
+  const autoMemory = autoMemoryEnabled(workspace);
+  const env = { NYXS_CLAUDE_CODE: "1", ...(connectors ? {} : { ENABLE_CLAUDEAI_MCP_SERVERS: "false" }), ...(autoMemory ? {} : { CLAUDE_CODE_DISABLE_AUTO_MEMORY: "1" }), ...sessionEnv };
   // The prompt goes in as a fingerprint: an edited NYXS.md starts a fresh process on the next turn.
   // So do the variables: `config` is kept in sessionStorage to find the process after a reload,
   // and a saved environment's values are often keys.

@@ -7,6 +7,8 @@ export type CookieMode = "shared" | "project" | "private";
 export interface BrowserPrefs {
   /** Links clicked in the chat open in the built-in browser instead of the system one. */
   openLinksInApp: boolean;
+  /** The pages, pictures, PDFs and videos the agent writes open in the built-in browser. */
+  autoOpenFiles: boolean;
   viewport: Viewport;
   cookies: CookieMode;
 }
@@ -18,7 +20,7 @@ export const VIEWPORT_SIZES: Record<Exclude<Viewport, "responsive">, { width: nu
 };
 
 const KEY = "nyxs.browserPrefs";
-const DEFAULTS: BrowserPrefs = { openLinksInApp: true, viewport: "responsive", cookies: "shared" };
+const DEFAULTS: BrowserPrefs = { openLinksInApp: true, autoOpenFiles: true, viewport: "responsive", cookies: "shared" };
 
 function read(): BrowserPrefs {
   try {
@@ -27,6 +29,7 @@ function read(): BrowserPrefs {
     const p = JSON.parse(raw) as Partial<BrowserPrefs>;
     return {
       openLinksInApp: typeof p.openLinksInApp === "boolean" ? p.openLinksInApp : DEFAULTS.openLinksInApp,
+      autoOpenFiles: typeof p.autoOpenFiles === "boolean" ? p.autoOpenFiles : DEFAULTS.autoOpenFiles,
       viewport: p.viewport && (p.viewport === "responsive" || p.viewport in VIEWPORT_SIZES) ? p.viewport : DEFAULTS.viewport,
       cookies: p.cookies === "project" || p.cookies === "private" ? p.cookies : DEFAULTS.cookies,
     };

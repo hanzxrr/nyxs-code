@@ -24,7 +24,7 @@ export const SESSION_STATE_META: Record<SessionState, { label: string; cls: stri
   completed: { label: "Done", cls: "bg-emerald-500/15 text-emerald-400", tip: "Idle for a while — likely completed" },
 };
 
-/** The sidebar's state badge of each session (off unless `classifySessionStates` is set): blocked
+/** The sidebar's state badge of each session (on unless `classifySessionStates` is turned off): blocked
  *  while it waits on the user, else review or done by how recently it changed. */
 export function useSessionStates(
   enabled: boolean,

@@ -1,5 +1,5 @@
 import { useEffect, useState } from "react";
-import { applyCodePalette } from "@/lib/appearance";
+import { APPEARANCE_EVENT, APPEARANCE_KEY, applyCodePalette, getAppearance } from "@/lib/appearance";
 import { accountKey } from "@/lib/accountScope";
 import { getCurrentUserId } from "@/lib/auth";
 import { browserFollowsTheme, browserReloadsOnTheme } from "@/lib/featureSettings";
@@ -23,7 +23,9 @@ export interface ThemePalette {
 
 export type ThemeId = "light" | "dark" | "pink" | "high-contrast-light" | "high-contrast-dark";
 
-export type ThemePreference = ThemeId | "auto";
+/** The themes a user picks. High contrast isn't one of them: it is the Contrast setting
+ *  (appearance.ts), painted over the light or dark mode of the chosen theme. */
+export type ThemePreference = "auto" | "light" | "dark" | "pink";
 
 export interface Theme {
   id: ThemeId;
@@ -129,22 +131,47 @@ export const THEME_ORDER: ThemePreference[] = [
   "light",
   "dark",
   "pink",
-  "high-contrast-light",
-  "high-contrast-dark",
 ];
 
 export const THEME_KEY = "nyxs.theme.v1";
 export const THEME_EVENT = "nyxs:theme-changed";
 export const DEFAULT_PREFERENCE: ThemePreference = "auto";
 
-const isThemeId = (v: string): v is ThemeId => v in THEMES;
+const isPreference = (v: string | null): v is ThemePreference => v === "auto" || v === "light" || v === "dark" || v === "pink";
+
+/** Where the old high contrast switch kept the theme it replaced. */
+const BEFORE_HIGH_CONTRAST_KEY = "nyxs.theme.beforeHighContrast.v1";
+
+/** High contrast used to be saved as a theme of its own: such a choice becomes the theme it was
+ *  turned on from (or its light or dark mode) with Contrast set to Increased. */
+function migrateHighContrastTheme(saved: "high-contrast-light" | "high-contrast-dark"): ThemePreference {
+  const before = localStorage.getItem(accountKey(BEFORE_HIGH_CONTRAST_KEY));
+  const base: ThemePreference = isPreference(before) ? before : saved === "high-contrast-light" ? "light" : "dark";
+  localStorage.setItem(accountKey(THEME_KEY), base);
+  localStorage.setItem(THEME_KEY, base);
+  localStorage.removeItem(accountKey(BEFORE_HIGH_CONTRAST_KEY));
+  localStorage.setItem(APPEARANCE_KEY, JSON.stringify({ ...getAppearance(), contrast: "increased" }));
+  return base;
+}
 
 export function getThemePreference(): ThemePreference {
   const uid = getCurrentUserId();
   const v = localStorage.getItem(uid ? accountKey(THEME_KEY) : THEME_KEY);
-  if (v === "auto" || (v && isThemeId(v))) return v as ThemePreference;
+  if (isPreference(v)) return v;
+  if (v === "high-contrast-light" || v === "high-contrast-dark") return migrateHighContrastTheme(v);
   return DEFAULT_PREFERENCE;
 }
+
+const MORE_CONTRAST_QUERY = "(prefers-contrast: more)";
+
+/** Whether high contrast is on: Contrast set to Increased, or to System while the system asks for more. */
+export function highContrastActive(): boolean {
+  if (getAppearance().contrast === "increased") return true;
+  return typeof window !== "undefined" && typeof window.matchMedia === "function" && !!window.matchMedia(MORE_CONTRAST_QUERY)?.matches;
+}
+
+/** The high contrast theme of a mode. */
+const highContrastOf = (mode: "light" | "dark"): ThemeId => (mode === "light" ? "high-contrast-light" : "high-contrast-dark");
 
 function prefersDark(): boolean {
   return typeof window !== "undefined" && window.matchMedia
@@ -152,9 +179,11 @@ function prefersDark(): boolean {
     : true;
 }
 
+/** The theme painted for a choice: "auto" follows the system's mode, and high contrast replaces
+ *  the theme with the high contrast one of its mode (pink is a light theme). */
 export function resolveTheme(pref: ThemePreference): ThemeId {
-  if (pref === "auto") return prefersDark() ? "dark" : "light";
-  return pref;
+  const base: ThemeId = pref === "auto" ? (prefersDark() ? "dark" : "light") : pref;
+  return highContrastActive() ? highContrastOf(THEMES[base].mode) : base;
 }
 
 const EXTRA_VARS = ["--link", "--user-bubble", "--inline-code-bg", "--inline-code-border"] as const;
@@ -169,7 +198,7 @@ let afterApply: ((mode: "light" | "dark") => void) | null = null;
 export function effectiveTheme(): ThemeId {
   const id = resolveTheme(getThemePreference());
   if (!schemeOverride || THEMES[id].mode === schemeOverride) return id;
-  return schemeOverride;
+  return highContrastActive() ? highContrastOf(schemeOverride) : schemeOverride;
 }
 
 export function setSchemeOverride(mode: "light" | "dark" | null): void {
@@ -193,7 +222,11 @@ function paletteOf(id: ThemeId): { palette: ThemePalette; extras: Partial<Record
   return derivePalette(id, mine);
 }
 
+/** The theme last painted, to repaint only when a change of contrast alters it. */
+let appliedId: ThemeId | null = null;
+
 export function applyTheme(id: ThemeId): void {
+  appliedId = id;
   const theme = THEMES[id];
   const root = document.documentElement;
   const { palette, extras } = paletteOf(id);
@@ -245,29 +278,6 @@ export function setThemePreference(pref: ThemePreference): void {
   window.dispatchEvent(new CustomEvent(THEME_EVENT));
 }
 
-/** The theme in use before high contrast was turned on, which turning it off gives back. */
-const BEFORE_HIGH_CONTRAST_KEY = "nyxs.theme.beforeHighContrast.v1";
-
-export const isHighContrast = (pref: ThemePreference): boolean => pref === "high-contrast-light" || pref === "high-contrast-dark";
-
-/** Settings' high contrast switch: on, the high contrast theme of the mode in use (light, pink or
- *  "auto" on a light system get the light one); off, the theme the user had before. */
-export function setHighContrast(on: boolean): void {
-  const current = getThemePreference();
-  if (on) {
-    if (isHighContrast(current)) return;
-    localStorage.setItem(accountKey(BEFORE_HIGH_CONTRAST_KEY), current);
-    setThemePreference(THEMES[resolveTheme(current)].mode === "light" ? "high-contrast-light" : "high-contrast-dark");
-    return;
-  }
-  if (!isHighContrast(current)) return;
-  const before = localStorage.getItem(accountKey(BEFORE_HIGH_CONTRAST_KEY));
-  const fallback: ThemePreference = current === "high-contrast-light" ? "light" : "dark";
-  const back = before === "auto" || (before && isThemeId(before) && !isHighContrast(before as ThemeId)) ? (before as ThemePreference) : fallback;
-  localStorage.removeItem(accountKey(BEFORE_HIGH_CONTRAST_KEY));
-  setThemePreference(back);
-}
-
 export function restorePersistedTheme(): void {
   applyTheme(effectiveTheme());
 }
@@ -289,19 +299,24 @@ export function initTheme(): void {
     window.dispatchEvent(new CustomEvent(THEME_EVENT));
   };
   window.addEventListener(THEME_COLORS_EVENT, repaint);
+  // The Contrast setting changed (here or in another window): repaint if it alters the theme.
+  const repaintIfContrastChanged = () => {
+    if (effectiveTheme() !== appliedId) repaint();
+  };
+  window.addEventListener(APPEARANCE_EVENT, repaintIfContrastChanged);
   window.addEventListener("storage", (e) => {
     if (e.key === THEME_COLORS_KEY) repaint();
+    else if (e.key === APPEARANCE_KEY) repaintIfContrastChanged();
   });
   // The browser's theme switches in Settings apply at once (and once settings.json is read).
   subscribeSettings(() => syncNativeTheme(lastMode));
   if (!window.matchMedia) return;
   const mq = window.matchMedia("(prefers-color-scheme: dark)");
   mq.addEventListener("change", () => {
-    if (getThemePreference() === "auto") {
-      applyTheme(effectiveTheme());
-      window.dispatchEvent(new CustomEvent(THEME_EVENT));
-    }
+    if (getThemePreference() === "auto") repaint();
   });
+  // On System, high contrast comes and goes with the system's setting.
+  window.matchMedia(MORE_CONTRAST_QUERY)?.addEventListener?.("change", repaintIfContrastChanged);
 }
 
 export interface UseThemeResult {
@@ -312,10 +327,16 @@ export interface UseThemeResult {
   cancelPreview: () => void;
 }
 
+// The resolved theme is kept too: a change of contrast alters it with the same preference.
+const readThemeState = () => ({ preference: getThemePreference(), resolved: resolveTheme(getThemePreference()) });
+
 export function useTheme(): UseThemeResult {
-  const [preference, setPref] = useState<ThemePreference>(getThemePreference);
+  const [state, setState] = useState(readThemeState);
   useEffect(() => {
-    const sync = () => setPref(getThemePreference());
+    const sync = () => setState((prev) => {
+      const next = readThemeState();
+      return next.preference === prev.preference && next.resolved === prev.resolved ? prev : next;
+    });
     window.addEventListener(THEME_EVENT, sync);
     window.addEventListener("storage", sync);
     return () => {
@@ -324,8 +345,8 @@ export function useTheme(): UseThemeResult {
     };
   }, []);
   return {
-    preference,
-    resolved: resolveTheme(preference),
+    preference: state.preference,
+    resolved: state.resolved,
     setPreference: setThemePreference,
     preview: (pref) => applyTheme(resolveTheme(pref)),
     cancelPreview: restorePersistedTheme,

@@ -26,7 +26,7 @@ export const PROPOSE_TASK_TOOL: SessionToolDef = {
   description:
     "Propose a task you noticed that is apart from what the user asked (a bug elsewhere, a follow-up, a cleanup, a missing test) instead of doing it now or creating a session for it. " +
     "The user sees a card with \"New session\" and \"Do it here\"; one they don't take waits in their pending tasks for this folder. " +
-    "Then carry on with your own task. Propose only what is worth the user's time, at most a few per turn. Not for what the user asked you to do, and when the user asks for a new session, use create_session instead.",
+    "Then carry on with your own task. Propose only what is worth the user's time, at most a few per turn. Not for what the user asked you to do (except an unrelated request your rules say to offer this way), and when the user asks for a new session, use create_session instead.",
   inputSchema: {
     type: "object",
     properties: {

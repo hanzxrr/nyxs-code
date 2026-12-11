@@ -5,6 +5,7 @@ import { HISTORY_KINDS } from "@/lib/rag";
 import { getRetrieveContextDescription } from "@/tools/RetrieveContext/prompt";
 import type { ToolContext } from "@/tools/context";
 import { HISTORY_SEARCH_TOOL_NAME } from "@/tools/toolNames";
+import { chatSearchEnabled } from "@/lib/memorySettings";
 
 /** The project's searches: its code (retrieve_context) and its history (search_history). */
 export function addRetrieveContextTools(tools: ToolSet, ctx: ToolContext): void {
@@ -24,6 +25,8 @@ export function addRetrieveContextTools(tools: ToolSet, ctx: ToolContext): void 
       }
     },
   });
+  // Settings › Your Nyxs › "Search and reference chats" off: no earlier sessions to search.
+  if (!chatSearchEnabled(workspace)) return;
   tools[HISTORY_SEARCH_TOOL_NAME] = tool({
     description: HISTORY_SEARCH_DESCRIPTION,
     inputSchema: z.object({
