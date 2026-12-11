@@ -16,7 +16,10 @@ const CARD_ICON: Record<CardIcon, ComponentType<{ className?: string }>> = {
   pointer: MousePointer2, globe: Globe, git: GitBranch, bell: Bell, keyboard: Keyboard, shield: Shield, zap: Zap, wrench: Wrench,
 };
 
-const MASCOT = 76;
+/** The mascot's width: two pixels a cell of Bandi's 52-cell grid. */
+const MASCOT = 104;
+/** How far from the box's right edge Bandi's body reaches (its grid has empty cells on the left). */
+const MASCOT_CLEAR = 82;
 
 /** The step a scene is on: its own timer, or the one given (the audit draws each step still). */
 function usePhase(count: number, ms: number, still: number | undefined): number {
@@ -36,7 +39,8 @@ function MiniBox({ children, mascot, fit }: { children: ReactNode; mascot?: Reac
       <div data-fit={fit} className="h-full flex items-center gap-1.5 px-2 overflow-hidden text-[11.5px] text-text-400 whitespace-nowrap">
         {children}
       </div>
-      {mascot && <div className="absolute right-0.5 bottom-6" style={{ width: MASCOT, height: MASCOT }}>{mascot}</div>}
+      {/* Standing on the box's top edge: one 2px cell of the drawing is under the ground line. */}
+      {mascot && <div className="absolute right-0.5" style={{ width: MASCOT, bottom: "calc(100% - 2px)" }}>{mascot}</div>}
     </div>
   );
 }
@@ -49,7 +53,7 @@ function MascotScene({ scene, lang, still }: { scene: Extract<CardScene, { kind:
     <div className="absolute inset-0 flex items-end justify-center pb-3.5">
       {step.label && (
         // Clear of the mascot, which sits on the right of the box.
-        <div data-box="status" className="absolute left-3.5 top-1 flex items-center gap-1.5 text-[11.5px] text-text-300" style={{ right: MASCOT + 6 }}>
+        <div data-box="status" className="absolute left-3.5 top-1 flex items-center gap-1.5 text-[11.5px] text-text-300" style={{ right: MASCOT_CLEAR + 6 }}>
           <span className="w-1.5 h-1.5 shrink-0 rounded-full bg-accent animate-pulse" />
           <span data-fit={`step ${i + 1} label`} className="min-w-0 truncate">{pickLang(step.label, lang)}</span>
         </div>

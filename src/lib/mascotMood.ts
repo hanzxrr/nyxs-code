@@ -1,7 +1,9 @@
 import { useEffect, useState } from "react";
 
-/** What the mascot shows. Each one is a clip or a pose in `src/assets/mascot/`. */
-export type MascotMood = "intro" | "wave" | "rest" | "think" | "search" | "code" | "celebrate" | "surprised" | "sad" | "shy" | "sleep";
+/** What the mascot shows. Each one is an animation in `src/lib/mascot/bandiFrames.ts`. */
+export type MascotMood =
+  | "intro" | "wave" | "rest" | "think" | "search" | "code" | "celebrate" | "surprised" | "sad" | "shy" | "sleep"
+  | "commit" | "waiting" | "review" | "browser" | "plan" | "orchestrate" | "voice" | "compact" | "video";
 
 /** After this long with nothing happening, the mascot falls asleep. */
 const SLEEP_AFTER_MS = 3 * 60_000;
@@ -29,15 +31,23 @@ export function moodOfMessage(text: string): MascotMood | null {
 /** A reply that ended on an error carries the "⚠️ Error:" line the turn appends. */
 const endedOnError = (content: string) => /⚠️ Error:/.test(content.slice(-2000));
 
-const SEARCH_TOOLS = /^(Read|Grep|Glob|LS|WebSearch|WebFetch|ToolSearch|Lsp\w*)$/;
-const CODE_TOOLS = /^(Edit|MultiEdit|Write|NotebookEdit|Bash|PowerShell|ApplyPatch)$/;
+// Checked in order: the specific apps (browser, video, sessions) before the generic reading
+// and writing tools.
+const TOOL_MOODS: readonly (readonly [RegExp, MascotMood])[] = [
+  [/^mcp__nyxs-browser__/, "browser"],
+  [/^mcp__nyxs-video__/, "video"],
+  [/^(Agent|Task|Workflow|SendMessage|mcp__nyxs-sessions__(create_session|send_to_session))$/, "orchestrate"],
+  [/^(EnterPlanMode|ExitPlanMode|TodoWrite|update_plan|mcp__nyxs-sessions__propose_goal)$/, "plan"],
+  [/^(ReportFindings|mcp__.*review\w*)$/i, "review"],
+  [/^(mcp__.*git\w*|git_\w+)$/i, "commit"],
+  [/^(Read|Grep|Glob|LS|WebSearch|WebFetch|ToolSearch|Lsp\w*|mcp__nyxs-search__\w+)$/, "search"],
+  [/^(Edit|MultiEdit|Write|NotebookEdit|Bash|PowerShell|ApplyPatch)$/, "code"],
+];
 
-/** What the agent is doing by its latest tool call: reading/searching, or writing/running. */
+/** What the agent is doing by its latest tool call. */
 export function moodOfTool(name: string | undefined): MascotMood | null {
   if (!name) return null;
-  if (SEARCH_TOOLS.test(name)) return "search";
-  if (CODE_TOOLS.test(name)) return "code";
-  return null;
+  return TOOL_MOODS.find(([re]) => re.test(name))?.[1] ?? null;
 }
 
 interface MoodMessage {
@@ -55,11 +65,19 @@ function latestTool(m: MoodMessage | undefined): string | undefined {
 }
 
 /**
- * The mascot's mood for a chat: it reacts to what the user writes, searches, codes or thinks
- * while the agent works (by its latest tool), waves when it needs the user, shows a turn that
- * ended on an error and falls asleep when nothing happens.
+ * The mascot's mood for a chat: it reacts to what the user writes, shows what the agent is doing
+ * while it works (by its latest tool), waits when it needs the user, wears headphones in a voice
+ * call, squashes pages while the chat is compacted, shows a turn that ended on an error and
+ * falls asleep when nothing happens.
  */
-export function useMascotMood({ messages, busy, waiting }: { messages: readonly MoodMessage[]; busy: boolean; waiting: boolean }): MascotMood {
+export function useMascotMood({ messages, busy, waiting, compacting = false, voice = false }: {
+  messages: readonly MoodMessage[];
+  busy: boolean;
+  waiting: boolean;
+  compacting?: boolean;
+  /** A voice call is live in this chat. */
+  voice?: boolean;
+}): MascotMood {
   const [flash, setFlash] = useState<{ mood: MascotMood; ms: number } | null>(null);
 
   let lastUser: MoodMessage | undefined;
@@ -102,7 +120,9 @@ export function useMascotMood({ messages, busy, waiting }: { messages: readonly 
   const asleep = sleptAt === activity;
 
   if (flash) return flash.mood;
-  if (waiting) return "wave";
+  if (waiting) return "waiting";
+  if (compacting) return "compact";
+  if (voice) return "voice";
   if (busy) return moodOfTool(latestTool(last)) ?? "think";
   if (asleep) return "sleep";
   return messages.length === 0 ? "intro" : "rest";

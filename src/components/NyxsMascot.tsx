@@ -1,124 +1,63 @@
-import { useEffect, useRef, useState, type CSSProperties } from "react";
+import { useEffect, useState } from "react";
 import type { MascotMood } from "@/lib/mascotMood";
 import { useReducedMotion } from "@/lib/appearance";
+import { BANDI_FPS, BANDI_FRAMES, BANDI_VIEW, bandiFrame, bandiFrameIndex } from "@/lib/mascot/bandiFrames";
 
-/** Every clip, a lossless animated WebP with alpha, by file name. Lossless keeps every pixel's
- *  colour (VP9 video halves the colour resolution, which shows as steps on the edges), and WebKit
- *  plays it too. Each comes at 96 and 192 px, scaled down with lanczos beforehand: the browser's
- *  own downscale of a much bigger clip looks jagged. */
-const PX = [96, 192];
-const FILES = import.meta.glob<string>("/src/assets/mascot/mango-*.webp", { eager: true, import: "default" });
-
-/** `ms` is the clip's length, to end a play-once clip: an image has no `ended`. */
-type Look = { src: (px: number) => string; ms: number };
-
-const clip = (name: string, ms = 0): Look => ({
-  // The smallest that covers `px` device pixels, or the biggest there is.
-  src: (px) => FILES[`/src/assets/mascot/mango-${name}-${PX.find((s) => s >= px) ?? PX[PX.length - 1]}.webp`],
-  ms,
-});
-
-const LOOKS: Record<MascotMood, Look> = {
-  wave: clip("hello", 3042),
-  rest: clip("rest"),
-  think: clip("thinking"),
-  search: clip("headScratch"),
-  code: clip("focus"),
-  celebrate: clip("hype"),
-  surprised: clip("dizzy"),
-  sad: clip("sad"),
-  shy: clip("peekaboo"),
-  sleep: clip("nap"),
-  intro: clip("dance", 3042),
-};
-
-
-/** Clips that play once and then settle into another look, instead of looping. */
+/** Moods that play once and then settle into another, instead of looping. */
 const THEN: Partial<Record<MascotMood, MascotMood>> = { wave: "rest", intro: "rest" };
 
-/** How long a new look takes to fade in, so a change of mood isn't a cut. */
-const FADE_MS = 300;
-/** The old look fades out faster: half-faded, its limbs read as a dark ghost on the background. */
-const FADE_OUT_MS = 160;
-
-type LayerProps = { mood: MascotMood; size: number; hidden: boolean; onReady: () => void; onEnded: () => void };
-
-/** One look. The WebP loops, so a play-once clip ends after its `ms`; its own query string per
- *  mount makes it start from the first frame instead of where a cached copy was. */
-function Layer({ mood, size, hidden, onReady, onEnded }: LayerProps) {
-  const look = LOOKS[mood];
-  const once = THEN[mood] ? look.ms : 0;
-  const [url] = useState(() => `${look.src(Math.round(size * (window.devicePixelRatio || 1)))}?play=${Date.now()}`);
-  const [loaded, setLoaded] = useState(false);
-  const still = useReducedMotion();
-  // Timed from the load only: `onEnded` is a new function every render.
-  const endedRef = useRef(onEnded);
-  useEffect(() => { endedRef.current = onEnded; });
-  useEffect(() => {
-    if (!loaded || !once) return;
-    const t = setTimeout(() => endedRef.current(), still ? 0 : once);
-    return () => clearTimeout(t);
-  }, [loaded, once, still]);
-  const style: CSSProperties = {
-    position: "absolute",
-    inset: 0,
-    width: size,
-    height: size,
-    opacity: hidden ? 0 : 1,
-    transition: still ? undefined : hidden ? `opacity ${FADE_OUT_MS}ms ease-out` : `opacity ${FADE_MS}ms ease-in-out`,
-  };
-  return <img src={url} alt="" draggable={false} style={style} onLoad={() => { setLoaded(true); onReady(); }} />;
-}
+/** With Reduce motion on, the one frame that says the most about each mood. */
+const STILL_FRAME: Partial<Record<MascotMood, number>> = {
+  intro: 42, wave: 12, think: 20, search: 30, code: 20, celebrate: 24, surprised: 16, sad: 18, shy: 12, sleep: 30,
+  commit: 24, review: 16, browser: 30, plan: 36, orchestrate: 24, voice: 10, compact: 26, video: 20,
+};
 
 /**
- * The Nyxs mascot, an orangutan. It shows `mood`; a new one loads hidden over the current one
- * and, once its first frame is ready, the two cross-fade, so a change never blinks or cuts.
+ * The Nyxs mascot, Bandi the pixel raccoon, showing `mood` at 12 frames a second. `size` is its
+ * width in pixels; a multiple of 52 (the grid's width in cells) keeps every cell the same size.
+ * A new mood starts from its first frame, stepped like the rest of the animation, without a fade.
  */
-export function NyxsMascot({ mood, size = 72 }: { mood: MascotMood; size?: number }) {
-  // A play-once clip that finished: until `mood` changes, show what it settles into.
-  const [played, setPlayed] = useState<MascotMood | null>(null);
+export function NyxsMascot({ mood, size = 156 }: { mood: MascotMood; size?: number }) {
+  const still = useReducedMotion();
+  const [tick, setTick] = useState(0);
+  // A play-once mood that finished: until `mood` changes, show what it settles into.
+  const [settled, setSettled] = useState<MascotMood | null>(null);
   const [lastMood, setLastMood] = useState(mood);
   if (lastMood !== mood) {
     setLastMood(mood);
-    setPlayed(null);
+    setTick(0);
+    setSettled(null);
   }
-  const target = played === mood ? (THEN[mood] ?? mood) : mood;
+  const then = THEN[mood];
+  if (!settled && then && tick >= BANDI_FRAMES) {
+    setSettled(then);
+    setTick(0);
+  }
+  const shown = settled ?? mood;
 
-  const [shown, setShown] = useState<MascotMood>(target);
-  // The look fading out, kept mounted until its fade ends.
-  const [leaving, setLeaving] = useState<MascotMood | null>(null);
   useEffect(() => {
-    if (!leaving) return;
-    const t = setTimeout(() => setLeaving(null), FADE_MS);
-    return () => clearTimeout(t);
-  }, [leaving]);
-  // Oldest first, so the newer look is on top. Same key for a layer while it waits and once it
-  // shows, so it isn't loaded twice.
-  const layers = [...new Set([leaving, shown, target])].filter((m): m is MascotMood => !!m);
-  // Back to the look still fading out: it's loaded already (no new `onReady`), so it fades back in.
-  if (target === leaving && target !== shown) {
-    setLeaving(shown);
-    setShown(target);
-  }
-  const reveal = (m: MascotMood) => {
-    if (m !== target || m === shown) return;
-    setLeaving(shown);
-    setShown(m);
-  };
+    if (still) return;
+    // A hidden window doesn't need the frames; it picks up where it was when it shows again.
+    const id = setInterval(() => { if (!document.hidden) setTick((t) => t + 1); }, 1000 / BANDI_FPS);
+    return () => clearInterval(id);
+  }, [still]);
 
+  const rects = bandiFrame(shown, still ? (STILL_FRAME[shown] ?? 0) : bandiFrameIndex(shown, tick));
+  const { x, y, w, h } = BANDI_VIEW;
   return (
-    <div role="img" aria-label="Nyxs" style={{ position: "relative", width: size, height: size }}>
-      {layers.map((m) => (
-        <Layer
-          key={m}
-          mood={m}
-          size={size}
-          hidden={m !== shown}
-          onReady={() => reveal(m)}
-          onEnded={() => { if (m === mood && THEN[m]) setPlayed(m); }}
-        />
+    <svg
+      role="img"
+      aria-label="Nyxs"
+      width={size}
+      height={(size * h) / w}
+      viewBox={`${x} ${y} ${w} ${h}`}
+      shapeRendering="crispEdges"
+      style={{ display: "block" }}
+    >
+      {rects.map(([rx, ry, rw, rh, fill, alpha], i) => (
+        <rect key={i} x={rx} y={ry} width={rw} height={rh} fill={fill} fillOpacity={alpha < 1 ? alpha : undefined} />
       ))}
-    </div>
+    </svg>
   );
 }
 

@@ -29,7 +29,18 @@ describe("moodOfTool", () => {
     expect(moodOfTool("WebFetch")).toBe("search");
     expect(moodOfTool("Edit")).toBe("code");
     expect(moodOfTool("Bash")).toBe("code");
-    expect(moodOfTool("TodoWrite")).toBeNull();
     expect(moodOfTool(undefined)).toBeNull();
+    expect(moodOfTool("AskUserQuestion")).toBeNull();
+  });
+
+  it("shows the app the agent is using before the generic tools", () => {
+    expect(moodOfTool("mcp__nyxs-browser__navigate")).toBe("browser");
+    expect(moodOfTool("mcp__nyxs-video__apply")).toBe("video");
+    expect(moodOfTool("Agent")).toBe("orchestrate");
+    expect(moodOfTool("mcp__nyxs-sessions__create_session")).toBe("orchestrate");
+    expect(moodOfTool("TodoWrite")).toBe("plan");
+    expect(moodOfTool("ExitPlanMode")).toBe("plan");
+    expect(moodOfTool("ReportFindings")).toBe("review");
+    expect(moodOfTool("mcp__nyxs-search__search_code")).toBe("search");
   });
 });

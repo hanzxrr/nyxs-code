@@ -405,10 +405,11 @@ export const ClaudeChatInput: React.FC<ClaudeChatInputProps> = ({
 
     return (
         <div data-composer className={`relative w-full ${widthClass} mx-auto transition-all duration-300 font-sans`}>
-            {/* Mascot sitting on the composer's top edge; behind it so its feet tuck under the border. */}
+            {/* Mascot standing on the composer's top edge: its drawing has one 2px cell under the
+                ground line, so it overlaps the edge by that much and its feet touch the border. */}
             {mascot && (
-                <div aria-hidden className="pointer-events-none absolute bottom-full right-3 md:right-1 -mb-[10px] z-0">
-                    <NyxsMascot mood={mascot} size={96} />
+                <div aria-hidden className="pointer-events-none absolute bottom-full right-3 md:right-1 -mb-[2px] z-0">
+                    <NyxsMascot mood={mascot} size={104} />
                 </div>
             )}
             {topBar}

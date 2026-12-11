@@ -10,6 +10,7 @@ import type { TurnSide } from "@/lib/useStreamingChats";
 import type { PendingApproval, PendingQuestion } from "@/lib/usePermissionPrompts";
 import { messagesToShowFor, useChatScroll } from "@/lib/useChatScroll";
 import { useMascotMood } from "@/lib/mascotMood";
+import { useVoiceCall } from "@/lib/claudeVoice/call";
 import { useJsonStable } from "@/lib/stableProps";
 import { SESSION_DRAG_TYPE } from "@/lib/useSplitView";
 import { useTranslations } from "@/lib/i18n";
@@ -94,7 +95,14 @@ export function ChatPane({
 }: ChatPaneProps) {
   const t = useTranslations().app;
   const { scrollRef, handleChatScroll, visibleCount, showEarlierMessages, showAtLeast, followOutput } = useChatScroll(chat.id, chat.messages);
-  const mascot = useMascotMood({ messages: chat.messages, busy: streaming || compacting, waiting: pending.length > 0 || !!question });
+  const voiceCall = useVoiceCall();
+  const mascot = useMascotMood({
+    messages: chat.messages,
+    busy: streaming || compacting,
+    waiting: pending.length > 0 || !!question,
+    compacting,
+    voice: voiceCall.chatId === chat.id && voiceCall.phase !== "idle" && voiceCall.phase !== "error",
+  });
   // What the user wrote, for ↑ in the empty box: not the turns the app or another session sent.
   // Kept while the list is the same, so a streaming tick doesn't hand the composer a new array.
   const sentHistory = useJsonStable(
