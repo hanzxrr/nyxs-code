@@ -3,6 +3,7 @@ import { fetch as tauriFetch } from "@tauri-apps/plugin-http";
 import { getSecret, setSecret, deleteSecret } from "./secureStore";
 import { signInCallbackPage } from "./oauthPage";
 import { getLanguage } from "./i18n";
+import { LocalizedError } from "./localizedError";
 
 /** The Nyxs backend. A build for the native end-to-end tests points it at their local scripted
  *  server instead (VITE_NYXS_API_BASE, set only by e2e-native/build.mjs). */
@@ -198,7 +199,7 @@ export async function signInWithGoogle(): Promise<AuthUser> {
   const params = new URLSearchParams(query);
   if (params.get("error")) throw new Error(params.get("error") || "auth_failed");
   const code = params.get("code");
-  if (!code) throw new Error("El servidor no devolvió un token de sesión.");
+  if (!code) throw new LocalizedError("signInNoToken", {}, "The server sent no session code.");
   const token = await sessionForCode(code, verifier);
 
   await setSecret(SESSION_ACCOUNT, token);

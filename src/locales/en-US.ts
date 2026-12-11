@@ -2244,6 +2244,10 @@ const t: Translations = {
     checkoutRefFailed: "Couldn't get \"{ref}\" of {url}: {message}",
     wrongCommit: "Not installed: {url} is at commit {head}, not the reviewed commit {sha}.",
     settingsUnreadable: "Nothing was changed: your settings file couldn't be read ({error}), and saving would have overwritten it.",
+    signInNoToken: "Couldn't sign in: the server didn't send a session token. Try again.",
+    oauthStateMismatch: "{service} wasn't connected: the sign-in answer didn't match the request Nyxs sent, so it was refused. Try connecting again.",
+    oauthNoCode: "{service} wasn't connected: the sign-in came back without an authorization code. Try connecting again.",
+    oauthNoToken: "{service} wasn't connected: its server didn't send an access token. Try connecting again.",
   },
   helpModal: {
     availableCommands: "Available commands",

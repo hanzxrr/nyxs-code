@@ -96,4 +96,15 @@ describe("a manual OAuth client", () => {
     expect(local.get("optimicer.oauthClients.v1")).not.toContain("s-2");
     expect(await getOAuthClientSecret("Calendar")).toBe("s-2");
   });
+
+  it("says in the app's language that a server sent no access token", async () => {
+    const { refreshMcpToken } = await import("@/lib/mcpOAuth");
+    const { getTranslations, LANG_KEY, localizedError } = await import("@/lib/i18n");
+    tokenEndpoint.mockResolvedValueOnce(json({ error_hint: "nothing" }));
+    const failed = await refreshMcpToken("r1", refreshData).catch((e: unknown) => e);
+    // English for the agent and the logs, the user's language on screen.
+    expect((failed as Error).message).toBe("auth.linear.app: the token endpoint returned no access_token.");
+    local.set(LANG_KEY, "es-ES");
+    expect(localizedError(failed)).toBe(getTranslations("es-ES").pluginErrors.oauthNoToken.replace("{service}", "auth.linear.app"));
+  });
 });

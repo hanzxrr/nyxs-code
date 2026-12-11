@@ -2244,6 +2244,10 @@ const t: Translations = {
     checkoutRefFailed: "Tidak dapat mengambil \"{ref}\" dari {url}: {message}",
     wrongCommit: "Tidak dipasang: {url} berada di commit {head}, bukan commit yang ditinjau {sha}.",
     settingsUnreadable: "Tidak ada yang diubah: file pengaturan Anda tidak bisa dibaca ({error}), dan menyimpan akan menimpanya.",
+    signInNoToken: "Gagal masuk: server tidak mengirim token sesi. Coba lagi.",
+    oauthStateMismatch: "{service} tidak terhubung: jawaban masuk tidak cocok dengan permintaan Nyxs, jadi ditolak. Coba hubungkan lagi.",
+    oauthNoCode: "{service} tidak terhubung: proses masuk kembali tanpa kode otorisasi. Coba hubungkan lagi.",
+    oauthNoToken: "{service} tidak terhubung: servernya tidak mengirim token akses. Coba hubungkan lagi.",
   },
   helpModal: {
     availableCommands: "Perintah yang tersedia",

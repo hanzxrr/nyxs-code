@@ -2244,6 +2244,10 @@ const t: Translations = {
     checkoutRefFailed: "{url}의 \"{ref}\"을(를) 가져올 수 없습니다: {message}",
     wrongCommit: "설치하지 않음: {url}이(가) 검토된 커밋 {sha}이(가) 아니라 커밋 {head}에 있습니다.",
     settingsUnreadable: "변경된 것이 없습니다: 설정 파일을 읽을 수 없었고({error}), 저장하면 덮어썼을 것입니다.",
+    signInNoToken: "로그인하지 못했습니다. 서버가 세션 토큰을 보내지 않았습니다. 다시 시도하세요.",
+    oauthStateMismatch: "{service}에 연결하지 못했습니다. 로그인 응답이 Nyxs의 요청과 일치하지 않아 거부했습니다. 다시 연결하세요.",
+    oauthNoCode: "{service}에 연결하지 못했습니다. 로그인이 인증 코드 없이 돌아왔습니다. 다시 연결하세요.",
+    oauthNoToken: "{service}에 연결하지 못했습니다. 서버가 액세스 토큰을 보내지 않았습니다. 다시 연결하세요.",
   },
   helpModal: {
     availableCommands: "사용 가능한 명령",

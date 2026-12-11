@@ -2244,6 +2244,10 @@ const t: Translations = {
     checkoutRefFailed: "{url} の「{ref}」を取得できませんでした: {message}",
     wrongCommit: "インストールしませんでした: {url} はコミット {head} にあり、レビュー済みのコミット {sha} ではありません。",
     settingsUnreadable: "何も変更していません: 設定ファイルを読み込めませんでした ({error})。保存すると上書きされていました。",
+    signInNoToken: "サインインできませんでした。サーバーからセッショントークンが返されませんでした。もう一度お試しください。",
+    oauthStateMismatch: "{service} に接続できませんでした。サインインの応答が Nyxs の要求と一致しなかったため拒否しました。もう一度接続してください。",
+    oauthNoCode: "{service} に接続できませんでした。サインインが認可コードなしで戻りました。もう一度接続してください。",
+    oauthNoToken: "{service} に接続できませんでした。サーバーからアクセストークンが返されませんでした。もう一度接続してください。",
   },
   helpModal: {
     availableCommands: "利用可能なコマンド",

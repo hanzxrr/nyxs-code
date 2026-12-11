@@ -2244,6 +2244,10 @@ const t: Translations = {
     checkoutRefFailed: "Impossibile ottenere «{ref}» di {url}: {message}",
     wrongCommit: "Non installato: {url} è al commit {head}, non al commit verificato {sha}.",
     settingsUnreadable: "Non è stato cambiato nulla: non è stato possibile leggere il file delle impostazioni ({error}) e salvarlo l'avrebbe sovrascritto.",
+    signInNoToken: "Accesso non riuscito: il server non ha restituito un token di sessione. Riprova.",
+    oauthStateMismatch: "{service} non è stato collegato: la risposta di accesso non corrispondeva alla richiesta di Nyxs ed è stata rifiutata. Ricollegalo.",
+    oauthNoCode: "{service} non è stato collegato: l'accesso è tornato senza codice di autorizzazione. Ricollegalo.",
+    oauthNoToken: "{service} non è stato collegato: il suo server non ha restituito un token di accesso. Ricollegalo.",
   },
   helpModal: {
     availableCommands: "Comandi disponibili",

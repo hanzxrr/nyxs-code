@@ -275,9 +275,11 @@ async function authorize(
   const query = await invoke<string>("oauth_wait", { port, timeoutMs: opts.waitMs ?? DEFAULT_WAIT_MS, state, page });
   const cb = new URLSearchParams(query);
   if (cb.get("error")) throw new Error(cb.get("error_description") || cb.get("error") || "OAuth error");
-  if (cb.get("state") !== state) throw new Error("OAuth state mismatch (posible intento de fijación).");
+  if (cb.get("state") !== state) {
+    throw new LocalizedError("oauthStateMismatch", { service: connectorName }, `${connectorName}: the OAuth state didn't match the request (possible fixation attempt).`);
+  }
   const code = cb.get("code");
-  if (!code) throw new Error("El callback OAuth no trajo un código de autorización.");
+  if (!code) throw new LocalizedError("oauthNoCode", { service: connectorName }, `${connectorName}: the OAuth callback brought no authorization code.`);
 
   const tokenBody = new URLSearchParams({
     grant_type: "authorization_code",
@@ -289,11 +291,12 @@ async function authorize(
   if (clientId) tokenBody.set("client_id", clientId);
   if (clientSecret) tokenBody.set("client_secret", clientSecret);
 
-  const tokens = await requestTokens(meta.token_endpoint, tokenBody);
+  const tokens = await requestTokens(meta.token_endpoint, tokenBody, connectorName);
   return { ...tokens, tokenEndpoint: meta.token_endpoint, clientId, clientSecret, resource: mcpUrl };
 }
 
-async function requestTokens(tokenEndpoint: string, body: URLSearchParams): Promise<OAuthTokens> {
+/** `service` names the connector in an error; a renewal, which has no name, uses the server's host. */
+async function requestTokens(tokenEndpoint: string, body: URLSearchParams, service = hostOf(tokenEndpoint)): Promise<OAuthTokens> {
   const tok = (await httpJson(tokenEndpoint, {
     method: "POST",
     headers: { "Content-Type": "application/x-www-form-urlencoded", Accept: "application/json" },
@@ -301,12 +304,20 @@ async function requestTokens(tokenEndpoint: string, body: URLSearchParams): Prom
   })) as Record<string, unknown>;
 
   const accessToken = typeof tok.access_token === "string" ? tok.access_token : "";
-  if (!accessToken) throw new Error("El servidor no devolvió un access_token.");
+  if (!accessToken) throw new LocalizedError("oauthNoToken", { service }, `${service}: the token endpoint returned no access_token.`);
   return {
     accessToken,
     refreshToken: typeof tok.refresh_token === "string" ? tok.refresh_token : undefined,
     expiresIn: typeof tok.expires_in === "number" ? tok.expires_in : undefined,
   };
+}
+
+function hostOf(url: string): string {
+  try {
+    return new URL(url).host;
+  } catch {
+    return url;
+  }
 }
 
 /** A new access token for a connector, from its refresh token. The server may hand a new

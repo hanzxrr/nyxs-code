@@ -2244,6 +2244,10 @@ const t: Translations = {
     checkoutRefFailed: "„{ref}“ von {url} konnte nicht geholt werden: {message}",
     wrongCommit: "Nicht installiert: {url} steht auf Commit {head}, nicht auf dem geprüften Commit {sha}.",
     settingsUnreadable: "Nichts wurde geändert: Deine Einstellungsdatei konnte nicht gelesen werden ({error}), und Speichern hätte sie überschrieben.",
+    signInNoToken: "Anmeldung fehlgeschlagen: Der Server hat kein Sitzungstoken gesendet. Versuche es erneut.",
+    oauthStateMismatch: "{service} wurde nicht verbunden: Die Anmeldeantwort passte nicht zur Anfrage von Nyxs und wurde abgelehnt. Verbinde es erneut.",
+    oauthNoCode: "{service} wurde nicht verbunden: Die Anmeldung kam ohne Autorisierungscode zurück. Verbinde es erneut.",
+    oauthNoToken: "{service} wurde nicht verbunden: Sein Server hat kein Zugriffstoken gesendet. Verbinde es erneut.",
   },
   helpModal: {
     availableCommands: "Verfügbare Befehle",

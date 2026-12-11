@@ -2233,6 +2233,10 @@ export interface Translations {
     checkoutRefFailed: string;
     wrongCommit: string;
     settingsUnreadable: string;
+    signInNoToken: string;
+    oauthStateMismatch: string;
+    oauthNoCode: string;
+    oauthNoToken: string;
   };
   helpModal: {
     availableCommands: string;

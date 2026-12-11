@@ -2244,6 +2244,10 @@ const t: Translations = {
     checkoutRefFailed: "Impossible de récupérer « {ref} » de {url} : {message}",
     wrongCommit: "Non installé : {url} est au commit {head}, pas au commit vérifié {sha}.",
     settingsUnreadable: "Rien n'a été modifié : votre fichier de réglages n'a pas pu être lu ({error}), et l'enregistrer l'aurait écrasé.",
+    signInNoToken: "Connexion impossible : le serveur n'a pas renvoyé de jeton de session. Réessayez.",
+    oauthStateMismatch: "{service} n'a pas été connecté : la réponse de connexion ne correspondait pas à la demande de Nyxs et a été refusée. Reconnectez-le.",
+    oauthNoCode: "{service} n'a pas été connecté : la connexion est revenue sans code d'autorisation. Reconnectez-le.",
+    oauthNoToken: "{service} n'a pas été connecté : son serveur n'a pas renvoyé de jeton d'accès. Reconnectez-le.",
   },
   helpModal: {
     availableCommands: "Commandes disponibles",
