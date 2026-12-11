@@ -14,7 +14,7 @@ import type { DiffFocus } from "@/components/DiffPanel";
 import { prefetchChanges } from "@/components/diff/load";
 import { loadSettings as loadDiffSettings } from "@/components/diff/settings";
 import { diffModeFor } from "@/lib/gitBase";
-import { usePanelVisual, type PanelVisual } from "@/lib/visualPanel";
+import { useChatPanelVisual, type PanelVisual } from "@/lib/visualPanel";
 import { useArtifactNavigation } from "@/components/artifacts/useArtifactNavigation";
 import { ArtifactStartGreeting } from "@/components/artifacts/ArtifactStartGreeting";
 import { ArtifactSurface } from "@/components/artifacts/ArtifactSurface";
@@ -877,15 +877,17 @@ export default function App() {
 
 
   // A visual moved to the side panel ("Show in another panel") gets its own view there.
-  const panelVisual = usePanelVisual();
+  // Each chat has its own visual: going to another chat leaves both panels as they were.
+  const panelVisual = useChatPanelVisual(activeId);
   // `undefined` until the first run: a view kept from the last start has no visual left to show.
-  const prevPanelVisual = useRef<PanelVisual | null | undefined>(undefined);
+  const prevPanelVisual = useRef<{ chat: string | null; visual: PanelVisual | null } | undefined>(undefined);
   useEffect(() => {
     const was = prevPanelVisual.current;
-    prevPanelVisual.current = panelVisual;
+    prevPanelVisual.current = { chat: activeId, visual: panelVisual };
+    if (was && was.chat !== activeId) return;
     if (panelVisual) patchViews((cur) => withView(cur, "visual"));
-    else if (was !== null) patchViews((cur) => (cur.views.includes("visual") ? withoutView(cur, "visual") : {}));
-  }, [panelVisual, patchViews]);
+    else if (was && was.visual !== null) patchViews((cur) => (cur.views.includes("visual") ? withoutView(cur, "visual") : {}));
+  }, [panelVisual, activeId, patchViews]);
 
   useEffect(() => {
     const onPrompt = (e: Event) => latestUi.sendVisualPrompt((e as CustomEvent<string>).detail);

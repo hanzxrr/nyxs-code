@@ -32,11 +32,12 @@ export function artifactVisual(a: Artifact, version = a.version): PanelVisual {
   return { id: `artifact:${a.id}:${version}`, src: artifactSrc(a, version), title: a.name, artifactId: a.id, artifactVersion: version };
 }
 
-/** Shows the artifact in the panel now and marks it opened. */
-export function showArtifactInPanel(id: string, version?: number): boolean {
+/** Shows the artifact in a chat's panel now (the chat on screen by default, `null` for a new
+ *  one) and marks it opened. */
+export function showArtifactInPanel(id: string, version?: number, chat?: string | null): boolean {
   const a = artifactById(id);
   if (!a) return false;
-  setPanelVisual(artifactVisual(a, version));
+  setPanelVisual(artifactVisual(a, version), chat);
   void markArtifactOpened(id);
   return true;
 }

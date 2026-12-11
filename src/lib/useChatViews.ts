@@ -9,6 +9,7 @@ import { OPEN_VIDEO_EVENT, type VideoOpenRequest } from "@/lib/video/videoOpen";
 import { EDIT_VIDEO_FILE_EVENT } from "@/components/video/editVideoFile";
 import { setVideoChatContext } from "@/lib/video/videoControl";
 import { loadReloadState, reloadStateEntries, saveReloadState } from "@/lib/reloadState";
+import { claimDraftPanelVisual, dropPanelVisual, setPanelVisualChat } from "@/lib/visualPanel";
 
 export interface ChatViews {
   open: boolean;
@@ -127,7 +128,10 @@ export function useChatViews(activeId: string | null, workspace: string | null, 
   useEffect(() => setPreviewSlots(Object.fromEntries(Object.entries(viewsByChat).map(([k, v]) => [k, v.slot]))), [viewsByChat]);
   const viewKey = activeId ?? DRAFT_VIEWS;
   const viewKeyRef = useRef(viewKey);
-  useLayoutEffect(() => { viewKeyRef.current = viewKey; }, [viewKey]);
+  useLayoutEffect(() => {
+    viewKeyRef.current = viewKey;
+    setPanelVisualChat(activeId);
+  }, [viewKey, activeId]);
   const workspaceOfRef = useRef(workspaceOf);
   useLayoutEffect(() => { workspaceOfRef.current = workspaceOf; });
   // The agent's video tools route by the chat on screen and each chat's folder.
@@ -160,6 +164,7 @@ export function useChatViews(activeId: string | null, workspace: string | null, 
   }, [patchViews]);
   const openView = useCallback((v: ViewId) => patchViews((cur) => withView(cur, v)), [patchViews]);
   const claimDraftViews = useCallback((id: string) => {
+    claimDraftPanelVisual(id);
     setViewsByChat((prev) => {
       const draft = prev[DRAFT_VIEWS];
       if (!draft) return prev;
@@ -167,6 +172,7 @@ export function useChatViews(activeId: string | null, workspace: string | null, 
     });
   }, []);
   const dropChatViews = useCallback((id: string) => {
+    if (id !== DRAFT_VIEWS) dropPanelVisual(id);
     setViewsByChat((prev) => {
       if (!prev[id]) return prev;
       return withoutKey(prev, id);
@@ -178,6 +184,9 @@ export function useChatViews(activeId: string | null, workspace: string | null, 
     const prev = prevActiveIdRef.current;
     prevActiveIdRef.current = activeId;
     if (activeId === null && prev !== null) dropChatViews(DRAFT_VIEWS);
+    // The new chat's visual goes when the user leaves it unsent (sending claims it first), not
+    // when a new chat opens: a tile's artifact may be put there before this runs.
+    if (prev === null && activeId !== null) dropPanelVisual(null);
   }, [activeId, dropChatViews]);
   useEffect(() => {
     if (previewShown) patchViews(() => ({ previewStarted: true, usedAt: Date.now(), workspace }));

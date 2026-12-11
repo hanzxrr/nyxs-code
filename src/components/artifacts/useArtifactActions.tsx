@@ -14,7 +14,7 @@ import {
   saveArtifact,
 } from "@/lib/artifacts/artifactStore";
 import { ARTIFACT_NAME_MAX, type Artifact } from "@/lib/artifacts/types";
-import { setPanelVisual, usePanelVisual } from "@/lib/visualPanel";
+import { closePanelVisuals } from "@/lib/visualPanel";
 
 export type ArtifactAction = "pin" | "rename" | "duplicate" | "copyLink" | "share" | "delete";
 
@@ -35,7 +35,6 @@ export function useArtifactActions() {
   const [folderFor, setFolderFor] = useState<{ artifactId?: string; name: string } | null>(null);
   const [notice, setNotice] = useState<string | null>(null);
   const timer = useRef<ReturnType<typeof setTimeout> | null>(null);
-  const panelVisual = usePanelVisual();
 
   const flash = (text: string) => {
     setNotice(text);
@@ -83,7 +82,8 @@ export function useArtifactActions() {
     const a = deleting;
     setDeleting(null);
     if (!a) return;
-    if (panelVisual?.artifactId === a.id) setPanelVisual(null);
+    // Every chat's panel that shows it, not just the one on screen.
+    closePanelVisuals((v) => v.artifactId === a.id);
     await deleteArtifact(a.id);
     flash(t.deleted);
   };

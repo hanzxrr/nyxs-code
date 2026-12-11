@@ -33,10 +33,11 @@ export function useArtifactNavigation({
 }) {
   const t = useTranslations().artifacts;
   const open = async (a: Artifact) => {
-    if (a.sessionId && hasSession(a.sessionId)) await resumeSession(a.sessionId, a.workspace);
+    const chat = a.sessionId && hasSession(a.sessionId) ? a.sessionId : null;
+    if (chat) await resumeSession(chat, a.workspace);
     else newChat();
-    // After the chat is the open one, so the panel opens beside it.
-    setTimeout(() => showArtifactInPanel(a.id), 0);
+    // In that chat's own panel, whichever chat is still on screen when this runs.
+    setTimeout(() => showArtifactInPanel(a.id, undefined, chat), 0);
   };
 
   /** A tile: a new untitled artifact of that kind, empty, beside a new chat. */
@@ -46,7 +47,7 @@ export function useArtifactNavigation({
     const a = await createArtifact({ name: t.untitled, type: kind, html: blankArtifactPage(kind, text, action, getLanguage()) });
     newChat();
     setFreshArtifact(a.id);
-    setTimeout(() => showArtifactInPanel(a.id), 0);
+    setTimeout(() => showArtifactInPanel(a.id, undefined, null), 0);
   };
 
   /** "Start with a prompt": a new chat whose composer holds a draft asking for that kind. */
@@ -70,7 +71,7 @@ export function useArtifactNavigation({
       const req = (e as CustomEvent<ShowArtifactRequest | undefined>).detail;
       if (!req) return;
       // A chat in the background keeps its card in the conversation; the panel on screen stays.
-      if (!req.chat || req.chat === activeRef.current) showArtifactInPanel(req.id);
+      if (!req.chat || req.chat === activeRef.current) showArtifactInPanel(req.id, undefined, req.chat);
     };
     const onPage = () => openPageRef.current();
     const onOpen = (e: Event) => {
