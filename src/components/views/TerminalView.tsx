@@ -4,7 +4,7 @@ import { Terminal as XTerm, type ITheme } from "@xterm/xterm";
 import { FitAddon } from "@xterm/addon-fit";
 import "@xterm/xterm/css/xterm.css";
 import { Maximize2, Minimize2, Minus, Plus, Terminal as TerminalIcon, X } from "lucide-react";
-import { APPEARANCE_EVENT } from "@/lib/appearance";
+import { APPEARANCE_EVENT, getAppearance } from "@/lib/appearance";
 import { isNewTerminalShortcut, isTerminalShortcut, NEW_TERMINAL_EVENT } from "@/lib/terminalShortcut";
 import { loadReloadState, saveReloadState } from "@/lib/reloadState";
 import { useTranslations } from "@/lib/i18n";
@@ -81,7 +81,7 @@ function TerminalPane({ workspace, tabId, active }: { workspace: string | null; 
 
     const term = new XTerm({
       fontFamily: codeFont(),
-      fontSize: 13,
+      fontSize: getAppearance().codeFontSize,
       cursorBlink: true,
       scrollback: 1000,
       // xterm sizes its scrollbar from the overview ruler's width (14px by default); 6px matches
@@ -116,6 +116,7 @@ function TerminalPane({ workspace, tabId, active }: { workspace: string | null; 
 
     const onAppearance = () => {
       term.options.fontFamily = codeFont();
+      term.options.fontSize = getAppearance().codeFontSize;
       applyResize();
     };
     window.addEventListener(APPEARANCE_EVENT, onAppearance);

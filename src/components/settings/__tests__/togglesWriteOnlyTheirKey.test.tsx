@@ -29,9 +29,19 @@ describe("a settings switch", () => {
     const view = render(<CodeSettingsSection />);
     flip(view, c.ragSettings.title);
     expect(update).toHaveBeenLastCalledWith({ rag: { enabled: false } }, "user");
-    flip(view, c.settings.capabilitiesPage.workflowTitle);
+    flip(view, c.settings.codePane.dynamicWorkflows);
     expect(update).toHaveBeenLastCalledWith({ workflow: { enabled: false } }, "user");
-    flip(view, c.codeSettings.prCreateTitle);
+    flip(view, c.settings.codePane.prOpen);
     expect(update).toHaveBeenLastCalledWith({ pullRequests: { autoCreate: true } }, "user");
+    flip(view, c.settings.codePane.autoMemory);
+    expect(update).toHaveBeenLastCalledWith({ memory: { autoMemory: false } }, "user");
+    flip(view, c.settings.codePane.keepAwakeBattery);
+    expect(update).toHaveBeenLastCalledWith({ sessions: { keepAwakeOnBattery: false } }, "user");
+  });
+
+  it("greys out drafts until pull requests open by themselves", () => {
+    const c = getTranslations("en-US");
+    const view = render(<CodeSettingsSection />);
+    expect((view.getByRole("switch", { name: c.settings.codePane.prDraft }) as HTMLButtonElement).disabled).toBe(true);
   });
 });

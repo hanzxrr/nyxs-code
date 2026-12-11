@@ -7,6 +7,7 @@ import { addCliAccount, activateCliAccount, forgetCliAccount, listCliAccounts, t
 import type { PlanLimit } from "@/lib/claudeCode";
 import { planLimitLabel } from "@/lib/planLimits";
 import { persistedCache } from "@/lib/swrCache";
+import { PaneGroup } from "./settingsControls";
 
 /** The last list each CLI's accounts had: shown at once, even after a restart, and read again
  *  quietly (zeron's stale-while-revalidate). */
@@ -127,9 +128,9 @@ export function CliAccountsPanel({
   };
 
   return (
-    <section>
-      <div className="mb-1.5 flex items-center justify-between">
-        <h4 className="text-[12px] text-text-400">{t.accounts}</h4>
+    <PaneGroup
+      title={t.accounts}
+      action={
         <button
           type="button"
           onClick={() => {
@@ -142,14 +143,15 @@ export function CliAccountsPanel({
         >
           <RefreshCw className={`w-3.5 h-3.5 ${refreshing || reloading ? "animate-spin" : ""}`} />
         </button>
-      </div>
+      }
+    >
 
       {accounts === null && !error ? (
         <p className="py-2 text-[12px] text-text-400 inline-flex items-center gap-1.5">
           <Loader2 className="w-3 h-3 animate-spin" /> {tr.chatInput.usageLoading}
         </p>
       ) : (
-        <div className="divide-y divide-bg-300">
+        <div className="divide-y divide-text-100/[0.07]">
           {accounts?.length === 0 && <p className="py-2 text-[12px] text-text-400">{t.noAccounts.replace("{name}", name)}</p>}
           {accounts?.map((account) => (
             <div key={account.id} className="relative flex flex-wrap items-center gap-x-4 gap-y-2 py-2.5">
@@ -231,7 +233,7 @@ export function CliAccountsPanel({
       )}
       {error && <p className="text-[12px] text-red-400 break-words">{error}</p>}
       {confirmElement}
-    </section>
+    </PaneGroup>
   );
 }
 

@@ -20,7 +20,7 @@ import {
 import { claudeCodeFullContext } from "@/lib/claudeCodeFullContext";
 import { useSettings } from "@/lib/useSettings";
 import { AccountUsageCard } from "./AccountUsageCard";
-import { SettingRow, SettingsToggle } from "./settingsControls";
+import { PaneGroup, PaneRow, SettingsToggle } from "./settingsControls";
 import { WaitingNote } from "./WaitingNote";
 
 /** The newest version on npm, asked once per run of the app. */
@@ -154,16 +154,15 @@ export function ClaudeCodeConnectors() {
   const { settings, update } = useSettings();
   const on = (settings as { claudeAiConnectors?: boolean }).claudeAiConnectors ?? false;
   return (
-    <section>
-      <h4 className="mb-1 text-[12px] text-text-400">{tc.connectorsSection}</h4>
-      <SettingRow title={tc.connectorsTitle} desc={tc.connectorsDesc}>
+    <PaneGroup title={tc.connectorsSection}>
+      <PaneRow label={tc.connectorsTitle} desc={tc.connectorsDesc}>
         <SettingsToggle
           checked={on}
           onChange={(v) => update({ claudeAiConnectors: v } as Parameters<typeof update>[0], "user")}
           label={tc.connectorsTitle}
         />
-      </SettingRow>
-    </section>
+      </PaneRow>
+    </PaneGroup>
   );
 }
 
@@ -172,16 +171,15 @@ export function ClaudeCodeCompaction() {
   const tc = useTranslations().settings.claudeCode;
   const { settings, update } = useSettings();
   return (
-    <section>
-      <h4 className="mb-1 text-[12px] text-text-400">{tc.compactSection}</h4>
-      <SettingRow title={tc.compactTitle} desc={tc.compactDesc}>
+    <PaneGroup title={tc.compactSection}>
+      <PaneRow label={tc.compactTitle} desc={tc.compactDesc}>
         <SettingsToggle
           checked={claudeCodeFullContext(settings)}
           onChange={(v) => update({ claudeCodeFullContext: v } as Parameters<typeof update>[0], "user")}
           label={tc.compactTitle}
         />
-      </SettingRow>
-    </section>
+      </PaneRow>
+    </PaneGroup>
   );
 }
 

@@ -14,15 +14,17 @@ test("Settings lists the sessions' worktrees and removes the chosen ones", async
   const settings = page.getByRole("dialog");
   await settings.locator("nav button", { hasText: "Nyxs Code" }).click();
   await expect(settings.getByRole("button", { name: "Archive inactive sessions" })).toHaveText(/Never/);
-  // The worktrees' space is under Desktop app › Storage.
+  // The worktrees' space is under Desktop app › Storage › Manage.
   await settings.locator("nav button", { hasText: "Desktop app" }).click();
-  await expect(settings.getByText("2 worktrees · 6 GB.")).toBeVisible();
+  await settings.locator("[data-setting-row]", { hasText: "See how much space Nyxs uses" }).getByRole("button", { name: "Manage" }).click();
+  const storage = page.getByRole("dialog", { name: "Storage" });
+  await expect(storage.getByText("2 worktrees · 6 GB.")).toBeVisible();
   if (process.env.CLEANUP_SHOTS) {
-    await settings.getByText("Session worktrees").scrollIntoViewIfNeeded();
+    await storage.getByText("Session worktrees").scrollIntoViewIfNeeded();
     await page.screenshot({ path: `${process.env.CLEANUP_SHOTS}/1-settings.png` });
   }
 
-  await settings.getByRole("button", { name: "Remove unused worktrees…" }).click();
+  await storage.getByRole("button", { name: "Remove unused worktrees…" }).click();
   const cleanup = page.getByRole("dialog", { name: "Remove unused worktrees" });
   // Both were used today: only "Any" lists them.
   await expect(cleanup.getByText("No worktrees from sessions unused for 7 days.")).toBeVisible();
@@ -40,5 +42,5 @@ test("Settings lists the sessions' worktrees and removes the chosen ones", async
   );
   expect(removed).toEqual(["C:/wt/old-fox"]);
   await cleanup.getByRole("button", { name: "Close" }).last().click();
-  await expect(settings.getByText("1 worktree · 3 GB.")).toBeVisible();
+  await expect(storage.getByText("1 worktree · 3 GB.")).toBeVisible();
 });

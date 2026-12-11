@@ -1,21 +1,20 @@
-import { useCallback, useEffect, useId, useRef, useState, type Dispatch, type KeyboardEvent, type ReactNode, type SetStateAction } from "react";
-import { Loader2, Plus, Search } from "lucide-react";
+import { useCallback, useEffect, useState, type Dispatch, type ReactNode, type SetStateAction } from "react";
+import { Loader2, Search } from "lucide-react";
 import { PROVIDERS, PROVIDER_ORDER, type ProviderId } from "@/lib/models";
-import { Button } from "@/components/ui/button";
 import { type Settings } from "@/lib/settings";
 import { fetchProviderModels } from "@/lib/providerModels";
 import { refreshProviderModels } from "@/lib/refreshModels";
-import { listboxMove } from "@/lib/listboxKeys";
 import { agentCliDefaultEnabled, agentCliOf, fetchAgentCliModels, AGENT_CLI_CONNECTED } from "@/lib/agentCli";
 import { syncAntigravityMcp } from "@/lib/mcpBridge";
 import { CLAUDE_CODE_CONNECTED, CLAUDE_CODE_DEFAULT_ENABLED, CLAUDE_CODE_MODELS, fetchClaudeCodeModels } from "@/lib/claudeCode";
 import { localizedError, useTranslations } from "@/lib/i18n";
 import { forgetModelsRead, markModelsRead, modelsAreFresh } from "@/lib/modelsFreshness";
 import { ProviderApiKeyModal, ProviderIcon } from "./ProviderApiKeyModal";
-import { AgentDetail, AgentListItem } from "./AgentProviders";
+import { AgentDetail, AgentRow } from "./AgentProviders";
 import { AgentCliConnectModal } from "./AgentCliConnect";
-import { SectionTitle } from "./settingsControls";
-import { ModelSwitchRow } from "./ModelSwitchRow";
+import { ChevronLeft, ChevronRight } from "@/components/artifacts/design/claudeIcons";
+import { ModelsGroup, ProviderDetailHeader } from "./ProviderDetail";
+import { PaneGroup, PaneRow, paneButtonClass, paneFieldClass, paneIconButtonClass } from "./settingsControls";
 import { fold } from "./settingsNav";
 import { useSavedField } from "./useSaveOnLeave";
 
@@ -25,11 +24,12 @@ const AGENTS: ProviderId[] = PROVIDER_ORDER.filter(isAgent);
 /** The providers reached with an API key (or a local server). */
 const ORDER: ProviderId[] = PROVIDER_ORDER.filter((id) => !isAgent(id));
 
-const caption = "px-2 mb-1 text-[12px] text-text-400";
+/** How many agents that aren't connected the list shows before "Show more". */
+const AGENTS_SHOWN = 3;
 
-/** Settings › Providers: the coding agents (each with a switch that connects it) and every API
- *  provider in a list on the left, and the one picked on the right with its account(s), its
- *  models and the way to connect or disconnect.
+/** Settings › Providers: a list of the coding agents, the connected API providers and the ones
+ *  to add, each row with its one step (manage, connect, install); opening one shows its page,
+ *  with "‹ Providers" back to the list, its account(s), its models and the way to disconnect.
  *  Showing a connected provider refreshes its models, so there is nothing to reload by hand. */
 export function ProvidersSection({ settings, onChange }: { settings: Settings; onChange: Dispatch<SetStateAction<Settings>> }) {
   const tr = useTranslations();
@@ -44,21 +44,18 @@ export function ProvidersSection({ settings, onChange }: { settings: Settings; o
   const [selected, setSelected] = useState<ProviderId | null>(null);
   const [keyFor, setKeyFor] = useState<ProviderId | null>(null);
   const [query, setQuery] = useState("");
+  const [showAllAgents, setShowAllAgents] = useState(false);
+  const p = t.providersPane;
 
   const isConnected = (id: ProviderId) => !!settings[id].apiKey.trim();
   const connected = ORDER.filter(isConnected);
   const available = ORDER.filter((id) => !isConnected(id));
-  const current = selected ?? AGENTS.find(isConnected) ?? connected[0] ?? AGENTS[0];
+  // The page shown: none is the list.
+  const current = selected;
 
   const nameOf = (id: ProviderId) => (id === "custom" ? t.customProviderName : PROVIDERS[id].name);
   const descOf = (id: ProviderId) => t.providerDesc[id] ?? PROVIDERS[id].description;
   const kindOf = (id: ProviderId) => (PROVIDERS[id].local ? t.localProvider : t.apiKey);
-
-  const q = fold(query.trim());
-  const matches = (id: ProviderId) => !q || fold(nameOf(id)).includes(q) || fold(descOf(id) ?? "").includes(q);
-  const shownAgents = AGENTS.filter(matches);
-  const shownConnected = connected.filter(matches);
-  const shownAvailable = available.filter(matches);
 
   const update = (id: ProviderId, patch: Partial<Settings[ProviderId]>) => {
     onChange((prev) => ({ ...prev, [id]: { ...prev[id], ...patch } }));
@@ -212,63 +209,70 @@ export function ProvidersSection({ settings, onChange }: { settings: Settings; o
     });
   };
 
-  // The list is a listbox: one Tab stop (the provider shown, else the first one listed), the
-  // arrows, Home/End and typing a letter move the selection, and the selection is what's shown.
-  const shownIds = [...shownAgents, ...shownConnected, ...shownAvailable];
-  const tabStop = shownIds.includes(current) ? current : shownIds[0];
-  const options = useRef(new Map<ProviderId, HTMLButtonElement>());
-  const optionRef = (id: ProviderId) => (el: HTMLButtonElement | null) => {
-    if (el) options.current.set(id, el);
-    else options.current.delete(id);
-  };
-  const pick = (id: ProviderId) => {
-    setSelected(id);
-    options.current.get(id)?.focus();
-  };
-  const onListKeyDown = (e: KeyboardEvent) => {
-    if (e.altKey || e.ctrlKey || e.metaKey) return;
-    const next = listboxMove(shownIds, shownIds.includes(current) ? current : null, e.key, nameOf);
-    if (!next) return;
-    e.preventDefault();
-    pick(next);
-  };
-  const listboxId = useId();
+  const nameRow = (id: ProviderId, desc: ReactNode, control: ReactNode) => (
+    <PaneRow
+      key={id}
+      label={
+        <span className="flex min-w-0 items-center gap-3">
+          <ProviderIcon id={id} />
+          <span className="flex min-w-0 flex-col gap-0.5">
+            <span className="truncate">{nameOf(id)}</span>
+            <span className="truncate text-text-300">{desc}</span>
+          </span>
+        </span>
+      }
+    >
+      {control}
+    </PaneRow>
+  );
 
-  const listItem = (id: ProviderId) => {
-    const on = isConnected(id);
-    const picked = current === id;
-    return (
-      <button
-        key={id}
-        ref={optionRef(id)}
-        type="button"
-        role="option"
-        aria-selected={picked}
-        tabIndex={tabStop === id ? 0 : -1}
-        onClick={() => setSelected(id)}
-        className={`w-full flex items-center gap-2.5 px-2 py-1.5 rounded-[6px] text-[13px] text-left transition-colors ${picked ? "bg-bg-200 text-text-100" : on ? "text-text-200 hover:bg-bg-200 hover:text-text-100" : "text-text-300 hover:bg-bg-200 hover:text-text-100"}`}
-      >
-        <ProviderIcon id={id} small />
-        <span className="flex-1 min-w-0 truncate">{nameOf(id)}</span>
-        {on && <span className="w-1.5 h-1.5 rounded-full bg-green-500 shrink-0" role="img" aria-label={t.providerConnected} />}
-      </button>
+  const modelsOf = (id: ProviderId) => {
+    const total = settings[id].models?.length ?? 0;
+    return total ? p.modelsCount.replace("{enabled}", String(settings[id].enabled?.length ?? 0)).replace("{total}", String(total)) : undefined;
+  };
+
+  const manageButton = (id: ProviderId) => (
+    <button type="button" className={paneButtonClass} onClick={() => setSelected(id)} aria-label={t.agents.details.replace("{name}", nameOf(id))}>
+      {p.manage}
+    </button>
+  );
+
+  const connectedRow = (id: ProviderId) =>
+    nameRow(
+      id,
+      <span className="flex min-w-0 items-center gap-1.5">
+        <span className="size-1.5 shrink-0 rounded-full bg-green-500" aria-hidden />
+        <span className="truncate">{[kindOf(id), modelsOf(id)].filter(Boolean).join(" · ")}</span>
+      </span>,
+      manageButton(id),
     );
-  };
 
-  const agentItem = (id: ProviderId) => (
-    <AgentListItem
+  const availableRow = (id: ProviderId) =>
+    nameRow(
+      id,
+      descOf(id),
+      <>
+        <button type="button" className={paneIconButtonClass} onClick={() => setSelected(id)} aria-label={t.agents.details.replace("{name}", nameOf(id))}>
+          <ChevronRight className="size-4 text-text-300" />
+        </button>
+        <button type="button" className={paneButtonClass} onClick={() => connect(id)} disabled={!!loading[id]}>
+          {loading[id] && <Loader2 className="size-3.5 animate-spin" />}
+          {t.connect}
+        </button>
+      </>,
+    );
+
+  const agentRow = (id: ProviderId) => (
+    <AgentRow
       key={id}
       id={id}
-      picked={current === id}
       on={isConnected(id)}
       busy={!!loading[id]}
-      onPick={() => setSelected(id)}
-      tabbable={tabStop === id}
-      optionRef={optionRef(id)}
-      onToggle={() => {
+      detail={modelsOf(id)}
+      onManage={() => setSelected(id)}
+      onConnect={() => {
+        void connectAgent(id);
         setSelected(id);
-        if (isConnected(id)) disconnect(id);
-        else void connectAgent(id);
       }}
     />
   );
@@ -291,144 +295,113 @@ export function ProvidersSection({ settings, onChange }: { settings: Settings; o
     />
   );
 
-  /** A titled section of the listbox. */
-  const group = (key: string, title: string, items: ReactNode[]) =>
-    items.length > 0 && (
-      <div role="group" aria-labelledby={key}>
-        <p id={key} className={caption}>{title}</p>
-        <div className="space-y-0.5">{items}</div>
-      </div>
-    );
-
   const detail = (id: ProviderId) => {
     if (isAgent(id)) return agentDetail(id);
     const cfg = settings[id];
-    const busy = loading[id];
+    const busy = !!loading[id];
     const on = isConnected(id);
-    const models = cfg.models ?? [];
-    const enabled = new Set(cfg.enabled ?? []);
-    // A spinner only for a read the user started; an empty list says it's loading meanwhile.
-    const refreshing = busy;
-    const count = t.capabilitiesPage.modelsEnabledCount.replace("{enabled}", String(enabled.size)).replace("{total}", String(models.length));
-
-    const header = (
-      <div className="flex items-start gap-3 mb-6">
-        <ProviderIcon id={id} />
-        <div className="flex-1 min-w-0">
-          <div className="flex items-center gap-2 min-w-0">
-            <h3 className="text-[15px] font-medium text-text-100 truncate">{nameOf(id)}</h3>
-            <span className="px-1.5 py-0.5 rounded-[6px] text-[10px] bg-bg-300 text-text-400 shrink-0">{kindOf(id)}</span>
-          </div>
-          {on ? (
-            <p className="mt-0.5 flex items-center gap-1.5 text-[12px] text-text-400">
-              <span className="w-1.5 h-1.5 rounded-full bg-green-500 shrink-0" />
-              {models.length ? `${t.providerConnected} · ${count}` : t.providerConnected}
-            </p>
-          ) : (
-            <p className="mt-0.5 text-[12px] text-text-400">{descOf(id)}</p>
-          )}
-        </div>
-        {on ? (
-          <Button onClick={() => disconnect(id)} className="hover:text-red-400">
-            {t.disconnect}
-          </Button>
-        ) : (
-          <Button variant="primary" onClick={() => connect(id)} disabled={busy}>
-            {busy ? <Loader2 className="w-3.5 h-3.5 animate-spin" /> : <Plus className="w-3.5 h-3.5" />}
-            {t.connect}
-          </Button>
-        )}
-      </div>
-    );
-
-    if (!on) {
-      return (
-        <>
-          {header}
-          {errors[id] && <p className="text-[12px] text-red-400 break-words">{errors[id]}</p>}
-        </>
-      );
-    }
-
     return (
       <>
-        {header}
-        {/* An organization-scoped key isn't bound to a workspace, so it names one here. */}
-        {id === "anthropic" && (
-          <WorkspaceIdField
-            value={cfg.workspaceId ?? ""}
-            label={t.workspaceId}
-            placeholder={t.workspaceIdPlaceholder}
-            hint={t.workspaceIdHint}
-            onSave={(workspaceId) => {
-              update(id, { workspaceId: workspaceId || undefined });
-              void reloadModels(id, { workspaceId });
-            }}
+        <ProviderDetailHeader id={id} name={nameOf(id)} desc={descOf(id)} tag={kindOf(id)}>
+          {on ? (
+            <button type="button" className={paneButtonClass} onClick={() => disconnect(id)}>{t.disconnect}</button>
+          ) : (
+            <button type="button" className={paneButtonClass} onClick={() => connect(id)} disabled={busy}>
+              {busy && <Loader2 className="size-3.5 animate-spin" />}
+              {t.connect}
+            </button>
+          )}
+        </ProviderDetailHeader>
+        {!on && errors[id] && <p className="text-[13px] text-red-400 break-words">{errors[id]}</p>}
+        {on && id === "anthropic" && (
+          // An organization-scoped key isn't bound to a workspace, so it names one here.
+          <PaneGroup>
+            <WorkspaceIdField
+              value={cfg.workspaceId ?? ""}
+              label={t.workspaceId}
+              placeholder={t.workspaceIdPlaceholder}
+              hint={t.workspaceIdHint}
+              onSave={(workspaceId) => {
+                update(id, { workspaceId: workspaceId || undefined });
+                void reloadModels(id, { workspaceId });
+              }}
+            />
+          </PaneGroup>
+        )}
+        {on && (
+          <ModelsGroup
+            models={cfg.models ?? []}
+            enabled={new Set(cfg.enabled ?? [])}
+            refreshing={busy}
+            firstRead={!!reading[id]}
+            error={errors[id]}
+            onToggle={(modelId) => toggleModel(id, modelId)}
           />
         )}
-        <section>
-          <h4 className="mb-1 flex items-center gap-1.5 text-[12px] text-text-400">
-            {t.providerModels}
-            {refreshing && <Loader2 className="w-3 h-3 animate-spin shrink-0" aria-label={tr.models.loading} />}
-          </h4>
-          {errors[id] && <p className="mb-2 text-[12px] text-red-400 break-words">{errors[id]}</p>}
-          {models.length === 0 ? (
-            <p className="py-6 text-center text-[12px] text-text-400">{refreshing || reading[id] ? tr.models.loading : tr.models.noModelsFound}</p>
-          ) : (
-            // The same switch rows as Manage models: the name alone.
-            <div className="-mx-2">
-              {models.map((m) => (
-                <ModelSwitchRow key={m.id} name={m.name} checked={enabled.has(m.id)} onToggle={() => toggleModel(id, m.id)} />
-              ))}
-            </div>
-          )}
-        </section>
       </>
     );
   };
 
+  // The agents: the connected ones first, then the rest in their order; past the first few that
+  // aren't connected, the others wait behind "Show more".
+  const agentsOn = AGENTS.filter(isConnected);
+  const agentsOff = AGENTS.filter((id) => !isConnected(id));
+  const agentsShown = showAllAgents ? [...agentsOn, ...agentsOff] : [...agentsOn, ...agentsOff.slice(0, AGENTS_SHOWN)];
+  const hiddenAgents = agentsOff.length - AGENTS_SHOWN;
+  const q = fold(query.trim());
+  const matches = (id: ProviderId) => !q || fold(nameOf(id)).includes(q) || fold(descOf(id) ?? "").includes(q);
+  const toAdd = available.filter(matches);
+
   return (
-    <div className="flex-1 min-w-0 flex flex-col px-8 pt-7 pb-6">
-      <SectionTitle>{t.providers}</SectionTitle>
-
-      <div className="flex flex-1 min-h-0 rounded-[8px] border border-bg-300">
-        <div className="w-72 shrink-0 flex flex-col border-r border-bg-300">
-          <div className="p-2.5 pb-1">
-            <div className="relative">
-              <Search className="absolute left-2.5 top-1/2 -translate-y-1/2 w-3.5 h-3.5 text-text-400 pointer-events-none" />
-              <input
-                value={query}
-                onChange={(e) => setQuery(e.target.value)}
-                onKeyDown={(e) => {
-                  if (e.key !== "ArrowDown" || !tabStop) return;
-                  e.preventDefault();
-                  pick(tabStop);
-                }}
-                aria-controls={listboxId}
-                placeholder={t.searchSettings}
-                aria-label={t.searchSettings}
-                spellCheck={false}
-                className="w-full h-8 pl-8 pr-2.5 rounded-[6px] border border-bg-300 bg-bg-100 text-[13px] text-text-100 placeholder:text-text-500 outline-none focus:border-accent transition-colors"
-              />
-            </div>
-          </div>
-          <div
-            id={listboxId}
-            // With nothing matching the search it only holds the "no results" line.
-            role={shownIds.length ? "listbox" : undefined}
-            aria-label={shownIds.length ? t.providers : undefined}
-            onKeyDown={onListKeyDown}
-            className="flex-1 overflow-y-auto custom-scrollbar px-2.5 py-2 space-y-4"
+    <div>
+      {/* The pane names its page in the menu, not over the content. */}
+      <h2 className="sr-only">{t.providers}</h2>
+      {current ? (
+        <>
+          <button
+            type="button"
+            onClick={() => setSelected(null)}
+            className="-ml-1 mb-4 inline-flex h-[27px] items-center gap-1 rounded-[8px] pl-0.5 pr-2 text-[14px] text-text-300 hover:bg-text-100/[0.05] hover:text-text-100 transition-colors"
           >
-            {group(`${listboxId}-agents`, t.agentsNav, shownAgents.map(agentItem))}
-            {group(`${listboxId}-connected`, t.connectedProviders, shownConnected.map(listItem))}
-            {group(`${listboxId}-available`, t.popularProviders, shownAvailable.map(listItem))}
-            {!shownAgents.length && !shownConnected.length && !shownAvailable.length && <p className="px-2 text-[12px] text-text-400">{t.noResults}</p>}
-          </div>
-        </div>
-
-        <div className="flex-1 min-w-0 overflow-y-auto custom-scrollbar px-6 py-5">{current && detail(current)}</div>
-      </div>
+            <ChevronLeft className="size-4" />
+            {t.providers}
+          </button>
+          {detail(current)}
+        </>
+      ) : (
+        <>
+          <PaneGroup title={p.codingAgents}>
+            {agentsShown.map(agentRow)}
+            {hiddenAgents > 0 && (
+              <div className="py-3">
+                <button type="button" onClick={() => setShowAllAgents((v) => !v)} className="text-[14px] leading-5 text-accent hover:underline underline-offset-2">
+                  {showAllAgents ? p.showLess : p.showMore.replace("{count}", String(hiddenAgents))}
+                </button>
+              </div>
+            )}
+          </PaneGroup>
+          {connected.length > 0 && <PaneGroup title={t.connectedProviders}>{connected.map(connectedRow)}</PaneGroup>}
+          <PaneGroup
+            title={p.addProvider}
+            action={
+              <label className={`${paneFieldClass} flex w-[220px] items-center gap-1.5`}>
+                <Search className="size-3.5 shrink-0 text-text-400" aria-hidden />
+                <input
+                  value={query}
+                  onChange={(e) => setQuery(e.target.value)}
+                  placeholder={p.searchProviders}
+                  aria-label={p.searchProviders}
+                  spellCheck={false}
+                  className="min-w-0 flex-1 bg-transparent outline-none placeholder:text-text-400"
+                />
+              </label>
+            }
+          >
+            {toAdd.map(availableRow)}
+            {toAdd.length === 0 && <p className="py-3 text-[14px] leading-5 text-text-300">{t.noResults}</p>}
+          </PaneGroup>
+        </>
+      )}
 
       {connecting && (
         <ProviderApiKeyModal
@@ -480,10 +453,7 @@ function WorkspaceIdField({
   // Saved on blur, Enter or when Settings closes, only if it changed.
   const field = useSavedField(value, onSave);
   return (
-    <section className="mb-5">
-      <label htmlFor="provider-workspace-id-field" className="mb-1.5 block text-[12px] text-text-400">
-        {label}
-      </label>
+    <PaneRow label={<label htmlFor="provider-workspace-id-field">{label}</label>} desc={hint}>
       <input
         id="provider-workspace-id-field"
         type="text"
@@ -493,9 +463,8 @@ function WorkspaceIdField({
         }}
         placeholder={placeholder}
         spellCheck={false}
-        className="w-full h-8 px-2.5 rounded-[6px] border border-bg-300 bg-bg-100 text-[13px] text-text-100 placeholder:text-text-500 outline-none focus:border-accent transition-colors font-mono"
+        className={`${paneFieldClass} w-[260px] font-mono text-[13px]`}
       />
-      <p className="mt-1.5 text-[11px] text-text-400">{hint}</p>
-    </section>
+    </PaneRow>
   );
 }

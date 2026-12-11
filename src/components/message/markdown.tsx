@@ -10,6 +10,7 @@ import { MarkdownTable } from "./MarkdownTable";
 import { InlineCode } from "./FilePathCode";
 import { ChatImage } from "./ChatImage";
 import { currentWorkspace, openPathRef, parsePathRef, pathKind } from "@/lib/filePaths";
+import { CODE_TEXT } from "@/lib/appearance";
 
 export const Highlighted = memo(function Highlighted({ code, lang }: { code: string; lang: string }) {
   const tokens = useMemo(() => tokenize(code, lang), [code, lang]);
@@ -378,7 +379,7 @@ export const CodeBlock = memo(function CodeBlock({ lang, content, closed = true 
       ) : asProse ? (
         <p className="whitespace-pre-wrap [overflow-wrap:anywhere] text-[15px] leading-[1.75] text-text-100">{content}</p>
       ) : (
-        <pre className="text-[13px] leading-relaxed">
+        <pre className={`${CODE_TEXT} leading-relaxed`}>
           <code className="font-mono whitespace-pre-wrap [overflow-wrap:anywhere]">
             <BlockCode code={content} lang={langFromPath(lang)} closed={closed} />
           </code>

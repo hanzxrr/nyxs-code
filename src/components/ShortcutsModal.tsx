@@ -91,6 +91,7 @@ function ShortcutsDialog({ onClose }: { onClose: () => void }) {
         { label: t.openModeMenu, id: "modeMenu" },
         { label: t.openModelMenu, id: "modelMenu" },
         { label: t.cycleEffort, id: "effort" },
+        { label: translations.settings.desktopAppPane.dictation, id: "dictation" },
         { label: t.pickMenuItem, chords: [["1–9"]] },
       ],
     },

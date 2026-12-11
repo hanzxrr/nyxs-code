@@ -1,55 +1,197 @@
-import { useCallback, useEffect, useMemo, useState } from "react";
-import {
-  Search, Trash2, RefreshCw, Loader2, Package, Store, ChevronRight,
-  Check, ArrowLeft, ShieldAlert, Download, ArrowUpCircle,
-} from "lucide-react";
+import { useCallback, useEffect, useState, type ReactNode } from "react";
+import { Loader2, RefreshCw } from "lucide-react";
 import { localizedError, useTranslations } from "@/lib/i18n";
-import { useConfirm } from "@/lib/useConfirm";
+import { openSection } from "@/lib/sections";
 import {
-  listMarketplaces, removeMarketplace, setAutoUpdate, describeSource,
-  ensureDefaultMarketplaces, isBuiltinMarketplace,
-  getCatalog, refreshAllMarketplaces,
-  listInstalled, installPlugin, uninstallPlugin, isEnabled, setEnabled,
-  checkPluginUpdates, updatePlugin,
-  type KnownMarketplace, type CatalogPlugin, type InstalledPlugin, type PluginUpdate,
+  describeSource, ensureDefaultMarketplaces, isBuiltinMarketplace, listMarketplaces, refreshAllMarketplaces,
+  removeMarketplace, setAutoUpdate, type KnownMarketplace,
 } from "@/lib/plugins";
+import { ChevronRight, ArrowRight, Ellipsis, ListFilter, Search } from "@/components/artifacts/design/claudeIcons";
+import { YourConnector, YourPlugin, YourWhatsApp } from "@/components/customize/PluginsHome";
+import { useConnectors } from "@/components/customize/useConnectors";
+import { usePluginsData, notifyPluginsChanged, type PluginItem } from "@/components/customize/usePluginsData";
+import { useWhatsAppConnector, WHATSAPP_CONNECTOR } from "@/components/customize/useWhatsAppConnector";
+import { catalogEntryFor } from "@/components/customize/connectorData";
+import { Dropdown, MenuItem } from "@/components/customize/ui";
+import type { Scope } from "@/components/customize/PluginsHome";
+import { fold } from "@/components/settings/settingsNav";
+import {
+  PaneBadge, PaneGroup, PaneRow, PaneSegmented, SettingsToggle, paneFieldClass, paneIconButtonClass,
+} from "@/components/settings/settingsControls";
 
 type MarketplaceRow = KnownMarketplace & { fromSettings?: boolean; builtin?: boolean };
+type Row = { key: string; name: string; description: string; mine: boolean; on: boolean; node: ReactNode };
 
-export function PluginsPanel() {
-  const t = useTranslations().pluginsPanel;
-  const [view, setView] = useState<{ kind: "list" } | { kind: "browse"; marketplace: string }>({ kind: "list" });
-  const [marketplaces, setMarketplaces] = useState<MarketplaceRow[]>([]);
-  const [installed, setInstalled] = useState<InstalledPlugin[]>([]);
-  const [enabledIds, setEnabledIds] = useState<Set<string>>(new Set());
-  const [updates, setUpdates] = useState<PluginUpdate[]>([]);
+/** How many of the built-in skills "Included" names before "and N more". */
+const INCLUDED_NAMED = 3;
+
+/** Settings › Plugins: the user's own connectors, skills and plugins, active ones first, Nyxs'
+ *  built-in skills folded under "Included", a filter by name and kind, and the way to the Plugins
+ *  page to add more; then the marketplaces plugins come from. */
+export function PluginsPanel({ workspace = null }: { workspace?: string | null }) {
+  const tr = useTranslations();
+  const t = tr.settings.pluginsPane;
+  const tc = tr.customizePage;
+  const connectors = useConnectors();
+  const plugins = usePluginsData(workspace);
+  const wa = useWhatsAppConnector();
+  const [scope, setScope] = useState<Scope>("all");
+  const [query, setQuery] = useState("");
+  const [onlyMine, setOnlyMine] = useState(false);
+  const [includedOpen, setIncludedOpen] = useState(false);
+  // A row's page lives on the Plugins page: opening one goes there.
+  const openPlugins = () => openSection("customize");
+
+  const withConnectors = scope !== "skills";
+  const withPlugins = scope !== "connectors";
+  const rows: Row[] = [
+    ...(withConnectors && wa.enabled
+      ? [{ key: "builtin:whatsapp", name: WHATSAPP_CONNECTOR.name, description: tr.whatsapp.shortDesc, mine: false, on: true, node: <YourWhatsApp key="builtin:whatsapp" wa={wa} onOpen={openPlugins} /> }]
+      : []),
+    ...(withConnectors
+      ? connectors.servers.map((s) => ({
+          key: `s:${s.id}`,
+          name: s.name,
+          description: catalogEntryFor(s)?.description ?? "",
+          // A connector the catalog doesn't know is one the user set up.
+          mine: !catalogEntryFor(s),
+          on: s.enabled,
+          node: <YourConnector key={`s:${s.id}`} server={s} connectors={connectors} onOpen={openPlugins} />,
+        }))
+      : []),
+    ...(withConnectors
+      ? connectors.configServers.map((s) => ({
+          key: `cs:${s.id}`,
+          name: s.name,
+          description: "",
+          mine: s.source !== "plugin",
+          on: true,
+          node: <YourConnector key={`cs:${s.id}`} server={s} connectors={connectors} readOnly onOpen={openPlugins} />,
+        }))
+      : []),
+    ...(withPlugins
+      ? (plugins.items ?? []).map((it: PluginItem) => ({
+          key: it.key,
+          name: it.name,
+          description: it.description,
+          mine: it.kind === "skill" && (it.group === "user" || it.group === "project"),
+          on: it.enabled,
+          node: <YourPlugin key={it.key} item={it} onError={plugins.setError} onOpen={openPlugins} />,
+        }))
+      : []),
+  ];
+  const q = fold(query.trim());
+  const shown = rows.filter((r) => (!onlyMine || r.mine) && (!q || fold(r.name).includes(q) || fold(r.description).includes(q)));
+  // Nyxs' own skills come with the app: named in one line, opened on demand.
+  const isIncluded = (r: Row) => r.key.startsWith("skill:") && !r.mine;
+  const included = shown.filter(isIncluded);
+  const active = shown.filter((r) => r.on && !isIncluded(r));
+  const inactive = shown.filter((r) => !r.on && !isIncluded(r));
+  const includedNames = included.slice(0, INCLUDED_NAMED).map((r) => r.name).join(", ");
+  const includedLine = included.length > INCLUDED_NAMED
+    ? t.included.replace("{names}", includedNames).replace("{count}", String(included.length - INCLUDED_NAMED))
+    : t.includedAll.replace("{names}", includedNames);
+  const loading = plugins.items === null;
+
+  return (
+    <div>
+      {/* The pane names its page in the menu, not over the content. */}
+      <h2 className="sr-only">{tr.settings.pluginsNav}</h2>
+      <div className="mb-6 flex items-center gap-2">
+        <label className={`${paneFieldClass} flex min-w-0 flex-1 items-center gap-1.5`}>
+          <Search className="size-3.5 shrink-0 text-text-400" aria-hidden />
+          <input
+            value={query}
+            onChange={(e) => setQuery(e.target.value)}
+            placeholder={t.filterPlaceholder}
+            aria-label={t.filterPlaceholder}
+            spellCheck={false}
+            className="min-w-0 flex-1 bg-transparent outline-none placeholder:text-text-400"
+          />
+        </label>
+        <PaneSegmented<Scope>
+          ariaLabel={tc.yourPlugins}
+          value={scope}
+          onChange={setScope}
+          options={[
+            { id: "all", label: tc.filterAll },
+            { id: "connectors", label: tc.connectors },
+            { id: "skills", label: tc.tabSkills },
+          ]}
+        />
+        <Dropdown
+          className="min-w-[200px]"
+          trigger={(open, toggle) => (
+            <button type="button" onClick={toggle} aria-label={t.filter} aria-expanded={open} className={`${paneIconButtonClass} ${onlyMine || open ? "bg-text-100/[0.07]" : ""}`}>
+              <ListFilter className="size-4 text-text-300" />
+            </button>
+          )}
+        >
+          {(close) => <MenuItem label={t.createdByYou} checked={onlyMine} onClick={() => { setOnlyMine((v) => !v); close(); }} />}
+        </Dropdown>
+      </div>
+
+      {plugins.error && <p className="mb-4 text-[13px] text-red-400 break-words">{plugins.error}</p>}
+      {connectors.error && <p className="mb-4 text-[13px] text-red-400 break-words">{connectors.error}</p>}
+
+      {loading ? (
+        <p className="mb-6 inline-flex items-center gap-1.5 text-[14px] text-text-300">
+          <Loader2 className="size-3.5 animate-spin" /> {tc.loading}
+        </p>
+      ) : (
+        <>
+          {active.length > 0 && <PaneGroup title={t.active}>{active.map((r) => r.node)}</PaneGroup>}
+          {inactive.length > 0 && <PaneGroup title={t.inactive}>{inactive.map((r) => r.node)}</PaneGroup>}
+          {included.length > 0 && (
+            <div className="mb-3">
+              <button
+                type="button"
+                aria-expanded={includedOpen}
+                onClick={() => setIncludedOpen((v) => !v)}
+                className="flex w-full items-center gap-1.5 py-1 text-left text-[13px] leading-5 text-text-300 hover:text-text-100"
+              >
+                <ChevronRight className={`size-3.5 shrink-0 transition-transform ${includedOpen ? "rotate-90" : ""}`} />
+                <span className="truncate">{includedLine}</span>
+              </button>
+              {includedOpen && <div className="pl-5">{included.map((r) => r.node)}</div>}
+            </div>
+          )}
+          {shown.length === 0 && <p className="mb-3 text-[14px] leading-5 text-text-300">{rows.length ? t.noMatch : t.empty}</p>}
+        </>
+      )}
+      <button type="button" onClick={openPlugins} className="mb-8 inline-flex items-center gap-1 text-[14px] leading-5 text-accent underline underline-offset-2 hover:no-underline">
+        {t.browseMore}
+        <ArrowRight className="size-3.5" />
+      </button>
+
+      <Marketplaces />
+    </div>
+  );
+}
+
+/** The marketplaces plugins come from: each one's source, whether it updates by itself, and
+ *  removing the ones the user added. */
+function Marketplaces() {
+  const tr = useTranslations();
+  const t = tr.settings.pluginsPane;
+  const tp = tr.pluginsPanel;
+  const [rows, setRows] = useState<MarketplaceRow[]>([]);
   const [refreshing, setRefreshing] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
   const reload = useCallback(async () => {
     try {
       await ensureDefaultMarketplaces();
-      const mps = await listMarketplaces();
-      setMarketplaces(mps);
+      setRows(await listMarketplaces());
       setError(null);
     } catch (e) {
-      setError(`Could not load marketplaces: ${e instanceof Error ? e.message : String(e)}`);
-      setMarketplaces([]);
-    }
-    try {
-      const inst = await listInstalled();
-      setInstalled(inst);
-      const flags = await Promise.all(inst.map((p) => isEnabled(p.id)));
-      setEnabledIds(new Set(inst.filter((_, i) => flags[i]).map((p) => p.id)));
-    } catch {
-      setInstalled([]);
-      setEnabledIds(new Set());
+      setError(localizedError(e));
+      setRows([]);
     }
   }, []);
 
   useEffect(() => {
     void Promise.resolve().then(reload);
-    checkPluginUpdates().then(setUpdates).catch(() => undefined);
   }, [reload]);
 
   const refreshAll = async () => {
@@ -57,8 +199,8 @@ export function PluginsPanel() {
     setError(null);
     try {
       const { failed } = await refreshAllMarketplaces();
-      if (failed.length) setError(`Failed to refresh: ${failed.map((f) => f.name).join(", ")}`);
-      setUpdates(await checkPluginUpdates());
+      if (failed.length) setError(failed.map((f) => f.name).join(", "));
+      notifyPluginsChanged();
       await reload();
     } catch (e) {
       setError(localizedError(e));
@@ -67,393 +209,65 @@ export function PluginsPanel() {
     }
   };
 
-  if (view.kind === "browse") {
-    return (
-      <BrowseMarketplace
-        marketplace={view.marketplace}
-        installed={installed}
-        onBack={() => setView({ kind: "list" })}
-        onChanged={reload}
-      />
-    );
-  }
-
   return (
-    <div className="space-y-8">
-      <div>
-        <div className="flex items-center justify-between mb-1">
-          <h2 className="text-xl font-semibold text-text-100">{t.heading}</h2>
-          <button
-            onClick={refreshAll}
-            disabled={refreshing}
-            className="inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded-md text-xs font-medium border border-bg-300 text-text-200 hover:bg-bg-200 disabled:opacity-50"
-          >
-            {refreshing ? <Loader2 className="w-3.5 h-3.5 animate-spin" /> : <RefreshCw className="w-3.5 h-3.5" />}
-            {t.refresh}
-          </button>
-        </div>
-        <p className="text-sm text-text-400 mb-4">
-          {t.intro}
-        </p>
-        {error && <p className="text-[12px] text-red-400 mb-3 break-words">{error}</p>}
-
-        <MarketplaceList
-          marketplaces={marketplaces}
-          onBrowse={(name) => setView({ kind: "browse", marketplace: name })}
-          onChanged={reload}
-        />
-      </div>
-
-      <InstalledList
-        installed={installed}
-        enabledIds={enabledIds}
-        updates={updates}
-        onChanged={async () => {
-          await reload();
-          setUpdates(await checkPluginUpdates().catch(() => []));
-        }}
-        onError={setError}
-      />
-    </div>
-  );
-}
-
-function MarketplaceList({
-  marketplaces, onBrowse, onChanged,
-}: {
-  marketplaces: MarketplaceRow[];
-  onBrowse: (name: string) => void;
-  onChanged: () => void;
-}) {
-  const t = useTranslations().pluginsPanel;
-  if (marketplaces.length === 0) {
-    return (
-      <div className="rounded-[8px] border border-dashed border-bg-300 p-6 text-center">
-        <Store className="w-6 h-6 text-text-400 mx-auto mb-2" />
-        <p className="text-sm text-text-300">{t.noMarketplaces}</p>
-        <p className="text-[12px] text-text-500 mt-1">{t.noMarketplacesHint}</p>
-      </div>
-    );
-  }
-  return (
-    <ul className="space-y-2">
-      {marketplaces.map((m) => {
+    <PaneGroup
+      title={t.marketplaces}
+      action={
+        <button type="button" onClick={() => void refreshAll()} disabled={refreshing} className="inline-flex items-center gap-1.5 text-[13px] leading-5 text-accent hover:underline underline-offset-2 disabled:opacity-50">
+          {refreshing ? <Loader2 className="size-3.5 animate-spin" /> : <RefreshCw className="size-3.5" />}
+          {tp.refresh}
+        </button>
+      }
+    >
+      <p className="py-3 text-[14px] leading-5 text-text-300">{t.marketplacesDesc}</p>
+      {error && <p className="py-3 text-[13px] text-red-400 break-words">{error}</p>}
+      {rows.length === 0 && !error && <p className="py-3 text-[14px] leading-5 text-text-300">{tp.noMarketplaces}</p>}
+      {rows.map((m) => {
         const builtin = m.builtin ?? isBuiltinMarketplace(m.name);
-        const srcLabel = m.source ? describeSource(m.source) : "";
+        const fixed = builtin || !!m.fromSettings;
+        const source = m.source ? describeSource(m.source) : "";
         return (
-        <li key={m.name} className="flex items-center gap-3 px-3 py-2.5 rounded-[8px] border border-bg-300 bg-bg-100">
-          <Store className="w-4 h-4 text-text-400 shrink-0" />
-          <span className="flex-1 min-w-0">
-            <span className="flex items-center gap-2 text-[13px] font-medium text-text-100">
-              {m.name}
-              {builtin && (
-                <span className="px-1.5 py-0.5 rounded text-[9px] uppercase bg-bg-300 text-text-400">git</span>
-              )}
-              {m.fromSettings && (
-                <span className="px-1.5 py-0.5 rounded text-[9px] uppercase bg-bg-300 text-text-400">settings</span>
-              )}
-            </span>
-            {srcLabel && (
-              <span className="block text-[11px] text-text-400 font-mono truncate">{srcLabel}</span>
-            )}
-          </span>
-          <label className="flex items-center gap-1.5 text-[11px] text-text-400 shrink-0" data-tooltip={t.autoRefreshTitle}>
-            <input
-              type="checkbox"
-              checked={m.autoUpdate}
-              disabled={m.fromSettings || builtin}
-              onChange={async (e) => { await setAutoUpdate(m.name, e.target.checked); onChanged(); }}
-              className="accent-accent"
-            />
-            {t.auto}
-          </label>
-          <button
-            onClick={() => onBrowse(m.name)}
-            className="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-md text-xs font-medium border border-bg-300 text-text-200 hover:bg-bg-200 shrink-0"
+          <PaneRow
+            key={m.name}
+            label={<>{m.name}{builtin && <PaneBadge>{t.builtIn}</PaneBadge>}{m.fromSettings && <PaneBadge>settings.json</PaneBadge>}</>}
+            desc={source ? <span className="block truncate font-mono text-[13px]">{source}</span> : undefined}
           >
-            {t.browse} <ChevronRight className="w-3.5 h-3.5" />
-          </button>
-          {!m.fromSettings && !builtin && (
-            <button
-              onClick={async () => { await removeMarketplace(m.name); onChanged(); }}
-              className="p-1 rounded text-text-400 hover:text-red-400 shrink-0"
-              aria-label={t.removeMarketplace}
-            >
-              <Trash2 className="w-3.5 h-3.5" />
-            </button>
-          )}
-        </li>
+            <SettingsToggle
+              checked={m.autoUpdate}
+              disabled={fixed}
+              label={`${t.autoUpdate}: ${m.name}`}
+              onChange={async (v) => {
+                await setAutoUpdate(m.name, v);
+                await reload();
+              }}
+            />
+            {!fixed && (
+              <Dropdown
+                className="min-w-[180px]"
+                trigger={(open, toggle) => (
+                  <button type="button" onClick={toggle} aria-label={tp.removeMarketplace} aria-expanded={open} className={paneIconButtonClass}>
+                    <Ellipsis className="size-4 text-text-300" />
+                  </button>
+                )}
+              >
+                {(close) => (
+                  <MenuItem
+                    danger
+                    label={tp.removeMarketplace}
+                    onClick={async () => {
+                      close();
+                      await removeMarketplace(m.name);
+                      notifyPluginsChanged();
+                      await reload();
+                    }}
+                  />
+                )}
+              </Dropdown>
+            )}
+          </PaneRow>
         );
       })}
-    </ul>
-  );
-}
-
-function BrowseMarketplace({
-  marketplace, installed, onBack, onChanged,
-}: {
-  marketplace: string;
-  installed: InstalledPlugin[];
-  onBack: () => void;
-  onChanged: () => void;
-}) {
-  const t = useTranslations().pluginsPanel;
-  const [plugins, setPlugins] = useState<CatalogPlugin[] | null>(null);
-  const [error, setError] = useState<string | null>(null);
-  const [query, setQuery] = useState("");
-  const [category, setCategory] = useState<string | null>(null);
-  const [confirming, setConfirming] = useState<string | null>(null);
-  const [busy, setBusy] = useState<string | null>(null);
-  const installedHere = useMemo(
-    () => new Set(installed.filter((p) => p.marketplace === marketplace).map((p) => p.plugin)),
-    [installed, marketplace],
-  );
-
-  useEffect(() => {
-    // eslint-disable-next-line react-hooks/set-state-in-effect
-    setPlugins(null);
-    setError(null);
-    getCatalog(marketplace)
-      .then((c) => setPlugins(c.plugins))
-      .catch((e) => setError(localizedError(e)));
-  }, [marketplace]);
-
-  const categories = useMemo(() => {
-    const set = new Set<string>();
-    for (const p of plugins ?? []) if (p.category) set.add(p.category);
-    return [...set].sort();
-  }, [plugins]);
-
-  const filtered = useMemo(() => {
-    const q = query.trim().toLowerCase();
-    return (plugins ?? []).filter((p) => {
-      if (category && p.category !== category) return false;
-      if (!q) return true;
-      const hay = `${p.name} ${p.description} ${p.keywords.join(" ")} ${p.author ?? ""}`.toLowerCase();
-      return hay.includes(q);
-    });
-  }, [plugins, query, category]);
-
-  const doInstall = async (plugin: CatalogPlugin) => {
-    setBusy(plugin.name);
-    setError(null);
-    try {
-      await installPlugin(marketplace, plugin.name, { enable: true });
-      setConfirming(null);
-      onChanged();
-    } catch (e) {
-      setError(localizedError(e));
-    } finally {
-      setBusy(null);
-    }
-  };
-
-  return (
-    <div>
-      <div className="flex items-center gap-2 mb-3">
-        <button onClick={onBack} className="p-1.5 rounded-md text-text-300 hover:text-text-100 hover:bg-bg-200" aria-label="Back">
-          <ArrowLeft className="w-4 h-4" />
-        </button>
-        <h2 className="text-xl font-semibold text-text-100 flex items-center gap-2">
-          <Store className="w-4 h-4 text-text-400" /> {marketplace}
-        </h2>
-      </div>
-
-      <div className="relative mb-3">
-        <Search className="absolute left-3 top-1/2 -translate-y-1/2 w-4 h-4 text-text-400" />
-        <input
-          type="text"
-          value={query}
-          onChange={(e) => setQuery(e.target.value)}
-          placeholder={t.searchPlaceholder}
-          className="w-full pl-9 pr-3 py-2 text-sm rounded-[8px] bg-bg-200 border border-bg-300 text-text-100 placeholder:text-text-400 outline-none focus:border-accent"
-        />
-      </div>
-
-      {categories.length > 0 && (
-        <div className="flex flex-wrap gap-1.5 mb-4">
-          <FilterChip label={t.all} active={!category} onClick={() => setCategory(null)} />
-          {categories.map((c) => (
-            <FilterChip key={c} label={c} active={category === c} onClick={() => setCategory(c)} />
-          ))}
-        </div>
-      )}
-
-      {error && <p className="text-[12px] text-red-400 mb-3 break-words">{error}</p>}
-
-      {plugins === null && !error ? (
-        <div className="flex items-center gap-2 text-sm text-text-400 py-8 justify-center">
-          <Loader2 className="w-4 h-4 animate-spin" /> {t.loadingCatalog}
-        </div>
-      ) : filtered.length === 0 ? (
-        <p className="text-xs text-text-500 italic py-6 text-center">{t.noPluginsMatch}</p>
-      ) : (
-        <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
-          {filtered.map((p) => {
-            const here = installedHere.has(p.name);
-            const isConfirming = confirming === p.name;
-            return (
-              <div key={p.name} className="rounded-[8px] border border-bg-300 bg-bg-100 p-3 flex flex-col gap-1.5">
-                <div className="flex items-start justify-between gap-2">
-                  <span className="flex items-center gap-1.5 text-[13px] font-medium text-text-100 min-w-0">
-                    <Package className="w-3.5 h-3.5 text-text-400 shrink-0" />
-                    <span className="truncate">{p.name}</span>
-                    <span className="text-[10px] text-text-500 font-mono shrink-0">v{p.version}</span>
-                  </span>
-                  {here ? (
-                    <span className="inline-flex items-center gap-1 text-[11px] text-green-400 shrink-0">
-                      <Check className="w-3.5 h-3.5" /> {t.installed}
-                    </span>
-                  ) : (
-                    <button
-                      onClick={() => setConfirming(p.name)}
-                      disabled={busy === p.name}
-                      className="inline-flex items-center gap-1 px-2 py-1 rounded-md text-[11px] font-medium border border-bg-300 text-text-200 hover:bg-bg-200 disabled:opacity-50 shrink-0"
-                    >
-                      {busy === p.name ? <Loader2 className="w-3 h-3 animate-spin" /> : <Download className="w-3 h-3" />}
-                      {t.install}
-                    </button>
-                  )}
-                </div>
-                <p className="text-[11px] text-text-400 leading-snug">{p.description || t.noDescription}</p>
-                <div className="flex items-center gap-2 text-[10px] text-text-500">
-                  {p.author && <span>by {p.author}</span>}
-                  {p.category && <span className="uppercase tracking-wide">{p.category}</span>}
-                </div>
-                {isConfirming && (
-                  <div className="mt-1 rounded-lg border border-yellow-500/40 bg-yellow-500/5 p-2 space-y-2">
-                    <p className="flex items-start gap-1.5 text-[11px] text-text-300">
-                      <ShieldAlert className="w-3.5 h-3.5 text-yellow-400 shrink-0 mt-px" />
-                      {t.trustWarning}
-                    </p>
-                    <div className="flex justify-end gap-2">
-                      <button onClick={() => setConfirming(null)} className="px-2 py-1 rounded-md text-[11px] border border-bg-300 text-text-300 hover:bg-bg-200">
-                        {t.cancel}
-                      </button>
-                      <button onClick={() => doInstall(p)} disabled={busy === p.name} className="px-2 py-1 rounded-md text-[11px] font-medium bg-accent text-bg-0 hover:opacity-90 disabled:opacity-50">
-                        {t.installAnyway}
-                      </button>
-                    </div>
-                  </div>
-                )}
-              </div>
-            );
-          })}
-        </div>
-      )}
-    </div>
-  );
-}
-
-function FilterChip({ label, active, onClick }: { label: string; active: boolean; onClick: () => void }) {
-  return (
-    <button
-      onClick={onClick}
-      className={`px-2.5 py-1 rounded-[6px] text-[11px] font-medium border transition-colors ${
-        active ? "border-accent bg-accent/10 text-text-100" : "border-bg-300 text-text-400 hover:bg-bg-200"
-      }`}
-    >
-      {label}
-    </button>
-  );
-}
-
-function InstalledList({
-  installed, enabledIds, updates, onChanged, onError,
-}: {
-  installed: InstalledPlugin[];
-  enabledIds: Set<string>;
-  updates: PluginUpdate[];
-  onChanged: () => void | Promise<void>;
-  /** The panel's error line, at its top. */
-  onError: (message: string | null) => void;
-}) {
-  const tr = useTranslations();
-  const t = tr.pluginsPanel;
-  const [busy, setBusy] = useState<string | null>(null);
-  const [confirm, confirmElement] = useConfirm();
-  const updateById = useMemo(() => new Map(updates.map((u) => [u.id, u])), [updates]);
-
-  /** Runs one of a plugin's actions, saying why when it fails instead of dropping it. */
-  const run = async (id: string, action: () => Promise<unknown>) => {
-    setBusy(id);
-    onError(null);
-    try {
-      await action();
-      await onChanged();
-    } catch (e) {
-      onError(localizedError(e));
-    } finally {
-      setBusy(null);
-    }
-  };
-  // Turning a plugin on lets its hooks and servers run: the same trust question as the plugins dialog.
-  const toggle = async (p: InstalledPlugin, on: boolean) => {
-    if (!on) {
-      const ok = await confirm({
-        title: tr.pluginsModal.enableConfirmTitle.replace("{name}", p.plugin),
-        message: tr.pluginsModal.enableConfirmBody,
-        confirmLabel: tr.pluginsModal.enable,
-        cancelLabel: tr.pluginsModal.cancel,
-      });
-      if (!ok) return;
-    }
-    await run(p.id, () => setEnabled(p.id, !on));
-  };
-
-  if (installed.length === 0) return null;
-
-  return (
-    <div>
-      <h3 className="text-base font-semibold text-text-100 mb-1">{t.installedPlugins}</h3>
-      <p className="text-sm text-text-400 mb-3">{t.installedPluginsHint}</p>
-      <ul className="space-y-2">
-        {installed.map((p) => {
-          const on = enabledIds.has(p.id);
-          const upd = updateById.get(p.id);
-          return (
-            <li key={p.id} className="flex items-center gap-3 px-3 py-2.5 rounded-[8px] border border-bg-300 bg-bg-100">
-              <button
-                onClick={() => void toggle(p, on)}
-                disabled={busy === p.id}
-                className={`w-9 h-5 shrink-0 rounded-full transition-colors relative ${on ? "bg-accent" : "bg-bg-300"}`}
-                aria-label={on ? t.disable : t.enable}
-              >
-                <span className={`absolute top-0.5 w-4 h-4 rounded-full bg-bg-0 transition-all ${on ? "left-4" : "left-0.5"}`} />
-              </button>
-              <span className="flex-1 min-w-0">
-                <span className="flex items-center gap-1.5 text-[13px] font-medium text-text-100">
-                  <Package className="w-3.5 h-3.5 text-text-400 shrink-0" />
-                  <span className="truncate">{p.plugin}</span>
-                  <span className="text-[10px] text-text-500 font-mono">v{p.version}</span>
-                  <span className="text-[10px] text-text-500">· {p.marketplace}</span>
-                </span>
-              </span>
-              {upd && (
-                <button
-                  onClick={() => void run(p.id, () => updatePlugin(p.id))}
-                  disabled={busy === p.id}
-                  className="inline-flex items-center gap-1 px-2 py-1 rounded-md text-[11px] font-medium border border-accent/50 text-accent hover:bg-accent/10 disabled:opacity-50 shrink-0"
-                  data-tooltip={upd.kind === "version" ? t.updateTo.replace("{version}", upd.latest) : undefined}
-                >
-                  {busy === p.id ? <Loader2 className="w-3 h-3 animate-spin" /> : <ArrowUpCircle className="w-3 h-3" />}
-                  {upd.kind === "version" ? `v${upd.latest}` : t.update}
-                </button>
-              )}
-              <button
-                onClick={() => void run(p.id, () => uninstallPlugin(p.id))}
-                disabled={busy === p.id}
-                className="p-1 rounded text-text-400 hover:text-red-400 shrink-0 disabled:opacity-50"
-                aria-label={t.uninstall}
-              >
-                <Trash2 className="w-3.5 h-3.5" />
-              </button>
-            </li>
-          );
-        })}
-      </ul>
-      {confirmElement}
-    </div>
+    </PaneGroup>
   );
 }
 

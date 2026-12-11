@@ -9,6 +9,7 @@ export function ModelSwitchRow({
   checked,
   onToggle,
   className,
+  pane = false,
 }: {
   /** The model's name as listed; shown without the provider's decorations (modelDisplayName). */
   name: string;
@@ -16,9 +17,28 @@ export function ModelSwitchRow({
   onToggle: () => void;
   /** Extra classes for the row, e.g. a tighter corner in a compact list. */
   className?: string;
+  /** Drawn as a Settings pane row: 14 px name and the 36 × 20 switch, split by the list's lines. */
+  pane?: boolean;
 }) {
   const t = useTranslations().models;
   const label = modelDisplayName(name);
+  if (pane) {
+    return (
+      <button
+        type="button"
+        role="switch"
+        aria-checked={checked}
+        aria-label={checked ? `${t.disable} ${label}` : `${t.enable} ${label}`}
+        onClick={onToggle}
+        className={cn("w-full flex items-center justify-between gap-6 py-3 text-left", className)}
+      >
+        <span className="flex-1 min-w-0 truncate text-[14px] leading-5 text-text-100">{label}</span>
+        <span className={`relative h-5 w-9 shrink-0 rounded-full p-0.5 transition-colors ${checked ? "bg-accent" : "bg-text-100/20"}`}>
+          <span className={`block size-4 rounded-full bg-white shadow-sm transition-transform ${checked ? "translate-x-4" : ""}`} />
+        </span>
+      </button>
+    );
+  }
   return (
     <button
       type="button"

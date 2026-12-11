@@ -305,7 +305,8 @@ export function useDevServers({
   useEffect(() => {
     if (!requestedFile) return;
     const rf = requestedFile.trim();
-    if (/^https?:\/\//i.test(rf) || /\.html?($|[?#])/i.test(rf)) {
+    // Pages, and the pictures, PDFs and videos a chat link or the agent opens.
+    if (/^https?:\/\//i.test(rf) || /\.(html?|png|jpe?g|gif|webp|svg|pdf|mp4|webm|mov)($|[?#])/i.test(rf)) {
       void Promise.resolve().then(() => loadTarget(rf, false));
     } else if (serverCmd) {
       void Promise.resolve().then(() => loadTarget(serverCmdUrl, false));

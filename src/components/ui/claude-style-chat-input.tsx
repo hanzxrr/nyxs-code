@@ -1,4 +1,5 @@
 import React, { useCallback, useState, useRef, useEffect } from "react";
+import { TOGGLE_DICTATION_EVENT } from "@/lib/keyBindings";
 import type { SlashCommand } from "@/lib/slashCommand";
 import type { FileMatch } from "@/lib/fileMention";
 import { NyxsMascot } from "@/components/NyxsMascot";
@@ -322,6 +323,17 @@ export const ClaudeChatInput: React.FC<ClaudeChatInputProps> = ({
 
     const voice = useVoiceInput({ textareaRef, onTranscript: handleTranscript, onLiveText: handleLiveText, onError: handleVoiceError, claude: !!voiceChatId });
     const { voiceState, stopVoice, getVoiceLevel } = voice;
+    // The dictation shortcut (Ctrl+D by default) toggles the mic of the box being typed in.
+    const composerRef = useRef<HTMLDivElement>(null);
+    const toggleVoiceRef = useRef(voice.toggleVoice);
+    useEffect(() => { toggleVoiceRef.current = voice.toggleVoice; });
+    useEffect(() => {
+        const el = composerRef.current;
+        if (!el) return;
+        const onToggle = () => { if (voiceState !== "transcribing") toggleVoiceRef.current(); };
+        el.addEventListener(TOGGLE_DICTATION_EVENT, onToggle);
+        return () => el.removeEventListener(TOGGLE_DICTATION_EVENT, onToggle);
+    }, [voiceState]);
     const voiceCall = useVoiceCall();
     const inVoiceCall = !!voiceChatId && voiceCall.chatId === voiceChatId && voiceCall.phase !== "idle" && voiceCall.phase !== "error";
     const { boxRef: dotsBoxRef, regionRef: dotsRegionRef, canvasRef: dotsCanvasRef, overlayRef: dotsOverlayRef, showWords: showDictatedWords } = useDictationDots(voiceState, getVoiceLevel, message);
@@ -404,7 +416,7 @@ export const ClaudeChatInput: React.FC<ClaudeChatInputProps> = ({
     const typedCommand = commandMatch ? { name: commandMatch[1], rest: message.slice(commandMatch[0].length) } : null;
 
     return (
-        <div data-composer className={`relative w-full ${widthClass} mx-auto transition-all duration-300 font-sans`}>
+        <div ref={composerRef} data-composer className={`relative w-full ${widthClass} mx-auto transition-all duration-300 font-sans`}>
             {/* Mascot standing on the composer's top edge: its drawing has one 2px cell under the
                 ground line, so it overlaps the edge by that much and its feet touch the border. */}
             {mascot && (

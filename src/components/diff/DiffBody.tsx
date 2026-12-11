@@ -8,6 +8,7 @@ import type { DiffFile, Row } from "./parse";
 import type { Settings } from "./settings";
 import { useWordMarks, type Ranges } from "./wordDiff";
 import { CommentButton, LineComments, type LineTarget } from "./DiffComments";
+import { CODE_TEXT_SM } from "@/lib/appearance";
 
 /** Syntax-highlighted line text with the changed character ranges marked. */
 const LineText = memo(function LineText({ text, lang, marks, tone }: { text: string; lang: string; marks?: Ranges; tone?: "add" | "del" }) {
@@ -126,7 +127,7 @@ export const UnifiedBody = memo(function UnifiedBody({ file, settings, workspace
     );
   };
   return (
-    <div className={cn("font-mono text-[12px] leading-[20px] py-1", !settings.wrap && "overflow-x-auto custom-scrollbar")}>
+    <div className={cn("font-mono leading-[1.667] py-1", CODE_TEXT_SM, !settings.wrap && "overflow-x-auto custom-scrollbar")}>
       <div className={cn(!settings.wrap && "min-w-max")}>
         {view.map((seg) =>
           seg.kind === "rows" ? (
@@ -194,7 +195,7 @@ export const SplitBody = memo(function SplitBody({ file, settings, workspace }: 
   };
 
   return (
-    <div className="font-mono text-[12px] leading-[20px] py-1">
+    <div className={cn("font-mono leading-[1.667] py-1", CODE_TEXT_SM)}>
       {view.map((seg) =>
         seg.kind === "rows" ? (
           <Fragment key={seg.key}>

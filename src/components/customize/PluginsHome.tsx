@@ -222,7 +222,7 @@ function hostOf(url: string): string {
 const capitalize = (s: string) => s.charAt(0).toUpperCase() + s.slice(1);
 
 /** A connector the user added, or one a settings file or a plugin brings. */
-function YourConnector({ server, connectors, readOnly, onOpen }: {
+export function YourConnector({ server, connectors, readOnly, onOpen }: {
   server: McpServer;
   connectors: Connectors;
   readOnly?: boolean;
@@ -322,7 +322,7 @@ function YourConnector({ server, connectors, readOnly, onOpen }: {
 }
 
 /** WhatsApp among the user's connectors once it's turned on: its link's state and Unlink. */
-function YourWhatsApp({ wa, onOpen }: { wa: WhatsAppConnector; onOpen: () => void }) {
+export function YourWhatsApp({ wa, onOpen }: { wa: WhatsAppConnector; onOpen: () => void }) {
   const tr = useTranslations();
   const t = tr.customizePage;
   const w = tr.whatsapp;
@@ -360,7 +360,7 @@ function YourWhatsApp({ wa, onOpen }: { wa: WhatsAppConnector; onOpen: () => voi
 }
 
 /** An installed plugin, or a skill of the user's, this project's or Nyxs'. */
-function YourPlugin({ item, onError, onOpen }: {
+export function YourPlugin({ item, onError, onOpen }: {
   item: PluginItem;
   onError: (msg: string | null) => void;
   onOpen: (item: PluginItem) => void;

@@ -1,4 +1,4 @@
-import { useState, type Dispatch, type SetStateAction } from "react";
+import { useEffect, useRef, useState, type Dispatch, type SetStateAction } from "react";
 import { Dialog, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { type Settings } from "@/lib/settings";
 import { type PermissionRule } from "@/lib/permissions";
@@ -16,9 +16,10 @@ import { CodeSettingsSection } from "./settings/CodeSettingsSection";
 import { DesktopAppSection } from "./settings/DesktopAppSection";
 import { ProvidersSection } from "./settings/ProvidersSection";
 import { UsageSection } from "./settings/usage/UsageSection";
-import { NAV, SECTION_LABEL_KEY, fold, resolveSection, type SectionId } from "./settings/settingsNav";
+import { NAV, SECTION_LABEL_KEY, resolveSection, type SectionId } from "./settings/settingsNav";
 import { SettingsNavIcon } from "./settings/settingsNavIcons";
-import { Search } from "./artifacts/design/claudeIcons";
+import { SettingsSearch } from "./settings/SettingsSearch";
+import { revealSettingRow } from "./settings/revealSettingRow";
 
 interface SettingsPanelProps {
   open: boolean;
@@ -70,7 +71,19 @@ export function SettingsPanel({
       setActive(section);
     }
   }
-  const [query, setQuery] = useState("");
+  // A row picked in the search box: its page opens, then the row scrolls into view and lights up.
+  const contentRef = useRef<HTMLDivElement>(null);
+  const stopReveal = useRef<(() => void) | null>(null);
+  useEffect(() => () => stopReveal.current?.(), []);
+  const openResult = (section: SectionId, row?: string, near?: string) => {
+    stopReveal.current?.();
+    stopReveal.current = null;
+    if (section !== active) {
+      selectSection(section);
+      contentRef.current?.scrollTo?.({ top: 0 });
+    }
+    if (row) stopReveal.current = revealSettingRow(() => contentRef.current, row, near);
+  };
 
   if (!open) return null;
 
@@ -78,6 +91,8 @@ export function SettingsPanel({
     switch (active) {
       case "cuenta":
         return <AccountSection title={t.account} />;
+      case "providers":
+        return <ProvidersSection settings={settings} onChange={onChange} />;
       case "uso":
         return <UsageSection settings={settings} />;
       case "apariencia":
@@ -91,7 +106,7 @@ export function SettingsPanel({
       case "privacidad":
         return <PrivacySection title={t.privacy} workspace={workspace} />;
       case "extensiones":
-        return <PluginsPanel />;
+        return <PluginsPanel workspace={workspace} />;
       case "code":
         return (
           <CodeSettingsSection
@@ -103,44 +118,28 @@ export function SettingsPanel({
           />
         );
       case "escritorio":
-        return <DesktopAppSection onWhatsNew={onWhatsNew} />;
+        return <DesktopAppSection onWhatsNew={onWhatsNew} onOpenSection={selectSection} />;
       default:
         return null;
     }
   };
 
-  const q = fold(query.trim());
-  const groups = NAV.map((g) => ({ ...g, items: g.items.filter((it) => !q || fold(t[SECTION_LABEL_KEY[it.id]] as string).includes(q)) }))
-    .filter((g) => g.items.length > 0);
-
   return (
     // A dialog over the app (the title bar stays free so the window can still be
     // moved; over an open website it waits for the page, or on Windows cuts a hole in it).
-    // Its size: room for a provider's accounts and models without scrolling; on a smaller
-    // window it fills what there is (the backdrop keeps a margin around it).
-    <Dialog open onClose={onClose} className="max-w-[1240px] h-[min(900px,100%)] overflow-hidden">
+    // Its size: 1024 px wide, which keeps a page's rows at a readable length; on a smaller window it
+    // fills what there is (the backdrop keeps a margin around it).
+    <Dialog open onClose={onClose} className="max-w-[1024px] h-[min(900px,100%)] overflow-hidden">
         <DialogHeader className="h-11 pl-4 pr-4 pt-0 pb-0 border-b border-bg-300">
           <DialogTitle>{t.title}</DialogTitle>
         </DialogHeader>
 
         <div className="flex flex-1 min-h-0">
           <nav className="w-[215px] shrink-0 flex flex-col border-r border-text-100/[0.07]">
-            <div className="px-4 pt-3 pb-1">
-              <label className="flex h-[27px] items-center gap-2 rounded-[8px] px-2 bg-text-100/[0.05] ring-1 ring-inset ring-text-100/[0.08] focus-within:ring-accent transition-shadow">
-                <Search className="w-4 h-4 shrink-0 text-text-400" />
-                <input
-                  value={query}
-                  onChange={(e) => setQuery(e.target.value)}
-                  placeholder={t.searchSettings}
-                  aria-label={t.searchSettings}
-                  spellCheck={false}
-                  className="min-w-0 flex-1 bg-transparent text-[14px] text-text-100 placeholder:text-text-400 outline-none"
-                />
-              </label>
-            </div>
+            <SettingsSearch onPick={openResult} />
             <div className="flex-1 overflow-y-auto custom-scrollbar px-4 pt-2 pb-4">
               {/* Groups split by an inset line, without headings. */}
-              {groups.map((g, gi) => (
+              {NAV.map((g, gi) => (
                 <div key={gi}>
                   {gi > 0 && <div className="mx-3 my-3 border-t border-text-100/[0.1]" />}
                   <ul className="flex flex-col gap-px">
@@ -163,13 +162,8 @@ export function SettingsPanel({
             </div>
           </nav>
 
-          {/* Providers lays out its own list and detail, each scrolling on its own. The other
-              pages fill the same width with the same margins, so no page leaves an empty strip. */}
-          {active === "providers" ? (
-            <ProvidersSection settings={settings} onChange={onChange} />
-          ) : (
-            <div className="flex-1 min-w-0 overflow-y-auto custom-scrollbar pl-4 pr-6 pt-4 pb-6">{content()}</div>
-          )}
+          {/* Every page fills the same width with the same margins, so none leaves an empty strip. */}
+          <div ref={contentRef} className="flex-1 min-w-0 overflow-y-auto custom-scrollbar pl-4 pr-[30px] pt-4 pb-6">{content()}</div>
         </div>
     </Dialog>
   );

@@ -6,8 +6,9 @@ import { indentLines, indentUnit, toLines } from "@/lib/fileEditing";
 import { autoSaveFiles } from "@/lib/featureSettings";
 import { subscribeSettings } from "@/lib/settingsRuntime";
 import { fileActivity } from "@/lib/fileActivity";
+import { CODE_TEXT } from "@/lib/appearance";
 
-const LINE = "leading-[20px] font-mono text-[12.5px]";
+const LINE = `leading-[1.54] font-mono ${CODE_TEXT}`;
 const AUTO_SAVE_MS = 800;
 const CHANGED_ON_DISK = /changed on disk/i;
 

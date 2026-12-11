@@ -46,29 +46,51 @@ function Harness({ onChange }: { onChange?: (s: Settings) => void }) {
 
 /** Lets the models fetched on showing a provider come in. */
 const settle = () => act(async () => {});
-const detailTitle = () => screen.getByRole("heading", { level: 3 }).textContent;
-const listButton = (name: string) => screen.getByRole("option", { name: new RegExp(`^${name}`) });
-const listbox = () => screen.getByRole("listbox", { name: t.providers });
-const selectedOption = () => within(listbox()).getAllByRole("option").find((o) => o.getAttribute("aria-selected") === "true");
+const detailTitle = () => screen.getAllByRole("heading", { level: 3 })[0].textContent;
+const p = t.providersPane;
+const group = (name: string) => screen.getByRole("heading", { level: 3, name }).closest("section")!;
+/** Opens a provider's page from the list: "Manage" when connected, its arrow otherwise. */
+const open = async (name: string) => {
+  fireEvent.click(screen.getByRole("button", { name: t.agents.details.replace("{name}", name) }));
+  await settle();
+};
+const back = () => fireEvent.click(screen.getByRole("button", { name: t.providers }));
 
 describe("ProvidersSection", () => {
-  it("opens on the first connected provider, connected ones listed first", async () => {
+  it("opens on the list: agents, the connected providers and the ones to add", async () => {
     render(<Harness />);
     await settle();
-    expect(detailTitle()).toBe("OpenAI");
-    const connected = screen.getByRole("group", { name: t.connectedProviders });
-    expect(within(connected).getAllByRole("option").map((b) => b.textContent)).toEqual(["OpenAI", "NVIDIA"]);
-    expect(screen.getByRole("button", { name: t.disconnect })).toBeTruthy();
+    const headings = screen.getAllByRole("heading", { level: 3 }).map((h) => h.textContent);
+    expect(headings).toEqual([p.codingAgents, t.connectedProviders, p.addProvider]);
+    const connected = within(group(t.connectedProviders)).getAllByRole("button", { name: /^.+/ });
+    expect(connected.map((b) => b.getAttribute("aria-label"))).toEqual([
+      t.agents.details.replace("{name}", "OpenAI"),
+      t.agents.details.replace("{name}", "NVIDIA"),
+    ]);
+    // The connected ones aren't offered again to add.
+    expect(within(group(p.addProvider)).queryByText("OpenAI")).toBeNull();
+    expect(within(group(p.addProvider)).getByText("Anthropic")).toBeTruthy();
   });
 
-  it("lists the shown provider's models as switches with the name alone", async () => {
+  it("folds the agents past the first few that aren't connected", async () => {
     render(<Harness />);
     await settle();
+    const more = screen.getByRole("button", { name: /^Show \d+ more$/ });
+    fireEvent.click(more);
+    expect(screen.getByRole("button", { name: p.showLess })).toBeTruthy();
+  });
+
+  it("lists a provider's models as switches with the name alone, and goes back to the list", async () => {
+    render(<Harness />);
+    await settle();
+    await open("OpenAI");
+    expect(detailTitle()).toContain("OpenAI");
     const row = screen.getByRole("switch", { name: `${tr.models.enable} GPT Test` });
     expect(row.textContent).toBe("GPT Test");
-    expect(screen.queryByText(t.capabilitiesPage.reloadModels)).toBeNull();
     fireEvent.click(row);
     expect(screen.getByRole("switch", { name: `${tr.models.disable} GPT Test` }).getAttribute("aria-checked")).toBe("true");
+    back();
+    expect(screen.getByRole("heading", { level: 3, name: p.codingAgents })).toBeTruthy();
   });
 
   it("fetches a provider's models once, not again when going back to it", async () => {
@@ -76,10 +98,11 @@ describe("ProvidersSection", () => {
     fetchModels.mockClear();
     render(<Harness />);
     await settle();
-    fireEvent.click(listButton("NVIDIA"));
-    await settle();
-    fireEvent.click(listButton("OpenAI"));
-    await settle();
+    await open("OpenAI");
+    back();
+    await open("NVIDIA");
+    back();
+    await open("OpenAI");
     expect(fetchModels.mock.calls.map(([provider]) => provider.id)).toEqual(["openai", "nvidia"]);
   });
 
@@ -89,15 +112,14 @@ describe("ProvidersSection", () => {
     fetchModels.mockRejectedValueOnce(new Error("network down"));
     render(<Harness />);
     await settle();
+    await open("OpenAI");
     // The failure shows over the empty list and the read doesn't stay marked as done.
     expect(screen.getByText("network down")).toBeTruthy();
     expect(screen.queryByText(tr.models.loading)).toBeNull();
-
-    fireEvent.click(listButton("NVIDIA"));
-    await settle();
-    fireEvent.click(listButton("OpenAI"));
-    await settle();
-
+    back();
+    await open("NVIDIA");
+    back();
+    await open("OpenAI");
     expect(fetchModels.mock.calls.map(([provider]) => provider.id)).toEqual(["openai", "nvidia", "openai"]);
     expect(screen.queryByText(tr.models.loading)).toBeNull();
     expect(screen.getByRole("switch", { name: `${tr.models.enable} GPT Test` })).toBeTruthy();
@@ -106,94 +128,31 @@ describe("ProvidersSection", () => {
   it("shows a provider that isn't connected with a way to connect it", async () => {
     render(<Harness />);
     await settle();
-    fireEvent.click(listButton("Anthropic"));
-    expect(detailTitle()).toBe("Anthropic");
+    await open("Anthropic");
+    expect(detailTitle()).toContain("Anthropic");
     expect(screen.getByRole("button", { name: t.connect })).toBeTruthy();
     expect(screen.queryByRole("button", { name: t.disconnect })).toBeNull();
   });
 
-  it("filters the list by name", async () => {
+  it("filters the providers to add by name", async () => {
     render(<Harness />);
     await settle();
-    fireEvent.change(screen.getByRole("textbox", { name: t.searchSettings }), { target: { value: "nvid" } });
-    expect(screen.queryByText(t.popularProviders)).toBeNull();
-    expect(listButton("NVIDIA")).toBeTruthy();
-    expect(screen.queryByRole("option", { name: /^OpenAI/ })).toBeNull();
+    fireEvent.change(screen.getByRole("textbox", { name: p.searchProviders }), { target: { value: "anthr" } });
+    const add = group(p.addProvider);
+    expect(within(add).getByText("Anthropic")).toBeTruthy();
+    expect(within(add).queryByText("Groq")).toBeNull();
+    fireEvent.change(screen.getByRole("textbox", { name: p.searchProviders }), { target: { value: "zzzz" } });
+    expect(within(group(p.addProvider)).getByText(t.noResults)).toBeTruthy();
   });
 
   it("keeps a disconnected provider open, now to connect it again", async () => {
     const onChange = vi.fn();
     render(<Harness onChange={onChange} />);
     await settle();
+    await open("OpenAI");
     fireEvent.click(screen.getByRole("button", { name: t.disconnect }));
     expect(onChange.mock.lastCall![0].openai.apiKey).toBe("");
-    expect(detailTitle()).toBe("OpenAI");
+    expect(detailTitle()).toContain("OpenAI");
     expect(screen.getByRole("button", { name: t.connect })).toBeTruthy();
-  });
-
-  it("is a listbox with one Tab stop: the provider shown", async () => {
-    render(<Harness />);
-    await settle();
-    const options = within(listbox()).getAllByRole("option");
-    expect(options.filter((o) => o.tabIndex === 0).map((o) => o.textContent)).toEqual(["OpenAI"]);
-    expect(selectedOption()?.textContent).toBe("OpenAI");
-    // The agents' switches in the list are for the mouse; their page has Connect / Disconnect.
-    expect(within(listbox()).queryAllByRole("switch")).toEqual([]);
-  });
-
-  it("moves the selection with the arrows, Home and End, and shows each provider", async () => {
-    render(<Harness />);
-    await settle();
-    const openai = listButton("OpenAI");
-    openai.focus();
-    fireEvent.keyDown(openai, { key: "ArrowDown" });
-    await settle();
-    expect(detailTitle()).toBe("NVIDIA");
-    expect(document.activeElement).toBe(listButton("NVIDIA"));
-    expect(listButton("NVIDIA").tabIndex).toBe(0);
-    expect(listButton("OpenAI").tabIndex).toBe(-1);
-
-    fireEvent.keyDown(document.activeElement!, { key: "ArrowUp" });
-    expect(detailTitle()).toBe("OpenAI");
-
-    fireEvent.keyDown(document.activeElement!, { key: "Home" });
-    const options = within(listbox()).getAllByRole("option");
-    expect(document.activeElement).toBe(options[0]);
-    fireEvent.keyDown(document.activeElement!, { key: "End" });
-    expect(document.activeElement).toBe(options.at(-1));
-    expect(selectedOption()).toBe(options.at(-1));
-  });
-
-  it("jumps to the next provider starting with a typed letter", async () => {
-    render(<Harness />);
-    await settle();
-    listButton("OpenAI").focus();
-    fireEvent.keyDown(document.activeElement!, { key: "n" });
-    expect(detailTitle()).toBe("NVIDIA");
-    fireEvent.keyDown(document.activeElement!, { key: "A" });
-    expect(detailTitle()?.startsWith("A")).toBe(true);
-    // A shortcut with Ctrl isn't typing.
-    const before = detailTitle();
-    fireEvent.keyDown(document.activeElement!, { key: "o", ctrlKey: true });
-    expect(detailTitle()).toBe(before);
-  });
-
-  it("hands focus from the search box to the list with ↓", async () => {
-    render(<Harness />);
-    await settle();
-    const search = screen.getByRole("textbox", { name: t.searchSettings });
-    fireEvent.change(search, { target: { value: "nvid" } });
-    fireEvent.keyDown(search, { key: "ArrowDown" });
-    // OpenAI, shown before, is filtered out: the first match takes the focus and is shown.
-    expect(document.activeElement).toBe(listButton("NVIDIA"));
-    expect(detailTitle()).toBe("NVIDIA");
-  });
-
-  it("drops the listbox role when nothing matches the search", async () => {
-    render(<Harness />);
-    await settle();
-    fireEvent.change(screen.getByRole("textbox", { name: t.searchSettings }), { target: { value: "zzzz" } });
-    expect(screen.queryByRole("listbox")).toBeNull();
-    expect(screen.getByText(t.noResults)).toBeTruthy();
   });
 });

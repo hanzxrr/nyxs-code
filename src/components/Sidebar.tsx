@@ -20,6 +20,7 @@ import { SESSION_STATE_META, type SessionState } from "@/lib/sessionState";
 import { newestWrapUp, useWrapUpStatuses } from "@/lib/turnWrapUp";
 import { getClaudeCodeTasks, runningTasksByChat, subscribeClaudeCodeTasks } from "@/lib/claudeCodeTasks";
 import { PendingTasksList } from "@/components/sidebar/PendingTasksList";
+import { RecentsEmptyState } from "@/components/sidebar/RecentsEmptyState";
 import { RecentsFilterMenu } from "@/components/RecentsFilterMenu";
 import { buildRecentsGroups, recentsProjects, isRecentsFilterActive, DEFAULT_RECENTS_FILTER, type RecentsFilter } from "@/lib/recentsFilter";
 import { workspaceName } from "@/lib/workspace";
@@ -1044,7 +1045,7 @@ function SidebarView({
             );
           })
         ) : (
-          <p className="px-2 text-xs text-text-400">{t.noChats}</p>
+          <RecentsEmptyState label={t.recentsEmpty} />
         )}
       </div>
       {selected && (

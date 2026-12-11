@@ -1,128 +1,99 @@
 // @vitest-environment jsdom
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { act, cleanup, fireEvent, render, screen, within } from "@testing-library/react";
-import type { InstalledPlugin, PluginUpdate } from "@/lib/plugins";
 
-const fake = vi.hoisted(() => ({
-  installed: [] as InstalledPlugin[],
-  updates: [] as PluginUpdate[],
-  enabled: true,
-  setEnabled: vi.fn(async (_id: string, _on: boolean) => {}),
-  uninstall: vi.fn(async (_id: string) => {}),
-}));
-
-vi.mock("@/lib/ipc", async (importOriginal) => ({ ...(await importOriginal<typeof import("@/lib/ipc")>()), invoke: async () => undefined }));
+const setAutoUpdate = vi.fn(async () => {});
 vi.mock("@/lib/plugins", () => ({
-  listMarketplaces: async () => [],
-  removeMarketplace: async () => {},
-  setAutoUpdate: async () => {},
-  describeSource: () => "",
   ensureDefaultMarketplaces: async () => {},
-  isBuiltinMarketplace: () => false,
-  getCatalog: async () => ({ plugins: [] }),
+  listMarketplaces: async () => [
+    { name: "claude-plugins-official", autoUpdate: true, builtin: true },
+    { name: "mine", autoUpdate: false, source: { source: "directory", path: "C:/plugins" } },
+  ],
+  describeSource: (s: { path?: string }) => s.path ?? "",
+  isBuiltinMarketplace: (n: string) => n === "claude-plugins-official",
   refreshAllMarketplaces: async () => ({ refreshed: [], failed: [] }),
-  listInstalled: async () => fake.installed,
-  installPlugin: async () => {},
-  uninstallPlugin: (id: string) => fake.uninstall(id),
-  isEnabled: async () => fake.enabled,
-  setEnabled: (id: string, on: boolean) => fake.setEnabled(id, on),
-  checkPluginUpdates: async () => fake.updates,
-  updatePlugin: async (id: string) => {
-    fake.updates = fake.updates.filter((u) => u.id !== id);
-  },
+  removeMarketplace: async () => {},
+  setAutoUpdate,
+}));
+const openSection = vi.fn();
+vi.mock("@/lib/sections", () => ({ openSection: (s: string) => openSection(s) }));
+
+const item = (key: string, name: string, extra: Record<string, unknown>) => ({ key, name, description: "", keywords: [], enabled: true, ...extra });
+vi.mock("@/components/customize/usePluginsData", () => ({
+  notifyPluginsChanged: () => {},
+  usePluginsData: () => ({
+    error: null,
+    setError: () => {},
+    items: [
+      item("plugin:github@mp", "github", { kind: "plugin", group: "mp" }),
+      item("plugin:old@mp", "old-plugin", { kind: "plugin", group: "mp", enabled: false }),
+      item("skill:user:notes", "notes", { kind: "skill", group: "user" }),
+      ...["pdf", "docx", "xlsx", "pptx"].map((n) => item(`skill:builtin:${n}`, n, { kind: "skill", group: "builtin" })),
+    ],
+  }),
+}));
+vi.mock("@/components/customize/useConnectors", () => ({
+  useConnectors: () => ({ servers: [{ id: "gmail", name: "Gmail", url: "https://gmail.example", enabled: true }], configServers: [], error: null }),
+}));
+vi.mock("@/components/customize/useWhatsAppConnector", () => ({ useWhatsAppConnector: () => ({ enabled: false }), WHATSAPP_CONNECTOR: { name: "WhatsApp" } }));
+vi.mock("@/components/customize/connectorData", () => ({ catalogEntryFor: (s: { id: string }) => (s.id === "gmail" ? { description: "Mail" } : undefined) }));
+vi.mock("@/components/customize/PluginsHome", () => ({
+  YourConnector: ({ server }: { server: { name: string } }) => <div data-row>{server.name}</div>,
+  YourPlugin: ({ item }: { item: { name: string } }) => <div data-row>{item.name}</div>,
+  YourWhatsApp: () => <div data-row>WhatsApp</div>,
 }));
 
 const { PluginsPanel } = await import("../PluginsPanel");
 const { getTranslations } = await import("@/lib/i18n");
-const t = getTranslations("en-US").pluginsPanel;
-
-const plugin = (name: string, version: string): InstalledPlugin => ({
-  id: `${name}@mp`,
-  plugin: name,
-  marketplace: "mp",
-  version,
-  installLocation: `/home/me/.nyxs/plugins/cache/mp/${name}/${version}`,
-  installedAt: 1,
-});
+const tr = getTranslations("en-US");
+const t = tr.settings.pluginsPane;
 
 afterEach(cleanup);
+const group = (name: string) => screen.getByRole("heading", { level: 3, name }).closest("section")!;
+const names = (el: HTMLElement) => [...el.querySelectorAll("[data-row]")].map((r) => r.textContent);
 
-describe("PluginsPanel updates", () => {
-  it("names the version when there is one, says Update for a new commit, and clears after updating", async () => {
-    fake.installed = [plugin("versioned", "1.2.0"), plugin("unversioned", "0.0.0")];
-    fake.updates = [
-      { id: "versioned@mp", plugin: "versioned", marketplace: "mp", current: "1.2.0", latest: "1.3.0", kind: "version" },
-      {
-        id: "unversioned@mp",
-        plugin: "unversioned",
-        marketplace: "mp",
-        current: "0.0.0",
-        latest: "0.0.0",
-        kind: "commit",
-        latestSha: "a1b2c3d4e5f60718293a4b5c6d7e8f9012345678",
-      },
-    ];
-    await act(async () => {
-      render(<PluginsPanel />);
-    });
-
-    const byVersion = screen.getByRole("button", { name: "v1.3.0" });
-    expect(byVersion.getAttribute("data-tooltip")).toBe(t.updateTo.replace("{version}", "1.3.0"));
-
-    const byCommit = screen.getByRole("button", { name: t.update });
-    expect(byCommit.hasAttribute("data-tooltip")).toBe(false);
-    expect(document.body.textContent).not.toContain("a1b2c3d");
-
-    await act(async () => {
-      fireEvent.click(byCommit);
-    });
-    expect(screen.queryByRole("button", { name: t.update })).toBeNull();
-    expect(screen.getByRole("button", { name: "v1.3.0" })).toBeTruthy();
-  });
-});
-
-describe("PluginsPanel's installed plugins", () => {
-  const tm = getTranslations("en-US").pluginsModal;
-
-  it("asks for trust before turning a plugin on, as the plugins dialog does", async () => {
-    fake.installed = [plugin("helper", "1.0.0")];
-    fake.updates = [];
-    fake.enabled = false;
-    fake.setEnabled.mockClear();
-    await act(async () => {
-      render(<PluginsPanel />);
-    });
-    const ask = async () => {
-      await act(async () => {
-        fireEvent.click(screen.getByRole("button", { name: t.enable }));
-      });
-      return screen.getByRole("alertdialog");
-    };
-    let dialog = await ask();
-    expect(dialog.textContent).toContain(tm.enableConfirmTitle.replace("{name}", "helper"));
-    await act(async () => {
-      fireEvent.click(within(dialog).getByRole("button", { name: tm.cancel }));
-    });
-    expect(fake.setEnabled).not.toHaveBeenCalled();
-
-    dialog = await ask();
-    await act(async () => {
-      fireEvent.click(within(dialog).getByRole("button", { name: tm.enable }));
-    });
-    expect(fake.setEnabled).toHaveBeenCalledWith("helper@mp", true);
+describe("Settings › Plugins", () => {
+  it("lists the user's own, active first, turned off apart, the built-in skills folded", async () => {
+    render(<PluginsPanel />);
+    await act(async () => {});
+    expect(names(group(t.active))).toEqual(["Gmail", "github", "notes"]);
+    expect(names(group(t.inactive))).toEqual(["old-plugin"]);
+    const included = screen.getByRole("button", { name: t.included.replace("{names}", "pdf, docx, xlsx").replace("{count}", "1") });
+    expect(screen.queryByText("pptx")).toBeNull();
+    fireEvent.click(included);
+    expect(screen.getByText("pptx")).toBeTruthy();
   });
 
-  it("shows why removing a plugin failed where the panel shows its errors", async () => {
-    fake.installed = [plugin("stuck", "1.0.0")];
-    fake.updates = [];
-    fake.enabled = true;
-    fake.uninstall.mockRejectedValueOnce(new Error("the folder is in use"));
-    await act(async () => {
-      render(<PluginsPanel />);
-    });
-    await act(async () => {
-      fireEvent.click(screen.getByRole("button", { name: t.uninstall }));
-    });
-    expect(await screen.findByText(/the folder is in use/)).toBeTruthy();
+  it("filters by name, by kind and to the ones the user made", async () => {
+    render(<PluginsPanel />);
+    await act(async () => {});
+    fireEvent.change(screen.getByRole("textbox", { name: t.filterPlaceholder }), { target: { value: "git" } });
+    expect(names(group(t.active))).toEqual(["github"]);
+    fireEvent.change(screen.getByRole("textbox", { name: t.filterPlaceholder }), { target: { value: "" } });
+    fireEvent.click(screen.getByRole("radio", { name: tr.customizePage.connectors }));
+    expect(names(group(t.active))).toEqual(["Gmail"]);
+    fireEvent.click(screen.getByRole("radio", { name: tr.customizePage.filterAll }));
+    fireEvent.click(screen.getByRole("button", { name: t.filter }));
+    fireEvent.click(screen.getByText(t.createdByYou));
+    expect(names(group(t.active))).toEqual(["notes"]);
+  });
+
+  it("sends to the Plugins page to add more", async () => {
+    render(<PluginsPanel />);
+    await act(async () => {});
+    fireEvent.click(screen.getByRole("button", { name: t.browseMore }));
+    expect(openSection).toHaveBeenCalledWith("customize");
+  });
+
+  it("lists the marketplaces; only the user's own can change or go", async () => {
+    render(<PluginsPanel />);
+    await act(async () => {});
+    const m = group(t.marketplaces);
+    const official = within(m).getByRole("switch", { name: `${t.autoUpdate}: claude-plugins-official` }) as HTMLButtonElement;
+    expect(official.disabled).toBe(true);
+    fireEvent.click(within(m).getByRole("switch", { name: `${t.autoUpdate}: mine` }));
+    await act(async () => {});
+    expect(setAutoUpdate).toHaveBeenCalledWith("mine", true);
+    expect(within(m).getAllByRole("button", { name: tr.pluginsPanel.removeMarketplace })).toHaveLength(1);
   });
 });

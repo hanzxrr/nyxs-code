@@ -7,6 +7,7 @@ import { insideWorkspace, isViewOnlyConfig, toLines } from "@/lib/fileEditing";
 import { FileEditor, type LeaveGuard } from "./FileEditor";
 import { modelFormat, type ModelFormat } from "@/lib/model3d";
 import { lazyRetry } from "@/lib/lazyRetry";
+import { CODE_TEXT } from "@/lib/appearance";
 
 // three.js only loads when a 3D model is opened.
 const ModelView = lazyRetry(() => import("./ModelView"));
@@ -110,7 +111,7 @@ export function FilePreview({ path, label, refreshKey, workspace, onLeaveGuard }
               <img src={loaded.src} alt={label} className="max-w-full h-auto rounded-md border border-bg-300 bg-[repeating-conic-gradient(#8881_0%_25%,transparent_0%_50%)] bg-[length:16px_16px]" />
             </div>
           ) : (
-            <div className="pb-4 font-mono text-[12.5px] leading-[20px]">
+            <div className={`pb-4 font-mono leading-[1.54] ${CODE_TEXT}`}>
               {lines.map((line, i) => (
                 <div key={i} className="flex hover:bg-bg-200/60">
                   <span className="w-12 shrink-0 pr-4 text-right text-text-500 select-none tabular-nums">{i + 1}</span>

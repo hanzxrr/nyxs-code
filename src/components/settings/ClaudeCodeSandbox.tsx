@@ -1,6 +1,5 @@
 import { useCallback, useEffect, useState } from "react";
 import { Loader2 } from "lucide-react";
-import { Button } from "@/components/ui/button";
 import { localizedError, useTranslations } from "@/lib/i18n";
 import { useSettings } from "@/lib/useSettings";
 import {
@@ -12,7 +11,7 @@ import {
   type ClaudeCodeSandboxMode,
   type ClaudeCodeSandboxStatus,
 } from "@/lib/claudeCodeSandbox";
-import { SettingRow } from "./settingsControls";
+import { PaneGroup, PaneRow, paneButtonClass } from "./settingsControls";
 import { SettingSelect } from "./SettingSelect";
 
 /** Claude Code's own sandbox for its commands on Windows (`claude sandbox`): whether the CLI
@@ -55,22 +54,22 @@ export function ClaudeCodeSandbox() {
   const reason = status && sandboxUnavailable(status);
 
   return (
-    <section>
-      <h4 className="mb-1 text-[12px] text-text-400">{tc.sandboxSection}</h4>
-      <SettingRow title={tc.sandboxTitle} desc={tc.sandboxDesc}>
+    <PaneGroup title={tc.sandboxSection}>
+      <PaneRow label={tc.sandboxTitle} desc={tc.sandboxDesc}>
         {!status ? (
           <Loader2 className="h-4 w-4 animate-spin text-text-400" />
         ) : usable ? (
           <SettingSelect<ClaudeCodeSandboxMode>
+            pane
             ariaLabel={tc.sandboxTitle}
             value={mode}
             options={CLAUDE_CODE_SANDBOX_MODES.map((id) => ({ id, ...labels[id] }))}
             onChange={(v) => update({ claudeCodeSandbox: v } as Parameters<typeof update>[0], "user")}
           />
         ) : null}
-      </SettingRow>
+      </PaneRow>
       {status && (
-        <div className="mt-1 flex items-center gap-2 text-[12px] text-text-400">
+        <div className="flex items-center gap-2 pb-3 text-[14px] leading-5 text-text-300">
           {status.missing ? (
             <span>{tc.sandboxMissing}</span>
           ) : !usable ? (
@@ -80,14 +79,14 @@ export function ClaudeCodeSandbox() {
           ) : (
             <>
               <span className="flex-1">{tc.sandboxNeedsInstall}</span>
-              <Button variant="secondary" disabled={installing} onClick={() => void install()}>
+              <button type="button" className={paneButtonClass} disabled={installing} onClick={() => void install()}>
                 {installing ? tc.sandboxInstalling : tc.sandboxInstall}
-              </Button>
+              </button>
             </>
           )}
         </div>
       )}
-      {error && <p className="mt-1 text-[12px] text-red-400 break-words">{error}</p>}
-    </section>
+      {error && <p className="pb-3 text-[13px] text-red-400 break-words">{error}</p>}
+    </PaneGroup>
   );
 }

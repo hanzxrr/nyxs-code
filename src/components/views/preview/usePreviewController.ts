@@ -183,6 +183,11 @@ export function usePreviewController({
             return "external";
           }, now.url, true).then((text) => text.replace(/^Loaded /, "Reloaded "));
         }
+        // A picture, PDF or video: the frame is drawn again, so the file is read afresh.
+        if (now.kind === "file") {
+          setReloadKey((k) => k + 1);
+          return `Reloaded ${now.url}.`;
+        }
         if (now.kind !== "local") throw new Error("There is no local page to reload. Use navigate first.");
         return run(async () => { setReloadKey((k) => k + 1); return "local"; }, now.url);
       },

@@ -9,14 +9,11 @@ import { warmModelRegistry } from "@/lib/ai";
 import { listSessionsByState, readSessionUsage } from "@/lib/sessionStorage";
 import { getModel } from "@/lib/models";
 import { loadRecentWorkspaces } from "@/lib/workspace";
-import { SegmentedControl } from "../settingsControls";
 import { RANGE_DAYS, type UsageRange } from "./usageFormat";
-import { UsageSummary } from "./UsageSummary";
-import { UsageAnalytics } from "./UsageAnalytics";
-import { UsageQuota } from "./UsageQuota";
+import { UsageLimits } from "./UsageLimits";
+import { UsageActivity } from "./UsageActivity";
+import { UsageBreakdown } from "./UsageBreakdown";
 
-/** Settings › Usage and limits: the tokens Nyxs' turns used, by day, provider and model, what they
- *  would cost at API prices, and how much of each connected plan's limits is gone. */
 /** Every saved session's replies (four sessions read at a time), then the log's history rebuilt
  *  from them, each under its session's provider and model. */
 async function readUsageHistory(settings: Settings): Promise<boolean> {
@@ -40,6 +37,9 @@ async function readUsageHistory(settings: Settings): Promise<boolean> {
   });
 }
 
+/** Settings › Usage: how much of each connected plan's limits is gone and where its pace is
+ *  heading, then the tokens Nyxs' turns used, by day, provider and model, and what they would cost
+ *  at API prices, on one page. */
 export function UsageSection({ settings }: { settings: Settings }) {
   // Read by the one-time history rebuild, started from an effect that runs once.
   const settingsRef = useRef(settings);
@@ -47,7 +47,6 @@ export function UsageSection({ settings }: { settings: Settings }) {
     settingsRef.current = settings;
   });
   const t = useTranslations().usage;
-  const [tab, setTab] = useState<"summary" | "analytics">("summary");
   const [range, setRange] = useState<UsageRange>("30");
   const [records, setRecords] = useState<UsageRecord[]>(loadUsageLog);
   // The day, so a page left open past midnight moves on to the new one by itself.
@@ -91,41 +90,13 @@ export function UsageSection({ settings }: { settings: Settings }) {
     return summarize(priced, days, new Date(y, m - 1, d));
   }, [priced, days, today]);
 
-  const rangeControl = (
-    <SegmentedControl<UsageRange>
-      value={range}
-      options={[
-        { id: "7", label: t.range7 },
-        { id: "30", label: t.range30 },
-        { id: "90", label: t.range90 },
-        { id: "all", label: t.rangeAll },
-      ]}
-      onChange={setRange}
-    />
-  );
-
   return (
-    <div className="pb-6">
-      <h2 className="text-[18px] font-semibold text-text-100">{t.title}</h2>
-      <div className="mt-3 flex">
-        <SegmentedControl<"summary" | "analytics">
-          value={tab}
-          options={[
-            { id: "summary", label: t.tabSummary },
-            { id: "analytics", label: t.tabAnalytics },
-          ]}
-          onChange={setTab}
-        />
-      </div>
-
-      {tab === "summary" ? (
-        <>
-          <UsageSummary key={`s-${range}`} records={records} summary={summary} rangeDays={days} rangeControl={rangeControl} />
-          <UsageQuota settings={settings} />
-        </>
-      ) : (
-        <UsageAnalytics key={`a-${range}`} summary={summary} rangeControl={rangeControl} />
-      )}
+    <div>
+      {/* The pane names its page in the menu, not over the content. */}
+      <h2 className="sr-only">{t.title}</h2>
+      <UsageLimits settings={settings} />
+      <UsageActivity records={records} summary={summary} range={range} onRange={setRange} />
+      <UsageBreakdown summary={summary} />
     </div>
   );
 }

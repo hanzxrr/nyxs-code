@@ -76,6 +76,7 @@ import { runShortcutAction, useAppShortcuts, type AppShortcutActions } from "@/l
 import { adjacentSession } from "@/lib/sessionOrder";
 import { setShownChats } from "@/lib/streamBuffer";
 import { setNotifyContext } from "@/lib/notify";
+import { markScheduledChat } from "@/lib/notificationPrefs";
 import { OPEN_DIFF_EVENT } from "@/lib/diffComments";
 import { createSessionWorktree, worktreeSupported } from "@/lib/worktree";
 import { worktreeBaseOf } from "@/lib/worktreeBase";
@@ -323,7 +324,7 @@ export default function App() {
 
   const nyxsCfg = useSettings().settings as { allowPermissionBypass?: boolean; classifySessionStates?: boolean; promptSuggestions?: boolean; chat?: { splitView?: boolean } };
   const allowPermissionBypass = nyxsCfg.allowPermissionBypass ?? false;
-  const classifyStates = nyxsCfg.classifySessionStates ?? false;
+  const classifyStates = nyxsCfg.classifySessionStates ?? true;
   const promptSuggestionsOn = nyxsCfg.promptSuggestions ?? true;
   const splitViewOn = nyxsCfg.chat?.splitView ?? true;
 
@@ -606,9 +607,11 @@ export default function App() {
     title: string,
     prompt: string,
     // A scheduled task can pick its own model and permission mode.
-    opts: { model?: string; permissionMode?: PermissionMode } = {},
+    opts: { model?: string; permissionMode?: PermissionMode; scheduled?: boolean } = {},
   ) => {
     const id = newChatId(chats);
+    // Its alerts go by Settings › Notifications › Scheduled tasks.
+    if (opts.scheduled) markScheduledChat(id);
     const model = opts.model && modelOptions.some((m) => m.id === opts.model) ? opts.model : effectiveModel;
     const chat: Chat = { id, title, workspace, messages: [], model, permissionMode: opts.permissionMode ?? modeRef.current };
     hydratedRef.current.add(id);
@@ -648,7 +651,7 @@ export default function App() {
       // A paused project's routines don't run (Settings › Advanced of the project).
       if (routinePaused(task.workspace)) return;
       if (!task.workspace || task.workspace === workspace) {
-        startChatWithPrompt(task.name || "Routine", task.prompt, { model: task.model, permissionMode: task.permissionMode });
+        startChatWithPrompt(task.name || "Routine", task.prompt, { model: task.model, permissionMode: task.permissionMode, scheduled: true });
         return;
       }
       pendingRoutineRef.current = task;
@@ -662,7 +665,7 @@ export default function App() {
     const task = pendingRoutineRef.current;
     if (!task || task.workspace !== workspace) return;
     pendingRoutineRef.current = null;
-    startChatWithPrompt(task.name || "Routine", task.prompt, { model: task.model, permissionMode: task.permissionMode });
+    startChatWithPrompt(task.name || "Routine", task.prompt, { model: task.model, permissionMode: task.permissionMode, scheduled: true });
   }, [workspace, startChatWithPrompt]);
 
   // A clicked notification opens its session, Settings closed (see agent/notify.rs).

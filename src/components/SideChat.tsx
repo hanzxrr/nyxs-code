@@ -70,8 +70,6 @@ function SideChatBody({ chatId, messages, modelId, settings, input }: SideChatPr
   const ask = async (question: string) => {
     const q = question.trim();
     if (!q || sideSessionOf(key).busy) return;
-    // Asking takes the user to the answer, as sending does in the main chat.
-    followOutput();
     const asked = [...sideSessionOf(key).turns, { role: "user" as const, content: q }];
     setSideTurns(key, [...asked, { role: "assistant", content: "" }], true);
     const ctrl = new AbortController();

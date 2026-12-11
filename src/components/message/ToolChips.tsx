@@ -4,6 +4,7 @@ import { Wrench, TriangleAlert, ChevronRight, CircleStop, Clock, Copy, Check, Li
 import { cn } from "@/lib/utils";
 import { TextShimmer } from "@/components/ui/text-shimmer";
 import { langFromPath } from "@/lib/highlight";
+import { CODE_TEXT_SM } from "@/lib/appearance";
 import { useTranslations } from "@/lib/i18n";
 import type { ToolDetail } from "@/lib/agentTools";
 import type { ToolEnd } from "./parse";
@@ -254,7 +255,7 @@ function ToolOutput({ output, truncated, label, truncatedNote }: { output: strin
         <pre
           tabIndex={0}
           aria-label={label}
-          className="max-h-72 overflow-y-auto custom-scrollbar font-mono text-[12px] leading-[20px] whitespace-pre-wrap [overflow-wrap:anywhere] rounded-[4px] focus-visible:outline-2 focus-visible:outline-accent"
+          className={`max-h-72 overflow-y-auto custom-scrollbar font-mono ${CODE_TEXT_SM} leading-[1.667] whitespace-pre-wrap [overflow-wrap:anywhere] rounded-[4px] focus-visible:outline-2 focus-visible:outline-accent`}
           style={{ color: "var(--code-plain)" }}
         >
           {output}

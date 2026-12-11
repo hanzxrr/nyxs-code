@@ -1,9 +1,10 @@
-import { useEffect, useRef, useState, type ComponentType } from "react";
+import { useEffect, useRef, useState, useSyncExternalStore, type ComponentType } from "react";
 import { PanelLeft, ArrowLeft, ArrowRight, Minus, Square, X, Terminal, Globe, Folder, MoreVertical, Diamond, ListChecks, Bot, Clapperboard, MessageCircleQuestion } from "lucide-react";
 import { MusicPlayerBar } from "@/components/music/MusicPlayerBar";
 import { ACTIVE_TOGGLE } from "@/lib/uiClasses";
 import { getCurrentWindow } from "@tauri-apps/api/window";
-import { invoke } from "@/lib/ipc";
+import { subscribeSettings } from "@/lib/settingsRuntime";
+import { keepAwakeEnabled, setDesktopSettings } from "@/lib/desktopSettings";
 import { useTranslations } from "@/lib/i18n";
 import { cn } from "@/lib/utils";
 import { useBindings } from "@/lib/keyBindings";
@@ -100,20 +101,10 @@ export function TitleBar({
     const unlisten = appWindow.onResized(check);
     return () => { alive = false; void unlisten.then((off) => off()); };
   }, []);
-  // Keep-awake lives in the backend for as long as the app runs; read it each time the menu opens.
-  const [awake, setAwake] = useState(false);
-  useEffect(() => {
-    if (!optionsOpen || !isTauri) return;
-    let alive = true;
-    void invoke<boolean>("keep_awake_get").then((on) => { if (alive) setAwake(on); }, () => {});
-    return () => { alive = false; };
-  }, [optionsOpen]);
-  const toggleAwake = () => {
-    const next = !awake;
-    setAwake(next);
-    if (!isTauri) return;
-    invoke<boolean>("keep_awake_set", { on: next }).then(setAwake, () => setAwake(!next));
-  };
+  // Keep-awake is the saved setting of Settings › Desktop app (desktopIntegration.ts sends it to
+  // the backend), so it lasts across restarts and both switches show the same.
+  const awake = useSyncExternalStore(subscribeSettings, keepAwakeEnabled, keepAwakeEnabled);
+  const toggleAwake = () => void setDesktopSettings({ keepAwake: !awake }).catch(() => undefined);
   const optionsRef = useRef<HTMLDivElement>(null);
   useEffect(() => {
     if (!optionsOpen) return;

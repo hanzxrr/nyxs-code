@@ -11,7 +11,7 @@ const { getTranslations } = await import("@/lib/i18n");
 afterEach(cleanup);
 
 describe("the Settings menu", () => {
-  it("is grouped as Claude's desktop app groups it: account, the assistant, plugins and code, the app", () => {
+  it("groups account, the assistant, plugins and code, and the app", () => {
     expect(NAV.map((g) => g.items.map((i) => i.id))).toEqual([
       ["cuenta", "providers", "uso"],
       ["apariencia", "tunyxs", "capacidades", "notificaciones", "privacidad"],
@@ -36,7 +36,7 @@ describe("Settings › Nyxs Code", () => {
   it("opens settings.json for what it doesn't show", () => {
     render(<CodeSettingsSection />);
     expect(screen.getByText("settings.json")).toBeTruthy();
-    expect(screen.getByRole("button", { name: t.codeSettings.settingsJsonEdit })).toBeTruthy();
+    expect(screen.getByRole("button", { name: `${t.settings.codePane.edit} settings.json` })).toBeTruthy();
   });
 
   it("leaves the internal switches to settings.json", () => {
@@ -48,11 +48,13 @@ describe("Settings › Nyxs Code", () => {
     expect(screen.queryByText(t.codeSettings.comingSoon)).toBeNull();
   });
 
-  it("follows Claude's group order", () => {
+  it("orders its groups from your configuration to cloud environments", () => {
     render(<CodeSettingsSection />);
-    const groups = screen.getAllByRole("heading", { level: 3 }).map((h) => h.textContent);
-    const cs = t.codeSettings;
-    const order = [cs.yourConfigTitle, t.settings.code, cs.pullRequestsTitle, cs.toolsTitle, cs.localDevTitle, cs.sleepTitle];
-    expect(groups.filter((g) => order.includes(g ?? ""))).toEqual(order);
+    // A heading may carry a "Local only" tag after its name.
+    const local = t.settings.codePane.localOnly;
+    const groups = screen.getAllByRole("heading", { level: 3 }).map((h) => (h.textContent ?? "").replace(local, ""));
+    const p = t.settings.codePane;
+    const order = [p.yourSetup, t.settings.code, p.pullRequests, p.tools, p.localDev, p.sleep];
+    expect(groups.filter((g) => order.includes(g))).toEqual(order);
   });
 });

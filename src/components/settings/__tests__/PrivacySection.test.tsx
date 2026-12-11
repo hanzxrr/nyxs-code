@@ -53,17 +53,20 @@ describe("Settings › Privacy", () => {
   it("lists what goes to the Nyxs service, with the approved defaults", async () => {
     render(<PrivacySection title="Privacidad" />);
     await act(async () => {});
-    expect(screen.getByText("Nyxs se ejecuta en tu equipo. Tus chats, código y archivos se guardan en este dispositivo; abajo eliges lo poco que sale de él.")).toBeTruthy();
-    expect(screen.queryByText("Lo que pasa por el servicio de Nyxs")).toBeNull();
-    expect(screen.getByText("Servicio de Nyxs")).toBeTruthy();
+    expect(screen.getByText(/^Nyxs se ejecuta en tu equipo\. Tus chats, código y archivos se guardan en este dispositivo/)).toBeTruthy();
+    expect(screen.getByRole("button", { name: "Política de privacidad" })).toBeTruthy();
+    expect(screen.getByText("Preferencias")).toBeTruthy();
     expect(toggle("Títulos de los chats").getAttribute("aria-checked")).toBe("true");
     expect(toggle("Sugerencias del siguiente mensaje").getAttribute("aria-checked")).toBe("true");
     expect(toggle("Imágenes para modelos que no las ven").getAttribute("aria-checked")).toBe("true");
     expect(toggle("Búsqueda semántica en el servicio de Nyxs").getAttribute("aria-checked")).toBe("false");
     expect(toggle("Datos del equipo").getAttribute("aria-checked")).toBe("true");
-    // Dictation and cloud threads: sent only when used.
+    // What goes out on its own is told under "How we use your data": dictation and cloud
+    // threads only when used, the model's use always.
+    expect(screen.queryByText("Al usarlo")).toBeNull();
+    await act(async () => { fireEvent.click(screen.getByRole("button", { name: "Cómo utilizamos tus datos" })); });
     expect(screen.getAllByText("Al usarlo")).toHaveLength(2);
-    expect(screen.getByText("Hilos en la nube")).toBeTruthy();
+    expect(screen.getByText(/^Hilos en la nube/)).toBeTruthy();
     expect(screen.getByText("Siempre")).toBeTruthy();
   });
 

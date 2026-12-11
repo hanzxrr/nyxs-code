@@ -1,49 +1,55 @@
 import { useState, useEffect, type ReactNode } from "react";
-import { Check, Loader2, Download, Lock, Server, HardDrive, FolderOpen } from "lucide-react";
-import { invoke } from "@/lib/ipc";
+import { Check, Loader2 } from "lucide-react";
+import { ChevronDown } from "@/components/artifacts/design/claudeIcons";
+import { openExternalUrl } from "@/lib/openExternal";
+import { siteUrl } from "@/lib/siteLinks";
+import { describeError, invoke } from "@/lib/ipc";
 import { save } from "@tauri-apps/plugin-dialog";
-import { userNyxsDir, userSettingsFile } from "@/lib/paths";
-import { getRagConsent, loadGlobalConfig, setRagConsent } from "@/lib/globalConfig";
+import { userNyxsDir } from "@/lib/paths";
+import { getRagConsent, setRagConsent } from "@/lib/globalConfig";
 import { askRagConsent, notifyRagConsentChanged, onRagConsentChanged } from "@/lib/ragConsentAsk";
 import { ragStats } from "@/lib/rag";
 import { onRagRunStatusChanged, ragRunStatus, requestRagIndex, type RagRunStatus } from "@/lib/ragStatus";
 import { workspaceName } from "@/lib/workspace";
-import { useTranslations } from "@/lib/i18n";
+import { getLanguage, useTranslations } from "@/lib/i18n";
 import { DEFAULT_SETTINGS } from "@/lib/configSchema";
 import type { PrivacySettings } from "@/lib/privacySettings";
 import { useSettings } from "@/lib/useSettings";
-import { SectionTitle, SettingsToggle } from "./settingsControls";
 
-function PrivacyInfoCard({ icon, title, desc }: { icon: ReactNode; title: string; desc: string }) {
+/** What `nyxs_export_data` put in the zip. */
+type ExportSummary = { projects: number; sessions: number; artifacts: number; configFiles: number };
+import { PaneGroup, PaneRow, SettingsToggle, paneButtonClass } from "./settingsControls";
+
+/** One of the explanations under the intro: a row that opens to its points. */
+function Disclosure({ title, children }: { title: string; children: ReactNode }) {
+  const [open, setOpen] = useState(false);
   return (
-    <div className="flex items-start gap-3 p-4 rounded-lg border border-bg-300 bg-bg-100">
-      <span className="shrink-0 w-9 h-9 rounded-md bg-accent/15 text-accent flex items-center justify-center">
-        {icon}
-      </span>
-      <div className="min-w-0">
-        <p className="text-sm font-medium text-text-100">{title}</p>
-        <p className="text-[12px] text-text-400 mt-0.5 leading-relaxed">{desc}</p>
-      </div>
+    <div>
+      <button
+        type="button"
+        aria-expanded={open}
+        onClick={() => setOpen((o) => !o)}
+        className="flex w-full items-center justify-between gap-4 rounded-[8px] py-3 text-left text-[14px] leading-5 text-text-100"
+      >
+        {title}
+        <ChevronDown className={`size-4 shrink-0 text-text-300 transition-transform ${open ? "rotate-180" : ""}`} />
+      </button>
+      {open && <ul className="list-disc space-y-1.5 pb-3 pl-5 text-[14px] leading-5 text-text-300">{children}</ul>}
     </div>
   );
 }
 
-/** One row of what goes to the Nyxs service: a switch, or a tag saying when it's sent. */
-function ServiceRow({ title, desc, extra, children }: { title: string; desc: string; extra?: ReactNode; children: ReactNode }) {
+/** A point of a {@link Disclosure}: what it is, then how. */
+function Point({ title, children, tag }: { title: string; children: ReactNode; tag?: string }) {
   return (
-    <li className="flex items-start justify-between gap-4 py-4">
-      <div className="min-w-0 flex-1">
-        <p className="text-sm font-medium text-text-100">{title}</p>
-        <p className="text-[12px] text-text-400 mt-0.5">{desc}</p>
-        {extra}
-      </div>
-      {children}
+    <li>
+      <span className="text-text-100">{title}.</span> {children}
+      {tag && <span className="ml-1.5 rounded-[6px] bg-text-100/[0.07] px-1.5 py-0.5 text-[12px] text-text-300">{tag}</span>}
     </li>
   );
 }
 
-const lineButton =
-  "h-7 px-2.5 rounded-[6px] border border-bg-300 text-[12px] text-text-200 hover:bg-bg-200 hover:text-text-100";
+const lineButton = paneButtonClass;
 
 /**
  * Whether the open project is indexed, with the way to change it: "Not now" in the dialog keeps
@@ -137,14 +143,9 @@ function SemanticProjectLine({ workspace }: { workspace: string }) {
   );
 }
 
-function SentTag({ children }: { children: ReactNode }) {
-  return (
-    <span className="shrink-0 rounded-[6px] border border-bg-300 px-2 py-0.5 text-[11px] text-text-400">{children}</span>
-  );
-}
-
 export function PrivacySection({ title, workspace }: { title: ReactNode; workspace?: string | null }) {
   const p = useTranslations().settings.privacyPage;
+  const pp = useTranslations().settings.privacyPane;
   const { settings, perSource, update } = useSettings();
   // The user's own choices: the privacy switches are read from that layer only (privacySettings).
   const privacy: PrivacySettings = {
@@ -157,6 +158,9 @@ export function PrivacySection({ title, workspace }: { title: ReactNode; workspa
   const [dataDir, setDataDir] = useState("");
   const [exporting, setExporting] = useState(false);
   const [exported, setExported] = useState(false);
+  /** Why the last export failed, until the next try. */
+  const [exportError, setExportError] = useState<string | null>(null);
+  const t = useTranslations();
 
   useEffect(() => {
     void userNyxsDir().then(setDataDir).catch(() => {});
@@ -167,75 +171,77 @@ export function PrivacySection({ title, workspace }: { title: ReactNode; workspa
     await invoke("agent_open_path", { path: dataDir }).catch(() => {});
   };
 
+  // Sessions, artifacts and settings in one zip, written by the backend (`nyxs_export_data`),
+  // which leaves out caches and indexes and takes every key and token out.
   const exportData = async () => {
+    setExportError(null);
+    const day = new Date().toISOString().slice(0, 10);
+    let target: string | null;
+    try {
+      target = await save({
+        defaultPath: `nyxs-export-${day}.zip`,
+        filters: [{ name: "Zip", extensions: ["zip"] }],
+      });
+    } catch (e) {
+      setExportError(describeError(e, t));
+      return;
+    }
+    if (!target) return;
     setExporting(true);
     try {
-      const cfg = await loadGlobalConfig();
-      let settings = "";
-      try {
-        settings = await invoke<string>("nyxs_read_text", { path: await userSettingsFile() });
-      } catch {
-        /* no settings file yet */
-      }
-      const payload = {
-        exportedAt: new Date().toISOString(),
-        app: "Nyxs",
-        globalConfig: cfg,
-        settings: settings.trim() ? JSON.parse(settings) : null,
-      };
-      const target = await save({
-        defaultPath: "nyxs-data-export.json",
-        filters: [{ name: "JSON", extensions: ["json"] }],
-      });
-      if (!target) return;
-      await invoke("agent_write_file", {
-        path: target,
-        content: JSON.stringify(payload, null, 2) + "\n",
-      });
+      await invoke<ExportSummary>("nyxs_export_data", { dest: target });
       setExported(true);
       setTimeout(() => setExported(false), 2500);
-    } catch {
-      /* ignore — keep the button usable for a retry */
+    } catch (e) {
+      // Kept until the next try, so the button stays usable for a retry.
+      setExportError(describeError(e, t));
     } finally {
       setExporting(false);
     }
   };
 
   return (
-    <div className="space-y-10">
-      <SectionTitle>{title}</SectionTitle>
-
-      <section className="space-y-3">
-        <p className="text-sm text-text-300 leading-relaxed">{p.intro}</p>
-        <div className="grid grid-cols-1 gap-3">
-          <PrivacyInfoCard icon={<HardDrive className="w-[18px] h-[18px]" />} title={p.localFirstTitle} desc={p.localFirstDesc} />
-          <PrivacyInfoCard icon={<Server className="w-[18px] h-[18px]" />} title={p.byokTitle} desc={p.byokDesc} />
-          <PrivacyInfoCard icon={<Lock className="w-[18px] h-[18px]" />} title={p.noTrainingTitle} desc={p.noTrainingDesc} />
+    <div>
+      <section className="mb-8 flex flex-col gap-3">
+        <h2 className="text-[15px] leading-5 font-[580] text-text-100">{title}</h2>
+        <p className="text-[14px] leading-5 text-text-300">
+          {p.intro}{" "}
+          <button type="button" className="underline underline-offset-2 hover:text-text-100" onClick={() => void openExternalUrl(siteUrl("privacy", getLanguage()))}>
+            {pp.privacyPolicy}
+          </button>
+          .
+        </p>
+        <div className="divide-y divide-text-100/[0.07]">
+          <Disclosure title={pp.howProtect}>
+            <Point title={p.localFirstTitle}>{p.localFirstDesc}</Point>
+            <Point title={p.byokTitle}>{p.byokDesc}</Point>
+          </Disclosure>
+          <Disclosure title={pp.howUse}>
+            <Point title={p.noTrainingTitle}>{p.noTrainingDesc}</Point>
+            <Point title={p.dictationTitle} tag={p.whenUsed}>{p.dictationDesc}</Point>
+            <Point title={p.cloudTitle} tag={p.whenUsed}>{p.cloudDesc}</Point>
+            <Point title={p.usageTitle} tag={p.always}>{p.usageDesc}</Point>
+          </Disclosure>
         </div>
       </section>
 
-      <section>
-        <h3 className="text-sm font-semibold text-text-100">{p.serviceHeading}</h3>
-        <p className="text-[12px] text-text-400 mt-0.5 mb-2">{p.serviceIntro}</p>
-        <ul className="divide-y divide-bg-300 border-t border-bg-300">
-          <ServiceRow title={p.chatTitlesTitle} desc={p.chatTitlesDesc}>
-            <SettingsToggle label={p.chatTitlesTitle} checked={privacy.chatTitles} onChange={(v) => setPrivacy("chatTitles", v)} />
-          </ServiceRow>
-          <ServiceRow title={p.suggestionsTitle} desc={p.suggestionsDesc}>
-            <SettingsToggle
-              label={p.suggestionsTitle}
-              checked={promptSuggestions}
-              onChange={(v) => void update({ promptSuggestions: v } as Parameters<typeof update>[0], "user").catch(() => {})}
-            />
-          </ServiceRow>
-          <ServiceRow title={p.imagesTitle} desc={p.imagesDesc}>
-            <SettingsToggle label={p.imagesTitle} checked={privacy.imageDescriptions} onChange={(v) => setPrivacy("imageDescriptions", v)} />
-          </ServiceRow>
-          <ServiceRow
-            title={p.semanticTitle}
-            desc={p.semanticDesc}
-            extra={privacy.semanticSearch && workspace ? <SemanticProjectLine workspace={workspace} /> : undefined}
-          >
+      <PaneGroup title={pp.preferences}>
+        <p className="py-3 text-[14px] leading-5 text-text-300">{p.serviceIntro}</p>
+        <PaneRow label={p.chatTitlesTitle} desc={p.chatTitlesDesc}>
+          <SettingsToggle label={p.chatTitlesTitle} checked={privacy.chatTitles} onChange={(v) => setPrivacy("chatTitles", v)} />
+        </PaneRow>
+        <PaneRow label={p.suggestionsTitle} desc={p.suggestionsDesc}>
+          <SettingsToggle
+            label={p.suggestionsTitle}
+            checked={promptSuggestions}
+            onChange={(v) => void update({ promptSuggestions: v } as Parameters<typeof update>[0], "user").catch(() => {})}
+          />
+        </PaneRow>
+        <PaneRow label={p.imagesTitle} desc={p.imagesDesc}>
+          <SettingsToggle label={p.imagesTitle} checked={privacy.imageDescriptions} onChange={(v) => setPrivacy("imageDescriptions", v)} />
+        </PaneRow>
+        <div>
+          <PaneRow label={p.semanticTitle} desc={p.semanticDesc}>
             <SettingsToggle
               label={p.semanticTitle}
               checked={privacy.semanticSearch}
@@ -249,60 +255,31 @@ export function PrivacySection({ title, workspace }: { title: ReactNode; workspa
                 }
               }}
             />
-          </ServiceRow>
-          <ServiceRow title={p.deviceTitle} desc={p.deviceDesc}>
-            <SettingsToggle label={p.deviceTitle} checked={privacy.deviceDetails} onChange={(v) => setPrivacy("deviceDetails", v)} />
-          </ServiceRow>
-          <ServiceRow title={p.dictationTitle} desc={p.dictationDesc}>
-            <SentTag>{p.whenUsed}</SentTag>
-          </ServiceRow>
-          <ServiceRow title={p.cloudTitle} desc={p.cloudDesc}>
-            <SentTag>{p.whenUsed}</SentTag>
-          </ServiceRow>
-          <ServiceRow title={p.usageTitle} desc={p.usageDesc}>
-            <SentTag>{p.always}</SentTag>
-          </ServiceRow>
-        </ul>
-      </section>
-
-      <section>
-        <h3 className="text-sm font-semibold text-text-100 mb-2">{p.yourData}</h3>
-        <div className="rounded-lg border border-bg-300 bg-bg-100 divide-y divide-bg-300">
-          <div className="flex items-center justify-between gap-4 p-4">
-            <div className="min-w-0 flex-1">
-              <p className="text-sm font-medium text-text-100">{p.exportTitle}</p>
-              <p className="text-[12px] text-text-400 mt-0.5">{p.exportDesc}</p>
+          </PaneRow>
+          {privacy.semanticSearch && workspace && (
+            <div className="-mt-1 pb-3">
+              <SemanticProjectLine workspace={workspace} />
             </div>
-            <button
-              onClick={exportData}
-              disabled={exporting}
-              className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-md text-xs font-medium border border-bg-300 text-text-100 hover:bg-bg-200 disabled:opacity-60 transition-colors shrink-0"
-            >
-              {exporting ? (
-                <Loader2 className="w-3.5 h-3.5 animate-spin" />
-              ) : exported ? (
-                <Check className="w-3.5 h-3.5 text-green-400" />
-              ) : (
-                <Download className="w-3.5 h-3.5" />
-              )}
-              {exporting ? p.exporting : exported ? p.exportDone : p.exportButton}
-            </button>
-          </div>
-          <div className="flex items-center justify-between gap-4 p-4">
-            <div className="min-w-0 flex-1">
-              <p className="text-sm font-medium text-text-100">{p.dataFolderTitle}</p>
-              <p className="text-[12px] text-text-400 mt-0.5 font-mono truncate">{dataDir || "~/.nyxs"}</p>
-            </div>
-            <button
-              onClick={openPath}
-              className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-md text-xs font-medium border border-bg-300 text-text-100 hover:bg-bg-200 transition-colors shrink-0"
-            >
-              <FolderOpen className="w-3.5 h-3.5" />
-              {p.openPath}
-            </button>
-          </div>
+          )}
         </div>
-      </section>
+        <PaneRow label={p.deviceTitle} desc={p.deviceDesc}>
+          <SettingsToggle label={p.deviceTitle} checked={privacy.deviceDetails} onChange={(v) => setPrivacy("deviceDetails", v)} />
+        </PaneRow>
+      </PaneGroup>
+
+      <PaneGroup title={p.yourData}>
+        <PaneRow label={p.exportTitle} desc={exportError ?? p.exportDesc}>
+          <button type="button" onClick={exportData} disabled={exporting} className={paneButtonClass}>
+            {exporting ? <Loader2 className="size-3.5 animate-spin" /> : exported ? <Check className="size-3.5 text-green-500" /> : null}
+            {exporting ? p.exporting : exported ? p.exportDone : p.exportButton}
+          </button>
+        </PaneRow>
+        <PaneRow label={p.dataFolderTitle} desc={<span className="block truncate font-mono text-[13px]">{dataDir || "~/.nyxs"}</span>}>
+          <button type="button" onClick={openPath} className={paneButtonClass}>
+            {p.openPath}
+          </button>
+        </PaneRow>
+      </PaneGroup>
     </div>
   );
 }

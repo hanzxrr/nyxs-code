@@ -1,5 +1,4 @@
 import { useEffect, useRef, useState, type ComponentType } from "react";
-import { getCurrentWindow } from "@tauri-apps/api/window";
 import {
   ArrowLeft, ArrowRight, BookOpen, ChevronRight, ClipboardPaste, Copy, Folder, FolderOpen, Globe, Info, Keyboard,
   LogOut, Menu, MessageCircleQuestion, MessageSquareHeart, PanelLeft, PanelRightClose, Redo2, RefreshCw, Scissors,
@@ -9,6 +8,7 @@ import {
 import { ChangesIcon, type TitleBarView } from "@/components/TitleBar";
 import { FeedbackModal } from "@/components/FeedbackModal";
 import { requestUpdateCheck } from "@/lib/updateCheckRequest";
+import { quitApp } from "@/lib/desktopSettings";
 import { getLanguage, useTranslations } from "@/lib/i18n";
 import { useBindings, type ShortcutId } from "@/lib/keyBindings";
 import { openExternalUrl } from "@/lib/openExternal";
@@ -107,7 +107,7 @@ export function MenuBar({
         null,
         { icon: Settings, label: t.settings, kbd: keys.openSettings, run: () => actions.openSettings() },
         null,
-        { icon: LogOut, label: t.quit, run: () => void (isTauri ? getCurrentWindow().close() : undefined), disabled: !isTauri },
+        { icon: LogOut, label: t.quit, run: () => void quitApp(), disabled: !isTauri },
       ],
     },
     {

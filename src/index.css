@@ -179,6 +179,34 @@ html[data-reduce-motion="on"] *::after {
   }
 }
 
+/* A Settings row found from the search box lights up for a moment. The shadow spreads the tint
+   past the row's edge without moving anything. */
+@keyframes setting-flash {
+  0%, 45% {
+    background-color: color-mix(in srgb, var(--accent) 14%, transparent);
+    box-shadow: 0 0 0 6px color-mix(in srgb, var(--accent) 14%, transparent);
+  }
+  100% {
+    background-color: transparent;
+    box-shadow: 0 0 0 6px transparent;
+  }
+}
+.setting-flash {
+  border-radius: 8px;
+  animation: setting-flash 1.6s ease-out;
+}
+/* With less motion it doesn't fade: the tint just stays until the class goes. */
+html[data-reduce-motion="on"] .setting-flash {
+  background-color: color-mix(in srgb, var(--accent) 14%, transparent);
+  box-shadow: 0 0 0 6px color-mix(in srgb, var(--accent) 14%, transparent);
+}
+@media (prefers-reduced-motion: reduce) {
+  html:not([data-reduce-motion="off"]) .setting-flash {
+    background-color: color-mix(in srgb, var(--accent) 14%, transparent);
+    box-shadow: 0 0 0 6px color-mix(in srgb, var(--accent) 14%, transparent);
+  }
+}
+
 @keyframes fadeIn {
   from {
     opacity: 0;
@@ -704,22 +732,22 @@ input::-ms-clear {
   }
 }
 
-/* Settings › Usage: the pane fades in on each tab or range, the heatmap's days appear in turn and
-   the ring's ticks grow from the centre. Reduce motion stills them (the rule above shortens the
-   animations; the delays go too, or the days would wait hidden). */
+/* Settings › Usage: the activity fades in on each range and the heatmap's days appear in turn.
+   Reduce motion stills them (the rule above shortens the animations; the delays go too, or the
+   days would wait hidden). */
 @keyframes usage-fade-in {
   from { opacity: 0; transform: translateY(6px); }
   to { opacity: 1; transform: none; }
 }
-@keyframes usage-pop-in {
-  from { opacity: 0; transform: scale(0.82); }
-}
 .usage-pane { animation: usage-fade-in 0.35s ease both; }
 .usage-cell { animation: usage-fade-in 0.4s ease both; transform-box: fill-box; transform-origin: center; }
-.usage-tick { animation: usage-pop-in 0.5s cubic-bezier(0.2, 0.8, 0.2, 1) both; transform-origin: 120px 120px; }
-html[data-reduce-motion="on"] :is(.usage-cell, .usage-tick) { animation-delay: 0s !important; }
+/* Settings › Appearance › Response font: the replies' prose in that font; code keeps its own. */
+.reply-text { font-family: var(--reply-font, inherit); }
+.reply-text :is(code, pre, kbd, samp) { font-family: var(--font-mono); }
+
+html[data-reduce-motion="on"] .usage-cell { animation-delay: 0s !important; }
 @media (prefers-reduced-motion: reduce) {
-  html:not([data-reduce-motion="off"]) :is(.usage-cell, .usage-tick) { animation-delay: 0s !important; }
+  html:not([data-reduce-motion="off"]) .usage-cell { animation-delay: 0s !important; }
 }
 
 /* Chat images: the skeleton a picture loads into gets a light sweeping across it, and a picture

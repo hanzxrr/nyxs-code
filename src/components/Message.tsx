@@ -366,7 +366,11 @@ function renderSegment(
     default: {
       const trimmed = seg.content.replace(/^\n+|\n+$/g, "");
       if (!trimmed) return null;
-      return <MarkdownText key={i} text={trimmed} streaming={writing} />;
+      return (
+        <div key={i} className="reply-text">
+          <MarkdownText text={trimmed} streaming={writing} />
+        </div>
+      );
     }
   }
 }

@@ -5,6 +5,7 @@ import { Button } from "@/components/ui/button";
 import { TopCard } from "@/components/ui/top-card";
 import { useTranslations } from "@/lib/i18n";
 import { answerGuard, endWaiting, guardWork, isBusy, useWorkGuard } from "@/lib/workGuard";
+import { isQuitting, trayEnabled } from "@/lib/desktopSettings";
 
 const isTauri = typeof window !== "undefined" && "__TAURI_INTERNALS__" in window;
 
@@ -16,7 +17,9 @@ export function WorkGuard() {
   const tw = t.workGuard;
   const g = useWorkGuard();
 
-  // Every way to close the window (its X, Alt+F4, the taskbar) asks for it first.
+  // Every way to close the window (its X, Alt+F4, the taskbar) asks for it first. With the tray
+  // icon on, closing only hides the window and Nyxs keeps running there; quitting on purpose
+  // (the menu's or the tray's Quit) closes it for real.
   useEffect(() => {
     if (!isTauri) return;
     let alive = true;
@@ -28,6 +31,11 @@ export function WorkGuard() {
       const unlisten = await win.onCloseRequested((e) => {
         // Never throws: a failing handler would leave the window impossible to close.
         try {
+          if (!allowed && !isQuitting() && trayEnabled()) {
+            e.preventDefault();
+            void win.hide();
+            return;
+          }
           if (allowed || !isBusy()) return;
           e.preventDefault();
           guardWork("quit", () => {

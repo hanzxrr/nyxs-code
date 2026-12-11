@@ -5,6 +5,7 @@ import { useTranslations } from "@/lib/i18n";
 import { tokenize } from "@/lib/highlight";
 import type { DiffLine } from "@/lib/agentTools";
 import { diffWordMarks, foldDiff, splitTokens, type Ranges } from "@/lib/diffLayout";
+import { CODE_TEXT_SM } from "@/lib/appearance";
 
 const marker = (type: DiffLine["type"]) => (type === "add" ? "+" : type === "del" ? "−" : "");
 
@@ -109,7 +110,8 @@ export function DiffView({
   return (
     <pre
       className={cn(
-        "overflow-y-auto overflow-x-hidden custom-scrollbar bg-bg-0 text-[12px] leading-relaxed",
+        "overflow-y-auto overflow-x-hidden custom-scrollbar bg-bg-0 leading-relaxed",
+        CODE_TEXT_SM,
         embedded ? "" : "mt-1 mb-2 max-h-80 rounded-lg border border-bg-300",
         className,
       )}

@@ -1,4 +1,4 @@
-import { useState, type ReactNode } from "react";
+import { useState } from "react";
 import { useTranslations } from "@/lib/i18n";
 import {
   PRESETS,
@@ -10,15 +10,7 @@ import {
   type ThemeMode,
 } from "@/lib/themeColors";
 import { SettingSelect } from "./SettingSelect";
-
-function Row({ label, children }: { label: string; children: ReactNode }) {
-  return (
-    <div className="flex items-center justify-between gap-4 px-4 py-2.5">
-      <span className="text-sm text-text-100">{label}</span>
-      {children}
-    </div>
-  );
-}
+import { PaneRow } from "./settingsControls";
 
 /** A color as its swatch and hex. The swatch opens the system color picker; the hex can be
  *  typed, and applies as soon as it is a whole color. */
@@ -31,7 +23,7 @@ function ColorField({ value, label, onChange }: { value: string; label: string; 
     setDraft(null);
   };
   return (
-    <div className="inline-flex h-8 items-center gap-2 rounded-[6px] border border-bg-300 bg-bg-200 px-2">
+    <div className="inline-flex h-[27px] items-center gap-2 rounded-[8px] bg-text-100/[0.05] px-2 ring-1 ring-inset ring-text-100/[0.08] focus-within:ring-accent">
       <label className="relative h-4 w-4 shrink-0 cursor-pointer overflow-hidden rounded-[3px] border border-black/15" style={{ background: value }}>
         <input
           type="color"
@@ -64,8 +56,9 @@ function ColorField({ value, label, onChange }: { value: string; label: string; 
   );
 }
 
-/** "Light theme" / "Dark theme": a preset, then its background, text and accent, each editable.
- *  Editing a color turns the preset into "Custom" until the colors match a preset again. */
+/** "Light theme" / "Dark theme" as rows of Appearance's General group: its preset, then its
+ *  background, text and accent (indented under it), each editable. Editing a color turns the
+ *  preset into "Custom" until the colors match a preset again. */
 export function ThemeColorsCard({ mode }: { mode: ThemeMode }) {
   const cs = useTranslations().codeSettings;
   const theme = useThemeColors()[mode];
@@ -81,26 +74,26 @@ export function ThemeColorsCard({ mode }: { mode: ThemeMode }) {
   const title = mode === "light" ? cs.lightThemeTitle : cs.darkThemeTitle;
 
   return (
-    <section>
-      <h3 className="mb-2 text-sm font-semibold text-text-100">{title}</h3>
-      <div className="divide-y divide-bg-300 rounded-[8px] border border-bg-300 bg-bg-100">
-        <Row label={cs.themePreset}>
-          <SettingSelect<string>
-            ariaLabel={`${title}: ${cs.themePreset}`}
-            value={theme.preset}
-            options={options}
-            onChange={(id) => {
-              if (id !== "custom") applyPreset(mode, id);
-            }}
-          />
-        </Row>
-        {fields.map((f) => (
-          <Row key={f.key} label={f.label}>
+    <>
+      <PaneRow label={title}>
+        <SettingSelect<string>
+          pane
+          ariaLabel={`${title}: ${cs.themePreset}`}
+          value={theme.preset}
+          options={options}
+          onChange={(id) => {
+            if (id !== "custom") applyPreset(mode, id);
+          }}
+        />
+      </PaneRow>
+      {fields.map((f) => (
+        <div key={f.key} className="pl-4">
+          <PaneRow label={f.label}>
             <ColorField value={theme[f.key]} label={`${title}: ${f.label}`} onChange={(hex) => setModeColor(mode, f.key, hex)} />
-          </Row>
-        ))}
-      </div>
-    </section>
+          </PaneRow>
+        </div>
+      ))}
+    </>
   );
 }
 

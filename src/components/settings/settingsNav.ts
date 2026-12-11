@@ -6,7 +6,7 @@ export type SectionId =
   | "extensiones" | "code"
   | "escritorio";
 
-/** The menu, in groups split by a line, in the order Claude's desktop app uses: account, then
+/** The menu, in groups split by a line: account, then
  *  how the assistant behaves, then plugins and code, then the desktop app itself. */
 export const NAV: { items: { id: SectionId; badge?: string }[] }[] = [
   { items: [{ id: "cuenta" }, { id: "providers" }, { id: "uso" }] },

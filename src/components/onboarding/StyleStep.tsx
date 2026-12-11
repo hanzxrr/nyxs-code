@@ -18,7 +18,7 @@ const ACCENTS = [
 
 const SIZES: TranscriptTextSize[] = ["small", "medium", "large"];
 
-/** Page 2: the theme (applied to the whole window as it's picked, ↑ ↓ and 1–6 move through
+/** Page 2: the theme (applied to the whole window as it's picked, ↑ ↓ and 1–4 move through
  *  them), an accent for light and dark, and the chat's text size. */
 export function StyleStep() {
   const tr = useTranslations();
@@ -31,7 +31,7 @@ export function StyleStep() {
   const options = useRef(new Map<ThemePreference, HTMLButtonElement>());
 
   const label = (id: ThemePreference) =>
-    ({ auto: a.auto, light: a.light, dark: a.dark, pink: a.pink, "high-contrast-light": a.highContrastLight, "high-contrast-dark": a.highContrastDark })[id];
+    ({ auto: a.auto, light: a.light, dark: a.dark, pink: a.pink })[id];
   const palette = (id: ThemeId) => (id === "light" || id === "dark" ? derivePalette(id, colors[id]).palette : THEMES[id].palette);
   const swatch = (id: ThemePreference) => {
     if (id === "auto") return `linear-gradient(135deg, ${palette("light")["bg-0"]} 50%, ${palette("dark")["bg-0"]} 50%)`;
@@ -104,7 +104,7 @@ export function StyleStep() {
                     prefers-color-scheme then answers with that instead of the system's. */}
                 {id === "auto" && on && (
                   <span className="ml-2 text-[12px] font-normal text-text-400">
-                    {t.autoNow.replace("{mode}", resolveTheme("auto") === "dark" ? a.modeDark : a.modeLight)}
+                    {t.autoNow.replace("{mode}", THEMES[resolveTheme("auto")].mode === "dark" ? a.modeDark : a.modeLight)}
                   </span>
                 )}
               </span>

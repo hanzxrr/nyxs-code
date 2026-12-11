@@ -6,24 +6,14 @@ import { PROVIDERS, type ProviderId } from "@/lib/models";
 import type { Settings } from "@/lib/settings";
 import { deleteCloudSecret, listCloudSecrets, putCloudSecrets } from "@/lib/cloud/cloudApi";
 import { CLI_CLOUD_KEYS, GITHUB_CLOUD_KEY, cloudSupport, providerCloudKey } from "@/lib/cloud/cloudCredentials";
-import { SettingsToggle, DisabledToggle } from "./settingsControls";
+import { PaneGroup, PaneRow, SettingsToggle, paneButtonClass, paneFieldClass } from "./settingsControls";
 import { disconnectGithub, useGithubStatus } from "@/lib/githubAuth";
 import { ConnectGithubRow } from "@/components/projects/GithubConnect";
-import { fieldInputClass } from "./fieldClasses";
 
-const buttonClass =
-  "inline-flex items-center gap-1.5 h-8 px-3 rounded-[6px] text-xs font-medium border border-bg-300 text-text-100 hover:bg-bg-200 disabled:opacity-60 transition-colors shrink-0";
+const buttonClass = paneButtonClass;
 
 function Row({ title, desc, children }: { title: string; desc: string; children: ReactNode }) {
-  return (
-    <li className="flex items-start justify-between gap-4 py-4">
-      <div className="min-w-0 flex-1">
-        <p className="text-sm font-medium text-text-100">{title}</p>
-        <p className="text-[12px] text-text-400 mt-0.5">{desc}</p>
-      </div>
-      {children}
-    </li>
-  );
+  return <PaneRow label={title} desc={desc}>{children}</PaneRow>;
 }
 
 /** The GitHub account connected from a new project ("Connect GitHub"): who it is and Disconnect,
@@ -32,20 +22,19 @@ function GithubAccountSection() {
   const g = useTranslations().github;
   const status = useGithubStatus();
   return (
-    <section>
-      <h3 className="text-sm font-semibold text-text-100 mb-2">{g.account}</h3>
+    <PaneGroup title={g.account}>
       {status.state === "connected" ? (
-        <ul className="divide-y divide-bg-300 border-t border-bg-300">
-          <Row title={g.connectedAs.replace("{login}", status.login)} desc={g.accountHint}>
-            <button type="button" className={buttonClass} onClick={() => void disconnectGithub()}>{g.disconnect}</button>
-          </Row>
-        </ul>
+        <Row title={g.connectedAs.replace("{login}", status.login)} desc={g.accountHint}>
+          <button type="button" className={buttonClass} onClick={() => void disconnectGithub()}>{g.disconnect}</button>
+        </Row>
       ) : (
-        <div className="overflow-hidden rounded-[8px] border border-bg-300 [&>div]:border-t-0">
-          <ConnectGithubRow always />
+        <div className="py-3">
+          <div className="overflow-hidden rounded-[8px] ring-1 ring-inset ring-text-100/[0.08] [&>div]:border-t-0">
+            <ConnectGithubRow always />
+          </div>
         </div>
       )}
-    </section>
+    </PaneGroup>
   );
 }
 
@@ -71,9 +60,9 @@ function TokenRow({ title, desc, stored, onSave, onRemove }: {
     }
   };
   return (
-    <li className="py-4">
-      <p className="text-sm font-medium text-text-100">{title}</p>
-      <p className="text-[12px] text-text-400 mt-0.5">{desc}</p>
+    <div className="py-3">
+      <p className="text-[14px] leading-5 text-text-100">{title}</p>
+      <p className="mt-1 text-[14px] leading-5 text-text-300">{desc}</p>
       <div className="mt-2.5 flex items-center gap-2">
         {stored ? (
           <>
@@ -96,7 +85,7 @@ function TokenRow({ title, desc, stored, onSave, onRemove }: {
               aria-label={`${title}: ${c.tokenPlaceholder}`}
               autoComplete="off"
               spellCheck={false}
-              className={`${fieldInputClass} h-8 py-0 rounded-[6px] max-w-[360px]`}
+              className={`${paneFieldClass} w-[320px]`}
             />
             <button type="button" className={buttonClass} disabled={busy || !draft.trim()} onClick={() => void run(() => onSave(draft.trim()))}>
               {busy && <Loader2 className="w-3.5 h-3.5 animate-spin" />}
@@ -105,7 +94,7 @@ function TokenRow({ title, desc, stored, onSave, onRemove }: {
           </>
         )}
       </div>
-    </li>
+    </div>
   );
 }
 
@@ -181,23 +170,23 @@ export function CloudSettingsSection({ settings }: { settings: Settings }) {
   );
 
   return (
-    <div className="space-y-10">
-      <h3 className="text-base font-semibold text-text-100">{t.codeSettings.cloudTitle}</h3>
-      <p className="text-[12px] text-text-400 leading-relaxed -mt-9">{c.intro}</p>
+    <div>
+      <PaneGroup title={t.codeSettings.cloudTitle}>
+        <p className="py-3 text-[14px] leading-5 text-text-300">{c.intro}</p>
+      </PaneGroup>
 
       <GithubAccountSection />
 
       {!signedIn ? (
-        <p className="text-sm text-text-400">{c.signedOut}</p>
+        <p className="text-[14px] leading-5 text-text-300">{c.signedOut}</p>
       ) : (
         <>
-          <section>
-            <h3 className="text-sm font-semibold text-text-100">{c.providersHeading}</h3>
-            <p className="text-[12px] text-text-400 mt-0.5 mb-2">{c.providersIntro}</p>
+          <PaneGroup title={c.providersHeading}>
+            <p className="py-3 text-[14px] leading-5 text-text-300">{c.providersIntro}</p>
             {withKey.length === 0 ? (
-              <p className="text-[12px] text-text-400 border-t border-bg-300 pt-4">{c.noProviders}</p>
+              <p className="py-3 text-[14px] leading-5 text-text-400">{c.noProviders}</p>
             ) : (
-              <ul className="divide-y divide-bg-300 border-t border-bg-300">
+              <>
                 {withKey.map((id) => {
                   const support = cloudSupport(id, settings);
                   const key = providerCloudKey(id);
@@ -205,14 +194,14 @@ export function CloudSettingsSection({ settings }: { settings: Settings }) {
                   if (!support.ok) {
                     return (
                       <Row key={id} title={PROVIDERS[id].name} desc={support.reason === "local" ? c.localOnly : c.cliOnly}>
-                        <DisabledToggle />
+                        <SettingsToggle checked={false} onChange={() => undefined} label={PROVIDERS[id].name} disabled />
                       </Row>
                     );
                   }
                   return (
                     <Row key={id} title={PROVIDERS[id].name} desc={on ? c.synced : c.notSynced}>
                       {busyKey === key ? (
-                        <Loader2 className="w-4 h-4 mt-1 animate-spin text-text-400" />
+                        <Loader2 className="w-4 h-4 animate-spin text-text-400" />
                       ) : (
                         <SettingsToggle
                           label={PROVIDERS[id].name}
@@ -223,13 +212,11 @@ export function CloudSettingsSection({ settings }: { settings: Settings }) {
                     </Row>
                   );
                 })}
-              </ul>
+              </>
             )}
-          </section>
+          </PaneGroup>
 
-          <section>
-            <h3 className="text-sm font-semibold text-text-100 mb-2">{c.accountsHeading}</h3>
-            <ul className="divide-y divide-bg-300 border-t border-bg-300">
+          <PaneGroup title={c.accountsHeading}>
               <TokenRow
                 title={PROVIDERS["claude-code"].name}
                 desc={c.claudeDesc}
@@ -244,8 +231,7 @@ export function CloudSettingsSection({ settings }: { settings: Settings }) {
                 onSave={(v) => change(GITHUB_CLOUD_KEY, v)}
                 onRemove={() => change(GITHUB_CLOUD_KEY, null)}
               />
-            </ul>
-          </section>
+          </PaneGroup>
 
           <section className="flex items-center gap-3">
             <button type="button" className={buttonClass} disabled={test === "testing"} onClick={() => void runTest()}>

@@ -1,17 +1,15 @@
-import { useEffect, useState } from "react";
-import { useAppearance, setAppearance, CODE_THEMES, codePaletteFor, type InterfaceFont, type TranscriptTextSize, type ChatWidth, type CodeTheme, type ReduceMotion } from "@/lib/appearance";
+import { useAppearance, setAppearance, CODE_FONT_SIZES, CODE_THEMES, DEFAULT_CODE_FONT_SIZE, codePaletteFor, MONO_STACK, SERIF_STACK, type CodeFontSize, type Contrast, type InterfaceFont, type TranscriptTextSize, type ChatWidth, type CodeTheme, type ReduceMotion, type ResponseFont } from "@/lib/appearance";
 import { tokenize } from "@/lib/highlight";
 import type { AmbientKind, AmbientVolume } from "@/lib/ambientSound";
-import { loadGlobalConfig, updateGeneralPreferences } from "@/lib/globalConfig";
 import { useTranslations } from "@/lib/i18n";
-import { isHighContrast, setHighContrast, useTheme, type ThemePreference } from "@/lib/theme";
-import { SectionTitle, SegmentedControl, SettingGroup, SettingRow, SettingsToggle } from "./settingsControls";
+import { useTheme, type ThemePreference } from "@/lib/theme";
+import { PaneGroup, PaneRow, PaneSegmented, SettingsToggle, paneFieldClass } from "./settingsControls";
 import { useSettingAnchor } from "./useSettingAnchor";
 import { ThemeColorsCard } from "./ThemeColorsCard";
-import { ThemeModeCards } from "./ThemeModeCards";
-import { fieldInputClass } from "./fieldClasses";
 import { SettingSelect } from "./SettingSelect";
+import { PaneIcon, type PaneIconName } from "./settingsNavIcons";
 import { useSavedField } from "./useSaveOnLeave";
+import { cn } from "@/lib/utils";
 
 const CODE_PREVIEW_LINES: { ln: string; type: "ctx" | "del" | "add"; code: string }[] = [
   { ln: "1", type: "ctx", code: "function greet(name: string) {" },
@@ -20,6 +18,8 @@ const CODE_PREVIEW_LINES: { ln: string; type: "ctx" | "del" | "add"; code: strin
   { ln: "3", type: "ctx", code: "}" },
 ];
 
+/** A few lines of a diff in a code theme: a removed line marked red at its left edge, an added
+ *  one green. */
 function CodeThemePreview({ theme }: { theme: CodeTheme }) {
   const p = codePaletteFor(theme);
   const style = {
@@ -31,17 +31,14 @@ function CodeThemePreview({ theme }: { theme: CodeTheme }) {
   return (
     <pre
       style={style}
-      className="w-full overflow-x-auto rounded-md border border-bg-300 py-1.5 text-[12px] leading-relaxed font-mono whitespace-pre bg-[color:var(--code-bg)] text-[color:var(--code-plain)]"
+      className="w-full overflow-x-auto rounded-[8px] border border-text-100/[0.08] py-2 text-[12px] leading-[18px] font-mono whitespace-pre bg-[color:var(--code-bg)] text-[color:var(--code-plain)]"
     >
       {CODE_PREVIEW_LINES.map((l, i) => (
         <div
           key={i}
-          className={`flex px-2 ${l.type === "add" ? "bg-[color:var(--code-addBg)]" : l.type === "del" ? "bg-[color:var(--code-delBg)]" : ""}`}
+          className={`flex border-l-[3px] pr-2 ${l.type === "add" ? "border-green-500 bg-[color:var(--code-addBg)]" : l.type === "del" ? "border-red-500 bg-[color:var(--code-delBg)]" : "border-transparent"}`}
         >
-          <span className="select-none w-6 shrink-0 pr-2 text-right text-[color:var(--code-line)]">{l.ln}</span>
-          <span className="select-none w-3 shrink-0 text-[color:var(--code-line)]">
-            {l.type === "add" ? "+" : l.type === "del" ? "-" : " "}
-          </span>
+          <span className="select-none w-8 shrink-0 pr-3 text-right text-[color:var(--code-line)]">{l.ln}</span>
           <span className="min-w-0">
             {tokenize(l.code, "ts").map((t, j) => (
               <span key={j} className={t.cls}>{t.text}</span>
@@ -53,37 +50,17 @@ function CodeThemePreview({ theme }: { theme: CodeTheme }) {
   );
 }
 
-function CodeThemePicker({
-  mode,
-  value,
-  onChange,
-}: {
-  mode: "light" | "dark";
-  value: CodeTheme;
-  onChange: (t: CodeTheme) => void;
-}) {
-  const cs = useTranslations().codeSettings;
-  const options = CODE_THEMES.filter((t) => t.mode === mode);
-  return (
-    <div className="min-w-0 flex-1 space-y-1.5">
-      <SettingSelect<CodeTheme>
-        align="left"
-        ariaLabel={mode === "dark" ? cs.darkThemeTitle : cs.lightThemeTitle}
-        value={value}
-        options={options.map((t) => ({ id: t.id, label: t.label }))}
-        onChange={onChange}
-      />
-      <CodeThemePreview theme={value} />
-    </div>
-  );
-}
-
-const CHAT_FONTS = ["system", "serif", "mono"] as const;
-const APPEARANCE_PREFS: ThemePreference[] = ["auto", "light", "dark", "pink"];
+const THEMES: { id: ThemePreference; icon: PaneIconName }[] = [
+  { id: "auto", icon: "computer" },
+  { id: "light", icon: "sun" },
+  { id: "dark", icon: "moon" },
+  { id: "pink", icon: "heart" },
+];
 
 /** Settings › Appearance: theme and colors, fonts and sizes, accessibility, and how code looks. */
 export function AppearanceSettingsSection() {
   const t = useTranslations().settings;
+  const ap = t.appearancePane;
   const g = t.generalPage;
   const a = t.appearance;
   const cs = useTranslations().codeSettings;
@@ -91,72 +68,56 @@ export function AppearanceSettingsSection() {
   const { preference, resolved, setPreference } = useTheme();
   const appearance = useAppearance();
   const codeFontField = useSavedField(appearance.codeFont, (codeFont) => setAppearance({ codeFont }));
-  const highContrast = isHighContrast(preference);
-  const [chatFont, setChatFont] = useState("system");
-  useEffect(() => {
-    void loadGlobalConfig().then((cfg) => setChatFont(cfg.general?.chatFont ?? "system"));
-  }, []);
   const codeGroup = useSettingAnchor("codeAppearance");
-
-  const themeValue = APPEARANCE_PREFS.includes(preference as ThemePreference) ? preference : "auto";
+  const themeValue: ThemePreference = THEMES.some((x) => x.id === preference) ? preference : "auto";
+  const px = (size: number) => ap.codeFontSizePx.replace("{size}", String(size));
+  const themeLabel = (id: ThemePreference) => (id === "auto" ? a.auto : id === "light" ? a.light : id === "pink" ? a.pink : a.dark);
 
   return (
-    <div className="space-y-8">
-      <SectionTitle>{t.appearanceNav}</SectionTitle>
-      <SettingGroup title={cs.generalTitle}>
-        <div className="pt-3 pb-4">
-          <p className="text-sm font-medium text-text-100 mb-2.5">{g.appearance}</p>
-          <ThemeModeCards
-            ariaLabel={g.appearance}
+    <div>
+      {/* The pane names its page in the menu, not over the content. */}
+      <h2 className="sr-only">{t.appearanceNav}</h2>
+      <PaneGroup title={cs.generalTitle}>
+        <PaneRow label={ap.theme}>
+          <PaneSegmented<ThemePreference>
+            ariaLabel={ap.theme}
             value={themeValue}
+            options={THEMES.map((x) => ({ id: x.id, label: themeLabel(x.id), icon: <PaneIcon name={x.icon} className="size-5" /> }))}
             onChange={setPreference}
-            options={APPEARANCE_PREFS.map((id) => ({
-              id,
-              label: id === "auto" ? a.auto : id === "light" ? a.light : id === "pink" ? a.pink : a.dark,
-            }))}
           />
-        </div>
+        </PaneRow>
         {/* Only the mode in use (in Auto, the one the system is in). Pink and high contrast keep
             their own palettes, so there is nothing to tune there. */}
-        {(resolved === "light" || resolved === "dark") && (
-          <div className="py-4">
-            <ThemeColorsCard key={resolved} mode={resolved} />
-          </div>
-        )}
-        <SettingRow title={cs.interfaceFontTitle} desc={cs.interfaceFontDesc}>
-          <SegmentedControl<InterfaceFont>
+        {(resolved === "light" || resolved === "dark") && <ThemeColorsCard key={resolved} mode={resolved} />}
+        <PaneRow label={ap.interfaceFont} desc={ap.interfaceFontDesc}>
+          <SettingSelect<InterfaceFont>
+            pane
+            ariaLabel={ap.interfaceFont}
             value={appearance.interfaceFont}
             options={[
-              { id: "sans", label: cs.interfaceFontSans },
-              { id: "system", label: cs.interfaceFontSystem },
+              { id: "sans", label: cs.interfaceFontSans, font: '"Inter Variable", "Inter", system-ui, sans-serif' },
+              { id: "system", label: cs.interfaceFontSystem, font: 'system-ui, -apple-system, "Segoe UI", Roboto, sans-serif' },
             ]}
             onChange={(v) => setAppearance({ interfaceFont: v })}
           />
-        </SettingRow>
-        <SettingRow title={g.chatFont}>
-          <SettingSelect<string>
-            ariaLabel={g.chatFont}
-            value={chatFont}
-            options={CHAT_FONTS.map((id) => ({ id, label: g.chatFonts[id] }))}
-            onChange={(id) => {
-              setChatFont(id);
-              void updateGeneralPreferences({ chatFont: id });
-            }}
-          />
-        </SettingRow>
-        <SettingRow title={cs.transcriptSizeTitle} desc={cs.transcriptSizeDesc}>
-          <SegmentedControl<TranscriptTextSize>
-            value={appearance.transcriptTextSize}
+        </PaneRow>
+        <PaneRow label={ap.responseFont}>
+          <SettingSelect<ResponseFont>
+            pane
+            ariaLabel={ap.responseFont}
+            value={appearance.responseFont}
             options={[
-              { id: "small", label: cs.sizeSmall },
-              { id: "medium", label: cs.sizeMedium },
-              { id: "large", label: cs.sizeLarge },
+              { id: "default", label: g.chatFonts.system },
+              { id: "serif", label: g.chatFonts.serif, font: SERIF_STACK },
+              { id: "mono", label: g.chatFonts.mono, font: MONO_STACK },
             ]}
-            onChange={(v) => setAppearance({ transcriptTextSize: v })}
+            onChange={(v) => setAppearance({ responseFont: v })}
           />
-        </SettingRow>
-        <SettingRow title={tChatUi.widthTitle} desc={tChatUi.widthDesc}>
-          <SegmentedControl<ChatWidth>
+        </PaneRow>
+        <PaneRow label={ap.transcriptWidth} desc={ap.transcriptWidthDesc}>
+          <SettingSelect<ChatWidth>
+            pane
+            ariaLabel={ap.transcriptWidth}
             value={appearance.chatWidth}
             options={[
               { id: "narrow", label: tChatUi.widthNarrow },
@@ -165,23 +126,39 @@ export function AppearanceSettingsSection() {
             ]}
             onChange={(v) => setAppearance({ chatWidth: v })}
           />
-        </SettingRow>
-        <SettingRow title={cs.themeSoundTitle} desc={cs.themeSoundDesc}>
+        </PaneRow>
+        <PaneRow label={cs.transcriptSizeTitle} desc={cs.transcriptSizeDesc}>
+          <SettingSelect<TranscriptTextSize>
+            pane
+            ariaLabel={cs.transcriptSizeTitle}
+            value={appearance.transcriptTextSize}
+            options={[
+              { id: "small", label: cs.sizeSmall },
+              { id: "medium", label: cs.sizeMedium },
+              { id: "large", label: cs.sizeLarge },
+            ]}
+            onChange={(v) => setAppearance({ transcriptTextSize: v })}
+          />
+        </PaneRow>
+        <PaneRow label={cs.themeSoundTitle} desc={cs.themeSoundDesc}>
           <SettingSelect<"off" | AmbientKind>
-            value={appearance.themeSound}
+            pane
             ariaLabel={cs.themeSoundTitle}
-            onChange={(v) => setAppearance({ themeSound: v })}
+            value={appearance.themeSound}
             options={[
               { id: "off", label: cs.themeSoundOff },
               { id: "rain", label: cs.themeSoundRain },
               { id: "campfire", label: cs.themeSoundCampfire },
               { id: "ambience", label: cs.themeSoundAmbience },
             ]}
+            onChange={(v) => setAppearance({ themeSound: v })}
           />
-        </SettingRow>
+        </PaneRow>
         {appearance.themeSound !== "off" && (
-          <SettingRow title={cs.themeSoundVolumeTitle}>
-            <SegmentedControl<AmbientVolume>
+          <PaneRow label={cs.themeSoundVolumeTitle}>
+            <SettingSelect<AmbientVolume>
+              pane
+              ariaLabel={cs.themeSoundVolumeTitle}
               value={appearance.themeSoundVolume}
               options={[
                 { id: "low", label: cs.volumeLow },
@@ -190,72 +167,98 @@ export function AppearanceSettingsSection() {
               ]}
               onChange={(v) => setAppearance({ themeSoundVolume: v })}
             />
-          </SettingRow>
+          </PaneRow>
         )}
-      </SettingGroup>
+      </PaneGroup>
 
-      <SettingGroup title={cs.accessibilityTitle}>
-        <SettingRow title={cs.reduceMotionTitle} desc={cs.reduceMotionDesc}>
-          <SegmentedControl<ReduceMotion>
+      <PaneGroup title={cs.accessibilityTitle}>
+        <PaneRow label={ap.motion} desc={ap.motionDesc}>
+          <SettingSelect<ReduceMotion>
+            pane
+            ariaLabel={ap.motion}
             value={appearance.reduceMotion}
             options={[
               { id: "system", label: cs.motionSystem },
-              { id: "on", label: cs.motionOn },
-              { id: "off", label: cs.motionOff },
+              { id: "on", label: ap.motionReduced },
+              { id: "off", label: ap.standard },
             ]}
             onChange={(v) => setAppearance({ reduceMotion: v })}
           />
-        </SettingRow>
-        <SettingRow title={cs.highContrastTitle} desc={cs.highContrastDesc}>
-          <SettingsToggle
-            checked={highContrast}
-            onChange={setHighContrast}
-            label={cs.highContrastTitle}
+        </PaneRow>
+        <PaneRow label={ap.contrast} desc={ap.contrastDesc}>
+          <SettingSelect<Contrast>
+            pane
+            ariaLabel={ap.contrast}
+            value={appearance.contrast}
+            options={[
+              { id: "system", label: cs.motionSystem },
+              { id: "increased", label: ap.contrastIncreased },
+            ]}
+            onChange={(v) => setAppearance({ contrast: v })}
           />
-        </SettingRow>
-        <SettingRow title={cs.keepPopupsTitle} desc={cs.keepPopupsDesc}>
-          <SettingsToggle
-            checked={appearance.keepPopups}
-            onChange={(v) => setAppearance({ keepPopups: v })}
-            label={cs.keepPopupsTitle}
+        </PaneRow>
+        <PaneRow label={ap.popups} desc={ap.popupsDesc}>
+          <SettingSelect<"auto" | "keep">
+            pane
+            ariaLabel={ap.popups}
+            value={appearance.keepPopups ? "keep" : "auto"}
+            options={[
+              { id: "auto", label: ap.popupsAuto },
+              { id: "keep", label: ap.popupsKeep },
+            ]}
+            onChange={(v) => setAppearance({ keepPopups: v === "keep" })}
           />
-        </SettingRow>
-        <SettingRow title={cs.dynamicChatsTitle} desc={cs.dynamicChatsDesc}>
+        </PaneRow>
+        <PaneRow label={ap.dynamicTitle} desc={cs.dynamicChatsDesc}>
           <SettingsToggle
             checked={appearance.dynamicConversations}
             onChange={(v) => setAppearance({ dynamicConversations: v })}
-            label={cs.dynamicChatsTitle}
+            label={ap.dynamicTitle}
           />
-        </SettingRow>
-      </SettingGroup>
+        </PaneRow>
+        <PaneRow label={ap.scrollOnSend} desc={ap.scrollOnSendDesc}>
+          <SettingsToggle
+            checked={appearance.scrollOnSend}
+            onChange={(v) => setAppearance({ scrollOnSend: v })}
+            label={ap.scrollOnSend}
+          />
+        </PaneRow>
+      </PaneGroup>
 
       <div ref={codeGroup}>
-      <SettingGroup title={cs.codeGroupTitle}>
-        <div className="py-3.5">
-          <p className="text-sm font-medium text-text-100">{cs.codeThemeTitle}</p>
-          <p className="text-[12px] text-text-400 mt-0.5 mb-2.5">{cs.codeThemeDesc}</p>
-          <div className="flex gap-3">
-            <CodeThemePicker
-              mode="dark"
-              value={appearance.codeThemeDark}
-              onChange={(t) => setAppearance({ codeThemeDark: t })}
-            />
-            <CodeThemePicker
-              mode="light"
-              value={appearance.codeThemeLight}
-              onChange={(t) => setAppearance({ codeThemeLight: t })}
-            />
+        <PaneGroup title={cs.codeGroupTitle}>
+          <div className="grid grid-cols-2 gap-3 py-3">
+            {(["light", "dark"] as const).map((mode) => (
+              <div key={mode} className="min-w-0 space-y-2">
+                <SettingSelect<CodeTheme>
+                  pane
+                  filled
+                  align="left"
+                  ariaLabel={mode === "dark" ? cs.darkThemeTitle : cs.lightThemeTitle}
+                  value={mode === "dark" ? appearance.codeThemeDark : appearance.codeThemeLight}
+                  options={CODE_THEMES.filter((x) => x.mode === mode).map((x) => ({ id: x.id, label: x.label }))}
+                  onChange={(v) => setAppearance(mode === "dark" ? { codeThemeDark: v } : { codeThemeLight: v })}
+                />
+                <CodeThemePreview theme={mode === "dark" ? appearance.codeThemeDark : appearance.codeThemeLight} />
+              </div>
+            ))}
           </div>
-        </div>
-        <SettingRow title={cs.codeFontTitle} desc={cs.codeFontDesc}>
-          <input
-            type="text"
-            className={`${fieldInputClass} w-52`}
-            placeholder={cs.codeFontPlaceholder}
-            {...codeFontField}
-          />
-        </SettingRow>
-      </SettingGroup>
+          <PaneRow label={ap.codeFont} desc={ap.codeFontDesc}>
+            <input type="text" aria-label={ap.codeFont} className={cn(paneFieldClass, "w-[224px]")} placeholder={cs.codeFontPlaceholder} {...codeFontField} />
+          </PaneRow>
+          <PaneRow label={ap.codeFontSize} desc={ap.codeFontSizeDesc}>
+            <SettingSelect<`${CodeFontSize}`>
+              pane
+              ariaLabel={ap.codeFontSize}
+              value={`${appearance.codeFontSize}`}
+              options={CODE_FONT_SIZES.map((size) => ({
+                id: `${size}`,
+                label: size === DEFAULT_CODE_FONT_SIZE ? ap.codeFontSizeDefault.replace("{size}", px(size)) : px(size),
+              }))}
+              onChange={(v) => setAppearance({ codeFontSize: Number(v) as CodeFontSize })}
+            />
+          </PaneRow>
+        </PaneGroup>
       </div>
     </div>
   );

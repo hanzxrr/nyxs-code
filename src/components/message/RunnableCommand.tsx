@@ -9,6 +9,7 @@ import { showInTerminal, terminalRunOutput } from "@/lib/terminalRun";
 import { cn } from "@/lib/utils";
 import { defaultToolPromptEnv, subscribeShellInfo } from "@/tools/env";
 import { commandRows, useCommandRunEnv, type CommandRow } from "./commandRun";
+import { CODE_TEXT, CODE_TEXT_SM } from "@/lib/appearance";
 
 /** The shell a Run uses on this PC, for the button's label. */
 const localShellName = () => defaultToolPromptEnv().shell;
@@ -98,7 +99,8 @@ function RunOutput({ run, onOpen }: { run: Run; onOpen: () => void }) {
           stickRef.current = el.scrollHeight - el.scrollTop - el.clientHeight < 24;
         }}
         className={cn(
-          "max-h-60 overflow-auto custom-scrollbar py-2 pl-3.5 pr-10 font-mono text-[12.5px] leading-relaxed whitespace-pre-wrap break-all",
+          "max-h-60 overflow-auto custom-scrollbar py-2 pl-3.5 pr-10 font-mono leading-relaxed whitespace-pre-wrap break-all",
+          CODE_TEXT_SM,
           run.status === "error" ? "text-danger" : "text-text-300",
         )}
       >
@@ -237,7 +239,7 @@ export function RunnableCommand({
     const running = runs[i]?.status === "running";
     return (
       <Fragment key={i}>
-        <pre className="py-0.5 font-mono text-[13px] leading-relaxed" style={{ minWidth: `${widthCh}ch` }}>
+        <pre className={`py-0.5 font-mono leading-relaxed ${CODE_TEXT}`} style={{ minWidth: `${widthCh}ch` }}>
           <code className="whitespace-pre">{row.text ? <ShellCode code={row.text} /> : " "}</code>
         </pre>
         <div className="flex items-center gap-0.5">

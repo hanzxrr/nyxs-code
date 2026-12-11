@@ -29,7 +29,7 @@ afterEach(() => {
 describe("Settings text fields", () => {
   it("write nothing when the user only passes through them", () => {
     const view = render(<CodeSettingsSection />);
-    for (const placeholder of ["~/.nyxs/worktree", "Nyxs"]) {
+    for (const placeholder of ["Nyxs"]) {
       const field = view.getByPlaceholderText(placeholder);
       fireEvent.focus(field);
       fireEvent.blur(field);

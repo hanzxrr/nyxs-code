@@ -1,14 +1,12 @@
-import { useEffect, useState, type ReactNode } from "react";
-import { getTauriVersion, getVersion } from "@tauri-apps/api/app";
-import { Check, ChevronRight, Copy, FolderOpen, Loader2 } from "lucide-react";
-import { NyxsMascot } from "@/components/NyxsMascot";
-import { Button } from "@/components/ui/button";
+import { useEffect, useState } from "react";
+import { getTauriVersion } from "@tauri-apps/api/app";
+import { Check, ChevronRight, Copy, Loader2 } from "lucide-react";
 import { invoke } from "@/lib/ipc";
 import { useTranslations } from "@/lib/i18n";
-import { userNyxsDir } from "@/lib/paths";
 import { useUpdater } from "@/lib/updater";
 import { takeUpdateCheckRequest, UPDATE_CHECK_EVENT } from "@/lib/updateCheckRequest";
 import { startupMarks } from "@/lib/perfWatch";
+import { PaneRow, paneButtonClass } from "./settingsControls";
 
 /** What `device_info` reports about this computer (snake_case, as the backend sends it). */
 interface DeviceDetails {
@@ -19,40 +17,16 @@ interface DeviceDetails {
   total_memory?: string;
 }
 
-/** Settings › Desktop app: the installed version and its updates, where the data lives, and the
- *  details to attach to a bug report. */
-export function AboutPage({ onWhatsNew }: { onWhatsNew?: () => void }) {
+/** Settings › Desktop app's first row: the installed version, with what's new and the update
+ *  check beside it. A check only answers here when the user asked for it. */
+export function VersionRow({ version, onWhatsNew }: { version: string; onWhatsNew?: () => void }) {
   const t = useTranslations();
   const a = t.settings.aboutPage;
   const tu = t.update;
   const u = useUpdater();
-  const [version, setVersion] = useState<string | null>(null);
-  const [tauriVersion, setTauriVersion] = useState<string | null>(null);
-  const [device, setDevice] = useState<DeviceDetails | null>(null);
-  const [dataDir, setDataDir] = useState("");
-  const [open, setOpen] = useState(false);
-  const [copied, setCopied] = useState(false);
   // Background polls also run while this is on screen: only a check the user asked for answers
   // here, so "you have the latest version" doesn't appear on its own.
   const [asked, setAsked] = useState(false);
-
-  useEffect(() => {
-    let alive = true;
-    void getVersion().then((v) => { if (alive) setVersion(v); }, () => {});
-    void getTauriVersion().then((v) => { if (alive) setTauriVersion(v); }, () => {});
-    void userNyxsDir().then((d) => { if (alive) setDataDir(d); }, () => {});
-    void invoke<DeviceDetails>("device_info").then(
-      (d) => { if (alive) setDevice(d ?? {}); },
-      () => {},
-    );
-    return () => { alive = false; };
-  }, []);
-
-  useEffect(() => {
-    if (!copied) return;
-    const id = window.setTimeout(() => setCopied(false), 1500);
-    return () => window.clearTimeout(id);
-  }, [copied]);
 
   const recheck = u.recheck;
   useEffect(() => {
@@ -66,9 +40,6 @@ export function AboutPage({ onWhatsNew }: { onWhatsNew?: () => void }) {
     return () => window.removeEventListener(UPDATE_CHECK_EVENT, take);
   }, [recheck]);
 
-  // Outside the desktop app there is no installed version to show.
-  if (!version) return null;
-
   const searching = asked && u.checking;
   const check = () => {
     setAsked(true);
@@ -81,6 +52,50 @@ export function AboutPage({ onWhatsNew }: { onWhatsNew?: () => void }) {
   else if (u.status === "downloading") status = tu.downloading.replace("{pct}", String(Math.round(u.progress * 100)));
   else if (u.status === "available") status = tu.newVersionAvailable.replace("{version}", u.version ? ` (${u.version})` : "");
   else if (asked && !u.checking) status = u.checkFailed ? a.checkFailed : a.upToDate;
+
+  return (
+    <PaneRow
+      label={t.settings.desktopAppPane.version}
+      desc={status ? <span aria-live="polite">{status}</span> : undefined}
+    >
+      <span className="text-[14px] tabular-nums text-text-100">{version}</span>
+      {onWhatsNew && (
+        <button type="button" className={paneButtonClass} onClick={onWhatsNew}>{t.changelog.whatsNew}</button>
+      )}
+      {u.status === "available" ? (
+        <button type="button" className={`${paneButtonClass} bg-accent text-white hover:bg-accent/90`} onClick={() => void u.install()}>{tu.installAndRestart}</button>
+      ) : u.status === "error" ? (
+        <button type="button" className={paneButtonClass} onClick={check}>{tu.retry}</button>
+      ) : u.status === "idle" ? (
+        <button type="button" className={paneButtonClass} onClick={check} disabled={searching}>
+          {searching && <Loader2 className="size-3.5 animate-spin" />}
+          {searching ? a.checking : a.checkUpdates}
+        </button>
+      ) : null}
+    </PaneRow>
+  );
+}
+
+/** The details to attach to a bug report, folded until asked for, with a button that copies them. */
+export function TechnicalDetails({ version }: { version: string }) {
+  const a = useTranslations().settings.aboutPage;
+  const [tauriVersion, setTauriVersion] = useState<string | null>(null);
+  const [device, setDevice] = useState<DeviceDetails | null>(null);
+  const [open, setOpen] = useState(false);
+  const [copied, setCopied] = useState(false);
+
+  useEffect(() => {
+    let alive = true;
+    void getTauriVersion().then((v) => { if (alive) setTauriVersion(v); }, () => {});
+    void invoke<DeviceDetails>("device_info").then((d) => { if (alive) setDevice(d ?? {}); }, () => {});
+    return () => { alive = false; };
+  }, []);
+
+  useEffect(() => {
+    if (!copied) return;
+    const id = window.setTimeout(() => setCopied(false), 1500);
+    return () => window.clearTimeout(id);
+  }, [copied]);
 
   const webView = /Edg\/([\d.]+)/.exec(navigator.userAgent)?.[1] ?? null;
   const system = device?.os ? [device.os, device.os_version, device.arch].filter(Boolean).join(" ") : null;
@@ -103,86 +118,35 @@ export function AboutPage({ onWhatsNew }: { onWhatsNew?: () => void }) {
   };
 
   return (
-    <div className="space-y-8">
-      <div className="rounded-[8px] bg-bg-200 px-4 py-4">
-        <div className="flex items-center gap-3">
-          <NyxsMascot mood="rest" size={52} />
-          <div className="min-w-0 flex-1">
-            <p className="text-sm font-medium text-text-100">Nyxs</p>
-            <p className="text-[12px] text-text-400 mt-0.5">{a.tagline}</p>
+    <div>
+      <button
+        type="button"
+        aria-expanded={open}
+        onClick={() => setOpen((o) => !o)}
+        className="flex items-center gap-1.5 text-[14px] text-text-300 hover:text-text-100 transition-colors"
+      >
+        <ChevronRight className={`size-3.5 transition-transform ${open ? "rotate-90" : ""}`} />
+        {a.technical}
+      </button>
+      {open && (
+        <>
+          <dl className="mt-2 divide-y divide-text-100/[0.07]">
+            {rows.map(([label, value]) => (
+              <div key={label} className="flex justify-between gap-4 py-2 text-[14px]">
+                <dt className="shrink-0 text-text-300">{label}</dt>
+                <dd className="min-w-0 truncate text-right text-text-100">{value}</dd>
+              </div>
+            ))}
+          </dl>
+          <div className="mt-2 flex items-center gap-3">
+            <button type="button" className={paneButtonClass} onClick={copyDetails}>
+              {copied ? <Check className="size-3.5 text-green-400" /> : <Copy className="size-3.5" />}
+              {copied ? a.copied : a.copyDetails}
+            </button>
+            <span className="text-[13px] text-text-400">{a.copyHint}</span>
           </div>
-          <p className="text-[12px] font-mono text-text-400 shrink-0">{a.version.replace("{version}", version)}</p>
-        </div>
-
-        <Row title={a.updates} desc={status ? <span aria-live="polite">{status}</span> : null}>
-          {onWhatsNew && (
-            <Button onClick={onWhatsNew}>{t.changelog.whatsNew}</Button>
-          )}
-          {u.status === "available" ? (
-            <Button variant="primary" onClick={() => void u.install()}>{tu.installAndRestart}</Button>
-          ) : u.status === "error" ? (
-            <Button onClick={check}>{tu.retry}</Button>
-          ) : u.status === "idle" ? (
-            <Button onClick={check} disabled={searching}>
-              {searching && <Loader2 className="w-3.5 h-3.5 animate-spin" />}
-              {searching ? a.checking : a.checkUpdates}
-            </Button>
-          ) : null}
-        </Row>
-
-        <Row title={a.credits} desc={a.creditsDesc} />
-
-        <Row title={a.data} desc={a.dataDesc}>
-          <Button disabled={!dataDir} onClick={() => void invoke("agent_open_path", { path: dataDir }).catch(() => undefined)}>
-            <FolderOpen className="w-3.5 h-3.5" />
-            {a.openData}
-          </Button>
-        </Row>
-      </div>
-
-      <div>
-        <button
-          type="button"
-          aria-expanded={open}
-          onClick={() => setOpen((o) => !o)}
-          className="flex items-center gap-1.5 text-sm text-text-300 hover:text-text-100 transition-colors"
-        >
-          <ChevronRight className={`w-3.5 h-3.5 transition-transform ${open ? "rotate-90" : ""}`} />
-          {a.technical}
-        </button>
-
-        {open && (
-          <>
-            <dl className="mt-3 rounded-[8px] bg-bg-200 px-4">
-              {rows.map(([label, value]) => (
-                <div key={label} className="flex justify-between gap-4 border-t border-bg-300 first:border-t-0 py-2.5 text-[13px]">
-                  <dt className="text-text-400 shrink-0">{label}</dt>
-                  <dd className="min-w-0 truncate text-right text-text-100">{value}</dd>
-                </div>
-              ))}
-            </dl>
-            <div className="mt-2 flex items-center gap-3">
-              <Button onClick={copyDetails}>
-                {copied ? <Check className="w-3.5 h-3.5 text-green-400" /> : <Copy className="w-3.5 h-3.5" />}
-                {copied ? a.copied : a.copyDetails}
-              </Button>
-              <span className="text-[12px] text-text-400">{a.copyHint}</span>
-            </div>
-          </>
-        )}
-      </div>
-    </div>
-  );
-}
-
-function Row({ title, desc, children }: { title: string; desc?: ReactNode; children?: ReactNode }) {
-  return (
-    <div className="flex items-start justify-between gap-4 border-t border-bg-300 py-3">
-      <div className="min-w-0 flex-1">
-        <p className="text-sm text-text-100">{title}</p>
-        {desc && <p className="text-[12px] text-text-400 mt-0.5">{desc}</p>}
-      </div>
-      {children && <div className="flex shrink-0 items-center gap-2">{children}</div>}
+        </>
+      )}
     </div>
   );
 }

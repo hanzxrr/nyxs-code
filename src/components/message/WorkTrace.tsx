@@ -39,7 +39,8 @@ export function ReasoningSummary({
   const tMsg = useTranslations().message;
   const view = useTranscriptView();
   const [open, toggle] = useViewOpen(view !== "normal");
-  if (!text.trim()) return null;
+  // The focus view keeps only the messages: no reasoning.
+  if (!text.trim() || view === "focus") return null;
   const label = active
     ? tMsg.reasoningActive
     : seconds !== null
@@ -189,6 +190,9 @@ function WorkTraceView({
   const tMsg = useTranslations().message;
   const view = useTranscriptView();
   const [open, toggle] = useViewOpen(view === "verbose");
+  // The focus view hides the turn's work entirely; the cards that ask the user something live
+  // outside the trace, so they still show.
+  if (view === "focus") return null;
   const visible = items.filter((it) => it.kind === "tool" || (reasoningData[it.id] ?? "").trim());
   if (visible.length === 0 && notices.length === 0) return null;
   // The thinking view shows the reasoning above the folded steps, so it reads without opening them.

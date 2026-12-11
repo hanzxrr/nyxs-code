@@ -18,7 +18,7 @@ export function TranscriptViewNotice() {
   }, [changedAt]);
 
   if (!changedAt || hiddenAt === changedAt) return null;
-  const name = view === "thinking" ? t.thinking : view === "verbose" ? t.verbose : t.normal;
+  const name = t[view];
   return (
     <div
       role="status"

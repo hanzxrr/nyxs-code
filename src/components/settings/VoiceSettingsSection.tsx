@@ -1,15 +1,13 @@
 import { useEffect, useState } from "react";
-import { AudioLines } from "lucide-react";
-import { Button } from "@/components/ui/button";
 import { useTranslations } from "@/lib/i18n";
 import { describeError } from "@/lib/ipc";
 import { connectedVoiceServices, disconnectVoiceService, VOICE_SERVICES, type VoiceService } from "@/lib/voiceKeys";
 import { VoiceServiceKeyDialog } from "./VoiceServiceKeyDialog";
-import { VoiceServiceTile } from "./VoiceServiceTile";
+import { PaneGroup, PaneRow, paneButtonClass } from "./settingsControls";
 
-/** The voices a video can be narrated with. It takes nothing from where it's shown, so it can be
- *  moved as it is; its place in Settings is provisional. */
-export function VoiceSettingsSection() {
+/** The voices a video can be narrated with, as a group of rows under `title`: Nyxs' free voice
+ *  and the services that take the user's key. */
+export function VoiceSettingsSection({ title }: { title?: string }) {
   const t = useTranslations();
   const v = t.voiceSettings;
   // Null until it's known: a connected service must not offer Connect for a moment.
@@ -49,50 +47,37 @@ export function VoiceSettingsSection() {
   const about: Record<VoiceService, string> = { cartesia: v.cartesiaDesc, elevenlabs: v.elevenlabsDesc };
 
   return (
-    <div className="space-y-10">
-      <section>
-        <h3 className="text-sm font-semibold text-text-100 mb-2">{v.free}</h3>
-        <div className="flex items-center gap-3 py-4 border-t border-bg-300">
-          <span className="flex h-8 w-8 shrink-0 items-center justify-center rounded-[8px] bg-bg-200 text-text-300">
-            <AudioLines className="w-[18px] h-[18px]" strokeWidth={1.8} aria-hidden="true" />
-          </span>
-          <div className="min-w-0 flex-1">
-            <p className="text-sm font-medium text-text-100">{v.nyxsVoice}</p>
-            <p className="text-[12px] text-text-400 mt-0.5">{v.nyxsVoiceDesc}</p>
-          </div>
-        </div>
-      </section>
-      <section>
-        <h3 className="text-sm font-semibold text-text-100 mb-2">{v.ownKey}</h3>
-        <div className="divide-y divide-bg-300 border-t border-bg-300">
-          {VOICE_SERVICES.map(({ id, name }) => {
-            const on = connected?.includes(id) ?? false;
-            return (
-              <div key={id} className="flex items-center gap-3 py-4">
-                <VoiceServiceTile name={name} />
-                <div className="min-w-0 flex-1">
-                  <p className="text-sm font-medium text-text-100">{name}</p>
-                  <p className="flex items-center gap-1.5 text-[12px] text-text-400 mt-0.5">
-                    {on && <span className="w-1.5 h-1.5 rounded-full bg-green-500 shrink-0" />}
-                    {on ? t.settings.providerConnected : about[id]}
-                  </p>
-                </div>
-                {connected &&
-                  (on ? (
-                    <Button onClick={() => void disconnect(id)} disabled={busy === id} aria-label={`${t.settings.disconnect} ${name}`}>
-                      {t.settings.disconnect}
-                    </Button>
-                  ) : (
-                    <Button variant="primary" onClick={() => setAsking(id)} aria-label={`${t.settings.connect} ${name}`}>
-                      {t.settings.connect}
-                    </Button>
-                  ))}
-              </div>
-            );
-          })}
-        </div>
-        {error && <p role="alert" className="text-[12px] text-red-400">{error}</p>}
-      </section>
+    <PaneGroup title={title}>
+      <PaneRow label={v.nyxsVoice} desc={v.nyxsVoiceDesc}>
+        <span className="rounded-[6px] bg-text-100/[0.07] px-1.5 py-0.5 text-[12px] text-text-300">{v.free}</span>
+      </PaneRow>
+      {VOICE_SERVICES.map(({ id, name }) => {
+        const on = connected?.includes(id) ?? false;
+        return (
+          <PaneRow
+            key={id}
+            label={name}
+            desc={
+              <span className="flex items-center gap-1.5">
+                {on && <span className="size-1.5 shrink-0 rounded-full bg-green-500" />}
+                {on ? t.settings.providerConnected : about[id]}
+              </span>
+            }
+          >
+            {connected &&
+              (on ? (
+                <button type="button" className={paneButtonClass} onClick={() => void disconnect(id)} disabled={busy === id} aria-label={`${t.settings.disconnect} ${name}`}>
+                  {t.settings.disconnect}
+                </button>
+              ) : (
+                <button type="button" className={paneButtonClass} onClick={() => setAsking(id)} aria-label={`${t.settings.connect} ${name}`}>
+                  {t.settings.connect}
+                </button>
+              ))}
+          </PaneRow>
+        );
+      })}
+      {error && <p role="alert" className="py-2 text-[14px] text-danger">{error}</p>}
       {asking && (
         <VoiceServiceKeyDialog
           service={asking}
@@ -104,6 +89,6 @@ export function VoiceSettingsSection() {
           }}
         />
       )}
-    </div>
+    </PaneGroup>
   );
 }

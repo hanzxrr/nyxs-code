@@ -256,7 +256,7 @@ export function useVoiceInput({ textareaRef, onTranscript, onLiveText, onError, 
         cancelRequestedRef.current = true;
     }, []);
 
-    return { voiceState, getVoiceLevel, stopVoice, cancelVoice, micMenuOpen, setMicMenuOpen, mics, micId, chooseMic, onMicPointerDown, onMicPointerUp, onMicClick, openMicMenu };
+    return { voiceState, getVoiceLevel, stopVoice, cancelVoice, toggleVoice, micMenuOpen, setMicMenuOpen, mics, micId, chooseMic, onMicPointerDown, onMicPointerUp, onMicClick, openMicMenu };
 }
 
 export type VoiceInput = ReturnType<typeof useVoiceInput>;
