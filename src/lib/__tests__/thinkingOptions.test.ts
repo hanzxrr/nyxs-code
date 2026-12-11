@@ -102,3 +102,25 @@ describe("thinking on Gemini through Google's API", () => {
     expect(thinkingOptions(google("gemini-2.0-flash"), "max", false)).toEqual({});
   });
 });
+
+describe("thinking on DeepSeek V4 behind a custom endpoint", () => {
+  const custom = (apiModel: string) => m("custom", apiModel);
+  const effort = (level: "low" | "medium" | "high" | "extra" | "max", thinking = false) =>
+    (thinkingOptions(custom("deepseek-v4.1-flash"), level, thinking).providerOptions?.custom as { chat_template_kwargs?: { reasoning_effort?: number } }).chat_template_kwargs?.reasoning_effort;
+
+  it("sends the effort out of 100 through the chat template, where vLLM takes a number", () => {
+    expect(effort("low")).toBe(25);
+    expect(effort("medium")).toBe(50);
+    expect(effort("high")).toBe(75);
+    expect(effort("extra")).toBe(100);
+    expect(effort("max")).toBe(100);
+    expect(effort("medium", true)).toBe(75);
+  });
+
+  it("leaves other hosts of DeepSeek and other custom models alone", () => {
+    expect(supportsThinking(custom("deepseek-v4-flash"))).toBe(true);
+    expect(supportsThinking(custom("qwen3.8-flash-next"))).toBe(false);
+    expect(thinkingOptions(m("qwen", "deepseek-v4.1-flash"), "max", false)).toEqual({});
+    expect(thinkingOptions(m("deepseek", "deepseek-v4-pro"), "max", false)).toEqual({});
+  });
+});

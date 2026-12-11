@@ -236,6 +236,7 @@ describe("what Claude Code is started with", () => {
     const append = fake.starts[0].appendSystemPrompt as string;
     expect(append).toContain("# Project instructions (from NYXS.md)");
     expect(append.endsWith("Usa pnpm, nunca npm.")).toBe(true);
+    expect(append).toContain("# Working with this user");
   });
 
   it("gives the session the folders added to it, and a fresh process once one more is added", async () => {

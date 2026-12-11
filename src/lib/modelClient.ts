@@ -1,6 +1,6 @@
 import type { LanguageModelV3 } from "@ai-sdk/provider";
 import { fetch as tauriFetch } from "@tauri-apps/plugin-http";
-import { getModel, getActiveModels, claudeThinking, geminiThinking, supportsThinking, supportsThinkingTypeParam, supportsReasoningEffortParam, runsInCli, PROVIDERS, videoModelKey, type ModelInfo, type ProviderId } from "./models";
+import { getModel, getActiveModels, claudeThinking, geminiThinking, supportsThinking, supportsThinkingTypeParam, supportsReasoningEffortParam, supportsDeepseekEffort, runsInCli, PROVIDERS, videoModelKey, type ModelInfo, type ProviderId } from "./models";
 import { type Settings } from "./settings";
 import { normalizeBaseUrl } from "./providerModels";
 import { type EffortLevel, effortRank } from "./effort";
@@ -180,6 +180,15 @@ const EFFORT_BUDGET: Record<EffortLevel, number> = {
   max: 32000,
 };
 
+/** DeepSeek V4.1's reasoning effort, out of 100, for each level of the picker. */
+const DEEPSEEK_EFFORT: Record<EffortLevel, number> = {
+  low: 25,
+  medium: 50,
+  high: 75,
+  extra: 100,
+  max: 100,
+};
+
 export function thinkingOptions(model: ModelInfo, effort: EffortLevel, thinking: boolean): ModelCallOptions {
   if (!supportsThinking(model)) return {};
   let level = effort;
@@ -203,6 +212,12 @@ export function thinkingOptions(model: ModelInfo, effort: EffortLevel, thinking:
   if (supportsReasoningEffortParam(model)) {
     const re = level === "low" ? "low" : level === "medium" ? "medium" : "high";
     return { providerOptions: { [model.provider]: { reasoning_effort: re } } };
+  }
+  if (supportsDeepseekEffort(model)) {
+    // vLLM's top-level `reasoning_effort` only takes names, and V4.1's named levels skip the
+    // low end (low = 50). The encoder also takes a number from 1 to 100 through
+    // `chat_template_kwargs`, so each level gets an even step of it.
+    return { providerOptions: { [model.provider]: { chat_template_kwargs: { reasoning_effort: DEEPSEEK_EFFORT[level] } } } };
   }
   const claude = model.provider === "anthropic" ? claudeThinking(model.apiModel) : null;
   if (claude?.mode === "adaptive") {

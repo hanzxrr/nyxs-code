@@ -172,6 +172,15 @@ export function supportsReasoningEffortParam(model: ModelInfo | undefined): bool
   return /minimax/i.test(model.apiModel);
 }
 
+/** DeepSeek V4 served by vLLM behind a custom endpoint takes its reasoning effort as a number
+ *  from 1 to 100; with none it reasons at 75, so without this the effort picker changed
+ *  nothing. Only the custom provider: other hosts of the same weights (DeepSeek's API,
+ *  DashScope, OpenRouter) have their own sets of levels. */
+export function supportsDeepseekEffort(model: ModelInfo | undefined): boolean {
+  if (!model || model.provider !== "custom") return false;
+  return /deepseek-v4/i.test(model.apiModel);
+}
+
 /** How a Claude model takes thinking on Anthropic's API. `adaptive` (Claude 4.6 and later, Fable,
  *  Mythos): it decides how much to think and `effort` sets the depth; `budget_tokens` is turned
  *  down with a 400 from 4.7 on. `budget` (Claude 3.7 to 4.5): a fixed thinking budget. `xhigh`:
@@ -220,7 +229,7 @@ export function supportsThinking(model: ModelInfo | undefined): boolean {
     case "openai":
       return /(^|[^a-z])(o1|o3|o4)|gpt-5/.test(id);
     default:
-      return supportsThinkingTypeParam(model) || supportsReasoningEffortParam(model);
+      return supportsThinkingTypeParam(model) || supportsReasoningEffortParam(model) || supportsDeepseekEffort(model);
   }
 }
 
