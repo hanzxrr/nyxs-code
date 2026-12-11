@@ -1,6 +1,6 @@
 //! "Keep the computer awake": stops the system from going to sleep. Two reasons hold it: the
-//! switch in the title bar's menu (until it is switched off or the app quits; nothing is saved,
-//! so every run starts with it off), and work in progress (turns or routines running, which the
+//! "Keep computer awake" switch (Settings › Desktop app and the title bar's menu; the app saves it
+//! and sends it at start), and work in progress (turns or routines running, which the
 //! app reports with `keep_awake_working` and lets go once it is idle). Either one keeps it on.
 
 use std::sync::Mutex;

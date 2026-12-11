@@ -94,23 +94,38 @@ pub fn quick_submit<R: Runtime>(app: AppHandle<R>, prompt: String) -> Result<(),
         .map_err(|e| e.to_string())
 }
 
+/// The shortcut that opens the quick window now (None: the user chose none, or it couldn't be
+/// registered).
 #[cfg(desktop)]
-pub fn register_shortcut<R: Runtime>(app: &AppHandle<R>) {
-    use tauri_plugin_global_shortcut::{
-        Code, GlobalShortcutExt, Modifiers, Shortcut, ShortcutState,
-    };
+static CURRENT: std::sync::Mutex<Option<tauri_plugin_global_shortcut::Shortcut>> =
+    std::sync::Mutex::new(None);
 
-    // A development build adds Alt, so it doesn't fight an installed Nyxs open at the same time
-    // for Ctrl+Shift+Space (the second one to start couldn't register it).
+/// Whether the global shortcuts plugin is running (a test run doesn't start it).
+#[cfg(desktop)]
+static PLUGIN_READY: std::sync::atomic::AtomicBool = std::sync::atomic::AtomicBool::new(false);
+
+/// The shortcut before the user changes it. A development build adds Alt, so it doesn't fight
+/// an installed Nyxs open at the same time for Ctrl+Shift+Space (the second one to start
+/// couldn't register it). The app shows the same default (`desktopSettings.ts`).
+#[cfg(desktop)]
+fn default_shortcut() -> tauri_plugin_global_shortcut::Shortcut {
+    use tauri_plugin_global_shortcut::{Code, Modifiers, Shortcut};
     let modifiers = if cfg!(debug_assertions) {
         Modifiers::CONTROL | Modifiers::SHIFT | Modifiers::ALT
     } else {
         Modifiers::CONTROL | Modifiers::SHIFT
     };
-    let shortcut = Shortcut::new(Some(modifiers), Code::Space);
+    Shortcut::new(Some(modifiers), Code::Space)
+}
+
+#[cfg(desktop)]
+pub fn register_shortcut<R: Runtime>(app: &AppHandle<R>) {
+    use tauri_plugin_global_shortcut::{GlobalShortcutExt, ShortcutState};
+
     let plugin = tauri_plugin_global_shortcut::Builder::new()
         .with_handler(move |app, pressed, event| {
-            if pressed == &shortcut && event.state() == ShortcutState::Pressed {
+            let current = *CURRENT.lock().unwrap_or_else(|e| e.into_inner());
+            if current.as_ref() == Some(pressed) && event.state() == ShortcutState::Pressed {
                 toggle(app);
             }
         })
@@ -119,12 +134,82 @@ pub fn register_shortcut<R: Runtime>(app: &AppHandle<R>) {
         log::error!("couldn't start the global shortcuts plugin: {err}");
         return;
     }
-    if let Err(err) = app.global_shortcut().register(shortcut) {
-        let keys = if cfg!(debug_assertions) {
-            "Ctrl+Shift+Alt+Space"
-        } else {
-            "Ctrl+Shift+Space"
-        };
-        log::warn!("{keys} is already in use by another app: {err}");
+    PLUGIN_READY.store(true, std::sync::atomic::Ordering::SeqCst);
+    // The default until the app sends the user's choice (`quick_shortcut_set`).
+    let shortcut = default_shortcut();
+    match app.global_shortcut().register(shortcut) {
+        Ok(()) => *CURRENT.lock().unwrap_or_else(|e| e.into_inner()) = Some(shortcut),
+        Err(err) => log::warn!("{shortcut} is already in use by another app: {err}"),
+    }
+}
+
+/// Changes the shortcut that opens the quick window: an accelerator ("Ctrl+Alt+K"), an empty
+/// string for the default, or None for no shortcut. A shortcut another app holds is refused and
+/// the previous one stays.
+#[cfg(desktop)]
+#[tauri::command]
+pub fn quick_shortcut_set<R: Runtime>(
+    app: AppHandle<R>,
+    accelerator: Option<String>,
+) -> Result<(), String> {
+    use tauri_plugin_global_shortcut::{GlobalShortcutExt, Shortcut};
+
+    if !PLUGIN_READY.load(std::sync::atomic::Ordering::SeqCst) {
+        return Ok(());
+    }
+    let wanted: Option<Shortcut> = match accelerator.as_deref().map(str::trim) {
+        None => None,
+        Some("") => Some(default_shortcut()),
+        Some(text) => Some(
+            text.parse::<Shortcut>()
+                .map_err(|e| format!("\"{text}\" isn't a shortcut: {e}"))?,
+        ),
+    };
+    let mut current = CURRENT.lock().unwrap_or_else(|e| e.into_inner());
+    if *current == wanted {
+        return Ok(());
+    }
+    let gs = app.global_shortcut();
+    let old = current.take();
+    if let Some(old) = old {
+        let _ = gs.unregister(old);
+    }
+    let Some(new) = wanted else {
+        return Ok(());
+    };
+    match gs.register(new) {
+        Ok(()) => {
+            *current = Some(new);
+            Ok(())
+        }
+        Err(err) => {
+            log::warn!("{new} is already in use by another app: {err}");
+            if let Some(old) = old {
+                if gs.register(old).is_ok() {
+                    *current = Some(old);
+                }
+            }
+            Err(format!("{new} is already in use by another app"))
+        }
+    }
+}
+
+#[cfg(all(test, desktop))]
+mod tests {
+    use tauri_plugin_global_shortcut::{Code, Modifiers, Shortcut};
+
+    #[test]
+    fn accelerators_from_the_settings_parse() {
+        let s: Shortcut = "Ctrl+Alt+K".parse().unwrap();
+        assert_eq!(
+            s,
+            Shortcut::new(Some(Modifiers::CONTROL | Modifiers::ALT), Code::KeyK)
+        );
+        let s: Shortcut = "Ctrl+Shift+Space".parse().unwrap();
+        assert_eq!(
+            s,
+            Shortcut::new(Some(Modifiers::CONTROL | Modifiers::SHIFT), Code::Space)
+        );
+        assert!("Ctrl+".parse::<Shortcut>().is_err());
     }
 }

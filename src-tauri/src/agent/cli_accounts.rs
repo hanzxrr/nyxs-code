@@ -440,33 +440,18 @@ fn keychain_delete(service: &str) {
     let _ = security(&["delete-generic-password", "-s", service]);
 }
 
-/// "Max 5×" from Claude's organization type and rate-limit tier.
+/// Claude's plan as it's sold today, from the organization type and rate-limit tier: the
+/// `claude_max` organizations are Max at the 5× tier and Ultra at the 20× one.
 fn claude_plan(org_type: Option<&str>, tier: Option<&str>) -> Option<String> {
-    let base = match org_type? {
+    let plan = match org_type? {
+        "claude_max" if tier.is_some_and(|t| t.ends_with("20x")) => "Ultra",
         "claude_max" => "Max",
         "claude_pro" => "Pro",
         "claude_team" => "Team",
         "claude_enterprise" => "Enterprise",
         _ => return None,
     };
-    let mult = tier.and_then(|t| {
-        let stem = t.strip_suffix('x')?;
-        let digits: String = stem
-            .chars()
-            .rev()
-            .take_while(char::is_ascii_digit)
-            .collect::<Vec<_>>()
-            .into_iter()
-            .rev()
-            .collect();
-        let preceded = stem.len() > digits.len()
-            && stem.as_bytes().get(stem.len() - digits.len() - 1) == Some(&b'_');
-        (!digits.is_empty() && preceded).then_some(digits)
-    });
-    Some(match mult {
-        Some(mult) => format!("{base} {mult}×"),
-        None => base.to_string(),
-    })
+    Some(plan.to_string())
 }
 
 fn detect_claude(store: &ClaudeStore) -> Option<Detected> {
@@ -1199,7 +1184,11 @@ mod tests {
     fn names_claude_plans() {
         assert_eq!(
             claude_plan(Some("claude_max"), Some("default_claude_max_5x")).as_deref(),
-            Some("Max 5×")
+            Some("Max")
+        );
+        assert_eq!(
+            claude_plan(Some("claude_max"), Some("default_claude_max_20x")).as_deref(),
+            Some("Ultra")
         );
         assert_eq!(
             claude_plan(Some("claude_pro"), None).as_deref(),

@@ -1,4 +1,5 @@
 mod agent;
+mod autostart;
 // WebView2's named profiles: Windows only, like its aes-gcm dependency.
 #[cfg(windows)]
 mod browser_profiles;
@@ -9,6 +10,7 @@ mod clipboard_permission;
 mod code_search;
 mod computer;
 mod cookie_import;
+mod data_export;
 mod demos;
 mod device;
 mod error;
@@ -41,8 +43,10 @@ mod remote;
 #[cfg(test)]
 mod security_config;
 mod startup;
+mod storage_usage;
 mod system_memory;
 mod test_data_dir;
+mod tray;
 mod update_prep;
 mod video;
 mod wake_timer;
@@ -457,6 +461,7 @@ pub fn run() {
             worktree::session_worktree_remove,
             worktree::session_worktrees_measure,
             logs_export::nyxs_export_logs,
+            data_export::nyxs_export_data,
             cli_sessions::claude_cli_sessions,
             cli_sessions::claude_cli_session_read,
             logs_export::nyxs_log_frontend,
@@ -468,6 +473,12 @@ pub fn run() {
             quick_window::quick_prewarm,
             quick_window::quick_hide,
             quick_window::quick_submit,
+            #[cfg(desktop)]
+            quick_window::quick_shortcut_set,
+            tray::tray_set,
+            storage_usage::storage_usage,
+            autostart::autostart_get,
+            autostart::autostart_set,
             wake_timer::routine_wake_at,
             system_memory::system_memory_load,
             mcp_host::mcp_stdio_start,

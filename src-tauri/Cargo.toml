@@ -27,7 +27,7 @@ dirs = "7"
 rusqlite = { version = "0.37", features = ["bundled"] }
 # The cookie type Tauri's webview store takes (the version tauri uses).
 cookie = "0.18"
-tauri = { version = "2.13.0", features = ["macos-private-api", "protocol-asset", "unstable"] }
+tauri = { version = "2.13.0", features = ["macos-private-api", "protocol-asset", "tray-icon", "unstable"] }
 tauri-plugin-log = "2"
 # `unsafe-headers` lets a request set `Origin: ""` so the plugin omits the Origin it
 # otherwise injects; Anthropic rejects calls carrying a browser Origin (see providerModels).
@@ -113,7 +113,7 @@ aes-gcm = "0.10"
 # Also the media sessions the music player reads other apps' songs from.
 windows = { version = "0.62", features = ["Foundation", "Foundation_Collections", "Media_Control", "Storage_Streams", "Win32_System_Com", "Win32_UI_Shell", "Win32_UI_Accessibility", "Win32_UI_WindowsAndMessaging"] }
 # Job object that takes the agent's PowerShell hosts down with Nyxs, even on a crash.
-windows-sys = { version = "0.59", features = ["Win32_Foundation", "Win32_Graphics_Dwm", "Win32_Graphics_Gdi", "Win32_Security", "Win32_Storage_FileSystem", "Win32_System_Console", "Win32_System_IO", "Win32_System_Diagnostics_ToolHelp", "Win32_System_JobObjects", "Win32_System_LibraryLoader", "Win32_System_Power", "Win32_System_ProcessStatus", "Win32_System_SystemInformation", "Win32_System_Threading", "Win32_System_Pipes", "Win32_Security_Authorization", "Win32_Security_Cryptography", "Win32_UI_Accessibility", "Win32_UI_Input_KeyboardAndMouse", "Win32_UI_WindowsAndMessaging"] }
+windows-sys = { version = "0.59", features = ["Win32_Foundation", "Win32_Graphics_Dwm", "Win32_Graphics_Gdi", "Win32_Security", "Win32_Storage_FileSystem", "Win32_System_Console", "Win32_System_IO", "Win32_System_Diagnostics_ToolHelp", "Win32_System_JobObjects", "Win32_System_LibraryLoader", "Win32_System_Power", "Win32_System_ProcessStatus", "Win32_System_Registry", "Win32_System_SystemInformation", "Win32_System_Threading", "Win32_System_Pipes", "Win32_Security_Authorization", "Win32_Security_Cryptography", "Win32_UI_Accessibility", "Win32_UI_Input_KeyboardAndMouse", "Win32_UI_WindowsAndMessaging"] }
 
 [target.'cfg(unix)'.dependencies]
 libc = "0.2"

@@ -25,7 +25,7 @@ const VERSIONS_DIR: &str = "versions";
 pub(crate) const ARTIFACT_PATH: &str = "/__nyxs/artifact/";
 
 /// `~/.nyxs[/accounts/<uid>]/artifacts`. Tests point `NYXS_PROJECTS_ROOT` at a temp folder.
-fn artifacts_root() -> Result<PathBuf, String> {
+pub(crate) fn artifacts_root() -> Result<PathBuf, String> {
     match std::env::var("NYXS_PROJECTS_ROOT") {
         Ok(p) if !p.is_empty() => Ok(PathBuf::from(p).join(".artifacts")),
         _ => Ok(account_scoped(home_dir()?.join(".nyxs")).join("artifacts")),

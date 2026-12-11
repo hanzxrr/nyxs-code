@@ -281,17 +281,50 @@ pub fn project_feature_dir_str(workspace: &str, feature: &str) -> Option<String>
     project_data_dir_str(workspace).map(|d| crate::agent::vfs::join(&d, feature))
 }
 
-pub fn project_data_dir(workspace: &str) -> Option<PathBuf> {
-    let root = match std::env::var("NYXS_PROJECTS_ROOT") {
-        Ok(p) if !p.is_empty() => PathBuf::from(p),
-        _ => {
-            let mut base = home_dir()?.join(".nyxs");
-            if let Some(uid) = crate::agent::current_account() {
-                base = base.join("accounts").join(uid);
-            }
-            base.join("projects")
+/// `~/.nyxs`: Nyxs' folder, shared by every account.
+pub fn nyxs_dir() -> Option<PathBuf> {
+    home_dir().map(|h| h.join(".nyxs"))
+}
+
+/// `~/.nyxs[/accounts/<uid>]`: the signed-in account's own folder.
+pub fn account_dir() -> Option<PathBuf> {
+    let base = nyxs_dir()?;
+    Some(match crate::agent::current_account() {
+        Some(uid) => base.join("accounts").join(uid),
+        None => base,
+    })
+}
+
+/// The folder holding every local project's data folder for the signed-in account.
+pub fn projects_root() -> Option<PathBuf> {
+    match std::env::var("NYXS_PROJECTS_ROOT") {
+        Ok(p) if !p.is_empty() => Some(PathBuf::from(p)),
+        _ => account_dir().map(|d| d.join("projects")),
+    }
+}
+
+/// Whether a project data folder under `projects_root` was copied to a new name and is only kept
+/// as a backup.
+pub fn is_moved_data_dir(dir: &Path) -> bool {
+    dir.join(CLAIMED_MARK).exists()
+}
+
+/// The readable part of a project data folder's name: the hash `project_dir_name` adds removed.
+pub fn readable_data_dir_name(name: &str) -> &str {
+    match name.rsplit_once('-') {
+        Some((head, hash))
+            if !head.is_empty()
+                && hash.len() == 10
+                && hash.bytes().all(|b| b.is_ascii_hexdigit()) =>
+        {
+            head
         }
-    };
+        _ => name,
+    }
+}
+
+pub fn project_data_dir(workspace: &str) -> Option<PathBuf> {
+    let root = projects_root()?;
     Some(resolve_local_data_dir(&root, workspace))
 }
 
