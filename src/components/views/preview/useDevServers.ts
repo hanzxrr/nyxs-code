@@ -9,6 +9,7 @@ import { previewSlotOf } from "@/lib/previewControl";
 import { remoteHostOf } from "@/lib/remote";
 import { missingProgram, MissingProgramError } from "@/lib/remoteServerPrep";
 import { shellOwner } from "@/lib/shellOwners";
+import { finishFill } from "@/lib/serverFill";
 import { joinPath } from "@/tools/paths";
 import { killShell, useBgShells } from "../bgShells";
 import { bootServer, devServerUrl, isDevServerCommand, isLocalHost, sameServer } from "./helpers";
@@ -261,6 +262,8 @@ export function useDevServers({
             shellId: own?.id,
             onShell,
           });
+          // Its row's start animation fills up before the page covers it.
+          await finishFill(entry.name);
           await loadTarget(url, true);
           ok = true;
         }

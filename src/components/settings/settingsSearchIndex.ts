@@ -60,6 +60,12 @@ export const SETTINGS_SEARCH_INDEX: SettingsSearchEntry[] = [
   row("apariencia", (t) => t.settings.appearancePane.transcriptWidth, (t) => [t.settings.appearancePane.transcriptWidthDesc]),
   row("apariencia", (t) => t.codeSettings.transcriptSizeTitle, (t) => [t.codeSettings.transcriptSizeDesc]),
   row("apariencia", (t) => t.codeSettings.themeSoundTitle, (t) => [t.codeSettings.themeSoundDesc]),
+  row(
+    "apariencia",
+    (t) => t.codeSettings.serverFillTitle,
+    (t) => [t.codeSettings.serverFillDesc, t.codeSettings.serverFillSparks, t.codeSettings.serverFillLiquid, t.codeSettings.serverFillSwarm, t.codeSettings.serverFillSand],
+    ["particles", "partículas", "animation", "animación", "dev server"],
+  ),
   row("apariencia", (t) => t.codeSettings.accessibilityTitle),
   row("apariencia", (t) => t.settings.appearancePane.motion, (t) => [t.settings.appearancePane.motionDesc]),
   row("apariencia", (t) => t.settings.appearancePane.contrast, (t) => [t.settings.appearancePane.contrastDesc]),

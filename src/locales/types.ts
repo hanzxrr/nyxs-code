@@ -1693,6 +1693,14 @@ export interface Translations {
     volumeLow: string;
     volumeMedium: string;
     volumeHigh: string;
+    serverFillTitle: string;
+    serverFillDesc: string;
+    serverFillSparks: string;
+    serverFillLiquid: string;
+    serverFillSwarm: string;
+    serverFillSand: string;
+    serverFillRandom: string;
+    serverFillOff: string;
     interfaceFontTitle: string;
     interfaceFontDesc: string;
     interfaceFontSans: string;

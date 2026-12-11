@@ -46,7 +46,15 @@ export interface AppearancePrefs {
   codeFontSize: CodeFontSize;
   /** Sending a message scrolls the chat down to it; off, the view stays where it is. */
   scrollOnSend: boolean;
+  /** The particles that fill a launch.json server's row while it starts (ServerFill.tsx). */
+  serverFill: ServerFillChoice;
 }
+
+export const SERVER_FILL_EFFECTS = ["sparks", "liquid", "swarm", "sand"] as const;
+export type ServerFillEffect = (typeof SERVER_FILL_EFFECTS)[number];
+/** An effect, a different one each start ("random"), or the plain spinner ("off"). */
+export type ServerFillChoice = ServerFillEffect | "random" | "off";
+const SERVER_FILL_CHOICES: readonly ServerFillChoice[] = [...SERVER_FILL_EFFECTS, "random", "off"];
 
 export type Contrast = "system" | "increased";
 
@@ -74,6 +82,7 @@ export const DEFAULT_APPEARANCE: AppearancePrefs = {
   contrast: "system",
   codeFontSize: DEFAULT_CODE_FONT_SIZE,
   scrollOnSend: true,
+  serverFill: "swarm",
 };
 
 export interface CodePalette {
@@ -209,6 +218,7 @@ export function getAppearance(): AppearancePrefs {
     const prefs = { ...DEFAULT_APPEARANCE, ...parsed };
     if (!CODE_FONT_SIZES.includes(prefs.codeFontSize)) prefs.codeFontSize = DEFAULT_CODE_FONT_SIZE;
     if (prefs.contrast !== "increased") prefs.contrast = "system";
+    if (!SERVER_FILL_CHOICES.includes(prefs.serverFill)) prefs.serverFill = DEFAULT_APPEARANCE.serverFill;
     return prefs;
   } catch {
     return { ...DEFAULT_APPEARANCE };

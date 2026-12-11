@@ -1,4 +1,5 @@
-import { useAppearance, setAppearance, CODE_FONT_SIZES, CODE_THEMES, DEFAULT_CODE_FONT_SIZE, codePaletteFor, MONO_STACK, SERIF_STACK, type CodeFontSize, type Contrast, type InterfaceFont, type TranscriptTextSize, type ChatWidth, type CodeTheme, type ReduceMotion, type ResponseFont } from "@/lib/appearance";
+import { useAppearance, setAppearance, CODE_FONT_SIZES, CODE_THEMES, DEFAULT_CODE_FONT_SIZE, codePaletteFor, MONO_STACK, SERIF_STACK, type CodeFontSize, type Contrast, type InterfaceFont, type TranscriptTextSize, type ChatWidth, type CodeTheme, type ReduceMotion, type ResponseFont, type ServerFillChoice } from "@/lib/appearance";
+import { ServerFillSample } from "./ServerFillSample";
 import { tokenize } from "@/lib/highlight";
 import type { AmbientKind, AmbientVolume } from "@/lib/ambientSound";
 import { useTranslations } from "@/lib/i18n";
@@ -169,6 +170,23 @@ export function AppearanceSettingsSection() {
             />
           </PaneRow>
         )}
+        <PaneRow label={cs.serverFillTitle} desc={cs.serverFillDesc}>
+          <SettingSelect<ServerFillChoice>
+            pane
+            ariaLabel={cs.serverFillTitle}
+            value={appearance.serverFill}
+            options={[
+              { id: "sparks", label: cs.serverFillSparks },
+              { id: "liquid", label: cs.serverFillLiquid },
+              { id: "swarm", label: cs.serverFillSwarm },
+              { id: "sand", label: cs.serverFillSand },
+              { id: "random", label: cs.serverFillRandom },
+              { id: "off", label: cs.serverFillOff },
+            ]}
+            onChange={(v) => setAppearance({ serverFill: v })}
+          />
+        </PaneRow>
+        {appearance.serverFill !== "off" && <ServerFillSample choice={appearance.serverFill} />}
       </PaneGroup>
 
       <PaneGroup title={cs.accessibilityTitle}>
