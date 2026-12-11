@@ -73,6 +73,7 @@ ICONS = {
     "Hash": ("FrameHash", 0, None),
     "Image": ("Image", 0, None),
     "Search": ("Search", 0, None),
+    "AudioLines": ("Voice", 0, None),
     "ImageUp": ("Upload", 0, None),
     "Italic": ("TextItalics", 0, None),
     "LayoutGrid": ("Grid", 0, None),
@@ -135,17 +136,23 @@ newer = sorted(glob.glob(os.path.expanduser("~/AppData/Local/Temp/claude-desktop
 font2 = instantiateVariableFont(TTFont(newer[0]), {"wght": weight, "opsz": size}, inplace=False) if newer else None
 
 
-def draw(cp):
-    f = font if cp in font.getBestCmap() or font2 is None else font2
+# Glyphs Claude has since redrawn: taken from the newer copy, which matches claude.ai today
+# (Filter is three shortening lines there, sliders in the older copy).
+PREFER_NEWER = {"Filter"}
+
+
+def draw(cp, newer=False):
+    f = font2 if font2 is not None and (newer or cp not in font.getBestCmap()) else font
     return glyph.draw(f, cp, f["head"].unitsPerEm)
 
 
 def layers(name):
     out = []
+    newer = name in PREFER_NEWER
     sec = MAP["secondary"].get(name)
     if sec is not None:
-        out.append((0.4, draw(sec)))
-    out.append((1, draw(MAP["icons"][name])))
+        out.append((0.4, draw(sec, newer)))
+    out.append((1, draw(MAP["icons"][name], newer)))
     return out
 
 
