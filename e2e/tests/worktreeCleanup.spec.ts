@@ -13,8 +13,10 @@ test("Settings lists the sessions' worktrees and removes the chosen ones", async
   await page.keyboard.press("Control+,");
   const settings = page.getByRole("dialog");
   await settings.locator("nav button", { hasText: "Nyxs Code" }).click();
-  await expect(settings.getByText("2 worktrees · 6 GB.")).toBeVisible();
   await expect(settings.getByRole("button", { name: "Archive inactive sessions" })).toHaveText(/Never/);
+  // The worktrees' space is under Desktop app › Storage.
+  await settings.locator("nav button", { hasText: "Desktop app" }).click();
+  await expect(settings.getByText("2 worktrees · 6 GB.")).toBeVisible();
   if (process.env.CLEANUP_SHOTS) {
     await settings.getByText("Session worktrees").scrollIntoViewIfNeeded();
     await page.screenshot({ path: `${process.env.CLEANUP_SHOTS}/1-settings.png` });
