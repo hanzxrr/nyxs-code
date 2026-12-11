@@ -395,6 +395,11 @@ function SidebarView({
 
   const t = useTranslations().sidebar;
   const tm = useTranslations().sidebarMenu;
+  const stateWords: Record<SessionState, { label: string; tip: string }> = {
+    blocked: { label: t.stateBlocked, tip: t.stateBlockedTip },
+    review: { label: t.stateReview, tip: t.stateReviewTip },
+    completed: { label: t.stateDone, tip: t.stateDoneTip },
+  };
   const tw = useTranslations().wrapUp;
   const wrapUpStatuses = useWrapUpStatuses();
   // A session whose turn ended with work still going on (Claude Code's background sub-agents and
@@ -884,14 +889,6 @@ function SidebarView({
                     unreadLabel={tm.unread}
                     selected={isSelected}
                   />
-                  {sessionStates?.[session.id] && (
-                    <span
-                      className={cn("shrink-0 rounded px-1.5 py-0.5 text-[9px] font-semibold uppercase tracking-wide", SESSION_STATE_META[sessionStates[session.id]].cls)}
-                      data-tooltip={SESSION_STATE_META[sessionStates[session.id]].tip}
-                    >
-                      {SESSION_STATE_META[sessionStates[session.id]].label}
-                    </span>
-                  )}
                   <span
                     data-tooltip-clip-target
                     className={cn(
@@ -918,6 +915,15 @@ function SidebarView({
                       <span className="block text-[11.5px] font-normal leading-4 text-text-400">{backgroundLine ?? wrapStatus?.line}</span>
                     )}
                   </span>
+                  {sessionStates?.[session.id] && (
+                    // After the title, so the row is still named by it.
+                    <span
+                      className={cn("shrink-0 rounded px-1.5 py-0.5 text-[9px] font-semibold uppercase tracking-wide", SESSION_STATE_META[sessionStates[session.id]].cls)}
+                      data-tooltip={stateWords[sessionStates[session.id]].tip}
+                    >
+                      {stateWords[sessionStates[session.id]].label}
+                    </span>
+                  )}
                   {descendants > 0 && (
                     // Inside the row's button, so it is a span: a click folds the nested sessions
                     // without opening this one.

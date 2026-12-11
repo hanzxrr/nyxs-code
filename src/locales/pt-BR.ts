@@ -2,6 +2,12 @@ import type { Translations } from "./types";
 
 const t: Translations = {
   sidebar: {
+    stateBlocked: "Bloqueada",
+    stateReview: "Revisar",
+    stateDone: "Concluída",
+    stateBlockedTip: "Aguarda sua resposta (permissão ou pergunta)",
+    stateReviewTip: "Um turno terminou: pronta para revisar",
+    stateDoneTip: "Inativa há um tempo: provavelmente concluída",
     newSession: "Nova sessão",
     pendingTasks: "Tarefas pendentes",
     pendingTaskStart: "Iniciar em uma nova sessão",

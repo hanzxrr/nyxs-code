@@ -15,6 +15,12 @@ export type LangCode =
 
 export interface Translations {
   sidebar: {
+    stateBlocked: string;
+    stateReview: string;
+    stateDone: string;
+    stateBlockedTip: string;
+    stateReviewTip: string;
+    stateDoneTip: string;
     newSession: string;
     pendingTasks: string;
     pendingTaskStart: string;

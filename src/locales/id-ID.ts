@@ -2,6 +2,12 @@ import type { Translations } from "./types";
 
 const t: Translations = {
   sidebar: {
+    stateBlocked: "Terblokir",
+    stateReview: "Tinjau",
+    stateDone: "Selesai",
+    stateBlockedTip: "Menunggu jawaban Anda (izin atau pertanyaan)",
+    stateReviewTip: "Satu giliran selesai: siap ditinjau",
+    stateDoneTip: "Tidak aktif beberapa saat: kemungkinan selesai",
     newSession: "Sesi baru",
     pendingTasks: "Tugas tertunda",
     pendingTaskStart: "Mulai di sesi baru",

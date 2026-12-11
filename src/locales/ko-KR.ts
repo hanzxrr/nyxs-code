@@ -2,6 +2,12 @@ import type { Translations } from "./types";
 
 const t: Translations = {
   sidebar: {
+    stateBlocked: "차단됨",
+    stateReview: "검토",
+    stateDone: "완료",
+    stateBlockedTip: "응답 대기 중(권한 또는 질문)",
+    stateReviewTip: "턴이 끝나 검토할 수 있습니다",
+    stateDoneTip: "한동안 활동이 없어 완료된 것 같습니다",
     newSession: "새 세션",
     pendingTasks: "대기 중인 작업",
     pendingTaskStart: "새 세션에서 시작",

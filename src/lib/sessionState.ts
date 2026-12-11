@@ -18,10 +18,11 @@ export function classifySession(opts: {
   return opts.now - opts.modifiedAt < RECENT_MS ? "review" : "completed";
 }
 
-export const SESSION_STATE_META: Record<SessionState, { label: string; cls: string; tip: string }> = {
-  blocked: { label: "Blocked", cls: "bg-amber-500/15 text-amber-400", tip: "Waiting for your input (permission or question)" },
-  review: { label: "Review", cls: "bg-blue-500/15 text-blue-400", tip: "A turn finished — ready for you to review" },
-  completed: { label: "Done", cls: "bg-emerald-500/15 text-emerald-400", tip: "Idle for a while — likely completed" },
+/** Each state's tag colours; its words are in the sidebar's translations (stateBlocked…). */
+export const SESSION_STATE_META: Record<SessionState, { cls: string }> = {
+  blocked: { cls: "bg-amber-500/15 text-amber-400" },
+  review: { cls: "bg-blue-500/15 text-blue-400" },
+  completed: { cls: "bg-emerald-500/15 text-emerald-400" },
 };
 
 /** The sidebar's state badge of each session (on unless `classifySessionStates` is turned off): blocked
