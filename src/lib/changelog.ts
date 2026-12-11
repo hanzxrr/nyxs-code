@@ -13,6 +13,80 @@ export interface ChangelogEntry {
 
 export const CHANGELOG: ChangelogEntry[] = [
   {
+    "version": "0.8.95",
+    "date": "December 11, 2026",
+    "fixed": [
+      "The window's close button works again with the system tray on: it hides Nyxs in the tray.",
+      "The start-up splash shows the Nyxs logo again in the installed app."
+    ],
+    "card": {
+      "v": 1,
+      "slides": [
+        {
+          "title": {
+            "en-US": "Two quick fixes",
+            "es-ES": "Dos arreglos rápidos",
+            "fr-FR": "Deux correctifs",
+            "de-DE": "Zwei Korrekturen",
+            "it-IT": "Due correzioni",
+            "pt-BR": "Duas correções",
+            "id-ID": "Dua perbaikan",
+            "ja-JP": "2つの修正",
+            "ko-KR": "두 가지 수정",
+            "hi-IN": "दो सुधार"
+          },
+          "desc": {
+            "en-US": "Closing the window works again, and the splash shows its logo.",
+            "es-ES": "Cerrar la ventana vuelve a funcionar y el splash muestra su logo.",
+            "fr-FR": "Fermer la fenêtre fonctionne à nouveau et l’écran d’accueil montre son logo.",
+            "de-DE": "Das Fenster schließt wieder, und der Startbildschirm zeigt sein Logo.",
+            "it-IT": "Chiudere la finestra funziona di nuovo e la schermata iniziale mostra il logo.",
+            "pt-BR": "Fechar a janela voltou a funcionar e a abertura mostra o logo.",
+            "id-ID": "Menutup jendela berfungsi lagi, dan layar pembuka menampilkan logonya.",
+            "ja-JP": "ウィンドウを閉じられるようになり、起動画面にロゴが表示されます。",
+            "ko-KR": "창 닫기가 다시 작동하고 시작 화면에 로고가 표시됩니다.",
+            "hi-IN": "विंडो फिर से बंद होती है और स्प्लैश में लोगो दिखता है।"
+          },
+          "scene": {
+            "kind": "list",
+            "items": [
+              {
+                "tag": "fixed",
+                "text": {
+                  "en-US": "The close button hides Nyxs in the tray",
+                  "es-ES": "El botón de cerrar oculta Nyxs en la bandeja",
+                  "fr-FR": "Le bouton Fermer masque Nyxs dans la barre",
+                  "de-DE": "Schließen blendet Nyxs im Infobereich aus",
+                  "it-IT": "Chiudi nasconde Nyxs nell’area di notifica",
+                  "pt-BR": "Fechar oculta o Nyxs na bandeja",
+                  "id-ID": "Tombol tutup menyembunyikan Nyxs di baki",
+                  "ja-JP": "閉じるボタンで Nyxs をトレイに隠します",
+                  "ko-KR": "닫기 버튼이 Nyxs를 트레이로 숨깁니다",
+                  "hi-IN": "बंद बटन Nyxs को ट्रे में छिपाता है"
+                }
+              },
+              {
+                "tag": "fixed",
+                "text": {
+                  "en-US": "The splash shows the logo again",
+                  "es-ES": "El splash vuelve a mostrar el logo",
+                  "fr-FR": "L’écran d’accueil affiche à nouveau le logo",
+                  "de-DE": "Der Startbildschirm zeigt wieder das Logo",
+                  "it-IT": "La schermata iniziale mostra di nuovo il logo",
+                  "pt-BR": "A abertura volta a mostrar o logo",
+                  "id-ID": "Layar pembuka menampilkan logo lagi",
+                  "ja-JP": "起動画面にロゴが再び表示されます",
+                  "ko-KR": "시작 화면에 로고가 다시 표시됩니다",
+                  "hi-IN": "स्प्लैश में फिर से लोगो दिखता है"
+                }
+              }
+            ]
+          }
+        }
+      ]
+    }
+  },
+  {
     "version": "0.8.94",
     "date": "December 11, 2026",
     "added": [

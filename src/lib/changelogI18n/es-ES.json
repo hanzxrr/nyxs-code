@@ -1,4 +1,10 @@
 {
+ "0.8.95": {
+  "fixed": [
+   "El botón de cerrar la ventana vuelve a funcionar con la bandeja del sistema activada: oculta Nyxs en la bandeja.",
+   "El splash de inicio vuelve a mostrar el logo de Nyxs en la app instalada."
+  ]
+ },
  "0.8.94": {
   "added": [
    "El buscador de Ajustes encuentra cualquier ajuste de cualquier página, la abre y resalta la fila.",

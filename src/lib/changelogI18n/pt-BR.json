@@ -1,4 +1,10 @@
 {
+ "0.8.95": {
+  "fixed": [
+   "O botão de fechar a janela voltou a funcionar com a bandeja do sistema ativada: ele oculta o Nyxs na bandeja.",
+   "A tela de abertura volta a mostrar o logo do Nyxs no app instalado."
+  ]
+ },
  "0.8.94": {
   "added": [
    "A busca dos Ajustes encontra qualquer ajuste em qualquer página, abre e destaca a linha.",

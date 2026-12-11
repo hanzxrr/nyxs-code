@@ -1,4 +1,10 @@
 {
+ "0.8.95": {
+  "fixed": [
+   "Le bouton de fermeture de la fenêtre fonctionne à nouveau avec la zone de notification activée : il masque Nyxs dans la zone.",
+   "L'écran de démarrage affiche à nouveau le logo de Nyxs dans l'app installée."
+  ]
+ },
  "0.8.94": {
   "added": [
    "La recherche des Réglages trouve n'importe quel réglage sur n'importe quelle page, l'ouvre et met la ligne en évidence.",

@@ -1,4 +1,10 @@
 {
+ "0.8.95": {
+  "fixed": [
+   "Il pulsante di chiusura della finestra funziona di nuovo con l'area di notifica attiva: nasconde Nyxs nell'area.",
+   "La schermata iniziale mostra di nuovo il logo di Nyxs nell'app installata."
+  ]
+ },
  "0.8.94": {
   "added": [
    "La ricerca delle Impostazioni trova qualsiasi impostazione in qualsiasi pagina, la apre ed evidenzia la riga.",

@@ -1,4 +1,10 @@
 {
+ "0.8.95": {
+  "fixed": [
+   "Tombol tutup jendela berfungsi lagi saat baki sistem aktif: tombol itu menyembunyikan Nyxs di baki.",
+   "Layar pembuka kembali menampilkan logo Nyxs di aplikasi yang terpasang."
+  ]
+ },
  "0.8.94": {
   "added": [
    "Pencarian di Pengaturan menemukan pengaturan apa pun di halaman mana pun, membukanya, dan menyorot barisnya.",

@@ -1,4 +1,10 @@
 {
+ "0.8.95": {
+  "fixed": [
+   "Die Schließen-Schaltfläche des Fensters funktioniert wieder bei aktivem Infobereich: Sie blendet Nyxs dort aus.",
+   "Der Startbildschirm zeigt in der installierten App wieder das Nyxs-Logo."
+  ]
+ },
  "0.8.94": {
   "added": [
    "Die Suche in den Einstellungen findet jede Einstellung auf jeder Seite, öffnet sie und hebt die Zeile hervor.",

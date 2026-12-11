@@ -1,7 +1,7 @@
 {
   "$schema": "../node_modules/@tauri-apps/cli/config.schema.json",
   "productName": "Nyxs",
-  "version": "0.8.94",
+  "version": "0.8.95",
   "identifier": "com.nyxs.desktop",
   "build": {
     "frontendDist": "../dist",
