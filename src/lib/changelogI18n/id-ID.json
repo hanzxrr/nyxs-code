@@ -1,4 +1,16 @@
 {
+ "0.8.96": {
+  "added": [
+   "Baris server di pratinjau terisi partikel saat server dimulai, dan halamannya terbuka setelah terisi penuh; pilih Percikan, Cairan, Kawanan, Pasir, Acak, atau Tidak ada di Pengaturan › Tampilan."
+  ],
+  "improved": [
+   "Saat server dimulai, barisnya menampilkan progres dan tombol batal, tanpa kartu output di bawahnya."
+  ],
+  "fixed": [
+   "Balasan tetap dalam bahasamu saat pesanmu berisi screenshot, teks tempelan, file, atau elemen halaman dalam bahasa lain.",
+   "Menghapus atau mengarsipkan sesi tidak lagi memperingatkan file yang belum di-commit padahal perubahannya sudah ada di remote."
+  ]
+ },
  "0.8.95": {
   "fixed": [
    "Tombol tutup jendela berfungsi lagi saat baki sistem aktif: tombol itu menyembunyikan Nyxs di baki.",

@@ -1,4 +1,16 @@
 {
+ "0.8.96": {
+  "added": [
+   "La fila de un servidor en la vista previa se llena de partículas mientras arranca, y su página se abre cuando el relleno termina; elige Chispas, Líquido, Enjambre, Arena, Aleatoria o Ninguna en Ajustes › Apariencia."
+  ],
+  "improved": [
+   "Mientras un servidor arranca, su fila muestra el progreso y su botón de cancelar, sin la tarjeta de salida debajo."
+  ],
+  "fixed": [
+   "Las respuestas siguen en tu idioma cuando tu mensaje lleva una captura, texto pegado, un archivo o un elemento de una página en otro idioma.",
+   "Eliminar o archivar una sesión ya no avisa de archivos sin commit cuyos cambios ya están en el remoto."
+  ]
+ },
  "0.8.95": {
   "fixed": [
    "El botón de cerrar la ventana vuelve a funcionar con la bandeja del sistema activada: oculta Nyxs en la bandeja.",

@@ -1,4 +1,16 @@
 {
+ "0.8.96": {
+  "added": [
+   "Die Zeile eines Servers in der Vorschau füllt sich beim Start mit Partikeln, und seine Seite öffnet sich, sobald sie voll ist; wähle Funken, Flüssigkeit, Schwarm, Sand, Zufällig oder Keine unter Einstellungen › Darstellung."
+  ],
+  "improved": [
+   "Während ein Server startet, zeigt seine Zeile den Fortschritt und die Abbrechen-Schaltfläche, ohne die Ausgabekarte darunter."
+  ],
+  "fixed": [
+   "Antworten bleiben in deiner Sprache, wenn deine Nachricht einen Screenshot, eingefügten Text, eine Datei oder ein Seitenelement in einer anderen Sprache enthält.",
+   "Beim Löschen oder Archivieren einer Sitzung gibt es keine Warnung mehr vor nicht committeten Dateien, deren Änderungen schon auf dem Remote sind."
+  ]
+ },
  "0.8.95": {
   "fixed": [
    "Die Schließen-Schaltfläche des Fensters funktioniert wieder bei aktivem Infobereich: Sie blendet Nyxs dort aus.",

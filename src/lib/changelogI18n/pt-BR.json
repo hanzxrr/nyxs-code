@@ -1,4 +1,16 @@
 {
+ "0.8.96": {
+  "added": [
+   "A linha de um servidor na prévia se enche de partículas enquanto ele inicia, e a página abre quando o preenchimento termina; escolha Faíscas, Líquido, Enxame, Areia, Aleatória ou Nenhuma em Ajustes › Aparência."
+  ],
+  "improved": [
+   "Enquanto um servidor inicia, a linha dele mostra o progresso e o botão de cancelar, sem o cartão de saída embaixo."
+  ],
+  "fixed": [
+   "As respostas continuam no seu idioma quando a mensagem traz uma captura, texto colado, um arquivo ou um elemento de página em outro idioma.",
+   "Excluir ou arquivar uma sessão não avisa mais de arquivos sem commit cujas mudanças já estão no remoto."
+  ]
+ },
  "0.8.95": {
   "fixed": [
    "O botão de fechar a janela voltou a funcionar com a bandeja do sistema ativada: ele oculta o Nyxs na bandeja.",

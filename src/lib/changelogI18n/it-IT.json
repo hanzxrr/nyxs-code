@@ -1,4 +1,16 @@
 {
+ "0.8.96": {
+  "added": [
+   "La riga di un server nell'anteprima si riempie di particelle mentre si avvia, e la sua pagina si apre quando il riempimento è completo; scegli Scintille, Liquido, Sciame, Sabbia, Casuale o Nessuna in Impostazioni › Aspetto."
+  ],
+  "improved": [
+   "Mentre un server si avvia, la sua riga mostra l'avanzamento e il pulsante per annullare, senza la scheda dell'output sotto."
+  ],
+  "fixed": [
+   "Le risposte restano nella tua lingua quando il messaggio contiene uno screenshot, testo incollato, un file o un elemento di pagina in un'altra lingua.",
+   "Eliminare o archiviare una sessione non avvisa più di file senza commit le cui modifiche sono già sul remoto."
+  ]
+ },
  "0.8.95": {
   "fixed": [
    "Il pulsante di chiusura della finestra funziona di nuovo con l'area di notifica attiva: nasconde Nyxs nell'area.",

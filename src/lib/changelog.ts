@@ -13,6 +13,155 @@ export interface ChangelogEntry {
 
 export const CHANGELOG: ChangelogEntry[] = [
   {
+    "version": "0.8.96",
+    "date": "December 11, 2026",
+    "added": [
+      "A server's row in the preview fills with particles while it starts, and its page opens once the fill is complete; pick Sparks, Liquid, Swarm, Sand, Random or None in Settings › Appearance."
+    ],
+    "improved": [
+      "While a server starts, its row shows the progress and its cancel button, without the output card under it."
+    ],
+    "fixed": [
+      "Replies stay in your language when your message carries a screenshot, pasted text, a file or a page element in another language.",
+      "Deleting or archiving a session no longer warns about uncommitted files whose changes are already on the remote."
+    ],
+    "card": {
+      "v": 1,
+      "slides": [
+        {
+          "title": {
+            "en-US": "Animated server start",
+            "es-ES": "Arranque animado",
+            "fr-FR": "Démarrage animé",
+            "de-DE": "Animierter Start",
+            "it-IT": "Avvio animato",
+            "pt-BR": "Início animado",
+            "id-ID": "Mulai beranimasi",
+            "ja-JP": "起動アニメーション",
+            "ko-KR": "서버 시작 애니메이션",
+            "hi-IN": "एनिमेटेड स्टार्ट"
+          },
+          "desc": {
+            "en-US": "A server's row fills with particles while it starts. Pick one in Appearance.",
+            "es-ES": "La fila de un servidor se llena de partículas al arrancar. Elige una en Apariencia.",
+            "fr-FR": "La ligne du serveur se remplit de particules au démarrage. À choisir dans Apparence.",
+            "de-DE": "Die Serverzeile füllt sich beim Start mit Partikeln. Wählbar unter Darstellung.",
+            "it-IT": "La riga del server si riempie di particelle all’avvio. Scegline una in Aspetto.",
+            "pt-BR": "A linha do servidor se enche de partículas ao iniciar. Escolha em Aparência.",
+            "id-ID": "Baris server terisi partikel saat dimulai. Pilih gayanya di Tampilan.",
+            "ja-JP": "サーバーの起動中、行がパーティクルで満たされます。外観で選べます。",
+            "ko-KR": "서버가 시작되는 동안 행이 입자로 채워집니다. 모양에서 고르세요.",
+            "hi-IN": "सर्वर शुरू होते समय उसकी पंक्ति कणों से भरती है। रूप-रंग में चुनें।"
+          },
+          "scene": { "kind": "icon", "icon": "sparkles" }
+        },
+        {
+          "title": {
+            "en-US": "Replies in your language",
+            "es-ES": "Respuestas en tu idioma",
+            "fr-FR": "Dans votre langue",
+            "de-DE": "In deiner Sprache",
+            "it-IT": "Nella tua lingua",
+            "pt-BR": "No seu idioma",
+            "id-ID": "Dalam bahasamu",
+            "ja-JP": "あなたの言語で返答",
+            "ko-KR": "내 언어로 답변",
+            "hi-IN": "आपकी भाषा में जवाब"
+          },
+          "desc": {
+            "en-US": "A screenshot or pasted text in English no longer switches the reply's language.",
+            "es-ES": "Una captura o un texto pegado en inglés ya no cambian el idioma de la respuesta.",
+            "fr-FR": "Une capture ou un texte collé en anglais ne change plus la langue de la réponse.",
+            "de-DE": "Englische Screenshots oder eingefügte Texte ändern die Antwortsprache nicht mehr.",
+            "it-IT": "Screenshot o testo incollato in inglese non cambiano più la lingua della risposta.",
+            "pt-BR": "Uma captura ou texto colado em inglês não muda mais o idioma da resposta.",
+            "id-ID": "Screenshot atau teks tempelan berbahasa Inggris tak lagi mengubah bahasa balasan.",
+            "ja-JP": "英語のスクリーンショットや貼り付けたテキストで返答の言語が変わらなくなりました。",
+            "ko-KR": "영어 스크린샷이나 붙여넣은 텍스트 때문에 답변 언어가 바뀌지 않습니다.",
+            "hi-IN": "अंग्रेज़ी स्क्रीनशॉट या चिपकाया टेक्स्ट अब जवाब की भाषा नहीं बदलता।"
+          },
+          "scene": {
+            "kind": "reply",
+            "quote": {
+              "en-US": "why does it fail at night?",
+              "es-ES": "¿por qué falla de madrugada?",
+              "fr-FR": "pourquoi ça plante la nuit ?",
+              "de-DE": "warum bricht es nachts ab?",
+              "it-IT": "perché si blocca di notte?",
+              "pt-BR": "por que falha de madrugada?",
+              "id-ID": "kenapa gagal tiap malam?",
+              "ja-JP": "なぜ夜中に落ちるの?",
+              "ko-KR": "왜 새벽마다 실패해?",
+              "hi-IN": "रात में क्यों फेल होता है?"
+            },
+            "attach": [{ "icon": "image", "label": "screenshot.png" }]
+          }
+        },
+        {
+          "title": {
+            "en-US": "And also",
+            "es-ES": "Y además",
+            "fr-FR": "Et aussi",
+            "de-DE": "Außerdem",
+            "it-IT": "E inoltre",
+            "pt-BR": "E também",
+            "id-ID": "Dan juga",
+            "ja-JP": "ほかにも",
+            "ko-KR": "그리고",
+            "hi-IN": "और भी"
+          },
+          "desc": {
+            "en-US": "Cancel a starting server from its row, and fewer false warnings.",
+            "es-ES": "Cancela un servidor desde su fila, y menos avisos falsos.",
+            "fr-FR": "Annulez un serveur depuis sa ligne, et moins de fausses alertes.",
+            "de-DE": "Server in ihrer Zeile abbrechen, und weniger falsche Warnungen.",
+            "it-IT": "Annulla un server dalla sua riga, e meno avvisi falsi.",
+            "pt-BR": "Cancele um servidor pela linha dele, e menos avisos falsos.",
+            "id-ID": "Batalkan server dari barisnya, dan lebih sedikit peringatan palsu.",
+            "ja-JP": "起動中のサーバーを行から取り消せ、誤った警告も減りました。",
+            "ko-KR": "행에서 서버 시작을 취소하고, 잘못된 경고도 줄었습니다.",
+            "hi-IN": "पंक्ति से ही सर्वर रद्द करें, और कम गलत चेतावनियाँ।"
+          },
+          "scene": {
+            "kind": "list",
+            "items": [
+              {
+                "tag": "improved",
+                "text": {
+                  "en-US": "Cancel a starting server right from its row",
+                  "es-ES": "Cancela un servidor que arranca desde su fila",
+                  "fr-FR": "Annulez un serveur qui démarre depuis sa ligne",
+                  "de-DE": "Startende Server direkt in ihrer Zeile abbrechen",
+                  "it-IT": "Annulla l’avvio di un server dalla sua riga",
+                  "pt-BR": "Cancele um servidor iniciando direto na linha",
+                  "id-ID": "Batalkan server yang sedang dimulai dari barisnya",
+                  "ja-JP": "起動中のサーバーを行から直接キャンセル",
+                  "ko-KR": "시작 중인 서버를 행에서 바로 취소",
+                  "hi-IN": "शुरू हो रहे सर्वर को उसकी पंक्ति से रद्द करें"
+                }
+              },
+              {
+                "tag": "fixed",
+                "text": {
+                  "en-US": "Deleting a session no longer warns about pushed changes",
+                  "es-ES": "Borrar una sesión ya no avisa de cambios ya subidos",
+                  "fr-FR": "Supprimer une session ne signale plus les changements poussés",
+                  "de-DE": "Löschen warnt nicht mehr vor gepushten Änderungen",
+                  "it-IT": "Eliminare una sessione non avvisa più di modifiche inviate",
+                  "pt-BR": "Excluir uma sessão não avisa mais de mudanças enviadas",
+                  "id-ID": "Hapus sesi tak lagi memberi peringatan keliru",
+                  "ja-JP": "送信済みの変更でセッション削除の警告が出なくなりました",
+                  "ko-KR": "이미 푸시한 변경으로 세션 삭제 경고가 뜨지 않습니다",
+                  "hi-IN": "सेशन हटाने पर पुश किए बदलावों की चेतावनी नहीं आती"
+                }
+              }
+            ]
+          }
+        }
+      ]
+    }
+  },
+  {
     "version": "0.8.95",
     "date": "December 11, 2026",
     "fixed": [

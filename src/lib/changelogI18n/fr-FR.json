@@ -1,4 +1,16 @@
 {
+ "0.8.96": {
+  "added": [
+   "La ligne d'un serveur dans l'aperçu se remplit de particules pendant son démarrage, et sa page s'ouvre une fois le remplissage terminé ; choisissez Étincelles, Liquide, Essaim, Sable, Aléatoire ou Aucune dans Réglages › Apparence."
+  ],
+  "improved": [
+   "Pendant le démarrage d'un serveur, sa ligne montre la progression et son bouton d'annulation, sans la carte de sortie en dessous."
+  ],
+  "fixed": [
+   "Les réponses restent dans votre langue quand votre message contient une capture, du texte collé, un fichier ou un élément de page dans une autre langue.",
+   "Supprimer ou archiver une session ne signale plus les fichiers non commités dont les changements sont déjà sur le dépôt distant."
+  ]
+ },
  "0.8.95": {
   "fixed": [
    "Le bouton de fermeture de la fenêtre fonctionne à nouveau avec la zone de notification activée : il masque Nyxs dans la zone.",
