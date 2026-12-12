@@ -311,6 +311,8 @@ async function checkScene(file, source) {
       ...COMMON_OPTIONS,
       absWorkingDir: projectDir,
       stdin: { contents: source, resolveDir: projectScenesDir, sourcefile: path.join(projectScenesDir, file), loader: "tsx" },
+      // esbuild refuses the "file" loader without an output path, even when it writes nothing.
+      outdir: bundleDir,
       write: false,
       splitting: false,
       sourcemap: false,
