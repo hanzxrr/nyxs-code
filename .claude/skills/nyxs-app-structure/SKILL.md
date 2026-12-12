@@ -29,6 +29,7 @@ or in the component that uses it.
 | `src/lib/useChatScroll.ts` | Following new output, "show earlier", keeping the scroll place. |
 | `src/lib/useAppShortcuts.ts` | Keyboard shortcuts (actions passed through a ref, see below). |
 | `src/lib/useChatStore.ts` | The chats and the open one: loading, saving to disk, hydrating messages on demand, file history. |
+| `src/lib/sessionSync.ts`, `src/lib/sessionMerge.ts` | Which version of its transcript (`.jsonl`) each chat comes from, and merging the two when another PC or Nyxs moved it on: on open, on coming back to the chat or window, and before every save (`saveSession`). Code that puts a session from `readSession` in memory calls `adoptReadSession` (with tests). |
 | `src/lib/assistantTurn.ts` | `runAssistantTurn(turn, env)`: one reply from start to cleanup, against a `TurnEnv` (with tests). Also the reload-interrupted turn list. |
 | `src/lib/sendMessage.ts` | `sendMessage(payload, displayText, env, chatId)`: what `handleSend` does (built-in and `/` commands, asking for a folder, new chat vs existing), against a `SendEnv` (with tests). `chatId` is where it goes, so the queue delivers to the chat it was queued in. Also `newChatId`. |
 | `src/lib/chatWake.ts` | Waking a chat with no turn running: finished background shells (`wakeChatForShells`), Claude Code waking or reattaching after a reload (`wakeClaudeCodeChat`), API turns cut by a reload (`resumeInterruptedTurns`), against a `WakeEnv` (with tests). |

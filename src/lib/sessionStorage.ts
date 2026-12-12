@@ -10,6 +10,17 @@ import type { ChatMessage } from "@/components/Message";
 import type { ProjectSessionFields } from "@/lib/projects/types";
 import { projectFieldsOf } from "@/lib/projects/sessionFields";
 import { latestTotals, readTotals, type TokenTotals } from "@/lib/projects/projectUsage";
+import { conversationSig, mergeSessionCopies } from "@/lib/sessionMerge";
+import {
+  mergeReadSession,
+  sameStamp,
+  sessionMerges,
+  setReadStamp,
+  setSyncedTranscript,
+  syncedTranscript,
+  wasReplaced,
+  type TranscriptStamp,
+} from "@/lib/sessionSync";
 import { savedWrapUp, wrapUpStatusOf, type WrapUpStatus } from "@/lib/turnWrapUp";
 import {
   deserializeFileHistory,
@@ -168,20 +179,78 @@ function metaFromChat(chat: Chat, createdAt: number, now: number): SessionMeta {
   };
 }
 
+/** How many times a save reads the transcript again because it changed while being merged. */
+const MERGE_TRIES = 3;
+
+/** Writes the chat's transcript over the version it comes from. One changed since by another PC (an
+ *  `ssh://` project), or never compared with, is read and merged first, here and in the chat in
+ *  memory, so neither loses messages. Returns the chat as written, or null when it couldn't be. */
+async function writeTranscript(workspace: string, asked: Chat, predatesMerge: boolean): Promise<Chat | null> {
+  let chat = asked;
+  let merge = predatesMerge;
+  for (let i = 0; i <= MERGE_TRIES; i++) {
+    if (merge) {
+      const saved = await loadSession(workspace, chat.id, { quiet: true });
+      // A copy from before a merge doesn't come from the version known now: it's all kept.
+      if (saved) {
+        chat = mergeSessionCopies(chat, saved, predatesMerge ? undefined : syncedTranscript(chat.id)?.sig);
+        predatesMerge = false;
+        mergeReadSession(saved);
+      }
+    }
+    const messages = withoutOldToolImages(chat.messages);
+    const content = messages.map(messageLine).join("\n") + (messages.length ? "\n" : "");
+    const known = syncedTranscript(chat.id);
+    const write = await invoke<TranscriptSave | null>("nyxs_session_write_transcript", {
+      workspace,
+      sessionId: chat.id,
+      content,
+      known: known ? { len: known.len, mtime: known.mtime } : null,
+    });
+    if (!write?.changedElsewhere) {
+      if (write?.stamp) setSyncedTranscript(chat.id, { ...write.stamp, sig: conversationSig(messages) });
+      return chat;
+    }
+    merge = true;
+  }
+  console.warn(`[sessions] ${chat.id} keeps changing elsewhere, not saving over it`);
+  return null;
+}
+
+/** What `nyxs_session_write_transcript` answers. */
+interface TranscriptSave {
+  stamp: TranscriptStamp | null;
+  /** The file isn't the version known here: nothing was written. */
+  changedElsewhere: boolean;
+}
+
+/** Brings the chat in memory up to date with its session's transcript when that changed since the
+ *  version the chat comes from. Rejects when it can't be looked at (a machine that's off). */
+export async function pullSession(workspace: string | null, sessionId: string): Promise<void> {
+  if (!isTauri || !workspace || deletedSessions.has(sessionId)) return;
+  await withMetaLock(workspace, sessionId, async () => {
+    const read = await invoke<SessionFiles>("nyxs_session_read_meta", { workspace, sessionId, withStamp: true });
+    if (read.error) throw new Error(read.error);
+    if (!read.stamp || sameStamp(read.stamp, syncedTranscript(sessionId))) return;
+    const saved = await loadSession(workspace, sessionId, { quiet: true });
+    if (saved && !deletedSessions.has(sessionId)) mergeReadSession(saved);
+  });
+}
+
 export async function saveSession(
   workspace: string | null,
-  chat: Chat,
+  asked: Chat,
   now: number,
 ): Promise<void> {
-  if (!isTauri || !workspace || deletedSessions.has(chat.id)) return;
-  const messages = withoutOldToolImages(chat.messages);
-  const content = messages.map(messageLine).join("\n") + (messages.length ? "\n" : "");
+  if (!isTauri || !workspace || deletedSessions.has(asked.id)) return;
+  const merges = sessionMerges(asked.id);
 
   // The transcript is written under the lock too, so a delete queued behind it removes it and a
   // save queued behind a delete writes nothing.
-  await withMetaLock(workspace, chat.id, async () => {
-    if (deletedSessions.has(chat.id)) return;
-    await invoke("nyxs_session_write_transcript", { workspace, sessionId: chat.id, content });
+  await withMetaLock(workspace, asked.id, async () => {
+    if (deletedSessions.has(asked.id)) return;
+    const chat = await writeTranscript(workspace, asked, wasReplaced(asked.messages) || sessionMerges(asked.id) !== merges);
+    if (!chat) return;
     const read = await readSessionMetaChecked(workspace, chat.id);
     if (read.status === "unreadable") {
       // Writing a fresh meta would drop its archived state, PR links and creation date.
@@ -341,6 +410,8 @@ interface SessionFiles {
   error?: string | null;
   /** The session's folder on this PC (none for a remote project). */
   dir?: string | null;
+  /** The transcript's, when asked for (`withStamp`). */
+  stamp?: TranscriptStamp | null;
 }
 
 async function readSessionMetaChecked(workspace: string, sessionId: string): Promise<MetaRead> {
@@ -409,7 +480,7 @@ async function readTranscriptPaged(
   workspace: string,
   sessionId: string,
   onTail?: (messages: ChatMessage[]) => void,
-): Promise<ChatMessage[] | null> {
+): Promise<{ messages: ChatMessage[]; stamp: TranscriptStamp | null } | null> {
   try {
     let page = await invoke<TranscriptPage>("nyxs_session_read_tail", { workspace, sessionId, limit: TAIL_MESSAGES });
     const pages = [parseLines(page.lines)];
@@ -420,7 +491,8 @@ async function readTranscriptPaged(
       page = await invoke<TranscriptPage>("nyxs_session_read_before", { workspace, sessionId, cursor, len, mtime, limit: PAGE_MESSAGES });
       pages.unshift(parseLines(page.lines));
     }
-    return pages.flat();
+    // No time: there's no file.
+    return { messages: pages.flat(), stamp: page.mtime ? { len: page.len, mtime: page.mtime } : null };
   } catch {
     return null;
   }
@@ -435,9 +507,18 @@ export async function readSession(
   sessionId: string,
   onTail?: (partial: Chat) => void,
 ): Promise<Chat | null> {
+  return loadSession(workspace, sessionId, { onTail });
+}
+
+/** `quiet`: no notice when it can't be read, for a session open from this PC's copy. */
+async function loadSession(
+  workspace: string | null,
+  sessionId: string,
+  { onTail, quiet }: { onTail?: (partial: Chat) => void; quiet?: boolean },
+): Promise<Chat | null> {
   if (!isTauri || !workspace) return null;
   const unreadable = (folder: string | null, e: unknown): never => {
-    showFileNotice({ kind: "unreadableSession", folder });
+    if (!quiet) showFileNotice({ kind: "unreadableSession", folder });
     throw e;
   };
   let read: SessionFiles;
@@ -479,7 +560,8 @@ export async function readSession(
     ...projectFieldsOf(m),
   });
 
-  let messages = await readTranscriptPaged(workspace, sessionId, onTail && ((tail) => onTail(chatWith(tail))));
+  const paged = await readTranscriptPaged(workspace, sessionId, onTail && ((tail) => onTail(chatWith(tail))));
+  let messages = paged?.messages;
   if (!messages) {
     let whole: SessionFiles;
     try {
@@ -491,7 +573,9 @@ export async function readSession(
     messages = parseLines(whole.transcript.split(/\r?\n/));
   }
   if (!messages.length && !meta.trim()) return null;
-  return chatWith(messages);
+  const chat = chatWith(messages);
+  if (paged?.stamp) setReadStamp(chat, paged.stamp);
+  return chat;
 }
 
 /** What a saved session spent, for the Usage page's history: its model and, per reply, when it

@@ -9,6 +9,7 @@ import type { EffortLevel } from "@/lib/effort";
 import type { ChatGoal } from "@/lib/goal";
 import type { ProjectSessionFields } from "@/lib/projects/types";
 import type { TokenTotals } from "@/lib/projects/projectUsage";
+import type { SyncedTranscript } from "@/lib/sessionSync";
 
 /** `ProjectSessionFields`: a project's coordinator or one of its threads (src/lib/projects). */
 export interface Chat extends ProjectSessionFields {
@@ -87,6 +88,8 @@ interface IndexState {
 interface ChatFile {
   messages: ChatMessage[];
   fileHistory?: SerializedFileHistory;
+  /** The version of the session's transcript these messages come from. */
+  synced?: SyncedTranscript;
 }
 
 const isTauri = typeof window !== "undefined" && "__TAURI_INTERNALS__" in window;
@@ -156,7 +159,7 @@ async function migrateLegacyToIndex(): Promise<LoadedChats> {
 /** With `failed` set, the chat's file is still on disk unread: it must not be saved over. */
 export async function loadChatMessages(
   id: string,
-): Promise<{ messages: ChatMessage[]; fileHistory?: SerializedFileHistory; failed?: boolean }> {
+): Promise<{ messages: ChatMessage[]; fileHistory?: SerializedFileHistory; synced?: SyncedTranscript; failed?: boolean }> {
   if (!isTauri) return { messages: [] };
   try {
     const raw = await invoke<string>("nyxs_load_chat", { id });
@@ -165,6 +168,7 @@ export async function loadChatMessages(
     return {
       messages: (parsed?.messages ?? []).map((m) => ({ ...m, streaming: false })),
       fileHistory: parsed?.fileHistory,
+      synced: parsed?.synced,
     };
   } catch (e) {
     console.error(`No se pudo cargar el chat ${id}`, e);
@@ -187,12 +191,13 @@ function queued<T>(file: string, write: () => Promise<T>): Promise<T> {
 }
 
 /** Whether the chat's file was written. */
-export async function saveChatFile(chat: Chat): Promise<boolean> {
+export async function saveChatFile(chat: Chat, synced?: SyncedTranscript): Promise<boolean> {
   if (!isTauri) return true;
   // `JSON.stringify` of a `ChatFile`, with each message's JSON reused from earlier saves.
   const messages = withoutOldToolImages(chat.messages).map(messageLine).join(",");
   const fh = chat.fileHistory === undefined ? "" : `,"fileHistory":${JSON.stringify(chat.fileHistory)}`;
-  const json = `{"messages":[${messages}]${fh}}`;
+  const from = synced ? `,"synced":${JSON.stringify(synced)}` : "";
+  const json = `{"messages":[${messages}]${fh}${from}}`;
   return queued(`chat ${chat.id}`, async () => {
     try {
       await invoke("nyxs_save_chat", { id: chat.id, json });

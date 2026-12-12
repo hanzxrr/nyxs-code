@@ -17,7 +17,17 @@ import {
   type FileHistoryState,
   type SerializedFileHistory,
 } from "@/lib/fileHistory";
-import { readSession } from "@/lib/sessionStorage";
+import { conversationSig, mergeSessionCopies } from "@/lib/sessionMerge";
+import { pullSession, readSession } from "@/lib/sessionStorage";
+import {
+  adoptReadSession,
+  noteMerged,
+  onSyncedTranscript,
+  setSessionMerger,
+  setSyncedTranscript,
+  syncedTranscript,
+  type SyncedTranscript,
+} from "@/lib/sessionSync";
 import { holdSessionSaves, markChatAsOnDisk } from "@/lib/useSessionAutosave";
 import { loadWorkspace } from "@/lib/workspace";
 
@@ -32,6 +42,22 @@ const UNLOAD_IDLE_MS = 2 * 60_000;
 
 /** How often a reply being written reaches the chats' state (its row gets every tick). */
 const LIVE_COMMIT_MS = 1000;
+
+/** How long sending to a chat waits for its session's transcript to be compared with this PC's
+ *  copy. A remote machine that's off takes longer to fail; the comparison goes on behind. */
+const PULL_WAIT_MS = 8000;
+/** The open chat is compared again on coming back to it, or to the window, after this long. */
+const PULL_AGAIN_MS = 30_000;
+/** How soon a chat's file is saved after its session was, to note the version it comes from. */
+const SYNCED_SAVE_MS = 3000;
+
+/** A chat as last sent to its file. */
+interface SavedChat {
+  chat: Chat;
+  fh: FileHistoryState | undefined;
+  synced: SyncedTranscript | undefined;
+  at: number;
+}
 
 const NO_REPLIES: LiveMessages = new Map();
 
@@ -166,32 +192,97 @@ export function useChatStore() {
   // Chats whose messages are in memory. A chat created in this run is, from the start.
   const hydratedRef = useRef<Set<string>>(new Set());
   const hydratingRef = useRef<Map<string, Promise<ChatMessage[]>>>(new Map());
-  const ensureHydrated = useCallback((id: string): Promise<ChatMessage[]> => {
-    if (hydratedRef.current.has(id)) {
-      const c = liveChatsRef.current.find((x) => x.id === id);
-      return Promise.resolve(c?.messages ?? []);
-    }
+
+  // What a session's transcript has that the chat here doesn't, put in the chat (sessionSync).
+  useEffect(() => {
+    setSessionMerger((id, saved, base) => {
+      const before = liveChatsRef.current.find((c) => c.id === id);
+      if (!before || !hydratedRef.current.has(id)) return;
+      const after = mergeSessionCopies(before, saved, base);
+      if (after === before) return;
+      noteMerged(id, before.messages);
+      const whole = conversationSig(after.messages) === conversationSig(saved.messages);
+      if (whole) markChatAsOnDisk(after);
+      if (saved.fileHistory && after.fileHistory === saved.fileHistory && (whole || !fhRef.current.has(id))) adoptFileHistory(id, saved.fileHistory);
+      setChats((prev) => prev.map((c) => (c.id !== id ? c : c === before ? after : mergeSessionCopies(c, saved, base))));
+      liveChatsRef.current = liveChatsRef.current.map((c) => (c.id === id ? after : c));
+    });
+    return () => setSessionMerger(null);
+  }, [adoptFileHistory, liveChatsRef, setChats]);
+
+  const pulledAtRef = useRef<Map<string, number>>(new Map());
+  /** Compares the chat with its session's transcript, which another PC may have gone on with, and
+   *  has what only this copy holds saved there. Never rejects: the chat stays as it is here when
+   *  the transcript can't be read, and its next save compares them again. */
+  const pull = useCallback((id: string, workspace: string): Promise<void> => {
+    pulledAtRef.current.set(id, Date.now());
+    const work = pullSession(workspace, id)
+      .catch((e: unknown) => console.warn(`[sessions] ${id} couldn't be compared with its transcript`, e))
+      .then(() => {
+        const c = liveChatsRef.current.find((x) => x.id === id);
+        if (!c?.messages.length || conversationSig(c.messages) === syncedTranscript(id)?.sig) return;
+        // A new object: the one shown is marked as already saved.
+        setChats((prev) => prev.map((x) => (x.id === id ? { ...x } : x)));
+      });
+    return Promise.race([work, new Promise<void>((r) => setTimeout(r, PULL_WAIT_MS))]);
+  }, [liveChatsRef, setChats]);
+
+  /** The chat's messages, once they are in memory and compared with its session's transcript.
+   *  `onShown`: this PC's copy is already on screen. */
+  const ensureHydrated = useCallback((id: string, onShown?: () => void): Promise<ChatMessage[]> => {
+    const messagesNow = () => liveChatsRef.current.find((x) => x.id === id)?.messages ?? [];
     const existing = hydratingRef.current.get(id);
     if (existing) return existing;
+    if (hydratedRef.current.has(id)) return Promise.resolve(messagesNow());
     // Promise chains here, not try/finally: the React Compiler can't compile those yet.
     const p = loadChatMessages(id)
-      .then(({ messages, fileHistory, failed }) => {
+      .then(({ messages, fileHistory, synced, failed }) => {
         // Left unhydrated, its file isn't saved over with no messages; the next open retries.
         if (failed) return [];
         if (fileHistory) adoptFileHistory(id, fileHistory);
-        setChats((prev) => prev.map((c) => (c.id === id ? { ...c, messages, fileHistory } : c)));
+        const current = liveChatsRef.current.find((c) => c.id === id);
+        const shown = current && { ...current, messages, fileHistory };
+        const workspace = current?.workspace;
+        // Saved only if the comparison below finds something to save.
+        if (shown && workspace) markChatAsOnDisk(shown);
+        setSyncedTranscript(id, synced);
+        setChats((prev) => prev.map((c) => (c.id !== id ? c : c === current && shown ? shown : { ...c, messages, fileHistory })));
         // Async code that awaited this reads the live list next, before React commits: it must
         // see the messages, or a message added now replaces the whole transcript.
-        liveChatsRef.current = liveChatsRef.current.map((c) => (c.id === id ? { ...c, messages, fileHistory } : c));
+        liveChatsRef.current = liveChatsRef.current.map((c) => (c.id === id && shown ? shown : c));
         hydratedRef.current.add(id);
-        return messages;
+        onShown?.();
+        return workspace ? pull(id, workspace).then(messagesNow) : messages;
       })
       .finally(() => {
         hydratingRef.current.delete(id);
       });
     hydratingRef.current.set(id, p);
     return p;
-  }, [adoptFileHistory, liveChatsRef, setChats]);
+  }, [adoptFileHistory, liveChatsRef, pull, setChats]);
+
+  // A chat left open here while its session went on in another PC: coming back to it, or to the
+  // window, brings what it missed. Sends wait for it like for a chat being loaded.
+  useEffect(() => {
+    if (!activeId) return;
+    const again = () => {
+      const c = liveChatsRef.current.find((x) => x.id === activeId);
+      if (!c?.workspace || !hydratedRef.current.has(activeId) || hydratingRef.current.has(activeId)) return;
+      if (c.messages.some((m) => m.streaming)) return;
+      const last = pulledAtRef.current.get(activeId);
+      if (last === undefined) pulledAtRef.current.set(activeId, Date.now());
+      if (last === undefined || Date.now() - last < PULL_AGAIN_MS) return;
+      const p = pull(activeId, c.workspace)
+        .then(() => liveChatsRef.current.find((x) => x.id === activeId)?.messages ?? [])
+        .finally(() => {
+          hydratingRef.current.delete(activeId);
+        });
+      hydratingRef.current.set(activeId, p);
+    };
+    again();
+    window.addEventListener("focus", again);
+    return () => window.removeEventListener("focus", again);
+  }, [activeId, liveChatsRef, pull]);
 
   /** Opens a saved session read from disk as the open chat. A long one shows with its last page
    *  as soon as that's read, instead of after the whole transcript; until the rest is in, it isn't
@@ -239,6 +330,8 @@ export function useChatStore() {
           const changed = !!current && current !== shown;
           const chat: Chat = changed ? { ...current, messages: loaded.messages, fileHistory: loaded.fileHistory } : { ...loaded, workspace };
           if (!changed) markChatAsOnDisk(chat);
+          adoptReadSession(loaded);
+          pulledAtRef.current.set(sessionId, Date.now());
           if (chat.fileHistory) adoptFileHistory(sessionId, chat.fileHistory);
           hydratedRef.current.add(sessionId);
           put(chat);
@@ -275,23 +368,27 @@ export function useChatStore() {
       if (failed) indexLoadFailedRef.current = true;
       if (saved.length) {
         setChats(saved);
+        // Now, not at the next commit: loading the open chat below reads its folder here.
+        liveChatsRef.current = saved;
         const ws = loadWorkspace();
         const active = savedActive ? saved.find((c) => c.id === savedActive) : undefined;
         if (active && (active.workspace ?? null) === (ws ?? null)) {
           setActiveId(savedActive);
-          await ensureHydrated(savedActive!);
+          // Not for the comparison with its transcript: a remote machine may be off.
+          await new Promise<void>((shown) => void ensureHydrated(savedActive!, shown).finally(shown));
         }
       }
       setChatsReady(true);
     })();
-  }, [ensureHydrated, setChats]);
+  }, [ensureHydrated, liveChatsRef, setChats]);
 
-  // What was last sent to disk: a chat (the object and its file history, both replaced on every
-  // change) and the index. Writing every loaded chat on each change rewrote them all.
-  const savedChatsRef = useRef<Map<string, { chat: Chat; fh: FileHistoryState | undefined; at: number }>>(new Map());
+  // What was last sent to disk: a chat (the object, its file history and the transcript version it
+  // comes from, all replaced on every change) and the index. Writing every loaded chat on each
+  // change rewrote them all.
+  const savedChatsRef = useRef<Map<string, SavedChat>>(new Map());
   const savedIndexRef = useRef<string | null>(null);
   // The last save of each chat known to have reached the disk.
-  const writtenChatsRef = useRef<Map<string, { chat: Chat; fh: FileHistoryState | undefined; at: number }>>(new Map());
+  const writtenChatsRef = useRef<Map<string, SavedChat>>(new Map());
   // A chat put off because it's streaming is saved by this timer if no change comes to save it.
   const streamingRetryRef = useRef<ReturnType<typeof setTimeout> | null>(null);
   const persistChatsRef = useRef<(cs: Chat[], aid: string | null) => void>(() => {});
@@ -312,7 +409,8 @@ export function useChatStore() {
         if (!hydratedRef.current.has(c.id)) continue;
         const fh = fhRef.current.get(c.id);
         const last = savedChatsRef.current.get(c.id);
-        if (last && last.chat === c && last.fh === fh) continue;
+        const synced = syncedTranscript(c.id);
+        if (last && last.chat === c && last.fh === fh && last.synced === synced) continue;
         // A reply in progress changes the chat with every chunk, and its session is saved too
         // (useSessionAutosave): this copy goes less often until the reply ends.
         if (!force && last && c.messages.some((m) => m.streaming)) {
@@ -322,10 +420,10 @@ export function useChatStore() {
             continue;
           }
         }
-        const sent = { chat: c, fh, at: now };
+        const sent = { chat: c, fh, synced, at: now };
         savedChatsRef.current.set(c.id, sent);
         // A write that failed is tried again on the next save.
-        void saveChatFile(withFileHistory([c])[0]).then((ok) => {
+        void saveChatFile(withFileHistory([c])[0], synced).then((ok) => {
           if (ok) writtenChatsRef.current.set(c.id, sent);
           else if (savedChatsRef.current.get(c.id) === sent) savedChatsRef.current.delete(c.id);
         });
@@ -341,6 +439,20 @@ export function useChatStore() {
     [withFileHistory, liveChatsRef],
   );
   useLayoutEffect(() => { persistChatsRef.current = persistChats; }, [persistChats]);
+  // The version a chat comes from is known once its session is saved, after its own file was.
+  useEffect(() => {
+    let t: ReturnType<typeof setTimeout> | null = null;
+    const off = onSyncedTranscript(() => {
+      t ??= setTimeout(() => {
+        t = null;
+        persistChatsRef.current(liveChatsRef.current, liveActiveIdRef.current);
+      }, SYNCED_SAVE_MS);
+    });
+    return () => {
+      off();
+      if (t) clearTimeout(t);
+    };
+  }, [liveChatsRef]);
 
   // Open chats used to stay in memory with every message until the app closed. Those not among
   // the last few opened go back to their state at start-up (only their entry in the index), and

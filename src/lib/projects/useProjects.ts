@@ -5,6 +5,7 @@ import type { Chat } from "@/lib/chatStore";
 import { stripToolMarkers, textPayload } from "@/lib/chatMessages";
 import { sessionBridge } from "@/lib/sessionBridge";
 import { deleteSession, listSessions, newSessionId, patchSessionMeta, patchSessionProjectFields, readSession, saveSession, type SessionSummary } from "@/lib/sessionStorage";
+import { adoptReadSession } from "@/lib/sessionSync";
 import { createSessionWorktree, worktreeSupported } from "@/lib/worktree";
 import { worktreeBaseOf } from "@/lib/worktreeBase";
 import { allowWorkspaceAccess } from "@/lib/workspace";
@@ -169,6 +170,7 @@ export function useProjects(deps: Deps) {
       const read = ws ? await readSession(ws, id).catch(() => null) : null;
       if (!read || live(id)) return !!live(id);
       const chat: Chat = { ...read, workspace: ws };
+      adoptReadSession(read);
       d().hydratedRef.current?.add(id);
       d().setChats((prev) => (prev.some((c) => c.id === id) ? prev : [chat, ...prev]));
       d().liveChatsRef.current = [chat, ...(d().liveChatsRef.current ?? [])];

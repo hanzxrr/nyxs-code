@@ -172,6 +172,38 @@ fn content_hash(bytes: &[u8]) -> u64 {
     h.finish()
 }
 
+/// A transcript's size and time on disk: how the app tells the version it knows from one written
+/// by another PC on the same remote project, or by another Nyxs.
+#[derive(Clone, Copy, Debug, PartialEq, Serialize, serde::Deserialize)]
+pub struct TranscriptStamp {
+    len: u64,
+    mtime: u64,
+}
+
+/// The transcript's stamp, `None` when there's no file. Any other failure is an error: a file that
+/// couldn't be looked at isn't a missing one.
+fn transcript_stamp(path: &str) -> Result<Option<TranscriptStamp>, String> {
+    match vfs::metadata(path) {
+        Ok(m) => Ok(Some(TranscriptStamp {
+            len: m.len,
+            mtime: m.mtime,
+        })),
+        Err(e) if e.kind() == std::io::ErrorKind::NotFound => Ok(None),
+        Err(e) => Err(format!("Couldn't read the session ({path}): {e}")),
+    }
+}
+
+/// What became of a transcript's save.
+#[derive(Debug, Default, PartialEq, Serialize)]
+#[serde(rename_all = "camelCase")]
+pub struct TranscriptSave {
+    /// The file as it is now; none when nothing was written (a deleted session).
+    stamp: Option<TranscriptStamp>,
+    /// The file isn't the one the caller knows and holds something else: nothing was written. The
+    /// caller reads it and saves both together.
+    changed_elsewhere: bool,
+}
+
 /// How a save changes the transcript, from what is known of the file now.
 #[derive(Debug, PartialEq)]
 enum TranscriptWrite {
@@ -181,12 +213,13 @@ enum TranscriptWrite {
     Replace,
 }
 
-fn plan_transcript_write(path: &str, content: &[u8]) -> TranscriptWrite {
-    let on_disk = match vfs::metadata(path) {
-        Ok(m) => m,
-        Err(e) if e.kind() == std::io::ErrorKind::NotFound => return TranscriptWrite::Replace,
-        // Unknown: written whole, as before this was tracked.
-        Err(_) => return TranscriptWrite::Replace,
+fn plan_transcript_write(
+    path: &str,
+    on_disk: Option<TranscriptStamp>,
+    content: &[u8],
+) -> TranscriptWrite {
+    let Some(on_disk) = on_disk else {
+        return TranscriptWrite::Replace;
     };
     let last = written().get(path).copied();
     if let Some(w) = last.filter(|w| w.len == on_disk.len && w.mtime == on_disk.mtime) {
@@ -209,10 +242,10 @@ fn plan_transcript_write(path: &str, content: &[u8]) -> TranscriptWrite {
 
 /// Notes what the transcript holds after a write: for the next save, and for the listing's
 /// message count, which then doesn't read the file again.
-fn record_transcript(path: &str, content: &[u8]) {
+fn record_transcript(path: &str, content: &[u8]) -> Option<TranscriptStamp> {
     let Ok(m) = vfs::metadata(path) else {
         written().remove(path);
-        return;
+        return None;
     };
     written().insert(
         path.to_string(),
@@ -224,6 +257,10 @@ fn record_transcript(path: &str, content: &[u8]) {
     );
     let count = content.iter().filter(|&&c| c == b'\n').count();
     remember(&COUNTS, path, m.len, m.mtime, count);
+    Some(TranscriptStamp {
+        len: m.len,
+        mtime: m.mtime,
+    })
 }
 
 #[cfg(test)]
@@ -264,20 +301,22 @@ b
             std::env::temp_dir().join(format!("nyxs-session-plan-{}.jsonl", std::process::id()));
         let p = path.to_string_lossy().to_string();
         let _ = fs::remove_file(&path);
-        assert_eq!(plan_transcript_write(&p, b"a\n"), TranscriptWrite::Replace);
+        let plan =
+            |content: &[u8]| plan_transcript_write(&p, transcript_stamp(&p).unwrap(), content);
+        assert_eq!(plan(b"a\n"), TranscriptWrite::Replace);
         fs::write(&path, "a\n").unwrap();
         record_transcript(&p, b"a\n");
-        let same = plan_transcript_write(&p, b"a\n");
-        let grown = plan_transcript_write(&p, b"a\nb\n");
-        let other = plan_transcript_write(&p, b"c\nd\n");
+        let same = plan(b"a\n");
+        let grown = plan(b"a\nb\n");
+        let other = plan(b"c\nd\n");
         let meta = vfs::metadata(&p).unwrap();
         // The count comes from the write: gone from disk, it's still known at that size and time.
         fs::remove_file(&path).unwrap();
         let count = message_count(&p, meta.len, meta.mtime);
         // Changed by someone else: compared with what's on disk, not with what was written.
         fs::write(&path, "a\nb\nc\n").unwrap();
-        let foreign_same = plan_transcript_write(&p, b"a\nb\nc\n");
-        let foreign_grown = plan_transcript_write(&p, b"a\nb\nc\nd\n");
+        let foreign_same = plan(b"a\nb\nc\n");
+        let foreign_grown = plan(b"a\nb\nc\nd\n");
         let _ = fs::remove_file(&path);
         assert_eq!(
             (same, grown, other, count),
@@ -300,33 +339,91 @@ b
         );
         let ws = format!(r"C:\nyxs-append-{}\App", std::process::id());
         let id = "grown-session".to_string();
-        let write = |c: &str| nyxs_session_write_transcript(ws.clone(), id.clone(), c.into());
-        write("{\"a\":1}\n").unwrap();
-        write("{\"a\":1}\n{\"b\":2}\n").unwrap();
+        let write = |c: &str, known: Option<TranscriptStamp>| {
+            let save =
+                nyxs_session_write_transcript(ws.clone(), id.clone(), c.into(), known).unwrap();
+            assert!(!save.changed_elsewhere);
+            save.stamp
+        };
+        let first = write("{\"a\":1}\n", None);
+        let grown = write("{\"a\":1}\n{\"b\":2}\n", first);
         let after_append = fs::read_to_string(session_jsonl(&ws, &id).unwrap()).unwrap();
-        write("{\"c\":3}\n").unwrap();
+        write("{\"c\":3}\n", grown);
         let after_replace = fs::read_to_string(session_jsonl(&ws, &id).unwrap()).unwrap();
         let _ = fs::remove_dir_all(sessions_dir(&ws).unwrap());
         assert_eq!(after_append, "{\"a\":1}\n{\"b\":2}\n");
         assert_eq!(after_replace, "{\"c\":3}\n");
     }
+
+    #[test]
+    fn a_transcript_changed_elsewhere_is_never_written_over() {
+        std::env::set_var(
+            "NYXS_PROJECTS_ROOT",
+            std::env::temp_dir().join("nyxs-test-projects"),
+        );
+        let ws = format!(r"C:\nyxs-elsewhere-{}\App", std::process::id());
+        let id = "shared-session".to_string();
+        let write = |c: &str, known: Option<TranscriptStamp>| {
+            nyxs_session_write_transcript(ws.clone(), id.clone(), c.into(), known).unwrap()
+        };
+        let path = session_jsonl(&ws, &id).unwrap();
+        let mine = write("{\"a\":1}\n", None).stamp;
+        let seen = nyxs_session_read_meta(ws.clone(), id.clone(), Some(true)).unwrap();
+        // Another PC goes on with the session.
+        fs::write(&path, "{\"a\":1}\n{\"b\":2}\n").unwrap();
+        let stale = write("{\"a\":1}\n{\"c\":3}\n", mine);
+        let unknown = write("{\"a\":1}\n{\"c\":3}\n", None);
+        let kept = fs::read_to_string(&path).unwrap();
+        // The same content isn't a conflict, whoever wrote it.
+        let same = write("{\"a\":1}\n{\"b\":2}\n", mine);
+        let merged = write("{\"a\":1}\n{\"b\":2}\n{\"c\":3}\n", same.stamp);
+        let _ = fs::remove_dir_all(sessions_dir(&ws).unwrap());
+        assert!(mine.is_some() && seen.stamp == mine);
+        assert!(stale.changed_elsewhere && unknown.changed_elsewhere);
+        assert_eq!(kept, "{\"a\":1}\n{\"b\":2}\n");
+        assert!(!same.changed_elsewhere && same.stamp.is_some());
+        assert!(!merged.changed_elsewhere && merged.stamp.is_some());
+    }
 }
 
+/// Saves the transcript over the version the caller knows (`known`; none: it knows of no file). One that
+/// changed since is left alone (`changed_elsewhere`): the project of a remote machine is used from
+/// several PCs, and writing an older copy over it lost the messages of the others.
 #[tauri::command(async)]
 pub fn nyxs_session_write_transcript(
     workspace: String,
     session_id: String,
     content: String,
-) -> Result<(), String> {
+    known: Option<TranscriptStamp>,
+) -> Result<TranscriptSave, String> {
     if is_deleted(&workspace, &session_id) {
-        return Ok(());
+        return Ok(TranscriptSave::default());
     }
     let path = session_jsonl(&workspace, &session_id)?;
     let bytes = content.as_bytes();
+    let on_disk = transcript_stamp(&path)?;
+    let saved = |stamp| {
+        Ok(TranscriptSave {
+            stamp,
+            changed_elsewhere: false,
+        })
+    };
+    if let Some(now) = on_disk.filter(|now| known != Some(*now)) {
+        if now.len == bytes.len() as u64 && unchanged(&path, bytes) {
+            return saved(on_disk);
+        }
+        // An empty file has nothing to lose.
+        if now.len > 0 {
+            return Ok(TranscriptSave {
+                stamp: None,
+                changed_elsewhere: true,
+            });
+        }
+    }
     // The transcript's mtime orders Recents, so only real changes may touch it: opening a
     // session saves it again with the same content, which used to bump it to the top.
-    let result = match plan_transcript_write(&path, bytes) {
-        TranscriptWrite::Unchanged => return Ok(()),
+    let result = match plan_transcript_write(&path, on_disk, bytes) {
+        TranscriptWrite::Unchanged => return saved(on_disk),
         // Messages added after the ones on disk. A crash mid-append leaves a partial last line,
         // which reading skips, and the next save (the file no longer as written) replaces it.
         TranscriptWrite::Append(from) => vfs::append(&path, &bytes[from..]),
@@ -336,10 +433,7 @@ pub fn nyxs_session_write_transcript(
         }
     };
     match result {
-        Ok(()) => {
-            record_transcript(&path, bytes);
-            Ok(())
-        }
+        Ok(()) => saved(record_transcript(&path, bytes)),
         Err(e) => {
             written().remove(&path);
             Err(format!("Couldn't save the session: {e}"))
@@ -371,6 +465,8 @@ pub struct SessionData {
     /// The session's folder on this PC, for the app to offer opening it when `error` is set;
     /// none for a remote project's, which can't be opened here.
     dir: Option<String>,
+    /// The transcript's, when asked for; none when it has no file.
+    stamp: Option<TranscriptStamp>,
 }
 
 #[tauri::command(async)]
@@ -383,16 +479,25 @@ pub fn nyxs_session_read(workspace: String, session_id: String) -> Result<Sessio
 }
 
 /// Only the session's meta (`transcript` is left empty): what edits of the meta (a rename, a PR
-/// link, a save) read, without sending the whole transcript over IPC.
+/// link, a save) read, without sending the whole transcript over IPC. `with_stamp` adds the
+/// transcript's size and time, which tell whether it changed since it was last read.
 #[tauri::command(async)]
 pub fn nyxs_session_read_meta(
     workspace: String,
     session_id: String,
+    with_stamp: Option<bool>,
 ) -> Result<SessionData, String> {
-    Ok(read_meta_data(
+    let mut data = read_meta_data(
         sessions_dir(&workspace)?,
         &session_meta_path(&workspace, &session_id)?,
-    ))
+    );
+    if with_stamp == Some(true) && data.error.is_none() {
+        match transcript_stamp(&session_jsonl(&workspace, &session_id)?) {
+            Ok(stamp) => data.stamp = stamp,
+            Err(e) => data.error = Some(e),
+        }
+    }
+    Ok(data)
 }
 
 /// A run of a transcript's lines. A session is read from its end towards its start
@@ -591,12 +696,14 @@ fn read_meta_data(dir: String, meta: &str) -> SessionData {
             meta,
             error: None,
             dir,
+            stamp: None,
         },
         Err(e) => SessionData {
             transcript: String::new(),
             meta: String::new(),
             error: Some(e),
             dir,
+            stamp: None,
         },
     }
 }
@@ -610,12 +717,14 @@ fn read_session_data(dir: String, transcript: &str, meta: &str) -> SessionData {
             meta,
             error: None,
             dir,
+            stamp: None,
         },
         Err(e) => SessionData {
             transcript: String::new(),
             meta: String::new(),
             error: Some(e),
             dir,
+            stamp: None,
         },
     }
 }
@@ -689,7 +798,7 @@ mod list_tests {
         nyxs_session_append(ws.clone(), keep.clone(), "{}".into()).unwrap();
         nyxs_session_delete(ws.clone(), id.clone()).unwrap();
         // A save that was on its way, another window, another Nyxs: none brings it back.
-        nyxs_session_write_transcript(ws.clone(), id.clone(), "{}\n".into()).unwrap();
+        nyxs_session_write_transcript(ws.clone(), id.clone(), "{}\n".into(), None).unwrap();
         nyxs_session_write_meta(ws.clone(), id.clone(), "{\"title\":\"t\"}".into()).unwrap();
         nyxs_session_append(ws.clone(), id.clone(), "{}".into()).unwrap();
         assert!(!vfs::exists(&session_jsonl(&ws, &id).unwrap()));
