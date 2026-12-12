@@ -3,6 +3,7 @@
 //! (`--check-scene`): the same esbuild options, plugins and package resolution as the real build,
 //! in memory, so the answer says exactly what the player would say.
 
+use std::path::Path;
 use std::time::Duration;
 
 use serde::{Deserialize, Serialize};
@@ -32,7 +33,7 @@ pub struct SceneCheck {
 }
 
 fn safe_file(file: &str) -> Result<String, String> {
-    let name = std::path::Path::new(file)
+    let name = Path::new(file)
         .file_name()
         .and_then(|n| n.to_str())
         .unwrap_or("");
@@ -53,8 +54,18 @@ pub fn check(
     file: &str,
     code: Option<&str>,
 ) -> Result<SceneCheck, String> {
+    check_with(&runtime::ready_dir(app)?, workspace, slug, file, code)
+}
+
+/// `check` with the runtime to use.
+pub(super) fn check_with(
+    runtime: &Path,
+    workspace: &str,
+    slug: &str,
+    file: &str,
+    code: Option<&str>,
+) -> Result<SceneCheck, String> {
     let dir = project::project_dir(workspace, slug)?;
-    let runtime = runtime::ready_dir(app)?;
     let serve = runtime.join("nyxs").join("serve.mjs");
     if !serve.is_file() {
         return Err(format!("The player server is missing: {}", serve.display()));
@@ -70,7 +81,7 @@ pub fn check(
     };
     let dir_arg = dir.to_string_lossy().into_owned();
     let cmd = env::toolchain().node_script(
-        &runtime,
+        runtime,
         &serve,
         &["--project", &dir_arg, "--check-scene", &file],
     )?;

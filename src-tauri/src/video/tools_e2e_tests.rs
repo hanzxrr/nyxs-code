@@ -7,7 +7,7 @@ use std::path::PathBuf;
 
 use serde_json::{json, Value};
 
-use super::{project, tools};
+use super::{project, scene_check, tools};
 
 fn fixture(name: &str) -> (String, PathBuf, PathBuf) {
     let runtime = PathBuf::from(
@@ -368,4 +368,34 @@ fn makes_sounds_and_levels_a_render() {
         .unwrap()
         .count();
     assert_eq!(left, 0, "nothing is left in the work area");
+}
+
+#[test]
+#[ignore]
+fn checks_a_scene_with_the_real_esbuild() {
+    let (ws, dir, rt) = fixture("scene-check");
+    let scenes = dir.join("scenes");
+    fs::write(scenes.join("pic.png"), b"x").unwrap();
+    let check = |file: &str, code: &str| {
+        scene_check::check_with(&rt, &ws, "demo", file, Some(code)).unwrap()
+    };
+
+    assert!(check("Plain.tsx", "export default () => null;\n").ok);
+    let picture = "import pic from \"./pic.png\";\nexport default () => <img src={pic} />;\n";
+    assert!(check("Picture.tsx", picture).ok);
+
+    let broken = check("Bad.tsx", "const a = 1;\nexport default () => (;\n");
+    assert!(!broken.ok);
+    let e = &broken.errors[0];
+    assert_eq!(
+        (e.file.as_deref(), e.line, e.column),
+        (Some("scenes/Bad.tsx"), Some(2), Some(23))
+    );
+
+    let left: Vec<_> = fs::read_dir(&scenes)
+        .unwrap()
+        .flatten()
+        .map(|e| e.file_name())
+        .collect();
+    assert_eq!(left, ["pic.png"], "the check wrote in scenes/");
 }
