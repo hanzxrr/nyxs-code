@@ -2,6 +2,26 @@ import { shellSegments } from "./shellWords";
 
 export type CommandRisk = "safe" | "dangerous" | "destructive";
 
+/** What a command can do that the user should know before allowing it: the key of its text
+ *  (`consent` in the locales). */
+export type CommandWarning =
+  | "warnDeletesCloud"
+  | "warnDeletesData"
+  | "warnDeletesDocker"
+  | "warnDeletesFiles"
+  | "warnDeletesFolders"
+  | "warnDiscardsChanges"
+  | "warnEditsMany"
+  | "warnEmptiesFile"
+  | "warnFreezes"
+  | "warnOutsideProject"
+  | "warnPermissions"
+  | "warnPower"
+  | "warnRegistry"
+  | "warnRewritesHistory"
+  | "warnSystemPath"
+  | "warnWipesDisk";
+
 export interface CommandRiskResult {
   risk: CommandRisk;
   reason?: string;
@@ -16,38 +36,40 @@ const DANGEROUS_BASES = new Set([
   "git", "kubectl", "helm", "aws", "gcloud", "az", "docker", "rm", "del", "erase", "format",
 ]);
 
-const DESTRUCTIVE_PATTERNS: { re: RegExp; reason: string }[] = [
-  { re: /\brm\b[^|;&\n]*\s-{1,2}[a-z-]*r/i, reason: "recursive delete (rm -r)" },
-  { re: /\brm\b[^|;&\n]*--recursive/i, reason: "recursive delete (rm --recursive)" },
-  { re: /\brm\b[^|;&\n]*\s-{1,2}[a-z-]*f[a-z-]*\s+[~*/]/i, reason: "forced delete of home/root/glob (rm -f ~ | / | *)" },
-  { re: /\b(remove-item|ri|rmdir|rd)\b[^|;&\n]*-(recurse|force|fo|r|f)\b/i, reason: "recursive/forced delete (Remove-Item)" },
-  { re: /\b(del|erase)\b[^|;&\n]*\/(s|q|f)\b/i, reason: "forced delete (del /s /q /f)" },
-  { re: /\brmdir\b[^|;&\n]*\/s\b/i, reason: "recursive rmdir (/s)" },
-  { re: /\b(shred|wipefs|sgdisk|blkdiscard)\b/i, reason: "secure-erase / wipe utility" },
-  { re: /\btruncate\b[^|;&\n]*\s-s\s*0\b/i, reason: "truncate file to zero bytes" },
+const DESTRUCTIVE_PATTERNS: { re: RegExp; reason: string; warning: CommandWarning }[] = [
+  { re: /\brm\b[^|;&\n]*\s-{1,2}[a-z-]*r/i, reason: "recursive delete (rm -r)", warning: "warnDeletesFolders" },
+  { re: /\brm\b[^|;&\n]*--recursive/i, reason: "recursive delete (rm --recursive)", warning: "warnDeletesFolders" },
+  { re: /\brm\b[^|;&\n]*\s-{1,2}[a-z-]*f[a-z-]*\s+[~*/]/i, reason: "forced delete of home/root/glob (rm -f ~ | / | *)", warning: "warnDeletesFiles" },
+  { re: /\b(remove-item|ri|rmdir|rd)\b[^|;&\n]*-(recurse|force|fo|r|f)\b/i, reason: "recursive/forced delete (Remove-Item)", warning: "warnDeletesFolders" },
+  { re: /\b(del|erase)\b[^|;&\n]*\/(s|q|f)\b/i, reason: "forced delete (del /s /q /f)", warning: "warnDeletesFiles" },
+  { re: /\brmdir\b[^|;&\n]*\/s\b/i, reason: "recursive rmdir (/s)", warning: "warnDeletesFolders" },
+  { re: /\b(shred|wipefs|sgdisk|blkdiscard)\b/i, reason: "secure-erase / wipe utility", warning: "warnWipesDisk" },
+  { re: /\btruncate\b[^|;&\n]*\s-s\s*0\b/i, reason: "truncate file to zero bytes", warning: "warnEmptiesFile" },
   // Only as the command itself (`format D:`, `mkfs.ext4 /dev/sdb1`), so the word inside another
   // command (`ffprobe -show_entries format=duration`, `git log --format=…`, `clang-format`)
   // isn't taken for wiping a disk.
   {
     re: /(^|[;&|\n(]|\b(sudo|doas|runas)\s+|\bcmd(\.exe)?\s+\/[ck]\s+)\s*(format(\.com|\.exe)?\s+[a-z]:|mkfs(\.\w+)?(\s|$))/im,
     reason: "filesystem format",
+    warning: "warnWipesDisk",
   },
-  { re: /\b(format-volume|clear-disk|initialize-disk|clear-content)\b/i, reason: "disk/volume wipe" },
-  { re: /\bdd\b[^|;&\n]*\b(if|of)=/i, reason: "raw disk write (dd)" },
-  { re: />\s*\/dev\/(sd|nvme|disk|hd)/i, reason: "write to raw disk device" },
-  { re: /\bgit\s+reset\s+--hard/i, reason: "git reset --hard (discards changes)" },
-  { re: /\bgit\s+clean\s+-[a-z]*f/i, reason: "git clean -f (deletes untracked files)" },
-  { re: /\bgit\s+push\b[^|;&\n]*(--force|\s-f\b)/i, reason: "git push --force (rewrites remote history)" },
-  { re: /\bterraform\s+destroy/i, reason: "terraform destroy (tears down infrastructure)" },
-  { re: /\bkubectl\s+delete/i, reason: "kubectl delete (removes cluster resources)" },
-  { re: /\bdocker\s+(system\s+prune|volume\s+rm|rmi)\b/i, reason: "docker prune/remove (deletes images/volumes)" },
-  { re: /\b(drop\s+(table|database|schema)|truncate\s+table)\b/i, reason: "destructive SQL (DROP/TRUNCATE)" },
-  { re: /\b(shutdown|reboot|halt|poweroff|stop-computer|restart-computer)\b/i, reason: "system power state change" },
-  { re: /\breg\s+delete\b/i, reason: "registry delete (reg delete)" },
-  { re: /\bremove-item\b[^|;&\n]*\bhk(lm|cu|cr|u):/i, reason: "registry delete (Remove-Item HKLM:/HKCU:)" },
-  { re: /:\s*\(\s*\)\s*\{[^}]*\|[^}]*&\s*\}/, reason: "fork bomb" },
-  { re: /\bchmod\s+-[a-z]*r[a-z]*\s+\d{3,4}\s+\/(\s|$)/i, reason: "recursive chmod on /" },
-  { re: /\bchmod\s+-[a-z]*r[a-z]*\s+(777|000)\b/i, reason: "recursive blanket chmod (777/000)" },
+  { re: /\b(format-volume|clear-disk|initialize-disk)\b/i, reason: "disk/volume wipe", warning: "warnWipesDisk" },
+  { re: /\bclear-content\b/i, reason: "empties a file (Clear-Content)", warning: "warnEmptiesFile" },
+  { re: /\bdd\b[^|;&\n]*\b(if|of)=/i, reason: "raw disk write (dd)", warning: "warnWipesDisk" },
+  { re: />\s*\/dev\/(sd|nvme|disk|hd)/i, reason: "write to raw disk device", warning: "warnWipesDisk" },
+  { re: /\bgit\s+reset\s+--hard/i, reason: "git reset --hard (discards changes)", warning: "warnDiscardsChanges" },
+  { re: /\bgit\s+clean\s+-[a-z]*f/i, reason: "git clean -f (deletes untracked files)", warning: "warnDeletesFiles" },
+  { re: /\bgit\s+push\b[^|;&\n]*(--force|\s-f\b)/i, reason: "git push --force (rewrites remote history)", warning: "warnRewritesHistory" },
+  { re: /\bterraform\s+destroy/i, reason: "terraform destroy (tears down infrastructure)", warning: "warnDeletesCloud" },
+  { re: /\bkubectl\s+delete/i, reason: "kubectl delete (removes cluster resources)", warning: "warnDeletesCloud" },
+  { re: /\bdocker\s+(system\s+prune|volume\s+rm|rmi)\b/i, reason: "docker prune/remove (deletes images/volumes)", warning: "warnDeletesDocker" },
+  { re: /\b(drop\s+(table|database|schema)|truncate\s+table)\b/i, reason: "destructive SQL (DROP/TRUNCATE)", warning: "warnDeletesData" },
+  { re: /\b(shutdown|reboot|halt|poweroff|stop-computer|restart-computer)\b/i, reason: "system power state change", warning: "warnPower" },
+  { re: /\breg\s+delete\b/i, reason: "registry delete (reg delete)", warning: "warnRegistry" },
+  { re: /\bremove-item\b[^|;&\n]*\bhk(lm|cu|cr|u):/i, reason: "registry delete (Remove-Item HKLM:/HKCU:)", warning: "warnRegistry" },
+  { re: /:\s*\(\s*\)\s*\{[^}]*\|[^}]*&\s*\}/, reason: "fork bomb", warning: "warnFreezes" },
+  { re: /\bchmod\s+-[a-z]*r[a-z]*\s+\d{3,4}\s+\/(\s|$)/i, reason: "recursive chmod on /", warning: "warnPermissions" },
+  { re: /\bchmod\s+-[a-z]*r[a-z]*\s+(777|000)\b/i, reason: "recursive blanket chmod (777/000)", warning: "warnPermissions" },
 ];
 
 const ASSIGNMENT = /^[A-Za-z_][A-Za-z0-9_]*=/;
@@ -160,13 +182,13 @@ function formatsDisk(words: string[]): boolean {
 const MAX_SHELL_DEPTH = 3;
 
 /** Why a command line is destructive, looking inside the shells it starts too; null when it isn't. */
-function destructiveReason(cmd: string, depth = 0): string | null {
-  for (const { re, reason } of DESTRUCTIVE_PATTERNS) {
-    if (re.test(cmd)) return reason;
+function destructiveReason(cmd: string, depth = 0): { reason: string; warning: CommandWarning } | null {
+  for (const { re, reason, warning } of DESTRUCTIVE_PATTERNS) {
+    if (re.test(cmd)) return { reason, warning };
   }
   for (const seg of commandSegments(cmd)) {
     const { words } = resolveCommand(seg);
-    if (formatsDisk(words)) return "filesystem format";
+    if (formatsDisk(words)) return { reason: "filesystem format", warning: "warnWipesDisk" };
     if (depth >= MAX_SHELL_DEPTH) continue;
     for (const inner of innerCommands(words)) {
       const found = destructiveReason(inner, depth + 1);
@@ -204,7 +226,7 @@ function commandSegments(cmd: string): string[] {
 export function classifyCommand(cmd: string): CommandRiskResult {
   if (!cmd.trim()) return { risk: "safe" };
   const destructive = destructiveReason(cmd);
-  if (destructive) return { risk: "destructive", reason: destructive };
+  if (destructive) return { risk: "destructive", reason: destructive.reason };
   const dangerous = dangerousSegment(commandSegments(cmd));
   if (dangerous) return { risk: "dangerous", reason: `runs ${dangerous.base}` };
   return { risk: "safe" };
@@ -233,6 +255,7 @@ export interface CommandFinding {
   validator: ValidatorName;
   risk: CommandRisk;
   reason: string;
+  warning?: CommandWarning;
   segment?: string;
 }
 
@@ -367,8 +390,8 @@ function validateReadOnly(segments: string[], opts: AnalyzeOptions): CommandFind
 }
 
 function validateDestructive(cmd: string): CommandFinding[] {
-  const reason = destructiveReason(cmd);
-  return reason ? [{ validator: "destructive", risk: "destructive", reason }] : [];
+  const found = destructiveReason(cmd);
+  return found ? [{ validator: "destructive", risk: "destructive", ...found }] : [];
 }
 
 function validateDangerousBase(segments: string[]): CommandFinding[] {
@@ -385,6 +408,7 @@ function validatePathTraversal(cmd: string, segments: string[], opts: AnalyzeOpt
       validator: "pathTraversal",
       risk: "dangerous",
       reason: "path traversal with `..` (may escape the workspace)",
+      warning: "warnOutsideProject",
     });
   }
 
@@ -393,6 +417,7 @@ function validatePathTraversal(cmd: string, segments: string[], opts: AnalyzeOpt
       validator: "pathTraversal",
       risk: "dangerous",
       reason: "references the home directory (outside the workspace)",
+      warning: "warnOutsideProject",
     });
   }
 
@@ -407,6 +432,7 @@ function validatePathTraversal(cmd: string, segments: string[], opts: AnalyzeOpt
         validator: "pathTraversal",
         risk: "destructive",
         reason: "writes to a protected system path (/etc, /usr, /var…)",
+        warning: "warnSystemPath",
       });
     }
   }
@@ -421,6 +447,7 @@ function validatePathTraversal(cmd: string, segments: string[], opts: AnalyzeOpt
           validator: "pathTraversal",
           risk: "dangerous",
           reason: `absolute path outside the workspace (${m[1]})`,
+          warning: "warnOutsideProject",
         });
         break;
       }
@@ -439,6 +466,7 @@ function validateSedInPlace(segments: string[]): CommandFinding[] {
         validator: "sedInPlace",
         risk: massEdit ? "destructive" : "dangerous",
         reason: massEdit ? `${base} -i mass in-place edit` : `${base} -i edits files in place`,
+        ...(massEdit && { warning: "warnEditsMany" as const }),
         segment: seg,
       }];
     }
@@ -456,10 +484,10 @@ function validateRedirection(segments: string[]): CommandFinding[] {
     if (!m) continue;
     const target = m[2];
     if (/^\/dev\//i.test(target)) {
-      return [{ validator: "redirection", risk: "destructive", reason: "redirect to a device file (/dev/…)", segment: seg }];
+      return [{ validator: "redirection", risk: "destructive", reason: "redirect to a device file (/dev/…)", warning: "warnSystemPath", segment: seg }];
     }
     if (SYSTEM_PATH_PREFIXES.some((p) => target.startsWith(p))) {
-      return [{ validator: "redirection", risk: "destructive", reason: `redirect overwrites a system path (${target})`, segment: seg }];
+      return [{ validator: "redirection", risk: "destructive", reason: `redirect overwrites a system path (${target})`, warning: "warnSystemPath", segment: seg }];
     }
   }
   return [];

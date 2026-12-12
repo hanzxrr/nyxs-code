@@ -69,6 +69,8 @@ export function useAppShortcuts(ref: RefObject<AppShortcutActions | null>) {
         const editing = target?.closest("input, textarea, select, [contenteditable='true']");
         if (editing && !target?.closest("[data-composer]")) return;
         if (document.querySelector("[role='dialog'], [aria-modal='true'], [data-composer-menu]")) return;
+        // A permission card takes Escape as Reject (PermissionCard.tsx).
+        if (document.querySelector("[data-permission-card]")) return;
         a.stop();
         return;
       }

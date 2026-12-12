@@ -64,10 +64,9 @@ describe("checkPermission — destructive Bash gate", () => {
 });
 
 describe("describePermission", () => {
-  it("prefixes destructive commands with a warning and the reason", () => {
-    const label = describePermission("Bash", { command: "echo x > /etc/hosts" });
-    expect(label.startsWith("⚠")).toBe(true);
-    expect(label.toLowerCase()).toContain("destructivo");
+  it("marks destructive commands without words, so it reads the same in every language", () => {
+    expect(describePermission("Bash", { command: "echo x > /etc/hosts" })).toBe("⚠ echo x > /etc/hosts");
+    expect(describePermission("Bash", { command: "npm test" })).toBe("Bash: npm test");
   });
 });
 

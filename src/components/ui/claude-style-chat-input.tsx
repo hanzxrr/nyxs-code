@@ -2,7 +2,7 @@ import React, { useCallback, useState, useRef, useEffect } from "react";
 import { TOGGLE_DICTATION_EVENT } from "@/lib/keyBindings";
 import type { SlashCommand } from "@/lib/slashCommand";
 import type { FileMatch } from "@/lib/fileMention";
-import { NyxsMascot } from "@/components/NyxsMascot";
+import { MascotPerch } from "@/components/NyxsMascot";
 import type { MascotMood } from "@/lib/mascotMood";
 import { addPickedElement, type PickedElement } from "@/lib/pickedElement";
 import { ElementChip } from "@/components/ui/element-chip";
@@ -421,14 +421,8 @@ export const ClaudeChatInput: React.FC<ClaudeChatInputProps> = ({
         {/* Out of the composer's box: the mascot stands on that box's top edge, and the orb would
             lift it away from it. */}
         {voiceChatId && !sideChat && <VoiceOrb chatId={voiceChatId} />}
-        <div ref={composerRef} data-composer className={`relative w-full ${widthClass} mx-auto transition-all duration-300 font-sans`}>
-            {/* Mascot standing on the composer's top edge: its drawing has one 2px cell under the
-                ground line, so it overlaps the edge by that much and its feet touch the border. */}
-            {mascot && (
-                <div aria-hidden className="pointer-events-none absolute bottom-full right-3 md:right-1 -mb-[2px] z-0">
-                    <NyxsMascot mood={mascot} size={104} />
-                </div>
-            )}
+        <div ref={composerRef} data-composer data-composer-draft={hasContent || undefined} className={`relative w-full ${widthClass} mx-auto transition-all duration-300 font-sans`}>
+            {mascot && <MascotPerch mood={mascot} />}
             {topBar}
             <div ref={dotsBoxRef}className="!box-content flex flex-col mx-2 md:mx-0 items-stretch transition-[border-color,box-shadow] duration-[120ms] ease-[cubic-bezier(.32,.72,0,1)] relative z-10 rounded-[8px] cursor-text border border-black/[0.22] dark:border-white/[0.14] shadow-[0_2px_14px_0_rgba(0,0,0,0.05)] hover:border-text-500/50 focus-within:border-text-500/70 bg-bg-100 font-sans antialiased">
                 {/* Under the text: the box is a stacking context (z-10), so -z-10 still paints over its background. */}

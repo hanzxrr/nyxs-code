@@ -28,7 +28,7 @@ type TranscriptProps = Omit<
   | "chat" | "scrollRef" | "onScroll" | "visibleCount" | "onShowEarlier" | "onJumpToEnd"
   | "busy" | "awaitingPermission" | "awaitingAnswer" | "compacting" | "compactingSince" | "retrying" | "remoteSetup" | "onCancelRemoteSetup" | "onHighlightsChange"
 >;
-type PromptsProps = Omit<ComponentProps<typeof TurnPrompts>, "pending" | "question">;
+type PromptsProps = Omit<ComponentProps<typeof TurnPrompts>, "pending" | "question" | "mascot">;
 
 interface ChatPaneProps {
   chat: Chat;
@@ -103,6 +103,9 @@ export function ChatPane({
     compacting,
     voice: voiceCall.chatId === chat.id && voiceCall.phase !== "idle" && voiceCall.phase !== "error",
   });
+  const planReady = prompts.planReady && chat.messages.some((m) => m.role === "assistant" && m.content.includes("⟦PLAN⟧"));
+  // A card asks the user over the composer: the mascot stands on it, not over its buttons.
+  const asking = focused && (planReady || pending.length > 0 || !!question);
   // What the user wrote, for ↑ in the empty box: not the turns the app or another session sent.
   // Kept while the list is the same, so a streaming tick doesn't hand the composer a new array.
   const sentHistory = useJsonStable(
@@ -195,7 +198,8 @@ export function ChatPane({
       {focused && (
         <TurnPrompts
           {...prompts}
-          planReady={prompts.planReady && chat.messages.some((m) => m.role === "assistant" && m.content.includes("⟦PLAN⟧"))}
+          planReady={planReady}
+          mascot={mascot}
           pending={pending}
           question={question}
         />
@@ -206,7 +210,7 @@ export function ChatPane({
           topBar={topBar}
           draftKey={chat.id}
           lockWorkspace={chat.messages.length > 0}
-          mascot={mascot}
+          mascot={asking ? undefined : mascot}
           history={sentHistory}
           voiceChatId={input.models.find((m) => m.id === paneInput.selectedModel)?.provider === "claude-code" ? chat.id : undefined}
         />

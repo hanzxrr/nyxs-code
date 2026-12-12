@@ -32,6 +32,22 @@ test.describe("Manual mode", () => {
   });
 });
 
+test("the card's keys answer it, and Escape doesn't stop the turn", async ({ page, app, model }) => {
+  await app();
+  const bash = (command: string, description: string) => ({ tools: [{ name: "Bash", args: { command, description } }] });
+  model.queue(bash("git push origin main", "Publish the commits"), bash("rm -rf dist", "Clean the build"), { text: "Turn finished." });
+
+  await sendPrompt(page, "Publish");
+  const card = page.getByRole("alertdialog", { name: "Allow this action?" });
+  await expect(card).toContainText("Publish the commits");
+  await page.keyboard.press("Control+Enter");
+  await expect(card).toContainText("rm -rf dist");
+  await expect(card.getByRole("button", { name: "More permission options" })).toHaveCount(0);
+  await page.keyboard.press("Escape");
+  await expect(page.getByText("Turn finished.")).toBeVisible();
+  expect(model.lastToolResults().at(-1)).toMatch(/denied|rejected/i);
+});
+
 test("Accept edits mode applies an edit without asking", async ({ page, app, model }) => {
   await app({ permissionMode: "acceptEdits", files: { "app.ts": "export const greeting = 'hello';\n" } });
   model.queue(

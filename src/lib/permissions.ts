@@ -365,11 +365,8 @@ export function loadFileRules(settings: { permissions?: unknown } = getMergedSna
 
 export function describePermission(toolName: string, input: unknown): string {
   const key = permissionKey(toolName, input);
-  if (toolName === "RequestPermission") return key || "El agente solicita permiso para continuar";
-  if (toolName === "Bash") {
-    const { risk, reason } = analyzeCommand(key);
-    if (risk === "destructive") return `⚠ Comando destructivo${reason ? ` (${reason})` : ""} — ${key}`;
-  }
+  if (toolName === "RequestPermission") return key || toolName;
+  if (toolName === "Bash" && analyzeCommand(key).risk === "destructive") return `⚠ ${key}`;
   if (isMcpTool(toolName)) {
     const [, server, ...rest] = toolName.split("__");
     const args = JSON.stringify(input ?? {});

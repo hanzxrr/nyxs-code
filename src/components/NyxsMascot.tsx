@@ -62,3 +62,14 @@ export function NyxsMascot({ mood, size = 156 }: { mood: MascotMood; size?: numb
 }
 
 export default NyxsMascot;
+
+/** The mascot standing on the top edge of its `relative` parent (the composer, or the card that
+ *  asks over it). Its drawing has one 2px cell under the ground line, so it overlaps the edge by
+ *  that much and its feet touch the border. */
+export function MascotPerch({ mood }: { mood: MascotMood }) {
+  return (
+    <div aria-hidden className="pointer-events-none absolute bottom-full right-3 md:right-1 -mb-[2px] z-0">
+      <NyxsMascot mood={mood} size={104} />
+    </div>
+  );
+}

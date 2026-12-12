@@ -32,7 +32,7 @@ export function createBashTool(ctx: ToolContext) {
         .describe("Directory to run the command in (absolute or relative to the workspace). Defaults to the workspace root. Prefer this over chaining `cd` for monorepo subpackages."),
     }),
     execute: async ({ command, description, timeout_ms, run_in_background, cwd }, { abortSignal }) => {
-      const denied = await checkGate(gate, "Bash", { command });
+      const denied = await checkGate(gate, "Bash", description ? { command, description } : { command });
       if (denied) return denied;
       if (abortSignal?.aborted) return "Command not run: the turn was cancelled.";
       const runCwd = cwd ? resolve(cwd) : workspace;
