@@ -44,6 +44,72 @@ fn deleted_mark(workspace: &str, session_id: &str) -> Result<String, String> {
     ))
 }
 
+/// The folder, in a project's data folder, where a deleted session's files wait in case the
+/// user takes the delete back (`nyxs_session_restore`, the only way out of it). Nothing lists
+/// or searches it.
+const TRASH: &str = ".trash";
+
+/// How long a deleted session's files are kept.
+const TRASH_KEEP: Duration = Duration::from_secs(7 * 86_400);
+
+/// A session's transcript and meta, each with its place in the trash.
+fn trash_pairs(workspace: &str, session_id: &str) -> Result<[(String, String); 2], String> {
+    let trash = vfs::join(&sessions_dir(workspace)?, TRASH);
+    let id = safe_component(session_id);
+    Ok([
+        (
+            session_jsonl(workspace, session_id)?,
+            vfs::join(&trash, &format!("{id}.jsonl")),
+        ),
+        (
+            session_meta_path(workspace, session_id)?,
+            vfs::join(&trash, &format!("{id}.meta.json")),
+        ),
+    ])
+}
+
+/// Moves a file, saying whether there was one.
+fn move_if_there(from: &str, to: &str) -> std::io::Result<bool> {
+    match vfs::rename(from, to) {
+        Ok(()) => Ok(true),
+        Err(e) if e.kind() == std::io::ErrorKind::NotFound => Ok(false),
+        Err(e) => Err(e),
+    }
+}
+
+/// Removes for good what was deleted longer than `keep` ago in a project's data folder, with its
+/// file backups. A session's mark was written when it was deleted, so its date is the delete's.
+/// The mark itself stays: the session is still deleted.
+fn purge_trash(dir: &str, keep: Duration) {
+    let Ok(files) = vfs::read_dir(&vfs::join(dir, TRASH)) else {
+        return;
+    };
+    let cutoff = SystemTime::now()
+        .checked_sub(keep)
+        .and_then(|t| t.duration_since(SystemTime::UNIX_EPOCH).ok())
+        .map_or(0, |d| d.as_millis() as u64);
+    let marks: HashMap<String, u64> = vfs::read_dir(&vfs::join(dir, DELETED_SESSIONS))
+        .map(|m| m.into_iter().map(|e| (e.name, e.mtime)).collect())
+        .unwrap_or_default();
+    for file in files {
+        let Some(id) = file
+            .name
+            .strip_suffix(".meta.json")
+            .or_else(|| file.name.strip_suffix(".jsonl"))
+        else {
+            continue;
+        };
+        // Without a mark its delete's date isn't known: the file's own decides.
+        if marks.get(id).copied().unwrap_or(file.mtime) > cutoff {
+            continue;
+        }
+        let _ = vfs::remove_file(&vfs::join(&vfs::join(dir, TRASH), &file.name));
+        if !crate::remote::is_remote(dir) {
+            let _ = fs::remove_dir_all(Path::new(dir).join("file-history").join(id));
+        }
+    }
+}
+
 fn is_deleted(workspace: &str, session_id: &str) -> bool {
     deleted_mark(workspace, session_id).is_ok_and(|p| vfs::exists(&p))
 }
@@ -640,6 +706,45 @@ mod list_tests {
     }
 
     #[test]
+    fn an_undone_delete_brings_the_session_back_and_an_old_one_is_purged() {
+        std::env::set_var(
+            "NYXS_PROJECTS_ROOT",
+            std::env::temp_dir().join("nyxs-test-projects"),
+        );
+        let ws = format!(r"C:\nyxs-restore-{}\App", std::process::id());
+        let id = "oops-session".to_string();
+        let ids = || -> Vec<String> {
+            nyxs_list_sessions(ws.clone())
+                .unwrap()
+                .into_iter()
+                .map(|s| s.id)
+                .collect()
+        };
+        nyxs_session_append(ws.clone(), id.clone(), "{\"n\":1}".into()).unwrap();
+        nyxs_session_write_meta(ws.clone(), id.clone(), "{\"title\":\"t\"}".into()).unwrap();
+        let before = fs::read(session_jsonl(&ws, &id).unwrap()).unwrap();
+        nyxs_session_delete(ws.clone(), id.clone()).unwrap();
+        assert!(ids().is_empty());
+        assert!(nyxs_session_restore(ws.clone(), id.clone()).unwrap());
+        assert_eq!(ids(), vec![id.clone()]);
+        assert_eq!(fs::read(session_jsonl(&ws, &id).unwrap()).unwrap(), before);
+        assert!(vfs::exists(&session_meta_path(&ws, &id).unwrap()));
+        // It can be written again, and deleted again.
+        nyxs_session_append(ws.clone(), id.clone(), "{\"n\":2}".into()).unwrap();
+        assert!(fs::read(session_jsonl(&ws, &id).unwrap()).unwrap().len() > before.len());
+        nyxs_session_delete(ws.clone(), id.clone()).unwrap();
+        // A recent delete is kept; past its time it's gone for good, and still deleted.
+        let dir = sessions_dir(&ws).unwrap();
+        purge_trash(&dir, TRASH_KEEP);
+        assert!(vfs::exists(&trash_pairs(&ws, &id).unwrap()[0].1));
+        std::thread::sleep(Duration::from_millis(20));
+        purge_trash(&dir, Duration::ZERO);
+        assert!(!nyxs_session_restore(ws.clone(), id.clone()).unwrap());
+        assert!(ids().is_empty() && is_deleted(&ws, &id));
+        let _ = fs::remove_dir_all(dir);
+    }
+
+    #[test]
     fn an_unchanged_file_is_not_read_again() {
         let dir = std::env::temp_dir().join(format!("nyxs-session-list-{}", std::process::id()));
         let _ = fs::remove_dir_all(&dir);
@@ -684,11 +789,45 @@ pub fn nyxs_session_delete(workspace: String, session_id: String) -> Result<(), 
     let mark = deleted_mark(&workspace, &session_id)?;
     ensure_dir_of(&mark)?;
     vfs::write(&mark, b"").map_err(|e| format!("Couldn't delete the session: {e}"))?;
-    let transcript = session_jsonl(&workspace, &session_id)?;
-    written().remove(&transcript);
-    let _ = vfs::remove_file(&transcript);
-    let _ = vfs::remove_file(&session_meta_path(&workspace, &session_id)?);
+    written().remove(&session_jsonl(&workspace, &session_id)?);
+    for (file, kept) in trash_pairs(&workspace, &session_id)? {
+        // A file that can't be moved (another process holds it) is removed as a listing would:
+        // the session is deleted either way.
+        if ensure_dir_of(&kept).is_err() || move_if_there(&file, &kept).is_err() {
+            let _ = vfs::remove_file(&file);
+        }
+    }
+    if let Ok(dir) = sessions_dir(&workspace) {
+        purge_trash(&dir, TRASH_KEEP);
+    }
     Ok(())
+}
+
+/// Takes back a delete the user undid: the session's files return from the trash. False when
+/// its transcript is no longer there.
+#[tauri::command(async)]
+pub fn nyxs_session_restore(workspace: String, session_id: String) -> Result<bool, String> {
+    let pairs = trash_pairs(&workspace, &session_id)?;
+    if !vfs::exists(&pairs[0].1) {
+        return Ok(false);
+    }
+    // The mark goes first: a listing that still saw it would remove the files just brought back.
+    let mark = deleted_mark(&workspace, &session_id)?;
+    if let Err(e) = vfs::remove_file(&mark) {
+        if e.kind() != std::io::ErrorKind::NotFound {
+            return Err(format!("Couldn't restore the session: {e}"));
+        }
+    }
+    written().remove(&pairs[0].0);
+    // The transcript last: until it's back the session isn't listed, and if a move fails it's
+    // still whole in the trash.
+    for (file, kept) in pairs.iter().rev() {
+        if let Err(e) = move_if_there(kept, file) {
+            let _ = vfs::write(&mark, b"");
+            return Err(format!("Couldn't restore the session: {e}"));
+        }
+    }
+    Ok(true)
 }
 
 #[derive(Serialize)]
@@ -859,6 +998,11 @@ pub fn nyxs_cleanup_old_sessions(period_days: u64) -> Result<CleanupReport, Stri
         sessions_deleted: 0,
         projects_scanned: 0,
     };
+    if let Some(projects) = projects_root().ok().and_then(|r| fs::read_dir(r).ok()) {
+        for project in projects.flatten() {
+            purge_trash(&project.path().to_string_lossy(), TRASH_KEEP);
+        }
+    }
     if period_days == 0 {
         return Ok(report);
     }

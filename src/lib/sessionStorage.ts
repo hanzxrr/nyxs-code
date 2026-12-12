@@ -615,6 +615,18 @@ export async function deleteSession(
   await withMetaLock(workspace, sessionId, () => invoke("nyxs_session_delete", { workspace, sessionId }));
 }
 
+/** Brings back a session whose delete the user undid. False when its files are gone already. */
+export async function restoreSession(workspace: string | null, sessionId: string): Promise<boolean> {
+  if (!isTauri || !workspace) return false;
+  // Behind the delete in the same queue. Its id is free again only once the files are back, so a
+  // late save of the stopped turn can't write in between.
+  return withMetaLock(workspace, sessionId, async () => {
+    const back = await invoke<boolean>("nyxs_session_restore", { workspace, sessionId });
+    if (back) deletedSessions.delete(sessionId);
+    return back;
+  });
+}
+
 /** The session and, with `withNested`, every session nested under it. */
 export function sessionFamilyIds(id: string, withNested: boolean, sessions: SessionSummary[]): string[] {
   return withNested ? [id, ...descendantsOf(id, sessions).map((s) => s.id)] : [id];

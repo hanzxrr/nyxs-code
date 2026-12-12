@@ -126,6 +126,27 @@ export function buildRecentsGroups(
   return [...groups.top, ...groups.rest];
 }
 
+/** The order of the groups' keys and of each one's sessions, to hold with `holdRecentsOrder`. */
+export type RecentsOrder = { key: string; ids: string[] }[];
+
+export const recentsOrder = (groups: RecentsGroup[]): RecentsOrder => groups.map((g) => ({ key: g.key, ids: g.items.map((s) => s.id) }));
+
+/** The groups with the rows where they were in `held`, and what's new after them: a session that
+ *  finishes a turn moves to the top, and the click meant for a row landed on another. */
+export function holdRecentsOrder(groups: RecentsGroup[], held: RecentsOrder): RecentsGroup[] {
+  const place = (ids: string[], id: string) => {
+    const i = ids.indexOf(id);
+    return i < 0 ? ids.length : i;
+  };
+  const keys = held.map((g) => g.key);
+  return [...groups]
+    .sort((a, b) => place(keys, a.key) - place(keys, b.key))
+    .map((g) => {
+      const ids = held.find((h) => h.key === g.key)?.ids;
+      return ids ? { ...g, items: [...g.items].sort((a, b) => place(ids, a.id) - place(ids, b.id)) } : g;
+    });
+}
+
 function buildGroups(
   active: SessionSummary[],
   archived: SessionSummary[],

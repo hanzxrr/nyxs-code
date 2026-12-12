@@ -106,6 +106,24 @@ export function deleteSection(id: string): void {
   update((m) => ({ ...m, sections: m.sections.filter((s) => s.id !== id) }));
 }
 
+/** The marks of these sessions, to put back if their delete is undone. */
+export function marksOf(ids: string[]): SessionMarks {
+  const m = sessionMarks();
+  const only = (list: string[]) => list.filter((id) => ids.includes(id));
+  return { pinned: only(m.pinned), unread: only(m.unread), sections: m.sections.map((s) => ({ ...s, ids: only(s.ids) })).filter((s) => s.ids.length) };
+}
+
+/** Puts back marks taken with `marksOf`; a section deleted meanwhile stays deleted. */
+export function restoreMarks(saved: SessionMarks): void {
+  if (!saved.pinned.length && !saved.unread.length && !saved.sections.length) return;
+  const join = (list: string[], back: string[]) => [...list, ...back.filter((id) => !list.includes(id))];
+  update((m) => ({
+    pinned: join(m.pinned, saved.pinned),
+    unread: join(m.unread, saved.unread),
+    sections: m.sections.map((s) => ({ ...s, ids: join(s.ids, saved.sections.find((x) => x.id === s.id)?.ids ?? []) })),
+  }));
+}
+
 /** Deleted sessions leave no marks behind. */
 export function forgetSessions(ids: string[]): void {
   const m = sessionMarks();

@@ -1,5 +1,5 @@
 import { describe, it, expect } from "vitest";
-import { buildRecentsGroups, DEFAULT_RECENTS_FILTER, isRecentsFilterActive } from "@/lib/recentsFilter";
+import { buildRecentsGroups, DEFAULT_RECENTS_FILTER, holdRecentsOrder, isRecentsFilterActive, recentsOrder } from "@/lib/recentsFilter";
 import type { SessionSummary } from "@/lib/sessionStorage";
 import { shortAge } from "@/lib/time";
 import { getTranslations } from "@/lib/i18n";
@@ -112,5 +112,15 @@ describe("the user's pinned sessions and sections", () => {
   it("leave an empty section out while a filter narrows the list", () => {
     const groups = buildRecentsGroups(all, [], { ...DEFAULT_RECENTS_FILTER, project: "/q" }, NOW, undefined, [], labels, marks);
     expect(groups.map((g) => g.label)).toEqual([labels.pinned, "q"]);
+  });
+});
+
+describe("holding the order of the rows", () => {
+  it("keeps each row in its place while the list changes, with what is new at the end", () => {
+    const group = (key: string, ids: string[]) => ({ key, label: key, items: ids.map((id) => ({ id }) as SessionSummary) });
+    const held = recentsOrder([group("p", ["a", "b", "c"]), group("q", ["d"])]);
+    // "c" ended its turn and "n" was created, in a project that moved up; "b" was deleted.
+    const now = holdRecentsOrder([group("q", ["d"]), group("p", ["n", "c", "a"])], held);
+    expect(now.map((g) => [g.key, g.items.map((s) => s.id)])).toEqual([["p", ["a", "c", "n"]], ["q", ["d"]]]);
   });
 });

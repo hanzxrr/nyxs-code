@@ -7,18 +7,20 @@ import { closeClaudeCodeChat } from "@/lib/claudeCode";
 import { warnUncommittedArchive } from "@/lib/featureSettings";
 import type { FileHistoryState } from "@/lib/fileHistory";
 import { newChatId } from "@/lib/sendMessage";
-import { carryMarks, forgetSessions } from "@/lib/sessionMarks";
+import { carryMarks, forgetSessions, marksOf, restoreMarks } from "@/lib/sessionMarks";
 import { sessionHandoff, sessionMarkdown, type SessionCopy } from "@/lib/sessionExport";
 import {
   canRewindSession,
   deleteSessionFamily,
   readSession,
+  restoreSession,
   rewindSessionFiles,
   saveSession,
   sessionFamilyIds,
   sessionFileHistory,
   sessionRewindPoints,
   setSessionArchived,
+  setSessionParent,
   type SessionSummary,
 } from "@/lib/sessionStorage";
 import type { Translations } from "@/locales/types";
@@ -131,8 +133,15 @@ export function deleteChat(id: string, env: SessionActionsEnv): void {
   void deleteChatFile(id);
 }
 
-/** Deletes a saved session, with the sessions nested under it or handing them to its parent. */
-export async function deleteSession(id: string, withNested: boolean, env: SessionActionsEnv): Promise<void> {
+/** Takes a delete back; how many sessions returned. */
+export type UndoDelete = () => Promise<number>;
+
+/** Deletes a saved session, with the sessions nested under it or handing them to its parent.
+ *  Returns how to undo it, null when nothing was deleted. */
+export async function deleteSession(id: string, withNested: boolean, env: SessionActionsEnv): Promise<UndoDelete | null> {
+  const places = new Map(sessionFamilyIds(id, withNested, env.sessions).map((sid) => [sid, workspaceOf(sid, env)]));
+  const children = withNested ? [] : env.sessions.filter((s) => s.parentId === id).map((s) => ({ id: s.id, workspace: workspaceOf(s.id, env) }));
+  const marks = marksOf([...places.keys()]);
   const removed = sessionFamilyIds(id, withNested, env.sessions);
   const newParent = env.sessions.find((s) => s.id === id)?.parentId;
   // A project's cloud thread goes from the cloud first, with its data: if the cloud refuses,
@@ -142,7 +151,7 @@ export async function deleteSession(id: string, withNested: boolean, env: Sessio
   if (cloudFailed) {
     const tp = env.t.projects;
     await env.confirm({ title: tp.cloudDeleteFailedTitle, message: tp.cloudDeleteFailed.replace("{error}", cloudFailed), confirmLabel: tp.ok });
-    return;
+    return null;
   }
   // Started first: it marks the sessions deleted before it awaits anything, so the save a
   // stopped turn makes below writes nothing back.
@@ -168,6 +177,27 @@ export async function deleteSession(id: string, withNested: boolean, env: Sessio
   } finally {
     env.refreshSessions();
   }
+  return async () => {
+    let back = 0;
+    try {
+      for (const [sid, ws] of places) {
+        if (!(await restoreSession(ws, sid))) continue;
+        back++;
+        // Opened again, it's read from disk: the copy in memory went with the delete.
+        env.hydrated.delete(sid);
+      }
+      if (!back) return 0;
+      for (const child of children) await setSessionParent(child.workspace, child.id, id).catch(() => undefined);
+      if (children.length) {
+        const ids = new Set(children.map((c) => c.id));
+        env.setChats((prev) => prev.map((c) => (ids.has(c.id) ? { ...c, parentId: id } : c)));
+      }
+      restoreMarks(marks);
+      return back;
+    } finally {
+      env.refreshSessions();
+    }
+  };
 }
 
 /** A session's chat with its messages: the one in memory when it's loaded, else read from disk. */

@@ -325,6 +325,7 @@ pub fn run() {
             agent::nyxs_session_read_tail,
             agent::nyxs_session_read_before,
             agent::nyxs_session_delete,
+            agent::nyxs_session_restore,
             agent::nyxs_list_sessions,
             agent::nyxs_search_sessions,
             agent::nyxs_cleanup_old_sessions,

@@ -22,7 +22,7 @@ import { getClaudeCodeTasks, runningTasksByChat, subscribeClaudeCodeTasks } from
 import { PendingTasksList } from "@/components/sidebar/PendingTasksList";
 import { RecentsEmptyState } from "@/components/sidebar/RecentsEmptyState";
 import { RecentsFilterMenu } from "@/components/RecentsFilterMenu";
-import { buildRecentsGroups, recentsProjects, isRecentsFilterActive, DEFAULT_RECENTS_FILTER, type RecentsFilter } from "@/lib/recentsFilter";
+import { buildRecentsGroups, holdRecentsOrder, recentsOrder, recentsProjects, isRecentsFilterActive, DEFAULT_RECENTS_FILTER, type RecentsFilter, type RecentsOrder } from "@/lib/recentsFilter";
 import { workspaceName } from "@/lib/workspace";
 import { cn } from "@/lib/utils";
 import { accountKey } from "@/lib/accountScope";
@@ -431,7 +431,17 @@ function SidebarView({
   const now = useNow();
   const groupLabels = useTranslations().recentsGroups;
   const marks = useSessionMarks();
-  const recentGroups = buildRecentsGroups(sessions, archivedSessions, recentsFilter, now, sessionStates, projects, groupLabels, marks);
+  const groupsNow = buildRecentsGroups(sessions, archivedSessions, recentsFilter, now, sessionStates, projects, groupLabels, marks);
+  // The rows stay put under the pointer, and while a menu or a question about one is open: a
+  // session ending its turn moved to the top, and the click (a delete, once) fell on another.
+  const [overRecents, setOverRecents] = useState(false);
+  const [held, setHeld] = useState<{ order: RecentsOrder; filter: RecentsFilter; pinned: string[]; sections: unknown } | null>(null);
+  const holdOrder = overRecents || !!chatMenu || !!pendingDelete;
+  // What the user does to the list (sort it, pin a session) shows at once.
+  const heldIsOld = !held || held.filter !== recentsFilter || held.pinned !== marks.pinned || held.sections !== marks.sections;
+  if (holdOrder && heldIsOld) setHeld({ order: recentsOrder(groupsNow), filter: recentsFilter, pinned: marks.pinned, sections: marks.sections });
+  if (!holdOrder && held) setHeld(null);
+  const recentGroups = held && !heldIsOld ? holdRecentsOrder(groupsNow, held.order) : groupsNow;
   const recentProjects = recentsProjects([...sessions, ...archivedSessions]);
   const recentTotal = recentGroups.reduce((n, g) => n + g.items.length, 0);
   const byProject = recentsFilter.groupBy === "project";
@@ -666,7 +676,11 @@ function SidebarView({
         />
       </div>
 
-      <div className="flex-1 overflow-y-auto custom-scrollbar px-2 pt-5 pb-3">
+      <div
+        className="flex-1 overflow-y-auto custom-scrollbar px-2 pt-5 pb-3"
+        onPointerEnter={() => setOverRecents(true)}
+        onPointerLeave={() => setOverRecents(false)}
+      >
         <ArtifactPinsList />
         {onOpenProject && <ProjectsList activeProjectId={activeProjectId} onOpen={onOpenProject} actions={projectActions} />}
         <PendingTasksList workspace={currentWorkspace ?? null} />

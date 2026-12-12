@@ -137,6 +137,17 @@ pub(crate) fn remove_file(path: &str) -> io::Result<()> {
     std::fs::remove_file(path)
 }
 
+/// Moves a file over `to`, whose folder must exist on this PC. A remote file is copied and then
+/// removed: the helper has no rename, and the copy is whole before the original goes.
+pub(crate) fn rename(from: &str, to: &str) -> io::Result<()> {
+    if remote(from).is_some() {
+        let bytes = read(from)?;
+        write(to, &bytes)?;
+        return remove_file(from);
+    }
+    std::fs::rename(from, to)
+}
+
 pub(crate) struct Entry {
     pub name: String,
     pub is_dir: bool,

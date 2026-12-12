@@ -13,6 +13,7 @@ const fake = vi.hoisted(() => ({
   changed: 2 as number | null,
   kept: [] as string[],
   failDelete: false,
+  restores: true,
   /** The cloud's answer to deleting a thread: null for ok, else the HTTP status. */
   cloudStatus: null as number | null,
 }));
@@ -50,6 +51,8 @@ vi.mock("@/lib/sessionStorage", () => ({
     fake.calls.push(`deleteFamily ${id}`);
     if (fake.failDelete) throw new Error("disk");
   },
+  restoreSession: async (ws: string, id: string) => { fake.calls.push(`restore ${ws} ${id}`); return fake.restores; },
+  setSessionParent: async (ws: string, id: string, parent: string) => { fake.calls.push(`parent ${ws} ${id} ${parent}`); },
   readSession: async () => ({ fileHistory: { snapshots: [] } }),
   sessionFileHistory: async () => ({ snapshots: [] }),
   canRewindSession: () => fake.rewindable,
@@ -59,6 +62,7 @@ vi.mock("@/lib/sessionStorage", () => ({
 }));
 
 import * as actions from "@/lib/sessionActions";
+import { sessionMarks, setPinned } from "@/lib/sessionMarks";
 import type { SessionActionsEnv } from "@/lib/sessionActions";
 
 const t = getTranslations("en-US");
@@ -104,7 +108,37 @@ beforeEach(() => {
   fake.changed = 2;
   fake.kept = [];
   fake.failDelete = false;
+  fake.restores = true;
   fake.cloudStatus = null;
+});
+
+describe("undoing a delete", () => {
+  it("brings the session back with its marks and the sessions nested under it", async () => {
+    setPinned("a", true);
+    const { env, chats } = setup({
+      sessions: [
+        { id: "a", title: "A", workspace: "/other", parentId: "root" } as SessionSummary,
+        { id: "child", title: "C", workspace: "/ws", parentId: "a" } as SessionSummary,
+      ],
+    });
+    const undo = await actions.deleteSession("a", false, env);
+    expect(sessionMarks().pinned).toEqual([]);
+    expect(chats().find((c) => c.id === "child")?.parentId).toBe("root");
+    expect(await undo?.()).toBe(1);
+    expect(fake.calls).toEqual(expect.arrayContaining(["restore /other a", "parent /ws child a"]));
+    expect(sessionMarks().pinned).toEqual(["a"]);
+    expect(chats().find((c) => c.id === "child")?.parentId).toBe("a");
+    // Read from disk when it's opened again.
+    expect(env.hydrated.has("a")).toBe(false);
+    setPinned("a", false);
+  });
+
+  it("changes nothing when the files are already gone", async () => {
+    fake.restores = false;
+    const { env } = setup();
+    expect(await (await actions.deleteSession("a", false, env))?.()).toBe(0);
+    expect(fake.calls.some((c) => c.startsWith("parent"))).toBe(false);
+  });
 });
 
 describe("archiveSession", () => {

@@ -76,7 +76,9 @@ work around them on your own; if a task seems to need it, ask the user first.
   write (`append`, `write_transcript`, `write_meta`) refuses a marked id, and `nyxs_list_sessions`
   never lists one (it removes files written around the delete). The frontend keeps the same rule
   in memory (`deletedSessions` in `src/lib/sessionStorage.ts`) and removes the row at once
-  (`dropSessions`). Deleted sessions used to come back after a save or a reload.
+  (`dropSessions`). Deleted sessions used to come back after a save or a reload. The files wait
+  7 days in `<data dir>/.trash/`; only the user's own undo (`nyxs_session_restore`) brings them
+  back, never a listing, a save or a sync.
 - **The old project data folder is never read again after its one-time copy.**
   `project_paths.rs` copies `~/.nyxs/projects/<old name>` to the hashed folder once
   (`migrate_legacy`) and that's it. There was a sync every 10 s with the old folder: it slowed
