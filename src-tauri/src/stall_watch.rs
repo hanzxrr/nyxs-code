@@ -339,6 +339,36 @@ pub fn nyxs_native_blocks() -> (u32, Vec<NativeBlock>) {
     (all.0, all.1.iter().rev().cloned().collect())
 }
 
+/// A freeze or a failed process waiting for the interface to report it (`errorReports.ts`). Kept
+/// here until it asks: when it's the interface that ended, the next page takes it.
+#[derive(Serialize, Clone)]
+pub struct Fault {
+    kind: &'static str,
+    cause: String,
+    message: String,
+    duration: Option<u64>,
+    load: Option<Load>,
+}
+
+static FAULTS: Mutex<Vec<Fault>> = Mutex::new(Vec::new());
+const KEEP_FAULTS: usize = 20;
+
+/// The faults since the last time this was asked.
+#[tauri::command]
+pub fn nyxs_take_faults() -> Vec<Fault> {
+    std::mem::take(&mut *lock(&FAULTS))
+}
+
+fn add_fault(app: &tauri::AppHandle, fault: Fault) {
+    use tauri::Emitter;
+    let mut all = lock(&FAULTS);
+    if all.len() < KEEP_FAULTS {
+        all.push(fault);
+    }
+    drop(all);
+    let _ = app.emit_to("main", "nyxs-fault", ());
+}
+
 #[derive(Debug, PartialEq)]
 enum Step {
     /// Ask the main thread to answer.
@@ -487,8 +517,19 @@ pub fn start(app: &tauri::AppHandle) {
                     Step::Blocked(took) => {
                         let load = load_over(took);
                         let command = watch.command();
-                        log::warn!("{}", describe_block(took, command.as_deref(), &load, true));
+                        let line = describe_block(took, command.as_deref(), &load, true);
+                        log::warn!("{line}");
+                        let fault = Fault {
+                            kind: "freeze",
+                            cause: command
+                                .as_ref()
+                                .map_or("main-thread".into(), |c| format!("command:{c}")),
+                            message: line,
+                            duration: Some(took.as_millis() as u64),
+                            load: Some(load.clone()),
+                        };
                         keep(took, command, load);
+                        add_fault(&app, fault);
                     }
                 }
                 std::thread::sleep(TICK);
@@ -501,16 +542,17 @@ pub fn start(app: &tauri::AppHandle) {
 
 // ---- WebView2's processes
 
+/// What failed, as the dashboard's code for it and in words.
 #[cfg_attr(not(windows), allow(dead_code))]
-fn failed_process(kind: i32) -> &'static str {
+fn failed_process(kind: i32) -> (&'static str, &'static str) {
     match kind {
-        0 => "the browser process ended",
-        1 => "the page's process ended",
-        2 => "the page's process isn't answering",
-        3 => "a frame's process ended",
-        4 => "a utility process ended",
-        6 => "the GPU process ended",
-        _ => "a helper process ended",
+        0 => ("browser", "the browser process ended"),
+        1 => ("page", "the page's process ended"),
+        2 => ("page-unresponsive", "the page's process isn't answering"),
+        3 => ("frame", "a frame's process ended"),
+        4 => ("helper", "a utility process ended"),
+        6 => ("gpu", "the GPU process ended"),
+        _ => ("helper", "a helper process ended"),
     }
 }
 
@@ -539,25 +581,41 @@ fn watch_processes(app: &tauri::AppHandle) {
     let Some(window) = app.get_webview_window("main") else {
         return;
     };
-    let _ = window.with_webview(|pw| unsafe {
+    let app = app.clone();
+    let _ = window.with_webview(move |pw| unsafe {
         let Ok(core) = pw.controller().CoreWebView2() else {
             return;
         };
-        let handler = ProcessFailedEventHandler::create(Box::new(|_, args| {
+        let handler = ProcessFailedEventHandler::create(Box::new(move |_, args| {
             let Some(args) = args else {
                 return Ok(());
             };
             let mut kind = COREWEBVIEW2_PROCESS_FAILED_KIND::default();
             args.ProcessFailedKind(&mut kind)?;
+            let (code_of, what) = failed_process(kind.0);
+            let mut cause = code_of.to_string();
             let mut why = String::new();
             if let Ok(more) = args.cast::<ICoreWebView2ProcessFailedEventArgs2>() {
                 let mut reason = COREWEBVIEW2_PROCESS_FAILED_REASON::default();
                 let mut code = 0i32;
                 more.Reason(&mut reason)?;
                 more.ExitCode(&mut code)?;
-                why = format!(" ({}, exit code {code:#x})", failure_reason(reason.0));
+                let reason = failure_reason(reason.0);
+                cause = format!("{code_of}:{reason}");
+                why = format!(" ({reason}, exit code {code:#x})");
             }
-            log::warn!("[webview-process] {}{why}", failed_process(kind.0));
+            let line = format!("[webview-process] {what}{why}");
+            log::warn!("{line}");
+            add_fault(
+                &app,
+                Fault {
+                    kind: "crash",
+                    cause,
+                    message: line,
+                    duration: None,
+                    load: None,
+                },
+            );
             Ok(())
         }));
         let mut token = 0i64;

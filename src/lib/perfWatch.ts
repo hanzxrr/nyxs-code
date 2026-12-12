@@ -50,7 +50,7 @@ export function describeLoad(l: PcLoad | null | undefined): string {
 const sec = (ms: number) => `${(ms / 1000).toFixed(1)} s`;
 
 /** The script of a bundle, without the address: `index-abc123.js`. */
-const fileOf = (url: string | undefined) => (url ? url.split(/[?#]/)[0].split("/").pop() || url : "");
+export const fileOf = (url: string | undefined) => (url ? url.split(/[?#]/)[0].split("/").pop() || url : "");
 
 /** One line for the log: how long the frame took and what ran in it, longest first. */
 export function describeLongFrame(f: LongFrame): string {
@@ -153,6 +153,14 @@ export async function recentBlocks(): Promise<{ count: number; latest: UiBlock[]
 const info = (message: string) => void invoke("nyxs_log_frontend", { level: "info", message }).catch(() => undefined);
 const warn = (message: string) => void invoke("nyxs_log_frontend", { level: "warn", message }).catch(() => undefined);
 
+type SevereBlock = (f: LongFrame, line: string, load: PcLoad | null) => void;
+let severeBlock: SevereBlock | null = null;
+
+/** Tells `cb` of each logged freeze of a second or more that the user could see. */
+export function onSevereBlock(cb: SevereBlock): void {
+  severeBlock = cb;
+}
+
 function watchLongFrames(): void {
   if (typeof PerformanceObserver === "undefined" || !PerformanceObserver.supportedEntryTypes?.includes("long-animation-frame")) return;
   const loads = new WeakMap<LongFrame, Promise<PcLoad | null>>();
@@ -160,10 +168,13 @@ function watchLongFrames(): void {
     const asked = loads.get(f);
     if (!asked) return warn(line);
     // Read now: by the time the PC's load is back, the window may be in front again.
-    const seen = document.hidden ? ", window hidden" : document.hasFocus() ? "" : ", window not in front";
+    const hidden = document.hidden;
+    const seen = hidden ? ", window hidden" : document.hasFocus() ? "" : ", window not in front";
     void asked.then((load) => {
       const busy = describeLoad(load);
-      warn(`${line}${seen}${busy ? ` [${busy}]` : ""}`);
+      const whole = `${line}${seen}${busy ? ` [${busy}]` : ""}`;
+      warn(whole);
+      if (!hidden) severeBlock?.(f, whole, load);
     });
   });
   const take = (f: LongFrame) => {

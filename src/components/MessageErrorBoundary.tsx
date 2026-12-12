@@ -1,6 +1,7 @@
 import { Component, type ErrorInfo, type ReactNode } from "react";
 import { AlertTriangle } from "lucide-react";
 import { Button } from "@/components/ui/button";
+import { reportCaughtError } from "@/lib/errorReports";
 import { useTranslations } from "@/lib/i18n";
 
 interface Props {
@@ -25,6 +26,7 @@ export class MessageErrorBoundary extends Component<Props, State> {
 
   componentDidCatch(error: Error, info: ErrorInfo) {
     console.error("[Nyxs] a message couldn't be rendered:", error, info.componentStack);
+    reportCaughtError(error);
     this.setState({ failedOn: this.props.text });
   }
 

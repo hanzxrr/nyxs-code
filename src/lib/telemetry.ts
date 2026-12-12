@@ -2,10 +2,11 @@ import { getVersion } from "@tauri-apps/api/app";
 import { invoke } from "@/lib/ipc";
 import { fetch as tauriFetch } from "@tauri-apps/plugin-http";
 import { AUTH_BASE, getToken } from "./auth";
+import type { ErrorReport } from "./errorReports";
 import { privacySettings } from "./privacySettings";
 
 let cachedVersion: string | null = null;
-async function appVersion(): Promise<string | undefined> {
+export async function appVersion(): Promise<string | undefined> {
   if (cachedVersion) return cachedVersion;
   try {
     cachedVersion = await getVersion();
@@ -61,6 +62,24 @@ export async function reportDevice(): Promise<void> {
     deviceReported = true;
   } catch {
     /* ignore — telemetry must not affect the UX */
+  }
+}
+
+/** The service's answer to a report: taken (or never going to be), or worth another try later. */
+export async function sendErrorReport(report: ErrorReport, count: number, version?: string): Promise<"done" | "retry"> {
+  const token = await getToken();
+  if (!token) return "retry";
+  try {
+    // Only the system's name: the rest of the device's details have their own switch.
+    const os = (await invoke<DeviceInfo>("device_info").catch(() => null))?.os;
+    const res = await http(`${AUTH_BASE}/api/error-report`, {
+      method: "POST",
+      headers: { "Content-Type": "application/json", Authorization: `Bearer ${token}` },
+      body: JSON.stringify({ ...report, count, detail: { ...report.detail, os }, appVersion: version ?? (await appVersion()) }),
+    });
+    return res.ok || (res.status >= 400 && res.status < 500 && res.status !== 401 && res.status !== 429) ? "done" : "retry";
+  } catch {
+    return "retry";
   }
 }
 

@@ -268,6 +268,9 @@ export function PrivacySection({ title, workspace }: { title: ReactNode; workspa
         <PaneRow label={p.deviceTitle} desc={p.deviceDesc}>
           <SettingsToggle label={p.deviceTitle} checked={privacy.deviceDetails} onChange={(v) => void setPrivacy("deviceDetails", v).catch(() => {})} />
         </PaneRow>
+        <PaneRow label={p.errorReportsTitle} desc={p.errorReportsDesc}>
+          <SettingsToggle label={p.errorReportsTitle} checked={privacy.errorReports} onChange={(v) => void setPrivacy("errorReports", v).catch(() => {})} />
+        </PaneRow>
       </PaneGroup>
 
       <PaneGroup title={p.yourData}>

@@ -1544,6 +1544,8 @@ const t: Translations = {
       semanticRetry: "Riprova",
       deviceTitle: "Dati del dispositivo",
       deviceDesc: "Sistema, processore, memoria, nome e identificativo del dispositivo, con hash. Disattivato: viene inviato solo il sistema operativo.",
+      errorReportsTitle: "Segnalazioni di errori",
+      errorReportsDesc: "Quando Nyxs si blocca, si chiude o dà errore: l'errore tecnico, il carico del PC, i nomi dei processi avviati da Nyxs e la tua versione. Mai le tue chat, il tuo codice o i percorsi dei file.",
       dictationTitle: "Dettatura e sottotitoli",
       dictationDesc: "L'audio viene inviato solo quando usi la dettatura vocale o generi i sottotitoli di un video.",
       cloudTitle: "Thread nel cloud",

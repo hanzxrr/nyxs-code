@@ -1544,6 +1544,8 @@ const t: Translations = {
       semanticRetry: "다시 시도",
       deviceTitle: "기기 정보",
       deviceDesc: "시스템, 프로세서, 메모리, 기기 이름과 식별자(해시). 끔: 운영체제만 보냅니다.",
+      errorReportsTitle: "오류 보고서",
+      errorReportsDesc: "Nyxs가 멈추거나 종료되거나 실패할 때: 기술적 오류, PC 부하, Nyxs가 실행 중이던 프로세스 이름, 사용 중인 버전. 채팅, 코드, 파일 경로는 절대 보내지 않습니다.",
       dictationTitle: "받아쓰기와 자막",
       dictationDesc: "오디오는 음성 받아쓰기를 사용하거나 동영상 자막을 만들 때만 보냅니다.",
       cloudTitle: "클라우드 스레드",

@@ -61,6 +61,7 @@ describe("Settings › Privacy", () => {
     expect(toggle("Imágenes para modelos que no las ven").getAttribute("aria-checked")).toBe("true");
     expect(toggle("Búsqueda semántica en el servicio de Nyxs").getAttribute("aria-checked")).toBe("false");
     expect(toggle("Datos del equipo").getAttribute("aria-checked")).toBe("true");
+    expect(toggle("Informes de errores").getAttribute("aria-checked")).toBe("true");
     // What goes out on its own is told under "How we use your data": dictation and cloud
     // threads only when used, the model's use always.
     expect(screen.queryByText("Al usarlo")).toBeNull();

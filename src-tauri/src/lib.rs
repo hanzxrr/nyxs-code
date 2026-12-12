@@ -599,6 +599,7 @@ pub fn run() {
             startup::nyxs_startup_marks,
             stall_watch::nyxs_load_now,
             stall_watch::nyxs_native_blocks,
+            stall_watch::nyxs_take_faults,
         ]))
         .setup(|app| {
             test_data_dir::check_identifier(&app.config().identifier);

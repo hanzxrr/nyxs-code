@@ -1520,6 +1520,8 @@ export interface Translations {
       semanticRetry: string;
       deviceTitle: string;
       deviceDesc: string;
+      errorReportsTitle: string;
+      errorReportsDesc: string;
       dictationTitle: string;
       dictationDesc: string;
       cloudTitle: string;

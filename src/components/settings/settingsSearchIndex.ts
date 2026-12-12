@@ -121,6 +121,7 @@ export const SETTINGS_SEARCH_INDEX: SettingsSearchEntry[] = [
   row("privacidad", (t) => t.settings.privacyPage.imagesTitle, (t) => [t.settings.privacyPage.imagesDesc]),
   row("privacidad", (t) => t.settings.privacyPage.semanticTitle, (t) => [t.settings.privacyPage.semanticDesc], ["rag"]),
   row("privacidad", (t) => t.settings.privacyPage.deviceTitle, (t) => [t.settings.privacyPage.deviceDesc]),
+  row("privacidad", (t) => t.settings.privacyPage.errorReportsTitle, (t) => [t.settings.privacyPage.errorReportsDesc], ["crash", "telemetry", "telemetría"]),
   row("privacidad", (t) => t.settings.privacyPage.yourData),
   row("privacidad", (t) => t.settings.privacyPage.exportTitle, (t) => [t.settings.privacyPage.exportDesc]),
   row("privacidad", (t) => t.settings.privacyPage.dataFolderTitle, undefined, ["~/.nyxs"]),

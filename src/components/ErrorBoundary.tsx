@@ -1,4 +1,5 @@
 import { Component, type ErrorInfo, type ReactNode } from "react";
+import { reportCaughtError } from "@/lib/errorReports";
 
 interface Props {
   children: ReactNode;
@@ -17,6 +18,7 @@ export class ErrorBoundary extends Component<Props, State> {
 
   componentDidCatch(error: Error, info: ErrorInfo) {
     console.error("[Nyxs] UI crashed:", error, info.componentStack);
+    reportCaughtError(error);
     this.setState({ info });
   }
 

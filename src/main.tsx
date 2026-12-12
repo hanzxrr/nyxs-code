@@ -12,6 +12,7 @@ import { OnboardingGate } from "./components/onboarding/OnboardingGate";
 import { invoke } from "@/lib/ipc";
 import { initTheme, restorePersistedTheme } from "./lib/theme";
 import { installFrontendLogging } from "./lib/logs";
+import { installErrorReports } from "./lib/errorReports";
 import { splashGone } from "./lib/splash";
 import { initAppearance } from "./lib/appearance";
 import { installMacKeyGuard } from "./lib/macKeyGuard";
@@ -27,6 +28,7 @@ import { installDesktopIntegration } from "./lib/desktopIntegration";
 import { getLanguage, loadLanguage } from "./lib/i18n";
 
 installFrontendLogging();
+installErrorReports();
 initTheme();
 initAppearance();
 installNativeContextMenuGuard();

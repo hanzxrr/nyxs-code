@@ -220,8 +220,9 @@ export const SETTINGS_FIELDS = {
       imageDescriptions: z.boolean().default(true),
       semanticSearch: z.boolean().default(false),
       deviceDetails: z.boolean().default(true),
+      errorReports: z.boolean().default(true),
     })
-    .default({ chatTitles: true, imageDescriptions: true, semanticSearch: false, deviceDetails: true }),
+    .default({ chatTitles: true, imageDescriptions: true, semanticSearch: false, deviceDetails: true, errorReports: true }),
 
   permissions: permissionsSchema,
 
