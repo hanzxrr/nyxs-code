@@ -7,7 +7,7 @@ import { describeError, invoke } from "@/lib/ipc";
 import { save } from "@tauri-apps/plugin-dialog";
 import { userNyxsDir } from "@/lib/paths";
 import { getRagConsent, setRagConsent } from "@/lib/globalConfig";
-import { askRagConsent, notifyRagConsentChanged, onRagConsentChanged } from "@/lib/ragConsentAsk";
+import { notifyRagConsentChanged, onRagConsentChanged } from "@/lib/ragConsentEvents";
 import { ragStats } from "@/lib/rag";
 import { onRagRunStatusChanged, ragRunStatus, requestRagIndex, type RagRunStatus } from "@/lib/ragStatus";
 import { workspaceName } from "@/lib/workspace";
@@ -52,9 +52,9 @@ function Point({ title, children, tag }: { title: string; children: ReactNode; t
 const lineButton = paneButtonClass;
 
 /**
- * Whether the open project is indexed, with the way to change it: "Not now" in the dialog keeps
- * the switch on (it's for every project) and leaves this one out, until "Index now" here.
- * "Indexed" means the index is on disk (ragStats), not just that the user agreed: from
+ * Whether the open project is indexed, with the way to change it: the switch is for every
+ * project, and "Stop indexing" leaves this one out until "Index now" here.
+ * "Indexed" means the index is on disk (ragStats), not just that it's allowed: from
  * 2026-08-25 to 2026-11-30 the service failed every pass while this line said "indexed".
  */
 function SemanticProjectLine({ workspace }: { workspace: string }) {
@@ -94,18 +94,23 @@ function SemanticProjectLine({ workspace }: { workspace: string }) {
     };
   }, [workspace]);
 
-  if (consent === null || (consent === "granted" && hasIndex === null && !run)) return null;
+  if (consent === null || (consent !== "declined" && hasIndex === null && !run)) return null;
   const name = workspaceName(workspace);
   const stop = () => void setRagConsent(workspace, "declined").then(notifyRagConsentChanged);
+  const putBack = () =>
+    void setRagConsent(workspace, "granted").then(() => {
+      notifyRagConsentChanged();
+      requestRagIndex(workspace);
+    });
 
   let dot = "bg-text-500";
   let text = p.semanticNotIndexed.replace("{name}", name);
   let action: ReactNode = (
-    <button type="button" onClick={() => askRagConsent(workspace)} className={lineButton}>
+    <button type="button" onClick={putBack} className={lineButton}>
       {p.semanticIndexNow}
     </button>
   );
-  if (consent === "granted") {
+  if (consent !== "declined") {
     const stopButton = (
       <button type="button" onClick={stop} className={lineButton}>
         {p.semanticStop}
@@ -153,7 +158,7 @@ export function PrivacySection({ title, workspace }: { title: ReactNode; workspa
     ...((perSource.user as { privacy?: Partial<PrivacySettings> } | undefined)?.privacy ?? {}),
   };
   const setPrivacy = (key: keyof PrivacySettings, value: boolean) =>
-    void update({ privacy: { [key]: value } } as Parameters<typeof update>[0], "user").catch(() => {});
+    update({ privacy: { [key]: value } } as Parameters<typeof update>[0], "user");
   const promptSuggestions = (settings as { promptSuggestions?: boolean }).promptSuggestions ?? true;
   const [dataDir, setDataDir] = useState("");
   const [exporting, setExporting] = useState(false);
@@ -228,7 +233,7 @@ export function PrivacySection({ title, workspace }: { title: ReactNode; workspa
       <PaneGroup title={pp.preferences}>
         <p className="py-3 text-[14px] leading-5 text-text-300">{p.serviceIntro}</p>
         <PaneRow label={p.chatTitlesTitle} desc={p.chatTitlesDesc}>
-          <SettingsToggle label={p.chatTitlesTitle} checked={privacy.chatTitles} onChange={(v) => setPrivacy("chatTitles", v)} />
+          <SettingsToggle label={p.chatTitlesTitle} checked={privacy.chatTitles} onChange={(v) => void setPrivacy("chatTitles", v).catch(() => {})} />
         </PaneRow>
         <PaneRow label={p.suggestionsTitle} desc={p.suggestionsDesc}>
           <SettingsToggle
@@ -238,7 +243,7 @@ export function PrivacySection({ title, workspace }: { title: ReactNode; workspa
           />
         </PaneRow>
         <PaneRow label={p.imagesTitle} desc={p.imagesDesc}>
-          <SettingsToggle label={p.imagesTitle} checked={privacy.imageDescriptions} onChange={(v) => setPrivacy("imageDescriptions", v)} />
+          <SettingsToggle label={p.imagesTitle} checked={privacy.imageDescriptions} onChange={(v) => void setPrivacy("imageDescriptions", v).catch(() => {})} />
         </PaneRow>
         <div>
           <PaneRow label={p.semanticTitle} desc={p.semanticDesc}>
@@ -246,13 +251,11 @@ export function PrivacySection({ title, workspace }: { title: ReactNode; workspa
               label={p.semanticTitle}
               checked={privacy.semanticSearch}
               onChange={(v) => {
-                setPrivacy("semanticSearch", v);
-                // Turning it on asks about the open project right away, over Settings.
-                if (v && workspace) {
-                  void getRagConsent(workspace).then((c) => {
-                    if (c !== "granted") askRagConsent(workspace);
-                  });
-                }
+                // Turning it on indexes the open project right away, once the setting is saved:
+                // indexing reads it, and skips a project that was left out.
+                void setPrivacy("semanticSearch", v)
+                  .then(() => { if (v && workspace) requestRagIndex(workspace); })
+                  .catch(() => {});
               }}
             />
           </PaneRow>
@@ -263,7 +266,7 @@ export function PrivacySection({ title, workspace }: { title: ReactNode; workspa
           )}
         </div>
         <PaneRow label={p.deviceTitle} desc={p.deviceDesc}>
-          <SettingsToggle label={p.deviceTitle} checked={privacy.deviceDetails} onChange={(v) => setPrivacy("deviceDetails", v)} />
+          <SettingsToggle label={p.deviceTitle} checked={privacy.deviceDetails} onChange={(v) => void setPrivacy("deviceDetails", v).catch(() => {})} />
         </PaneRow>
       </PaneGroup>
 

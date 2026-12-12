@@ -1534,7 +1534,7 @@ const t: Translations = {
       imagesTitle: "Bilder für Modelle, die sie nicht sehen",
       imagesDesc: "Sendet das Bild, um es dem Modell zu beschreiben. Aus: Das Modell erhält es nicht und wird darauf hingewiesen.",
       semanticTitle: "Semantische Suche im Nyxs-Dienst",
-      semanticDesc: "Sendet Ausschnitte des Projekts, um sie zu indexieren. Du wirst beim ersten Mal in jedem Projekt gefragt.",
+      semanticDesc: "Sendet Ausschnitte deiner Projekte, um sie zu indexieren. Jedes Projekt wird beim Öffnen automatisch indexiert.",
       semanticIndexed: "Dieses Projekt ({name}) ist indexiert.",
       semanticNotIndexed: "Dieses Projekt ({name}) ist nicht indexiert.",
       semanticIndexNow: "Jetzt indexieren",
@@ -2321,13 +2321,6 @@ const t: Translations = {
     worktreesKeptTitle: "{n} Worktrees behalten",
     worktreesKeptTitleOne: "1 Worktree behalten",
     worktreesKeptBody: "Git hat sie nicht mit ihren Sitzungen entfernt, meist wegen nicht committeter Änderungen. Ihre Branches bleiben ebenfalls.",
-  },
-  ragConsent: {
-    title: "Dieses Projekt im Nyxs-Dienst indexieren?",
-    body: "Die semantische Suche sendet Ausschnitte der Projektdateien an den Nyxs-Dienst, um Code anhand seiner Bedeutung zu finden.",
-    note: "Dateien, die git ignoriert, und solche, die meist Geheimnisse enthalten, wie .env, werden übersprungen. Du kannst das jederzeit unter Einstellungen › Datenschutz ändern.",
-    notNow: "Jetzt nicht",
-    index: "Indexieren",
   },
   demo: {
     recording: "Demonstration wird aufgenommen",

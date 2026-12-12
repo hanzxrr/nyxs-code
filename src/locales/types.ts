@@ -2300,13 +2300,6 @@ export interface Translations {
     worktreesKeptTitleOne: string;
     worktreesKeptBody: string;
   };
-  ragConsent: {
-    title: string;
-    body: string;
-    note: string;
-    notNow: string;
-    index: string;
-  };
   demo: {
     recording: string;
     recordingHint: string;

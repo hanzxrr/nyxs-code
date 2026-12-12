@@ -1534,7 +1534,7 @@ const t: Translations = {
       imagesTitle: "이미지를 볼 수 없는 모델을 위한 이미지",
       imagesDesc: "모델에게 설명하기 위해 이미지를 보냅니다. 끔: 모델은 이미지를 받지 않으며 그 사실을 안내받습니다.",
       semanticTitle: "Nyxs 서비스의 시맨틱 검색",
-      semanticDesc: "색인을 위해 프로젝트의 일부를 보냅니다. 각 프로젝트에서 처음에 물어봅니다.",
+      semanticDesc: "색인을 위해 프로젝트의 일부를 보냅니다. 각 프로젝트는 열 때 자동으로 색인됩니다.",
       semanticIndexed: "이 프로젝트({name})는 색인되어 있습니다.",
       semanticNotIndexed: "이 프로젝트({name})는 색인되지 않았습니다.",
       semanticIndexNow: "지금 색인",
@@ -2321,13 +2321,6 @@ const t: Translations = {
     worktreesKeptTitle: "워크트리 {n}개를 유지했습니다",
     worktreesKeptTitleOne: "워크트리 1개를 유지했습니다",
     worktreesKeptBody: "Git이 세션과 함께 제거하지 않았습니다. 보통 커밋되지 않은 변경 사항이 있기 때문입니다. 브랜치도 그대로 남습니다.",
-  },
-  ragConsent: {
-    title: "이 프로젝트를 Nyxs 서비스에서 색인할까요?",
-    body: "시맨틱 검색은 의미로 코드를 찾기 위해 프로젝트 파일의 일부를 Nyxs 서비스로 보냅니다.",
-    note: "git이 무시하는 파일과 .env처럼 보통 비밀 정보를 담는 파일은 제외됩니다. 설정 › 개인정보에서 언제든지 바꿀 수 있습니다.",
-    notNow: "나중에",
-    index: "색인",
   },
   demo: {
     recording: "데모 녹화 중",

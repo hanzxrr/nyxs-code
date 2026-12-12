@@ -103,7 +103,7 @@ describe("Settings › Privacy › this project's semantic index", () => {
     await act(async () => {});
   };
 
-  it("doesn't say indexed when the user agreed but the index doesn't exist", async () => {
+  it("doesn't say indexed when the index doesn't exist", async () => {
     fake.consent = "granted";
     await renderLine();
     expect(screen.queryByText(line(p.semanticIndexed))).toBeNull();
@@ -134,9 +134,32 @@ describe("Settings › Privacy › this project's semantic index", () => {
     expect(screen.getByRole("button", { name: p.semanticRetry })).toBeTruthy();
   });
 
-  it("asks for consent in a project the user hasn't agreed to", async () => {
+  it("offers to stop in a project that was never answered for, as it's indexed on its own", async () => {
+    fake.stats = { exists: true, chunks: 120 };
     await renderLine();
-    expect(screen.getByText(line(p.semanticNotIndexed))).toBeTruthy();
+    expect(screen.getByText(line(p.semanticIndexed))).toBeTruthy();
+    expect(screen.getByRole("button", { name: p.semanticStop })).toBeTruthy();
+  });
+
+  it("puts back and indexes a project that was left out, without asking", async () => {
+    fake.consent = "declined";
+    await renderLine();
     expect(screen.queryByRole("button", { name: p.semanticStop })).toBeNull();
+    const asked: string[] = [];
+    const off = onRagIndexRequest((ws) => asked.push(ws));
+    await act(async () => { fireEvent.click(screen.getByRole("button", { name: p.semanticIndexNow })); });
+    off();
+    expect(fake.consent).toBe("granted");
+    expect(asked).toEqual(["E:/proj"]);
+    expect(screen.queryByRole("alertdialog")).toBeNull();
+  });
+
+  it("indexes the open project once the switch is turned on and saved", async () => {
+    render(<PrivacySection title="Privacidad" workspace="E:/proj" />);
+    const asked: number[] = [];
+    const off = onRagIndexRequest(() => asked.push(fake.updates.length));
+    await act(async () => { fireEvent.click(toggle(p.semanticTitle)); });
+    off();
+    expect(asked).toEqual([1]);
   });
 });

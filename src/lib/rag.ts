@@ -70,13 +70,13 @@ export function ragConfig(): RagConfig {
 
 /**
  * Whether this project's text may go to the Nyxs service for semantic search: the user turned
- * it on in Settings › Privacy and answered "Index" for this project (RagConsentDialog). The
+ * it on in Settings › Privacy, for every project, and didn't leave this one out there. The
  * local mock provider sends nothing, so it always may.
  */
 export async function ragServiceAllowed(workspace: string): Promise<boolean> {
   if (ragConfig().provider === "mock") return true;
   if (!(await privacySettings()).semanticSearch) return false;
-  return (await getRagConsent(workspace)) === "granted";
+  return (await getRagConsent(workspace)) !== "declined";
 }
 
 async function assertServiceAllowed(workspace: string): Promise<void> {

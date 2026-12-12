@@ -13,8 +13,8 @@ export interface ProjectConfig {
   onboardingSeenCount?: number;
   lastSessionId?: string;
   mcpToggles?: Record<string, boolean>;
-  /** The answer to "Index this project on the Nyxs service?" (semantic search); none yet when
-   *  not asked. */
+  /** "declined": left out of semantic search in Settings › Privacy (or with "Not now" in the
+   *  dialog older versions showed). Anything else: indexed while the setting is on. */
   ragConsent?: "granted" | "declined";
   [key: string]: unknown;
 }

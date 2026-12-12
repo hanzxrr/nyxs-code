@@ -1534,7 +1534,7 @@ const t: Translations = {
       imagesTitle: "Gambar untuk model yang tidak bisa melihatnya",
       imagesDesc: "Mengirim gambar untuk mendeskripsikannya kepada model. Mati: model tidak menerimanya dan diberi tahu.",
       semanticTitle: "Pencarian semantik di layanan Nyxs",
-      semanticDesc: "Mengirim potongan proyek untuk diindeks. Anda ditanya pertama kali di setiap proyek.",
+      semanticDesc: "Mengirim potongan proyek Anda untuk diindeks. Setiap proyek diindeks otomatis saat dibuka.",
       semanticIndexed: "Proyek ini ({name}) sudah diindeks.",
       semanticNotIndexed: "Proyek ini ({name}) belum diindeks.",
       semanticIndexNow: "Indeks sekarang",
@@ -2321,13 +2321,6 @@ const t: Translations = {
     worktreesKeptTitle: "{n} worktree dipertahankan",
     worktreesKeptTitleOne: "1 worktree dipertahankan",
     worktreesKeptBody: "Git tidak menghapusnya bersama sesinya, biasanya karena ada perubahan yang belum di-commit. Branch-nya juga tetap ada.",
-  },
-  ragConsent: {
-    title: "Indeks proyek ini di layanan Nyxs?",
-    body: "Pencarian semantik mengirim potongan file proyek ke layanan Nyxs untuk menemukan kode berdasarkan maknanya.",
-    note: "File yang diabaikan git dan yang biasanya menyimpan rahasia, seperti .env, dilewati. Anda bisa mengubahnya kapan saja di Pengaturan › Privasi.",
-    notNow: "Jangan sekarang",
-    index: "Indeks",
   },
   demo: {
     recording: "Merekam demonstrasi",

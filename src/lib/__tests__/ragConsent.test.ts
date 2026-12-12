@@ -59,26 +59,24 @@ describe("semantic search on the Nyxs service", () => {
     expect(fake.embedRequests).toBe(0);
   });
 
-  it("searches by meaning too in a project the user said to index", async () => {
+  it("searches by meaning too in a project that isn't left out", async () => {
     fake.semanticSearch = true;
-    fake.consent = "granted";
     await ragQuery("E:/proj", "where is login", 3, "src/");
     expect(fake.embedRequests).toBe(1);
     expect(fake.searchArgs).toMatchObject({ query: "where is login", vector: [1, 0], topK: 3, path: "src/" });
   });
 
-  it("sends nothing for a project the user hasn't said to index", async () => {
+  it("sends nothing for a project the user left out", async () => {
     fake.semanticSearch = true;
-    expect(await ragServiceAllowed("E:/proj")).toBe(false);
     fake.consent = "declined";
     expect(await ragServiceAllowed("E:/proj")).toBe(false);
     await expect(ragIndex("E:/proj")).rejects.toThrow();
     expect(fake.invoked).toEqual([]);
   });
 
-  it("indexes a project the user said to index", async () => {
+  it.each([undefined, "granted"] as const)("indexes a project without asking (saved answer: %s)", async (consent) => {
     fake.semanticSearch = true;
-    fake.consent = "granted";
+    fake.consent = consent;
     expect(await ragServiceAllowed("E:/proj")).toBe(true);
     await ragIndex("E:/proj");
     expect(fake.invoked).toContain("rag_collect_chunks");

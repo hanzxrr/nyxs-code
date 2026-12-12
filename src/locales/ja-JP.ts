@@ -1534,7 +1534,7 @@ const t: Translations = {
       imagesTitle: "画像を見られないモデル向けの画像",
       imagesDesc: "モデルに説明するために画像を送信します。オフ:モデルは画像を受け取らず、そのことが伝えられます。",
       semanticTitle: "Nyxs サービスでのセマンティック検索",
-      semanticDesc: "インデックス作成のためにプロジェクトの断片を送信します。各プロジェクトで最初に確認されます。",
+      semanticDesc: "インデックス作成のためにプロジェクトの断片を送信します。各プロジェクトは開くと自動的にインデックスされます。",
       semanticIndexed: "このプロジェクト（{name}）はインデックス済みです。",
       semanticNotIndexed: "このプロジェクト（{name}）はインデックスされていません。",
       semanticIndexNow: "今すぐインデックス",
@@ -2321,13 +2321,6 @@ const t: Translations = {
     worktreesKeptTitle: "{n} 個のワークツリーを残しました",
     worktreesKeptTitleOne: "1 個のワークツリーを残しました",
     worktreesKeptBody: "Git はセッションと一緒に削除しませんでした。通常、コミットされていない変更があるためです。ブランチも残ります。",
-  },
-  ragConsent: {
-    title: "このプロジェクトを Nyxs サービスでインデックスしますか?",
-    body: "セマンティック検索は、意味でコードを見つけるために、プロジェクトのファイルの断片を Nyxs サービスに送信します。",
-    note: "git が無視するファイルと、.env のように秘密情報を含むことが多いファイルは除外されます。設定 › プライバシー でいつでも変更できます。",
-    notNow: "今はしない",
-    index: "インデックスする",
   },
   demo: {
     recording: "デモを録画中",

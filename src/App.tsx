@@ -51,7 +51,6 @@ import {
 import { clampTitle } from "@/lib/titles";
 import { CornerNotices } from "@/components/CornerNotices";
 import { DemoRecorder } from "@/components/demo/DemoRecorder";
-import { RagConsentDialog } from "@/components/RagConsentDialog";
 import { SshAskpassDialog } from "@/components/SshAskpassDialog";
 import { PublishHost } from "@/components/video/publish/PublishHost";
 import { TranscriptViewNotice } from "@/components/TranscriptViewNotice";
@@ -1679,7 +1678,6 @@ export default function App() {
       <DemoRecorder model={effectiveModel} onSend={(payload, shown, chatId) => void handleSendRef.current?.(payload, shown, chatId)} />
       <ThemeSound />
       <MinimizedViews onRestore={(v) => openView(v)} />
-      <RagConsentDialog workspace={workspace} onIndex={(ws) => reindexRag(ws, true)} />
       <SshAskpassDialog />
       <TranscriptViewNotice />
       <CliResumeDialog workspace={workspace} onImport={importCliSession} />
