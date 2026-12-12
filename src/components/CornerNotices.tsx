@@ -1,4 +1,5 @@
 import { AnnouncementsBanner } from "@/components/AnnouncementsBanner";
+import { DeletedNotices } from "@/components/DeletedNotices";
 import { FileNoticeBanner } from "@/components/FileNoticeBanner";
 import { ModToasts } from "@/components/mods/ModToasts";
 
@@ -9,6 +10,7 @@ export function CornerNotices() {
       <AnnouncementsBanner />
       <FileNoticeBanner />
       <ModToasts />
+      <DeletedNotices />
     </div>
   );
 }

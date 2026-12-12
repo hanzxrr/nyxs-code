@@ -86,6 +86,11 @@ export interface Translations {
     legal: string;
     privacyChoices: string;
     usage: string;
+    deleteUnsavedDesc: string;
+    deletedNotice: string;
+    deletedNoticeMany: string;
+    undoDelete: string;
+    undoDeleteFailed: string;
   };
   app: {
     splitClosePane: string;

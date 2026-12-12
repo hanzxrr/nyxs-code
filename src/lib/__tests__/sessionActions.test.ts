@@ -62,6 +62,7 @@ vi.mock("@/lib/sessionStorage", () => ({
 }));
 
 import * as actions from "@/lib/sessionActions";
+import { deletedNotices, dismissDeletedNotice, undoDeleted } from "@/lib/deletedNotices";
 import { sessionMarks, setPinned } from "@/lib/sessionMarks";
 import type { SessionActionsEnv } from "@/lib/sessionActions";
 
@@ -131,6 +132,25 @@ describe("undoing a delete", () => {
     // Read from disk when it's opened again.
     expect(env.hydrated.has("a")).toBe(false);
     setPinned("a", false);
+  });
+
+  it("is offered once for everything deleted together, and says when it fails", async () => {
+    const { env } = setup({
+      sessions: [
+        { id: "a", title: "A", workspace: "/ws" } as SessionSummary,
+        { id: "b", title: "B", workspace: "/ws" } as SessionSummary,
+      ],
+    });
+    await actions.deleteSessionsWithUndo(["a", "b"], false, () => env);
+    expect(deletedNotices()).toMatchObject([{ title: "A", count: 2 }]);
+    await undoDeleted(deletedNotices()[0]);
+    expect(fake.calls.filter((c) => c.startsWith("restore"))).toEqual(["restore /ws b", "restore /ws a"]);
+    expect(deletedNotices()).toEqual([]);
+    fake.restores = false;
+    await actions.deleteSessionsWithUndo(["a"], false, () => env);
+    await undoDeleted(deletedNotices()[0]);
+    expect(deletedNotices()).toMatchObject([{ failed: true }]);
+    dismissDeletedNotice(deletedNotices()[0].id);
   });
 
   it("changes nothing when the files are already gone", async () => {

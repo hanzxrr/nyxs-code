@@ -5,6 +5,7 @@ import { forkChat } from "@/lib/chatMessages";
 import { deleteChatFile, type Chat } from "@/lib/chatStore";
 import { closeClaudeCodeChat } from "@/lib/claudeCode";
 import { warnUncommittedArchive } from "@/lib/featureSettings";
+import { showDeletedNotice } from "@/lib/deletedNotices";
 import type { FileHistoryState } from "@/lib/fileHistory";
 import { newChatId } from "@/lib/sendMessage";
 import { carryMarks, forgetSessions, marksOf, restoreMarks } from "@/lib/sessionMarks";
@@ -198,6 +199,40 @@ export async function deleteSession(id: string, withNested: boolean, env: Sessio
       env.refreshSessions();
     }
   };
+}
+
+/** Deletes the sessions the user chose, one after the other, and offers to undo it all at once.
+ *  `env` is read again for each: the one before changed the lists. */
+export async function deleteSessionsWithUndo(ids: string[], withNested: boolean, env: () => SessionActionsEnv): Promise<void> {
+  const undos: UndoDelete[] = [];
+  let count = 0;
+  let title = "";
+  try {
+    for (const id of ids) {
+      const now = env();
+      const size = sessionFamilyIds(id, withNested, now.sessions).length;
+      const name = now.sessions.find((s) => s.id === id)?.title || now.liveChats().find((c) => c.id === id)?.title || id;
+      const undo = await deleteSession(id, withNested, now);
+      if (!undo) continue;
+      undos.push(undo);
+      count += size;
+      title ||= name;
+    }
+  } finally {
+    // One that failed midway doesn't take the undo of the others.
+    if (count) {
+      showDeletedNotice({
+        title,
+        count,
+        undo: async () => {
+          let back = 0;
+          // Backwards, so a session finds its parent as it was when it was deleted.
+          for (const undo of undos.reverse()) back += await undo();
+          return back === count;
+        },
+      });
+    }
+  }
 }
 
 /** A session's chat with its messages: the one in memory when it's loaded, else read from disk. */

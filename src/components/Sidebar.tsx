@@ -1324,7 +1324,7 @@ function SidebarView({
               ? (pendingDelete.nested === 1 ? t.deleteNestedDescOne : t.deleteNestedDesc)
                   .replace("{title}", pendingDelete.title)
                   .replace("{count}", String(pendingDelete.nested))
-              : t.deleteSessionDesc.replace("{title}", pendingDelete.title)) +
+              : (pendingDelete.isSession ? t.deleteSessionDesc : t.deleteUnsavedDesc).replace("{title}", pendingDelete.title)) +
             (pendingDelete.dirty?.length
               ? " " + tGuard.deleteNote.replace("{count}", String(pendingDelete.dirty.length)).replace("{files}", shortFileList(pendingDelete.dirty))
               : "")

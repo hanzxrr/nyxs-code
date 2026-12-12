@@ -1538,7 +1538,7 @@ export default function App() {
     onOpenUsage: () => navigate(navSnapshot({ settingsOpen: true, settingsSection: "uso" })),
     onSelectSession: (id) => { void resumeSession(id, sessions.find((s) => s.id === id)?.workspace); },
     onDeleteSession: (id, withNested) => {
-      void sessionActions.deleteSession(id, !!withNested, sessionActionsEnv()).catch((e) => console.error("deleting session failed", e));
+      void sessionActions.deleteSessionsWithUndo([id], !!withNested, sessionActionsEnv).catch((e) => console.error("deleting session failed", e));
     },
     onRewindSession: (id) => { void sessionActions.rewindSavedSession(id, sessionActionsEnv()); },
     onArchiveSession: (id) => { void sessionActions.archiveSession(id, sessionActionsEnv()); },
@@ -1549,9 +1549,7 @@ export default function App() {
       })();
     },
     onDeleteSessions: (ids) => {
-      void (async () => {
-        for (const id of ids) await sessionActions.deleteSession(id, false, sessionActionsEnv());
-      })().catch((e) => console.error("deleting sessions failed", e));
+      void sessionActions.deleteSessionsWithUndo(ids, false, sessionActionsEnv).catch((e) => console.error("deleting sessions failed", e));
     },
     onNewSideChat: (id) => {
       openSideChatFor(id);
