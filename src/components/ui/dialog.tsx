@@ -35,6 +35,8 @@ export interface DialogProps {
   dismissible?: boolean;
   /** Above other dialogs (a confirmation opened from one). */
   stacked?: boolean;
+  /** Dims the app more, for a short question that stops everything else (PromptDialog). */
+  dim?: boolean;
 }
 
 /** A dialog over the app. The title bar is only dimmed, not blocked, so the window can still be
@@ -57,6 +59,7 @@ function DialogPanel({
   initialFocus,
   dismissible = true,
   stacked = false,
+  dim = false,
 }: DialogProps) {
   const visible = useShownOverNativeViews(true);
   const titleId = useId();
@@ -115,14 +118,16 @@ function DialogPanel({
     <div
       aria-hidden
       className={cn(
-        "pointer-events-none fixed inset-x-0 top-0 h-9 z-[61] bg-black/30 transition-opacity duration-100",
+        "pointer-events-none fixed inset-x-0 top-0 h-9 z-[61] transition-opacity duration-100",
+        dim ? "bg-black/50" : "bg-black/30",
         visible ? "opacity-100" : "opacity-0",
       )}
     />
     <div
       data-webview-backdrop
       className={cn(
-        "fixed inset-x-0 bottom-0 top-9 flex items-center justify-center bg-black/30 p-6 transition-opacity duration-100",
+        "fixed inset-x-0 bottom-0 top-9 flex items-center justify-center p-6 transition-opacity duration-100",
+        dim ? "bg-black/50" : "bg-black/30",
         stacked ? "z-[60]" : "z-50",
         visible ? "opacity-100" : "opacity-0",
       )}

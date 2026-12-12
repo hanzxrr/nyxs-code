@@ -678,6 +678,16 @@ export interface Translations {
     onboardingDesc: string;
     onboardingCreate: string;
     onboardingDismiss: string;
+    accountCompactTitle: string;
+    accountContextOne: string;
+    accountContext: string;
+    accountSwitchOnly: string;
+    accountCompactSwitch: string;
+    accountSwitchTitle: string;
+    accountSwitch: string;
+    accountCompactingTitle: string;
+    accountCompacting: string;
+    accountSwitchNow: string;
   };
   changelog: {
     new: string;

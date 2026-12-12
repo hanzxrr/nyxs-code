@@ -4,10 +4,11 @@ import { Button } from "@/components/ui/button";
 import { localizedError, useTranslations } from "@/lib/i18n";
 import { useConfirm } from "@/lib/useConfirm";
 import { addCliAccount, activateCliAccount, forgetCliAccount, listCliAccounts, type CliAccount, type MultiAccountCli } from "@/lib/cliAccounts";
-import type { PlanLimit } from "@/lib/claudeCode";
+import { claudePlanRefused, type PlanLimit } from "@/lib/claudeCode";
 import { planLimitLabel } from "@/lib/planLimits";
 import { persistedCache } from "@/lib/swrCache";
 import { PaneGroup } from "./settingsControls";
+import { useAccountSwitch } from "./useAccountSwitch";
 
 /** The last list each CLI's accounts had: shown at once, even after a restart, and read again
  *  quietly (zeron's stale-while-revalidate). */
@@ -50,6 +51,7 @@ export function CliAccountsPanel({
   const [adding, setAdding] = useState<AbortController | null>(null);
   const [menuFor, setMenuFor] = useState<string | null>(null);
   const [confirm, confirmElement] = useConfirm();
+  const [askSwitch, switchElement] = useAccountSwitch();
 
   /** Reads the list again; `shown` spins the refresh button (the user asked for it). */
   const reload = useCallback(
@@ -93,7 +95,17 @@ export function CliAccountsPanel({
     }
   };
 
-  const use = (account: CliAccount) => void run(account.id, () => activateCliAccount(cli, account.id), true);
+  const use = (account: CliAccount) => {
+    const go = () => void run(account.id, () => activateCliAccount(cli, account.id), true);
+    if (cli !== "claude-code") {
+      go();
+      return;
+    }
+    setMenuFor(null);
+    // A model's own limit doesn't stop the others.
+    const usedUp = claudePlanRefused() || !!limits?.some((l) => !l.model && l.utilization >= 100);
+    askSwitch(go, !usedUp);
+  };
 
   const remove = async (account: CliAccount) => {
     setMenuFor(null);
@@ -233,6 +245,7 @@ export function CliAccountsPanel({
       )}
       {error && <p className="text-[12px] text-red-400 break-words">{error}</p>}
       {confirmElement}
+      {switchElement}
     </PaneGroup>
   );
 }

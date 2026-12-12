@@ -109,7 +109,8 @@ import { useReviewSync } from "@/lib/review/useReview";
 import { useMessageQueue } from "@/lib/useMessageQueue";
 import { toggleViewGuarded } from "@/lib/viewCloseGuard";
 import { releasePreviews } from "@/lib/attachmentPreviews";
-import { runBuiltinCommand } from "@/lib/builtinCommands";
+import { runBuiltinCommand, type BuiltinContext } from "@/lib/builtinCommands";
+import { useHeavySessionsHost } from "@/lib/heavySessions";
 import { chatViewsWorkspace, toggledView, useChatViews, withView, withoutView } from "@/lib/useChatViews";
 import { useModelContext } from "@/lib/useModelContext";
 import { useSessionList } from "@/lib/useSessionList";
@@ -797,7 +798,7 @@ export default function App() {
 
   // Runs against the chat that issued the command, which may no longer be the open one when
   // the command waited in that chat's queue.
-  const runBuiltin = (name: string, args: string, chatId: string | null): Promise<void> => {
+  const runBuiltin = (name: string, args: string, chatId: string | null, own?: Partial<BuiltinContext>): Promise<void> => {
     const chat = chatId ? liveChatsRef.current.find((c) => c.id === chatId) : undefined;
     return runBuiltinCommand(name, args, {
       chat,
@@ -820,8 +821,27 @@ export default function App() {
       openView,
       setPermissionMode: handlePermissionModeChange,
       promptEnableBypass,
+      ...own,
     });
   };
+  useHeavySessionsHost({
+    settings,
+    chats: () => liveChatsRef.current,
+    busy: (id) => busyIds.has(id),
+    savedAt: (id) => sessions.find((s) => s.id === id)?.modifiedAt,
+    // Any chat, not just the open one: with its own model, folder and mode.
+    compact: async (id) => {
+      await ensureHydrated(id);
+      const chat = liveChatsRef.current.find((c) => c.id === id);
+      if (!chat) return;
+      await runBuiltin("compact", "", id, {
+        modelId: chat.model ?? effectiveModel,
+        workspace: chat.worktree?.path ?? chat.workspace ?? null,
+        permissionMode: chat.permissionMode ?? permissionMode,
+      });
+    },
+    abortCompact,
+  });
 
   const abortTurn = (chatId: string) => {
     abortControllers.current.get(chatId)?.abort();
