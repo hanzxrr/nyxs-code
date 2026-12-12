@@ -16,7 +16,8 @@ import type { Settings } from "./settings";
  *  keys aren't here: a free-tier key trains and the app can't tell one from a paid key. Nor are
  *  DeepSeek, Mistral (free tier, Labs models), Moonshot, MiniMax (unverified), NVIDIA's trial,
  *  GitHub Copilot (personal plans train), OpenCode Zen (free models train) or the agent CLIs on
- *  consumer plans. */
+ *  consumer plans. Nor is the Nyxs provider: it trains nothing, but its chats go through the Nyxs
+ *  server, and the privacy policy says Gmail and Calendar data never does. */
 const NO_TRAINING_APIS = new Set<ProviderId>([
   "anthropic",
   "openai",
@@ -28,8 +29,6 @@ const NO_TRAINING_APIS = new Set<ProviderId>([
   "together",
   "fireworks",
   "deepinfra",
-  // Nyxs' own server running open weights: it only answers with them, nothing is trained.
-  "nyxs",
   // Gateways told per request to skip providers that train (googleDataProviderOptions).
   "openrouter",
   "vercel",

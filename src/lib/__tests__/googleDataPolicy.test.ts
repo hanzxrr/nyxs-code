@@ -15,7 +15,7 @@ describe("where Gmail and Calendar data may go", () => {
   });
 
   it("never goes to a provider whose tier or terms may train on it", () => {
-    for (const p of ["google", "deepseek", "mistral", "moonshot", "minimax", "nvidia", "github-copilot", "zen", "codex-cli", "grok-cli", "antigravity-cli"] as ProviderId[]) {
+    for (const p of ["google", "deepseek", "mistral", "moonshot", "minimax", "nvidia", "github-copilot", "zen", "codex-cli", "grok-cli", "antigravity-cli", "nyxs"] as ProviderId[]) {
       expect(keepsGoogleData(model(p), none), p).toBe(false);
     }
   });
