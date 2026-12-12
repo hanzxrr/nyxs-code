@@ -98,9 +98,11 @@ pub(crate) fn spawn_contained(cmd: &mut Command) -> std::io::Result<Child> {
 
 /// Starts an agent CLI or Claude Code tied to Nyxs: on Windows it ends with Nyxs however Nyxs
 /// ends, while what it starts (a dev server, a browser it opened) is left as a normal exit leaves
-/// it.
+/// it. On Windows it and its commands give way to the window when the CPU is full.
 pub(crate) fn spawn_tied(cmd: &mut Command) -> std::io::Result<Child> {
     let child = cmd.spawn()?;
+    #[cfg(windows)]
+    super::job::yield_to_ui(&child);
     tie_to_app(child.id());
     Ok(child)
 }
@@ -408,6 +410,8 @@ mod tests {
         let kid = later_child_of(child.id());
         assert!(!super::super::job::tied_to_app(kid));
         assert!(!super::super::job::in_agent_job(kid));
+        assert!(super::super::job::yields_to_ui(child.id()));
+        assert!(super::super::job::yields_to_ui(kid));
         CliChild::Local(child).kill_tree();
     }
 
@@ -418,6 +422,8 @@ mod tests {
         assert!(super::super::job::in_agent_job(child.id()));
         let kid = later_child_of(child.id());
         assert!(super::super::job::in_agent_job(kid));
+        assert!(super::super::job::yields_to_ui(child.id()));
+        assert!(super::super::job::yields_to_ui(kid));
         CliChild::Local(child).kill_tree();
     }
 

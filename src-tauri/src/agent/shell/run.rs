@@ -1126,7 +1126,9 @@ mod tests {
         ] {
             let pid = detached_pid(env);
             let alive_outside = !crate::agent::job::in_agent_job(pid);
+            let slowed = crate::agent::job::yields_to_ui(pid);
             stop_pid(pid);
+            assert!(!slowed, "Start-Detached kept the agent's low priority");
             assert!(
                 alive_outside,
                 "Start-Detached launched {pid} inside the agent job"

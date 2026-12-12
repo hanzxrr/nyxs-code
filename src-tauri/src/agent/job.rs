@@ -138,7 +138,7 @@ fn spawn_detached(line: &str, dir: &str, show: bool) -> Result<u32, String> {
     use std::os::windows::ffi::OsStrExt;
     use windows_sys::Win32::System::Threading::{
         CreateProcessW, CREATE_BREAKAWAY_FROM_JOB, CREATE_NEW_CONSOLE, CREATE_NEW_PROCESS_GROUP,
-        PROCESS_INFORMATION, STARTF_USESHOWWINDOW, STARTUPINFOW,
+        NORMAL_PRIORITY_CLASS, PROCESS_INFORMATION, STARTF_USESHOWWINDOW, STARTUPINFOW,
     };
     if line.trim().is_empty() {
         return Err("empty command line".into());
@@ -163,7 +163,11 @@ fn spawn_detached(line: &str, dir: &str, show: bool) -> Result<u32, String> {
             std::ptr::null(),
             std::ptr::null(),
             0,
-            CREATE_BREAKAWAY_FROM_JOB | CREATE_NEW_CONSOLE | CREATE_NEW_PROCESS_GROUP,
+            // Normal priority: an app opened for the user doesn't keep the agent's lower one.
+            CREATE_BREAKAWAY_FROM_JOB
+                | CREATE_NEW_CONSOLE
+                | CREATE_NEW_PROCESS_GROUP
+                | NORMAL_PRIORITY_CLASS,
             std::ptr::null(),
             dir.as_ref().map_or(std::ptr::null(), |d| d.as_ptr()),
             &si,
@@ -236,6 +240,33 @@ pub(crate) fn tie_to_app(pid: u32) {
     }
 }
 
+/// Puts a process an agent runs below normal priority; what it starts later inherits it. Several
+/// builds at once take every core, and at the same priority the window had to queue behind them:
+/// a moving theme froze for seconds. With the CPU free it changes nothing.
+pub(crate) fn yield_to_ui(child: &Child) {
+    use std::os::windows::io::AsRawHandle;
+    use windows_sys::Win32::System::Threading::{SetPriorityClass, BELOW_NORMAL_PRIORITY_CLASS};
+    // If it fails, the process runs as it would have.
+    unsafe { SetPriorityClass(child.as_raw_handle() as HANDLE, BELOW_NORMAL_PRIORITY_CLASS) };
+}
+
+#[cfg(test)]
+pub(crate) fn yields_to_ui(pid: u32) -> bool {
+    use windows_sys::Win32::System::Threading::{
+        GetPriorityClass, OpenProcess, BELOW_NORMAL_PRIORITY_CLASS,
+        PROCESS_QUERY_LIMITED_INFORMATION,
+    };
+    unsafe {
+        let handle = OpenProcess(PROCESS_QUERY_LIMITED_INFORMATION, 0, pid);
+        if handle.is_null() {
+            return false;
+        }
+        let class = GetPriorityClass(handle);
+        CloseHandle(handle);
+        class == BELOW_NORMAL_PRIORITY_CLASS
+    }
+}
+
 /// Starts `cmd` already inside the agent's job, without a console window (as `hide_console`).
 /// `contain` after `spawn` leaves a gap: a child the process starts at once (cmd running a
 /// program, PowerShell's first command) could be born outside the job and outlive Nyxs. Here
@@ -251,10 +282,11 @@ pub(crate) fn spawn_contained(cmd: &mut std::process::Command) -> std::io::Resul
     let skip = false;
     let Some(job) = agent_job().filter(|_| !skip) else {
         cmd.creation_flags(CREATE_NO_WINDOW);
-        return cmd.spawn();
+        return cmd.spawn().inspect(yield_to_ui);
     };
     cmd.creation_flags(CREATE_NO_WINDOW | CREATE_SUSPENDED);
     let mut child = cmd.spawn()?;
+    yield_to_ui(&child);
     // Not in the job is how it was before; it runs all the same.
     unsafe { AssignProcessToJobObject(job, child.as_raw_handle() as HANDLE) };
     if let Err(e) = resume_main_thread(child.id()) {
