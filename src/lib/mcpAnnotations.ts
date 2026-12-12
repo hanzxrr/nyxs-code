@@ -33,3 +33,15 @@ export function mcpToolReach(fullName: string): "read" | "write" | "destructive"
   if (a.readOnlyHint === true) return "read";
   return a.destructiveHint === true ? "destructive" : "write";
 }
+
+const serverSummaries = new Map<string, string>();
+
+/** Keeps what a connected server is for, by its name in its tools' names, for ToolSearch's list. */
+export function rememberMcpServerSummary(server: string, summary: string | undefined): void {
+  if (summary?.trim()) serverSummaries.set(server, summary.trim());
+  else serverSummaries.delete(server);
+}
+
+export function mcpServerSummary(server: string): string {
+  return serverSummaries.get(server) ?? "";
+}

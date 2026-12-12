@@ -72,6 +72,26 @@ describe("deferTools", () => {
     expect(deferTools(many, Object.keys(many), openai as never, new Set()).deferredNames.size).toBe(9);
   });
 
+  it("lists an MCP server on one line and activates its tools on search", async () => {
+    const { rememberMcpServerSummary } = await import("@/lib/mcpAnnotations");
+    const { scanInjectedState } = await import("@/lib/promptPrefix");
+    rememberMcpServerSummary("Tube", "Research channels. Long rules follow.");
+    const names = ["video_stats", "video_comments", "video_upload", "channel_stats", "channel_search", "keyword_search", "trend_list", "score_title", "score_thumb"];
+    const tools: ToolSet = Object.fromEntries(names.map((n) => [`mcp__Tube__${n}`, plain(`does ${n}`)]));
+    const d = deferTools(tools, Object.keys(tools), openai as never, new Set());
+    expect(tools.ToolSearch.description).toContain("- Tube (9 tools): Research channels. Topics: ");
+    expect(tools.ToolSearch.description).not.toContain("mcp__Tube__");
+
+    expect(await tools.ToolSearch.execute!({ query: "Tube" }, opts)).toContain("mcp__Tube__score_thumb");
+    expect([...d.activeToolNames]).toEqual(["ToolSearch"]);
+
+    const reply = (await tools.ToolSearch.execute!({ query: "tube video stats", max_results: 1 }, opts)) as string;
+    expect([...d.activeToolNames].sort()).toEqual(["ToolSearch", "mcp__Tube__video_stats"]);
+    // The next turn reads the activated tools back from this text: only the one that was.
+    const history = [{ role: "tool", content: [{ type: "tool-result", toolCallId: "t", toolName: "ToolSearch", output: { type: "text", value: reply } }] }];
+    expect([...scanInjectedState(history as never).activatedTools]).toEqual(["mcp__Tube__video_stats"]);
+  });
+
   it("sends every MCP tool up front in preloaded mode but still defers local tools", () => {
     const tools: ToolSet = {
       GitLog: plain("git history"),

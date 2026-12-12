@@ -5,6 +5,7 @@ import { callModel } from "./callModel";
 import type { ToolAccessMode } from "./configSchema";
 import { DoomLoopGuard, loopStoppedMessage, type LoopDecision } from "./doomLoop";
 import { emitEvent } from "./events";
+import { mcpServerSummary } from "./mcpAnnotations";
 import { askMcpApproval, withMcpApproval } from "./mcpElicitation";
 import { getLanguage, getTranslations } from "./i18n";
 import { anthropicTools, pickHelperModel } from "./modelClient";
@@ -18,12 +19,18 @@ import { collectText } from "./turnStream";
 import { DEFER_LOCAL_TOOLS, EXTRACT_SYSTEM } from "./turnSupport";
 import { buildWorkflowTool } from "./workflowTool";
 import { builtinVideoToolName, VIDEO_TOOLS } from "./videoTools";
-import { catalogSummary, getToolSearchDescription, rankDeferredTools, DEFER_THRESHOLD, type DeferredToolInfo } from "../tools/ToolSearch/prompt";
+import { catalogSummary, getToolSearchDescription, groupListing, groupNamed, otherMatches, rankDeferredTools, DEFER_THRESHOLD, type DeferredToolInfo } from "../tools/ToolSearch/prompt";
 
-// The video editor has ~50 tools: one line of names instead of a summary each keeps ~1K tokens
-// out of every request. Their summaries still rank keyword searches.
+// The video editor's tools are one line of the list, like an MCP server's.
 const VIDEO_TOOL_NAMES = new Set(VIDEO_TOOLS.map((def) => builtinVideoToolName(def.name)));
-const VIDEO_GROUP = 'Video editor, the Video view (search "video" plus the action, e.g. "video add clip")';
+const VIDEO_GROUP = "Video editor";
+const VIDEO_SUMMARY = `Make, edit, caption, render and publish videos in the Video view. Start with ${builtinVideoToolName("guide")}.`;
+
+/** The line of ToolSearch's list a tool goes in: its MCP server's or its family's. */
+function toolGroup(name: string, mcp: Set<string>): string | undefined {
+  if (VIDEO_TOOL_NAMES.has(name)) return VIDEO_GROUP;
+  return mcp.has(name) ? name.split("__")[1] || undefined : undefined;
+}
 
 /** Reads long content (a fetched page) with a small helper model and returns only what was asked. */
 export function createExtractor(o: {
@@ -121,25 +128,31 @@ export function deferTools(
     }
     tools.ToolSearch = anthropicTools().toolSearchBm25_20251119();
   } else if (deferActive) {
-    const catalog: DeferredToolInfo[] = [...deferredNames].map((name) =>
-      VIDEO_TOOL_NAMES.has(name)
-        ? { name, summary: catalogSummary((tools[name] as { description?: string }).description ?? ""), group: VIDEO_GROUP }
-        : { name, summary: catalogSummary((tools[name] as { description?: string }).description ?? "") },
-    );
+    const catalog: DeferredToolInfo[] = [...deferredNames].map((name) => ({
+      name,
+      summary: catalogSummary((tools[name] as { description?: string }).description ?? ""),
+      group: toolGroup(name, mcp),
+    }));
+    const groupSummaries: Record<string, string> = {};
+    for (const { group } of catalog) {
+      if (group) groupSummaries[group] ??= group === VIDEO_GROUP ? VIDEO_SUMMARY : catalogSummary(mcpServerSummary(group));
+    }
     tools.ToolSearch = tool({
-      description: getToolSearchDescription(catalog),
+      description: getToolSearchDescription(catalog, groupSummaries),
       inputSchema: z.object({
-        query: z.string().describe('Keywords for the capability you need, or "select:Name1,Name2" for exact tool names.'),
+        query: z.string().describe('Keywords for the capability you need, "select:Name1,Name2" for exact tool names, or a server\'s name alone to list its tools.'),
         max_results: z.number().int().min(1).max(25).optional().describe("Max tools to activate (default 5)."),
       }),
       execute: async ({ query, max_results }) => {
+        const group = groupNamed(catalog, query);
+        if (group) return groupListing(catalog, group);
         const hits = rankDeferredTools(catalog, query, max_results ?? 5);
         if (!hits.length) return `No deferred tools matched "${query}". Refine your keywords or use "select:<exact name>".`;
         for (const h of hits) activeToolNames.add(h.name);
         const detail = hits
           .map((h) => `- ${h.name}: ${((tools[h.name] as { description?: string }).description ?? "").replace(/\s+/g, " ").trim()}`)
           .join("\n");
-        return `Activated ${hits.length} tool(s) — now callable for the rest of the conversation:\n\n${detail}`;
+        return `Activated ${hits.length} tool(s) — now callable for the rest of the conversation:\n\n${detail}${otherMatches(catalog, query, hits)}`;
       },
     });
     activeToolNames.add("ToolSearch");

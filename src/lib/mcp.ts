@@ -7,7 +7,7 @@ import { getCachedPluginComponents } from "@/lib/plugins/pluginLoader";
 import { connectorAccessToken, renewConnectorToken } from "@/lib/connectorTokens";
 import { getSecret, setSecret } from "@/lib/secureStore";
 import { withoutWebviewOrigin } from "@/lib/webviewOrigin";
-import { rememberMcpAnnotations } from "@/lib/mcpAnnotations";
+import { rememberMcpAnnotations, rememberMcpServerSummary } from "@/lib/mcpAnnotations";
 import {
   answerInputRequests,
   isGoogleWorkspaceMcp,
@@ -408,7 +408,8 @@ interface McpToolDef {
 }
 
 interface McpClient {
-  initialize(): Promise<void>;
+  /** Connects, and returns the server's own `instructions` if it has any. */
+  initialize(): Promise<string | undefined>;
   listTools(): Promise<McpToolDef[]>;
   /** `ask` shows the confirmations a server asks for before acting (see mcpElicitation.ts). */
   callTool(name: string, args: unknown, ask?: McpApprovalAsk): Promise<unknown>;
@@ -416,6 +417,11 @@ interface McpClient {
 
 const PROTOCOL_VERSION = "2025-06-18";
 const CLIENT_VERSION = "0.1.0";
+
+function instructionsOf(initialized: unknown): string | undefined {
+  const text = (initialized as { instructions?: unknown } | null | undefined)?.instructions;
+  return typeof text === "string" ? text : undefined;
+}
 
 const INITIALIZE_PARAMS = {
   protocolVersion: PROTOCOL_VERSION,
@@ -575,9 +581,10 @@ class McpHttpClient implements McpClient {
     return this.rpc(method, params, { ...opts, retried: true });
   }
 
-  async initialize(): Promise<void> {
-    await this.rpc("initialize", INITIALIZE_PARAMS, { timeoutMs: MCP_TIMEOUTS.initialize });
+  async initialize(): Promise<string | undefined> {
+    const initialized = await this.rpc("initialize", INITIALIZE_PARAMS, { timeoutMs: MCP_TIMEOUTS.initialize });
     await this.rpc("notifications/initialized", undefined, { notification: true });
+    return instructionsOf(initialized);
   }
 
   listTools(): Promise<McpToolDef[]> {
@@ -625,7 +632,8 @@ class McpStdioClient implements McpClient {
     this.invokeImpl = invokeImpl;
   }
 
-  async initialize(): Promise<void> {
+  async initialize(): Promise<string | undefined> {
+    let status: unknown;
     const config = {
       command: this.server.command ?? "",
       args: this.server.args ?? [],
@@ -633,11 +641,12 @@ class McpStdioClient implements McpClient {
       cwd: this.server.cwd?.trim() ? this.server.cwd : null,
     };
     try {
-      await this.invokeImpl("mcp_stdio_start", { id: this.server.id, config, timeoutMs: MCP_TIMEOUTS.initialize, idleMs: idleMs(this.server) });
+      status = await this.invokeImpl("mcp_stdio_start", { id: this.server.id, config, timeoutMs: MCP_TIMEOUTS.initialize, idleMs: idleMs(this.server) });
     } catch (e) {
       throw hostError(e);
     }
     setMcpAsleep(this.server.id, false);
+    return instructionsOf((status as { initialize?: unknown } | null | undefined)?.initialize);
   }
 
   private async request(method: string, params: unknown, timeoutMs: number, retried = false): Promise<unknown> {
@@ -979,7 +988,9 @@ function loadServer(server: McpServer, deps: McpDeps, cacheKey: string, previous
     const serverTools: ToolSet = {};
     try {
       const client = createMcpClient(server, deps);
-      await client.initialize();
+      const instructions = await client.initialize();
+      const known = isStdioServer(server) ? undefined : CONNECTOR_CATALOG.find((c) => c.url === server.url);
+      rememberMcpServerSummary(normalizeNameForMCP(server.name), known?.description ?? instructions);
       const defs = await client.listTools();
       const signature = toolsSignature(defs);
       if (previous && previous.signature === signature) return { ...previous, at: Date.now() };

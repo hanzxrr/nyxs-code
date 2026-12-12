@@ -1,11 +1,19 @@
 import { describe, it, expect } from "vitest";
-import { catalogSummary, rankDeferredTools, getToolSearchDescription, DEFER_THRESHOLD, type DeferredToolInfo } from "./prompt";
+import { catalogSummary, groupListing, groupNamed, otherMatches, rankDeferredTools, getToolSearchDescription, DEFER_THRESHOLD, type DeferredToolInfo } from "./prompt";
 
 const CATALOG: DeferredToolInfo[] = [
   { name: "mcp__Linear__create_issue", summary: "Create a Linear issue" },
   { name: "mcp__Linear__search_issues", summary: "Search Linear issues" },
   { name: "mcp__GitHub__create_pr", summary: "Open a pull request on GitHub" },
   { name: "mcp__Stripe__list_payments", summary: "List Stripe payments" },
+];
+
+const TUBE: DeferredToolInfo[] = [
+  { name: "mcp__Tube__video_stats", summary: "Stats of a video", group: "Tube" },
+  { name: "mcp__Tube__video_comments", summary: "Comments on a video", group: "Tube" },
+  { name: "mcp__Tube__get_video", summary: "One video", group: "Tube" },
+  { name: "mcp__Tube__trending_videos", summary: "Videos on the rise", group: "Tube" },
+  { name: "mcp__Tube__search_channels", summary: "Find a channel", group: "Tube" },
 ];
 
 describe("rankDeferredTools", () => {
@@ -38,14 +46,44 @@ describe("getToolSearchDescription", () => {
     expect(desc).toContain(String(CATALOG.length));
   });
 
-  it("lists a group of tools on one line, by name only", () => {
-    const desc = getToolSearchDescription([
-      ...CATALOG,
-      { name: "VideoAddClip", summary: "Adds a clip to the timeline.", group: "Video editor" },
-      { name: "VideoSplitClips", summary: "Splits clips.", group: "Video editor" },
-    ]);
-    expect(desc).toContain("- Video editor (2 tools): VideoAddClip, VideoSplitClips");
-    expect(desc).not.toContain("Adds a clip");
+  it("lists a server on one line, by what it is for and its topics", () => {
+    const desc = getToolSearchDescription([...CATALOG, ...TUBE], { Tube: "Research channels." });
+    expect(desc).toContain("- Tube (5 tools): Research channels. Topics: video, comments, stats, trending.");
+    for (const c of TUBE) expect(desc).not.toContain(c.name);
+    expect(desc).not.toContain("Stats of a video");
+  });
+
+  it("names the tools of a small group", () => {
+    const desc = getToolSearchDescription(TUBE.slice(0, 2));
+    expect(desc).toContain("- Tube (2 tools): mcp__Tube__video_stats, mcp__Tube__video_comments");
+  });
+
+  it("is the same text every time, as it is part of the cached prompt", () => {
+    expect(getToolSearchDescription([...TUBE].reverse())).toBe(getToolSearchDescription(TUBE));
+  });
+});
+
+describe("a server's tools", () => {
+  it("are listed when the query is only the server's name", () => {
+    expect(groupNamed(TUBE, "tube")).toBe("Tube");
+    expect(groupNamed(TUBE, "server:Tube")).toBe("Tube");
+    expect(groupNamed(TUBE, "tube video stats")).toBeUndefined();
+    const listing = groupListing(TUBE, "Tube");
+    for (const c of TUBE) expect(listing).toContain(c.name);
+    expect(listing).not.toMatch(/^Activated/);
+  });
+
+  it("are found in plural or singular", () => {
+    expect(rankDeferredTools(TUBE, "videos stat", 1)[0].name).toBe("mcp__Tube__video_stats");
+  });
+
+  it("that matched but weren't activated are named, outside the activated list", () => {
+    const hits = rankDeferredTools(TUBE, "video", 1);
+    const rest = otherMatches(TUBE, "video", hits);
+    expect(rest).toContain("Also matched");
+    expect(rest).not.toContain(hits[0].name);
+    expect(rest).not.toMatch(/^- /m);
+    expect(otherMatches(TUBE, "select:mcp__Tube__video_stats", hits)).toBe("");
   });
 });
 
