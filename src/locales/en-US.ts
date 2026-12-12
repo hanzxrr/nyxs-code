@@ -1191,6 +1191,8 @@ const t: Translations = {
     },
     yourNyxsPane: {
       instructions: "Instructions",
+      saveChanges: "Save changes",
+      discard: "Discard",
       memory: "Memory",
       searchChats: "Search and reference chats",
       searchChatsDesc: "Allow Nyxs to search for relevant details in past chats.",

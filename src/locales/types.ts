@@ -1210,6 +1210,8 @@ export interface Translations {
     };
     yourNyxsPane: {
       instructions: string;
+      saveChanges: string;
+      discard: string;
       memory: string;
       searchChats: string;
       searchChatsDesc: string;

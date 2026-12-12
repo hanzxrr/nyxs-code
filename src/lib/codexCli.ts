@@ -1,6 +1,8 @@
 import {
   AgentCliAuthError,
   createTurnOutput,
+  guideChanged,
+  guideFingerprint,
   isAgentCliAuthFailure,
   outputText,
   priorContext,
@@ -25,6 +27,7 @@ import { registerChatTurn } from "./chatMcp";
 import { hostedConnectors, lendConnectorAsk } from "./connectorsMcp";
 import { splitAnswer } from "./questionAnswers";
 import { invoke } from "./ipc";
+import { currentUserProfilePrompt } from "./prompts/userProfile";
 
 /**
  * OpenAI's Codex CLI driven through its app-server (`codex app-server`): JSON-RPC over stdio,
@@ -153,7 +156,13 @@ export async function streamCodexCli(t: AgentCliTurn): Promise<string> {
   const current = t.history[t.history.length - 1];
   if (!current || current.role !== "user") throw new Error(`No hay mensaje del usuario para ${LABEL}`);
   const prior = t.history.slice(0, -1);
-  const resume = t.ephemeral ? { since: prior } : resumePoint("codex", prior, t.chatKey);
+  let resume = t.ephemeral ? { since: prior } : resumePoint("codex", prior, t.chatKey);
+  // Who the user is and their own instructions, as the thread's developer instructions. A thread
+  // keeps those it started with: changed ones start a new thread, given the chat so far as text.
+  const profile = t.ephemeral ? "" : await currentUserProfilePrompt();
+  const profilePrint = guideFingerprint(profile);
+  if (guideChanged(resume, profilePrint)) resume = { since: prior };
+  let threadProfile = resume.guide;
   let prompted = false;
 
   const out = createTurnOutput(t);
@@ -341,7 +350,7 @@ export async function streamCodexCli(t: AgentCliTurn): Promise<string> {
     const config = await mcpConfig(t.workspace, t.chatKey, !!t.gate);
     for (const name of Object.keys((config?.mcp_servers ?? {}) as Json)) hostedNames.add(name);
     const model = t.model.apiModel !== AGENT_CLI_DEFAULT_MODEL ? t.model.apiModel : null;
-    const threadParams: Json = { cwd: proc.cwd, model, ...policy, ...(config ? { config } : {}) };
+    const threadParams: Json = { cwd: proc.cwd, model, ...policy, ...(config ? { config } : {}), ...(profile ? { developerInstructions: profile } : {}) };
     let since = resume.since;
     if (resume.sessionId) {
       const resumed = await rpc.request("thread/resume", { ...threadParams, threadId: resume.sessionId, excludeTurns: true }, STARTUP_TIMEOUT_MS).catch(() => null);
@@ -352,6 +361,7 @@ export async function streamCodexCli(t: AgentCliTurn): Promise<string> {
       threadId = String(((started.thread ?? {}) as Json).id ?? "");
       if (!threadId) throw new Error(`${LABEL} no abrió una conversación`);
       since = prior;
+      threadProfile = profilePrint;
     }
 
     if (cancelled) throw new DOMException("Aborted", "AbortError");
@@ -383,7 +393,7 @@ export async function streamCodexCli(t: AgentCliTurn): Promise<string> {
         outputTokens: num(turnUsage.outputTokens),
       });
     }
-    if (threadId && !t.ephemeral) t.onMessages?.([sessionMessage("codex", threadId, out.reply.trim(), undefined, t.chatKey)]);
+    if (threadId && !t.ephemeral) t.onMessages?.([sessionMessage("codex", threadId, out.reply.trim(), threadProfile, t.chatKey)]);
     await Promise.all(pictures);
     return out.full;
   } catch (err) {

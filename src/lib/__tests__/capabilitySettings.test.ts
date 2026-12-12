@@ -37,6 +37,11 @@ describe("Settings › Capabilities", () => {
     expect(guideText("grok", base)).toContain("# Visuals in the chat");
     expect(guideText("grok", { ...base, inlineVisuals: false })).not.toContain("# Visuals in the chat");
   });
+
+  it("gives the agents with their own CLI the user's instructions", () => {
+    const base = { browser: false, sessions: true, chatTools: false };
+    expect(guideText("grok", { ...base, userProfile: "# About the user\nBe brief" })).toContain("# About the user\nBe brief");
+  });
 });
 
 describe("Settings › Capabilities › Voice", () => {

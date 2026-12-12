@@ -1191,6 +1191,8 @@ const t: Translations = {
     },
     yourNyxsPane: {
       instructions: "지침",
+      saveChanges: "변경 사항 저장",
+      discard: "취소",
       memory: "메모리",
       searchChats: "채팅 검색 및 참조",
       searchChatsDesc: "Nyxs가 이전 채팅에서 관련 정보를 검색할 수 있도록 허용합니다.",

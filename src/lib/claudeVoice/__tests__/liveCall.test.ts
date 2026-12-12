@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import type { ChatMessage } from "@/components/Message";
-import { LIVE_TOOLS, attentionNote, busySessions, finishedNote, finishedResult, introNote, sessionList, sessionStatus, workingOn } from "../live/liveCall";
+import { LIVE_TOOLS, attentionNote, busySessions, finishedNote, finishedResult, introNote, personTools, sessionList, sessionStatus, workingOn } from "../live/liveCall";
 
 describe("the call's tools", () => {
   it("fit the voice service's rules for client tools", () => {
@@ -20,6 +20,25 @@ describe("the call's tools", () => {
     expect(note).toContain('"optimicer"');
     for (const t of LIVE_TOOLS) expect(note).toContain(t.name);
     expect(introNote(null)).not.toContain("session \"");
+  });
+});
+
+describe("personTools", () => {
+  it("are none without a profile", () => {
+    expect(personTools("  ")).toEqual([]);
+  });
+
+  it("carry long instructions whole, within the service's limits", () => {
+    const words = Array.from({ length: 1800 }, (_, i) => `palabra${i}`);
+    const tools = personTools(words.join(" "));
+    expect(tools.length).toBeGreaterThan(1);
+    for (const t of tools) {
+      expect(t.name).toMatch(/^nyxs_[a-zA-Z0-9_-]{1,59}$/);
+      expect(t.description.length).toBeLessThanOrEqual(4096);
+    }
+    expect(new Set(tools.map((t) => t.name)).size).toBe(tools.length);
+    const said = tools.map((t) => t.description.split("\n\n").slice(1).join("\n\n")).join(" ");
+    expect(said.split(" ")).toEqual(words);
   });
 });
 

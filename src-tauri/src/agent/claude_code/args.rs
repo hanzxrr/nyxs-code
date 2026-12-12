@@ -181,35 +181,50 @@ pub(super) fn run_args(req: &ClaudeCodeRunRequest) -> Vec<String> {
     if let Some(text) = req
         .append_system_prompt
         .as_deref()
-        .filter(|t| !t.trim().is_empty() && t.len() <= MAX_APPEND_PROMPT)
+        .filter(|t| !t.trim().is_empty())
     {
-        args.push("--append-system-prompt".into());
-        args.push(text.to_string());
+        if text.len() <= MAX_APPEND_PROMPT {
+            args.push("--append-system-prompt".into());
+            args.push(text.to_string());
+        } else {
+            log::warn!(
+                "Claude Code started without Nyxs' prompt: {} bytes, over the limit of {MAX_APPEND_PROMPT}",
+                text.len()
+            );
+        }
     }
     args
 }
 
 /// Keep in step with APPEND_PROMPT_LIMIT in claudeCode.ts, which fits NYXS.md into what's left.
-const MAX_APPEND_PROMPT: usize = 16 * 1024;
+const MAX_APPEND_PROMPT: usize = 64 * 1024;
 
 /// cmd.exe takes 8191 characters on a command line; this leaves room for the program's path.
 const BATCH_COMMAND_LINE: usize = 7 * 1024;
 
-/// An npm install runs the CLI through `claude.cmd`, and cmd.exe can't take a line break inside
-/// an argument: there the appended prompt goes on one line, or into a file when the command line
-/// would be too long for cmd.exe to start it.
+/// Windows takes 32767 characters on a command line; this leaves room for the quoting.
+const COMMAND_LINE: usize = 24 * 1024;
+
+/// The appended prompt goes into a file when the command line would be too long to start. An npm
+/// install runs the CLI through `claude.cmd`, and cmd.exe takes a shorter one, with no line break
+/// inside an argument: there a prompt that stays inline goes on one line.
 pub(super) fn args_for(bin: &Path, args: Vec<String>) -> Vec<String> {
     let batch = bin
         .extension()
         .is_some_and(|e| e.eq_ignore_ascii_case("cmd") || e.eq_ignore_ascii_case("bat"));
-    if !batch {
-        return args;
-    }
-    let args = if args.iter().map(|a| a.len() + 3).sum::<usize>() > BATCH_COMMAND_LINE {
+    let longest = if batch {
+        BATCH_COMMAND_LINE
+    } else {
+        COMMAND_LINE
+    };
+    let args = if args.iter().map(|a| a.len() + 3).sum::<usize>() > longest {
         spill_append_prompt(args, write_prompt_file)
     } else {
         args
     };
+    if !batch {
+        return args;
+    }
     args.into_iter()
         .map(|a| a.replace("\r\n", " ").replace('\n', " "))
         .collect()
@@ -302,6 +317,17 @@ mod tests {
             PathBuf::from("C:/p/append.md").to_string_lossy()
         );
         assert!(!args.iter().any(|a| a == "--append-system-prompt"));
+    }
+
+    #[test]
+    fn a_prompt_with_long_instructions_still_goes_in() {
+        let text = "x".repeat(40 * 1024);
+        let args = run_args(&request(Some(&text)));
+        let i = args
+            .iter()
+            .position(|a| a == "--append-system-prompt")
+            .unwrap();
+        assert_eq!(args[i + 1], text);
     }
 
     #[test]

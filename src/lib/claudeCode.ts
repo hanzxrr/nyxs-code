@@ -28,6 +28,7 @@ import { autoMemoryEnabled } from "./memorySettings";
 import { LANGUAGE_RULE } from "./prompts/languageRule";
 import { currentUserProfilePrompt } from "./prompts/userProfile";
 import { USER_TRUST_PROMPT } from "./prompts/userTrust";
+import { hostPlatform } from "../tools/env";
 import { PR_CREATED_PROMPT } from "./prCreatedTag";
 import { projectInstructionsSection } from "./systemPrompt";
 import { cachedNyxsMemory } from "./preflight";
@@ -598,6 +599,7 @@ async function acquireProcess(t: ClaudeCodeTurn, resumeId: string | undefined, r
     : appendPromptFor(
         [LANGUAGE_RULE, USER_TRUST_PROMPT, ...(inlineVisualsEnabled(workspace) ? [VISUAL_PREVIEW_PROMPT] : []), ...(userProfile ? [userProfile] : []), ...(sessions ? [CLAUDE_SESSIONS_PROMPT, projectRoleOf(t.chatKey) ? "" : unrelatedTaskPrompt(unrelatedTaskPolicy(workspace), { createSession: `mcp__${SESSIONS_MCP_SERVER}__create_session`, proposeTask: `mcp__${SESSIONS_MCP_SERVER}__propose_task` }), artifactsEnabled(workspace) ? artifactsPrompt(`mcp__${ARTIFACTS_MCP_SERVER}__${CREATE_ARTIFACT_MCP_TOOL}`) : "", projectPromptFor(t.chatKey, mcpNamer(`mcp__${SESSIONS_MCP_SERVER}__`))].filter(Boolean) : []), ...(video ? [CLI_VIDEO_PROMPT] : []), ...(nyxsConnectors.length ? [connectorsPrompt(nyxsConnectors)] : []), ...(withheldGoogle.length ? [withheldGoogleNote(withheldGoogle)] : []), ...(noTools ? [] : [PR_CREATED_PROMPT])].join("\n\n"),
         workspace ? await cachedNyxsMemory(workspace).catch(() => "") : "",
+        remoteHostOf(workspace) && hostPlatform(workspace).os === "Windows" ? REMOTE_WINDOWS_PROMPT_LIMIT : undefined,
       );
   // A session started from a saved environment runs Claude Code with its variables; changing
   // them starts a fresh process (resuming the session) instead of reusing the old one.
@@ -704,23 +706,33 @@ async function switchInPlace(proc: LiveProcess, config: string, to: { model: str
 }
 
 // args.rs drops an appended prompt longer than this (MAX_APPEND_PROMPT), so NYXS.md gets what's left.
-const APPEND_PROMPT_LIMIT = 16 * 1024;
+const APPEND_PROMPT_LIMIT = 64 * 1024;
+// On another Windows PC the prompt goes on PowerShell's command line, which ends at 32767 characters.
+const REMOTE_WINDOWS_PROMPT_LIMIT = 26 * 1024;
 const PROJECT_CUT_NOTE =
   "\n\n[The project instructions stop here: the rest didn't fit. Read NYXS.md, NYXS.local.md and .nyxs/rules/ in the project for all of them.]";
 
+/** The start of `bytes` that fits in `max`, ending at a line. */
+function cutAtLine(bytes: Uint8Array, max: number): string {
+  const cut = new TextDecoder().decode(bytes.subarray(0, max));
+  const line = cut.lastIndexOf("\n");
+  return (line > 0 ? cut.slice(0, line) : cut.replace(/\uFFFD+$/, "")).trimEnd();
+}
+
 /** Nyxs' prompt for Claude Code with the project's instructions after it, cut at a line when they don't fit. */
-export function appendPromptFor(fixed: string, memory: string): string {
-  if (!memory.trim()) return fixed;
+export function appendPromptFor(fixed: string, memory: string, limit = APPEND_PROMPT_LIMIT): string {
   const utf8 = new TextEncoder();
+  // A prompt over the limit would be dropped whole: what fits of it goes instead.
+  const own = utf8.encode(fixed);
+  if (own.length > limit) return cutAtLine(own, limit);
+  if (!memory.trim()) return fixed;
   const head = `${fixed}\n\n`;
   const section = utf8.encode(projectInstructionsSection(memory));
-  const room = APPEND_PROMPT_LIMIT - utf8.encode(head).length;
+  const room = limit - utf8.encode(head).length;
   if (section.length <= room) return head + new TextDecoder().decode(section);
   const budget = room - utf8.encode(PROJECT_CUT_NOTE).length;
   if (budget <= 0) return fixed;
-  const cut = new TextDecoder().decode(section.subarray(0, budget));
-  const line = cut.lastIndexOf("\n");
-  return head + (line > 0 ? cut.slice(0, line) : cut.replace(/�$/, "")).trimEnd() + PROJECT_CUT_NOTE;
+  return head + cutAtLine(section, budget) + PROJECT_CUT_NOTE;
 }
 
 /** A stand-in for a process's environment that tells a changed one apart without keeping its

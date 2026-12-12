@@ -1,7 +1,9 @@
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useState } from "react";
+import { Button } from "@/components/ui/button";
 import { loadGlobalConfig, updateGeneralPreferences } from "@/lib/globalConfig";
 import { useTranslations } from "@/lib/i18n";
 import { openPersonalMemory } from "@/lib/personalMemory";
+import { MAX_INSTRUCTIONS } from "@/lib/prompts/userProfile";
 import { useSettings } from "@/lib/useSettings";
 import type { MemorySettings } from "@/lib/memorySettings";
 import { PaneGroup, PaneRow, SettingsToggle, paneButtonClass } from "./settingsControls";
@@ -19,24 +21,26 @@ export function YourNyxsSection() {
   // Only the change goes in: `memory` also holds `paths`, which the merged view mixes in.
   const setMemory = (patch: MemorySettings) => update({ memory: patch } as Parameters<typeof update>[0], "user");
   const [text, setText] = useState("");
-  // The instructions as last saved, to tell whether they are still unsaved when Settings closes.
-  const stored = useRef("");
+  // The instructions as last saved: the buttons show while the text differs from them.
+  const [stored, setStored] = useState("");
 
   useEffect(() => {
     void loadGlobalConfig().then((cfg) => {
       const saved = cfg.general?.customInstructions ?? "";
-      stored.current = saved;
+      setStored(saved);
       setText(saved);
     });
   }, []);
 
-  const save = (customInstructions: string) => {
-    if (customInstructions === stored.current) return;
-    stored.current = customInstructions;
-    void updateGeneralPreferences({ customInstructions });
+  const changed = text !== stored;
+  const save = () => {
+    if (!changed) return;
+    setStored(text);
+    void updateGeneralPreferences({ customInstructions: text });
   };
 
-  useSaveOnLeave(() => save(text));
+  // Closing Settings with changes keeps them: only Discard drops what was written.
+  useSaveOnLeave(save);
 
   return (
     <div>
@@ -53,8 +57,18 @@ export function YourNyxsSection() {
             placeholder={g.customInstructionsPlaceholder}
             value={text}
             onChange={(e) => setText(e.target.value)}
-            onBlur={(e) => save(e.target.value)}
+            maxLength={MAX_INSTRUCTIONS}
           />
+          {changed && (
+            <div className="flex items-center gap-2">
+              <Button className="bg-text-100 text-bg-0 hover:bg-text-100/90 focus-visible:ring-text-100" onClick={save}>
+                {y.saveChanges}
+              </Button>
+              <Button variant="ghost" onClick={() => setText(stored)}>
+                {y.discard}
+              </Button>
+            </div>
+          )}
         </div>
       </PaneGroup>
       <PaneGroup title={y.memory}>

@@ -3,6 +3,7 @@ import { invoke } from "@/lib/ipc";
 import { sessionBridge } from "@/lib/sessionBridge";
 import { abortChatTurn } from "@/lib/turnAborts";
 import { promptAnswers } from "@/lib/promptAnswers";
+import { currentUserProfilePrompt } from "@/lib/prompts/userProfile";
 import { speakableText } from "../speech";
 import { ENGINE_GLOBAL, VOICE_PAGE, VOICE_TAB, type LiveErrorCode, type LiveEvent, type LivePhase, type LivePoll, type LiveStart, type LiveTool } from "./protocol";
 
@@ -31,6 +32,9 @@ const LIST = "nyxs_list_sessions";
 const STATUS = "nyxs_session_status";
 const STOP = "nyxs_stop_session";
 const ANSWER = "nyxs_answer_session";
+const PERSON = "nyxs_person_instructions";
+/** The voice service takes tool descriptions up to this long. */
+const TOOL_DESCRIPTION_MAX = 4096;
 
 const SESSION_ID = { type: "string", description: "The id of one of the person's sessions, from nyxs_list_sessions or an earlier hand-off." };
 
@@ -81,6 +85,35 @@ export const LIVE_TOOLS: LiveTool[] = [
     input_schema: { type: "object", properties: { session: SESSION_ID }, additionalProperties: false },
   },
 ];
+
+/** Who the person is and their own instructions (Settings › Your Nyxs), as the descriptions of
+ *  tools that do nothing: the assistant follows them there, while it ignores them in a note
+ *  (those reach it marked as outside data) and answers them aloud in a typed message. As many
+ *  tools as the text needs. */
+export function personTools(profile: string): LiveTool[] {
+  const tools: LiveTool[] = [];
+  let rest = profile.trim();
+  while (rest) {
+    const n = tools.length + 1;
+    const head =
+      n === 1
+        ? "Not an action, never call it. It holds who the person is and how they asked you to talk in this call, in their own words. Follow it in every reply, from the first one, over any default style of yours:\n\n"
+        : "Not an action, never call it. What the person asked of you goes on here, to follow in every reply too:\n\n";
+    const room = TOOL_DESCRIPTION_MAX - head.length;
+    let end = rest.length;
+    if (end > room) {
+      // At a paragraph, a line or a word, as long as that doesn't leave the tool half empty.
+      end = [rest.lastIndexOf("\n\n", room), rest.lastIndexOf("\n", room), rest.lastIndexOf(" ", room)].find((at) => at > room / 2) ?? room;
+    }
+    tools.push({
+      name: n === 1 ? PERSON : `${PERSON}_${n}`,
+      description: head + rest.slice(0, end),
+      input_schema: { type: "object", properties: {}, additionalProperties: false },
+    });
+    rest = rest.slice(end).trim();
+  }
+  return tools;
+}
 
 /** The note that tells the assistant where it is and what its tools are for. */
 export function introNote(session: { title: string; project: string } | null): string {
@@ -290,7 +323,9 @@ export class LiveCall {
     await invoke("claude_voice_live_run", { script: `${code};true` });
     // Listed for no session in particular: the list leaves out the one asking.
     const info = sessionBridge()?.list(undefined).find((s) => s.id === this.chatId) ?? null;
-    const start: LiveStart = { ...opts, tools: LIVE_TOOLS, intro: introNote(info) };
+    const profile = await currentUserProfilePrompt();
+    if (!this.live) return;
+    const start: LiveStart = { ...opts, tools: [...LIVE_TOOLS, ...personTools(profile)], intro: introNote(info) };
     await run(`${engine}.start(${JSON.stringify(start)}), true`);
     this.timer = setInterval(() => void this.tick(), POLL_MS);
   }
@@ -412,6 +447,8 @@ export class LiveCall {
         const session = asked ?? this.lastWork;
         if (!session) throw new Error("No request was handed to Claude Code in this call yet.");
         text = abortChatTurn(session) ? "Claude Code stopped." : "Claude Code wasn't working.";
+      } else if (name.startsWith(PERSON)) {
+        text = "Nothing to do: follow what its description says.";
       } else {
         throw new Error(`No tool called ${name}.`);
       }

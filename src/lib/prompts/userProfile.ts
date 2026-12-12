@@ -9,6 +9,9 @@ const ROLE_NOTES: Record<string, string> = {
   education: "They are learning or teaching: explain the why behind each step and define terms the first time.",
 };
 
+/** The longest instructions Settings › Your Nyxs takes: what the field lets in is what the agents get. */
+export const MAX_INSTRUCTIONS = 12_000;
+
 /**
  * The "About the user" section of the system prompt, from Settings › General's profile (also
  * filled by the welcome pages): the name to call them, their work and their own instructions.
@@ -17,12 +20,12 @@ const ROLE_NOTES: Record<string, string> = {
 export function userProfilePrompt(general: GeneralPreferences | undefined): string {
   const name = (general?.displayName || general?.fullName || "").trim().slice(0, 60);
   const role = general?.workRole ? ROLE_NOTES[general.workRole] : undefined;
-  const instructions = (general?.customInstructions ?? "").trim().slice(0, 4000);
+  const instructions = (general?.customInstructions ?? "").trim().slice(0, MAX_INSTRUCTIONS);
   if (!name && !role && !instructions) return "";
   const lines = ["# About the user"];
   if (name) lines.push(`Their name is ${name}. Call them that when you address them, without overdoing it.`);
   if (role) lines.push(role);
-  if (instructions) lines.push(`Their own instructions for you, to follow in every answer:\n${instructions}`);
+  if (instructions) lines.push(`Their own instructions for you, to follow in every answer. Where they ask for another tone, style or length than the rest of this prompt, theirs win:\n${instructions}`);
   return lines.join("\n");
 }
 

@@ -9,13 +9,15 @@ import { cachedNyxsMemory } from "./preflight";
 import { VISUAL_PREVIEW_PROMPT } from "./prompts/visualPreview";
 import { artifactsEnabled, inlineVisualsEnabled } from "./capabilitySettings";
 import { LANGUAGE_RULE } from "./prompts/languageRule";
+import { currentUserProfilePrompt } from "./prompts/userProfile";
 import { PR_CREATED_PROMPT } from "./prCreatedTag";
 import { unrelatedTaskPolicy, unrelatedTaskPrompt, type UnrelatedTaskPolicy } from "./unrelatedTask";
 
 /**
  * What Nyxs tells Grok and Antigravity once per session, the way Claude Code gets it with
  * --append-system-prompt: how to draw previews in the chat, to use Nyxs' browser rather than
- * their own, Nyxs' sessions and chat tools when they have them, and the project's NYXS.md.
+ * their own, Nyxs' sessions and chat tools when they have them, who the user is and their own
+ * instructions, and the project's NYXS.md.
  * Grok takes it as its session's rules (`_meta.rules` on `session/new`); Antigravity has no
  * such flag, so it goes before the first message of each conversation.
  */
@@ -37,6 +39,8 @@ export interface GuideOptions {
   artifacts?: boolean;
   /** Settings › Nyxs Code › unrelated tasks, read for the session's folder ("ask" unless set). */
   unrelatedTask?: UnrelatedTaskPolicy;
+  /** "About the user": their name, work and own instructions (prompts/userProfile.ts). */
+  userProfile?: string;
 }
 
 /** How the CLI names a tool of an MCP server: Grok calls `server__tool` with use_tool,
@@ -71,6 +75,7 @@ When a decision is genuinely the user's (which library, which approach, which sc
 export function guideText(cli: GuidedCli, o: Omit<GuideOptions, "workspace">): string {
   // Settings › Capabilities: visuals in the chat and artifacts can each be turned off.
   const parts = [LANGUAGE_RULE, ...(o.inlineVisuals === false ? [] : [VISUAL_PREVIEW_PROMPT])];
+  if (o.userProfile) parts.push(o.userProfile);
   if (o.browser) parts.push(browserNote(cli));
   if (o.sessions) parts.push(sessionsNote(cli), unrelatedTaskPrompt(o.unrelatedTask ?? "ask", { createSession: toolRef(cli, SESSIONS_MCP_SERVER, "create_session"), proposeTask: toolRef(cli, SESSIONS_MCP_SERVER, "propose_task") }), ...(o.artifacts === false ? [] : [artifactsPrompt(toolRef(cli, ARTIFACTS_MCP_SERVER, CREATE_ARTIFACT_MCP_TOOL))]));
   if (o.video) parts.push(videoNote(cli));
@@ -82,5 +87,5 @@ export function guideText(cli: GuidedCli, o: Omit<GuideOptions, "workspace">): s
 /** The whole guide: the fixed part and the project's NYXS.md after it, cut to fit. */
 export async function sessionGuide(cli: GuidedCli, o: GuideOptions): Promise<string> {
   const memory = o.workspace ? await cachedNyxsMemory(o.workspace).catch(() => "") : "";
-  return appendPromptFor(guideText(cli, { ...o, inlineVisuals: inlineVisualsEnabled(o.workspace), artifacts: artifactsEnabled(o.workspace), unrelatedTask: unrelatedTaskPolicy(o.workspace) }), memory);
+  return appendPromptFor(guideText(cli, { ...o, inlineVisuals: inlineVisualsEnabled(o.workspace), artifacts: artifactsEnabled(o.workspace), unrelatedTask: unrelatedTaskPolicy(o.workspace), userProfile: await currentUserProfilePrompt() }), memory);
 }

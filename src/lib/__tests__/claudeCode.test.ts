@@ -866,13 +866,20 @@ describe("appendPromptFor", () => {
   });
 
   it("cuts long instructions at a line, under the CLI's limit, and says where the rest is", () => {
-    const memory = Array.from({ length: 600 }, (_, i) => `- regla número ${i}: ñandú`).join("\n");
+    const memory = Array.from({ length: 4000 }, (_, i) => `- regla número ${i}: ñandú`).join("\n");
     const out = appendPromptFor("PREVIEW", memory);
 
-    expect(bytes(out)).toBeLessThanOrEqual(16 * 1024);
+    expect(bytes(out)).toBeLessThanOrEqual(64 * 1024);
     expect(out.startsWith("PREVIEW\n\n# Project instructions")).toBe(true);
     expect(out).toMatch(/ñandú\n\n\[The project instructions stop here/);
     expect(out).not.toContain("\uFFFD");
+  });
+
+  it("cuts a prompt over the limit instead of letting the CLI's start drop it whole", () => {
+    const out = appendPromptFor(`PREVIEW\n${"ñandú\n".repeat(3000)}`, "- regla", 8 * 1024);
+    expect(bytes(out)).toBeLessThanOrEqual(8 * 1024);
+    expect(out.startsWith("PREVIEW\n")).toBe(true);
+    expect(out.endsWith("ñandú")).toBe(true);
   });
 });
 

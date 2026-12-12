@@ -1,6 +1,6 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { systemLanguage } from "../onboarding";
-import { userProfilePrompt } from "../prompts/userProfile";
+import { MAX_INSTRUCTIONS, userProfilePrompt } from "../prompts/userProfile";
 
 afterEach(() => vi.unstubAllGlobals());
 
@@ -30,6 +30,11 @@ describe("userProfilePrompt", () => {
     expect(prompt).toContain("Their name is Ana.");
     expect(prompt).toContain("explain the why");
     expect(prompt).toContain("Usa ejemplos cortos.");
+  });
+
+  it("gives the instructions whole, as long as the field lets them be", () => {
+    const long = `${"x".repeat(MAX_INSTRUCTIONS - 4)} fin`;
+    expect(userProfilePrompt({ customInstructions: long }).endsWith(long)).toBe(true);
   });
 
   it("falls back to the full name and ignores an unknown role", () => {
