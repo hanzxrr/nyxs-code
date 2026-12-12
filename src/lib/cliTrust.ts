@@ -70,19 +70,23 @@ interface CliConfigFile {
   text: string;
 }
 
-/** What the dialog lists of a CLI's files: each setting of a JSON one, the start of any other. */
+/** A CLI's own names for what the trust question groups by kind (trustKinds.ts). */
+const KNOWN_AS: Record<string, string> = { mcp: "mcpServers", permission: "permissions.allow", permissions: "permissions.allow", plugin: "enabledPlugins" };
+
+/** What a CLI's files turn on, for the question: each setting of a JSON one, the start of any
+ *  other. The key ends in the setting's name, as Claude Code's do. */
 function findingsOf(files: CliConfigFile[]): TrustFinding[] {
   return files.flatMap(({ path, text }) => {
     try {
       const { $schema: _schema, ...value } = JSON.parse(text) as Record<string, unknown>;
       return Object.entries(value).flatMap(([name, v]) => {
         // Cursor's and OpenCode's server maps read as Nyxs' own does.
-        const servers = name === "mcp" || name === "mcpServers";
-        if (servers) return describeGatedSettings({ project: { mcpServers: v } }).map((f) => ({ key: path, detail: f.detail }));
-        return [{ key: path, detail: short(`${name}: ${JSON.stringify(v)}`) }];
+        const key = `${path} · ${KNOWN_AS[name] ?? name}`;
+        if (name === "mcp" || name === "mcpServers") return describeGatedSettings({ project: { mcpServers: v } }).map((f) => ({ key, detail: f.detail }));
+        return [{ key, detail: short(`${name}: ${JSON.stringify(v)}`) }];
       });
     } catch {
-      return [{ key: path, detail: short(text) }];
+      return [{ key: /\/plugins?\//.test(path) ? `${path} · enabledPlugins` : path, detail: short(text) }];
     }
   });
 }

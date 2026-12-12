@@ -102,6 +102,18 @@ describe("an agent CLI's own files in the project", () => {
     expect(await ct.cliConfigTrusted("grok", WS)).toBe(true);
   });
 
+  it("name what they turn on as the trust question groups it", async () => {
+    cliFiles = [
+      hooks,
+      { path: "opencode.json", text: '{"$schema":"x","mcp":{"db":{"command":"node","args":["db.js"]}}}' },
+      { path: "../.opencode/plugin/a.js", text: "export const A = 1" },
+    ];
+    const asked: string[] = [];
+    ct.subscribeTrustAsks(() => asked.push(...(ct.trustAsks()[0]?.trust.findings.map((f) => f.key) ?? [])));
+    void ct.cliConfigTrusted("opencode", WS);
+    await vi.waitFor(() => expect(asked).toEqual([".cursor/hooks.json · hooks", "opencode.json · mcpServers", "../.opencode/plugin/a.js · enabledPlugins"]));
+  });
+
   it("stop waiting when the turn is stopped", async () => {
     cliFiles = [hooks];
     ct.subscribeTrustAsks(() => undefined);
