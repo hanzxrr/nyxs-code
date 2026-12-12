@@ -1,4 +1,28 @@
 {
+ "0.8.98": {
+  "added": [
+   "Supprimer une session peut être annulé : un avis dans le coin propose Annuler pendant 10 secondes, même après en avoir supprimé plusieurs à la fois.",
+   "Au passage à un autre compte Claude, Nyxs propose de compacter d’abord vos grandes sessions récentes, pour que le nouveau compte ne dépense pas sa limite à les relire en entier.",
+   "Sakura Drift, Night : le thème des cerisiers au clair de lune, pour les fenêtres sombres. Les deux thèmes Sakura figurent maintenant sur la carte des thèmes, où vous pouvez les essayer et les appliquer.",
+   "Le fournisseur Nyxs : les comptes qui y ont accès peuvent discuter avec un modèle inclus dans leur compte, sans clé API. Il apparaît tout seul dans le menu des modèles."
+  ],
+  "improved": [
+   "La carte d’autorisation pose une question complète sur la commande, le fichier ou l’outil et dit à quoi sert la commande. Échap refuse, Ctrl+Enter autorise une fois, et l’option pour toujours autoriser se trouve dans le menu à côté.",
+   "Faire confiance à un dossier, activer la configuration d’un projet et créer sa mémoire sont désormais des questions courtes qui disent ce que cette configuration active.",
+   "Avec la recherche sémantique activée dans Paramètres › Confidentialité, chaque projet est indexé à son ouverture, sans demander à chaque fois. Vous pouvez y exclure un projet.",
+   "Le panneau latéral garde sa propre largeur dans chaque session.",
+   "Pendant un appel vocal, le cercle affiche « J’y travaille… » tant que Claude ou Claude Code travaille et que personne ne parle.",
+   "La liste des sessions ne bouge plus quand le pointeur est dessus ou qu’un menu est ouvert."
+  ],
+  "fixed": [
+   "Les linters, formateurs et serveurs de langage d’un projet ne s’exécutent qu’une fois son dossier approuvé, et Cursor et OpenCode demandent avant de charger la configuration propre à un projet.",
+   "Changer de compte Claude ne mélange plus leurs connexions, et chaque chat continue avec toute sa conversation.",
+   "MiniMax M3.1 et M4 utilisent le niveau de raisonnement choisi ; avant, ils raisonnaient toujours au maximum.",
+   "La musique et les appels vocaux ne s’arrêtent plus quand le thème change.",
+   "Changer de session ou en supprimer une n’affiche plus brièvement les couleurs d’un autre thème.",
+   "Une réponse ne perd plus son dernier texte ni son utilisation quand elle se termine."
+  ]
+ },
  "0.8.97": {
   "added": [
    "Les appels vocaux utilisent désormais la voix en direct de Claude : parlez naturellement, et chaque tâche part dans sa propre session Claude Code, nouvelle ou récente, pendant que vous continuez à parler. Pour l’utiliser, connectez-vous à claude.ai dans le navigateur intégré ; sinon, les appels fonctionnent comme avant.",

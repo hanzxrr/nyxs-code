@@ -13,6 +13,249 @@ export interface ChangelogEntry {
 
 export const CHANGELOG: ChangelogEntry[] = [
   {
+    "version": "0.8.98",
+    "date": "December 11, 2026",
+    "added": [
+      "Deleting a session can be undone: a notice in the corner offers Undo for 10 seconds, also after deleting several at once.",
+      "Switching to another Claude account offers to compact your large recent sessions first, so the new account doesn't spend its limit reading them whole.",
+      "Sakura Drift, Night: the cherry-blossom theme by moonlight, for dark windows. Both Sakura themes are now on the theme card, where you can try them and apply them.",
+      "The Nyxs provider: accounts with access to it can chat with a model included with their account, with no API key. It appears on its own in the model menu."
+    ],
+    "improved": [
+      "The permission card asks a full question about the command, file or tool and says what the command is for. Esc rejects, Ctrl+Enter allows once, and the option to always allow is in the menu beside it.",
+      "Trusting a folder, enabling a project's configuration and creating its memory are now short questions that say what that configuration turns on.",
+      "With semantic search turned on in Settings › Privacy, every project is indexed when you open it, without asking in each one. You can leave a project out there.",
+      "The side panel keeps its own width in each session.",
+      "In a voice call, the orb says \"Working on it…\" while Claude or Claude Code is at work and nobody is talking.",
+      "The session list stays still while the pointer is over it or a menu is open."
+    ],
+    "fixed": [
+      "A project's linters, formatters and language servers only run once you trust its folder, and Cursor and OpenCode ask before loading a project's own configuration.",
+      "Switching Claude accounts no longer mixes their sign-ins, and each chat goes on with its whole conversation.",
+      "MiniMax M3.1 and M4 use the reasoning level you pick; before, they always reasoned at the maximum.",
+      "Music and voice calls no longer stop when the theme changes.",
+      "Switching or deleting a session no longer flashes another theme's colors.",
+      "A reply no longer loses its last text or its usage when it ends."
+    ],
+    "card": {
+      "v": 1,
+      "slides": [
+        {
+          "title": {
+            "en-US": "Clearer permission card",
+            "es-ES": "Permisos más claros",
+            "fr-FR": "Autorisations plus claires",
+            "de-DE": "Klarere Berechtigungen",
+            "it-IT": "Permessi più chiari",
+            "pt-BR": "Permissões mais claras",
+            "id-ID": "Kartu izin lebih jelas",
+            "ja-JP": "わかりやすい権限カード",
+            "ko-KR": "더 명확한 권한 카드",
+            "hi-IN": "साफ़ अनुमति कार्ड"
+          },
+          "desc": {
+            "en-US": "It says what each command is for. Esc rejects, Ctrl+Enter allows once.",
+            "es-ES": "Dice para qué sirve cada comando. Esc rechaza, Ctrl+Enter permite una vez.",
+            "fr-FR": "Elle dit à quoi sert chaque commande. Échap refuse, Ctrl+Enter autorise.",
+            "de-DE": "Sie sagt, wofür ein Befehl ist. Esc lehnt ab, Ctrl+Enter lässt zu.",
+            "it-IT": "Dice a cosa serve ogni comando. Esc rifiuta, Ctrl+Enter consente.",
+            "pt-BR": "Diz para que serve cada comando. Esc rejeita, Ctrl+Enter permite.",
+            "id-ID": "Menjelaskan guna tiap perintah. Esc menolak, Ctrl+Enter mengizinkan.",
+            "ja-JP": "コマンドの目的を表示。Escで拒否、Ctrl+Enterで許可。",
+            "ko-KR": "명령의 용도를 알려 줍니다. Esc는 거부, Ctrl+Enter는 허용.",
+            "hi-IN": "बताता है कमांड किस लिए है। Esc से मना, Ctrl+Enter से अनुमति।"
+          },
+          "scene": {
+            "kind": "icon",
+            "icon": "shield"
+          }
+        },
+        {
+          "title": {
+            "en-US": "Undo a delete",
+            "es-ES": "Deshaz un borrado",
+            "fr-FR": "Annulez une suppression",
+            "de-DE": "Löschen rückgängig",
+            "it-IT": "Annulla l’eliminazione",
+            "pt-BR": "Desfaça a exclusão",
+            "id-ID": "Urungkan hapus",
+            "ja-JP": "削除を元に戻す",
+            "ko-KR": "삭제 되돌리기",
+            "hi-IN": "मिटाना वापस लें"
+          },
+          "desc": {
+            "en-US": "Deleted the wrong session? You have 10 seconds to bring it back.",
+            "es-ES": "¿Borraste la sesión que no era? Tienes 10 segundos para recuperarla.",
+            "fr-FR": "Mauvaise session supprimée ? Vous avez 10 secondes pour la récupérer.",
+            "de-DE": "Falsche Sitzung gelöscht? Du hast 10 Sekunden, sie zurückzuholen.",
+            "it-IT": "Sessione sbagliata? Hai 10 secondi per recuperarla.",
+            "pt-BR": "Excluiu a sessão errada? Você tem 10 segundos para recuperá-la.",
+            "id-ID": "Salah hapus sesi? Ada 10 detik untuk mengembalikannya.",
+            "ja-JP": "間違えて消しても、10秒以内なら元に戻せます。",
+            "ko-KR": "잘못 삭제했나요? 10초 안에 되돌릴 수 있습니다.",
+            "hi-IN": "ग़लत सेशन मिट गया? वापस लाने के लिए 10 सेकंड हैं।"
+          },
+          "scene": {
+            "kind": "reactions",
+            "steps": [
+              {
+                "pose": "shy",
+                "text": {
+                  "en-US": "oops, wrong one",
+                  "es-ES": "uy, esa no era",
+                  "fr-FR": "oups, pas celle-là",
+                  "de-DE": "ups, die falsche",
+                  "it-IT": "ops, non quella",
+                  "pt-BR": "ops, era outra",
+                  "id-ID": "ups, salah",
+                  "ja-JP": "あ、違う",
+                  "ko-KR": "앗, 이게 아닌데",
+                  "hi-IN": "अरे, यह नहीं"
+                }
+              },
+              {
+                "pose": "celebrate",
+                "text": {
+                  "en-US": "it's back!",
+                  "es-ES": "¡ya volvió!",
+                  "fr-FR": "la revoilà !",
+                  "de-DE": "wieder da!",
+                  "it-IT": "eccola di nuovo!",
+                  "pt-BR": "voltou!",
+                  "id-ID": "sudah kembali!",
+                  "ja-JP": "戻った!",
+                  "ko-KR": "돌아왔다!",
+                  "hi-IN": "वापस आ गया!"
+                }
+              }
+            ]
+          }
+        },
+        {
+          "title": {
+            "en-US": "Sakura by moonlight",
+            "es-ES": "Sakura a la luz lunar",
+            "fr-FR": "Sakura au clair de lune",
+            "de-DE": "Sakura im Mondlicht",
+            "it-IT": "Sakura al chiaro di luna",
+            "pt-BR": "Sakura ao luar",
+            "id-ID": "Sakura di cahaya bulan",
+            "ja-JP": "月夜の桜テーマ",
+            "ko-KR": "달빛 벚꽃 테마",
+            "hi-IN": "चाँदनी में Sakura"
+          },
+          "desc": {
+            "en-US": "The cherry-blossom theme now has a night version for dark windows.",
+            "es-ES": "El tema de los cerezos tiene ahora versión de noche para ventanas oscuras.",
+            "fr-FR": "Le thème des cerisiers a sa version de nuit, pour les fenêtres sombres.",
+            "de-DE": "Das Kirschblüten-Design gibt es jetzt auch für dunkle Fenster.",
+            "it-IT": "Il tema dei ciliegi ha ora una versione notturna per finestre scure.",
+            "pt-BR": "O tema das cerejeiras agora tem versão noturna para janelas escuras.",
+            "id-ID": "Tema sakura kini punya versi malam untuk jendela gelap.",
+            "ja-JP": "桜のテーマに、ダークウィンドウ向けの夜版が加わりました。",
+            "ko-KR": "벚꽃 테마에 어두운 창용 밤 버전이 생겼습니다.",
+            "hi-IN": "चेरी ब्लॉसम थीम का अब रात वाला रूप भी है।"
+          },
+          "scene": {
+            "kind": "icon",
+            "icon": "palette"
+          }
+        },
+        {
+          "title": {
+            "en-US": "Switch accounts for less",
+            "es-ES": "Cambia y gasta menos",
+            "fr-FR": "Changez à moindre coût",
+            "de-DE": "Sparsam wechseln",
+            "it-IT": "Cambia e spendi meno",
+            "pt-BR": "Troque e gaste menos",
+            "id-ID": "Ganti akun lebih hemat",
+            "ja-JP": "お得にアカウント切替",
+            "ko-KR": "알뜰한 계정 전환",
+            "hi-IN": "कम खर्च में खाता बदलें"
+          },
+          "desc": {
+            "en-US": "Compact big sessions before moving to another Claude account.",
+            "es-ES": "Compacta las sesiones grandes antes de pasar a otra cuenta de Claude.",
+            "fr-FR": "Compactez les grandes sessions avant de changer de compte Claude.",
+            "de-DE": "Komprimiere große Sitzungen vor dem Wechsel des Claude-Kontos.",
+            "it-IT": "Compatta le sessioni grandi prima di cambiare account Claude.",
+            "pt-BR": "Compacte as sessões grandes antes de mudar de conta do Claude.",
+            "id-ID": "Padatkan sesi besar sebelum pindah ke akun Claude lain.",
+            "ja-JP": "Claudeアカウントを切り替える前に、大きなセッションを圧縮。",
+            "ko-KR": "다른 Claude 계정으로 옮기기 전에 큰 세션을 압축하세요.",
+            "hi-IN": "दूसरे Claude खाते पर जाने से पहले बड़े सेशन छोटे करें।"
+          },
+          "scene": {
+            "kind": "icon",
+            "icon": "gauge"
+          }
+        },
+        {
+          "title": {
+            "en-US": "And also",
+            "es-ES": "Y además",
+            "fr-FR": "Et aussi",
+            "de-DE": "Außerdem",
+            "it-IT": "E inoltre",
+            "pt-BR": "E também",
+            "id-ID": "Dan juga",
+            "ja-JP": "ほかにも",
+            "ko-KR": "그리고",
+            "hi-IN": "और भी"
+          },
+          "desc": {
+            "en-US": "A steadier session list and more care with projects you don't know.",
+            "es-ES": "Una lista de sesiones más quieta y más cuidado con proyectos ajenos.",
+            "fr-FR": "Une liste plus stable et plus de prudence avec les projets inconnus.",
+            "de-DE": "Eine ruhigere Sitzungsliste und mehr Vorsicht bei fremden Projekten.",
+            "it-IT": "Un elenco più stabile e più cautela con i progetti sconosciuti.",
+            "pt-BR": "Uma lista mais estável e mais cuidado com projetos desconhecidos.",
+            "id-ID": "Daftar sesi lebih tenang dan lebih hati-hati pada proyek asing.",
+            "ja-JP": "一覧が動かず、知らないプロジェクトにもより慎重に。",
+            "ko-KR": "더 안정된 목록, 낯선 프로젝트에는 더 신중하게.",
+            "hi-IN": "स्थिर सूची, और अनजान प्रोजेक्ट में ज़्यादा सावधानी।"
+          },
+          "scene": {
+            "kind": "list",
+            "items": [
+              {
+                "tag": "improved",
+                "text": {
+                  "en-US": "The side panel has its own width in each session",
+                  "es-ES": "El panel lateral tiene su ancho en cada sesión",
+                  "fr-FR": "Le panneau latéral a sa largeur dans chaque session",
+                  "de-DE": "Das Seitenpanel hat in jeder Sitzung seine Breite",
+                  "it-IT": "Il pannello laterale ha la sua larghezza per sessione",
+                  "pt-BR": "O painel lateral tem sua largura em cada sessão",
+                  "id-ID": "Panel samping punya lebar sendiri di tiap sesi",
+                  "ja-JP": "サイドパネルの幅をセッションごとに保存",
+                  "ko-KR": "사이드 패널 너비를 세션마다 저장",
+                  "hi-IN": "साइड पैनल की चौड़ाई हर सेशन में अलग"
+                }
+              },
+              {
+                "tag": "fixed",
+                "text": {
+                  "en-US": "Music and calls go on when the theme changes",
+                  "es-ES": "La música y las llamadas siguen al cambiar el tema",
+                  "fr-FR": "Musique et appels continuent au changement de thème",
+                  "de-DE": "Musik und Anrufe laufen beim Design-Wechsel weiter",
+                  "it-IT": "Musica e chiamate continuano al cambio di tema",
+                  "pt-BR": "Música e chamadas continuam ao trocar o tema",
+                  "id-ID": "Musik dan panggilan tetap jalan saat tema berganti",
+                  "ja-JP": "テーマを変えても音楽と通話が続きます",
+                  "ko-KR": "테마를 바꿔도 음악과 통화가 이어집니다",
+                  "hi-IN": "थीम बदलने पर भी संगीत और कॉल चलते हैं"
+                }
+              }
+            ]
+          }
+        }
+      ]
+    }
+  },
+  {
     "version": "0.8.97",
     "date": "December 11, 2026",
     "added": [

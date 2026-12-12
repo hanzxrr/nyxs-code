@@ -1,4 +1,28 @@
 {
+ "0.8.98": {
+  "added": [
+   "Menghapus sesi bisa diurungkan: pemberitahuan di sudut menawarkan Urungkan selama 10 detik, juga setelah menghapus beberapa sekaligus.",
+   "Saat beralih ke akun Claude lain, Nyxs menawarkan untuk memadatkan dulu sesi terbaru Anda yang besar, agar akun baru tidak menghabiskan batasnya untuk membaca semuanya.",
+   "Sakura Drift, Night: tema bunga sakura di bawah cahaya bulan, untuk jendela gelap. Kedua tema Sakura kini ada di kartu tema, tempat Anda bisa mencoba dan menerapkannya.",
+   "Penyedia Nyxs: akun yang memiliki akses bisa mengobrol dengan model yang termasuk dalam akunnya, tanpa kunci API. Penyedia ini muncul sendiri di menu model."
+  ],
+  "improved": [
+   "Kartu izin mengajukan pertanyaan lengkap tentang perintah, file, atau alat dan menjelaskan kegunaan perintahnya. Esc menolak, Ctrl+Enter mengizinkan sekali, dan opsi untuk selalu mengizinkan ada di menu sebelahnya.",
+   "Memercayai folder, mengaktifkan konfigurasi proyek, dan membuat memorinya kini berupa pertanyaan singkat yang menyebutkan apa yang diaktifkan konfigurasi itu.",
+   "Dengan pencarian semantik aktif di Pengaturan › Privasi, setiap proyek diindeks saat Anda membukanya, tanpa bertanya satu per satu. Anda bisa mengecualikan proyek di sana.",
+   "Panel samping menyimpan lebarnya sendiri di setiap sesi.",
+   "Dalam panggilan suara, lingkaran menampilkan “Sedang dikerjakan…” selama Claude atau Claude Code bekerja dan tidak ada yang berbicara.",
+   "Daftar sesi tetap diam selama penunjuk berada di atasnya atau menu terbuka."
+  ],
+  "fixed": [
+   "Linter, pemformat, dan server bahasa proyek hanya berjalan setelah Anda memercayai foldernya, dan Cursor serta OpenCode bertanya sebelum memuat konfigurasi milik proyek.",
+   "Beralih akun Claude tidak lagi mencampur data masuknya, dan setiap chat berlanjut dengan seluruh percakapannya.",
+   "MiniMax M3.1 dan M4 memakai tingkat penalaran yang Anda pilih; sebelumnya selalu bernalar di tingkat maksimum.",
+   "Musik dan panggilan suara tidak lagi berhenti saat tema berubah.",
+   "Berpindah atau menghapus sesi tidak lagi menampilkan sekilas warna tema lain.",
+   "Balasan tidak lagi kehilangan teks terakhir atau data pemakaiannya saat selesai."
+  ]
+ },
  "0.8.97": {
   "added": [
    "Panggilan suara kini memakai suara langsung Claude: bicaralah secara alami, dan setiap tugas masuk ke sesi Claude Code sendiri, baru atau terkini, sementara Anda terus berbicara. Untuk memakainya, masuk ke claude.ai di browser bawaan; tanpa itu, panggilan berjalan seperti sebelumnya.",

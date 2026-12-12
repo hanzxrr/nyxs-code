@@ -1,4 +1,28 @@
 {
+ "0.8.98": {
+  "added": [
+   "Das Löschen einer Sitzung lässt sich rückgängig machen: Ein Hinweis in der Ecke bietet 10 Sekunden lang Rückgängig an, auch wenn du mehrere auf einmal löschst.",
+   "Beim Wechsel zu einem anderen Claude-Konto bietet Nyxs an, deine großen letzten Sitzungen vorher zu komprimieren, damit das neue Konto sein Limit nicht mit dem vollständigen Lesen verbraucht.",
+   "Sakura Drift, Night: das Kirschblüten-Design im Mondlicht, für dunkle Fenster. Beide Sakura-Designs stehen jetzt auf der Design-Karte, wo du sie ausprobieren und anwenden kannst.",
+   "Der Anbieter Nyxs: Konten mit Zugriff können mit einem Modell chatten, das in ihrem Konto enthalten ist, ohne API-Schlüssel. Er erscheint von selbst im Modellmenü."
+  ],
+  "improved": [
+   "Die Berechtigungskarte stellt eine vollständige Frage zum Befehl, zur Datei oder zum Werkzeug und sagt, wofür der Befehl ist. Esc lehnt ab, Ctrl+Enter lässt einmal zu, und die Option für immer steht im Menü daneben.",
+   "Einem Ordner vertrauen, die Konfiguration eines Projekts aktivieren und seinen Speicher anlegen sind jetzt kurze Fragen, die sagen, was diese Konfiguration einschaltet.",
+   "Ist die semantische Suche unter Einstellungen › Datenschutz eingeschaltet, wird jedes Projekt beim Öffnen indexiert, ohne jedes Mal zu fragen. Dort kannst du ein Projekt auslassen.",
+   "Das Seitenpanel behält in jeder Sitzung seine eigene Breite.",
+   "In einem Sprachanruf zeigt der Kreis „Ich arbeite daran…“, solange Claude oder Claude Code arbeitet und niemand spricht.",
+   "Die Sitzungsliste bleibt ruhig, solange der Mauszeiger darüber steht oder ein Menü offen ist."
+  ],
+  "fixed": [
+   "Linter, Formatierer und Sprachserver eines Projekts laufen erst, wenn du seinem Ordner vertraust, und Cursor und OpenCode fragen, bevor sie die eigene Konfiguration eines Projekts laden.",
+   "Der Wechsel zwischen Claude-Konten vermischt ihre Anmeldungen nicht mehr, und jeder Chat läuft mit seiner ganzen Unterhaltung weiter.",
+   "MiniMax M3.1 und M4 nutzen die gewählte Denkstufe; vorher dachten sie immer mit dem Maximum.",
+   "Musik und Sprachanrufe brechen beim Wechsel des Designs nicht mehr ab.",
+   "Beim Wechseln oder Löschen einer Sitzung blitzen keine Farben eines anderen Designs mehr auf.",
+   "Eine Antwort verliert am Ende nicht mehr ihren letzten Text oder ihren Verbrauch."
+  ]
+ },
  "0.8.97": {
   "added": [
    "Sprachanrufe nutzen jetzt Claudes Live-Stimme: Sprich ganz natürlich, und jede Aufgabe geht in eine eigene Claude-Code-Sitzung, neu oder kürzlich genutzt, während du weitersprichst. Melde dich dafür im integrierten Browser bei claude.ai an; ohne Anmeldung funktionieren Anrufe wie bisher.",

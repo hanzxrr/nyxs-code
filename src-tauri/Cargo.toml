@@ -1,6 +1,6 @@
 [package]
 name = "app"
-version = "0.8.97"
+version = "0.8.98"
 description = "Nyxs, a desktop AI coding agent"
 authors = ["Nyxs Code"]
 license = "MIT"

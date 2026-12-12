@@ -1,4 +1,28 @@
 {
+ "0.8.98": {
+  "added": [
+   "Eliminar una sesión se puede deshacer: un aviso en la esquina ofrece Deshacer durante 10 segundos, también al eliminar varias a la vez.",
+   "Al cambiar a otra cuenta de Claude, Nyxs te ofrece compactar antes tus sesiones recientes más grandes, para que la cuenta nueva no gaste su límite leyéndolas enteras.",
+   "Sakura Drift, Night: el tema de los cerezos a la luz de la luna, para ventanas oscuras. Los dos temas Sakura están ahora en la tarjeta de temas, donde puedes probarlos y aplicarlos.",
+   "El proveedor Nyxs: las cuentas con acceso pueden chatear con un modelo incluido en su cuenta, sin clave API. Aparece solo en el menú de modelos."
+  ],
+  "improved": [
+   "La tarjeta de permisos hace una pregunta completa sobre el comando, el archivo o la herramienta y dice para qué sirve el comando. Esc rechaza, Ctrl+Enter permite una vez, y la opción de permitir siempre está en el menú de al lado.",
+   "Confiar en una carpeta, activar la configuración de un proyecto y crear su memoria son ahora preguntas cortas que dicen qué activa esa configuración.",
+   "Con la búsqueda semántica activada en Ajustes › Privacidad, cada proyecto se indexa al abrirlo, sin preguntar en cada uno. Ahí mismo puedes dejar fuera un proyecto.",
+   "El panel lateral conserva su propio ancho en cada sesión.",
+   "En una llamada de voz, el círculo dice «Trabajando en ello…» mientras Claude o Claude Code trabajan y nadie habla.",
+   "La lista de sesiones se queda quieta mientras tienes el puntero encima o un menú abierto."
+  ],
+  "fixed": [
+   "Los linters, formateadores y servidores de lenguaje de un proyecto solo se ejecutan cuando confías en su carpeta, y Cursor y OpenCode preguntan antes de cargar la configuración propia de un proyecto.",
+   "Cambiar de cuenta de Claude ya no mezcla sus inicios de sesión, y cada chat sigue con su conversación completa.",
+   "MiniMax M3.1 y M4 usan el nivel de razonamiento que eliges; antes razonaban siempre al máximo.",
+   "La música y las llamadas de voz ya no se paran al cambiar el tema.",
+   "Cambiar de sesión o eliminarla ya no muestra por un instante los colores de otro tema.",
+   "Una respuesta ya no pierde su último texto ni su uso al terminar."
+  ]
+ },
  "0.8.97": {
   "added": [
    "Las llamadas de voz usan ahora la voz en vivo de Claude: habla con naturalidad y cada tarea va a su propia sesión de Claude Code, nueva o reciente, mientras sigues hablando. Para usarla, inicia sesión en claude.ai en el navegador integrado; sin eso, las llamadas funcionan como antes.",
