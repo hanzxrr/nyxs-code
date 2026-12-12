@@ -18,7 +18,7 @@ const SHEEN: CSSProperties = {
   backgroundImage: `linear-gradient(90deg, transparent 33.333%, ${VIOLET}2e 50%, transparent 66.667%), linear-gradient(${VIOLET}14, ${VIOLET}14)`,
   backgroundSize: "300% 100%, auto",
   backgroundRepeat: "no-repeat",
-  animation: "textShimmer 2.4s linear infinite",
+  animation: "textShimmer 2.4s steps(72) infinite",
 };
 // As wide as fits the screen, with the 4:3 box and the bar above it.
 const WIDTH = "min(1600px, calc(100cqw - 96px), calc(125cqh - 120px))";

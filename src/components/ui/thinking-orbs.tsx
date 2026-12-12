@@ -1,6 +1,7 @@
 /** @license MIT — thinking-orbs by Yogesh, https://github.com/yogesharc/thinking-orbs */
 import { useEffect, useRef } from "react";
 import { reducedMotion, useReducedMotion } from "@/lib/appearance";
+import { onFrame } from "@/lib/frameClock";
 
 const VARIANTS = {
   base: ["default"],
@@ -134,30 +135,35 @@ export type OrbShape = {
   tip?: number;
 };
 
-export type OrbRender = {
-  mount: (orb: { make: (tag: string) => SVGElement; pts: number[][]; size: number; radius: number }) => {
-    dot: (i: number, x: number, y: number, r: number, a: number, dx: number, dy: number) => void;
-    frame?: () => void;
+/**
+ * Draws the dots on a canvas. As circles of an Svg, moving them made the page work out the style of every one at
+ * each frame: 15 to 20 % of a core on a 240 Hz screen for a 20 px picture. The color is the text's, read again now
+ * and then because a theme change doesn't tell.
+ */
+function brush(canvas: HTMLCanvasElement, size: number) {
+  const ctx = canvas.getContext("2d");
+  let frames = 0;
+  return {
+    clear() {
+      if (!ctx) return;
+      if (frames++ % 15 === 0) {
+        const dpr = window.devicePixelRatio || 1;
+        const px = Math.max(1, Math.round(size * dpr));
+        if (canvas.width !== px) canvas.width = canvas.height = px;
+        ctx.setTransform(px / size, 0, 0, px / size, 0, 0);
+        ctx.fillStyle = getComputedStyle(canvas).color;
+      }
+      ctx.clearRect(0, 0, size, size);
+    },
+    dot(x: number, y: number, r: number, a: number) {
+      if (!ctx || a < 0.005) return;
+      ctx.globalAlpha = Math.min(1, a);
+      ctx.beginPath();
+      ctx.arc(x, y, Math.max(0.45, r), 0, TAU);
+      ctx.fill();
+    },
   };
-  flat?: boolean;
-};
-
-const DOTS: OrbRender = {
-  mount: ({ make, pts }) => {
-    const els = pts.map(() => make("circle")), hidden = new Uint8Array(pts.length);
-    return {
-      dot(i, x, y, r, a) {
-        const el = els[i], o = a.toFixed(2);
-        if (o === "0.00" && hidden[i]) return;
-        hidden[i] = +(o === "0.00");
-        el.setAttribute("cx", x.toFixed(2));
-        el.setAttribute("cy", y.toFixed(2));
-        el.setAttribute("r", Math.max(0.45, r).toFixed(2));
-        el.setAttribute("fill-opacity", o);
-      },
-    };
-  },
-};
+}
 
 function arms(count: number): number[][] {
   const at = (lat: number, lon: number) => [Math.cos(lat) * Math.cos(lon), Math.sin(lat), Math.cos(lat) * Math.sin(lon)];
@@ -186,37 +192,24 @@ export type OrbOptions = OrbLook & {
   speed?: number;
   label?: string;
   shape?: OrbShape | OrbShape["points"];
-  render?: OrbRender;
   density?: number;
   dotSize?: number;
   tilt?: number;
 };
 
 function mountOrb(
-  svg: SVGSVGElement,
-  { state: asked, variant, size = 20, speed = 1, label, shape, render = DOTS, density = 1, dotSize = 1, tilt = 20 }: OrbOptions = {},
+  canvas: HTMLCanvasElement,
+  { state: asked, variant, size = 20, speed = 1, shape, density = 1, dotSize = 1, tilt = 20 }: OrbOptions = {},
 ) {
   const which: OrbState = asked && Object.hasOwn(VARIANTS, asked) ? asked : "base";
   const own = variant !== "default" && (VARIANTS[which] as readonly string[]).includes(variant ?? "");
   const state = (own ? `${which}-${variant}` : which) as Look;
-  const attrs = { width: size, height: size, viewBox: `0 0 ${size} ${size}`, fill: "currentColor" };
-  for (const [k, v] of Object.entries(attrs)) svg.setAttribute(k, String(v));
-  if (label) {
-    svg.setAttribute("role", "img");
-    svg.setAttribute("aria-label", label);
-    svg.removeAttribute("aria-hidden");
-  } else {
-    svg.setAttribute("aria-hidden", "true");
-    svg.removeAttribute("role");
-    svg.removeAttribute("aria-label");
-  }
   const dens = state === "background" ? 1 : 4;
   const count = Math.max(8, Math.round(size * dens * density));
   const form = typeof shape === "function" ? { points: shape } : shape;
   const c = size / 2, R = c * 0.8 * (form?.scale ?? 1), rs = (size / 64) ** 0.6 * (0.72 * Math.sqrt(4 / dens)) * dotSize;
   const pts = distribute(state, count, form);
-  const make = (tag: string) => svg.appendChild(document.createElementNS("http://www.w3.org/2000/svg", tag));
-  const drawer = render.mount({ make: make as (tag: string) => SVGElement, pts, size, radius: rs }), flat = !!render.flat;
+  const pen = brush(canvas, size);
   const reasoning = (state === "reasoning" || state === "reasoning-twins") && pts.length > 1;
   const compacting = state === "compacting" || state === "compacting-fuse";
   const near = reasoning
@@ -228,7 +221,7 @@ function mountOrb(
   const draw = (t: number) => {
     const period = PERIOD[state], yaw = yawOf(state, t);
     const gyro = state === "working-gyro" ? (t / 5000) * TAU : null;
-    const pitch = (((flat ? 0 : tilt) + (form?.tip ?? 0) + (gyro === null ? 0 : 10 * Math.cos(gyro))) * Math.PI) / 180;
+    const pitch = ((tilt + (form?.tip ?? 0) + (gyro === null ? 0 : 10 * Math.cos(gyro))) * Math.PI) / 180;
     const roll = gyro === null ? 0 : ((12 * Math.sin(gyro)) * Math.PI) / 180, sr = Math.sin(roll), cr = Math.cos(roll);
     const sy = Math.sin(yaw), cy = Math.cos(yaw), st = Math.sin(pitch), ct = Math.cos(pitch);
     const facing = (k: number) => pts[k][1] * st + (-pts[k][0] * sy + pts[k][2] * cy) * ct;
@@ -281,12 +274,12 @@ function mountOrb(
       sweep = { at: -1.15 + 2.3 * Math.min(1, u / 0.7), hold: u < 0.7 ? 1 : release };
     }
 
+    pen.clear();
     pts.forEach(([x, y, z], i) => {
       const turn = yaw + TWIST * tw * y;
       const [ly, lc] = tw ? [Math.sin(turn), Math.cos(turn)] : [sy, cy];
       const z1 = -x * ly + z * lc;
       let vx = x * lc + z * ly, vy = y * ct - z1 * st;
-      const sx = z1, sy2 = vx * st;
       const vz = y * st + z1 * ct, d = (vz + 1) / 2;
       let r = (0.5 + 1.4 * d) * rs;
       let a = Math.max(0, (d - 0.3) / 0.7);
@@ -319,7 +312,7 @@ function mountOrb(
       }
       if (state === "working") {
         const u = t % 1700, at = 1.3 - 2.6 * ease(Math.min(1, u / 1200));
-        const q = flat ? vy : vx * RING_AXIS[0] + vy * RING_AXIS[1] + vz * RING_AXIS[2];
+        const q = vx * RING_AXIS[0] + vy * RING_AXIS[1] + vz * RING_AXIS[2];
         const g = u < 1200 ? Math.exp(-(((q - at) / 0.2) ** 2)) : 0;
         r *= 1 + 0.6 * g;
         a += (1 - a) * g;
@@ -357,30 +350,28 @@ function mountOrb(
         r *= 1 + 1.1 * w;
       }
       if (roll) [vx, vy] = [vx * cr - vy * sr, vx * sr + vy * cr];
-      drawer.dot(i, c + vx * R, c - vy * R, r, a, sx, -sy2);
+      pen.dot(c + vx * R, c - vy * R, r, a);
     });
-    drawer.frame?.();
   };
 
   const look = `${state}@${speed}`;
   draw(tick(look, performance.now(), speed));
   const still = reducedMotion();
-  let visible = true, raf = 0, dead = false;
+  let visible = true, off: (() => void) | null = null, dead = false;
   const io = typeof IntersectionObserver === "function"
     ? new IntersectionObserver((es) => (visible = es[es.length - 1].isIntersecting))
     : null;
-  io?.observe(svg);
+  io?.observe(canvas);
   function frame(now: number) {
     const t = tick(look, now, speed);
     if (visible) draw(t);
-    raf = requestAnimationFrame(frame);
   }
   const pause = () => {
-    cancelAnimationFrame(raf);
-    raf = 0;
+    off?.();
+    off = null;
   };
   const play = () => {
-    if (!raf && !still && !dead) raf = requestAnimationFrame(frame);
+    if (!still && !dead) off ??= onFrame(30, frame);
   };
   play();
   return {
@@ -390,7 +381,6 @@ function mountOrb(
       dead = true;
       pause();
       io?.disconnect();
-      svg.replaceChildren();
     },
   };
 }
@@ -403,24 +393,23 @@ export function Orb({
   paused = false,
   label,
   shape,
-  render,
   density,
   dotSize,
   tilt,
   className,
 }: OrbOptions & { paused?: boolean; className?: string }) {
-  const ref = useRef<SVGSVGElement>(null);
+  const ref = useRef<HTMLCanvasElement>(null);
   const orb = useRef<ReturnType<typeof mountOrb>>(null);
   // Mounted again when Reduce motion changes: `mountOrb` reads it once.
   const still = useReducedMotion();
   useEffect(() => {
-    const o = (orb.current = mountOrb(ref.current!, { state, variant, size, speed, label, shape, render, density, dotSize, tilt } as OrbOptions));
+    const o = (orb.current = mountOrb(ref.current!, { state, variant, size, speed, shape, density, dotSize, tilt } as OrbOptions));
     return o.destroy;
-  }, [state, variant, size, speed, label, shape, render, density, dotSize, tilt, still]);
+  }, [state, variant, size, speed, shape, density, dotSize, tilt, still]);
   useEffect(() => {
     if (paused) orb.current!.pause();
     else orb.current!.play();
-  }, [paused, state, variant, size, speed, label, shape, render, density, dotSize, tilt, still]);
+  }, [paused, state, variant, size, speed, shape, density, dotSize, tilt, still]);
   const a11y = label ? { role: "img", "aria-label": label } : { "aria-hidden": true };
-  return <svg ref={ref} width={size} height={size} viewBox={`0 0 ${size} ${size}`} fill="currentColor" className={className} {...a11y} />;
+  return <canvas ref={ref} style={{ width: size, height: size }} className={className} {...a11y} />;
 }

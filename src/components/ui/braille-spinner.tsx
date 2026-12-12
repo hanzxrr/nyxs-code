@@ -1,6 +1,7 @@
 import { useEffect, useRef } from "react";
 import { cn } from "@/lib/utils";
 import { reducedMotion } from "@/lib/appearance";
+import { onFrame } from "@/lib/frameClock";
 
 /** The classic terminal spinner (⠋⠙⠹⠸⠼⠴⠦⠧⠇⠏) drawn as dots, so it reads the same on every
  *  system and takes the text color. Dots that go out fade over TRAIL_MS instead of vanishing,
@@ -18,18 +19,22 @@ export function BrailleSpinner({ className, label }: { className?: string; label
   useEffect(() => {
     const dots = dotsRef.current;
     const litAt = BITS.map(() => -Infinity);
+    const shown = BITS.map(() => "");
+    const set = (i: number, opacity: string) => {
+      const el = dots[i];
+      if (!el || shown[i] === opacity) return;
+      shown[i] = opacity;
+      el.style.opacity = opacity;
+    };
     const paint = (now: number) => {
       const bits = FRAMES[Math.floor(now / STEP_MS) % FRAMES.length];
       BITS.forEach((bit, i) => {
-        const el = dots[i];
-        if (!el) return;
         if (bits & bit) {
           litAt[i] = now;
-          el.style.opacity = "1";
-          return;
+          return set(i, "1");
         }
         const age = now - litAt[i];
-        el.style.opacity = String(age < TRAIL_MS ? Math.max(REST, 0.7 * (1 - age / TRAIL_MS)) : REST);
+        set(i, String(age < TRAIL_MS ? Math.max(REST, 0.7 * (1 - age / TRAIL_MS)) : REST));
       });
     };
     // With reduced motion it holds its first frame.
@@ -37,11 +42,7 @@ export function BrailleSpinner({ className, label }: { className?: string; label
       paint(0);
       return;
     }
-    let raf = requestAnimationFrame(function frame(now) {
-      paint(now);
-      raf = requestAnimationFrame(frame);
-    });
-    return () => cancelAnimationFrame(raf);
+    return onFrame(30, paint);
   }, []);
 
   return (

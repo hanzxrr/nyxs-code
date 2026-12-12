@@ -65,7 +65,7 @@ export function ScrollToBottom({
             {[0, 1, 2].map((i) => (
               <span
                 key={i}
-                className="h-1 w-1 rounded-full bg-current animate-[typing_1.2s_ease-in-out_infinite] motion-reduce:animate-none"
+                className="h-1 w-1 rounded-full bg-current animate-[typing_1.2s_steps(18)_infinite] motion-reduce:animate-none"
                 style={{ animationDelay: `${i * 150}ms` }}
               />
             ))}

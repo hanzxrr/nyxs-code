@@ -1,4 +1,5 @@
 import * as THREE from "three";
+import { onFrame } from "@/lib/frameClock";
 import { RoundedBoxGeometry } from "three/examples/jsm/geometries/RoundedBoxGeometry.js";
 import { MeshSurfaceSampler } from "three/examples/jsm/math/MeshSurfaceSampler.js";
 import { mergeVertices } from "three/examples/jsm/utils/BufferGeometryUtils.js";
@@ -295,7 +296,7 @@ let shared: { gl: THREE.WebGLRenderer; lost: boolean } | null = null;
 function sharedRenderer(): THREE.WebGLRenderer | null {
   if (shared && !shared.lost) return shared.gl;
   try {
-    const gl = new THREE.WebGLRenderer({ antialias: true, alpha: true, preserveDrawingBuffer: true, powerPreference: "low-power" });
+    const gl = new THREE.WebGLRenderer({ antialias: true, alpha: true, preserveDrawingBuffer: true, powerPreference: "high-performance" });
     gl.setPixelRatio(1);
     gl.setClearColor(0x000000, 0);
     const entry = { gl, lost: false };
@@ -355,7 +356,7 @@ const animator = (() => {
   let lost = false;
   const scene = new THREE.Scene();
   const cam = camera();
-  let raf = 0, last = 0, time = 0;
+  let off: (() => void) | null = null, last = 0, time = 0;
   let hx = 0, hy = 0, aware = false;
   const move = (e: PointerEvent) => {
     hx = e.clientX;
@@ -370,7 +371,7 @@ const animator = (() => {
   const renderer = () => {
     if (gl && !lost) return gl;
     try {
-      gl = new THREE.WebGLRenderer({ antialias: true, alpha: true, powerPreference: "low-power" });
+      gl = new THREE.WebGLRenderer({ antialias: true, alpha: true, powerPreference: "high-performance" });
       lost = false;
       gl.setPixelRatio(1);
       gl.setClearColor(0x000000, 0);
@@ -422,10 +423,7 @@ const animator = (() => {
   };
 
   const frame = (now: number) => {
-    raf = 0;
-    if (!slots.size) return;
-    raf = requestAnimationFrame(frame);
-    if (document.hidden || now - last < 33) return;
+    if (document.hidden) return;
     const dt = Math.min(0.05, (now - last) / 1000);
     last = now;
     time += dt;
@@ -451,17 +449,17 @@ const animator = (() => {
         window.addEventListener("pointermove", move);
         document.documentElement.addEventListener("pointerleave", leave);
       }
-      if (!raf) {
+      if (!off) {
         last = 0;
-        raf = requestAnimationFrame(frame);
+        off = onFrame(30, frame);
       }
       return () => {
         slots.delete(state);
         io?.unobserve(slot.canvas);
         critter.dispose();
         if (!slots.size) {
-          cancelAnimationFrame(raf);
-          raf = 0;
+          off?.();
+          off = null;
           window.removeEventListener("pointermove", move);
           document.documentElement.removeEventListener("pointerleave", leave);
         }
@@ -497,13 +495,12 @@ export function liveCritter(canvas: HTMLCanvasElement, size: number, still: bool
   const scene = new THREE.Scene();
   const cam = camera();
   let critter: Critter | null = null;
-  let raf = 0, last = performance.now(), time = 0;
+  let off: (() => void) | null = null, last = performance.now(), time = 0;
   let blinkAt = 1 + Math.random() * 3, blink = -1;
   let hx = 0, hy = 0, aware = false;
 
   const draw = () => gl.render(scene, cam);
   const frame = (now: number) => {
-    raf = 0;
     if (!critter) return;
     const dt = Math.min(0.033, (now - last) / 1000);
     last = now;
@@ -533,7 +530,6 @@ export function liveCritter(canvas: HTMLCanvasElement, size: number, still: bool
     const breath = 1 + Math.sin(time * 2) * 0.015;
     critter.root.scale.y = critter.root.scale.x * breath;
     draw();
-    raf = requestAnimationFrame(frame);
   };
   const move = (e: PointerEvent) => {
     hx = e.clientX;
@@ -556,14 +552,14 @@ export function liveCritter(canvas: HTMLCanvasElement, size: number, still: bool
       critter.wind.value = still ? 0 : 1;
       scene.add(critter.root);
       if (still) draw();
-      else if (!raf) {
+      else if (!off) {
         last = performance.now();
-        raf = requestAnimationFrame(frame);
+        off = onFrame(60, frame);
       }
     },
     dispose: () => {
-      cancelAnimationFrame(raf);
-      raf = 0;
+      off?.();
+      off = null;
       window.removeEventListener("pointermove", move);
       document.documentElement.removeEventListener("pointerleave", leave);
       critter?.dispose();

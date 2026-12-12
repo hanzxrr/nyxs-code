@@ -263,17 +263,11 @@ function TodoIcon({ status }: { status: Todo["status"] }) {
       <motion.span
         key={status}
         initial={{ scale: 0.4, opacity: 0 }}
-        animate={status === "in_progress" ? { scale: [1, 1.18, 1], opacity: 1 } : { scale: 1, opacity: 1 }}
-        transition={
-          status === "in_progress"
-            ? { scale: { duration: 1.4, repeat: Infinity, ease: "easeInOut" }, opacity: { duration: 0.2 } }
-            : status === "completed"
-              ? { type: "spring", stiffness: 500, damping: 22 }
-              : { duration: 0.2 }
-        }
+        animate={{ scale: 1, opacity: 1 }}
+        transition={status === "completed" ? { type: "spring", stiffness: 500, damping: 22 } : { duration: 0.2 }}
         className="absolute inset-0"
       >
-        <Icon className={cn("w-4 h-4", color)} />
+        <Icon className={cn("w-4 h-4", color, status === "in_progress" && "todo-beat")} />
       </motion.span>
     </span>
   );

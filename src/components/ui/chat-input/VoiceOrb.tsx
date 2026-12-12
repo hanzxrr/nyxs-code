@@ -1,5 +1,6 @@
 import { useEffect, useLayoutEffect, useRef } from "react";
 import { useVoiceCall, type CallState } from "@/lib/claudeVoice/call";
+import { onFrame } from "@/lib/frameClock";
 import { useTranslations } from "@/lib/i18n";
 import { cn } from "@/lib/utils";
 
@@ -130,15 +131,12 @@ export function VoiceOrb({ chatId }: { chatId: string }) {
     if (!on) return;
     const still = window.matchMedia?.("(prefers-reduced-motion: reduce)").matches ?? false;
     let amp = 0;
-    let frame = 0;
     const draw = (now: number) => {
       // Up fast, down slowly, so the line follows speech without flickering.
       amp += (target.current - amp) * (target.current > amp ? 0.3 : 0.1);
       lineRef.current?.setAttribute("d", linePath(amp, still ? 0 : now / 1000));
-      frame = requestAnimationFrame(draw);
     };
-    frame = requestAnimationFrame(draw);
-    return () => cancelAnimationFrame(frame);
+    return onFrame(60, draw);
   }, [on]);
 
   if (!on) return null;

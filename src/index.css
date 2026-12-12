@@ -17,6 +17,23 @@
   font-display: block;
 }
 
+/* What moves for as long as something lasts moves in steps, about 30 a second. A smooth `linear` one
+   follows the screen's refresh, and the whole window is put together again each time: one 14 px spinner
+   kept a CPU core busy at 240 Hz (98 % against 8 % in steps, 2026-12-12). New endless animations do the
+   same, or use lib/frameClock.ts from code; a short transition keeps its smooth curve. */
+@theme {
+  --animate-spin: spin 1s steps(30) infinite;
+  --animate-pulse: pulse 2s steps(8) infinite;
+  /* Tailwind's fade to half and back with its easing, as points 0.25 s apart for the steps. */
+  @keyframes pulse {
+    0%, 100% { opacity: 1; }
+    12.5%, 87.5% { opacity: 0.93; }
+    25%, 75% { opacity: 0.75; }
+    37.5%, 62.5% { opacity: 0.57; }
+    50% { opacity: 0.5; }
+  }
+}
+
 @theme inline {
   --color-bg-0: var(--bg-0);
   --color-bg-000: var(--bg-000);
@@ -244,7 +261,7 @@ html[data-reduce-motion="on"] .setting-flash {
 }
 .goal-card-live {
   background: conic-gradient(from var(--goal-angle), transparent 0 62%, var(--accent) 76%, #b48cf0 86%, transparent 96%);
-  animation: goal-border 2.6s linear infinite;
+  animation: goal-border 2.6s steps(78) infinite;
 }
 @keyframes goal-border {
   to {
@@ -257,7 +274,7 @@ html[data-reduce-motion="on"] .setting-flash {
   -webkit-background-clip: text;
   background-clip: text;
   color: transparent;
-  animation: goal-shimmer 2.2s linear infinite;
+  animation: goal-shimmer 2.2s steps(66) infinite;
 }
 @keyframes goal-shimmer {
   from {
@@ -266,6 +283,15 @@ html[data-reduce-motion="on"] .setting-flash {
   to {
     background-position: -120% 0;
   }
+}
+/* The task under way, in a message's task list. */
+@keyframes todo-beat {
+  0%, 100% { transform: scale(1); }
+  25%, 75% { transform: scale(1.09); }
+  50% { transform: scale(1.18); }
+}
+.todo-beat {
+  animation: todo-beat 1.4s steps(10) infinite;
 }
 .goal-check {
   transition: opacity 0.35s, transform 0.35s cubic-bezier(0.2, 1.6, 0.4, 1);
@@ -338,7 +364,7 @@ html[data-reduce-motion="on"] .setting-flash {
 }
 @keyframes update-card-pick {
   50% {
-    inset: -8px;
+    transform: scale(1.08);
   }
 }
 .update-card-pick::after {
@@ -347,13 +373,21 @@ html[data-reduce-motion="on"] .setting-flash {
   inset: -5px;
   border: 1.5px dashed var(--accent);
   border-radius: 8px;
-  animation: update-card-pick 1.6s ease-in-out infinite;
+  animation: update-card-pick 1.6s steps(24) infinite;
 }
 @keyframes update-card-fly {
   0%,
   30% {
     opacity: 0;
     transform: translate(-40px, -30px) scale(0.9);
+  }
+  35% {
+    opacity: 0.72;
+    transform: translate(-11px, -8px) scale(0.972);
+  }
+  40% {
+    opacity: 0.94;
+    transform: translate(-2px, -2px) scale(0.994);
   }
   50% {
     opacity: 1;
@@ -367,7 +401,7 @@ html[data-reduce-motion="on"] .setting-flash {
   }
 }
 .update-card-fly {
-  animation: update-card-fly 2.8s cubic-bezier(0.32, 0.72, 0, 1) infinite;
+  animation: update-card-fly 2.8s steps(8) infinite;
 }
 @keyframes update-card-caret {
   50% {
@@ -387,21 +421,21 @@ html[data-reduce-motion="on"] .setting-flash {
 /* The glint running along the divider while a conversation is being compacted, and along a render's
    bar until its first frame. */
 @keyframes compact-sweep {
-  from {
-    left: -40%;
-  }
-  to {
-    left: 100%;
-  }
+  0% { transform: translateX(-100%); }
+  25% { transform: translateX(-55%); }
+  50% { transform: translateX(75%); }
+  75% { transform: translateX(205%); }
+  100% { transform: translateX(250%); }
 }
 
 .compact-sweep::after {
   content: "";
   position: absolute;
   inset-block: 0;
+  left: 0;
   width: 40%;
   background: linear-gradient(90deg, transparent, var(--accent), transparent);
-  animation: compact-sweep 1.4s ease-in-out infinite;
+  animation: compact-sweep 1.4s steps(10) infinite;
 }
 
 .compact-sweep-reverse::after {
@@ -516,8 +550,9 @@ html[data-reduce-motion="on"] .reasoning-live {
   background-size: 250% 100%, auto;
   -webkit-background-clip: text;
   background-clip: text;
+  /* Where the light is: text-shimmer.tsx moves it. */
+  background-position: 0% center;
   color: transparent;
-  animation: textShimmer var(--shimmer-duration, 2s) linear infinite;
 }
 
 /* Tooltips: dark in the light theme, the theme's own surface in the dark one.
@@ -788,7 +823,7 @@ html[data-reduce-motion="on"] .usage-cell { animation-delay: 0s !important; }
   inset: 0;
   background: linear-gradient(100deg, transparent 30%, color-mix(in srgb, var(--text-100) 7%, transparent) 50%, transparent 70%);
   background-size: 220% 100%;
-  animation: chat-image-sweep 1.4s linear infinite;
+  animation: chat-image-sweep 1.4s steps(42) infinite;
 }
 @keyframes image-gen-drift {
   0% { transform: translate(0, 0) rotate(0deg); }
@@ -806,7 +841,7 @@ html[data-reduce-motion="on"] .usage-cell { animation-delay: 0s !important; }
     radial-gradient(30% 30% at 70% 40%, rgba(143, 117, 227, 0.5), transparent 70%),
     radial-gradient(35% 35% at 45% 75%, rgba(52, 211, 153, 0.28), transparent 70%);
   filter: blur(28px);
-  animation: image-gen-drift 6s ease-in-out infinite alternate;
+  animation: image-gen-drift 6s steps(90) infinite alternate;
 }
 .image-gen-grain {
   position: absolute;

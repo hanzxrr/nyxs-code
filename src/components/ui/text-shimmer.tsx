@@ -1,9 +1,13 @@
-import { createElement, type CSSProperties, type ElementType } from "react";
+import { useEffect, useRef, type CSSProperties, type ElementType } from "react";
+import { useReducedMotion } from "@/lib/appearance";
+import { onFrame } from "@/lib/frameClock";
 import { cn } from "@/lib/utils";
 
+/** Text with a light going over it. The light moves with the frame clock and not with a CSS animation: a
+ *  background's place isn't something the compositor can move alone, so the page redid it at every refresh. */
 export function TextShimmer({
   children,
-  as = "span",
+  as: Tag = "span",
   className,
   duration = 2,
   spread = 2,
@@ -14,15 +18,18 @@ export function TextShimmer({
   duration?: number;
   spread?: number;
 }) {
-  return createElement(
-    as,
-    {
-      className: cn("text-shimmer", className),
-      style: {
-        "--shimmer-spread": `${children.length * spread}px`,
-        "--shimmer-duration": `${duration}s`,
-      } as CSSProperties,
-    },
-    children,
+  const ref = useRef<HTMLElement>(null);
+  const still = useReducedMotion();
+  useEffect(() => {
+    if (still) return;
+    return onFrame(30, (now) => {
+      const el = ref.current;
+      if (el) el.style.backgroundPosition = `${(100 - ((now / (duration * 1000)) % 1) * 100).toFixed(1)}% center`;
+    });
+  }, [duration, still]);
+  return (
+    <Tag ref={ref} className={cn("text-shimmer", className)} style={{ "--shimmer-spread": `${children.length * spread}px` } as CSSProperties}>
+      {children}
+    </Tag>
   );
 }

@@ -126,7 +126,7 @@ function ReplyScene({ scene, lang, still }: { scene: Extract<CardScene, { kind: 
               <i
                 key={i}
                 className="w-0.5 shrink-0 rounded-[1px] bg-accent"
-                style={{ height: 6, animation: `update-card-wave ${(0.6 + ((i * 37) % 5) / 10).toFixed(1)}s ease-in-out ${((i * 0.09) % 0.8).toFixed(2)}s infinite` }}
+                style={{ height: 6, animation: `update-card-wave ${(0.6 + ((i * 37) % 5) / 10).toFixed(1)}s steps(10) ${((i * 0.09) % 0.8).toFixed(2)}s infinite` }}
               />
             ))}
         </span>

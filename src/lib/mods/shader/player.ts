@@ -1,3 +1,4 @@
+import { onFrame } from "@/lib/frameClock";
 import { FULLSCREEN_VERT, type ShaderBuffer, type ShaderPass, type ShaderProgram } from "./compile";
 
 /**
@@ -52,7 +53,7 @@ export class ShaderPlayer {
   private targets = new Map<number, Target>();
   private sceneTex: WebGLTexture | null = null;
   private sceneSource: TexImageSource | null = null;
-  private raf = 0;
+  private offClock: (() => void) | null = null;
   private running = false;
   private last = 0;
   private time = 0;
@@ -76,7 +77,7 @@ export class ShaderPlayer {
     this.program = program;
     this.feed = feed;
     this.onFail = onFail;
-    const gl = canvas.getContext("webgl2", { alpha: true, premultipliedAlpha: true, antialias: false, depth: false, stencil: false, preserveDrawingBuffer: false, powerPreference: "low-power" });
+    const gl = canvas.getContext("webgl2", { alpha: true, premultipliedAlpha: true, antialias: false, depth: false, stencil: false, preserveDrawingBuffer: false, powerPreference: "high-performance" });
     if (!gl) throw new Error("WebGL2 isn't available");
     this.gl = gl;
     if (program.buffers.some((b) => b.float) && !gl.getExtension("EXT_color_buffer_float")) throw new Error("float render targets aren't available");
@@ -201,9 +202,7 @@ export class ShaderPlayer {
     this.slowSince = 0;
     const tick = (now: number) => {
       if (!this.running) return;
-      this.raf = requestAnimationFrame(tick);
       const gap = now - this.last;
-      if (gap < 1000 / this.program.fps - 2) return;
       this.last = now;
       // A frame far slower than asked, for seconds on end: the scene is too heavy here.
       if (gap > SLOW_FRAME_MS && this.frame > 10) {
@@ -219,12 +218,13 @@ export class ShaderPlayer {
         this.fail(e instanceof Error ? e.message : String(e));
       }
     };
-    this.raf = requestAnimationFrame(tick);
+    this.offClock = onFrame(this.program.fps, tick);
   }
 
   stop(): void {
     this.running = false;
-    cancelAnimationFrame(this.raf);
+    this.offClock?.();
+    this.offClock = null;
   }
 
   dispose(): void {

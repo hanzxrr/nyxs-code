@@ -1,4 +1,5 @@
 import { useEffect, useLayoutEffect, useRef, useState } from "react";
+import { onFrame } from "@/lib/frameClock";
 
 // The composer while dictating: a mound of dots rises from the box's bottom edge, its height
 // following the microphone, and each word the dictation adds flies out of it as a stream of dots
@@ -108,7 +109,7 @@ export function useDictationDots(voiceState: VoiceState, getLevel: () => number,
   });
 
   const eng = useRef({
-    raf: 0,
+    off: null as (() => void) | null,
     phase: "idle" as VoiceState,
     phaseAt: 0,
     env: 0,
@@ -135,7 +136,6 @@ export function useDictationDots(voiceState: VoiceState, getLevel: () => number,
     };
 
     const tick = () => {
-      e.raf = 0;
       const box = boxRef.current;
       const canvas = canvasRef.current;
       const region = regionRef.current;
@@ -294,16 +294,20 @@ export function useDictationDots(voiceState: VoiceState, getLevel: () => number,
         ctx.restore();
       }
 
-      if (e.phase !== "idle" || env > 0.005 || e.particles.length || animating) e.raf = requestAnimationFrame(tick);
-      else ctx.clearRect(0, 0, w, h);
+      if (e.phase !== "idle" || env > 0.005 || e.particles.length || animating) return;
+      ctx.clearRect(0, 0, w, h);
+      stop();
+    };
+    const stop = () => {
+      e.off?.();
+      e.off = null;
     };
 
     e.start = () => {
-      if (!e.raf) e.raf = requestAnimationFrame(tick);
+      e.off ??= onFrame(60, tick);
     };
     return () => {
-      cancelAnimationFrame(e.raf);
-      e.raf = 0;
+      stop();
       e.start = () => {};
     };
   }, []);

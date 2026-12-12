@@ -1,5 +1,6 @@
 import * as React from "react";
-import { animate, cancelFrame, frame, motionValue, useInView, useReducedMotion, type MotionValue } from "motion/react";
+import { animate, motionValue, useInView, useReducedMotion, type MotionValue } from "motion/react";
+import { onFrame } from "@/lib/frameClock";
 import { cn } from "@/lib/utils";
 
 const CHARACTERS = "abcdefghijklmnopqrstuvwxyzABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789";
@@ -451,16 +452,12 @@ export function GlyphBackground({
     if (!playing) return;
     // About 30 frames a second: plenty for a slow background, and half the GPU work at 60 Hz
     // (more on 120 Hz screens), which the rest of the app needs while it streams.
-    let since = 0;
-    const tick = ({ delta }: { delta: number }) => {
-      timeRef.current += Math.min(delta, 64);
-      since += delta;
-      if (since < 30) return;
-      since = 0;
+    let last = performance.now();
+    return onFrame(30, (now) => {
+      timeRef.current += Math.max(0, Math.min(now - last, 64));
+      last = now;
       drawRef.current(timeRef.current, true);
-    };
-    frame.render(tick, true);
-    return () => cancelFrame(tick);
+    });
   }, [playing]);
 
   const point = (event: React.PointerEvent<HTMLDivElement>) => {
