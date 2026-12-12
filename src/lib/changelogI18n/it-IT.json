@@ -1,4 +1,14 @@
 {
+ "0.8.97": {
+  "added": [
+   "Le chiamate vocali ora usano la voce dal vivo di Claude: parla con naturalezza e ogni attività va in una sua sessione di Claude Code, nuova o recente, mentre continui a parlare. Per usarla, accedi a claude.ai nel browser integrato; altrimenti le chiamate funzionano come prima.",
+   "Durante una chiamata, un cerchio sopra il campo del messaggio si muove con chi parla, con sottotitoli dal vivo sotto, e ciò che dite appare nella chat.",
+   "In una chiamata, chiedi quali sessioni stanno lavorando o ti aspettano: Claude ti avvisa quando una ha bisogno di un permesso o di una risposta, e puoi darla a voce."
+  ],
+  "improved": [
+   "La chat lascia spazio alla fine per la mascotte, che così non copre più l’ultimo messaggio."
+  ]
+ },
  "0.8.96": {
   "added": [
    "La riga di un server nell'anteprima si riempie di particelle mentre si avvia, e la sua pagina si apre quando il riempimento è completo; scegli Scintille, Liquido, Sciame, Sabbia, Casuale o Nessuna in Impostazioni › Aspetto."

@@ -1,4 +1,14 @@
 {
+ "0.8.97": {
+  "added": [
+   "Sprachanrufe nutzen jetzt Claudes Live-Stimme: Sprich ganz natürlich, und jede Aufgabe geht in eine eigene Claude-Code-Sitzung, neu oder kürzlich genutzt, während du weitersprichst. Melde dich dafür im integrierten Browser bei claude.ai an; ohne Anmeldung funktionieren Anrufe wie bisher.",
+   "Während eines Anrufs bewegt sich ein Kreis über dem Nachrichtenfeld mit der sprechenden Stimme, darunter laufen Live-Untertitel, und das Gesagte erscheint im Chat.",
+   "Frag im Anruf, welche Sitzungen arbeiten oder auf dich warten: Claude sagt dir, wenn eine eine Erlaubnis oder Antwort braucht, und du kannst sie per Stimme geben."
+  ],
+  "improved": [
+   "Der Chat lässt am Ende Platz für das Maskottchen, sodass es die letzte Nachricht nicht mehr verdeckt."
+  ]
+ },
  "0.8.96": {
   "added": [
    "Die Zeile eines Servers in der Vorschau füllt sich beim Start mit Partikeln, und seine Seite öffnet sich, sobald sie voll ist; wähle Funken, Flüssigkeit, Schwarm, Sand, Zufällig oder Keine unter Einstellungen › Darstellung."

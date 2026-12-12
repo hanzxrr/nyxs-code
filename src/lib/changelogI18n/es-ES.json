@@ -1,4 +1,14 @@
 {
+ "0.8.97": {
+  "added": [
+   "Las llamadas de voz usan ahora la voz en vivo de Claude: habla con naturalidad y cada tarea va a su propia sesión de Claude Code, nueva o reciente, mientras sigues hablando. Para usarla, inicia sesión en claude.ai en el navegador integrado; sin eso, las llamadas funcionan como antes.",
+   "Durante una llamada, un círculo sobre el cuadro de mensaje se mueve con quien habla, con subtítulos en vivo debajo, y la conversación aparece en el chat.",
+   "En una llamada, pregunta qué sesiones están trabajando o te esperan: Claude te avisa cuando una necesita un permiso o una respuesta, y puedes dársela con la voz."
+  ],
+  "improved": [
+   "El chat deja espacio al final para la mascota, así que ya no tapa el último mensaje."
+  ]
+ },
  "0.8.96": {
   "added": [
    "La fila de un servidor en la vista previa se llena de partículas mientras arranca, y su página se abre cuando el relleno termina; elige Chispas, Líquido, Enjambre, Arena, Aleatoria o Ninguna en Ajustes › Apariencia."

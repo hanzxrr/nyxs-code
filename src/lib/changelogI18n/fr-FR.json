@@ -1,4 +1,14 @@
 {
+ "0.8.97": {
+  "added": [
+   "Les appels vocaux utilisent désormais la voix en direct de Claude : parlez naturellement, et chaque tâche part dans sa propre session Claude Code, nouvelle ou récente, pendant que vous continuez à parler. Pour l’utiliser, connectez-vous à claude.ai dans le navigateur intégré ; sinon, les appels fonctionnent comme avant.",
+   "Pendant un appel, un cercle au-dessus de la zone de message bouge avec la personne qui parle, avec des sous-titres en direct en dessous, et vos échanges s’affichent dans le chat.",
+   "Pendant un appel, demandez quelles sessions travaillent ou vous attendent : Claude vous prévient quand l’une a besoin d’une autorisation ou d’une réponse, et vous pouvez la donner à la voix."
+  ],
+  "improved": [
+   "Le chat garde de la place à la fin pour la mascotte, qui ne cache plus le dernier message."
+  ]
+ },
  "0.8.96": {
   "added": [
    "La ligne d'un serveur dans l'aperçu se remplit de particules pendant son démarrage, et sa page s'ouvre une fois le remplissage terminé ; choisissez Étincelles, Liquide, Essaim, Sable, Aléatoire ou Aucune dans Réglages › Apparence."

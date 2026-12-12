@@ -13,6 +13,217 @@ export interface ChangelogEntry {
 
 export const CHANGELOG: ChangelogEntry[] = [
   {
+    "version": "0.8.97",
+    "date": "December 11, 2026",
+    "added": [
+      "Voice calls now use Claude's live voice: talk naturally, and each task goes to its own Claude Code session, new or recent, while you keep talking. Sign in to claude.ai in the built-in browser to use it; without that, calls work as before.",
+      "During a call, an orb over the message box moves with whoever is speaking, with live captions under it, and what you both say appears in the chat.",
+      "In a call, ask which sessions are working or waiting for you: Claude tells you when one needs a permission or an answer, and you can give it by voice."
+    ],
+    "improved": [
+      "The chat leaves room at its end for the mascot, so it no longer covers the last message."
+    ],
+    "card": {
+      "v": 1,
+      "slides": [
+        {
+          "title": {
+            "en-US": "Talk with Claude live",
+            "es-ES": "Habla con Claude en vivo",
+            "fr-FR": "Parlez à Claude en direct",
+            "de-DE": "Live mit Claude sprechen",
+            "it-IT": "Parla con Claude dal vivo",
+            "pt-BR": "Fale com Claude ao vivo",
+            "id-ID": "Bicara langsung",
+            "ja-JP": "Claudeとライブ通話",
+            "ko-KR": "Claude와 실시간 통화",
+            "hi-IN": "Claude से लाइव बात"
+          },
+          "desc": {
+            "en-US": "Keep talking while each task runs in its own Claude Code session.",
+            "es-ES": "Sigue hablando mientras cada tarea avanza en su propia sesión de Claude Code.",
+            "fr-FR": "Continuez à parler pendant que chaque tâche avance dans sa propre session.",
+            "de-DE": "Sprich weiter, während jede Aufgabe in ihrer eigenen Sitzung läuft.",
+            "it-IT": "Continua a parlare mentre ogni attività procede nella sua sessione.",
+            "pt-BR": "Continue falando enquanto cada tarefa roda na própria sessão.",
+            "id-ID": "Terus bicara sementara tiap tugas berjalan di sesinya sendiri.",
+            "ja-JP": "話している間も、タスクはそれぞれのセッションで進みます。",
+            "ko-KR": "대화하는 동안 작업은 각자의 세션에서 진행됩니다.",
+            "hi-IN": "बात करते रहें, हर काम अपने सेशन में चलता है।"
+          },
+          "scene": {
+            "kind": "reply",
+            "voice": true,
+            "quote": {
+              "en-US": "what changed today?",
+              "es-ES": "¿qué cambió hoy?",
+              "fr-FR": "quoi de neuf aujourd’hui ?",
+              "de-DE": "was ist heute neu?",
+              "it-IT": "cosa è cambiato oggi?",
+              "pt-BR": "o que mudou hoje?",
+              "id-ID": "apa yang berubah?",
+              "ja-JP": "今日の変更は?",
+              "ko-KR": "오늘 뭐가 바뀌었어?",
+              "hi-IN": "आज क्या बदला?"
+            }
+          }
+        },
+        {
+          "title": {
+            "en-US": "See who is speaking",
+            "es-ES": "Mira quién habla",
+            "fr-FR": "Voyez qui parle",
+            "de-DE": "Sieh, wer spricht",
+            "it-IT": "Vedi chi parla",
+            "pt-BR": "Veja quem fala",
+            "id-ID": "Lihat siapa bicara",
+            "ja-JP": "話し手が見える",
+            "ko-KR": "누가 말하는지 보기",
+            "hi-IN": "देखें कौन बोल रहा है"
+          },
+          "desc": {
+            "en-US": "An orb moves with each voice, with live captions under it.",
+            "es-ES": "Un círculo se mueve con cada voz, con subtítulos en vivo debajo.",
+            "fr-FR": "Un cercle bouge avec chaque voix, sous-titres en direct en dessous.",
+            "de-DE": "Ein Kreis bewegt sich mit jeder Stimme, darunter Live-Untertitel.",
+            "it-IT": "Un cerchio si muove con ogni voce, con sottotitoli dal vivo sotto.",
+            "pt-BR": "Um círculo se move com cada voz, com legendas ao vivo embaixo.",
+            "id-ID": "Lingkaran bergerak mengikuti suara, dengan teks langsung di bawahnya.",
+            "ja-JP": "声に合わせて円が動き、下に字幕が流れます。",
+            "ko-KR": "목소리에 맞춰 원이 움직이고 아래에 자막이 나옵니다.",
+            "hi-IN": "हर आवाज़ के साथ गोला हिलता है, नीचे लाइव कैप्शन।"
+          },
+          "scene": {
+            "kind": "icon",
+            "icon": "mic"
+          }
+        },
+        {
+          "title": {
+            "en-US": "Answer by voice",
+            "es-ES": "Responde con la voz",
+            "fr-FR": "Répondez à la voix",
+            "de-DE": "Per Stimme antworten",
+            "it-IT": "Rispondi a voce",
+            "pt-BR": "Responda por voz",
+            "id-ID": "Jawab dengan suara",
+            "ja-JP": "声で返答",
+            "ko-KR": "음성으로 답하기",
+            "hi-IN": "आवाज़ से जवाब दें"
+          },
+          "desc": {
+            "en-US": "Claude tells you when a session needs you. Allow it or answer aloud.",
+            "es-ES": "Claude te avisa si una sesión te necesita. Da permiso o responde hablando.",
+            "fr-FR": "Claude vous prévient si une session vous attend. Autorisez ou répondez à voix haute.",
+            "de-DE": "Claude sagt dir, wenn eine Sitzung dich braucht. Erlaube oder antworte laut.",
+            "it-IT": "Claude ti avvisa se una sessione ha bisogno di te. Consenti o rispondi a voce.",
+            "pt-BR": "Claude avisa quando uma sessão precisa de você. Permita ou responda falando.",
+            "id-ID": "Claude memberi tahu saat sesi membutuhkanmu. Izinkan atau jawab dengan suara.",
+            "ja-JP": "セッションの確認待ちをClaudeが知らせます。声で許可や返答ができます。",
+            "ko-KR": "세션이 기다리면 Claude가 알려줍니다. 말로 허용하거나 답하세요.",
+            "hi-IN": "सेशन को आपकी ज़रूरत हो तो Claude बताता है। बोलकर अनुमति या जवाब दें।"
+          },
+          "scene": {
+            "kind": "reactions",
+            "steps": [
+              {
+                "pose": "celebrate",
+                "text": {
+                  "en-US": "yes, allow it",
+                  "es-ES": "sí, dale permiso",
+                  "fr-FR": "oui, autorise",
+                  "de-DE": "ja, erlaub es",
+                  "it-IT": "sì, consenti",
+                  "pt-BR": "sim, pode permitir",
+                  "id-ID": "ya, izinkan",
+                  "ja-JP": "はい、許可して",
+                  "ko-KR": "응, 허용해",
+                  "hi-IN": "हाँ, अनुमति दो"
+                }
+              },
+              {
+                "pose": "code",
+                "text": {
+                  "en-US": "use the main branch",
+                  "es-ES": "usa la rama main",
+                  "fr-FR": "utilise main",
+                  "de-DE": "nimm main",
+                  "it-IT": "usa il ramo main",
+                  "pt-BR": "use a branch main",
+                  "id-ID": "pakai branch main",
+                  "ja-JP": "mainを使って",
+                  "ko-KR": "main 브랜치로 해",
+                  "hi-IN": "main ब्रांच लो"
+                }
+              }
+            ]
+          }
+        },
+        {
+          "title": {
+            "en-US": "And also",
+            "es-ES": "Y además",
+            "fr-FR": "Et aussi",
+            "de-DE": "Außerdem",
+            "it-IT": "E inoltre",
+            "pt-BR": "E também",
+            "id-ID": "Dan juga",
+            "ja-JP": "ほかにも",
+            "ko-KR": "그리고",
+            "hi-IN": "और भी"
+          },
+          "desc": {
+            "en-US": "Ask how your sessions are going, and a clearer end of the chat.",
+            "es-ES": "Pregunta cómo van tus sesiones, y un final del chat más despejado.",
+            "fr-FR": "Demandez où en sont vos sessions, et une fin de chat plus dégagée.",
+            "de-DE": "Frag nach deinen Sitzungen, und ein freieres Chat-Ende.",
+            "it-IT": "Chiedi come vanno le sessioni, e una fine della chat più libera.",
+            "pt-BR": "Pergunte como vão suas sessões, e um fim de chat mais livre.",
+            "id-ID": "Tanyakan kabar sesimu, dan akhir chat yang lebih lega.",
+            "ja-JP": "セッションの様子を聞けて、チャットの末尾も見やすく。",
+            "ko-KR": "세션 상황을 물어보고, 채팅 끝부분도 더 깔끔하게.",
+            "hi-IN": "सेशन का हाल पूछें, और चैट का अंत ज़्यादा साफ़।"
+          },
+          "scene": {
+            "kind": "list",
+            "items": [
+              {
+                "tag": "new",
+                "text": {
+                  "en-US": "Ask in a call which sessions are working",
+                  "es-ES": "Pregunta en una llamada qué sesiones trabajan",
+                  "fr-FR": "Demandez en appel quelles sessions travaillent",
+                  "de-DE": "Im Anruf fragen, welche Sitzungen arbeiten",
+                  "it-IT": "Chiedi in chiamata quali sessioni lavorano",
+                  "pt-BR": "Pergunte na chamada quais sessões trabalham",
+                  "id-ID": "Tanya saat panggilan sesi mana yang bekerja",
+                  "ja-JP": "通話中に、作業中のセッションを聞けます",
+                  "ko-KR": "통화 중 어떤 세션이 작업 중인지 묻기",
+                  "hi-IN": "कॉल में पूछें कौन से सेशन काम कर रहे हैं"
+                }
+              },
+              {
+                "tag": "fixed",
+                "text": {
+                  "en-US": "The mascot no longer covers the last message",
+                  "es-ES": "La mascota ya no tapa el último mensaje",
+                  "fr-FR": "La mascotte ne cache plus le dernier message",
+                  "de-DE": "Das Maskottchen verdeckt die letzte Nachricht nicht mehr",
+                  "it-IT": "La mascotte non copre più l’ultimo messaggio",
+                  "pt-BR": "O mascote não cobre mais a última mensagem",
+                  "id-ID": "Maskot tak lagi menutupi pesan terakhir",
+                  "ja-JP": "マスコットが最後のメッセージに重ならなくなりました",
+                  "ko-KR": "마스코트가 마지막 메시지를 가리지 않습니다",
+                  "hi-IN": "मैस्कॉट अब आख़िरी संदेश को नहीं ढकता"
+                }
+              }
+            ]
+          }
+        }
+      ]
+    }
+  },
+  {
     "version": "0.8.96",
     "date": "December 11, 2026",
     "added": [

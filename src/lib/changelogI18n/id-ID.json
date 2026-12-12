@@ -1,4 +1,14 @@
 {
+ "0.8.97": {
+  "added": [
+   "Panggilan suara kini memakai suara langsung Claude: bicaralah secara alami, dan setiap tugas masuk ke sesi Claude Code sendiri, baru atau terkini, sementara Anda terus berbicara. Untuk memakainya, masuk ke claude.ai di browser bawaan; tanpa itu, panggilan berjalan seperti sebelumnya.",
+   "Selama panggilan, lingkaran di atas kotak pesan bergerak mengikuti siapa yang berbicara, dengan teks langsung di bawahnya, dan ucapan kalian berdua muncul di chat.",
+   "Dalam panggilan, tanyakan sesi mana yang sedang bekerja atau menunggu Anda: Claude memberi tahu saat ada yang butuh izin atau jawaban, dan Anda bisa memberikannya dengan suara."
+  ],
+  "improved": [
+   "Chat menyisakan ruang di bagian akhir untuk maskot, sehingga pesan terakhir tidak lagi tertutup."
+  ]
+ },
  "0.8.96": {
   "added": [
    "Baris server di pratinjau terisi partikel saat server dimulai, dan halamannya terbuka setelah terisi penuh; pilih Percikan, Cairan, Kawanan, Pasir, Acak, atau Tidak ada di Pengaturan › Tampilan."
