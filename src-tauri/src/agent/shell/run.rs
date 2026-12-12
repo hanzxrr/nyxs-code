@@ -909,9 +909,11 @@ mod tests {
             let r = handle.join().unwrap();
             let moved = r.background.expect("not moved");
             assert!(!moved.by_timeout);
+            // By what it printed, not by the clock: on a busy PC PowerShell takes seconds to start.
             assert!(
-                start.elapsed() < Duration::from_secs(3),
-                "waited for the command"
+                !r.stdout.contains("second"),
+                "waited for the command: {:?}",
+                r.stdout
             );
             let (status, code, output) = ended_shell(&moved.shell_id);
             assert_eq!((status.as_str(), code), ("done", Some(0)), "{output}");
