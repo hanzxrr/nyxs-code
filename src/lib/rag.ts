@@ -250,6 +250,14 @@ export function ragHistoryQuery(workspace: string, query: string, topK?: number,
   return invoke<HistoryHit[]>("rag_history_search", { workspace, query, topK: topK ?? ragConfig().topK, kind: kind ?? null });
 }
 
+/** A hit of a search in several projects, with the project it is from. */
+export type ProjectHistoryHit = HistoryHit & { workspace: string };
+
+/** The same search in several projects at once; `skipped` are those it couldn't read. */
+export function ragHistoryQueryAll(workspaces: string[], query: string, topK?: number, kind?: HistoryKind): Promise<{ hits: ProjectHistoryHit[]; skipped: string[] }> {
+  return invoke("rag_history_search_all", { workspaces, query, topK: topK ?? ragConfig().topK, kind: kind ?? null });
+}
+
 export function ragStats(workspace: string): Promise<RagStats> {
   return invoke<RagStats>("rag_stats", { workspace });
 }

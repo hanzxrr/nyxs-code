@@ -28,6 +28,7 @@ import { hostedConnectors, lendConnectorAsk } from "./connectorsMcp";
 import { splitAnswer } from "./questionAnswers";
 import { invoke } from "./ipc";
 import { currentUserProfilePrompt } from "./prompts/userProfile";
+import { cliNotesPrompt, notesToolsFor } from "./memory/memoryPrompt";
 
 /**
  * OpenAI's Codex CLI driven through its app-server (`codex app-server`): JSON-RPC over stdio,
@@ -159,8 +160,11 @@ export async function streamCodexCli(t: AgentCliTurn): Promise<string> {
   let resume = t.ephemeral ? { since: prior } : resumePoint("codex", prior, t.chatKey);
   // Who the user is and their own instructions, as the thread's developer instructions. A thread
   // keeps those it started with: changed ones start a new thread, given the chat so far as text.
+  // The project's notes go with them but don't count as a change: saving one is no new thread.
   const profile = t.ephemeral ? "" : await currentUserProfilePrompt();
   const profilePrint = guideFingerprint(profile);
+  const notes = t.ephemeral ? "" : await cliNotesPrompt(t.workspace, t.chatKey, notesToolsFor(t.workspace, t.chatKey));
+  const instructions = [profile, notes].filter(Boolean).join("\n\n");
   if (guideChanged(resume, profilePrint)) resume = { since: prior };
   let threadProfile = resume.guide;
   let prompted = false;
@@ -350,7 +354,7 @@ export async function streamCodexCli(t: AgentCliTurn): Promise<string> {
     const config = await mcpConfig(t.workspace, t.chatKey, !!t.gate);
     for (const name of Object.keys((config?.mcp_servers ?? {}) as Json)) hostedNames.add(name);
     const model = t.model.apiModel !== AGENT_CLI_DEFAULT_MODEL ? t.model.apiModel : null;
-    const threadParams: Json = { cwd: proc.cwd, model, ...policy, ...(config ? { config } : {}), ...(profile ? { developerInstructions: profile } : {}) };
+    const threadParams: Json = { cwd: proc.cwd, model, ...policy, ...(config ? { config } : {}), ...(instructions ? { developerInstructions: instructions } : {}) };
     let since = resume.since;
     if (resume.sessionId) {
       const resumed = await rpc.request("thread/resume", { ...threadParams, threadId: resume.sessionId, excludeTurns: true }, STARTUP_TIMEOUT_MS).catch(() => null);

@@ -8,6 +8,7 @@ import { autoApproveReadOnly } from "./featureSettings";
 import { isProjectTool, sessionToolFor } from "./sessionTools";
 import { videoCallReadOnly, videoToolFor } from "./videoTools";
 import { isCodeSearchTool, isHistorySearchTool } from "@/tools/toolNames";
+import { isMemoryToolName } from "@/lib/memory/names";
 import { isArtifactToolName } from "./artifacts/names";
 import { mcpToolReach } from "./mcpAnnotations";
 
@@ -271,6 +272,10 @@ export function checkPermission(
   // Searching the project's code only reads it, like Grep, and leaves out files a deny rule hides;
   // its history is the project's own sessions, memories and commits.
   if (isCodeSearchTool(toolName) || isHistorySearchTool(toolName)) return "allow";
+
+  // The project's notes are the agents' own, outside the project, and each change has its Undo
+  // in the chat.
+  if (isMemoryToolName(toolName)) return "allow";
 
   // The user's artifacts live in the app's data, not the project: making or changing one never asks.
   if (isArtifactToolName(toolName)) return "allow";

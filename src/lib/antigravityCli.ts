@@ -22,6 +22,8 @@ import { BROWSER_MCP_SERVER } from "./browserTools";
 import { VIDEO_MCP_SERVER } from "./videoTools";
 import { CHAT_MCP_SERVER, registerChatTurn } from "./chatMcp";
 import { sessionGuide } from "./cliGuide";
+import { cliNotesPrompt, notesToolsFor } from "./memory/memoryPrompt";
+import { MEMORY_MCP_SERVER } from "./memory/names";
 import { antigravityMcpEnv, syncAntigravityMcp } from "./mcpBridge";
 import { getMergedSnapshot } from "./settingsRuntime";
 import { abortChatTurn } from "./turnAborts";
@@ -47,8 +49,8 @@ const PRIOR_CONTEXT_CHAR_BUDGET = 60_000;
  *  a plan, and the browser's calls go through the chat's own permission mode when they arrive
  *  (browserMcp.ts), as Claude Code's do. `--settings` replaces the `permissions` of the user's
  *  settings.json for the run, so theirs (`user`) are sent along. */
-export function hostedToolsSettings(served: { browser: boolean; chatTools: boolean; video?: boolean }, user?: Json | null): string | null {
-  const ours = [...(served.chatTools ? [`mcp(${CHAT_MCP_SERVER}/*)`] : []), ...(served.browser ? [`mcp(${BROWSER_MCP_SERVER}/*)`] : []), ...(served.video ? [`mcp(${VIDEO_MCP_SERVER}/*)`] : [])];
+export function hostedToolsSettings(served: { browser: boolean; chatTools: boolean; video?: boolean; notes?: boolean }, user?: Json | null): string | null {
+  const ours = [...(served.chatTools ? [`mcp(${CHAT_MCP_SERVER}/*)`] : []), ...(served.browser ? [`mcp(${BROWSER_MCP_SERVER}/*)`] : []), ...(served.video ? [`mcp(${VIDEO_MCP_SERVER}/*)`] : []), ...(served.notes ? [`mcp(${MEMORY_MCP_SERVER}/*)`] : [])];
   if (!ours.length) return null;
   const theirs = Array.isArray(user?.allow) ? (user.allow as unknown[]).filter((r): r is string => typeof r === "string") : [];
   return JSON.stringify({ permissions: { ...(user ?? {}), allow: [...new Set([...theirs, ...ours])] } });
@@ -146,10 +148,10 @@ export async function streamAntigravityCli(t: AgentCliTurn): Promise<string> {
 
   // Nyxs' own tools (the built-in browser, questions and plan review): Antigravity reads MCP
   // servers only from its config.
-  let served = { browser: false, chatTools: false, video: false };
+  let served = { browser: false, chatTools: false, video: false, notes: false };
   if (!t.ephemeral) {
     const allowPreview = (getMergedSnapshot() as { allowPreview?: boolean }).allowPreview !== false;
-    served = await syncAntigravityMcp({ browser: allowPreview, chatTools: true, video: !!t.workspace });
+    served = await syncAntigravityMcp({ browser: allowPreview, chatTools: true, video: !!t.workspace, notes: notesToolsFor(t.workspace, t.chatKey) });
   }
   // agy has no system-prompt flag: Nyxs' guide goes before a conversation's first message, and
   // the CLI keeps it in the conversation's context from then on. Built every turn (NYXS.md is
@@ -158,7 +160,8 @@ export async function streamAntigravityCli(t: AgentCliTurn): Promise<string> {
   const fullGuide = t.ephemeral ? null : await sessionGuide("antigravity", { ...served, sessions: false, workspace: t.workspace });
   const guidePrint = fullGuide !== null ? guideFingerprint(fullGuide) : undefined;
   if (guideChanged(resume, guidePrint)) resume = { since: prior };
-  const guide = fullGuide !== null && !resume.sessionId ? `<nyxs_instructions>\n${fullGuide}\n</nyxs_instructions>\n\n` : "";
+  const notes = fullGuide !== null && !resume.sessionId ? await cliNotesPrompt(t.workspace, t.chatKey, served.notes) : "";
+  const guide = fullGuide !== null && !resume.sessionId ? `<nyxs_instructions>\n${[fullGuide, notes].filter(Boolean).join("\n\n")}\n</nyxs_instructions>\n\n` : "";
   const turn =
     served.chatTools || served.browser
       ? registerChatTurn(t.chatKey, {
@@ -171,7 +174,7 @@ export async function streamAntigravityCli(t: AgentCliTurn): Promise<string> {
   const userPermissions = served.browser || served.chatTools ? await invoke<Json | null>("agent_cli_antigravity_permissions").catch(() => null) : null;
   const settings = hostedToolsSettings(served, userPermissions);
   // The servers' entries are global; this tells the proxies agy starts this Nyxs and chat.
-  const env = served.browser || served.chatTools ? await antigravityMcpEnv(t.chatKey) : undefined;
+  const env = served.browser || served.chatTools || served.notes ? await antigravityMcpEnv(t.chatKey) : undefined;
   const prompt = promptText(current, guide + priorContext(resume.since, PRIOR_CONTEXT_CHAR_BUDGET), prior);
   let proc: Awaited<ReturnType<typeof startCliProcess>>;
   try {

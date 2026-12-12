@@ -120,7 +120,7 @@ export function ProvidersSection({ settings, onChange }: { settings: Settings; o
     setSelected(id);
     // Connected again, its list is read again.
     forgetModelsRead(id);
-    if (agentCliOf(id) === "antigravity") void syncAntigravityMcp({ browser: false, chatTools: false, video: false }).catch(() => undefined);
+    if (agentCliOf(id) === "antigravity") void syncAntigravityMcp({ browser: false, chatTools: false, video: false, notes: false }).catch(() => undefined);
   };
 
   /** An agent's own sign-in is what connects it (DeepSeek Harness's API key, for that one). */
@@ -147,7 +147,7 @@ export function ProvidersSection({ settings, onChange }: { settings: Settings; o
         onChange((prev) => ({ ...prev, [id]: { ...prev[id], apiKey: apiKey ?? AGENT_CLI_CONNECTED, models, enabled: agentCliDefaultEnabled(models) } }));
         // Antigravity gets Nyxs' built-in browser and chat tools in its own MCP config (Grok gets
         // them per session); each turn checks them again with the browser setting.
-        if (cli === "antigravity") void syncAntigravityMcp({ browser: true, chatTools: true, video: true }).catch(() => undefined);
+        if (cli === "antigravity") void syncAntigravityMcp({ browser: true, chatTools: true, video: true, notes: true }).catch(() => undefined);
       }
       markModelsRead(id);
     } catch (err) {

@@ -2660,6 +2660,19 @@ export interface Translations {
     output: string;
     outputTruncated: string;
     untrustedCliConfig: string;
+    memoryUndoRefused: string;
+    memoryUndo: string;
+    memoryAdding: string;
+    memoryUpdating: string;
+    memoryRemoving: string;
+    memoryAdded: string;
+    memoryUpdated: string;
+    memoryReplaced: string;
+    memoryRemoved: string;
+    memoryUndone: string;
+    memoryAddedMany: string;
+    memoryChangedMany: string;
+    memoryOpen: string;
   };
   menu: {
     recommended: string;

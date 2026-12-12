@@ -10,6 +10,7 @@ import { chapterTitle } from "@/lib/chapters";
 import { describeVideoCall, videoToolFor } from "@/lib/videoTools";
 import { parseMcpToolName } from "@/lib/mcp";
 import { HISTORY_SEARCH_TOOL_NAME, isCodeSearchTool, isHistorySearchTool, RETRIEVE_CONTEXT_TOOL_NAME } from "@/tools/toolNames";
+import { memoryBuiltInName, topicKey } from "@/lib/memory/names";
 import { parsePatch, patchPaths, type PatchOp } from "@/tools/ApplyPatch/parse";
 import { resolvePath } from "@/tools/paths";
 import { artifactBuiltInName } from "./artifacts/names";
@@ -65,6 +66,8 @@ export interface ToolDetail {
   wrapUp?: WrapUp;
   /** ProposeTask: the task, drawn as a card with "New session" and "Do it here". */
   proposal?: { title: string; message: string };
+  /** SaveMemory: the note's title and whether it changes one that was there (MemoryLine). */
+  note?: { title: string; update: boolean };
 }
 
 export const OUTPUT_PREVIEW_TOOLS = new Set(["Bash", "BashOutput", "Grep", "Glob"]);
@@ -319,6 +322,11 @@ export async function buildToolDetail(
     const proposal = proposalOf(input);
     if (proposal) return { name, detail, proposal };
   }
+  if (name === "SaveMemory") {
+    const { topic, title, replaces } = input as { topic?: unknown; title?: unknown; replaces?: unknown };
+    const update = Array.isArray(replaces) && replaces.some((r) => topicKey(String(r)) === topicKey(String(topic)));
+    if (typeof title === "string" && title.trim()) return { name, detail, note: { title: title.trim(), update } };
+  }
 
   return { name, detail };
 }
@@ -480,6 +488,11 @@ export function describeToolCall(toolName: string, input: unknown): ToolCallLabe
       return { name: toolName, detail: str(i.path) };
     case "UpdateMemory":
       return { name: toolName, detail: "/MEMORY.md" };
+    // The project's notes: the line (see MemoryLine) is found by this topic.
+    case "SaveMemory":
+    case "ForgetMemory":
+    case "RecallMemory":
+      return { name: toolName, detail: str(i.topic).trim() };
     // The chat draws it over the composer (WrapUpTray), not in the work trace.
     case "WrapUp":
       return { name: "WrapUp", detail: statusLine(str(i.recap)) };
@@ -515,6 +528,8 @@ export function describeToolCall(toolName: string, input: unknown): ToolCallLabe
       // The agents with their own CLI make artifacts through MCP; they read like the built-in ones.
       const artifactTool = artifactBuiltInName(toolName);
       if (artifactTool) return describeToolCall(artifactTool, input);
+      const memoryTool = memoryBuiltInName(toolName);
+      if (memoryTool) return describeToolCall(memoryTool, input);
       if (isHistorySearchTool(toolName)) return { name: HISTORY_SEARCH_TOOL_NAME, detail: str(i.query) };
       const mcp = parseMcpToolName(toolName);
       if (mcp) return { name: mcp.tool, detail: `${mcp.server} (MCP)` };

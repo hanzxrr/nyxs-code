@@ -5,6 +5,7 @@ import { getModel, getActiveModels, supportsImages, supportsPdf, supportsVideo, 
 import { buildTools, usesApplyPatch, type AgentPathScope } from "./agentTools";
 import { detectReplyLanguage } from "./replyLanguage";
 import { currentUserProfilePrompt } from "./prompts/userProfile";
+import { notesToolsFor } from "./memory/memoryPrompt";
 import { buildSystemPromptCacheBlocks, modelFamilyOf } from "./systemPrompt";
 import { projectFilesDirFor, projectPromptFor } from "./projects/projectPrompt";
 import { projectRoleOf } from "./projects/projectDirectory";
@@ -231,6 +232,7 @@ For a multi-dimension code review, or whenever the user asks to "use Workflow", 
     projectMemory,
     projectHub: projectPromptFor(sessionKey),
     claudeMemory,
+    notesTools: toolsEnabled && !!sessionKey && notesToolsFor(workspace, sessionKey),
     outputStylePrompt: effectiveOutputStylePrompt,
     language: replyLanguage,
     gitRepo: Boolean(gitContext.trim()),

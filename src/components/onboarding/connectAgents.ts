@@ -19,7 +19,7 @@ async function connectOne(id: ProviderId): Promise<{ id: ProviderId; models: Mod
   const cli = agentCliOf(id);
   if (!cli) return null;
   const models = await fetchAgentCliModels(cli);
-  if (cli === "antigravity") void syncAntigravityMcp({ browser: true, chatTools: true, video: true }).catch(() => undefined);
+  if (cli === "antigravity") void syncAntigravityMcp({ browser: true, chatTools: true, video: true, notes: true }).catch(() => undefined);
   return { id, models, enabled: agentCliDefaultEnabled(models), key: AGENT_CLI_CONNECTED };
 }
 

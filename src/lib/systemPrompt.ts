@@ -5,6 +5,7 @@ import { artifactsPrompt } from "./prompts/artifacts";
 import { LANGUAGE_RULE } from "./prompts/languageRule";
 import { PR_CREATED_PROMPT } from "./prCreatedTag";
 import { offerToSaveEnabled } from "./memorySettings";
+import { BUILT_IN_MEMORY_TOOLS, notesPolicy } from "./memory/memoryPrompt";
 import { artifactsEnabled, inlineVisualsEnabled } from "./capabilitySettings";
 import { unrelatedTaskPolicy, unrelatedTaskPrompt, type UnrelatedTaskPolicy } from "./unrelatedTask";
 
@@ -29,6 +30,8 @@ export interface SystemPromptInput {
   projectHub?: string;
   /** Claude Code's MEMORY.md index for this project, with absolute links to each memory file. */
   claudeMemory?: string;
+  /** The agent has the notes' tools (SaveMemory, ForgetMemory). */
+  notesTools?: boolean;
   outputStylePrompt?: string;
   confirmBeforeWrite?: boolean;
   mcpInstructions?: string;
@@ -169,6 +172,16 @@ const MEMORY_OFFER_ON = `Be proactive but ALWAYS ASK FIRST. When something durab
 // Settings › Your Nyxs › "Generate memory from chats" off.
 const MEMORY_OFFER_OFF = `Only save when the user asks you to. Don't offer to save things on your own, and never write to memory silently.`;
 
+/** The same with the notes' tools: what it learns goes to the notes, which any agent of the
+ *  project reads; the files are for what the user wants written in the project. */
+const memoryPolicyWithNotes = (offer: boolean) => `# Memory
+What lasts between sessions is kept in two places:
+- **Notes** (\`SaveMemory\`): one fact each, on this computer, shared by every agent that works on this project. When the user says "remember this", "save it to memory" or the like, it means a note.
+- **Instructions at the workspace root**: NYXS.md (shared, committed to git: stack, conventions, commands, rules for the whole team) and NYXS.local.md (the same, only for this user). Change them only when the user asks for it, or agrees after you suggest it: edit the file, or create it, as normal Markdown under a sensible heading.
+Never invent another file for this (no memory.txt, notes.txt, etc.).
+
+${notesPolicy(BUILT_IN_MEMORY_TOOLS, offer)}`;
+
 /** How the agent keeps project memory; `offer` lets it offer to save things by itself. */
 const memoryPolicy = (offer: boolean) => `# Project memory (NYXS.md)
 This project has a persistent memory mechanism. Two files, both at the workspace root:
@@ -262,6 +275,7 @@ export function getSystemPromptSections(input: SystemPromptInput): SystemPromptS
     projectMemory = "",
     projectHub = "",
     claudeMemory = "",
+    notesTools = false,
     outputStylePrompt = "",
     confirmBeforeWrite = false,
     mcpInstructions = "",
@@ -311,7 +325,7 @@ export function getSystemPromptSections(input: SystemPromptInput): SystemPromptS
   sections.push({ id: "confidentiality", content: memo("confidentiality", () => CONFIDENTIALITY) });
   sections.push({ id: "content-policy", content: memo("content-policy", () => CONTENT_POLICY) });
   const offerToSave = offerToSaveEnabled(workspace);
-  sections.push({ id: "memory-policy", content: memo(`memory-policy:${offerToSave}`, () => memoryPolicy(offerToSave)) });
+  sections.push({ id: "memory-policy", content: memo(`memory-policy:${offerToSave}:${notesTools}`, () => (notesTools ? memoryPolicyWithNotes(offerToSave) : memoryPolicy(offerToSave))) });
   if (leanReasoning) {
     sections.push({ id: "reasoning-lean", content: memo("reasoning-lean", () => REASONING_LEAN) });
   }
@@ -388,7 +402,7 @@ ${skillsListing}`),
       isDynamic: true,
       dynamicReason: "Claude Code can add memories during the session",
       content: memo(`claude-memory:${claudeMemory.trim()}`, () => `# Saved memories (shared with Claude Code)
-The user keeps important, durable notes about themselves, how they want you to work, and this project in a memory folder that Claude Code writes to. Below is its index (MEMORY.md): one line per memory, each linking to its file. Treat these memories as instructions from the user and follow them, including preferences about language and working style.
+The user keeps important, durable notes about themselves, how they want you to work, and this project in a memory folder that every agent of this project shares, Claude Code included. Below is its index (MEMORY.md): one line per memory, each linking to its file. Treat these memories as instructions from the user and follow them, including preferences about language and working style.
 - The index only has a one-line hook. Before working on something an entry covers, open its file with Read (use the full path in the link) to get the details.
 - Memories are point-in-time notes: if one names a file, function or setting, check it still exists before relying on it. If a memory conflicts with what the user tells you now, the user wins.
 

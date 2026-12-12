@@ -1,4 +1,6 @@
-import { HISTORY_KINDS, ragHistoryQuery, ragQuery, type HistoryHit, type HistoryKind, type RagHit } from "@/lib/rag";
+import { HISTORY_KINDS, ragHistoryQuery, ragHistoryQueryAll, ragQuery, type HistoryHit, type HistoryKind, type RagHit } from "@/lib/rag";
+import { searchableProjects } from "@/lib/historyProjects";
+import { workspaceName } from "@/lib/workspace";
 import { isReadDenied, loadFileRules } from "@/lib/permissions";
 import { settingsSnapshotFor } from "@/lib/settingsRuntime";
 import { truncateForTool } from "@/tools/limits";
@@ -45,22 +47,28 @@ export const HISTORY_SEARCH_DESCRIPTION = `Search what happened before in this p
 
 Use it when the user refers to earlier work ("how did we fix X last time", "what did we decide about Y", "when did Z change"), and before redoing something that may have been done or decided already. It finds by words, not by meaning: use the names and words the work would have used, in the language it was done in. To read a whole Nyxs session it names, use read_session with its id.
 
-Input: \`query\`; optional \`limit\` and \`kind\`: session, summary, message, memory or commit.`;
+Input: \`query\`; optional \`limit\` and \`kind\`: session, summary, message, memory or commit. \`all_projects\` looks in the user's other recent projects too: only when they refer to another project or to work done elsewhere.`;
 
 export interface HistorySearchInput {
   query: string;
   limit?: number;
   kind?: string;
+  /** In the user's other recent projects too. */
+  allProjects?: boolean;
 }
 
 const day = (ms: number) => (ms > 0 ? new Date(ms).toISOString().slice(0, 10) : "undated");
+
+/** A note about the project is due for a check after this long (as memories.rs has it). */
+const REVIEW_AFTER_MS = 90 * 86_400_000;
+const isOldNote = (h: HistoryHit) => h.title.startsWith("[project]") && h.at > 0 && Date.now() - h.at >= REVIEW_AFTER_MS;
 
 function historyHeading(h: HistoryHit): string {
   switch (h.kind) {
     case "commit":
       return `commit ${h.session} · ${day(h.at)} · ${h.title}`;
     case "memory":
-      return `memory · ${day(h.at)} · ${h.title}`;
+      return `memory · ${day(h.at)} · ${h.title}${isOldNote(h) ? " · not checked for a long time: check it before relying on it" : ""}`;
     default:
       return `${h.kind} · ${day(h.at)} · session "${h.title || "untitled"}" (${h.session})`;
   }
@@ -72,8 +80,18 @@ export async function searchHistoryText(workspace: string, input: HistorySearchI
   if (!query) return "Give a query: the names and words the earlier work would have used.";
   const kind = (HISTORY_KINDS as readonly string[]).includes(input.kind ?? "") ? (input.kind as HistoryKind) : undefined;
   if (input.kind && !kind) return `Unknown kind "${input.kind}": use one of ${HISTORY_KINDS.join(", ")}.`;
+  if (input.allProjects) return searchProjectsText(workspace, query, input.limit, kind);
   const hits = await ragHistoryQuery(workspace, query, input.limit, kind);
   if (!hits.length) return `Nothing in this project's history matches "${query}"${kind ? ` (${kind})` : ""}. Try other words, or the language the work was done in.`;
   const out = hits.map((h, i) => `## ${i + 1}. ${historyHeading(h)}\n${h.snippet}`).join("\n\n");
   return truncateForTool(HISTORY_SEARCH_TOOL_NAME, out);
+}
+
+/** The same in the user's recent projects, each match with the project it is from. */
+async function searchProjectsText(workspace: string, query: string, limit: number | undefined, kind: HistoryKind | undefined): Promise<string> {
+  const { hits, skipped } = await ragHistoryQueryAll(await searchableProjects(workspace), query, limit, kind);
+  const left = skipped.length ? `\n\nNot searched: ${skipped.map(workspaceName).join(", ")}.` : "";
+  if (!hits.length) return `Nothing in the recent projects' history matches "${query}"${kind ? ` (${kind})` : ""}. Try other words, or the language the work was done in.${left}`;
+  const out = hits.map((h, i) => `## ${i + 1}. [${workspaceName(h.workspace)} · ${h.workspace}] ${historyHeading(h)}\n${h.snippet}`).join("\n\n");
+  return truncateForTool(HISTORY_SEARCH_TOOL_NAME, out) + left;
 }

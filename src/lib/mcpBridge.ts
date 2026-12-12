@@ -13,6 +13,8 @@ import { IMAGE_GEN_MCP_SERVER, imageGenAvailable } from "@/tools/ImageGen/tool";
 import { WHATSAPP_MCP_SERVER } from "@/tools/WhatsApp/tool";
 import { CODE_SEARCH_MCP_SERVER } from "@/tools/toolNames";
 import { ARTIFACTS_MCP_SERVER } from "./artifacts/names";
+import { MEMORY_MCP_SERVER } from "./memory/names";
+import { notesToolsFor } from "./memory/memoryPrompt";
 
 /**
  * The MCP servers Nyxs hosts in this page (the built-in browser), published over HTTP on
@@ -103,6 +105,7 @@ export function hostedServersFor(workspace: string | null | undefined, chat?: st
   return [
     ...(allowPreview ? [BROWSER_MCP_SERVER] : []),
     ...(chat ? [SESSIONS_MCP_SERVER, ARTIFACTS_MCP_SERVER] : []),
+    ...(chat && notesToolsFor(workspace, chat) ? [MEMORY_MCP_SERVER] : []),
     ...(computerUseEnabled() ? [COMPUTER_MCP_SERVER] : []),
     ...((getMergedSnapshot() as { allowVideoTools?: boolean }).allowVideoTools !== false ? [VIDEO_MCP_SERVER] : []),
     ...((getMergedSnapshot() as { rag?: { enabled?: boolean } }).rag?.enabled !== false ? [CODE_SEARCH_MCP_SERVER] : []),
@@ -130,6 +133,7 @@ const AGY_REGISTRATION_KEYS: Record<string, string> = {
   [BROWSER_MCP_SERVER]: "nyxs.antigravityMcp.v1",
   [CHAT_MCP_SERVER]: "nyxs.antigravityMcp.chat.v1",
   [VIDEO_MCP_SERVER]: "nyxs.antigravityMcp.video.v1",
+  [MEMORY_MCP_SERVER]: "nyxs.antigravityMcp.memory.v1",
 };
 
 function savedRegistration(server: string): string {
@@ -162,6 +166,15 @@ async function syncAntigravityServer(server: string, enabled: boolean): Promise<
   saveRegistration(server, "stdio");
 }
 
+/** Nyxs' servers for Antigravity CLI, each one in place or not. */
+export interface AntigravityServers {
+  browser: boolean;
+  chatTools: boolean;
+  video: boolean;
+  /** The project's notes (memoryMcp.ts). */
+  notes: boolean;
+}
+
 /**
  * Keeps Nyxs' servers in Antigravity CLI's own MCP config, which is the only place it reads MCP
  * servers from: the built-in browser (while the browser setting allows it) and the chat tools
@@ -172,13 +185,14 @@ async function syncAntigravityServer(server: string, enabled: boolean): Promise<
  * build) may name its own executable there: it is checked before every turn, and `agy mcp`
  * only runs when it differs. Resolves to the servers that are in place.
  */
-export async function syncAntigravityMcp(o: { browser: boolean; chatTools: boolean; video: boolean }): Promise<{ browser: boolean; chatTools: boolean; video: boolean }> {
-  const [browser, chatTools, video] = await Promise.all([
+export async function syncAntigravityMcp(o: AntigravityServers): Promise<AntigravityServers> {
+  const [browser, chatTools, video, notes] = await Promise.all([
     syncAntigravityServer(BROWSER_MCP_SERVER, o.browser).then(() => o.browser, () => false),
     syncAntigravityServer(CHAT_MCP_SERVER, o.chatTools).then(() => o.chatTools, () => false),
     syncAntigravityServer(VIDEO_MCP_SERVER, o.video).then(() => o.video, () => false),
+    syncAntigravityServer(MEMORY_MCP_SERVER, o.notes).then(() => o.notes, () => false),
   ]);
-  return { browser, chatTools, video };
+  return { browser, chatTools, video, notes };
 }
 
 /** The environment of an Antigravity run, read by the proxy its MCP entries run: which bridge

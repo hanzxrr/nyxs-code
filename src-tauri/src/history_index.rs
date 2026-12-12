@@ -31,6 +31,8 @@ const FRESH_FOR: Duration = Duration::from_secs(20);
 const CANDIDATES: i64 = 400;
 /// At most this many hits from one session, so one long session doesn't fill the answer.
 const PER_SESSION: usize = 3;
+/// How long a search of every project goes on bringing their histories up to date.
+const ALL_BUDGET: Duration = Duration::from_secs(20);
 /// How fast an old note loses its edge over a recent one with the same words.
 const RECENCY_DAYS: f64 = 120.0;
 
@@ -516,21 +518,7 @@ fn cli_sessions(
 /// A memory file's title (its description, else its name, with its type) and text, without the
 /// frontmatter.
 fn memory_note(stem: &str, text: &str) -> (String, String) {
-    let mut fields: HashMap<&str, String> = HashMap::new();
-    let mut body = text;
-    if let Some(rest) = text.strip_prefix("---") {
-        if let Some(end) = rest.find("\n---") {
-            for line in rest[..end].lines() {
-                if let Some((k, v)) = line.trim().split_once(':') {
-                    let v = v.trim().trim_matches(['"', '\'']).to_string();
-                    if !v.is_empty() {
-                        fields.entry(k.trim()).or_insert(v);
-                    }
-                }
-            }
-            body = rest[end + 4..].trim_start_matches(['-', '\r', '\n']);
-        }
-    }
+    let (fields, body) = crate::agent::memories::frontmatter(text);
     let name = fields
         .get("description")
         .or_else(|| fields.get("name"))
@@ -766,6 +754,7 @@ pub struct HistoryHit {
     pub score: f32,
 }
 
+/// The best `k` hits of a project, best first, with the score of the ranking itself.
 fn search_in(
     conn: &Connection,
     query: &str,
@@ -826,12 +815,18 @@ fn search_in(
             break;
         }
     }
-    if let Some(best) = out.first().map(|h| h.score).filter(|s| *s > 0.0) {
-        for h in out.iter_mut() {
+    Ok(out)
+}
+
+/// Scores from 1 for the best hit down, whatever the ranking's own scale.
+fn scale_scores<'a>(hits: impl Iterator<Item = &'a mut HistoryHit>) {
+    let mut best = None;
+    for h in hits {
+        let best = *best.get_or_insert(h.score);
+        if best > 0.0 {
             h.score /= best;
         }
     }
-    Ok(out)
 }
 
 /// Searches the project's history by its words: past sessions, their summaries, memories and
@@ -844,31 +839,105 @@ pub fn rag_history_search(
     kind: Option<String>,
 ) -> Result<Vec<HistoryHit>, String> {
     let k = top_k.unwrap_or(8).clamp(1, 50);
-    let kind = kind.filter(|k| !k.is_empty());
-    if let Some(kind) = &kind {
-        if !KINDS.contains(&kind.as_str()) {
-            return Err(format!(
-                "Unknown kind {kind:?}: use one of {}",
-                KINDS.join(", ")
-            ));
-        }
-    }
-    let stale = last_sync()
-        .get(&workspace)
-        .is_none_or(|t| t.elapsed() > FRESH_FOR);
-    if stale {
+    let kind = known_kind(kind)?;
+    if is_stale(&workspace) {
         sync(&workspace)?;
     }
-    let now = std::time::SystemTime::now()
-        .duration_since(UNIX_EPOCH)
-        .map_or(0, |d| d.as_millis() as i64);
-    search_in(
+    let mut hits = search_in(
         &code_search::open(&workspace)?,
         &query,
         k,
         kind.as_deref(),
-        now,
-    )
+        now_ms(),
+    )?;
+    scale_scores(hits.iter_mut());
+    Ok(hits)
+}
+
+fn now_ms() -> i64 {
+    std::time::SystemTime::now()
+        .duration_since(UNIX_EPOCH)
+        .map_or(0, |d| d.as_millis() as i64)
+}
+
+fn is_stale(workspace: &str) -> bool {
+    last_sync()
+        .get(workspace)
+        .is_none_or(|t| t.elapsed() > FRESH_FOR)
+}
+
+fn known_kind(kind: Option<String>) -> Result<Option<String>, String> {
+    let kind = kind.filter(|k| !k.is_empty());
+    match &kind {
+        Some(k) if !KINDS.contains(&k.as_str()) => Err(format!(
+            "Unknown kind {k:?}: use one of {}",
+            KINDS.join(", ")
+        )),
+        _ => Ok(kind),
+    }
+}
+
+/// A hit in one of several projects.
+#[derive(Serialize, Debug)]
+#[serde(rename_all = "camelCase")]
+pub struct ProjectHit {
+    pub workspace: String,
+    #[serde(flatten)]
+    pub hit: HistoryHit,
+}
+
+#[derive(Serialize, Debug, Default)]
+#[serde(rename_all = "camelCase")]
+pub struct ProjectsHits {
+    pub hits: Vec<ProjectHit>,
+    /// Projects left out: on another machine, unreadable, or never read yet when time ran out.
+    pub skipped: Vec<String>,
+}
+
+/// Searches the history of several projects at once, each in its own index. A project's first
+/// search reads all its sessions, so past `ALL_BUDGET` the rest are searched as last read.
+#[tauri::command(async)]
+pub fn rag_history_search_all(
+    workspaces: Vec<String>,
+    query: String,
+    top_k: Option<usize>,
+    kind: Option<String>,
+) -> Result<ProjectsHits, String> {
+    let k = top_k.unwrap_or(8).clamp(1, 50);
+    let kind = known_kind(kind)?;
+    let start = Instant::now();
+    let mut out = ProjectsHits::default();
+    for workspace in workspaces {
+        if crate::remote::is_remote(&workspace) || !Path::new(&workspace).is_dir() {
+            out.skipped.push(workspace);
+            continue;
+        }
+        let found = (|| {
+            let in_time = start.elapsed() < ALL_BUDGET;
+            if in_time && is_stale(&workspace) {
+                sync(&workspace)?;
+            }
+            let conn = code_search::open(&workspace)?;
+            if !in_time && states(&conn)?.is_empty() {
+                return Err("not read yet".to_string());
+            }
+            search_in(&conn, &query, k, kind.as_deref(), now_ms())
+        })();
+        match found {
+            Ok(hits) => out.hits.extend(hits.into_iter().map(|hit| ProjectHit {
+                workspace: workspace.clone(),
+                hit,
+            })),
+            Err(e) => {
+                log::warn!("[history] {workspace}: {e}");
+                out.skipped.push(workspace);
+            }
+        }
+    }
+    out.hits.sort_by(|a, b| b.hit.score.total_cmp(&a.hit.score));
+    out.hits.truncate(k);
+    scale_scores(out.hits.iter_mut().map(|h| &mut h.hit));
+    Ok(out)
 }
 
 #[cfg(test)]
@@ -1178,7 +1247,8 @@ mod tests {
             .map(|i| nyxs_line(&format!("n{i}"), "user", "the lock bug", 1_799_000_000_000))
             .collect();
         f.write("nyxs/new.jsonl", &many);
-        let hits = f.search("lock bug", None);
+        let mut hits = f.search("lock bug", None);
+        scale_scores(hits.iter_mut());
         assert_eq!(
             hits.iter().filter(|h| h.session == "new").count(),
             PER_SESSION

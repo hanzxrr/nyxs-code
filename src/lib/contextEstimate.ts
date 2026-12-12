@@ -7,6 +7,7 @@ import { cachedMcpTools, isMcpServerConfigured, loadMergedMcpServers } from "./m
 import { estimateMessageTokens } from "./microcompact";
 import { getContextWindow, supportsImages, type ModelInfo } from "./models";
 import { getOutputStyle } from "./outputStyles";
+import { notesToolsFor } from "./memory/memoryPrompt";
 import { cachedPreflight, EMPTY_PREFLIGHT, type PreflightBundle } from "./preflight";
 import { getMergedSnapshot } from "./settingsRuntime";
 import { buildSkillsListing, type SkillDef } from "./skills";
@@ -226,6 +227,7 @@ ${mcpServers.map((s) => `- ${s.name}`).join("\n")}`
   const patchEdits = usesApplyPatch(model.apiModel);
   const common = {
     workspace,
+    notesTools: notesToolsFor(workspace),
     planMode: false,
     outputStylePrompt: getOutputStyle(String(merged.outputStyle ?? "")).prompt,
     language: String(merged.language ?? ""),

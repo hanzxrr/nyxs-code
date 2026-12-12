@@ -6,6 +6,7 @@ import { noteUltracodeAvailable } from "./ultracode";
 import { observeClaudeCodeMessage, runningClaudeCodeTasks, setRunCwd, stopClaudeCodeTasksOfRun } from "./claudeCodeTasks";
 import { hostedMcpHandler } from "./browserMcp";
 import { languageOfNote, midTurnLanguageNote } from "./replyLanguage";
+import { writtenNoteReview } from "./memory/writtenNotes";
 import { sweepAcpRuns } from "./acpProcesses";
 import { noteClaudeRateLimit } from "./claudeCodeUsage";
 import { loadReloadState, saveReloadState } from "./reloadState";
@@ -615,13 +616,23 @@ function languageHookOutput(proc: LiveProcess, input: Json): Json {
   return { hookSpecificOutput: { hookEventName: "PostToolUse", additionalContext: midTurnLanguageNote(proc.replyLanguage) } };
 }
 
+/** What Claude Code is told after a tool call: the language reminder when it's due, and after
+ *  writing one of the project's notes, the ones that look like it. */
+async function afterToolOutput(proc: LiveProcess, input: Json): Promise<Json> {
+  const language = languageHookOutput(proc, input);
+  const review = await writtenNoteReview(input);
+  if (!review) return language;
+  const reminder = (language.hookSpecificOutput as Json | undefined)?.additionalContext;
+  return { hookSpecificOutput: { hookEventName: "PostToolUse", additionalContext: [review, reminder].filter(Boolean).join("\n\n") } };
+}
+
 /** A hook Nyxs registered in `initialize`: answered at once, like a hosted MCP call, since a
  *  wake turn's tool calls come with no turn of ours attached. */
 async function answerHook(proc: LiveProcess, msg: Json): Promise<void> {
   const request = (msg.request ?? {}) as Json;
   const response =
     request.callback_id === LANGUAGE_HOOK_ID
-      ? { subtype: "success", request_id: msg.request_id, response: languageHookOutput(proc, (request.input ?? {}) as Json) }
+      ? { subtype: "success", request_id: msg.request_id, response: await afterToolOutput(proc, (request.input ?? {}) as Json) }
       : { subtype: "error", request_id: msg.request_id, error: `Unknown hook: ${String(request.callback_id)}` };
   if (!proc.exited) await sendTo(proc, { type: "control_response", response });
 }

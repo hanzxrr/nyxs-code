@@ -1,5 +1,7 @@
 import { invoke } from "@/lib/ipc";
 import { rememberClaudeMemoryDir } from "./claudeMemoryDir";
+import { dueNotesText } from "./memory/dueNotes";
+import type { DueNote } from "./memory/memoryStore";
 import { userNyxsDir } from "./paths";
 import { loadPluginRawSkills } from "./plugins/pluginSkills";
 import { VIDEO_SKILL } from "./video/videoSkill";
@@ -163,7 +165,7 @@ export async function loadProjectMemory(workspace: string | null, options: { nyx
 export async function loadClaudeMemory(workspace: string | null): Promise<string> {
   if (!isTauri || !workspace) return "";
   try {
-    const mem = await invoke<{ dir: string; index: string } | null>("agent_read_claude_memory", { workspace });
+    const mem = await invoke<{ dir: string; index: string; due?: DueNote[] } | null>("agent_read_claude_memory", { workspace });
     if (!mem?.index.trim()) return "";
     rememberClaudeMemoryDir(workspace, mem.dir);
     const dir = mem.dir.replace(/\\/g, "/").replace(/\/+$/, "");
@@ -171,7 +173,8 @@ export async function loadClaudeMemory(workspace: string | null): Promise<string
       .replace(/\r\n/g, "\n")
       .replace(/\]\((?![a-z]+:|\/)([^)\s]+\.md)\)/gi, (_m, file: string) => `](${dir}/${file})`)
       .trim();
-    return `Folder: \`${dir}\`\n\n${index}`;
+    const due = dueNotesText(mem.due);
+    return `Folder: \`${dir}\`\n\n${index}${due ? `\n\n${due}` : ""}`;
   } catch {
     return "";
   }

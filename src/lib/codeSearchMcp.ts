@@ -36,6 +36,7 @@ const HISTORY_SCHEMA: Json = {
     query: { type: "string", description: "The names and words the earlier work would have used." },
     limit: { type: "integer", minimum: 1, maximum: 50, description: "How many matches to return (default from settings)." },
     kind: { type: "string", enum: [...HISTORY_KINDS], description: "Only this kind of note." },
+    all_projects: { type: "boolean", description: "In the user's other recent projects too, when they refer to another project or to work done elsewhere." },
   },
   required: ["query"],
   additionalProperties: false,
@@ -103,7 +104,7 @@ export async function handleCodeSearchMcp(message: Json, chat?: string): Promise
       try {
         if (name === HISTORY_SEARCH_TOOL_NAME) {
           if (!chatSearchEnabled(workspace)) return text("Searching earlier sessions is turned off in Settings › Your Nyxs.", true);
-          return text(await searchHistoryText(workspace, { query: args.query, limit: limitOf(args.limit), kind: strOf(args.kind) }));
+          return text(await searchHistoryText(workspace, { query: args.query, limit: limitOf(args.limit), kind: strOf(args.kind), allProjects: args.all_projects === true }));
         }
         return text(await searchCodeText(workspace, { query: args.query, limit: limitOf(args.limit), path: strOf(args.path) }, deniedReadIn(workspace)));
       } catch (e) {

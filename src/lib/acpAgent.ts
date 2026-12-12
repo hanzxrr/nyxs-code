@@ -33,6 +33,8 @@ import { SESSIONS_MCP_SERVER } from "./sessionTools";
 import { CHAT_MCP_SERVER, registerChatTurn } from "./chatMcp";
 import { sessionGuide, type GuidedCli } from "./cliGuide";
 import { currentUserProfilePrompt } from "./prompts/userProfile";
+import { cliNotesPrompt } from "./memory/memoryPrompt";
+import { MEMORY_MCP_SERVER } from "./memory/names";
 
 /**
  * A coding agent driven over the Agent Client Protocol (Grok CLI's `grok agent stdio`, Cursor
@@ -529,11 +531,13 @@ export async function streamAcpAgent(spec: AcpSpec, t: AgentCliTurn): Promise<st
           workspace: t.workspace,
         })
       : null;
-    // An agent with no guide still gets the user's name and instructions, before the session's
-    // first message.
+    // An agent with no guide still gets the user's name and instructions, and the project's
+    // notes, before the session's first message.
     const profile = guide === null && !t.ephemeral ? await currentUserProfilePrompt() : "";
     const guidePrint = t.ephemeral ? undefined : guideFingerprint(guide ?? profile);
-    const newSessionMeta = (): Json => (guide !== null ? { _meta: { rules: guide } } : {});
+    const notes = t.ephemeral ? "" : await cliNotesPrompt(t.workspace, t.chatKey, served.has(MEMORY_MCP_SERVER));
+    const opening = [profile, notes].filter(Boolean).join("\n\n");
+    const newSessionMeta = (): Json => (guide !== null ? { _meta: { rules: [guide, notes].filter(Boolean).join("\n\n") } } : {});
 
     let session: Json | null = null;
     let since = resume.since;
@@ -603,7 +607,7 @@ export async function streamAcpAgent(spec: AcpSpec, t: AgentCliTurn): Promise<st
     }
 
     if (cancelled) throw new DOMException("Aborted", "AbortError");
-    const prompt: Json[] = [{ type: "text", text: promptText(current, (startedNew && profile ? `<nyxs_instructions>\n${profile}\n</nyxs_instructions>\n\n` : "") + priorContext(since, PRIOR_CONTEXT_CHAR_BUDGET), prior) }];
+    const prompt: Json[] = [{ type: "text", text: promptText(current, (startedNew && guide === null && opening ? `<nyxs_instructions>\n${opening}\n</nyxs_instructions>\n\n` : "") + priorContext(since, PRIOR_CONTEXT_CHAR_BUDGET), prior) }];
     if (images) {
       for (const img of current.images ?? []) {
         const m = /^data:([^;,]+);base64,(.*)$/s.exec(img.dataUrl);

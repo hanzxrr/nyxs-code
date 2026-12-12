@@ -1078,7 +1078,7 @@ describe("Antigravity CLI in headless mode", () => {
     const args = start.args as string[];
     // `--settings` replaces the user's own `permissions`, so they go along too.
     expect(JSON.parse(args[args.indexOf("--settings") + 1])).toEqual({
-      permissions: { allow: ["mcp(probe/*)", "mcp(nyxs-chat/*)", "mcp(nyxs-browser/*)", "mcp(nyxs-video/*)"], deny: ["run_command(rm)"] },
+      permissions: { allow: ["mcp(probe/*)", "mcp(nyxs-chat/*)", "mcp(nyxs-browser/*)", "mcp(nyxs-video/*)", "mcp(nyxs-memory/*)"], deny: ["run_command(rm)"] },
     });
     expect(start.args).not.toContain("--model");
     emit({ event: "init", conversation_id: "c1", init: { cwd: "C:/work" } });

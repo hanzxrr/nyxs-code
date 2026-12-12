@@ -25,6 +25,8 @@ import { addRetrieveContextTools } from "@/tools/RetrieveContext/tool";
 import { addSessionSearchTools } from "@/tools/SessionSearch/tool";
 import { addSessionTools } from "@/tools/Sessions/tool";
 import { addArtifactTools } from "@/tools/Artifacts/tool";
+import { addMemoryTools } from "@/tools/Memory/tool";
+import { notesToolsFor } from "@/lib/memory/memoryPrompt";
 import { artifactsEnabled } from "@/lib/capabilitySettings";
 import { createShowPaneTool, SHOW_PANE_TOOL_NAME } from "@/tools/ShowPane/tool";
 import { sessionBridge } from "@/lib/sessionBridge";
@@ -137,6 +139,9 @@ export function buildTools(toolOptions: BuildToolsOptions): ToolSet {
   // land on the Artifacts page); not for a sub-agent.
   // Settings › Capabilities › Artifacts off: no artifact tools.
   if (ctx.sessionKey && (sessionBridge() || ctx.sessionKey.startsWith("headless-")) && artifactsEnabled(ctx.workspace)) addArtifactTools(tools, ctx);
+
+  // The project's notes, for the chat's own agent (a sub-agent reports to it).
+  if (ctx.sessionKey && notesToolsFor(workspace, ctx.sessionKey)) addMemoryTools(tools, ctx);
 
   // The chat's own panel, so only for a session the app shows (not a sub-agent or a headless run).
   if (ctx.sessionKey && sessionBridge()) tools[SHOW_PANE_TOOL_NAME] = createShowPaneTool(ctx);

@@ -33,10 +33,11 @@ export function addRetrieveContextTools(tools: ToolSet, ctx: ToolContext): void 
       query: z.string().describe("The names and words the earlier work would have used."),
       limit: z.number().int().min(1).max(50).optional().describe("How many matches to return (default from settings)."),
       kind: z.enum(HISTORY_KINDS).optional().describe("Only this kind: session, summary, message, memory or commit."),
+      all_projects: z.boolean().optional().describe("In the user's other recent projects too, when they refer to another project or to work done elsewhere."),
     }),
-    execute: async ({ query, limit, kind }) => {
+    execute: async ({ query, limit, kind, all_projects }) => {
       try {
-        return await searchHistoryText(workspace, { query, limit, kind });
+        return await searchHistoryText(workspace, { query, limit, kind, allProjects: all_projects });
       } catch (e) {
         return `${HISTORY_SEARCH_TOOL_NAME} failed: ${e instanceof Error ? e.message : String(e)}`;
       }

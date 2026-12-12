@@ -42,6 +42,8 @@ import { TurnChanges } from "./message/TurnChanges";
 import { CreatedSessionsCard, SessionMessageCard } from "./message/SessionCards";
 import { ArtifactChatCard } from "./artifacts/ArtifactChatCard";
 import { artifactCardRef } from "@/lib/artifacts/names";
+import { memoryCallRef } from "@/lib/memory/names";
+import { MemoryLine, type MemoryCall } from "./message/MemoryLine";
 import { AgentsCard } from "./message/AgentsCard";
 import { ChapterDivider } from "./message/ChapterDivider";
 import { isChapterTool } from "@/lib/chapters";
@@ -440,13 +442,23 @@ function renderSegments(
       const notices = pendingNotices;
       pendingNotices = [];
       const items: WorkItem[] = [];
+      const memoryCalls = new Map<string, MemoryCall>();
       let j = i;
       while (j < segments.length) {
         const s = segments[j];
         if (s.type === "tool" && isChapterTool(s.name)) break;
         // The turn's wrap-up isn't a step of the work: it shows over the composer (WrapUpTray).
         if (s.type === "tool") {
-          if (!isWrapUpTool(s.name)) items.push({ kind: "tool", id: s.id, name: s.name, detail: s.detail });
+          // Neither is a note it saved or removed: that is a line of its own under the steps. One
+          // that was refused stays among them.
+          const note = memoryCallRef(s.name, s.detail);
+          const end = endMap.get(s.id);
+          if (note && end?.status !== "err") {
+            if (end?.status === "ok" || (streaming && !end)) {
+              const about = toolData[s.id]?.note;
+              memoryCalls.set(note, { ref: note, title: about?.title || s.detail || "", update: !!about?.update, running: !end });
+            }
+          } else if (!isWrapUpTool(s.name)) items.push({ kind: "tool", id: s.id, name: s.name, detail: s.detail });
         } else if (s.type === "reasoning") {
           items.push({ kind: "reasoning", id: s.id, active: streaming && j === lastMeaningfulIdx });
         } else if (!(s.type === "text" && !s.content.trim())) {
@@ -498,6 +510,8 @@ function renderSegments(
       }
       for (const ref of artifactRefs) cardedArtifacts.add(ref);
       if (artifactRefs.length) out.push(<ArtifactChatCard key={`artifacts-${i}`} chatId={chatId} refs={artifactRefs.join("\n")} />);
+      // The notes it saved or removed, on one line that opens them.
+      if (memoryCalls.size) out.push(<MemoryLine key={`memory-${i}`} chatId={chatId} calls={JSON.stringify([...memoryCalls.values()])} />);
       // A task the agent proposed shows in the turn's card over the composer (WrapUpTray).
       // A project coordinator's threads and questions, as cards under the work.
       for (const it of items) {

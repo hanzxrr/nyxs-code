@@ -15,6 +15,8 @@ import { handleCodeSearchMcp } from "@/lib/codeSearchMcp";
 import { CODE_SEARCH_MCP_SERVER } from "@/tools/toolNames";
 import { handleArtifactsMcp } from "@/lib/artifacts/artifactsMcp";
 import { ARTIFACTS_MCP_SERVER } from "@/lib/artifacts/names";
+import { MEMORY_MCP_SERVER } from "@/lib/memory/names";
+import { handleMemoryMcp } from "@/lib/memory/memoryMcp";
 import { handleImageGenMcp } from "@/lib/imageGenMcp";
 import { IMAGE_GEN_MCP_SERVER } from "@/tools/ImageGen/tool";
 
@@ -231,6 +233,7 @@ export const HOSTED_MCP_SERVERS: Record<string, McpHandler> = {
   [WHATSAPP_MCP_SERVER]: withTurnGate(WHATSAPP_MCP_SERVER, handleWhatsAppMcp),
   [CODE_SEARCH_MCP_SERVER]: withTurnGate(CODE_SEARCH_MCP_SERVER, handleCodeSearchMcp),
   [ARTIFACTS_MCP_SERVER]: withTurnGate(ARTIFACTS_MCP_SERVER, handleArtifactsMcp),
+  [MEMORY_MCP_SERVER]: withTurnGate(MEMORY_MCP_SERVER, handleMemoryMcp),
 };
 
 /** The handler of a hosted server: one of Nyxs' own, else one of the user's connectors. */
