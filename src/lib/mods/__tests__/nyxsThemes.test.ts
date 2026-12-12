@@ -1,6 +1,7 @@
 import path from "node:path";
 import { describe, expect, it } from "vitest";
 import { isElement, type RenderElement, type RenderNode } from "../types";
+import { THEMES } from "../../../../resources/plugins/nyxs-themes/hooks/themes";
 import { makeHost } from "./harness";
 
 /**
@@ -47,6 +48,50 @@ describe("Nyxs' own themes in /custom-theme", () => {
     expect(source).toContain("prefers-reduced-motion: reduce");
   }, 60_000);
 
+  it("applies Sakura Drift's night twin with a dark window, its own glass and surfaces, and leaves the day one as it was", async () => {
+    const { host, stores } = makeHost({ mods: mods(), exists: (p) => p === "/proj" });
+    await host.activate("chat-1");
+
+    expect(await host.runCommand("chat-1", "custom-theme", "list")).toContain("sakura-drift-night: Sakura Drift, Night (dark window)");
+    const said = await host.runCommand("chat-1", "custom-theme", "sakura-drift-night");
+    expect(said).toMatch(/^Sakura Drift, Night applied to this project \(dark window\) \(for light windows: sakura-drift\)/);
+    expect(host.theme("chat-1")).toMatchObject({
+      plugin: "nyxs-themes",
+      args: {
+        backdrop: { scene: "sakura-drift-night", glass: { blur: 12, tint: "#1b1526", opacity: 0.7 } },
+        overrideColorScheme: "dark",
+        colors: { inputs: { dark: { "surface-0": "#1b1526", "text-primary": "#f0eaf0" } } },
+      },
+    });
+    expect(Object.values(stores.get("nyxs-themes") ?? {})).toContain("sakura-drift-night");
+    const night = String(find(await host.renderBackdrop("chat-1"), "Svg")?.props.source);
+    expect(night.length).toBeLessThanOrEqual(131_072);
+    expect(night).toContain('id="moon"');
+    expect(night).toContain("prefers-reduced-motion: reduce");
+
+    await host.runCommand("chat-1", "custom-theme", "Sakura Drift");
+    expect(host.theme("chat-1")?.args).toMatchObject({ backdrop: { scene: "sakura-drift" }, overrideColorScheme: "light" });
+    expect(host.theme("chat-1")?.args.colors).toBeUndefined();
+    const day = String(find(await host.renderBackdrop("chat-1"), "Svg")?.props.source);
+    expect(day).not.toContain('id="moon"');
+  }, 60_000);
+
+  it("keeps the night theme's text readable on its glass, even over a blossom", () => {
+    const night = THEMES.find((t) => t.id === "sakura-drift-night")!;
+    const rgb = (hex: string) => [1, 3, 5].map((i) => parseInt(hex.slice(i, i + 2), 16));
+    const light = (c: number[]) => {
+      const [r, g, b] = c.map((v) => (v / 255 <= 0.03928 ? v / 255 / 12.92 : ((v / 255 + 0.055) / 1.055) ** 2.4));
+      return 0.2126 * r + 0.7152 * g + 0.0722 * b;
+    };
+    // A blurred cluster of blossoms, as it shows behind the sidebar, under the theme's glass.
+    const tint = rgb(night.glass.tint);
+    const ground = rgb("#d398a9").map((v, i) => v * (1 - night.glass.opacity) + tint[i] * night.glass.opacity);
+    for (const name of ["text-primary", "text-secondary", "text-muted"]) {
+      const ratio = (light(rgb(night.colors![name])) + 0.05) / (light(ground) + 0.05);
+      expect(ratio, name).toBeGreaterThanOrEqual(4.5);
+    }
+  });
+
   it("answers /custom-theme first even when it's installed after the session loaded, as on the first start after an update", async () => {
     const installed = [ref("theme-examples", EXAMPLES)];
     const { host } = makeHost({ mods: installed, exists: (p) => p === "/proj" });
@@ -65,10 +110,14 @@ describe("Nyxs' own themes in /custom-theme", () => {
     expect(await host.runCommand("chat-1", "custom-theme", "sakura-drif")).toMatch(/^Sakura Drift applied to this project/);
     expect(host.theme("chat-1")?.args.backdrop).toMatchObject({ scene: "sakura-drift" });
     expect(await host.runCommand("chat-1", "custom-theme", "sakura session")).toMatch(/^Sakura Drift applied to this session/);
+    // A near miss of the night twin's name means that one.
+    expect(await host.runCommand("chat-1", "custom-theme", "sakura-drift-nigt")).toMatch(/^Sakura Drift, Night applied/);
+    expect(await host.runCommand("chat-1", "custom-theme", "sakura drift night")).toMatch(/^Sakura Drift, Night applied/);
+    await host.runCommand("chat-1", "custom-theme", "sakura-drift");
 
     const miss = String(await host.runCommand("chat-1", "custom-theme", "zzz-nothing"));
     expect(miss).toMatch(/^No theme named "zzz-nothing"/);
-    expect(miss).toContain("Nyxs adds: sakura-drift");
+    expect(miss).toContain("Nyxs adds: sakura-drift, sakura-drift-night");
     expect(host.theme("chat-1")?.args.backdrop).toMatchObject({ scene: "sakura-drift" });
 
     // A theme-examples name is never mistaken for one of ours.

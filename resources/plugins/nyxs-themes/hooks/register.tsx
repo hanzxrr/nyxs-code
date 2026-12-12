@@ -38,7 +38,14 @@ function show($: Engine, theme: NyxsTheme): Promise<unknown> {
   return $.theme.set({
     backdrop: { scene: theme.id, glass: theme.glass },
     overrideColorScheme: theme.window,
+    ...(theme.colors ? { colors: { v: 1, label: theme.title, inputs: { [theme.window]: theme.colors } } } : {}),
   })
+}
+
+/** Where a theme's twin is, for the answers that name it: " (for dark windows: sakura-drift-night)". */
+function twinNote(theme: NyxsTheme): string {
+  const twin = THEMES.find(t => t.id === theme.twin)
+  return twin ? ` (for ${twin.window} windows: ${twin.id})` : ''
 }
 
 /** What follows the command, read as theme-examples reads it: a name, and "session" as the last word for this session only. */
@@ -56,12 +63,12 @@ async function apply($: Engine, e: Engine, next: Engine, theme: NyxsTheme, sessi
   if (!session) await $.store.delete(k.session)
   await show($, theme)
   return {
-    text: `${theme.title} applied to ${session ? 'this session' : 'this project'} (${theme.window} window). /${COMMAND} off clears it.`,
+    text: `${theme.title} applied to ${session ? 'this session' : 'this project'} (${theme.window} window)${twinNote(theme)}. /${COMMAND} off clears it.`,
   }
 }
 
 const listLines = () =>
-  `\n\nFrom Nyxs:\n${THEMES.map(t => `- ${t.id}: ${t.title} (${t.window} window). ${t.blurb}`).join('\n')}`
+  `\n\nFrom Nyxs:\n${THEMES.map(t => `- ${t.id}: ${t.title} (${t.window} window). ${t.blurb}${twinNote(t)}`).join('\n')}`
 
 export const register: Register = on => {
   on('session.start', async ($, e, next) => {

@@ -1,7 +1,7 @@
 {
   "name": "nyxs-themes",
-  "version": "0.1.0",
-  "description": "Nyxs' own animated themes, applied with /custom-theme beside the theme-examples plugin's: /custom-theme sakura-drift.",
+  "version": "0.2.0",
+  "description": "Nyxs' own animated themes, applied with /custom-theme beside the theme-examples plugin's: /custom-theme sakura-drift, or sakura-drift-night for dark windows.",
   "author": {
     "name": "Nyxs"
   },
