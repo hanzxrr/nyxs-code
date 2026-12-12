@@ -1,5 +1,6 @@
-import { memo, Suspense, useEffect, useRef, useState, type CSSProperties, type ReactNode } from "react";
+import { memo, Suspense, useEffect, useLayoutEffect, useRef, useState, type CSSProperties, type ReactNode } from "react";
 import { lazyRetry } from "@/lib/lazyRetry";
+import { keepViewsWidth, loadViewsWidth, saveViewsWidth } from "@/lib/viewsPanelWidth";
 import {
   X,
   ScrollText,
@@ -73,7 +74,6 @@ function viewLabel(t: Translations["views"], id: ViewId): string {
   return key ? t[key] : id;
 }
 
-const WIDTH_KEY = "nyxs.viewsWidth";
 const LAYOUT_KEY = "nyxs.viewsLayout";
 
 // Narrow enough to give the panel most of the window, wide enough to keep the composer usable.
@@ -189,7 +189,16 @@ function ViewsPanelView({ open, views, onCloseView, onMinimizeView, plan, worksp
   const panelVisual = usePanelVisual();
   const asideRef = useRef<HTMLElement>(null);
   const gridRef = useRef<HTMLDivElement>(null);
-  const [width, setWidth] = useState(() => Number(localStorage.getItem(accountKey(WIDTH_KEY))) || MIN_PANEL);
+  const [width, setWidth] = useState(() => loadViewsWidth(chatId, MIN_PANEL));
+  // Each session has its own width: the one coming on screen brings its own.
+  const [widthChat, setWidthChat] = useState(chatId);
+  if (widthChat !== chatId) {
+    setWidthChat(chatId);
+    setWidth(loadViewsWidth(chatId, MIN_PANEL));
+  }
+  useEffect(() => {
+    if (open && chatId) keepViewsWidth(chatId, MIN_PANEL);
+  }, [open, chatId]);
   const [layout, setLayout] = useState<Layout>(loadLayout);
 
   // Maximized, the panel takes the chat's place too (the chat stays mounted, just hidden). From
@@ -238,6 +247,8 @@ function ViewsPanelView({ open, views, onCloseView, onMinimizeView, plan, worksp
   };
 
   const pinnedRef = useRef(false);
+  // Pinned to the edge is the other session's; this one's is worked out again from its width.
+  useLayoutEffect(() => { pinnedRef.current = false; }, [chatId]);
   const maximizedRef = useRef(false);
   /** The panel's edge is being dragged: its width lives on the element until the drag ends. */
   const panelDragRef = useRef(false);
@@ -275,7 +286,7 @@ function ViewsPanelView({ open, views, onCloseView, onMinimizeView, plan, worksp
       window.removeEventListener("resize", adjust);
       ro?.disconnect();
     };
-  }, [open]);
+  }, [open, chatId]);
 
   // A native webview follows its box only when the box changes size; moving between places of
   // the same size needs a nudge.
@@ -305,9 +316,6 @@ function ViewsPanelView({ open, views, onCloseView, onMinimizeView, plan, worksp
     return () => { document.body.style.userSelect = ""; };
   }, [drag]);
 
-  const persistWidth = (w: number) => {
-    try { localStorage.setItem(accountKey(WIDTH_KEY), String(w)); } catch { /* storage unavailable */ }
-  };
   const persistLayout = (l: Layout) => {
     try { localStorage.setItem(accountKey(LAYOUT_KEY), JSON.stringify(l)); } catch { /* storage unavailable */ }
   };
@@ -340,7 +348,7 @@ function ViewsPanelView({ open, views, onCloseView, onMinimizeView, plan, worksp
         panelDragRef.current = false;
         pinnedRef.current = latest >= max - 1;
         setWidth(latest);
-        persistWidth(latest);
+        saveViewsWidth(chatId, latest);
         requestAnimationFrame(() => window.dispatchEvent(new Event("resize")));
       },
     );
