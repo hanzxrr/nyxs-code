@@ -1,4 +1,17 @@
 {
+ "0.8.100": {
+  "added": [
+   "Renderizações mostra quando um vídeo ainda está se preparando, por exemplo enquanto a placa de vídeo é preparada, e há quanto tempo, em vez de um contador parado em 0."
+  ],
+  "improved": [
+   "Quando os efeitos 3D de uma cena travam a janela, o agente que os criou é avisado de quanto tempo durou, para poder deixá-los mais leves."
+  ],
+  "fixed": [
+   "Vídeos com efeitos 3D pesados têm mais tempo para renderizar, e outra tentativa desenhando um quadro por vez, em vez de falhar enquanto a placa de vídeo é preparada.",
+   "O agente volta a poder adicionar suas próprias cenas a um vídeo: as válidas estavam sendo recusadas.",
+   "Atualizar o driver de vídeo no Windows com o Nyxs aberto não é mais relatado como um erro do Nyxs."
+  ]
+ },
  "0.8.99": {
   "added": [
    "Suas instruções em Configurações › Seu Nyxs agora chegam a todos os agentes, inclusive Codex, Grok, Cursor e os demais, e também às chamadas de voz.",

@@ -1,4 +1,17 @@
 {
+ "0.8.100": {
+  "added": [
+   "Rendus indique quand une vidéo se prépare encore, par exemple pendant la préparation de la carte graphique, et depuis combien de temps, au lieu d'un compteur bloqué à 0."
+  ],
+  "improved": [
+   "Quand les effets 3D d'une scène figent la fenêtre, l'agent qui les a créés est informé de la durée, pour pouvoir les alléger."
+  ],
+  "fixed": [
+   "Les vidéos aux effets 3D lourds ont plus de temps pour le rendu, et un nouvel essai image par image, au lieu d'échouer pendant la préparation de la carte graphique.",
+   "L'agent peut de nouveau ajouter ses propres scènes à une vidéo : des scènes valides étaient refusées.",
+   "Mettre à jour le pilote graphique sous Windows avec Nyxs ouvert n'est plus signalé comme une erreur de Nyxs."
+  ]
+ },
  "0.8.99": {
   "added": [
    "Vos instructions de Paramètres › Votre Nyxs arrivent désormais à tous les agents, y compris Codex, Grok, Cursor et les autres, ainsi qu'aux appels vocaux.",
