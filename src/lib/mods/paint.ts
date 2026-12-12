@@ -126,7 +126,10 @@ setAfterApplyTheme(paintColors);
 /** Shows `theme` (or the app's own look, with null) as the open session's. */
 export function paintModTheme(theme: StandingTheme | null): void {
   if (theme === standing) return;
+  // The next session's mods set the same look as an object of their own: nothing to paint again.
+  const same = !!theme && !!standing && JSON.stringify(theme.args) === JSON.stringify(standing.args);
   standing = theme;
+  if (same) return;
   paintGlass(theme);
   const scheme = schemeOf(theme);
   // The override repaints when it changes; otherwise the palette is repainted here.

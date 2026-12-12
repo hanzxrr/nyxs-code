@@ -92,6 +92,8 @@ interface Ctx {
    *  that another session changed starts again when this session is opened: Nyxs keeps sessions
    *  open side by side, where Claude Code would start the session afresh and read the store anew. */
   storeSeen: Map<string, string>;
+  /** Set while a session opened with an outdated look catches up: its theme isn't to be drawn yet. */
+  catchingUp?: object;
   /** While a restart runs, the theme kept on screen, so the window doesn't flash bare. */
   held?: StandingTheme | null;
   /** A look on trial (`$.theme.preview`): what stood before it, and the clock that brings it back. */
@@ -179,6 +181,8 @@ export class ModHost {
   activeKey: string | null = null;
   /** `status()`'s last list per session, the same array until the next change. */
   private statusLists = new Map<string, { version: number; list: { plugin: string; text: string }[] }>();
+  /** Each plugin's `$.store` as last written from here, to tell an outdated session without reading the disk. */
+  private storeNow = new Map<string, string>();
 
   private io: ModIo;
   private infoOf: (key: string) => SessionInfo;
@@ -226,13 +230,35 @@ export class ModHost {
 
   /** The session on screen: its mods load (once), and its theme is the one drawn. */
   async activate(key: string): Promise<void> {
-    this.activeKey = key;
     const c = this.ctx(key);
+    const run = {};
+    if (this.isOutdated(key)) c.catchingUp = run;
+    this.activeKey = key;
     c.lastUsed = Date.now();
     this.emit();
-    await this.ensureLoaded(c);
-    await this.restartStale(c);
+    try {
+      await this.ensureLoaded(c);
+      await this.restartStale(c);
+    } finally {
+      if (c.catchingUp === run) {
+        c.catchingUp = undefined;
+        this.emit();
+      }
+    }
     this.trim();
+  }
+
+  /**
+   * Whether the session's look may be an old one: another session chose a theme since its mods
+   * last ran, and they haven't run again yet. Only a session being opened can be: the open one
+   * keeps the look it has until it's left.
+   */
+  private isOutdated(key: string): boolean {
+    const c = this.ctxs.get(key);
+    if (!c) return false;
+    if (c.catchingUp) return true;
+    if (key === this.activeKey) return false;
+    return [...c.storeSeen].some(([plugin, seen]) => (this.storeNow.get(plugin) ?? seen) !== seen);
   }
 
   private ensureLoaded(c: Ctx): Promise<void> {
@@ -248,6 +274,12 @@ export class ModHost {
 
   private storeText(plugin: string): string {
     return JSON.stringify(this.io.loadStore(plugin));
+  }
+
+  private storeWritten(c: Ctx, plugin: string): void {
+    const text = this.storeText(plugin);
+    c.storeSeen.set(plugin, text);
+    this.storeNow.set(plugin, text);
   }
 
   /** Starts again the mods of this session whose store another session changed meanwhile. */
@@ -319,7 +351,7 @@ export class ModHost {
       c.mods.push(mod);
     }
     if (mod.worker) {
-      c.storeSeen.set(ref.plugin, this.storeText(ref.plugin));
+      this.storeWritten(c, ref.plugin);
       try {
         const info = this.infoOf(c.key);
         await mod.worker.dispatch("session.start", { cwd: info.cwd ?? info.workspace ?? "", surface: "desktop", isInteractive: true }, async () => ({}), { timeoutMs: WAIT_MS.command });
@@ -525,7 +557,13 @@ export class ModHost {
    */
   isSettled(key: string | null): boolean {
     const c = key ? this.ctxs.get(key) : undefined;
-    return !!c && c.loaded && c.held === undefined;
+    return !!key && !!c && c.loaded && c.held === undefined && !this.isOutdated(key);
+  }
+
+  /** Whether `theme()` is the look to paint now. While it isn't, what's on screen stays: painting
+   *  an old look, or none, until the mods answer made the theme go and come back. */
+  isLookKnown(key: string | null): boolean {
+    return !!key && !this.isOutdated(key) && (this.theme(key) !== null || this.isSettled(key));
   }
 
   /** The session's status lines; the same array until something changes, so a component can
@@ -711,14 +749,14 @@ export class ModHost {
         delete data[k];
         data[k] = args[1];
         this.io.saveStore(plugin, data);
-        c.storeSeen.set(plugin, this.storeText(plugin));
+        this.storeWritten(c, plugin);
         return undefined;
       }
       case "store.delete": {
         const data = this.io.loadStore(plugin);
         delete data[String(args[0])];
         this.io.saveStore(plugin, data);
-        c.storeSeen.set(plugin, this.storeText(plugin));
+        this.storeWritten(c, plugin);
         return undefined;
       }
       case "store.keys":

@@ -76,9 +76,9 @@ export function useMods(o: {
 
   const version = useSyncExternalStore(modHost.subscribe, modHost.getVersion);
   const theme = modHost.theme(key);
-  // A session whose mods haven't loaded yet has no known look: painting "none" meanwhile flashed
-  // the app's own colors for a moment on every first switch to it.
-  const known = theme !== null || modHost.isSettled(key);
+  // A session whose mods haven't loaded yet, or have an old look, has no known one: painting
+  // "none" or the old one meanwhile flashed other colors for a moment when switching to it.
+  const known = modHost.isLookKnown(key);
   useEffect(() => {
     if (!themed) paintModTheme(null);
     else if (known) paintModTheme(theme);

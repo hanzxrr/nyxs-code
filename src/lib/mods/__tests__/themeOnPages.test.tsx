@@ -15,7 +15,7 @@ vi.mock("@/lib/mods/io", () => ({
     subscribe: () => () => {},
     getVersion: () => 1,
     theme: () => theme,
-    isSettled: () => true,
+    isLookKnown: () => true,
     commands: () => [],
   },
   setReservedCommands: () => {},
