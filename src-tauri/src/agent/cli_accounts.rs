@@ -564,6 +564,53 @@ fn detect_claude(store: &ClaudeStore) -> Option<Detected> {
     })
 }
 
+/// The account a Claude login belongs to, when it says so (Claude Code writes it since 2.1.3xx).
+fn claude_login_owner(creds: &Value) -> Option<String> {
+    str_of(creds.get("claudeAiOauth")?, "accountUuid")
+}
+
+/// Whether the live Claude sign-in is of two accounts: the login of one and the identity of
+/// another. A Claude Code that was renewing its login as the account was switched saves it over
+/// the new one's.
+fn claude_is_mixed(d: &Detected) -> bool {
+    claude_login_owner(&d.credentials).is_some_and(|owner| owner != d.account_key)
+}
+
+/// Puts a mixed Claude sign-in right: the login goes to the saved copy of the account it belongs
+/// to (it's that account's newest, and the one before it is spent), and the account the user chose
+/// gets its own back. With no saved copy of the chosen one, the sign-in is left as it is.
+/// Called with the login's refresh held.
+fn unmix_claude(h: &Homes) -> Result<(), String> {
+    // `claude auth login` writes the two one after the other: looked at again before it counts.
+    for _ in 0..3 {
+        match detect_claude(&h.claude) {
+            Some(d) if claude_is_mixed(&d) => std::thread::sleep(Duration::from_millis(150)),
+            _ => return Ok(()),
+        }
+    }
+    let Some(d) = detect_claude(&h.claude).filter(claude_is_mixed) else {
+        return Ok(());
+    };
+    let cli = AccountCli::Claude;
+    let owner = claude_login_owner(&d.credentials).unwrap_or_default();
+    if let Some(mut slot) = read_slot(h, cli, &slot_id_for(cli, &owner)) {
+        if !login_is_older(cli, &d.credentials, &slot.credentials) {
+            slot.credentials = d.credentials.clone();
+            slot.saved_at = now_ms();
+            save_slot(h, cli, &slot)?;
+        }
+    }
+    match read_slot(h, cli, &slot_id_for(cli, &d.account_key)) {
+        Some(chosen)
+            if claude_login_owner(&chosen.credentials).is_none_or(|o| o == d.account_key) =>
+        {
+            log::warn!("Claude Code's login was another account's; put the chosen one back");
+            install_claude(h, &chosen)
+        }
+        _ => Ok(()),
+    }
+}
+
 /// The account's login from the slot, with the machine's shared entries (MCP OAuth) as they
 /// are live now: present or absent alike.
 fn compose_claude_credentials(target: &Value, live: Option<&Value>) -> Value {
@@ -844,6 +891,10 @@ fn read_slots(h: &Homes, cli: AccountCli) -> Vec<Slot> {
 /// older rotation than the one saved (read by another Nyxs before a refresh) isn't saved.
 fn snapshot(h: &Homes, cli: AccountCli, d: &Detected) -> Result<String, String> {
     let id = slot_id_for(cli, &d.account_key);
+    // Another account's login must not be saved as this one's (see `unmix_claude`).
+    if cli == AccountCli::Claude && claude_is_mixed(d) {
+        return Ok(id);
+    }
     let existing = read_slot(h, cli, &id);
     if existing
         .as_ref()
@@ -867,12 +918,53 @@ fn snapshot(h: &Homes, cli: AccountCli, d: &Detected) -> Result<String, String> 
                 .unwrap_or_else(now_ms),
         ),
     };
-    let text = serde_json::to_string_pretty(&slot).map_err(|e| e.to_string())?;
-    write_private(
-        &h.slots_dir(cli)?.join(format!("{id}.json")),
-        text.as_bytes(),
-    )?;
+    save_slot(h, cli, &slot)?;
     Ok(id)
+}
+
+fn save_slot(h: &Homes, cli: AccountCli, slot: &Slot) -> Result<(), String> {
+    let text = serde_json::to_string_pretty(slot).map_err(|e| e.to_string())?;
+    write_private(
+        &h.slots_dir(cli)?.join(format!("{}.json", slot.id)),
+        text.as_bytes(),
+    )
+}
+
+/// Makes a saved Claude account the live sign-in: its login and its identity.
+fn install_claude(h: &Homes, slot: &Slot) -> Result<(), String> {
+    let store = &h.claude;
+    // A config that exists but can't be read is left alone: writing only the identity
+    // would wipe the rest of the user's Claude settings.
+    let config = read_json_object(&store.config_file);
+    if config.is_none() && store.config_file.exists() {
+        return Err(format!(
+            "{} couldn't be read, so it was left as it is",
+            store.config_file.display()
+        ));
+    }
+    let live = store.read_credentials();
+    store.write_credentials(&compose_claude_credentials(
+        &slot.credentials,
+        live.as_ref(),
+    ))?;
+    let mut config = config.unwrap_or_else(|| json!({}));
+    let map = config
+        .as_object_mut()
+        .ok_or(".claude.json isn't an object")?;
+    let saved = slot.claude_config.clone().unwrap_or_default();
+    map.insert(
+        "oauthAccount".into(),
+        saved.get("oauthAccount").cloned().unwrap_or_else(|| {
+            json!({ "accountUuid": slot.account_key, "emailAddress": slot.email, "displayName": slot.name })
+        }),
+    );
+    match saved.get("userID").filter(|v| v.is_string()) {
+        Some(uid) => map.insert("userID".into(), uid.clone()),
+        None => map.remove("userID"),
+    };
+    let text = serde_json::to_string_pretty(&config).map_err(|e| e.to_string())?;
+    text_io::write_atomic(&store.config_file, text.as_bytes())
+        .map_err(|e| format!("Couldn't write {}: {e}", store.config_file.display()))
 }
 
 /// Makes a saved account the CLI's live sign-in. Never over a newer rotation of that same
@@ -886,41 +978,7 @@ fn install(h: &Homes, cli: AccountCli, slot: &Slot) -> Result<(), String> {
         }
     }
     match cli {
-        AccountCli::Claude => {
-            let store = &h.claude;
-            // A config that exists but can't be read is left alone: writing only the identity
-            // would wipe the rest of the user's Claude settings.
-            let config = read_json_object(&store.config_file);
-            if config.is_none() && store.config_file.exists() {
-                return Err(format!(
-                    "{} couldn't be read, so it was left as it is",
-                    store.config_file.display()
-                ));
-            }
-            let live = store.read_credentials();
-            store.write_credentials(&compose_claude_credentials(
-                &slot.credentials,
-                live.as_ref(),
-            ))?;
-            let mut config = config.unwrap_or_else(|| json!({}));
-            let map = config
-                .as_object_mut()
-                .ok_or(".claude.json isn't an object")?;
-            let saved = slot.claude_config.clone().unwrap_or_default();
-            map.insert(
-                "oauthAccount".into(),
-                saved.get("oauthAccount").cloned().unwrap_or_else(|| {
-                    json!({ "accountUuid": slot.account_key, "emailAddress": slot.email, "displayName": slot.name })
-                }),
-            );
-            match saved.get("userID").filter(|v| v.is_string()) {
-                Some(uid) => map.insert("userID".into(), uid.clone()),
-                None => map.remove("userID"),
-            };
-            let text = serde_json::to_string_pretty(&config).map_err(|e| e.to_string())?;
-            text_io::write_atomic(&store.config_file, text.as_bytes())
-                .map_err(|e| format!("Couldn't write {}: {e}", store.config_file.display()))
-        }
+        AccountCli::Claude => install_claude(h, slot),
         AccountCli::Codex => {
             let text =
                 serde_json::to_string_pretty(&slot.credentials).map_err(|e| e.to_string())?;
@@ -993,6 +1051,9 @@ fn guarded<T>(
 }
 
 fn list_blocking(h: &Homes, cli: AccountCli) -> Result<Vec<CliAccountRow>, String> {
+    if cli == AccountCli::Claude && detect_claude(&h.claude).is_some_and(|d| claude_is_mixed(&d)) {
+        guarded(h, cli, || unmix_claude(h))?;
+    }
     // A sign-in being written right now only means none is marked in use this time.
     let live_id = match detect_live(h, cli).ok().flatten() {
         Some(d) => Some(snapshot(h, cli, &d)?),
@@ -1009,6 +1070,9 @@ fn activate_blocking(h: &Homes, cli: AccountCli, id: &str) -> Result<Vec<CliAcco
         return Err("Unknown account".into());
     }
     guarded(h, cli, || {
+        if cli == AccountCli::Claude {
+            unmix_claude(h)?;
+        }
         // The live account is saved first with its newest tokens: it may have refreshed them
         // since the list was shown.
         if let Some(d) = detect_live(h, cli)? {
@@ -1424,6 +1488,48 @@ mod tests {
         );
         assert_eq!(utc_timestamp_ms("2026-12-08T20:07:54+01:00"), None);
         assert_eq!(utc_timestamp_ms("soon"), None);
+    }
+
+    /// A Claude login as Claude Code saves it.
+    fn claude_login(account: &str, refresh: &str, expires: i64) -> Value {
+        json!({ "claudeAiOauth": { "accountUuid": account, "refreshToken": refresh, "expiresAt": expires } })
+    }
+
+    fn sign_in_claude(h: &Homes, account: &str, login: &Value) {
+        write_json(
+            &h.claude.config_file,
+            &json!({ "theme": "dark", "oauthAccount": { "accountUuid": account, "emailAddress": format!("{account}@x.com") } }),
+        );
+        write_json(&h.claude.credentials_file(), login);
+    }
+
+    /// A Claude Code that was renewing account A's login while the user switched to B saves it
+    /// over B's: B must not be saved with A's login, and each ends up with its own.
+    #[test]
+    #[cfg(not(target_os = "macos"))]
+    fn a_login_saved_late_by_the_account_before_goes_back_to_it() {
+        let (h, _cleanup) = test_homes("claude-mixed");
+        let cli = AccountCli::Claude;
+        sign_in_claude(&h, "a", &claude_login("a", "a1", 100));
+        list_blocking(&h, cli).unwrap();
+        sign_in_claude(&h, "b", &claude_login("b", "b1", 100));
+        list_blocking(&h, cli).unwrap();
+        write_json(&h.claude.credentials_file(), &claude_login("a", "a2", 200));
+
+        let mixed = detect_claude(&h.claude).unwrap();
+        snapshot(&h, cli, &mixed).unwrap();
+        let (a, b) = (slot_id_for(cli, "a"), slot_id_for(cli, "b"));
+        let refresh = |v: &Value| v["claudeAiOauth"]["refreshToken"].clone();
+        assert_eq!(refresh(&read_slot(&h, cli, &b).unwrap().credentials), "b1");
+
+        let rows = list_blocking(&h, cli).unwrap();
+        assert!(rows.iter().any(|r| r.id == b && r.active));
+        assert_eq!(refresh(&read_slot(&h, cli, &a).unwrap().credentials), "a2");
+        assert_eq!(refresh(&read_slot(&h, cli, &b).unwrap().credentials), "b1");
+        assert_eq!(refresh(&h.claude.read_credentials().unwrap()), "b1");
+        let config = read_json_object(&h.claude.config_file).unwrap();
+        assert_eq!(config["theme"], "dark");
+        assert_eq!(config["oauthAccount"]["accountUuid"], "b");
     }
 
     /// Two Nyxs open at once: one read the sign-in before Codex renewed it and saves it after

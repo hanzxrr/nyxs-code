@@ -132,6 +132,17 @@ export function takeSavedAcp(chatKey: string, config: string): SavedAcp | undefi
   return undefined;
 }
 
+/** The CLI's account changes: its parked processes run with the one before. One in a turn ends
+ *  with it. */
+export function leaveAcpAccount(cli: AgentCliId): void {
+  for (const live of [...parked.values()]) if (live.cli === cli) retireAcp(live);
+  for (const live of busy.values()) if (live.cli === cli) live.closeWhenIdle = true;
+  const list = fromBeforeReload();
+  for (const s of list) if (s.cli === cli) void invoke("agent_cli_kill", { runId: s.runId }).catch(() => undefined);
+  unclaimed = list.filter((s) => s.cli !== cli);
+  persist();
+}
+
 /** A turn is using the process: /clear or deleting the chat meanwhile closes it at the end. */
 export function markAcpBusy(live: LiveAcp): void {
   busy.set(live.chatKey, live);

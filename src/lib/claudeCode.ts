@@ -40,6 +40,7 @@ import {
   controlRequest,
   forget,
   live,
+  procs,
   park,
   persistRuns,
   retire,
@@ -52,7 +53,7 @@ import {
 } from "./claudeCodeProcesses";
 import { SESSION_OPTION_KEY, isAuthFailure, priorContext, resumePointOf, userContent } from "./claudeCodeText";
 import { fetchClaudeCodeContext, type ContextBreakdown } from "./claudeCodeUsage";
-import { forgetSessionHead, sessionMovedOn, setSessionHead } from "./claudeCodeHeads";
+import { forgetSessionHead, sessionHead, sessionMovedOn, setSessionHead } from "./claudeCodeHeads";
 import { sessionFolders } from "./sessionFolders";
 import { claudeCodeSessionOf } from "./claudeCodeUsage";
 import { endClaudeCodeChat } from "./claudeCodeProcesses";
@@ -395,8 +396,39 @@ export async function streamClaudeCode(t: ClaudeCodeTurn): Promise<string> {
   void invoke("nyxs_log_frontend", { level: "info", message: `[claude-code] process ready in ${Math.round(performance.now() - asked)} ms` }).catch(() => undefined);
   const first = await runTurn(t, proc, userContent(current, priorContext(prior.slice(resumeIndex + 1)), prior), resume);
   if (!first.resumeMissing) return first.output;
+  // The message to cut at went with a compaction, in a turn whose reply kept no resume point (it
+  // was stopped, it failed, or Nyxs closed before saving it). The session still stands at that
+  // reply, so it goes on whole: starting over would leave only the end of the chat as text.
+  if (cut && resume && !first.output && endsInUnsavedReply(prior) && sessionHead(resume)?.chatKey === t.chatKey) {
+    const whole = await runTurn(t, await acquireProcess(t, resume), userContent(current, "", prior), resume);
+    if (!whole.resumeMissing) return whole.output;
+  }
   const retry = await runTurn(t, await acquireProcess(t, undefined), userContent(current, priorContext(prior), prior), undefined);
   return first.output + retry.output;
+}
+
+/** Whether the chat's last message is a reply that kept nothing of its session: an edited or
+ *  rewound chat ends in a reply with its resume point, and another model's reply has its own
+ *  messages. */
+function endsInUnsavedReply(prior: ClaudeCodeTurn["history"]): boolean {
+  const last = prior[prior.length - 1];
+  return last?.role === "assistant" && !last.messages?.length;
+}
+
+/**
+ * Another account is the CLI's now (or is about to be): the processes started with the one before
+ * hold its sign-in, and one renewing it would save it over the new one. The idle ones end; one in
+ * a turn, or running background work, ends once that's done.
+ */
+export function leaveClaudeCodeAccount(): void {
+  for (const entry of freshAhead.splice(0)) {
+    if (entry.timer) clearTimeout(entry.timer);
+    void entry.ready.then((proc) => proc && retire(proc));
+  }
+  for (const proc of [...procs.values()]) {
+    proc.oldAccount = true;
+    if (!proc.sink && !proc.backlog && !proc.autonomous && live.get(proc.sessionId ?? "") === proc) park(proc);
+  }
 }
 
 /** Processes being started ahead of a turn (prewarmClaudeCode), by the session they resume. */
@@ -588,7 +620,10 @@ async function acquireProcess(t: ClaudeCodeTurn, resumeId: string | undefined, r
   // Trusting the folder, or its config changing, starts a fresh process the same way.
   const config = JSON.stringify([workspace ?? "", t.model.apiModel, permissionMode, effort, noTools, hostedMcp, appendSystemPrompt && fingerprint(appendSystemPrompt), envFingerprint(env), t.maxTurns ?? null, untrustedProject, promptSuggestions, sandbox, ultracode, fullContext, addDirs, connectorToolVersions]);
 
-  const existing = resumeId && !ephemeral && !resumeAt ? live.get(resumeId) : undefined;
+  const parked = resumeId && !ephemeral && !resumeAt ? live.get(resumeId) : undefined;
+  // Kept past an account switch for background work that has ended since.
+  if (parked?.oldAccount && !parked.sink && !parked.backlog) park(parked);
+  const existing = resumeId && parked && live.get(resumeId) === parked ? parked : undefined;
   // Closing a process ends the background commands it runs. One running some takes the new
   // model, mode and effort in place when those are all that changed. An idle one takes a new
   // effort in place too: starting another costs a second or two before the reply, and a voice

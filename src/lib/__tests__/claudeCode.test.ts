@@ -162,7 +162,7 @@ const { resumePointOf } = await import("@/lib/claudeCodeText");
 const { closeClaudeCodeChat } = await import("@/lib/claudeCode");
 const { sessionHead } = await import("@/lib/claudeCodeHeads");
 const { onClaudeCodeSuggestion, live, retire, checkMemory } = await import("@/lib/claudeCodeProcesses");
-const { prewarmClaudeCode, prewarmNewClaudeCodeSession } = await import("@/lib/claudeCode");
+const { leaveClaudeCodeAccount, prewarmClaudeCode, prewarmNewClaudeCodeSession } = await import("@/lib/claudeCode");
 const { addSessionFolder } = await import("@/lib/sessionFolders");
 
 const opus = CLAUDE_CODE_MODELS.find((m) => m.apiModel === "opus")!;
@@ -680,6 +680,73 @@ describe("a chat that no longer ends where its Claude Code session does", () => 
     expect(fake.starts[2].resume).toBeNull();
     expect(lastSent()).toContain("User: uno");
     expect(pointOf(output).sessionId).toMatch(/^sess-cut-/);
+  });
+});
+
+describe("a turn whose reply kept no resume point, with a compaction in between", () => {
+  const ok = (id: string, uuid: string) => {
+    init(id);
+    out({ type: "assistant", parent_tool_use_id: null, uuid, message: { role: "assistant", model: "claude-opus", content: [{ type: "text", text: "ok" }] } });
+    result(id);
+  };
+
+  it("goes on with the whole session instead of starting over with the end of the chat", async () => {
+    const base = { model: opus, workspace: null, planMode: false, effort: "medium" as const, chatKey: "chat-lost", onChunk: () => {} };
+    let saved: ModelMessage[] = [];
+    fake.onUser = () => ok("sess-lost", "m1");
+    await streamClaudeCode({ ...base, history: [userTurn("uno")], onMessages: (m) => (saved = m) });
+    const r1: ChatTurn = { role: "assistant", content: "ok", messages: saved };
+    // It compacts and ends well, but the chat doesn't get to keep where.
+    fake.onUser = () => ok("sess-lost", "m2");
+    await streamClaudeCode({ ...base, history: [userTurn("uno"), r1, userTurn("dos")], onMessages: () => {} });
+    fake.onStart = (request) => {
+      if (!request.resumeAt) return;
+      err(`No message found with message.uuid of: ${String(request.resumeAt)}`);
+      exit(1);
+    };
+    fake.onUser = () => ok("sess-lost", "m3");
+    const lost: ChatTurn = { role: "assistant", content: "todo hecho" };
+    await streamClaudeCode({ ...base, history: [userTurn("uno"), r1, userTurn("dos"), lost, userTurn("tres")], onMessages: (m) => (saved = m) });
+
+    const after = fake.starts.slice(1);
+    expect(after.map((s) => [s.resume, s.resumeAt])).toEqual([["sess-lost", "m1"]]);
+    // The session's own process was still there, with everything: nothing is told again as text.
+    const last = ((fake.sent.filter((m) => m.type === "user").at(-1)!.message as Json).content as Json[])[0].text as string;
+    expect(last).not.toContain("<earlier_conversation>");
+    expect(resumePointOf({ role: "assistant", content: "", messages: saved })).toEqual({ sessionId: "sess-lost", at: "m3" });
+  });
+});
+
+describe("switching the Claude account", () => {
+  const base = { model: opus, planMode: false, effort: "medium" as const, onChunk: () => {} };
+
+  it("ends the idle processes now and one in a turn when it ends, and resumes their sessions", async () => {
+    let saved: ModelMessage[] = [];
+    fake.onUser = () => {
+      init("sess-idle");
+      result("sess-idle");
+    };
+    await streamClaudeCode({ ...base, workspace: "C:/ws-idle", history: [userTurn("uno")], onMessages: (m) => (saved = m) });
+    fake.onUser = () => init("sess-busy");
+    const busy = streamClaudeCode({ ...base, workspace: "C:/ws-busy", history: [userTurn("uno")] });
+    await vi.waitFor(() => expect(fake.starts).toHaveLength(2));
+    await vi.waitFor(() => expect(fake.sent.filter((m) => m.type === "user")).toHaveLength(2));
+    const [idleRun, busyRun] = fake.starts.map((s) => s.runId as string);
+
+    leaveClaudeCodeAccount();
+    expect(fake.closed).toContain(idleRun);
+    expect(fake.closed).not.toContain(busyRun);
+    result("sess-busy");
+    await busy;
+    expect(fake.closed).toContain(busyRun);
+
+    fake.onUser = () => {
+      init("sess-idle");
+      result("sess-idle");
+    };
+    await streamClaudeCode({ ...base, workspace: "C:/ws-idle", history: [userTurn("uno"), { role: "assistant", content: "ok", messages: saved }, userTurn("dos")] });
+    expect(fake.starts.at(-1)).toMatchObject({ resume: "sess-idle" });
+    expect(fake.starts).toHaveLength(3);
   });
 });
 

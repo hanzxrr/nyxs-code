@@ -1,4 +1,6 @@
 import { invoke } from "@/lib/ipc";
+import { leaveAcpAccount } from "@/lib/acpProcesses";
+import { leaveClaudeCodeAccount } from "@/lib/claudeCode";
 
 /** The CLIs that keep several accounts Nyxs can switch between (see `cli_accounts.rs`). */
 export type MultiAccountCli = "claude-code" | "codex" | "grok";
@@ -21,12 +23,21 @@ export function listCliAccounts(cli: MultiAccountCli): Promise<CliAccount[]> {
   return invoke<CliAccount[]>("cli_accounts_list", { cli });
 }
 
+/** Ends what runs with the account in use before it changes; a turn in progress finishes first.
+ *  Codex starts a process per turn, so it keeps none. */
+function leaveAccount(cli: MultiAccountCli): void {
+  if (cli === "claude-code") leaveClaudeCodeAccount();
+  else if (cli === "grok") leaveAcpAccount("grok");
+}
+
 export function activateCliAccount(cli: MultiAccountCli, id: string): Promise<CliAccount[]> {
+  leaveAccount(cli);
   return invoke<CliAccount[]>("cli_accounts_activate", { request: { cli, id } });
 }
 
-/** Removes a saved account; removing the one in use signs the CLI out. */
-export function forgetCliAccount(cli: MultiAccountCli, id: string): Promise<CliAccount[]> {
+/** Removes a saved account; removing the one in use (`active`) signs the CLI out. */
+export function forgetCliAccount(cli: MultiAccountCli, id: string, active: boolean): Promise<CliAccount[]> {
+  if (active) leaveAccount(cli);
   return invoke<CliAccount[]>("cli_accounts_forget", { request: { cli, id } });
 }
 

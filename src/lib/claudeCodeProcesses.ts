@@ -77,6 +77,9 @@ export interface LiveProcess {
   resumed: boolean;
   /** Its chat was cleared or deleted while a turn ran: it ends once the turn does, not parked. */
   closeWhenIdle?: boolean;
+  /** It runs with the account the CLI was signed in with before a switch: it ends as soon as no
+   *  turn and no background work needs it. */
+  oldAccount?: boolean;
   /** The language the user's latest message was sent with (its language check), for the
    *  reminders partway through a turn (LANGUAGE_HOOK_ID). */
   replyLanguage?: string;
@@ -212,7 +215,8 @@ export function endClaudeCodeChat(chatKey: string, sessionId?: string): string[]
 
 export function park(proc: LiveProcess): void {
   forget(proc);
-  if (proc.exited || !proc.sessionId || proc.closeWhenIdle) {
+  const oldAccountDone = proc.oldAccount && !proc.wakeScheduled && runningClaudeCodeTasks(proc.runId) === 0;
+  if (proc.exited || !proc.sessionId || proc.closeWhenIdle || oldAccountDone) {
     retire(proc);
     return;
   }

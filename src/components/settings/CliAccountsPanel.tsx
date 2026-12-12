@@ -107,7 +107,7 @@ export function CliAccountsPanel({
       });
       if (!ok) return;
     }
-    void run(account.id, () => forgetCliAccount(cli, account.id), account.active);
+    void run(account.id, () => forgetCliAccount(cli, account.id, account.active), account.active);
   };
 
   const add = async () => {
