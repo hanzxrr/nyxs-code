@@ -1,5 +1,8 @@
-import { describe, expect, it } from "vitest";
-import { blockCause, describeLongFrame, describeReload, describeStartup, longFrameLogger, noteUiBlock, recentUiBlocks, type LongFrame } from "@/lib/perfWatch";
+import { describe, expect, it, vi } from "vitest";
+import { blockCause, describeLoad, describeLongFrame, describeReload, describeStartup, longFrameLogger, noteUiBlock, recentBlocks, recentUiBlocks, type LongFrame } from "@/lib/perfWatch";
+
+const invoke = vi.hoisted(() => vi.fn());
+vi.mock("@/lib/ipc", () => ({ invoke }));
 
 const frame = (duration: number, startTime = 12_300): LongFrame => ({
   startTime,
@@ -35,6 +38,35 @@ describe("frames that block the interface", () => {
     expect(lines).toHaveLength(2);
     expect(lines[1]).toMatch(/^\[ui-block\] 250 ms frame .* \(\+2 more before it, longest 900 ms\)$/);
   });
+  it("give a freeze of a second or more its own line", () => {
+    const lines: string[] = [];
+    let t = 0;
+    const take = longFrameLogger((l) => lines.push(l), () => t);
+    take(frame(300));
+    t = 1_000;
+    take(frame(5_144));
+    t = 2_000;
+    take(frame(1_500));
+    expect(lines.map((l) => l.split(" ms")[0])).toEqual(["[ui-block] 300", "[ui-block] 5144"]);
+    t = 7_000;
+    take(frame(2_000));
+    expect(lines[2]).toContain("(+1 more before it, longest 1500 ms)");
+  });
+
+  it("say how long a frame without a script waited to be drawn", () => {
+    expect(describeLongFrame({ startTime: 1_000, duration: 2_001, blockingDuration: 0, renderStart: 2_990 })).toBe(
+      "[ui-block] 2001 ms frame (0 ms blocking) at 1.0 s, waited 1990 ms to be drawn",
+    );
+    expect(describeLongFrame({ startTime: 1_000, duration: 2_001, blockingDuration: 0, renderStart: 0 })).not.toContain("waited");
+    expect(describeLongFrame({ ...frame(2_001), renderStart: 14_000 })).not.toContain("waited");
+  });
+
+  it("say how busy the PC was", () => {
+    expect(describeLoad({ cpu: 97, memory: 61, work: [{ name: "rustc", count: 13, cpu: 71 }] })).toBe("CPU 97%, memory 61%, rustc ×13 71%");
+    expect(describeLoad({ cpu: null, memory: null, work: [] })).toBe("");
+    expect(describeLoad(null)).toBe("");
+  });
+
   it("keep the latest five for Diagnostics, newest first, with what ran longest", () => {
     expect(blockCause(frame(340))).toBe("280 ms · TimerHandler:setTimeout (chat-def.js:10)");
     expect(blockCause({ startTime: 0, duration: 250 })).toBe("");
@@ -45,6 +77,17 @@ describe("frames that block the interface", () => {
     expect(count).toBe(7);
     expect(latest.map((b) => b.duration)).toEqual([207, 206, 205, 204, 203]);
     expect(latest[0]).toMatchObject({ at: 8_000, blocking: 157 });
+  });
+
+  it("are listed with the times the main thread didn't answer", async () => {
+    const load = { cpu: 90, memory: null, work: [] };
+    invoke.mockResolvedValueOnce([2, [{ at: 7_500, duration: 2_300, command: "rag_index", load }, { at: 10, duration: 1_200, command: null, load }]]);
+    const { count, latest } = await recentBlocks();
+    expect(count).toBe(9);
+    expect(latest.map((b) => b.at)).toEqual([8_000, 7_500, 7_000, 6_000, 5_000]);
+    expect(latest[1]).toMatchObject({ duration: 2_300, cause: "rag_index", load });
+    invoke.mockRejectedValueOnce(new Error("no backend"));
+    expect((await recentBlocks()).count).toBe(7);
   });
 });
 

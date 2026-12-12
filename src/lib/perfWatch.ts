@@ -4,6 +4,10 @@ import { invoke } from "@/lib/ipc";
 const BLOCK_MS = 200;
 /** At most one such line this often: the rest are counted into the next one. */
 const LOG_EVERY_MS = 10_000;
+/** A freeze anyone notices: it gets its own line, with how busy the PC was. */
+const SEVERE_MS = 1_000;
+/** At most one of those this often, on a PC so busy that every frame is one. */
+const SEVERE_EVERY_MS = 5_000;
 
 interface LoafScript {
   invoker?: string;
@@ -20,7 +24,27 @@ export interface LongFrame {
   startTime: number;
   duration: number;
   blockingDuration?: number;
+  /** When the frame began to be drawn, or 0 when it wasn't. */
+  renderStart?: number;
   scripts?: LoafScript[];
+}
+
+/** How busy the PC was (`nyxs_load_now`): in percent, with the processes of Nyxs' own that used
+ *  the most CPU. Empty where the system can't tell. */
+export interface PcLoad {
+  cpu: number | null;
+  memory: number | null;
+  work: { name: string; count: number; cpu: number }[];
+}
+
+/** `CPU 97%, memory 61%, rustc ×13 71%`. */
+export function describeLoad(l: PcLoad | null | undefined): string {
+  if (!l) return "";
+  return [
+    l.cpu == null ? "" : `CPU ${l.cpu}%`,
+    l.memory == null ? "" : `memory ${l.memory}%`,
+    ...l.work.map((w) => `${w.name} ×${w.count} ${w.cpu}%`),
+  ].filter(Boolean).join(", ");
 }
 
 const sec = (ms: number) => `${(ms / 1000).toFixed(1)} s`;
@@ -38,28 +62,35 @@ export function describeLongFrame(f: LongFrame): string {
     return `${Math.round(s.duration)} ms in ${s.invoker || s.invokerType || "script"} (${fn}${at}${layout})`.replace(" ()", "");
   });
   const blocking = f.blockingDuration != null ? ` (${Math.round(f.blockingDuration)} ms blocking)` : "";
-  return `[ui-block] ${Math.round(f.duration)} ms frame${blocking} at ${sec(f.startTime)}${parts.length ? `: ${parts.join("; ")}` : ""}`;
+  // No script to blame: say how long the frame waited to be drawn, when that's what took it.
+  const waited = !parts.length && f.renderStart ? f.renderStart - f.startTime : 0;
+  const wait = waited >= BLOCK_MS ? `, waited ${Math.round(waited)} ms to be drawn` : "";
+  return `[ui-block] ${Math.round(f.duration)} ms frame${blocking} at ${sec(f.startTime)}${wait}${parts.length ? `: ${parts.join("; ")}` : ""}`;
 }
 
 /** Long frames to `log`, at most one line every `LOG_EVERY_MS`; the ones in between are counted
- *  into the next line. Returns what takes each frame the browser reports. */
-export function longFrameLogger(log: (line: string) => void, now = () => Date.now()): (f: LongFrame) => void {
+ *  into the next line. A severe one doesn't wait for its turn: counted into another's line, its
+ *  time and cause were lost. Returns what takes each frame the browser reports. */
+export function longFrameLogger(log: (line: string, f: LongFrame) => void, now = () => Date.now()): (f: LongFrame) => void {
   let last = -Infinity;
+  let lastSevere = -Infinity;
   let skipped = 0;
   let skippedMax = 0;
   return (f) => {
     if (f.duration < BLOCK_MS) return;
     const t = now();
-    if (t - last < LOG_EVERY_MS) {
+    const severe = f.duration >= SEVERE_MS && t - lastSevere >= SEVERE_EVERY_MS;
+    if (t - last < LOG_EVERY_MS && !severe) {
       skipped++;
       skippedMax = Math.max(skippedMax, f.duration);
       return;
     }
     last = t;
+    if (severe) lastSevere = t;
     const more = skipped ? ` (+${skipped} more before it, longest ${Math.round(skippedMax)} ms)` : "";
     skipped = 0;
     skippedMax = 0;
-    log(describeLongFrame(f) + more);
+    log(describeLongFrame(f) + more, f);
   };
 }
 
@@ -71,6 +102,8 @@ export interface UiBlock {
   blocking?: number;
   /** The script that ran longest in it, as the log names it, or "" when none was named. */
   cause: string;
+  /** How busy the PC was, once it's known; only for a freeze of a second or more. */
+  load?: PcLoad;
 }
 
 /** How many of the latest blocks Diagnostics lists. */
@@ -92,11 +125,29 @@ export function blockCause(f: LongFrame): string {
 }
 
 /** Keeps the frame for Diagnostics when it blocked; `origin` is when the page's clock started. */
-export function noteUiBlock(f: LongFrame, origin = performance.timeOrigin): void {
-  if (f.duration < BLOCK_MS) return;
+export function noteUiBlock(f: LongFrame, origin = performance.timeOrigin): UiBlock | null {
+  if (f.duration < BLOCK_MS) return null;
   blockCount++;
-  blocks.push({ at: origin + f.startTime, duration: f.duration, blocking: f.blockingDuration, cause: blockCause(f) });
+  const block: UiBlock = { at: origin + f.startTime, duration: f.duration, blocking: f.blockingDuration, cause: blockCause(f) };
+  blocks.push(block);
   if (blocks.length > KEEP_BLOCKS) blocks.shift();
+  return block;
+}
+
+/** A time the app's main thread didn't answer (`stall_watch.rs`). */
+interface NativeBlock {
+  at: number;
+  duration: number;
+  command: string | null;
+  load: PcLoad;
+}
+
+/** Every freeze for Diagnostics, the window's own thread's included: the latest, newest first. */
+export async function recentBlocks(): Promise<{ count: number; latest: UiBlock[] }> {
+  const ui = recentUiBlocks();
+  const [count, native] = await invoke<[number, NativeBlock[]]>("nyxs_native_blocks").catch((): [number, NativeBlock[]] => [0, []]);
+  const all = [...ui.latest, ...native.map((b) => ({ at: b.at, duration: b.duration, cause: b.command ?? "", load: b.load }))];
+  return { count: ui.count + count, latest: all.sort((a, b) => b.at - a.at).slice(0, KEEP_BLOCKS) };
 }
 
 const info = (message: string) => void invoke("nyxs_log_frontend", { level: "info", message }).catch(() => undefined);
@@ -104,9 +155,24 @@ const warn = (message: string) => void invoke("nyxs_log_frontend", { level: "war
 
 function watchLongFrames(): void {
   if (typeof PerformanceObserver === "undefined" || !PerformanceObserver.supportedEntryTypes?.includes("long-animation-frame")) return;
-  const log = longFrameLogger(warn);
+  const loads = new WeakMap<LongFrame, Promise<PcLoad | null>>();
+  const log = longFrameLogger((line, f) => {
+    const asked = loads.get(f);
+    if (!asked) return warn(line);
+    // Read now: by the time the PC's load is back, the window may be in front again.
+    const seen = document.hidden ? ", window hidden" : document.hasFocus() ? "" : ", window not in front";
+    void asked.then((load) => {
+      const busy = describeLoad(load);
+      warn(`${line}${seen}${busy ? ` [${busy}]` : ""}`);
+    });
+  });
   const take = (f: LongFrame) => {
-    noteUiBlock(f);
+    const block = noteUiBlock(f);
+    if (block && f.duration >= SEVERE_MS) {
+      const asked = invoke<PcLoad>("nyxs_load_now", { windowMs: Math.round(f.duration) }).catch(() => null);
+      loads.set(f, asked);
+      void asked.then((load) => { if (load) block.load = load; });
+    }
     log(f);
   };
   try {

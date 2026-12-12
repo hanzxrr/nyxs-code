@@ -46,6 +46,7 @@ mod secrets;
 #[cfg(test)]
 mod security_config;
 mod single_instance;
+mod stall_watch;
 mod startup;
 mod storage_usage;
 mod system_memory;
@@ -192,7 +193,7 @@ pub fn run() {
                 responder.respond(agent::proxy_preview(&webview, request).await);
             });
         })
-        .invoke_handler(tauri::generate_handler![
+        .invoke_handler(stall_watch::watched(tauri::generate_handler![
             save_window_state,
             agent::agent_read_file,
             agent::agent_read_file_range,
@@ -596,7 +597,9 @@ pub fn run() {
             update_prep::nyxs_prepare_update,
             update_prep::nyxs_update_install_failed,
             startup::nyxs_startup_marks,
-        ])
+            stall_watch::nyxs_load_now,
+            stall_watch::nyxs_native_blocks,
+        ]))
         .setup(|app| {
             test_data_dir::check_identifier(&app.config().identifier);
             test_data_dir::move_window_off_screen(app.handle(), MAIN_LABEL);
@@ -637,6 +640,7 @@ pub fn run() {
                 }
             }
             video::sweep_channel_data();
+            stall_watch::start(app.handle());
             startup::setup_done();
             Ok(())
         })

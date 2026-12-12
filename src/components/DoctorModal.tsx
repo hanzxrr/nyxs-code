@@ -10,7 +10,7 @@ import { detectContainer, type ContainerInfo } from "@/lib/containerInfo";
 import { localizedError, useTranslations } from "@/lib/i18n";
 import { invoke } from "@/lib/ipc";
 import { saveLogsZip } from "@/lib/logs";
-import { recentUiBlocks, type UiBlock } from "@/lib/perfWatch";
+import { describeLoad, recentBlocks, type UiBlock } from "@/lib/perfWatch";
 import { Button } from "@/components/ui/button";
 import { Dialog, DialogTitle } from "@/components/ui/dialog";
 
@@ -100,9 +100,9 @@ export function DoctorModal({
       /* default on */
     }
 
-    const ui = recentUiBlocks();
+    const ui = await recentBlocks();
     const blockLine = (b: UiBlock) =>
-      `${new Date(b.at).toLocaleTimeString(undefined, { hour: "2-digit", minute: "2-digit", second: "2-digit" })} · ${Math.round(b.duration)} ms · ${b.cause || t.uiBlockUnknown}`;
+      `${new Date(b.at).toLocaleTimeString(undefined, { hour: "2-digit", minute: "2-digit", second: "2-digit" })} · ${Math.round(b.duration)} ms · ${[b.cause || t.uiBlockUnknown, describeLoad(b.load)].filter(Boolean).join(" · ")}`;
 
     let container: ContainerInfo = { inContainer: false, runtime: null, markers: [] };
     try {
