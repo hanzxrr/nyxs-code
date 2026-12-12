@@ -108,7 +108,7 @@ export function PlayerPane({ iframeRef, state, actions, poster }: Props) {
         onPointerDown={() => requestAnimationFrame(() => document.querySelector<HTMLElement>("[data-video-keys]")?.focus())}
         className="relative min-h-0 flex-1 overflow-hidden bg-bg-200/70 dark:bg-black/30"
       >
-        {state.url && (
+        {state.url && !state.asleep && (
           <iframe
             ref={iframeRef}
             src={state.url}
@@ -123,7 +123,7 @@ export function PlayerPane({ iframeRef, state, actions, poster }: Props) {
           />
         )}
         {/* The clip without its effects, under the same frame, cut by the curtain. */}
-        {compare && state.url && (
+        {compare && state.url && !state.asleep && (
           <CompareLayer
             url={state.url}
             compare={compare}

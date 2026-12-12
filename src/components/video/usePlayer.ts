@@ -12,6 +12,9 @@ import { createLoadSender, type LoadSender } from "./playerSync";
 
 /** How long the player may take to say "ready" before the panel shows what went wrong. */
 const READY_TIMEOUT_MS = 20_000;
+/** Out of sight and unused for this long, the player's page is let go: a 3D project's holds gigabytes of memory, its
+ *  own and the graphics card's. Coming back, or the agent asking for it, loads it again where it was. */
+export const SLEEP_AFTER_MS = 5 * 60_000;
 
 export type PlayerZoom = "fit" | number;
 
@@ -40,6 +43,8 @@ export interface PlayerState {
   lastMessage: string | null;
   /** No "ready" within READY_TIMEOUT_MS. */
   timedOut: boolean;
+  /** Its page was let go after a while out of sight (SLEEP_AFTER_MS). */
+  asleep: boolean;
 }
 
 const INITIAL: PlayerState = {
@@ -59,6 +64,7 @@ const INITIAL: PlayerState = {
   loaded: false,
   lastMessage: null,
   timedOut: false,
+  asleep: false,
 };
 
 /** The project's player iframe: starts its server, keeps it in sync with the store (document,
@@ -105,6 +111,32 @@ export function usePlayer(workspace: string, slug: string, serverEpoch = 0, visi
     if (!visible) send({ type: "pause" });
   }, [visible, send]);
 
+  const sleepTimer = useRef<ReturnType<typeof setTimeout> | undefined>(undefined);
+  /** Out of sight, counts its time to sleep from now. */
+  const countToSleep = useCallback(() => {
+    clearTimeout(sleepTimer.current);
+    if (visibleRef.current) return;
+    sleepTimer.current = setTimeout(() => {
+      setState((s) => ({ ...s, asleep: true, ready: false, playing: false, loaded: false, lastMessage: null, timedOut: false }));
+    }, SLEEP_AFTER_MS);
+  }, []);
+  /** The agent asked for the player: it wakes if it sleeps. */
+  const stayAwake = useCallback(() => {
+    setState((s) => (s.asleep ? { ...s, asleep: false } : s));
+    countToSleep();
+  }, [countToSleep]);
+  // Back on screen it wakes. A document that changes out of sight is the agent at work: what its scenes say is
+  // still wanted, so that wakes it too.
+  const [seen, setSeen] = useState({ visible, timeline });
+  if (seen.visible !== visible || seen.timeline !== timeline) {
+    setSeen({ visible, timeline });
+    if (state.asleep) setState((s) => ({ ...s, asleep: false }));
+  }
+  useEffect(() => {
+    countToSleep();
+    return () => clearTimeout(sleepTimer.current);
+  }, [visible, timeline, countToSleep]);
+
   /** Play or pause. Before "ready" the player can't take it, so it is remembered (and the button
    *  shows it) until the ready handler sends it. */
   const wantPlaying = useCallback((playing: boolean) => {
@@ -136,10 +168,10 @@ export function usePlayer(workspace: string, slug: string, serverEpoch = 0, visi
 
   // Never spin forever: no "ready" in time shows what is known instead.
   useEffect(() => {
-    if (state.ready || state.startError || state.timedOut) return;
+    if (state.ready || state.startError || state.timedOut || state.asleep) return;
     const id = setTimeout(() => patch({ timedOut: true }), READY_TIMEOUT_MS);
     return () => clearTimeout(id);
-  }, [state.ready, state.startError, state.timedOut, attempt, patch]);
+  }, [state.ready, state.startError, state.timedOut, state.asleep, attempt, patch]);
 
   /** Everything the player needs after it (re)loads. */
   const pushAll = useCallback(() => {
@@ -336,8 +368,14 @@ export function usePlayer(workspace: string, slug: string, serverEpoch = 0, visi
         workspace,
         slug,
         iframe: () => iframeRef.current,
-        state: () => stateRef.current,
-        actions: () => actionsRef.current,
+        state: () => {
+          stayAwake();
+          return stateRef.current;
+        },
+        actions: () => {
+          stayAwake();
+          return actionsRef.current;
+        },
         cleanOverlay: async (run) => {
           send({ type: "setOverlay", safeAreas: false, grid: false, selectedClipId: null });
           // A frame for the player to redraw without them.
@@ -351,7 +389,7 @@ export function usePlayer(workspace: string, slug: string, serverEpoch = 0, visi
           }
         },
       }),
-    [workspace, slug, send],
+    [workspace, slug, send, stayAwake],
   );
 
   return { iframeRef, state, actions };

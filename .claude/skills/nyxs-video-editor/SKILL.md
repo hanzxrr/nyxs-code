@@ -45,6 +45,12 @@ tool or default changes, change the guide in the same commit.
   every runtime version (`~/.nyxs/video-runtime/heavy.lock`), then memory for one tab. While waiting they emit
   `progress` with a stage starting "waiting"; `tools.rs` restarts its timeout on those, `render.rs` shows
   "queued". A new script that opens Remotion tabs on a composition takes its turn the same way.
+- **How many tabs a render opens counts the GPU process too** (`renderConcurrency` in `encoder.mjs`): all the tabs share
+  one, and with 3D it took 4 to 17 GB, up and down at each change of scene. 240 frames of fake-toll at full size:
+  58 s with two tabs (8.6 GB left free), 147 s with four (0 GB left, swapping). More tabs isn't faster. Drawing a
+  half-size draft at its own size saved nothing (48.6 s against 50.9 s) and showed jagged edges: don't.
+- **The player's page goes after 5 min out of sight** (`SLEEP_AFTER_MS` in `usePlayer.ts`) and comes back when the view
+  does, when the document changes or when a tool asks for the live player.
 - **The runtime's ffmpeg is cut down**: no `fps`, `pad`, `tile`, `volumedetect` filters, no `rawvideo` muxer
   (`ffmpeg -filters` lists what exists). `pan` wants `c0=0.5*c0`. Try a new command with
   `~/.nyxs/video-runtime/<hash>/node_modules/@remotion/compositor-win32-x64-msvc/ffmpeg.exe` before shipping it.

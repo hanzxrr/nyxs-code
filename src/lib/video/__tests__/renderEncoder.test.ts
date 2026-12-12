@@ -62,8 +62,10 @@ describe("render encoder", () => {
     const plenty = { free: 64 * GB };
     expect([1, 4, 8, 16, 32].map((n) => encoder.renderConcurrency(n, plenty))).toEqual([1, 2, 3, 5, 6]);
     const scenes = { compositions: [{ tracks: [{ clips: [{ type: "video" }, { type: "scene" }] }] }] };
-    // 3D worlds hold about 2.5 GB a tab: 12 GB free leaves room for two, a 2D video for five.
-    expect(encoder.renderConcurrency(16, { timeline: scenes, free: 12 * GB })).toBe(2);
+    // A 3D tab is its own 2.5 GB and its part of the GPU process: 23 GB free is room for two (four were opened,
+    // and the computer ran out), 12 GB for one; a 2D video takes five there.
+    expect(encoder.renderConcurrency(12, { timeline: scenes, free: 23.5 * GB })).toBe(2);
+    expect(encoder.renderConcurrency(16, { timeline: scenes, free: 12 * GB })).toBe(1);
     expect(encoder.renderConcurrency(16, { timeline: { compositions: [{ tracks: [{ clips: [{ type: "video" }] }] }] }, free: 12 * GB })).toBe(5);
     // Never none.
     expect(encoder.renderConcurrency(16, { timeline: scenes, free: 1 * GB })).toBe(1);

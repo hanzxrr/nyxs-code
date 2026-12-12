@@ -97,12 +97,20 @@ export function withEncoderArgs(args, extra) {
  */
 export function renderConcurrency(cpus, { timeline = null, free = os.freemem() } = {}) {
   const byCpu = Math.min(6, Math.max(1, Math.ceil(cpus * 0.3)));
-  // And by memory: six 3D tabs filled 20 of 32 GB and stalled the PC (agloe, 2026-12-09). At most half
-  // of what is free.
-  return Math.max(1, Math.min(byCpu, Math.floor((free * 0.5) / tabMemory(timeline))));
+  // And by memory: six 3D tabs filled 20 of 32 GB and stalled the PC (agloe, 2026-12-09). Counting only the
+  // tabs wasn't enough: four of them took 11 GB, and the GPU process they share another 4 to 17 GB, up and
+  // down with each change of scene, until 0.1 GB was left (fake-toll, 2026-12-12). Two
+  // tabs drew the same 240 frames at full size in 58 s, and four, swapping to disk, in 147 s.
+  const scenes = hasScenes(timeline);
+  const perTab = tabMemory(timeline) + (scenes ? GPU_PER_SCENE_TAB : 0);
+  return Math.max(1, Math.min(byCpu, Math.floor((free * (scenes ? 0.6 : 0.5)) / perTab)));
 }
 
-/** What one headless tab drawing this timeline holds: about 2.5 GB with a realistic 3D scene, far less without. */
+/** What each tab drawing 3D adds to the GPU process at its highest (17 GB of memory with four of them). */
+const GPU_PER_SCENE_TAB = 4.25 * 1024 ** 3;
+
+/** What one headless tab drawing this timeline holds by itself, without its share of the GPU process: about 2.5 GB
+ *  with a realistic 3D scene, far less without. */
 export function tabMemory(timeline) {
   return hasScenes(timeline) ? 2.5 * 1024 ** 3 : 0.6 * 1024 ** 3;
 }
