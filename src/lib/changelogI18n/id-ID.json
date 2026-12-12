@@ -1,4 +1,17 @@
 {
+ "0.8.100": {
+  "added": [
+   "Render menunjukkan saat video masih disiapkan, misalnya selagi kartu grafis disiapkan, dan sudah berapa lama, bukan hitungan yang diam di 0."
+  ],
+  "improved": [
+   "Saat efek 3D sebuah adegan membekukan jendela, agen yang membuatnya diberi tahu berapa lama, agar bisa meringankannya."
+  ],
+  "fixed": [
+   "Video dengan efek 3D berat mendapat waktu render lebih lama, dan satu percobaan lagi bingkai demi bingkai, bukan gagal selagi kartu grafis disiapkan.",
+   "Agen bisa kembali menambahkan adegannya sendiri ke video: adegan yang valid sebelumnya ditolak.",
+   "Memperbarui driver grafis di Windows saat Nyxs terbuka tidak lagi dilaporkan sebagai galat Nyxs."
+  ]
+ },
  "0.8.99": {
   "added": [
    "Instruksi Anda di Pengaturan › Nyxs Anda kini sampai ke semua agen, termasuk Codex, Grok, Cursor, dan lainnya, serta ke panggilan suara.",

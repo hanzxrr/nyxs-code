@@ -1,4 +1,17 @@
 {
+ "0.8.100": {
+  "added": [
+   "Renders muestra cuándo un video todavía se está preparando, por ejemplo mientras se prepara la tarjeta gráfica, y cuánto tiempo lleva, en lugar de un contador parado en 0."
+  ],
+  "improved": [
+   "Cuando los efectos 3D de una escena congelan la ventana, el agente que los hizo recibe el aviso de cuánto duró, para que pueda aligerarlos."
+  ],
+  "fixed": [
+   "Los videos con efectos 3D pesados tienen más tiempo para renderizarse, y otro intento dibujando un fotograma cada vez, en lugar de fallar mientras se prepara la tarjeta gráfica.",
+   "El agente vuelve a poder añadir sus propias escenas a un video: se rechazaban las que eran válidas.",
+   "Actualizar el controlador gráfico en Windows con Nyxs abierto ya no se notifica como un error de Nyxs."
+  ]
+ },
  "0.8.99": {
   "added": [
    "Tus instrucciones de Ajustes › Tu Nyxs llegan ahora a todos los agentes, incluidos Codex, Grok, Cursor y los demás, y también a las llamadas de voz.",

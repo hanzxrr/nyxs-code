@@ -13,6 +13,286 @@ export interface ChangelogEntry {
 
 export const CHANGELOG: ChangelogEntry[] = [
   {
+    "version": "0.8.100",
+    "date": "December 12, 2026",
+    "added": [
+      "Renders shows when a video is still getting ready, such as while the graphics card is being prepared, and for how long, instead of a count stuck at 0."
+    ],
+    "improved": [
+      "When a scene's 3D effects freeze the window, the agent that made them is told for how long, so it can make them lighter."
+    ],
+    "fixed": [
+      "Videos with heavy 3D effects get more time to render, and another try drawing one frame at a time, instead of failing while the graphics card gets ready.",
+      "The agent can add its own scenes to a video again: valid ones were being rejected.",
+      "Updating the graphics driver on Windows with Nyxs open is no longer reported as an error in Nyxs."
+    ],
+    "card": {
+      "v": 1,
+      "slides": [
+        {
+          "title": {
+            "en-US": "Renders you can follow",
+            "es-ES": "Sigue cada render",
+            "fr-FR": "Suivez chaque rendu",
+            "de-DE": "Renderings im Blick",
+            "it-IT": "Segui ogni render",
+            "pt-BR": "Acompanhe cada render",
+            "id-ID": "Pantau setiap render",
+            "ja-JP": "レンダリングが見える",
+            "ko-KR": "렌더링을 한눈에",
+            "hi-IN": "हर रेंडर पर नज़र"
+          },
+          "desc": {
+            "en-US": "Renders says when a video is still getting ready, and for how long.",
+            "es-ES": "Renders dice cuándo un video aún se prepara y cuánto tiempo lleva.",
+            "fr-FR": "Rendus indique quand une vidéo se prépare encore, et depuis quand.",
+            "de-DE": "Renderings zeigt, ob ein Video noch vorbereitet wird und wie lange.",
+            "it-IT": "Render dice se un video è ancora in preparazione e da quanto.",
+            "pt-BR": "Renderizações mostra se um vídeo ainda se prepara e há quanto tempo.",
+            "id-ID": "Render menunjukkan video yang masih disiapkan dan sudah berapa lama.",
+            "ja-JP": "動画の準備中と、その経過時間が表示されます。",
+            "ko-KR": "영상이 준비 중인지, 얼마나 지났는지 알려 줍니다.",
+            "hi-IN": "बताता है कि वीडियो अभी तैयार हो रहा है और कितनी देर से।"
+          },
+          "scene": {
+            "kind": "mascot",
+            "steps": [
+              {
+                "pose": "think",
+                "label": {
+                  "en-US": "Preparing…",
+                  "es-ES": "Preparando…",
+                  "fr-FR": "Préparation…",
+                  "de-DE": "Vorbereitung…",
+                  "it-IT": "Preparazione…",
+                  "pt-BR": "Preparando…",
+                  "id-ID": "Menyiapkan…",
+                  "ja-JP": "準備中…",
+                  "ko-KR": "준비 중…",
+                  "hi-IN": "तैयारी…"
+                }
+              },
+              {
+                "pose": "code",
+                "label": {
+                  "en-US": "Rendering…",
+                  "es-ES": "Renderizando…",
+                  "fr-FR": "Rendu…",
+                  "de-DE": "Rendern…",
+                  "it-IT": "Rendering…",
+                  "pt-BR": "Renderizando…",
+                  "id-ID": "Merender…",
+                  "ja-JP": "レンダリング中…",
+                  "ko-KR": "렌더링 중…",
+                  "hi-IN": "रेंडर…"
+                }
+              },
+              {
+                "pose": "celebrate",
+                "label": {
+                  "en-US": "Video ready",
+                  "es-ES": "Video listo",
+                  "fr-FR": "Vidéo prête",
+                  "de-DE": "Video fertig",
+                  "it-IT": "Video pronto",
+                  "pt-BR": "Vídeo pronto",
+                  "id-ID": "Video siap",
+                  "ja-JP": "動画が完成",
+                  "ko-KR": "영상 완성",
+                  "hi-IN": "वीडियो तैयार"
+                }
+              }
+            ]
+          }
+        },
+        {
+          "title": {
+            "en-US": "Heavy 3D gets finished",
+            "es-ES": "El 3D pesado termina",
+            "fr-FR": "La 3D lourde aboutit",
+            "de-DE": "Schweres 3D wird fertig",
+            "it-IT": "Il 3D pesante arriva",
+            "pt-BR": "3D pesado até o fim",
+            "id-ID": "3D berat pun selesai",
+            "ja-JP": "重い3Dも最後まで",
+            "ko-KR": "무거운 3D도 끝까지",
+            "hi-IN": "भारी 3D भी पूरा"
+          },
+          "desc": {
+            "en-US": "Renders wait longer for your graphics card, then try again.",
+            "es-ES": "Los renders esperan más a tu tarjeta gráfica y lo intentan otra vez.",
+            "fr-FR": "Les rendus attendent plus votre carte graphique, puis réessaient.",
+            "de-DE": "Renderings warten länger auf die Grafikkarte und versuchen es erneut.",
+            "it-IT": "I render aspettano di più la scheda grafica, poi riprovano.",
+            "pt-BR": "Os renders esperam mais pela placa de vídeo e tentam de novo.",
+            "id-ID": "Render menunggu kartu grafis lebih lama, lalu mencoba lagi.",
+            "ja-JP": "グラフィックカードを長めに待ち、もう一度試します。",
+            "ko-KR": "그래픽 카드를 더 오래 기다리고 다시 시도합니다.",
+            "hi-IN": "रेंडर ग्राफ़िक्स कार्ड का ज़्यादा इंतज़ार कर फिर कोशिश करते हैं।"
+          },
+          "scene": {
+            "kind": "terminal",
+            "lines": [
+              {
+                "kind": "out",
+                "text": "preparing graphics card"
+              },
+              {
+                "kind": "out",
+                "text": "one frame at a time"
+              },
+              {
+                "kind": "out",
+                "text": "900/900 frames"
+              },
+              {
+                "kind": "ok",
+                "text": "video.mp4 saved"
+              }
+            ]
+          }
+        },
+        {
+          "title": {
+            "en-US": "Lighter effects",
+            "es-ES": "Efectos más ligeros",
+            "fr-FR": "Effets plus légers",
+            "de-DE": "Leichtere Effekte",
+            "it-IT": "Effetti più leggeri",
+            "pt-BR": "Efeitos mais leves",
+            "id-ID": "Efek lebih ringan",
+            "ja-JP": "エフェクトを軽く",
+            "ko-KR": "더 가벼운 효과",
+            "hi-IN": "हल्के इफ़ेक्ट"
+          },
+          "desc": {
+            "en-US": "The agent is told when its 3D effects freeze the window.",
+            "es-ES": "El agente se entera si sus efectos 3D congelan la ventana.",
+            "fr-FR": "L’agent est averti si ses effets 3D figent la fenêtre.",
+            "de-DE": "Der Agent erfährt, wenn seine 3D-Effekte das Fenster einfrieren.",
+            "it-IT": "L’agente viene avvisato se i suoi effetti 3D bloccano la finestra.",
+            "pt-BR": "O agente é avisado se seus efeitos 3D travam a janela.",
+            "id-ID": "Agen diberi tahu jika efek 3D-nya membekukan jendela.",
+            "ja-JP": "3Dエフェクトで画面が固まると、エージェントに伝わります。",
+            "ko-KR": "3D 효과로 창이 멈추면 에이전트에게 알려 줍니다.",
+            "hi-IN": "3D इफ़ेक्ट से विंडो अटके तो एजेंट को पता चलता है।"
+          },
+          "scene": {
+            "kind": "mascot",
+            "steps": [
+              {
+                "pose": "surprised",
+                "label": {
+                  "en-US": "Too heavy",
+                  "es-ES": "Muy pesado",
+                  "fr-FR": "Trop lourd",
+                  "de-DE": "Zu schwer",
+                  "it-IT": "Troppo pesante",
+                  "pt-BR": "Pesado demais",
+                  "id-ID": "Terlalu berat",
+                  "ja-JP": "重すぎる",
+                  "ko-KR": "너무 무거움",
+                  "hi-IN": "बहुत भारी"
+                }
+              },
+              {
+                "pose": "code",
+                "label": {
+                  "en-US": "Trimming it",
+                  "es-ES": "Aligerando",
+                  "fr-FR": "J’allège",
+                  "de-DE": "Wird leichter",
+                  "it-IT": "Alleggerisco",
+                  "pt-BR": "Aliviando",
+                  "id-ID": "Meringankan",
+                  "ja-JP": "軽量化中",
+                  "ko-KR": "줄이는 중",
+                  "hi-IN": "हल्का करना"
+                }
+              },
+              {
+                "pose": "celebrate",
+                "label": {
+                  "en-US": "Smooth",
+                  "es-ES": "Fluido",
+                  "fr-FR": "Fluide",
+                  "de-DE": "Flüssig",
+                  "it-IT": "Fluido",
+                  "pt-BR": "Fluido",
+                  "id-ID": "Lancar",
+                  "ja-JP": "なめらか",
+                  "ko-KR": "매끄러움",
+                  "hi-IN": "सहज"
+                }
+              }
+            ]
+          }
+        },
+        {
+          "title": {
+            "en-US": "And also",
+            "es-ES": "Y además",
+            "fr-FR": "Et aussi",
+            "de-DE": "Außerdem",
+            "it-IT": "E inoltre",
+            "pt-BR": "E também",
+            "id-ID": "Dan juga",
+            "ja-JP": "ほかにも",
+            "ko-KR": "그리고",
+            "hi-IN": "और भी"
+          },
+          "desc": {
+            "en-US": "More fixes for videos and error reports.",
+            "es-ES": "Más arreglos en videos e informes de errores.",
+            "fr-FR": "D’autres corrections pour les vidéos et les rapports d’erreur.",
+            "de-DE": "Weitere Korrekturen für Videos und Fehlerberichte.",
+            "it-IT": "Altre correzioni per video e segnalazioni errori.",
+            "pt-BR": "Mais correções em vídeos e relatórios de erros.",
+            "id-ID": "Perbaikan lain untuk video dan laporan galat.",
+            "ja-JP": "動画とエラーレポートの修正です。",
+            "ko-KR": "영상과 오류 보고서를 더 고쳤습니다.",
+            "hi-IN": "वीडियो और त्रुटि रिपोर्ट में और सुधार।"
+          },
+          "scene": {
+            "kind": "list",
+            "items": [
+              {
+                "tag": "fixed",
+                "text": {
+                  "en-US": "The agent can add its own scenes again",
+                  "es-ES": "El agente vuelve a poder añadir sus escenas",
+                  "fr-FR": "L’agent peut de nouveau ajouter ses scènes",
+                  "de-DE": "Der Agent kann wieder eigene Szenen einfügen",
+                  "it-IT": "L’agente può di nuovo aggiungere le sue scene",
+                  "pt-BR": "O agente volta a adicionar suas próprias cenas",
+                  "id-ID": "Agen bisa menambahkan adegannya lagi",
+                  "ja-JP": "エージェントが自作シーンを再び追加できます",
+                  "ko-KR": "에이전트가 다시 자체 장면을 추가합니다",
+                  "hi-IN": "एजेंट फिर अपने सीन जोड़ सकता है"
+                }
+              },
+              {
+                "tag": "fixed",
+                "text": {
+                  "en-US": "Graphics driver updates aren't reported as errors",
+                  "es-ES": "Actualizar el driver gráfico ya no cuenta como error",
+                  "fr-FR": "Mettre à jour le pilote graphique n’est plus une erreur",
+                  "de-DE": "Grafiktreiber-Updates gelten nicht mehr als Fehler",
+                  "it-IT": "Aggiornare il driver grafico non è più un errore",
+                  "pt-BR": "Atualizar o driver de vídeo não conta mais como erro",
+                  "id-ID": "Pembaruan driver grafis tak lagi dianggap galat",
+                  "ja-JP": "ドライバー更新をエラーとして報告しません",
+                  "ko-KR": "그래픽 드라이버 업데이트는 오류로 보고하지 않습니다",
+                  "hi-IN": "ग्राफ़िक्स ड्राइवर अपडेट अब त्रुटि नहीं गिना जाता"
+                }
+              }
+            ]
+          }
+        }
+      ]
+    }
+  },
+  {
     "version": "0.8.99",
     "date": "December 12, 2026",
     "added": [

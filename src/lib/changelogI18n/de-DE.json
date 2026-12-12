@@ -1,4 +1,17 @@
 {
+ "0.8.100": {
+  "added": [
+   "Renderings zeigt, wenn ein Video noch vorbereitet wird, etwa während die Grafikkarte vorbereitet wird, und wie lange schon, statt eines Zählers, der bei 0 steht."
+  ],
+  "improved": [
+   "Wenn die 3D-Effekte einer Szene das Fenster einfrieren, erfährt der Agent, der sie erstellt hat, wie lange, damit er sie leichter machen kann."
+  ],
+  "fixed": [
+   "Videos mit schweren 3D-Effekten bekommen mehr Zeit zum Rendern und einen weiteren Versuch, Bild für Bild, statt zu scheitern, während die Grafikkarte vorbereitet wird.",
+   "Der Agent kann wieder eigene Szenen in ein Video einfügen: Gültige Szenen wurden abgelehnt.",
+   "Ein Update des Grafiktreibers unter Windows bei geöffnetem Nyxs wird nicht mehr als Fehler von Nyxs gemeldet."
+  ]
+ },
  "0.8.99": {
   "added": [
    "Deine Anweisungen unter Einstellungen › Dein Nyxs erreichen jetzt jeden Agenten, auch Codex, Grok, Cursor und die anderen, und ebenso Sprachanrufe.",
