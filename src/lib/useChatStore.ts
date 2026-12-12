@@ -7,6 +7,7 @@ import {
   setLiveMessage,
   snapshotLiveMessages,
   withLiveMessages,
+  type LiveMessages,
 } from "@/lib/liveMessages";
 import { chatIndexJson, loadChatIndex, loadChatMessages, saveChatFile, saveChatIndex, type Chat } from "@/lib/chatStore";
 import {
@@ -31,6 +32,8 @@ const UNLOAD_IDLE_MS = 2 * 60_000;
 
 /** How often a reply being written reaches the chats' state (its row gets every tick). */
 const LIVE_COMMIT_MS = 1000;
+
+const NO_REPLIES: LiveMessages = new Map();
 
 /** A ref whose `current` is the chats with the replies being written folded in: what async code
  *  and stable callbacks read. Setting it sets the chats underneath. */
@@ -62,12 +65,15 @@ export function useChatStore() {
   const liveActiveIdRef = useRef(activeId);
 
   // Every change to the chats folds the live replies in first, from a snapshot taken now (the
-  // updater must stay pure). Each one is numbered: once a commit holds the last one asked for,
-  // the state has every live reply and the live store empties. Until then a reply's ticks go
-  // through the state too, so none is applied to a copy the state is about to replace.
+  // updater must stay pure). Each one is numbered: once a commit holds it, the state has every
+  // live reply and the live store empties. While some are still to be committed a reply's ticks go
+  // through the state too, so none is applied to a copy the state is about to replace, and only
+  // the first change of those folds the live replies in: they haven't changed since, and folding
+  // them again undid every patch asked for in between (a turn that ended in that moment lost its
+  // usage and the point its session resumes from, and any text not yet committed).
   const asked = useRef({ last: 0, held: 0, by: new WeakMap<Chat[], number>() });
   const setChats = useCallback((action: SetStateAction<Chat[]>) => {
-    const replies = snapshotLiveMessages();
+    const replies = asked.current.held === asked.current.last ? snapshotLiveMessages() : NO_REPLIES;
     const n = ++asked.current.last;
     const by = asked.current.by;
     setChatsState((prev) => {
@@ -83,7 +89,7 @@ export function useChatStore() {
     const n = asked.current.by.get(chats);
     if (n !== undefined && n > asked.current.held) {
       asked.current.held = n;
-      if (n === asked.current.last) clearLiveMessages();
+      clearLiveMessages();
     }
   });
 

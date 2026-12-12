@@ -25,6 +25,13 @@ update still held the old live copy with `streaming: true`, folded it over the f
 and the chat stayed on "Working…" after the agent had finished. v0.8.67 fixed it with the two
 checks above.
 
+**Live replies are folded in once, not by every update.** `setChats` folds the snapshot only when
+the state holds every update asked for before (`asked.held === asked.last`). In between, patches go
+through the state, and folding the same old copies again undid them: a turn that ended while
+another update was waiting for React lost its usage, its `responseMessages` (where Claude Code
+resumes the session) and its last text. After a compaction the chat then got stuck or lost its
+context ("keeps every change made while React has yet to apply another one").
+
 ## When changing this
 
 - Keep live copies keyed by chat and message (`keyOf`), and only for replies that stream.

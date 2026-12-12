@@ -93,6 +93,23 @@ describe("a reply being written", () => {
     hook.unmount();
   });
 
+  it("keeps every change made while React has yet to apply another one", async () => {
+    const { hook } = await streamingStore();
+    act(() => hook.result.current.patchMessage("c1", "a1", append("todo el texto")));
+    // Something changes the chats as the turn ends, and the reply's last patches (its usage, the
+    // point its session resumes from) come before React commits it.
+    await act(async () => {
+      hook.result.current.setChats((prev) => prev.map((c) => ({ ...c, title: "Hecho" })));
+      hook.result.current.patchMessage("c1", "a1", append(", fin"));
+      hook.result.current.patchMessage("c1", "a1", (m) => ({ ...m, tokens: 7 }));
+      hook.result.current.patchMessage("c1", "a1", (m) => ({ ...m, responseMessages: [{ role: "assistant", content: "x" }] }));
+      hook.result.current.patchMessage("c1", "a1", (m) => ({ ...m, streaming: false }));
+    });
+    const done = hook.result.current.chats[0].messages.find((m) => m.id === "a1");
+    expect(done).toMatchObject({ content: "todo el texto, fin", tokens: 7, responseMessages: [{ role: "assistant", content: "x" }], streaming: false });
+    hook.unmount();
+  });
+
   it("never shows a leftover live copy over a finished reply", () => {
     live.setLiveMessage("c1", "a1", reply("viejo", true));
     const { result } = renderHook(() => live.useLiveMessage("c1", reply("final", false)));
