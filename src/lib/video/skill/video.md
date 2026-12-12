@@ -238,6 +238,15 @@ Clip: `{ "id": "stat", "type": "scene", "file": "StatCounter.tsx", "exportName":
 - Data fetching: `delayRender()`/`continueRender()` around it, or better, put the data in `props`.
 - A scene renders transparent unless it paints a background (`AbsoluteFill style={{ background }}`), so it can sit over video.
 
+## Your own WebGL (a scene that writes its own shaders)
+
+The editor's player shares the graphics process with the whole Nyxs window: while the card builds a shader, **the user's app stands frozen**, and again on every edit of it. A raymarched scene froze it for half a minute. Most of that time goes on the shader's **first draw**, after the link, so a quick link proves nothing.
+
+- Size is what costs: the compiler copies a function's whole body into every place that calls it, and unrolls loops with fixed bounds. Call the distance function from as few places as you can, and never twice for one point: work out each shape once into a variable and choose or mix after (`mix(a(p), b(p), k)` next to branches that call `a(p)` and `b(p)` again is double; undoing that alone took one shader from 13 s to 4 s).
+- A normal is one loop of four looks with one call inside, not four calls written out. Start loops at a `uniform int` that is always 0, so they stay loops.
+- Split a shader that does several jobs into passes, and leave out what a frame doesn't need.
+- After writing or changing a shader, take a `screenshot` from the player: it says when the window froze and for how long. Over 1 s, make the shader smaller before going on. Draw once with every program at the start, so none is left for the middle of playback.
+
 ## 3D scenes: `@nyxs/3d`
 
 A realistic 3D world (photographed ground and walls, real cars, trees, animals and food, lit by a real sky) where the people are cartoon 3D figures, with lens blur, weather and effects, all in one component. Use it for animated stories; a title, a chart or a UI mockup is better flat. A scene is a normal file in `scenes/` that returns a `<World>`. This is the kit's plain form; **a scene with people is directed by name** (further down), without typing a camera position:

@@ -153,7 +153,29 @@ export async function recentBlocks(): Promise<{ count: number; latest: UiBlock[]
 const info = (message: string) => void invoke("nyxs_log_frontend", { level: "info", message }).catch(() => undefined);
 const warn = (message: string) => void invoke("nyxs_log_frontend", { level: "warn", message }).catch(() => undefined);
 
-type SevereBlock = (f: LongFrame, line: string, load: PcLoad | null) => void;
+/** Shaders a video scene had the graphics card build, the latest last. */
+const shaderBuilds: { at: number; slow: (ms: number) => void }[] = [];
+const KEEP_BUILDS = 20;
+/** A freeze starts with the first frame after the build began, which may be a little later. */
+const BUILD_LEAD_MS = 3_000;
+
+/** A video scene is about to build shaders, or to draw with new ones, at `at` (ms since the epoch).
+ *  `slow` is told if the window freezes over it: its page and this one share the GPU process. */
+export function noteShaderBuild(at: number, slow: (ms: number) => void): void {
+  shaderBuilds.push({ at, slow });
+  if (shaderBuilds.length > KEEP_BUILDS) shaderBuilds.shift();
+}
+
+/** The shader build a frame waited for, if that's what it did. */
+export function shaderBuildBehind(f: LongFrame, now = Date.now(), clock = performance.now()) {
+  if ((f.blockingDuration ?? f.duration) >= f.duration / 2) return undefined;
+  // From now back, not from `timeOrigin`: the page's clock stops while the PC sleeps.
+  const start = now - (clock - f.startTime);
+  return shaderBuilds.filter((b) => b.at >= start - BUILD_LEAD_MS && b.at <= start + f.duration).pop();
+}
+
+/** `shaders`: the frame waited for a video scene's shaders. */
+type SevereBlock = (f: LongFrame, line: string, load: PcLoad | null, shaders: boolean) => void;
 let severeBlock: SevereBlock | null = null;
 
 /** Tells `cb` of each logged freeze of a second or more that the user could see. */
@@ -172,9 +194,10 @@ function watchLongFrames(): void {
     const seen = hidden ? ", window hidden" : document.hasFocus() ? "" : ", window not in front";
     void asked.then((load) => {
       const busy = describeLoad(load);
-      const whole = `${line}${seen}${busy ? ` [${busy}]` : ""}`;
+      const shaders = !!shaderBuildBehind(f);
+      const whole = `${line}${shaders ? ", building a video scene's shaders" : ""}${seen}${busy ? ` [${busy}]` : ""}`;
       warn(whole);
-      if (!hidden) severeBlock?.(f, whole, load);
+      if (!hidden) severeBlock?.(f, whole, load, shaders);
     });
   });
   const take = (f: LongFrame) => {
@@ -182,7 +205,11 @@ function watchLongFrames(): void {
     if (block && f.duration >= SEVERE_MS) {
       const asked = invoke<PcLoad>("nyxs_load_now", { windowMs: Math.round(f.duration) }).catch(() => null);
       loads.set(f, asked);
-      void asked.then((load) => { if (load) block.load = load; });
+      void asked.then((load) => {
+        if (load) block.load = load;
+        // Only now: the player's message may come after the frame it explains.
+        shaderBuildBehind(f)?.slow(f.duration);
+      });
     }
     log(f);
   };

@@ -9,7 +9,7 @@ const fake = vi.hoisted(() => ({
   sent: [] as Record<string, unknown>[],
   faults: [] as unknown[],
   onFault: null as (() => void) | null,
-  severe: null as ((f: LongFrame, line: string, load: PcLoad | null) => void) | null,
+  severe: null as ((f: LongFrame, line: string, load: PcLoad | null, shaders: boolean) => void) | null,
 }));
 vi.mock("@tauri-apps/plugin-http", () => ({
   fetch: async (url: string, init: { body: string }) => {
@@ -206,11 +206,13 @@ describe("sending", () => {
     await start();
     fake.faults = [{ kind: "freeze", cause: "command:save_window_state", message: "[native-block] …", duration: 1_600, load }];
     fake.onFault!();
-    fake.severe!({ startTime: 0, duration: 5_144.4, blockingDuration: 0 }, "[ui-block] 5144 ms frame", null);
+    fake.severe!({ startTime: 0, duration: 5_144.4, blockingDuration: 0 }, "[ui-block] 5144 ms frame", null, false);
+    fake.severe!({ startTime: 0, duration: 11_720, blockingDuration: 0 }, "[ui-block] 11720 ms frame", null, true);
     await pass(5_000);
     expect(fake.sent.map((s) => [s.kind, s.cause, s.detail])).toEqual([
       ["crash", "gpu:crashed", { os: "Windows 11 Pro" }],
       ["freeze", "render", { duration: 5_144, os: "Windows 11 Pro" }],
+      ["freeze", "render:shaders", { duration: 11_720, os: "Windows 11 Pro" }],
       ["freeze", "command:save_window_state", { duration: 1_600, cpu: 97, work: load.work, os: "Windows 11 Pro" }],
     ]);
   });

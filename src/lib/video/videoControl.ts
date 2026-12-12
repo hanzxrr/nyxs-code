@@ -661,6 +661,22 @@ export function logVideoEvent(workspace: string, slug: string, entry: Omit<Video
   logs.set(key, list.slice(-MAX_LOG));
 }
 
+const SLOW_SHADERS = "The graphics card took";
+
+/** A scene's shaders froze the whole window while they were built: the agent that wrote them can't see it. */
+export function logSlowShaders(workspace: string, slug: string, ms: number): void {
+  logVideoEvent(workspace, slug, {
+    level: "error",
+    source: "scene",
+    message: `${SLOW_SHADERS} ${(ms / 1000).toFixed(1)} s to build a scene's WebGL shaders, and the user's whole Nyxs window stood frozen meanwhile. It happens again on every edit of them. Make the shader smaller before you go on (guide, topic "webgl").`,
+  });
+}
+
+/** The latest such warning since `since`, for the tool whose picture waited for it. */
+export function slowShadersSince(workspace: string, slug: string, since: number): string | null {
+  return readVideoLog(workspace, slug).filter((e) => e.at >= since && e.message.startsWith(SLOW_SHADERS)).pop()?.message ?? null;
+}
+
 export function readVideoLog(workspace: string, slug: string, clear = false): VideoLogEntry[] {
   const key = keyOf(workspace, slug);
   const list = logs.get(key) ?? [];

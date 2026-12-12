@@ -1,11 +1,12 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { useTranslations } from "@/lib/i18n";
 import { logFrontendWarning } from "@/lib/logs";
+import { noteShaderBuild } from "@/lib/perfWatch";
 import { isPlayerMessage, postToPlayer, type FromPlayerMessage, type ToPlayerMessage } from "@/lib/video/playerProtocol";
 import { setPlayerFullscreen } from "@/lib/video/playerView";
 import { panUrlsFor, subscribePanSources, usePanSources } from "@/lib/video/panSources";
 import { getPlayhead, getTimelineState, isGestureActive, setPlayhead, subscribePlayhead, timelineActions, useTimelineStore } from "@/lib/video/timelineStore";
-import { logVideoEvent, registerLivePlayer, type SceneIssue } from "@/lib/video/videoControl";
+import { logSlowShaders, logVideoEvent, registerLivePlayer, type SceneIssue } from "@/lib/video/videoControl";
 import { acquirePlayer, releasePlayer, resetPlayer } from "./playerClient";
 import { createLoadSender, type LoadSender } from "./playerSync";
 
@@ -214,6 +215,9 @@ export function usePlayer(workspace: string, slug: string, serverEpoch = 0, visi
           logFrontendWarning(`[video] scene build failed${msg.files.length ? ` (${msg.files.join(", ")})` : ""}: ${msg.message.split("\n")[0]}`);
           break;
         }
+        case "shaders":
+          noteShaderBuild(msg.at, (ms) => logSlowShaders(workspace, slug, ms));
+          break;
         case "clipClicked":
           timelineActions.select([msg.clipId]);
           break;
