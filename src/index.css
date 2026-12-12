@@ -384,7 +384,8 @@ html[data-reduce-motion="on"] .setting-flash {
   transition: none !important;
 }
 
-/* The glint running along the divider while a conversation is being compacted. */
+/* The glint running along the divider while a conversation is being compacted, and along a render's
+   bar until its first frame. */
 @keyframes compact-sweep {
   from {
     left: -40%;

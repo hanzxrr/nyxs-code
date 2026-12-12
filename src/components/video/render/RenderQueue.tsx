@@ -1,4 +1,4 @@
-import { useEffect, useRef } from "react";
+import { useEffect, useRef, useState } from "react";
 import { CheckCircle2, CircleSlash, ExternalLink, FolderOpen, Loader2, Upload, X, XCircle } from "lucide-react";
 import { invoke } from "@/lib/ipc";
 import { getLanguage, useTranslations } from "@/lib/i18n";
@@ -33,7 +33,7 @@ export function RenderQueue({ workspace, slug, projectName, onClose, anchorRef }
   const finished = jobs.some((j) => !isRenderActive(j));
 
   return (
-    <div data-mod-menu ref={boxRef} role="dialog" aria-label={t.renderQueue} data-webview-hole className="absolute right-0 top-full z-40 mt-1 w-80 rounded-[8px] border border-bg-300 bg-bg-100 shadow-lg">
+    <div data-mod-menu ref={boxRef} role="dialog" aria-label={t.renderQueue} data-webview-hole className="absolute right-0 top-full z-40 mt-1 w-[340px] rounded-[8px] border border-bg-300 bg-bg-100 shadow-lg">
       <div className="flex h-9 items-center justify-between border-b border-bg-300/70 pl-3 pr-1.5">
         <span className="text-[12.5px] font-medium text-text-100">{t.renderQueue}</span>
         {finished && (
@@ -81,6 +81,16 @@ function encoderLabel(encoder: string, t: { encoderGpu: string; encoderCpu: stri
   return t.encoderCpu;
 }
 
+/** How long ago `since` was, counted second by second. */
+function Elapsed({ since }: { since: number }) {
+  const [now, setNow] = useState(() => Date.now());
+  useEffect(() => {
+    const timer = setInterval(() => setNow(Date.now()), 1000);
+    return () => clearInterval(timer);
+  }, []);
+  return <>{formatEta((now - since) / 1000)}</>;
+}
+
 function JobRow({ job, onPublish }: { job: RenderJob; onPublish: (videoPath: string) => void }) {
   const all = useTranslations();
   const t = all.videoPanel;
@@ -112,7 +122,16 @@ function JobRow({ job, onPublish }: { job: RenderJob; onPublish: (videoPath: str
           </button>
         )}
       </div>
-      {active && (
+      {/* No frame is out yet and nothing says how much is left: a count stuck at 0 looked dead. */}
+      {active && job.preparingSince !== undefined && (
+        <>
+          <div className="compact-sweep relative mt-1.5 h-1 overflow-hidden rounded-full bg-bg-300" />
+          <div className="mt-1 text-[11px] tabular-nums text-text-400">
+            {job.preparingGraphics ? t.preparingGraphics : t.preparingRender} · <Elapsed since={job.preparingSince} />
+          </div>
+        </>
+      )}
+      {active && job.preparingSince === undefined && (
         <>
           <div className="mt-1.5 h-1 overflow-hidden rounded-full bg-bg-300">
             <div className="h-full rounded-full bg-accent transition-[width] duration-300" style={{ width: `${Math.max(2, pct)}%` }} />
@@ -122,7 +141,7 @@ function JobRow({ job, onPublish }: { job: RenderJob; onPublish: (videoPath: str
               {t.stages[job.stage]} · {pct}%
               {job.totalFrames > 0 && ` · ${t.framesOf.replace("{a}", String(job.renderedFrames)).replace("{b}", String(job.totalFrames))}`}
             </span>
-            {job.etaSecs !== undefined && <span>{t.eta.replace("{eta}", formatEta(job.etaSecs))}</span>}
+            {job.etaSecs !== undefined && <span className="shrink-0 whitespace-nowrap">{t.eta.replace("{eta}", formatEta(job.etaSecs))}</span>}
           </div>
         </>
       )}

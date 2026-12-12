@@ -113,6 +113,8 @@ export interface RenderProgress {
   encoder?: string;
   /** What draws the frames, once it's known. */
   graphics?: "gpu" | "cpu";
+  /** The project draws with WebGL: the card builds its shaders before the first frame. */
+  webgl?: boolean;
   /** What isn't done on the graphics card. */
   notices?: RenderNotice[];
   outputPath?: string;

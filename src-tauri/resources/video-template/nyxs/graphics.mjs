@@ -144,6 +144,9 @@ export const isGraphicsError = (e) =>
     e instanceof Error ? `${e.message} ${e.stack ?? ""}` : String(e),
   );
 
+/** Whether a render stopped because a frame wasn't ready in time (a `delayRender` nobody cleared). */
+export const isTimeout = (e) => /delayRender\(\)[\s\S]*not cleared after/.test(e instanceof Error ? e.message : String(e));
+
 /**
  * What to pass to Remotion's render calls for this project.
  * @returns {Promise<{ options: object, concurrency: (n: number) => number, device: string | null, hardware: boolean, webgl: boolean }>}

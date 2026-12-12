@@ -3766,6 +3766,8 @@ const t: Translations = {
     captionsDim: "나머지 단어",
     captionsReveal: "한 단어씩",
     captionsTilt: "기울기",
+    preparingGraphics: "그래픽 카드 준비 중",
+    preparingRender: "렌더링 준비 중",
   },
   videoAgent: {
     frameThumbnailAlt: "렌더링된 프레임",

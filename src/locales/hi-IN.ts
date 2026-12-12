@@ -3766,6 +3766,8 @@ const t: Translations = {
     captionsDim: "बाकी शब्द",
     captionsReveal: "शब्द दर शब्द",
     captionsTilt: "झुकाव",
+    preparingGraphics: "ग्राफ़िक्स कार्ड तैयार हो रहा है",
+    preparingRender: "रेंडर तैयार हो रहा है",
   },
   videoAgent: {
     frameThumbnailAlt: "रेंडर किया गया फ़्रेम",

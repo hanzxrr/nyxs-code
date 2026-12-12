@@ -17,6 +17,10 @@ export interface RenderJob {
   renderedFrames: number;
   totalFrames: number;
   etaSecs?: number;
+  /** When it began getting ready to draw; only until its first frame, with nothing to count yet. */
+  preparingSince?: number;
+  /** What it's waiting for then is the graphics card, building the project's shaders. */
+  preparingGraphics?: boolean;
   encoder?: string;
   notices?: RenderNotice[];
   outputPath?: string;
@@ -54,12 +58,16 @@ function ensureListening() {
   if (listening) return;
   listening = true;
   void onRenderProgress((e) => {
+    const before = jobs.find((j) => j.id === e.renderId) ?? early.get(e.renderId);
+    const preparing = e.stage === "rendering" && e.renderedFrames === 0;
     const p: Partial<RenderJob> = {
       stage: e.stage,
       progress: e.progress,
       renderedFrames: e.renderedFrames,
       totalFrames: e.totalFrames,
       etaSecs: e.etaSecs ?? undefined,
+      preparingSince: preparing ? (before?.preparingSince ?? Date.now()) : undefined,
+      preparingGraphics: preparing && e.graphics === "gpu" && e.webgl === true,
       encoder: e.encoder ?? undefined,
       notices: e.notices,
       outputPath: e.outputPath ?? undefined,

@@ -56,6 +56,8 @@ pub struct RenderProgress {
     /// What draws the frames, `gpu` or `cpu`, once it's known.
     #[serde(skip_serializing_if = "Option::is_none")]
     pub graphics: Option<String>,
+    /// The project draws with WebGL: the card builds its shaders before the first frame.
+    pub webgl: bool,
     /// What isn't done on the graphics card, as codes the queue puts into words: `graphicsCpu`,
     /// `graphicsOnePage`, `graphicsPlain`, `graphicsFailed`, `encoderCpu`, `encoderFailed`.
     #[serde(skip_serializing_if = "Vec::is_empty")]
@@ -179,7 +181,10 @@ pub enum ScriptEvent {
         total: u64,
     },
     Encoder(String),
-    Graphics(String),
+    Graphics {
+        graphics: String,
+        webgl: bool,
+    },
     Notice(String),
     Done(String),
     Error(String),
@@ -207,9 +212,10 @@ pub fn parse_script_line(line: &str) -> Option<ScriptEvent> {
         "encoder" => Some(ScriptEvent::Encoder(
             v.get("encoder")?.as_str()?.to_string(),
         )),
-        "graphics" => Some(ScriptEvent::Graphics(
-            v.get("graphics")?.as_str()?.to_string(),
-        )),
+        "graphics" => Some(ScriptEvent::Graphics {
+            graphics: v.get("graphics")?.as_str()?.to_string(),
+            webgl: v.get("webgl").and_then(Value::as_bool).unwrap_or(false),
+        }),
         "notice" => Some(ScriptEvent::Notice(v.get("code")?.as_str()?.to_string())),
         "done" => Some(ScriptEvent::Done(
             v.get("output")
@@ -452,6 +458,7 @@ pub fn start(
                     eta_secs: frames_start.and_then(|s| eta(s.elapsed(), progress)),
                     encoder: last.encoder.clone(),
                     graphics: last.graphics.clone(),
+                    webgl: last.webgl,
                     notices: last.notices.clone(),
                     output_path: None,
                     error: None,
@@ -467,9 +474,10 @@ pub fn start(
                 last.encoder = Some(encoder);
                 emit(last.clone());
             }
-            ScriptEvent::Graphics(graphics) => {
+            ScriptEvent::Graphics { graphics, webgl } => {
                 frames_start = None;
                 last.graphics = Some(graphics);
+                last.webgl = webgl;
                 emit(last.clone());
             }
             ScriptEvent::Notice(code) => {
@@ -506,6 +514,7 @@ pub fn start(
             rendered_frames: last.rendered_frames,
             encoder: last.encoder.clone(),
             graphics: last.graphics.clone(),
+            webgl: last.webgl,
             notices: last.notices.clone(),
             ..base
         };
@@ -852,8 +861,20 @@ mod tests {
             Some(ScriptEvent::Encoder("h264_nvenc".into()))
         );
         assert_eq!(
-            parse_script_line(r#"{"type":"graphics","graphics":"gpu","device":"RTX"}"#),
-            Some(ScriptEvent::Graphics("gpu".into()))
+            parse_script_line(
+                r#"{"type":"graphics","graphics":"gpu","device":"RTX","webgl":true}"#
+            ),
+            Some(ScriptEvent::Graphics {
+                graphics: "gpu".into(),
+                webgl: true
+            })
+        );
+        assert_eq!(
+            parse_script_line(r#"{"type":"graphics","graphics":"cpu","device":null}"#),
+            Some(ScriptEvent::Graphics {
+                graphics: "cpu".into(),
+                webgl: false
+            })
         );
         assert_eq!(
             parse_script_line(r#"{"type":"notice","code":"graphicsFailed"}"#),

@@ -3766,6 +3766,8 @@ const t: Translations = {
     captionsDim: "他の単語",
     captionsReveal: "順に表示",
     captionsTilt: "傾き",
+    preparingGraphics: "グラフィックカードを準備中",
+    preparingRender: "レンダリングを準備中",
   },
   videoAgent: {
     frameThumbnailAlt: "レンダリングしたフレーム",
