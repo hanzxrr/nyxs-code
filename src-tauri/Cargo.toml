@@ -42,6 +42,8 @@ tauri-plugin-updater = "2"
 tauri-plugin-process = "2"
 # Remembers the window's size, position and monitor across restarts (an update is one).
 tauri-plugin-window-state = "2"
+# Opening the app again shows the window already open (single_instance.rs).
+tauri-plugin-single-instance = "2"
 walkdir = "2"
 ignore = "0.4"
 regex = "1"

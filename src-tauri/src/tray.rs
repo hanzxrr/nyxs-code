@@ -10,9 +10,10 @@ use tauri::{AppHandle, Emitter, Manager, Runtime};
 const TRAY_ID: &str = "nyxs-tray";
 const MAIN_LABEL: &str = "main";
 
-/// Brings the main window back from the tray. `get_window`, not `get_webview_window`: the latter
-/// is `None` while the built-in browser's child webview is open in it.
-fn show_main<R: Runtime>(app: &AppHandle<R>) {
+/// Brings the main window to the front, also from the tray. `get_window`, not
+/// `get_webview_window`: the latter is `None` while the built-in browser's child webview is open
+/// in it.
+pub fn show_main<R: Runtime>(app: &AppHandle<R>) {
     if let Some(w) = app.get_window(MAIN_LABEL) {
         let _ = w.unminimize();
         let _ = w.show();

@@ -45,6 +45,7 @@ mod remote;
 mod secrets;
 #[cfg(test)]
 mod security_config;
+mod single_instance;
 mod startup;
 mod storage_usage;
 mod system_memory;
@@ -101,7 +102,7 @@ pub fn run() {
     identifier::migrate_folders();
     agent::allow_local_powershell_scripts();
     agent::warm_shell_env();
-    tauri::Builder::default()
+    single_instance::guard(tauri::Builder::default())
         .plugin(tauri_plugin_deep_link::init())
         .plugin(tauri_plugin_http::init())
         .plugin(tauri_plugin_dialog::init())
@@ -641,9 +642,18 @@ pub fn run() {
         })
         .build(tauri::generate_context!())
         .expect("error while running tauri application")
-        .run(|_app, event| {
-            if let tauri::RunEvent::Exit = event {
+        .run(|app, event| match event {
+            tauri::RunEvent::Exit => {
+                single_instance::release(app);
                 update_prep::shutdown_children();
             }
+            // macOS doesn't start a second copy when the app is opened again from Finder or the
+            // Dock: it tells the running one, whose window may be hidden in the menu bar.
+            #[cfg(target_os = "macos")]
+            tauri::RunEvent::Reopen {
+                has_visible_windows: false,
+                ..
+            } if !headless::is_headless() => tray::show_main(app),
+            _ => {}
         });
 }
