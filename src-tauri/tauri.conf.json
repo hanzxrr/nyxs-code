@@ -35,7 +35,7 @@
         "img-src": ["'self'", "asset:", "http://asset.localhost", "nyxspreview:", "http://nyxspreview.localhost", "data:", "blob:", "https:"],
         "font-src": ["'self'", "data:"],
         "media-src": ["'self'", "asset:", "http://asset.localhost", "nyxspreview:", "http://nyxspreview.localhost", "data:", "blob:", "https://assets.claude.ai"],
-        "connect-src": ["'self'", "ipc:", "http://ipc.localhost", "asset:", "http://asset.localhost", "data:", "blob:", "wss://api.nyxs.dev"],
+        "connect-src": ["'self'", "ipc:", "http://ipc.localhost", "data:", "blob:", "wss://api.nyxs.dev"],
         "frame-src": ["'self'", "asset:", "http://asset.localhost", "nyxspreview:", "http://nyxspreview.localhost", "http://nyxspreview.localhost:*", "https://localhost:*", "https://127.0.0.1:*", "http://127.0.0.1:*"],
         "worker-src": ["'self'", "blob:"],
         "object-src": ["'none'"],
@@ -50,7 +50,7 @@
         "img-src": ["'self'", "asset:", "http://asset.localhost", "nyxspreview:", "http://nyxspreview.localhost", "data:", "blob:", "https:"],
         "font-src": ["'self'", "data:"],
         "media-src": ["'self'", "asset:", "http://asset.localhost", "nyxspreview:", "http://nyxspreview.localhost", "data:", "blob:", "https://assets.claude.ai"],
-        "connect-src": ["'self'", "ipc:", "http://ipc.localhost", "asset:", "http://asset.localhost", "data:", "blob:", "ws://localhost:1420", "ws://127.0.0.1:1420", "wss://api.nyxs.dev"],
+        "connect-src": ["'self'", "ipc:", "http://ipc.localhost", "data:", "blob:", "ws://localhost:1420", "ws://127.0.0.1:1420", "wss://api.nyxs.dev"],
         "frame-src": ["'self'", "asset:", "http://asset.localhost", "nyxspreview:", "http://nyxspreview.localhost", "http://nyxspreview.localhost:*", "https://localhost:*", "https://127.0.0.1:*", "http://127.0.0.1:*"],
         "worker-src": ["'self'", "blob:"],
         "object-src": ["'none'"],
@@ -61,7 +61,28 @@
       "dangerousDisableAssetCspModification": ["style-src"],
       "assetProtocol": {
         "enable": true,
-        "scope": ["$APPDATA/**", "$APPLOCALDATA/**", "$HOME/.nyxs/**"]
+        "scope": {
+          "allow": [
+            "$HOME/.nyxs/**/*.png",
+            "$HOME/.nyxs/**/*.jpg",
+            "$HOME/.nyxs/**/*.jpeg",
+            "$HOME/.nyxs/**/*.webp",
+            "$HOME/.nyxs/**/*.gif",
+            "$HOME/.nyxs/**/*.avif",
+            "$HOME/.nyxs/**/*.bmp",
+            "$HOME/.nyxs/**/*.svg",
+            "$HOME/.nyxs/**/*.mp4",
+            "$HOME/.nyxs/**/*.webm",
+            "$HOME/.nyxs/**/*.mov",
+            "$HOME/.nyxs/**/*.m4v",
+            "$HOME/.nyxs/**/*.mp3",
+            "$HOME/.nyxs/**/*.wav",
+            "$HOME/.nyxs/**/*.ogg",
+            "$HOME/.nyxs/**/*.m4a",
+            "$HOME/.nyxs/**/*.flac"
+          ],
+          "deny": ["$HOME/.nyxs/agent-accounts/**", "$HOME/.nyxs/mcp-bridge*", "$HOME/.claude/**", "$HOME/.ssh/**"]
+        }
       }
     }
   },

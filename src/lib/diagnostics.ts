@@ -1,7 +1,7 @@
 import { desktopOs } from "@/lib/desktopOs";
 import { invoke } from "@/lib/ipc";
 import { isRemotePath } from "@/lib/remote";
-import { getMergedSettings } from "@/lib/settingsRuntime";
+import { folderCodeTrusted, getMergedSettings } from "@/lib/settingsRuntime";
 
 interface RunResult {
   stdout: string;
@@ -317,7 +317,7 @@ export async function runDiagnosticsForFile(
 
     const merged = await getMergedSettings();
     const config = readConfig(merged.diagnostics);
-    if (!config.enabled) return null;
+    if (!config.enabled || !(await folderCodeTrusted(workspace))) return null;
 
     const rel = relativeTo(workspace, absPath);
     if (rel === null) return null;

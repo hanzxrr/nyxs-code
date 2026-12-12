@@ -12,6 +12,7 @@ vi.mock("@/lib/video/videoApi", () => ({
 }));
 vi.mock("@tauri-apps/api/core", () => ({ convertFileSrc: (p: string) => `asset://${p}`, invoke: vi.fn() }));
 
+import { invoke } from "@tauri-apps/api/core";
 import { encodeWavBase64 } from "@/lib/transcribe";
 import {
   SAMPLE_RATE,
@@ -218,7 +219,7 @@ describe("generateCaptions", () => {
     files.timeline = JSON.stringify(timelineWithVideo());
     files.written = [];
     const wav = wavBytes(speechLike(5, [[0.5, 4.5]]), SAMPLE_RATE);
-    vi.stubGlobal("fetch", vi.fn(async () => ({ arrayBuffer: async () => wav })));
+    vi.mocked(invoke).mockImplementation(async (cmd) => (cmd === "agent_read_media_bytes" ? wav : undefined));
   });
 
   it("writes a captions clip aligned with the source clip", async () => {

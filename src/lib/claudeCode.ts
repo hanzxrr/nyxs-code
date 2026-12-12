@@ -8,6 +8,7 @@ import { mcpNamer, projectPromptFor } from "./projects/projectPrompt";
 import { projectRoleOf } from "./projects/projectDirectory";
 import { unrelatedTaskPolicy, unrelatedTaskPrompt } from "./unrelatedTask";
 import { getMergedSnapshot, settingsFor } from "./settingsRuntime";
+import { worktreeConfigAccepted } from "./cliTrust";
 import { computerUseEnabled, musicToolEnabled, whatsappEnabled } from "./featureSettings";
 import { COMPUTER_MCP_SERVER } from "@/tools/Computer/actions";
 import { MUSIC_MCP_SERVER } from "@/tools/Music/tool";
@@ -510,7 +511,11 @@ async function acquireProcess(t: ClaudeCodeTurn, resumeId: string | undefined, r
   // The CLI loads the folder's .claude/settings*.json and .mcp.json by itself (hooks, env, allow
   // rules, MCP servers): until the user trusts the folder, or when that can't be told, it runs
   // with the user's own settings only.
-  const untrustedProject = !!workspace && folder?.projectTrusted !== true;
+  const untrustedProject =
+    !!workspace &&
+    folder?.projectTrusted !== true &&
+    // A worktree whose branch changed that config: asked once, as for the project's.
+    !(folder?.worktreeTrust && (await worktreeConfigAccepted(folder.worktreeTrust, { quiet: ephemeral, signal: t.signal })));
   // Windows' sandbox is this PC's: a session on another machine runs with that machine's settings.
   const sandbox = remoteHostOf(workspace) ? "off" : claudeCodeSandboxMode(settings);
   const fullContext = !ephemeral && claudeCodeFullContext(settings);

@@ -2639,6 +2639,7 @@ const t: Translations = {
     escToStop: "Esc で停止",
     output: "出力",
     outputTruncated: "出力は省略されています",
+    untrustedCliConfig: "{cli} は起動しませんでした。このプロジェクトにはコマンドを実行できる独自の {cli} 設定が含まれていますが、まだ信頼されていません。確認するには、メッセージをもう一度送信してください。",
   },
   menu: {
     recommended: "推奨",

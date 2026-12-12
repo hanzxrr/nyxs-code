@@ -2639,6 +2639,7 @@ const t: Translations = {
     escToStop: "Esc para parar",
     output: "Saída",
     outputTruncated: "saída truncada",
+    untrustedCliConfig: "O {cli} não foi iniciado: este projeto tem sua própria configuração do {cli}, que pode executar comandos, e você não confiou nela. Envie a mensagem de novo para revisá-la.",
   },
   menu: {
     recommended: "Recomendado",

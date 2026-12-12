@@ -30,5 +30,5 @@ export async function readTrustedFolders(): Promise<string[]> {
 /** Takes the trust back: the next time the folder opens, Nyxs asks again before loading its
  *  project settings. */
 export async function untrustFolder(path: string): Promise<void> {
-  await updateProjectConfig(path, { trusted: false, trustedSettingsHash: undefined });
+  await updateProjectConfig(path, { trusted: false, trustedSettingsHash: undefined, trustedConfigs: undefined });
 }

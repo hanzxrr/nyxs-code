@@ -305,6 +305,8 @@ pub fn run() {
             computer::permissions::computer_permissions,
             computer::permissions::computer_request_permission,
             agent::agent_read_video,
+            agent::agent_read_media_bytes,
+            agent::agent_cli_project_config,
             agent::agent_write_pdf,
             agent::agent_html_to_pdf,
             agent::nyxs_set_account,

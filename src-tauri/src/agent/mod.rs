@@ -102,6 +102,7 @@ mod claude_code;
 mod cli_accounts;
 mod cli_install;
 pub(crate) mod cli_process;
+mod cli_project_config;
 mod codex_login;
 mod file_history;
 #[cfg(windows)]
@@ -141,6 +142,7 @@ pub use attachments::*;
 pub use claude_code::*;
 pub use cli_accounts::*;
 pub use cli_install::*;
+pub use cli_project_config::*;
 pub use file_history::*;
 pub use files::*;
 pub use managed_dirs::*;

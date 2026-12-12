@@ -3,7 +3,8 @@ import { describe, it, expect, vi, beforeEach } from "vitest";
 const invoke = vi.fn();
 vi.mock("@/lib/ipc", () => ({ invoke: (...args: unknown[]) => invoke(...args) }));
 let settings: Record<string, unknown> = {};
-vi.mock("@/lib/settingsRuntime", () => ({ getMergedSettings: async () => settings }));
+let trusted = true;
+vi.mock("@/lib/settingsRuntime", () => ({ getMergedSettings: async () => settings, folderCodeTrusted: async () => trusted }));
 let os = "windows";
 vi.mock("@/lib/desktopOs", () => ({ desktopOs: () => os }));
 
@@ -16,6 +17,7 @@ beforeEach(() => {
   invoke.mockReset();
   clearDiagnosticsCache();
   settings = {};
+  trusted = true;
   os = "windows";
   invoke.mockImplementation(async (cmd: string, args: { pattern?: string }) => {
     if (cmd === "agent_glob") return args.pattern?.startsWith("eslint") || args.pattern === "tsconfig.json" ? ["x"] : [];
@@ -49,6 +51,14 @@ describe("the edited file's name in diagnostics and formatter commands", () => {
 
   it("passes no variables to a command that doesn't name the file", () => {
     expect(fileCommand("npx --no-install tsc --noEmit", "E:/ws", "src/a.ts", "E:/ws/src/a.ts")).toEqual({ command: "npx --no-install tsc --noEmit", env: undefined });
+  });
+
+  it("runs neither in a folder the user hasn't trusted: they load the repo's config and binaries", async () => {
+    trusted = false;
+    settings = { format: { enabled: true, rules: [{ match: "**/*.ts", command: "prettier --write $FILE" }] } };
+    await runDiagnosticsForFile("E:/ws", "E:/ws/src/a.ts");
+    await formatAfterEdit("E:/ws", "E:/ws/src/a.ts");
+    expect(runs()).toEqual([]);
   });
 
   it("does the same for the formatter, also when the rule single-quotes the name", async () => {

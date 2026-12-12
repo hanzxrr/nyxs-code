@@ -34,11 +34,23 @@ describe("Tauri security configuration", () => {
   });
 
   it("does not let the asset protocol or the http plugin reach everything", () => {
-    expect(conf.app.security.assetProtocol.scope).not.toContain("**");
+    const { allow, deny } = conf.app.security.assetProtocol.scope as { allow: string[]; deny: string[] };
+    // Only pictures, video and sound of Nyxs' own folder: never its credentials or transcripts.
+    expect(allow.filter((p) => !/^\$HOME\/\.nyxs\/\*\*\/\*\.[a-z0-9]+$/.test(p))).toEqual([]);
+    expect(allow.filter((p) => /\.(json|jsonl|txt|md|html?|js)$/.test(p))).toEqual([]);
+    expect(deny).toContain("$HOME/.nyxs/agent-accounts/**");
     const http = capability.permissions.find((p: { identifier?: string }) => p.identifier === "http:default");
     const urls: string[] = http.allow.map((e: { url: string }) => e.url);
     expect(urls).not.toEqual(expect.arrayContaining(["http://**", "http://*:*/*", "http://**/*"]));
     expect(urls.filter((u) => u.startsWith("http://*")).every((u) => /^http:\/\/\*\.(local|localhost):/.test(u))).toBe(true);
+  });
+
+  it("lets nothing in the page, a mod's Worker included, fetch local files", () => {
+    for (const policy of [csp, devCsp]) {
+      expect(policy["connect-src"].filter((s) => /asset|nyxspreview/.test(s))).toEqual([]);
+    }
+    const offenders = walk(path.join(root, "src")).filter((f) => !/__tests__/.test(f) && /fetch\(\s*convertFileSrc/.test(fs.readFileSync(f, "utf8")));
+    expect(offenders).toEqual([]);
   });
 
   it("never renders previews in a same-origin srcdoc iframe, which would inherit the app's origin and CSP", () => {

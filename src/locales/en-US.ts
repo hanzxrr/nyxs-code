@@ -2639,6 +2639,7 @@ const t: Translations = {
     escToStop: "Esc to stop",
     output: "Output",
     outputTruncated: "output truncated",
+    untrustedCliConfig: "{cli} wasn't started: this project has its own {cli} configuration, which can run commands, and you haven't trusted it. Send the message again to review it.",
   },
   menu: {
     recommended: "Recommended",

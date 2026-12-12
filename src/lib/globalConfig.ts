@@ -7,6 +7,9 @@ const isTauri =
 export interface ProjectConfig {
   trusted?: boolean;
   trustedSettingsHash?: string;
+  /** Digests of other config trusted in this project: a worktree's own Claude Code config and the
+   *  files an agent CLI loads by itself (cliTrust.ts). */
+  trustedConfigs?: string[];
   onboardingSeenCount?: number;
   lastSessionId?: string;
   mcpToggles?: Record<string, boolean>;

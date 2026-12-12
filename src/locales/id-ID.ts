@@ -2639,6 +2639,7 @@ const t: Translations = {
     escToStop: "Esc untuk berhenti",
     output: "Keluaran",
     outputTruncated: "keluaran dipotong",
+    untrustedCliConfig: "{cli} tidak dijalankan: proyek ini memiliki konfigurasi {cli} sendiri yang dapat menjalankan perintah, dan Anda belum memercayainya. Kirim lagi pesannya untuk meninjaunya.",
   },
   menu: {
     recommended: "Disarankan",

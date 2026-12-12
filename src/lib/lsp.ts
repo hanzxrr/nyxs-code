@@ -1,6 +1,6 @@
 import { invoke } from "@/lib/ipc";
 import { isRemotePath } from "@/lib/remote";
-import { getMergedSnapshot } from "./settingsRuntime";
+import { folderCodeTrusted, getMergedSnapshot } from "./settingsRuntime";
 import { DEFAULT_SETTINGS } from "./configSchema";
 import { isDependencyResolutionNoise, isJsxEnvironmentNoise } from "./diagnostics";
 
@@ -264,6 +264,8 @@ export async function ensureServerForFile(
   if (!cfg.enabled || !workspace) return null;
   const language = extToLanguage(absPath);
   if (!language) return null;
+  // rust-analyzer runs build scripts and proc macros, the TypeScript one the repo's own tsserver.
+  if (!(await folderCodeTrusted(workspace))) return null;
 
   if (language === "typescript" || language === "javascript") {
     await restartIfDepsChanged(workspace);

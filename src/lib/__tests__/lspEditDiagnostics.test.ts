@@ -5,6 +5,7 @@ const fake = vi.hoisted(() => ({
   /** What `lsp_diagnostics_wait` answers. */
   diagnostics: {} as Record<string, unknown[]>,
   installed: true,
+  trusted: true,
   /** Resolves the running install. */
   finishInstall: null as (() => void) | null,
   lsp: { enabled: true, autoInstall: true, diagnosticsWaitMs: 1500 } as Record<string, unknown>,
@@ -33,7 +34,7 @@ vi.mock("@/lib/ipc", () => ({
   },
 }));
 
-vi.mock("@/lib/settingsRuntime", () => ({ getMergedSnapshot: () => ({ lsp: fake.lsp }) }));
+vi.mock("@/lib/settingsRuntime", () => ({ getMergedSnapshot: () => ({ lsp: fake.lsp }), folderCodeTrusted: async () => fake.trusted }));
 
 const lsp = await import("@/lib/lsp");
 
@@ -49,6 +50,7 @@ beforeEach(() => {
   fake.diagnostics = {};
   fake.installed = true;
   fake.finishInstall = null;
+  fake.trusted = true;
   fake.lsp = { enabled: true, autoInstall: true, diagnosticsWaitMs: 1500 };
 });
 
@@ -76,6 +78,14 @@ describe("diagnostics after an edit", () => {
     await lsp.lspDiagnosticsForFile(WS, "E:/proj/src/b.ts", "src/b.ts");
     expect(called("lsp_did_open")[0].args.saved).toBe(true);
     expect(called("lsp_did_change")[0].args.saved).toBe(true);
+  });
+});
+
+describe("a folder the user hasn't trusted", () => {
+  it("starts no server there: they run the repo's own code", async () => {
+    fake.trusted = false;
+    expect(await lsp.ensureServerForFile(WS, "E:/proj/main.rs")).toBeNull();
+    expect(fake.calls).toEqual([]);
   });
 });
 

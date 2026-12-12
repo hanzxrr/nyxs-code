@@ -1,6 +1,6 @@
 import { invoke } from "@/lib/ipc";
 import { userSettingsFile, projectSettingsFile, projectLocalSettingsFile } from "@/lib/paths";
-import { getProjectConfig, loadGlobalConfig, trustWorkspace } from "@/lib/globalConfig";
+import { getProjectConfig, loadGlobalConfig, trustWorkspace, updateProjectConfig, type ProjectConfig } from "@/lib/globalConfig";
 import { isWriteBlocked, readJsonFile, writeJsonFile } from "@/lib/safeJsonFile";
 import type { PermissionMode } from "@/components/ui/claude-style-chat-input";
 
@@ -250,7 +250,7 @@ export function pickGatedSettings(
   return out;
 }
 
-function stableStringify(value: unknown): string {
+export function stableStringify(value: unknown): string {
   if (Array.isArray(value)) return `[${value.map(stableStringify).join(",")}]`;
   if (isPlainObject(value)) {
     const keys = Object.keys(value).filter((k) => value[k] !== undefined).sort();
@@ -259,7 +259,7 @@ function stableStringify(value: unknown): string {
   return JSON.stringify(value) ?? "null";
 }
 
-async function sha256Hex(text: string): Promise<string> {
+export async function sha256Hex(text: string): Promise<string> {
   const bytes = await crypto.subtle.digest("SHA-256", new TextEncoder().encode(text));
   return Array.from(new Uint8Array(bytes), (b) => b.toString(16).padStart(2, "0")).join("");
 }
@@ -367,6 +367,9 @@ export interface FolderSettings {
   /** Whether the folder's project config, Nyxs' and Claude Code's, may apply: false while it
    *  has gated values the user hasn't trusted, or while it isn't known yet. */
   projectTrusted: boolean;
+  /** A git worktree whose own Claude Code config isn't its project's (a branch changed it) nor
+   *  trusted by itself: the CLI would load the worktree's, so `projectTrusted` is false. */
+  worktreeTrust?: ProjectTrustState;
 }
 
 function effectiveSettings(raw: TrustLayers, trusted: boolean): FolderSettings {
@@ -562,15 +565,77 @@ export function settingsKnownFor(ws: string | null | undefined): boolean {
 
 async function loadFolderSettings(ws: string | null): Promise<FolderSettings> {
   const project = ws ? await projectOfFolder(ws) : null;
-  if (project !== null && sameFolder(project, workspace)) return openFolderSettings();
-  const layers: TrustLayers = {
-    ...(rawPerSource.user ? { user: rawPerSource.user } : {}),
-    ...(project ? await readProjectLayers(project) : {}),
-  };
-  const trust = await evaluateTrust(project, layers);
-  const settings = effectiveSettings(layers, trust.trusted);
+  let layers: TrustLayers;
+  let settings: FolderSettings;
+  if (project !== null && sameFolder(project, workspace)) {
+    layers = rawPerSource;
+    settings = openFolderSettings();
+  } else {
+    layers = {
+      ...(rawPerSource.user ? { user: rawPerSource.user } : {}),
+      ...(project ? await readProjectLayers(project) : {}),
+    };
+    settings = effectiveSettings(layers, (await evaluateTrust(project, layers)).trusted);
+  }
+  if (ws !== null && project !== null && !sameFolder(ws, project) && settings.projectTrusted) {
+    const worktreeTrust = await worktreeConfigTrust(ws, project, layers);
+    if (worktreeTrust) settings = { ...settings, projectTrusted: false, worktreeTrust };
+  }
   if (ws !== null) folderCache.set(folderKey(ws), { settings, at: Date.now() });
   return settings;
+}
+
+/** A worktree's own Claude Code config when it has some its project doesn't, and the user hasn't
+ *  trusted it. A file the worktree lacks (the untracked settings.local.json) is fine. */
+async function worktreeConfigTrust(ws: string, project: string, projectLayers: TrustLayers): Promise<ProjectTrustState | null> {
+  const own = await readProjectLayers(ws);
+  const theirs = new Map(gatedBySource(projectLayers));
+  const changed: TrustLayers = {};
+  for (const [source, picked] of gatedBySource(own)) {
+    if (isClaudeSource(source) && stableStringify(picked) !== stableStringify(theirs.get(source) ?? {})) changed[source] = own[source];
+  }
+  const digest = await digestGatedSettings(changed);
+  if (!digest || (await isConfigTrusted(project, digest))) return null;
+  return { workspace: project, digest, status: "changed", findings: describeGatedSettings(changed) };
+}
+
+/** The project's entry in nyxs.json, however its path is spelled there. */
+async function projectEntry(project: string): Promise<[string, ProjectConfig]> {
+  const projects = (await loadGlobalConfig()).projects;
+  const key = Object.hasOwn(projects, project) ? project : (Object.keys(projects).find((k) => sameFolder(k, project)) ?? project);
+  return [key, projects[key] ?? {}];
+}
+
+/** Whether the user trusted config read from `ws` (or its project) with this digest, apart from
+ *  the settings `trustedSettingsHash` covers: a worktree's, or an agent CLI's own files. */
+export async function isConfigTrusted(ws: string, digest: string): Promise<boolean> {
+  const [, entry] = await projectEntry(await projectOfFolder(ws));
+  return entry.trusted === true && Array.isArray(entry.trustedConfigs) && entry.trustedConfigs.includes(digest);
+}
+
+/** Different branches have different config: the last few trusted are kept. */
+const MAX_TRUSTED_CONFIGS = 20;
+
+export async function trustConfig(ws: string, digest: string): Promise<void> {
+  const [key, entry] = await projectEntry(await projectOfFolder(ws));
+  const others = (Array.isArray(entry.trustedConfigs) ? entry.trustedConfigs : []).filter((d) => d !== digest);
+  await updateProjectConfig(key, { trusted: true, trustedConfigs: [...others, digest].slice(-MAX_TRUSTED_CONFIGS) });
+  folderCache.clear();
+}
+
+/**
+ * Whether code that lives in the folder may run on its own: linters and formatters load the
+ * repo's config and its node_modules, and language servers its build scripts. Only once the user
+ * has trusted the folder (asked when it's opened) or, for a git worktree, its project.
+ * `projectTrusted` doesn't tell: it's also true for a folder with no settings to trust.
+ */
+export async function folderCodeTrusted(ws: string): Promise<boolean> {
+  try {
+    const [, entry] = await projectEntry(await projectOfFolder(ws));
+    return entry.trusted === true;
+  } catch {
+    return false;
+  }
 }
 
 function projectOfFolder(ws: string): Promise<string> {

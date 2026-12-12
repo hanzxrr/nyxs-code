@@ -2639,6 +2639,7 @@ const t: Translations = {
     escToStop: "Esc로 중지",
     output: "출력",
     outputTruncated: "출력이 잘림",
+    untrustedCliConfig: "{cli}을(를) 시작하지 않았습니다. 이 프로젝트에는 명령을 실행할 수 있는 자체 {cli} 구성이 있으며 아직 신뢰하지 않았습니다. 검토하려면 메시지를 다시 보내세요.",
   },
   menu: {
     recommended: "추천",

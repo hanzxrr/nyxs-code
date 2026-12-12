@@ -24,6 +24,8 @@ import {
 import type { Todo } from "./agentTools";
 import { getVersion } from "@tauri-apps/api/app";
 import { acpMcpServers, hostedServersFor } from "./mcpBridge";
+import { cliConfigTrusted } from "./cliTrust";
+import { getLanguage, getTranslations } from "./i18n";
 import { acpExited, markAcpBusy, parkAcp, takeParkedAcp, takeSavedAcp, type LiveAcp } from "./acpProcesses";
 import { BROWSER_MCP_SERVER } from "./browserTools";
 import { VIDEO_MCP_SERVER } from "./videoTools";
@@ -450,6 +452,9 @@ export async function streamAcpAgent(spec: AcpSpec, t: AgentCliTurn): Promise<st
     return optionId ? { outcome: { outcome: "selected", optionId } } : { outcome: { outcome: "cancelled" } };
   };
 
+  if (!proc && !(await cliConfigTrusted(spec.cli, t.workspace, { quiet: t.ephemeral, signal: t.signal }))) {
+    throw new Error(getTranslations(getLanguage()).chatUi.untrustedCliConfig.replace("{cli}", spec.label));
+  }
   proc ??= await startCliProcess(spec.cli, spec.args(t), t.workspace, (line) => rpc.line(line), t.env, { keepAlive: keep });
   const started = proc;
   rpc.proc = started;

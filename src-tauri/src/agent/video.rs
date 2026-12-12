@@ -105,6 +105,19 @@ pub fn agent_prepare_video(
     })
 }
 
+/// A media file's bytes, for the page to decode its audio. Through a command and not the asset
+/// protocol: the page's CSP lets nothing it runs (a mod's Worker shares its origin) fetch that.
+#[tauri::command(async)]
+pub fn agent_read_media_bytes(
+    path: String,
+    scope: Option<String>,
+) -> Result<tauri::ipc::Response, String> {
+    confine(&path, scope.as_deref())?;
+    vfs::read(&path)
+        .map(tauri::ipc::Response::new)
+        .map_err(|e| format!("Couldn't read {path}: {e}"))
+}
+
 #[derive(Serialize)]
 #[serde(rename_all = "camelCase")]
 pub struct VideoData {

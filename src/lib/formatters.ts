@@ -1,6 +1,6 @@
 import { invoke } from "@/lib/ipc";
 import { fileCommand, matchGlob, relativeTo, workspaceMatchesDetect } from "@/lib/diagnostics";
-import { getMergedSettings } from "@/lib/settingsRuntime";
+import { folderCodeTrusted, getMergedSettings } from "@/lib/settingsRuntime";
 
 export interface FormatterRule {
   name: string;
@@ -56,7 +56,7 @@ export async function formatAfterEdit(workspace: string, absPath: string): Promi
   } catch {
     return null;
   }
-  if (!config.enabled) return null;
+  if (!config.enabled || !(await folderCodeTrusted(workspace))) return null;
   const rel = relativeTo(workspace, absPath);
   if (rel === null) return null;
   for (const rule of config.rules) {

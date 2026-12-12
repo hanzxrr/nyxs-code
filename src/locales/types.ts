@@ -2619,6 +2619,7 @@ export interface Translations {
     escToStop: string;
     output: string;
     outputTruncated: string;
+    untrustedCliConfig: string;
   };
   menu: {
     recommended: string;

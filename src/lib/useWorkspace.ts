@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useLayoutEffect, useRef, useState, useSyncExternalStore } from "react";
 import { invoke } from "@/lib/ipc";
+import { subscribeTrustAsks, trustAsks } from "@/lib/cliTrust";
 import { clearDiagnosticsCache } from "@/lib/diagnostics";
 import {
   dismissOnboarding,
@@ -94,7 +95,19 @@ export function useWorkspace(onSwitch: () => void) {
     });
   }, [projectTrust, workspace, pendingTrust]);
 
+  // A turn waiting to know whether it may load config of its folder, one at a time.
+  const trustAsk = useSyncExternalStore(subscribeTrustAsks, trustAsks, trustAsks)[0];
+  const shownTrust: PendingTrust | null =
+    pendingTrust ??
+    (trustAsk
+      ? { path: trustAsk.trust.workspace, kind: "settings", status: trustAsk.trust.status, findings: trustAsk.trust.findings, resolve: trustAsk.resolve }
+      : null);
+
   const respondTrust = (ok: boolean) => {
+    if (!pendingTrust) {
+      trustAsk?.resolve(ok);
+      return;
+    }
     setPendingTrust((prev) => {
       prev?.resolve(ok);
       return null;
@@ -247,7 +260,7 @@ export function useWorkspace(onSwitch: () => void) {
     pickAndTrustWorkspace,
     closeWorkspace,
     forgetWorkspace,
-    pendingTrust,
+    pendingTrust: shownTrust,
     respondTrust,
     pendingOpenProject,
     confirmOpenProject,

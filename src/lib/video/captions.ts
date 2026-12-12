@@ -396,20 +396,20 @@ async function toMono16k(decoded: AudioBuffer, startMs: number, endMs: number): 
 /** The asset's audio between `startMs` and `endMs`, 16 kHz mono. Prefers the backend's ffmpeg
  *  extraction (any format); falls back to decoding a video file in the WebView. */
 async function loadAudio(workspace: string, slug: string, assetId: string, assetSrc: string, kind: string, startMs: number, endMs: number): Promise<Float32Array> {
-  const { convertFileSrc } = await import("@tauri-apps/api/core");
+  // Through a command: the CSP keeps the page (and mods' Workers) from fetching local files.
+  const bytesOf = (path: string) => invoke<ArrayBuffer>("agent_read_media_bytes", { path, scope: null });
   let firstError: unknown;
   try {
     const wavPath = await extractAudio(workspace, slug, assetId, Math.round(startMs), Math.round(endMs));
-    const res = await fetch(convertFileSrc(wavPath));
-    const { samples, sampleRate } = decodeWav(await res.arrayBuffer());
+    const { samples, sampleRate } = decodeWav(await bytesOf(wavPath));
     return resampleLinear(samples, sampleRate, SAMPLE_RATE);
   } catch (e) {
     firstError = e;
   }
   if (kind !== "video") throw new CaptionsError("no-audio", `Couldn't extract the audio of ${assetSrc}: ${String(firstError)}`);
-  // The WebView may only open files the asset protocol allows; agent_prepare_video allows it.
+  // A remote project's video is copied here first.
   const source = await invoke<{ localPath: string }>("agent_prepare_video", { path: projectFile(workspace, slug, assetSrc), scope: null, workspace });
-  const bytes = await (await fetch(convertFileSrc(source.localPath))).arrayBuffer();
+  const bytes = await bytesOf(source.localPath);
   const ctx = new AudioContext();
   try {
     return await toMono16k(await ctx.decodeAudioData(bytes), startMs, endMs);

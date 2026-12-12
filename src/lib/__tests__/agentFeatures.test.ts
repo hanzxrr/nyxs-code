@@ -21,6 +21,7 @@ const settingsState: { format?: unknown } = {};
 vi.mock("@/lib/settingsRuntime", async (orig) => ({
   ...(await orig<typeof import("@/lib/settingsRuntime")>()),
   getMergedSettings: async () => settingsState,
+  folderCodeTrusted: async () => true,
 }));
 
 const { planShellRestore } = await import("@/lib/fileHistory");
