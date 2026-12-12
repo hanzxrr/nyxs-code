@@ -200,7 +200,9 @@ async function queryVector(workspace: string, query: string, cfg: RagConfig): Pr
   const stats = await ragStats(workspace).catch(() => null);
   if (!stats?.chunks || stats.model !== `${cfg.provider}:${cfg.embeddingModel}`) return null;
   try {
-    const [vector] = await embedTexts([query], cfg, "query");
+    // Keys and passwords in the query are masked, like those in the project's files (secrets.rs).
+    const text = await invoke<string>("rag_query_text", { query });
+    const [vector] = await embedTexts([text], cfg, "query");
     return vector ?? null;
   } catch (e) {
     console.warn("[rag] searching by words only:", e);

@@ -7,6 +7,8 @@ const fake = vi.hoisted(() => ({
   invoked: [] as string[],
   searchArgs: null as Record<string, unknown> | null,
   embedRequests: 0,
+  embedded: [] as string[],
+  maskFails: false,
 }));
 
 vi.mock("@/lib/ipc", () => ({
@@ -17,6 +19,10 @@ vi.mock("@/lib/ipc", () => ({
       fake.searchArgs = args ?? null;
       return [];
     }
+    if (cmd === "rag_query_text") {
+      if (fake.maskFails) throw new Error("no such command");
+      return String(args?.query).replace("hunter2", "[redacted]");
+    }
     if (cmd === "rag_stats") return { chunks: 3, files: 1, model: `${fake.provider}:qwen3-embedding-4b`, dim: 2, exists: true };
     if (cmd === "rag_store") return { chunks: 0, files: 0, model: "", dim: 0, exists: true };
     return null;
@@ -24,8 +30,9 @@ vi.mock("@/lib/ipc", () => ({
 }));
 // A stand-in for the embeddings service: no real request leaves.
 vi.mock("@tauri-apps/plugin-http", () => ({
-  fetch: async () => {
+  fetch: async (_url: string, init: { body: string }) => {
     fake.embedRequests++;
+    fake.embedded.push(...(JSON.parse(init.body) as { input: string[] }).input);
     return { ok: true, status: 200, json: async () => ({ embeddings: [[1, 0]] }) };
   },
 }));
@@ -45,6 +52,8 @@ beforeEach(() => {
   fake.invoked = [];
   fake.searchArgs = null;
   fake.embedRequests = 0;
+  fake.embedded = [];
+  fake.maskFails = false;
 });
 
 describe("semantic search on the Nyxs service", () => {
@@ -64,6 +73,21 @@ describe("semantic search on the Nyxs service", () => {
     await ragQuery("E:/proj", "where is login", 3, "src/");
     expect(fake.embedRequests).toBe(1);
     expect(fake.searchArgs).toMatchObject({ query: "where is login", vector: [1, 0], topK: 3, path: "src/" });
+  });
+
+  it("sends the query without its secrets, and searches this PC with it as written", async () => {
+    fake.semanticSearch = true;
+    await ragQuery("E:/proj", "who uses password=hunter2");
+    expect(fake.embedded).toEqual(["who uses password=[redacted]"]);
+    expect(fake.searchArgs).toMatchObject({ query: "who uses password=hunter2", vector: [1, 0] });
+  });
+
+  it("sends no query it couldn't mask", async () => {
+    fake.semanticSearch = true;
+    fake.maskFails = true;
+    await ragQuery("E:/proj", "who uses password=hunter2");
+    expect(fake.embedRequests).toBe(0);
+    expect(fake.searchArgs).toMatchObject({ vector: null });
   });
 
   it("sends nothing for a project the user left out", async () => {

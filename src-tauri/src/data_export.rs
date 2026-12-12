@@ -3,9 +3,9 @@
 //! index, file history, worktrees, caches, runtimes) or that unlocks an account (keys, tokens).
 //!
 //! Files are copied into the zip as they are read, line by line for text, so a long transcript
-//! never sits whole in memory. Every text file goes through `redact_secrets` on the way, and JSON
-//! settings through `scrub_json` too, so an API key pasted into a chat or a token in an MCP
-//! server's headers doesn't end up in a file the user may hand to someone else.
+//! never sits whole in memory. Every text file goes through `secrets::mask_known_shapes` on the
+//! way, and JSON settings through `scrub_json` too, so an API key pasted into a chat or a token in
+//! an MCP server's headers doesn't end up in a file the user may hand to someone else.
 
 use std::collections::HashSet;
 use std::fs;
@@ -16,9 +16,9 @@ use std::sync::OnceLock;
 use serde::Serialize;
 use tauri::AppHandle;
 
-type Zip = zip::ZipWriter<fs::File>;
+use crate::secrets::{mask_known_shapes, REDACTED};
 
-const REDACTED: &str = "[redacted]";
+type Zip = zip::ZipWriter<fs::File>;
 
 /// Where the export reads from.
 struct Sources {
@@ -56,53 +56,6 @@ pub struct ExportSummary {
     pub sessions: usize,
     pub artifacts: usize,
     pub config_files: usize,
-}
-
-fn secret_patterns() -> &'static [regex::Regex] {
-    static P: OnceLock<Vec<regex::Regex>> = OnceLock::new();
-    P.get_or_init(|| {
-        [
-            // OpenAI, Anthropic (sk-ant-), DeepSeek, OpenRouter (sk-or-) and other `sk-` keys.
-            r"\bsk-[A-Za-z0-9_-]{20,}",
-            r"\bxai-[A-Za-z0-9]{20,}",
-            r"\bAIza[0-9A-Za-z_-]{35}",
-            r"\b(?:ghp|gho|ghu|ghs|ghr)_[A-Za-z0-9]{30,}",
-            r"\bgithub_pat_[A-Za-z0-9_]{20,}",
-            r"\bglpat-[A-Za-z0-9_-]{20,}",
-            r"\bxox[abprs]-[A-Za-z0-9-]{10,}",
-            r"\bhf_[A-Za-z0-9]{30,}",
-            r"\bAKIA[0-9A-Z]{16}\b",
-            r"\beyJ[A-Za-z0-9_-]{10,}\.[A-Za-z0-9_-]{10,}\.[A-Za-z0-9_-]{10,}",
-            r"(?i)\bbearer\s+[A-Za-z0-9._~+/-]{16,}=*",
-        ]
-        .iter()
-        .map(|p| regex::Regex::new(p).expect("valid regex"))
-        .collect()
-    })
-}
-
-/// `text` with anything shaped like an API key or token replaced. A match needs a letter and a
-/// digit, so a long slug such as `sk-learn-notes-for-the-course` stays.
-fn redact_secrets(text: &str) -> String {
-    let mut out = text.to_string();
-    for re in secret_patterns() {
-        if !re.is_match(&out) {
-            continue;
-        }
-        out = re
-            .replace_all(&out, |c: &regex::Captures| {
-                let m = &c[0];
-                let digit = m.bytes().any(|b| b.is_ascii_digit());
-                let letter = m.bytes().any(|b| b.is_ascii_alphabetic());
-                if digit && letter {
-                    REDACTED.to_string()
-                } else {
-                    m.to_string()
-                }
-            })
-            .into_owned();
-    }
-    out
 }
 
 fn is_secret_key(key: &str) -> bool {
@@ -176,7 +129,7 @@ fn add_text(zip: &mut Zip, name: &str, path: &Path) -> Result<bool, String> {
             break;
         }
         let text = String::from_utf8_lossy(&line);
-        zip.write_all(redact_secrets(&text).as_bytes())
+        zip.write_all(mask_known_shapes(&text).as_bytes())
             .map_err(|e| e.to_string())?;
     }
     Ok(true)
@@ -221,7 +174,7 @@ fn add_json(zip: &mut Zip, name: &str, path: &Path) -> Result<bool, String> {
     };
     zip.start_file(name, opts(out.len() as u64))
         .map_err(|e| e.to_string())?;
-    zip.write_all(redact_secrets(&out).as_bytes())
+    zip.write_all(mask_known_shapes(&out).as_bytes())
         .map_err(|e| e.to_string())?;
     Ok(true)
 }
@@ -630,12 +583,12 @@ mod tests {
         let text = format!(
             "use sk-learn-notes-for-the-course and {OPENAI}; Authorization: Bearer eyJhbGciOiJIUzI1NiJ9.eyJzdWIiOiIxMjM0NTY3ODkwIn0.dozjgNryP4J3jVmNHl0w5N\n"
         );
-        let out = redact_secrets(&text);
+        let out = mask_known_shapes(&text);
         assert!(out.contains("sk-learn-notes-for-the-course"), "{out}");
         assert!(!out.contains(OPENAI), "{out}");
         assert!(!out.contains("eyJhbGci"), "{out}");
         assert_eq!(
-            redact_secrets("task-1234567890abcdefghijk"),
+            mask_known_shapes("task-1234567890abcdefghijk"),
             "task-1234567890abcdefghijk"
         );
     }

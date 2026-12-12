@@ -478,11 +478,26 @@ fn normalize(mut v: Vec<f32>) -> Vec<f32> {
     v
 }
 
-/// A file's chunks, cut where `chunker` says (whole definitions, Markdown sections).
+/// A file's chunks, cut where `chunker` says (whole definitions, Markdown sections), with its
+/// text as it is: for what stays on this PC (`code_search`).
 pub(crate) fn chunk_file(rel: &str, content: &str, out: &mut Vec<Chunk>) {
+    cut(rel, content, content, out);
+}
+
+/// A file's chunks as they may leave this PC: the same ones `chunk_file` cuts, without the keys
+/// and passwords written in them. They are looked for in the whole file, so one cut in two by a
+/// chunk's end (a PEM key) is still found. A chunk with none keeps its hash, and so its vector.
+fn chunk_to_send(rel: &str, content: &str, out: &mut Vec<Chunk>) {
+    cut(rel, content, &crate::secrets::mask_file(rel, content), out);
+}
+
+/// Cuts `content` and fills the chunks with the same lines of `shown`.
+fn cut(rel: &str, content: &str, shown: &str, out: &mut Vec<Chunk>) {
     let lines: Vec<&str> = content.lines().collect();
+    let shown: Vec<&str> = shown.lines().collect();
+    let shown_rel = crate::secrets::mask_known_shapes(rel);
     for (start, end) in crate::chunker::ranges(rel, &lines) {
-        let text = lines[start..end].join("\n");
+        let text = shown[start..end].join("\n");
         if text.trim().is_empty() {
             continue;
         }
@@ -491,7 +506,7 @@ pub(crate) fn chunk_file(rel: &str, content: &str, out: &mut Vec<Chunk>) {
             start_line: start + 1,
             end_line: end,
             hash: fnv1a(&text),
-            context: crate::chunker::header(rel, &text),
+            context: crate::chunker::header(&shown_rel, &text),
             text,
             known: false,
         });
@@ -623,7 +638,7 @@ fn collect(
         if let Ok(bytes) = fs::read(path) {
             if !looks_binary(&bytes) {
                 if let Ok(content) = String::from_utf8(bytes) {
-                    chunk_file(&rel, &content, &mut chunks);
+                    chunk_to_send(&rel, &content, &mut chunks);
                 }
             }
         } else {
@@ -696,16 +711,23 @@ struct SeenFile {
     chunks: Vec<SeenChunk>,
 }
 
-/// A project's files: by their path on the machine for a remote one (`remote-files-v2.json`),
-/// by their path in the project for a local one (`local-files-v2.json`).
+/// A project's files: by their path on the machine for a remote one (`remote-files-v3.json`),
+/// by their path in the project for a local one (`local-files-v3.json`).
 type SeenFiles = HashMap<String, SeenFile>;
 
-/// Named after the way files are cut (`chunker`): the chunks a list from another version kept
-/// would be taken as current without reading the file again.
-const REMOTE_SEEN: &str = "remote-files-v2.json";
-const LOCAL_SEEN: &str = "local-files-v2.json";
-/// The lists of the fifty-line chunks, deleted when the new ones are saved.
-const OLD_SEEN: &[&str] = &["remote-files.json", "local-files.json"];
+/// Named after the way files are cut (`chunker`) and masked (`secrets`): the chunks a list from
+/// another version kept would be taken as current without reading the file again. Raise the
+/// number when either changes; only the chunks whose text comes out different are embedded again.
+const REMOTE_SEEN: &str = "remote-files-v3.json";
+const LOCAL_SEEN: &str = "local-files-v3.json";
+/// The lists of earlier versions (fifty-line chunks; chunks with their secrets), deleted when the
+/// new ones are saved.
+const OLD_SEEN: &[&str] = &[
+    "remote-files.json",
+    "local-files.json",
+    "remote-files-v2.json",
+    "local-files-v2.json",
+];
 
 /// Kept next to the index: machine state, never in the project.
 fn seen_files_path(workspace: &str, name: &str) -> Option<PathBuf> {
@@ -789,7 +811,7 @@ fn chunks_from_walk(
             continue;
         }
         let first = chunks.len();
-        chunk_file(rel, text, &mut chunks);
+        chunk_to_send(rel, text, &mut chunks);
         if let (Some(mtime), Some(size)) = (f["mtime"].as_u64(), f["size"].as_u64()) {
             next.insert(
                 path.to_string(),
@@ -973,6 +995,13 @@ fn rag_clear(workspace: String) -> Result<(), String> {
         let _ = fs::remove_file(seen);
     }
     Ok(())
+}
+
+/// A search query as it may leave this PC to be embedded: without keys or passwords. The search
+/// by words, which stays here, uses it as written.
+#[tauri::command(async)]
+pub fn rag_query_text(query: String) -> String {
+    crate::secrets::mask_text(&query).into_owned()
 }
 
 #[tauri::command(async)]
@@ -1624,6 +1653,89 @@ mod tests {
             assert_eq!(lines[0], format!("line {}", h.start_line));
             assert!(!h.snippet.contains('\r'));
         }
+    }
+
+    /// A made-up private key, put together here so no scanner takes it for a real one.
+    fn private_key(lines: usize) -> String {
+        let body = "Zx9Kq2Lm7Pw4Rt8Vn3Bc6Yd1Hf5Gj0SaQwErTyUiZx9Kq2Lm7Pw4Rt8Vn3Bc6Yd1\n";
+        let kind = "PRIVATE KEY";
+        format!(
+            "-----BEGIN {kind}-----\n{}-----END {kind}-----\n",
+            body.repeat(lines)
+        )
+    }
+
+    #[test]
+    fn no_secret_leaves_in_a_chunk_also_one_cut_in_two() {
+        let text = format!("{}{}after\n", "line\n".repeat(40), private_key(60));
+        let (mut sent, mut raw) = (Vec::new(), Vec::new());
+        chunk_to_send("notes.txt", &text, &mut sent);
+        chunk_file("notes.txt", &text, &mut raw);
+        assert!(sent.len() > 2, "the key spans several chunks");
+        assert!(raw.iter().filter(|c| c.text.contains("Zx9Kq2")).count() > 1);
+        assert!(sent.iter().all(|c| !c.text.contains("Zx9Kq2")));
+        let places = |cs: &[Chunk]| -> Vec<(usize, usize)> {
+            cs.iter().map(|c| (c.start_line, c.end_line)).collect()
+        };
+        assert_eq!(
+            places(&sent),
+            places(&raw),
+            "both indexes share their chunks"
+        );
+
+        // A remote project's files are cut here too.
+        let remote = [text_file("config.ts", 1, "const password = \"hunter2\";\n")];
+        let (chunks, _) = chunks_from_walk(&remote, ROOT, &SeenFiles::new());
+        assert_eq!(chunks[0].text, "const password = \"[redacted]\";");
+        assert_eq!(
+            rag_query_text("password=hunter2".into()),
+            "password=[redacted]"
+        );
+    }
+
+    #[test]
+    fn an_index_from_before_masking_embeds_only_the_chunks_with_secrets_again() {
+        let ws = tmp_ws("unmasked");
+        let ws_str = ws.to_string_lossy().to_string();
+        let files = [
+            ("a.ts", "export const a = 1;\n"),
+            ("config.ts", "export const password = \"hunter2\";\n"),
+        ];
+        // As the previous version left it: raw chunks with their vectors, and its list of files.
+        let mut old = Vec::new();
+        let mut seen = SeenFiles::new();
+        for (name, text) in files {
+            fs::write(ws.join(name), text).unwrap();
+            let first = old.len();
+            chunk_file(name, text, &mut old);
+            let meta = fs::metadata(ws.join(name)).unwrap();
+            seen.insert(
+                name.into(),
+                SeenFile {
+                    mtime: mtime_nanos(&meta),
+                    size: meta.len(),
+                    chunks: old[first..].iter().map(SeenChunk::from).collect(),
+                },
+            );
+        }
+        let refs = old
+            .iter()
+            .map(|c| at(&c.path, c.start_line, c.end_line, &c.hash))
+            .collect();
+        let vectors = old.iter().map(|c| vector(&c.hash, vec![1.0, 0.0]));
+        store(ws_str.clone(), "m".into(), vectors.collect(), refs).unwrap();
+        save_seen_files(&ws_str, "local-files-v2.json", &seen);
+
+        let chunks = rag_collect_chunks(ws_str.clone(), None, Some("m".into())).unwrap();
+        let old_list = rag_dir(&ws_str).join("local-files-v2.json").exists();
+        rag_clear(ws_str).unwrap();
+        let _ = fs::remove_dir_all(&ws);
+        let new: Vec<&Chunk> = chunks.iter().filter(|c| !c.known).collect();
+        assert_eq!(chunks.len(), 2);
+        assert_eq!(new.len(), 1, "a.ts keeps its vector");
+        assert_eq!(new[0].path, "config.ts");
+        assert_eq!(new[0].text, "export const password = \"[redacted]\";");
+        assert!(!old_list);
     }
 
     #[test]

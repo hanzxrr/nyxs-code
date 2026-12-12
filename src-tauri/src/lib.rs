@@ -42,6 +42,7 @@ mod pty;
 mod quick_window;
 mod rag;
 mod remote;
+mod secrets;
 #[cfg(test)]
 mod security_config;
 mod startup;
@@ -446,6 +447,7 @@ pub fn run() {
             rag::rag_store,
             rag::rag_stats,
             rag::rag_search,
+            rag::rag_query_text,
             code_search::rag_keywords_sync,
             code_search::rag_code_search,
             history_index::rag_history_search,
