@@ -1,4 +1,22 @@
 {
+ "0.8.99": {
+  "added": [
+   "Vos instructions de Paramètres › Votre Nyxs arrivent désormais à tous les agents, y compris Codex, Grok, Cursor et les autres, ainsi qu'aux appels vocaux.",
+   "Boutons Enregistrer et Annuler sous vos instructions, affichés tant qu'il y a des modifications non enregistrées.",
+   "Rapports d'erreurs : quand Nyxs se fige, plante ou échoue, il envoie l'erreur technique pour qu'elle puisse être corrigée, jamais vos chats, votre code ni les chemins de fichiers. Vous pouvez les désactiver dans Paramètres › Confidentialité."
+  ],
+  "improved": [
+   "Vos instructions peuvent compter jusqu'à 12 000 caractères, et elles l'emportent sur le ton et la longueur propres à Nyxs.",
+   "Sous Windows, la fenêtre reste réactive pendant que les agents lancent des builds et des commandes lourdes.",
+   "La recherche sémantique masque les clés et mots de passe trouvés dans votre code avant de l'envoyer à l'indexation."
+  ],
+  "fixed": [
+   "Claude Code ne perd plus les consignes de Nyxs ni vos instructions quand elles sont longues.",
+   "Rouvrir Nyxs ramène la fenêtre déjà ouverte, même depuis la zone de notification, au lieu de lancer une seconde copie.",
+   "Un chat d'un projet sur une machine distante, poursuivi depuis un autre PC, ne perd plus ce qui y a été dit.",
+   "Activer un plugin et changer un réglage en même temps ne fait plus perdre l'un des deux."
+  ]
+ },
  "0.8.98": {
   "added": [
    "Supprimer une session peut être annulé : un avis dans le coin propose Annuler pendant 10 secondes, même après en avoir supprimé plusieurs à la fois.",

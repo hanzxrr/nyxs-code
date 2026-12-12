@@ -13,6 +13,230 @@ export interface ChangelogEntry {
 
 export const CHANGELOG: ChangelogEntry[] = [
   {
+    "version": "0.8.99",
+    "date": "December 12, 2026",
+    "added": [
+      "Your instructions in Settings › Your Nyxs now reach every agent, Codex, Grok, Cursor and the others included, and voice calls too.",
+      "Save changes and Discard buttons under your instructions, shown while they have unsaved changes.",
+      "Error reports: when Nyxs freezes, crashes or fails, it sends the technical error so it can be fixed, never your chats, code or file paths. You can turn it off in Settings › Privacy."
+    ],
+    "improved": [
+      "Your instructions can be up to 12,000 characters long, and they win over Nyxs' own tone and length.",
+      "On Windows, the window stays responsive while agents run heavy builds and commands.",
+      "Semantic search hides keys and passwords found in your code before sending it to be indexed."
+    ],
+    "fixed": [
+      "Claude Code no longer loses Nyxs' guidance and your instructions when they are long.",
+      "Opening Nyxs again brings back the window already open, also from the tray, instead of starting a second copy.",
+      "A chat in a project on a remote machine, continued from another PC, no longer loses what was said there.",
+      "Turning on a plugin and changing a setting at the same time no longer loses one of the two."
+    ],
+    "card": {
+      "v": 1,
+      "slides": [
+        {
+          "title": {
+            "en-US": "It follows your style",
+            "es-ES": "Sigue tu estilo",
+            "fr-FR": "À votre façon",
+            "de-DE": "Ganz nach deinem Stil",
+            "it-IT": "Segue il tuo stile",
+            "pt-BR": "Segue o seu estilo",
+            "id-ID": "Mengikuti gayamu",
+            "ja-JP": "あなたの好みどおりに",
+            "ko-KR": "내 스타일 그대로",
+            "hi-IN": "आपके अंदाज़ में"
+          },
+          "desc": {
+            "en-US": "Your instructions now reach every agent whole, and voice calls too.",
+            "es-ES": "Tus instrucciones llegan enteras a todos los agentes y a las llamadas.",
+            "fr-FR": "Vos instructions arrivent entières à chaque agent et aux appels.",
+            "de-DE": "Deine Anweisungen erreichen jeden Agenten ganz, auch in Anrufen.",
+            "it-IT": "Le tue istruzioni arrivano intere a ogni agente e alle chiamate.",
+            "pt-BR": "Suas instruções chegam inteiras a todos os agentes e às chamadas.",
+            "id-ID": "Instruksimu sampai utuh ke semua agen, juga ke panggilan suara.",
+            "ja-JP": "カスタム指示が全エージェントと音声通話に全文届きます。",
+            "ko-KR": "내 지침이 모든 에이전트와 음성 통화에 온전히 전달됩니다.",
+            "hi-IN": "आपके निर्देश हर एजेंट और वॉइस कॉल तक पूरे पहुँचते हैं।"
+          },
+          "scene": {
+            "kind": "reactions",
+            "steps": [
+              {
+                "pose": "wave",
+                "text": {
+                  "en-US": "talk like a friend",
+                  "es-ES": "háblame como amigo",
+                  "fr-FR": "parle-moi en ami",
+                  "de-DE": "sprich ganz locker",
+                  "it-IT": "parla da amico",
+                  "pt-BR": "fale como amigo",
+                  "id-ID": "santai saja, ya",
+                  "ja-JP": "友達みたいに話して",
+                  "ko-KR": "친구처럼 말해 줘",
+                  "hi-IN": "दोस्त जैसे बोलो"
+                }
+              },
+              {
+                "pose": "celebrate",
+                "text": {
+                  "en-US": "with some humor",
+                  "es-ES": "con algo de humor",
+                  "fr-FR": "avec de l’humour",
+                  "de-DE": "mit etwas Humor",
+                  "it-IT": "con un po’ di humor",
+                  "pt-BR": "com bom humor",
+                  "id-ID": "pakai humor",
+                  "ja-JP": "ユーモアも入れて",
+                  "ko-KR": "유머도 섞어서",
+                  "hi-IN": "थोड़ा मज़ाक भी"
+                }
+              }
+            ]
+          }
+        },
+        {
+          "title": {
+            "en-US": "Smooth under load",
+            "es-ES": "Fluido con mucha carga",
+            "fr-FR": "Fluide sous la charge",
+            "de-DE": "Flüssig unter Last",
+            "it-IT": "Fluido sotto carico",
+            "pt-BR": "Fluido sob carga",
+            "id-ID": "Lancar saat sibuk",
+            "ja-JP": "高負荷でもなめらか",
+            "ko-KR": "바쁠 때도 매끄럽게",
+            "hi-IN": "भारी काम में भी सहज"
+          },
+          "desc": {
+            "en-US": "On Windows, agents' heavy builds no longer freeze the window.",
+            "es-ES": "En Windows, las compilaciones de los agentes ya no congelan la ventana.",
+            "fr-FR": "Sous Windows, les builds des agents ne figent plus la fenêtre.",
+            "de-DE": "Unter Windows frieren Builds der Agenten das Fenster nicht mehr ein.",
+            "it-IT": "Su Windows, le build degli agenti non bloccano più la finestra.",
+            "pt-BR": "No Windows, as builds dos agentes não travam mais a janela.",
+            "id-ID": "Di Windows, build berat dari agen tak lagi membekukan jendela.",
+            "ja-JP": "Windowsで、重いビルド中もウィンドウが固まりません。",
+            "ko-KR": "Windows에서 무거운 빌드 중에도 창이 멈추지 않습니다.",
+            "hi-IN": "Windows पर भारी बिल्ड से विंडो अब नहीं अटकती।"
+          },
+          "scene": {
+            "kind": "terminal",
+            "lines": [
+              {
+                "kind": "cmd",
+                "text": "cargo build --release"
+              },
+              {
+                "kind": "cmd",
+                "text": "npm run build"
+              },
+              {
+                "kind": "out",
+                "text": "cpu 100%"
+              },
+              {
+                "kind": "ok",
+                "text": "window still smooth"
+              }
+            ]
+          }
+        },
+        {
+          "title": {
+            "en-US": "Your keys stay private",
+            "es-ES": "Tus claves, a salvo",
+            "fr-FR": "Vos clés restent privées",
+            "de-DE": "Schlüssel bleiben privat",
+            "it-IT": "Le tue chiavi al sicuro",
+            "pt-BR": "Suas chaves protegidas",
+            "id-ID": "Kunci tetap rahasia",
+            "ja-JP": "キーは外に出ません",
+            "ko-KR": "키는 안전하게",
+            "hi-IN": "आपकी कुंजियाँ सुरक्षित"
+          },
+          "desc": {
+            "en-US": "Semantic search hides keys and passwords before sending your code.",
+            "es-ES": "La búsqueda semántica oculta claves y contraseñas antes de enviar código.",
+            "fr-FR": "La recherche sémantique masque clés et mots de passe avant l’envoi.",
+            "de-DE": "Die semantische Suche verbirgt Schlüssel und Passwörter vor dem Senden.",
+            "it-IT": "La ricerca semantica nasconde chiavi e password prima dell’invio.",
+            "pt-BR": "A busca semântica oculta chaves e senhas antes de enviar o código.",
+            "id-ID": "Pencarian semantik menutupi kunci dan sandi sebelum kode dikirim.",
+            "ja-JP": "セマンティック検索は、送信前にキーとパスワードを隠します。",
+            "ko-KR": "시맨틱 검색은 코드를 보내기 전에 키와 비밀번호를 가립니다.",
+            "hi-IN": "सिमैंटिक खोज कोड भेजने से पहले कुंजियाँ और पासवर्ड छिपाती है।"
+          },
+          "scene": {
+            "kind": "icon",
+            "icon": "shield"
+          }
+        },
+        {
+          "title": {
+            "en-US": "And also",
+            "es-ES": "Y además",
+            "fr-FR": "Et aussi",
+            "de-DE": "Außerdem",
+            "it-IT": "E inoltre",
+            "pt-BR": "E também",
+            "id-ID": "Dan juga",
+            "ja-JP": "ほかにも",
+            "ko-KR": "그리고",
+            "hi-IN": "और भी"
+          },
+          "desc": {
+            "en-US": "Chats on remote machines keep every message, also from another PC.",
+            "es-ES": "Los chats en máquinas remotas guardan todo, también desde otro PC.",
+            "fr-FR": "Les chats sur machines distantes gardent tout, même depuis un autre PC.",
+            "de-DE": "Chats auf Remote-Rechnern behalten alles, auch von einem anderen PC.",
+            "it-IT": "Le chat su macchine remote conservano tutto, anche da un altro PC.",
+            "pt-BR": "Os chats em máquinas remotas guardam tudo, mesmo de outro PC.",
+            "id-ID": "Chat di mesin jarak jauh tetap lengkap, juga dari PC lain.",
+            "ja-JP": "リモートマシンのチャットは、別のPCからでも消えません。",
+            "ko-KR": "원격 컴퓨터의 채팅은 다른 PC에서 이어도 그대로 남습니다.",
+            "hi-IN": "रिमोट मशीन की चैट दूसरे PC से भी पूरी रहती है।"
+          },
+          "scene": {
+            "kind": "list",
+            "items": [
+              {
+                "tag": "fixed",
+                "text": {
+                  "en-US": "Opening Nyxs again brings back its window",
+                  "es-ES": "Abrir Nyxs otra vez recupera su ventana",
+                  "fr-FR": "Rouvrir Nyxs ramène sa fenêtre",
+                  "de-DE": "Nyxs erneut öffnen holt das Fenster zurück",
+                  "it-IT": "Riaprire Nyxs riporta la sua finestra",
+                  "pt-BR": "Abrir o Nyxs de novo traz a janela de volta",
+                  "id-ID": "Membuka Nyxs lagi memunculkan jendelanya",
+                  "ja-JP": "もう一度開くと、元のウィンドウが表示されます",
+                  "ko-KR": "Nyxs를 다시 열면 기존 창이 나타납니다",
+                  "hi-IN": "Nyxs दोबारा खोलने पर वही विंडो लौटती है"
+                }
+              },
+              {
+                "tag": "new",
+                "text": {
+                  "en-US": "Error reports, with a switch in Privacy",
+                  "es-ES": "Informes de errores, con interruptor en Privacidad",
+                  "fr-FR": "Rapports d’erreur, à régler dans Confidentialité",
+                  "de-DE": "Fehlerberichte, abschaltbar unter Datenschutz",
+                  "it-IT": "Segnalazioni errori, disattivabili in Privacy",
+                  "pt-BR": "Relatórios de erros, com opção em Privacidade",
+                  "id-ID": "Laporan galat, bisa dimatikan di Privasi",
+                  "ja-JP": "エラーレポート(プライバシーでオフにできます)",
+                  "ko-KR": "오류 보고서, 개인정보에서 끌 수 있음",
+                  "hi-IN": "त्रुटि रिपोर्ट, गोपनीयता में बंद कर सकते हैं"
+                }
+              }
+            ]
+          }
+        }
+      ]
+    }
+  },
+  {
     "version": "0.8.98",
     "date": "December 11, 2026",
     "added": [

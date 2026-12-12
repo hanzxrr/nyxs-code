@@ -1,4 +1,22 @@
 {
+ "0.8.99": {
+  "added": [
+   "Instruksi Anda di Pengaturan › Nyxs Anda kini sampai ke semua agen, termasuk Codex, Grok, Cursor, dan lainnya, serta ke panggilan suara.",
+   "Tombol Simpan perubahan dan Buang di bawah instruksi Anda, tampil selama ada perubahan yang belum disimpan.",
+   "Laporan galat: saat Nyxs macet, tertutup, atau gagal, galat teknisnya dikirim agar bisa diperbaiki, tidak pernah chat, kode, atau jalur file Anda. Anda bisa mematikannya di Pengaturan › Privasi."
+  ],
+  "improved": [
+   "Instruksi Anda bisa sampai 12.000 karakter dan diutamakan di atas nada dan panjang jawaban bawaan Nyxs.",
+   "Di Windows, jendela tetap responsif selagi agen menjalankan build dan perintah yang berat.",
+   "Pencarian semantik menyembunyikan kunci dan kata sandi di kode Anda sebelum mengirimnya untuk diindeks."
+  ],
+  "fixed": [
+   "Claude Code tidak lagi kehilangan panduan Nyxs dan instruksi Anda saat teksnya panjang.",
+   "Membuka Nyxs lagi memunculkan jendela yang sudah terbuka, juga dari baki sistem, alih-alih memulai salinan kedua.",
+   "Chat di proyek pada mesin jarak jauh yang dilanjutkan dari PC lain tidak lagi kehilangan isi percakapan di sana.",
+   "Mengaktifkan plugin dan mengubah pengaturan secara bersamaan tidak lagi menghilangkan salah satunya."
+  ]
+ },
  "0.8.98": {
   "added": [
    "Menghapus sesi bisa diurungkan: pemberitahuan di sudut menawarkan Urungkan selama 10 detik, juga setelah menghapus beberapa sekaligus.",

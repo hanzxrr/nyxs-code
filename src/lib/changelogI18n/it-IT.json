@@ -1,4 +1,22 @@
 {
+ "0.8.99": {
+  "added": [
+   "Le tue istruzioni in Impostazioni › Il tuo Nyxs arrivano ora a tutti gli agenti, compresi Codex, Grok, Cursor e gli altri, e anche alle chiamate vocali.",
+   "Pulsanti Salva modifiche e Annulla sotto le tue istruzioni, visibili finché ci sono modifiche non salvate.",
+   "Segnalazioni di errori: quando Nyxs si blocca, si chiude o dà errore, invia l'errore tecnico perché si possa correggere, mai le tue chat, il tuo codice o i percorsi dei file. Puoi disattivarle in Impostazioni › Privacy."
+  ],
+  "improved": [
+   "Le tue istruzioni possono arrivare a 12.000 caratteri e prevalgono sul tono e sulla lunghezza propri di Nyxs.",
+   "Su Windows la finestra resta reattiva mentre gli agenti eseguono build e comandi pesanti.",
+   "La ricerca semantica nasconde chiavi e password trovate nel tuo codice prima di inviarlo per l'indicizzazione."
+  ],
+  "fixed": [
+   "Claude Code non perde più le indicazioni di Nyxs e le tue istruzioni quando sono lunghe.",
+   "Riaprire Nyxs riporta in primo piano la finestra già aperta, anche dall'area di notifica, invece di avviare una seconda copia.",
+   "Una chat di un progetto su una macchina remota, continuata da un altro PC, non perde più ciò che è stato detto lì.",
+   "Attivare un plugin e cambiare un'impostazione nello stesso momento non fa più perdere una delle due cose."
+  ]
+ },
  "0.8.98": {
   "added": [
    "Eliminare una sessione si può annullare: un avviso nell’angolo offre Annulla per 10 secondi, anche dopo averne eliminate diverse insieme.",

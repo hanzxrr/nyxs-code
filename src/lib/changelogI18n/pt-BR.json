@@ -1,4 +1,22 @@
 {
+ "0.8.99": {
+  "added": [
+   "Suas instruções em Configurações › Seu Nyxs agora chegam a todos os agentes, inclusive Codex, Grok, Cursor e os demais, e também às chamadas de voz.",
+   "Botões Salvar alterações e Descartar abaixo das suas instruções, visíveis enquanto houver alterações não salvas.",
+   "Relatórios de erros: quando o Nyxs trava, fecha ou falha, ele envia o erro técnico para que possa ser corrigido, nunca seus chats, seu código nem caminhos de arquivos. Você pode desativar em Configurações › Privacidade."
+  ],
+  "improved": [
+   "Suas instruções podem ter até 12.000 caracteres e prevalecem sobre o tom e a extensão do próprio Nyxs.",
+   "No Windows, a janela continua respondendo enquanto os agentes executam builds e comandos pesados.",
+   "A busca semântica oculta chaves e senhas encontradas no seu código antes de enviá-lo para indexação."
+  ],
+  "fixed": [
+   "O Claude Code não perde mais as orientações do Nyxs nem as suas instruções quando são longas.",
+   "Abrir o Nyxs de novo traz de volta a janela que já estava aberta, também da bandeja, em vez de iniciar uma segunda cópia.",
+   "Um chat de um projeto em uma máquina remota, continuado em outro PC, não perde mais o que foi dito lá.",
+   "Ativar um plugin e mudar uma configuração ao mesmo tempo não faz mais perder uma das duas coisas."
+  ]
+ },
  "0.8.98": {
   "added": [
    "Excluir uma sessão pode ser desfeito: um aviso no canto oferece Desfazer por 10 segundos, também ao excluir várias de uma vez.",

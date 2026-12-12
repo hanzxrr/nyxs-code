@@ -1,4 +1,22 @@
 {
+ "0.8.99": {
+  "added": [
+   "Deine Anweisungen unter Einstellungen › Dein Nyxs erreichen jetzt jeden Agenten, auch Codex, Grok, Cursor und die anderen, und ebenso Sprachanrufe.",
+   "Schaltflächen Änderungen speichern und Verwerfen unter deinen Anweisungen, sichtbar, solange es ungespeicherte Änderungen gibt.",
+   "Fehlerberichte: Wenn Nyxs einfriert, abstürzt oder einen Fehler hat, sendet es den technischen Fehler, damit er behoben werden kann, nie deine Chats, deinen Code oder Dateipfade. Du kannst das unter Einstellungen › Datenschutz ausschalten."
+  ],
+  "improved": [
+   "Deine Anweisungen dürfen bis zu 12.000 Zeichen lang sein und haben Vorrang vor Ton und Länge, die Nyxs selbst vorgibt.",
+   "Unter Windows reagiert das Fenster weiter, während Agenten aufwendige Builds und Befehle ausführen.",
+   "Die semantische Suche verbirgt Schlüssel und Passwörter in deinem Code, bevor sie ihn zum Indexieren sendet."
+  ],
+  "fixed": [
+   "Claude Code verliert die Vorgaben von Nyxs und deine Anweisungen nicht mehr, wenn sie lang sind.",
+   "Öffnest du Nyxs erneut, erscheint das bereits offene Fenster, auch aus dem Infobereich, statt dass eine zweite Kopie startet.",
+   "Ein Chat in einem Projekt auf einem Remote-Rechner, der auf einem anderen PC fortgesetzt wurde, verliert nicht mehr, was dort gesagt wurde.",
+   "Ein Plugin einzuschalten und gleichzeitig eine Einstellung zu ändern, lässt nicht mehr eines von beiden verloren gehen."
+  ]
+ },
  "0.8.98": {
   "added": [
    "Das Löschen einer Sitzung lässt sich rückgängig machen: Ein Hinweis in der Ecke bietet 10 Sekunden lang Rückgängig an, auch wenn du mehrere auf einmal löschst.",
