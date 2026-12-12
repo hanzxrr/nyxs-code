@@ -993,6 +993,7 @@ const t: Translations = {
       showLess: "Tampilkan lebih sedikit",
       install: "Instal",
       modelsCount: "{enabled} dari {total} model",
+      included: "Termasuk",
     },
     projectDefaultsPane: {
       title: "Proyek",
@@ -1334,6 +1335,7 @@ const t: Translations = {
       ollama: "Jalankan model terbuka secara lokal dengan Ollama",
       lmstudio: "Jalankan model terbuka secara lokal dengan LM Studio",
       custom: "Tambahkan penyedia yang kompatibel dengan OpenAI melalui base URL-nya",
+      nyxs: "Model yang termasuk dalam akun Anda, tanpa kunci API",
     },
     customProviderName: "Penyedia khusus",
     localNoKey: "Server lokal — tidak perlu API key. Konfirmasi base URL.",
@@ -2468,6 +2470,7 @@ const t: Translations = {
     oauthStateMismatch: "{service} tidak terhubung: jawaban masuk tidak cocok dengan permintaan Nyxs, jadi ditolak. Coba hubungkan lagi.",
     oauthNoCode: "{service} tidak terhubung: proses masuk kembali tanpa kode otorisasi. Coba hubungkan lagi.",
     oauthNoToken: "{service} tidak terhubung: servernya tidak mengirim token akses. Coba hubungkan lagi.",
+    nyxsNoAccess: "Akun ini tidak memiliki akses ke model Nyxs. Pilih model lain untuk melanjutkan.",
   },
   helpModal: {
     availableCommands: "Perintah yang tersedia",

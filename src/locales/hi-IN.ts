@@ -993,6 +993,7 @@ const t: Translations = {
       showLess: "कम दिखाएं",
       install: "इंस्टॉल करें",
       modelsCount: "{total} में से {enabled} मॉडल",
+      included: "शामिल",
     },
     projectDefaultsPane: {
       title: "प्रोजेक्ट",
@@ -1334,6 +1335,7 @@ const t: Translations = {
       ollama: "Ollama के साथ ओपन मॉडल स्थानीय रूप से चलाएँ",
       lmstudio: "LM Studio के साथ ओपन मॉडल स्थानीय रूप से चलाएँ",
       custom: "किसी OpenAI-संगत प्रदाता को उसके base URL से जोड़ें",
+      nyxs: "आपके खाते में शामिल मॉडल, API कुंजी के बिना",
     },
     customProviderName: "कस्टम प्रदाता",
     localNoKey: "लोकल सर्वर — कोई API key ज़रूरी नहीं। base URL की पुष्टि करें।",
@@ -2468,6 +2470,7 @@ const t: Translations = {
     oauthStateMismatch: "{service} कनेक्ट नहीं हुआ: साइन-इन का जवाब Nyxs के अनुरोध से मेल नहीं खाया, इसलिए उसे मना कर दिया गया। फिर से कनेक्ट करें।",
     oauthNoCode: "{service} कनेक्ट नहीं हुआ: साइन-इन बिना ऑथराइज़ेशन कोड के लौटा। फिर से कनेक्ट करें।",
     oauthNoToken: "{service} कनेक्ट नहीं हुआ: उसके सर्वर ने एक्सेस टोकन नहीं भेजा। फिर से कनेक्ट करें।",
+    nyxsNoAccess: "इस खाते के पास Nyxs मॉडल का एक्सेस नहीं है। जारी रखने के लिए कोई दूसरा मॉडल चुनें।",
   },
   helpModal: {
     availableCommands: "उपलब्ध कमांड",

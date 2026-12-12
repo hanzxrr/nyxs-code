@@ -1,6 +1,7 @@
 import { useEffect, useRef, type Dispatch, type SetStateAction } from "react";
 import { warmModelRegistry } from "@/lib/ai";
 import { agentCliDefaultEnabled, agentCliOf, fetchAgentCliModels, hasAgentCliPlaceholder, AGENT_CLI_PROVIDERS } from "@/lib/agentCli";
+import { useNyxsModel } from "@/lib/nyxsProvider";
 import { fetchClaudeCodeModels, startClaudeCodeMaintenance } from "@/lib/claudeCode";
 import { listenForRequests, startMcpBridge } from "@/lib/mcpBridge";
 import { PROVIDERS, type ProviderId } from "@/lib/models";
@@ -13,6 +14,7 @@ import { saveSettings, type Settings } from "@/lib/settings";
 export function useProviderModels(settings: Settings, setSettings: Dispatch<SetStateAction<Settings>>) {
   useEffect(() => saveSettings(settings), [settings]);
   useEffect(() => { void warmModelRegistry(); }, []);
+  useNyxsModel(setSettings);
 
   const claudeModelsRefreshed = useRef(false);
   const claudeCodeReady = Boolean(settings["claude-code"]?.apiKey?.trim() && settings["claude-code"]?.models?.length);

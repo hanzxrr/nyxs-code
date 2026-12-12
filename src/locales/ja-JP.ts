@@ -993,6 +993,7 @@ const t: Translations = {
       showLess: "表示を減らす",
       install: "インストール",
       modelsCount: "{total} 件中 {enabled} 件のモデル",
+      included: "付属",
     },
     projectDefaultsPane: {
       title: "プロジェクト",
@@ -1334,6 +1335,7 @@ const t: Translations = {
       ollama: "Ollama でオープンモデルをローカル実行",
       lmstudio: "LM Studio でオープンモデルをローカル実行",
       custom: "OpenAI 互換のプロバイダーを base URL で追加",
+      nyxs: "アカウントに含まれるモデル。API キーは不要です",
     },
     customProviderName: "カスタムプロバイダー",
     localNoKey: "ローカルサーバー — API キー不要。base URL を確認してください。",
@@ -2468,6 +2470,7 @@ const t: Translations = {
     oauthStateMismatch: "{service} に接続できませんでした。サインインの応答が Nyxs の要求と一致しなかったため拒否しました。もう一度接続してください。",
     oauthNoCode: "{service} に接続できませんでした。サインインが認可コードなしで戻りました。もう一度接続してください。",
     oauthNoToken: "{service} に接続できませんでした。サーバーからアクセストークンが返されませんでした。もう一度接続してください。",
+    nyxsNoAccess: "このアカウントには Nyxs モデルへのアクセス権がありません。続けるには別のモデルを選んでください。",
   },
   helpModal: {
     availableCommands: "利用可能なコマンド",

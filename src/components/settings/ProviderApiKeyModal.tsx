@@ -16,6 +16,7 @@ const PROVIDER_COLOR: Partial<Record<ProviderId, string>> = {
   "deepseek-cli": "#4d6bfe",
   "devin-cli": "#e5e5e5",
   "opencode-cli": "#e5e5e5",
+  nyxs: "#6b4fb3",
   openai: "#10a37f",
   google: "#4285f4",
   zen: "#a78bfa",

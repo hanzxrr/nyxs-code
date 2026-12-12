@@ -27,11 +27,11 @@ const LOCAL_HOST = /^(https?:\/\/)?(localhost|127\.|0\.0\.0\.0|\[::1\]|10\.|192\
 
 /** Whether a provider can work in the cloud, and the credential it needs there. A provider on
  *  this computer or its network (Ollama, LM Studio, a local base URL) can't: the cloud container
- *  can't reach it. Agent CLIs other than Claude Code and Codex aren't in the worker image yet. */
+ *  can't reach it. Nor can the Nyxs model, which takes the user's own session. Agent CLIs other than Claude Code and Codex aren't in the worker image yet. */
 export function cloudSupport(id: ProviderId, settings?: Settings): CloudSupport {
   const info = PROVIDERS[id];
   const baseUrl = settings?.[id]?.baseUrl ?? info.defaultBaseUrl ?? "";
-  if (info.local || (baseUrl && LOCAL_HOST.test(baseUrl))) return { ok: false, reason: "local" };
+  if (id === "nyxs" || info.local || (baseUrl && LOCAL_HOST.test(baseUrl))) return { ok: false, reason: "local" };
   if (id in CLI_CLOUD_KEYS) return { ok: true, key: CLI_CLOUD_KEYS[id as keyof typeof CLI_CLOUD_KEYS] };
   if (info.kind === "agent-cli" || info.kind === "claude-code") return { ok: false, reason: "cli" };
   return { ok: true, key: providerCloudKey(id) };

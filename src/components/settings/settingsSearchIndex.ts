@@ -42,7 +42,8 @@ export const SETTINGS_SEARCH_INDEX: SettingsSearchEntry[] = [
   row("providers", (t) => t.settings.providersPane.codingAgents, undefined, ["claude code", "codex", "cli"]),
   row("providers", (t) => t.settings.connectedProviders),
   row("providers", (t) => t.settings.providersPane.addProvider, undefined, ["api key"]),
-  ...PROVIDER_ORDER.filter((id) => id !== "custom").map((id) => row("providers", () => PROVIDERS[id].name)),
+  // The Nyxs provider is left out: most accounts don't have it, and the search would point them to nothing.
+  ...PROVIDER_ORDER.filter((id) => id !== "custom" && id !== "nyxs").map((id) => row("providers", () => PROVIDERS[id].name)),
 
   // Usage
   row("uso", (t) => t.usage.yourLimits),

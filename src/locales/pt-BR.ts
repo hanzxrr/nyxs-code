@@ -993,6 +993,7 @@ const t: Translations = {
       showLess: "Mostrar menos",
       install: "Instalar",
       modelsCount: "{enabled} de {total} modelos",
+      included: "Incluído",
     },
     projectDefaultsPane: {
       title: "Projetos",
@@ -1334,6 +1335,7 @@ const t: Translations = {
       ollama: "Execute modelos abertos localmente com Ollama",
       lmstudio: "Execute modelos abertos localmente com LM Studio",
       custom: "Adicione um provedor compatível com OpenAI pela sua base URL",
+      nyxs: "O modelo incluído na sua conta, sem chave de API",
     },
     customProviderName: "Provedor personalizado",
     localNoKey: "Servidor local — não requer API key. Confirme a base URL.",
@@ -2468,6 +2470,7 @@ const t: Translations = {
     oauthStateMismatch: "{service} não foi conectado: a resposta do login não correspondia ao pedido do Nyxs e foi recusada. Conecte de novo.",
     oauthNoCode: "{service} não foi conectado: o login voltou sem código de autorização. Conecte de novo.",
     oauthNoToken: "{service} não foi conectado: o servidor dele não devolveu um token de acesso. Conecte de novo.",
+    nyxsNoAccess: "Esta conta não tem acesso ao modelo da Nyxs. Escolha outro modelo para continuar.",
   },
   helpModal: {
     availableCommands: "Comandos disponíveis",

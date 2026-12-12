@@ -28,6 +28,8 @@ const NO_TRAINING_APIS = new Set<ProviderId>([
   "together",
   "fireworks",
   "deepinfra",
+  // Nyxs' own server running open weights: it only answers with them, nothing is trained.
+  "nyxs",
   // Gateways told per request to skip providers that train (googleDataProviderOptions).
   "openrouter",
   "vercel",

@@ -993,6 +993,7 @@ const t: Translations = {
       showLess: "Show less",
       install: "Install",
       modelsCount: "{enabled} of {total} models",
+      included: "Included",
     },
     projectDefaultsPane: {
       title: "Projects",
@@ -1334,6 +1335,7 @@ const t: Translations = {
       ollama: "Run open models locally with Ollama",
       lmstudio: "Run open models locally with LM Studio",
       custom: "Add an OpenAI-compatible provider by its base URL",
+      nyxs: "The model included with your account, with no API key",
     },
     customProviderName: "Custom provider",
     localNoKey: "Local server — no API key required. Confirm the base URL.",
@@ -2468,6 +2470,7 @@ const t: Translations = {
     oauthStateMismatch: "{service} wasn't connected: the sign-in answer didn't match the request Nyxs sent, so it was refused. Try connecting again.",
     oauthNoCode: "{service} wasn't connected: the sign-in came back without an authorization code. Try connecting again.",
     oauthNoToken: "{service} wasn't connected: its server didn't send an access token. Try connecting again.",
+    nyxsNoAccess: "This account doesn't have access to the Nyxs model. Pick another model to continue.",
   },
   helpModal: {
     availableCommands: "Available commands",

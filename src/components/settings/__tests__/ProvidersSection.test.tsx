@@ -72,6 +72,22 @@ describe("ProvidersSection", () => {
     expect(within(group(p.addProvider)).getByText("Anthropic")).toBeTruthy();
   });
 
+  it("shows the Nyxs model only to an account that has it, with nothing to connect or disconnect", async () => {
+    const { unmount } = render(<Harness />);
+    await settle();
+    expect(screen.queryByText("Nyxs")).toBeNull();
+    unmount();
+
+    const s = withKeys();
+    render(<ProvidersSection settings={{ ...s, nyxs: { apiKey: "account", models: [], enabled: [] } }} onChange={() => undefined} />);
+    await settle();
+    expect(within(group(t.connectedProviders)).getByText("Nyxs")).toBeTruthy();
+    await open("Nyxs");
+    expect(detailTitle()).toBe(`Nyxs${p.included}`);
+    expect(screen.queryByRole("button", { name: t.disconnect })).toBeNull();
+    expect(screen.queryByRole("button", { name: t.connect })).toBeNull();
+  });
+
   it("folds the agents past the first few that aren't connected", async () => {
     render(<Harness />);
     await settle();

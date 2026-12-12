@@ -49,13 +49,14 @@ export function ProvidersSection({ settings, onChange }: { settings: Settings; o
 
   const isConnected = (id: ProviderId) => !!settings[id].apiKey.trim();
   const connected = ORDER.filter(isConnected);
-  const available = ORDER.filter((id) => !isConnected(id));
+  // The Nyxs provider comes with the account: without access there is nothing to add.
+  const available = ORDER.filter((id) => !isConnected(id) && id !== "nyxs");
   // The page shown: none is the list.
-  const current = selected;
+  const current = selected === "nyxs" && !isConnected("nyxs") ? null : selected;
 
   const nameOf = (id: ProviderId) => (id === "custom" ? t.customProviderName : PROVIDERS[id].name);
   const descOf = (id: ProviderId) => t.providerDesc[id] ?? PROVIDERS[id].description;
-  const kindOf = (id: ProviderId) => (PROVIDERS[id].local ? t.localProvider : t.apiKey);
+  const kindOf = (id: ProviderId) => (id === "nyxs" ? p.included : PROVIDERS[id].local ? t.localProvider : t.apiKey);
 
   const update = (id: ProviderId, patch: Partial<Settings[ProviderId]>) => {
     onChange((prev) => ({ ...prev, [id]: { ...prev[id], ...patch } }));
@@ -303,7 +304,7 @@ export function ProvidersSection({ settings, onChange }: { settings: Settings; o
     return (
       <>
         <ProviderDetailHeader id={id} name={nameOf(id)} desc={descOf(id)} tag={kindOf(id)}>
-          {on ? (
+          {id === "nyxs" ? null : on ? (
             <button type="button" className={paneButtonClass} onClick={() => disconnect(id)}>{t.disconnect}</button>
           ) : (
             <button type="button" className={paneButtonClass} onClick={() => connect(id)} disabled={busy}>

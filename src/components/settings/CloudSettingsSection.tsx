@@ -164,9 +164,10 @@ export function CloudSettingsSection({ settings }: { settings: Settings }) {
     setTest((await refresh()) ? "ok" : "idle");
   };
 
-  // Providers with a key on this computer; agent CLIs sign in their own way (below).
+  // Providers with a key on this computer; agent CLIs sign in their own way (below), and the Nyxs model
+  // has no key to send.
   const withKey = (Object.keys(PROVIDERS) as ProviderId[]).filter(
-    (id) => !(id in CLI_CLOUD_KEYS) && settings[id]?.apiKey?.trim(),
+    (id) => id !== "nyxs" && !(id in CLI_CLOUD_KEYS) && settings[id]?.apiKey?.trim(),
   );
 
   return (

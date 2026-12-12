@@ -1012,6 +1012,7 @@ export interface Translations {
       showLess: string;
       install: string;
       modelsCount: string;
+      included: string;
     };
     projectDefaultsPane: {
       title: string;
@@ -1317,6 +1318,7 @@ export interface Translations {
       | "deepseek-cli"
       | "devin-cli"
       | "opencode-cli"
+      | "nyxs"
       | "zen"
       | "anthropic"
       | "github-copilot"
@@ -2449,6 +2451,7 @@ export interface Translations {
     oauthStateMismatch: string;
     oauthNoCode: string;
     oauthNoToken: string;
+    nyxsNoAccess: string;
   };
   helpModal: {
     availableCommands: string;

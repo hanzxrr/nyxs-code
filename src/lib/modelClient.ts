@@ -4,6 +4,7 @@ import { getModel, getActiveModels, claudeThinking, geminiThinking, supportsThin
 import { type Settings } from "./settings";
 import { normalizeBaseUrl } from "./providerModels";
 import { type EffortLevel, effortRank } from "./effort";
+import { NYXS_BASE_URL, withNyxsSession } from "./nyxsProvider";
 import {
   isOpenRouter,
   openRouterAppHeaders,
@@ -145,10 +146,11 @@ export function buildModel(model: ModelInfo, settings: Settings) {
         return client(model.apiModel);
       });
     case "openai-compatible": {
-      const rawBaseUrl = cfg?.baseUrl || provider.defaultBaseUrl || "";
+      const nyxs = provider.id === "nyxs";
+      const rawBaseUrl = nyxs ? NYXS_BASE_URL : cfg?.baseUrl || provider.defaultBaseUrl || "";
       const baseURL = rawBaseUrl ? normalizeBaseUrl(rawBaseUrl) : "";
       const openRouter = isOpenRouter(provider.id, baseURL);
-      const baseFetch = openRouter ? withUsageAccounting(safeFetch) : safeFetch;
+      const baseFetch = openRouter ? withUsageAccounting(safeFetch) : nyxs ? withNyxsSession(safeFetch) : safeFetch;
       return lazyModel(`${provider.id}.chat`, model.apiModel, async () => {
         const { createOpenAICompatible } = await loadSdk("openai-compatible");
         const client = createOpenAICompatible({
@@ -201,6 +203,8 @@ export function thinkingOptions(model: ModelInfo, effort: EffortLevel, thinking:
   if (!supportsThinking(model)) return {};
   let level = effort;
   if (thinking && effortRank(level) < effortRank("high")) level = "high";
+  // The Nyxs server writes the level the way the active model takes it.
+  if (model.provider === "nyxs") return { providerOptions: { nyxs: { reasoningEffort: level } } };
   if (supportsThinkingTypeParam(model)) {
     const enabled = level !== "low";
     return {

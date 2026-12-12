@@ -10,6 +10,7 @@ export type ProviderId =
   | "deepseek-cli"
   | "devin-cli"
   | "opencode-cli"
+  | "nyxs"
   | "openai"
   | "anthropic"
   | "google"
@@ -222,6 +223,8 @@ export function geminiThinking(apiModel: string): "level" | "budget" | null {
 
 export function supportsThinking(model: ModelInfo | undefined): boolean {
   if (!model) return false;
+  // Whatever the active model is, the Nyxs server puts the level in its terms.
+  if (model.provider === "nyxs") return true;
   const id = model.apiModel.toLowerCase();
   switch (model.provider) {
     case "anthropic":
@@ -532,6 +535,17 @@ export const PROVIDERS: Record<ProviderId, ProviderInfo> = {
     keysUrl: "",
     description: "Add an OpenAI-compatible provider by its base URL",
   },
+  // Only for accounts given access; its address and key are the Nyxs session's (nyxsProvider.ts).
+  // Last: with no model picked the app takes the first one there is (getActiveModels), so this is
+  // the default only for someone with no provider of their own.
+  nyxs: {
+    id: "nyxs",
+    name: "Nyxs",
+    kind: "openai-compatible",
+    keysUrl: "",
+    description: "The model included with your account, with no API key",
+    logo: "/logo.png",
+  },
 };
 
 /** Providers whose models run inside their vendor's own CLI (Claude Code, Grok CLI,
@@ -606,6 +620,7 @@ export const PROVIDER_ORDER: ProviderId[] = [
   "deepseek-cli",
   "devin-cli",
   "opencode-cli",
+  "nyxs",
   "zen",
   "anthropic",
   "github-copilot",

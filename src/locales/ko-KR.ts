@@ -993,6 +993,7 @@ const t: Translations = {
       showLess: "간단히 보기",
       install: "설치",
       modelsCount: "모델 {total}개 중 {enabled}개",
+      included: "포함됨",
     },
     projectDefaultsPane: {
       title: "프로젝트",
@@ -1334,6 +1335,7 @@ const t: Translations = {
       ollama: "Ollama로 오픈 모델을 로컬에서 실행",
       lmstudio: "LM Studio로 오픈 모델을 로컬에서 실행",
       custom: "base URL로 OpenAI 호환 공급자 추가",
+      nyxs: "계정에 포함된 모델, API 키 불필요",
     },
     customProviderName: "사용자 지정 공급자",
     localNoKey: "로컬 서버 — API 키가 필요 없습니다. base URL을 확인하세요.",
@@ -2468,6 +2470,7 @@ const t: Translations = {
     oauthStateMismatch: "{service}에 연결하지 못했습니다. 로그인 응답이 Nyxs의 요청과 일치하지 않아 거부했습니다. 다시 연결하세요.",
     oauthNoCode: "{service}에 연결하지 못했습니다. 로그인이 인증 코드 없이 돌아왔습니다. 다시 연결하세요.",
     oauthNoToken: "{service}에 연결하지 못했습니다. 서버가 액세스 토큰을 보내지 않았습니다. 다시 연결하세요.",
+    nyxsNoAccess: "이 계정에는 Nyxs 모델 접근 권한이 없습니다. 계속하려면 다른 모델을 선택하세요.",
   },
   helpModal: {
     availableCommands: "사용 가능한 명령",

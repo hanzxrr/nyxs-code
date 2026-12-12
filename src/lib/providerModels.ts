@@ -3,6 +3,7 @@ import { type ProviderInfo, type ProviderId, type ModelInfo } from "./models";
 import { type ProviderSettings } from "./settings";
 import { CLAUDE_CODE_MODELS, fetchClaudeCodeModels } from "./claudeCode";
 import { agentCliOf, fetchAgentCliModels } from "./agentCli";
+import { fetchNyxsModel } from "./nyxsProvider";
 
 const isTauri = typeof window !== "undefined" && "__TAURI_INTERNALS__" in window;
 const httpFetch: typeof fetch = isTauri ? (tauriFetch as unknown as typeof fetch) : fetch;
@@ -97,6 +98,8 @@ export async function fetchProviderModels(
     provider: provider.id,
     contextWindow,
   });
+
+  if (provider.id === "nyxs") return [await fetchNyxsModel()];
 
   if (provider.id === "minimax" || provider.id === "minimax-anthropic") {
     return MINIMAX_MODELS.map((m) => mk(m, m));
