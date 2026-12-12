@@ -278,6 +278,14 @@ const RESCHEME_JS: &str = r#"(() => {
   }, 1500);
 })()"#;
 
+/// Whether a tab's page may be reloaded to take a new scheme. Nyxs' own pages (the music player's
+/// and the voice call's) sit off the window where nobody sees their colors, and a reload throws
+/// away the engine running in them: the song stops or the call drops. RESCHEME_JS can't tell, as
+/// their sound comes from an `<audio>` that isn't in the document.
+fn reloads_for_scheme(tab: &str) -> bool {
+    tab != crate::music::MUSIC_TAB && tab != crate::claude_voice_live::VOICE_TAB
+}
+
 fn page_webviews(app: &AppHandle) -> Vec<tauri::Webview> {
     let labels: Vec<String> = with_pages(|pages| pages.values().map(|p| p.label.clone()).collect());
     labels.iter().filter_map(|l| app.get_webview(l)).collect()
@@ -303,10 +311,19 @@ pub fn preview_set_theme(app: AppHandle, mode: Option<String>, reload: Option<bo
         };
         let _ = window.set_theme(theme);
     }
-    for wv in page_webviews(&app) {
+    let pages: Vec<(String, String)> = with_pages(|pages| {
+        pages
+            .iter()
+            .map(|(tab, p)| (tab.clone(), p.label.clone()))
+            .collect()
+    });
+    for (tab, label) in pages {
+        let Some(wv) = app.get_webview(&label) else {
+            continue;
+        };
         apply_scheme(&wv);
         if changed {
-            if reload {
+            if reload && reloads_for_scheme(&tab) {
                 let _ = wv.eval(RESCHEME_JS);
             }
             // The dim darkens the scrollbar from the colors it measured: measure again once a
@@ -2170,6 +2187,13 @@ mod tests {
         let result = (kept.map(left), gone.map(left));
         let _ = std::fs::remove_dir_all(&dir);
         assert_eq!(result, ([true; 5], [false; 4]));
+    }
+
+    #[test]
+    fn a_theme_change_never_reloads_the_music_or_the_call() {
+        assert!(!reloads_for_scheme("music-youtube"));
+        assert!(!reloads_for_scheme("claude-voice"));
+        assert!(reloads_for_scheme("tab-1"));
     }
 
     #[test]

@@ -188,7 +188,7 @@ pub fn music_track_cover(path: String) -> Option<String> {
 
 /// The tab of the webview that plays YouTube Music out of sight: `music_page_run` only reaches
 /// this one, never a page the user opened in the browser.
-const MUSIC_TAB: &str = "music-youtube";
+pub(crate) const MUSIC_TAB: &str = "music-youtube";
 const PAGE_TIMEOUT: Duration = Duration::from_secs(5);
 
 /// Runs a script of the player's in its hidden page and answers with its result, as JSON.

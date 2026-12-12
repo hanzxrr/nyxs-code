@@ -9,7 +9,7 @@ use std::time::Duration;
 use tauri::AppHandle;
 
 /// The tab of the call's page: VOICE_TAB in src/lib/claudeVoice/live/protocol.ts.
-const VOICE_TAB: &str = "claude-voice";
+pub(crate) const VOICE_TAB: &str = "claude-voice";
 const PAGE_TIMEOUT: Duration = Duration::from_secs(5);
 
 /// Whether an address is claude.ai's own (the call's page and the voice service's origin).
