@@ -1,7 +1,9 @@
-import { describe, it, expect } from "vitest";
+import { afterEach, describe, it, expect, vi } from "vitest";
+import { generateText } from "ai";
 import type { ModelInfo, ProviderId } from "@/lib/models";
+import type { Settings } from "@/lib/settings";
 
-const { thinkingOptions } = await import("@/lib/modelClient");
+const { buildModel, thinkingOptions } = await import("@/lib/modelClient");
 const { supportsThinking } = await import("@/lib/models");
 
 const m = (provider: ProviderId, apiModel: string): ModelInfo => ({ id: `${provider}:${apiModel}`, apiModel, name: apiModel, description: "", provider });
@@ -122,5 +124,47 @@ describe("thinking on DeepSeek V4 behind a custom endpoint", () => {
     expect(supportsThinking(custom("qwen3.8-flash-next"))).toBe(false);
     expect(thinkingOptions(m("qwen", "deepseek-v4.1-flash"), "max", false)).toEqual({});
     expect(thinkingOptions(m("deepseek", "deepseek-v4-pro"), "max", false)).toEqual({});
+  });
+});
+
+describe("thinking on MiniMax behind OpenAI-compatible providers", () => {
+  /** The `reasoning_effort` in the body the SDK really sends. */
+  const sent = async (model: ModelInfo, level: "low" | "medium" | "high" | "extra" | "max") => {
+    let body: Record<string, unknown> = {};
+    vi.stubGlobal("fetch", async (_url: unknown, init?: RequestInit) => {
+      body = JSON.parse(String(init?.body));
+      return Response.json({ id: "1", created: 0, model: "m", choices: [{ index: 0, finish_reason: "stop", message: { role: "assistant", content: "ok" } }] });
+    });
+    const settings = { [model.provider]: { apiKey: "k", baseUrl: "https://host.example/v1" } } as unknown as Settings;
+    await generateText({ model: buildModel(model, settings), prompt: "hi", ...(thinkingOptions(model, level, false) as object) });
+    expect(body.model).toBe(model.apiModel);
+    return body.reasoning_effort;
+  };
+  afterEach(() => vi.unstubAllGlobals());
+
+  it("sends the level picked, up to max", async () => {
+    const model = m("openrouter", "minimax/minimax-m3.1-flash");
+    expect(await sent(model, "low")).toBe("low");
+    expect(await sent(model, "medium")).toBe("medium");
+    expect(await sent(model, "extra")).toBe("xhigh");
+    expect(await sent(model, "max")).toBe("max");
+    expect(await sent(m("fireworks", "accounts/fireworks/models/minimax-m3p1-flash"), "high")).toBe("high");
+    expect(await sent(m("minimax", "MiniMax-M4"), "high")).toBe("high");
+  });
+
+  it("only uses the names each host takes", async () => {
+    expect(await sent(m("nvidia", "minimaxai/minimax-m3.1-flash"), "medium")).toBe("high");
+    expect(await sent(m("nvidia", "minimaxai/minimax-m3.1-flash"), "extra")).toBe("max");
+    expect(await sent(m("custom", "minimax-m3.1-flash"), "max")).toBe("high");
+  });
+
+  it("sends none to the models without levels", async () => {
+    for (const id of ["MiniMax-M3", "MiniMax-M2.7-highspeed", "MiniMax-M2.1"]) expect(await sent(m("minimax", id), "high"), id).toBeUndefined();
+  });
+
+  it("keeps thinking on and off for MiniMax's Anthropic endpoint", () => {
+    const model = m("minimax-anthropic", "MiniMax-M2.7");
+    expect(thinkingOptions(model, "low", false)).toEqual({ providerOptions: { anthropic: { thinking: { type: "disabled" } } } });
+    expect(thinkingOptions(model, "high", false)).toMatchObject({ providerOptions: { anthropic: { thinking: { type: "adaptive" } } } });
   });
 });

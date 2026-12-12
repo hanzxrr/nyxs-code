@@ -189,6 +189,14 @@ const DEEPSEEK_EFFORT: Record<EffortLevel, number> = {
   max: 100,
 };
 
+/** MiniMax's `reasoning_effort` for each level of the picker. Left out, the model thinks at its
+ *  most expensive level (max). */
+const MINIMAX_EFFORT: Record<EffortLevel, string> = { low: "low", medium: "medium", high: "high", extra: "xhigh", max: "max" };
+/** NVIDIA's guide only names low, high and max. */
+const MINIMAX_EFFORT_NVIDIA: Record<EffortLevel, string> = { low: "low", medium: "high", high: "high", extra: "max", max: "max" };
+/** A server of the user's own may run a vLLM that only knows the three usual names. */
+const MINIMAX_EFFORT_CUSTOM: Record<EffortLevel, string> = { low: "low", medium: "medium", high: "high", extra: "high", max: "high" };
+
 export function thinkingOptions(model: ModelInfo, effort: EffortLevel, thinking: boolean): ModelCallOptions {
   if (!supportsThinking(model)) return {};
   let level = effort;
@@ -210,8 +218,9 @@ export function thinkingOptions(model: ModelInfo, effort: EffortLevel, thinking:
     };
   }
   if (supportsReasoningEffortParam(model)) {
-    const re = level === "low" ? "low" : level === "medium" ? "medium" : "high";
-    return { providerOptions: { [model.provider]: { reasoning_effort: re } } };
+    const levels = model.provider === "nvidia" ? MINIMAX_EFFORT_NVIDIA : model.provider === "custom" ? MINIMAX_EFFORT_CUSTOM : MINIMAX_EFFORT;
+    // The SDK's own name for it: it overwrites a `reasoning_effort` given here with nothing.
+    return { providerOptions: { [model.provider]: { reasoningEffort: levels[level] } } };
   }
   if (supportsDeepseekEffort(model)) {
     // vLLM's top-level `reasoning_effort` only takes names, and V4.1's named levels skip the

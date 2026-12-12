@@ -167,9 +167,11 @@ export function supportsThinkingTypeParam(model: ModelInfo | undefined): boolean
   return /glm-4[.-][5-9]/.test(id) || /kimi-k2[.-][56]/.test(id);
 }
 
+/** MiniMax models with reasoning levels: M3.1 ("minimax-m3p1-flash" on Fireworks) and M4 on. M3 and
+ *  M2 have none: their hosts ignore the level or don't list it. */
 export function supportsReasoningEffortParam(model: ModelInfo | undefined): boolean {
   if (!model) return false;
-  return /minimax/i.test(model.apiModel);
+  return /minimax-m(?:3[.p-]1|[4-9])(?!\d)/i.test(model.apiModel);
 }
 
 /** DeepSeek V4 served by vLLM behind a custom endpoint takes its reasoning effort as a number
@@ -228,6 +230,8 @@ export function supportsThinking(model: ModelInfo | undefined): boolean {
       return geminiThinking(id) !== null;
     case "openai":
       return /(^|[^a-z])(o1|o3|o4)|gpt-5/.test(id);
+    case "minimax-anthropic":
+      return true;
     default:
       return supportsThinkingTypeParam(model) || supportsReasoningEffortParam(model) || supportsDeepseekEffort(model);
   }
