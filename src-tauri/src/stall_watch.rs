@@ -369,6 +369,90 @@ fn add_fault(app: &tauri::AppHandle, fault: Fault) {
     let _ = app.emit_to("main", "nyxs-fault", ());
 }
 
+// ---- The graphics driver
+
+/// A graphics card's driver, as Windows has it in the registry.
+#[derive(Clone, Debug, PartialEq)]
+#[cfg_attr(not(windows), allow(dead_code))]
+struct Driver {
+    card: String,
+    version: String,
+    /// When its registry key was last written, in ms since the epoch.
+    written: u64,
+}
+
+/// The drivers when the app started.
+static DRIVERS: OnceLock<Vec<Driver>> = OnceLock::new();
+/// How long after a fault the driver is looked at: Windows restarts the card, which ends the GPU
+/// process, some seconds before it finishes writing down the new version.
+const DRIVER_SETTLES: Duration = Duration::from_secs(15);
+/// A driver written this long before that look is the one whose installation caused the fault.
+const DRIVER_RECENT: Duration = Duration::from_secs(60);
+
+#[cfg(windows)]
+fn drivers() -> Vec<Driver> {
+    use winreg::enums::HKEY_LOCAL_MACHINE;
+    /// From 1601, where Windows counts from, to 1970, in ms.
+    const EPOCH_MS: u64 = 11_644_473_600_000;
+    let Ok(class) = winreg::RegKey::predef(HKEY_LOCAL_MACHINE).open_subkey(
+        r"SYSTEM\CurrentControlSet\Control\Class\{4d36e968-e325-11ce-bfc1-08002be10318}",
+    ) else {
+        return Vec::new();
+    };
+    class
+        .enum_keys()
+        .flatten()
+        .filter_map(|name| {
+            let key = class.open_subkey(name).ok()?;
+            let at = key.query_info().ok()?.last_write_time;
+            let at = (u64::from(at.dwHighDateTime) << 32) | u64::from(at.dwLowDateTime);
+            Some(Driver {
+                card: key.get_value("DriverDesc").ok()?,
+                version: key.get_value("DriverVersion").ok()?,
+                written: (at / 10_000).saturating_sub(EPOCH_MS),
+            })
+        })
+        .collect()
+}
+
+#[cfg(not(windows))]
+fn drivers() -> Vec<Driver> {
+    Vec::new()
+}
+
+/// The card whose driver was replaced just before `now` (ms since the epoch), in words.
+fn just_updated(before: &[Driver], after: &[Driver], now: u64) -> Option<String> {
+    after.iter().find_map(|d| {
+        let old = before.iter().find(|b| b.card == d.card)?;
+        let recent = now.saturating_sub(d.written) <= DRIVER_RECENT.as_millis() as u64;
+        (old.version != d.version && recent)
+            .then(|| format!("{}, {} to {}", d.card, old.version, d.version))
+    })
+}
+
+/// Reports a fault that installing a graphics driver also causes, unless that's what it was: the
+/// card restarts under every open program, and there's nothing to fix in the app.
+fn add_graphics_fault(app: &tauri::AppHandle, fault: Fault) {
+    let app = app.clone();
+    std::thread::spawn(move || {
+        std::thread::sleep(DRIVER_SETTLES);
+        let now = SystemTime::now()
+            .duration_since(UNIX_EPOCH)
+            .unwrap_or_default()
+            .as_millis() as u64;
+        match DRIVERS
+            .get()
+            .and_then(|before| just_updated(before, &drivers(), now))
+        {
+            Some(which) => log::info!(
+                "not reported, the graphics driver was being updated ({which}): {}",
+                fault.message
+            ),
+            None => add_fault(&app, fault),
+        }
+    });
+}
+
 #[derive(Debug, PartialEq)]
 enum Step {
     /// Ask the main thread to answer.
@@ -484,6 +568,7 @@ fn keep(took: Duration, command: Option<String>, load: Load) {
 /// Starts watching; called from the app's setup, which runs on the main thread.
 pub fn start(app: &tauri::AppHandle) {
     let _ = MAIN_THREAD.set(std::thread::current().id());
+    let _ = DRIVERS.set(drivers());
     watch_processes(app);
     let app = app.clone();
     let spawned = std::thread::Builder::new()
@@ -528,8 +613,13 @@ pub fn start(app: &tauri::AppHandle) {
                             duration: Some(took.as_millis() as u64),
                             load: Some(load.clone()),
                         };
+                        let known = command.is_some();
                         keep(took, command, load);
-                        add_fault(&app, fault);
+                        if known {
+                            add_fault(&app, fault);
+                        } else {
+                            add_graphics_fault(&app, fault);
+                        }
                     }
                 }
                 std::thread::sleep(TICK);
@@ -606,16 +696,18 @@ fn watch_processes(app: &tauri::AppHandle) {
             }
             let line = format!("[webview-process] {what}{why}");
             log::warn!("{line}");
-            add_fault(
-                &app,
-                Fault {
-                    kind: "crash",
-                    cause,
-                    message: line,
-                    duration: None,
-                    load: None,
-                },
-            );
+            let fault = Fault {
+                kind: "crash",
+                cause,
+                message: line,
+                duration: None,
+                load: None,
+            };
+            if code_of == "gpu" {
+                add_graphics_fault(&app, fault);
+            } else {
+                add_fault(&app, fault);
+            }
             Ok(())
         }));
         let mut token = 0i64;
@@ -742,6 +834,44 @@ mod tests {
             describe_block(ms(5_000), None, &load, false),
             "[native-block] the main thread still isn't answering after 5000 ms (CPU 40%)"
         );
+    }
+
+    #[test]
+    fn a_driver_being_updated_is_told_from_any_other_fault() {
+        let driver = |card: &str, version: &str, written| Driver {
+            card: card.into(),
+            version: version.into(),
+            written,
+        };
+        let before = [
+            driver("NVIDIA", "32.0.16.2124", 5_000),
+            driver("Intel", "32.0.101.7085", 1_000),
+        ];
+        let after = [
+            driver("NVIDIA", "32.0.16.2147", 1_000_000),
+            before[1].clone(),
+        ];
+        assert_eq!(
+            just_updated(&before, &after, 1_012_000).as_deref(),
+            Some("NVIDIA, 32.0.16.2124 to 32.0.16.2147")
+        );
+        // Updated hours ago, with the app open: this fault is another thing.
+        assert_eq!(just_updated(&before, &after, 9_000_000), None);
+        // Its key written for some setting, with the same version.
+        let touched = [driver("NVIDIA", "32.0.16.2124", 1_000_000)];
+        assert_eq!(just_updated(&before, &touched, 1_012_000), None);
+        assert_eq!(just_updated(&[], &after, 1_012_000), None);
+    }
+
+    #[cfg(windows)]
+    #[test]
+    fn the_drivers_are_read_with_when_they_were_written() {
+        // A machine without a card (CI) has none; one read must be whole.
+        for d in drivers() {
+            println!("{d:?}");
+            assert!(!d.card.is_empty() && !d.version.is_empty());
+            assert!(d.written > 1_000_000_000_000);
+        }
     }
 
     #[cfg(windows)]
