@@ -5,13 +5,12 @@ import { getModel, PROVIDERS, type ModelInfo, type ProviderId } from "@/lib/mode
 import { checkPermission, loadFileRules, describePermission, type PermissionBehavior } from "@/lib/permissions";
 import { loadSettings, saveSettings, type ProviderSettings, type Settings } from "@/lib/settings";
 import { getSecret, providerSecretAccount } from "@/lib/secureStore";
-import { getMergedSettings, setSettingsWorkspace, updateSettingsForSource } from "@/lib/settingsRuntime";
+import { getMergedSettings, setSettingsWorkspace, updateSettingsForSource, type NyxsSettings } from "@/lib/settingsRuntime";
 import { CLAUDE_CODE_CONNECTED } from "@/lib/claudeCodeModels";
 import { AGENT_CLI_CONNECTED } from "@/lib/agentCli";
 import { EFFORT_LEVELS, type EffortLevel } from "@/lib/effort";
 import { noteProjectRole } from "@/lib/projects/projectDirectory";
 import { setProjectHost, type ProjectHost } from "@/lib/projects/projectHost";
-import type { NyxsSettings } from "@/lib/configStore";
 import { describeFailure, headlessPermissionMode, stripStreamMarkers, type HeadlessArgs } from "./headless";
 import { prepareRepo, publishRepo, tauriExec, CloudGitError, type CloudExec, type PreparedRepo } from "./cloudWorkerGit";
 

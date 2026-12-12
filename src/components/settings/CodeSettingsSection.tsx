@@ -7,6 +7,7 @@ import { type PermissionRule } from "@/lib/permissions";
 import { getAllOutputStyles, DEFAULT_OUTPUT_STYLE } from "@/lib/outputStyles";
 import { consumePendingHighlight, onSettingHighlight, requestSettingHighlight } from "@/lib/settingsHighlight";
 import { userSettingsFile } from "@/lib/paths";
+import { ensureUserSettingsFile } from "@/lib/settingsRuntime";
 import { useSettings } from "@/lib/useSettings";
 import { INACTIVE_DAY_OPTIONS, inactiveDaysOf } from "@/lib/inactiveArchive";
 import type { FeatureSettings } from "@/lib/featureSettings";
@@ -30,8 +31,7 @@ import type { SectionId } from "./settingsNav";
 /** Opens the user's settings.json in the system's editor, creating it first when there's none
  *  (an empty object), so "Edit" always has a file to open. */
 async function editUserSettingsFile(): Promise<void> {
-  const raw = await invoke<string>("nyxs_read_settings", { source: "user", workspace: null });
-  if (!raw.trim()) await invoke("nyxs_write_settings", { source: "user", workspace: null, json: "{}\n" });
+  await ensureUserSettingsFile();
   await invoke("agent_open_path", { path: await userSettingsFile() });
 }
 

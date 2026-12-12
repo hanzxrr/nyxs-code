@@ -1,5 +1,6 @@
 import { homeDir as tauriHomeDir } from "@tauri-apps/api/path";
 import { getCurrentUserId } from "./auth";
+import { invoke } from "./ipc";
 
 const isTauri = typeof window !== "undefined" && "__TAURI_INTERNALS__" in window;
 
@@ -21,7 +22,9 @@ export async function resolveHome(): Promise<string> {
     cachedHome = "~";
     return cachedHome;
   }
-  const home = await tauriHomeDir();
+  // The backend's home (USERPROFILE/HOME), which a test run's NYXS_DATA_DIR moves; Tauri's
+  // homeDir() ignores it on Windows, so such a run wrote the user's real settings.json.
+  const home = (await invoke<string | null>("nyxs_home_dir").catch(() => null)) || (await tauriHomeDir());
   cachedHome = norm(home);
   return cachedHome;
 }

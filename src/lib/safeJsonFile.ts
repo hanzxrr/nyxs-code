@@ -83,6 +83,12 @@ export async function readJsonFile<T>(path: string, opts: ReadJsonOptions = {}):
   }
 }
 
+/** For a file that parses but doesn't hold what it should (a list where an object goes): like an
+ *  unparseable one, it isn't saved over until a later read succeeds. */
+export function blockWrites(path: string, reason: string): void {
+  markUnreadable(path, reason);
+}
+
 function markUnreadable<T>(path: string, error: string, backup: string | null = null): JsonFileRead<T> {
   blocked.set(key(path), error);
   if (backup) backups.set(key(path), backup);
@@ -105,6 +111,8 @@ export interface WriteJsonOptions {
   /** Tell the user about a refused save only the first time this run, for a file the app saves
    *  on its own often (nyxs.json): otherwise the notice came back after every dismissal. */
   noticeOnce?: boolean;
+  /** The file's mtime when it was read: the write is refused if it has changed since. */
+  expectedMtime?: number | null;
 }
 
 /** Files whose refused save was already told this run (see `noticeOnce`). */
@@ -126,6 +134,7 @@ export async function writeJsonFile(path: string, data: unknown, opts: WriteJson
   await invoke("agent_write_file", {
     path,
     content: JSON.stringify(data, null, 2) + "\n",
+    ...(opts.expectedMtime != null ? { expectedMtime: opts.expectedMtime } : {}),
   });
 }
 

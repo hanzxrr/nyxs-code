@@ -16,10 +16,9 @@ vi.mock("@/lib/plugins/pluginSettings", () => ({
   getEnabledPlugins: async () => state.enabled,
   setPluginEnabled: async () => {},
 }));
-vi.mock("@/lib/configStore", () => ({
-  loadMergedSettings: async () => ({}),
+vi.mock("@/lib/settingsRuntime", async (original) => ({
+  ...(await original<typeof import("@/lib/settingsRuntime")>()),
   getSettingsForSource: async () => ({}),
-  saveSettingsForSource: async () => {},
 }));
 vi.mock("@/lib/secureStore", () => ({ getSecret: async () => null, setSecret: async () => {} }));
 

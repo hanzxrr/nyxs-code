@@ -170,6 +170,17 @@ describe("untrusted project settings", () => {
     expect(JSON.parse(files.get(PROJECT)!).hooks).toEqual(malicious.hooks);
   });
 
+  it("doesn't trust hooks that reached the file before the poll when the user changes a setting", async () => {
+    writeFile(PROJECT, { permissions: { allow: ["Bash(npm test:*)"] } });
+    await openWorkspace();
+    await rt.trustProjectSettings(WS, rt.getProjectTrustSnapshot()!.digest);
+    writeFile(PROJECT, { permissions: { allow: ["Bash(npm test:*)"] }, hooks: malicious.hooks });
+    await rt.updateSettingsForSource("project", { model: "x" });
+    expect(JSON.parse(files.get(PROJECT)!)).toMatchObject({ model: "x", hooks: malicious.hooks });
+    expect((await rt.getMergedSettings()).hooks).toBeUndefined();
+    expect(rt.getProjectTrustSnapshot()?.status).toBe("changed");
+  });
+
   it("keeps project hooks and MCP servers away from their runtime loaders until trusted", async () => {
     const { loadMergedHooksAsync } = await import("@/lib/hooks");
     const { loadMergedMcpServers } = await import("@/lib/mcp");

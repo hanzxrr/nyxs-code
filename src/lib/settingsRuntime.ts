@@ -1,7 +1,7 @@
 import { invoke } from "@/lib/ipc";
 import { userSettingsFile, projectSettingsFile, projectLocalSettingsFile } from "@/lib/paths";
 import { getProjectConfig, loadGlobalConfig, trustWorkspace, updateProjectConfig, type ProjectConfig } from "@/lib/globalConfig";
-import { isWriteBlocked, readJsonFile, writeJsonFile } from "@/lib/safeJsonFile";
+import { blockWrites, isWriteBlocked, readJsonFile, writeJsonFile } from "@/lib/safeJsonFile";
 import type { PermissionMode } from "@/components/ui/claude-style-chat-input";
 
 const isTauri =
@@ -143,7 +143,9 @@ async function readSettingsFile(path: string, source: SettingsSource | ClaudeCon
   const read = await readJsonFile<NyxsSettings>(path, { backup: source === "user" });
   if (read.status === "unreadable") return "unreadable";
   if (read.status === "missing") return null;
-  return isPlainObject(read.value) ? read.value : {};
+  if (isPlainObject(read.value)) return read.value;
+  blockWrites(path, "not a JSON object");
+  return "unreadable";
 }
 
 async function fileMtime(path: string): Promise<number | null> {
@@ -420,6 +422,28 @@ export async function inspectProjectSettings(ws: string): Promise<{ digest: stri
   return { digest: await digestGatedSettings(layers), findings: describeGatedSettings(layers) };
 }
 
+/** The last save of each layer. A load or a poll that read the file before the save finished
+ *  would put the old value back in memory: it takes the saved one instead. */
+const saves = new Map<string, { seq: number; path: string; value: NyxsSettings; mtime: number | null }>();
+let saveSeq = 0;
+
+const layerKey = (source: SettingsSource, ws: string | null) => (source === "user" ? source : `${source}|${folderKey(ws)}`);
+
+/** {@link evaluateTrust} of layers read since save number `since`, with the later saves applied. */
+async function evaluateWithSaves(ws: string | null, layers: TrustLayers, times: Map<string, number | null>, since: number) {
+  for (;;) {
+    const seen = saveSeq;
+    for (const source of SOURCE_PRECEDENCE) {
+      const save = saves.get(layerKey(source, ws));
+      if (!save || save.seq <= since) continue;
+      layers[source] = save.value;
+      times.set(save.path, save.mtime);
+    }
+    const trust = await evaluateTrust(ws, layers);
+    if (seen === saveSeq) return trust;
+  }
+}
+
 async function loadAllSources(): Promise<void> {
   if (!isTauri) {
     rawPerSource = {};
@@ -431,6 +455,7 @@ async function loadAllSources(): Promise<void> {
   }
   const gen = generation;
   const ws = workspace;
+  const since = saveSeq;
   const next: TrustLayers = {};
   const nextMtimes = new Map<string, number | null>();
   await allowUiAccess(ws);
@@ -443,7 +468,7 @@ async function loadAllSources(): Promise<void> {
       nextMtimes.set(path, await fileMtime(path));
     }),
   );
-  const trust = await evaluateTrust(ws, next);
+  const trust = await evaluateWithSaves(ws, next, nextMtimes, since);
   if (gen !== generation) return;
   rawPerSource = next;
   trustState = trust.state;
@@ -479,7 +504,7 @@ export function resetSettingsCache(): void {
   projectTrusted = true;
   loaded = false;
   mtimes.clear();
-  folderCache.clear();
+  forgetFolders();
   const load: Promise<void> = loadAllSources().finally(() => {
     if (loadingPromise === load) loadingPromise = null;
   });
@@ -523,6 +548,15 @@ function openFolderSettings(): FolderSettings {
 // folder's poll; cleared when the user's layer or a trust decision changes.
 const folderCache = new Map<string, { settings: FolderSettings; at: number }>();
 const folderLoads = new Map<string, Promise<FolderSettings>>();
+let folderEpoch = 0;
+
+/** Drops what's known of the other folders, and what a load already under way would leave. */
+function forgetFolders(): void {
+  folderEpoch++;
+  folderCache.clear();
+  folderLoads.clear();
+}
+
 /** The project a folder's settings come from: itself, or the main checkout of a git worktree. */
 const folderProjects = new Map<string, Promise<string>>();
 
@@ -539,8 +573,11 @@ export async function settingsFor(ws: string | null | undefined): Promise<Folder
   if (hit && Date.now() - hit.at < POLL_MS) return hit.settings;
   let load = folderLoads.get(key);
   if (!load) {
-    load = loadFolderSettings(ws).finally(() => folderLoads.delete(key));
-    folderLoads.set(key, load);
+    const started = loadFolderSettings(ws).finally(() => {
+      if (folderLoads.get(key) === started) folderLoads.delete(key);
+    });
+    load = started;
+    folderLoads.set(key, started);
   }
   return load;
 }
@@ -564,6 +601,7 @@ export function settingsKnownFor(ws: string | null | undefined): boolean {
 }
 
 async function loadFolderSettings(ws: string | null): Promise<FolderSettings> {
+  const epoch = folderEpoch;
   const project = ws ? await projectOfFolder(ws) : null;
   let layers: TrustLayers;
   let settings: FolderSettings;
@@ -581,7 +619,7 @@ async function loadFolderSettings(ws: string | null): Promise<FolderSettings> {
     const worktreeTrust = await worktreeConfigTrust(ws, project, layers);
     if (worktreeTrust) settings = { ...settings, projectTrusted: false, worktreeTrust };
   }
-  if (ws !== null) folderCache.set(folderKey(ws), { settings, at: Date.now() });
+  if (ws !== null && epoch === folderEpoch) folderCache.set(folderKey(ws), { settings, at: Date.now() });
   return settings;
 }
 
@@ -620,7 +658,7 @@ export async function trustConfig(ws: string, digest: string): Promise<void> {
   const [key, entry] = await projectEntry(await projectOfFolder(ws));
   const others = (Array.isArray(entry.trustedConfigs) ? entry.trustedConfigs : []).filter((d) => d !== digest);
   await updateProjectConfig(key, { trusted: true, trustedConfigs: [...others, digest].slice(-MAX_TRUSTED_CONFIGS) });
-  folderCache.clear();
+  forgetFolders();
 }
 
 /**
@@ -699,7 +737,7 @@ export function getProjectTrustSnapshot(): ProjectTrustState | null {
 
 export async function trustProjectSettings(ws: string, digest: string): Promise<void> {
   await trustWorkspace(ws, digest);
-  folderCache.clear();
+  forgetFolders();
   if (ws !== workspace) return;
   const gen = generation;
   const trust = await evaluateTrust(ws, rawPerSource);
@@ -712,37 +750,118 @@ export async function trustProjectSettings(ws: string, digest: string): Promise<
 
 const EMPTY: NyxsSettings = {};
 
-export async function updateSettingsForSource(
-  source: SettingsSource,
-  partial: Partial<NyxsSettings>,
-): Promise<NyxsSettings> {
+/** What to change in a layer: only the keys that change, deep-merged into it (`undefined` removes
+ *  one, a list replaces the one there). A function gets the layer as it is on disk, for a change
+ *  that depends on it (adding to a list). */
+export type SettingsChange = Partial<NyxsSettings> | ((current: NyxsSettings) => Partial<NyxsSettings>);
+
+const saveQueues = new Map<string, Promise<unknown>>();
+
+/** Runs the jobs that write one layer's file one after the other. */
+function queueSave<T>(key: string, job: () => Promise<T>): Promise<T> {
+  const run = (saveQueues.get(key) ?? Promise.resolve()).then(job);
+  const settled = run.catch(() => undefined);
+  saveQueues.set(key, settled);
+  void settled.then(() => {
+    if (saveQueues.get(key) === settled) saveQueues.delete(key);
+  });
+  return run;
+}
+
+/**
+ * Changes a settings layer, and is the only way the app writes one. Saves go one at a time, each
+ * over what the file holds by then, so keys edited by hand or saved a moment ago are kept. Throws,
+ * changing nothing, when the file can't be read.
+ */
+export function updateSettingsForSource(source: SettingsSource, change: SettingsChange): Promise<NyxsSettings> {
+  // The folder open now: the user may have moved to another one by the time the save runs.
+  const ws = workspace;
+  return queueSave(layerKey(source, ws), () => saveLayer(source, ws, change));
+}
+
+/** Creates the user's settings.json, empty, when there's none to open. */
+export function ensureUserSettingsFile(): Promise<void> {
+  return queueSave(layerKey("user", null), async () => {
+    const path = await userSettingsFile();
+    if (isTauri && (await readSettingsFile(path, "user")) === null) await writeJsonFile(path, {});
+  });
+}
+
+const MAX_SAVE_TRIES = 3;
+
+/** Applies a change to the file itself, again when something else writes it meanwhile. */
+async function changeFile(path: string, source: SettingsSource, change: SettingsChange): Promise<{ before: NyxsSettings; after: NyxsSettings }> {
+  for (let attempt = 1; ; attempt++) {
+    const expectedMtime = await fileMtime(path);
+    const read = await readSettingsFile(path, source);
+    const before = read === "unreadable" || read === null ? {} : read;
+    const after = read === "unreadable" ? {} : applyChange(before, change);
+    try {
+      // Throws, before anything changes in memory, when the file couldn't be read.
+      await writeJsonFile(path, after, { expectedMtime });
+      return { before, after };
+    } catch (e) {
+      if (read === "unreadable" || attempt === MAX_SAVE_TRIES || (await fileMtime(path)) === expectedMtime) throw e;
+    }
+  }
+}
+
+/** The layer as its file will read: without the keys the change removes. */
+function applyChange(current: NyxsSettings, change: SettingsChange): NyxsSettings {
+  const patch = typeof change === "function" ? change(current) : change;
+  return JSON.parse(JSON.stringify(deepMerge(current, patch as NyxsSettings))) as NyxsSettings;
+}
+
+async function saveLayer(source: SettingsSource, ws: string | null, change: SettingsChange): Promise<NyxsSettings> {
   await ensureLoaded();
-  const path = await pathForSource(source);
+  const path = await pathForSource(source, ws);
   if (!path) {
     throw new Error(
       `No se puede escribir settings de '${source}': no hay carpeta de trabajo abierta.`,
     );
   }
-  const current = rawPerSource[source] ?? {};
-  const updated = deepMerge(current as NyxsSettings, partial as NyxsSettings);
-  const wasTrusted = projectTrusted;
+  let before = rawPerSource[source] ?? {};
+  let after: NyxsSettings;
   if (isTauri) {
-    // Throws, before anything changes in memory, when the file couldn't be read.
-    await writeJsonFile(path, updated);
-    mtimes.set(path, await fileMtime(path));
+    ({ before, after } = await changeFile(path, source, change));
+    const mtime = await fileMtime(path);
+    saves.set(layerKey(source, ws), { seq: ++saveSeq, path, value: after, mtime });
+    if (source === "user" || sameFolder(ws, workspace)) mtimes.set(path, mtime);
+  } else {
+    after = applyChange(before, change);
   }
-  rawPerSource = { ...rawPerSource, [source]: updated };
-  folderCache.clear();
-  if (UNTRUSTED_SOURCES.includes(source) && workspace) {
-    const digest = await digestGatedSettings(rawPerSource);
-    if (wasTrusted && digest) await trustWorkspace(workspace, digest);
-    const trust = await evaluateTrust(workspace, rawPerSource);
-    trustState = trust.state;
-    projectTrusted = trust.trusted;
+  if (source === "user" || !ws) {
+    rawPerSource = { ...rawPerSource, [source]: after };
+  } else {
+    await applyProjectSave(source, ws, before, after);
   }
+  forgetFolders();
   recomputeMerged();
   notify();
-  return updated;
+  return after;
+}
+
+/** A saved project layer, in memory and in the project's trust: the user's own change to a
+ *  trusted project keeps it trusted. */
+async function applyProjectSave(source: SettingsSource, ws: string, before: NyxsSettings, after: NyxsSettings): Promise<void> {
+  const layers = loaded && sameFolder(ws, workspace) ? rawPerSource : await readProjectLayers(ws);
+  // Judged on the file as it was just read, not as last polled: hooks a `git pull` brought in
+  // since then must not become trusted along with the user's change.
+  const wasTrusted = (await evaluateTrust(ws, { ...layers, [source]: before })).trusted;
+  const digest = await digestGatedSettings({ ...layers, [source]: after });
+  if (wasTrusted && digest) await trustWorkspace(ws, digest);
+  if (!sameFolder(ws, workspace)) return;
+  rawPerSource = { ...rawPerSource, [source]: after };
+  for (;;) {
+    const seen = rawPerSource;
+    const trust = await evaluateTrust(ws, seen);
+    if (!sameFolder(ws, workspace)) return;
+    // A poll brought in another layer meanwhile: that one counts too.
+    if (seen !== rawPerSource) continue;
+    trustState = trust.state;
+    projectTrusted = trust.trusted;
+    return;
+  }
 }
 
 let pollTimer: ReturnType<typeof setInterval> | null = null;
@@ -757,6 +876,7 @@ export async function pollForChanges(): Promise<void> {
   if (!isTauri || !loaded || pollPaused) return;
   const gen = generation;
   const ws = workspace;
+  const since = saveSeq;
   const next: TrustLayers = { ...rawPerSource };
   let changed = false;
   // Claude Code's files too: a hook added to .claude/settings.json asks for trust again.
@@ -777,10 +897,10 @@ export async function pollForChanges(): Promise<void> {
     }
   }
   if (!changed) return;
-  const trust = await evaluateTrust(ws, next);
+  const trust = await evaluateWithSaves(ws, next, mtimes, since);
   if (gen !== generation) return;
   rawPerSource = next;
-  folderCache.clear();
+  forgetFolders();
   trustState = trust.state;
   projectTrusted = trust.trusted;
   recomputeMerged();

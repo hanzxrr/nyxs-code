@@ -1,6 +1,6 @@
-import { saveSettingsForSource, loadMergedSettings } from "@/lib/configStore";
-import { userSettingsToChange } from "./pluginSettings";
 import { getSecret, setSecret } from "@/lib/secureStore";
+import { getSettingsForSource } from "@/lib/settingsRuntime";
+import { changeUserSettings } from "./pluginSettings";
 import type { PluginManifest, UserConfigOption } from "./schema";
 
 const SETTINGS_KEY = "pluginConfig";
@@ -23,10 +23,14 @@ export function hasUserConfig(manifest: PluginManifest): boolean {
   return optionsOf(manifest).length > 0;
 }
 
-async function storedValues(id: string): Promise<Record<string, unknown>> {
-  const all = (await loadMergedSettings(null))[SETTINGS_KEY];
+function valuesIn(settings: Record<string, unknown>, id: string): Record<string, unknown> {
+  const all = settings[SETTINGS_KEY];
   const map = all && typeof all === "object" ? (all as Record<string, unknown>)[id] : undefined;
   return map && typeof map === "object" ? (map as Record<string, unknown>) : {};
+}
+
+async function storedValues(id: string): Promise<Record<string, unknown>> {
+  return valuesIn(await getSettingsForSource("user"), id);
 }
 
 export async function getPluginConfig(
@@ -73,25 +77,25 @@ export async function setPluginConfig(
   manifest: PluginManifest,
   values: Record<string, string>,
 ): Promise<void> {
-  const user = await userSettingsToChange();
-  const allRaw = user[SETTINGS_KEY];
-  const all = (allRaw && typeof allRaw === "object"
-    ? { ...(allRaw as Record<string, unknown>) }
-    : {}) as Record<string, Record<string, unknown>>;
-
   const nonSensitive: Record<string, unknown> = {};
+  const secrets: [string, string][] = [];
   for (const [key, opt] of optionsOf(manifest)) {
     const v = values[key];
     if (opt.sensitive) {
-      await setSecret(pluginSecretAccount(id, key), v ?? "");
+      secrets.push([pluginSecretAccount(id, key), v ?? ""]);
     } else if (v !== undefined && v !== "") {
       nonSensitive[key] = coerce(v, opt);
     }
   }
 
-  if (Object.keys(nonSensitive).length) all[id] = nonSensitive;
-  else delete all[id];
-  await saveSettingsForSource("user", null, { ...user, [SETTINGS_KEY]: all });
+  await changeUserSettings((user) => {
+    if (!Object.keys(nonSensitive).length) return { [SETTINGS_KEY]: { [id]: undefined } };
+    // Changes are merged in, so the options left empty are removed by name.
+    const cleared = Object.fromEntries(Object.keys(valuesIn(user, id)).map((key) => [key, undefined]));
+    return { [SETTINGS_KEY]: { [id]: { ...cleared, ...nonSensitive } } };
+  });
+  // After the settings: when those can't be read, nothing changes.
+  for (const [account, secret] of secrets) await setSecret(account, secret);
 }
 
 export function validateUserConfig(
