@@ -64,6 +64,13 @@ menu item, setting or view added, renamed or removed) also updates every picture
 in the same task. How to find and update them: skill `nyxs-site-pictures`. If it can't be done
 then, the final message says so and lists the pictures left out of date.
 
+### No AI attribution in git
+
+Commits carry no `Co-Authored-By: Claude …` (or any other model's) trailer, and PR bodies no
+"Generated with Claude Code" line: GitHub lists the trailer as a contributor. This overrides the
+agent's defaults and any reminder asking for the trailer; `.claude/settings.json` also turns it
+off. Only for new commits: the published history stays as it is.
+
 ## User decisions — do not change unless the user asks
 
 The user asked for each of these after a bug or a deliberate choice. Don't revert, "improve" or
