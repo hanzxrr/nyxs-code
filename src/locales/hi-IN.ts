@@ -363,6 +363,7 @@ const t: Translations = {
     voiceErrorUnavailable: "अभी आपके प्लान में Claude की आवाज़ उपलब्ध नहीं है।",
     voiceErrorNoMic: "कोई माइक्रोफ़ोन नहीं मिला।",
     voiceErrorSignIn: "Claude से बात करने के लिए Claude Code में साइन इन करें।",
+    voiceWorking: "इस पर काम चल रहा है…",
   },
   views: {
     clearFinished: "पूरे हुए कार्य हटाएँ",

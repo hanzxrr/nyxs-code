@@ -27,6 +27,8 @@ export interface CallState {
   chatId: string | null;
   phase: CallPhase;
   muted: boolean;
+  /** Claude Code is at work on something the call handed it, whoever is talking meanwhile. */
+  working: boolean;
   /** How loud the user (or, while it speaks, Claude) is, 0 to 1. */
   level: number;
   /** What is being said right now, shown under the call's orb: the user's words as heard, or
@@ -53,7 +55,7 @@ export type VoiceEvent =
 /** The chat id of a call started in a new session, before its first sentence makes it. */
 export const NEW_VOICE_CHAT = "new-voice-chat";
 
-const IDLE: CallState = { chatId: null, phase: "idle", muted: false, level: 0, caption: "", error: null };
+const IDLE: CallState = { chatId: null, phase: "idle", muted: false, working: false, level: 0, caption: "", error: null };
 const TICK_MS = 100;
 /** The most a reply's last words may take to play after all its audio is sent. */
 const DRAIN_MAX_MS = 30_000;
@@ -496,11 +498,11 @@ async function startLive(chatId: string): Promise<boolean> {
     set({ caption: "" });
   };
   const mine: LiveCall = new LiveCall(chatId, {
-    phase(phase, level) {
+    phase(phase, level, working) {
       if (call !== mine) return;
       if (phase !== "connecting") connected = true;
       // Its last words still playing here: the voice is still speaking.
-      set({ phase: draining !== null && phase === "listening" ? "speaking" : phase, level });
+      set({ phase: draining !== null && phase === "listening" ? "speaking" : phase, level, working });
     },
     heard(text) {
       if (call !== mine) return;

@@ -752,6 +752,8 @@ input::-ms-clear {
   to { opacity: 1; filter: blur(0); transform: none; }
 }
 .voice-caption-word { display: inline-block; animation: voice-word-in 0.35s var(--ease-silk) backwards; }
+.voice-working-note { animation: voice-note-in 0.3s var(--ease-silk) 0.5s backwards; }
+@keyframes voice-note-in { from { opacity: 0; } }
 html[data-reduce-motion="on"] .voice-caption-word { animation: none; }
 @media (prefers-reduced-motion: reduce) {
   html:not([data-reduce-motion="off"]) .voice-caption-word { animation: none; }

@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import type { ChatMessage } from "@/components/Message";
-import { LIVE_TOOLS, attentionNote, busySessions, finishedNote, finishedResult, introNote, sessionList, sessionStatus } from "../live/liveCall";
+import { LIVE_TOOLS, attentionNote, busySessions, finishedNote, finishedResult, introNote, sessionList, sessionStatus, workingOn } from "../live/liveCall";
 
 describe("the call's tools", () => {
   it("fit the voice service's rules for client tools", () => {
@@ -89,6 +89,22 @@ describe("sessionList", () => {
     expect(busy).toMatch(/Finished, with a question for the person:\n- shy-owl: .*¿Quieres que haga el commit\?/);
     expect(attentionNote(waiting)).toContain('"Subir cambios" (bold-fox) is waiting for the person: Permission: Run git push origin main');
     expect(attentionNote(asking)).toContain('asks the person: "¿Quieres que haga el commit?"');
+  });
+});
+
+describe("workingOn", () => {
+  const session = { id: "calm-otter", title: "Audio", modifiedAt: 0, working: true };
+
+  it("is true while a request has no reply, also in a session not listed yet", () => {
+    expect(workingOn([], [session])).toBe(false);
+    expect(workingOn([{ sessionId: "calm-otter" }], [session])).toBe(true);
+    expect(workingOn([{ sessionId: "calm-otter" }], [])).toBe(true);
+  });
+
+  it("is false when every session waits for the person", () => {
+    const waiting = { ...session, waiting: true };
+    expect(workingOn([{ sessionId: "calm-otter" }], [waiting])).toBe(false);
+    expect(workingOn([{ sessionId: "calm-otter" }, { sessionId: "bold-fox" }], [waiting])).toBe(true);
   });
 });
 

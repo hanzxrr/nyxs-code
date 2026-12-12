@@ -175,6 +175,14 @@ export function sessionStatus(msgs: ChatMessage[] | undefined, working = false):
     .join("\n");
 }
 
+/** Whether Claude Code is at work on any of the call's requests, given the sessions they went to.
+ *  One that waits for the person isn't: it needs them, they don't wait for it. */
+export function workingOn(requests: Iterable<{ sessionId: string }>, list: CallSession[]): boolean {
+  const waiting = new Set(list.filter((s) => s.waiting).map((s) => s.id));
+  for (const r of requests) if (!waiting.has(r.sessionId)) return true;
+  return false;
+}
+
 /** The end of Claude Code's reply, as the assistant gets it. */
 function replyTail(reply: string): string {
   const said = speakableText(reply).trim();
@@ -211,7 +219,8 @@ const delay = (ms: number) => new Promise((r) => setTimeout(r, ms));
 
 /** What the call needs from the rest of the app (call.ts gives it). */
 export interface LiveHost {
-  phase(phase: LivePhase, level: number): void;
+  /** `working`: Claude Code is at work on a request of the call. */
+  phase(phase: LivePhase, level: number, working: boolean): void;
   heard(text: string | null): void;
   /** What the person said: as last heard when they stop (`whole` false), then as the assistant
    *  stored it, whole, which replaces it. */
@@ -301,7 +310,7 @@ export class LiveCall {
       this.watchAttention();
       this.checkFollowUps();
       this.giveNote();
-      if (this.live) this.host.phase(this.lastPhase, got.level);
+      if (this.live) this.host.phase(this.lastPhase, got.level, this.pending.size > 0 && workingOn(this.pending.values(), this.host.sessions()));
     } finally {
       this.polling = false;
     }

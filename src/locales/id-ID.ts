@@ -363,6 +363,7 @@ const t: Translations = {
     voiceErrorUnavailable: "Suara Claude sedang tidak tersedia di paket Anda.",
     voiceErrorNoMic: "Mikrofon tidak ditemukan.",
     voiceErrorSignIn: "Masuk ke Claude Code untuk bicara dengan Claude.",
+    voiceWorking: "Sedang dikerjakan…",
   },
   views: {
     clearFinished: "Hapus tugas yang selesai",

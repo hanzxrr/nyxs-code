@@ -377,6 +377,7 @@ export interface Translations {
     voiceErrorUnavailable: string;
     voiceErrorNoMic: string;
     voiceErrorSignIn: string;
+    voiceWorking: string;
   };
   views: {
     clearFinished: string;

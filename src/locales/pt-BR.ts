@@ -363,6 +363,7 @@ const t: Translations = {
     voiceErrorUnavailable: "A voz do Claude não está disponível no seu plano agora.",
     voiceErrorNoMic: "Nenhum microfone foi encontrado.",
     voiceErrorSignIn: "Entre no Claude Code para falar com o Claude.",
+    voiceWorking: "Trabalhando nisso…",
   },
   views: {
     clearFinished: "Limpar tarefas concluídas",

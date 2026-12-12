@@ -363,6 +363,7 @@ const t: Translations = {
     voiceErrorUnavailable: "지금은 요금제에서 Claude 음성을 사용할 수 없습니다.",
     voiceErrorNoMic: "마이크를 찾을 수 없습니다.",
     voiceErrorSignIn: "Claude와 대화하려면 Claude Code에 로그인하세요.",
+    voiceWorking: "작업 중이에요…",
   },
   views: {
     clearFinished: "완료된 작업 지우기",

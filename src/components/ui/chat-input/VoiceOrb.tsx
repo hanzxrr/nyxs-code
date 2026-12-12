@@ -1,5 +1,6 @@
 import { useEffect, useLayoutEffect, useRef } from "react";
 import { useVoiceCall, type CallState } from "@/lib/claudeVoice/call";
+import { useTranslations } from "@/lib/i18n";
 import { cn } from "@/lib/utils";
 
 /** Above this level the user counts as talking: the orb darkens and its line waves. */
@@ -16,22 +17,23 @@ const LINE_TO = W - 8;
  *  out of the box on the left (a reply's caption starts over with the next one). */
 const CAPTION_WORDS = 200;
 
-type Look = "connecting" | "quiet" | "talking" | "thinking" | "speaking";
+type Look = "connecting" | "quiet" | "talking" | "working" | "speaking";
 
 function lookOf(call: CallState): Look {
   if (call.phase === "connecting") return "connecting";
   if (call.phase === "speaking") return "speaking";
-  if (call.phase === "thinking") return "thinking";
-  return !call.muted && call.level > TALKING_LEVEL ? "talking" : "quiet";
+  if (call.phase === "thinking") return "working";
+  if (!call.muted && call.level > TALKING_LEVEL) return "talking";
+  return call.working ? "working" : "quiet";
 }
 
 /** How much of the accent the orb takes in each look. */
-const FILL: Record<Look, number> = { connecting: 14, quiet: 22, talking: 45, thinking: 30, speaking: 100 };
+const FILL: Record<Look, number> = { connecting: 14, quiet: 22, talking: 45, working: 60, speaking: 100 };
 
 /** How high the line waves for a look and a level (0 to 1): speech nearly fills the circle. */
 function amplitudeOf(look: Look, level: number): number {
   if (look === "speaking" || look === "talking") return Math.min(R - 5, 7 + Math.min(1, level * 1.8) * 20);
-  if (look === "thinking") return 2.5;
+  if (look === "working") return 2.5;
   return 0.8;
 }
 
@@ -98,12 +100,25 @@ function Caption({ text }: { text: string }) {
   );
 }
 
+/** In the caption's place while nobody talks and the call waits for Claude or Claude Code. It comes
+ *  in after a moment (index.css), so a quick answer doesn't flash it. */
+function WorkingNote() {
+  const t = useTranslations().chatInput;
+  return (
+    <div role="status" className="voice-working-note mt-1 h-[22px] text-[14px] leading-[22px] text-text-400">
+      {t.voiceWorking}
+    </div>
+  );
+}
+
 /** A voice call's orb over the composer: a circle in the accent with a line that waves with
  *  whoever is talking, and under it what is being said. Shown only while this chat's call runs. */
 export function VoiceOrb({ chatId }: { chatId: string }) {
   const call = useVoiceCall();
   const on = call.chatId === chatId && call.phase !== "idle" && call.phase !== "error";
   const look = lookOf(call);
+  // Not tied to the look: a noise in the room darkens the orb, but only words replace the note.
+  const working = !call.caption && (call.phase === "thinking" || (call.phase === "listening" && call.working));
   const lineRef = useRef<SVGPathElement>(null);
   const target = useRef(0);
   const wanted = on ? amplitudeOf(look, call.level) : 0;
@@ -138,7 +153,7 @@ export function VoiceOrb({ chatId }: { chatId: string }) {
         />
         <path ref={lineRef} d={linePath(0, 0)} fill="none" stroke="var(--text-100)" strokeWidth={3.6} strokeLinecap="round" strokeLinejoin="round" />
       </svg>
-      <Caption text={call.caption} />
+      {working ? <WorkingNote /> : <Caption text={call.caption} />}
     </div>
   );
 }
