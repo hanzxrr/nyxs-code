@@ -62,7 +62,7 @@ export function ModBand({ sessionKey, isWorking }: { sessionKey: string; isWorki
       {asking && <DevModsConsent sessionKey={sessionKey} />}
       {rows.map((r) => (
         <div key={r.plugin} className="custom-scrollbar mb-2 max-h-[45vh] overflow-y-auto rounded-[8px] border border-bg-300 bg-bg-100 px-3 py-2.5 text-text-200">
-          <ModTree tree={r.tree} onPress={(fn, args) => modHost.press(sessionKey, r.plugin, fn, args)} />
+          <ModTree tree={r.tree} onPress={(fn, also) => modHost.press(sessionKey, r.plugin, fn, also)} />
         </div>
       ))}
       {status.length > 0 && (

@@ -168,6 +168,8 @@ var $ = {
   theme: {
     set: function (a) { return __call("theme.set", a); },
     clear: function () { return __call("theme.clear"); },
+    // Nyxs' own plugins only: a look that ends by itself after `ms`, back to what stood.
+    preview: function (a, ms) { return __call("theme.preview", [a, ms]); },
   },
   ui: {
     resolve: function () { return __elements; },
@@ -216,6 +218,8 @@ var $ = {
   command: {
     register: function (spec) { return __call("command.register", spec); },
     list: function () { return __call("command.list", []); },
+    // Nyxs' own plugins only: a mod's command, as if typed; resolves with what it answered.
+    run: function (name, args) { return __call("command.run", [name, args]); },
   },
 };
 

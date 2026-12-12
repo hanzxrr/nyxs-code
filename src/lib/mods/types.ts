@@ -9,6 +9,8 @@ export interface RenderElement {
 
 export interface FnRef {
   $fn: number;
+  /** The mod whose handler it is, where a drawing holds more than one mod's (a card with another's rows in it). */
+  $plugin?: string;
 }
 
 export const isFnRef = (v: unknown): v is FnRef => !!v && typeof v === "object" && typeof (v as FnRef).$fn === "number";

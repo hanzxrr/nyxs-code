@@ -1,6 +1,6 @@
 import { compileMod, type ModRef, type ReadFile } from "./compile";
 import type { HookInfo } from "./modWorker";
-import type { ModToast, RenderNode, StandingTheme, ThemeArgs } from "./types";
+import { isElement, isFnRef, type FnRef, type ModToast, type RenderNode, type StandingTheme, type ThemeArgs } from "./types";
 
 /**
  * Nyxs' engine for Claude Code's mods: plugins whose `hooks/hooks.json` names a hooks module
@@ -94,6 +94,8 @@ interface Ctx {
   storeSeen: Map<string, string>;
   /** While a restart runs, the theme kept on screen, so the window doesn't flash bare. */
   held?: StandingTheme | null;
+  /** A look on trial (`$.theme.preview`): what stood before it, and the clock that brings it back. */
+  preview?: { before: StandingTheme | null; timer: ReturnType<typeof setTimeout> };
   /** What `$.session.id()` answers before the session has an id of its own. */
   draftId: string;
 }
@@ -116,6 +118,10 @@ const WAIT_MS = { render: 3000, prompt: 5000, command: 15000 } as const;
 const LIVE_SESSIONS = 6;
 /** Mods that load before the rest, so they hear the events (a command) first. */
 const LOADS_FIRST = new Set(["nyxs-themes"]);
+/** Nyxs' own plugins, the only ones that may run a command, show a timed look or add rows to another's card. */
+const OWN = new Set(["nyxs-themes"]);
+/** The plugin whose card lists themes: Nyxs' own themes join its list (`ThemeCard`). */
+const THEME_CARD_OF = "theme-examples";
 const THEME_ATTRS = new Set(["backdrop", "overrideColorScheme", "colors"]);
 const BACKDROP_ATTRS = new Set(["scene", "id", "glass", "colorScheme", "color", "gradient", "vector", "image"]);
 const COMMAND_NAME = /^[a-z0-9][a-z0-9:_-]{0,63}$/i;
@@ -124,6 +130,13 @@ const refKey = (ref: { plugin?: unknown; key?: unknown; id?: unknown }) => `${St
 
 function errorText(e: unknown): string {
   return e instanceof Error ? e.message : String(e);
+}
+
+/** A drawn tree with each handler marked with its mod, where it isn't yet: two mods' numbers can be the same. */
+function ownHandlers(node: RenderNode, plugin: string): RenderNode {
+  if (!isElement(node)) return node;
+  const props = Object.fromEntries(Object.entries(node.props).map(([k, v]) => [k, isFnRef(v) && !v.$plugin ? { ...v, $plugin: plugin } : v]));
+  return { ...node, props, children: node.children.map((c) => ownHandlers(c, plugin)) };
 }
 
 function checkTheme(args: unknown): ThemeArgs {
@@ -326,6 +339,7 @@ export class ModHost {
     for (const [name, reg] of c.commands) if (reg.plugin === plugin) c.commands.delete(name);
     c.status.delete(plugin);
     // A mod that unloads takes its theme with it.
+    if (c.theme?.plugin === plugin) this.dropPreview(c);
     if (c.theme?.plugin === plugin) c.theme = null;
     this.emit();
   }
@@ -488,11 +502,15 @@ export class ModHost {
    */
   async runCommand(key: string, name: string, args: string): Promise<string> {
     const c = this.ctx(key);
-    const e = { command: name, args, origin: { kind: "person" }, presentation: { isFullscreen: false, columns: 100 } };
-    const out = (await this.chain(c, "command.run", e, async () => ({}), { timeoutMs: WAIT_MS.command })) as { text?: unknown } | null;
-    const text = out && typeof out.text === "string" ? out.text : "";
+    const text = await this.answerOf(c, name, args);
     if (text.trim()) this.toast(c.commands.get(name)?.plugin ?? name, text);
     return text;
+  }
+
+  private async answerOf(c: Ctx, name: string, args: string): Promise<string> {
+    const e = { command: name, args, origin: { kind: "person" }, presentation: { isFullscreen: false, columns: 100 } };
+    const out = (await this.chain(c, "command.run", e, async () => ({}), { timeoutMs: WAIT_MS.command })) as { text?: unknown } | null;
+    return out && typeof out.text === "string" ? out.text : "";
   }
 
   theme(key: string | null): StandingTheme | null {
@@ -548,7 +566,7 @@ export class ModHost {
       if (!m.worker?.hears("ui.render", e)) continue;
       try {
         const tree = (await m.worker.dispatch("ui.render", e, async () => null, { timeoutMs: WAIT_MS.render, site: e.requestId })) as RenderNode | null;
-        if (tree) rows.push({ plugin: m.ref.plugin, tree });
+        if (tree) rows.push({ plugin: m.ref.plugin, tree: m.ref.plugin === THEME_CARD_OF ? await this.withOwnThemes(c, tree) : tree });
       } catch (err) {
         this.log(m.ref.plugin, `ui.render hook skipped: ${errorText(err)}`, "error");
       }
@@ -556,9 +574,50 @@ export class ModHost {
     return rows;
   }
 
-  /** A press on a Button a mod drew. */
-  press(key: string, plugin: string, fn: number, args: unknown[] = []): void {
-    this.ctxs.get(key)?.mods.find((m) => m.ref.plugin === plugin)?.worker?.invoke(fn, args);
+  /**
+   * theme-examples' card with Nyxs' own themes in its list: each of Nyxs' plugins that hears
+   * `ThemeCard` gets the drawn card and answers it with its rows. Done here and not in that plugin,
+   * so it holds for any version of it, the marketplace's included. A fault leaves the card as it was.
+   */
+  private async withOwnThemes(c: Ctx, tree: RenderNode): Promise<RenderNode> {
+    let card = ownHandlers(tree, THEME_CARD_OF);
+    for (const m of c.mods) {
+      const scene = c.theme?.args.backdrop ? (c.theme.args.backdrop.scene ?? c.theme.args.backdrop.id) : undefined;
+      const props = { tree: card, showing: c.theme ? { plugin: c.theme.plugin, scene } : null, isPreview: !!c.preview };
+      const e = { component: "ThemeCard", surface: "desktop", requestId: `themes:${m.ref.plugin}`, props };
+      if (!OWN.has(m.ref.plugin) || !m.worker?.hears("ui.render", e)) continue;
+      try {
+        const out = (await m.worker.dispatch("ui.render", e, async () => null, { timeoutMs: WAIT_MS.render, site: e.requestId })) as RenderNode | null;
+        if (out) card = ownHandlers(out, m.ref.plugin);
+      } catch (err) {
+        this.log(m.ref.plugin, `ui.render hook skipped: ${errorText(err)}`, "debug");
+      }
+    }
+    return card;
+  }
+
+  /**
+   * A press on a Button a mod drew. `also` is another mod's handler for the same press (closing the
+   * card it drew): both go at once, since either one's first change draws the card again and
+   * forgets the handlers of this drawing.
+   */
+  press(key: string, plugin: string, fn: FnRef, also?: FnRef): void {
+    const mods = this.ctxs.get(key)?.mods;
+    for (const ref of also ? [fn, also] : [fn]) mods?.find((m) => m.ref.plugin === (ref.$plugin ?? plugin))?.worker?.invoke(ref.$fn);
+  }
+
+  /** The look on trial is over, or something else took the window: its clock stops. */
+  private dropPreview(c: Ctx): void {
+    if (c.preview) clearTimeout(c.preview.timer);
+    c.preview = undefined;
+  }
+
+  private endPreview(c: Ctx): void {
+    const p = c.preview;
+    if (!p) return;
+    this.dropPreview(c);
+    c.theme = p.before;
+    this.emit();
   }
 
   dismissToast(id: number): void {
@@ -590,15 +649,37 @@ export class ModHost {
     switch (path) {
       case "theme.set": {
         const a = checkTheme(args[0]);
+        this.dropPreview(c);
         c.theme = { plugin, root: ref.root, entry: ref.entry, args: a };
         this.emit();
         return { isDrawn: true, requestId: a.backdrop && (a.backdrop.scene ?? a.backdrop.id) ? "backdrop" : "theme" };
       }
       case "theme.clear": {
         const had = !!c.theme;
+        this.dropPreview(c);
         c.theme = null;
         this.emit();
+        // Another mod's theme may be the one to come back (a look of theme-examples' that ended over it).
+        for (const m of c.mods) {
+          if (m.ref.plugin === plugin || !OWN.has(m.ref.plugin) || !m.worker?.hears("theme.cleared", {})) continue;
+          void m.worker.dispatch("theme.cleared", { plugin }, async () => null, { timeoutMs: WAIT_MS.command }).catch(() => undefined);
+        }
         return { isDrawn: false, reason: had ? "The theme was cleared." : "No theme stood." };
+      }
+      case "theme.preview": {
+        if (!OWN.has(plugin)) break;
+        if (args[0] === null) {
+          this.endPreview(c);
+          return undefined;
+        }
+        const a = checkTheme(args[0]);
+        // One look after another goes back to what stood before the first.
+        const before = c.preview ? c.preview.before : c.theme;
+        this.dropPreview(c);
+        c.theme = { plugin, root: ref.root, entry: ref.entry, args: a };
+        c.preview = { before, timer: setTimeout(() => this.endPreview(c), Math.max(1000, Math.min(60_000, Number(args[1]) || 0))) };
+        this.emit();
+        return undefined;
       }
       case "ui.toast": {
         const opts = args[1] as { timeoutMs?: number } | undefined;
@@ -700,11 +781,16 @@ export class ModHost {
         this.emit();
         return undefined;
       }
+      case "command.run": {
+        const name = String(args[0] ?? "");
+        if (!OWN.has(plugin) || !c.commands.has(name)) break;
+        return this.answerOf(c, name, String(args[1] ?? ""));
+      }
       case "command.list":
         return this.commands(c.key).map(({ name, description }) => ({ name, description }));
       default:
-        throw new TypeError(`$.${path} is not available in Nyxs`);
     }
+    throw new TypeError(`$.${path} is not available in Nyxs`);
   }
 
   private ref(v: unknown): { plugin?: unknown; key?: unknown; id?: unknown } {

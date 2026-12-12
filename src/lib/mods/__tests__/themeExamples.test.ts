@@ -51,7 +51,7 @@ describe("theme-examples, the official plugin", () => {
     const [row] = await host.renderBand("chat-1", false);
     const apply = find(row.tree, "Button", (b) => b.props.key === "apply-night-reef");
     expect(apply).not.toBeNull();
-    host.press("chat-1", "theme-examples", (apply!.props.onPress as { $fn: number }).$fn);
+    host.press("chat-1", "theme-examples", apply!.props.onPress as { $fn: number });
     for (let i = 0; i < 100 && sceneOf(host.theme("chat-1")) !== "night-reef"; i++) await new Promise((r) => setTimeout(r, 10));
     expect(sceneOf(host.theme("chat-1"))).toBe("night-reef");
     // A pick puts the card away.
@@ -87,7 +87,7 @@ describe("theme-examples, the official plugin", () => {
     await host.runCommand("chat-1", "custom-theme", "");
     const [row] = await host.renderBand("chat-1", false);
     const preview = find(row.tree, "Button", (b) => b.props.key === "preview-honu-lagoon");
-    host.press("chat-1", "theme-examples", (preview!.props.onPress as { $fn: number }).$fn);
+    host.press("chat-1", "theme-examples", preview!.props.onPress as { $fn: number });
     for (let i = 0; i < 100 && sceneOf(host.theme("chat-1")) !== "honu-lagoon"; i++) await new Promise((r) => setTimeout(r, 10));
     expect(sceneOf(host.theme("chat-1"))).toBe("honu-lagoon");
 
@@ -105,7 +105,7 @@ describe("theme-examples, the official plugin", () => {
     const press = async (key: string) => {
       const [row] = await host.renderBand("chat-1", false);
       const button = find(row.tree, "Button", (b) => b.props.key === key);
-      host.press("chat-1", "theme-examples", (button!.props.onPress as { $fn: number }).$fn);
+      host.press("chat-1", "theme-examples", button!.props.onPress as { $fn: number });
     };
     await press("preview-honu-lagoon");
     for (let i = 0; i < 100 && sceneOf(host.theme("chat-1")) !== "honu-lagoon"; i++) await new Promise((r) => setTimeout(r, 10));

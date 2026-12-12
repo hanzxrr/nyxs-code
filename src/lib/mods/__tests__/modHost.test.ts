@@ -129,7 +129,7 @@ describe("mod engine", () => {
     await host.activate("chat-1");
     const [row] = await host.renderBand("chat-1", false);
     const fn = find(row.tree, "Button")!.props.onPress as { $fn: number };
-    host.press("chat-1", "lagoon", fn.$fn);
+    host.press("chat-1", "lagoon", fn);
     await waitFor(() => host.version > 0 && true);
     let again = "";
     for (let i = 0; i < 50 && !again.includes("Picked 10"); i++) {

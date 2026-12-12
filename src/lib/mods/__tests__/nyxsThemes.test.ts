@@ -1,6 +1,7 @@
 import path from "node:path";
 import { describe, expect, it } from "vitest";
-import { isElement, type RenderElement, type RenderNode } from "../types";
+import type { ModHost } from "../host";
+import { isElement, isFnRef, type FnRef, type RenderElement, type RenderNode } from "../types";
 import { THEMES } from "../../../../resources/plugins/nyxs-themes/hooks/themes";
 import { makeHost } from "./harness";
 
@@ -148,5 +149,124 @@ describe("Nyxs' own themes in /custom-theme", () => {
     await host.activate("chat-2");
     for (let i = 0; i < 100 && host.theme("chat-2")?.args.backdrop === undefined; i++) await new Promise((r) => setTimeout(r, 10));
     expect(host.theme("chat-2")?.args.backdrop).toMatchObject({ scene: "sakura-drift" });
+  }, 60_000);
+});
+
+/** The card's buttons by key, as it is drawn now; null once it is closed. */
+async function cardButtons(host: ModHost): Promise<Map<string, RenderElement> | null> {
+  const row = (await host.renderBand("chat-1", false)).find((r) => r.plugin === "theme-examples");
+  if (!row) return null;
+  const out = new Map<string, RenderElement>();
+  const walk = (n: RenderNode) => {
+    if (!isElement(n)) return;
+    if (n.$el === "Button") out.set(String(n.props.key), n);
+    n.children.forEach(walk);
+  };
+  walk(row.tree);
+  return out;
+}
+
+async function pressOn(host: ModHost, key: string): Promise<void> {
+  const b = (await cardButtons(host))?.get(key);
+  if (!b || !isFnRef(b.props.onPress)) throw new Error(`no button ${key}`);
+  host.press("chat-1", "theme-examples", b.props.onPress, b.props.alsoPress as FnRef | undefined);
+}
+
+const sceneNow = (host: ModHost) => host.theme("chat-1")?.args.backdrop && (host.theme("chat-1")!.args.backdrop as { scene?: string }).scene;
+
+async function until(what: string, ok: () => boolean | Promise<boolean>): Promise<void> {
+  for (let i = 0; i < 300; i++) {
+    if (await ok()) return;
+    await new Promise((r) => setTimeout(r, 10));
+  }
+  throw new Error(`never happened: ${what}`);
+}
+
+/** Long enough for a late change that shouldn't come. */
+const settle = () => new Promise((r) => setTimeout(r, 150));
+
+describe("Nyxs' own themes on theme-examples' card", () => {
+  async function open() {
+    const made = makeHost({ mods: mods(), exists: (p) => p === "/proj" });
+    await made.host.activate("chat-1");
+    await made.host.runCommand("chat-1", "custom-theme", "");
+    return made;
+  }
+
+  it("lists each one first in the group of its window, naming its twin", async () => {
+    const { host } = await open();
+    const [row] = await host.renderBand("chat-1", false);
+    const groups = new Map<string, string>();
+    const textOf = (n: RenderNode): string => (isElement(n) ? n.children.map(textOf).join("|") : n);
+    const walk = (n: RenderNode) => {
+      if (!isElement(n)) return;
+      const head = n.children[0];
+      if (isElement(head) && /^For (light|dark) windows$/.test(textOf(head))) groups.set(textOf(head), textOf(n.children[1]));
+      else n.children.forEach(walk);
+    };
+    walk(row.tree);
+    expect(groups.get("For light windows")).toMatch(/^\|*Sakura Drift\|.*For dark windows: Sakura Drift, Night$/);
+    expect(groups.get("For dark windows")).toMatch(/^\|*Sakura Drift, Night\|.*For light windows: Sakura Drift$/);
+  }, 60_000);
+
+  it("applies one to the project or to the session, closes the card and marks it when opened again", async () => {
+    const { host, stores } = await open();
+    await pressOn(host, "apply-sakura-drift-night");
+    await until("applied", () => sceneNow(host) === "sakura-drift-night" && Object.keys(stores.get("nyxs-themes") ?? {}).some((k) => k.startsWith("project:")));
+    await until("closed", async () => (await cardButtons(host)) === null);
+
+    await host.runCommand("chat-1", "custom-theme", "");
+    expect((await cardButtons(host))?.get("apply-sakura-drift-night")?.props.label).toBe("Applied");
+    expect((await cardButtons(host))?.get("apply-sakura-drift")?.props.label).toBe("Apply");
+
+    await pressOn(host, "session-sakura-drift");
+    await until("applied to the session", () => sceneNow(host) === "sakura-drift");
+    await until("closed again", async () => (await cardButtons(host)) === null);
+    await host.runCommand("chat-1", "custom-theme", "");
+    expect((await cardButtons(host))?.get("session-sakura-drift")?.props.label).toBe("✓ This session");
+  }, 60_000);
+
+  it("shows one on trial and goes back to what stood when the card is closed", async () => {
+    const { host, stores } = await open();
+    await host.runCommand("chat-1", "custom-theme", "honu-lagoon");
+    await pressOn(host, "preview-sakura-drift-night");
+    await until("on trial", () => sceneNow(host) === "sakura-drift-night");
+    expect((await cardButtons(host))?.get("preview-sakura-drift-night")?.props.label).toBe("Previewing");
+    expect(stores.get("nyxs-themes") ?? {}).toEqual({});
+    await pressOn(host, "close");
+    await until("back", () => sceneNow(host) === "honu-lagoon");
+    await until("closed", async () => (await cardButtons(host)) === null);
+  }, 60_000);
+
+  it("clears ours with No theme, and gives way to another theme picked on the card", async () => {
+    const { host, stores } = await open();
+    await host.runCommand("chat-1", "custom-theme", "sakura-drift");
+    await pressOn(host, "off");
+    await until("cleared", () => host.theme("chat-1") === null && !Object.keys(stores.get("nyxs-themes") ?? {}).length);
+    await settle();
+    expect(host.theme("chat-1")).toBeNull();
+
+    await host.runCommand("chat-1", "custom-theme", "sakura-drift");
+    await host.runCommand("chat-1", "custom-theme", "");
+    await pressOn(host, "apply-honu-lagoon");
+    await until("theirs", () => sceneNow(host) === "honu-lagoon" && !Object.keys(stores.get("nyxs-themes") ?? {}).length);
+    await settle();
+    expect(sceneNow(host)).toBe("honu-lagoon");
+  }, 60_000);
+
+  it("comes back when a look of another theme ends over it", async () => {
+    const { host } = await open();
+    await host.runCommand("chat-1", "custom-theme", "sakura-drift-night");
+    await pressOn(host, "preview-honu-lagoon");
+    await until("their look", () => sceneNow(host) === "honu-lagoon");
+    await pressOn(host, "close");
+    await until("ours again", () => sceneNow(host) === "sakura-drift-night");
+  }, 60_000);
+
+  it("lets no other plugin run commands or show timed looks", async () => {
+    const files = { "/m/hooks/register.ts": "export const register = (on) => { on('session.start', async ($, e, next) => { for (const go of [() => $.command.run('custom-theme', 'off'), () => $.theme.preview({}, 5000)]) { try { await go(); await $.store.set('ran', true) } catch (err) { await $.store.set('refused', String(err.message)) } } return next(e) }) }" };
+    const { host, stores } = makeHost({ mods: [{ plugin: "other", root: "/m", entry: "hooks/register.ts", options: {}, source: "installed" }], files });
+    await host.activate("chat-1");
+    expect(stores.get("other")).toEqual({ refused: "$.theme.preview is not available in Nyxs" });
   }, 60_000);
 });

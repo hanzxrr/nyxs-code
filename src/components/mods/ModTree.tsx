@@ -2,7 +2,7 @@ import type { CSSProperties, ReactNode } from "react";
 import { Check, X } from "lucide-react";
 import { cn } from "@/lib/utils";
 import { svgSource } from "@/lib/mods/svg";
-import { isElement, isFnRef, type RenderElement, type RenderNode } from "@/lib/mods/types";
+import { isElement, isFnRef, type FnRef, type RenderElement, type RenderNode } from "@/lib/mods/types";
 
 /**
  * Draws a tree a mod returned from `ui.render` with Nyxs' own look: the desktop table of Claude
@@ -61,7 +61,7 @@ function size(v: unknown): string | number | undefined {
 }
 
 interface Ctx {
-  press: (fn: number, args?: unknown[]) => void;
+  press: (b: RenderElement) => void;
 }
 
 const isEl = (n: RenderNode | undefined, name?: string): n is RenderElement => isElement(n) && (!name || n.$el === name);
@@ -78,9 +78,7 @@ function labelOf(b: RenderElement): string {
   return typeof b.props.label === "string" && b.props.label ? b.props.label : textOf(b);
 }
 
-function pressOf(b: RenderElement): number | null {
-  return isFnRef(b.props.onPress) ? b.props.onPress.$fn : null;
-}
+const canPress = (b: RenderElement) => isFnRef(b.props.onPress);
 
 const keyOf = (n: RenderElement, fallback: string | number) => (typeof n.props.key === "string" ? n.props.key : fallback);
 
@@ -120,13 +118,12 @@ function drawSegments(buttons: RenderElement[], ctx: Ctx, on: boolean) {
   return (
     <div className="inline-flex shrink-0 divide-x divide-bg-300 overflow-hidden rounded-[6px] border border-bg-300">
       {buttons.map((b, i) => {
-        const fn = pressOf(b);
         return (
           <button
             key={keyOf(b, i)}
             type="button"
-            disabled={!!b.props.disabled || fn === null}
-            onClick={() => fn !== null && ctx.press(fn)}
+            disabled={!!b.props.disabled || !canPress(b)}
+            onClick={() => ctx.press(b)}
             className={cn(
               "h-7 px-2.5 text-[12px] transition-colors disabled:opacity-50",
               i === filled
@@ -185,13 +182,12 @@ function drawHeader(n: RenderElement, ctx: Ctx, key: string | number) {
       <div className="flex min-w-0 items-center gap-2 text-[13px] font-medium text-text-100">{rest.map((c, i) => draw(c, ctx, i, 1))}</div>
       <div className="ml-auto flex shrink-0 items-center gap-1">
         {buttons.map((b, i) => {
-          const fn = pressOf(b);
           return isDismiss(b) ? (
             <button
               key={keyOf(b, i)}
               type="button"
               aria-label={labelOf(b)}
-              onClick={() => fn !== null && ctx.press(fn)}
+              onClick={() => ctx.press(b)}
               className="flex h-7 w-7 items-center justify-center rounded-[6px] text-text-400 transition-colors hover:bg-bg-200 hover:text-text-100"
             >
               <X className="h-4 w-4" />
@@ -200,8 +196,8 @@ function drawHeader(n: RenderElement, ctx: Ctx, key: string | number) {
             <button
               key={keyOf(b, i)}
               type="button"
-              disabled={fn === null}
-              onClick={() => fn !== null && ctx.press(fn)}
+              disabled={!canPress(b)}
+              onClick={() => ctx.press(b)}
               className="h-7 rounded-[6px] px-2 text-[12.5px] text-text-300 transition-colors hover:bg-bg-200 hover:text-text-100 disabled:opacity-50"
             >
               {labelOf(b)}
@@ -292,15 +288,14 @@ function draw(node: RenderNode, ctx: Ctx, key: string | number, depth: number): 
     }
     case "Button": {
       const label = typeof p.label === "string" && p.label ? p.label : null;
-      const onPress = pressOf(node);
       const primary = p.variant === "primary";
       // `autoFocus` isn't followed: a mod's card never takes the keyboard from the chat box.
       return (
         <button
           key={k}
           type="button"
-          disabled={!!p.disabled || onPress === null}
-          onClick={() => onPress !== null && ctx.press(onPress)}
+          disabled={!!p.disabled || !canPress(node)}
+          onClick={() => ctx.press(node)}
           className={cn(
             "inline-flex h-7 shrink-0 items-center gap-1 rounded-[6px] px-2.5 text-[12.5px] transition-colors disabled:opacity-50",
             primary ? "bg-accent text-white hover:bg-accent-hover" : "border border-bg-300 text-text-200 hover:bg-bg-200 hover:text-text-100",
@@ -358,6 +353,10 @@ function draw(node: RenderNode, ctx: Ctx, key: string | number, depth: number): 
   }
 }
 
-export function ModTree({ tree, onPress }: { tree: RenderNode; onPress: (fn: number, args?: unknown[]) => void }) {
-  return <>{draw(tree, { press: onPress }, 0, 0)}</>;
+/** `onPress` gets the button's handler and, on a card two mods drew, the other mod's for the same press (`alsoPress`). */
+export function ModTree({ tree, onPress }: { tree: RenderNode; onPress: (fn: FnRef, also?: FnRef) => void }) {
+  const press = (b: RenderElement) => {
+    if (isFnRef(b.props.onPress)) onPress(b.props.onPress, isFnRef(b.props.alsoPress) ? b.props.alsoPress : undefined);
+  };
+  return <>{draw(tree, { press }, 0, 0)}</>;
 }

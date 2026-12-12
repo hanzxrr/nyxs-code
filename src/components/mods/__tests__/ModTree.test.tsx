@@ -16,6 +16,21 @@ async function cardMarkup(): Promise<string> {
 }
 
 describe("a mod's card", () => {
+  it("draws Nyxs' own themes in theme-examples' card like the rest, with their buttons working", async () => {
+    const mod = (plugin: string) => ({ plugin, root: path.resolve(`resources/plugins/${plugin}`), entry: "hooks/register.tsx", options: {}, source: "installed" as const });
+    const { host } = makeHost({ mods: [mod("theme-examples"), mod("nyxs-themes")], exists: (p) => p === "/proj" });
+    await host.activate("chat-1");
+    await host.runCommand("chat-1", "custom-theme", "sakura-drift-night");
+    await host.runCommand("chat-1", "custom-theme", "");
+    const [row] = await host.renderBand("chat-1", false);
+    const html = renderToStaticMarkup(<ModTree tree={row.tree} onPress={() => {}} />);
+    expect(html.match(/divide-x/g)?.length).toBe(22);
+    expect(html).toMatch(/bg-accent\/10[^>]*>.*Sakura Drift, Night/);
+    expect(html).toContain("Dark: Sakura Drift, Night");
+    expect(html).toContain("Light: Sakura Drift");
+    expect(html).not.toContain("disabled=\"\"");
+  }, 30_000);
+
   it("draws theme-examples' card with a header, joined buttons and the theme in use marked", async () => {
     const html = await cardMarkup();
     // The close button is an ✕ with its label for screen readers, and nothing takes the focus.
