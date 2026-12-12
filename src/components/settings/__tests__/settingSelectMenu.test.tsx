@@ -41,6 +41,17 @@ describe("a settings dropdown's menu", () => {
     delete (HTMLElement.prototype as { scrollHeight?: number }).scrollHeight;
   });
 
+  it("is marked to take the dialog's color only when it opens from Settings", () => {
+    const select = <SettingSelect pane value="a" options={options} onChange={() => {}} ariaLabel="Sonido" />;
+    const inside = render(<div data-settings-pane>{select}</div>);
+    fireEvent.click(inside.getByRole("button", { name: "Sonido" }));
+    expect(inside.getByRole("menu").hasAttribute("data-over-settings")).toBe(true);
+    inside.unmount();
+    const outside = render(select);
+    fireEvent.click(outside.getByRole("button", { name: "Sonido" }));
+    expect(outside.getByRole("menu").hasAttribute("data-over-settings")).toBe(false);
+  });
+
   it("closes when a click lands outside both the button and the menu, not inside the menu", () => {
     const view = render(<SettingSelect pane value="a" options={options} onChange={() => {}} ariaLabel="Sonido" />);
     fireEvent.click(view.getByRole("button", { name: "Sonido" }));

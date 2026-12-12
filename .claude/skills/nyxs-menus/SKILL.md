@@ -17,6 +17,9 @@ skill is for menus of actions and filters.)
 - Over a custom theme, `data-mod-menu` gets the theme's glass at **92 % tint at least**
   (`src/index.css`): at the panels' 60 % the text behind mixed with the items. Don't give a menu
   its own translucent background.
+- In Settings, menus don't take the theme's glass: they keep the dialog's solid color (the user's
+  choice). Anything inside `data-settings-pane` gets it by itself; a menu drawn in a portal from
+  there needs `data-over-settings`, as `SettingSelect` does.
 - Opened from the sidebar or a list, render it in a portal or `fixed`, so it isn't clipped.
 
 ## The items

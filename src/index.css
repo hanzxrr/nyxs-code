@@ -652,6 +652,17 @@ input::-ms-clear {
 .mod-glass [data-mod-menu]:is(.overflow-y-auto, .overflow-auto)::before {
   content: none;
 }
+/* The Settings dialog is solid, so its menus are too, in its color: the theme's tint over it looked
+   like a piece of another window. SettingSelect draws its menu outside the dialog and marks it. */
+.mod-glass [data-settings-pane] [data-mod-menu],
+.mod-glass [data-mod-menu][data-over-settings] {
+  background-color: var(--bg-100);
+  backdrop-filter: none;
+}
+.mod-glass [data-settings-pane] [data-mod-menu]::before,
+.mod-glass [data-mod-menu][data-over-settings]::before {
+  content: none;
+}
 
 /* The veil behind the chat's column over a theme's backdrop (ChatPane):
    the theme's glass tint covers the column and eases out over up to 180px to each side,

@@ -134,7 +134,8 @@ export function SettingsPanel({
           <DialogTitle>{t.title}</DialogTitle>
         </DialogHeader>
 
-        <div className="flex flex-1 min-h-0">
+        {/* Menus opened from here keep the dialog's own color over a theme's glass (index.css). */}
+        <div data-settings-pane className="flex flex-1 min-h-0">
           <nav className="w-[215px] shrink-0 flex flex-col border-r border-text-100/[0.07]">
             <SettingsSearch onPick={openResult} />
             <div className="flex-1 overflow-y-auto custom-scrollbar px-4 pt-2 pb-4">

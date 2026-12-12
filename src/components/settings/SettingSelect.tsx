@@ -80,6 +80,9 @@ export function SettingSelect<T extends string>({
   const buttonRef = useRef<HTMLButtonElement>(null);
   const menuRef = useRef<HTMLDivElement>(null);
   const [place, setPlace] = useState<CSSProperties | null>(null);
+  // The menu is drawn outside the Settings dialog, so it has to carry the mark that gives it the
+  // dialog's color instead of the theme's glass (index.css).
+  const [overSettings, setOverSettings] = useState(false);
 
   // The menu lives over the whole window, so a scrolling pane neither cuts it nor grows a
   // scrollbar for it. It is measured before it shows, to open on the side with room.
@@ -89,6 +92,7 @@ export function SettingSelect<T extends string>({
     const button = buttonRef.current;
     const menu = menuRef.current;
     if (!button || !menu) return;
+    setOverSettings(!!button.closest("[data-settings-pane]"));
     setPlace(menuPlacement(button.getBoundingClientRect(), Math.min(menu.scrollHeight, MENU_MAX), align));
   }, [open, align, options.length]);
 
@@ -169,6 +173,7 @@ export function SettingSelect<T extends string>({
         <div
           ref={menuRef}
           data-mod-menu
+          data-over-settings={overSettings || undefined}
           role="menu"
           // Over dialogs (z-50/60), hidden for the moment it is measured.
           style={place ?? { top: 0, left: 0, visibility: "hidden" }}
