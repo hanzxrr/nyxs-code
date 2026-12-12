@@ -669,7 +669,6 @@ export interface Translations {
     trustTitle: string;
     trustDesc: string;
     trustWorkspace: string;
-    trustConfigHeading: string;
     trustSettingsTitle: string;
     trustSettingsChangedTitle: string;
     trustSettingsDesc: string;
@@ -679,6 +678,15 @@ export interface Translations {
     onboardingDesc: string;
     onboardingCreate: string;
     onboardingDismiss: string;
+    trustDescConfig: string;
+    trustSettingsChangedDesc: string;
+    trustItemPermissions: string;
+    trustItemHooks: string;
+    trustItemCommands: string;
+    trustItemMcp: string;
+    trustItemEnv: string;
+    trustItemPlugins: string;
+    trustItemOther: string;
     accountCompactTitle: string;
     accountContextOne: string;
     accountContext: string;

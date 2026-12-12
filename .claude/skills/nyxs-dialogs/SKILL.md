@@ -49,6 +49,15 @@ each copy got Escape, focus, screen readers and the browser panel slightly wrong
 - `DialogHeader` shows a close X with the `modals.close` label; `close={false}` hides it when
   the footer already has the way out.
 
+## Short questions: `PromptDialog`
+
+A question with one paragraph and two buttons uses `PromptDialog`
+(`src/components/ui/prompt-dialog.tsx`): 400px wide, a 15px title, no icon, no close X, a gray
+button and a light one, over a 50% dim. The questions a project asks when it opens (open a folder,
+trust it, enable its configuration, create NYXS.md) are all this one: no boxes, paths or lists
+inside; what matters goes in the sentence (the folder's name, the kinds of things its
+configuration turns on, from `trustKinds`). A new setting that needs trust gets its kind there.
+
 ## Buttons
 
 `Button` variants: `primary` (accent), `secondary` (bordered, the default), `ghost`, `danger`;
