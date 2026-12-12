@@ -1491,10 +1491,12 @@ mod tests {
     }
 
     /// A Claude login as Claude Code saves it.
+    #[cfg(not(target_os = "macos"))]
     fn claude_login(account: &str, refresh: &str, expires: i64) -> Value {
         json!({ "claudeAiOauth": { "accountUuid": account, "refreshToken": refresh, "expiresAt": expires } })
     }
 
+    #[cfg(not(target_os = "macos"))]
     fn sign_in_claude(h: &Homes, account: &str, login: &Value) {
         write_json(
             &h.claude.config_file,

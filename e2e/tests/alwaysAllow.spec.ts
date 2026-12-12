@@ -8,7 +8,8 @@ test("\"Always allow\" isn't asked again for the same call, and is still there a
   model.queue(writeNote("uno\n"), { text: "Primera nota." }, writeNote("dos\n"), { text: "Segunda nota." });
 
   await sendPrompt(page, "Escribe la nota");
-  await card(page).getByRole("button", { name: `Always allow ${WORKSPACE}/*` }).click();
+  await card(page).getByRole("button", { name: "More permission options" }).click();
+  await page.getByRole("menuitem", { name: `Always allow ${WORKSPACE}/*` }).click();
   await expect(page.getByText("Primera nota.")).toBeVisible();
   expect(await readFakeFile(page, "notes.txt")).toBe("uno\n");
 
