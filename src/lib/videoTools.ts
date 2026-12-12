@@ -55,6 +55,7 @@ import {
   openProjectFor,
   playerOf,
   readVideoLog,
+  slowShadersSince,
   runEdit,
   shellOf,
   shellOnScreen,
@@ -228,7 +229,9 @@ function noticeLine(notices: readonly RenderNotice[] | undefined): string {
 
 function renderLine(j: RenderJob): string {
   const pct = Math.round((j.progress ?? 0) * 100);
-  return `${j.id} ${j.stage} ${pct}% ${j.label}${j.outputPath ? ` → ${j.outputPath}` : ""}${j.error ? ` error: ${j.error}` : ""}${noticeLine(j.notices)}`;
+  // Said, or a count stuck at 0 reads as a render that hangs and gets cancelled.
+  const state = j.preparingSince === undefined ? `${j.stage} ${pct}%` : `preparing ${j.preparingGraphics ? "the graphics card (building shaders) " : ""}for ${Math.round((Date.now() - j.preparingSince) / 1000)} s, before its first frame: let it go on`;
+  return `${j.id} ${state} ${j.label}${j.outputPath ? ` → ${j.outputPath}` : ""}${j.error ? ` error: ${j.error}` : ""}${noticeLine(j.notices)}`;
 }
 
 function snapshotText(t: VideoTarget): string {
@@ -314,6 +317,8 @@ function compositionArea(iframe: HTMLIFrameElement, comp: Composition, zoom: "fi
 
 const PLAYER_WAIT_MS = 20_000;
 const MIN_CAPTURE_WIDTH = 480;
+/** A capture from the player past this waited for something. */
+const SLOW_CAPTURE_MS = 2_500;
 
 /** The frame as the on-screen player shows it, or null when it can't be taken from there. */
 async function capturePlayer(t: VideoTarget, comp: Composition, frame: number): Promise<VideoToolResult | null> {
@@ -856,7 +861,12 @@ export const VIDEO_TOOLS: VideoToolDef[] = [
       const comp = compOf(t);
       const frame = inComposition(frameArg(input, comp, t.playhead()), comp);
       if (input.source === "render") return renderFrame(t, comp, frame, "", ctx);
+      const started = Date.now();
       const shot = await capturePlayer(t, comp, frame).catch(() => null);
+      // A freeze is known a moment after it ends: the PC's load is read first.
+      if (shot && Date.now() - started > SLOW_CAPTURE_MS) await wait(600);
+      const slow = shot && slowShadersSince(t.workspace, t.slug, started);
+      if (slow) return { ...shot, text: `${shot.text}\n${slow}` };
       return shot ?? renderFrame(t, comp, frame, ", since the player isn't on screen or is too small to judge", ctx);
     },
   },

@@ -316,6 +316,8 @@ Player → Nyxs:
 - `{ type: "clipClicked", clipId: string }` (click on canvas selects the clip)
 - `{ type: "transformDrag", clipId: string, transform: Transform }` (drag/resize/rotate
   handles on the canvas for the selected clip; Nyxs writes it into timeline.json)
+- `{ type: "shaders", at: number }` (a scene is about to have the graphics card build shaders, or
+  draw with new ones; a freeze of the window right after is put down to them)
 - `{ type: "bundleRebuilt" }` (after scenes/ or the adopted project's code changed)
 - ADDED (template session): `{ type: "keydown", key, code, shiftKey, ctrlKey, metaKey, altKey }`
   — every keydown inside the iframe is forwarded (Space/arrows/Home/End have their default

@@ -1,5 +1,5 @@
 import { describe, expect, it, vi } from "vitest";
-import { blockCause, describeLoad, describeLongFrame, describeReload, describeStartup, longFrameLogger, noteUiBlock, recentBlocks, recentUiBlocks, type LongFrame } from "@/lib/perfWatch";
+import { blockCause, describeLoad, describeLongFrame, describeReload, describeStartup, longFrameLogger, noteShaderBuild, noteUiBlock, recentBlocks, recentUiBlocks, shaderBuildBehind, type LongFrame } from "@/lib/perfWatch";
 
 const invoke = vi.hoisted(() => vi.fn());
 vi.mock("@/lib/ipc", () => ({ invoke }));
@@ -65,6 +65,22 @@ describe("frames that block the interface", () => {
     expect(describeLoad({ cpu: 97, memory: 61, work: [{ name: "rustc", count: 13, cpu: 71 }] })).toBe("CPU 97%, memory 61%, rustc ×13 71%");
     expect(describeLoad({ cpu: null, memory: null, work: [] })).toBe("");
     expect(describeLoad(null)).toBe("");
+  });
+
+  it("are put down to a video scene's shaders only when they waited right after a build", () => {
+    const now = 1_000_000;
+    // The page's clock reads 20 s: this frame ran from 8 s to 19.7 s.
+    const waited: LongFrame = { startTime: 8_000, duration: 11_700, blockingDuration: 0, renderStart: 19_699 };
+    const started = now - 12_000;
+    const behind = (f: LongFrame) => shaderBuildBehind(f, now, 20_000);
+    expect(behind(waited)).toBeUndefined();
+    noteShaderBuild(started - 60_000, vi.fn());
+    noteShaderBuild(now, vi.fn());
+    expect(behind(waited)).toBeUndefined();
+    const slow = vi.fn();
+    noteShaderBuild(started - 500, slow);
+    expect(behind(waited)?.slow).toBe(slow);
+    expect(behind({ ...waited, blockingDuration: 11_650 })).toBeUndefined();
   });
 
   it("keep the latest five for Diagnostics, newest first, with what ran longest", () => {

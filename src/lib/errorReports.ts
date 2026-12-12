@@ -225,8 +225,8 @@ export function installErrorReports(dev = import.meta.env.DEV): void {
   void import("@/lib/telemetry").then(async (t) => { version = await t.appVersion(); });
   window.addEventListener("error", (e) => reportCaughtError(e.error ?? e.message));
   window.addEventListener("unhandledrejection", (e) => reportCaughtError(e.reason));
-  onSevereBlock((f, line, load) =>
-    queueReport({ kind: "freeze", cause: freezeCause(f), message: scrub(line), detail: { duration: Math.round(f.duration), ...loadDetail(load) } }),
+  onSevereBlock((f, line, load, shaders) =>
+    queueReport({ kind: "freeze", cause: shaders ? "render:shaders" : freezeCause(f), message: scrub(line), detail: { duration: Math.round(f.duration), ...loadDetail(load) } }),
   );
   // The ones from before this page loaded too: the interface's own crash is one of them.
   void listen("nyxs-fault", () => void takeNative()).catch(() => undefined);

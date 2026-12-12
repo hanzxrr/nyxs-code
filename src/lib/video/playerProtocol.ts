@@ -56,6 +56,8 @@ export type FromPlayerMessage =
   | { type: "sceneOk"; clipId: string }
   /** A build failed while the page runs; the last good bundle is still on screen. */
   | { type: "buildProblem"; message: string; files: string[] }
+  /** A scene is about to have the graphics card build shaders, or draw with new ones (ms since the epoch). */
+  | { type: "shaders"; at: number }
   | { type: "clipClicked"; clipId: string }
   | { type: "transformDrag"; clipId: string; transform: Transform }
   | { type: "bundleRebuilt" }
@@ -75,6 +77,7 @@ const FROM_PLAYER_TYPES: ReadonlySet<string> = new Set<FromPlayerMessage["type"]
   "sceneError",
   "sceneOk",
   "buildProblem",
+  "shaders",
   "clipClicked",
   "transformDrag",
   "bundleRebuilt",

@@ -18,6 +18,7 @@ import {
 } from "./engine";
 import type { Clip, Composition, ResolvedTransform, Timeline, Track, Transform } from "./engine";
 import type { CollectedComposition } from "./remotionShim";
+import { watchShaders } from "./shaderWatch";
 
 // Startup phases, readable with performance.getEntriesByType("mark") when timing a player open.
 performance.mark("nyxs:bundle-evaluated");
@@ -79,6 +80,8 @@ type FromPlayerMessage =
   | { type: "sceneOk"; clipId: string }
   /** The project's source didn't build; the last good version stays on screen. */
   | { type: "buildProblem"; message: string; files: string[] }
+  /** A scene is about to have the graphics card build shaders, or draw with new ones (ms since the epoch). */
+  | { type: "shaders"; at: number }
   | { type: "clipClicked"; clipId: string }
   | { type: "transformDrag"; clipId: string; transform: Transform }
   | { type: "bundleRebuilt" }
@@ -120,6 +123,9 @@ const boot: Boot = window.__nyxsBoot ?? {
 function post(msg: FromPlayerMessage) {
   boot.post({ ...msg });
 }
+
+// Before any scene runs.
+watchShaders((at) => post({ type: "shaders", at }));
 
 type Overlay = { safeAreas: boolean; grid: boolean; selectedClipId: string | null };
 
