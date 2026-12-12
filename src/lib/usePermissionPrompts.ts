@@ -14,6 +14,7 @@ import {
   type PermissionRule,
 } from "@/lib/permissions";
 import { settingsFor, settingsSnapshotFor, type NyxsSettings } from "@/lib/settingsRuntime";
+import { setPromptAnswers } from "@/lib/promptAnswers";
 
 const RULES_KEY = "optimicer.permissionRules.v1";
 
@@ -177,6 +178,35 @@ export function usePermissionPrompts(
       return null;
     });
   };
+
+  // Answering a session's prompts without its chat open (a voice call answers for the user).
+  const pendingRef = useRef(pending);
+  const questionRef = useRef(pendingQuestion);
+  useEffect(() => {
+    pendingRef.current = pending;
+    questionRef.current = pendingQuestion;
+  }, [pending, pendingQuestion]);
+  useEffect(() => {
+    setPromptAnswers({
+      permission(chatId, allow) {
+        const asked = pendingRef.current.find((p) => p.chatId === chatId);
+        if (!asked) return false;
+        asked.resolve({ allow, rule: null });
+        setPending((prev) => prev.filter((p) => p.id !== asked.id));
+        return true;
+      },
+      question: (chatId) => (questionRef.current?.chatId === chatId ? questionRef.current.questions : null),
+      answer(chatId, answers) {
+        const open = questionRef.current;
+        if (open?.chatId !== chatId) return false;
+        open.resolve(open.questions.map((q, i) => ({ question: q.question, answer: answers[i] ?? answers[answers.length - 1] ?? "" })));
+        questionRef.current = null;
+        setPendingQuestion((prev) => (prev?.id === open.id ? null : prev));
+        return true;
+      },
+    });
+    return () => setPromptAnswers(null);
+  }, []);
 
   /** Denies a chat's open permission requests and dismisses its question, when its turn ends
    *  or is stopped. */

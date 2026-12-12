@@ -215,7 +215,7 @@ export function useSessionBridge(deps: Deps): void {
         return outcome;
       },
 
-      create: async (fromId, { title, message, model, effort, reportBack, prepare, workspace: asked }) => {
+      create: async (fromId, { title, message, model, effort, reportBack, prepare, workspace: asked, empty, firstMessage }) => {
         const parent = fromId ? live(fromId) : undefined;
         const workspace = asked ?? (parent ? parent.workspace ?? d().workspace : d().workspace);
         if (!workspace) return "no-project";
@@ -257,10 +257,13 @@ export function useSessionBridge(deps: Deps): void {
         await saveSession(workspace, chat, Date.now()).catch(() => undefined);
         d().refreshSessions();
 
+        if (empty) return { id, model: getModel(modelId, d().settings)?.name ?? modelId, effort: level };
         const from = fromId ? titleOf(fromId) : "";
-        const first = fromId
-          ? userMessage(attributedMessage(`Message from the session "${from}" (${fromId}), which created this one:`, message), { id: fromId, title: from })
-          : userMessage(message);
+        const first = firstMessage
+          ? { ...userMessage(message), ...firstMessage }
+          : fromId
+            ? userMessage(attributedMessage(`Message from the session "${from}" (${fromId}), which created this one:`, message), { id: fromId, title: from })
+            : userMessage(message);
         void (async () => {
           // Through the line, so a message sent to the new session during its first turn waits.
           await enqueue(id, () => runTurn(id, modelId, [first]));

@@ -13,23 +13,11 @@ function voiceErrorText(code: string, t: T): string {
   return t.voiceErrorGeneric;
 }
 
-/** Five bars, like the voice glyph's, that rise with whoever is talking. */
-function LevelBars({ level }: { level: number }) {
-  const shape = [0.35, 0.65, 1, 0.65, 0.35];
-  const lift = Math.min(1, 0.25 + level * 1.6);
-  return (
-    <span className="flex h-4 items-center gap-[2px]" aria-hidden>
-      {shape.map((s, i) => (
-        <span key={i} className="w-[2px] rounded-full bg-current transition-[height] duration-100" style={{ height: `${Math.max(2, Math.round(16 * s * lift))}px` }} />
-      ))}
-    </span>
-  );
-}
-
 const PILL = "inline-flex h-7 items-center gap-1.5 rounded-[7px] px-2.5 text-[13px] font-medium transition-colors active:scale-95 select-none";
 
 /** The composer's voice call with Claude: a button that starts one, and while it runs, the
- *  microphone's switch and the call's pill (its level and Stop). One call at a time. */
+ *  microphone's switch and Stop (VoiceOrb, above the composer, shows who is talking). One call
+ *  at a time. */
 export function VoiceCallButton({ chatId }: { chatId: string }) {
   const t = useTranslations().chatInput;
   const call = useVoiceCall();
@@ -52,7 +40,6 @@ export function VoiceCallButton({ chatId }: { chatId: string }) {
           <ClaudeIcon name={call.muted ? "MicrophoneSlash" : "Microphone"} className="w-4 h-4" />
         </button>
         <button type="button" onClick={stopVoiceCall} className={cn(PILL, "bg-accent text-white hover:bg-accent/90")}>
-          <LevelBars level={call.level} />
           {t.voiceModeStop}
         </button>
       </div>

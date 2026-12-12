@@ -353,6 +353,7 @@ const t: Translations = {
     voiceModeMute: "माइक्रोफ़ोन बंद करें",
     voiceModeUnmute: "माइक्रोफ़ोन चालू करें",
     voiceReply: "वॉइस जवाब",
+    voiceRequest: "कॉल में Claude Code से कहा गया",
     voiceErrorGeneric: "वॉइस मोड डिस्कनेक्ट हो गया। आप दोबारा कोशिश कर सकते हैं।",
     voiceErrorUnavailable: "अभी आपके प्लान में Claude की आवाज़ उपलब्ध नहीं है।",
     voiceErrorNoMic: "कोई माइक्रोफ़ोन नहीं मिला।",

@@ -1,5 +1,5 @@
 // @vitest-environment jsdom
-import { renderHook } from "@testing-library/react";
+import { act, renderHook, waitFor } from "@testing-library/react";
 import { describe, it, expect, vi, beforeAll } from "vitest";
 import type { PermissionMode } from "@/components/ui/claude-style-chat-input";
 
@@ -52,5 +52,31 @@ describe("the permission gate", () => {
     expect(await gate("inA", "Bash", { command: "rm -rf build" })).toBe(false);
     expect(result.current.isAllowed("inA", "Bash", { command: "echo hi" })).toBe(false);
     expect(result.current.isAllowed("inA", "Bash", { command: "ls" })).toBe(true);
+  });
+});
+
+describe("answering a session's prompts from outside its chat (a voice call)", () => {
+  it("allows that session's permission request and answers its question", async () => {
+    const { promptAnswers } = await import("@/lib/promptAnswers");
+    rt.setSettingsWorkspace(B);
+    await rt.getMergedSettings();
+    const chats = { current: [{ id: "work", workspace: B }] };
+    const ask = (): PermissionMode => "ask";
+    const { result } = renderHook(() => usePermissionPrompts("other", ask, chats));
+    const granted = result.current.gate("work", "Bash", { command: "git push origin main" });
+    await waitFor(() => expect(result.current.pending.map((p) => p.chatId)).toEqual(["work"]));
+    expect(promptAnswers()?.permission("elsewhere", true)).toBe(false);
+    expect(promptAnswers()?.permission("work", true)).toBe(true);
+    expect(await granted).toBe(true);
+    await waitFor(() => expect(result.current.pending).toEqual([]));
+
+    // Waits until it is answered: asked inside act, its promise kept apart.
+    let answered: Promise<unknown> = Promise.resolve();
+    act(() => {
+      answered = result.current.askUser("work", [{ question: "¿Qué rama?", header: "Rama", options: [{ label: "main" }, { label: "dev" }] }]);
+    });
+    await waitFor(() => expect(promptAnswers()?.question("work")?.[0]?.question).toBe("¿Qué rama?"));
+    expect(promptAnswers()?.answer("work", ["dev"])).toBe(true);
+    expect(await answered).toEqual([{ question: "¿Qué rama?", answer: "dev" }]);
   });
 });

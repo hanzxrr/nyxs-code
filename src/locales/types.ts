@@ -366,6 +366,8 @@ export interface Translations {
     voiceModeMute: string;
     voiceModeUnmute: string;
     voiceReply: string;
+    /** Label of a request Claude's voice handed to Claude Code during a call. */
+    voiceRequest: string;
     voiceErrorGeneric: string;
     voiceErrorUnavailable: string;
     voiceErrorNoMic: string;

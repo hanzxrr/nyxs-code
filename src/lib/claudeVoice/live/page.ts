@@ -7,7 +7,7 @@
 
 import { ENGINE_GLOBAL, type LiveEngine, type LiveErrorCode, type LiveEvent, type LivePhase, type LiveStart } from "./protocol";
 
-const VERSION = "1";
+const VERSION = "6";
 const KEEP_ALIVE_MS = 4000;
 /** close_stream, then this long for the service to let go, as claude.ai waits. */
 const GOODBYE_MS = 500;
@@ -120,17 +120,38 @@ function codeOf(token: string | number): LiveErrorCode {
   return "failed";
 }
 
+/** The text of a stored message's content: a string, or its text blocks. */
+function textOf(content: unknown): string {
+  if (typeof content === "string") return content;
+  if (!Array.isArray(content)) return "";
+  return content
+    .map((b) => (b && typeof b === "object" && (b as Json).type === "text" && typeof (b as Json).text === "string" ? String((b as Json).text) : ""))
+    .join("")
+    .trim();
+}
+
 function onSse(ev: { type: string; data?: Json }): void {
   const data = ev.data ?? {};
-  if (ev.type === "content_block_start") {
+  if (ev.type === "message_start") {
+    // Each of the assistant's messages is its own line: the one that hands a request over and
+    // the one that tells its result come apart.
+    push({ type: "said_break" });
+  } else if (ev.type === "content_block_start") {
     const block = data.content_block as Json | undefined;
-    if (block?.type === "tool_use") {
+    if (block?.type === "text") {
+      push({ type: "said", text: typeof block.text === "string" ? block.text : "", fresh: true });
+    } else if (block?.type === "tool_use") {
+      push({ type: "said_break" });
       // Tools of claude.ai's own (first_party) or ones waiting for an approval aren't the app's.
       const local = block.tool_origin !== "first_party" && !block.approval_key && !block.approval_options;
       blocks.set(data.index as number, { id: String(block.id), name: String(block.name), json: "", input: (block.input as Json) ?? {}, local });
     }
   } else if (ev.type === "content_block_delta") {
     const delta = data.delta as Json | undefined;
+    if (delta?.type === "text_delta" && typeof delta.text === "string") {
+      push({ type: "said", text: delta.text });
+      return;
+    }
     const b = blocks.get(data.index as number);
     if (b && delta?.type === "input_json_delta") b.json += String(delta.partial_json ?? "");
   } else if (ev.type === "content_block_stop") {
@@ -146,6 +167,9 @@ function onSse(ev: { type: string; data?: Json }): void {
         // A cut call: the tool gets what came whole.
       }
     }
+    // A result that came late (the service had put the call aside) comes back as a tool call of
+    // the same name carrying it: a record, never a new request.
+    if (b.id.startsWith("toolu_dr_") || Object.keys(input).some((k) => /^_\w+_for$/.test(k))) return;
     push({ type: "tool", id: b.id, name: b.name, input });
   }
 }
@@ -160,8 +184,9 @@ function onFrame(raw: string, opts: LiveStart): void {
   const data = (m.data as Json | undefined) ?? {};
   switch (m.type) {
     case "session_server_initialized":
+      // Voice, language and speed are already in the socket's address: voice_select is
+      // only for a change made during the call.
       send({ type: "tools_register", data: { tools: opts.tools } });
-      send({ type: "voice_select", data: { voice: opts.voice, language: opts.language, speed: opts.speed } });
       void offer();
       break;
     case "media_answer":
@@ -177,11 +202,26 @@ function onFrame(raw: string, opts: LiveStart): void {
     case "transcript_interim":
       if (typeof m.text === "string" && m.text.trim()) push({ type: "heard", text: m.text });
       break;
+    case "message_complete": {
+      // The person's words as the assistant got them, whole: the interim ones can stop short.
+      // The app's own notes come back this way too, marked as the client's observation.
+      if (data.sender !== "human") break;
+      const text = textOf(data.content);
+      if (text && !text.includes("<untrusted_external_data") && !text.includes("client_observation")) push({ type: "person_said", text });
+      break;
+    }
+    case "tts_word": {
+      // Each word of Claude's voice, with when it sounds: it comes as the audio is made, ahead of it.
+      const pts = typeof m.pts_ms === "number" ? m.pts_ms : typeof data.pts_ms === "number" ? (data.pts_ms as number) : undefined;
+      const text = typeof m.text === "string" ? m.text : typeof data.text === "string" ? (data.text as string) : "";
+      if (text) push({ type: "word", text, ...(pts !== undefined ? { pts } : {}) });
+      break;
+    }
     case "transcript_empty":
       push({ type: "heard_end" });
       break;
     case "user_input_end":
-      push({ type: "heard_end" });
+      push({ type: "heard_end", final: true });
       setPhase("thinking");
       break;
     case "thinking_status":
@@ -190,9 +230,15 @@ function onFrame(raw: string, opts: LiveStart): void {
     case "playback_start":
       setPhase("speaking");
       break;
-    case "playback_end":
     case "playback_stop":
     case "server_interrupt":
+      // Cut short (the person talked over it): what wasn't heard yet won't be.
+      push({ type: "cut" });
+      setPhase("listening");
+      if (audio) audio.volume = 1;
+      break;
+    case "playback_end":
+      // All its audio is sent; the last of it still plays here.
       setPhase("listening");
       if (audio) audio.volume = 1;
       break;
@@ -343,7 +389,8 @@ const engine: LiveEngine = {
   },
   poll() {
     const out = events.splice(0, events.length);
-    return { events: out, level: phase === "speaking" ? level(replyLevel) : level(micLevel) };
+    // Listening, Claude's last words may still be playing: whichever is louder.
+    return { events: out, level: phase === "speaking" ? level(replyLevel) : Math.max(level(micLevel), level(replyLevel)) };
   },
   toolResult(id, text, isError) {
     void postToolResult(id, text, isError);

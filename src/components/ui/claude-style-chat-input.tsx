@@ -22,6 +22,7 @@ import { PlusMenu } from "./chat-input/PlusMenu";
 import { SessionFolderChips } from "./chat-input/SessionFolderChips";
 import { MicButton } from "./chat-input/VoiceControls";
 import { VoiceCallButton } from "./chat-input/VoiceCallButton";
+import { VoiceOrb } from "./chat-input/VoiceOrb";
 import { useVoiceCall } from "@/lib/claudeVoice/call";
 import { DictationWords } from "./chat-input/DictationWords";
 import { useDictationDots } from "./chat-input/useDictationDots";
@@ -416,6 +417,10 @@ export const ClaudeChatInput: React.FC<ClaudeChatInputProps> = ({
     const typedCommand = commandMatch ? { name: commandMatch[1], rest: message.slice(commandMatch[0].length) } : null;
 
     return (
+        <>
+        {/* Out of the composer's box: the mascot stands on that box's top edge, and the orb would
+            lift it away from it. */}
+        {voiceChatId && !sideChat && <VoiceOrb chatId={voiceChatId} />}
         <div ref={composerRef} data-composer className={`relative w-full ${widthClass} mx-auto transition-all duration-300 font-sans`}>
             {/* Mascot standing on the composer's top edge: its drawing has one 2px cell under the
                 ground line, so it overlaps the edge by that much and its feet touch the border. */}
@@ -569,6 +574,7 @@ export const ClaudeChatInput: React.FC<ClaudeChatInputProps> = ({
 
             <input ref={fileInputRef} type="file" multiple className="hidden" onChange={(e) => { if (e.target.files) handleFiles(e.target.files); e.target.value = ""; void focusComposer(); }} />
         </div>
+        </>
     );
 };
 

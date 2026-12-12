@@ -106,7 +106,7 @@ export function ChatPane({
   // What the user wrote, for ↑ in the empty box: not the turns the app or another session sent.
   // Kept while the list is the same, so a streaming tick doesn't hand the composer a new array.
   const sentHistory = useJsonStable(
-    chat.messages.filter((m) => m.role === "user" && !m.notice && !m.fromSession && m.content.trim()).map((m) => m.content),
+    chat.messages.filter((m) => m.role === "user" && !m.notice && !m.fromSession && !m.voiceRequest && m.content.trim()).map((m) => m.content),
   );
   const ownModel = chat.model && input.models.some((m) => m.id === chat.model) ? chat.model : input.selectedModel;
   const claudeSession = useMemo(

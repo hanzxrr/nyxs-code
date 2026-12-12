@@ -4,6 +4,11 @@ import type { EffortLevel } from "@/lib/effort";
 /** The effort a turn said in a voice call runs at: thinking delays the first spoken word. */
 export const VOICE_EFFORT: EffortLevel = "low";
 
+/** Put after a request Claude's voice handed to the session in a call (live/liveCall.ts): the
+ *  voice waits for the reply to tell the person, so a short one gets back to them sooner. */
+export const VOICE_REQUEST_NOTE =
+  "\n\n<system-reminder>This request comes from Claude's voice assistant, which is on a voice call with the user and handed it to you. It waits for your reply to tell the user what matters, aloud. Do the work, then reply briefly: lead with the result in a few plain sentences, without long reports, tables or file-by-file lists unless the request asks for them.</system-reminder>";
+
 /** Put after the user's latest message when it was said in a voice call. Claude's voice reads
  *  the reply as it is written, so the first short sentence is what makes the call feel live. */
 export const VOICE_TURN_NOTE =

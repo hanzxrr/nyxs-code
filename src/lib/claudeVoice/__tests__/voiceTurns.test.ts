@@ -30,4 +30,22 @@ describe("voice call turns", () => {
     expect(once[0].voice).toBe(true);
     expect(applyVoiceEvents(once, [{ type: "spoken", id: "r1" }], NOW)).toBe(once);
   });
+
+});
+
+describe("the call's conversation lines", () => {
+  const lineOf = (m: ChatMessage) => [m.id, m.notice?.kind, m.notice?.call?.who, m.notice?.call?.text];
+
+  it("adds a line for the user alone and updates its text as more is said", () => {
+    let msgs = applyVoiceEvents([], [{ type: "line", id: "v1", who: "voice", text: "" }], NOW);
+    msgs = applyVoiceEvents(msgs, [{ type: "line", id: "v1", who: "voice", text: "¡Ah, qué bien!" }], NOW);
+    expect(msgs.map(lineOf)).toEqual([["v1", "call", "voice", "¡Ah, qué bien!"]]);
+    expect(msgs[0].content).toBe("");
+  });
+
+  it("puts a line above what is being heard", () => {
+    let msgs = applyVoiceEvents([], [{ type: "heard", text: "y otra" }], NOW);
+    msgs = applyVoiceEvents(msgs, [{ type: "line", id: "p1", who: "person", text: "¿De qué va?" }], NOW);
+    expect(msgs.map((m) => (m.id === HEARD_ID ? "heard" : m.id))).toEqual(["p1", "heard"]);
+  });
 });

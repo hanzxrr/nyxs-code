@@ -353,6 +353,7 @@ const t: Translations = {
     voiceModeMute: "Desactivar micrófono",
     voiceModeUnmute: "Activar micrófono",
     voiceReply: "Respuesta de voz",
+    voiceRequest: "Encargo de la llamada a Claude Code",
     voiceErrorGeneric: "Modo de voz desconectado. Puedes intentarlo de nuevo.",
     voiceErrorUnavailable: "La voz de Claude no está disponible ahora mismo en tu plan.",
     voiceErrorNoMic: "No se encontró ningún micrófono.",

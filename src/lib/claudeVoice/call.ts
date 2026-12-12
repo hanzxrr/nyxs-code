@@ -11,6 +11,8 @@ import { noteComposerTyping } from "@/lib/claudeCodePrewarm";
 import { invoke } from "@/lib/ipc";
 import { holdTurnDone } from "@/lib/notify";
 import { DoneCue } from "./doneCue";
+import { SpokenPace, WordClock } from "./caption";
+import { openSession, sessionDirectory } from "@/lib/sessionDirectory";
 import { LiveCall } from "./live/liveCall";
 import type { LiveErrorCode } from "./live/protocol";
 
@@ -27,6 +29,10 @@ export interface CallState {
   muted: boolean;
   /** How loud the user (or, while it speaks, Claude) is, 0 to 1. */
   level: number;
+  /** What is being said right now, shown under the call's orb: the user's words as heard, or
+   *  what Claude's voice has said of its reply (its text comes in ahead of the voice, so its
+   *  words are let out at the voice's pace, SpokenPace). Empty between the two. */
+  caption: string;
   /** Why the call failed: "not_signed_in", "rejected", "no_mic", "unsupported" or "socket". */
   error: string | null;
 }
@@ -39,13 +45,18 @@ export type VoiceEvent =
   | { type: "heard_end" }
   /** This message was said in the call: Claude's spoken reply, or the sentence that opened a
    *  new session. */
-  | { type: "spoken"; id: string };
+  | { type: "spoken"; id: string }
+  /** A line of the call's conversation with Claude's voice (live calls): added, or its text
+   *  updated as more of it is said. For the user alone: the session's model never gets it. */
+  | { type: "line"; id: string; who: "person" | "voice"; text: string };
 
 /** The chat id of a call started in a new session, before its first sentence makes it. */
 export const NEW_VOICE_CHAT = "new-voice-chat";
 
-const IDLE: CallState = { chatId: null, phase: "idle", muted: false, level: 0, error: null };
+const IDLE: CallState = { chatId: null, phase: "idle", muted: false, level: 0, caption: "", error: null };
 const TICK_MS = 100;
+/** The most a reply's last words may take to play after all its audio is sent. */
+const DRAIN_MAX_MS = 30_000;
 const KEEP_ALIVE_MS = 4000;
 const ERROR_MS = 6000;
 /** Words heard over Claude's voice before it stops: a cough or a word of agreement doesn't. */
@@ -133,6 +144,9 @@ class Call {
     language: this.language,
     client_platform: "desktop_app",
   });
+  /** Claude's words of the reply being read, let out to the caption as its voice says them. */
+  private pace = new SpokenPace(VOICE_SPEEDS[this.voice.speed]);
+  private spokenText = "";
   /** NEW_VOICE_CHAT until the first sentence makes the session. */
   chatId: string;
 
@@ -195,16 +209,21 @@ class Call {
       const now = join(this.heard, this.interim);
       if (!now) return;
       sink?.(this.chatId, [{ type: "heard", text: now }]);
+      this.caption(now);
       if (this.speaker.busy && now.split(/\s+/).length >= BARGE_IN_WORDS) this.bargeIn();
     } else if (m.type === "TranscriptText") {
       this.heard = join(this.heard, data);
       this.interim = "";
-      if (this.heard) sink?.(this.chatId, [{ type: "heard", text: this.heard }]);
+      if (this.heard) {
+        sink?.(this.chatId, [{ type: "heard", text: this.heard }]);
+        this.caption(this.heard);
+      }
     } else if (m.type === "TranscriptEndpoint") {
       const said = join(this.heard, this.interim);
       this.heard = "";
       this.interim = "";
       sink?.(this.chatId, [{ type: "heard_end" }]);
+      this.caption("");
       if (said) void this.ask(said);
     }
   }
@@ -275,6 +294,22 @@ class Call {
   /** Sends a piece of the reply to Claude's voice. */
   private say(text: string): void {
     this.speaker.say(text);
+    this.spokenText = join(this.spokenText, text);
+    this.pace.set(this.spokenText);
+  }
+
+  /** The user's words for the caption: they take it over from Claude's. */
+  private caption(text: string): void {
+    this.endCaption();
+    if (state.caption !== text) set({ caption: text });
+  }
+
+  /** Claude's reply is done with (said, cut or replaced): its words leave the caption. */
+  private endCaption(): void {
+    if (!this.spokenText) return;
+    this.spokenText = "";
+    this.pace.reset();
+    if (state.caption) set({ caption: "" });
   }
 
   /** Drops every voice still talking: the user talked over it, or a new sentence was sent. */
@@ -297,6 +332,13 @@ class Call {
       this.mark("voice");
       void invoke("nyxs_log_frontend", { level: "info", message: `[voice] after the user's sentence (${new Date(this.timing.at).toISOString()}): ${this.timing.steps.join(", ")}` }).catch(() => undefined);
       this.timing = null;
+    }
+    if (this.spokenText) {
+      if (!this.speaker.busy && !speaking) this.endCaption();
+      else {
+        const shown = this.pace.tick(performance.now(), speaking);
+        if (shown !== state.caption) set({ caption: shown });
+      }
     }
     set({
       phase: speaking ? "speaking" : this.asked ? "thinking" : "listening",
@@ -334,23 +376,27 @@ function liveErrorCode(code: LiveErrorCode): string {
   return "socket";
 }
 
-/** Sends what the assistant hands over to the chat, as the person's spoken message. */
-async function sendSpoken(chatId: string, text: string): Promise<{ chatId: string; messageId: string; queued: boolean } | null> {
-  if (chatId === NEW_VOICE_CHAT) {
-    const made = (await starter?.start(text)) ?? null;
-    if (!made) return null;
-    set({ chatId: made });
-    const first = reader?.(made)?.find((m) => m.role === "user");
-    if (!first) return null;
-    sink?.(made, [{ type: "spoken", id: first.id }]);
-    return { chatId: made, messageId: first.id, queued: false };
-  }
+/** Hands a request of the call's voice to a Claude Code session: `session` when it goes on with
+ *  that session's work, else a new one titled `title`, nested under the call's chat (`parent`). */
+async function handOver(
+  parent: string | undefined,
+  request: string,
+  title: string,
+  session: string | undefined,
+): Promise<{ sessionId: string; messageId: string; queued: boolean } | { error: string }> {
   const bridge = sessionBridge();
-  if (!bridge) return null;
+  if (!bridge) return { error: "Claude Code can't take requests right now." };
   const id = `voice-${Date.now()}-${Math.random().toString(36).slice(2, 7)}`;
-  const outcome = await bridge.send(undefined, chatId, text, { message: { id, content: text, voice: true } });
-  if (outcome === "missing" || outcome === "unsupported") return null;
-  return { chatId, messageId: id, queued: outcome === "queued" };
+  if (session) {
+    // As written, not as a message from another session.
+    const outcome = await bridge.send(undefined, session, request, { message: { id, content: request, voiceRequest: true, fromSession: undefined } });
+    if (outcome === "missing") return { error: `There is no session ${session}: pick one from nyxs_list_sessions, or leave session out to start a new one.` };
+    if (outcome === "unsupported") return { error: "That session can't take requests: leave session out to start a new one." };
+    return { sessionId: session, messageId: id, queued: outcome === "queued" };
+  }
+  const made = await bridge.create(parent, { title, message: request, reportBack: false, firstMessage: { id, voiceRequest: true } });
+  if (typeof made === "string" || !("id" in made)) return { error: "Claude Code couldn't start a session for it." };
+  return { sessionId: made.id, messageId: id, queued: false };
 }
 
 /** A call on Claude's own voice mode (live/liveCall.ts). Answers false when the built-in browser
@@ -359,18 +405,155 @@ async function startLive(chatId: string): Promise<boolean> {
   const voice = voiceSettings(getLanguage());
   let connected = false;
   let signedOut = false;
+  // The call's conversation goes to the chat as lines, one per message of Claude's voice. Its
+  // text is written ahead of the voice, so a line shows the words as the voice says them: the
+  // service's own words (tts_word) when it sends them, else at the voice's estimated pace.
+  const pace = new SpokenPace(VOICE_SPEEDS[voice.speed]);
+  /** The voice's lines not yet all said, oldest first; `current` is the one being written. */
+  let queue: { id: string; full: string; said: number }[] = [];
+  let current: (typeof queue)[number] | null = null;
+  /** The words the voice has said since it last went quiet, for the caption. */
+  let words = "";
+  let gotWords = false;
+  let shown = "";
+  /** Lines said before a call started from the new-session screen has its chat. */
+  const early = new Map<string, VoiceEvent & { type: "line" }>();
+  const line = (id: string, who: "person" | "voice", text: string) => {
+    const ev = { type: "line" as const, id, who, text };
+    if (mine.chatId === NEW_VOICE_CHAT) early.set(id, ev);
+    else sink?.(mine.chatId, [ev]);
+  };
+  /** A call started from the new-session screen gets its own chat, empty, when the person first
+   *  speaks: the conversation shows from its first line, and opens. */
+  let making: Promise<void> | null = null;
+  const callChat = (title: string): Promise<void> => {
+    if (mine.chatId !== NEW_VOICE_CHAT) return Promise.resolve();
+    making ??= (async () => {
+      const made = await sessionBridge()?.create(undefined, { title: title.slice(0, 60), message: "", reportBack: false, empty: true });
+      if (!made || typeof made === "string" || !("id" in made) || call !== mine) return;
+      mine.chatId = made.id;
+      set({ chatId: made.id });
+      if (early.size) sink?.(made.id, [...early.values()]);
+      early.clear();
+      openSession(made.id);
+    })().catch(() => undefined);
+    return making;
+  };
+  /** The sessions the call handed work to: their turn's "finished" alert is the voice's to give. */
+  const workSessions = new Set<string>();
+  const lineId = () => `call-${Date.now()}-${Math.random().toString(36).slice(2, 7)}`;
+  const firstWords = (text: string, n: number) => text.split(/\s+/).filter(Boolean).slice(0, n).join(" ");
+  const wordCount = (text: string) => text.split(/\s+/).filter(Boolean).length;
+  /** The person's last line, until the assistant's whole copy of it replaces its text. */
+  let personLine: string | null = null;
+  /** The service's words, held until their audio sounds. */
+  const clock = new WordClock();
+  /** A word the voice has just said: to the caption. Its line already shows the whole text; the
+   *  count is only for a reply cut short, whose line keeps what was heard. */
+  const said = (text: string) => {
+    words = words ? `${words} ${text.trim()}` : text.trim();
+    set({ caption: words });
+    // The oldest line not all said is the one the voice is on.
+    const on = queue[0];
+    if (!on) return;
+    on.said += 1;
+    if (on !== current && on.said >= wordCount(on.full)) queue.shift();
+  };
+  /** All the voice's audio is sent, but its last words still play here: since when. */
+  let draining: number | null = null;
+  const pacer = setInterval(() => {
+    if (call !== mine) return clearInterval(pacer);
+    const at = performance.now();
+    if (gotWords) {
+      if (state.phase === "speaking" || draining !== null) clock.start(at);
+      for (const w of clock.due(at)) said(w);
+      // The last word has sounded (or something went wrong and it never will).
+      if (draining !== null && (clock.empty || at - draining > DRAIN_MAX_MS)) voiceDone("sent");
+      return;
+    }
+    if (!current) return;
+    const now = pace.tick(at, state.phase === "speaking");
+    if (now === shown) return;
+    shown = now;
+    set({ caption: now });
+  }, 80);
+  /** The voice is quiet. Its lines already show all they say; one cut short keeps what was heard
+   *  of it and "…" (only known when the service says when each word sounds). */
+  const voiceDone = (end: "sent" | "cut") => {
+    if (end === "cut" && gotWords) {
+      for (const l of queue) {
+        if (l.said > 0 && l.said < wordCount(l.full)) line(l.id, "voice", `${firstWords(l.full, l.said)}…`);
+        else if (l.said === 0) line(l.id, "voice", "");
+      }
+    }
+    queue = [];
+    current = null;
+    words = "";
+    shown = "";
+    draining = null;
+    pace.reset();
+    clock.reset();
+    set({ caption: "" });
+  };
   const mine: LiveCall = new LiveCall(chatId, {
     phase(phase, level) {
       if (call !== mine) return;
       if (phase !== "connecting") connected = true;
-      set({ phase, level });
+      // Its last words still playing here: the voice is still speaking.
+      set({ phase: draining !== null && phase === "listening" ? "speaking" : phase, level });
     },
     heard(text) {
       if (call !== mine) return;
       sink?.(mine.chatId, text ? [{ type: "heard", text }] : [{ type: "heard_end" }]);
+      if (text || !queue.length) set({ caption: text ?? "" });
+    },
+    personSaid(text, whole) {
+      if (call !== mine) return;
+      if (whole && personLine) {
+        line(personLine, "person", text);
+        personLine = null;
+        return;
+      }
+      const id = lineId();
+      line(id, "person", text);
+      personLine = whole ? null : id;
+      void callChat(text);
+    },
+    said(text, end) {
+      if (call !== mine) return;
+      if (text === null) {
+        // All sent: its words keep coming out with the audio still playing, then it's done.
+        if (end === "sent" && gotWords && !clock.empty) draining = performance.now();
+        else if (end) voiceDone(end);
+        // Another message comes next: it gets its own line.
+        else current = null;
+        return;
+      }
+      // A new reply while the last one's words still play: they go on, the reply after them.
+      draining = null;
+      // The line goes in now, empty until the voice starts: above the request the message may
+      // hand to Claude Code next.
+      if (!current) {
+        current = { id: lineId(), full: "", said: 0 };
+        queue.push(current);
+        line(current.id, "voice", "");
+        pace.reset();
+      }
+      current.full = text;
+      pace.set(text);
+      // The chat shows the reply whole as it is written; only the caption follows the voice.
+      line(current.id, "voice", text);
+    },
+    word(text, pts) {
+      if (call !== mine) return;
+      // Let out by the pacer as its audio sounds, not as it arrives (ahead of it).
+      gotWords = true;
+      clock.add(text, pts);
     },
     ended(error) {
       if (call !== mine) return;
+      clearInterval(pacer);
+      for (const l of queue) line(l.id, "voice", l.full);
       holdTurnDone(null);
       sink?.(mine.chatId, [{ type: "heard_end" }]);
       call = null;
@@ -379,13 +562,27 @@ async function startLive(chatId: string): Promise<boolean> {
       else set(IDLE);
     },
     read: (id) => reader?.(id),
-    send: sendSpoken,
+    // With the app's live view of each one: working, waiting for the person, its latest step.
+    sessions: () => {
+      const live = new Map(sessionDirectory().map((e) => [e.id, e]));
+      return (sessionBridge()?.list(mine.chatId) ?? []).map(({ id, title, modifiedAt, working }) => {
+        const e = live.get(id);
+        return { id, title, modifiedAt, working: working || !!e?.working, waiting: !!e?.waiting, activity: e?.activity, asks: e?.asks, question: e?.question };
+      });
+    },
+    async hand(request, title, session) {
+      await callChat(title);
+      const parent = mine.chatId === NEW_VOICE_CHAT ? undefined : mine.chatId;
+      const sent = await handOver(parent, request, title, session);
+      if ("error" in sent) return sent;
+      // The work stays in its session: the call's chat keeps only the conversation.
+      workSessions.add(sent.sessionId);
+      return sent;
+    },
   });
   call = mine;
   // Claude's voice tells the person when a request is done: no "finished" alert on top of it.
-  holdTurnDone((id) => call === mine && id === mine.chatId);
-  if (chatId !== NEW_VOICE_CHAT) noteComposerTyping(chatId);
-  else starter?.prewarm();
+  holdTurnDone((id) => call === mine && (id === mine.chatId || workSessions.has(id)));
   try {
     await mine.start({ voice: voice.voice.id, language: voice.language, speed: VOICE_SPEEDS[voice.speed] });
   } catch {

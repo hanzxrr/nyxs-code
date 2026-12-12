@@ -6,7 +6,7 @@ import { withDocuments, withPasted } from "@/lib/fileAttachments";
 import { pickedElementsOf, withElementShots, withPickedElements } from "@/lib/pickedElement";
 import { withVideoSelection } from "@/lib/video/editorSelection";
 import { withoutOldToolImages } from "@/lib/toolImageHistory";
-import { VOICE_TURN_NOTE } from "@/lib/claudeVoice/speech";
+import { VOICE_REQUEST_NOTE, VOICE_TURN_NOTE } from "@/lib/claudeVoice/speech";
 
 const REASONING_MARKER = /⟦REASONING⟧[\s\S]*?⟦\/REASONING⟧/g;
 
@@ -49,6 +49,8 @@ export function chatHistory(messages: ChatMessage[], summary = "", compactedUpTo
       if (m.role === "user") content = withVideoSelection(withDocuments(content, m.documents), m.video);
       // Said in a voice call: the reply is read aloud as it is written.
       if (m.role === "user" && m.voice && m === latest) content += VOICE_TURN_NOTE;
+      // Handed over by Claude's voice in a call: the voice tells the user the reply.
+      if (m.role === "user" && m.voiceRequest && m === latest) content += VOICE_REQUEST_NOTE;
       history.push({ role: m.role, content, images: m.role === "user" ? withElementShots(m.images, elements) : m.images });
     }
   }

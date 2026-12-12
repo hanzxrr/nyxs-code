@@ -353,6 +353,7 @@ const t: Translations = {
     voiceModeMute: "Nonaktifkan mikrofon",
     voiceModeUnmute: "Aktifkan mikrofon",
     voiceReply: "Balasan suara",
+    voiceRequest: "Diminta ke Claude Code dalam panggilan",
     voiceErrorGeneric: "Mode suara terputus. Silakan coba lagi.",
     voiceErrorUnavailable: "Suara Claude sedang tidak tersedia di paket Anda.",
     voiceErrorNoMic: "Mikrofon tidak ditemukan.",

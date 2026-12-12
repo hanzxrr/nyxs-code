@@ -353,6 +353,7 @@ const t: Translations = {
     voiceModeMute: "マイクをオフにする",
     voiceModeUnmute: "マイクをオンにする",
     voiceReply: "音声での返信",
+    voiceRequest: "通話から Claude Code への依頼",
     voiceErrorGeneric: "音声モードが切断されました。もう一度お試しください。",
     voiceErrorUnavailable: "現在、お使いのプランでは Claude の音声を利用できません。",
     voiceErrorNoMic: "マイクが見つかりません。",

@@ -353,6 +353,7 @@ const t: Translations = {
     voiceModeMute: "마이크 끄기",
     voiceModeUnmute: "마이크 켜기",
     voiceReply: "음성 응답",
+    voiceRequest: "통화 중 Claude Code에 요청함",
     voiceErrorGeneric: "음성 모드 연결이 끊어졌습니다. 다시 시도할 수 있습니다.",
     voiceErrorUnavailable: "지금은 요금제에서 Claude 음성을 사용할 수 없습니다.",
     voiceErrorNoMic: "마이크를 찾을 수 없습니다.",

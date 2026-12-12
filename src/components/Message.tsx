@@ -117,8 +117,12 @@ export interface ChatMessage {
    *  Also lines for the user alone: the project is paused ("paused", projectPause.ts), or a thread
    *  waits for the usage limit to reset ("limitWait", projects/limitContinue.ts). */
   notice?: {
-    kind: "background" | "resume" | "goal" | "limit" | "paused" | "limitWait";
+    kind: "background" | "resume" | "goal" | "limit" | "paused" | "limitWait" | "call";
     items: { id?: string; title: string; status: string; code: number | null; lines?: number }[];
+    /** kind "call": a line of a voice call's conversation with Claude's voice, for the user
+     *  alone (the session's model never gets it): what the person said, or what the voice said.
+     *  The work the voice hands to Claude Code stays in that session, not here. */
+    call?: { who: "person" | "voice"; text: string };
     /** kind "goal": what a goal check found (goalMode.ts). */
     goal?: GoalNotice;
     /** kind "limitWait": when the thread goes on (ms). */
@@ -133,6 +137,11 @@ export interface ChatMessage {
   /** Said in a voice call with claude.ai (src/lib/claudeVoice): the user's words as heard, or
    *  Claude's spoken reply, drawn with the voice glyph beside it. */
   voice?: boolean;
+
+  /** A request Claude's voice handed to this session during a call (live/liveCall.ts): written
+   *  by the voice, not said by the person, so it is drawn as the call's request, not as their
+   *  bubble. */
+  voiceRequest?: boolean;
 
   /** A project thread's report (its `report` tool, or its turn ending), in the coordinator's
    *  conversation: drawn as the thread's card with the text under it. */
@@ -706,6 +715,9 @@ function MessageBody({
   const streaming = !!message.streaming;
   const toolData = message.toolData ?? {};
   const todos = message.todos ?? [];
+  // A spoken reply of plain words sits in a bubble, as in a call; one that also did work (tool
+  // calls) keeps the normal reply's layout, its cards don't fit in a bubble.
+  const spokenBubble = !isUser && !!message.voice && !!message.content.trim() && Object.keys(toolData).length === 0;
 
   const reasoningLen = useMemo(
     () => Object.values(message.reasoningData ?? {}).reduce((n, s) => n + s.length, 0),
@@ -804,12 +816,26 @@ function MessageBody({
             className={cn(
               isUser
                 ? // `anywhere` (unlike `break-word`) shrinks min-content, so a `w-fit` bubble holding one long URL wraps instead of overflowing the column.
-                  "w-fit max-w-full rounded-[8px] px-3.5 py-1.5 bg-[color:var(--user-bubble)] text-text-100 [overflow-wrap:anywhere] [&_p]:my-0"
-                : // Inherited by lists, headings and quotes; `break-word` keeps table column sizing untouched.
-                  "max-w-full min-w-0 text-text-100 break-words",
+                  cn(
+                    "w-fit max-w-full rounded-[8px] px-3.5 py-1.5 text-text-100 [overflow-wrap:anywhere] [&_p]:my-0",
+                    // Said in a voice call: a tint of the accent, as the call's orb.
+                    message.voice ? PERSON_CALL_BUBBLE : "bg-[color:var(--user-bubble)]",
+                  )
+                : spokenBubble
+                  ? // Claude's spoken reply: a bubble, like the call's other side.
+                    "w-fit max-w-full min-w-0 rounded-[8px] px-3.5 py-1.5 bg-[color:var(--user-bubble)] text-text-100 break-words"
+                  : // Inherited by lists, headings and quotes; `break-word` keeps table column sizing untouched.
+                    "max-w-full min-w-0 text-text-100 break-words",
             )}
           >
-            {slashCommand ? (
+            {message.voice && isUser && !slashCommand ? (
+              <div className="flex gap-2">
+                <VoiceGlyph className={PERSON_CALL_GLYPH} />
+                <div className="min-w-0 flex-1 [&>*:first-child]:mt-0">
+                  {renderSegments(segments, endMap, streaming, toolData, todos, onOpenView, awaitingPermission, message.reasoningData ?? {}, message.reasoningTimes ?? {}, leadNotices, chatId, message.id)}
+                </div>
+              </div>
+            ) : slashCommand ? (
               <p className="whitespace-pre-wrap break-words">
                 <span className="text-text-400">/</span>
                 <span className="text-[color:var(--link)]">{slashCommand.name}</span>
@@ -926,6 +952,13 @@ function NoticeLine({ notice }: { notice: NonNullable<ChatMessage["notice"]> }) 
   const tl = useTranslations().limitResume;
   const ts = useTranslations().projects.settingsDialog;
   if (notice.kind === "goal" && notice.goal) return <GoalNoticeLine notice={notice.goal} />;
+  // A voice line is added before its words are said: nothing to show until then.
+  if (notice.kind === "call") {
+    const line = notice.call;
+    // Only the two sides of the conversation: a line of another kind (saved by an older build) isn't shown.
+    if (!line?.text.trim() || (line.who !== "person" && line.who !== "voice")) return null;
+    return <CallLine who={line.who} text={line.text} />;
+  }
   if (notice.kind === "paused" || notice.kind === "limitWait") {
     const text = notice.kind === "paused" ? ts.pausedNotice : ts.limitWait.replace("{when}", noticeWhen(notice.until ?? 0));
     return (
@@ -959,8 +992,58 @@ function NoticeLine({ notice }: { notice: NonNullable<ChatMessage["notice"]> }) 
   );
 }
 
+/** The voice glyph at a bubble's first line. */
+function VoiceGlyph({ className, label }: { className: string; label?: string }) {
+  return (
+    <span role={label ? "img" : undefined} aria-label={label} aria-hidden={label ? undefined : true} className={cn("flex h-[1lh] shrink-0 items-center", className)}>
+      <ClaudeIcon name="Voice" className="w-4 h-4" />
+    </span>
+  );
+}
+
+/** A tint of the accent, as the call's orb: the bubble of what the person said in a call. */
+const PERSON_CALL_BUBBLE = "bg-[color:color-mix(in_srgb,var(--accent)_18%,var(--bg-100))]";
+const PERSON_CALL_GLYPH = "text-[color:color-mix(in_srgb,var(--accent)_70%,var(--text-100))]";
+
+/** A line of a voice call's conversation: the person's words on the right, the voice's on the
+ *  left, each in its bubble. */
+function CallLine({ who, text }: { who: "person" | "voice"; text: string }) {
+  const voiceReplyLabel = useTranslations().chatInput.voiceReply;
+  const person = who === "person";
+  return (
+    <div className={cn("flex px-4 py-1.5", person ? "justify-end" : "justify-start")}>
+      <div
+        className={cn(
+          "flex max-w-[80%] gap-2 rounded-[8px] px-3.5 py-1.5 text-text-100 [overflow-wrap:anywhere]",
+          person ? PERSON_CALL_BUBBLE : "bg-[color:var(--user-bubble)]",
+        )}
+      >
+        <VoiceGlyph className={person ? PERSON_CALL_GLYPH : "text-text-400"} label={person ? undefined : voiceReplyLabel} />
+        <p className="min-w-0 whitespace-pre-wrap">{text}</p>
+      </div>
+    </div>
+  );
+}
+
+/** A request Claude's voice handed to the session in a call: the work Claude Code does next. */
+function VoiceRequestCard({ content }: { content: string }) {
+  const t = useTranslations().chatInput;
+  return (
+    <div className="flex justify-end px-4 py-3.5">
+      <div className="max-w-[80%] rounded-[8px] border border-bg-300 bg-bg-100 px-3.5 py-2">
+        <div className="mb-1 flex items-center gap-1.5 text-[12px] text-text-400">
+          <ClaudeIcon name="Voice" className="w-3.5 h-3.5" aria-hidden />
+          {t.voiceRequest}
+        </div>
+        <p className="whitespace-pre-wrap text-[14px] text-text-200 [overflow-wrap:anywhere]">{content}</p>
+      </div>
+    </div>
+  );
+}
+
 function MessageImpl(props: Parameters<typeof MessageBody>[0]) {
   if (props.message.notice) return props.absorbed ? null : <NoticeLine notice={props.message.notice} />;
+  if (props.message.voiceRequest) return <VoiceRequestCard content={props.message.content} />;
   if (props.message.fromSession && props.message.threadReport) return <ThreadReportCard from={props.message.fromSession} report={props.message.threadReport} />;
   if (props.message.fromSession) return <SessionMessageCard from={props.message.fromSession} content={props.message.content} />;
   return <MessageBody {...props} />;

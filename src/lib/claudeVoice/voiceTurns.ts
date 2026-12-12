@@ -19,6 +19,17 @@ export function applyVoiceEvents(messages: ChatMessage[], events: VoiceEvent[], 
       out = [...(at < 0 ? out : out.filter((m) => m.id !== HEARD_ID)), at < 0 ? bubble : { ...out[at], content: ev.text }];
     } else if (ev.type === "heard_end") {
       if (out.some((m) => m.id === HEARD_ID)) out = out.filter((m) => m.id !== HEARD_ID);
+    } else if (ev.type === "line") {
+      const at = out.findIndex((m) => m.id === ev.id);
+      const call = { who: ev.who, text: ev.text };
+      if (at >= 0) {
+        if (out[at].notice?.call?.text !== ev.text) out = out.map((m, i) => (i === at ? { ...m, notice: { kind: "call", items: [], call } } : m));
+      } else {
+        const line: ChatMessage = { id: ev.id, role: "assistant", content: "", createdAt: now, notice: { kind: "call", items: [], call } };
+        // Above what is being heard, which stays last.
+        const where = out.findIndex((m) => m.id === HEARD_ID);
+        out = where < 0 ? [...out, line] : [...out.slice(0, where), line, ...out.slice(where)];
+      }
     } else if (out.some((m) => m.id === ev.id && !m.voice)) {
       out = out.map((m) => (m.id === ev.id ? { ...m, voice: true } : m));
     }

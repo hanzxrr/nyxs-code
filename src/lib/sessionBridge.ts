@@ -34,6 +34,11 @@ export interface CreateSessionRequest {
   /** The folder it works in, instead of its parent's (a project's folder, when its coordinator
    *  works elsewhere). */
   workspace?: string;
+  /** No first message and no turn: the session starts empty (a voice call's conversation). */
+  empty?: boolean;
+  /** The first message goes as written, with these fields, instead of as a message from its
+   *  parent (a request Claude's voice handed over in a call). */
+  firstMessage?: Partial<ChatMessage>;
 }
 
 export interface SendOptions {

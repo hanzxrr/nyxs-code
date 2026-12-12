@@ -39,8 +39,19 @@ export type LiveEvent =
   | { type: "phase"; phase: LivePhase }
   /** What the person is saying, as heard so far. */
   | { type: "heard"; text: string }
-  /** The words heard are done: sent, or nothing came of them. */
-  | { type: "heard_end" }
+  /** The words heard are done: sent to the assistant (`final`), or nothing came of them. */
+  | { type: "heard_end"; final?: boolean }
+  /** A piece of what the assistant says, as it is written; `fresh` starts a new text block. */
+  | { type: "said"; text: string; fresh?: boolean }
+  /** The assistant's next words are another line: a new message, or a tool call in between. */
+  | { type: "said_break" }
+  /** A word of Claude's voice (the service's tts_word), sent as its audio is made, ahead of it:
+   *  `pts` is when it is heard in that audio, in ms. */
+  | { type: "word"; text: string; pts?: number }
+  /** The voice was cut short (the person talked over it): the rest of it won't be heard. */
+  | { type: "cut" }
+  /** The person's words, whole, as the assistant got them. */
+  | { type: "person_said"; text: string }
   /** The assistant called one of the app's tools. */
   | { type: "tool"; id: string; name: string; input: Record<string, unknown> }
   /** The call ended: by the person, by Claude ("agent_hangup"), or because of `error`. */

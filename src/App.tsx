@@ -61,7 +61,7 @@ import { useSessionBridge } from "@/lib/useSessionBridge";
 import { useKeepAwakeWhileWorking } from "@/lib/useKeepAwakeWhileWorking";
 import { useAttentionBadge } from "@/lib/attentionBadge";
 import { useSessionHost, type SessionHost } from "@/lib/sessionHost";
-import { latestStep, useSessionDirectoryHost } from "@/lib/sessionDirectory";
+import { latestStep, questionAtEnd, useSessionDirectoryHost, waitingAsks } from "@/lib/sessionDirectory";
 import { CliResumeDialog } from "@/components/CliResumeDialog";
 import { chatFromCliSession, type CliMessage, type CliSessionSummary } from "@/lib/cliSessions";
 import { type PickedElement } from "@/lib/pickedElement";
@@ -690,15 +690,23 @@ export default function App() {
 
   // The chat's session cards (a session an agent created, a message from another) read this.
   const blockedKey = blockedIds.join("\n");
+  // What each waiting session asks (a voice call tells the user), keyed by its text.
+  const asksKey = JSON.stringify([...waitingAsks(pending, pendingQuestion)]);
   const sessionDirectory = useMemo(() => {
     const saved = new Set(sessions.map((s) => s.id));
     const blocked = new Set(blockedKey ? blockedKey.split("\n") : []);
-    // What each session at work is doing now, for the card of the sessions an agent created.
+    const asks = new Map<string, string>(JSON.parse(asksKey) as [string, string][]);
+    // What each session at work is doing now, for the card of the sessions an agent created;
+    // and the question a finished one's last reply ends with.
     const activity = new Map<string, string>();
+    const questions = new Map<string, string>();
     for (const c of chats) {
-      const last = streamingIds.has(c.id) ? c.messages[c.messages.length - 1] : undefined;
-      const step = last?.role === "assistant" ? latestStep(last.content) : undefined;
+      const last = c.messages[c.messages.length - 1];
+      if (last?.role !== "assistant") continue;
+      const step = streamingIds.has(c.id) ? latestStep(last.content) : undefined;
       if (step) activity.set(c.id, step);
+      const question = streamingIds.has(c.id) || last.notice ? undefined : questionAtEnd(last.content);
+      if (question) questions.set(c.id, question);
     }
     const entry = (e: { id: string; title: string; parentId?: string }) => ({
       id: e.id,
@@ -707,9 +715,11 @@ export default function App() {
       working: streamingIds.has(e.id),
       waiting: blocked.has(e.id),
       activity: activity.get(e.id),
+      asks: asks.get(e.id),
+      question: questions.get(e.id),
     });
     return [...sessions.map(entry), ...chats.filter((c) => !saved.has(c.id)).map(entry)];
-  }, [sessions, chats, streamingIds, blockedKey]);
+  }, [sessions, chats, streamingIds, blockedKey, asksKey]);
   useSessionDirectoryHost(sessionDirectory, latest.openFromNotification);
   useEffect(() => {
     if (!("__TAURI_INTERNALS__" in window)) return;

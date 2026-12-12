@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import type { ChatMessage } from "@/components/Message";
-import { LIVE_TOOLS, finishedNote, introNote, sessionStatus } from "../live/liveCall";
+import { LIVE_TOOLS, attentionNote, busySessions, finishedNote, finishedResult, introNote, sessionList, sessionStatus } from "../live/liveCall";
 
 describe("the call's tools", () => {
   it("fit the voice service's rules for client tools", () => {
@@ -28,7 +28,11 @@ const msg = (m: Partial<ChatMessage>): ChatMessage => ({ id: "m", role: "assista
 describe("sessionStatus", () => {
   it("says when nothing has been answered yet", () => {
     expect(sessionStatus([msg({ role: "user", content: "hola" })])).toMatch(/hasn't replied/);
-    expect(sessionStatus(undefined)).toMatch(/hasn't replied/);
+  });
+
+  it("says when a session's messages aren't in memory, instead of 'no reply'", () => {
+    expect(sessionStatus(undefined)).toMatch(/can't be read/);
+    expect(sessionStatus([], true)).toMatch(/working in it/);
   });
 
   it("says it is working, with its latest steps and the end of its reply", () => {
@@ -48,6 +52,53 @@ describe("sessionStatus", () => {
 
   it("says a finished reply is finished", () => {
     expect(sessionStatus([msg({ content: "Listo." })])).toMatch(/isn't working right now/);
+  });
+});
+
+describe("sessionList", () => {
+  const now = 10_000_000;
+  const list = [
+    { id: "calm-otter", title: "Revisar el audio", modifiedAt: now - 5 * 60_000, working: true, activity: "Read src/lib/claudeVoice/call.ts" },
+    { id: "bold-fox", title: "Subir cambios", modifiedAt: now - 60 * 60_000, working: true, waiting: true },
+    { id: "shy-owl", title: "Traer main", modifiedAt: now - 2 * 86_400_000, working: false },
+  ];
+
+  it("lists every recent session with how it is doing", () => {
+    const text = sessionList(list, now);
+    expect(text).toMatch(/^2 of them busy right now\./);
+    expect(text).toContain('calm-otter: "Revisar el audio", used 5 minutes ago: Claude Code is working in it (latest step: Read src/lib/claudeVoice/call.ts)');
+    expect(text).toContain('bold-fox: "Subir cambios", used 1 hours ago: Claude Code is waiting for the person');
+    expect(text).toContain('shy-owl: "Traer main", used 2 days ago: idle');
+    expect(sessionList([])).toMatch(/no other sessions/);
+  });
+
+  it("names only the busy ones when asked what is working", () => {
+    const text = busySessions(list);
+    expect(text).toContain("calm-otter");
+    expect(text).toContain("bold-fox");
+    expect(text).not.toContain("shy-owl");
+    expect(busySessions([list[2]])).toBe("No session is working right now.");
+  });
+
+  it("says what a waiting session asks, and the question a finished one ends with", () => {
+    const waiting = { ...list[1], asks: "Permission: Run git push origin main" };
+    const asking = { ...list[2], question: "¿Quieres que haga el commit?" };
+    expect(sessionList([waiting], now)).toContain("waiting for the person there: Permission: Run git push origin main");
+    const busy = busySessions([waiting, asking]);
+    expect(busy).toContain("Permission: Run git push origin main");
+    expect(busy).toMatch(/Finished, with a question for the person:\n- shy-owl: .*¿Quieres que haga el commit\?/);
+    expect(attentionNote(waiting)).toContain('"Subir cambios" (bold-fox) is waiting for the person: Permission: Run git push origin main');
+    expect(attentionNote(asking)).toContain('asks the person: "¿Quieres que haga el commit?"');
+  });
+});
+
+describe("finishedResult", () => {
+  it("gives the open request's tool call the end of Claude Code's reply", () => {
+    const result = finishedResult("palabra ".repeat(600) + "FINAL");
+    expect(result).toMatch(/^Claude Code finished/);
+    expect(result).toContain("FINAL");
+    expect(result.length).toBeLessThan(1700);
+    expect(finishedResult("")).toContain("(nothing written)");
   });
 });
 
