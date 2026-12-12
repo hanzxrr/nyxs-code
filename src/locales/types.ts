@@ -3733,6 +3733,8 @@ export interface Translations {
     captionsDim: string;
     captionsReveal: string;
     captionsTilt: string;
+    preparingGraphics: string;
+    preparingRender: string;
   };
   videoAgent: {
     frameThumbnailAlt: string;

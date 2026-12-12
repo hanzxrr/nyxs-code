@@ -1,6 +1,7 @@
 import React, { useEffect, useState, useSyncExternalStore } from "react";
 import { continueRender, delayRender } from "remotion";
 import { importScene } from "./sceneLoader";
+import { loadLimit } from "./loadLimit";
 import { SceneBoundary, SceneUnavailable } from "./sceneBoundary";
 import { sceneModuleName } from "./schema";
 import type { SceneClip } from "./schema";
@@ -60,11 +61,11 @@ export const SceneContent: React.FC<{ clip: SceneClip }> = ({ clip }) => {
   const version = useSyncExternalStore(subscribeScenes, () => scenesVersion, () => 0);
   const key = `${sceneModuleName(clip.file)}#${clip.exportName}@${version}`;
   const [state, setState] = useState<State>({ key: "" });
-  const [initialHandle] = useState(() => delayRender(`Loading scene ${clip.file}`, { timeoutInMilliseconds: 60_000 }));
+  const [initialHandle] = useState(() => delayRender(`Loading scene ${clip.file}`, { timeoutInMilliseconds: loadLimit() }));
   const [initialUsed] = useState(() => ({ current: false }));
 
   useEffect(() => {
-    const handle = initialUsed.current ? delayRender(`Loading scene ${clip.file}`) : initialHandle;
+    const handle = initialUsed.current ? delayRender(`Loading scene ${clip.file}`, { timeoutInMilliseconds: loadLimit() }) : initialHandle;
     initialUsed.current = true;
     let cancelled = false;
     loadScene(clip.file)

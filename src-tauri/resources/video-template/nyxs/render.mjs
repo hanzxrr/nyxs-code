@@ -14,7 +14,7 @@ import path from "node:path";
 import { fileURLToPath } from "node:url";
 import { ensureBundle, loadPackage } from "./bundle.mjs";
 import { encoderIn, forgetEncoder, hardwareEncoder, lowerPriority, pickEncoder, renderConcurrency, tabMemory, wholeScale, withEncoderArgs } from "./encoder.mjs";
-import { graphicsFor, isGraphicsError, lighterGraphics, withGraphics } from "./graphics.mjs";
+import { graphicsFor, isGraphicsError, isTimeout, lighterGraphics, withGraphics } from "./graphics.mjs";
 import { assetCollector, writeAssetsFile } from "./lib/assetLibrary.mjs";
 import { repaintWhole } from "./lib/fullRepaint.mjs";
 import { heavyTurn } from "./lib/heavyLock.mjs";
@@ -113,7 +113,7 @@ async function main() {
   const request = { renderer, runtimeDir, projectDir, light };
   // What isn't done on the graphics card, and why. The queue shows it.
   const notice = (code) => emit({ type: "notice", code });
-  const tellGraphics = (g) => emit({ type: "graphics", graphics: g.hardware ? "gpu" : "cpu", device: g.device });
+  const tellGraphics = (g) => emit({ type: "graphics", graphics: g.hardware ? "gpu" : "cpu", device: g.device, webgl: g.webgl });
 
   if (opts.still) {
     await withGraphics(
@@ -229,12 +229,16 @@ async function main() {
       break;
     } catch (e) {
       const why = e instanceof Error ? e.message : String(e);
-      const lighter = isGraphicsError(e) ? await lighterGraphics(request, graphics) : null;
+      // Every tab builds its shaders in the same GPU process, one after another: late with several, on
+      // time with one. The encoder has nothing to do with it, and one tab alone is as late the next time.
+      const late = isTimeout(e);
+      const again = isGraphicsError(e) || (late && graphics.webgl && graphics.effort === "full");
+      const lighter = again ? await lighterGraphics(request, graphics) : null;
       if (lighter) {
         console.error(`The graphics card failed (${lighter.notice}): ${why}`);
         graphics = lighter.graphics;
         notice(lighter.notice);
-      } else if (encoder) {
+      } else if (encoder && !late) {
         // Whatever it was, the CPU encoder either finishes the job or reports the real error.
         console.error(`${encoder.encoder} failed, encoding on the CPU: ${why}`);
         forgetEncoder(renderer, runtimeDir, encoder.encoder);

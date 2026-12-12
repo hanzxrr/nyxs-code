@@ -3766,6 +3766,8 @@ const t: Translations = {
     captionsDim: "Kata lain",
     captionsReveal: "Kata demi kata",
     captionsTilt: "Kemiringan",
+    preparingGraphics: "Menyiapkan kartu grafis",
+    preparingRender: "Menyiapkan render",
   },
   videoAgent: {
     frameThumbnailAlt: "Frame yang dirender",

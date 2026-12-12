@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState } from "react";
 import { continueRender, delayRender } from "remotion";
 import { assetUrl } from "./assets";
+import { loadLimit } from "./loadLimit";
 import type { Asset, Composition, Timeline } from "./schema";
 
 const GENERIC_FAMILIES = new Set([
@@ -152,11 +153,11 @@ function fontRequests(timeline: Timeline, composition: Composition): { assets: A
 export function useTimelineFonts(timeline: Timeline, composition: Composition): void {
   const { assets, google } = fontRequests(timeline, composition);
   const key = JSON.stringify([assets.map((a) => [a.name, a.src]), google]);
-  const [initialHandle] = useState(() => delayRender("Loading fonts", { timeoutInMilliseconds: 60_000 }));
+  const [initialHandle] = useState(() => delayRender("Loading fonts", { timeoutInMilliseconds: loadLimit() }));
   const initialUsed = useRef(false);
 
   useEffect(() => {
-    const handle = initialUsed.current ? delayRender("Loading fonts", { timeoutInMilliseconds: 60_000 }) : initialHandle;
+    const handle = initialUsed.current ? delayRender("Loading fonts", { timeoutInMilliseconds: loadLimit() }) : initialHandle;
     initialUsed.current = true;
     const jobs = [
       ...assets.map((a) => loadAssetFont(a).catch((e: unknown) => console.warn(`[nyxs-video] font asset "${a.name}" failed to load`, e))),

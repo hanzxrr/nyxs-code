@@ -10,6 +10,7 @@ import {
   graphicsFor,
   isGraphicsError,
   isSoftware,
+  isTimeout,
   pickGraphics,
   usesWebGL,
   withGraphics,
@@ -119,6 +120,11 @@ describe("which projects draw in 3D", () => {
     expect(told).toEqual(["graphicsCpu"]);
     expect(isGraphicsError(new Error("Error creating WebGL context."))).toBe(true);
     expect(isGraphicsError(new Error("Could not load scene"))).toBe(false);
+    // Neither the card failing nor the encoder: a frame that wasn't ready in time.
+    const late = new Error('A delayRender() "Loading fonts" was called but not cleared after 58000ms. See https://remotion.dev/docs/timeout for help.');
+    expect(isGraphicsError(late)).toBe(false);
+    expect(isTimeout(late)).toBe(true);
+    expect(isTimeout(new Error("Error creating WebGL context."))).toBe(false);
   });
 
   it("keeps an adopted project's own driver", async () => {

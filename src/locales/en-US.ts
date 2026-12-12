@@ -3766,6 +3766,8 @@ const t: Translations = {
     captionsDim: "Other words",
     captionsReveal: "Word by word",
     captionsTilt: "Tilt",
+    preparingGraphics: "Preparing the graphics card",
+    preparingRender: "Preparing the render",
   },
   videoAgent: {
     frameThumbnailAlt: "Rendered frame",
