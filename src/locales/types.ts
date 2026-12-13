@@ -2278,6 +2278,11 @@ export interface Translations {
     continueWithGoogle: string;
     browserHint: string;
     cancel: string;
+    ended: string;
+    signInAgain: string;
+    later: string;
+    otherAccount: string;
+    switchAccount: string;
   };
   archived: {
     title: string;
@@ -2460,6 +2465,7 @@ export interface Translations {
     settingsUnreadable: string;
     signInNoToken: string;
     nyxsNoAccess: string;
+    sessionEnded: string;
   };
   helpModal: {
     availableCommands: string;

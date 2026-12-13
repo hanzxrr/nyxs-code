@@ -2334,6 +2334,11 @@ const t: Translations = {
     continueWithGoogle: "Continuar con Google",
     browserHint: "Completa el inicio de sesión en tu navegador. Esta ventana continuará automáticamente.",
     cancel: "Cancelar",
+    ended: "Tu sesión de Nyxs ha terminado. Tu trabajo sigue aquí: inicia sesión de nuevo para seguir usando tu cuenta.",
+    signInAgain: "Iniciar sesión",
+    later: "Más tarde",
+    otherAccount: "Has entrado como {email}, pero Nyxs está abierto con {account}. Cambiar de cuenta recarga Nyxs y detiene lo que esté en marcha.",
+    switchAccount: "Cambiar de cuenta",
   },
   archived: {
     title: "Sesiones archivadas",
@@ -2512,6 +2517,7 @@ const t: Translations = {
     settingsUnreadable: "No se cambió nada: no se pudo leer tu archivo de ajustes ({error}) y guardar lo habría sobrescrito.",
     signInNoToken: "No se pudo iniciar sesión: el servidor no devolvió un token de sesión. Inténtalo de nuevo.",
     nyxsNoAccess: "Esta cuenta no tiene acceso al modelo de Nyxs. Elige otro modelo para continuar.",
+    sessionEnded: "Tu sesión de Nyxs ha terminado. Inicia sesión de nuevo para usar el modelo de Nyxs.",
   },
   helpModal: {
     availableCommands: "Comandos disponibles",

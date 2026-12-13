@@ -2301,6 +2301,11 @@ const t: Translations = {
     continueWithGoogle: "Google で続行",
     browserHint: "ブラウザでサインインを完了してください。このウィンドウは自動的に続行します。",
     cancel: "キャンセル",
+    ended: "Nyxs のセッションが終了しました。作業内容はそのまま残っています。アカウントを使い続けるには、もう一度サインインしてください。",
+    signInAgain: "サインイン",
+    later: "後で",
+    otherAccount: "{email} でサインインしましたが、Nyxs は {account} で開いています。アカウントを切り替えると Nyxs が再読み込みされ、実行中の処理は停止します。",
+    switchAccount: "アカウントを切り替える",
   },
   archived: {
     title: "アーカイブ済みセッション",
@@ -2479,6 +2484,7 @@ const t: Translations = {
     settingsUnreadable: "何も変更していません: 設定ファイルを読み込めませんでした ({error})。保存すると上書きされていました。",
     signInNoToken: "サインインできませんでした。サーバーからセッショントークンが返されませんでした。もう一度お試しください。",
     nyxsNoAccess: "このアカウントには Nyxs モデルへのアクセス権がありません。続けるには別のモデルを選んでください。",
+    sessionEnded: "Nyxs のセッションが終了しました。Nyxs のモデルを使うには、もう一度サインインしてください。",
   },
   helpModal: {
     availableCommands: "利用可能なコマンド",

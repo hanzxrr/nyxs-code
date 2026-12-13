@@ -2301,6 +2301,11 @@ const t: Translations = {
     continueWithGoogle: "Google로 계속하기",
     browserHint: "브라우저에서 로그인을 완료하세요. 이 창은 자동으로 계속됩니다.",
     cancel: "취소",
+    ended: "Nyxs 세션이 종료되었습니다. 작업은 그대로 있습니다. 계정을 계속 사용하려면 다시 로그인하세요.",
+    signInAgain: "로그인",
+    later: "나중에",
+    otherAccount: "{email}(으)로 로그인했지만 Nyxs는 {account} 계정으로 열려 있습니다. 계정을 전환하면 Nyxs가 다시 로드되고 진행 중인 작업이 중지됩니다.",
+    switchAccount: "계정 전환",
   },
   archived: {
     title: "보관된 세션",
@@ -2479,6 +2484,7 @@ const t: Translations = {
     settingsUnreadable: "변경된 것이 없습니다: 설정 파일을 읽을 수 없었고({error}), 저장하면 덮어썼을 것입니다.",
     signInNoToken: "로그인하지 못했습니다. 서버가 세션 토큰을 보내지 않았습니다. 다시 시도하세요.",
     nyxsNoAccess: "이 계정에는 Nyxs 모델 접근 권한이 없습니다. 계속하려면 다른 모델을 선택하세요.",
+    sessionEnded: "Nyxs 세션이 종료되었습니다. Nyxs 모델을 사용하려면 다시 로그인하세요.",
   },
   helpModal: {
     availableCommands: "사용 가능한 명령",

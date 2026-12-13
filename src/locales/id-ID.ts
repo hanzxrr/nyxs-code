@@ -2301,6 +2301,11 @@ const t: Translations = {
     continueWithGoogle: "Lanjutkan dengan Google",
     browserHint: "Selesaikan proses masuk di peramban Anda. Jendela ini akan melanjutkan secara otomatis.",
     cancel: "Batal",
+    ended: "Sesi Nyxs Anda telah berakhir. Pekerjaan Anda tetap ada: masuk lagi untuk terus memakai akun Anda.",
+    signInAgain: "Masuk",
+    later: "Nanti",
+    otherAccount: "Anda masuk sebagai {email}, tetapi Nyxs terbuka dengan {account}. Beralih akun akan memuat ulang Nyxs dan menghentikan yang sedang berjalan.",
+    switchAccount: "Beralih akun",
   },
   archived: {
     title: "Sesi yang diarsipkan",
@@ -2479,6 +2484,7 @@ const t: Translations = {
     settingsUnreadable: "Tidak ada yang diubah: file pengaturan Anda tidak bisa dibaca ({error}), dan menyimpan akan menimpanya.",
     signInNoToken: "Gagal masuk: server tidak mengirim token sesi. Coba lagi.",
     nyxsNoAccess: "Akun ini tidak memiliki akses ke model Nyxs. Pilih model lain untuk melanjutkan.",
+    sessionEnded: "Sesi Nyxs Anda telah berakhir. Masuk lagi untuk memakai model Nyxs.",
   },
   helpModal: {
     availableCommands: "Perintah yang tersedia",

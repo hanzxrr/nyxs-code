@@ -1,7 +1,8 @@
 import { useEffect, useState, type ReactNode } from "react";
-import { getSession, type AuthUser } from "@/lib/auth";
+import { getSession, isSessionEnded, type AuthUser } from "@/lib/auth";
 import { reportDevice } from "@/lib/telemetry";
 import { LoginScreen } from "./LoginScreen";
+import { reloadApp } from "@/lib/reloadCause";
 
 type AuthState =
   | { status: "checking" }
@@ -29,8 +30,11 @@ export function AuthGate({ children }: { children: ReactNode }) {
     let alive = true;
     getSession().then((user) => {
       if (!alive) return;
-      setState(user ? { status: "in", user } : { status: "out" });
-      if (user) void reportDevice();
+      // Revoked or expired since the last time: nothing is open yet, so it's the sign-in screen.
+      // Once inside, SessionNotice asks without closing anything.
+      const signedIn = user && !isSessionEnded();
+      setState(signedIn ? { status: "in", user } : { status: "out" });
+      if (signedIn) void reportDevice();
     });
     return () => {
       alive = false;
@@ -39,7 +43,7 @@ export function AuthGate({ children }: { children: ReactNode }) {
 
   if (state.status === "checking") return null;
   if (state.status === "out") {
-    return <LoginScreen onSignedIn={() => window.location.reload()} />;
+    return <LoginScreen onSignedIn={() => reloadApp("signed in")} />;
   }
   return <>{children}</>;
 }

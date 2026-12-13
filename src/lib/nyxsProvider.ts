@@ -1,6 +1,6 @@
 import { useEffect, type Dispatch, type SetStateAction } from "react";
 import { fetch as tauriFetch } from "@tauri-apps/plugin-http";
-import { AUTH_BASE, getToken } from "./auth";
+import { AUTH_BASE, checkSession, getToken, isSessionEnded } from "./auth";
 import { LocalizedError } from "./localizedError";
 import { markModelsRead } from "./modelsFreshness";
 import type { ModelInfo } from "./models";
@@ -27,15 +27,28 @@ export class NyxsAccessError extends LocalizedError {
   }
 }
 
+/** The session ended, which says nothing about the account's access: its model and the user's
+ *  switch stay as they are. */
+export class NyxsSessionEndedError extends LocalizedError {
+  constructor() {
+    super("sessionEnded", {}, "The Nyxs session has ended. The user has to sign in to Nyxs again.");
+    this.name = "NyxsSessionEndedError";
+  }
+}
+
 /** `base` signed with the current session, read on every request since it can be renewed. */
 export function withNyxsSession(base: typeof fetch): typeof fetch {
   return (async (input: Parameters<typeof fetch>[0], init?: Parameters<typeof fetch>[1]) => {
     const token = await getToken();
-    if (!token) throw new NyxsAccessError();
+    if (!token) throw new NyxsSessionEndedError();
     const headers = new Headers(init?.headers);
     headers.set("Authorization", `Bearer ${token}`);
     const res = await base(input, { ...init, headers });
     if (res.status === 403) throw new NyxsAccessError();
+    if (res.status === 401) {
+      await checkSession();
+      if (isSessionEnded()) throw new NyxsSessionEndedError();
+    }
     return res;
   }) as typeof fetch;
 }

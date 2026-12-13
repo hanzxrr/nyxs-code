@@ -2301,6 +2301,11 @@ const t: Translations = {
     continueWithGoogle: "Mit Google fortfahren",
     browserHint: "Schließe die Anmeldung in deinem Browser ab. Dieses Fenster wird automatisch fortgesetzt.",
     cancel: "Abbrechen",
+    ended: "Deine Nyxs-Sitzung ist beendet. Deine Arbeit ist noch da: Melde dich erneut an, um dein Konto weiter zu nutzen.",
+    signInAgain: "Anmelden",
+    later: "Später",
+    otherAccount: "Du hast dich als {email} angemeldet, aber Nyxs ist mit {account} geöffnet. Ein Kontowechsel lädt Nyxs neu und stoppt, was gerade läuft.",
+    switchAccount: "Konto wechseln",
   },
   archived: {
     title: "Archivierte Sitzungen",
@@ -2479,6 +2484,7 @@ const t: Translations = {
     settingsUnreadable: "Nichts wurde geändert: Deine Einstellungsdatei konnte nicht gelesen werden ({error}), und Speichern hätte sie überschrieben.",
     signInNoToken: "Anmeldung fehlgeschlagen: Der Server hat kein Sitzungstoken gesendet. Versuche es erneut.",
     nyxsNoAccess: "Dieses Konto hat keinen Zugriff auf das Nyxs-Modell. Wählen Sie ein anderes Modell, um fortzufahren.",
+    sessionEnded: "Deine Nyxs-Sitzung ist beendet. Melde dich erneut an, um das Nyxs-Modell zu nutzen.",
   },
   helpModal: {
     availableCommands: "Verfügbare Befehle",

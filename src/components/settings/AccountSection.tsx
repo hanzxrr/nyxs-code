@@ -12,6 +12,7 @@ import {
   logoutAll,
   deleteAccount,
   getAuthSnapshot,
+  AUTH_CHANGED_EVENT,
   type AuthUser,
   type AuthSession,
 } from "@/lib/auth";
@@ -23,6 +24,7 @@ import { useSaveOnLeave } from "./useSaveOnLeave";
 import { UserAvatar } from "./UserAvatar";
 import { AvatarPicker } from "./AvatarPicker";
 import { photoToAvatar, setChosenAvatar, useChosenAvatar } from "@/lib/userAvatar";
+import { reloadApp } from "@/lib/reloadCause";
 
 /** The profile picture, which opens a menu to upload a photo or pick an avatar. On hover it dims
  *  and shows a pencil. */
@@ -307,7 +309,7 @@ export function AccountSection({ title }: { title: string }) {
 
   useEffect(() => {
     let alive = true;
-    (async () => {
+    const load = async () => {
       try {
         const [me, sess] = await Promise.all([getMe(), listSessions()]);
         lastAccount = { user: me, sessions: sess };
@@ -324,8 +326,15 @@ export function AccountSection({ title }: { title: string }) {
       } finally {
         if (alive) setLoading(false);
       }
-    })();
-    return () => { alive = false; };
+    };
+    void load();
+    // Signed in again with the page open: it said there was no session.
+    const onAuth = () => { if (getAuthSnapshot() && !lastAccount?.user) void load(); };
+    window.addEventListener(AUTH_CHANGED_EVENT, onAuth);
+    return () => {
+      alive = false;
+      window.removeEventListener(AUTH_CHANGED_EVENT, onAuth);
+    };
   }, []);
 
   const handleLogoutAll = async () => {
@@ -357,7 +366,7 @@ export function AccountSection({ title }: { title: string }) {
     setBusy("delete");
     try {
       await deleteAccount();
-      window.location.reload();
+      reloadApp("account changed");
     } catch {
       setBusy(null);
     }
@@ -367,7 +376,7 @@ export function AccountSection({ title }: { title: string }) {
     const wasCurrent = sessions.find((s) => s.id === id)?.current;
     try {
       await finishSession(id);
-      if (wasCurrent) window.location.reload();
+      if (wasCurrent) reloadApp("account changed");
       else void refreshSessions();
     } catch {
       /* the row stays; trying again is possible */

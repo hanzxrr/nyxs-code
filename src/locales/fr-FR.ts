@@ -2301,6 +2301,11 @@ const t: Translations = {
     continueWithGoogle: "Continuer avec Google",
     browserHint: "Terminez la connexion dans votre navigateur. Cette fenêtre se poursuivra automatiquement.",
     cancel: "Annuler",
+    ended: "Votre session Nyxs a pris fin. Votre travail est toujours là : reconnectez-vous pour continuer à utiliser votre compte.",
+    signInAgain: "Se connecter",
+    later: "Plus tard",
+    otherAccount: "Vous vous êtes connecté avec {email}, mais Nyxs est ouvert avec {account}. Changer de compte recharge Nyxs et arrête ce qui est en cours.",
+    switchAccount: "Changer de compte",
   },
   archived: {
     title: "Sessions archivées",
@@ -2479,6 +2484,7 @@ const t: Translations = {
     settingsUnreadable: "Rien n'a été modifié : votre fichier de réglages n'a pas pu être lu ({error}), et l'enregistrer l'aurait écrasé.",
     signInNoToken: "Connexion impossible : le serveur n'a pas renvoyé de jeton de session. Réessayez.",
     nyxsNoAccess: "Ce compte n'a pas accès au modèle de Nyxs. Choisissez un autre modèle pour continuer.",
+    sessionEnded: "Votre session Nyxs a pris fin. Reconnectez-vous pour utiliser le modèle de Nyxs.",
   },
   helpModal: {
     availableCommands: "Commandes disponibles",

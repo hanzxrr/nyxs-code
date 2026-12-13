@@ -1,5 +1,5 @@
 import { fetch as tauriFetch } from "@tauri-apps/plugin-http";
-import { AUTH_BASE, getToken } from "@/lib/auth";
+import { AUTH_BASE, checkSession, getToken } from "@/lib/auth";
 
 // The app's side of the Nyxs cloud (docs/proyectos-nube-spec.md, "API"): threads that run in an
 // isolated container on Nyxs's servers and keep working with the computer off.
@@ -63,6 +63,7 @@ async function call<T>(path: string, init: { method?: string; body?: unknown; si
     body: init.body !== undefined ? JSON.stringify(init.body) : undefined,
     signal: init.signal,
   });
+  if (res.status === 401) void checkSession();
   const text = await res.text();
   const data = text ? (JSON.parse(text) as unknown) : null;
   if (!res.ok) {

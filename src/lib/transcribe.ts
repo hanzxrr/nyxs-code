@@ -1,5 +1,5 @@
 import { fetch as tauriFetch } from "@tauri-apps/plugin-http";
-import { AUTH_BASE, getToken } from "./auth";
+import { AUTH_BASE, checkSession, getToken } from "./auth";
 
 const isTauri = typeof window !== "undefined" && "__TAURI_INTERNALS__" in window;
 const httpFetch = isTauri ? (tauriFetch as unknown as typeof fetch) : fetch;
@@ -282,7 +282,10 @@ export async function transcribeBlob(blob: Blob, language: string = "multi"): Pr
   } catch (e) {
     throw new TranscribeError("failed", String(e));
   }
-  if (res.status === 401) throw new TranscribeError("not-signed-in", "unauthorized");
+  if (res.status === 401) {
+    void checkSession();
+    throw new TranscribeError("not-signed-in", "unauthorized");
+  }
   if (!res.ok) throw new TranscribeError("failed", `http ${res.status}`);
   const data = (await res.json()) as { text?: string };
   const text = (data.text ?? "").trim();

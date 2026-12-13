@@ -1,5 +1,5 @@
 import { fetch as tauriFetch } from "@tauri-apps/plugin-http";
-import { AUTH_BASE, getToken } from "@/lib/auth";
+import { AUTH_BASE, checkSession, getToken } from "@/lib/auth";
 import { invoke } from "@/lib/ipc";
 import { encodeWavBase64, isSilenceHallucination } from "@/lib/transcribe";
 import {
@@ -327,7 +327,10 @@ export const transcribeChunk: ChunkTranscriber = async (audio, language, signal)
     body: JSON.stringify({ audio, language, timestamps: "word" }),
     signal,
   });
-  if (res.status === 401) throw new CaptionsError("not-signed-in", "Sign in to Nyxs to transcribe audio.");
+  if (res.status === 401) {
+    void checkSession();
+    throw new CaptionsError("not-signed-in", "Sign in to Nyxs to transcribe audio.");
+  }
   if (!res.ok) throw new CaptionsError("failed", `Transcription failed (HTTP ${res.status}).`);
   const data = (await res.json()) as { text?: string };
   return { text: (data.text ?? "").trim(), words: parseBackendWords(data) };

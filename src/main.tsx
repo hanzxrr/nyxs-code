@@ -6,6 +6,7 @@ import "./index.css";
 import App from "./App";
 import { AuthGate } from "./components/AuthGate";
 import { ErrorBoundary } from "./components/ErrorBoundary";
+import { SessionNotice } from "./components/SessionNotice";
 import { WorkGuard } from "./components/WorkGuard";
 import { MissedRoutines } from "./components/scheduled/MissedRoutines";
 import { OnboardingGate } from "./components/onboarding/OnboardingGate";
@@ -42,6 +43,7 @@ function mount(): void {
         <AuthGate>
           <OnboardingGate>
             <App />
+            <SessionNotice />
             <WorkGuard />
             <MissedRoutines />
           </OnboardingGate>
