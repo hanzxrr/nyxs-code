@@ -1,5 +1,6 @@
 import type { ToolSet } from "ai";
 import type { AskUserFn } from "./agentTools";
+import { approvalText } from "./approvalText";
 
 /**
  * Confirmations an MCP server asks for before acting (MCP "elicitation", form mode), as Google
@@ -103,11 +104,11 @@ export async function answerInputRequests(
   return out;
 }
 
-/** A server's confirmation as one question of the chat's card: its question and preview as the
- *  text, its choices as the options. The answer is matched back to the choice's value. */
+/** A server's confirmation as one question of the chat's card: its question and preview as plain
+ *  text (approvalText), its choices as the options. The answer is matched back to the choice's value. */
 export function askMcpApproval(askUser: AskUserFn): McpApprovalAsk {
   return async ({ server, title, message, options }) => {
-    const question = [title, message].filter((s) => s.trim()).join("\n\n") || server;
+    const question = [title, message].map(approvalText).filter(Boolean).join("\n\n") || server;
     const answers = await askUser([{ question, header: server.slice(0, 12), options: options.map((o) => ({ label: o.label })) }]);
     const label = answers?.[0]?.answer;
     return options.find((o) => o.label === label)?.value ?? null;

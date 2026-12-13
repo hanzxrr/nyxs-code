@@ -55,6 +55,9 @@ card (`askMcpApproval`) and repeats the same call with the answer (`answerInputR
   `ALLOW_AUDIENCE_ALWAYS`, `ALLOW_OWNER_ALWAYS`, and each prompt offers a subset with wording that
   depends on the resource ("for this email", "for these recipients"). The language comes from
   `Accept-Language`.
+- The question and preview are an outside server's words, and the user decides by them: they're
+  shown as plain text (`approvalText.ts`), with every link's address written out. Never render them
+  with the chat's Markdown, which loads remote pictures and lets a link hide its address.
 - Dismissing the card declines; no chat to ask in cancels. Google treats both as "don't allow".
 - The `message` preview may stay in English: the guide doesn't say it's localized.
 
