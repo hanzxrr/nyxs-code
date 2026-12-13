@@ -21,6 +21,8 @@ import { deepseekEnv, streamDeepseekCli } from "./deepseekCli";
 import { streamDevinCli } from "./devinCli";
 import { streamOpenCodeCli } from "./opencodeCli";
 import { assertGoogleDataAllowed } from "./googleDataPolicy";
+import { envForSession } from "./environments";
+import { layerEnv, turnEnv } from "./settingsEnv";
 
 const CLI_MARKER_RE = /⟦(TOOL|TOOLEND|REASONING)⟧[\s\S]*?⟦\/\1⟧|⟦(?:TODO|PLAN)⟧/g;
 
@@ -283,6 +285,9 @@ export async function streamChat(chatOptions: StreamChatOptions): Promise<string
 
   const cli = agentCliOf(model.provider);
   if (cli) {
+    // The settings' `env` and the session's saved environment, as an API model's commands get
+    // them; what connects the CLI goes between the two.
+    const [fromSettings, fromSession] = await Promise.all([turnEnv(workspace, undefined), envForSession(chatOptions.sessionKey).catch(() => undefined)]);
     try {
       return await streamAgentCli(cli, {
         model,
@@ -291,7 +296,7 @@ export async function streamChat(chatOptions: StreamChatOptions): Promise<string
         signal,
         planMode,
         permissionMode: chatOptions.permissionMode,
-        env: cliEnv(model.provider, settings),
+        env: layerEnv(fromSettings, cliEnv(model.provider, settings), fromSession),
         effort: thinking && effortRank(effort) < effortRank("high") ? "high" : effort,
         gate,
         askUser,

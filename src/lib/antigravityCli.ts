@@ -28,6 +28,7 @@ import { MEMORY_MCP_SERVER } from "./memory/names";
 import { antigravityMcpEnv, syncAntigravityMcp } from "./mcpBridge";
 import { getMergedSnapshot } from "./settingsRuntime";
 import { abortChatTurn } from "./turnAborts";
+import { layerEnv } from "./settingsEnv";
 import { invoke } from "@/lib/ipc";
 
 /**
@@ -179,7 +180,8 @@ export async function streamAntigravityCli(t: AgentCliTurn): Promise<string> {
   const userPermissions = served.browser || served.chatTools || denied.length ? await invoke<Json | null>("agent_cli_antigravity_permissions").catch(() => null) : null;
   const settings = hostedToolsSettings(served, userPermissions, denied);
   // The servers' entries are global; this tells the proxies agy starts this Nyxs and chat.
-  const env = served.browser || served.chatTools || served.notes ? await antigravityMcpEnv(t.chatKey) : undefined;
+  // The turn's variables (settings and saved environment), with what tells the proxies this chat.
+  const env = layerEnv(t.env, served.browser || served.chatTools || served.notes ? await antigravityMcpEnv(t.chatKey) : undefined);
   const prompt = promptText(current, guide + priorContext(resume.since, PRIOR_CONTEXT_CHAR_BUDGET), prior, t.teamNote);
   let proc: Awaited<ReturnType<typeof startCliProcess>>;
   try {

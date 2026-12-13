@@ -468,6 +468,20 @@ describe("what Claude Code is started with", () => {
     }
   });
 
+  it("runs with the settings' env under the saved environment and its own variables", async () => {
+    fake.folderSettings[""] = { env: { FROM_SETTINGS: "s", API_TOKEN: "from-settings", NYXS_CLAUDE_CODE: "0" } };
+    fake.sessionEnv = { API_TOKEN: "from-session" };
+    try {
+      fake.onUser = answer("sess-settings-env");
+      await streamClaudeCode({ model: opus, workspace: null, planMode: false, effort: "medium", chatKey: "chat-settings-env", history: [userTurn("uno")], onChunk: () => {} });
+      expect(fake.starts.at(-1)!.env).toMatchObject({ FROM_SETTINGS: "s", API_TOKEN: "from-session", NYXS_CLAUDE_CODE: "1" });
+      expect(fake.storage.get("nyxs.reload.claudeRuns") ?? "").not.toContain("from-settings");
+    } finally {
+      delete fake.folderSettings[""];
+      fake.sessionEnv = undefined;
+    }
+  });
+
   // Only four idle processes are kept: one left here would push out another test's.
   const letGoOfAll = () => [...procs.values()].forEach(retire);
 

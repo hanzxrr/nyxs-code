@@ -30,7 +30,7 @@ import type { TurnCallOptions } from "./turnContext";
 import { collectExtraAgents, createSubagentRunner } from "./turnSubagents";
 import { connectMcpTools, createExtractor, createWorkflowTool, deferTools, sortToolsInPlace } from "./turnTools";
 import { branchOfGitContext, prAutoFixOn } from "./prAutoFix";
-import { envForSession } from "./environments";
+import { turnEnv } from "./settingsEnv";
 import { remoteHostOf } from "./remote";
 import { sessionFolders } from "./sessionFolders";
 import type { AgentTurnDeps, StreamChatOptions } from "./agentTurn";
@@ -131,8 +131,8 @@ export async function prepareTurnRequest(o: TurnRequestOptions, deps: AgentTurnD
   // The settings of the turn's own folder: a chat of another project (a session woken in the
   // background) runs with its own MCP servers and options, not those of the folder open in the app.
   const turnSettings = (await settingsFor(workspace ?? undefined).catch(() => null))?.merged ?? getMergedSnapshot();
-  // Only a session started from a saved environment runs its commands with its variables.
-  const sessionEnv = await envForSession(sessionKey).catch(() => undefined);
+  // The settings' `env` (the project's only once trusted), and a saved environment's over it.
+  const sessionEnv = await turnEnv(workspace, sessionKey, turnSettings);
   const pathScope: AgentPathScope = { id: workspace ?? "", extraRoots: [] };
   // The folders the user added to the session (the composer's "Add folder"), on this PC only.
   const extraFolders = toolsEnabled && !remoteHostOf(workspace) ? [...sessionFolders(sessionKey)] : [];

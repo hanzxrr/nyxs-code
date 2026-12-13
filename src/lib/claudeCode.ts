@@ -63,6 +63,7 @@ import { sessionFolders } from "./sessionFolders";
 import { claudeCodeSessionOf } from "./claudeCodeUsage";
 import { endClaudeCodeChat } from "./claudeCodeProcesses";
 import { envForSession } from "./environments";
+import { settingsEnv } from "./settingsEnv";
 import {
   deliverInbox,
   emit,
@@ -656,7 +657,9 @@ async function startOrTake(t: ClaudeCodeTurn, resumeId: string | undefined, resu
   // and step aside: `[ -n "$NYXS_CLAUDE_CODE" ] && exit 0`.
   // Settings › Nyxs Code › Auto memory off: Claude Code neither saves nor reads its notes.
   const autoMemory = autoMemoryEnabled(workspace);
-  const env = { NYXS_CLAUDE_CODE: "1", ...(connectors ? {} : { ENABLE_CLAUDEAI_MCP_SERVERS: "false" }), ...(autoMemory ? {} : { CLAUDE_CODE_DISABLE_AUTO_MEMORY: "1" }), ...sessionEnv };
+  // The settings' `env` goes under Nyxs' own variables; a project's only once it's trusted, as
+  // `settings` already leaves it out. Claude Code adds its own settings.json's `env` itself.
+  const env = { ...(ephemeral ? {} : settingsEnv(settings)), NYXS_CLAUDE_CODE: "1", ...(connectors ? {} : { ENABLE_CLAUDEAI_MCP_SERVERS: "false" }), ...(autoMemory ? {} : { CLAUDE_CODE_DISABLE_AUTO_MEMORY: "1" }), ...sessionEnv };
   // The prompt goes in as a fingerprint: an edited NYXS.md starts a fresh process on the next turn.
   // So do the variables: `config` is kept in sessionStorage to find the process after a reload,
   // and a saved environment's values are often keys.
