@@ -5,6 +5,7 @@ import type { ClaudeCodeSandboxMode } from "@/lib/claudeCodeSandbox";
 import { noteUltracodeAvailable } from "./ultracode";
 import { observeClaudeCodeMessage, runningClaudeCodeTasks, setRunCwd, stopClaudeCodeTasksOfRun } from "./claudeCodeTasks";
 import { hostedMcpHandler } from "./browserMcp";
+import { deniedByRules, RULED_TOOLS } from "./agentRules";
 import { languageOfNote, midTurnLanguageNote } from "./replyLanguage";
 import { writtenNoteReview } from "./memory/writtenNotes";
 import { sweepAcpRuns } from "./acpProcesses";
@@ -50,6 +51,8 @@ export interface LiveProcess {
   runId: string;
   config: string;
   sessionId?: string;
+  /** The folder it was started in, whose rules its tool calls follow. */
+  cwd?: string | null;
   exited: boolean;
   /** Its model has answered at least once: only then does Claude Code know the window it will
    *  really compact at (see `windowPending`). */
@@ -94,6 +97,7 @@ export const procs = new Map<string, LiveProcess>();
 interface SavedRun {
   runId: string;
   config: string;
+  cwd?: string | null;
   sessionId?: string;
   chatKey?: string;
   expectsWake: boolean;
@@ -112,7 +116,7 @@ export async function stopClaudeCodeTask(runId: string, taskId: string): Promise
 export function persistRuns(): void {
   const runs: SavedRun[] = [...procs.values()]
     .filter((p) => !p.exited)
-    .map((p) => ({ runId: p.runId, config: p.config, sessionId: p.sessionId, chatKey: p.chatKey, expectsWake: p.expectsWake }));
+    .map((p) => ({ runId: p.runId, config: p.config, cwd: p.cwd, sessionId: p.sessionId, chatKey: p.chatKey, expectsWake: p.expectsWake }));
   saveReloadState("claudeRuns", runs.length ? runs : null);
 }
 
@@ -413,6 +417,7 @@ export function runsFullContext(proc: LiveProcess): boolean {
 export async function spawnLive(o: SpawnOptions): Promise<LiveProcess> {
   const proc = newProc(`cc-${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 8)}`, o.config);
   const channel = channelFor(proc);
+  proc.cwd = o.cwd ?? null;
   setRunCwd(proc.runId, o.cwd);
   await invoke("claude_code_start", {
     request: {
@@ -488,6 +493,7 @@ export async function reattachClaudeCodeRuns(): Promise<void> {
       continue;
     }
     const proc = newProc(info.runId, s.config);
+    proc.cwd = s.cwd;
     proc.sessionId = info.sessionId ?? s.sessionId;
     proc.chatKey = s.chatKey;
     proc.expectsWake = s.expectsWake;
@@ -585,13 +591,19 @@ function channelFor(proc: LiveProcess): Channel<ProcessEvent> {
  *  language check goes with the user's message, but dozens of tool calls later, among results,
  *  files and scripts in English, the progress updates drifted into English. */
 export const LANGUAGE_HOOK_ID = "nyxs_reply_language";
+/** The hook that holds a call to the user's deny rules. Claude Code asks Nyxs before some calls
+ *  only, and before none in skip mode; this one comes before every call, in any mode. */
+export const RULES_HOOK_ID = "nyxs_deny_rules";
 /** Tool calls of the main agent between two reminders: a short line, a few dozen tokens each. */
 export const LANGUAGE_EVERY = 6;
 
 // No hook ends the turn at the wrap-up (turnWrapUp.ts): the model's final message comes after
 // that call, and ending the turn there lost it, leaving only the recap card.
 function hooksFor(): Json {
-  return { PostToolUse: [{ hookCallbackIds: [LANGUAGE_HOOK_ID] }] };
+  return {
+    PreToolUse: [{ matcher: RULED_TOOLS, hookCallbackIds: [RULES_HOOK_ID] }],
+    PostToolUse: [{ hookCallbackIds: [LANGUAGE_HOOK_ID] }],
+  };
 }
 
 /** The language of the user's message being sent, from its language check. A message that names
@@ -626,13 +638,26 @@ async function afterToolOutput(proc: LiveProcess, input: Json): Promise<Json> {
   return { hookSpecificOutput: { hookEventName: "PostToolUse", additionalContext: [review, reminder].filter(Boolean).join("\n\n") } };
 }
 
+/** What Claude Code is told before a tool call: no, when a deny rule forbids it or it couldn't be
+ *  checked. Nothing otherwise: its own permissions, and Nyxs', still decide. */
+async function beforeToolOutput(proc: LiveProcess, input: Json): Promise<Json> {
+  const cwd = typeof input.cwd === "string" ? input.cwd : undefined;
+  const reason = await deniedByRules(String(input.tool_name ?? ""), (input.tool_input ?? {}) as Json, proc.cwd ?? cwd, cwd).catch(
+    () => "Nyxs couldn't check this call against the user's rules, so it wasn't made. Tell the user.",
+  );
+  return reason ? { hookSpecificOutput: { hookEventName: "PreToolUse", permissionDecision: "deny", permissionDecisionReason: reason } } : {};
+}
+
 /** A hook Nyxs registered in `initialize`: answered at once, like a hosted MCP call, since a
  *  wake turn's tool calls come with no turn of ours attached. */
 async function answerHook(proc: LiveProcess, msg: Json): Promise<void> {
   const request = (msg.request ?? {}) as Json;
+  const input = (request.input ?? {}) as Json;
   const response =
     request.callback_id === LANGUAGE_HOOK_ID
-      ? { subtype: "success", request_id: msg.request_id, response: await afterToolOutput(proc, (request.input ?? {}) as Json) }
+      ? { subtype: "success", request_id: msg.request_id, response: await afterToolOutput(proc, input) }
+      : request.callback_id === RULES_HOOK_ID
+      ? { subtype: "success", request_id: msg.request_id, response: await beforeToolOutput(proc, input) }
       : { subtype: "error", request_id: msg.request_id, error: `Unknown hook: ${String(request.callback_id)}` };
   if (!proc.exited) await sendTo(proc, { type: "control_response", response });
 }

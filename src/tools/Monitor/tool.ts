@@ -1,4 +1,5 @@
 import { tool } from "ai";
+import { agentCommand } from "@/lib/commandOrigin";
 import { z } from "zod";
 import { invoke } from "@/lib/ipc";
 import { noteShellOwner } from "@/lib/shellOwners";
@@ -51,6 +52,7 @@ Usage:
         description: description ?? null,
         env: env ?? null,
         memoryGuard: !memoryLimitLifted(browserChat),
+        origin: agentCommand(command, workspace),
       });
       bgOffsets.set(sh.id, 0);
       noteShellOwner(sh.id, browserChat);

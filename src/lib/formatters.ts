@@ -1,4 +1,5 @@
 import { invoke } from "@/lib/ipc";
+import { APP_COMMAND } from "@/lib/commandOrigin";
 import { fileCommand, matchGlob, relativeTo, workspaceMatchesDetect } from "@/lib/diagnostics";
 import { folderCodeTrusted, getMergedSettings } from "@/lib/settingsRuntime";
 
@@ -72,6 +73,7 @@ export async function formatAfterEdit(workspace: string, absPath: string): Promi
         cwd: workspace,
         timeoutMs: config.timeoutMs,
         env,
+        origin: APP_COMMAND,
       });
       if (res.timed_out || res.code !== 0) {
         failing.add(key);

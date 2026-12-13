@@ -1,4 +1,5 @@
 import { invoke } from "@/lib/ipc";
+import { APP_COMMAND } from "@/lib/commandOrigin";
 import { SOURCE_PRECEDENCE, settingsFor, settingsSnapshotFor } from "@/lib/settingsRuntime";
 import { getCachedPluginComponents } from "@/lib/plugins/pluginLoader";
 
@@ -219,6 +220,7 @@ export async function runHooks(
           timeoutMs: (hook.timeout ?? 60) * 1000,
           env,
           stdin,
+          origin: APP_COMMAND,
         });
         const kind = res.code === 0 ? "success" : res.code === 2 ? "blocking" : "error";
         outcome = {

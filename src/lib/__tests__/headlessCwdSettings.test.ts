@@ -22,6 +22,7 @@ vi.mock("@tauri-apps/api/core", () => ({
       return "OK";
     }
     if (cmd === "agent_allow_ui_path") return null;
+    if (cmd === "agent_command_permit") return { answer: (args.how as { mode?: string }).mode === "ask" ? "ask" : "granted" };
     if (cmd === "nyxs_headless_write" || cmd === "nyxs_headless_exit") return null;
     // Event listeners some modules headless imports register.
     if (cmd.startsWith("plugin:")) return 0;

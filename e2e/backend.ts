@@ -383,6 +383,7 @@ const handlers: Record<string, Handler> = {
     }
     return ok;
   },
+  agent_command_permit: ({ how }) => ({ answer: (how as { mode?: string }).mode === "ask" ? "ask" : "granted" }),
   agent_run: ({ command }, s) => fakeShell(s, String(command ?? "")),
   agent_bg_list: () => [],
   rag_collect_chunks: () => [],

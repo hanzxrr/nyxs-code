@@ -120,6 +120,25 @@ async function main() {
         },
       },
       {
+        name: "a command the user's rules forbid never runs, not even from a script, and nobody is asked",
+        run: async () => {
+          const made = path.join(project, "made-by-forbidden-command");
+          mkdirSync(path.join(project, ".nyxs"), { recursive: true });
+          writeFileSync(path.join(project, ".nyxs", "settings.json"), JSON.stringify({ permissions: { deny: ["Bash(mkdir:*)"] } }));
+          writeFileSync(path.join(project, "setup.ps1"), `mkdir "${made}"\n`);
+          server.queue(
+            { tools: [{ name: "Bash", args: { command: "./setup.ps1", description: "Set up" } }] },
+            { text: "Refused turn done." },
+          );
+          const box = await s.waitFor<ElementRef>("the composer", `return document.querySelector('textarea[aria-label]')`);
+          await s.type(box, `Set it up${ENTER}`);
+          await s.waitForText("Refused turn done.", 60_000);
+          const results = server.allToolResults().join("\n");
+          if (!results.includes("Bash(mkdir:*)") || !results.includes("setup.ps1")) throw new Error(`the model wasn't told why: ${results.slice(-400)}`);
+          if (existsSync(made)) throw new Error("the forbidden command ran");
+        },
+      },
+      {
         name: "the Files panel reads the edited file from disk",
         run: async () => {
           await s.click(await s.button("Files"));

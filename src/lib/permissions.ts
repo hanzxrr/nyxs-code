@@ -1,6 +1,6 @@
 import type { PermissionMode } from "@/components/ui/claude-style-chat-input";
 import { getMergedSnapshot } from "./settingsRuntime";
-import { classifyCommand, analyzeCommand, commandName, isAutoApprovableReadOnly, isCommandWrapper, normalizeCommandSegment } from "./bashSafety";
+import { classifyCommand, analyzeCommand, commandName, commandsInside, isAutoApprovableReadOnly, isCommandWrapper, normalizeCommandSegment } from "./bashSafety";
 import { browserToolFor } from "./browserTools";
 import { matchGlob } from "./diagnostics";
 import { COMPUTER_LOOK_ACTIONS, isComputerTool } from "@/tools/Computer/actions";
@@ -36,12 +36,19 @@ const MODE_REACH: Record<string, number> = { plan: 0, ask: 1, acceptEdits: 2, au
 export const READ_ONLY_TOOLS =new Set(["Read", "Glob", "Grep", "ListDir", "BashOutput"]);
 export const EDIT_TOOLS = new Set(["Write", "Edit", "MultiEdit"]);
 export const EXTERNAL_TOOLS = new Set(["WebFetch", "Skill"]);
+/** The tools that run a command, by any agent's name for them. Rules and risks are the same for
+ *  all: a rule for `Bash` covers Claude Code's PowerShell and Monitor too. */
+const COMMAND_TOOLS = new Set(["Bash", "PowerShell", "Monitor"]);
 const FILE_WRITE_TOOLS = new Set([...EDIT_TOOLS, "WritePdf"]);
 
 const PROTECTED_CONFIG_RE = /(^|[\\/])\.nyxs[\\/]+settings(\.local)?\.json$/i;
 
 export function isDangerousCommand(cmd: string): boolean {
   return classifyCommand(cmd).risk !== "safe";
+}
+
+export function isCommandTool(toolName: string): boolean {
+  return COMMAND_TOOLS.has(toolName);
 }
 
 export function isMcpTool(toolName: string): boolean {
@@ -64,7 +71,7 @@ export function isProtectedConfigTarget(toolName: string, input: unknown): boole
     const resolved = (input as { resolved_path?: unknown } | null)?.resolved_path;
     return isProtectedConfigPath(key) || (typeof resolved === "string" && isProtectedConfigPath(resolved));
   }
-  if (toolName === "Bash") return /\.nyxs/i.test(key) && /settings(\.local)?\.json/i.test(key);
+  if (isCommandTool(toolName)) return /\.nyxs/i.test(key) && /settings(\.local)?\.json/i.test(key);
   return false;
 }
 
@@ -107,6 +114,7 @@ export function permissionKey(toolName: string, input: unknown): string {
   const i = (input ?? {}) as Record<string, unknown>;
   switch (toolName) {
     case "Bash":
+    case "PowerShell":
     case "Monitor":
       return String(i.command ?? "");
     case "KillShell":
@@ -144,14 +152,46 @@ function contentMatches(pattern: string, key: string, rejectChaining: boolean): 
   return !rejectChaining || !CHAINING.test(rest);
 }
 
-function bashSegments(command: string): string[] {
-  return command
-    .split(/;|&&|\|\||\||\r?\n|`|\$\(/)
-    .map((s) => s.replace(/^[\s()]+|[\s()]+$/g, ""))
-    .filter(Boolean);
+const MAX_SHELL_DEPTH = 3;
+/** A command can be written to have endless forms; past these it is compared with those so far. */
+const MAX_FORMS = 2000;
+
+/** The variables a command line gives a value itself: `x=curl`, `$x = 'curl'`. */
+const ASSIGNED = /(?:^|[\s;&|(])\$?([A-Za-z_][A-Za-z0-9_]*)\s*=\s*(?:"([^"]*)"|'([^']*)'|([^\s;&|'"]+))/g;
+
+/** A command line with those variables written out (`x=curl; $x y` is `x=curl; curl y`). */
+function withVariables(command: string): string {
+  const values = new Map<string, string>();
+  for (const m of command.matchAll(ASSIGNED)) values.set(m[1], m[2] ?? m[3] ?? m[4] ?? "");
+  if (!values.size) return command;
+  return command.replace(/\$\{?([A-Za-z_][A-Za-z0-9_]*)\}?|%([A-Za-z_][A-Za-z0-9_]*)%/g, (all, name?: string, cmdName?: string) => values.get(name ?? cmdName ?? "") ?? all);
 }
 
-function toolNameMatches(pattern: string, toolName: string): boolean {
+/** Every form of a command line that a rule holding commands back is compared with: whole, each of
+ *  the commands in it, what each really runs (`sudo -n /usr/bin/curl x` is `curl x`), those it
+ *  gives to something that runs them (`bash -c "curl x"`), and the same without escapes (`c\url`)
+ *  and with its own variables written out. The same as `forms` in command_gate.rs. */
+function commandForms(command: string, depth = 0, out: string[] = []): string[] {
+  if (out.length >= MAX_FORMS) return out;
+  out.push(command.trim());
+  for (const piece of command.split(/[;&|\n`]|\$\(|\{\s/)) {
+    // `then curl x`, `! curl x`: the words before it aren't the command.
+    const segment = piece.replace(/^[\s(){}]+|[\s(){}]+$/g, "").replace(/^(?:(?:!|if|then|elif|else|while|until|do)\s+)+/, "");
+    if (!segment) continue;
+    out.push(segment, normalizeCommandSegment(segment));
+    if (depth < MAX_SHELL_DEPTH) for (const inner of commandsInside(segment)) commandForms(inner, depth + 1, out);
+  }
+  if (depth < MAX_SHELL_DEPTH) {
+    const written = withVariables(command);
+    if (written !== command) commandForms(written, depth + 1, out);
+    const bare = command.replace(/[\\^`]/g, "");
+    if (bare !== command) commandForms(bare, depth + 1, out);
+  }
+  return out;
+}
+
+/** Whether a rule's tool part (`Bash`, `mcp__x*`, `*`) covers a tool. */
+export function toolNameMatches(pattern: string, toolName: string): boolean {
   if (pattern === "*" || pattern === toolName) return true;
   return pattern.length > 1 && pattern.endsWith("*") && toolName.startsWith(pattern.slice(0, -1));
 }
@@ -198,20 +238,19 @@ function pathRuleMatches(pattern: string, input: unknown): boolean {
 }
 
 function ruleMatches(rule: PermissionRule, toolName: string, key: string, input?: unknown): boolean {
-  if (!toolNameMatches(rule.toolName, toolName)) return false;
+  if (!toolNameMatches(rule.toolName, toolName) && !(isCommandTool(toolName) && toolNameMatches(rule.toolName, "Bash"))) return false;
   if (!rule.ruleContent) return true;
   if (PATH_TOOLS.has(toolName)) {
     if (pathRuleMatches(rule.ruleContent, input)) return true;
     // As written, `src/../x` would pass for something under src/.
     return !DOTDOT.test(key) && contentMatches(rule.ruleContent, key, false);
   }
-  if (toolName !== "Bash") return contentMatches(rule.ruleContent, key, false);
+  if (!isCommandTool(toolName)) return contentMatches(rule.ruleContent, key, false);
   if (rule.behavior !== "allow") {
     // A rule that holds a command back covers it in any segment, and by its bare name too:
     // `curl:*` also stops `curl.exe`, `/usr/bin/curl`, `env A=1 curl` and `sudo -n curl`.
     const content = rule.ruleContent;
-    const segments = bashSegments(key);
-    return [key.trim(), ...segments, ...segments.map(normalizeCommandSegment)].some((seg) => contentMatches(content, seg, false));
+    return commandForms(key).some((form) => contentMatches(content, form, false));
   }
   return contentMatches(rule.ruleContent, key.trim(), true);
 }
@@ -221,6 +260,14 @@ function ruleMatches(rule: PermissionRule, toolName: string, key: string, input?
 export function isReadDenied(input: unknown, rules: PermissionRule[] = loadFileRules()): boolean {
   const key = permissionKey("Read", input);
   return rules.some((r) => r.behavior === "deny" && ruleMatches(r, "Read", key, input));
+}
+
+/** The "always allow" rule that covers a call, as it is written in the settings. */
+export function letThroughBy(toolName: string, input: unknown, rules: PermissionRule[]): string | null {
+  const key = permissionKey(toolName, input);
+  const rule = rules.find((r) => r.behavior === "allow" && ruleMatches(r, toolName, key, input));
+  // A command's rules are Bash's, whichever tool runs it.
+  return rule ? formatRule(isCommandTool(toolName) ? { ...rule, toolName: "Bash" } : rule) : null;
 }
 
 export function checkPermission(
@@ -235,9 +282,9 @@ export function checkPermission(
     if (rule.behavior === "deny" && ruleMatches(rule, toolName, key, input)) return "deny";
   }
 
-  if (isProtectedConfigTarget(toolName, input)) return mode === "plan" && toolName !== "Bash" ? "deny" : "ask";
+  if (isProtectedConfigTarget(toolName, input)) return mode === "plan" && !isCommandTool(toolName) ? "deny" : "ask";
 
-  if (toolName === "Bash" && mode !== "skip") {
+  if (isCommandTool(toolName) && mode !== "skip") {
     if (analyzeCommand(key).risk === "destructive") return "ask";
   }
 
@@ -335,14 +382,14 @@ export function checkPermission(
     case "skip":
       return "allow";
     case "plan":
-      return toolName === "Bash" && isAutoApprovableReadOnly(key) ? "allow" : "deny";
+      return isCommandTool(toolName) && isAutoApprovableReadOnly(key) ? "allow" : "deny";
     case "auto":
       if (EDIT_TOOLS.has(toolName)) return "allow";
-      if (toolName === "Bash") return isDangerousCommand(key) ? "ask" : "allow";
+      if (isCommandTool(toolName)) return isDangerousCommand(key) ? "ask" : "allow";
       return "allow";
     case "acceptEdits":
       if (EDIT_TOOLS.has(toolName)) return "allow";
-      if (toolName === "Bash" && autoApproveReadOnly() && isAutoApprovableReadOnly(key)) return "allow";
+      if (isCommandTool(toolName) && autoApproveReadOnly() && isAutoApprovableReadOnly(key)) return "allow";
       return "ask";
     case "ask":
     default:

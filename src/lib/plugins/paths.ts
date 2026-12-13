@@ -1,4 +1,5 @@
 import { invoke } from "@/lib/ipc";
+import { APP_COMMAND } from "@/lib/commandOrigin";
 import { homeDir } from "@tauri-apps/api/path";
 import { runGit } from "@/lib/gitErrors";
 
@@ -80,6 +81,7 @@ export async function run(command: string, cwd?: string, timeoutMs = 120_000): P
     command,
     cwd: cwd ?? null,
     timeoutMs,
+    origin: APP_COMMAND,
   });
   if (res.code !== 0) {
     throw new Error(res.stderr.trim() || res.stdout.trim() || `Command failed (exit ${res.code})`);

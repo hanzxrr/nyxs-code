@@ -1,4 +1,5 @@
 import { invoke } from "@/lib/ipc";
+import { agentCommand } from "@/lib/commandOrigin";
 import { noteShellOwner } from "@/lib/shellOwners";
 import { tool } from "ai";
 import { z } from "zod";
@@ -40,7 +41,7 @@ export function createBashTool(ctx: ToolContext) {
       // for this session (sub-agents share their parent's session).
       const memoryGuard = !memoryLimitLifted(browserChat);
       if (run_in_background) {
-        const sh = await invoke<BgShell>("agent_run_background", { command, cwd: runCwd, description, env: env ?? null, memoryGuard });
+        const sh = await invoke<BgShell>("agent_run_background", { command, cwd: runCwd, description, env: env ?? null, memoryGuard, origin: agentCommand(command, workspace) });
         bgOffsets.set(sh.id, 0);
         noteShellOwner(sh.id, browserChat);
         return (
@@ -68,6 +69,7 @@ export function createBashTool(ctx: ToolContext) {
           memoryGuard,
           toBackground: true,
           description: description ?? null,
+          origin: agentCommand(command, workspace),
         });
       } finally {
         abortSignal?.removeEventListener("abort", cancel);

@@ -1,5 +1,6 @@
 import type { ToolSet } from "ai";
 import { emitEvent } from "@/lib/events";
+import { takeCommandRefusal } from "@/lib/commandPermits";
 
 export async function checkGate(
   gate: PermissionGate | undefined,
@@ -10,7 +11,7 @@ export async function checkGate(
   const allowed = await gate(toolName, input);
   if (allowed) return null;
   emitEvent({ type: "tool.denied", tool: toolName });
-  return gate.refusal?.(toolName, input) ?? `Permission denied by the user for this ${toolName} action.`;
+  return gate.refusal?.(toolName, input) ?? takeCommandRefusal(toolName, input) ?? `Permission denied by the user for this ${toolName} action.`;
 }
 
 export function gateToolSet(tools: ToolSet, gate?: PermissionGate): ToolSet {

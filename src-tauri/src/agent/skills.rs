@@ -145,7 +145,7 @@ fn claude_memory_dir(projects: &Path, workspace: &str) -> Option<PathBuf> {
 
 /// The main checkout of the repository `workspace` is in, also from one of its worktrees, whose
 /// `.git` is a file that points into the main checkout's. None outside a repository.
-fn main_checkout(workspace: &Path) -> Option<PathBuf> {
+pub(super) fn main_checkout(workspace: &Path) -> Option<PathBuf> {
     // A relative path (or an ssh:// one) would end up looking in the app's own folder.
     if !workspace.is_absolute() {
         return None;

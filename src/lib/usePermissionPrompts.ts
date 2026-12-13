@@ -15,6 +15,8 @@ import {
 } from "@/lib/permissions";
 import { settingsFor, settingsSnapshotFor, type NyxsSettings } from "@/lib/settingsRuntime";
 import { setPromptAnswers } from "@/lib/promptAnswers";
+import { ASK_FIRST, commandLetThrough, permitCommand } from "@/lib/commandPermits";
+import { loadWorkspace } from "@/lib/workspace";
 
 const RULES_KEY = "optimicer.permissionRules.v1";
 
@@ -102,7 +104,16 @@ export function usePermissionPrompts(
       ...rulesRef.current,
     ]);
     if (decision === "deny") return false;
-    if (decision === "allow") {
+    const folder = folderOf(chatId);
+    const workspace = folder === undefined ? loadWorkspace() : folder;
+    // Rust has the last word on a command: what it wouldn't let through is asked here instead. One
+    // to ask about goes to it first too: a rule may forbid something in a script it runs, and then
+    // there is nothing to ask.
+    const how = decision === "allow" ? commandLetThrough(toolName, input, effectiveMode(chatModeOf(chatId), settings), [...loadFileRules(settings), ...rulesRef.current]) : ASK_FIRST;
+    const answer = await permitCommand(toolName, input, workspace, how);
+    const permit = decision === "ask" && answer === "granted" ? "ask" : answer;
+    if (permit === "denied") return false;
+    if (permit === "granted") {
       if (toolName === "RequestPermission") preapprovedRef.current.add(chatId);
       return true;
     }
@@ -122,7 +133,7 @@ export function usePermissionPrompts(
         return next;
       });
     }
-    return result.allow;
+    return result.allow && (await permitCommand(toolName, input, workspace, { by: "user" })) === "granted";
   }, [chatModeOf, folderOf]);
 
   const notifiedChatsRef = useRef<Set<string>>(new Set());

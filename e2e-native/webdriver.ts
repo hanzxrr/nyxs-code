@@ -86,7 +86,7 @@ export class Session {
       `the "${name}" button`,
       `const name = arguments[0];
        const els = [...document.querySelectorAll("button, [role=button], [role=option]")];
-       return els.find((b) => b.offsetParent !== null && ((b.getAttribute("aria-label") || "").trim() === name || b.textContent.trim() === name)) || null;`,
+       return els.find((b) => b.offsetParent !== null && ((b.getAttribute("aria-label") || "").trim() === name || b.textContent.trim() === name || [...b.childNodes].some((n) => n.textContent.trim() === name))) || null;`,
       timeoutMs,
       name,
     );

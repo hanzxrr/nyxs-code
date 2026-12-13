@@ -1,4 +1,5 @@
 import { invoke } from "@/lib/ipc";
+import { APP_COMMAND } from "@/lib/commandOrigin";
 import type { PickedElement } from "@/lib/pickedElement";
 import { classifyAddress } from "./addressInput";
 
@@ -28,7 +29,7 @@ export async function bootServer(opts: {
   const started = !opts.shellId;
   const shellId =
     opts.shellId ??
-    (await invoke<{ id: string }>("agent_run_background", { command: opts.command, cwd: opts.cwd, description: opts.description, env: opts.env ?? null })).id;
+    (await invoke<{ id: string }>("agent_run_background", { command: opts.command, cwd: opts.cwd, description: opts.description, env: opts.env ?? null, origin: APP_COMMAND })).id;
   opts.onShell?.(shellId, started);
   return invoke<string>("agent_wait_for_server", { url: opts.url, shellId, timeoutMs: SERVER_START_TIMEOUT_MS, cwd: opts.cwd });
 }

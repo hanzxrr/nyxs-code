@@ -45,6 +45,26 @@ window freezes. A command declared `#[tauri::command(async)]` runs on a worker t
 - Commands that run programs check a backend allowlist (`EXEC_ALLOWED` in `agent/shell/run.rs` only
   lets `agent_exec` run `git` and `gh`). Don't widen it from the frontend.
 - Paths the agent may touch go through `agent/scope.rs` (canonicalized, `..` rejected).
+- **An agent's command runs only with a permit from Rust** (`agent/command_gate.rs`), one for each run of
+  that exact text. The permission gate asks for it (`permitCommand`, `src/lib/commandPermits.ts`) saying
+  what lets the command through (mode, rule or the user's answer); Rust checks that against the `deny` and
+  `ask` rules in the settings files and what the command does, and answers granted, ask or denied. A new
+  gate for an agent's tools has to ask for it, or its commands end in "nobody allowed this command".
+- A new caller of `agent_run` or `agent_run_background` passes `origin` (`src/lib/commandOrigin.ts`):
+  `agentCommand(…)` for the agent's, `APP_COMMAND` for the app's own, which need no permit. Without it
+  the command counts as the agent's.
+- `agent/command_safety.rs` and `src/lib/bashSafety.ts` judge commands alike, and so do the rules in
+  `command_gate.rs` (`Forms`) and `permissions.ts` (`commandForms`): both languages' tests read
+  `src/lib/__tests__/fixtures/commandSafety.json`. Change both and add the case there. Only Rust reads the
+  scripts a command starts (`command_scripts.rs`).
+- **The agents with a CLI of their own run their tools themselves**, and ask before some only (none in skip
+  mode), so `deny` rules reach them another way (`src/lib/agentRules.ts`): a `PreToolUse` hook in Claude
+  Code's `initialize`, `--deny` flags for Grok, and for Codex a hook on its command line that runs
+  `app.exe --nyxs-command-check` (`codexHook.ts`). Tried with the real CLIs on 2026-12-12. Codex lets a
+  command through when its hook fails, so a failed one stops the turn; on Windows it runs hooks in
+  PowerShell (`& "…"`). Antigravity gets `deny` rules in `--settings` and **ignored them** with
+  `--dangerously-skip-permissions`. Cursor, OpenCode, DeepSeek Harness and Devin only follow the rules when
+  they ask. Try a new one with a harmless rule before saying it's covered.
 - HTTP scopes in `src-tauri/capabilities/*.json` use URLPattern: a literal IP prefix such as
   `http://192.168.*:*/*` never matches. Use regex groups like
   `http://(192\\.168\\.\\d{1,3}\\.\\d{1,3}):*/*`. `security_config.rs` tests the capability with the

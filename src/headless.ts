@@ -4,6 +4,7 @@ import type { PermissionMode } from "@/components/ui/claude-style-chat-input";
 import { streamChat, type CacheStats } from "@/lib/ai";
 import { getActiveModels, getModel, runsInCli, type ModelInfo } from "@/lib/models";
 import { checkPermission, loadFileRules, describePermission } from "@/lib/permissions";
+import { commandLetThrough, permitCommand } from "@/lib/commandPermits";
 import { loadSelectedModel, loadSettings } from "@/lib/settings";
 import { getMergedSettings, setSettingsWorkspace } from "@/lib/settingsRuntime";
 import { runCloudTurn, type CloudJob } from "./cloudWorker";
@@ -181,7 +182,7 @@ export async function runHeadless(args: HeadlessArgs, deps: HeadlessDeps = { cha
       },
       gate: async (toolName, input) => {
         const verdict = checkPermission(toolName, input, mode, rules);
-        if (verdict === "allow") return true;
+        if (verdict === "allow" && (await permitCommand(toolName, input, args.cwd, commandLetThrough(toolName, input, mode, rules))) === "granted") return true;
         const what = describePermission(toolName, input);
         denied.push(what);
         void event({ type: "permission_denied", tool: toolName, detail: what });

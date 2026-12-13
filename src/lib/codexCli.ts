@@ -29,6 +29,7 @@ import { splitAnswer } from "./questionAnswers";
 import { invoke } from "./ipc";
 import { currentUserProfilePrompt } from "./prompts/userProfile";
 import { cliNotesPrompt, notesToolsFor } from "./memory/memoryPrompt";
+import { codexCheckLine, codexHookArgs, codexHookReady } from "./codexHook";
 
 /**
  * OpenAI's Codex CLI driven through its app-server (`codex app-server`): JSON-RPC over stdio,
@@ -47,9 +48,9 @@ const LOGIN_HINT = "Inicia sesión con «codex login».";
 const TOOL_TIMEOUT_SEC = 3600;
 
 /** Opens the app-server and does its handshake: `initialize`, then the `initialized` notification. */
-async function openAppServer(cwd: string | null | undefined, onLine: (rpc: Rpc) => (line: string) => void): Promise<{ rpc: Rpc; proc: CliProcess }> {
+async function openAppServer(cwd: string | null | undefined, onLine: (rpc: Rpc) => (line: string) => void, args: string[] = []): Promise<{ rpc: Rpc; proc: CliProcess }> {
   const rpc = new Rpc(LABEL, { bare: true });
-  const proc = await startCliProcess("codex", ["app-server"], cwd, onLine(rpc));
+  const proc = await startCliProcess("codex", ["app-server", ...args], cwd, onLine(rpc));
   rpc.proc = proc;
   void proc.exited.then((code) => {
     const tail = proc.stderrTail.slice(-5).join("\n").trim();
@@ -61,10 +62,12 @@ async function openAppServer(cwd: string | null | undefined, onLine: (rpc: Rpc) 
 }
 
 /** The chat's permission mode as Codex's own approval policy and sandbox. Whatever Codex then
- *  asks about still goes through Nyxs' permission rules. */
-function policyFor(t: AgentCliTurn): { approvalPolicy: string; sandbox: string } {
+ *  asks about still goes through Nyxs' permission rules.
+ *  `unchecked`: the user has deny rules and Codex can't run the hook that holds it to them. It then
+ *  asks before each command in skip mode, where nothing is sandboxed, and Nyxs answers by itself. */
+function policyFor(t: AgentCliTurn, unchecked = false): { approvalPolicy: string; sandbox: string } {
   if (t.planMode || t.permissionMode === "plan") return { approvalPolicy: "on-request", sandbox: "read-only" };
-  if (t.permissionMode === "skip") return { approvalPolicy: "never", sandbox: "danger-full-access" };
+  if (t.permissionMode === "skip") return { approvalPolicy: unchecked ? "untrusted" : "never", sandbox: "danger-full-access" };
   if (t.permissionMode === "ask") return { approvalPolicy: "untrusted", sandbox: "workspace-write" };
   return { approvalPolicy: "on-request", sandbox: "workspace-write" };
 }
@@ -172,6 +175,8 @@ export async function streamCodexCli(t: AgentCliTurn): Promise<string> {
   const out = createTurnOutput(t);
   let threadId = "";
   let turnId = "";
+  /** The connection, once open: what Codex says first comes before this turn has it at hand. */
+  let rpcNow: Rpc | null = null;
   let cancelled = false;
   let finish: (turn: Json) => void = () => undefined;
   const done = new Promise<Json>((resolve) => {
@@ -246,6 +251,15 @@ export async function streamCodexCli(t: AgentCliTurn): Promise<string> {
           if (!totalBefore) totalBefore = usageMinus((lastUsage.total ?? {}) as Json, last);
         }
         break;
+      case "hook/completed": {
+        // Codex runs the command anyway when a hook fails: with the rules unchecked, the turn stops.
+        const run = (params.run ?? {}) as Json;
+        if (check && run.source === "sessionFlags" && run.eventName === "preToolUse" && run.status === "failed") {
+          if (threadId && turnId) void (rpcNow as Rpc | null)?.request("turn/interrupt", { threadId, turnId }).catch(() => undefined);
+          finish({ status: "failed", error: { message: `${LABEL} no pudo comprobar tus reglas de permisos antes de un comando, así que se ha parado.` } });
+        }
+        break;
+      }
       case "turn/completed":
         finish((params.turn ?? {}) as Json);
         break;
@@ -314,11 +328,29 @@ export async function streamCodexCli(t: AgentCliTurn): Promise<string> {
     }
   };
 
-  const { rpc, proc } = await openAppServer(t.workspace, (r) => {
-    r.onNotification = onNotification;
-    r.onRequest = onRequest;
-    return (line) => r.line(line);
-  });
+  // Codex asks before few commands: the user's deny rules hold it through a hook (codexHook.ts).
+  const check = t.ephemeral ? null : await codexCheckLine(t.workspace);
+  const open = () =>
+    openAppServer(
+      t.workspace,
+      (r) => {
+        r.onNotification = onNotification;
+        r.onRequest = onRequest;
+        return (line) => r.line(line);
+      },
+      check ? codexHookArgs(check) : [],
+    );
+  const hookState = async (s: Awaited<ReturnType<typeof open>>) =>
+    check ? codexHookReady(check, await s.rpc.request("hooks/list", { cwds: [s.proc.cwd] }, STARTUP_TIMEOUT_MS).catch(() => null)) : "yes";
+  let server = await open();
+  let hook = await hookState(server);
+  if (hook === "again") {
+    server.proc.kill();
+    server = await open();
+    hook = await hookState(server);
+  }
+  const { rpc, proc } = server;
+  rpcNow = rpc;
   subagents = createCodexSubagents({
     runId: proc.runId,
     toolOf: toolOfItem,
@@ -350,7 +382,7 @@ export async function streamCodexCli(t: AgentCliTurn): Promise<string> {
     const account = await rpc.request("account/read", { refreshToken: false }, STARTUP_TIMEOUT_MS);
     if (!account.account && account.requiresOpenaiAuth !== false) throw new AgentCliAuthError(`${LABEL} no tiene una sesión iniciada. ${LOGIN_HINT}`);
 
-    const policy = policyFor(t);
+    const policy = policyFor(t, hook !== "yes");
     const config = await mcpConfig(t.workspace, t.chatKey, !!t.gate);
     for (const name of Object.keys((config?.mcp_servers ?? {}) as Json)) hostedNames.add(name);
     const model = t.model.apiModel !== AGENT_CLI_DEFAULT_MODEL ? t.model.apiModel : null;

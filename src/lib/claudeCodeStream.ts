@@ -5,6 +5,7 @@ import type { CacheStats, ChatTurn } from "./ai";
 import type { InboxMessage, TurnInbox } from "./turnInbox";
 import type { PublishedChange } from "./prDetect";
 import { EDIT_TOOLS } from "./permissions";
+import { takeCommandRefusal } from "./commandPermits";
 import {
   buildToolDetail,
   previewToolOutput,
@@ -241,7 +242,7 @@ export async function decidePermission(c: StreamTurn, toolName: string, input: J
     };
   }
   const allowed = c.t.gate ? await c.t.gate(toolName, input) : true;
-  if (!allowed) return { behavior: "deny", message: c.t.gate?.refusal?.(toolName, input) ?? "The user denied this action." };
+  if (!allowed) return { behavior: "deny", message: c.t.gate?.refusal?.(toolName, input) ?? takeCommandRefusal(toolName, input) ?? "The user denied this action." };
   await trackEdit(c, editedPath(toolName, input));
   if (toolUseId && c.shell) {
     // The command runs once this is answered: not before the snapshot it is compared with.

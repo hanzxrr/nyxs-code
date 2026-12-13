@@ -104,6 +104,9 @@ mod cli_install;
 pub(crate) mod cli_process;
 mod cli_project_config;
 mod codex_login;
+pub(crate) mod command_gate;
+mod command_safety;
+mod command_scripts;
 mod file_history;
 #[cfg(windows)]
 mod host_pipe;
@@ -129,7 +132,7 @@ mod sessions;
 mod settings;
 mod shadow_git;
 mod shell;
-mod skills;
+pub(crate) mod skills;
 pub(crate) mod vfs;
 mod video;
 #[cfg(all(windows, test))]
@@ -144,6 +147,7 @@ pub use claude_code::*;
 pub use cli_accounts::*;
 pub use cli_install::*;
 pub use cli_project_config::*;
+pub use command_gate::*;
 pub use file_history::*;
 pub use files::*;
 pub use managed_dirs::*;

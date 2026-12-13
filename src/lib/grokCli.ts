@@ -1,6 +1,7 @@
 import { startCliProcess, cliEffortFor, AGENT_CLI_DEFAULT_MODEL, type AgentCliTurn } from "./agentCli";
 import { initializeParams, Rpc, streamAcpAgent, STARTUP_TIMEOUT_MS, toolOf, type AcpContext, type AcpSpec, type Json } from "./acpAgent";
 import { createGrokSubagents } from "./grokSubagents";
+import { grokDenyArgs } from "./agentRules";
 import type { ModelInfo } from "./models";
 
 /**
@@ -12,7 +13,8 @@ import type { ModelInfo } from "./models";
  *  `stdio`. The CLI fails a turn at a level the model lacks rather than rounding, so the level
  *  is the closest one the model offers. */
 function agentArgs(t: AgentCliTurn): string[] {
-  const args = ["agent"];
+  // The user's deny rules, which Grok holds to in every mode: it runs reads without asking.
+  const args = [...grokDenyArgs(t.workspace), "agent"];
   if (t.model.apiModel !== AGENT_CLI_DEFAULT_MODEL) args.push("-m", t.model.apiModel);
   const effort = cliEffortFor(t.model, t.effort);
   if (effort) args.push("--reasoning-effort", effort);

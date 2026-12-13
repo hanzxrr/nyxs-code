@@ -22,6 +22,7 @@ import { BROWSER_MCP_SERVER } from "./browserTools";
 import { VIDEO_MCP_SERVER } from "./videoTools";
 import { CHAT_MCP_SERVER, registerChatTurn } from "./chatMcp";
 import { sessionGuide } from "./cliGuide";
+import { antigravityDenyRules } from "./agentRules";
 import { cliNotesPrompt, notesToolsFor } from "./memory/memoryPrompt";
 import { MEMORY_MCP_SERVER } from "./memory/names";
 import { antigravityMcpEnv, syncAntigravityMcp } from "./mcpBridge";
@@ -49,11 +50,13 @@ const PRIOR_CONTEXT_CHAR_BUDGET = 60_000;
  *  a plan, and the browser's calls go through the chat's own permission mode when they arrive
  *  (browserMcp.ts), as Claude Code's do. `--settings` replaces the `permissions` of the user's
  *  settings.json for the run, so theirs (`user`) are sent along. */
-export function hostedToolsSettings(served: { browser: boolean; chatTools: boolean; video?: boolean; notes?: boolean }, user?: Json | null): string | null {
+export function hostedToolsSettings(served: { browser: boolean; chatTools: boolean; video?: boolean; notes?: boolean }, user?: Json | null, denied: readonly string[] = []): string | null {
   const ours = [...(served.chatTools ? [`mcp(${CHAT_MCP_SERVER}/*)`] : []), ...(served.browser ? [`mcp(${BROWSER_MCP_SERVER}/*)`] : []), ...(served.video ? [`mcp(${VIDEO_MCP_SERVER}/*)`] : []), ...(served.notes ? [`mcp(${MEMORY_MCP_SERVER}/*)`] : [])];
-  if (!ours.length) return null;
+  if (!ours.length && !denied.length) return null;
+  const refused = Array.isArray(user?.deny) ? (user.deny as unknown[]).filter((r): r is string => typeof r === "string") : [];
+  const deny = [...new Set([...refused, ...denied])];
   const theirs = Array.isArray(user?.allow) ? (user.allow as unknown[]).filter((r): r is string => typeof r === "string") : [];
-  return JSON.stringify({ permissions: { ...(user ?? {}), allow: [...new Set([...theirs, ...ours])] } });
+  return JSON.stringify({ permissions: { ...(user ?? {}), allow: [...new Set([...theirs, ...ours])], ...(deny.length ? { deny } : {}) } });
 }
 
 function runArgs(t: AgentCliTurn, conversation: string | undefined, settings: string | null): string[] {
@@ -171,8 +174,10 @@ export async function streamAntigravityCli(t: AgentCliTurn): Promise<string> {
           gate: t.gate,
         })
       : null;
-  const userPermissions = served.browser || served.chatTools ? await invoke<Json | null>("agent_cli_antigravity_permissions").catch(() => null) : null;
-  const settings = hostedToolsSettings(served, userPermissions);
+  // The user's deny rules: agy can't ask in a headless run, and skip mode lets everything through.
+  const denied = antigravityDenyRules(t.workspace);
+  const userPermissions = served.browser || served.chatTools || denied.length ? await invoke<Json | null>("agent_cli_antigravity_permissions").catch(() => null) : null;
+  const settings = hostedToolsSettings(served, userPermissions, denied);
   // The servers' entries are global; this tells the proxies agy starts this Nyxs and chat.
   const env = served.browser || served.chatTools || served.notes ? await antigravityMcpEnv(t.chatKey) : undefined;
   const prompt = promptText(current, guide + priorContext(resume.since, PRIOR_CONTEXT_CHAR_BUDGET), prior);

@@ -1,5 +1,8 @@
 import { shellSegments } from "./shellWords";
 
+// Rust judges commands too, right before they run (src-tauri/src/agent/command_safety.rs). Both are
+// held to the cases in __tests__/fixtures/commandSafety.json: a change here goes there as well.
+
 export type CommandRisk = "safe" | "dangerous" | "destructive";
 
 /** What a command can do that the user should know before allowing it: the key of its text
@@ -89,6 +92,9 @@ const COMMAND_WRAPPERS: Record<string, ReadonlySet<string>> = {
   xargs: new Set(["-a", "-d", "-E", "-I", "-L", "-n", "-P", "-s", "--arg-file", "--delimiter", "--max-args", "--max-lines", "--max-procs"]),
   command: new Set(),
   builtin: new Set(),
+  setsid: new Set(),
+  busybox: new Set(),
+  watch: new Set(["-n", "--interval"]),
   wsl: new Set(["-d", "-u", "--distribution", "--user", "--cd"]),
 };
 
@@ -120,7 +126,7 @@ function resolveCommand(segment: string): { words: string[]; wrappers: string[] 
   while (i < words.length) {
     while (i < words.length && ASSIGNMENT.test(words[i])) i++;
     const name = commandName(words[i] ?? "");
-    const valued = COMMAND_WRAPPERS[name];
+    const valued = isCommandWrapper(name) ? COMMAND_WRAPPERS[name] : undefined;
     // `command -v x` only looks x up.
     if (!valued || (name === "command" && /^-[vV]$/.test(words[i + 1] ?? ""))) break;
     wrappers.push(name);
@@ -147,10 +153,34 @@ function firstToken(segment: string): string {
   return commandName(resolveCommand(segment).words[0] ?? "");
 }
 
+/** Commands whose arguments are the command to run. */
+const RUNS_ITS_WORDS = new Set(["eval", "exec", "iex", "invoke-expression", "start", "start-process", "saps"]);
+
 const SHELLS = new Set(["bash", "sh", "zsh", "fish", "dash", "ksh", "ash"]);
 
-/** The command lines a segment hands to another shell: `bash -c "…"`, `cmd /c …`,
- *  `powershell -Command …`. */
+/** What PowerShell's `-EncodedCommand` hides: UTF-16 text in base64. */
+function decodePowerShell(text: string): string | null {
+  // `atob` skips spaces, which the shell would never pass on inside the word.
+  if (!/^[A-Za-z0-9+/]+=*$/.test(text)) return null;
+  try {
+    const bytes = atob(text.replace(/=+$/, ""));
+    let out = "";
+    for (let i = 0; i + 1 < bytes.length; i += 2) out += String.fromCharCode(bytes.charCodeAt(i) | (bytes.charCodeAt(i + 1) << 8));
+    // Half a character, as Rust reads it.
+    return out.replace(/[\uD800-\uDBFF](?![\uDC00-\uDFFF])|(?<![\uD800-\uDBFF])[\uDC00-\uDFFF]/g, "\uFFFD") || null;
+  } catch {
+    return null;
+  }
+}
+
+/** Whether a word is PowerShell's `-EncodedCommand`, which it takes cut short too (`-enc`, `-e`). */
+function isEncodedFlag(word: string): boolean {
+  const w = word.toLowerCase();
+  return w === "-ec" || (w.length > 1 && "-encodedcommand".startsWith(w));
+}
+
+/** The command lines a segment hands to something that runs them: another shell (`bash -c "…"`,
+ *  `cmd /c …`, `powershell -Command …`), `eval`, `Start-Process`, `find -exec`. */
 function innerCommands(words: string[]): string[] {
   const name = commandName(words[0] ?? "");
   const rest = words.slice(1);
@@ -160,7 +190,14 @@ function innerCommands(words: string[]): string[] {
     return at >= 0 && rest[at + 1] !== undefined ? [rest[at + 1]] : [];
   }
   if (name === "cmd") return after(rest.findIndex((w) => /^\/[ck]$/i.test(w)));
+  if (RUNS_ITS_WORDS.has(name)) return [rest.filter((w) => w && !w.startsWith("-")).join(" ")];
+  if (name === "find") return rest.flatMap((w, i) => (/^-(exec|execdir|ok|okdir)$/.test(w) ? after(i) : []));
   if (name === "powershell" || name === "pwsh") {
+    const encoded = rest.findIndex(isEncodedFlag);
+    if (encoded >= 0) {
+      const text = rest[encoded + 1] === undefined ? null : decodePowerShell(rest[encoded + 1]);
+      return text ? [text] : [];
+    }
     const at = rest.findIndex((w) => /^-(c|command)$/i.test(w));
     if (at >= 0) return after(at);
     // Windows PowerShell takes a command by default (pwsh a script file). Which word starts it
@@ -169,6 +206,11 @@ function innerCommands(words: string[]): string[] {
     return rest.flatMap((w, i) => (w.startsWith("-") ? [] : [rest.slice(i).join(" ")]));
   }
   return [];
+}
+
+/** The command lines a segment starts in another shell, past its wrappers. */
+export function commandsInside(segment: string): string[] {
+  return innerCommands(resolveCommand(segment).words);
 }
 
 /** `format D:` or `mkfs…`, as the command itself rather than a word inside another one

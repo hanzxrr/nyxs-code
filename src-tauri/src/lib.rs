@@ -61,6 +61,7 @@ mod worktree;
 
 #[cfg(windows)]
 pub use agent::detach_helper_main;
+pub use agent::{command_check_main, COMMAND_CHECK_FLAG};
 pub use agent::{mcp_proxy_main, MCP_PROXY_FLAG};
 
 /// Writes where the window is to disk now. Called right before an update installs: on Windows
@@ -213,6 +214,9 @@ pub fn run() {
             agent::agent_glob,
             agent::agent_grep,
             agent::agent_run,
+            agent::agent_command_permit,
+            agent::agent_command_denied,
+            agent::agent_command_check_line,
             agent::agent_run_cancel,
             agent::agent_run_to_background,
             agent::agent_git,

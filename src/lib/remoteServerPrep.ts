@@ -1,4 +1,5 @@
 import { invoke } from "@/lib/ipc";
+import { APP_COMMAND } from "@/lib/commandOrigin";
 
 // Getting a remote machine ready to run a project's Node dev server: what can be done without
 // the user is done, and the one thing that adds a program to their machine, Node, asks first.
@@ -59,7 +60,7 @@ const lastLines = (text: string, n: number) => text.split(/\r?\n/).map((l) => l.
 
 /** Runs an install in a background shell, whose output the tab shows, until it ends. */
 async function runToEnd(command: string, cwd: string, description: string, onShell: (id: string, started: boolean) => void): Promise<void> {
-  const { id } = await invoke<{ id: string }>("agent_run_background", { command, cwd, description, env: null });
+  const { id } = await invoke<{ id: string }>("agent_run_background", { command, cwd, description, env: null, origin: APP_COMMAND });
   onShell(id, true);
   let output = "";
   let after = 0;

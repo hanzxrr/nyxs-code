@@ -1,4 +1,5 @@
 import { desktopOs } from "@/lib/desktopOs";
+import { APP_COMMAND } from "@/lib/commandOrigin";
 import { invoke } from "@/lib/ipc";
 import { isRemotePath } from "@/lib/remote";
 import { folderCodeTrusted, getMergedSettings } from "@/lib/settingsRuntime";
@@ -344,6 +345,7 @@ export async function runDiagnosticsForFile(
       cwd: workspace,
       timeoutMs: config.timeoutMs,
       env,
+      origin: APP_COMMAND,
     });
 
     if (res.timed_out) return null;

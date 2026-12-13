@@ -2,6 +2,7 @@
 
 use super::env::shell_command;
 use super::memory_guard::{self, MemoryStop};
+use crate::agent::command_gate::{self, CommandOrigin};
 use crate::agent::*;
 use crate::error::CmdError;
 use std::sync::atomic::AtomicBool;
@@ -441,7 +442,9 @@ pub fn agent_run_background(
     description: Option<String>,
     env: Option<std::collections::HashMap<String, String>>,
     memory_guard: Option<bool>,
+    origin: Option<CommandOrigin>,
 ) -> Result<BgShell, CmdError> {
+    command_gate::check(&command, cwd.as_deref(), origin.as_ref())?;
     if let Some(r) = cwd.as_deref().and_then(crate::remote::parse) {
         let mut child = crate::remote::procs::spawn(
             &r.host,

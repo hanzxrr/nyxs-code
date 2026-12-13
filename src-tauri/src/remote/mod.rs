@@ -415,6 +415,7 @@ mod live {
             None,
             None,
             None,
+            Some(CommandOrigin::app()),
         ))
         .unwrap();
         let v = serde_json::to_value(&ran).unwrap();
@@ -448,6 +449,7 @@ mod live {
             None,
             None,
             None,
+            Some(CommandOrigin::app()),
         ))
         .unwrap();
         assert_eq!(
@@ -466,6 +468,7 @@ mod live {
             None,
             None,
             None,
+            Some(CommandOrigin::app()),
         ))
         .unwrap();
         assert_eq!(

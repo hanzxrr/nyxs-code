@@ -12,6 +12,7 @@ vi.mock("@tauri-apps/api/core", () => ({
     if (cmd === "agent_read_text") return files.get(path) ?? null;
     if (cmd === "agent_file_mtime") return files.has(path) ? 1 : null;
     if (cmd === "agent_allow_ui_path") return null;
+    if (cmd === "agent_command_permit") return { answer: (args.how as { mode?: string }).mode === "ask" ? "ask" : "granted" };
     if (cmd.startsWith("plugin:")) return 0;
     throw new Error(`unexpected command ${cmd}`);
   }),

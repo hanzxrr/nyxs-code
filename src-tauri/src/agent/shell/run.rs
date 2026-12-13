@@ -6,6 +6,7 @@ use super::env::shell_command;
 #[cfg(target_os = "windows")]
 use super::host::{persistent_shell_enabled, run_on_host};
 use super::memory_guard::{self, MemoryStop};
+use crate::agent::command_gate::{self, CommandOrigin};
 use crate::agent::output_log::LogRequest;
 use crate::agent::*;
 use std::sync::atomic::AtomicBool;
@@ -194,6 +195,7 @@ fn run_remote(
 /// own commands and once the user allowed more for the session), and `to_background` lets it
 /// move to the background, by `agent_run_to_background` with its `run_id` or at its time limit,
 /// instead of being stopped there; `description` is then its title in Background tasks.
+/// `origin` says who it is from: the user's deny rules hold back the agent's (`command_gate`).
 #[tauri::command]
 #[allow(clippy::too_many_arguments)]
 pub async fn agent_run(
@@ -207,6 +209,7 @@ pub async fn agent_run(
     memory_guard: Option<bool>,
     to_background: Option<bool>,
     description: Option<String>,
+    origin: Option<CommandOrigin>,
 ) -> Result<RunResult, String> {
     let request = AgentRequest {
         memory_guard: memory_guard.unwrap_or(false),
@@ -214,6 +217,7 @@ pub async fn agent_run(
         description,
     };
     tauri::async_runtime::spawn_blocking(move || {
+        command_gate::check(&command, cwd.as_deref(), origin.as_ref())?;
         run_command(
             command,
             cwd,
