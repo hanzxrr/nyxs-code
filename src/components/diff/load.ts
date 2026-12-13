@@ -2,7 +2,7 @@ import { invoke } from "@/lib/ipc";
 import { classifyGitFailure, runGit, type GitFailure } from "@/lib/gitErrors";
 import { MAX_NEW_FILES, readNewFiles } from "@/lib/gitNewFiles";
 import { DIFF_FLAGS, PLAIN_PATHS, defaultBaseRef, resolveDiffBase, type DiffMode } from "@/lib/gitBase";
-import { comparePaths, newFileHunks, parseNumstat, parsePatch, type DiffFile } from "./parse";
+import { comparePaths, newFileHunks, parseNumstat, parseWholeFiles, type DiffFile, type NumstatEntry } from "./parse";
 
 export interface Loaded {
   branch: string;
@@ -45,13 +45,75 @@ export async function loadChanges(
     runGit(workspace, ["--no-optional-locks", ...PLAIN_PATHS, "diff", ...DIFF_FLAGS, ...ws, base]),
     untracked,
   ]);
-  const patches = parsePatch(patch.stdout);
-  const files: DiffFile[] = parseNumstat(numstat.stdout).map((n) => {
+  const stats = parseNumstat(numstat.stdout);
+  const { patches, cut } = parseWholeFiles(patch.stdout);
+  if (cut) {
+    const unread = stats.filter((n) => !n.binary && !patches.has(n.path));
+    await readCutPatches(workspace, ["--no-optional-locks", "--literal-pathspecs", ...PLAIN_PATHS, "diff", ...DIFF_FLAGS, ...ws, base], unread, patches);
+  }
+  const files: DiffFile[] = stats.map((n) => {
     const p = patches.get(n.path);
     return { path: n.path, added: n.added, removed: n.removed, hunks: p?.hunks ?? [], binary: n.binary || p?.binary, missing: !p && !n.binary };
   });
   files.push(...newFiles);
   return files.sort((a, b) => comparePaths(a.path, b.path));
+}
+
+/** Changed lines one batch of files may have, so their patches fit in what a git run returns
+ *  (its first and last 256 KB). A file with more goes alone. */
+const BATCH_LINES = 3000;
+/** Characters of paths per batch: a Windows command line holds 32k. */
+const BATCH_PATH_CHARS = 8000;
+/** Git runs a load may add for the patches its first read cut (~165 ms each on Windows), and
+ *  how many at once. Past them the files left stay unread. */
+const MAX_EXTRA_RUNS = 16;
+const EXTRA_RUNS_AT_ONCE = 4;
+
+/** The patches the first read cut out, read again in batches of files (`git diff … -- paths`)
+ *  into `patches`. A batch cut again reads its files left one by one; a file cut on its own
+ *  has a patch too big to show, and stays without one. */
+async function readCutPatches(
+  workspace: string,
+  diff: string[],
+  unread: NumstatEntry[],
+  patches: Map<string, Pick<DiffFile, "hunks" | "binary">>,
+): Promise<void> {
+  const queue: NumstatEntry[][] = [];
+  let batch: NumstatEntry[] = [];
+  let lines = 0;
+  let chars = 0;
+  for (const f of unread) {
+    const n = f.added + f.removed;
+    const c = f.path.length + (f.from?.length ?? 0);
+    if (batch.length && (lines + n > BATCH_LINES || chars + c > BATCH_PATH_CHARS)) {
+      queue.push(batch);
+      batch = [];
+      lines = 0;
+      chars = 0;
+    }
+    batch.push(f);
+    lines += n;
+    chars += c;
+  }
+  if (batch.length) queue.push(batch);
+  let runs = 0;
+  const worker = async () => {
+    while (queue.length && runs < MAX_EXTRA_RUNS) {
+      runs++;
+      const files = queue.shift()!;
+      // A rename is found only with both of its paths.
+      const paths = files.flatMap((f) => (f.from ? [f.from, f.path] : [f.path]));
+      const r = await runGit(workspace, [...diff, "--", ...paths]).catch(() => null);
+      if (!r || r.code !== 0) continue;
+      const read = parseWholeFiles(r.stdout);
+      for (const f of files) {
+        const p = read.patches.get(f.path);
+        if (p) patches.set(f.path, p);
+      }
+      if (read.cut && files.length > 1) queue.push(...files.filter((f) => !patches.has(f.path)).map((f) => [f]));
+    }
+  };
+  await Promise.all(Array.from({ length: EXTRA_RUNS_AT_ONCE }, worker));
 }
 
 /** The default branch per folder: it rarely changes, and looking it up costs up to five git

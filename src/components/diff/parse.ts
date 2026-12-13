@@ -65,6 +65,30 @@ export function parsePatch(raw: string): Map<string, Pick<DiffFile, "hunks" | "b
   return out;
 }
 
+/** The line Rust puts where it left out the middle of a long output (`CaptureBuf::text`):
+ *  a git run returns its first and last 256 KB. */
+const CUT_LINE = /\n… \[\d+ bytes de salida omitidos\] …\n/;
+
+/** A git output cut in the middle: what came before and after the cut. Null when it is whole. */
+export function splitCut(raw: string): { head: string; tail: string } | null {
+  const m = CUT_LINE.exec(raw);
+  return m ? { head: raw.slice(0, m.index), tail: raw.slice(m.index + m[0].length) } : null;
+}
+
+/** parsePatch of a patch that may have been cut: only the files whose patch came whole. The
+ *  last one before the cut and the one the cut ends in are left out (their hunks are partial),
+ *  as is every file in between. */
+export function parseWholeFiles(raw: string): { patches: Map<string, Pick<DiffFile, "hunks" | "binary">>; cut: boolean } {
+  const cut = splitCut(raw);
+  if (!cut) return { patches: parsePatch(raw), cut: false };
+  const patches = parsePatch(cut.head);
+  const last = [...patches.keys()].pop();
+  if (last !== undefined) patches.delete(last);
+  // The tail's first lines belong to a file whose `diff --git` line was cut: parsePatch skips them.
+  for (const [path, p] of parsePatch(cut.tail)) patches.set(path, p);
+  return { patches, cut: true };
+}
+
 /** The one hunk of a file git doesn't track yet: all its lines, added. */
 export function newFileHunks(text: string): Hunk[] {
   const lines = text.split("\n");
@@ -74,16 +98,36 @@ export function newFileHunks(text: string): Hunk[] {
   return [{ oldStart: 0, oldCount: 0, newStart: 1, newCount: rows.length, rows }];
 }
 
-/** `git diff --numstat` lines: "added\tremoved\tpath" ("-" for binary). */
-export function parseNumstat(raw: string): { path: string; added: number; removed: number; binary: boolean }[] {
-  return raw
+export interface NumstatEntry {
+  path: string;
+  /** A renamed file's old path. */
+  from?: string;
+  added: number;
+  removed: number;
+  binary: boolean;
+}
+
+/** `git diff --numstat` lines: "added\tremoved\tpath" ("-" for binary). Of an output cut in the
+ *  middle (some ten thousand files), the line on each side of the cut may be partial: both go. */
+export function parseNumstat(raw: string): NumstatEntry[] {
+  const cut = splitCut(raw);
+  const text = cut ? cut.head.slice(0, cut.head.lastIndexOf("\n") + 1) + (cut.tail.includes("\n") ? cut.tail.slice(cut.tail.indexOf("\n") + 1) : "") : raw;
+  return text
     .split("\n")
     .map((l) => l.split("\t"))
     .filter((p) => p.length >= 3)
     .map(([a, r, ...rest]) => {
-      // Renames print "old => new"; the file to show is the new one.
-      const path = rest.join("\t").replace(/^(.*)\{.* => (.*)\}(.*)$/, "$1$2$3").replace(/^.* => /, "");
-      return { path, added: Number(a) || 0, removed: Number(r) || 0, binary: a === "-" };
+      // Renames print "dir/{old => new}/file" or "old => new"; the file to show is the new one.
+      const name = rest.join("\t");
+      const tidy = (p: string) => p.replace(/\/{2,}/g, "/");
+      const brace = /^(.*)\{(.*) => (.*)\}(.*)$/.exec(name);
+      const arrow = name.indexOf(" => ");
+      const [from, path] = brace
+        ? [tidy(brace[1] + brace[2] + brace[4]), tidy(brace[1] + brace[3] + brace[4])]
+        : arrow >= 0
+          ? [name.slice(0, arrow), name.slice(name.lastIndexOf(" => ") + 4)]
+          : [undefined, name];
+      return { path, ...(from !== undefined ? { from } : {}), added: Number(a) || 0, removed: Number(r) || 0, binary: a === "-" };
     });
 }
 
