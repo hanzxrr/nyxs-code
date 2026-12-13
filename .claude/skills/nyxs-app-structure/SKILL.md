@@ -103,7 +103,7 @@ stable setters are fine to pass.
 
 - `node node_modules/typescript/bin/tsc -p tsconfig.app.json --noEmit` (what CI runs; plain
   `npx tsc -p .` checks nothing)
-- `npx eslint src`
+- `npx oxlint src`
 - `npx vitest run`
 - A look at the running app (`npm run tauri dev`). The built-in browser can't get past the login
   page on its own: the page gets Tauri's API, its permission check denies the calls, and the

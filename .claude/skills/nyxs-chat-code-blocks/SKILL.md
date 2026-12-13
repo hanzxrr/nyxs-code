@@ -39,4 +39,4 @@ If you add a new kind of copyable output, add its tag to the right set (`CODE_LA
 
 - Render a short snippet, a snippet with a line longer than the chat, and a ` ```text ` email. The short snippet's icon sits next to its code. The long line wraps with no horizontal scrollbar. The email shows in the chat font.
 - Check both themes: code colours change with the theme, and the icon stays `text-text-400`.
-- `npx tsc -b` and `npx eslint src/components/message/markdown.tsx`.
+- `npx tsc -b` and `npx oxlint src/components/message/markdown.tsx`.

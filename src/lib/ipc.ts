@@ -35,7 +35,7 @@ export class BackendError extends Error {
 
 /** `invoke` from Tauri, but a coded backend error rejects as a `BackendError` instead of a
  *  plain object, so code that turns errors into text keeps working. Import `invoke` from here,
- *  never from "@tauri-apps/api/core" (eslint enforces it). */
+ *  never from "@tauri-apps/api/core" (oxlint enforces it). */
 export async function invoke<T>(cmd: string, args?: InvokeArgs, options?: InvokeOptions): Promise<T> {
   try {
     return await tauriInvoke<T>(cmd, args, options);

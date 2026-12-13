@@ -21,8 +21,7 @@ function Heatmap({ records, inRange }: { records: UsageRecord[]; inRange: Set<st
   const { cells, months, weekdays } = useMemo(() => {
     const perDay = new Map<string, number>();
     for (const r of records) perDay.set(r.day, (perDay.get(r.day) ?? 0) + recordTokens(r));
-    const today = new Date();
-    today.setHours(0, 0, 0, 0);
+    const today = startOfToday();
     // Weeks start on Monday; the grid ends with the week holding today.
     const dow = (today.getDay() + 6) % 7;
     const start = new Date(today.getFullYear(), today.getMonth(), today.getDate() - dow - (WEEKS - 1) * 7);
@@ -97,6 +96,12 @@ function Fact({ label, children }: { label: string; children: ReactNode }) {
       <span className="text-text-100 tabular-nums">{children}</span>
     </div>
   );
+}
+
+function startOfToday(): Date {
+  const day = new Date();
+  day.setHours(0, 0, 0, 0);
+  return day;
 }
 
 /** Settings › Usage › Your activity: the tokens of the chosen range in one sentence, the year's

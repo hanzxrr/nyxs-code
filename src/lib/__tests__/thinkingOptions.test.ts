@@ -27,7 +27,7 @@ describe("thinking on Claude through Anthropic's API", () => {
   });
 
   it("maps the extra level to xhigh where the model has it, and to high on the 4.6 models", () => {
-    const effort = (id: string) => (thinkingOptions(anthropic(id), "extra", false).providerOptions?.anthropic as { effort?: string }).effort;
+    const effort = (id: string) => (thinkingOptions(anthropic(id), "extra", false).providerOptions!.anthropic as { effort?: string }).effort;
     expect(effort("claude-opus-5-5")).toBe("xhigh");
     expect(effort("claude-opus-4-7")).toBe("xhigh");
     expect(effort("claude-sonnet-4-6")).toBe("high");
@@ -80,7 +80,7 @@ describe("thinking on Claude through Anthropic's API", () => {
 describe("thinking on Gemini through Google's API", () => {
   it("uses thinkingLevel on Gemini 3 and later", () => {
     const level = (id: string, effort: "low" | "medium" | "high" | "max") =>
-      (thinkingOptions(google(id), effort, false).providerOptions?.google as { thinkingConfig?: Record<string, unknown> }).thinkingConfig;
+      (thinkingOptions(google(id), effort, false).providerOptions!.google as { thinkingConfig?: Record<string, unknown> }).thinkingConfig;
     expect(supportsThinking(google("gemini-3.1-pro-preview"))).toBe(true);
     expect(level("gemini-3.1-pro-preview", "medium")).toEqual({ thinkingLevel: "medium", includeThoughts: true });
     expect(level("gemini-3.8-flash", "low")).toEqual({ thinkingLevel: "low", includeThoughts: true });
@@ -108,7 +108,7 @@ describe("thinking on Gemini through Google's API", () => {
 describe("thinking on DeepSeek V4 behind a custom endpoint", () => {
   const custom = (apiModel: string) => m("custom", apiModel);
   const effort = (level: "low" | "medium" | "high" | "extra" | "max", thinking = false) =>
-    (thinkingOptions(custom("deepseek-v4.1-flash"), level, thinking).providerOptions?.custom as { chat_template_kwargs?: { reasoning_effort?: number } }).chat_template_kwargs?.reasoning_effort;
+    (thinkingOptions(custom("deepseek-v4.1-flash"), level, thinking).providerOptions!.custom as { chat_template_kwargs?: { reasoning_effort?: number } }).chat_template_kwargs?.reasoning_effort;
 
   it("sends the effort out of 100 through the chat template, where vLLM takes a number", () => {
     expect(effort("low")).toBe(25);

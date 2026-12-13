@@ -1,15 +1,24 @@
-import { readFileSync } from "node:fs";
 import path from "node:path";
-import ts from "typescript";
+import { build, type Rolldown } from "vite";
 import { isValidElement, type ReactElement, type ReactNode } from "react";
 import * as React from "react";
-import { describe, expect, it } from "vitest";
+import { beforeAll, describe, expect, it } from "vitest";
 
 const file = path.resolve(__dirname, "../../../..", "src-tauri/resources/video-template/nyxs/engine/captions.tsx");
 
+let js = "";
+beforeAll(async () => {
+  const built = (await build({
+    configFile: false,
+    logLevel: "silent",
+    oxc: { jsx: { runtime: "classic" } },
+    build: { write: false, minify: false, rolldownOptions: { input: file, external: (id) => id !== file, preserveEntrySignatures: "strict", output: { format: "cjs" } } },
+  })) as Rolldown.RolldownOutput;
+  js = built.output[0].code;
+});
+
 /** The engine's Remotion isn't installed here, so the file is run with stand-ins for what it imports. */
 function load(rendering: boolean) {
-  const js = ts.transpileModule(readFileSync(file, "utf8"), { compilerOptions: { module: ts.ModuleKind.CommonJS, jsx: ts.JsxEmit.React, esModuleInterop: true } }).outputText;
   const modules: Record<string, unknown> = {
     react: { __esModule: true, default: React, ...React, useMemo: (f: () => unknown) => f() },
     remotion: { getRemotionEnvironment: () => ({ isRendering: rendering }), useVideoConfig: () => ({ width: 1080, height: 1920 }) },

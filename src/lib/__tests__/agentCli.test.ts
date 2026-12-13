@@ -321,7 +321,7 @@ describe("Grok CLI over ACP", () => {
 
     expect(fake.starts[0]).toMatchObject({ cli: "grok", args: ["agent", "--reasoning-effort", "medium", "stdio"], cwd: "C:/work" });
     // Grok answers "Invalid params" to an initialize without a client version.
-    expect((fake.sent.find((m) => m.method === "initialize")?.params as Json).clientInfo).toMatchObject({ version: expect.any(String) });
+    expect((fake.sent.find((m) => m.method === "initialize")!.params as Json).clientInfo).toMatchObject({ version: expect.any(String) });
     expect(fake.sent.find((m) => m.method === "authenticate")?.params).toMatchObject({ methodId: "cached_token" });
     expect(fake.sent.find((m) => m.method === "session/new")?.params).toMatchObject({ cwd: "C:/work" });
     expect(gate).toHaveBeenCalledWith("Bash", expect.objectContaining({ command: "npm test" }));
@@ -432,7 +432,7 @@ describe("Grok CLI over ACP", () => {
       agent((id) => reply(id, { stopReason: "end_turn" }), { loadSession: true });
       await streamGrokCli({ model: grokModel, history: [userTurn("first"), earlier, userTurn("second")], planMode: false, effort: "medium", onChunk: () => {}, onMessages: (m) => saved.push(...m) });
       const opts = (saved[0] as { providerOptions: Record<string, Json> }).providerOptions.grokCli;
-      return { methods: fake.sent.map((m) => m.method), opts, prompt: JSON.stringify((fake.sent.find((m) => m.method === "session/prompt")?.params as Json).prompt) };
+      return { methods: fake.sent.map((m) => m.method), opts, prompt: JSON.stringify((fake.sent.find((m) => m.method === "session/prompt")!.params as Json).prompt) };
     };
 
     it("starts a new session, given the chat so far, when the guide changed since the session began", async () => {
