@@ -35,11 +35,7 @@ struct NotifyActionEvent {
 /// runs: Windows calls back into this process.
 #[cfg(windows)]
 fn on_click(app: AppHandle, chat_id: Option<String>) {
-    if let Some(window) = app.get_window("main") {
-        let _ = window.unminimize();
-        let _ = window.show();
-        let _ = window.set_focus();
-    }
+    crate::tray::show_main(&app);
     if let Some(id) = chat_id.filter(|id| !id.is_empty()) {
         let _ = app.emit(NOTIFICATION_OPEN_EVENT, id);
     }

@@ -14,12 +14,13 @@
     "windows": [
       {
         "title": "Nyxs",
-        "width": 1100,
-        "height": 720,
+        "width": 1408,
+        "height": 1054,
         "minWidth": 800,
         "minHeight": 560,
+        "center": true,
         "resizable": true,
-        "maximized": true,
+        "maximized": false,
         "fullscreen": false,
         "decorations": false,
         "shadow": false,

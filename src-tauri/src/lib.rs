@@ -51,6 +51,7 @@ mod secrets;
 mod security_config;
 mod single_instance;
 mod stall_watch;
+mod start_window;
 mod startup;
 mod storage_usage;
 mod system_memory;
@@ -113,10 +114,9 @@ pub fn run() {
         .plugin(tauri_plugin_http::init())
         .plugin(tauri_plugin_dialog::init())
         .plugin(tauri_plugin_notification::init())
-        // Where the window was: its size, position and monitor, saved on exit and restored on
-        // start. Without it every launch opened maximized on the primary monitor, including the
-        // relaunch after an update, so on a two-screen desk the app jumped screens by itself.
-        // Registered before the updater so the state is back when an update relaunches the app.
+        // Where the window was, saved on exit. The main one isn't put back as it was: it opens
+        // at its own size on the display it was last on (`start_window`). Without that display,
+        // on a two-screen desk the relaunch after an update made the app jump screens by itself.
         // Full screen is left out: a launch must never come back stuck in it. The quick-prompt
         // window is left out too: it is built hidden at start-up and only shown by its
         // shortcut, and restoring its saved visibility popped it open on its own after updates.
@@ -133,6 +133,7 @@ pub fn run() {
                 } else {
                     &[quick_window::QUICK_LABEL][..]
                 })
+                .skip_initial_state(MAIN_LABEL)
                 .build(),
         )
         .plugin(tauri_plugin_updater::Builder::new().build())
@@ -647,6 +648,7 @@ pub fn run() {
         .setup(|app| {
             test_data_dir::check_identifier(&app.config().identifier);
             test_data_dir::move_window_off_screen(app.handle(), MAIN_LABEL);
+            start_window::open(app.handle());
             // Development logs to the terminal too; a release keeps a small rotating log file
             // (2 MB × 4), which Diagnostics › Save logs zips for support.
             {

@@ -15,6 +15,10 @@ const MAIN_LABEL: &str = "main";
 /// in it.
 pub fn show_main<R: Runtime>(app: &AppHandle<R>) {
     if let Some(w) = app.get_window(MAIN_LABEL) {
+        // Hidden is how closing it leaves it: showing it again is opening Nyxs.
+        if !w.is_visible().unwrap_or(true) {
+            crate::start_window::reopen(&w);
+        }
         let _ = w.unminimize();
         let _ = w.show();
         let _ = w.set_focus();

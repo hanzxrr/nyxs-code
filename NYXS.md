@@ -128,6 +128,9 @@ work around them on your own; if a task seems to need it, ask the user first.
   it still, it starts once the app has mounted and the page is idle (earlier, start-up froze it
   halfway), and the splash fades only after it has ended. Don't shorten or remove it to speed up
   startup. Animate only transform, opacity and clip-path there.
+- **Nyxs always opens in a 1408×1054 window, never maximized** (`src-tauri/src/start_window.rs`,
+  the size in `tauri.conf.json`): in the middle of the display it was last on, however it was
+  left, also when it comes back from the tray. Don't restore its last size or maximized state.
 
 ### Chat
 
