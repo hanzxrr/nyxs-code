@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState, type ComponentType } from "react";
 import {
   ArrowLeft, ArrowRight, BookOpen, ChevronRight, ClipboardPaste, Copy, Folder, FolderOpen, Globe, Info, Keyboard,
-  LogOut, Menu, MessageCircleQuestion, MessageSquareHeart, PanelLeft, PanelRightClose, Redo2, RefreshCw, Scissors,
+  LogOut, Menu, MessageCircleQuestion, MessageSquareHeart, MessagesSquare, PanelLeft, PanelRightClose, Redo2, RefreshCw, Scissors,
   ScrollText, Search, Settings, Sparkles, SquarePen, SquareTerminal, StepBack, StepForward, SunMoon, Terminal,
   TextSearch, TextSelect, Undo2,
 } from "lucide-react";
@@ -132,6 +132,7 @@ export function MenuBar({
         { icon: ChangesIcon, label: tr.views.diff, kbd: keys.toggleDiff, run: () => onToggleView("diff"), disabled: !hasMessages },
         { icon: Globe, label: tr.titleBar.browser, kbd: keys.togglePreview, run: () => onToggleView("preview") },
         { icon: Folder, label: tr.views.files, kbd: keys.toggleFiles, run: () => onToggleView("files") },
+        { icon: MessagesSquare, label: tr.room.title, run: () => onToggleView("room") },
         { icon: MessageCircleQuestion, label: tr.sideChat.title, kbd: keys.sideChat, run: () => onToggleView("sidechat"), disabled: !hasMessages },
         { icon: ScrollText, label: t.transcript, kbd: keys.transcriptView, run: shortcut("transcriptView") },
         null,

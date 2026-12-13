@@ -70,6 +70,11 @@ export interface SessionBridge {
   send(fromId: string | undefined, id: string, text: string, opts?: SendOptions): Promise<SendOutcome>;
   rename(id: string, title: string): Promise<boolean>;
   archive(id: string): Promise<boolean>;
+  /** The sessions of a project folder (not archived, with or without a turn running). */
+  members?(workspace: string): { id: string; title: string; working: boolean; modifiedAt: number }[];
+  /** Whether a session can be started from here now: "working" while a turn runs or is about to,
+   *  "unreachable" when its model can't be driven. */
+  reach?(id: string): "working" | "idle" | "unreachable";
   /** The folder a loaded session works in (its project's, not its worktree). */
   workspaceOf?(id: string): string | null;
   /** The agent of session `id` proposes a goal for it (ProposeGoal): with `ask`, the user approves

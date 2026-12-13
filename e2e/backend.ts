@@ -231,6 +231,9 @@ interface ClaudeRun {
   pending: Map<string, (response: Record<string, unknown>) => void>;
 }
 
+type RoomRow = { id: string; readBy: string[]; agreement?: boolean };
+const room: RoomRow[] = [];
+
 const handlers: Record<string, Handler> = {
   // Account, keychain and settings.
   nyxs_secret_get: ({ account }, s) => s.secrets.get(String(account)) ?? null,
@@ -284,6 +287,15 @@ const handlers: Record<string, Handler> = {
   routines_save: () => null,
   reminders_watch: () => null,
   reminder_claim: () => true,
+  // The project's room (src-tauri/src/room.rs).
+  room_list: () => room,
+  room_add: ({ message }) => void room.push(message as RoomRow),
+  room_mark_read: ({ ids, session }) => {
+    for (const m of room) if ((ids as string[]).includes(m.id) && !m.readBy.includes(String(session))) m.readBy.push(String(session));
+  },
+  room_set_agreement: ({ id, on }) => {
+    for (const m of room) if (m.id === id) m.agreement = on === true;
+  },
   nyxs_session_read: ({ sessionId }, s) => ({
     transcript: (s.transcripts.get(String(sessionId)) ?? []).join("\n"),
     meta: s.metas.get(String(sessionId)) ?? "",

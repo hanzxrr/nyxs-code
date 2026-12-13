@@ -15,6 +15,7 @@ import {
   Shapes,
   Clapperboard,
   MessageCircleQuestion,
+  MessagesSquare,
 } from "lucide-react";
 import { cn } from "@/lib/utils";
 import { accountKey } from "@/lib/accountScope";
@@ -24,6 +25,7 @@ import { useTranslations, type Translations } from "@/lib/i18n";
 import { DiffPanel, type DiffFocus } from "@/components/DiffPanel";
 import { getTaskRegistry } from "@/lib/taskRegistrySingleton";
 import { PlanView } from "./views/PlanView";
+import { roomWorkspaceOf, setCurrentRoom } from "@/lib/room/roomSeen";
 import { setPanelVisual, usePanelVisual } from "@/lib/visualPanel";
 import { closeViewGuarded } from "@/lib/viewCloseGuard";
 
@@ -38,9 +40,10 @@ const VideoView = lazyRetry(() => import("./video/VideoView").then((m) => ({ def
 const FilesView = lazyRetry(() => import("./views/FilesView").then((m) => ({ default: m.FilesView })));
 const BackgroundTasksView = lazyRetry(() => import("./views/BackgroundTasksView").then((m) => ({ default: m.BackgroundTasksView })));
 const TaskRegistryPanel = lazyRetry(() => import("@/components/TaskRegistryPanel").then((m) => ({ default: m.TaskRegistryPanel })));
+const RoomView = lazyRetry(() => import("@/components/room/RoomView").then((m) => ({ default: m.RoomView })));
 const VisualCanvas = lazyRetry(() => import("./views/VisualCanvas").then((m) => ({ default: m.VisualCanvas })));
 
-export type ViewId = "preview" | "terminal" | "files" | "background" | "diff" | "plan" | "fleet" | "visual" | "video" | "sidechat";
+export type ViewId = "preview" | "terminal" | "files" | "background" | "diff" | "plan" | "fleet" | "visual" | "video" | "sidechat" | "room";
 
 const VIEWS: { id: ViewId; icon: typeof ScrollText }[] = [
   { id: "preview", icon: Play },
@@ -53,6 +56,7 @@ const VIEWS: { id: ViewId; icon: typeof ScrollText }[] = [
   { id: "visual", icon: Shapes },
   { id: "video", icon: Clapperboard },
   { id: "sidechat", icon: MessageCircleQuestion },
+  { id: "room", icon: MessagesSquare },
 ];
 
 const VIEW_LABEL_KEY: Partial<Record<ViewId, keyof Translations["views"]>> = {
@@ -309,6 +313,9 @@ function ViewsPanelView({ open, views, onCloseView, onMinimizeView, plan, worksp
     return () => ro.disconnect();
   }, [open]);
 
+  const roomWs = roomWorkspaceOf(chatId, workspace);
+  useEffect(() => setCurrentRoom(roomWs), [roomWs]);
+
   const [drag, setDrag] = useState<Drag | null>(null);
   useEffect(() => {
     if (drag === null) return;
@@ -444,6 +451,8 @@ function ViewsPanelView({ open, views, onCloseView, onMinimizeView, plan, worksp
         return withHeader(v, <PlanView plan={plan} />);
       case "sidechat":
         return sideChat?.({ onToggleMaximize: paneMaximize(v), maximized: paneMaximized(v) }) ?? null;
+      case "room":
+        return <Suspense fallback={null}><RoomView key={roomWs} workspace={roomWs} onClose={() => onCloseView(v)} onToggleMaximize={paneMaximize(v)} maximized={paneMaximized(v)} /></Suspense>;
       case "visual":
         return panelVisual ? (
           <Suspense fallback={null}>

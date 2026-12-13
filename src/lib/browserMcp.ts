@@ -2,6 +2,7 @@ import { BROWSER_MCP_SERVER, BROWSER_TOOLS, type BrowserStepGate } from "@/lib/b
 import { sessionToolsFor, SESSIONS_MCP_SERVER } from "@/lib/sessionTools";
 import { mcpNamer, projectPromptFor } from "@/lib/projects/projectPrompt";
 import { CHAT_MCP_SERVER, gatedTurnFor, handleChatMcp, permissionDenied } from "@/lib/chatMcp";
+import { roomMailForToolResult } from "@/lib/room/roomMail";
 import { handleComputerMcp } from "@/lib/computerMcp";
 import { COMPUTER_MCP_SERVER } from "@/tools/Computer/actions";
 import { chatInPlanMode } from "@/lib/video/videoControl";
@@ -238,5 +239,19 @@ export const HOSTED_MCP_SERVERS: Record<string, McpHandler> = {
 
 /** The handler of a hosted server: one of Nyxs' own, else one of the user's connectors. */
 export function hostedMcpHandler(name: string): McpHandler | undefined {
-  return Object.hasOwn(HOSTED_MCP_SERVERS, name) ? HOSTED_MCP_SERVERS[name] : connectorMcpHandler(name);
+  const handler = Object.hasOwn(HOSTED_MCP_SERVERS, name) ? HOSTED_MCP_SERVERS[name] : connectorMcpHandler(name);
+  return handler && withRoomNews(handler);
+}
+
+/** Ends a tool's result with what the project's room has for the session, for the agents that
+ *  can't be written to during their turn (roomMailForToolResult answers null for the rest). */
+function withRoomNews(handler: McpHandler): McpHandler {
+  return async (message, chat) => {
+    const answer = await handler(message, chat);
+    const asking = chat ?? (message.method === "tools/call" ? gatedTurnFor((message.params ?? {}) as Json, chat)?.chatKey : undefined);
+    const content = (answer.result as { content?: unknown } | undefined)?.content;
+    if (message.method !== "tools/call" || !asking || !Array.isArray(content)) return answer;
+    const news = roomMailForToolResult(asking);
+    return news ? { ...answer, result: { ...(answer.result as Json), content: [...content, { type: "text", text: news }] } } : answer;
+  };
 }

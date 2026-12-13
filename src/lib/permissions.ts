@@ -6,6 +6,8 @@ import { matchGlob } from "./diagnostics";
 import { COMPUTER_LOOK_ACTIONS, isComputerTool } from "@/tools/Computer/actions";
 import { autoApproveReadOnly } from "./featureSettings";
 import { isProjectTool, sessionToolFor } from "./sessionTools";
+import { roomPostAsks } from "./room/roomTools";
+import { chatModeOf } from "./chatModes";
 import { videoCallReadOnly, videoToolFor } from "./videoTools";
 import { isCodeSearchTool, isHistorySearchTool } from "@/tools/toolNames";
 import { isMemoryToolName } from "@/lib/memory/names";
@@ -340,6 +342,11 @@ export function checkPermission(
   if (sessionTool?.name === "SendToSession" && mode !== "plan") {
     const target = (input as { target_mode?: unknown } | null)?.target_mode;
     if (typeof target === "string" && (MODE_REACH[target] ?? 0) > (MODE_REACH[mode] ?? 0)) return "ask";
+  }
+  // Writing in the project's room only talks, so it goes in every mode, but asking something of a
+  // session that reaches further is as a message to it.
+  if (sessionTool?.name === "RoomPost") {
+    return roomPostAsks(input).some((id) => (MODE_REACH[chatModeOf(id) ?? ""] ?? 0) > (MODE_REACH[mode] ?? 0)) ? "ask" : "allow";
   }
 
   // The built-in browser: looking at the page is free; acting on it follows the mode.

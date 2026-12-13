@@ -3030,6 +3030,30 @@ export interface Translations {
     minimize: string;
     dock: string;
   };
+  room: {
+    title: string;
+    roomOf: string;
+    you: string;
+    everyone: string;
+    everyoneHint: string;
+    idle: string;
+    placeholder: string;
+    send: string;
+    sendFailed: string;
+    empty: string;
+    noProject: string;
+    writing: string;
+    reply: string;
+    cancelReply: string;
+    pin: string;
+    unpin: string;
+    agreement: string;
+    readAll: string;
+    delivered: string;
+    wroteYou: string;
+    sameFile: string;
+    youWrote: string;
+  };
   worktree: {
     toggle: string;
     failedTitle: string;

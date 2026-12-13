@@ -17,6 +17,7 @@ import type { AskAnswer, AskQuestion } from "@/tools/AskUserQuestion/types";
 import { sessionTookMessages } from "@/lib/sessionMessageGuard";
 import { markRead, markReplied, noteDelivery } from "@/lib/sessionDelivery";
 import { routeToCloud } from "@/lib/projects/cloudRoute";
+import { roomKey } from "@/lib/room/roomStore";
 import { VOICE_EFFORT } from "@/lib/claudeVoice/speech";
 
 interface Deps {
@@ -303,6 +304,25 @@ export function useSessionBridge(deps: Deps): void {
         await setSessionArchived(ws, id, true, Date.now());
         d().setChats((prev) => prev.map((c) => (c.id === id ? { ...c, archived: true } : c)));
         return true;
+      },
+
+      members: (workspace) => {
+        const key = roomKey(workspace);
+        const here = (ws: string | null | undefined) => !!ws && roomKey(ws) === key;
+        const saved = d().sessions.filter((s) => !s.archived && here(s.workspace));
+        const known = new Set(d().sessions.map((s) => s.id));
+        // One whose first turn is running isn't in the saved list yet.
+        const started = (d().liveChatsRef.current ?? []).filter((c) => !known.has(c.id) && here(c.workspace) && busy(c.id));
+        return [
+          ...saved.map((s) => ({ id: s.id, title: s.title || s.id, working: busy(s.id), modifiedAt: s.modifiedAt })),
+          ...started.map((c) => ({ id: c.id, title: c.title || c.id, working: true, modifiedAt: Date.now() })),
+        ];
+      },
+
+      reach: (id) => {
+        if (busy(id) || lines.has(id)) return "working";
+        const chat = live(id);
+        return chat && !summary(id)?.archived && usableModel(chat.model) ? "idle" : "unreachable";
       },
 
       workspaceOf: (id) => (live(id) ? live(id)?.workspace ?? d().workspace : null),

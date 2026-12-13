@@ -18,6 +18,8 @@ export interface FileActivityLog {
   close: (owner: string, key: string) => void;
   /** Closes everything `owner` left open: its turn is over. */
   end: (owner: string) => void;
+  /** Who else is editing `path` now, in a turn still running: the one that started first in front. */
+  editors: (owner: string, path: string) => string[];
   /** Of `files` (absolute paths), the ones someone other than `owner` may have written between
    *  `from` and `to`. With `namedOnly`, only writers that named the file count, not a command or
    *  subagent whose files are unknown. */
@@ -74,6 +76,10 @@ export function createFileActivityLog(now: () => number = Date.now): FileActivit
     end: (owner) => {
       const at = now();
       for (const s of spans) if (s.owner === owner && s.to === null) s.to = at;
+    },
+    editors: (owner, path) => {
+      const p = normActivityPath(path);
+      return [...new Set(spans.filter((s) => s.owner !== owner && s.path === p && s.to === null).sort((a, b) => a.from - b.from).map((s) => s.owner))];
     },
     contested: (owner, files, from, to, opts) => {
       const overlapping = spans.filter(

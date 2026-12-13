@@ -8,6 +8,7 @@ import { PROPOSE_TASK_TOOL, proposeTaskToolsFor } from "@/lib/proposeTask";
 import { MARK_CHAPTER_TOOL } from "@/lib/chapters";
 import { PROPOSE_GOAL_TOOL } from "@/lib/proposeGoal";
 import { checkSessionLanguage } from "@/lib/sessionLanguage";
+import { ROOM_TOOLS } from "@/lib/room/roomTools";
 import { localDateTime } from "@/lib/localDate";
 
 // The user's other sessions, as the agent gets them: list, read, message,
@@ -21,7 +22,9 @@ export const SESSIONS_MCP_SERVER = "nyxs-sessions";
 /** Added to the system prompt of an agent with its own CLI (Claude Code): its sessions are
  *  Nyxs's, reached through this MCP server, not its own sub-agents. */
 export const CLI_SESSIONS_PROMPT = `# The user's sessions
-You run inside Nyxs, which keeps the user's conversations as sessions listed in its Recents. When the user asks you to create, start or open a new session (in Spanish "nueva sesión", often typed "sesion" or "secion"), call mcp__${SESSIONS_MCP_SERVER}__create_session right away, with the model and effort they named in their own words if they named any: don't use the Agent/Task tool for it, and don't look anything up first. Don't wait for it: if you still have other work (something else the user asked, or what you were doing), carry on with it; only when nothing is left, end your turn with one short line. Its first reply comes back to you as a message, and you tell the user what it said then. To read, message, rename or archive their other sessions, use the other mcp__${SESSIONS_MCP_SERVER}__ tools.`;
+You run inside Nyxs, which keeps the user's conversations as sessions listed in its Recents. When the user asks you to create, start or open a new session (in Spanish "nueva sesión", often typed "sesion" or "secion"), call mcp__${SESSIONS_MCP_SERVER}__create_session right away, with the model and effort they named in their own words if they named any: don't use the Agent/Task tool for it, and don't look anything up first. Don't wait for it: if you still have other work (something else the user asked, or what you were doing), carry on with it; only when nothing is left, end your turn with one short line. Its first reply comes back to you as a message, and you tell the user what it said then. To read, message, rename or archive their other sessions, use the other mcp__${SESSIONS_MCP_SERVER}__ tools.
+
+The sessions of a project share a room, a group chat they and the user write in, and work in it as a team: room_post writes there and room_read looks something up. What is for you arrives by itself between two steps of your work, in a \`<team-room>\` message Nyxs adds: answer what it asks with room_post, then go on.`;
 
 export interface SessionToolRun {
   /** The chat the agent runs in. */
@@ -236,7 +239,7 @@ export const SESSION_TOOLS: SessionToolDef[] = [
   },
 ];
 
-const ALL_TOOLS = [...SESSION_TOOLS, ...PROJECT_TOOLS, WRAP_UP_TOOL, PROPOSE_TASK_TOOL, PROPOSE_GOAL_TOOL, MARK_CHAPTER_TOOL];
+const ALL_TOOLS = [...SESSION_TOOLS, ...PROJECT_TOOLS, WRAP_UP_TOOL, PROPOSE_TASK_TOOL, PROPOSE_GOAL_TOOL, MARK_CHAPTER_TOOL, ...ROOM_TOOLS];
 const BY_MCP = new Map(ALL_TOOLS.map((d) => [`mcp__${SESSIONS_MCP_SERVER}__${d.mcpName}`, d]));
 
 /** The session tool behind a tool name, as either kind of agent calls it (a project's tools too). */
@@ -246,9 +249,9 @@ export function sessionToolFor(toolName: string): SessionToolDef | undefined {
 
 /** The tools the session `chat` gets, always in this order: everyone's, plus its project's when it
  *  is a coordinator or a thread, or else the turn's wrap-up (turnWrapUp.ts) and proposing tasks
- *  (proposeTask.ts), then proposing a goal (proposeGoal.ts), and last the chapters (chapters.ts). */
+ *  (proposeTask.ts), then proposing a goal (proposeGoal.ts), the chapters (chapters.ts), and last the project's room (room/roomTools.ts). */
 export function sessionToolsFor(chat: string | undefined | null): SessionToolDef[] {
-  return [...SESSION_TOOLS, ...projectToolsFor(chat), ...wrapUpToolsFor(chat), ...proposeTaskToolsFor(chat), PROPOSE_GOAL_TOOL, MARK_CHAPTER_TOOL];
+  return [...SESSION_TOOLS, ...projectToolsFor(chat), ...wrapUpToolsFor(chat), ...proposeTaskToolsFor(chat), PROPOSE_GOAL_TOOL, MARK_CHAPTER_TOOL, ...ROOM_TOOLS];
 }
 
 /** A project tool, by either name: they coordinate sessions, so they never ask (each thread works

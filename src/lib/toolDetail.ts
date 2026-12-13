@@ -7,6 +7,7 @@ import { decisionOf, type Decision } from "@/lib/projects/projectTools";
 import { statusLine, wrapUpOf, type WrapUp } from "@/lib/turnWrapUp";
 import { proposalOf } from "@/lib/proposeTask";
 import { chapterTitle } from "@/lib/chapters";
+import { roomPostDetail } from "@/lib/room/roomTools";
 import { describeVideoCall, videoToolFor } from "@/lib/videoTools";
 import { parseMcpToolName } from "@/lib/mcp";
 import { HISTORY_SEARCH_TOOL_NAME, isCodeSearchTool, isHistorySearchTool, RETRIEVE_CONTEXT_TOOL_NAME } from "@/tools/toolNames";
@@ -504,6 +505,10 @@ export function describeToolCall(toolName: string, input: unknown): ToolCallLabe
     // The chapter's divider and the chapter index read its title from here (chapters.ts).
     case "MarkChapter":
       return { name: "MarkChapter", detail: chapterTitle(i) };
+    case "RoomPost":
+      return { name: toolName, detail: roomPostDetail(i) };
+    case "RoomRead":
+      return { name: toolName, detail: str(i.query) };
     case "SendToSession":
     case "ReadSession":
     case "RenameSession":

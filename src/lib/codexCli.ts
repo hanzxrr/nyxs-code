@@ -30,6 +30,7 @@ import { invoke } from "./ipc";
 import { currentUserProfilePrompt } from "./prompts/userProfile";
 import { cliNotesPrompt, notesToolsFor } from "./memory/memoryPrompt";
 import { codexCheckLine, codexHookArgs, codexHookReady } from "./codexHook";
+import type { InboxMessage } from "./turnInbox";
 
 /**
  * OpenAI's Codex CLI driven through its app-server (`codex app-server`): JSON-RPC over stdio,
@@ -194,6 +195,12 @@ export async function streamCodexCli(t: AgentCliTurn): Promise<string> {
   // `last` is only the latest call, and a turn with tools makes several.
   let totalBefore: Json | null = null;
 
+  // What the project's room had for the session, sent into the running turn. Codex says when it
+  // got to each one, between two steps: the reply splits there.
+  const steered = new Map<string, InboxMessage>();
+  let sendRoomMail: () => void = () => undefined;
+  let offInbox: (() => void) | undefined;
+
   let subagents: ReturnType<typeof createCodexSubagents> | null = null;
   const onNotification = (method: string, params: Json) => {
     // A sub-agent's thread: followed in the background-tasks panel, never in the reply. By
@@ -216,6 +223,12 @@ export async function streamCodexCli(t: AgentCliTurn): Promise<string> {
         break;
       case "item/started": {
         const item = (params.item ?? {}) as Json;
+        const mail = item.type === "userMessage" ? steered.get(String(item.clientId ?? "")) : undefined;
+        if (mail) {
+          steered.delete(mail.id);
+          t.inbox?.consumed([mail]);
+          break;
+        }
         if (item.type === "fileChange") {
           const changes = (Array.isArray(item.changes) ? item.changes : []) as Json[];
           changeFiles.set(String(item.id), changes.map((c) => String(c.path ?? "")).filter(Boolean));
@@ -401,12 +414,25 @@ export async function streamCodexCli(t: AgentCliTurn): Promise<string> {
     }
 
     if (cancelled) throw new DOMException("Aborted", "AbortError");
-    const input: Json[] = [{ type: "text", text: promptText(current, priorContext(since, PRIOR_CONTEXT_CHAR_BUDGET), prior) }];
+    const input: Json[] = [{ type: "text", text: promptText(current, priorContext(since, PRIOR_CONTEXT_CHAR_BUDGET), prior, t.teamNote) }];
     for (const img of current.images ?? []) input.push({ type: "image", url: img.dataUrl });
     const effort = cliEffortFor(t.model, t.effort);
     prompted = true;
     const started = await rpc.request("turn/start", { threadId, input, ...(model ? { model } : {}), ...(effort ? { effort } : {}) });
     turnId = String(((started.turn ?? {}) as Json).id ?? "");
+    sendRoomMail = () => {
+      if (cancelled) return;
+      for (const item of t.inbox?.takeRoom?.() ?? []) {
+        steered.set(item.id, item);
+        // One Codex doesn't take (the turn is ending, an older version) goes back to the room
+        // when the turn ends, and starts another if it needs an answer.
+        void rpc
+          .request("turn/steer", { threadId, expectedTurnId: turnId, clientUserMessageId: item.id, input: [{ type: "text", text: item.text }] })
+          .catch(() => steered.delete(item.id));
+      }
+    };
+    offInbox = t.inbox?.onArrive(() => sendRoomMail());
+    sendRoomMail();
 
     const turn = await done;
     if (t.signal?.aborted || turn.status === "interrupted") throw new DOMException("Aborted", "AbortError");
@@ -441,6 +467,7 @@ export async function streamCodexCli(t: AgentCliTurn): Promise<string> {
     if (isAgentCliAuthFailure(said)) throw new AgentCliAuthError(`${LABEL} no tiene una sesión iniciada. ${LOGIN_HINT}`, { cause: err });
     throw err;
   } finally {
+    offInbox?.();
     chatTurn?.release();
     returnAsk();
     t.signal?.removeEventListener("abort", onAbort);

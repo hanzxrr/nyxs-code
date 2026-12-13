@@ -233,6 +233,7 @@ export async function streamChat(chatOptions: StreamChatOptions): Promise<string
     effort = "medium",
     attachSession,
     inbox,
+    teamNote,
   } = chatOptions;
   const model = getModel(modelId, settings);
   if (!model) throw new Error(`Unknown model: ${modelId}`);
@@ -263,6 +264,7 @@ export async function streamChat(chatOptions: StreamChatOptions): Promise<string
         onCacheStats,
         attachSession,
         inbox,
+        teamNote,
         chatKey: chatOptions.sessionKey,
         onCompacting: chatOptions.onCompacting && ((active) => chatOptions.onCompacting?.(active, true)),
         onCompactBoundary: chatOptions.onNativeCompacted,
@@ -306,6 +308,8 @@ export async function streamChat(chatOptions: StreamChatOptions): Promise<string
         onCacheStats,
         onRetrying: chatOptions.onRetrying,
         chatKey: chatOptions.sessionKey,
+        inbox,
+        teamNote,
       });
     } catch (err) {
       if (!(err instanceof AgentCliAuthError)) throw err;

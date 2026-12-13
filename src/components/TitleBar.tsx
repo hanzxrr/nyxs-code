@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState, useSyncExternalStore, type ComponentType } from "react";
-import { PanelLeft, ArrowLeft, ArrowRight, Minus, Square, X, Terminal, Globe, Folder, MoreVertical, Diamond, ListChecks, Bot, Clapperboard, MessageCircleQuestion } from "lucide-react";
+import { PanelLeft, ArrowLeft, ArrowRight, Minus, Square, X, Terminal, Globe, Folder, MoreVertical, Diamond, ListChecks, Bot, Clapperboard, MessageCircleQuestion, MessagesSquare } from "lucide-react";
 import { MusicPlayerBar } from "@/components/music/MusicPlayerBar";
 import { ACTIVE_TOGGLE } from "@/lib/uiClasses";
 import { getCurrentWindow } from "@tauri-apps/api/window";
@@ -8,10 +8,11 @@ import { keepAwakeEnabled, setDesktopSettings } from "@/lib/desktopSettings";
 import { useTranslations } from "@/lib/i18n";
 import { cn } from "@/lib/utils";
 import { useBindings } from "@/lib/keyBindings";
+import { useRoomUnseen } from "@/lib/room/roomSeen";
 import { MenuBar, type MenuBarActions } from "@/components/titlebar/MenuBar";
 
 /** The views the title bar opens: its own buttons, in the order shown, then the ⋮ menu. */
-export type TitleBarView = "terminal" | "diff" | "preview" | "files" | "background" | "plan" | "fleet" | "video" | "sidechat";
+export type TitleBarView = "terminal" | "diff" | "preview" | "files" | "background" | "plan" | "fleet" | "video" | "sidechat" | "room";
 
 /** Changes: a square with a plus over a minus. */
 export function ChangesIcon({ className }: { className?: string }) {
@@ -70,12 +71,15 @@ export function TitleBar({
   const tChangelog = useTranslations().changelog;
   const tVideo = useTranslations().videoPanel;
   const tSide = useTranslations().sideChat;
+  const tRoom = useTranslations().room;
+  const roomUnseen = useRoomUnseen() && !openViews.includes("room");
   const keys = useBindings();
   const viewButtons: { id: TitleBarView; icon: ComponentType<{ className?: string }>; label: string; kbd?: string }[] = [
     { id: "terminal", icon: Terminal, label: tViews.terminal, kbd: keys.toggleTerminal ?? undefined },
     ...(showChanges ? [{ id: "diff" as const, icon: ChangesIcon, label: tViews.diff, kbd: keys.toggleDiff ?? undefined }] : []),
     { id: "preview", icon: Globe, label: t.browser, kbd: keys.togglePreview ?? undefined },
     { id: "files", icon: Folder, label: tViews.files, kbd: keys.toggleFiles ?? undefined },
+    { id: "room", icon: MessagesSquare, label: tRoom.title },
   ];
   // Background tasks and the plan belong to a chat that has started; agents are always there.
   const menuViews: { id: TitleBarView; icon: ComponentType<{ className?: string }>; label: string }[] = [
@@ -193,11 +197,12 @@ export function TitleBar({
             onMouseEnter={() => { if (!openViews.includes(b.id)) onPrepareView?.(b.id); }}
             onFocus={() => { if (!openViews.includes(b.id)) onPrepareView?.(b.id); }}
             className={cn(
-              "inline-flex items-center justify-center w-8 h-7 rounded-md transition-colors",
+              "relative inline-flex items-center justify-center w-8 h-7 rounded-md transition-colors",
               openViews.includes(b.id) ? ACTIVE_TOGGLE : "text-text-300 hover:text-text-100 hover:bg-bg-200",
             )}
           >
             <b.icon className="w-4 h-4" />
+            {b.id === "room" && roomUnseen && <span className="absolute right-1 top-1 h-1.5 w-1.5 rounded-full bg-accent" />}
           </button>
         ))}
         {!minimal && onToggleView && (

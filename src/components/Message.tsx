@@ -47,6 +47,8 @@ import { MemoryLine, type MemoryCall } from "./message/MemoryLine";
 import { AgentsCard } from "./message/AgentsCard";
 import { ChapterDivider } from "./message/ChapterDivider";
 import { isChapterTool } from "@/lib/chapters";
+import type { RoomMailItem } from "@/lib/room/roomMail";
+import { RoomMailCard } from "./message/RoomMailCard";
 import { DecisionCard, ThreadCard, ThreadReportCard } from "./message/ThreadCards";
 import { isWrapUpTool, withoutRepeatAfterWrapUp } from "@/lib/turnWrapUp";
 import type { ThreadStatus } from "@/lib/projects/types";
@@ -135,6 +137,10 @@ export interface ChatMessage {
    *  shown as a card naming that session, with a link to it. `content` keeps the quoted text the
    *  model reads. */
   fromSession?: { id: string; title: string; reply?: boolean };
+
+  /** What the project's room had for this session (room/roomMail.ts): drawn as a card with who
+   *  wrote and what. `content` keeps the text the model read. */
+  roomMail?: RoomMailItem[];
 
   /** Said in a voice call with claude.ai (src/lib/claudeVoice): the user's words as heard, or
    *  Claude's spoken reply, drawn with the voice glyph beside it. */
@@ -1052,6 +1058,7 @@ function VoiceRequestCard({ content }: { content: string }) {
 function MessageImpl(props: Parameters<typeof MessageBody>[0]) {
   if (props.message.notice) return props.absorbed ? null : <NoticeLine notice={props.message.notice} />;
   if (props.message.voiceRequest) return <VoiceRequestCard content={props.message.content} />;
+  if (props.message.roomMail) return <RoomMailCard items={props.message.roomMail} />;
   if (props.message.fromSession && props.message.threadReport) return <ThreadReportCard from={props.message.fromSession} report={props.message.threadReport} />;
   if (props.message.fromSession) return <SessionMessageCard from={props.message.fromSession} content={props.message.content} />;
   return <MessageBody {...props} />;

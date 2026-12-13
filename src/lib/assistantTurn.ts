@@ -39,6 +39,9 @@ import { reportUsage } from "@/lib/telemetry";
 import { setTurnAbort } from "@/lib/turnAborts";
 import { releaseComputer } from "@/tools/Computer/tool";
 import type { TurnInbox } from "@/lib/turnInbox";
+import { roomMailArrived, roomTurnEnded, roomTurnStarted, withMailTogether, withRoomMail } from "@/lib/room/roomMail";
+import { tellSameFile } from "@/lib/room/roomPost";
+import { agentCliOf } from "@/lib/agentCli";
 import { withThreadScope } from "@/lib/projects/threadScope";
 import { pausedProjectOf, withPausedNotice } from "@/lib/projects/projectPause";
 import { limitWaitNotice, scheduleLimitContinue, usageLimitHit } from "@/lib/projects/limitContinue";
@@ -269,7 +272,9 @@ export async function runAssistantTurn(turn: AssistantTurn, env: TurnEnv): Promi
         return { ...m, reasoningData: rd, reasoningTimes };
       }),
   }, Date.now, chatId);
-  const baseInbox = env.queue.inboxFor(chatId);
+  // The room is the project's, wherever the session works (its own worktree).
+  const roomWs = turn.sessionWorkspace ?? workspace;
+  const baseInbox = withRoomMail(env.queue.inboxFor(chatId), chatId, roomWs);
   const inbox: TurnInbox = {
     ...baseInbox,
     // Queued messages reached the model mid-turn: the reply so far ends and a new one starts
@@ -279,8 +284,11 @@ export async function runAssistantTurn(turn: AssistantTurn, env: TurnEnv): Promi
       stream.flush();
       const prevId = assistantId;
       const nextId = uid();
-      const userMsgs = env.queuedAsMessages(items);
-      patchChat((c) => ({ ...c, messages: withNextSegment(c.messages, prevId, userMsgs, nextId, Date.now()) }));
+      const userMsgs = items.flatMap((item) => {
+        const mail = roomMailArrived(item);
+        return mail ? [mail] : env.queuedAsMessages([item]);
+      });
+      patchChat((c) => ({ ...c, messages: withMailTogether(withNextSegment(c.messages, prevId, userMsgs, nextId, Date.now())) }));
       for (let i = 0; i < items.length; i++) segmentIds.push(nextId);
       assistantId = nextId;
     },
@@ -340,8 +348,11 @@ export async function runAssistantTurn(turn: AssistantTurn, env: TurnEnv): Promi
     // The whole chat, not just the history sent: a summary can hold what Gmail returned before it.
     const turnModel = getModel(turn.modelId, env.settings);
     if (turnModel) await assertGoogleDataAllowed(turnModel, env.settings, env.liveChat(chatId)?.messages ?? []);
+    const cli = turnModel ? agentCliOf(turnModel.provider) : undefined;
+    const teamNote = turn.attachSession ? undefined : await roomTurnStarted(chatId, roomWs, !!cli && cli !== "codex");
     await streamChat({
       modelId: turn.modelId,
+      teamNote,
       history: turn.history,
       settings: env.settings,
       onChunk: (delta) => {
@@ -387,6 +398,8 @@ export async function runAssistantTurn(turn: AssistantTurn, env: TurnEnv): Promi
       onFileEdit: workspace
         ? async (absPath) => {
             fileActivity.editing(chatId, absPath);
+            const others = fileActivity.editors(chatId, absPath);
+            if (others.length && roomWs) void tellSameFile(roomWs, chatId, absPath, others).catch((e) => console.warn("[room] couldn't tell them:", e));
             agentWrites?.willWrite(absPath);
             turnEditedFiles = true;
             turnFiles.add(absPath);
@@ -494,6 +507,7 @@ export async function runAssistantTurn(turn: AssistantTurn, env: TurnEnv): Promi
     const hit = limitHit as { until: number | null } | null;
     const continueAt = hit ? scheduleLimitContinue(chatId, hit.until) : null;
     if (continueAt) patchChat((c) => ({ ...c, messages: [...c.messages, limitWaitNotice(continueAt)] }));
+    roomTurnEnded(chatId, roomWs, outcome === "done");
     const failure: TurnFailure | undefined = outcome === "error" ? { message: turnErrorBody ?? "", usageLimit: !!hit } : undefined;
     setTimeout(() => env.turnEnded(chatId, outcome, failure), 0);
     env.filesChanged();

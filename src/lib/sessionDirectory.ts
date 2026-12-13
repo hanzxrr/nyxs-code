@@ -67,14 +67,13 @@ export function sessionDirectory(): DirectoryEntry[] {
   return entries;
 }
 
+export function subscribeSessionDirectory(listener: () => void): () => void {
+  listeners.add(listener);
+  return () => listeners.delete(listener);
+}
+
 export function useSessionDirectory(): DirectoryEntry[] {
-  return useSyncExternalStore(
-    (l) => {
-      listeners.add(l);
-      return () => listeners.delete(l);
-    },
-    () => entries,
-  );
+  return useSyncExternalStore(subscribeSessionDirectory, () => entries);
 }
 
 const TOOL_RE = /^⟦TOOL⟧[^⟦]*⟦SEP⟧([^⟦]*)⟦SEP⟧([^⟦]*)⟦\/TOOL⟧/;

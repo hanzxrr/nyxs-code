@@ -10,6 +10,7 @@ import { EDIT_TOOLS } from "./permissions";
 import { stoppedToolMarker, toolEndMarker, toolStartMarker } from "./toolMarkers";
 import { cliLanguageNote } from "./replyLanguage";
 import { stripAnsi } from "./ansi";
+import type { TurnInbox } from "./turnInbox";
 import { persistedCache } from "./swrCache";
 import { setRunCwd } from "./claudeCodeTasks";
 import { sessionMovedOn, setSessionHead } from "./claudeCodeHeads";
@@ -395,6 +396,10 @@ export interface AgentCliTurn {
   onRetrying?: (retry: { rateLimited: boolean; waitMs?: number } | null) => void;
   /** A one-off run (a summary): its session isn't kept for the chat. */
   ephemeral?: boolean;
+  /** What the project's room has for the session goes in mid-turn (Codex's `turn/steer`). */
+  inbox?: TurnInbox;
+  /** Goes after the user's message: who else is working in the project (room/roomMail.ts). */
+  teamNote?: string;
   /** The chat the turn runs in: Nyxs' own tools (its browser) act on that chat alone. */
   chatKey?: string;
   /** Extra environment for the CLI (DeepSeek Harness's `DEEPSEEK_API_KEY`). */
@@ -485,8 +490,8 @@ export function priorContext(turns: ChatTurn[], budget: number): string {
 
 /** The user's message as the CLI gets it, with the language check the other models get (see
  *  cliLanguageNote); `prior` is the chat before the message. */
-export function promptText(turn: ChatTurn, preamble: string, prior?: ChatTurn[]): string {
-  const text = preamble + turn.content + cliLanguageNote(turn.content, prior);
+export function promptText(turn: ChatTurn, preamble: string, prior?: ChatTurn[], teamNote?: string): string {
+  const text = preamble + turn.content + cliLanguageNote(turn.content, prior) + (teamNote ? `\n\n${teamNote}` : "");
   return text.trim() ? text : "(empty message)";
 }
 

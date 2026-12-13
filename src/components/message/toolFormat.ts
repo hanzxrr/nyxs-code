@@ -23,6 +23,7 @@ import {
   AudioLines,
   Scissors,
   Eye,
+  MessagesSquare,
 } from "lucide-react";
 
 export const TOOL_ICONS: Record<string, ComponentType<{ className?: string }>> = {
@@ -48,6 +49,8 @@ export const TOOL_ICONS: Record<string, ComponentType<{ className?: string }>> =
   Agent: Bot,
   RequestPermission: KeyRound,
   AskUserQuestion: MessageCircleQuestion,
+  RoomPost: MessagesSquare,
+  RoomRead: MessagesSquare,
   Video: Clapperboard,
   VideoCreate: Clapperboard,
   VideoStill: ImageIcon,
@@ -163,6 +166,8 @@ export const TOOL_VERBS: Record<string, [string, string]> = {
   Agent: ["Exploring", "Explored"],
   RequestPermission: ["Requesting permission", "Permission requested"],
   AskUserQuestion: ["Asking", "Asked"],
+  RoomPost: ["Writing in the room", "Wrote in the room"],
+  RoomRead: ["Looking in the room", "Looked in the room"],
   Video: ["Editing video", "Edited video"],
   VideoCreate: ["Creating video", "Created video"],
   VideoStill: ["Rendering frames", "Rendered frames"],

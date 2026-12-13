@@ -395,22 +395,28 @@ export async function streamClaudeCode(t: ClaudeCodeTurn): Promise<string> {
   const proc = await acquireProcess(t, resume, cut ? resumeAt : undefined);
   // How long a turn waits for its process: the start of every reply, and of a voice call's.
   void invoke("nyxs_log_frontend", { level: "info", message: `[claude-code] process ready in ${Math.round(performance.now() - asked)} ms` }).catch(() => undefined);
-  const first = await runTurn(t, proc, userContent(current, priorContext(prior.slice(resumeIndex + 1)), prior), resume);
+  const first = await runTurn(t, proc, promptContent(t, current, priorContext(prior.slice(resumeIndex + 1)), prior), resume);
   if (!first.resumeMissing) return first.output;
   // The message to cut at went with a compaction, in a turn whose reply kept no resume point (it
   // was stopped, it failed, or Nyxs closed before saving it). The session still stands at that
   // reply, so it goes on whole: starting over would leave only the end of the chat as text.
   if (cut && resume && !first.output && endsInUnsavedReply(prior) && sessionHead(resume)?.chatKey === t.chatKey) {
-    const whole = await runTurn(t, await acquireProcess(t, resume), userContent(current, "", prior), resume);
+    const whole = await runTurn(t, await acquireProcess(t, resume), promptContent(t, current, "", prior), resume);
     if (!whole.resumeMissing) return whole.output;
   }
-  const retry = await runTurn(t, await acquireProcess(t, undefined), userContent(current, priorContext(prior), prior), undefined);
+  const retry = await runTurn(t, await acquireProcess(t, undefined), promptContent(t, current, priorContext(prior), prior), undefined);
   return first.output + retry.output;
 }
 
 /** Whether the chat's last message is a reply that kept nothing of its session: an edited or
  *  rewound chat ends in a reply with its resume point, and another model's reply has its own
  *  messages. */
+/** The user's message as it's sent, with the note on who else works in the project after it. */
+function promptContent(t: ClaudeCodeTurn, ...message: Parameters<typeof userContent>): Json[] {
+  const blocks = userContent(...message);
+  return t.teamNote ? [...blocks, { type: "text", text: t.teamNote }] : blocks;
+}
+
 function endsInUnsavedReply(prior: ClaudeCodeTurn["history"]): boolean {
   const last = prior[prior.length - 1];
   return last?.role === "assistant" && !last.messages?.length;

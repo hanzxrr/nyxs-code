@@ -44,6 +44,7 @@ mod pty;
 mod quick_window;
 mod rag;
 mod remote;
+mod room;
 mod routines;
 mod secrets;
 #[cfg(test)]
@@ -209,6 +210,10 @@ pub fn run() {
             pending_tasks::pending_tasks_list,
             pending_tasks::pending_tasks_add,
             pending_tasks::pending_tasks_set_status,
+            room::room_list,
+            room::room_add,
+            room::room_mark_read,
+            room::room_set_agreement,
             agent::agent_edit_file,
             agent::agent_multi_edit,
             agent::agent_delete_file,

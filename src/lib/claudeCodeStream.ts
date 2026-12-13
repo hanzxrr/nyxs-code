@@ -95,6 +95,8 @@ export interface ClaudeCodeTurn {
    *  instead of sending a new message. */
   attachSession?: string;
   inbox?: TurnInbox;
+  /** Goes after the user's message: who else is working in the project (room/roomMail.ts). */
+  teamNote?: string;
   /** The chat this turn belongs to, so the process can be found again after a reload. */
   chatKey?: string;
 }

@@ -99,6 +99,8 @@ export interface StreamChatOptions {
   sessionKey?: string;
   attachSession?: string;
   inbox?: TurnInbox;
+  /** Told with the user's message: who else is working in the project (room/roomMail.ts). */
+  teamNote?: string;
   onCompacted?: (c: Compacted) => void;
   /** Claude Code finished compacting its own session; `preTokens` is the context before, when it says. */
   onNativeCompacted?: (c: { preTokens?: number }) => void;
@@ -288,6 +290,7 @@ async function agentTurn(
     promptState,
     reminders: systemReminders,
     gitContext,
+    teamNote: chatOptions.teamNote,
   });
   messages.push(...injected);
   context.setTurnStart(messages.length);

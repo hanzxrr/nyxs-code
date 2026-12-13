@@ -104,7 +104,7 @@ function proseOf(text: string): string {
     // What isn't the user's own words: notices the app writes in English (a background command
     // that finished, another session's message header) and lines they quoted ("> …", often a
     // reply of the agent's they want in their language).
-    .replace(/<(task-notification|monitor-event|system-reminder|attached-file|pasted-text)\b[^>]*>[\s\S]*?<\/\1>/g, " ")
+    .replace(/<(task-notification|monitor-event|team-room|system-reminder|attached-file|pasted-text)\b[^>]*>[\s\S]*?<\/\1>/g, " ")
     .replace(/^(?:Message|Reply) from the session "[^\n]*$/gm, " ")
     // What the app puts around the message: a page element picked in the browser (its text is the
     // page's, often English: a Spanish question about an English email was answered in English),

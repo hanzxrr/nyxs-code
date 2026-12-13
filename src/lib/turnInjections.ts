@@ -21,6 +21,8 @@ export async function buildTurnInjections(o: {
   promptState: InjectedState;
   reminders: SystemReminderState[];
   gitContext: string;
+  /** Who else is working in the project, when the session hasn't been told (room/roomMail.ts). */
+  teamNote?: string;
 }): Promise<ModelMessage[]> {
   const { history, hooks, workspace, promptState } = o;
   const injected: ModelMessage[] = [];
@@ -55,6 +57,8 @@ export async function buildTurnInjections(o: {
 
   const gitNow = o.gitContext.trim();
   if (gitNow && gitNow !== promptState.lastGit) injected.push(gitSnapshotMessage(gitNow));
+
+  if (o.teamNote) injected.push({ role: "user", content: o.teamNote });
 
   // The note goes with every message, in the language the user writes in now: sent only when it
   // changed, it ended up far back in a long session and the replies drifted into the language of
