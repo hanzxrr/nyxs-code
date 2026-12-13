@@ -1461,6 +1461,47 @@
     };
   }
 
+  // Whose background the browser paints the whole page with: the html's, or the body's when the
+  // html has none (the body then paints none of its own). Null when neither has any.
+  function groundOf() {
+    var has = function (el) {
+      var cs = getComputedStyle(el);
+      return cs.backgroundImage !== "none" || painted(cs.backgroundColor);
+    };
+    return has(document.documentElement) ? document.documentElement : has(document.body) ? document.body : null;
+  }
+
+  // That background as a box over the page's w×h. It repeats past the html's own box, which its
+  // pictures and gradients are placed and sized by: the padding makes the content box that one.
+  function groundBox(w, h) {
+    var from = groundOf();
+    if (!from) return null;
+    var cs = getComputedStyle(from);
+    var html = document.documentElement;
+    var hs = getComputedStyle(html);
+    var r = html.getBoundingClientRect();
+    var at = { x: r.left + window.scrollX, y: r.top + window.scrollY, w: r.width, h: r.height };
+    if (cs.backgroundAttachment.split(",")[0].trim() === "fixed") at = { x: 0, y: 0, w: html.clientWidth, h: html.clientHeight };
+    else {
+      var origin = cs.backgroundOrigin.split(",")[0].trim();
+      var edge = function (side) {
+        return (origin === "border-box" ? 0 : parseFloat(hs["border" + side + "Width"]) || 0) + (origin === "content-box" ? parseFloat(hs["padding" + side]) || 0 : 0);
+      };
+      at = { x: at.x + edge("Left"), y: at.y + edge("Top"), w: at.w - edge("Left") - edge("Right"), h: at.h - edge("Top") - edge("Bottom") };
+    }
+    var pad = function (n) {
+      return Math.max(0, n) + "px";
+    };
+    var box = document.createElementNS("http://www.w3.org/1999/xhtml", "div");
+    var style = "position:absolute;left:0;top:0;z-index:-2147483648;box-sizing:border-box;width:" + w + "px;height:" + h + "px;";
+    style += "padding:" + [pad(at.y), pad(w - at.x - at.w), pad(h - at.y - at.h), pad(at.x)].join(" ") + ";";
+    ["background-color", "background-image", "background-position", "background-size", "background-repeat", "background-blend-mode"].forEach(function (name) {
+      style += name + ":" + cs.getPropertyValue(name) + ";";
+    });
+    box.setAttribute("style", style + "background-origin:content-box;background-clip:border-box;");
+    return box;
+  }
+
   // The page as markup a picture can be drawn from without showing it: every element with its
   // computed style written on it, canvases and video frames as pictures, and what it loads (its
   // pictures' addresses, its font rules, the stylesheets it can't read) for the editor to
@@ -1551,14 +1592,25 @@
     var root = copy(document.body);
     var wrap = document.createElementNS(HTML, "div");
     var hs = getComputedStyle(document.documentElement);
-    wrap.setAttribute("style", "width:" + document.documentElement.clientWidth + "px;background:" + hs.backgroundColor + ";color:" + hs.color + ";font:" + hs.font + ";");
-    if (root) wrap.appendChild(root);
+    var w = document.documentElement.clientWidth;
+    var h = Math.max(document.documentElement.scrollHeight, document.body.scrollHeight);
+    // Its own block and stacking context, as the page's root is: the body's margins stay inside,
+    // and what sits behind the content (z-index -1) stays over the ground.
+    wrap.setAttribute("style", "position:relative;display:flow-root;isolation:isolate;width:" + w + "px;height:" + h + "px;");
+    var ground = groundBox(w, h);
+    if (ground) wrap.appendChild(ground);
+    if (root && groundOf() === document.body) root.setAttribute("style", root.getAttribute("style") + "background:none;");
+    // The html's own box (its margin, border and padding), which the body sits in.
+    var box = document.createElementNS(HTML, "div");
+    box.setAttribute("style", styleOf(hs) + "background:none;overflow:visible;");
+    if (root) box.appendChild(root);
+    wrap.appendChild(box);
     return {
       html: new XMLSerializer().serializeToString(wrap),
       fonts: fontCss,
       sheets: sheets,
-      w: document.documentElement.clientWidth,
-      h: Math.max(document.documentElement.scrollHeight, document.body.scrollHeight),
+      w: w,
+      h: h,
     };
   }
 
