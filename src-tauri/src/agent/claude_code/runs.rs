@@ -1,7 +1,7 @@
 //! The Claude Code processes the page drives: starting them, writing to their stdin, picking
 //! them up again after a reload, and stopping them.
 
-use super::args::{args_for, run_args, run_cwd, ClaudeCodeRunRequest};
+use super::args::{args_for, own_session, run_args, run_cwd, ClaudeCodeRunRequest};
 use super::install::{base_command, locate_claude};
 use super::probe::{ensure_fresh_login, SPAWN_REFRESH_MARGIN_MS};
 use super::sink::{spawn_flusher, ClaudeCodeEvent, RunSink};
@@ -20,6 +20,19 @@ struct ClaudeRun {
     input: Option<std::sync::mpsc::Sender<Vec<u8>>>,
     child: Arc<Mutex<CliChild>>,
     sink: Arc<Mutex<RunSink>>,
+    /// The session it was started to carry on (`own_session`).
+    session: Option<String>,
+}
+
+impl ClaudeRun {
+    /// Whether it carries on `session` and may still work on it: one whose input is closed ends
+    /// on its own.
+    fn holds(&self, session: &str) -> bool {
+        let sink = self.sink.lock().unwrap_or_else(|e| e.into_inner());
+        self.input.is_some()
+            && sink.exit.is_none()
+            && sink.session_id.as_deref().or(self.session.as_deref()) == Some(session)
+    }
 }
 
 /// How long a run that ended while no page was attached waits to be picked up.
@@ -54,7 +67,25 @@ fn register_run(run_id: String, run: ClaudeRun, generation: u64) -> Result<(), C
             .kill_tree();
         return Err(CmdError::cli_session_ended("Claude Code"));
     }
+    // The page ends a session's run before it starts another (`endRun`); this is the last guard.
+    // Two on one session work in the same folder without knowing of each other, and split its
+    // conversation in two.
+    let doubles: Vec<Arc<Mutex<CliChild>>> = match &run.session {
+        Some(session) => runs
+            .iter()
+            .filter(|(_, other)| other.holds(session))
+            .map(|(id, other)| {
+                log::warn!("[claude-code] {id} still had the session of {run_id}: ended");
+                other.child.clone()
+            })
+            .collect(),
+        None => Vec::new(),
+    };
     runs.insert(run_id, run);
+    drop(runs);
+    for child in doubles {
+        child.lock().unwrap_or_else(|e| e.into_inner()).kill_tree();
+    }
     Ok(())
 }
 
@@ -141,6 +172,7 @@ fn start_run(
             input,
             child: child.clone(),
             sink: sink.clone(),
+            session: own_session(&request),
         },
         generation,
     )?;
@@ -389,6 +421,48 @@ mod tests {
             input: None,
             child: Arc::new(Mutex::new(CliChild::Local(cmd.spawn().unwrap()))),
             sink: Arc::new(Mutex::new(RunSink::default())),
+            session: None,
+        }
+    }
+
+    /// A run with its input open that carries on `session`.
+    fn run_of(session: Option<&str>) -> (ClaudeRun, Arc<Mutex<CliChild>>) {
+        let mut run = waiting_process();
+        run.input = Some(std::sync::mpsc::channel().0);
+        run.session = session.map(Into::into);
+        let child = run.child.clone();
+        (run, child)
+    }
+
+    fn running(child: &Mutex<CliChild>) -> bool {
+        let mut c = child.lock().unwrap_or_else(|e| e.into_inner());
+        matches!(c.try_wait(), Ok(None))
+    }
+
+    /// Called from the test below, where no reload comes in between.
+    fn one_run_per_session() {
+        let (old, old_child) = run_of(Some("double-s1"));
+        let (other, other_child) = run_of(Some("double-s2"));
+        // A copy of the session, or a new one: it has no session until it says which.
+        let (copy, copy_child) = run_of(None);
+        let (new, new_child) = run_of(Some("double-s1"));
+        for (id, run) in [
+            ("double-old", old),
+            ("double-other", other),
+            ("double-copy", copy),
+            ("double-new", new),
+        ] {
+            assert!(register_run(id.into(), run, page_generation()).is_ok());
+        }
+        assert!(ended(&old_child), "two runs were left on one session");
+        assert!([&other_child, &copy_child, &new_child]
+            .iter()
+            .all(|c| running(c)));
+        let mut runs = claude_runs().lock().unwrap_or_else(|e| e.into_inner());
+        runs.retain(|id, _| !id.starts_with("double-"));
+        drop(runs);
+        for child in [other_child, copy_child, new_child] {
+            child.lock().unwrap_or_else(|e| e.into_inner()).kill_tree();
         }
     }
 
@@ -420,6 +494,8 @@ mod tests {
             .unwrap_or_else(|e| e.into_inner())
             .remove("test-run-current");
         kept.lock().unwrap_or_else(|e| e.into_inner()).kill_tree();
+
+        one_run_per_session();
 
         let asked_by = page_generation();
         claude_code_detach_all();

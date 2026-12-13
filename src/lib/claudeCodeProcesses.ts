@@ -51,6 +51,15 @@ export interface LiveProcess {
   runId: string;
   config: string;
   sessionId?: string;
+  /** The session it was started to carry on, until it names its own. */
+  resumes?: string;
+  /** A turn has taken it and is about to run on it: its sink comes once its message goes. */
+  taken?: boolean;
+  /** It's being ended (`endRun`): nothing it still says counts, nor is answered. */
+  closing?: boolean;
+  /** Who waits for its turn to end (`whenFree`), and for the process itself to. */
+  onFree: Set<() => void>;
+  onExit: Set<() => void>;
   /** The folder it was started in, whose rules its tool calls follow. */
   cwd?: string | null;
   exited: boolean;
@@ -144,6 +153,8 @@ export interface SpawnOptions {
   resume: string | undefined;
   /** Cuts the resumed session at this message uuid and goes on in a new session. */
   resumeAt?: string;
+  /** Goes on from the whole resumed session in a new one: another chat is using it. */
+  fork?: boolean;
   permissionMode: string | null;
   effort: string | null;
   noTools: boolean;
@@ -197,6 +208,58 @@ export function retire(proc: LiveProcess): void {
   procs.delete(proc.runId);
   persistRuns();
   if (!proc.exited) void invoke("claude_code_close_input", { runId: proc.runId }).catch(() => undefined);
+  nowFree(proc);
+}
+
+/** The process that has a session, whatever it's doing. There is never a second one: two that
+ *  carry on the same session work in the same folder without knowing of each other, and split its
+ *  conversation in two. */
+export function runOfSession(sessionId: string): LiveProcess | undefined {
+  return [...procs.values()].find((p) => !p.exited && !p.closing && (p.sessionId ?? p.resumes) === sessionId);
+}
+
+/** Whether a turn has it: one of ours, or one of its own the app is coming to show. */
+export const inTurn = (proc: LiveProcess): boolean => !!proc.sink || !!proc.backlog || !!proc.taken;
+
+function nowFree(proc: LiveProcess): void {
+  proc.taken = false;
+  for (const f of [...proc.onFree]) f();
+}
+
+/** Waits for a process's turn to end. False when it didn't in `ms`, or the wait was stopped. */
+export function whenFree(proc: LiveProcess, ms: number, signal?: AbortSignal): Promise<boolean> {
+  if (!inTurn(proc)) return Promise.resolve(true);
+  return waitOn(proc.onFree, ms, signal);
+}
+
+function waitOn(waiters: Set<() => void>, ms: number, signal?: AbortSignal): Promise<boolean> {
+  return new Promise((resolve) => {
+    const settle = (ok: boolean) => {
+      clearTimeout(timer);
+      waiters.delete(done);
+      signal?.removeEventListener("abort", stop);
+      resolve(ok);
+    };
+    const done = () => settle(true);
+    const stop = () => settle(false);
+    const timer = setTimeout(stop, ms);
+    waiters.add(done);
+    if (signal?.aborted) stop();
+    else signal?.addEventListener("abort", stop, { once: true });
+  });
+}
+
+const CLOSE_GRACE_MS = 3000;
+const KILL_GRACE_MS = 2000;
+
+/** Ends a process, and the background work it still runs, and waits until it's gone: its session is
+ *  about to go on in another one. Claude Code tells the resumed session that work was stopped. */
+export async function endRun(proc: LiveProcess): Promise<void> {
+  proc.closing = true;
+  retire(proc);
+  if (proc.exited || (await waitOn(proc.onExit, CLOSE_GRACE_MS))) return;
+  await invoke("claude_code_kill", { runId: proc.runId }).catch(() => undefined);
+  if (!proc.exited) await waitOn(proc.onExit, KILL_GRACE_MS);
 }
 
 /**
@@ -235,6 +298,7 @@ export function park(proc: LiveProcess): void {
     else retire(proc);
   };
   proc.idleTimer = setTimeout(expire, proc.expectsWake ? WAKE_IDLE_MS : LIVE_IDLE_MS);
+  nowFree(proc);
   const idle = idleParked();
   while (live.size > MAX_LIVE_PROCESSES && idle.length) retire(idle.shift()!);
   watchMemory();
@@ -285,7 +349,8 @@ function onUnattended(proc: LiveProcess, msg: Json): void {
   // A background sub-agent's own messages (`parent_tool_use_id`) aren't Claude Code starting a
   // turn: taken as one, the chat showed "working" until the sub-agent ended, with nothing to show.
   const starts = !proc.autonomous && !msg.parent_tool_use_id && (msg.type === "stream_event" || msg.type === "assistant");
-  if (starts && proc.sessionId && wakeListener) {
+  // With a message on its way to it (`taken`), the turn it starts ends first, unseen: runTurn waits.
+  if (starts && proc.sessionId && wakeListener && !proc.taken) {
     proc.backlog = [msg];
     // A process picked up after a reload may only now have learned its session.
     if (!live.has(proc.sessionId)) live.set(proc.sessionId, proc);
@@ -293,6 +358,7 @@ function onUnattended(proc: LiveProcess, msg: Json): void {
     proc.resumed = false;
     if (!wakeListener(proc.sessionId, { chatKey: proc.chatKey, resumed })) {
       proc.backlog = null;
+      nowFree(proc);
       unattendedDefault(proc, msg);
       return;
     }
@@ -302,6 +368,7 @@ function onUnattended(proc: LiveProcess, msg: Json): void {
       proc.backlog = null;
       proc.backlogTimer = null;
       for (const m of waiting) unattendedDefault(proc, m);
+      nowFree(proc);
     }, resumed ? RESUME_ATTACH_MS : WAKE_ATTACH_MS);
     return;
   }
@@ -398,6 +465,8 @@ function newProc(runId: string, config: string): LiveProcess {
     backlogTimer: null,
     expectsWake: false,
     resumed: false,
+    onFree: new Set(),
+    onExit: new Set(),
   };
   procs.set(runId, proc);
   return proc;
@@ -418,6 +487,8 @@ export async function spawnLive(o: SpawnOptions): Promise<LiveProcess> {
   const proc = newProc(`cc-${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 8)}`, o.config);
   const channel = channelFor(proc);
   proc.cwd = o.cwd ?? null;
+  // A cut or forked session gets an id of its own; a helper's leaves the session as it was.
+  if (!o.resumeAt && !o.fork && !o.ephemeral) proc.resumes = o.resume;
   setRunCwd(proc.runId, o.cwd);
   await invoke("claude_code_start", {
     request: {
@@ -426,6 +497,7 @@ export async function spawnLive(o: SpawnOptions): Promise<LiveProcess> {
       model: o.model,
       resume: o.resume ?? null,
       resumeAt: o.resumeAt ?? null,
+      forkSession: o.fork === true,
       permissionMode: o.permissionMode,
       effort: o.effort,
       noTools: o.noTools,
@@ -535,10 +607,14 @@ function channelFor(proc: LiveProcess): Channel<ProcessEvent> {
       if (proc.backlogTimer) clearTimeout(proc.backlogTimer);
       proc.backlogTimer = null;
       proc.backlog = null;
+      nowFree(proc);
+      for (const f of [...proc.onExit]) f();
       stopClaudeCodeTasksOfRun(proc.runId);
       proc.queue = proc.queue.then(() => proc.sink?.exit(event.code));
       return;
     }
+    // Being ended: a background command of it finishing now would have it work on by itself.
+    if (proc.closing) return;
     let msg: Json;
     try {
       msg = JSON.parse(event.line) as Json;

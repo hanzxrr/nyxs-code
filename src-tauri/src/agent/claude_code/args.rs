@@ -19,6 +19,10 @@ pub struct ClaudeCodeRunRequest {
     /// edited, rewound or forked doesn't carry on from turns it no longer shows.
     #[serde(default)]
     pub(super) resume_at: Option<String>,
+    /// With `resume`: the run goes on from the whole session in a new one, since another chat's
+    /// run has it.
+    #[serde(default)]
+    pub(super) fork_session: bool,
     pub(super) permission_mode: Option<String>,
     pub(super) effort: Option<String>,
     #[serde(default)]
@@ -95,6 +99,12 @@ fn untrusted_project_args() -> [String; 3] {
     ]
 }
 
+/// The session a run carries on under the same id: one no other run may be carrying on.
+pub(super) fn own_session(req: &ClaudeCodeRunRequest) -> Option<String> {
+    let alone = !req.ephemeral && !req.fork_session && req.resume_at.is_none();
+    req.resume.clone().filter(|_| alone)
+}
+
 pub(super) fn run_args(req: &ClaudeCodeRunRequest) -> Vec<String> {
     let mut args: Vec<String> = [
         "--output-format",
@@ -150,6 +160,8 @@ pub(super) fn run_args(req: &ClaudeCodeRunRequest) -> Vec<String> {
         // print mode, which stream-json input is.
         if let Some(at) = req.resume_at.as_deref().filter(|a| is_session_id(a)) {
             args.push(format!("--resume-session-at={at}"));
+            args.push("--fork-session".into());
+        } else if req.fork_session {
             args.push("--fork-session".into());
         }
     }
@@ -408,6 +420,19 @@ mod tests {
         assert!(!at(Some("s-1"), "--model=x")
             .iter()
             .any(|a| a == "--fork-session"));
+    }
+
+    #[test]
+    fn a_session_another_chat_is_using_goes_on_in_a_copy() {
+        let mut req = request(None);
+        req.resume = Some("s1".into());
+        assert_eq!(own_session(&req).as_deref(), Some("s1"));
+        assert!(!run_args(&req).contains(&"--fork-session".to_string()));
+        req.fork_session = true;
+        assert_eq!(own_session(&req), None);
+        let args = run_args(&req);
+        assert!(args.contains(&"--resume=s1".to_string()));
+        assert!(args.contains(&"--fork-session".to_string()));
     }
 
     #[test]

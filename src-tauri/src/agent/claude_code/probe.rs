@@ -338,6 +338,7 @@ pub async fn claude_code_context_baseline(
             model,
             resume: session,
             resume_at: None,
+            fork_session: false,
             permission_mode: None,
             effort: None,
             no_tools: false,

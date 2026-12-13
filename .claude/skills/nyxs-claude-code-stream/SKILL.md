@@ -24,6 +24,21 @@ Nyxs runs the Claude Code CLI as a long-lived process (`--input-format stream-js
   next message waited up to two minutes (`AUTONOMOUS_WAIT_MS`). Both checks
   (`onUnattended` and `unattendedDefault`) skip it; keep it that way.
 
+## One process per session
+
+Two processes with `--resume` of the same session work in the same folder without knowing of each
+other and split its conversation in two (2026-12-12: a message came while a background command ran,
+after NYXS.md had changed; Nyxs started a second one, and the first woke up when its command ended).
+
+- `acquireProcess` never starts one while `runOfSession` finds another. A turn of the same chat that
+  has it is waited for (`sessionFree`); another chat's makes this one go on in a copy (`fork`).
+- A change that can't go into a process with background work waits for it to end (`WAITS`: Nyxs'
+  prompt with NYXS.md, the variables…). Model, mode, effort, hosted MCP servers and added folders go
+  in place (`switchInPlace`). Only what can't wait (trust, sandbox, a change the CLI refuses) ends it
+  first, with `endRun`, which waits for it to be gone; the resumed session is told its work stopped.
+- A new field of `config` has to be in one of those three groups.
+- Rust has the last guard (`register_run` in `runs.rs`): a second run of a session ends the first.
+
 ## Hooks Nyxs registers (`claudeCodeProcesses.ts`)
 
 The `initialize` control request carries `hooks` (`hooksFor`); the CLI then sends

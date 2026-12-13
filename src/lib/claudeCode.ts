@@ -37,20 +37,24 @@ import { claudeCodeFullContext, FULL_CONTEXT_FIELD, FULL_CONTEXT_TOKENS } from "
 import { ultracodeAvailableFor, ultracodeOn } from "./ultracode";
 import { runningClaudeCodeTasks } from "./claudeCodeTasks";
 import {
+  type AttemptOutcome,
   AUTONOMOUS_WAIT_MS,
   controlRequest,
+  endRun,
   forget,
+  inTurn,
+  type Json,
   live,
-  procs,
+  type LiveProcess,
   park,
   persistRuns,
+  procs,
   retire,
+  runOfSession,
   sendTo,
   spawnLive,
-  type AttemptOutcome,
-  type Json,
-  type LiveProcess,
   type TurnSink,
+  whenFree,
 } from "./claudeCodeProcesses";
 import { SESSION_OPTION_KEY, isAuthFailure, priorContext, resumePointOf, userContent } from "./claudeCodeText";
 import { fetchClaudeCodeContext, type ContextBreakdown } from "./claudeCodeUsage";
@@ -452,7 +456,7 @@ export function prewarmClaudeCode(t: Pick<ClaudeCodeTurn, "model" | "history" | 
   if (!t.workspace || remoteHostOf(t.workspace)) return;
   let point: { sessionId: string; at?: string } | undefined;
   for (let i = t.history.length - 1; i >= 0 && !point; i--) point = resumePointOf(t.history[i]);
-  if (!point || live.has(point.sessionId) || prewarming.has(point.sessionId)) return;
+  if (!point || runOfSession(point.sessionId) || prewarming.has(point.sessionId)) return;
   if (sessionMovedOn(point.sessionId, point.at, t.chatKey)) return;
   const sessionId = point.sessionId;
   const run = (async () => {
@@ -530,12 +534,43 @@ async function takeFreshAhead(key: string, config: string, to: Parameters<typeof
   return null;
 }
 
+/** The turns getting the process of a session, one at a time: two at once would start one each. */
+const acquiring = new Map<string, Promise<unknown>>();
+
 /** The session's live process when it runs with this turn's settings; otherwise a new one resuming
  *  it. With `resumeAt`, always a new one, forking the session at that message: the live process
  *  stays with the history it has, which another chat may still be using. */
 async function acquireProcess(t: ClaudeCodeTurn, resumeId: string | undefined, resumeAt?: string, ahead = false): Promise<LiveProcess> {
   // A turn sent while its process is being started ahead takes that one instead of a second.
   if (resumeId && !ahead) await prewarming.get(resumeId);
+  let proc: LiveProcess;
+  if (!resumeId || resumeAt || t.ephemeral) {
+    proc = await startOrTake(t, resumeId, resumeAt, ahead, false);
+  } else {
+    const before = acquiring.get(resumeId) ?? Promise.resolve();
+    const mine = before.then(async () => startOrTake(t, resumeId, undefined, ahead, !(await sessionFree(resumeId, t))));
+    const settled = mine.catch(() => undefined);
+    acquiring.set(resumeId, settled);
+    void settled.then(() => acquiring.get(resumeId) === settled && acquiring.delete(resumeId));
+    proc = await mine;
+  }
+  return proc;
+}
+
+/** Waits until no turn has the session's process: a message and a wake turn of the same chat may
+ *  come at once. False when another chat's turn has it (a fork that hasn't had a turn of its own),
+ *  or this chat's won't end: the turn then goes on in a copy of the session. */
+async function sessionFree(sessionId: string, t: ClaudeCodeTurn): Promise<boolean> {
+  for (let holder = runOfSession(sessionId); holder && inTurn(holder); holder = runOfSession(sessionId)) {
+    if (holder.chatKey && t.chatKey && holder.chatKey !== t.chatKey) return false;
+    const free = await whenFree(holder, AUTONOMOUS_WAIT_MS, t.signal);
+    if (t.signal?.aborted) throw new DOMException("Aborted", "AbortError");
+    if (!free) return false;
+  }
+  return true;
+}
+
+async function startOrTake(t: ClaudeCodeTurn, resumeId: string | undefined, resumeAt: string | undefined, ahead: boolean, fork: boolean): Promise<LiveProcess> {
   const workspace = t.workspace || undefined;
   const permissionMode = t.planMode ? "plan" : null;
   const effort = effortFor(t.model, t.effort);
@@ -628,44 +663,85 @@ async function acquireProcess(t: ClaudeCodeTurn, resumeId: string | undefined, r
   // Trusting the folder, or its config changing, starts a fresh process the same way.
   const config = JSON.stringify([workspace ?? "", t.model.apiModel, permissionMode, effort, noTools, hostedMcp, appendSystemPrompt && fingerprint(appendSystemPrompt), envFingerprint(env), t.maxTurns ?? null, untrustedProject, promptSuggestions, sandbox, ultracode, fullContext, addDirs, connectorToolVersions]);
 
-  const parked = resumeId && !ephemeral && !resumeAt ? live.get(resumeId) : undefined;
+  const own = resumeId && !ephemeral && !resumeAt && !fork ? resumeId : undefined;
+  const parked = own ? live.get(own) : undefined;
   // Kept past an account switch for background work that has ended since.
   if (parked?.oldAccount && !parked.sink && !parked.backlog) park(parked);
   const existing = resumeId && parked && live.get(resumeId) === parked ? parked : undefined;
-  // Closing a process ends the background commands it runs. One running some takes the new
-  // model, mode and effort in place when those are all that changed. An idle one takes a new
-  // effort in place too: starting another costs a second or two before the reply, and a voice
-  // call's turns run at their own effort (VOICE_EFFORT) between the typed ones.
-  const usable = !!existing && !existing.exited && !existing.sink;
-  const busy = usable && runningClaudeCodeTasks(existing.runId) > 0;
-  const switchable = busy || (usable && onlyEffortDiffers(existing.config, config));
-  if (switchable && existing && existing.config !== config && (await switchInPlace(existing, config, { model: t.model.apiModel, permissionMode, effort, ultracode, fullContext }))) {
-    existing.config = config;
-    persistRuns();
+  // Closing a process ends the background commands it runs, or the turn it's having on its own.
+  // One with any takes in place what it can, and the rest (an edited NYXS.md…) once that's done.
+  // An idle one takes a new effort in place too: starting another costs a second or two before the
+  // reply, and a voice call's turns run at their own effort (VOICE_EFFORT) between the typed ones.
+  const usable = !!existing && !existing.exited && !inTurn(existing);
+  // From here a wake turn waits its turn, rather than being shown in the middle of this.
+  if (usable) existing.taken = true;
+  const busy = usable && (runningClaudeCodeTasks(existing.runId) > 0 || !!existing.autonomous);
+  let wanted = busy ? laterWhatWaits(existing.config, config) : config;
+  const to = { model: t.model.apiModel, permissionMode, effort, ultracode, fullContext };
+  if (usable && existing.config !== wanted && (busy || onlyEffortDiffers(existing.config, wanted))) {
+    let switched = await switchInPlace(existing, wanted, to);
+    // An older CLI can't take servers or folders in place: its work isn't ended for those.
+    const without = busy && !switched ? laterWhatWaits(existing.config, wanted, [SERVERS_FIELD, DIRS_FIELD]) : wanted;
+    if (without !== wanted) {
+      wanted = without;
+      switched = await switchInPlace(existing, wanted, to);
+    }
+    if (switched) {
+      existing.config = wanted;
+      persistRuns();
+    }
   }
   let proc: LiveProcess;
-  const startedAhead = !resumeId && !resumeAt && !ephemeral && !ahead ? await takeFreshAhead(freshKey(workspace, t.model.apiModel), config, { model: t.model.apiModel, permissionMode, effort, ultracode, fullContext }) : null;
+  const startedAhead = !resumeId && !resumeAt && !ephemeral && !ahead ? await takeFreshAhead(freshKey(workspace, t.model.apiModel), config, to) : null;
   if (startedAhead) {
     proc = startedAhead;
-  } else if (existing && !existing.exited && !existing.sink && existing.config === config) {
+  } else if (usable && !existing.exited && existing.config === wanted) {
     forget(existing);
     proc = existing;
   } else {
-    // One that couldn't switch is left to finish its tasks; its idle timer lets it go after.
-    if (existing && !existing.sink && !busy) retire(existing);
+    if (usable && !busy) retire(existing);
+    // One that has work and can't go on as the turn needs (the folder isn't trusted any more, the
+    // sandbox was turned on, the CLI refused a mode), or one this page lost track of: left running,
+    // its work would wake it and it would carry on the session by itself, next to the new one.
+    for (let other = own && runOfSession(own); other; other = own && runOfSession(own)) {
+      void invoke("nyxs_log_frontend", { level: "info", message: `[claude-code] ended ${other.runId}, whose session goes on in a new process` }).catch(() => undefined);
+      await endRun(other);
+    }
     await readyRemoteMachine(t);
-    proc = await spawnLive({ config, cwd: workspace, model: t.model.apiModel, resume: resumeId, resumeAt, permissionMode, effort, noTools, ephemeral, hostedMcp, appendSystemPrompt, env, maxTurns: t.maxTurns, untrustedProject, promptSuggestions, sandbox, ultracode, fullContext, addDirs });
+    proc = await spawnLive({ config, cwd: workspace, model: t.model.apiModel, resume: resumeId, resumeAt, fork, permissionMode, effort, noTools, ephemeral, hostedMcp, appendSystemPrompt, env, maxTurns: t.maxTurns, untrustedProject, promptSuggestions, sandbox, ultracode, fullContext, addDirs });
   }
   if (t.chatKey && proc.chatKey !== t.chatKey) {
     proc.chatKey = t.chatKey;
     persistRuns();
   }
+  proc.taken = true;
   return proc;
 }
 
+const SERVERS_FIELD = 5;
+const DIRS_FIELD = 14;
+const TOOL_VERSIONS_FIELD = 15;
 /** `config`'s fields Claude Code can change on a running process, by their place in it. */
-const SWITCHABLE = [1, 2, 3, 12, FULL_CONTEXT_FIELD];
+const SWITCHABLE = [1, 2, 3, SERVERS_FIELD, 12, FULL_CONTEXT_FIELD, DIRS_FIELD, TOOL_VERSIONS_FIELD];
 const EFFORT_FIELD = 3;
+/** Those it can't, and that can wait for its background work to end: Nyxs' prompt with the
+ *  project's instructions, the variables, the most turns, the next-message guess. */
+const WAITS = [6, 7, 8, 10];
+
+/** `to`, with what can wait as it is in `from`, the config of a process with work under way. */
+function laterWhatWaits(from: string, to: string, waits: readonly number[] = WAITS): string {
+  try {
+    const now = JSON.parse(from) as unknown[];
+    const next = JSON.parse(to) as unknown[];
+    if (now.length !== next.length) return to;
+    for (const i of waits) next[i] = now[i];
+    // Connectors' tools are listed again only along with a change of servers.
+    if (JSON.stringify(now[SERVERS_FIELD]) === JSON.stringify(next[SERVERS_FIELD])) next[TOOL_VERSIONS_FIELD] = now[TOOL_VERSIONS_FIELD];
+    return JSON.stringify(next);
+  } catch {
+    return to;
+  }
+}
 
 /** Two process configs differ in their effort and nothing else. */
 function onlyEffortDiffers(a: string, b: string): boolean {
@@ -679,9 +755,10 @@ function onlyEffortDiffers(a: string, b: string): boolean {
 }
 
 /**
- * Changes a live process's model, permission mode, effort, Ultracode and window with Claude Code's own control
- * requests (set_model, set_permission_mode, apply_flag_settings: 2.1.322 has them), when nothing
- * else of its config differs. False when something else did or the CLI turned one down.
+ * Changes a live process's model, permission mode, effort, Ultracode, window, hosted MCP servers and
+ * added folders with Claude Code's own control requests (set_model, set_permission_mode,
+ * apply_flag_settings: 2.1.322 has them; mcp_set_servers: 2.1.346), when nothing else of its
+ * config differs. False when something else did or the CLI turned one down.
  * Without `--permission-mode` a process runs in the user's default mode, which Nyxs doesn't
  * know: leaving plan mode goes to "default", which asks before more, never less.
  */
@@ -704,6 +781,12 @@ async function switchInPlace(proc: LiveProcess, config: string, to: { model: str
   if (from[FULL_CONTEXT_FIELD] !== next[FULL_CONTEXT_FIELD]) {
     requests.push({ subtype: "apply_flag_settings", settings: { autoCompactWindow: to.fullContext ? FULL_CONTEXT_TOKENS : null } });
   }
+  const differs = (i: number) => JSON.stringify(from[i]) !== JSON.stringify(next[i]);
+  if (differs(SERVERS_FIELD)) {
+    const servers = Object.fromEntries((next[SERVERS_FIELD] as string[]).map((name) => [name, { type: "sdk", name }]));
+    requests.push({ subtype: "mcp_set_servers", servers });
+  }
+  if (differs(DIRS_FIELD)) requests.push({ subtype: "apply_flag_settings", settings: { permissions: { additionalDirectories: next[DIRS_FIELD] } } });
   for (const request of requests) {
     const response = await controlRequest(proc, request);
     if (response?.subtype !== "success") return false;

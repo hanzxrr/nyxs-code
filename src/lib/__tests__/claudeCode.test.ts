@@ -1,4 +1,4 @@
-import { describe, it, expect, vi, beforeEach } from "vitest";
+import { describe, it, expect, vi, afterEach, beforeEach } from "vitest";
 import type { ModelMessage } from "ai";
 import type { ChatTurn } from "@/lib/ai";
 
@@ -159,9 +159,9 @@ const {
 } = await import("@/lib/claudeCode");
 
 const { resumePointOf } = await import("@/lib/claudeCodeText");
-const { closeClaudeCodeChat } = await import("@/lib/claudeCode");
-const { sessionHead } = await import("@/lib/claudeCodeHeads");
-const { onClaudeCodeSuggestion, live, retire, checkMemory } = await import("@/lib/claudeCodeProcesses");
+const { closeClaudeCodeChat, onClaudeCodeWake } = await import("@/lib/claudeCode");
+const { resetSessionHeadsForTest, sessionHead } = await import("@/lib/claudeCodeHeads");
+const { endClaudeCodeChat, onClaudeCodeSuggestion, live, procs, retire, checkMemory } = await import("@/lib/claudeCodeProcesses");
 const { leaveClaudeCodeAccount, prewarmClaudeCode, prewarmNewClaudeCodeSession } = await import("@/lib/claudeCode");
 const { addSessionFolder } = await import("@/lib/sessionFolders");
 
@@ -468,9 +468,13 @@ describe("what Claude Code is started with", () => {
     }
   });
 
+  // Only four idle processes are kept: one left here would push out another test's.
+  const letGoOfAll = () => [...procs.values()].forEach(retire);
+
   describe("a setting changed while a background task runs", () => {
     const controls: Json[] = [];
     // A turn that leaves a background command running, then plain answers.
+    // Returns what ends the command.
     const withTask = (sessionId: string) => {
       let first = true;
       fake.onUser = () => {
@@ -480,7 +484,23 @@ describe("what Claude Code is started with", () => {
         out({ type: "assistant", parent_tool_use_id: null, uuid: `${sessionId}-m${fake.sent.length}`, message: { role: "assistant", model: "claude-opus", content: [{ type: "text", text: "ok" }] } });
         result(sessionId);
       };
+      return () => out({ type: "system", subtype: "task_notification", task_id: `${sessionId}-bg`, status: "completed" });
     };
+    /** Ends a process once its input closes, as the CLI does, and says how many had started then. */
+    const endWhenClosed = () => {
+      const ended: { run: string; startsThen: number }[] = [];
+      fake.onClose = (run) => {
+        ended.push({ run, startsThen: fake.starts.length });
+        fake.channels.get(run)?.onmessage({ kind: "exit", code: 0 });
+      };
+      return ended;
+    };
+    afterEach(() => {
+      fake.onClose = () => {};
+      fake.onInterrupt = () => {};
+      fake.memory = "";
+      letGoOfAll();
+    });
     const answerControls = (ok: boolean) => {
       controls.length = 0;
       fake.onInterrupt = (msg) => {
@@ -489,7 +509,7 @@ describe("what Claude Code is started with", () => {
         out({ type: "control_response", response: ok ? { subtype: "success", request_id: msg.request_id, response: {} } : { subtype: "error", request_id: msg.request_id, error: "no" } });
       };
     };
-    const turn = async (history: ChatTurn[], o: { planMode: boolean; effort: "medium" | "high" }) => {
+    const turn = async (history: ChatTurn[], o: { planMode: boolean; effort: "medium" | "high"; workspace?: string; chatKey?: string }) => {
       let saved: ModelMessage[] = [];
       await streamClaudeCode({ model: opus, history, workspace: null, chatKey: "chat-bg", onChunk: () => {}, onMessages: (m) => (saved = m), ...o });
       return { role: "assistant" as const, content: "ok", messages: saved };
@@ -524,15 +544,139 @@ describe("what Claude Code is started with", () => {
       expect(controls).toEqual([{ subtype: "apply_flag_settings", settings: { autoCompactWindow: 1_000_000 } }]);
     });
 
-    it("leaves the process and its task alone when the CLI won't switch, and starts another", async () => {
+    it("ends the process before another takes its session when the CLI won't switch", async () => {
       withTask("sess-bg2");
       const r1 = await turn([userTurn("arranca")], { planMode: false, effort: "medium" });
       answerControls(false);
+      const ended = endWhenClosed();
       await turn([userTurn("arranca"), r1, userTurn("planea")], { planMode: true, effort: "medium" });
 
       expect(fake.starts).toHaveLength(2);
       expect(fake.starts[1]).toMatchObject({ permissionMode: "plan", resume: "sess-bg2" });
-      expect(fake.closed).not.toContain(fake.starts[0].runId);
+      expect(ended).toEqual([{ run: fake.starts[0].runId, startsThen: 1 }]);
+    });
+
+    const inFolder = { workspace: "C:/ws-bg" };
+
+    it("goes on in it after NYXS.md changes, and takes the change once the task is done", async () => {
+      const finish = withTask("sess-bg3");
+      answerControls(true);
+      const r1 = await turn([userTurn("arranca")], { planMode: false, effort: "medium", ...inFolder });
+      controls.length = 0;
+      fake.memory = "Use tabs.";
+      const r2 = await turn([userTurn("arranca"), r1, userTurn("sigue")], { planMode: false, effort: "medium", ...inFolder });
+      expect(fake.starts).toHaveLength(1);
+      expect(controls).toEqual([]);
+      finish();
+      await turn([userTurn("arranca"), r1, userTurn("sigue"), r2, userTurn("otra")], { planMode: false, effort: "medium", ...inFolder });
+      expect(fake.starts).toHaveLength(2);
+      expect(fake.starts[1].appendSystemPrompt).toContain("Use tabs.");
+    });
+
+    it("takes a folder added to the session in place", async () => {
+      withTask("sess-bg4");
+      answerControls(true);
+      const r1 = await turn([userTurn("arranca")], { planMode: false, effort: "medium", ...inFolder, chatKey: "chat-bg-dirs" });
+      controls.length = 0;
+      addSessionFolder("chat-bg-dirs", "D:/assets");
+      await turn([userTurn("arranca"), r1, userTurn("sigue")], { planMode: false, effort: "medium", ...inFolder, chatKey: "chat-bg-dirs" });
+      expect(fake.starts).toHaveLength(1);
+      expect(controls).toEqual([{ subtype: "apply_flag_settings", settings: { permissions: { additionalDirectories: ["D:/assets"] } } }]);
+    });
+
+    it("leaves the task running when an older CLI can't take a folder in place", async () => {
+      withTask("sess-bg6");
+      answerControls(true);
+      const chat = { planMode: false, effort: "medium" as const, ...inFolder, chatKey: "chat-bg-old-cli" };
+      const r1 = await turn([userTurn("arranca")], chat);
+      answerControls(false);
+      addSessionFolder("chat-bg-old-cli", "D:/assets");
+      await turn([userTurn("arranca"), r1, userTurn("sigue")], chat);
+      expect(fake.starts).toHaveLength(1);
+      expect(fake.closed).toEqual([]);
+    });
+
+    it("ends it when its folder isn't trusted any more, and hears nothing else from it", async () => {
+      withTask("sess-bg5");
+      answerControls(true);
+      const r1 = await turn([userTurn("arranca")], { planMode: false, effort: "medium", ...inFolder });
+      const old = fake.starts[0].runId as string;
+      const woke = vi.fn(() => true);
+      const stop = onClaudeCodeWake(woke);
+      // Its command ends just as it's being closed: it starts working on by itself.
+      fake.onClose = (run) => {
+        fake.channels.get(run)!.onmessage({ kind: "stdout", line: JSON.stringify({ type: "assistant", parent_tool_use_id: null, message: { role: "assistant", content: [{ type: "text", text: "The server stopped, so I'll…" }] } }) });
+        setTimeout(() => fake.channels.get(run)!.onmessage({ kind: "exit", code: 0 }), 20);
+      };
+      fake.untrustedFolders.add(inFolder.workspace);
+      try {
+        await turn([userTurn("arranca"), r1, userTurn("sigue")], { planMode: false, effort: "medium", ...inFolder });
+      } finally {
+        fake.untrustedFolders.delete(inFolder.workspace);
+        stop();
+      }
+      expect(fake.closed).toContain(old);
+      expect(fake.starts).toHaveLength(2);
+      expect(fake.starts[1]).toMatchObject({ resume: "sess-bg5", untrustedProject: true });
+      expect(woke).not.toHaveBeenCalled();
+    });
+  });
+
+  describe("one process per session", () => {
+    afterEach(letGoOfAll);
+    const base = { model: opus, workspace: null, planMode: false, effort: "medium" as const };
+    const start = async (sessionId: string, chatKey: string) => {
+      let saved: ModelMessage[] = [];
+      fake.onUser = answer(sessionId);
+      await streamClaudeCode({ ...base, chatKey, history: [userTurn("uno")], onChunk: () => {}, onMessages: (m) => (saved = m) });
+      return { role: "assistant" as const, content: "ok", messages: saved };
+    };
+
+    it("a message that comes with a turn of its own waits for that one and goes to the same process", async () => {
+      const r1 = await start("sess-both", "chat-both");
+      let shown = "";
+      let woken: Promise<string> | undefined;
+      const stop = onClaudeCodeWake((sessionId) => {
+        woken = streamClaudeCode({ ...base, chatKey: "chat-both", history: [], attachSession: sessionId, onChunk: (c) => (shown += c) });
+        return true;
+      });
+      textDelta("The build finished. ");
+      const asked = fake.sent.length;
+      const message = streamClaudeCode({ ...base, chatKey: "chat-both", history: [userTurn("uno"), r1, userTurn("dos")], onChunk: () => {} });
+      await new Promise((r) => setTimeout(r, 30));
+      expect(fake.sent.slice(asked).some((m) => m.type === "user")).toBe(false);
+      result("sess-both");
+      await woken;
+      await message;
+      stop();
+      expect(shown).toContain("The build finished.");
+      expect(fake.starts).toHaveLength(1);
+      expect(fake.sentRuns.filter((_, i) => fake.sent[i].type === "user")).toEqual([fake.starts[0].runId, fake.starts[0].runId]);
+    });
+
+    it("two turns asked for at once start only one", async () => {
+      const r1 = await start("sess-twice", "chat-twice");
+      endClaudeCodeChat("chat-twice", "sess-twice");
+      const history = [userTurn("uno"), r1, userTurn("dos")];
+      await Promise.all([1, 2].map(() => streamClaudeCode({ ...base, chatKey: "chat-twice", history, onChunk: () => {} })));
+      expect(fake.starts.map((s) => s.resume)).toEqual([null, "sess-twice"]);
+    });
+
+    it("another chat on the same session goes on in a copy while a turn has it", async () => {
+      const r1 = await start("sess-shared", "chat-one");
+      const history = [userTurn("uno"), r1, userTurn("dos")];
+      resetSessionHeadsForTest();
+      fake.onUser = () => init("sess-shared");
+      const first = streamClaudeCode({ ...base, chatKey: "chat-one", history, onChunk: () => {} });
+      await new Promise((r) => setTimeout(r, 20));
+      const running = fake.starts.at(-1)!.runId as string;
+      fake.onUser = answer("sess-copy");
+      await streamClaudeCode({ ...base, chatKey: "chat-two", history, onChunk: () => {} });
+      expect(fake.starts.at(-1)).toMatchObject({ resume: "sess-shared", forkSession: true });
+      fake.current = running;
+      result("sess-shared");
+      await first;
+      expect(fake.closed).not.toContain(running);
     });
   });
 
