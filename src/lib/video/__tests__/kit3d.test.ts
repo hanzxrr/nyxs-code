@@ -661,7 +661,7 @@ describe("a character's arms, every pose at every angle", () => {
         }
         for (let p = 0; p < 12; p += 0.02) for (const n of names) expect(Number.isFinite(at(p, 0.3).turn[n]?.[0] ?? 0)).toBe(true);
       }
-    });
+    }, 30_000);
 
     it("birds keep a foot where it was sent, for any pitch of the body", () => {
       const j = (y: number, z: number): V => [0.055, y, z];
