@@ -3,7 +3,8 @@ import { CornerDownLeft, Users, X } from "lucide-react";
 import { BrailleSpinner } from "@/components/ui/braille-spinner";
 import { useTranslations } from "@/lib/i18n";
 import { isComposingKey } from "@/lib/imeKeys";
-import { mentionsIn, type RoomMember } from "@/lib/room/roomPost";
+import { mentionsIn } from "@/lib/room/roomPost";
+import type { TeamMember } from "@/lib/room/useRoomTeam";
 import type { DirectoryEntry } from "@/lib/sessionDirectory";
 import { useAutoHeight } from "@/lib/useAutoHeight";
 import { cn } from "@/lib/utils";
@@ -27,7 +28,7 @@ export function RoomComposer({
   onSend,
 }: {
   roomId: string;
-  team: RoomMember[];
+  team: TeamMember[];
   directory: DirectoryEntry[];
   /** The message the next one answers: who wrote it and its text. */
   replyingTo: { name: string; text: string } | null;
@@ -59,7 +60,7 @@ export function RoomComposer({
     caretRef.current = null;
   }, [text]);
 
-  const options: { id: string; title: string; member?: RoomMember }[] = mention
+  const options: { id: string; title: string; member?: TeamMember }[] = mention
     ? [...team.map((m) => ({ id: m.id, title: m.title, member: m })), ...(team.length > 1 ? [{ id: "*", title: t.everyone }] : [])].filter((o) => {
         const title = o.title.toLowerCase();
         // Once the whole name is there the menu is done: what follows is the message.
@@ -131,7 +132,7 @@ export function RoomComposer({
     }
   };
 
-  const stateOf = (m: RoomMember) => {
+  const stateOf = (m: TeamMember) => {
     const entry = directory.find((d) => d.id === m.id);
     if (entry?.waiting) return tChat.sessionWaiting;
     return m.working ? entry?.activity ?? tChat.sessionWorking : t.idle;

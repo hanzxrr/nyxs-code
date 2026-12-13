@@ -68,3 +68,12 @@ it("pins a message as an agreement and drops it", async () => {
   await act(async () => { fireEvent.click(screen.getAllByRole("button", { name: t().unpin })[0]); });
   expect(roomMessages(WS)[0].agreement).toBe(false);
 });
+
+// v0.8.102 went down with "Maximum update depth exceeded": a session in its first turn has no saved
+// date, so its own changed at every read and the team never compared equal.
+it("stays up while a session's date changes at every read", () => {
+  let now = Date.now();
+  setSessionBridge({ members: () => [{ ...members[0], modifiedAt: now++ }, members[1]], reach: () => "working", workspaceOf: () => WS } as unknown as SessionBridge);
+  show();
+  expect(screen.getByText(`MCP to Rust, Menus, ${t().you}`)).toBeTruthy();
+});
