@@ -17,9 +17,14 @@ export interface CliShellWatch {
   start: (id: string, name: string, input?: Record<string, unknown>) => void;
   /** The call's whole input is known: a read-only or background command records nothing. */
   input: (id: string, input: Record<string, unknown>) => void;
-  /** Resolves once the snapshot before the call is taken, so the command waits for it when the
-   *  CLI asks permission to run it. */
-  ready: (id: string) => Promise<void>;
+  /** The CLI asks permission for the call: until it is allowed, what changes isn't the command's
+   *  (the user may be editing in another program), so the snapshot taken so far is dropped. With
+   *  `mayHaveRun` (Codex asks again for a command its sandbox stopped halfway), what changed up
+   *  to now is recorded first. */
+  asking: (id: string, name: string, mayHaveRun?: boolean) => void;
+  /** The permission was granted: resolves once the snapshot before the command is taken, which
+   *  the CLI is answered after. One that is denied never gets here and records nothing. */
+  allowed: (id: string, input: Record<string, unknown>) => Promise<void>;
   /** The call ended: what changed since its snapshot is recorded. */
   end: (id: string) => void;
   /** The turn ended: calls still open are settled as they are, and their changes recorded. */
@@ -40,6 +45,8 @@ export function createCliShellWatch(
   // Ids already settled or dropped, so a late start (a permission asked after the result) or a
   // second tool_use line of the same call doesn't open it again.
   const closed = new Set<string>();
+  // Ids whose permission was asked and not granted (yet).
+  const waiting = new Set<string>();
   const settling = new Set<Promise<void>>();
 
   const skip = (input: Record<string, unknown>) =>
@@ -55,34 +62,49 @@ export function createCliShellWatch(
     if (files?.length) record({ before: launch.tree, after, files, startedAt: launch.startedAt, endedAt });
   };
 
+  const take = (id: string) => {
+    const startedAt = now();
+    const launched = snapshot(workspace)
+      .then((tree) => (tree ? { tree, startedAt } : undefined))
+      .catch(() => undefined);
+    open.set(id, launched);
+    return launched;
+  };
+  const close = (launched: Promise<{ tree: string; startedAt: number } | undefined>) => {
+    const p: Promise<void> = settle(launched)
+      .catch(() => {})
+      .finally(() => settling.delete(p));
+    settling.add(p);
+  };
+
   return {
     start(id, name, input = {}) {
-      if (!id || !SHELL_TOOLS.has(name) || open.has(id) || closed.has(id) || skip(input)) return;
-      const startedAt = now();
-      open.set(
-        id,
-        snapshot(workspace)
-          .then((tree) => (tree ? { tree, startedAt } : undefined))
-          .catch(() => undefined),
-      );
+      if (!id || !SHELL_TOOLS.has(name) || open.has(id) || closed.has(id) || waiting.has(id) || skip(input)) return;
+      void take(id);
     },
     input(id, input) {
       if (!open.has(id) || !skip(input)) return;
       open.delete(id);
       closed.add(id);
     },
-    async ready(id) {
-      await open.get(id);
+    asking(id, name, mayHaveRun = false) {
+      const launched = open.get(id);
+      if (!id || closed.has(id) || (!launched && !SHELL_TOOLS.has(name))) return;
+      open.delete(id);
+      waiting.add(id);
+      if (launched && mayHaveRun) close(launched);
+    },
+    async allowed(id, input) {
+      if (!waiting.delete(id) || closed.has(id)) return;
+      if (skip(input)) closed.add(id);
+      else await take(id);
     },
     end(id) {
       const launched = open.get(id);
       if (!launched) return;
       open.delete(id);
       closed.add(id);
-      const p: Promise<void> = settle(launched)
-        .catch(() => {})
-        .finally(() => settling.delete(p));
-      settling.add(p);
+      close(launched);
     },
     async finish() {
       for (const id of [...open.keys()]) this.end(id);

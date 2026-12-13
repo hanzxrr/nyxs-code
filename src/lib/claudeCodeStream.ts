@@ -243,15 +243,12 @@ export async function decidePermission(c: StreamTurn, toolName: string, input: J
       message: "The plan is now shown to the user for review. Stop here and wait for the user's reply before making any changes.",
     };
   }
+  if (toolUseId) c.shell?.asking(toolUseId, toolName);
   const allowed = c.t.gate ? await c.t.gate(toolName, input) : true;
   if (!allowed) return { behavior: "deny", message: c.t.gate?.refusal?.(toolName, input) ?? takeCommandRefusal(toolName, input) ?? "The user denied this action." };
   await trackEdit(c, editedPath(toolName, input));
-  if (toolUseId && c.shell) {
-    // The command runs once this is answered: not before the snapshot it is compared with.
-    c.shell.start(toolUseId, toolName, input);
-    c.shell.input(toolUseId, input);
-    await c.shell.ready(toolUseId);
-  }
+  // The command runs once this is answered: not before the snapshot it is compared with.
+  if (toolUseId) await c.shell?.allowed(toolUseId, input);
   return { behavior: "allow", updatedInput: input };
 }
 

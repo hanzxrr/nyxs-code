@@ -85,6 +85,10 @@ export interface ShellRestoreItem {
   after: string;
   /** Someone else may have written it while one of the commands ran (`ShellChange.contested`). */
   contested?: boolean;
+  /** Where the project changed between two of the commands that changed the file: from how one
+   *  left it to how the next found it. `earlier` are the trees a rewind in between may have put it
+   *  back to: those before the first command of each previous turn that changed it. */
+  gaps?: { from: string; to: string; earlier: string[] }[];
 }
 
 export function planShellRestore(
@@ -96,16 +100,32 @@ export function planShellRestore(
   const tracked = new Set(Array.from(trackedFiles, normPath));
   const root = normPath(workspace).replace(/\/+$/, "");
   const items = new Map<string, ShellRestoreItem>();
-  for (const snap of snapshots.slice(Math.max(0, fromIndex))) {
+  const seen = new Map<string, { starts: string[]; turn: number; endedAt?: number }>();
+  snapshots.forEach((snap, index) => {
     for (const change of snap.shellChanges ?? []) {
       for (const file of change.files) {
         if (tracked.has(`${root}/${normPath(file)}`)) continue;
+        const past = seen.get(file);
+        const sameTurn = past?.turn === index;
+        const earlier = past?.starts ?? [];
+        seen.set(file, { starts: sameTurn ? earlier : [...earlier, change.before], turn: index, endedAt: change.endedAt });
+        if (index < fromIndex) continue;
         const prev = items.get(file);
         const contested = prev?.contested || change.contested?.includes(file);
-        items.set(file, { file, before: prev?.before ?? change.before, after: change.after, ...(contested ? { contested: true } : {}) });
+        // Commands that ran at once have no "between".
+        const apart = past?.endedAt !== undefined && change.startedAt !== undefined && change.startedAt >= past.endedAt;
+        const gap = prev && apart && prev.after !== change.before ? [{ from: prev.after, to: change.before, earlier: sameTurn ? [] : earlier }] : [];
+        const gaps = [...(prev?.gaps ?? []), ...gap];
+        items.set(file, {
+          file,
+          before: prev?.before ?? change.before,
+          after: change.after,
+          ...(contested ? { contested: true } : {}),
+          ...(gaps.length ? { gaps } : {}),
+        });
       }
     }
-  }
+  });
   return [...items.values()];
 }
 
@@ -118,11 +138,34 @@ function groupBy<K>(items: ShellRestoreItem[], key: (i: ShellRestoreItem) => K):
   return out;
 }
 
+/** Tells whether someone else changed a file between two of the commands that changed it: the next
+ *  command found it neither as the last one left it nor as a rewind in between would leave it. Two trees that can't be compared count as changed. */
+function gapChecker(workspace: string, diff: ShadowDiff): (item: ShellRestoreItem) => Promise<boolean> {
+  const diffs = new Map<string, Promise<Set<string> | undefined>>();
+  const same = async (from: string, to: string, file: string) => {
+    if (from === to) return true;
+    const key = `${from} ${to}`;
+    const files = diffs.get(key) ?? diff(workspace, from, to).then((f) => f && new Set(f));
+    diffs.set(key, files);
+    const changed = await files;
+    return !!changed && !changed.has(file);
+  };
+  return async ({ file, gaps = [] }) => {
+    for (const { from, to, earlier } of gaps) {
+      if (await same(from, to, file)) continue;
+      let putBack = false;
+      for (const tree of new Set(earlier)) if ((putBack = await same(tree, to, file))) break;
+      if (!putBack) return true;
+    }
+    return false;
+  };
+}
+
 /** Splits a rewind's shell changes into the files it puts back and those it leaves as they are:
- *  ones someone else may have written while a command ran, and ones changed since the command
- *  left them, so the user's or another session's work is kept. When the current state can't be
- *  read, nothing is put back; when it can't be compared with what a command left, that command's
- *  files are kept. */
+ *  ones someone else may have written while a command ran or between two of them, and ones changed
+ *  since the command left them, so the user's or another session's work is kept. When the current
+ *  state can't be read, nothing is put back; when it can't be compared with what a command left,
+ *  that command's files are kept. */
 export async function sortShellRestore(
   workspace: string,
   items: ShellRestoreItem[],
@@ -134,6 +177,7 @@ export async function sortShellRestore(
   if (!items.length) return { restore, kept };
   const current = await snapshot(workspace);
   if (!current) return { restore, kept };
+  const changedBetween = gapChecker(workspace, diff);
   for (const [after, group] of groupBy(items, (i) => i.after)) {
     const since = after === current ? [] : await diff(workspace, after, current);
     if (!since) {
@@ -141,7 +185,10 @@ export async function sortShellRestore(
       continue;
     }
     const changedSince = new Set(since);
-    for (const item of group) (item.contested || changedSince.has(item.file) ? kept : restore).push(item);
+    for (const item of group) {
+      const keep = item.contested || changedSince.has(item.file) || (await changedBetween(item));
+      (keep ? kept : restore).push(item);
+    }
   }
   return { restore, kept };
 }

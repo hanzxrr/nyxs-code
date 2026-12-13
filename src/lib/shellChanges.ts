@@ -66,6 +66,13 @@ export interface ShellTrackerDeps {
   now: () => number;
 }
 
+/** What `trackShellChanges` adds to the options of a Bash call. */
+export interface TrackedCallOptions {
+  /** The tool calls it once it may run the command (permission granted) and starts the command
+   *  only when it resolves: the snapshot before it is taken here. */
+  beforeCommand?: () => Promise<void>;
+}
+
 export interface ShellChangeTracker {
   finish: () => Promise<void>;
 }
@@ -73,6 +80,10 @@ export interface ShellChangeTracker {
 const SHELL_ID_RE = /^Shell ID: (\S+)$/m;
 const hasEnded = (status: string | undefined) => status !== undefined && status !== "running";
 
+/** Records what each command of `tools.Bash` changed: a snapshot right before it runs, which the
+ *  tool asks for with `beforeCommand`, and one after. Never before its permission is granted:
+ *  what the user edits in another program while the card waits isn't the command's, and a rewind
+ *  would undo it. A command that never runs (denied, stopped) takes none and records nothing. */
 export function trackShellChanges(
   tools: ToolSet,
   workspace: string,
@@ -136,22 +147,29 @@ export function trackShellChanges(
       execute: async (input: unknown, options: Parameters<typeof run>[1]) => {
         const { command, run_in_background } = (input ?? {}) as { command?: unknown; run_in_background?: unknown };
         if (typeof command !== "string" || isAutoApprovableReadOnly(command)) return run(input, options);
-        // Taken before the snapshot: a change made while it is being taken may or may not be in it.
-        const startedAt = now();
-        const before = await snapshot(workspace);
-        if (before && run_in_background === true) {
-          unlisten ??= onExit(exited).catch(() => () => {});
-          await unlisten;
-        }
-        const result = await run(input, options);
-        if (!before) return result;
+        let launch: { tree: string; startedAt: number } | undefined;
+        const beforeCommand = async () => {
+          // Taken before the snapshot: a change made while it is being taken may or may not be in it.
+          const startedAt = now();
+          const tree = await snapshot(workspace);
+          if (tree && run_in_background === true) {
+            unlisten ??= onExit(exited).catch(() => () => {});
+            await unlisten;
+          }
+          // Stopped meanwhile: the tool won't run it.
+          if (tree && !options.abortSignal?.aborted) launch = { tree, startedAt };
+        };
+        const tracked: typeof options & TrackedCallOptions = { ...options, beforeCommand };
+        const result = await run(input, tracked);
+        const launched = launch as { tree: string; startedAt: number } | undefined;
+        if (!launched) return result;
         if (run_in_background !== true) {
-          await settle(before, startedAt);
+          await settle(launched.tree, launched.startedAt);
           return result;
         }
         const shellId = typeof result === "string" ? SHELL_ID_RE.exec(result)?.[1] : undefined;
         if (shellId) {
-          background.set(shellId, { tree: before, startedAt });
+          background.set(shellId, launched);
           // It may have exited before we started watching for its id.
           if (hasEnded(await status(shellId))) exited(shellId);
         }

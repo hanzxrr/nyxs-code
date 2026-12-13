@@ -289,8 +289,14 @@ export async function streamCodexCli(t: AgentCliTurn): Promise<string> {
 
   const onRequest = async (method: string, params: Json): Promise<Json> => {
     switch (method) {
-      case "item/commandExecution/requestApproval":
-        return approve("Bash", { command: String(params.command ?? ""), cwd: params.cwd });
+      case "item/commandExecution/requestApproval": {
+        const id = String(params.itemId ?? "");
+        const input = { command: String(params.command ?? ""), cwd: params.cwd };
+        out.toolAsking(id, "Bash");
+        const answer = await approve("Bash", input);
+        if (answer.decision === "accept") await out.toolAllowed(id, input);
+        return answer;
+      }
       case "item/fileChange/requestApproval": {
         const files = changeFiles.get(String(params.itemId)) ?? [];
         let result: Json = { decision: "accept" };

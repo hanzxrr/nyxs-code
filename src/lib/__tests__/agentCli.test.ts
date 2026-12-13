@@ -17,6 +17,8 @@ const fake = vi.hoisted(() => ({
   /** The kept-alive runs Rust would list after a reload. */
   alive: [] as string[],
   attached: [] as string[],
+  /** The project as a shadow snapshot sees it now. */
+  tree: "t0",
   /** Answers each JSON-RPC request the client sends to the fake Grok agent. */
   onRpc: (_msg: Json) => {},
 }));
@@ -62,6 +64,8 @@ vi.mock("@tauri-apps/api/core", () => {
         fake.current = args.runId as string;
         return undefined;
       }
+      if (cmd === "agent_shadow_snapshot") return fake.tree;
+      if (cmd === "agent_shadow_changed") return ["gen.txt"];
       if (cmd === "agent_cli_runs") return fake.alive;
       if (cmd === "mcp_bridge_start") return { port: 47823, token: "abc" };
       // The user's own rules in agy's settings.json.
@@ -102,7 +106,15 @@ vi.stubGlobal("sessionStorage", {
   removeItem: (k: string) => void storage.delete(k),
 });
 
+/** The user answers a permission card after a while, having edited the project in another program. */
+const editsThenAnswers = (allowed: boolean) => async () => {
+  await new Promise((r) => setTimeout(r, 5));
+  fake.tree = "edited by the user";
+  return allowed;
+};
+
 beforeEach(() => {
+  fake.tree = "t0";
   fake.starts.length = 0;
   fake.sent.length = 0;
   fake.stdin.length = 0;
@@ -333,6 +345,37 @@ describe("Grok CLI over ACP", () => {
     expect(chunks.join("")).toContain("tests.");
     expect(saved[0]).toMatchObject({ providerOptions: { grokCli: { sessionId: "s1" } } });
     expect(fake.killed).toContain(fake.starts[0].runId);
+  });
+
+  it.each([
+    { allowed: true, recorded: [["edited by the user", "t1"]] },
+    { allowed: false, recorded: [] },
+  ])("doesn't take what the user edits while the card waits for the command's (allowed: $allowed)", async ({ allowed, recorded }) => {
+    const changes: string[][] = [];
+    agent((id) => {
+      const call = { toolCallId: "t1", title: "node gen.mjs", kind: "execute", rawInput: { command: "node gen.mjs" } };
+      update({ sessionUpdate: "tool_call", status: "pending", ...call });
+      const handshake = fake.onRpc;
+      fake.onRpc = (msg) => {
+        if (msg.id !== 99) return handshake(msg);
+        if (allowed) fake.tree = "t1";
+        update({ sessionUpdate: "tool_call_update", toolCallId: "t1", status: allowed ? "completed" : "failed" });
+        setTimeout(() => reply(id, { stopReason: "end_turn" }), 10);
+      };
+      const options = [{ optionId: "yes", kind: "allow_once" }, { optionId: "no", kind: "reject_once" }];
+      emit({ jsonrpc: "2.0", id: 99, method: "session/request_permission", params: { sessionId: "s1", toolCall: call, options } });
+    });
+    await streamGrokCli({
+      model: grokModel,
+      history: [userTurn("generate")],
+      workspace: "C:/work",
+      planMode: false,
+      effort: "medium",
+      gate: editsThenAnswers(allowed),
+      onChunk: () => {},
+      onShellChange: ({ before, after }) => changes.push([before, after]),
+    });
+    expect(changes).toEqual(recorded);
   });
 
   it("rejects a tool the user denies", async () => {
@@ -792,6 +835,38 @@ describe("Codex CLI through its app-server", () => {
     expect(full).toContain("⟦TOOLEND⟧c1⟦SEP⟧ok");
     expect(full).toContain("Tests pass.");
     expect(saved[0]).toMatchObject({ providerOptions: { codexCli: { sessionId: "th1" } } });
+  });
+
+  it.each([
+    { allowed: true, recorded: [["edited by the user", "t1"]] },
+    { allowed: false, recorded: [] },
+  ])("doesn't take what the user edits while the card waits for the command's (allowed: $allowed)", async ({ allowed, recorded }) => {
+    const changes: string[][] = [];
+    const item = { id: "c1", type: "commandExecution", command: "node gen.mjs", commandActions: [] };
+    appServer({
+      onTurn: () => {
+        const handshake = fake.onRpc;
+        fake.onRpc = (msg) => {
+          if (msg.id !== 70) return handshake(msg);
+          if (allowed) fake.tree = "t1";
+          note("item/completed", { item: { ...item, status: allowed ? "completed" : "declined", exitCode: allowed ? 0 : null } });
+          setTimeout(() => note("turn/completed", { turn: { id: "tu1", status: "completed", items: [] } }), 10);
+        };
+        note("item/started", { item: { ...item, status: "inProgress" } });
+        emit({ id: 70, method: "item/commandExecution/requestApproval", params: { itemId: "c1", threadId: "th1", turnId: "tu1", command: "node gen.mjs" } });
+      },
+    });
+    await streamCodexCli({
+      model: codexModel,
+      history: [userTurn("generate")],
+      workspace: "C:/work",
+      planMode: false,
+      effort: "medium",
+      gate: editsThenAnswers(allowed),
+      onChunk: () => {},
+      onShellChange: ({ before, after }) => changes.push([before, after]),
+    });
+    expect(changes).toEqual(recorded);
   });
 
   it("resumes the chat's thread and answers Codex's questions with Nyxs' own", async () => {

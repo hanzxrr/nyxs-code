@@ -446,11 +446,15 @@ export async function streamAcpAgent(spec: AcpSpec, t: AgentCliTurn): Promise<st
     }
     const options = (Array.isArray(params.options) ? params.options : []) as Json[];
     if (cancelled) return { outcome: { outcome: "cancelled" } };
-    const tool = toolOf((params.toolCall ?? {}) as Json);
+    const call = (params.toolCall ?? {}) as Json;
+    const tool = toolOf(call);
+    const callId = String(call.toolCallId ?? "");
+    out.toolAsking(callId, tool.name);
     // Nyxs' own questions and plan review only show the user something: never a prompt of their own.
     const allowed = tool.name.startsWith(CHAT_TOOL_PREFIX) ? true : t.gate ? await t.gate(tool.name, tool.input) : true;
     if (cancelled) return { outcome: { outcome: "cancelled" } };
     if (allowed && tool.name === "Edit") await out.trackEdit(tool.path ?? (tool.input.file_path as string | undefined));
+    if (allowed) await out.toolAllowed(callId, tool.input);
     const optionId = permissionOption(options, allowed);
     return optionId ? { outcome: { outcome: "selected", optionId } } : { outcome: { outcome: "cancelled" } };
   };

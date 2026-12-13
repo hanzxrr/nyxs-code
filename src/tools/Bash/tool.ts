@@ -11,6 +11,7 @@ import { checkGate } from "@/tools/gate";
 import { TOOL_OUTPUT_LIMITS, outputLimitFor, truncateMiddle } from "@/tools/limits";
 import * as Names from "@/tools/toolNames";
 import { memoryLimitLifted, memoryStopNote } from "@/lib/commandMemory";
+import type { TrackedCallOptions } from "@/lib/shellChanges";
 
 export function createBashTool(ctx: ToolContext) {
   const { workspace, gate, promptEnv, resolve, bgOffsets, env, browserChat } = ctx;
@@ -32,10 +33,14 @@ export function createBashTool(ctx: ToolContext) {
         .optional()
         .describe("Directory to run the command in (absolute or relative to the workspace). Defaults to the workspace root. Prefer this over chaining `cd` for monorepo subpackages."),
     }),
-    execute: async ({ command, description, timeout_ms, run_in_background, cwd }, { abortSignal }) => {
+    execute: async ({ command, description, timeout_ms, run_in_background, cwd }, options) => {
+      const { abortSignal, beforeCommand }: typeof options & TrackedCallOptions = options;
       const denied = await checkGate(gate, "Bash", description ? { command, description } : { command });
       if (denied) return denied;
-      if (abortSignal?.aborted) return "Command not run: the turn was cancelled.";
+      const cancelled = "Command not run: the turn was cancelled.";
+      if (abortSignal?.aborted) return cancelled;
+      await beforeCommand?.();
+      if (abortSignal?.aborted) return cancelled;
       const runCwd = cwd ? resolve(cwd) : workspace;
       // Stopped if it uses far more memory than the computer has, unless the user allowed it
       // for this session (sub-agents share their parent's session).

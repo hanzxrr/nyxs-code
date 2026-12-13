@@ -231,6 +231,47 @@ describe("commands' changes", () => {
     expect((proc.sent[0].response as Record<string, unknown>).response).toMatchObject({ behavior: "allow" });
   });
 
+  const bashStart = { type: "stream_event", event: { type: "content_block_start", content_block: { type: "tool_use", id: "tu-1", name: "Bash", input: {} } } };
+  const command = { command: "node gen.mjs" };
+  const askBash = { type: "control_request", request_id: "req-1", request: { subtype: "can_use_tool", tool_name: "Bash", input: command, tool_use_id: "tu-1" } };
+  const bashResult = { type: "user", message: { content: [{ type: "tool_result", tool_use_id: "tu-1", content: "ok" }] } };
+
+  it("leaves out what the user edits while the permission card waits", async () => {
+    const { c, changes, tree } = watched();
+    c.t.gate = async () => {
+      tree.now = "edited by the user";
+      return true;
+    };
+    await handleMessage(c, bashStart);
+    await onControlRequest(c, askBash);
+    await handleMessage(c, { type: "assistant", message: { content: [{ type: "tool_use", id: "tu-1", name: "Bash", input: command }] } });
+    tree.now = "t1";
+    await handleMessage(c, bashResult);
+    await c.shell!.finish();
+    expect(changes.map(({ before, after }) => [before, after])).toEqual([["edited by the user", "t1"]]);
+  });
+
+  it("records nothing for a command the user denies, nor for one left unanswered when the turn ends", async () => {
+    const denied = watched();
+    denied.c.t.gate = async () => {
+      denied.tree.now = "edited by the user";
+      return false;
+    };
+    await handleMessage(denied.c, bashStart);
+    await onControlRequest(denied.c, askBash);
+    await handleMessage(denied.c, bashResult);
+    await denied.c.shell!.finish();
+    expect(denied.changes).toEqual([]);
+
+    const stopped = watched();
+    stopped.c.t.gate = () => new Promise(() => {});
+    await handleMessage(stopped.c, bashStart);
+    void onControlRequest(stopped.c, askBash);
+    stopped.tree.now = "edited by the user";
+    await stopped.c.shell!.finish();
+    expect(stopped.changes).toEqual([]);
+  });
+
   it("records a sub-agent's commands too", async () => {
     const { c, changes, tree } = watched();
     await handleMessage(c, {

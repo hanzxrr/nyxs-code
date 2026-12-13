@@ -373,8 +373,9 @@ pub enum PermitAnswer {
 }
 
 /// The command is about to run when its permit is given: one not used by then was for an agent
-/// that runs its own commands.
-const PERMIT_TTL: Duration = Duration::from_secs(120);
+/// that runs its own commands. The project's snapshot for "Revert" is taken in between, and the
+/// first one of a big folder takes minutes.
+const PERMIT_TTL: Duration = Duration::from_secs(10 * 60);
 
 static PERMITS: LazyLock<Mutex<HashMap<String, Vec<Instant>>>> = LazyLock::new(Default::default);
 

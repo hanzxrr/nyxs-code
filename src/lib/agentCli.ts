@@ -584,8 +584,8 @@ export function createTurnOutput(t: AgentCliTurn) {
   let planEmitted = false;
   const placed = new Map<string, { name: string; detail: ToolDetail }>();
   const tracked = new Set<string>();
-  // These CLIs report a command once it already runs, so its snapshot may miss what it changed
-  // in its first moments: it still catches far more than nothing.
+  // These CLIs report a command they don't ask about once it already runs, so its snapshot may
+  // miss what it changed in its first moments: it still catches far more than nothing.
   const shell =
     workspace && t.onShellChange && !t.planMode && !t.ephemeral && !remoteHostOf(workspace)
       ? createCliShellWatch(workspace, t.onShellChange)
@@ -679,6 +679,14 @@ export function createTurnOutput(t: AgentCliTurn) {
         t.onTool?.(id, entry.detail);
       }
       if (EDIT_TOOLS.has(name)) void this.trackEdit(typeof input.file_path === "string" ? input.file_path : null);
+    },
+    /** The CLI asks permission for a call, then may run it: its snapshot is taken in between, so
+     *  what the user edits while the card waits isn't taken for the command's. */
+    toolAsking(id: string, name: string) {
+      shell?.asking(id, name, true);
+    },
+    async toolAllowed(id: string, input: Json) {
+      await shell?.allowed(id, input);
     },
     toolEnd(id: string, ok: boolean, output = "") {
       shell?.end(id);

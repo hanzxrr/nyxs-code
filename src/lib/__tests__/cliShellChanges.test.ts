@@ -27,7 +27,6 @@ describe("createCliShellWatch", () => {
     const watch = createCliShellWatch("D:/p", (c) => changes.push(c), shadow.deps);
     watch.start("tool-1", "Bash");
     watch.input("tool-1", { command: "python add_keys.py src/locales" });
-    await watch.ready("tool-1");
     shadow.tree.now = "t1";
     watch.end("tool-1");
     await watch.finish();
@@ -71,6 +70,49 @@ describe("createCliShellWatch", () => {
     await watch.finish();
     expect(changes).toHaveLength(1);
     expect(changes[0].before).toBe("t0");
+  });
+
+  it("compares a command it asks about with the project as it was once allowed", async () => {
+    const shadow = fakeShadow();
+    const changes: ShellChange[] = [];
+    const watch = createCliShellWatch("D:/p", (c) => changes.push(c), shadow.deps);
+    watch.start("tool-1", "Bash");
+    watch.asking("tool-1", "Bash");
+    // Named again while the card waits.
+    watch.start("tool-1", "Bash", { command: "node gen.mjs" });
+    shadow.tree.now = "edited by the user";
+    await watch.allowed("tool-1", { command: "node gen.mjs" });
+    shadow.tree.now = "t1";
+    watch.end("tool-1");
+    await watch.finish();
+    expect(changes.map(({ before, after }) => [before, after])).toEqual([["edited by the user", "t1"]]);
+  });
+
+  it("takes no snapshot for a read-only command once allowed, and leaves other tools' questions alone", async () => {
+    const shadow = fakeShadow();
+    const changes: ShellChange[] = [];
+    const watch = createCliShellWatch("D:/p", (c) => changes.push(c), shadow.deps);
+    watch.asking("read", "Bash");
+    await watch.allowed("read", { command: "git status" });
+    watch.asking("edit", "Edit");
+    await watch.allowed("edit", { file_path: "a.ts" });
+    expect(shadow.tree.snapshots).toBe(0);
+  });
+
+  it("keeps what a command did before the CLI asked to run it again without its sandbox", async () => {
+    const shadow = fakeShadow();
+    const changes: ShellChange[] = [];
+    const watch = createCliShellWatch("D:/p", (c) => changes.push(c), shadow.deps);
+    watch.start("tool-1", "Bash", { command: "npm install" });
+    shadow.tree.now = "half";
+    watch.asking("tool-1", "Bash", true);
+    await new Promise((r) => setTimeout(r));
+    shadow.tree.now = "edited by the user";
+    await watch.allowed("tool-1", { command: "npm install" });
+    shadow.tree.now = "t1";
+    watch.end("tool-1");
+    await watch.finish();
+    expect(changes.map(({ before, after }) => [before, after])).toEqual([["t0", "half"], ["edited by the user", "t1"]]);
   });
 
   it("settles a command still open when the turn ends (stopped)", async () => {

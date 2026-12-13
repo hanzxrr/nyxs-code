@@ -8,6 +8,7 @@ const { planShellRestore, restoreShellChanges, fileHistoryRecordShellChange, fil
   await import("@/lib/fileHistory");
 const { invoke } = await import("@tauri-apps/api/core");
 const { createFileActivityLog, contestedShellFiles, noteToolActivity } = await import("@/lib/fileActivity");
+const { buildTools } = await import("@/lib/agentTools");
 
 type Disk = Map<string, string>;
 
@@ -50,6 +51,8 @@ function sameDisk(a: Disk, b: Disk) {
 }
 
 const opts = { toolCallId: "c", messages: [] };
+/** What the Bash tool does once it may run: `beforeCommand` comes from the tracker. */
+type RunOptions = { beforeCommand?: () => Promise<void> };
 type Exec = (input: unknown, o: typeof opts) => Promise<unknown>;
 
 function fakeShells() {
@@ -79,7 +82,8 @@ function bashTool(disk: Disk, shells = fakeShells()) {
     Bash: {
       description: "bash",
       inputSchema: {},
-      execute: async (input: { command: string; run_in_background?: boolean }) => {
+      execute: async (input: { command: string; run_in_background?: boolean }, o: RunOptions) => {
+        await o.beforeCommand?.();
         const m = /^write (\S+) (.*)$/.exec(input.command);
         if (m) disk.set(m[1], m[2]);
         const rm = /^rm (\S+)$/.exec(input.command);
@@ -205,6 +209,102 @@ describe("trackShellChanges", () => {
   });
 });
 
+/** Nyxs' real Bash tool with its permission card and the commands Rust would run. */
+describe("a command that waits for permission", () => {
+  function waiting(disk: Disk, answer: () => Promise<boolean>, onSnapshot = () => {}) {
+    const shadow = fakeShadow(disk);
+    const shells = fakeShells();
+    const order: string[] = [];
+    vi.mocked(invoke).mockImplementation(async (cmd: string, args?: unknown) => {
+      if (cmd !== "agent_run" && cmd !== "agent_run_background") return null;
+      order.push("command");
+      const m = /^write (\S+) (.*)$/.exec((args as { command: string }).command);
+      if (m) disk.set(m[1], m[2]);
+      if (cmd === "agent_run") return { stdout: "", stderr: "", code: 0 };
+      const id = shells.nextId();
+      shells.statuses.set(id, "running");
+      return { id };
+    });
+    const tools = buildTools({ workspace: "ws", gate: async () => answer() });
+    let state = emptyFileHistoryState();
+    state = { ...state, snapshots: [{ messageId: "m1", trackedFileBackups: {}, timestamp: 0 }] };
+    const tracker = trackShellChanges(
+      tools,
+      "ws",
+      (c) => fileHistoryRecordShellChange((fn) => void (state = fn(state)), "m1", c),
+      {
+        ...shadow,
+        ...shells,
+        snapshot: async () => {
+          order.push("snapshot");
+          onSnapshot();
+          return shadow.snapshot();
+        },
+      },
+    );
+    return {
+      order,
+      shells,
+      tracker,
+      bash: (input: { command: string; run_in_background?: boolean }, o: object = opts) => (tools.Bash.execute as unknown as Exec)(input, o as typeof opts),
+      changes: () => state.snapshots[0].shellChanges ?? [],
+      restore: () => restoreShellChanges("ws", planShellRestore(state.snapshots, 0, [], "ws"), shadow.snapshot, shadow.diff, shadow.restore),
+    };
+  }
+
+  it("keeps what the user edits in another editor while the card waits", async () => {
+    const disk: Disk = new Map([["notes.md", "orig"], ["gen.txt", "v1"]]);
+    const turn = waiting(disk, async () => {
+      disk.set("notes.md", "the user, in VS Code");
+      disk.set("gen.txt", "the user's, before the command");
+      return true;
+    });
+    await turn.bash({ command: "write gen.txt built" });
+    expect(turn.order).toEqual(["snapshot", "command", "snapshot"]);
+    expect(turn.changes().map((c) => c.files)).toEqual([["gen.txt"]]);
+    expect(await turn.restore()).toBe(1);
+    expect(Object.fromEntries(disk)).toEqual({ "notes.md": "the user, in VS Code", "gen.txt": "the user's, before the command" });
+  });
+
+  it("does the same for a background command", async () => {
+    const disk: Disk = new Map([["notes.md", "orig"]]);
+    const turn = waiting(disk, async () => {
+      disk.set("notes.md", "the user, in VS Code");
+      return true;
+    });
+    await turn.bash({ command: "write dist/out.js built", run_in_background: true });
+    turn.shells.exit("bash_0");
+    await turn.tracker.finish();
+    expect(turn.changes().map((c) => c.files)).toEqual([["dist/out.js"]]);
+  });
+
+  it("takes no snapshot and records nothing for a command the user denies", async () => {
+    const disk: Disk = new Map([["notes.md", "orig"]]);
+    const turn = waiting(disk, async () => {
+      disk.set("notes.md", "the user, in VS Code");
+      return false;
+    });
+    expect(await turn.bash({ command: "write gen.txt built" })).toContain("denied");
+    expect(turn.order).toEqual([]);
+    expect(turn.changes()).toEqual([]);
+  });
+
+  it("neither runs nor records a command stopped while its snapshot is taken", async () => {
+    const disk: Disk = new Map();
+    const stop = new AbortController();
+    const turn = waiting(disk, async () => true, () => stop.abort());
+    expect(await turn.bash({ command: "write gen.txt built" }, { ...opts, abortSignal: stop.signal })).toContain("cancelled");
+    expect(turn.order).toEqual(["snapshot"]);
+    expect(turn.changes()).toEqual([]);
+  });
+
+  it("asks for a read-only command without any snapshot", async () => {
+    const turn = waiting(new Map(), async () => true);
+    await turn.bash({ command: "git status" });
+    expect(turn.order).toEqual(["command"]);
+  });
+});
+
 describe("reverting shell changes", () => {
   it("restores what the agent's commands did and keeps a third party's concurrent edits", async () => {
     const disk: Disk = new Map([["agent.txt", "v1"], ["shared.txt", "orig"], ["other.txt", "orig"]]);
@@ -297,7 +397,8 @@ describe("reverting shell changes", () => {
       Bash: {
         description: "bash",
         inputSchema: {},
-        execute: async (input: { command: string }) => {
+        execute: async (input: { command: string }, o: RunOptions) => {
+          await o.beforeCommand?.();
           clock += 5_000;
           for (const part of input.command.split(" && ")) {
             const m = /^write (\S+) (.*)$/.exec(part);
@@ -421,6 +522,62 @@ describe("reverting shell changes", () => {
     turn.tick(60_000);
     disk.set("notes.md", "orig");
     expect((await turn.preview()).kept).toEqual([]);
+  });
+
+  it("keeps a file someone else edited between two commands that changed it", async () => {
+    const disk: Disk = new Map([["list.md", "v1"], ["gen.txt", "v1"]]);
+    const turn = contestedTurn(disk);
+    await turn.bash("write list.md v2 && write gen.txt v2");
+    disk.set("list.md", "v2 + the user's line");
+    await turn.bash("write list.md v3 && write gen.txt v3");
+    const preview = await turn.preview();
+    expect(preview.paths).toEqual(["gen.txt"]);
+    expect(preview.kept).toEqual(["list.md"]);
+    expect(await turn.restore()).toBe(1);
+    expect(Object.fromEntries(disk)).toEqual({ "list.md": "v3", "gen.txt": "v1" });
+  });
+
+  it("restores a file an earlier rewind had put back between two commands", async () => {
+    const disk: Disk = new Map();
+    const shadow = fakeShadow(disk);
+    let at = 0;
+    /** A turn whose one command finds gen.txt as `found` and leaves it as `left`. */
+    const turn = async (messageId: string, found: string, left: string) => {
+      disk.set("gen.txt", found).set("other.txt", messageId);
+      const before = await shadow.snapshot();
+      disk.set("gen.txt", left);
+      const after = await shadow.snapshot();
+      return { messageId, trackedFileBackups: {}, timestamp: 0, shellChanges: [{ before, after, files: ["gen.txt"], startedAt: ++at, endedAt: ++at }] };
+    };
+    const restore = (snapshots: Awaited<ReturnType<typeof turn>>[], from: number) =>
+      restoreShellChanges("ws", planShellRestore(snapshots, from, [], "ws"), shadow.snapshot, shadow.diff, shadow.restore);
+    const before = [await turn("m1", "v1", "v2"), await turn("m2", "v2", "v3")];
+    const rewound = [...before, await turn("m3", "v1", "v4")];
+    expect(await restore(rewound, 1)).toBe(1);
+    expect(disk.get("gen.txt")).toBe("v2");
+    const edited = [...before, await turn("m3", "the user's", "v5")];
+    expect(await restore(edited, 0)).toBe(0);
+    expect(await restore(edited, 2)).toBe(1);
+    expect(disk.get("gen.txt")).toBe("the user's");
+  });
+
+  it("restores a file two commands running at once changed", async () => {
+    const disk: Disk = new Map([["gen.txt", "v1"]]);
+    const shadow = fakeShadow(disk);
+    const t0 = await shadow.snapshot();
+    disk.set("gen.txt", "v2");
+    const t1 = await shadow.snapshot();
+    disk.set("gen.txt", "v3");
+    const t2 = await shadow.snapshot();
+    const change = { files: ["gen.txt"], startedAt: 100, endedAt: 300 };
+    const snapshots = [{
+      messageId: "m1",
+      trackedFileBackups: {},
+      timestamp: 0,
+      shellChanges: [{ ...change, before: t0, after: t1 }, { ...change, before: t0, after: t2, endedAt: 400 }],
+    }];
+    expect(await restoreShellChanges("ws", planShellRestore(snapshots, 0, [], "ws"), shadow.snapshot, shadow.diff, shadow.restore)).toBe(1);
+    expect(disk.get("gen.txt")).toBe("v1");
   });
 
   it("leaves the files as they are when it can't tell whether they changed since the command", async () => {
