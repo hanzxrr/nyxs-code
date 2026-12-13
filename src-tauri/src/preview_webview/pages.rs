@@ -2,7 +2,6 @@
 
 use std::collections::HashMap;
 use std::sync::Mutex;
-use std::time::Instant;
 
 use tauri::{AppHandle, Manager};
 
@@ -23,10 +22,10 @@ pub(super) struct Page {
     /// The shadows the page draws around its holes (see `shadows_arg`), "" when it has none.
     /// They live in the document too.
     pub(super) shadows: String,
-    /// The last key pressed with Ctrl in the page, as WebView2 itself saw it (its virtual-key
-    /// code, and when): the page's own report of an app shortcut must match it.
+    /// The last key pressed with Ctrl in the page, as WebView2 itself saw it: the app shortcut
+    /// the page reports is this key.
     #[cfg_attr(not(windows), allow(dead_code))]
-    pub(super) key: Option<(u32, Instant)>,
+    pub(super) key: Option<super::page_messages::RealKey>,
 }
 
 /// One webview per tab, so a tab in the background keeps its page alive like a real browser.

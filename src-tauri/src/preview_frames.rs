@@ -77,7 +77,9 @@ pub fn route(args: &Value) -> Result<(Target, Value), String> {
 
 /// A frame of another site as the bridge of the document around it lists it (`frameSlot` in
 /// preview_agent.js): a ref to its `<iframe>` (kept from the agent), the iframe's name, address
-/// and inner size, and for a snapshot the line it is on and how deep.
+/// and inner size, and for a snapshot the line it is on and how deep. The page runs that bridge
+/// and can rewrite it, so every field may be anything: none sizes memory or work here unchecked
+/// (`MAX_INDENT`, `MAX_SLOTS`).
 #[derive(Clone, Debug, Default, Deserialize, PartialEq)]
 pub struct Slot {
     #[serde(rename = "ref")]
@@ -226,6 +228,14 @@ pub const FOREIGN_NOTE: &str =
 /// At most this many lines of one frame go in the page's snapshot.
 pub const MAX_FRAME_LINES: usize = 200;
 
+/// How far in a frame's outline is indented at most. The depth comes from the page: a huge one
+/// made `"  ".repeat(depth)` ask for more memory than there is, and the app went down.
+pub const MAX_INDENT: usize = 32;
+
+/// How many `<iframe>`s of one document are looked at. The list comes from the page, and telling
+/// slots and frames apart (`match_slots`) costs the square of it.
+pub const MAX_SLOTS: usize = 200;
+
 /// How long a frame's address may be where the agent reads it.
 const MAX_URL_CHARS: usize = 100;
 
@@ -260,7 +270,7 @@ pub fn prefix_refs(line: &str, id: u32) -> String {
 /// its `<iframe>` line `depth` levels in.
 pub fn frame_body(text: &str, id: u32, depth: usize) -> Vec<String> {
     let body = text.split_once("\n\n").map(|(_, b)| b).unwrap_or(text);
-    let pad = "  ".repeat(depth);
+    let pad = "  ".repeat(depth.min(MAX_INDENT));
     if body.trim() == "(the page shows nothing here)" || body.trim().is_empty() {
         return vec![format!("{pad}- (nothing of it shows here)")];
     }
@@ -327,7 +337,10 @@ pub type FrameFinds = Vec<(u32, String, Found)>;
 /// The answer to `find` across the page and the frames it read. Worded as the bridge words it
 /// for a page alone.
 pub fn word_find(page: &Found, frames: &[(u32, String, Found)]) -> String {
-    let total = page.total + frames.iter().map(|(_, _, f)| f.total).sum::<usize>();
+    // Counts a page made up: added without overflowing.
+    let total = frames
+        .iter()
+        .fold(page.total, |t, (_, _, f)| t.saturating_add(f.total));
     let query = &page.query;
     if total == 0 {
         let also = if frames.is_empty() {
@@ -537,9 +550,10 @@ impl Reader<'_> {
             .map(str::to_string)
             .or_else(|| v.as_str().map(str::to_string))
             .unwrap_or_default();
-        let slots: Vec<Slot> =
+        let mut slots: Vec<Slot> =
             serde_json::from_value(v.get("frames").cloned().unwrap_or(Value::Null))
                 .unwrap_or_default();
+        slots.truncate(MAX_SLOTS);
         let mine = self.frames_in(at);
         let mut filled = Vec::new();
         for (i, m) in match_slots(&slots, &mine).into_iter().enumerate() {
@@ -564,8 +578,9 @@ impl Reader<'_> {
     /// `at`'s matches, and those of every frame of another site in it, with each frame's id and
     /// address. Find searches the whole page, so frames it couldn't place count too.
     fn find(&self, at: Target, depth: usize) -> Result<(Found, FrameFinds), String> {
-        let found: Found = serde_json::from_value(self.run(at, "find")?)
+        let mut found: Found = serde_json::from_value(self.run(at, "find")?)
             .map_err(|_| "The page's find didn't answer as expected.".to_string())?;
+        found.frames.truncate(MAX_SLOTS);
         let mine = self.frames_in(at);
         for (i, m) in match_slots(&found.frames, &mine).into_iter().enumerate() {
             if let Some(j) = m {
@@ -950,6 +965,35 @@ mod tests {
         let lines = frame_body(&format!("URL: x\n\n{}", body.join("\n")), 1, 0);
         assert_eq!(lines.len(), MAX_FRAME_LINES + 1);
         assert!(lines.last().unwrap().contains("cut at"));
+    }
+
+    #[test]
+    fn a_depth_the_page_made_up_asks_for_no_more_memory() {
+        let frame = "URL: x\n\n- button \"Pay\" [ref=e1]";
+        let lines = frame_body(frame, 3, usize::MAX);
+        assert_eq!(lines.len(), 1);
+        assert_eq!(
+            lines[0].len(),
+            MAX_INDENT * 2 + "- button \"Pay\" [ref=f3:e1]".len()
+        );
+        let empty = frame_body("URL: x\n\n", 3, usize::MAX);
+        assert!(empty[0].len() <= MAX_INDENT * 2 + 40);
+    }
+
+    #[test]
+    fn made_up_counts_dont_overflow() {
+        let page = Found {
+            query: "x".into(),
+            limit: usize::MAX,
+            total: usize::MAX,
+            lines: vec!["- a [ref=e1]".into()],
+            frames: vec![],
+        };
+        let frame = Found {
+            total: usize::MAX,
+            ..Default::default()
+        };
+        assert!(word_find(&page, &[(1, "u".into(), frame)]).contains("matches"));
     }
 
     #[test]

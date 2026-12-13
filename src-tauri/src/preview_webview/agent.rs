@@ -229,6 +229,7 @@ pub(crate) fn run_in(
         .map(|wv| wv.label().to_string())
         .unwrap_or_default();
     let since = Instant::now();
+    let mut grant = InputGrant::for_command(cmd, args);
     let host = || match target {
         Target::Page => host_state(&label, since),
         Target::Frame(frame) => frame_host(&label, frame),
@@ -287,10 +288,15 @@ pub(crate) fn run_in(
         if let Ok(v) = eval_target(app, tab, target, take, short) {
             // The bridge has the element ready and asks for the click or the keys: they go in
             // as real input, and it carries on (with its own events if this failed).
-            if let Some(input) = v.get("input").filter(|i| i.is_object()) {
-                let done = match target {
-                    Target::Page => dispatch_input(app, tab, input),
-                    Target::Frame(frame) => frame_input(app, tab, &label, frame, input),
+            if let Some(asked) = v.get("input").filter(|i| i.is_object()) {
+                let done = match grant.take(asked) {
+                    None => Err(format!(
+                        "the page asked for real input that `{cmd}` doesn't do: {asked}"
+                    )),
+                    Some(input) => match target {
+                        Target::Page => dispatch_input(app, tab, &input),
+                        Target::Frame(frame) => frame_input(app, tab, &label, frame, &input),
+                    },
                 };
                 if let Err(e) = &done {
                     log::warn!("preview input through DevTools failed: {e}");
@@ -327,6 +333,81 @@ pub(crate) fn run_in(
                 timeout.as_secs()
             ));
         }
+    }
+}
+
+/// One real input a command does.
+#[derive(Debug, PartialEq)]
+enum Allowed {
+    /// A click: at the command's point (`click_at`), or wherever the page has the element.
+    Click(Option<(f64, f64)>),
+    Text(String),
+    Key(String),
+}
+
+/// The real input a command may have Nyxs do for it, each at most once: the click of `click`, the
+/// click at `click_at`'s point, the text `fill` and `fill_form` type (or the Delete that empties a
+/// field) and the key `press` presses. The bridge asks for it, and the page runs that bridge and
+/// can rewrite it (`__nyxsAgentTake` is the page's to replace): unchecked, a site could have keys
+/// pressed during any command, a Ctrl+V pasting the user's clipboard into it, or click wherever
+/// it liked. Where a click lands can't be checked from here, since the page lays itself out; it
+/// is one click, during a command that clicks this page.
+struct InputGrant(Vec<Allowed>);
+
+impl InputGrant {
+    fn for_command(cmd: &str, args: &serde_json::Value) -> Self {
+        // As the bridge reads a value: `String(v == null ? "" : v)`.
+        let text = |v: Option<&serde_json::Value>| match v {
+            None | Some(serde_json::Value::Null) => String::new(),
+            Some(serde_json::Value::String(s)) => s.clone(),
+            Some(other) => other.to_string(),
+        };
+        let typed = |v: Option<&serde_json::Value>| match text(v) {
+            t if t.is_empty() => Allowed::Key("Delete".into()),
+            t => Allowed::Text(t),
+        };
+        let point = |k: &str| args.get(k).and_then(serde_json::Value::as_f64);
+        Self(match cmd {
+            "click" => vec![Allowed::Click(None)],
+            "click_at" => match (point("x"), point("y")) {
+                (Some(x), Some(y)) => vec![Allowed::Click(Some((x, y)))],
+                _ => Vec::new(),
+            },
+            "fill" => vec![typed(args.get("value"))],
+            "fill_form" => args
+                .get("fields")
+                .and_then(serde_json::Value::as_array)
+                .map(|fields| fields.iter().map(|f| typed(f.get("value"))).collect())
+                .unwrap_or_default(),
+            "press" => vec![Allowed::Key(text(args.get("key")))],
+            _ => Vec::new(),
+        })
+    }
+
+    /// The input to do for what the bridge `asked`, built from the command rather than taken
+    /// from the page, if the command does it and hasn't had it yet; it is then used up.
+    fn take(&mut self, asked: &serde_json::Value) -> Option<serde_json::Value> {
+        use serde_json::json;
+        let kind = asked.get("kind")?.as_str()?;
+        let coord = |k: &str| asked.get(k)?.as_f64().filter(|v| v.is_finite());
+        let i = self.0.iter().position(|a| match (a, kind) {
+            (Allowed::Click(None), "click") => coord("x").is_some() && coord("y").is_some(),
+            (Allowed::Click(Some((x, y))), "click") => {
+                coord("x").is_some_and(|ax| (ax - x).abs() <= 0.5)
+                    && coord("y").is_some_and(|ay| (ay - y).abs() <= 0.5)
+            }
+            (Allowed::Text(t), "text") => asked.get("text").and_then(|v| v.as_str()) == Some(t),
+            (Allowed::Key(k), "key") => asked.get("key").and_then(|v| v.as_str()) == Some(k),
+            _ => false,
+        })?;
+        Some(match self.0.remove(i) {
+            Allowed::Click(Some((x, y))) => json!({ "kind": "click", "x": x, "y": y }),
+            Allowed::Click(None) => {
+                json!({ "kind": "click", "x": coord("x")?, "y": coord("y")? })
+            }
+            Allowed::Text(t) => json!({ "kind": "text", "text": t }),
+            Allowed::Key(k) => json!({ "kind": "key", "key": k }),
+        })
     }
 }
 
@@ -439,5 +520,69 @@ fn wait_loaded(app: &AppHandle, tab: &str, deadline: Instant) -> Option<String> 
             return None;
         }
         std::thread::sleep(Duration::from_millis(150));
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use serde_json::json;
+
+    fn click(x: f64, y: f64) -> serde_json::Value {
+        json!({ "kind": "click", "x": x, "y": y })
+    }
+
+    #[test]
+    fn a_page_gets_no_real_input_outside_a_command_that_does_it() {
+        let ctrl_v = json!({ "kind": "key", "key": "Control+v" });
+        for cmd in [
+            "snapshot", "find", "eval", "scroll", "console", "network", "upload",
+        ] {
+            let mut g = InputGrant::for_command(cmd, &json!({ "ref": "e1" }));
+            assert_eq!(g.take(&ctrl_v), None, "{cmd}");
+            assert_eq!(g.take(&click(10.0, 10.0)), None, "{cmd}");
+            assert_eq!(
+                g.take(&json!({ "kind": "text", "text": "x" })),
+                None,
+                "{cmd}"
+            );
+        }
+    }
+
+    #[test]
+    fn a_command_gets_its_own_input_once() {
+        let mut g = InputGrant::for_command("click", &json!({ "ref": "e4" }));
+        assert_eq!(
+            g.take(&json!({ "kind": "key", "key": "Enter" })),
+            None,
+            "a click presses no key"
+        );
+        assert_eq!(g.take(&click(5.0, 6.0)), Some(click(5.0, 6.0)));
+        assert_eq!(g.take(&click(5.0, 6.0)), None, "one click");
+
+        let mut g = InputGrant::for_command("click_at", &json!({ "x": 100, "y": 40 }));
+        assert_eq!(g.take(&click(300.0, 40.0)), None, "only at its point");
+        assert_eq!(g.take(&click(100.2, 40.0)), Some(click(100.0, 40.0)));
+
+        let mut g = InputGrant::for_command("press", &json!({ "key": "Enter" }));
+        assert_eq!(g.take(&json!({ "kind": "key", "key": "Control+v" })), None);
+        assert_eq!(
+            g.take(&json!({ "kind": "key", "key": "Enter", "extra": 1 })),
+            Some(json!({ "kind": "key", "key": "Enter" }))
+        );
+
+        let mut g = InputGrant::for_command("fill", &json!({ "ref": "e2", "value": "ana" }));
+        assert_eq!(g.take(&json!({ "kind": "text", "text": "evil" })), None);
+        assert_eq!(g.take(&click(1.0, 1.0)), None);
+        assert!(g.take(&json!({ "kind": "text", "text": "ana" })).is_some());
+
+        let mut g = InputGrant::for_command(
+            "fill_form",
+            &json!({ "fields": [{ "ref": "e1", "value": "a" }, { "ref": "e2", "value": "" }, { "ref": "e3", "value": 42 }] }),
+        );
+        assert!(g.take(&json!({ "kind": "key", "key": "Delete" })).is_some());
+        assert!(g.take(&json!({ "kind": "text", "text": "42" })).is_some());
+        assert!(g.take(&json!({ "kind": "text", "text": "a" })).is_some());
+        assert_eq!(g.take(&json!({ "kind": "text", "text": "a" })), None);
     }
 }

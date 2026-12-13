@@ -756,7 +756,7 @@
         }
         var role = roleIn(el, inPointer);
         if (INTERACTIVE.test(role) || role === "heading" || role === "img") {
-          var hay = role + " " + nameOf(el, role) + " " + (el.getAttribute("placeholder") || "") + " " + (el.getAttribute("title") || "") + (el.value ? " " + el.value : "");
+          var hay = role + " " + nameOf(el, role) + " " + (el.getAttribute("placeholder") || "") + " " + (el.getAttribute("title") || "") + (el.value && el.type !== "password" ? " " + el.value : "");
           if (matches(hay)) {
             total++;
             if (out.length < limit) out.push("- " + describe(el, role) + where(el));
