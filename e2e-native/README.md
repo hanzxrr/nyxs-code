@@ -62,6 +62,12 @@ start installs and turns on nyxs-themes and that `/custom-theme sakura-drift` ap
 a release-like build shows what the production bundle leaves out (0.8.90 shipped without the
 plugins' `.claude-plugin/` manifests, which the dev server and the unit tests had).
 
+## Error reports
+
+`node e2e-native/reports.ts [--no-build]` (Windows): stops the app's main thread from outside for 2.5 s
+and checks what reaches the service (how long, where the thread was, what the app was doing), then
+stops it for good, kills the app and checks that the next start tells of it. About two minutes.
+
 ## Scheduled tasks and saves
 
 `node e2e-native/routines.ts [--no-build] [--only <text>]`: a run given to a page that reloads

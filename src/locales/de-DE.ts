@@ -1551,7 +1551,7 @@ const t: Translations = {
       deviceTitle: "Gerätedaten",
       deviceDesc: "System, Prozessor, Arbeitsspeicher, Name und Kennung des Geräts, gehasht. Aus: Nur das Betriebssystem wird gesendet.",
       errorReportsTitle: "Fehlerberichte",
-      errorReportsDesc: "Wenn Nyxs einfriert, abstürzt oder einen Fehler hat: der technische Fehler, die Auslastung des PCs, die Namen der von Nyxs gestarteten Prozesse und deine Version. Nie deine Chats, dein Code oder Dateipfade.",
+      errorReportsDesc: "Wenn Nyxs einfriert, abstürzt oder einen Fehler hat: der technische Fehler, was Nyxs gerade tat, die Auslastung des PCs, die Namen der von Nyxs gestarteten Prozesse und deine Version. Nie deine Chats, dein Code oder Dateipfade.",
       dictationTitle: "Diktat und Untertitel",
       dictationDesc: "Audio wird nur gesendet, wenn du das Sprachdiktat nutzt oder Untertitel für ein Video erzeugst.",
       cloudTitle: "Cloud-Threads",

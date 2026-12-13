@@ -168,6 +168,7 @@ pub async fn preview_close(app: AppHandle, tab: String) -> Result<(), String> {
         crate::preview_frames::forget(&app, wv.label());
         crate::preview_frames::forget_places(wv.label());
         crate::preview_memory::forget(wv.label());
+        let _job = crate::stall_watch::doing("close-browser-page");
         wv.close().map_err(|e| e.to_string())?;
     }
     with_pages(|pages| pages.remove(&tab));

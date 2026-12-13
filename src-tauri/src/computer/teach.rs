@@ -205,6 +205,7 @@ fn build(app: &AppHandle, label: &str, query: String) -> Result<tauri::WebviewWi
         return Ok(w);
     }
     let answers = app.clone();
+    let _job = crate::stall_watch::doing("open-computer-guide");
     WebviewWindowBuilder::new(
         app,
         label,

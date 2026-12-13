@@ -9,7 +9,8 @@ const fake = vi.hoisted(() => ({
   sent: [] as Record<string, unknown>[],
   faults: [] as unknown[],
   onFault: null as (() => void) | null,
-  severe: null as ((f: LongFrame, line: string, load: PcLoad | null, shaders: boolean) => void) | null,
+  severe: null as ((f: LongFrame, line: string, load: PcLoad | null, shaders: boolean, front: boolean) => void) | null,
+  trail: [] as { what: string; ago: number; times: number }[],
 }));
 vi.mock("@tauri-apps/plugin-http", () => ({
   fetch: async (url: string, init: { body: string }) => {
@@ -26,7 +27,7 @@ vi.mock("@tauri-apps/api/event", () => ({ listen: async (_: string, cb: () => vo
 vi.mock("@/lib/ipc", async (original) => ({
   ...(await original<typeof import("@/lib/ipc")>()),
   invoke: async (cmd: string) =>
-    cmd === "nyxs_take_faults" ? fake.faults.splice(0) : cmd === "device_info" ? { os: "Windows 11 Pro", hostname: "ana-pc", hwid: "abc" } : null,
+    cmd === "nyxs_take_faults" ? fake.faults.splice(0) : cmd === "nyxs_trail" ? fake.trail : cmd === "device_info" ? { os: "Windows 11 Pro", hostname: "ana-pc", hwid: "abc" } : null,
 }));
 vi.mock("@/lib/perfWatch", async (original) => ({
   ...(await original<typeof import("@/lib/perfWatch")>()),
@@ -56,7 +57,7 @@ const boom = (cause = "boom") => ({ kind: "error" as const, cause, message: caus
 
 beforeEach(() => {
   vi.useFakeTimers();
-  Object.assign(fake, { allowed: true, status: 200, token: "token", sent: [], faults: [], onFault: null, severe: null });
+  Object.assign(fake, { allowed: true, status: 200, token: "token", sent: [], faults: [], onFault: null, severe: null, trail: [] });
   localStorage.clear();
   (window as unknown as Record<string, unknown>).__TAURI_INTERNALS__ = {};
 });
@@ -192,6 +193,17 @@ describe("sending", () => {
     expect(fake.sent).toHaveLength(40);
   });
 
+  it("says which view failed, the same error in two views being two problems", async () => {
+    const m = await start();
+    m.reportCaughtError(new TypeError("x is null"), { view: "room" });
+    m.reportCaughtError(new TypeError("x is null"), { view: "diff" });
+    m.reportCaughtError(new TypeError("x is null"));
+    await pass(5_000);
+    expect(fake.sent.map((s) => [s.cause, s.message])).toEqual(
+      ["[room] TypeError: x is null", "[diff] TypeError: x is null", "TypeError: x is null"].map((c) => [c, c]),
+    );
+  });
+
   it("reports nothing from a development build", async () => {
     const m = await start(true);
     m.reportCaughtError(new TypeError("x"));
@@ -201,19 +213,55 @@ describe("sending", () => {
   });
 
   it("takes the native faults from before and while it runs, and the interface's freezes", async () => {
-    const load: PcLoad = { cpu: 97, memory: null, work: [{ name: "rustc", count: 13, cpu: 71 }] };
-    fake.faults = [{ kind: "crash", cause: "gpu:crashed", message: "[webview-process] the GPU process ended", duration: null, load: null }];
+    const load: PcLoad = { cpu: 97, memory: null, own: 80, work: [{ name: "rustc", count: 13, cpu: 71, mb: 900 }] };
+    const clues = { task: null, mainCpu: null, stack: [], seen: null, trail: [] };
+    fake.faults = [{ kind: "crash", cause: "gpu:crashed", message: "[webview-process] the GPU process ended", duration: null, load: null, clues, version: "0.8.99" }];
     await start();
-    fake.faults = [{ kind: "freeze", cause: "command:save_window_state", message: "[native-block] …", duration: 1_600, load }];
+    fake.faults = [{
+      kind: "freeze", cause: "task:open-browser-page", message: "[native-block] …", duration: 1_600, load, version: "0.8.99",
+      clues: { task: "open-browser-page", mainCpu: 3, stack: ["ntdll!NtWaitForSingleObject", "app+0x1a2b"], seen: [4, 6], trail: [{ what: "preview_open", ago: 40, times: 1 }] },
+    }];
     fake.onFault!();
-    fake.severe!({ startTime: 0, duration: 5_144.4, blockingDuration: 0 }, "[ui-block] 5144 ms frame", null, false);
-    fake.severe!({ startTime: 0, duration: 11_720, blockingDuration: 0 }, "[ui-block] 11720 ms frame", null, true);
+    fake.severe!({ startTime: 0, duration: 5_144.4, blockingDuration: 0, renderStart: 5_100 }, "[ui-block] 5144 ms frame", null, false, true);
+    fake.severe!({ startTime: 0, duration: 11_720, blockingDuration: 0 }, "[ui-block] 11720 ms frame", null, true, false);
     await pass(5_000);
-    expect(fake.sent.map((s) => [s.kind, s.cause, s.detail])).toEqual([
-      ["crash", "gpu:crashed", { os: "Windows 11 Pro" }],
-      ["freeze", "render", { duration: 5_144, os: "Windows 11 Pro" }],
-      ["freeze", "render:shaders", { duration: 11_720, os: "Windows 11 Pro" }],
-      ["freeze", "command:save_window_state", { duration: 1_600, cpu: 97, work: load.work, os: "Windows 11 Pro" }],
+    const now = { os: "Windows 11 Pro", uptime: expect.any(Number) as number };
+    expect(fake.sent.map((s) => [s.kind, s.cause, s.stack, s.detail])).toEqual([
+      ["crash", "gpu:crashed", undefined, { ...now, window: expect.any(String) as string, trail: [] }],
+      ["freeze", "render", undefined, { ...now, window: "front", duration: 5_144, waited: 5_100, blocking: 0 }],
+      ["freeze", "render:shaders", undefined, { ...now, window: "behind", duration: 11_720, blocking: 0 }],
+      ["freeze", "task:open-browser-page", "ntdll!NtWaitForSingleObject\napp+0x1a2b", {
+        ...now, window: expect.any(String) as string, duration: 1_600, cpu: 97, own: 80, work: load.work,
+        task: "open-browser-page", mainCpu: 3, seen: [4, 6], trail: [{ what: "preview_open", ago: 40, times: 1 }],
+      }],
     ]);
+  });
+
+  it("tells what a run that never came back left, as that run's", async () => {
+    fake.faults = [{
+      kind: "freeze", cause: "never-back:main-thread", message: "[native-block] still", duration: 25_000, load: null, version: "0.8.98",
+      clues: { task: null, mainCpu: 0, stack: [], seen: null, trail: [] },
+    }];
+    await start();
+    await pass(5_000);
+    expect(fake.sent.map((s) => [s.cause, s.appVersion, s.detail])).toEqual([["never-back:main-thread", "0.8.98", { duration: 25_000, mainCpu: 0, trail: [], os: "Windows 11 Pro" }]]);
+  });
+
+  it("takes what a panic says about the user's work out of it", async () => {
+    fake.faults = [{ kind: "error", cause: "panic:fs.rs:12", message: "[panic] at fs.rs:12: no C:\\Users\\ana\\x.ts", duration: null, load: null, version: "0.8.99", clues: { task: null, mainCpu: null, stack: [], seen: null, trail: [] } }];
+    await start();
+    await pass(5_000);
+    expect(fake.sent.map((s) => [s.cause, s.message])).toEqual([["panic:fs.rs:12", "[panic] at fs.rs:12: no <path>"]]);
+  });
+
+  it("adds what was going on when an error was thrown", async () => {
+    fake.trail = [{ what: "git_status", ago: 120, times: 3 }];
+    const m = await start();
+    const { renderHook } = await import("@testing-library/react");
+    const { useReportContext } = await import("@/lib/reportContext");
+    renderHook(() => useReportContext("code", ["files"], 2));
+    m.reportCaughtError(new TypeError("x is null"), { view: "files", componentStack: "\n    at Tree (https://tauri.localhost/assets/FilesView-abc.js:1:20)\n    at div" });
+    await pass(5_000);
+    expect(fake.sent[0].detail).toMatchObject({ section: "code", views: ["files"], working: 2, trail: fake.trail, component: "at Tree (FilesView-abc.js:1:20)" });
   });
 });

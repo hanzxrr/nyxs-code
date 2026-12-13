@@ -502,6 +502,17 @@ jobs:
           path: upload/
           retention-days: 1
 
+      # What gives names to the app's own calls in a freeze report (scripts/symbolize-stack.ps1).
+      # Reports are kept 90 days.
+      - name: Keep the app's symbols
+        if: matrix.kind == 'windows'
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: symbols-windows
+          path: src-tauri/target/${{ matrix.target }}/release/app.pdb
+          if-no-files-found: warn
+          retention-days: 90
+
   # ── Merge every platform's fragment into one latest.json and publish all
   #    installers + the manifest to this repo's Releases. Requires every
   #    build to succeed so the manifest never ships missing a platform.
@@ -540,8 +551,8 @@ jobs:
           mkdir -p dist-release
 
           # Every installer/updater file from all platforms (basenames are unique
-          # per target), excluding the manifest fragments.
-          find artifacts -type f ! -name 'fragment-*.json' -exec cp {} dist-release/ \;
+          # per target), excluding the manifest fragments and the app's symbols.
+          find artifacts -type f ! -name 'fragment-*.json' ! -name '*.pdb' -exec cp {} dist-release/ \;
 
           # Client-facing notes from the curated changelog (src/lib/changelog.ts). The script
           # exits 1 when the entry is missing or empty, so no release goes out without notes.

@@ -18,6 +18,11 @@ window freezes. A command declared `#[tauri::command(async)]` runs on a worker t
   next save of a chat only goes once the previous one answered. Don't make an ordered write
   async without a lock or queue like that: on the pool, two writes can race.
 - Commands that only touch memory (a `HashMap` behind a mutex) can stay sync.
+- A job that keeps the main thread busy without being a command (opening a WebView2 page or a window)
+  holds `let _job = crate::stall_watch::doing("open-…")` while it lasts: freeze reports name it. Its
+  title goes in the dashboard's `TASKS` (`nyxs-backend/dashboard/src/pages/errors-page.tsx`). Check a
+  change to `stall_watch` with `node e2e-native/reports.ts`: a slow step of the watcher's own once
+  reported freezes that never happened.
 
 ## Starting processes
 

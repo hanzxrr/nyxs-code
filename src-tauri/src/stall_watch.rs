@@ -6,9 +6,21 @@
 //! - `[native-block]`: the main thread took over a second to answer, and the command it was running.
 //! - `[webview-process]`: WebView2's renderer or GPU process ended or stopped answering.
 //! - `nyxs_load_now`: how busy the PC was, for the interface to add to its own `[ui-block]` lines.
+//!
+//! Each goes with what tells its cause: the job the app was on and what it was asked before
+//! (`trail.rs`), where the main thread was (`stack.rs`), and whether the PC was short of CPU, of
+//! memory or waiting for the disk (`paging.rs`).
+
+#[cfg(windows)]
+mod paging;
+#[cfg(all(windows, target_arch = "x86_64"))]
+mod stack;
+pub(crate) mod trail;
 
 use serde::Serialize;
 use std::collections::VecDeque;
+use std::path::PathBuf;
+use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::{Mutex, MutexGuard, OnceLock};
 use std::thread::ThreadId;
 use std::time::{Duration, Instant, SystemTime, UNIX_EPOCH};
@@ -17,6 +29,12 @@ use std::time::{Duration, Instant, SystemTime, UNIX_EPOCH};
 const TICK: Duration = Duration::from_millis(250);
 /// Not answering this long is a freeze.
 const BLOCK: Duration = Duration::from_secs(1);
+/// From here on, what the main thread and the PC are up to is measured: by the time it answers, a
+/// freeze's cause is gone.
+const LOOK: Duration = Duration::from_millis(500);
+/// How many times the main thread is looked at in one block, at a tick each.
+#[cfg(all(windows, target_arch = "x86_64"))]
+const LOOKS: usize = 12;
 /// Still not answering after this long is written at once: the app may never come back to say it.
 const STUCK: Duration = Duration::from_secs(5);
 /// A gap this long between two ticks of the watcher itself: the PC was asleep, not the app frozen.
@@ -29,6 +47,9 @@ const KEEP_BLOCKS: usize = 5;
 fn lock<T>(m: &Mutex<T>) -> MutexGuard<'_, T> {
     m.lock().unwrap_or_else(|e| e.into_inner())
 }
+
+pub use trail::doing;
+use trail::{current_job, note, trail_before, Past};
 
 // ---- The command the main thread is running
 
@@ -58,6 +79,7 @@ pub fn watched<R: tauri::Runtime>(
     handler: impl Fn(tauri::ipc::Invoke<R>) -> bool + Send + Sync + 'static,
 ) -> impl Fn(tauri::ipc::Invoke<R>) -> bool + Send + Sync + 'static {
     move |invoke| {
+        note(invoke.message.command());
         let _running = running(invoke.message.command());
         handler(invoke)
     }
@@ -72,13 +94,23 @@ pub struct Work {
     count: u32,
     /// Share of the whole PC's CPU, 0–100.
     cpu: u32,
+    /// What they keep in memory, in MB.
+    mb: u32,
 }
 
 #[derive(Serialize, Clone, Debug, Default)]
+#[serde(rename_all = "camelCase")]
 pub struct Load {
     cpu: Option<u32>,
     memory: Option<u32>,
     work: Vec<Work>,
+    /// Of that CPU, what Nyxs and everything it started used: the rest is other programs'.
+    own: Option<u32>,
+    /// Memory left, in MB, and the share of what the PC can promise (memory and page file) in use.
+    free_mb: Option<u32>,
+    commit: Option<u32>,
+    /// MB a second read back from the disk for lack of memory, or read for the first time.
+    read_mbs: Option<u32>,
 }
 
 /// Busy and total CPU time since the PC started, in the system's own units.
@@ -221,10 +253,13 @@ fn tree_of(root: u32, all: Vec<Process>) -> Vec<Process> {
     all.into_iter().filter(|p| pids.contains(&p.pid)).collect()
 }
 
-/// The CPU time a process has used, in 100 ns units.
+/// The CPU time a process has used, in 100 ns units, and the memory only it uses, in bytes.
 #[cfg(windows)]
-fn process_time(pid: u32) -> Option<u64> {
+fn process_usage(pid: u32) -> Option<(u64, u64)> {
     use windows_sys::Win32::Foundation::CloseHandle;
+    use windows_sys::Win32::System::ProcessStatus::{
+        K32GetProcessMemoryInfo, PROCESS_MEMORY_COUNTERS_EX,
+    };
     use windows_sys::Win32::System::Threading::{
         GetProcessTimes, OpenProcess, PROCESS_QUERY_LIMITED_INFORMATION,
     };
@@ -240,62 +275,138 @@ fn process_time(pid: u32) -> Option<u64> {
             std::mem::zeroed(),
         );
         let ok = GetProcessTimes(h, &mut made, &mut ended, &mut kernel, &mut user) != 0;
+        let mut memory: PROCESS_MEMORY_COUNTERS_EX = std::mem::zeroed();
+        let size = std::mem::size_of::<PROCESS_MEMORY_COUNTERS_EX>() as u32;
+        memory.cb = size;
+        K32GetProcessMemoryInfo(h, (&raw mut memory).cast(), size);
         CloseHandle(h);
-        ok.then(|| filetime(kernel) + filetime(user))
+        ok.then(|| {
+            (
+                filetime(kernel) + filetime(user),
+                memory.PrivateUsage as u64,
+            )
+        })
     }
 }
 
-/// The three groups of Nyxs' processes using the most CPU right now, measured over `over`.
+/// What Nyxs' own processes use between its start and `finish`.
+struct Meter {
+    #[cfg(windows)]
+    tree: Vec<(Process, Option<u64>)>,
+    #[cfg(windows)]
+    started: Instant,
+}
+
 #[cfg(windows)]
-fn work_now(over: Duration) -> Vec<Work> {
-    let tree = tree_of(std::process::id(), processes());
-    let before: Vec<Option<u64>> = tree.iter().map(|p| process_time(p.pid)).collect();
-    let started = Instant::now();
-    std::thread::sleep(over);
-    let cores = std::thread::available_parallelism().map_or(1, |n| n.get()) as u128;
-    let capacity = (started.elapsed().as_nanos() / 100 * cores).max(1);
-    let used = tree.into_iter().zip(before).map(|(p, t0)| {
-        let spent = t0
-            .zip(process_time(p.pid))
-            .map_or(0, |(t0, t1)| t1.saturating_sub(t0));
-        (p.name, spent)
-    });
-    busiest(used, capacity)
+impl Meter {
+    fn start() -> Meter {
+        paging::since_last();
+        let tree = tree_of(std::process::id(), processes());
+        Meter {
+            tree: tree
+                .into_iter()
+                .map(|p| {
+                    let before = process_usage(p.pid).map(|(time, _)| time);
+                    (p, before)
+                })
+                .collect(),
+            started: Instant::now(),
+        }
+    }
+
+    /// The load, with the PC's CPU over the last `window`.
+    fn finish(self, window: Duration) -> Load {
+        let cores = std::thread::available_parallelism().map_or(1, |n| n.get()) as u128;
+        let capacity = (self.started.elapsed().as_nanos() / 100 * cores).max(1);
+        let used: Vec<(String, u64, u64)> = self
+            .tree
+            .into_iter()
+            .map(|(p, before)| {
+                let now = process_usage(p.pid);
+                let spent = before
+                    .zip(now)
+                    .map_or(0, |(before, (now, _))| now.saturating_sub(before));
+                (p.name, spent, now.map_or(0, |(_, memory)| memory))
+            })
+            .collect();
+        let own: u64 = used.iter().map(|(_, spent, _)| spent).sum();
+        Load {
+            own: Some(share(own, capacity)),
+            work: busiest(used, capacity),
+            read_mbs: paging::since_last().map(|r| r.round() as u32),
+            ..pc_load(window)
+        }
+    }
 }
 
 #[cfg(not(windows))]
-fn work_now(_over: Duration) -> Vec<Work> {
-    Vec::new()
+impl Meter {
+    fn start() -> Meter {
+        Meter {}
+    }
+
+    fn finish(self, window: Duration) -> Load {
+        pc_load(window)
+    }
 }
 
 #[cfg_attr(not(windows), allow(dead_code))]
-fn busiest(used: impl Iterator<Item = (String, u64)>, capacity: u128) -> Vec<Work> {
-    let mut groups = std::collections::BTreeMap::<String, (u32, u64)>::new();
-    for (name, spent) in used {
+fn share(spent: u64, capacity: u128) -> u32 {
+    (u128::from(spent) * 100 / capacity).min(100) as u32
+}
+
+/// The groups of processes using the most CPU, from each one's name, CPU time and memory.
+#[cfg_attr(not(windows), allow(dead_code))]
+fn busiest(used: impl IntoIterator<Item = (String, u64, u64)>, capacity: u128) -> Vec<Work> {
+    let mut groups = std::collections::BTreeMap::<String, (u32, u64, u64)>::new();
+    for (name, spent, memory) in used {
         let g = groups.entry(name).or_default();
         g.0 += 1;
         g.1 += spent;
+        g.2 += memory;
     }
     let mut all: Vec<Work> = groups
         .into_iter()
-        .map(|(name, (count, spent))| Work {
+        .map(|(name, (count, spent, memory))| Work {
             name,
             count,
-            cpu: (u128::from(spent) * 100 / capacity).min(100) as u32,
+            cpu: share(spent, capacity),
+            mb: (memory / 1_000_000) as u32,
         })
-        .filter(|w| w.cpu > 0)
+        // One that only holds memory matters too, when that's what the PC is short of.
+        .filter(|w| w.cpu > 0 || w.mb >= 1_000)
         .collect();
-    all.sort_by_key(|w| std::cmp::Reverse(w.cpu));
-    all.truncate(3);
+    all.sort_by_key(|w| std::cmp::Reverse((w.cpu, w.mb)));
+    all.truncate(6);
     all
 }
 
-fn load_over(window: Duration) -> Load {
-    Load {
+fn pc_load(window: Duration) -> Load {
+    #[allow(unused_mut)]
+    let mut load = Load {
         cpu: cpu_over(&lock(&CPU), window),
         memory: crate::system_memory::system_memory_load(),
-        work: work_now(Duration::from_millis(200)),
+        ..Load::default()
+    };
+    #[cfg(windows)]
+    unsafe {
+        use windows_sys::Win32::System::SystemInformation::{GlobalMemoryStatusEx, MEMORYSTATUSEX};
+        let mut m: MEMORYSTATUSEX = std::mem::zeroed();
+        m.dwLength = std::mem::size_of::<MEMORYSTATUSEX>() as u32;
+        if GlobalMemoryStatusEx(&mut m) != 0 {
+            let promised = m.ullTotalPageFile.saturating_sub(m.ullAvailPageFile);
+            load.free_mb = Some((m.ullAvailPhys / 1_000_000) as u32);
+            load.commit = Some(share(promised, u128::from(m.ullTotalPageFile.max(1))));
+        }
     }
+    load
+}
+
+/// How busy the PC was over the last `window`, and what Nyxs itself is running now.
+fn load_over(window: Duration) -> Load {
+    let meter = Meter::start();
+    std::thread::sleep(Duration::from_millis(200));
+    meter.finish(window)
 }
 
 fn describe_load(load: &Load) -> String {
@@ -305,6 +416,9 @@ fn describe_load(load: &Load) -> String {
     }
     if let Some(memory) = load.memory {
         parts.push(format!("memory {memory}%"));
+    }
+    if let Some(rate) = load.read_mbs.filter(|r| *r > 0) {
+        parts.push(format!("reading {rate} MB/s from the disk"));
     }
     for w in &load.work {
         parts.push(format!("{} ×{} {}%", w.name, w.count, w.cpu));
@@ -339,23 +453,61 @@ pub fn nyxs_native_blocks() -> (u32, Vec<NativeBlock>) {
     (all.0, all.1.iter().rev().cloned().collect())
 }
 
-/// A freeze or a failed process waiting for the interface to report it (`errorReports.ts`). Kept
-/// here until it asks: when it's the interface that ended, the next page takes it.
+/// What tells a freeze's or a crash's cause, besides how busy the PC was.
+#[derive(Serialize, Clone, Debug, Default)]
+#[serde(rename_all = "camelCase")]
+struct Clues {
+    /// The job under way that wasn't a command (`doing`).
+    task: Option<String>,
+    /// How much of the block the main thread spent running, 0–100: next to nothing, it was waiting.
+    main_cpu: Option<u32>,
+    /// Where it was, the innermost call first, and in how many of the looks it was there.
+    stack: Vec<String>,
+    seen: Option<(u32, u32)>,
+    trail: Vec<Past>,
+}
+
+static VERSION: OnceLock<String> = OnceLock::new();
+
+/// A freeze, a failed process or a panic waiting for the interface to report it
+/// (`errorReports.ts`). Kept here until it asks: when it's the interface that ended, the next page
+/// takes it.
 #[derive(Serialize, Clone)]
-pub struct Fault {
+struct Fault {
     kind: &'static str,
     cause: String,
     message: String,
     duration: Option<u64>,
     load: Option<Load>,
+    clues: Clues,
+    /// The app's version it happened in: the next start may be another one.
+    version: Option<&'static str>,
 }
 
-static FAULTS: Mutex<Vec<Fault>> = Mutex::new(Vec::new());
+impl Fault {
+    fn new(kind: &'static str, cause: String, message: String) -> Fault {
+        Fault {
+            kind,
+            cause,
+            message,
+            duration: None,
+            load: None,
+            clues: Clues {
+                task: current_job().map(Into::into),
+                trail: trail_before(Instant::now()),
+                ..Clues::default()
+            },
+            version: VERSION.get().map(String::as_str),
+        }
+    }
+}
+
+static FAULTS: Mutex<Vec<serde_json::Value>> = Mutex::new(Vec::new());
 const KEEP_FAULTS: usize = 20;
 
 /// The faults since the last time this was asked.
 #[tauri::command]
-pub fn nyxs_take_faults() -> Vec<Fault> {
+pub fn nyxs_take_faults() -> Vec<serde_json::Value> {
     std::mem::take(&mut *lock(&FAULTS))
 }
 
@@ -363,10 +515,90 @@ fn add_fault(app: &tauri::AppHandle, fault: Fault) {
     use tauri::Emitter;
     let mut all = lock(&FAULTS);
     if all.len() < KEEP_FAULTS {
-        all.push(fault);
+        all.extend(serde_json::to_value(fault));
     }
     drop(all);
     let _ = app.emit_to("main", "nyxs-fault", ());
+}
+
+// ---- A fault the app may not live to report
+
+/// Where it's left for the next start.
+static LEFT: OnceLock<PathBuf> = OnceLock::new();
+static IS_LEFT: AtomicBool = AtomicBool::new(false);
+
+fn leave(fault: &Fault) {
+    let (Some(path), Ok(json)) = (LEFT.get(), serde_json::to_vec(fault)) else {
+        return;
+    };
+    if std::fs::write(path, json).is_ok() {
+        IS_LEFT.store(true, Ordering::Relaxed);
+    }
+}
+
+/// The app came through: what was left is reported as any other.
+fn forget_left() {
+    if IS_LEFT.swap(false, Ordering::Relaxed) {
+        if let Some(path) = LEFT.get() {
+            let _ = std::fs::remove_file(path);
+        }
+    }
+}
+
+/// What the last run left, if it ended without getting over it. One cut short as it was being
+/// written is dropped: there's nothing in it to tell.
+fn take_left(path: &std::path::Path) -> Option<serde_json::Value> {
+    let json = std::fs::read(path).ok()?;
+    let _ = std::fs::remove_file(path);
+    let fault = serde_json::from_slice::<serde_json::Value>(&json).ok()?;
+    fault["message"].is_string().then_some(fault)
+}
+
+static CLOSING: AtomicBool = AtomicBool::new(false);
+
+/// The app is closing: its main thread stops the agents and answers nobody, which is no freeze.
+pub fn closing() {
+    CLOSING.store(true, Ordering::Relaxed);
+    forget_left();
+}
+
+/// Reports the app's own panics, named by where they happened: one in a background thread leaves
+/// something not working and no other trace.
+fn watch_panics(app: &tauri::AppHandle) {
+    let app = app.clone();
+    let before = std::panic::take_hook();
+    std::panic::set_hook(Box::new(move |info| {
+        before(info);
+        let at = info.location().map_or("?".to_string(), |l| {
+            let file = l.file().rsplit(['/', '\\']).next().unwrap_or_default();
+            format!("{file}:{}", l.line())
+        });
+        let said = info.payload();
+        let said = said
+            .downcast_ref::<&str>()
+            .map(|s| s.to_string())
+            .or_else(|| said.downcast_ref::<String>().cloned())
+            .unwrap_or_default();
+        let on_main = MAIN_THREAD.get() == Some(&std::thread::current().id());
+        let app = app.clone();
+        // On a thread of its own: this one may hold any of the locks this needs.
+        let told = std::thread::Builder::new().spawn(move || {
+            let line = format!("[panic] at {at}: {said}");
+            log::error!("{line}");
+            let fault = Fault::new("error", format!("panic:{at}"), line);
+            if on_main {
+                leave(&fault);
+            }
+            add_fault(&app, fault);
+        });
+        // The main thread's takes the app down as soon as this returns.
+        if let (true, Ok(told)) = (on_main, told) {
+            let started = Instant::now();
+            while !told.is_finished() && started.elapsed() < Duration::from_millis(500) {
+                std::thread::sleep(Duration::from_millis(5));
+            }
+        }
+    }));
 }
 
 // ---- The graphics driver
@@ -467,6 +699,8 @@ enum Step {
 /// One question to the main thread at a time, on the watcher's clock.
 struct Watch {
     asked: Option<Instant>,
+    /// When the last question was asked, kept once it's answered.
+    since: Instant,
     last_tick: Instant,
     told: bool,
     /// The command seen running longest while waiting.
@@ -477,6 +711,7 @@ impl Watch {
     fn new(now: Instant) -> Self {
         Watch {
             asked: None,
+            since: now,
             last_tick: now,
             told: false,
             command: None,
@@ -506,6 +741,7 @@ impl Watch {
         if asleep {
             // Count from here: what came before was the PC sleeping.
             self.asked = Some(now);
+            self.since = now;
             return Step::Wait;
         }
         if let Some((name, since)) = running {
@@ -524,6 +760,7 @@ impl Watch {
 
     fn ask(&mut self, now: Instant) -> Step {
         self.asked = Some(now);
+        self.since = now;
         self.told = false;
         self.command = None;
         Step::Ask
@@ -534,18 +771,150 @@ impl Watch {
     }
 }
 
-fn describe_block(took: Duration, command: Option<&str>, load: &Load, over: bool) -> String {
+/// What is measured while the main thread doesn't answer.
+struct Look {
+    #[cfg(all(windows, target_arch = "x86_64"))]
+    main: Option<(stack::Thread, stack::Camera)>,
+    meter: Option<Meter>,
+    /// The main thread's CPU time when it was asked.
+    cpu_then: Option<u64>,
+    shots: Vec<Vec<u64>>,
+    task: Option<&'static str>,
+}
+
+impl Look {
+    /// Made on the main thread.
+    fn new() -> Look {
+        Look {
+            #[cfg(all(windows, target_arch = "x86_64"))]
+            main: stack::Thread::current().map(|t| (t, stack::Camera::new())),
+            meter: None,
+            cpu_then: None,
+            shots: Vec::new(),
+            task: None,
+        }
+    }
+
+    fn cpu_now(&self) -> Option<u64> {
+        #[cfg(all(windows, target_arch = "x86_64"))]
+        return self.main.as_ref()?.0.cpu_time();
+        #[cfg(not(all(windows, target_arch = "x86_64")))]
+        None
+    }
+
+    /// Takes a first look, for nothing: opening what one needs takes long enough to miss a short
+    /// block (0.3 s for the counters, more for symbols where there are any). The next take 0.4 ms.
+    fn warm(&mut self) {
+        #[cfg(windows)]
+        paging::since_last();
+        #[cfg(all(windows, target_arch = "x86_64"))]
+        if let Some((thread, camera)) = &mut self.main {
+            stack::names(&camera.shoot(thread).unwrap_or_default());
+        }
+    }
+
+    /// The main thread is asked again: what was seen during the question before is of no use.
+    fn reset(&mut self) {
+        self.meter = None;
+        self.shots.clear();
+        self.task = None;
+        self.cpu_then = self.cpu_now();
+    }
+
+    fn take(&mut self) {
+        self.task = self.task.or_else(current_job);
+        #[cfg(all(windows, target_arch = "x86_64"))]
+        if self.shots.len() < LOOKS {
+            if let Some((thread, camera)) = &mut self.main {
+                self.shots.extend(camera.shoot(thread));
+            }
+        }
+        if self.meter.is_none() {
+            self.meter = Some(Meter::start());
+        }
+    }
+
+    fn load(&mut self, took: Duration) -> Load {
+        match self.meter.take() {
+            Some(meter) => meter.finish(took),
+            None => load_over(took),
+        }
+    }
+
+    fn clues(&self, took: Duration, since: Instant) -> Clues {
+        let (calls, seen) = most_seen(&self.shots);
+        Clues {
+            task: self.task.map(Into::into),
+            main_cpu: self
+                .cpu_then
+                .zip(self.cpu_now())
+                .map(|(then, now)| share(now.saturating_sub(then), (took.as_nanos() / 100).max(1))),
+            #[cfg(all(windows, target_arch = "x86_64"))]
+            stack: stack::names(calls),
+            #[cfg(not(all(windows, target_arch = "x86_64")))]
+            stack: calls.iter().map(|c| format!("{c:#x}")).collect(),
+            seen: (seen > 0).then_some((seen, self.shots.len() as u32)),
+            trail: trail_before(since),
+        }
+    }
+}
+
+/// The place the main thread was seen in most often, and how many times.
+fn most_seen(shots: &[Vec<u64>]) -> (&[u64], u32) {
+    let mut best: (&[u64], u32) = (&[], 0);
+    for shot in shots {
+        let times = shots.iter().filter(|s| *s == shot).count() as u32;
+        if times > best.1 {
+            best = (shot, times);
+        }
+    }
+    best
+}
+
+fn describe_block(
+    took: Duration,
+    command: Option<&str>,
+    clues: &Clues,
+    load: &Load,
+    over: bool,
+) -> String {
     let state = if over {
         "didn't answer for"
     } else {
         "still isn't answering after"
     };
-    let doing = command.map_or(String::new(), |c| format!(", running `{c}`"));
+    let doing = match (command, &clues.task) {
+        (Some(c), _) => format!(", running `{c}`"),
+        (None, Some(task)) => format!(", during `{task}`"),
+        (None, None) => String::new(),
+    };
+    let ran = clues
+        .main_cpu
+        .map_or(String::new(), |c| format!("running {c}% of it, "));
     format!(
-        "[native-block] the main thread {state} {} ms{doing} ({})",
+        "[native-block] the main thread {state} {} ms{doing} ({ran}{})",
         took.as_millis(),
         describe_load(load)
     )
+}
+
+/// The calls the main thread was in, for the log.
+fn log_stack(clues: &Clues) {
+    if let Some((seen, looks)) = clues.seen {
+        log::warn!(
+            "[native-block] it was here in {seen} of {looks} looks: {}",
+            clues.stack.join(" < ")
+        );
+    }
+}
+
+/// What a block was down to, as the dashboard groups it.
+fn cause_of(command: Option<&str>, clues: &Clues) -> String {
+    match (command, &clues.task) {
+        (Some(c), _) => format!("command:{c}"),
+        (None, Some(task)) => format!("task:{task}"),
+        (None, None) => "main-thread".into(),
+    }
 }
 
 fn keep(took: Duration, command: Option<String>, load: Load) {
@@ -565,68 +934,129 @@ fn keep(took: Duration, command: Option<String>, load: Load) {
     }
 }
 
+/// The start-up is over by then, and has the CPU to itself until then.
+const SETTLED: Duration = Duration::from_secs(10);
+/// How often a fault left for the next start is written again while the block goes on.
+const LEAVE_AGAIN: Duration = Duration::from_secs(10);
+
 /// Starts watching; called from the app's setup, which runs on the main thread.
 pub fn start(app: &tauri::AppHandle) {
+    use tauri::Manager;
     let _ = MAIN_THREAD.set(std::thread::current().id());
     let _ = DRIVERS.set(drivers());
+    let _ = VERSION.set(app.package_info().version.to_string());
+    if let Ok(dir) = app.path().app_log_dir() {
+        // The installed app and one being developed share the folder.
+        let dev = if cfg!(debug_assertions) { "-dev" } else { "" };
+        let path = dir.join(format!("unfinished-report{dev}.json"));
+        if let Some(fault) = take_left(&path) {
+            log::warn!(
+                "the last run didn't come back from this: {}",
+                fault["message"]
+            );
+            lock(&FAULTS).push(fault);
+        }
+        let _ = LEFT.set(path);
+    }
+    watch_panics(app);
     watch_processes(app);
+    let look = Look::new();
     let app = app.clone();
     let spawned = std::thread::Builder::new()
         .name("stall-watch".into())
-        .spawn(move || {
-            static ANSWER: Mutex<Option<Instant>> = Mutex::new(None);
-            let mut watch = Watch::new(Instant::now());
-            loop {
-                let now = Instant::now();
-                sample_cpu(now);
-                let answer = *lock(&ANSWER);
-                let command = lock(&RUNNING).last().cloned();
-                match watch.tick(now, answer, command) {
-                    Step::Ask => {
-                        *lock(&ANSWER) = None;
-                        let asked =
-                            app.run_on_main_thread(|| *lock(&ANSWER) = Some(Instant::now()));
-                        if asked.is_err() {
-                            return; // The app is closing.
-                        }
-                    }
-                    Step::Wait => {}
-                    Step::Stuck(waited) => {
-                        let load = load_over(waited);
-                        let command = watch.command();
-                        log::warn!(
-                            "{}",
-                            describe_block(waited, command.as_deref(), &load, false)
-                        );
-                    }
-                    Step::Blocked(took) => {
-                        let load = load_over(took);
-                        let command = watch.command();
-                        let line = describe_block(took, command.as_deref(), &load, true);
-                        log::warn!("{line}");
-                        let fault = Fault {
-                            kind: "freeze",
-                            cause: command
-                                .as_ref()
-                                .map_or("main-thread".into(), |c| format!("command:{c}")),
-                            message: line,
-                            duration: Some(took.as_millis() as u64),
-                            load: Some(load.clone()),
-                        };
-                        let known = command.is_some();
-                        keep(took, command, load);
-                        if known {
-                            add_fault(&app, fault);
-                        } else {
-                            add_graphics_fault(&app, fault);
-                        }
-                    }
-                }
-                std::thread::sleep(TICK);
-            }
-        });
+        .spawn(move || watch_main_thread(&app, look));
     if let Err(e) = spawned {
         log::warn!("the freeze watcher didn't start: {e}");
+    }
+}
+
+fn watch_main_thread(app: &tauri::AppHandle, mut look: Look) {
+    static ANSWER: Mutex<Option<Instant>> = Mutex::new(None);
+    let mut watch = Watch::new(Instant::now());
+    // What is on the disk in case the app never comes back, and how long the block was then.
+    let mut left: Option<(Fault, Duration)> = None;
+    let started = Instant::now();
+    let mut warm = false;
+    loop {
+        // Before the clock is read: a question asked at a time before this would count what this
+        // takes as a freeze.
+        if !warm && started.elapsed() >= SETTLED {
+            warm = true;
+            look.warm();
+        }
+        let now = Instant::now();
+        sample_cpu(now);
+        if CLOSING.load(Ordering::Relaxed) {
+            return;
+        }
+        let answer = *lock(&ANSWER);
+        let command = lock(&RUNNING).last().cloned();
+        match watch.tick(now, answer, command) {
+            Step::Ask => {
+                look.reset();
+                left = None;
+                forget_left();
+                *lock(&ANSWER) = None;
+                let asked = app.run_on_main_thread(|| *lock(&ANSWER) = Some(Instant::now()));
+                if asked.is_err() {
+                    return; // The app is closing.
+                }
+            }
+            Step::Wait => {
+                let waited = now.saturating_duration_since(watch.since);
+                if waited >= LOOK {
+                    look.take();
+                }
+                if let Some((fault, written)) = &mut left {
+                    if waited.saturating_sub(*written) >= LEAVE_AGAIN {
+                        *written = waited;
+                        fault.duration = Some(waited.as_millis() as u64);
+                        leave(fault);
+                    }
+                }
+            }
+            Step::Stuck(waited) => {
+                let load = load_over(waited);
+                let command = watch.command();
+                let clues = look.clues(waited, watch.since);
+                let line = describe_block(waited, command.as_deref(), &clues, &load, false);
+                log::warn!("{line}");
+                log_stack(&clues);
+                let cause = format!("never-back:{}", cause_of(command.as_deref(), &clues));
+                let fault = Fault {
+                    duration: Some(waited.as_millis() as u64),
+                    load: Some(load),
+                    clues,
+                    ..Fault::new("freeze", cause, line)
+                };
+                leave(&fault);
+                left = Some((fault, waited));
+            }
+            Step::Blocked(took) => {
+                let load = look.load(took);
+                let command = watch.command();
+                let clues = look.clues(took, watch.since);
+                let line = describe_block(took, command.as_deref(), &clues, &load, true);
+                log::warn!("{line}");
+                log_stack(&clues);
+                left = None;
+                forget_left();
+                let known = command.is_some();
+                let fault = Fault {
+                    duration: Some(took.as_millis() as u64),
+                    load: Some(load.clone()),
+                    clues: clues.clone(),
+                    ..Fault::new("freeze", cause_of(command.as_deref(), &clues), line)
+                };
+                keep(took, command.or(clues.task), load);
+                if known {
+                    add_fault(app, fault);
+                } else {
+                    add_graphics_fault(app, fault);
+                }
+            }
+        }
+        std::thread::sleep(TICK);
     }
 }
 
@@ -763,18 +1193,21 @@ fn watch_processes(app: &tauri::AppHandle) {
             let failure = read_failure(&args)?;
             let line = format!("[webview-process] {}", failure.said);
             log::warn!("{line}");
-            let fault = Fault {
-                kind: "crash",
-                cause: failure.cause,
-                message: line,
-                duration: None,
-                load: None,
-            };
-            if failure.code_of == "gpu" {
-                add_graphics_fault(&app, fault);
-            } else {
-                add_fault(&app, fault);
-            }
+            let fault = Fault::new("crash", failure.cause, line);
+            let gpu = failure.code_of == "gpu";
+            let app = app.clone();
+            // Off the window's thread: the load takes a moment to measure.
+            std::thread::spawn(move || {
+                let fault = Fault {
+                    load: Some(load_over(Duration::from_secs(2))),
+                    ..fault
+                };
+                if gpu {
+                    add_graphics_fault(&app, fault);
+                } else {
+                    add_fault(&app, fault);
+                }
+            });
             Ok(())
         }));
         let mut token = 0i64;
@@ -903,16 +1336,95 @@ mod tests {
             ("bash", 20),
             ("cargo", 10),
         ];
-        let work = busiest(used.iter().map(|(n, t)| (n.to_string(), *t)), 1_000);
+        let used = used.iter().map(|(n, t)| (n.to_string(), *t, 5_000_000));
+        let work = busiest(used, 1_000);
+        assert_eq!(work[0].mb, 10);
         let line = describe_load(&Load {
             cpu: Some(97),
             memory: Some(61),
             work,
+            read_mbs: Some(45),
+            ..Load::default()
         });
         assert_eq!(
             line,
-            "CPU 97%, memory 61%, rustc ×2 70%, node ×1 5%, bash ×1 2%"
+            "CPU 97%, memory 61%, reading 45 MB/s from the disk, rustc ×2 70%, node ×1 5%, bash ×1 2%, cargo ×1 1%"
         );
+        // Idle, but holding most of the PC's memory.
+        let heavy = busiest([("node".to_string(), 0, 9_000_000_000)], 1_000);
+        assert_eq!((heavy[0].cpu, heavy[0].mb), (0, 9_000));
+    }
+
+    #[test]
+    fn the_place_told_is_the_one_seen_most() {
+        let shots = [vec![1, 9], vec![2, 9], vec![1, 9], vec![3]];
+        assert_eq!(most_seen(&shots), (&[1, 9][..], 2));
+        assert_eq!(most_seen(&[]), (&[][..], 0));
+    }
+
+    /// What `Look` tells of a thread while it does `work`, over and over.
+    #[cfg(all(windows, target_arch = "x86_64"))]
+    fn looked_at(work: fn()) -> (Load, Clues) {
+        let stop = std::sync::Arc::new(AtomicBool::new(false));
+        let (tell, told) = std::sync::mpsc::channel();
+        let other = std::thread::spawn({
+            let stop = stop.clone();
+            move || {
+                tell.send(Look::new()).unwrap();
+                while !stop.load(Ordering::Relaxed) {
+                    work();
+                }
+            }
+        });
+        let mut look = told.recv().unwrap();
+        look.warm();
+        let since = Instant::now();
+        look.reset();
+        for _ in 0..4 {
+            std::thread::sleep(ms(60));
+            look.take();
+        }
+        let took = since.elapsed();
+        let seen = (look.load(took), look.clues(took, since));
+        stop.store(true, Ordering::Relaxed);
+        other.join().unwrap();
+        seen
+    }
+
+    #[cfg(all(windows, target_arch = "x86_64"))]
+    #[test]
+    fn a_block_tells_a_thread_that_waits_from_one_that_works() {
+        let (load, waiting) = looked_at(|| std::thread::sleep(ms(500)));
+        assert_eq!(waiting.seen.map(|(_, looks)| looks), Some(4));
+        assert!(
+            waiting.stack.iter().any(|call| call.contains("sleep")),
+            "{:?}",
+            waiting.stack
+        );
+        assert!(load.own.is_some() && load.free_mb.is_some_and(|mb| mb > 0));
+
+        // How much of a core it gets depends on what else runs: only that it's more.
+        let (_, working) = looked_at(std::hint::spin_loop);
+        assert!(
+            working.main_cpu > waiting.main_cpu,
+            "{:?} {:?}",
+            working.main_cpu,
+            waiting.main_cpu
+        );
+    }
+
+    #[test]
+    fn a_fault_left_by_the_last_run_is_taken_once() {
+        let path =
+            std::env::temp_dir().join(format!("nyxs-unfinished-{}.json", std::process::id()));
+        let fault = Fault::new("freeze", "never-back:main-thread".into(), "stuck".into());
+        std::fs::write(&path, serde_json::to_vec(&fault).unwrap()).unwrap();
+        let got = take_left(&path).unwrap();
+        assert_eq!(got["cause"], "never-back:main-thread");
+        assert!(!path.exists() && take_left(&path).is_none());
+        // One cut short as it was being written.
+        std::fs::write(&path, "{\"mess").unwrap();
+        assert!(take_left(&path).is_none() && !path.exists());
     }
 
     #[test]
@@ -921,14 +1433,26 @@ mod tests {
             cpu: Some(40),
             ..Load::default()
         };
+        let none = Clues::default();
         assert_eq!(
-            describe_block(ms(2_300), Some("rag_index"), &load, true),
+            describe_block(ms(2_300), Some("rag_index"), &none, &load, true),
             "[native-block] the main thread didn't answer for 2300 ms, running `rag_index` (CPU 40%)"
         );
         assert_eq!(
-            describe_block(ms(5_000), None, &load, false),
+            describe_block(ms(5_000), None, &none, &load, false),
             "[native-block] the main thread still isn't answering after 5000 ms (CPU 40%)"
         );
+        let page = Clues {
+            task: Some("open-browser-page".into()),
+            main_cpu: Some(3),
+            ..Clues::default()
+        };
+        assert_eq!(
+            describe_block(ms(1_700), None, &page, &load, true),
+            "[native-block] the main thread didn't answer for 1700 ms, during `open-browser-page` (running 3% of it, CPU 40%)"
+        );
+        assert_eq!(cause_of(None, &page), "task:open-browser-page");
+        assert_eq!(cause_of(Some("rag_index"), &page), "command:rag_index");
     }
 
     #[test]
@@ -981,7 +1505,7 @@ mod tests {
         let all = vec![p(30, 20), p(20, 10), p(10, 1), p(99, 1)];
         let pids: Vec<u32> = tree_of(10, all).iter().map(|p| p.pid).collect();
         assert_eq!(pids, [30, 20, 10]);
-        assert!(process_time(std::process::id()).is_some());
+        assert!(process_usage(std::process::id()).is_some_and(|(_, memory)| memory > 0));
         assert!(cpu_times().is_some_and(|(busy, total)| busy <= total && total > 0));
     }
 }

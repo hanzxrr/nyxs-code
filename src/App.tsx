@@ -3,6 +3,7 @@ import { listen } from "@tauri-apps/api/event";
 import { Sidebar, type ChatSummary } from "@/components/Sidebar";
 import { useOpenSectionEvent, type Section } from "@/lib/sections";
 import { ViewsPanel, type ViewId } from "@/components/ViewsPanel";
+import { useReportContext } from "@/lib/reportContext";
 import { PlanLimitBar } from "@/components/PlanLimitBar";
 import { useArtifactNavigation } from "@/components/artifacts/useArtifactNavigation";
 import { useArtifactStart } from "@/components/artifacts/useArtifactStart";
@@ -824,6 +825,7 @@ export default function App() {
   const awaitingPermissionIds = useStableSet(pending.map((p) => p.chatId));
   const awaitingQuestionIds = useStableSet(pendingQuestion ? [pendingQuestion.chatId] : []);
   useAttentionBadge(streamingIds, awaitingPermissionIds, awaitingQuestionIds);
+  useReportContext(settingsOpen ? "settings" : section, section === "code" ? openViews : NO_VIEWS, streamingIds.size);
   // A project's sessions are reached from its page, not from Recents.
   const recentsSessions = useMemo(() => orderedSessions.filter((s) => !s.projectId), [orderedSessions]);
   const recentsArchived = useMemo(() => archivedSessions.filter((s) => !s.projectId), [archivedSessions]);

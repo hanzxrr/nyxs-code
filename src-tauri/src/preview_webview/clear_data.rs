@@ -116,6 +116,7 @@ fn clear_idle_profile(app: &AppHandle, id: [u8; 16]) -> Result<(), String> {
     let builder = WebviewBuilder::new(&label, WebviewUrl::External(blank))
         .profile_identifier(id)
         .focused(false);
+    let _job = crate::stall_watch::doing("clear-browsing-data");
     let wv = window
         .add_child(
             builder,

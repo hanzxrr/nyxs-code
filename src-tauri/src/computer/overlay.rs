@@ -254,6 +254,7 @@ fn show_overlays(app: &AppHandle) {
         let window = match app.get_webview_window(&name) {
             Some(w) => w,
             None => {
+                let _job = crate::stall_watch::doing("open-computer-frame");
                 let built = WebviewWindowBuilder::new(app, &name, overlay_url(&label))
                     .title("Nyxs computer use")
                     .decorations(false)

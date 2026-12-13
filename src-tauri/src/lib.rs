@@ -92,6 +92,7 @@ const EXIT_GRACE: std::time::Duration = std::time::Duration::from_secs(8);
 /// all. Ask for the normal exit, which runs the cleanup below and saves the window state, and
 /// keep a watchdog in case something still holds the process.
 fn exit_after_main_closed(app: &tauri::AppHandle) {
+    stall_watch::closing();
     std::thread::spawn(|| {
         std::thread::sleep(EXIT_GRACE);
         log::warn!("the app didn't exit {EXIT_GRACE:?} after its window closed; ending it");
@@ -651,6 +652,7 @@ pub fn run() {
             stall_watch::nyxs_load_now,
             stall_watch::nyxs_native_blocks,
             stall_watch::nyxs_take_faults,
+            stall_watch::trail::nyxs_trail,
         ]))
         .setup(|app| {
             test_data_dir::check_identifier(&app.config().identifier);
@@ -702,6 +704,7 @@ pub fn run() {
         .expect("error while running tauri application")
         .run(|app, event| match event {
             tauri::RunEvent::Exit => {
+                stall_watch::closing();
                 single_instance::release(app);
                 update_prep::shutdown_children();
             }

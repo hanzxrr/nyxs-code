@@ -1551,7 +1551,7 @@ const t: Translations = {
       deviceTitle: "Data perangkat",
       deviceDesc: "Sistem, prosesor, memori, nama dan ID perangkat, di-hash. Mati: hanya sistem operasi yang dikirim.",
       errorReportsTitle: "Laporan galat",
-      errorReportsDesc: "Saat Nyxs macet, tertutup, atau gagal: galat teknis, beban PC, nama proses yang dijalankan Nyxs, dan versi Anda. Tidak pernah chat, kode, atau jalur file Anda.",
+      errorReportsDesc: "Saat Nyxs macet, tertutup, atau gagal: galat teknis, apa yang sedang dilakukan Nyxs, beban PC, nama proses yang dijalankan Nyxs, dan versi Anda. Tidak pernah chat, kode, atau jalur file Anda.",
       dictationTitle: "Dikte dan subtitel",
       dictationDesc: "Audio hanya dikirim saat Anda menggunakan dikte suara atau membuat subtitel untuk video.",
       cloudTitle: "Utas cloud",

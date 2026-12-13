@@ -1584,7 +1584,7 @@ const t: Translations = {
       deviceTitle: "Datos del equipo",
       deviceDesc: "Sistema, procesador, memoria, nombre e identificador del equipo, con hash. Apagado: solo se envía el sistema operativo.",
       errorReportsTitle: "Informes de errores",
-      errorReportsDesc: "Cuando Nyxs se cuelga, se cierra o falla: el error técnico, la carga del PC, los nombres de los procesos que Nyxs tenía en marcha y tu versión. Nunca tus chats, tu código ni rutas de archivos.",
+      errorReportsDesc: "Cuando Nyxs se cuelga, se cierra o falla: el error técnico, qué estaba haciendo Nyxs, la carga del PC, los nombres de los procesos que Nyxs tenía en marcha y tu versión. Nunca tus chats, tu código ni rutas de archivos.",
       dictationTitle: "Dictado y subtítulos",
       dictationDesc: "El audio solo se envía cuando usas el dictado por voz o generas subtítulos de un vídeo.",
       cloudTitle: "Hilos en la nube",

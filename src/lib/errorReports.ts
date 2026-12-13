@@ -1,6 +1,7 @@
 import { listen } from "@tauri-apps/api/event";
 import { BackendError, invoke } from "@/lib/ipc";
 import { fileOf, onSevereBlock, type LongFrame, type PcLoad } from "@/lib/perfWatch";
+import { recentTrail, reportContext, type ReportContext, type TrailStep } from "@/lib/reportContext";
 
 /**
  * Freezes, crashes and uncaught errors, sent to the Nyxs service (Settings › Privacy › Error
@@ -15,8 +16,29 @@ export interface ErrorReport {
   /** What makes two reports the same problem; a code the dashboard puts into words. */
   cause: string;
   message: string;
+  /** Where the error was thrown or, in a freeze, where the window's thread was. */
   stack?: string;
-  detail?: { duration?: number; cpu?: number; memory?: number; work?: PcLoad["work"]; os?: string };
+  detail?: ReportDetail;
+}
+
+/** What tells a problem's cause. The service keeps these fields only (`detailOf` in its
+ *  `errorReports.js`), and its privacy policy says which they are: a new one goes in all three. */
+export interface ReportDetail extends Partial<ReportContext>, Partial<{ [K in keyof PcLoad]: PcLoad[K] | undefined }> {
+  duration?: number;
+  os?: string;
+  /** What the app was doing besides commands (`open-browser-page`). */
+  task?: string;
+  /** How much of a freeze the window's thread spent running, 0–100. */
+  mainCpu?: number;
+  /** In how many of the looks at that thread it was where `stack` says. */
+  seen?: [times: number, looks: number];
+  /** The last things asked of the app's native side, newest first. */
+  trail?: TrailStep[];
+  /** Of a frame: how long it waited to be drawn and how long its code ran, in ms. */
+  waited?: number;
+  blocking?: number;
+  /** The components an error went through. */
+  component?: string;
 }
 
 interface Pending {
@@ -139,15 +161,26 @@ function schedule(ms: number): void {
 /** When each problem was last sent: its repeats wait until `REPEAT_MS` later. */
 const lastSent = new Map<string, number>();
 
-export function queueReport(report: ErrorReport): void {
+export function queueReport(report: ErrorReport, happenedIn = version): void {
   const id = idOf(report);
   const old = pending.get(id);
   if (!old && pending.size >= MAX_PENDING) return;
   // Of several freezes the longest is told.
   const longer = old && (old.report.detail?.duration ?? 0) > (report.detail?.duration ?? 0);
-  pending.set(id, { report: longer ? old.report : report, count: (old?.count ?? 0) + 1, version: old?.version ?? version });
+  pending.set(id, { report: longer ? old.report : report, count: (old?.count ?? 0) + 1, version: old?.version ?? happenedIn });
   save();
   schedule(FIRST_MS);
+}
+
+/** Queues it as it is, in case the page is about to go, and then adds what came before it. */
+function queueWithTrail(report: ErrorReport): void {
+  queueReport(report);
+  void recentTrail().then((trail) => {
+    const kept = pending.get(idOf(report));
+    if (!trail.length || kept?.report !== report) return;
+    kept.report = { ...report, detail: { ...report.detail, trail } };
+    save();
+  });
 }
 
 let sending = false;
@@ -187,29 +220,50 @@ async function flush(): Promise<void> {
 
 // ---- Where they come from
 
-/** An error caught by a boundary: the user saw the interface break, but nothing was uncaught. */
-export function reportCaughtError(e: unknown): void {
+/** An error caught by a boundary: the user saw the interface break, but nothing was uncaught.
+ *  `view` is the one that failed, when it wasn't the whole app: the same error in two views is two
+ *  problems. */
+export function reportCaughtError(e: unknown, { view, componentStack }: { view?: string; componentStack?: string | null } = {}): void {
   if (!installed) return;
   const report = reportOfError(e);
-  if (report) queueReport(report);
+  if (!report) return;
+  const named = (text: string) => (view ? `[${view}] ${text}`.slice(0, 300) : text);
+  const component = framesOf(componentStack ?? undefined);
+  queueWithTrail({ ...report, cause: named(report.cause), message: named(report.message), detail: { ...reportContext(), component } });
 }
 
-/** A freeze of the main thread or a failed WebView2 process (`stall_watch.rs`). */
+/** A freeze of the main thread, a failed WebView2 process or a panic (`stall_watch.rs`). */
 interface NativeFault {
-  kind: "freeze" | "crash";
+  kind: ErrorReport["kind"];
   cause: string;
   message: string;
   duration: number | null;
   load: PcLoad | null;
+  clues: { task: string | null; mainCpu: number | null; stack: string[]; seen: [number, number] | null; trail: TrailStep[] };
+  /** The version it happened in: one left by a run that never came back is told by the next. */
+  version: string | null;
 }
 
-const loadDetail = (load: PcLoad | null | undefined) =>
-  load ? { cpu: load.cpu ?? undefined, memory: load.memory ?? undefined, work: load.work } : {};
+/** Without its nulls: what the system couldn't tell isn't sent. */
+const known = <T extends object>(o: T | null | undefined) =>
+  Object.fromEntries(Object.entries(o ?? {}).filter(([, v]) => v != null)) as { [K in keyof T]?: NonNullable<T[K]> };
 
 async function takeNative(): Promise<void> {
   const faults = await invoke<NativeFault[]>("nyxs_take_faults").catch(() => []);
   for (const f of faults ?? []) {
-    queueReport({ kind: f.kind, cause: f.cause, message: f.message, detail: { duration: f.duration ?? undefined, ...loadDetail(f.load) } });
+    const { stack, ...clues } = f.clues;
+    // What's on screen now says nothing of a run that ended.
+    const now = f.cause.startsWith("never-back:") ? {} : reportContext();
+    queueReport(
+      {
+        kind: f.kind,
+        cause: f.cause,
+        message: f.kind === "error" ? scrub(f.message) : f.message,
+        stack: stack.length ? stack.join("\n") : undefined,
+        detail: { duration: f.duration ?? undefined, ...now, ...known(f.load), ...known(clues) },
+      },
+      f.version ?? undefined,
+    );
   }
 }
 
@@ -225,8 +279,20 @@ export function installErrorReports(dev = import.meta.env.DEV): void {
   void import("@/lib/telemetry").then(async (t) => { version = await t.appVersion(); });
   window.addEventListener("error", (e) => reportCaughtError(e.error ?? e.message));
   window.addEventListener("unhandledrejection", (e) => reportCaughtError(e.reason));
-  onSevereBlock((f, line, load, shaders) =>
-    queueReport({ kind: "freeze", cause: shaders ? "render:shaders" : freezeCause(f), message: scrub(line), detail: { duration: Math.round(f.duration), ...loadDetail(load) } }),
+  onSevereBlock((f, line, load, shaders, front) =>
+    queueWithTrail({
+      kind: "freeze",
+      cause: shaders ? "render:shaders" : freezeCause(f),
+      message: scrub(line),
+      detail: {
+        duration: Math.round(f.duration),
+        waited: f.renderStart ? Math.round(f.renderStart - f.startTime) : undefined,
+        blocking: f.blockingDuration == null ? undefined : Math.round(f.blockingDuration),
+        ...reportContext(),
+        window: front ? "front" : "behind",
+        ...known(load),
+      },
+    }),
   );
   // The ones from before this page loaded too: the interface's own crash is one of them.
   void listen("nyxs-fault", () => void takeNative()).catch(() => undefined);

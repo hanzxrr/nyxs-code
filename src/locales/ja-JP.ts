@@ -1551,7 +1551,7 @@ const t: Translations = {
       deviceTitle: "デバイス情報",
       deviceDesc: "システム、プロセッサー、メモリ、デバイス名と識別子(ハッシュ化)。オフ:オペレーティングシステムのみ送信されます。",
       errorReportsTitle: "エラーレポート",
-      errorReportsDesc: "Nyxs が固まったり、終了したり、失敗したとき：技術的なエラー、PC の負荷、Nyxs が実行していたプロセス名、お使いのバージョン。チャット、コード、ファイルのパスは送信されません。",
+      errorReportsDesc: "Nyxs が固まったり、終了したり、失敗したとき：技術的なエラー、Nyxs が行っていた処理、PC の負荷、Nyxs が実行していたプロセス名、お使いのバージョン。チャット、コード、ファイルのパスは送信されません。",
       dictationTitle: "音声入力と字幕",
       dictationDesc: "音声は、音声入力を使うときや動画の字幕を生成するときにのみ送信されます。",
       cloudTitle: "クラウドのスレッド",

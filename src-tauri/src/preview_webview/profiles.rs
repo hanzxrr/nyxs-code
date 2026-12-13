@@ -105,6 +105,7 @@ pub(crate) fn cookie_keeper(
         WebviewBuilder::new(&label, WebviewUrl::External(blank)),
         &profile,
     )?;
+    let _job = crate::stall_watch::doing("open-cookie-page");
     let wv = window
         .add_child(
             builder,

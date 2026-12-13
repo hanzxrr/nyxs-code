@@ -9,6 +9,10 @@ export type ModelTurn = { text: string } | { tools: { name: string; args: Record
 export const MODEL_ID = "native-model";
 export const USER = { id: 4242, email: "native@nyxs.test", name: "Native E2E" };
 
+/** What the app sends to /api/error-report (`ErrorReport` in src/lib/errorReports.ts). */
+// eslint-disable-next-line @typescript-eslint/no-explicit-any
+export type SentReport = { kind: string; cause: string; message: string; stack?: string; detail: Record<string, any> };
+
 type ChatRequest = { messages: { role: string; content: unknown }[]; tools?: unknown[] };
 
 function sse(turn: ModelTurn): string {
@@ -38,6 +42,8 @@ export class FakeServer {
   private script: ModelTurn[] = [];
   /** The agent's own turns (they carry tools), in order. */
   readonly requests: ChatRequest[] = [];
+  /** The error reports the app sent, in order. */
+  readonly reports: SentReport[] = [];
   private server: Server | null = null;
 
   queue(...turns: ModelTurn[]): void {
@@ -77,6 +83,10 @@ export class FakeServer {
       if (url.pathname === "/api/me") return json(200, USER);
       if (url.pathname === "/api/title") return json(200, { title: "Native session" });
       if (url.pathname === "/api/announcements") return json(200, []);
+      if (url.pathname === "/api/error-report") {
+        this.reports.push(JSON.parse(await body(req)) as SentReport);
+        return json(200, { ok: true, id: this.reports.length });
+      }
       if (url.pathname.startsWith("/api/")) return json(200, {});
       json(404, { error: "not found" });
     });

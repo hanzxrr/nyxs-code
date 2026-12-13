@@ -196,12 +196,14 @@ window.__nyxsNative = {};
     } else {
         LogicalPosition::new(x, y)
     };
+    let opening = crate::stall_watch::doing("open-browser-page");
     let wv = window
         .add_child(builder, position, LogicalSize::new(width, height))
         .map_err(|e| {
             log::error!("preview_open add_child failed: {e}");
             e.to_string()
         })?;
+    drop(opening);
     if hidden {
         let _ = wv.hide();
         crate::preview_memory::opened_hidden(&wv);

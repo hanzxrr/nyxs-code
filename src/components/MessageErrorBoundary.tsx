@@ -26,7 +26,7 @@ export class MessageErrorBoundary extends Component<Props, State> {
 
   componentDidCatch(error: Error, info: ErrorInfo) {
     console.error("[Nyxs] a message couldn't be rendered:", error, info.componentStack);
-    reportCaughtError(error);
+    reportCaughtError(error, { componentStack: info.componentStack });
     this.setState({ failedOn: this.props.text });
   }
 

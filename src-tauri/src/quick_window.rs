@@ -4,6 +4,7 @@ pub const QUICK_LABEL: &str = "quick";
 const MAIN_LABEL: &str = "main";
 
 fn build<R: Runtime>(app: &AppHandle<R>) -> tauri::Result<()> {
+    let _job = crate::stall_watch::doing("open-quick-window");
     // Its own page (quick.html), not the app's: only the prompt box loads.
     WebviewWindowBuilder::new(app, QUICK_LABEL, WebviewUrl::App("quick.html".into()))
         .title("Nyxs")

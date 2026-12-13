@@ -35,15 +35,23 @@ export interface LongFrame {
 export interface PcLoad {
   cpu: number | null;
   memory: number | null;
-  work: { name: string; count: number; cpu: number }[];
+  work: { name: string; count: number; cpu: number; mb?: number }[];
+  /** Of that CPU, Nyxs' own share and what it started: the rest is other programs'. */
+  own?: number | null;
+  /** Memory left, in MB, and how much of what the PC can promise (page file too) is in use. */
+  freeMb?: number | null;
+  commit?: number | null;
+  /** MB a second read back from the disk, mostly for lack of memory. */
+  readMbs?: number | null;
 }
 
-/** `CPU 97%, memory 61%, rustc ×13 71%`. */
+/** `CPU 97%, memory 61%, reading 45 MB/s from the disk, rustc ×13 71%`. */
 export function describeLoad(l: PcLoad | null | undefined): string {
   if (!l) return "";
   return [
     l.cpu == null ? "" : `CPU ${l.cpu}%`,
     l.memory == null ? "" : `memory ${l.memory}%`,
+    l.readMbs ? `reading ${l.readMbs} MB/s from the disk` : "",
     ...l.work.map((w) => `${w.name} ×${w.count} ${w.cpu}%`),
   ].filter(Boolean).join(", ");
 }
@@ -175,8 +183,8 @@ export function shaderBuildBehind(f: LongFrame, now = Date.now(), clock = perfor
   return shaderBuilds.filter((b) => b.at >= start - BUILD_LEAD_MS && b.at <= start + f.duration).pop();
 }
 
-/** `shaders`: the frame waited for a video scene's shaders. */
-type SevereBlock = (f: LongFrame, line: string, load: PcLoad | null, shaders: boolean) => void;
+/** `shaders`: the frame waited for a video scene's shaders. `front`: the window was in front. */
+type SevereBlock = (f: LongFrame, line: string, load: PcLoad | null, shaders: boolean, front: boolean) => void;
 let severeBlock: SevereBlock | null = null;
 
 /** Tells `cb` of each logged freeze of a second or more that the user could see. */
@@ -192,13 +200,14 @@ function watchLongFrames(): void {
     if (!asked) return warn(line);
     // Read now: by the time the PC's load is back, the window may be in front again.
     const hidden = document.hidden;
-    const seen = hidden ? ", window hidden" : document.hasFocus() ? "" : ", window not in front";
+    const front = document.hasFocus();
+    const seen = hidden ? ", window hidden" : front ? "" : ", window not in front";
     void asked.then((load) => {
       const busy = describeLoad(load);
       const shaders = !!shaderBuildBehind(f);
       const whole = `${line}${shaders ? ", building a video scene's shaders" : ""}${seen}${busy ? ` [${busy}]` : ""}`;
       warn(whole);
-      if (!hidden) severeBlock?.(f, whole, load, shaders);
+      if (!hidden) severeBlock?.(f, whole, load, shaders, front);
     });
   });
   const take = (f: LongFrame) => {
