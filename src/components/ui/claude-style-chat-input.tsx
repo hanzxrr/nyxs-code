@@ -35,7 +35,10 @@ import { useVoiceInput, type VoiceSend } from "./chat-input/useVoiceInput";
 import type { TranscribeErrorReason } from "@/lib/transcribe";
 import { livePreview } from "@/lib/attachmentPreviews";
 import { isComposingKey } from "@/lib/imeKeys";
+import { useAutoHeight } from "@/lib/useAutoHeight";
 
+/** Eighteen lines: a longer message scrolls inside the box. */
+const MAX_TEXT_HEIGHT = 19 * 18;
 
 export type { PickedElement } from "@/lib/pickedElement";
 export type { AttachedFile, PastedSnippet, Model, PermissionMode, SendPayload, SessionUsage } from "./chat-input/types";
@@ -211,15 +214,7 @@ export const ClaudeChatInput: React.FC<ClaudeChatInputProps> = ({
         if (ta) { ta.focus(); ta.setSelectionRange(pos, pos); }
     }, [message]);
 
-    useEffect(() => {
-        if (textareaRef.current) {
-            const ta = textareaRef.current;
-            const max = 19 * 18;
-            ta.style.height = "auto";
-            ta.style.overflowY = ta.scrollHeight > max ? "auto" : "hidden";
-            ta.style.height = Math.min(ta.scrollHeight, max) + "px";
-        }
-    }, [message]);
+    useAutoHeight(textareaRef, message, MAX_TEXT_HEIGHT);
 
     const { isDragging, fileInputRef, focusComposer, pickFiles, handleFiles, handlePaste } = useComposerAttachments({ textareaRef, setFiles, setPastedContent, attachFilesRef, primary });
 

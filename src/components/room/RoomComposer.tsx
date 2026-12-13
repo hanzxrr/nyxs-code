@@ -5,6 +5,7 @@ import { useTranslations } from "@/lib/i18n";
 import { isComposingKey } from "@/lib/imeKeys";
 import { mentionsIn, type RoomMember } from "@/lib/room/roomPost";
 import type { DirectoryEntry } from "@/lib/sessionDirectory";
+import { useAutoHeight } from "@/lib/useAutoHeight";
 import { cn } from "@/lib/utils";
 
 /** What was being written in each room, kept while the panel is closed. */
@@ -51,15 +52,11 @@ export function RoomComposer({
     else drafts.delete(roomId);
   };
 
+  useAutoHeight(ref, text);
   useLayoutEffect(() => {
-    const el = ref.current;
-    if (!el) return;
-    el.style.height = "auto";
-    el.style.height = `${el.scrollHeight}px`;
-    if (caretRef.current !== null) {
-      el.setSelectionRange(caretRef.current, caretRef.current);
-      caretRef.current = null;
-    }
+    if (caretRef.current === null) return;
+    ref.current?.setSelectionRange(caretRef.current, caretRef.current);
+    caretRef.current = null;
   }, [text]);
 
   const options: { id: string; title: string; member?: RoomMember }[] = mention
