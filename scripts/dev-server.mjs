@@ -32,7 +32,10 @@ export async function probe(port = PORT, root = ROOT) {
 }
 
 function startVite() {
-  const vite = spawn(process.execPath, [path.join(ROOT, "node_modules", "vite", "bin", "vite.js")], {
+  // Vite refuses a second dev server of the same project, whatever its port. Sessions run their own on
+  // other ports (live checks in the built-in browser), which blocked `tauri dev`; port 1420 is guarded
+  // above, so its lock adds nothing here.
+  const vite = spawn(process.execPath, [path.join(ROOT, "node_modules", "vite", "bin", "vite.js"), "--bypass-lock"], {
     cwd: ROOT,
     stdio: "inherit",
   });
