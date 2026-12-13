@@ -93,6 +93,25 @@ pub(crate) fn save_text(path: &str, text: &str, bom: bool) -> Result<(), String>
     super::vfs::write_atomic(path, &bytes).map_err(|e| format!("Couldn't write {path}: {e}"))
 }
 
+/// How far a write got before it failed.
+#[derive(Clone, Copy, Debug, PartialEq)]
+enum Step {
+    /// The temporary file couldn't be made (a folder that takes no new ones).
+    Create,
+    /// The content couldn't be written to it.
+    Fill,
+    /// It couldn't take the file's place (another process holds it).
+    Replace,
+}
+
+/// Whether the content may go straight over the file instead, which empties it first: never when
+/// it didn't fit or couldn't be written next to it, or a full disk left the file empty.
+fn may_write_in_place(step: Step, e: &std::io::Error) -> bool {
+    use std::io::ErrorKind::{QuotaExceeded, StorageFull};
+    step != Step::Fill && !matches!(e.kind(), StorageFull | QuotaExceeded)
+}
+
+/// Replaces a file's content in one step, so a crash leaves the old one or the new one, whole.
 pub(crate) fn write_atomic(path: &Path, bytes: &[u8]) -> std::io::Result<()> {
     static SEQ: AtomicU64 = AtomicU64::new(0);
     let target = resolve_file(path);
@@ -106,20 +125,24 @@ pub(crate) fn write_atomic(path: &Path, bytes: &[u8]) -> std::io::Result<()> {
         SEQ.fetch_add(1, Ordering::Relaxed)
     ));
     let staged = (|| {
-        let mut f = fs::File::create(&tmp)?;
-        f.write_all(bytes)?;
-        f.sync_all()?;
+        let mut f = fs::File::create(&tmp).map_err(|e| (Step::Create, e))?;
+        f.write_all(bytes)
+            .and_then(|()| f.sync_all())
+            .map_err(|e| (Step::Fill, e))?;
         drop(f);
         if let Ok(meta) = fs::metadata(&target) {
             let _ = fs::set_permissions(&tmp, meta.permissions());
         }
-        rename_retrying(&tmp, &target)
+        rename_retrying(&tmp, &target).map_err(|e| (Step::Replace, e))
     })();
-    if staged.is_err() {
-        let _ = fs::remove_file(&tmp);
-        return fs::write(&target, bytes);
+    let Err((step, e)) = staged else {
+        return Ok(());
+    };
+    let _ = fs::remove_file(&tmp);
+    if !may_write_in_place(step, &e) {
+        return Err(e);
     }
-    Ok(())
+    fs::write(&target, bytes)
 }
 
 /// On Windows a file another process has open for a moment (an antivirus scan, the search
@@ -314,6 +337,20 @@ mod tests {
         assert!(same);
         assert_eq!(content, "new");
         assert!(still_link);
+    }
+
+    #[test]
+    fn a_full_disk_never_costs_the_file_it_was_to_replace() {
+        use std::io::{Error, ErrorKind};
+        let full = || Error::from(ErrorKind::StorageFull);
+        let denied = || Error::from(ErrorKind::PermissionDenied);
+        for step in [Step::Create, Step::Fill, Step::Replace] {
+            assert!(!may_write_in_place(step, &full()), "{step:?}");
+        }
+        assert!(!may_write_in_place(Step::Fill, &denied()));
+        // A folder that takes no new files, or a file held for a moment.
+        assert!(may_write_in_place(Step::Create, &denied()));
+        assert!(may_write_in_place(Step::Replace, &denied()));
     }
 
     #[test]

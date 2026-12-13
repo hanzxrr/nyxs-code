@@ -9,6 +9,8 @@ const fake = vi.hoisted(() => ({
   /** Where the session's files are. */
   dir: "C:/Users/me/.nyxs/projects/E--repo" as string | null,
   writes: [] as string[],
+  /** What another window does between this one's read of the meta and its write. */
+  beforeMetaWrite: null as (() => void) | null,
   /** The read commands asked for, in order. */
   reads: [] as string[],
   /** The transcript's pages by the cursor they end at (`tail` for the last one); none for a
@@ -17,7 +19,7 @@ const fake = vi.hoisted(() => ({
 }));
 
 vi.mock("@/lib/ipc", () => ({
-  invoke: async (cmd: string, a: { json?: string; content?: string; cursor?: number }) => {
+  invoke: async (cmd: string, a: { json?: string; expected?: string; content?: string; cursor?: number }) => {
     if (cmd === "nyxs_session_read_tail" || cmd === "nyxs_session_read_before") {
       fake.reads.push(cmd);
       const page = fake.pages?.[cmd === "nyxs_session_read_tail" ? "tail" : String(a.cursor)];
@@ -33,9 +35,11 @@ vi.mock("@/lib/ipc", () => ({
       return { transcript, meta: fake.meta, error: null, dir: fake.dir };
     }
     if (cmd === "nyxs_session_write_meta") {
+      fake.beforeMetaWrite?.();
+      if (a.expected !== fake.meta) return false;
       fake.writes.push("meta");
       fake.meta = String(a.json);
-      return null;
+      return true;
     }
     if (cmd === "nyxs_session_write_transcript") {
       fake.writes.push("transcript");
@@ -63,6 +67,7 @@ beforeEach(() => {
   fake.readFails = false;
   fake.dir = "C:/Users/me/.nyxs/projects/E--repo";
   fake.writes = [];
+  fake.beforeMetaWrite = null;
   fake.reads = [];
   fake.pages = null;
   vi.spyOn(console, "warn").mockImplementation(() => {});
@@ -108,6 +113,16 @@ describe("sessions that can't be read", () => {
     await storage.saveSession("E:/repo", chat, 100);
     const saved = JSON.parse(fake.meta) as Record<string, unknown>;
     expect(saved).toMatchObject({ archived: true, prs: [{ number: 7 }], prBranch: "feat/x", createdAt: 5, updatedAt: 100 });
+  });
+
+  it("keep what another window changed in the meta during a save", async () => {
+    fake.meta = META;
+    fake.beforeMetaWrite = () => {
+      fake.beforeMetaWrite = null;
+      fake.meta = JSON.stringify({ ...JSON.parse(META), archived: false, prs: [{ number: 8 }] });
+    };
+    await storage.saveSession("E:/repo", { ...chat, title: "Nuevo" }, 100);
+    expect(JSON.parse(fake.meta)).toMatchObject({ title: "Nuevo", archived: false, prs: [{ number: 8 }], createdAt: 5 });
   });
 
   it("read only the meta to save it, not the whole transcript", async () => {

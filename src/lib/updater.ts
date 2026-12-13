@@ -1,5 +1,6 @@
 import { useEffect, useSyncExternalStore } from "react";
 import { invoke } from "@/lib/ipc";
+import { finishBeforeClose } from "@/lib/beforeClose";
 import { guardWork } from "@/lib/workGuard";
 import type { Update } from "@tauri-apps/plugin-updater";
 
@@ -112,6 +113,8 @@ async function install() {
     // folder's files open and the Windows installer would fail with "the app is running".
     await invoke("nyxs_prepare_update").catch(() => undefined);
     stopped = true;
+    // The installer ends the app where it is: what was waiting to be saved is saved first.
+    await finishBeforeClose();
     await pending.install();
     await relaunch();
   } catch (e) {

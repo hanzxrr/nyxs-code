@@ -324,7 +324,7 @@ export default function App() {
   const projectsApi = useProjects({ chats, setChats, liveChatsRef, hydratedRef, ensureHydrated, patchMessage, sessions, streamingIds, blockedIds, effectiveModel, settings, appRef: projectAppRef });
   useThreadReminders(projectsApi.updateThread);
 
-  useSessionAutosave({ ready: chatsReady, workspace, activeChat, restorableMsgIds, withFileHistory, onSaved: refreshSessions });
+  useSessionAutosave({ ready: chatsReady, chats, activeId, restorableMsgIds, withFileHistory, onSaved: refreshSessions });
 
   const { resumeSession, showSession } = useResumeSession({ setSection, ensureWorkspaceActive, liveChatsRef, setActiveId, openSession });
   const computerControlled = useComputerControlLayout(sidebarOpen, setSidebarOpen, activeId, showSession);

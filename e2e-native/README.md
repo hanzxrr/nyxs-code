@@ -62,6 +62,17 @@ start installs and turns on nyxs-themes and that `/custom-theme sakura-drift` ap
 a release-like build shows what the production bundle leaves out (0.8.90 shipped without the
 plugins' `.claude-plugin/` manifests, which the dev server and the unit tests had).
 
+## Scheduled tasks and saves
+
+`node e2e-native/routines.ts [--no-build] [--only <text>]`: a run given to a page that reloads
+before starting it, one that comes due during a reload, a folder that's gone (its notice), two
+copies of the app on the same data, one of them with no model, a window closed with a save waiting
+and opened again, and a run with the window hidden. Tasks run on the minute, so it takes about
+fifteen. `NYXS_E2E_NATIVE_HIDDEN_MIN=6` keeps the window hidden that long before the last one (a
+browser slows a hidden page's timers down after five), and `NYXS_E2E_NATIVE_SHOTS=<folder>` keeps
+the picture of the notice there. `--only` runs the checks whose name has that text. The tray, the OS
+notifications and waking the PC from sleep aren't covered: test runs turn the first two off.
+
 ## CI
 
 Not in CI yet: the job would build the whole app (about 15–20 minutes on a runner) and depends on

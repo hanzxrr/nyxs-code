@@ -190,6 +190,11 @@ function queued<T>(file: string, write: () => Promise<T>): Promise<T> {
   return next;
 }
 
+/** Resolves once the chat writes asked for so far have ended. */
+export async function chatWritesDone(): Promise<void> {
+  await Promise.all(writeQueues.values());
+}
+
 /** Whether the chat's file was written. */
 export async function saveChatFile(chat: Chat, synced?: SyncedTranscript): Promise<boolean> {
   if (!isTauri) return true;

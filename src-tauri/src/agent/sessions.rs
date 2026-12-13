@@ -114,6 +114,27 @@ fn is_deleted(workspace: &str, session_id: &str) -> bool {
     deleted_mark(workspace, session_id).is_ok_and(|p| vfs::exists(&p))
 }
 
+/// How long a save waits for another Nyxs. After that it goes ahead, as it did before there was a
+/// lock: a process stuck with it must not keep this one from saving.
+const SESSION_LOCK_WAIT: Duration = Duration::from_secs(3);
+
+/// Runs `change` with the session's files to itself: the check that a save, a delete or a restore
+/// makes and the write after it are one step for this Nyxs and any other on this PC. A remote project's are only locked in this
+/// process; another PC's writes are told by the file having changed (`TranscriptStamp`).
+fn with_session<T>(
+    workspace: &str,
+    session_id: &str,
+    change: impl FnOnce() -> Result<T, String>,
+) -> Result<T, String> {
+    let local = text_io::edit_lock(&session_jsonl(workspace, session_id)?);
+    let _local = local.lock().unwrap_or_else(|e| e.into_inner());
+    let dir = sessions_dir(workspace)?;
+    let _shared = (!crate::remote::is_remote(&dir))
+        .then(|| FileLock::acquire(&Path::new(&dir).join(".sessions.lock"), SESSION_LOCK_WAIT))
+        .flatten();
+    change()
+}
+
 fn ensure_dir_of(path: &str) -> Result<(), String> {
     // A remote write makes its own folders.
     if crate::remote::is_remote(path) {
@@ -132,14 +153,17 @@ pub fn nyxs_session_append(
     session_id: String,
     line: String,
 ) -> Result<(), String> {
-    if is_deleted(&workspace, &session_id) {
-        return Ok(());
-    }
-    let path = session_jsonl(&workspace, &session_id)?;
-    ensure_dir_of(&path)?;
-    let mut buf = line;
-    buf.push('\n');
-    vfs::append(&path, buf.as_bytes()).map_err(|e| format!("Couldn't write to the session: {e}"))
+    with_session(&workspace, &session_id, || {
+        if is_deleted(&workspace, &session_id) {
+            return Ok(());
+        }
+        let path = session_jsonl(&workspace, &session_id)?;
+        ensure_dir_of(&path)?;
+        let mut buf = line;
+        buf.push('\n');
+        vfs::append(&path, buf.as_bytes())
+            .map_err(|e| format!("Couldn't write to the session: {e}"))
+    })
 }
 
 fn unchanged(path: &str, content: impl AsRef<[u8]>) -> bool {
@@ -396,11 +420,21 @@ pub fn nyxs_session_write_transcript(
     content: String,
     known: Option<TranscriptStamp>,
 ) -> Result<TranscriptSave, String> {
-    if is_deleted(&workspace, &session_id) {
+    with_session(&workspace, &session_id, || {
+        write_transcript(&workspace, &session_id, content.as_bytes(), known)
+    })
+}
+
+fn write_transcript(
+    workspace: &str,
+    session_id: &str,
+    bytes: &[u8],
+    known: Option<TranscriptStamp>,
+) -> Result<TranscriptSave, String> {
+    if is_deleted(workspace, session_id) {
         return Ok(TranscriptSave::default());
     }
-    let path = session_jsonl(&workspace, &session_id)?;
-    let bytes = content.as_bytes();
+    let path = session_jsonl(workspace, session_id)?;
     let on_disk = transcript_stamp(&path)?;
     let saved = |stamp| {
         Ok(TranscriptSave {
@@ -441,18 +475,32 @@ pub fn nyxs_session_write_transcript(
     }
 }
 
+/// Saves the session's meta, which the app edits from what it read (`expected`, "" for none). False,
+/// and nothing written, when the file holds something else by now: another window renamed or
+/// archived the session, and the caller makes its change again on that. A file that can't be read
+/// is an error, never written over.
 #[tauri::command(async)]
 pub fn nyxs_session_write_meta(
     workspace: String,
     session_id: String,
     json: String,
-) -> Result<(), String> {
-    if is_deleted(&workspace, &session_id) {
-        return Ok(());
-    }
-    let path = session_meta_path(&workspace, &session_id)?;
-    ensure_dir_of(&path)?;
-    vfs::write_atomic(&path, json.as_bytes()).map_err(|e| format!("Couldn't save the session: {e}"))
+    expected: Option<String>,
+) -> Result<bool, String> {
+    with_session(&workspace, &session_id, || {
+        if is_deleted(&workspace, &session_id) {
+            return Ok(true);
+        }
+        let path = session_meta_path(&workspace, &session_id)?;
+        if let Some(expected) = expected {
+            if read_session_file(&path)? != expected {
+                return Ok(false);
+            }
+        }
+        ensure_dir_of(&path)?;
+        vfs::write_atomic(&path, json.as_bytes())
+            .map_err(|e| format!("Couldn't save the session: {e}"))?;
+        Ok(true)
+    })
 }
 
 #[derive(Serialize)]
@@ -799,7 +847,7 @@ mod list_tests {
         nyxs_session_delete(ws.clone(), id.clone()).unwrap();
         // A save that was on its way, another window, another Nyxs: none brings it back.
         nyxs_session_write_transcript(ws.clone(), id.clone(), "{}\n".into(), None).unwrap();
-        nyxs_session_write_meta(ws.clone(), id.clone(), "{\"title\":\"t\"}".into()).unwrap();
+        nyxs_session_write_meta(ws.clone(), id.clone(), "{\"title\":\"t\"}".into(), None).unwrap();
         nyxs_session_append(ws.clone(), id.clone(), "{}".into()).unwrap();
         assert!(!vfs::exists(&session_jsonl(&ws, &id).unwrap()));
         // Nor a file written around the delete, which the listing removes.
@@ -830,7 +878,7 @@ mod list_tests {
                 .collect()
         };
         nyxs_session_append(ws.clone(), id.clone(), "{\"n\":1}".into()).unwrap();
-        nyxs_session_write_meta(ws.clone(), id.clone(), "{\"title\":\"t\"}".into()).unwrap();
+        nyxs_session_write_meta(ws.clone(), id.clone(), "{\"title\":\"t\"}".into(), None).unwrap();
         let before = fs::read(session_jsonl(&ws, &id).unwrap()).unwrap();
         nyxs_session_delete(ws.clone(), id.clone()).unwrap();
         assert!(ids().is_empty());
@@ -851,6 +899,89 @@ mod list_tests {
         assert!(!nyxs_session_restore(ws.clone(), id.clone()).unwrap());
         assert!(ids().is_empty() && is_deleted(&ws, &id));
         let _ = fs::remove_dir_all(dir);
+    }
+
+    #[test]
+    fn a_meta_changed_since_it_was_read_is_not_written_over() {
+        std::env::set_var(
+            "NYXS_PROJECTS_ROOT",
+            std::env::temp_dir().join("nyxs-test-projects"),
+        );
+        let ws = format!(r"C:\nyxs-meta-{}\App", std::process::id());
+        let id = "meta-session".to_string();
+        let write = |json: &str, expected: &str| {
+            nyxs_session_write_meta(ws.clone(), id.clone(), json.into(), Some(expected.into()))
+        };
+        let first = write("{\"title\":\"a\"}", "").unwrap();
+        // Another window that read it before that.
+        let stale = write("{\"title\":\"b\"}", "").unwrap();
+        let path = session_meta_path(&ws, &id).unwrap();
+        let kept = fs::read_to_string(&path).unwrap();
+        let again = write("{\"title\":\"b\"}", &kept).unwrap();
+        // One that can't be read (a folder in its place) is an error, not an empty one.
+        fs::remove_file(&path).unwrap();
+        fs::create_dir_all(&path).unwrap();
+        let unreadable = write("{}", "");
+        let _ = fs::remove_dir_all(sessions_dir(&ws).unwrap());
+        assert_eq!((first, stale, again), (true, false, true));
+        assert_eq!(kept, "{\"title\":\"a\"}");
+        assert!(unreadable.is_err());
+    }
+
+    #[test]
+    fn saves_and_a_delete_at_once_leave_the_session_deleted_and_its_lines_whole() {
+        std::env::set_var(
+            "NYXS_PROJECTS_ROOT",
+            std::env::temp_dir().join("nyxs-test-projects"),
+        );
+        let ws = format!(r"C:\nyxs-together-{}\App", std::process::id());
+        let id = "busy-session".to_string();
+        let added: usize = std::thread::scope(|s| {
+            let windows: Vec<_> = (0..4)
+                .map(|w| {
+                    let (ws, id) = (&ws, &id);
+                    s.spawn(move || {
+                        // Each adds its line to what's there, as a window that merges does.
+                        (0..10).for_each(|n| loop {
+                            let now = nyxs_session_read(ws.clone(), id.clone()).unwrap();
+                            let seen = nyxs_session_read_meta(ws.clone(), id.clone(), Some(true))
+                                .unwrap()
+                                .stamp;
+                            if seen.map_or(0, |s| s.len) != now.transcript.len() as u64 {
+                                continue;
+                            }
+                            let next = format!("{}{{\"w\":{w},\"n\":{n}}}\n", now.transcript);
+                            let save =
+                                nyxs_session_write_transcript(ws.clone(), id.clone(), next, seen)
+                                    .unwrap();
+                            if !save.changed_elsewhere {
+                                break;
+                            }
+                        });
+                        10
+                    })
+                })
+                .collect();
+            windows.into_iter().map(|w| w.join().unwrap()).sum()
+        });
+        let lines = fs::read_to_string(session_jsonl(&ws, &id).unwrap()).unwrap();
+        std::thread::scope(|s| {
+            for _ in 0..4 {
+                s.spawn(|| {
+                    for _ in 0..10 {
+                        let _ = nyxs_session_append(ws.clone(), id.clone(), "{}".into());
+                    }
+                });
+            }
+            s.spawn(|| nyxs_session_delete(ws.clone(), id.clone()).unwrap());
+        });
+        let back = vfs::exists(&session_jsonl(&ws, &id).unwrap());
+        let _ = fs::remove_dir_all(sessions_dir(&ws).unwrap());
+        assert_eq!(lines.lines().count(), added);
+        assert!(lines
+            .lines()
+            .all(|l| serde_json::from_str::<serde_json::Value>(l).is_ok()));
+        assert!(!back);
     }
 
     #[test]
@@ -893,20 +1024,26 @@ mod list_tests {
 
 #[tauri::command(async)]
 pub fn nyxs_session_delete(workspace: String, session_id: String) -> Result<(), String> {
+    with_session(&workspace, &session_id, || {
+        delete_session(&workspace, &session_id)
+    })
+}
+
+fn delete_session(workspace: &str, session_id: &str) -> Result<(), String> {
     // The mark first: if it can't be written the session isn't deleted, rather than deleted
     // until the next save brings it back.
-    let mark = deleted_mark(&workspace, &session_id)?;
+    let mark = deleted_mark(workspace, session_id)?;
     ensure_dir_of(&mark)?;
     vfs::write(&mark, b"").map_err(|e| format!("Couldn't delete the session: {e}"))?;
-    written().remove(&session_jsonl(&workspace, &session_id)?);
-    for (file, kept) in trash_pairs(&workspace, &session_id)? {
+    written().remove(&session_jsonl(workspace, session_id)?);
+    for (file, kept) in trash_pairs(workspace, session_id)? {
         // A file that can't be moved (another process holds it) is removed as a listing would:
         // the session is deleted either way.
         if ensure_dir_of(&kept).is_err() || move_if_there(&file, &kept).is_err() {
             let _ = vfs::remove_file(&file);
         }
     }
-    if let Ok(dir) = sessions_dir(&workspace) {
+    if let Ok(dir) = sessions_dir(workspace) {
         purge_trash(&dir, TRASH_KEEP);
     }
     Ok(())
@@ -916,12 +1053,18 @@ pub fn nyxs_session_delete(workspace: String, session_id: String) -> Result<(), 
 /// its transcript is no longer there.
 #[tauri::command(async)]
 pub fn nyxs_session_restore(workspace: String, session_id: String) -> Result<bool, String> {
-    let pairs = trash_pairs(&workspace, &session_id)?;
+    with_session(&workspace, &session_id, || {
+        restore_session(&workspace, &session_id)
+    })
+}
+
+fn restore_session(workspace: &str, session_id: &str) -> Result<bool, String> {
+    let pairs = trash_pairs(workspace, session_id)?;
     if !vfs::exists(&pairs[0].1) {
         return Ok(false);
     }
     // The mark goes first: a listing that still saw it would remove the files just brought back.
-    let mark = deleted_mark(&workspace, &session_id)?;
+    let mark = deleted_mark(workspace, session_id)?;
     if let Err(e) = vfs::remove_file(&mark) {
         if e.kind() != std::io::ErrorKind::NotFound {
             return Err(format!("Couldn't restore the session: {e}"));

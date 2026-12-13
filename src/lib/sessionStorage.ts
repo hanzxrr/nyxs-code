@@ -114,17 +114,37 @@ export async function appendMessage(
   });
 }
 
-export async function saveSessionMeta(
-  workspace: string | null,
+/** How many times a meta's edit starts over because another window wrote it meanwhile. */
+const META_TRIES = 5;
+
+/** Reads a session's meta, makes the change and writes it back. The backend writes it only over
+ *  the version read here, so a change another window made in between is never undone: this one is
+ *  made again on top. `change` gets null for a session without a meta, and answers null to write
+ *  nothing. One that couldn't be read is left alone: a fresh meta would drop its archived state, PR
+ *  links and creation date. */
+async function editSessionMeta(
+  workspace: string,
   sessionId: string,
-  meta: SessionMeta,
+  change: (meta: SessionMeta | null) => SessionMeta | null,
 ): Promise<void> {
-  if (!isTauri || !workspace || deletedSessions.has(sessionId)) return;
-  await invoke("nyxs_session_write_meta", {
-    workspace,
-    sessionId,
-    json: JSON.stringify(meta, null, 2),
-  });
+  for (let i = 0; i < META_TRIES; i++) {
+    if (!isTauri || deletedSessions.has(sessionId)) return;
+    const read = await readSessionMetaChecked(workspace, sessionId);
+    if (read.status === "unreadable") {
+      console.warn(`[sessions] meta of ${sessionId} couldn't be read, not saving over it: ${read.error}`);
+      return;
+    }
+    const next = change(read.status === "ok" ? read.meta : null);
+    if (!next) return;
+    const written = await invoke<boolean>("nyxs_session_write_meta", {
+      workspace,
+      sessionId,
+      json: JSON.stringify(next, null, 2),
+      expected: read.raw,
+    });
+    if (written !== false) return;
+  }
+  throw new Error(`The meta of ${sessionId} keeps changing elsewhere`);
 }
 
 const metaLocks = new Map<string, Promise<unknown>>();
@@ -142,6 +162,11 @@ function withMetaLock<T>(workspace: string, sessionId: string, fn: () => Promise
   return next;
 }
 
+/** Resolves once the session writes asked for so far have ended. */
+export async function sessionWritesDone(): Promise<void> {
+  await Promise.all(metaLocks.values());
+}
+
 export async function renameSession(
   workspace: string | null,
   sessionId: string,
@@ -149,9 +174,7 @@ export async function renameSession(
 ): Promise<void> {
   if (!workspace) return;
   await withMetaLock(workspace, sessionId, async () => {
-    const meta = await readSessionMeta(workspace, sessionId);
-    if (!meta) return;
-    await saveSessionMeta(workspace, sessionId, { ...meta, title: title.trim() });
+    await editSessionMeta(workspace, sessionId, (meta) => meta && { ...meta, title: title.trim() });
   });
 }
 
@@ -251,14 +274,7 @@ export async function saveSession(
     if (deletedSessions.has(asked.id)) return;
     const chat = await writeTranscript(workspace, asked, wasReplaced(asked.messages) || sessionMerges(asked.id) !== merges);
     if (!chat) return;
-    const read = await readSessionMetaChecked(workspace, chat.id);
-    if (read.status === "unreadable") {
-      // Writing a fresh meta would drop its archived state, PR links and creation date.
-      console.warn(`[sessions] meta of ${chat.id} couldn't be read, not saving over it: ${read.error}`);
-      return;
-    }
-    const existing = read.status === "ok" ? read.meta : null;
-    await saveSessionMeta(workspace, chat.id, {
+    await editSessionMeta(workspace, chat.id, (existing) => ({
       ...metaFromChat(chat, existing?.createdAt ?? now, now),
       archived: existing?.archived,
       archivedAt: existing?.archivedAt,
@@ -268,7 +284,7 @@ export async function saveSession(
       wrapUp: savedWrapUp(chat.id, existing?.wrapUp),
       // The turn's end writes them too (patchSessionMeta): a chat that hadn't seen it yet keeps them.
       usageTotals: latestTotals(chat.usageTotals, readTotals(existing?.usageTotals)),
-    });
+    }));
   });
 }
 
@@ -280,13 +296,11 @@ export async function setSessionArchived(
 ): Promise<void> {
   if (!workspace) return;
   await withMetaLock(workspace, sessionId, async () => {
-    const meta = await readSessionMeta(workspace, sessionId);
-    if (!meta) return;
-    await saveSessionMeta(workspace, sessionId, {
-      ...meta,
-      archived,
-      archivedAt: archived ? archivedAt || meta.archivedAt : undefined,
-    });
+    await editSessionMeta(
+      workspace,
+      sessionId,
+      (meta) => meta && { ...meta, archived, archivedAt: archived ? archivedAt || meta.archivedAt : undefined },
+    );
   });
 }
 
@@ -297,9 +311,9 @@ export async function setSessionPrBranch(
 ): Promise<void> {
   if (!workspace || !branch) return;
   await withMetaLock(workspace, sessionId, async () => {
-    const meta = await readSessionMeta(workspace, sessionId);
-    if (!meta || (meta.prBranch === branch && meta.prPushed)) return;
-    await saveSessionMeta(workspace, sessionId, { ...meta, prBranch: branch, prPushed: true });
+    await editSessionMeta(workspace, sessionId, (meta) =>
+      !meta || (meta.prBranch === branch && meta.prPushed) ? null : { ...meta, prBranch: branch, prPushed: true },
+    );
   });
 }
 
@@ -312,11 +326,11 @@ export async function updateSessionPrLinks(
 ): Promise<void> {
   if (!workspace) return;
   await withMetaLock(workspace, sessionId, async () => {
-    const meta = await readSessionMeta(workspace, sessionId);
-    if (!meta) return;
-    const prs = update(meta.prs ?? []);
-    if (JSON.stringify(prs) === JSON.stringify(meta.prs ?? [])) return;
-    await saveSessionMeta(workspace, sessionId, { ...meta, prs });
+    await editSessionMeta(workspace, sessionId, (meta) => {
+      if (!meta) return null;
+      const prs = update(meta.prs ?? []);
+      return JSON.stringify(prs) === JSON.stringify(meta.prs ?? []) ? null : { ...meta, prs };
+    });
   });
 }
 
@@ -347,9 +361,7 @@ export async function setSessionParent(
 ): Promise<void> {
   if (!workspace) return;
   await withMetaLock(workspace, sessionId, async () => {
-    const meta = await readSessionMeta(workspace, sessionId);
-    if (!meta || meta.parentId === parentId) return;
-    await saveSessionMeta(workspace, sessionId, { ...meta, parentId });
+    await editSessionMeta(workspace, sessionId, (meta) => (!meta || meta.parentId === parentId ? null : { ...meta, parentId }));
   });
 }
 
@@ -362,9 +374,7 @@ export async function patchSessionProjectFields(
 ): Promise<void> {
   if (!workspace) return;
   await withMetaLock(workspace, sessionId, async () => {
-    const meta = await readSessionMeta(workspace, sessionId);
-    if (!meta) return;
-    await saveSessionMeta(workspace, sessionId, { ...meta, ...patch });
+    await editSessionMeta(workspace, sessionId, (meta) => meta && { ...meta, ...patch });
   });
 }
 
@@ -378,11 +388,12 @@ export async function patchSessionMeta(
 ): Promise<void> {
   if (!workspace || deletedSessions.has(sessionId)) return;
   await withMetaLock(workspace, sessionId, async () => {
-    const meta = await readSessionMeta(workspace, sessionId);
-    if (!meta) return;
-    const next: Record<string, unknown> = { ...meta, ...patch };
-    for (const k of Object.keys(patch)) if (next[k] === undefined) delete next[k];
-    await saveSessionMeta(workspace, sessionId, next as unknown as SessionMeta);
+    await editSessionMeta(workspace, sessionId, (meta) => {
+      if (!meta) return null;
+      const next: Record<string, unknown> = { ...meta, ...patch };
+      for (const k of Object.keys(patch)) if (next[k] === undefined) delete next[k];
+      return next as unknown as SessionMeta;
+    });
   });
 }
 
@@ -399,8 +410,8 @@ export async function sessionFileHistory(workspace: string, sessionId: string): 
 }
 
 type MetaRead =
-  | { status: "missing" }
-  | { status: "ok"; meta: SessionMeta }
+  | { status: "missing"; raw: string }
+  | { status: "ok"; meta: SessionMeta; raw: string }
   | { status: "unreadable"; error: string };
 
 /** What `nyxs_session_read` answers. With `error` set, both files are empty and aren't the session. */
@@ -424,11 +435,11 @@ async function readSessionMetaChecked(workspace: string, sessionId: string): Pro
   } catch (e) {
     return { status: "unreadable", error: String(e) };
   }
-  if (!meta.trim()) return { status: "missing" };
+  if (!meta.trim()) return { status: "missing", raw: meta };
   try {
     const parsed = JSON.parse(meta) as SessionMeta | null;
     if (!parsed || typeof parsed !== "object") return { status: "unreadable", error: "not a JSON object" };
-    return { status: "ok", meta: parsed };
+    return { status: "ok", meta: parsed, raw: meta };
   } catch (e) {
     return { status: "unreadable", error: String(e) };
   }

@@ -77,8 +77,7 @@ function open() {
   const onSaved = () => {};
   return renderHook(() => {
     const store = useChatStore();
-    const activeChat = store.chats.find((c) => c.id === store.activeId) ?? null;
-    useSessionAutosave({ ready: store.chatsReady, workspace: WS, activeChat, restorableMsgIds: store.restorableMsgIds, withFileHistory: store.withFileHistory, onSaved });
+    useSessionAutosave({ ready: store.chatsReady, chats: store.chats, activeId: store.activeId, restorableMsgIds: store.restorableMsgIds, withFileHistory: store.withFileHistory, onSaved });
     return store;
   });
 }
@@ -165,7 +164,8 @@ describe("a session another PC went on with", () => {
     disk.offline = false;
     add(r, D);
     await waitFor(() => expect(idsIn(disk.transcript)).toEqual(["a", "b", "c", "d"]), { timeout: 2500 });
-    expect(shown(r)).toEqual(["a", "b", "c", "d"]);
+    // The merged chat is drawn a moment after it's written.
+    await waitFor(() => expect(shown(r)).toEqual(["a", "b", "c", "d"]));
   });
 
   it("is merged when it changes while open here, before a save goes over it", async () => {
@@ -174,7 +174,8 @@ describe("a session another PC went on with", () => {
     saveThere(A, B, C);
     add(r, D);
     await waitFor(() => expect(idsIn(disk.transcript)).toEqual(["a", "b", "c", "d"]), { timeout: 2500 });
-    expect(shown(r)).toEqual(["a", "b", "c", "d"]);
+    // The merged chat is drawn a moment after it's written.
+    await waitFor(() => expect(shown(r)).toEqual(["a", "b", "c", "d"]));
   });
 
   it("keeps them from a save asked for before the merge", async () => {

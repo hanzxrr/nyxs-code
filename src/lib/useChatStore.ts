@@ -9,7 +9,8 @@ import {
   withLiveMessages,
   type LiveMessages,
 } from "@/lib/liveMessages";
-import { chatIndexJson, loadChatIndex, loadChatMessages, saveChatFile, saveChatIndex, type Chat } from "@/lib/chatStore";
+import { onBeforeClose } from "@/lib/beforeClose";
+import { chatIndexJson, chatWritesDone, loadChatIndex, loadChatMessages, saveChatFile, saveChatIndex, type Chat } from "@/lib/chatStore";
 import {
   deserializeFileHistory,
   emptyFileHistoryState,
@@ -511,7 +512,15 @@ export function useChatStore() {
       persistChats(liveChatsRef.current, liveActiveIdRef.current, true);
     };
     window.addEventListener("beforeunload", flush);
-    return () => window.removeEventListener("beforeunload", flush);
+    // Closing waits for this one; a reload only has the one above, which can't wait.
+    const off = onBeforeClose(() => {
+      flush();
+      return chatWritesDone();
+    });
+    return () => {
+      window.removeEventListener("beforeunload", flush);
+      off();
+    };
   }, [persistChats, liveChatsRef]);
 
   return {

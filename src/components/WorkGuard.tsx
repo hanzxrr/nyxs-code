@@ -4,6 +4,7 @@ import { ConfirmDialog } from "@/components/ConfirmDialog";
 import { Button } from "@/components/ui/button";
 import { TopCard } from "@/components/ui/top-card";
 import { useTranslations } from "@/lib/i18n";
+import { finishBeforeClose } from "@/lib/beforeClose";
 import { answerGuard, endWaiting, guardWork, isBusy, useWorkGuard } from "@/lib/workGuard";
 import { isQuitting, trayEnabled } from "@/lib/desktopSettings";
 
@@ -28,7 +29,7 @@ export function WorkGuard() {
     void (async () => {
       const { getCurrentWindow } = await import("@tauri-apps/api/window");
       const win = getCurrentWindow();
-      const unlisten = await win.onCloseRequested((e) => {
+      const unlisten = await win.onCloseRequested(async (e) => {
         // Never throws: a failing handler would leave the window impossible to close.
         try {
           if (!allowed && !isQuitting() && trayEnabled()) {
@@ -36,7 +37,11 @@ export function WorkGuard() {
             void win.hide();
             return;
           }
-          if (allowed || !isBusy()) return;
+          if (allowed || !isBusy()) {
+            // The window goes once this answers: what was waiting to be saved is saved first.
+            await finishBeforeClose();
+            return;
+          }
           e.preventDefault();
           guardWork("quit", () => {
             allowed = true;

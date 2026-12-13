@@ -484,6 +484,7 @@ mod live {
             root.clone(),
             "s1".into(),
             "{\"title\":\"hola\"}".into(),
+            None,
         )
         .unwrap();
         let sessions =
