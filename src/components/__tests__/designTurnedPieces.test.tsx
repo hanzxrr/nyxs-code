@@ -5,7 +5,7 @@ import { DesignEditor } from "@/components/artifacts/design/DesignEditor";
 import { resetArtifactsForTests } from "@/lib/artifacts/artifactStore";
 import { designSnapshot, editDesign, resetDesignForTests } from "@/lib/artifacts/design/designStore";
 import { mapItems } from "@/lib/artifacts/design/ops";
-import { pointInTurned, resizedTurned, turnPoint } from "@/lib/artifacts/design/geometry";
+import { pointInTurned, resizedTurned, turnedBounds, turnPoint } from "@/lib/artifacts/design/geometry";
 import { cornerOf, fromPiece, moveInPiece, toPiece } from "@/lib/artifacts/design/pieceSpace";
 import { parsePath } from "@/lib/artifacts/design/vector";
 import type { NoteItem, ShapeItem } from "@/lib/artifacts/design/model";
@@ -125,6 +125,41 @@ describe("a turned piece of the canvas", () => {
     const left = turnPoint(s.x, s.y + s.h / 2, s.x + s.w / 2, s.y + s.h / 2, 90);
     expect(left.x).toBeCloseTo(200, 4);
     expect(left.y).toBeCloseTo(20, 4);
+  });
+});
+
+describe("the bar over a turned piece", () => {
+  /** The bar's top edge and height on screen; its height is the one it's laid out with. */
+  const bar = (container: HTMLElement) => parseFloat(container.querySelector<HTMLElement>("[data-mega-selection-strip]")!.style.top) + 40;
+
+  it("sits above it as drawn, not over it", async () => {
+    // 300×40 on end around (250, 400): drawn from y 250 to y 550.
+    const { canvas, at, container } = await open(shape({ x: 100, y: 380, w: 300, rotate: 90 }));
+    fireEvent.pointerDown(canvas, at({ x: 250, y: 400 }));
+    fireEvent.pointerUp(canvas, at({ x: 250, y: 400 }, { buttons: 0 }));
+    await settle();
+    expect(bar(container)).toBeLessThanOrEqual(at({ x: 250, y: 250 }).clientY);
+  });
+
+  it("leaves a stroke's points and handles clear while they're edited", async () => {
+    // Its middle handles reach above and below the stroke itself.
+    const { canvas, at, container } = await open(shape({ shape: "pen", x: 100, y: 380, w: 240, h: 90, d: "M0 60 C40 -120 80 260 120 60 C160 -160 200 40 240 0", rotate: -35 }));
+    const p = fromPiece({ x: 0, y: 60 }, first());
+    fireEvent.pointerDown(canvas, at(p));
+    fireEvent.pointerUp(canvas, at(p, { buttons: 0 }));
+    fireEvent.doubleClick(canvas, at(p));
+    await settle();
+    const dots = [...container.querySelectorAll<HTMLElement>(".pointer-events-auto.absolute.cursor-move")];
+    expect(dots.length).toBeGreaterThan(3);
+    const tops = parsePath(first().d!)!.flatMap((a) => [a, a.in, a.out].filter((q) => !!q)).map((q) => at(fromPiece(q, first())).clientY);
+    expect(bar(container)).toBeLessThanOrEqual(Math.min(...tops));
+  });
+
+  it("takes the upright box of a turned one", () => {
+    const b = turnedBounds({ x: 100, y: 100, w: 200, h: 40 }, 90);
+    expect([b.x, b.y, b.w, b.h].map((n) => Math.round(n))).toEqual([180, 20, 40, 200]);
+    const straight = { x: 1, y: 2, w: 3, h: 4 };
+    expect(turnedBounds(straight)).toBe(straight);
   });
 });
 

@@ -358,3 +358,12 @@ export function resizedTurned(box: Box, next: Box, deg: number): Box {
   const at = turnPoint(next.x + next.w / 2, next.y + next.h / 2, box.x + box.w / 2, box.y + box.h / 2, deg);
   return { ...next, x: at.x - next.w / 2, y: at.y - next.h / 2 };
 }
+
+/** The upright box a piece turned `deg` degrees around its middle takes up. */
+export function turnedBounds(box: Box, deg = 0): Box {
+  if (!deg) return box;
+  const a = (deg * Math.PI) / 180;
+  const w = Math.abs(box.w * Math.cos(a)) + Math.abs(box.h * Math.sin(a));
+  const h = Math.abs(box.w * Math.sin(a)) + Math.abs(box.h * Math.cos(a));
+  return { x: box.x + (box.w - w) / 2, y: box.y + (box.h - h) / 2, w, h };
+}

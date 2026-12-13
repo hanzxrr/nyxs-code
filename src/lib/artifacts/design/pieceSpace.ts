@@ -1,4 +1,5 @@
 import { turnPoint, type Box } from "./geometry";
+import type { Anchor } from "./vector";
 
 // A piece's own coordinates (a stroke's points, from its box's corner) and the canvas's. The piece
 // is drawn flipped inside its box, and the box turned around its middle.
@@ -45,4 +46,14 @@ export function cornerOf(inner: Box, p: PlacedBox): Point {
   if (straight(p)) return { x: p.x + inner.x, y: p.y + inner.y };
   const mid = fromPiece({ x: inner.x + inner.w / 2, y: inner.y + inner.h / 2 }, p);
   return { x: mid.x - inner.w / 2, y: mid.y - inner.h / 2 };
+}
+
+/** The canvas box around a stroke's points and their handles, wherever they're drawn. */
+export function pointsBox(anchors: Anchor[], p: PlacedBox): Box {
+  const at = anchors.flatMap((a) => [a, a.in, a.out].filter((q) => !!q).map((q) => fromPiece(q, p)));
+  const xs = at.map((q) => q.x);
+  const ys = at.map((q) => q.y);
+  const x = Math.min(...xs);
+  const y = Math.min(...ys);
+  return { x, y, w: Math.max(...xs) - x, h: Math.max(...ys) - y };
 }

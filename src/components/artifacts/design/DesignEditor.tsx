@@ -20,7 +20,8 @@ import {
   useDesign,
 } from "@/lib/artifacts/design/designStore";
 import { focusRegion, nextRegion, regionsIn } from "@/lib/artifacts/design/regions";
-import { contains, pointInTurned, type Box } from "@/lib/artifacts/design/geometry";
+import { contains, pointInTurned, turnedBounds, type Box } from "@/lib/artifacts/design/geometry";
+import { pointsBox } from "@/lib/artifacts/design/pieceSpace";
 import {
   BLANK_BOARD_HTML,
   boundsOf,
@@ -801,7 +802,9 @@ export function DesignEditor({ artifactId }: { artifactId: string }) {
   const selUnion = selBoxes.length ? boundsOf(selBoxes.map((s) => ({ ...s.item, ...s.box }) as CanvasItem)) : null;
   const elBoard = sel.el ? boards.find((b) => b.id === sel.el?.board) : undefined;
   const elBox = sel.el && elBoard ? { x: elBoard.x + sel.el.info.rect.x, y: elBoard.y + sel.el.info.rect.y, w: sel.el.info.rect.w, h: sel.el.info.rect.h } : null;
-  const stripBox = elBox ?? (oneObject ? live(oneObject) : null);
+  // What the selection's bar keeps clear of: the piece as it's drawn, or the points and handles of
+  // the path being edited.
+  const stripBox = vectorItem && vectorAnchors ? pointsBox(vectorAnchors, vectorItem) : (elBox ?? (oneObject ? turnedBounds(live(oneObject), oneObject.rotate) : null));
 
   const startResize = (e: React.PointerEvent, handle: Handle) => {
     e.stopPropagation();
