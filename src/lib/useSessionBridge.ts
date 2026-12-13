@@ -7,7 +7,7 @@ import { hasKey, type Settings } from "@/lib/settings";
 import { attributedMessage, reportMessage, setSessionBridge, type SendOutcome } from "@/lib/sessionBridge";
 import { drivableModels, resolveEffort, resolveSessionModel, sessionModelCandidates } from "@/lib/sessionModels";
 import { EFFORT_LEVELS, type EffortLevel } from "@/lib/effort";
-import { newSessionId, saveSession, setSessionArchived, renameSession, type SessionSummary } from "@/lib/sessionStorage";
+import { newSessionId, readSession, saveSession, setSessionArchived, renameSession, type SessionSummary } from "@/lib/sessionStorage";
 import { workspaceName } from "@/lib/workspace";
 import { useTranslations } from "@/lib/i18n";
 import type { AssistantTurn } from "@/lib/assistantTurn";
@@ -173,12 +173,21 @@ export function useSessionBridge(deps: Deps): void {
 
       read: async (id, last) => {
         const chat = live(id);
-        if (!chat) return null;
-        const messages = chat.messages
+        const saved = summary(id);
+        if (!chat && !saved) return null;
+        let all = chat?.messages ?? [];
+        if (!d().hydratedRef.current?.has(id)) {
+          // Nobody opened it (or it went out of memory): its messages are only on disk. Read from
+          // there and left as it is: loading it here would put it in the interface and in the next
+          // save. One that can't be read throws, rather than passing for an empty session.
+          const onDisk = await readSession(saved?.workspace ?? chat?.workspace ?? d().workspace, id);
+          if (onDisk) all = onDisk.messages;
+        }
+        const messages = all
           .filter((m) => m.content.trim())
           .slice(-last)
           .map((m) => ({ role: m.role, content: plainText(m.content), ...(m.fromSession ? { fromSession: true } : {}) }));
-        return { title: chat.title, messages };
+        return { title: chat?.title || saved?.title || id, messages };
       },
 
       send: async (fromId, id, text, opts = {}): Promise<SendOutcome> => {
