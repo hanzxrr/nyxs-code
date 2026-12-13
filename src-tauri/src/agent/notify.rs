@@ -86,9 +86,9 @@ fn toast_xml(title: &str, body: &str, actions: &[NotifyAction]) -> String {
 
 /// The arguments of the click: the body's, or `action:<id>` for a button.
 #[cfg(windows)]
-fn activated_arguments(args: &Option<windows_toast::core::IInspectable>) -> Option<String> {
-    use windows_toast::core::Interface;
-    use windows_toast::UI::Notifications::ToastActivatedEventArgs;
+fn activated_arguments(args: &Option<windows::core::IInspectable>) -> Option<String> {
+    use windows::core::Interface;
+    use windows::UI::Notifications::ToastActivatedEventArgs;
     let args = args.as_ref()?.cast::<ToastActivatedEventArgs>().ok()?;
     args.Arguments().ok().map(|a| a.to_string())
 }
@@ -153,15 +153,15 @@ pub fn nyxs_notify(
     if crate::test_data_dir::active() {
         return Ok(false);
     }
-    use windows_toast::core::HSTRING;
-    use windows_toast::Data::Xml::Dom::XmlDocument;
-    use windows_toast::Foundation::TypedEventHandler;
-    use windows_toast::UI::Notifications::{ToastNotification, ToastNotificationManager};
+    use windows::core::HSTRING;
+    use windows::Data::Xml::Dom::XmlDocument;
+    use windows::Foundation::TypedEventHandler;
+    use windows::UI::Notifications::{ToastNotification, ToastNotificationManager};
 
     let aumid = app.config().identifier.clone();
     register_app(&app, &aumid)?;
 
-    let shown = (|| -> windows_toast::core::Result<()> {
+    let shown = (|| -> windows::core::Result<()> {
         let doc = XmlDocument::new()?;
         doc.LoadXml(&HSTRING::from(toast_xml(
             &title,
@@ -222,8 +222,8 @@ pub fn nyxs_notify_clear(app: AppHandle, chat_id: String) -> Result<(), String> 
         if crate::test_data_dir::active() || chat_id.is_empty() {
             return Ok(());
         }
-        use windows_toast::core::HSTRING;
-        use windows_toast::UI::Notifications::ToastNotificationManager;
+        use windows::core::HSTRING;
+        use windows::UI::Notifications::ToastNotificationManager;
         let aumid = app.config().identifier.clone();
         // Nothing to remove is not an error worth reporting.
         if let Ok(history) = ToastNotificationManager::History() {
@@ -246,8 +246,8 @@ pub fn nyxs_notify_clear(app: AppHandle, chat_id: String) -> Result<(), String> 
 pub fn nyxs_notify_setting(app: AppHandle) -> String {
     #[cfg(windows)]
     {
-        use windows_toast::core::HSTRING;
-        use windows_toast::UI::Notifications::{NotificationSetting, ToastNotificationManager};
+        use windows::core::HSTRING;
+        use windows::UI::Notifications::{NotificationSetting, ToastNotificationManager};
         let aumid = app.config().identifier.clone();
         let setting = ToastNotificationManager::CreateToastNotifierWithId(&HSTRING::from(&aumid))
             .and_then(|n| n.Setting());

@@ -103,13 +103,6 @@ jpeg-encoder = "0.6"
 
 [target.'cfg(windows)'.dependencies]
 keyring = { version = "3", features = ["windows-native"] }
-# Send Windows toasts under our own AppUserModelID (registered in the registry)
-# so notifications show "Nyxs" + icon instead of the host process even in dev.
-tauri-winrt-notification = "0.7"
-# The windows crate that tauri-winrt-notification builds, with features it already turns on (so
-# nothing more compiles): our toasts need a tag and group per session, which it can't set, to be
-# removed when the session is opened, and the app's notification setting.
-windows-toast = { package = "windows", version = "0.61", features = ["Data_Xml_Dom", "Foundation_Collections", "UI_Notifications"] }
 winreg = "0.52"
 # Same versions wry uses: lets the built-in browser's pages switch color scheme live.
 webview2-com = "0.39"
@@ -118,8 +111,11 @@ windows-core = "0.62"
 # cookies and passwords are re-encrypted from the old folder's key to the app's.
 aes-gcm = "0.10"
 # The same windows crate as wry: the stream WebView2's CapturePreview writes a page's picture to.
-# Also the media sessions the music player reads other apps' songs from.
-windows = { version = "0.62", features = ["Foundation", "Foundation_Collections", "Media_Control", "Storage_Streams", "Win32_System_Com", "Win32_UI_Shell", "Win32_UI_Accessibility", "Win32_UI_WindowsAndMessaging"] }
+# Also the media sessions the music player reads other apps' songs from, and our own toasts
+# (agent/notify.rs), sent under our AppUserModelID with a tag and group per session so opening the
+# session removes them. tauri-plugin-notification's tauri-winrt-notification already builds
+# Data_Xml_Dom and UI_Notifications on this version, so they compile nothing more.
+windows = { version = "0.62", features = ["Data_Xml_Dom", "Foundation", "Foundation_Collections", "Media_Control", "Storage_Streams", "UI_Notifications", "Win32_System_Com", "Win32_UI_Shell", "Win32_UI_Accessibility", "Win32_UI_WindowsAndMessaging"] }
 # Job object that takes the agent's PowerShell hosts down with Nyxs, even on a crash.
 windows-sys = { version = "0.59", features = ["Win32_Foundation", "Win32_Graphics_Dwm", "Win32_Graphics_Gdi", "Win32_Security", "Win32_Storage_FileSystem", "Win32_System_Console", "Win32_System_IO", "Win32_System_Diagnostics_ToolHelp", "Win32_System_JobObjects", "Win32_System_LibraryLoader", "Win32_System_Power", "Win32_System_ProcessStatus", "Win32_System_Registry", "Win32_System_SystemInformation", "Win32_System_Threading", "Win32_System_Pipes", "Win32_Security_Authorization", "Win32_Security_Cryptography", "Win32_UI_Accessibility", "Win32_UI_Input_KeyboardAndMouse", "Win32_UI_WindowsAndMessaging"] }
 
