@@ -471,7 +471,8 @@ wrappers in `videoApi.ts` mirror them (names other sessions call are unchanged):
   `video_player_start` reuses a live one instantly (same URL). At most 2 keep running: a new
   one stops the longest idle, never one in use. Idle ones stop after 10 min; all die on app
   exit; an app reload marks all idle. `video_player_kill` (TS `playerKill`) really stops it, for
-  Retry; rename, delete and convert kill internally. After `video_list_projects` the most
+  Retry; rename, delete and convert kill internally. `--scene-previews <cache>/scene-preview` serves
+  the scenes' smooth previews at `/scene-preview/<key>/<stretch>.mp4`. After `video_list_projects` the most
   recently edited light project's server pre-starts in the background (idle, only if fewer than
   2 run, at most once per 10 min per project). Starts lock per project, so one slow start
   doesn't hold up another.
@@ -540,6 +541,10 @@ Runtime task scripts (`nyxs/review.mjs`, `record.mjs`, `music.mjs`, run by `vide
 result types are in `videoApi.ts`:
 - `video_contact_sheet`: N frames of a composition or a video asset as ONE labeled JPEG in the cache.
 - `video_proxy`: a small low-fps MP4 of a frame range in the cache.
+- `video_scene_preview` and `video_scene_preview_stop` (`src/lib/video/scenePreview.ts`, run by
+  `video/scene_preview.rs`, not `tools.rs`): a scene clip as short MP4s for the player, drawn in the
+  background by `nyxs/scenePreview.mjs` and told with `video-scene-preview` events. One at a time in
+  the app; a newer version of the clip stops the older one.
 - `video_record`: films a URL through steps into `media/` with Remotion's Chrome Headless Shell over
   a CDP pipe (no Playwright). Read-only by default: non-GET requests are answered locally unless
   allowed, in every frame and worker, and WebSockets and WebRTC are stubbed. Doesn't stop a GET

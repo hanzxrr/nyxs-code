@@ -2,7 +2,7 @@
 // over postMessage (protocol in Nyxs: src/lib/video/playerProtocol.ts). Bundled and served by
 // nyxs/serve.mjs; not part of `remotion render`.
 
-import React, { useCallback, useEffect, useMemo, useRef, useState, useSyncExternalStore } from "react";
+import React, { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, useSyncExternalStore } from "react";
 import { createRoot } from "react-dom/client";
 import { Player } from "@remotion/player";
 import type { PlayerRef } from "@remotion/player";
@@ -10,13 +10,15 @@ import { VERSION } from "remotion";
 import {
   CLIP_ID_ATTR,
   ROOT_ATTR,
+  StutterWatch,
   TimelineComposition,
   clipEnd,
   effectiveTransform,
   resolveTransform,
+  startScenePreviews,
   validateTimeline,
 } from "./engine";
-import type { Clip, Composition, ResolvedTransform, Timeline, Track, Transform } from "./engine";
+import type { Clip, Composition, PreviewSource, ResolvedTransform, Timeline, Track, Transform } from "./engine";
 import type { CollectedComposition } from "./remotionShim";
 import { watchShaders } from "./shaderWatch";
 
@@ -54,6 +56,8 @@ type ToPlayerMessage =
   | { type: "setZoom"; zoom: "fit" | number }
   /** Texts the player draws inside the video (a scene that can't render). */
   | { type: "setUi"; sceneUnavailable: string }
+  /** What is ready of each scene clip's smooth preview, by clip id, for the scenes as they are now: whole each time. */
+  | { type: "setScenePreviews"; previews: Record<string, PreviewSource> }
   | { type: "loadProjectComposition"; compositionId: string; inputProps?: Record<string, unknown> };
 
 /** A composition registered by the project's own Root (adopted Remotion projects). */
@@ -71,13 +75,18 @@ type ProjectCompositionInfo = {
 };
 
 type FromPlayerMessage =
-  | { type: "ready"; remotionVersion: string }
+  /** `smoothPreviews`: the page can play the scenes' previews (it can decode video by hand). */
+  | { type: "ready"; remotionVersion: string; smoothPreviews?: boolean }
   | { type: "frame"; frame: number; playing: boolean }
   | { type: "ended" }
   | { type: "error"; message: string; stack?: string }
   /** A scene that failed on its own: that clip shows a quiet state, the video goes on. */
   | { type: "sceneError"; clipId: string; file: string; exportName: string; message: string; stack?: string }
   | { type: "sceneOk"; clipId: string }
+  /** A scene drawn live lost frames while it played: it needs a smooth preview. */
+  | { type: "sceneStutter"; clipId: string }
+  /** Paused, a scene has drawn this frame of the composition: what is on screen is the scene itself, finished. */
+  | { type: "sceneDrawn"; clipId: string; frame: number }
   /** The project's source didn't build; the last good version stays on screen. */
   | { type: "buildProblem"; message: string; files: string[] }
   /** A scene is about to have the graphics card build shaders, or draw with new ones (ms since the epoch). */
@@ -126,6 +135,12 @@ function post(msg: FromPlayerMessage) {
 
 // Before any scene runs.
 watchShaders((at) => post({ type: "shaders", at }));
+
+// From the first render on, so a scene clip is the same component for as long as the page lives.
+const previews = startScenePreviews();
+previews.onDrawn = (clipId, frame) => post({ type: "sceneDrawn", clipId, frame });
+// The scenes' code changed: what was ready shows how they were before. Nyxs sends what is ready of the new ones.
+window.addEventListener("nyxs:scenes", () => previews.setSources({}));
 
 type Overlay = { safeAreas: boolean; grid: boolean; selectedClipId: string | null };
 
@@ -256,6 +271,16 @@ function findClip(composition: Composition, clipId: string): { clip: Clip; track
   for (const track of composition.tracks) {
     const clip = track.clips.find((c) => c.id === clipId);
     if (clip) return { clip, track };
+  }
+  return null;
+}
+
+/** The scene clip being drawn live at a frame, if any. */
+function liveScene(composition: Composition, frame: number): string | null {
+  for (const track of composition.tracks) {
+    if (track.hidden) continue;
+    const clip = track.clips.find((c) => c.type === "scene" && c.from <= frame && frame < clipEnd(c));
+    if (clip && !previews.covers(clip, frame - clip.from)) return clip.id;
   }
   return null;
 }
@@ -645,6 +670,7 @@ const App: React.FC = () => {
   const [projectView, setProjectView] = useState<ProjectView | null>(null);
   const [projectError, setProjectError] = useState<string | null>(null);
   const [projectReady, setProjectReady] = useState(false);
+  const [playing, setPlaying] = useState(false);
   const loadedFromParent = useRef(false);
   const draggingRef = useRef(false);
   const overrideTimer = useRef(0);
@@ -797,6 +823,9 @@ const App: React.FC = () => {
         case "setZoom":
           if (msg.zoom === "fit" || (typeof msg.zoom === "number" && msg.zoom > 0)) setZoom(msg.zoom);
           break;
+        case "setScenePreviews":
+          previews.setSources(msg.previews ?? {});
+          break;
         case "setUi":
           window.__nyxsUi = { sceneUnavailable: msg.sceneUnavailable };
           break;
@@ -830,7 +859,17 @@ const App: React.FC = () => {
     if (pending.playing === true) player.play();
     else if (pending.playing === false) player.pause();
     let raf = 0;
+    let stopped = 0;
+    // Remotion's seek pauses and plays again a frame later: that isn't a pause, and the scenes must not wake for it.
+    const notePlaying = () => {
+      window.clearTimeout(stopped);
+      if (player.isPlaying()) setPlaying(true);
+      else stopped = window.setTimeout(() => setPlaying(player.isPlaying()), 100);
+    };
+    const stutter = new StutterWatch();
     const sendFrame = () => {
+      previews.at(player.getCurrentFrame());
+      notePlaying();
       if (raf) return;
       raf = requestAnimationFrame(() => {
         raf = 0;
@@ -839,6 +878,11 @@ const App: React.FC = () => {
         const frame = p.getCurrentFrame();
         frameStore.set(frame);
         post({ type: "frame", frame, playing: p.isPlaying() });
+        const s = stateRef.current;
+        const comp = p.isPlaying() && s?.rate === 1 && !document.hidden ? s.timeline?.compositions.find((c) => c.id === s.compositionId) : undefined;
+        const live = comp && liveScene(comp, frame);
+        if (!comp || !live) stutter.reset();
+        else if (stutter.note({ clipId: live, frame, fps: comp.fps, now: performance.now() })) post({ type: "sceneStutter", clipId: live });
       });
     };
     const onEnded = () => {
@@ -860,6 +904,7 @@ const App: React.FC = () => {
     sendFrame();
     return () => {
       if (raf) cancelAnimationFrame(raf);
+      window.clearTimeout(stopped);
       player.removeEventListener("frameupdate", sendFrame);
       player.removeEventListener("play", sendFrame);
       player.removeEventListener("pause", sendFrame);
@@ -961,7 +1006,7 @@ const App: React.FC = () => {
   // ready (+ bundleRebuilt after a hot reload), once.
   useEffect(() => {
     performance.mark("nyxs:react-mounted");
-    post({ type: "ready", remotionVersion: VERSION });
+    post({ type: "ready", remotionVersion: VERSION, smoothPreviews: previews.possible });
     if (boot.rebuilt) post({ type: "bundleRebuilt" });
     const onWindowError = (e: ErrorEvent) => post({ type: "error", ...errorText(e.error ?? e.message) });
     const onRejection = (e: PromiseRejectionEvent) => post({ type: "error", ...errorText(e.reason) });
@@ -1043,6 +1088,15 @@ const App: React.FC = () => {
         : null,
     [effective, compositionId, panSources, loop, loopRange],
   );
+
+  // What the smooth previews need to have the next pictures ready.
+  const drawn = showingProject ? null : (effective?.compositions.find((c) => c.id === compositionId) ?? null);
+  useLayoutEffect(() => previews.setComposition(drawn), [drawn]);
+  const last = (composition?.durationInFrames ?? 1) - 1;
+  useLayoutEffect(() => {
+    const span = loopRange ? { in: loopRange.in, last: Math.min(loopRange.out, last) } : { in: 0, last };
+    previews.setClock({ playing, rate, durationInFrames: last + 1, loop: loop ? span : null });
+  }, [playing, rate, last, loop, loopRange]);
 
   const fit = zoom === "fit";
   const playerStyle: React.CSSProperties = fit

@@ -165,6 +165,10 @@ export const playerStop = (workspace: string, slug: string) => invoke<void>("vid
 /** Really stops the project's server, for a Retry: the next `playerStart` gets a new one. */
 export const playerKill = (workspace: string, slug: string) => invoke<void>("video_player_kill", { workspace, slug });
 
+/** Says that this window's player has been running since `since`, or that it stopped (null): what draws in the
+ *  background waits for it. Counts for a few seconds, so it's said again while it plays. */
+export const playerPlaying = (since: number | null) => invoke<void>("video_playing", { since });
+
 export const readTimeline = (workspace: string, slug: string) => invoke<string>("video_read_timeline", { workspace, slug });
 
 /** Atomic write; text that isn't JSON is refused. */

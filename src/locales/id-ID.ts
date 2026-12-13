@@ -3825,6 +3825,7 @@ const t: Translations = {
     captionsTilt: "Kemiringan",
     preparingGraphics: "Menyiapkan kartu grafis",
     preparingRender: "Menyiapkan render",
+    previewPreparing: "Menyiapkan pratinjau yang lancar · {percent}%",
   },
   videoAgent: {
     frameThumbnailAlt: "Frame yang dirender",

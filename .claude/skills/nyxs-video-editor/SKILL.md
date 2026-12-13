@@ -47,6 +47,14 @@ tool or default changes, change the guide in the same commit.
   every runtime version (`~/.nyxs/video-runtime/heavy.lock`), then memory for one tab. While waiting they emit
   `progress` with a stage starting "waiting"; `tools.rs` restarts its timeout on those, `render.rs` shows
   "queued". A new script that opens Remotion tabs on a composition takes its turn the same way.
+- **The player goes first**: while it plays, the window says so every 4 s (`usePlayingSignal` → `video/playing.rs`,
+  a `playing-*.json` beside `heavy.lock`), and what draws behind awaits `turn.between()` before its next frame
+  (`nyxs/lib/playerPriority.mjs`). The brake is `renderFrames`' `onFrameBuffer`, which Remotion awaits before the tab
+  gets another frame; `renderMedia` has no such point. Reviews go on at one frame a second after 45 s of playback;
+  a render never waits. Work nobody is waiting for runs in `inBackground` (`heavyLock.mjs`): it gives its turn up to
+  any other job and is called again from the top. Only files in that folder, never folders: an update deletes them.
+  What hurts most is a review's start (its page loads and builds its shaders): agloe played with 195 late frames in
+  30 s over three starts, and 45 with them waiting (December 2026).
 - **How many tabs a render opens counts the GPU process too** (`renderConcurrency` in `encoder.mjs`): all the tabs share
   one, and with 3D it took 4 to 17 GB, up and down at each change of scene. 240 frames of fake-toll at full size:
   58 s with two tabs (8.6 GB left free), 147 s with four (0 GB left, swapping). More tabs isn't faster. Drawing a
@@ -68,6 +76,35 @@ tool or default changes, change the guide in the same commit.
   and the clip stayed black.
 - Long-GOP files (a keyframe every 8 s) take seconds to show after any jump back. Test with `-g 30` files.
 - SVG `url(#…)` filters (tints) work on playing video in WebView2; soft-light doesn't change pure primaries.
+
+## The smooth preview of the scenes (December 2026: fake-toll 7 pictures a second live, 30 with it)
+
+- **Who does what**: Rust draws a scene clip as short MP4s (`scene_preview.rs`, `nyxs/scenePreview.mjs`); the contract is
+  `src/lib/video/scenePreview.ts`. `scenePreviewFeed.ts` (app) asks 2.5 s after the last change, never while playing, and
+  sends the player only what shows the scenes as they are now (`setScenePreviews`). A field that changes what a scene
+  draws must be in its `signature`, or the player shows an old version until the next question.
+- **What is drawn again after an edit** (`nyxs/lib/sceneCode.mjs`, `sceneStretches.mjs`): while a stretch is drawn,
+  Chrome's coverage says which functions ran and the network which files it read. A stretch of an earlier version
+  stays only if the code reachable from the scene, without the functions that never ran, has the same hash, and those
+  files the same size and time. fake-toll: one shot changed, 1 to 3 stretches of 24; a light three shots share, 2; a
+  comment, none; the word times or the shot list, all. What isn't known counts as changed: never loosen that.
+  Each stretch has new tabs on purpose: in a tab that had drawn another, a cached function wouldn't show as run.
+- **Traps met making them**: Remotion's `client.send` answers `{ value }`; webpack's export getters have the name of
+  what they export and always run (`withoutGetters`); `-color_primaries` is lost unless `zscale` sets it on the frames;
+  `cargo test --lib video::scene_preview_e2e -- --ignored` (with `NYXS_VIDEO_TOOLS_RUNTIME`) draws for real.
+- **What it costs** (fake-toll, 54 s at 1440x2560, one tab, busy PC): first stretch ready in 40 s, all of it in 8 min
+  46 s, 25 MB. After changing one shot, the rest was ready in 0.4 s.
+- **In the player** (`engine/scenePreview.ts`, `previewVideo.ts`, `scenePreviewClip.tsx`): pictures are decoded by number
+  with WebCodecs and drawn in the commit of Remotion's frame. Not a `<video>`: it has its own clock, so it drifts, and
+  can't go backwards or jump exactly. Only `player.tsx` calls `startScenePreviews`; a test keeps renders without it.
+- **Under the preview the scene stands still, mounted**: unmounting it freed 0.2 GB of 2.6 and coming back took 1.5 s
+  instead of 0.2. Except one that hadn't finished loading when playback starts: that one goes, or it stutters for a second.
+  It has its own `<Freeze>` clock already while paused, so pressing play doesn't render the whole scene again (200 ms).
+- `data-nyxs-still` (engine → World: draw nothing) and `data-nyxs-drawing` (World → engine: this frame isn't drawn yet).
+- **Remotion's `seekTo` pauses and plays again a frame later** while playing: `player.tsx` waits 100 ms before it takes
+  a pause for one, or each jump woke the 3D scene (600 ms).
+- `sceneDrawn` tells the app a paused scene has drawn its frame; the agent's capture waits for it, with the previews
+  taken away (`realScenes`).
 
 ## 3D scenes in the player (December 2026, agloe: shots black for their whole 4 s, 20 fps)
 

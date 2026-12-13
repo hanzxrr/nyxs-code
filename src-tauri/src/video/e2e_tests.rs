@@ -229,7 +229,7 @@ fn installs_the_runtime_once_and_renders_two_light_projects() {
     // project's media with ranges.
     let outdir = project::cache_dir(&ws, "beta").unwrap().join("player");
     fs::create_dir_all(&outdir).unwrap();
-    let args = player::serve_args(&b, &outdir, &rt, true);
+    let args = player::serve_args(&b, &outdir, &outdir.join("previews"), &rt, true);
     let args: Vec<&str> = args.iter().map(String::as_str).collect();
     let mut cmd = env::toolchain()
         .node_script(&rt, &rt.join("nyxs").join("serve.mjs"), &args)

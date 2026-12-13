@@ -88,6 +88,16 @@ export const World: React.FC<WorldProps> = (props) => {
     [isRendering],
   );
   const cover = useRef<HTMLDivElement>(null);
+  const root = useRef<HTMLDivElement>(null);
+  const frame = useCurrentFrame();
+  const premounting = useContext(Internals.SequenceContext)?.premounting ?? false;
+  // Says the frame on screen isn't drawn yet: the smooth preview stays over the scene until it is
+  // (engine/scenePreviewClip.tsx).
+  useLayoutEffect(() => {
+    if (isRendering || !root.current) return;
+    if (premounting) delete root.current.dataset.nyxsDrawing;
+    else root.current.dataset.nyxsDrawing = String(frame);
+  }, [frame, premounting, isRendering]);
   const drawn = useRef<Redraw | null>(null);
   useLayoutEffect(() => {
     if (isRendering) return;
@@ -107,12 +117,13 @@ export const World: React.FC<WorldProps> = (props) => {
       forget(30);
     };
   }, []);
-  const onDrawn = useMemo(() => (redraw: Redraw) => {
+  const onDrawn = useMemo(() => (redraw: Redraw, at: number) => {
     drawn.current = redraw;
     cover.current?.replaceChildren();
+    if (root.current?.dataset.nyxsDrawing === String(at)) delete root.current.dataset.nyxsDrawing;
   }, []);
   return (
-    <AbsoluteFill>
+    <AbsoluteFill ref={root}>
       <ThreeCanvas
         width={width}
         height={height}
@@ -350,6 +361,8 @@ const Draw: React.FC<{ ink?: InkOptions } & InPreview> = ({ ink, onPreviewDpr, o
   const drewHidden = useRef(false);
   useFrame((s) => {
     const shown = screen.current;
+    // Under the smooth preview (engine/scenePreviewClip.tsx): it renders again when the scene moves on.
+    if (!isRendering && shown?.closest("[data-nyxs-still]")) return;
     if (!isRendering && shown) fitPreview(s, shown, onPreviewDpr);
     if (warm.current !== "warm") {
       if (warm.current === "cold") {
@@ -372,7 +385,7 @@ const Draw: React.FC<{ ink?: InkOptions } & InPreview> = ({ ink, onPreviewDpr, o
       draw();
       if (!isRendering && shown) {
         showOn(shown, s.gl.domElement);
-        onDrawn(() => copyOf(shown));
+        onDrawn(() => copyOf(shown), frame);
       }
     } catch (e) {
       if (isRendering) cancelRender(e instanceof Error ? e : new Error(String(e)));
@@ -388,7 +401,7 @@ const plainDraw = () => Boolean((globalThis as { process?: { env?: Record<string
 
 type InPreview = {
   onPreviewDpr: (dpr: number) => void;
-  onDrawn: (redraw: Redraw) => void;
+  onDrawn: (redraw: Redraw, frame: number) => void;
   /** The canvas on the page, in the editor: what the shared renderer drew is copied there. */
   screen: React.RefObject<HTMLCanvasElement | null>;
 };

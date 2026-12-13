@@ -89,6 +89,10 @@ export interface LivePlayer {
   };
   /** Hides the selection box, the grid and the safe areas in the picture while `run` captures. */
   cleanOverlay<T>(run: () => Promise<T>): Promise<T>;
+  /** Draws every scene itself while `run` looks at the picture, never its smooth preview. */
+  realScenes<T>(run: () => Promise<T>): Promise<T>;
+  /** Paused at `frame`, waits until these scene clips have drawn it. False when they haven't in `ms`. */
+  scenesDrawn(clipIds: string[], frame: number, ms: number): Promise<boolean>;
 }
 
 /** The editor's frame, for what isn't in the store: its panels and its place on screen. */

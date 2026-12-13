@@ -13,6 +13,7 @@ mod export;
 mod manage;
 mod media;
 mod player;
+mod playing;
 mod posters;
 mod project;
 mod publish;
@@ -23,6 +24,10 @@ mod reframe_engine;
 mod render;
 mod runtime;
 mod scene_check;
+mod scene_preview;
+#[cfg(test)]
+mod scene_preview_e2e_tests;
+mod scene_source;
 mod sfx_library;
 mod sources;
 mod sweep;
@@ -49,6 +54,7 @@ pub use publish::*;
 pub use render::RenderOpts;
 pub use runtime::RuntimeStatus;
 pub use scene_check::SceneCheck;
+pub use scene_preview::{ScenePreviewRequest, ScenePreviewStatus};
 
 async fn blocking<T: Send + 'static>(
     f: impl FnOnce() -> Result<T, String> + Send + 'static,
@@ -176,6 +182,37 @@ pub async fn video_player_stop(workspace: String, slug: String) -> Result<(), St
 #[tauri::command(async)]
 pub async fn video_player_kill(workspace: String, slug: String) -> Result<(), String> {
     blocking(move || player::kill(&workspace, &slug)).await
+}
+
+/// The window says every few seconds that its player is running (`since`, ms since the epoch), and
+/// once that it stopped (none): see `playing.rs`.
+#[tauri::command(async)]
+pub async fn video_playing(window: tauri::WebviewWindow, since: Option<f64>) -> Result<(), String> {
+    let label = window.label().to_string();
+    blocking(move || playing::set(&label, since)).await
+}
+
+/// A scene clip's smooth preview as the clip is saved now: what there is at once, and the rest in
+/// `video-scene-preview` events while it's drawn in the background (`src/lib/video/scenePreview.ts`).
+#[tauri::command(async)]
+pub async fn video_scene_preview(
+    app: AppHandle,
+    workspace: String,
+    slug: String,
+    request: ScenePreviewRequest,
+) -> Result<ScenePreviewStatus, String> {
+    let host: std::sync::Arc<dyn scene_preview::Host> = std::sync::Arc::new(app);
+    blocking(move || scene_preview::request(&host, &workspace, &slug, &request)).await
+}
+
+/// The project was closed: none of its scenes is drawn any more. What is ready stays on disk.
+#[tauri::command(async)]
+pub async fn video_scene_preview_stop(workspace: String, slug: String) -> Result<(), String> {
+    blocking(move || {
+        scene_preview::stop(&workspace, &slug);
+        Ok(())
+    })
+    .await
 }
 
 /// The page is reloading (Ctrl+R): see `player::mark_all_idle`.
@@ -734,6 +771,7 @@ pub fn video_tool_cancel(job_id: String) {
 
 /// Kills every player server, render and task: called when the app quits.
 pub fn shutdown_all() {
+    scene_preview::shutdown_all();
     player::shutdown_all();
     render::shutdown_all();
     voice::shutdown_all();

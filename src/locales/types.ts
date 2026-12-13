@@ -3792,6 +3792,7 @@ export interface Translations {
     captionsTilt: string;
     preparingGraphics: string;
     preparingRender: string;
+    previewPreparing: string;
   };
   videoAgent: {
     frameThumbnailAlt: string;

@@ -3,7 +3,11 @@ import path from "node:path";
 
 export default defineConfig({
   resolve: {
-    alias: { "@": path.resolve(import.meta.dirname, "./src") },
+    alias: {
+      "@": path.resolve(import.meta.dirname, "./src"),
+      // It lives in the video runtime, not here: a test of the player's parts says what it does with vi.mock.
+      remotion: path.resolve(import.meta.dirname, "./src/lib/video/__tests__/noRemotion.ts"),
+    },
   },
   test: {
     environment: "node",

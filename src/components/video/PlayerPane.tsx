@@ -31,6 +31,7 @@ import { DEFAULT_SPLIT, MAX_SPLIT, MIN_SPLIT, comparableClip, setCompare, useCom
 import type { Composition } from "@/lib/video/timelineSchema";
 import { shortcutAction } from "@/lib/video/shortcuts";
 import { runVideoCommandHere } from "@/lib/video/commands";
+import { useMissingPreview } from "@/lib/video/scenePreviewFeed";
 import { setPlayerFullscreen, usePlayerFullscreen } from "@/lib/video/playerView";
 import { formatTimecode, parseTimecode } from "./timecode";
 import { SceneIssues } from "./SceneIssues";
@@ -163,6 +164,7 @@ export function PlayerPane({ iframeRef, state, actions, poster }: Props) {
             <span>{t.playerStarting}</span>
           </div>
         )}
+        {state.ready && state.playing && <PreviewNotice comp={comp} />}
         {!state.ready && !state.startError && state.timedOut && (
           <div className="absolute inset-0 flex flex-col items-center justify-center gap-3 px-6 text-center">
             <AlertTriangle className="h-5 w-5 text-amber-500" />
@@ -273,6 +275,19 @@ export function PlayerPane({ iframeRef, state, actions, poster }: Props) {
           </IconBtn>
         </div>
       </div>
+    </div>
+  );
+}
+
+/** While it plays a scene whose smooth preview isn't ready yet. */
+function PreviewNotice({ comp }: { comp: Composition | null }) {
+  const t = useTranslations().videoPanel;
+  const percent = useMissingPreview(comp);
+  if (percent === null) return null;
+  return (
+    <div role="status" className="pointer-events-none absolute bottom-2 right-2 flex items-center gap-1.5 rounded-[6px] bg-black/55 px-2 py-1 text-[11px] text-white/85">
+      <Loader2 className="h-3 w-3 animate-spin" />
+      <span className="tabular-nums">{t.previewPreparing.replace("{percent}", String(percent))}</span>
     </div>
   );
 }

@@ -3,6 +3,7 @@
 import { getRenderJobs, type RenderJob } from "@/components/video/render/renderJobs";
 import { type Clip, type Composition, clipEnd } from "@/lib/video/timelineSchema";
 import { selectionOf, selectionText } from "@/lib/video/editorSelection";
+import { scenePreviewText } from "@/lib/video/scenePreviewFeed";
 import { commentsText } from "@/lib/video/comments";
 import { playerOf, shellOf, shellOnScreen, type VideoTarget } from "@/lib/video/videoControl";
 import { getTimelineState } from "@/lib/video/timelineStore";
@@ -75,6 +76,8 @@ export function snapshotText(t: VideoTarget): string {
     } catch {
       lines.push("Player: not loaded.");
     }
+    const smooth = scenePreviewText(comp);
+    if (smooth) lines.push(smooth);
   }
   lines.push("Tracks, top layer first (clips: id type start–end, the end frame is exclusive):");
   for (let i = comp.tracks.length - 1; i >= 0; i--) lines.push(describeTrack(comp, i));

@@ -95,8 +95,9 @@ async function openComposition(renderer, bundler, projectDir, opts) {
   });
   const composition = await renderer.selectComposition({ serveUrl, id: opts.compositionId, inputProps });
   // Drawing waits for every other heavy video job on the computer; the process gives the turn back as it ends.
-  const { waitedMs } = await heavyTurn({ runtimeDir, task: opts.task, projectDir, perTab: tabMemory(inputProps.timeline), emit });
-  return { serveUrl, inputProps, composition, reused, key, waitedMs, waited: waitedField(waitedMs), request: { renderer, runtimeDir, projectDir, light } };
+  const turn = await heavyTurn({ runtimeDir, task: opts.task, projectDir, perTab: tabMemory(inputProps.timeline), emit });
+  const { waitedMs } = turn;
+  return { serveUrl, inputProps, composition, reused, key, turn, waitedMs, waited: waitedField(waitedMs), request: { renderer, runtimeDir, projectDir, light } };
 }
 
 /** How long a task waited for its turn, in its answer when it was long enough to notice. */
@@ -123,10 +124,11 @@ const reportDrawing = (n, total) => emit({ type: "progress", stage: "rendering",
 /**
  * Draws `frames` at `width` in the folder of this exact picture and answers where that is, leaving out
  * the ones already there. Neighbours are drawn by tabs that stay open, which takes a small part of what
- * a still takes; with `onNote` all are drawn and the kit tells what is in each.
+ * a still takes; with `onNote` all are drawn and the kit tells what is in each. While the user plays a video,
+ * it waits between frames (`turn.between`): Remotion doesn't give a tab its next frame until `onFrameBuffer` ends.
  */
 async function drawFrames(renderer, opened, frames, { opts, projectDir, graphics, width, onNote, step = 1 }) {
-  const { serveUrl, composition, inputProps } = opened;
+  const { serveUrl, composition, inputProps, turn } = opened;
   const dir = frameFolder({ ...opts, projectDir, bundleKey: opened.key, timeline: inputProps.timeline, width, drawnWith: `${graphics.hardware}|${graphics.effort}` });
   const missing = onNote ? frames : missingFrames(dir, frames);
   if (!missing.length) return dir;
@@ -154,6 +156,7 @@ async function drawFrames(renderer, opened, frames, { opts, projectDir, graphics
     assets.onBrowserLog(log);
     onBrowserLog(log);
   };
+  await turn.between();
   const browser = await renderer.openBrowser("chrome", { chromiumOptions: options.chromiumOptions });
   try {
     for (const frameRange of runs) {
@@ -162,9 +165,10 @@ async function drawFrames(renderer, opened, frames, { opts, projectDir, graphics
         concurrency: graphics.concurrency(renderConcurrency(os.cpus().length, { timeline: inputProps.timeline })),
         onStart: () => {},
         onFrameUpdate: () => {},
-        onFrameBuffer: (buffer, frame) => {
+        onFrameBuffer: async (buffer, frame) => {
           keepFrame(dir, frame, buffer);
           reportDrawing(++done, frames.length);
+          await turn.between();
         },
         onBrowserLog: logged,
       });
@@ -174,6 +178,7 @@ async function drawFrames(renderer, opened, frames, { opts, projectDir, graphics
       await renderer.renderStill({ ...shared, output: part, frame, overwrite: true, puppeteerInstance: browser, onBrowserLog: logged });
       fs.renameSync(part, framePath(dir, frame));
       reportDrawing(++done, frames.length);
+      await turn.between();
     });
   } finally {
     await browser.close({ silent: true }).catch(() => {});

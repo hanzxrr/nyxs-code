@@ -144,12 +144,20 @@ fn info(port: u16) -> PlayerInfo {
 
 /// The runtime's serve.mjs arguments. An adopted project brings its own entry and packages, with
 /// the runtime's node_modules for what it lacks (esbuild, @remotion/player).
-pub fn serve_args(project: &Path, outdir: &Path, runtime: &Path, light: bool) -> Vec<String> {
+pub fn serve_args(
+    project: &Path,
+    outdir: &Path,
+    previews: &Path,
+    runtime: &Path,
+    light: bool,
+) -> Vec<String> {
     let mut a: Vec<String> = vec![
         "--project".into(),
         project.to_string_lossy().into_owned(),
         "--outdir".into(),
         outdir.to_string_lossy().into_owned(),
+        "--scene-previews".into(),
+        previews.to_string_lossy().into_owned(),
         "--port".into(),
         "0".into(),
         "--watch-stdin".into(),
@@ -225,10 +233,12 @@ pub(super) fn start_server(
     }
     // Stable per project: serve.mjs keeps its last port here, so the URL (and the browser's HTTP
     // cache of the bundle) survives restarts.
-    let outdir = project::cache_dir(workspace, slug)?.join("player");
+    let cache = project::cache_dir(workspace, slug)?;
+    let previews = cache.join(super::scene_preview::DIR);
+    let outdir = cache.join("player");
     std::fs::create_dir_all(&outdir)
         .map_err(|e| format!("Couldn't create {}: {e}", outdir.display()))?;
-    let args = serve_args(&dir, &outdir, &runtime, light);
+    let args = serve_args(&dir, &outdir, &previews, &runtime, light);
     let args: Vec<&str> = args.iter().map(String::as_str).collect();
     let mut cmd = env::toolchain().node_script(&runtime, &serve, &args)?;
     cmd.stdin(Stdio::piped())
@@ -333,6 +343,7 @@ pub fn stop_for_move(workspace: &str, slug: &str) -> Result<MoveGuard, String> {
     let key = server_key(workspace, slug);
     let lock = start_lock(&key);
     let _start = lock.lock().unwrap_or_else(|e| e.into_inner());
+    super::scene_preview::stop(workspace, slug);
     // Marked under the start lock: a start waiting on it sees the mark once it gets in.
     moving()
         .lock()
@@ -455,6 +466,7 @@ mod tests {
         let a = serve_args(
             Path::new("/w/videos/intro"),
             Path::new("/c/player"),
+            Path::new("/c/scene-preview"),
             Path::new("/rt"),
             true,
         );
@@ -463,10 +475,13 @@ mod tests {
             ["--project".to_string(), "/w/videos/intro".to_string()]
         );
         assert!(a.contains(&"--watch-stdin".to_string()));
+        let previews = a.iter().position(|x| x == "--scene-previews").unwrap();
+        assert_eq!(a[previews + 1], "/c/scene-preview");
         assert!(!a.contains(&"--entry".to_string()));
         let a = serve_args(
             Path::new("/w/remotion"),
             Path::new("/c/player"),
+            Path::new("/c/scene-preview"),
             Path::new("/rt"),
             false,
         );

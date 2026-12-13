@@ -1,8 +1,10 @@
-import React, { useEffect, useState, useSyncExternalStore } from "react";
+import React, { useEffect, useLayoutEffect, useState, useSyncExternalStore } from "react";
 import { continueRender, delayRender } from "remotion";
 import { importScene } from "./sceneLoader";
 import { loadLimit } from "./loadLimit";
 import { SceneBoundary, SceneUnavailable } from "./sceneBoundary";
+import { scenePreviews } from "./scenePreview";
+import { PreviewedScene } from "./scenePreviewClip";
 import { sceneModuleName } from "./schema";
 import type { SceneClip } from "./schema";
 
@@ -56,8 +58,15 @@ function pickExport(mod: SceneModule, clip: SceneClip): React.ComponentType<Reco
   return exported as React.ComponentType<Record<string, unknown>>;
 }
 
+/** A scene clip: the scene itself, and in the player its smooth preview while it plays. */
+export const SceneContent: React.FC<{ clip: SceneClip; visibleFrames: number }> = ({ clip, visibleFrames }) => {
+  const previews = scenePreviews();
+  if (!previews) return <LiveScene clip={clip} />;
+  return <PreviewedScene clip={clip} visibleFrames={visibleFrames} previews={previews} scene={(onLoaded) => <LiveScene clip={clip} onLoaded={onLoaded} />} />;
+};
+
 /** Renders a scene (the project's scenes/ or a built-in one), holding the render until it is loaded. */
-export const SceneContent: React.FC<{ clip: SceneClip }> = ({ clip }) => {
+const LiveScene: React.FC<{ clip: SceneClip; onLoaded?: () => void }> = ({ clip, onLoaded }) => {
   const version = useSyncExternalStore(subscribeScenes, () => scenesVersion, () => 0);
   const key = `${sceneModuleName(clip.file)}#${clip.exportName}@${version}`;
   const [state, setState] = useState<State>({ key: "" });
@@ -93,6 +102,12 @@ export const SceneContent: React.FC<{ clip: SceneClip }> = ({ clip }) => {
     };
     // Reload only when the file or export changes, not when props change.
   }, [key]);
+
+  const settled = state.key === key;
+  useLayoutEffect(() => {
+    if (settled) onLoaded?.();
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [settled]);
 
   if (state.key === key && state.error) return <SceneUnavailable />;
   // While an edited version of the same scene loads, the one before stays on screen.

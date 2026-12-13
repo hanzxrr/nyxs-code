@@ -3825,6 +3825,7 @@ const t: Translations = {
     captionsTilt: "झुकाव",
     preparingGraphics: "ग्राफ़िक्स कार्ड तैयार हो रहा है",
     preparingRender: "रेंडर तैयार हो रहा है",
+    previewPreparing: "स्मूद प्रीव्यू तैयार हो रहा है · {percent}%",
   },
   videoAgent: {
     frameThumbnailAlt: "रेंडर किया गया फ़्रेम",

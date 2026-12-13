@@ -2,9 +2,13 @@
 // video project). The player keeps its own copy of these types; keep both in sync with
 // docs/video-editor-spec.md.
 
+import type { ScenePreviewStatus } from "./scenePreview";
 import type { Timeline, Transform } from "./timelineSchema";
 
 export const PLAYER_MESSAGE_SOURCE = "nyxs-video";
+
+/** The smooth preview of one clip, as the player gets it. */
+export type PlayerScenePreview = Pick<ScenePreviewStatus, "key" | "segments" | "transparent">;
 
 /** Messages Nyxs sends to the player iframe. */
 export type ToPlayerMessage =
@@ -26,7 +30,9 @@ export type ToPlayerMessage =
   /** Shows one of the project's own compositions (adopted projects); a later `load` goes back to the timeline. */
   | { type: "loadProjectComposition"; compositionId: string; inputProps?: Record<string, unknown> }
   /** The words the player draws inside a clip whose scene can't run (sent with `load`). */
-  | { type: "setUi"; sceneUnavailable: string };
+  | { type: "setUi"; sceneUnavailable: string }
+  /** What is ready of each scene clip's smooth preview, by clip id, for the scenes as they are now: whole each time. */
+  | { type: "setScenePreviews"; previews: Record<string, PlayerScenePreview> };
 
 /** A composition the project registers in its own Root, as the player reports it. */
 export interface ProjectCompositionInfo {
@@ -46,7 +52,8 @@ export interface ProjectCompositionInfo {
 
 /** Messages the player iframe sends to Nyxs. */
 export type FromPlayerMessage =
-  | { type: "ready"; remotionVersion: string }
+  /** `smoothPreviews`: the page can play the scenes' previews (it can decode video by hand). */
+  | { type: "ready"; remotionVersion: string; smoothPreviews?: boolean }
   | { type: "frame"; frame: number; playing: boolean }
   | { type: "ended" }
   | { type: "error"; message: string; stack?: string }
@@ -54,6 +61,10 @@ export type FromPlayerMessage =
   | { type: "sceneError"; clipId: string; file: string; exportName: string; message: string; stack?: string }
   /** That scene runs again (a later rebuild or a fix), so its issue can go away. */
   | { type: "sceneOk"; clipId: string }
+  /** A scene drawn live lost frames while it played: it needs a smooth preview. */
+  | { type: "sceneStutter"; clipId: string }
+  /** Paused, a scene has drawn this frame of the composition: what is on screen is the scene itself, finished. */
+  | { type: "sceneDrawn"; clipId: string; frame: number }
   /** A build failed while the page runs; the last good bundle is still on screen. */
   | { type: "buildProblem"; message: string; files: string[] }
   /** A scene is about to have the graphics card build shaders, or draw with new ones (ms since the epoch). */
@@ -76,6 +87,8 @@ const FROM_PLAYER_TYPES: ReadonlySet<string> = new Set<FromPlayerMessage["type"]
   "error",
   "sceneError",
   "sceneOk",
+  "sceneStutter",
+  "sceneDrawn",
   "buildProblem",
   "shaders",
   "clipClicked",

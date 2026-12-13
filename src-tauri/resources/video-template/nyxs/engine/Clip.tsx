@@ -105,7 +105,7 @@ const ClipFrame: React.FC<ClipFrameProps> = ({ clip, track, composition, assets,
       content = <ShapeContent clip={clip} />;
       break;
     case "scene":
-      content = <SceneContent clip={clip} />;
+      content = <SceneContent clip={clip} visibleFrames={clip.durationInFrames + (exitTransition?.durationInFrames ?? 0)} />;
       break;
   }
 

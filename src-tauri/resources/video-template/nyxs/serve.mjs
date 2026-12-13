@@ -10,6 +10,7 @@
 //
 //   node <runtime>/nyxs/serve.mjs --project <dir> [--port 0] [--outdir <dir>] [--host 127.0.0.1]
 //        [--watch-stdin] [--entry <file>] [--public-dir <dir>] [--node-path <dir>]...
+//        [--scene-previews <dir>]
 //   node <runtime>/nyxs/serve.mjs --prebuild
 //
 // --project is the video project. A light project (no package.json: timeline.json, scenes/,
@@ -22,6 +23,8 @@
 // --entry overrides the Remotion entry point (default: remotion.config's setEntryPoint, then
 // the usual src/index.ts(x) places). --public-dir overrides public/ (default: setPublicDir).
 // --node-path adds more folders to resolve packages from.
+// --scene-previews is where the app keeps the scenes' smooth previews (scenePreview.mjs), served at
+// /scene-preview/<key>/<stretch>.mp4.
 
 import { createHash } from "node:crypto";
 import { createReadStream, existsSync, mkdirSync, readdirSync, readFileSync, rmSync, statSync, watch, writeFileSync } from "node:fs";
@@ -41,7 +44,7 @@ phase("node");
 const runtimeDir = path.resolve(nyxsDir, "..");
 
 function parseArgs(argv) {
-  const args = { port: 0, host: "127.0.0.1", outdir: null, watchStdin: false, project: null, entry: null, publicDir: null, nodePaths: [], checkScene: null };
+  const args = { port: 0, host: "127.0.0.1", outdir: null, watchStdin: false, project: null, entry: null, publicDir: null, nodePaths: [], checkScene: null, scenePreviews: null };
   for (let i = 0; i < argv.length; i++) {
     const a = argv[i];
     const [flag, inline] = a.startsWith("--") && a.includes("=") ? [a.slice(0, a.indexOf("=")), a.slice(a.indexOf("=") + 1)] : [a, undefined];
@@ -58,6 +61,7 @@ function parseArgs(argv) {
     else if (flag === "--entry") args.entry = value();
     else if (flag === "--public-dir") args.publicDir = value();
     else if (flag === "--node-path") args.nodePaths.push(path.resolve(value()));
+    else if (flag === "--scene-previews") args.scenePreviews = path.resolve(value());
     else if (flag === "--watch-stdin") args.watchStdin = true;
     else if (flag === "--prebuild") args.prebuild = true;
     else if (flag === "--check-scene") args.checkScene = value();
@@ -955,6 +959,14 @@ const server = createServer(async (req, res) => {
     // The user's asset library, shared by every project (`asset()` in the kit).
     if (p.startsWith("/library/")) {
       const file = safeFile(libraryItems(), p.slice("/library".length));
+      if (!file) return send(res, 404, "Not found");
+      return serveFile(req, res, file, "no-cache");
+    }
+
+    if (p.startsWith("/scene-preview/")) {
+      // Only finished stretches: the records beside them, and the halves being written, aren't for the page.
+      const rest = p.slice("/scene-preview".length);
+      const file = args.scenePreviews && /^\/[a-f0-9]+\/[\w-]+\.mp4$/.test(rest) ? safeFile(args.scenePreviews, rest) : null;
       if (!file) return send(res, 404, "Not found");
       return serveFile(req, res, file, "no-cache");
     }

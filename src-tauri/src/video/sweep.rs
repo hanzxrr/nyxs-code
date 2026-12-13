@@ -21,10 +21,11 @@ pub const DRAFTS_DIR: &str = "drafts";
 
 /// How old each part of a project's cache may get before a sweep removes it. Everything there is
 /// made again when it's needed.
-const KEEP: [(&str, Duration); 4] = [
+const KEEP: [(&str, Duration); 5] = [
     ("bundles", Duration::from_secs(2 * 24 * 60 * 60)),
     ("frames", Duration::from_secs(2 * 24 * 60 * 60)),
     ("review", DAY),
+    ("scene-preview", Duration::from_secs(14 * 24 * 60 * 60)),
     ("stills", Duration::from_secs(7 * 24 * 60 * 60)),
 ];
 

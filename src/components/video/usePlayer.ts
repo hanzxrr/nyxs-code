@@ -9,6 +9,8 @@ import { getPlayhead, getTimelineState, isGestureActive, setPlayhead, subscribeP
 import { logSlowShaders, logVideoEvent, registerLivePlayer, type SceneIssue } from "@/lib/video/videoControl";
 import { acquirePlayer, releasePlayer, resetPlayer } from "./playerClient";
 import { createLoadSender, type LoadSender } from "./playerSync";
+import { usePlayingSignal } from "./usePlayingSignal";
+import { useScenePreviews } from "./useScenePreviews";
 
 /** How long the player may take to say "ready" before the panel shows what went wrong. */
 const READY_TIMEOUT_MS = 20_000;
@@ -45,6 +47,8 @@ export interface PlayerState {
   timedOut: boolean;
   /** Its page was let go after a while out of sight (SLEEP_AFTER_MS). */
   asleep: boolean;
+  /** Its page can play the scenes' smooth previews. */
+  smoothPreviews: boolean;
 }
 
 const INITIAL: PlayerState = {
@@ -65,6 +69,7 @@ const INITIAL: PlayerState = {
   lastMessage: null,
   timedOut: false,
   asleep: false,
+  smoothPreviews: false,
 };
 
 /** The project's player iframe: starts its server, keeps it in sync with the store (document,
@@ -78,11 +83,21 @@ export function usePlayer(workspace: string, slug: string, serverEpoch = 0, visi
   useEffect(() => { stateRef.current = state; }, [state]);
   const patch = useCallback((p: Partial<PlayerState>) => setState((s) => ({ ...s, ...p })), []);
 
+  usePlayingSignal(state.ready && state.playing);
+
   const timeline = useTimelineStore((s) => s.timeline);
   const compositionId = useTimelineStore((s) => s.compositionId);
   const selectedClipId = useTimelineStore((s) => (s.selection.clipIds.length === 1 ? s.selection.clipIds[0] : null));
 
-  const send = useCallback((msg: ToPlayerMessage) => postToPlayer(iframeRef.current, msg), []);
+  /** The scene clips that have drawn the frame they are paused on, by clip id. */
+  const drawnRef = useRef(new Map<string, number>());
+  const send = useCallback((msg: ToPlayerMessage) => {
+    // The scenes draw again with another document.
+    if (msg.type === "load") drawnRef.current.clear();
+    postToPlayer(iframeRef.current, msg);
+  }, []);
+
+  const previews = useScenePreviews(workspace, slug, { timeline, compositionId, active: state.ready && state.smoothPreviews && visible, playing: state.playing, send });
 
   // The document goes to the player coalesced: a burst of edits (the agent's tools, an undo of one)
   // reloads the composition once, with the last state, and a drag reloads it once per frame.
@@ -178,6 +193,7 @@ export function usePlayer(workspace: string, slug: string, serverEpoch = 0, visi
     const s = getTimelineState();
     const st = stateRef.current;
     send({ type: "setUi", sceneUnavailable });
+    previews.resend();
     send({ type: "setPanSources", map: panUrlsFor(workspace, slug) ?? {} });
     if (s.timeline && s.compositionId) sendLoad(s.timeline, s.compositionId, { now: true });
     send({ type: "setLoop", loop: st.loop });
@@ -188,7 +204,7 @@ export function usePlayer(workspace: string, slug: string, serverEpoch = 0, visi
     send({ type: "setZoom", zoom: st.zoom });
     send({ type: "setOverlay", safeAreas: st.safeAreas, grid: st.grid, selectedClipId: s.selection.clipIds.length === 1 ? s.selection.clipIds[0] : null });
     send({ type: "seek", frame: getPlayhead() });
-  }, [sceneUnavailable, send, sendLoad, workspace, slug]);
+  }, [sceneUnavailable, previews, send, sendLoad, workspace, slug]);
 
   // Repeating follows the In/Out span: marking or clearing it changes what the loop repeats.
   const inPoint = useTimelineStore((s) => s.inPoint);
@@ -212,12 +228,16 @@ export function usePlayer(workspace: string, slug: string, serverEpoch = 0, visi
       switch (msg.type) {
         case "ready":
           // A new page: whatever the last one reported is gone (it says so again if it persists).
-          patch({ ready: true, sceneError: null, sceneIssues: [], timedOut: false });
+          patch({ ready: true, smoothPreviews: !!msg.smoothPreviews, sceneError: null, sceneIssues: [], timedOut: false });
           pushAll();
           // Play pressed during the wait; pushAll restored everything else.
           if (stateRef.current.playing && visibleRef.current) send({ type: "play" });
           break;
+        case "sceneDrawn":
+          drawnRef.current.set(msg.clipId, msg.frame);
+          break;
         case "frame":
+          if (msg.playing) drawnRef.current.clear();
           if (stateRef.current.ready && stateRef.current.playing !== msg.playing) patch({ playing: msg.playing });
           setPlayhead(msg.frame, "player");
           break;
@@ -240,6 +260,9 @@ export function usePlayer(workspace: string, slug: string, serverEpoch = 0, visi
           setState((s) => (s.sceneIssues.some((i) => i.id === id) ? { ...s, sceneIssues: s.sceneIssues.filter((i) => i.id !== id) } : s));
           break;
         }
+        case "sceneStutter":
+          previews.stutter(msg.clipId);
+          break;
         case "buildProblem": {
           const issue: SceneIssue = { id: "build", kind: "build", file: msg.files[0], message: msg.message };
           setState((s) => ({ ...s, sceneIssues: [...s.sceneIssues.filter((i) => i.id !== "build"), issue] }));
@@ -260,13 +283,14 @@ export function usePlayer(workspace: string, slug: string, serverEpoch = 0, visi
         case "bundleRebuilt":
           // The new build is in; what the old one couldn't compile says so again if it still does.
           patch({ sceneError: null, sceneIssues: [] });
+          previews.rebuilt();
           pushAll();
           break;
       }
     };
     window.addEventListener("message", onMessage);
     return () => window.removeEventListener("message", onMessage);
-  }, [patch, pushAll, send, workspace, slug]);
+  }, [patch, previews, pushAll, send, workspace, slug]);
 
   // The document and composition: the player redraws once per burst, always with the last one.
   useEffect(() => {
@@ -376,6 +400,18 @@ export function usePlayer(workspace: string, slug: string, serverEpoch = 0, visi
           stayAwake();
           return actionsRef.current;
         },
+        realScenes: (run) => {
+          loadsRef.current?.flush();
+          return previews.without(run);
+        },
+        scenesDrawn: async (clipIds, frame, ms) => {
+          const until = Date.now() + ms;
+          while (!clipIds.every((id) => drawnRef.current.get(id) === frame)) {
+            if (Date.now() > until) return false;
+            await new Promise((r) => setTimeout(r, 50));
+          }
+          return true;
+        },
         cleanOverlay: async (run) => {
           send({ type: "setOverlay", safeAreas: false, grid: false, selectedClipId: null });
           // A frame for the player to redraw without them.
@@ -389,7 +425,7 @@ export function usePlayer(workspace: string, slug: string, serverEpoch = 0, visi
           }
         },
       }),
-    [workspace, slug, send, stayAwake],
+    [workspace, slug, previews, send, stayAwake],
   );
 
   return { iframeRef, state, actions };

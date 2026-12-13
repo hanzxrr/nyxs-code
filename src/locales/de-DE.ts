@@ -3825,6 +3825,7 @@ const t: Translations = {
     captionsTilt: "Neigung",
     preparingGraphics: "Grafikkarte wird vorbereitet",
     preparingRender: "Rendering wird vorbereitet",
+    previewPreparing: "Flüssige Vorschau wird vorbereitet · {percent} %",
   },
   videoAgent: {
     frameThumbnailAlt: "Gerendertes Bild",

@@ -41,6 +41,8 @@ function compositionArea(iframe: HTMLIFrameElement, comp: Composition, zoom: "fi
 
 const PLAYER_WAIT_MS = 20_000;
 const MIN_CAPTURE_WIDTH = 480;
+/** A scene that still isn't drawn by then is captured as it is. */
+const SCENE_WAIT_MS = 8_000;
 
 /** A capture from the player past this waited for something. */
 export const SLOW_CAPTURE_MS = 2_500;
@@ -61,21 +63,27 @@ export async function capturePlayer(t: VideoTarget, comp: Composition, frame: nu
     if (player.state().startError || player.state().timedOut || Date.now() > until) return null;
     await wait(100);
   }
-  if (player.state().playing) player.actions().pause();
-  t.setPlayhead(frame);
-  // The player paints the frame after the seek; footage takes longer to decode than the rest.
-  const footage = comp.tracks.some((tr) => !tr.hidden && tr.clips.some((c) => (c.type === "video" || c.type === "scene") && c.from <= frame && frame < clipEnd(c)));
-  await frames(2);
-  await wait(footage ? 900 : 300);
-  const iframe = player.iframe();
-  const area = iframe && compositionArea(iframe, comp, player.state().zoom);
-  // In a narrow panel the picture is too small to judge text: the render has every pixel.
-  if (!area || area.width < MIN_CAPTURE_WIDTH) return null;
-  const shot = await player.cleanOverlay(() => captureArea(area));
-  return {
-    text: `Frame ${frame} of "${comp.id}" (${formatTimecode(frame, comp.fps)}), ${shot.width}x${shot.height}, as the live player draws it (captured from the app's webview, without the selection box).`,
-    image: { data: shot.data, mediaType: "image/jpeg" },
-  };
+  // The scene itself, also if the user was watching its smooth preview.
+  return player.realScenes(async () => {
+    if (player.state().playing) player.actions().pause();
+    t.setPlayhead(frame);
+    // The player paints the frame after the seek; footage takes longer to decode than the rest.
+    const footage = comp.tracks.some((tr) => !tr.hidden && tr.clips.some((c) => (c.type === "video" || c.type === "scene") && c.from <= frame && frame < clipEnd(c)));
+    await frames(2);
+    await wait(footage ? 900 : 300);
+    // A 3D scene that wasn't at this moment yet can take seconds to load and draw it.
+    const scenes = comp.tracks.flatMap((tr) => (tr.hidden ? [] : tr.clips.filter((c) => c.type === "scene" && c.from <= frame && frame < clipEnd(c)).map((c) => c.id)));
+    await player.scenesDrawn(scenes, frame, SCENE_WAIT_MS);
+    const iframe = player.iframe();
+    const area = iframe && compositionArea(iframe, comp, player.state().zoom);
+    // In a narrow panel the picture is too small to judge text: the render has every pixel.
+    if (!area || area.width < MIN_CAPTURE_WIDTH) return null;
+    const shot = await player.cleanOverlay(() => captureArea(area));
+    return {
+      text: `Frame ${frame} of "${comp.id}" (${formatTimecode(frame, comp.fps)}), ${shot.width}x${shot.height}, as the live player draws it (captured from the app's webview, without the selection box).`,
+      image: { data: shot.data, mediaType: "image/jpeg" },
+    };
+  });
 }
 
 /** The frame rendered by Remotion, as an export would have it. */

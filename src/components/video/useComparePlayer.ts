@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import { isPlayerMessage, postToPlayer } from "@/lib/video/playerProtocol";
+import { useGivenPreviews } from "@/lib/video/scenePreviewFeed";
 import type { Timeline } from "@/lib/video/timelineSchema";
 import { createLoadSender, type LoadSender } from "./playerSync";
 
@@ -68,6 +69,12 @@ export function useComparePlayer(o: Options): ComparePlayer {
     // Frame, playing, rate and zoom keep arriving through their own effects below.
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [ready, o.timeline, o.compositionId, o.url]);
+
+  // Only the effects differ, and the player puts those on top: drawn live, its scenes would stop both players.
+  const previews = useGivenPreviews();
+  useEffect(() => {
+    if (ready) postToPlayer(ref.current, { type: "setScenePreviews", previews });
+  }, [ready, previews]);
 
   useEffect(() => {
     if (ready) postToPlayer(ref.current, { type: "seek", frame: o.frame });

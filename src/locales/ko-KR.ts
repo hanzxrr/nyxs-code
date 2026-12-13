@@ -3825,6 +3825,7 @@ const t: Translations = {
     captionsTilt: "기울기",
     preparingGraphics: "그래픽 카드 준비 중",
     preparingRender: "렌더링 준비 중",
+    previewPreparing: "부드러운 미리보기 준비 중 · {percent}%",
   },
   videoAgent: {
     frameThumbnailAlt: "렌더링된 프레임",
