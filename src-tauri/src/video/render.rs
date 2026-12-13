@@ -320,44 +320,18 @@ pub(super) fn script_command(
     env::toolchain().node_script(runtime, &script, &["--project", &project_arg, &file])
 }
 
-/// render.mjs lowers its own priority and its children inherit that, but Chrome's GPU process
-/// raises itself to above normal. A job's priority limit is the one thing it can't undo. Node
-/// starts nothing before this runs, so the whole tree lands in the job.
-#[cfg(windows)]
+/// Puts a render started with a plain `spawn` (the end-to-end tests') in the renders' job, which
+/// keeps it below normal priority: Chrome's GPU process raises itself to above normal, and a
+/// job's priority limit is the one thing it can't undo.
+#[cfg(all(test, windows))]
 pub(super) fn keep_below_normal(child: &Child) {
-    use std::os::windows::io::AsRawHandle;
-    use windows_sys::Win32::Foundation::{CloseHandle, HANDLE};
-    use windows_sys::Win32::System::JobObjects::{
-        AssignProcessToJobObject, CreateJobObjectW, JobObjectBasicLimitInformation,
-        SetInformationJobObject, JOBOBJECT_BASIC_LIMIT_INFORMATION,
-        JOB_OBJECT_LIMIT_PRIORITY_CLASS,
-    };
-    use windows_sys::Win32::System::Threading::BELOW_NORMAL_PRIORITY_CLASS;
-    static JOB: OnceLock<usize> = OnceLock::new();
-    let job = *JOB.get_or_init(|| unsafe {
-        let job = CreateJobObjectW(std::ptr::null(), std::ptr::null());
-        if job.is_null() {
-            return 0;
-        }
-        let mut info: JOBOBJECT_BASIC_LIMIT_INFORMATION = std::mem::zeroed();
-        info.LimitFlags = JOB_OBJECT_LIMIT_PRIORITY_CLASS;
-        info.PriorityClass = BELOW_NORMAL_PRIORITY_CLASS;
-        let ok = SetInformationJobObject(
-            job,
-            JobObjectBasicLimitInformation,
-            &info as *const _ as *const std::ffi::c_void,
-            std::mem::size_of::<JOBOBJECT_BASIC_LIMIT_INFORMATION>() as u32,
-        );
-        if ok == 0 {
-            CloseHandle(job);
-            return 0;
-        }
-        job as usize
-    });
-    if job != 0 {
-        // Outside the job it still runs, as render.mjs's own lowering left it.
-        unsafe { AssignProcessToJobObject(job as HANDLE, child.as_raw_handle() as HANDLE) };
-    }
+    crate::agent::cli_process::join_render_job(child);
+}
+
+/// Starts a render's Node already in the renders' job: what it starts (Chrome, ffmpeg) is born
+/// there too, ends with Nyxs however Nyxs ends, and stays below normal priority.
+pub(super) fn spawn_render_process(cmd: &mut std::process::Command) -> std::io::Result<Child> {
+    crate::agent::cli_process::spawn_render(cmd)
 }
 
 pub fn start(
@@ -388,11 +362,8 @@ pub fn start(
     );
     let mut cmd = render_command(app, workspace, slug, &dir, &id, request)?;
     cmd.stdout(Stdio::piped()).stderr(Stdio::piped());
-    let mut child = cmd
-        .spawn()
-        .map_err(|e| format!("Couldn't start the render: {e}"))?;
-    #[cfg(windows)]
-    keep_below_normal(&child);
+    let mut child =
+        spawn_render_process(&mut cmd).map_err(|e| format!("Couldn't start the render: {e}"))?;
     let stdout = child.stdout.take();
     let stderr = child.stderr.take();
     let child = Arc::new(Mutex::new(child));
@@ -911,6 +882,39 @@ mod tests {
         std::io::Read::read_to_string(&mut child.stdout.take().unwrap(), &mut out).unwrap();
         child.wait().unwrap();
         assert_eq!(out.trim(), "BelowNormal");
+    }
+
+    /// A render's Node starts Chrome and ffmpeg: they all end with Nyxs and stay below normal.
+    #[cfg(windows)]
+    #[test]
+    fn a_render_and_what_it_starts_end_with_the_app() {
+        use crate::agent::cli_process::{children_named, in_render_job, yields_to_ui};
+        let mut cmd = std::process::Command::new("cmd");
+        cmd.args(["/c", "waitfor /T 6 NyxsRenderJobTest >nul"])
+            .stdin(Stdio::null())
+            .stdout(Stdio::null())
+            .stderr(Stdio::null());
+        let mut child = spawn_render_process(&mut cmd).unwrap();
+        let deadline = std::time::Instant::now() + Duration::from_secs(5);
+        let kid = loop {
+            if let Some(&kid) = children_named(child.id(), "waitfor.exe").first() {
+                break kid;
+            }
+            assert!(
+                std::time::Instant::now() < deadline,
+                "cmd never started waitfor"
+            );
+            std::thread::sleep(Duration::from_millis(20));
+        };
+        let checks = [
+            in_render_job(child.id()),
+            in_render_job(kid),
+            yields_to_ui(child.id()),
+            yields_to_ui(kid),
+        ];
+        crate::agent::kill_tree(&mut child);
+        let _ = child.wait();
+        assert_eq!(checks, [true; 4]);
     }
 
     #[test]

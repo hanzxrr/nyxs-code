@@ -127,9 +127,8 @@ fn run_in(task: &Task, work: &Path, report: Report) -> Result<Value, String> {
         cmd.env(var, work);
     }
     cmd.stdout(Stdio::piped()).stderr(Stdio::piped());
-    let mut child = cmd
-        .spawn()
-        .map_err(|e| format!("Couldn't start {}: {e}", task.script))?;
+    let mut child =
+        env::spawn(&mut cmd).map_err(|e| format!("Couldn't start {}: {e}", task.script))?;
     let stdout = child.stdout.take();
     let stderr = child.stderr.take();
     let child = Arc::new(Mutex::new(child));

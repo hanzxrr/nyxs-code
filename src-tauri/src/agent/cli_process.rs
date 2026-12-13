@@ -107,8 +107,34 @@ pub(crate) fn spawn_tied(cmd: &mut Command) -> std::io::Result<Child> {
     Ok(child)
 }
 
+/// `spawn_contained` at the priority the process sets itself (the video's player server, scripts,
+/// ffmpeg, npm): on Windows it and all it starts end with Nyxs however Nyxs ends.
+pub(crate) fn spawn_owned(cmd: &mut Command) -> std::io::Result<Child> {
+    #[cfg(windows)]
+    return super::job::spawn_owned(cmd);
+    #[cfg(not(windows))]
+    return cmd.spawn();
+}
+
+/// Starts a video render (Remotion's Node, its Chrome and ffmpeg): on Windows it and all it starts
+/// end with Nyxs however Nyxs ends, and stay below normal priority.
+pub(crate) fn spawn_render(cmd: &mut Command) -> std::io::Result<Child> {
+    #[cfg(windows)]
+    return super::job::spawn_render(cmd);
+    #[cfg(not(windows))]
+    return cmd.spawn();
+}
+
+/// Puts a process started some other way in the renders' job (see `spawn_render`).
 #[cfg(all(test, windows))]
-pub(crate) use super::job::in_agent_job;
+pub(crate) fn join_render_job(child: &Child) {
+    super::job::join_render_job(child);
+}
+
+#[cfg(all(test, windows))]
+pub(crate) use super::job::{
+    children_named, in_agent_job, in_render_job, render_job_state, yields_to_ui,
+};
 
 /// `spawn_tied` for a process started some other way (a terminal's shell).
 pub(crate) fn tie_to_app(pid: u32) {

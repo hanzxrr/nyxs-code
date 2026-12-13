@@ -594,9 +594,7 @@ fn run_install(app: &AppHandle, slug: &str, dir: &Path) -> Result<(), String> {
     cmd.args(["install", "--no-audit", "--no-fund", "--loglevel=http"])
         .stdout(Stdio::piped())
         .stderr(Stdio::piped());
-    let mut child = cmd
-        .spawn()
-        .map_err(|e| format!("Couldn't start npm install: {e}"))?;
+    let mut child = env::spawn(&mut cmd).map_err(|e| format!("Couldn't start npm install: {e}"))?;
     let tail = std::sync::Arc::new(std::sync::Mutex::new(Vec::<String>::new()));
     let pipes: Vec<Box<dyn std::io::Read + Send>> = [
         child

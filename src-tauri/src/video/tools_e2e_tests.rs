@@ -183,7 +183,8 @@ fn runs_every_task_for_real() {
 }
 
 /// What the app does for a render: the real render.mjs inside the priority job, with NVENC when the
-/// machine has it. Prints every process's priority while it runs: 6 is below normal, 8 normal.
+/// machine has it. Prints every process's priority while it runs (6 is below normal, 8 normal)
+/// and whether it is in the renders' job, which ends it with Nyxs.
 #[cfg(windows)]
 #[test]
 #[ignore]
@@ -208,8 +209,7 @@ fn renders_inside_the_priority_job() {
     assert_eq!(t["compositions"][0]["id"], "Main");
     let mut cmd = render::script_command(&rt, &ws, "demo", &dir, "job", request).unwrap();
     cmd.stdout(Stdio::piped()).stderr(Stdio::null());
-    let mut child = cmd.spawn().unwrap();
-    render::keep_below_normal(&child);
+    let mut child = render::spawn_render_process(&mut cmd).unwrap();
     let out = child.stdout.take().unwrap();
 
     let done = std::sync::Arc::new(std::sync::atomic::AtomicBool::new(false));
@@ -222,12 +222,24 @@ fn renders_inside_the_priority_job() {
                     .args([
                         "-NoProfile",
                         "-Command",
-                        "Get-CimInstance Win32_Process | Where-Object { $_.Name -match 'chrome-headless|remotion|ffmpeg' } | ForEach-Object { $_.Name + ' ' + $_.Priority }",
+                        "Get-CimInstance Win32_Process | Where-Object { $_.Name -match 'chrome-headless|remotion|ffmpeg' } | ForEach-Object { $_.Name + ' ' + $_.Priority + ' ' + $_.ProcessId }",
                     ])
                     .output()
                     .unwrap();
                 for line in String::from_utf8_lossy(&list.stdout).lines() {
-                    seen.insert(line.trim().to_string());
+                    // "name priority pid" becomes "name priority in-job": a process outside the
+                    // renders' job would outlive Nyxs.
+                    let Some((rest, pid)) = line.trim().rsplit_once(' ') else {
+                        continue;
+                    };
+                    let Ok(pid) = pid.parse::<u32>() else {
+                        continue;
+                    };
+                    // A short-lived one (an ffmpeg probe) may be gone before it can be looked at.
+                    let Some(inside) = crate::agent::cli_process::render_job_state(pid) else {
+                        continue;
+                    };
+                    seen.insert(format!("{rest} {}", if inside { "job" } else { "outside" }));
                 }
             }
             seen
@@ -251,8 +263,11 @@ fn renders_inside_the_priority_job() {
     assert_eq!(last["type"], "done");
     assert!(output.is_file());
     assert!(!seen.is_empty(), "the sampler saw no process");
-    let above: Vec<_> = seen.iter().filter(|l| !l.ends_with(" 6")).collect();
-    assert!(above.is_empty(), "not below normal: {above:?}");
+    let above: Vec<_> = seen.iter().filter(|l| !l.ends_with(" 6 job")).collect();
+    assert!(
+        above.is_empty(),
+        "not below normal or outside the job: {above:?}"
+    );
 }
 
 #[test]

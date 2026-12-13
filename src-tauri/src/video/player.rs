@@ -234,9 +234,8 @@ pub(super) fn start_server(
     cmd.stdin(Stdio::piped())
         .stdout(Stdio::piped())
         .stderr(Stdio::piped());
-    let mut child = cmd
-        .spawn()
-        .map_err(|e| format!("Couldn't start the video player: {e}"))?;
+    let mut child =
+        env::spawn(&mut cmd).map_err(|e| format!("Couldn't start the video player: {e}"))?;
 
     let (tx, rx) = mpsc::channel::<u16>();
     if let Some(out) = child.stdout.take() {

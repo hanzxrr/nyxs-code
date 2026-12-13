@@ -185,6 +185,14 @@ pub(super) fn run_capture_with_input(
     spawn_and_collect(cmd, Some(input), timeout)
 }
 
+/// Starts one of the video's processes (the player server, a script, ffmpeg, npm). On Windows it
+/// and all it starts end with Nyxs however Nyxs ends (a crash, a forced close, the updater): a
+/// player server or an install left running took memory and CPU until the next restart. Renders
+/// go through `render::spawn_render_process` instead, which also keeps them below normal.
+pub(super) fn spawn(cmd: &mut Command) -> std::io::Result<Child> {
+    crate::agent::cli_process::spawn_owned(cmd)
+}
+
 fn spawn_and_collect(
     mut cmd: Command,
     input: Option<&[u8]>,
@@ -197,9 +205,8 @@ fn spawn_and_collect(
     })
     .stdout(Stdio::piped())
     .stderr(Stdio::piped());
-    let mut child = cmd
-        .spawn()
-        .map_err(|e| format!("Couldn't start {:?}: {e}", cmd.get_program()))?;
+    let mut child =
+        spawn(&mut cmd).map_err(|e| format!("Couldn't start {:?}: {e}", cmd.get_program()))?;
     if let (Some(input), Some(mut stdin)) = (input, child.stdin.take()) {
         stdin
             .write_all(input)
@@ -314,6 +321,45 @@ pub(super) fn template_dir(app: &AppHandle) -> Result<PathBuf, String> {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    /// waitfor waits for a signal that never comes, and no other test starts it, so it can be
+    /// told apart among the test's children.
+    #[cfg(windows)]
+    #[test]
+    fn a_video_command_ends_with_the_app() {
+        use crate::agent::cli_process::{children_named, in_agent_job};
+        let run = std::thread::spawn(|| {
+            let mut cmd = Command::new("waitfor");
+            cmd.args(["/T", "6", "NyxsVideoJobTest"]);
+            let _ = run_capture(cmd, Duration::from_secs(30));
+        });
+        let deadline = Instant::now() + Duration::from_secs(5);
+        let pid = loop {
+            if let Some(&pid) = children_named(std::process::id(), "waitfor.exe").first() {
+                break pid;
+            }
+            assert!(Instant::now() < deadline, "waitfor never started");
+            std::thread::sleep(Duration::from_millis(20));
+        };
+        // It shows up as soon as it is created, suspended, a moment before it joins the job.
+        let inside = loop {
+            if in_agent_job(pid) {
+                break true;
+            }
+            if Instant::now() > deadline {
+                break false;
+            }
+            std::thread::sleep(Duration::from_millis(20));
+        };
+        let _ = Command::new("taskkill")
+            .args(["/PID", &pid.to_string(), "/F"])
+            .output();
+        run.join().unwrap();
+        assert!(
+            inside,
+            "a video command runs outside the job that ends with Nyxs"
+        );
+    }
 
     #[test]
     fn parses_versions() {

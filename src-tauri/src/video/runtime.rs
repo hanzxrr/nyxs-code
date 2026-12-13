@@ -552,9 +552,8 @@ fn run_streamed(
     report: Report,
 ) -> Result<(), String> {
     cmd.stdout(Stdio::piped()).stderr(Stdio::piped());
-    let mut child = cmd
-        .spawn()
-        .map_err(|e| format!("couldn't start {:?}: {e}", cmd.get_program()))?;
+    let mut child =
+        env::spawn(&mut cmd).map_err(|e| format!("couldn't start {:?}: {e}", cmd.get_program()))?;
     let tail = Mutex::new(Vec::<String>::new());
     let pipes: Vec<Box<dyn Read + Send>> = [
         child

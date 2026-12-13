@@ -185,6 +185,12 @@ fn spawn_detached(line: &str, dir: &str, show: bool) -> Result<u32, String> {
 /// A job that ends its processes when Nyxs ends, however it ends: its handle is never closed,
 /// so Windows closes it with the process. 0 when it couldn't be made.
 fn new_job(limits: u32) -> usize {
+    new_job_with(limits, 0)
+}
+
+/// `new_job`, with the priority class every process in it keeps (with
+/// `JOB_OBJECT_LIMIT_PRIORITY_CLASS` in `limits`).
+fn new_job_with(limits: u32, priority_class: u32) -> usize {
     unsafe {
         let job = CreateJobObjectW(std::ptr::null(), std::ptr::null());
         if job.is_null() {
@@ -192,6 +198,7 @@ fn new_job(limits: u32) -> usize {
         }
         let mut info: JOBOBJECT_EXTENDED_LIMIT_INFORMATION = std::mem::zeroed();
         info.BasicLimitInformation.LimitFlags = JOB_OBJECT_LIMIT_KILL_ON_JOB_CLOSE | limits;
+        info.BasicLimitInformation.PriorityClass = priority_class;
         let ok = SetInformationJobObject(
             job,
             JobObjectExtendedLimitInformation,
@@ -212,6 +219,33 @@ fn agent_job() -> Option<HANDLE> {
     static JOB: OnceLock<usize> = OnceLock::new();
     let job = *JOB.get_or_init(|| new_job(JOB_OBJECT_LIMIT_BREAKAWAY_OK));
     (job != 0).then_some(job as HANDLE)
+}
+
+/// Video renders: Remotion's Node, the Chrome it opens and ffmpeg. They end with Nyxs as the
+/// agent's job does, and keep below normal priority: render.mjs lowers its own and its children
+/// inherit that, but Chrome's GPU process raises itself to above normal, and a job's priority
+/// limit is the one thing it can't undo. No memory or process limit: a render can take gigabytes.
+fn render_job() -> Option<HANDLE> {
+    use windows_sys::Win32::System::JobObjects::JOB_OBJECT_LIMIT_PRIORITY_CLASS;
+    use windows_sys::Win32::System::Threading::BELOW_NORMAL_PRIORITY_CLASS;
+    static JOB: OnceLock<usize> = OnceLock::new();
+    let job = *JOB.get_or_init(|| {
+        new_job_with(
+            JOB_OBJECT_LIMIT_BREAKAWAY_OK | JOB_OBJECT_LIMIT_PRIORITY_CLASS,
+            BELOW_NORMAL_PRIORITY_CLASS,
+        )
+    });
+    (job != 0).then_some(job as HANDLE)
+}
+
+/// Puts a running process in the renders' job (see `render_job`). Best effort: outside it, it
+/// runs as before.
+#[cfg(test)]
+pub(crate) fn join_render_job(child: &Child) {
+    use std::os::windows::io::AsRawHandle;
+    if let Some(job) = render_job() {
+        unsafe { AssignProcessToJobObject(job, child.as_raw_handle() as HANDLE) };
+    }
 }
 
 /// The agent CLIs, Claude Code and the terminals' shells: they end with Nyxs, but what they
@@ -272,6 +306,25 @@ pub(crate) fn yields_to_ui(pid: u32) -> bool {
 /// program, PowerShell's first command) could be born outside the job and outlive Nyxs. Here
 /// the process starts suspended, joins the job, and only then runs its first instruction.
 pub(crate) fn spawn_contained(cmd: &mut std::process::Command) -> std::io::Result<Child> {
+    spawn_in(cmd, agent_job(), true)
+}
+
+/// `spawn_contained` at the priority the process sets itself: the video's player server, its
+/// scripts, ffmpeg and npm, which ran at normal priority before they were contained.
+pub(crate) fn spawn_owned(cmd: &mut std::process::Command) -> std::io::Result<Child> {
+    spawn_in(cmd, agent_job(), false)
+}
+
+/// `spawn_contained` in the renders' job (see `render_job`).
+pub(crate) fn spawn_render(cmd: &mut std::process::Command) -> std::io::Result<Child> {
+    spawn_in(cmd, render_job(), false)
+}
+
+fn spawn_in(
+    cmd: &mut std::process::Command,
+    job: Option<HANDLE>,
+    lower: bool,
+) -> std::io::Result<Child> {
     use std::os::windows::io::AsRawHandle;
     use std::os::windows::process::CommandExt;
     use windows_sys::Win32::System::Threading::CREATE_SUSPENDED;
@@ -280,13 +333,19 @@ pub(crate) fn spawn_contained(cmd: &mut std::process::Command) -> std::io::Resul
     let skip = SKIP_JOB.load(std::sync::atomic::Ordering::Relaxed);
     #[cfg(not(test))]
     let skip = false;
-    let Some(job) = agent_job().filter(|_| !skip) else {
+    let Some(job) = job.filter(|_| !skip) else {
         cmd.creation_flags(CREATE_NO_WINDOW);
-        return cmd.spawn().inspect(yield_to_ui);
+        let child = cmd.spawn()?;
+        if lower {
+            yield_to_ui(&child);
+        }
+        return Ok(child);
     };
     cmd.creation_flags(CREATE_NO_WINDOW | CREATE_SUSPENDED);
     let mut child = cmd.spawn()?;
-    yield_to_ui(&child);
+    if lower {
+        yield_to_ui(&child);
+    }
     // Not in the job is how it was before; it runs all the same.
     unsafe { AssignProcessToJobObject(job, child.as_raw_handle() as HANDLE) };
     if let Err(e) = resume(&child) {
@@ -324,6 +383,59 @@ pub(crate) fn in_agent_job(pid: u32) -> bool {
 #[cfg(test)]
 pub(crate) fn tied_to_app(pid: u32) -> bool {
     tied_job().is_some_and(|job| in_job(job, pid))
+}
+
+#[cfg(test)]
+pub(crate) fn in_render_job(pid: u32) -> bool {
+    render_job().is_some_and(|job| in_job(job, pid))
+}
+
+/// Whether a process is in the renders' job; None when it can't be opened (it has ended).
+#[cfg(test)]
+pub(crate) fn render_job_state(pid: u32) -> Option<bool> {
+    use windows_sys::Win32::System::JobObjects::IsProcessInJob;
+    use windows_sys::Win32::System::Threading::{OpenProcess, PROCESS_QUERY_LIMITED_INFORMATION};
+    let job = render_job()?;
+    unsafe {
+        let handle = OpenProcess(PROCESS_QUERY_LIMITED_INFORMATION, 0, pid);
+        if handle.is_null() {
+            return None;
+        }
+        let mut inside = 0;
+        let ok = IsProcessInJob(handle, job, &mut inside);
+        CloseHandle(handle);
+        (ok != 0).then_some(inside != 0)
+    }
+}
+
+/// The processes whose parent is `pid` and whose program is `exe` ("waitfor.exe").
+#[cfg(test)]
+pub(crate) fn children_named(pid: u32, exe: &str) -> Vec<u32> {
+    use windows_sys::Win32::System::Diagnostics::ToolHelp::{
+        CreateToolhelp32Snapshot, Process32FirstW, Process32NextW, PROCESSENTRY32W,
+        TH32CS_SNAPPROCESS,
+    };
+    let mut out = Vec::new();
+    unsafe {
+        let snap = CreateToolhelp32Snapshot(TH32CS_SNAPPROCESS, 0);
+        let mut e: PROCESSENTRY32W = std::mem::zeroed();
+        e.dwSize = std::mem::size_of::<PROCESSENTRY32W>() as u32;
+        let mut more = Process32FirstW(snap, &mut e) != 0;
+        while more {
+            let len = e
+                .szExeFile
+                .iter()
+                .position(|&c| c == 0)
+                .unwrap_or(e.szExeFile.len());
+            let name = String::from_utf16_lossy(&e.szExeFile[..len]);
+            if e.th32ParentProcessID == pid && name.eq_ignore_ascii_case(exe) {
+                out.push(e.th32ProcessID);
+            }
+            more = Process32NextW(snap, &mut e) != 0;
+        }
+        CloseHandle(snap);
+    }
+    out
 }
 
 /// The processes whose parent is `pid`.
