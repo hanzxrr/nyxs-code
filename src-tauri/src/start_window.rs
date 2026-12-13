@@ -87,6 +87,11 @@ pub fn open<R: Runtime>(app: &AppHandle<R>) {
     let Some(w) = app.get_window(MAIN_LABEL) else {
         return;
     };
+    // The strips along the edges that resize a window without a frame: Tauri doesn't add them to
+    // one that can hold several webviews until something sets this. The window-state plugin did in
+    // passing, while it put the window back as it was.
+    #[cfg(windows)]
+    let _ = w.set_resizable(true);
     let saved = app
         .path()
         .app_config_dir()
