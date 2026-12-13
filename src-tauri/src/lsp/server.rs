@@ -73,6 +73,8 @@ pub struct LspServer {
     /// Open documents: their version and language id, to open them again on a new server
     /// after this one crashes.
     open_docs: Mutex<HashMap<String, (i32, String)>>,
+    /// It answers a file's diagnostics when asked instead of publishing them (TypeScript 7).
+    pulls_diagnostics: bool,
     state: Arc<Mutex<ServerState>>,
 }
 
@@ -80,6 +82,14 @@ impl LspServer {
     pub fn spawn(workspace: &str, language: &str) -> Result<Arc<LspServer>, String> {
         if let Some(r) = crate::remote::parse(workspace) {
             return Self::spawn_remote(workspace, language, r);
+        }
+        if let Some(own) = super::discovery::project_typescript(workspace, language) {
+            match Self::spawn_local(workspace, language, &own) {
+                Ok(server) => return Ok(server),
+                // Its program is a package per system: a node_modules installed from WSL or
+                // another one doesn't have this one's. Nyxs' own TypeScript 6 reads the code too.
+                Err(e) => log::warn!("LSP: the project's TypeScript 7 didn't start ({e})"),
+            }
         }
         let resolved = resolve(language).ok_or_else(|| format!("LSP_NOT_INSTALLED:{language}"))?;
         match Self::spawn_local(workspace, language, &resolved) {
@@ -147,6 +157,7 @@ impl LspServer {
             language,
             bin_str,
             None,
+            resolved.pulls_diagnostics,
             LspChild::Local(child),
             Box::new(stdin),
             Box::new(stdout),
@@ -154,24 +165,44 @@ impl LspServer {
         )
     }
 
-    /// On a remote machine the server must be installed there (on its PATH): Nyxs' managed
-    /// downloads are for this PC.
+    /// On a remote machine the server must be installed there (on its PATH), unless the project
+    /// brings its own (TypeScript 7): Nyxs' managed downloads are for this PC.
     fn spawn_remote(
         workspace: &str,
         language: &str,
         r: crate::remote::RemotePath,
     ) -> Result<Arc<LspServer>, String> {
+        let info = crate::remote::info(&r.host).map_err(String::from)?;
+        let own = super::typescript::speaks(language)
+            .then(|| super::typescript::native_entry(workspace))
+            .flatten()
+            .and_then(|entry| crate::remote::parse(&entry));
+        if let Some(entry) = own {
+            let args = super::typescript::args(entry.path);
+            match Self::spawn_remote_program(workspace, language, &r, &info.os, "node", &args, true)
+            {
+                Ok(server) => return Ok(server),
+                Err(e) => log::warn!(
+                    "LSP: the project's TypeScript 7 didn't start on {} ({e})",
+                    r.host
+                ),
+            }
+        }
         let (program, args) = super::discovery::remote_command(language)
             .ok_or_else(|| format!("LSP_NOT_INSTALLED:{language}"))?;
-        let info = crate::remote::info(&r.host).map_err(String::from)?;
-        let command = if info.os == "windows" {
-            format!("& {program} {}", args.join(" "))
-        } else {
-            format!(
-                "command -v {program} >/dev/null 2>&1 || exit 127; exec {program} {}",
-                args.join(" ")
-            )
-        };
+        Self::spawn_remote_program(workspace, language, &r, &info.os, &program, &args, false)
+    }
+
+    fn spawn_remote_program(
+        workspace: &str,
+        language: &str,
+        r: &crate::remote::RemotePath,
+        os: &str,
+        program: &str,
+        args: &[String],
+        pulls_diagnostics: bool,
+    ) -> Result<Arc<LspServer>, String> {
+        let command = remote_command_line(os, program, args);
         let mut child = crate::remote::procs::spawn(
             &r.host,
             crate::remote::procs::Spawn {
@@ -202,7 +233,8 @@ impl LspServer {
             workspace,
             language,
             format!("{program} (on {})", r.host),
-            Some(r),
+            Some(r.clone()),
+            pulls_diagnostics,
             LspChild::Remote(handle),
             Box::new(stdin),
             Box::new(stdout),
@@ -216,6 +248,7 @@ impl LspServer {
         language: &str,
         bin_str: String,
         remote: Option<crate::remote::RemotePath>,
+        pulls_diagnostics: bool,
         child: LspChild,
         stdin: Box<dyn Write + Send>,
         stdout: Box<dyn Read + Send>,
@@ -240,6 +273,7 @@ impl LspServer {
             published: Mutex::new(HashMap::new()),
             changed: Mutex::new(HashMap::new()),
             open_docs: Mutex::new(HashMap::new()),
+            pulls_diagnostics,
             state: state.clone(),
         });
 
@@ -326,7 +360,9 @@ impl LspServer {
 
     fn initialize(&self) -> Result<(), String> {
         let root_uri = self.to_server_uri(&self.workspace);
-        let params = json!({
+        // Nothing is said about watching files (`didChangeWatchedFiles`): TypeScript 7 then does it
+        // itself, and Nyxs wouldn't.
+        let mut params = json!({
             "processId": std::process::id(),
             "rootUri": root_uri,
             "workspaceFolders": [{ "uri": root_uri, "name": "workspace" }],
@@ -343,6 +379,12 @@ impl LspServer {
             }
         });
 
+        // Only to a server that needs it: told that it can be asked, rust-analyzer stops
+        // publishing.
+        if self.pulls_diagnostics {
+            params["capabilities"]["textDocument"]["diagnostic"] =
+                json!({ "dynamicRegistration": false });
+        }
         self.request_timeout("initialize", params, INIT_TIMEOUT)?;
         self.notify("initialized", json!({}))?;
 
@@ -471,6 +513,9 @@ impl LspServer {
     /// one). False when none came in `timeout`: what's stored is from before the change, or
     /// there's nothing, and neither says the file is clean.
     pub fn wait_for_file(&self, uri: &str, timeout: Duration, settle: Duration) -> bool {
+        if self.pulls_diagnostics {
+            return self.pull_diagnostics(uri, timeout);
+        }
         let key = doc_key(uri);
         let deadline = Instant::now() + timeout;
         let (lock, cvar) = &*self.publish_signal;
@@ -496,6 +541,38 @@ impl LspServer {
             }
             match cvar.wait_timeout(guard, until - now) {
                 Ok((g, _)) => guard = g,
+                Err(_) => return false,
+            }
+        }
+    }
+
+    /// Asks the server for `uri`'s diagnostics and stores them, as if it had published them. They
+    /// are about the last text it was sent: it reads its messages in order. False when they
+    /// didn't come in `timeout`.
+    fn pull_diagnostics(&self, uri: &str, timeout: Duration) -> bool {
+        const AGAIN: Duration = Duration::from_millis(100);
+        let deadline = Instant::now() + timeout;
+        loop {
+            let left = deadline.saturating_duration_since(Instant::now());
+            let answer = self.request_timeout(
+                "textDocument/diagnostic",
+                json!({ "textDocument": { "uri": uri } }),
+                left,
+            );
+            match answer {
+                Ok(report) if report.get("items").is_some() => {
+                    store_diagnostics(&self.diagnostics, uri, report.get("items"));
+                    self.note_publish(uri);
+                    return true;
+                }
+                Ok(_) => return false,
+                // It drops a question when the project changes under it, to be asked again.
+                Err(_)
+                    if !matches!(self.state(), ServerState::Crashed(_))
+                        && Instant::now() + AGAIN < deadline =>
+                {
+                    std::thread::sleep(AGAIN)
+                }
                 Err(_) => return false,
             }
         }
@@ -691,8 +768,8 @@ fn spawn_reader(
                             }
                         }
                     }
-                    Incoming::ServerRequest { id, method, .. } => {
-                        let reply = server_request_reply(id, &method);
+                    Incoming::ServerRequest { id, method, params } => {
+                        let reply = server_request_reply(id, &method, &params);
                         let _ = server.send_raw(&reply);
                     }
                 }
@@ -725,11 +802,13 @@ fn doc_key(uri: &str) -> String {
 }
 
 fn handle_publish_diagnostics(store: &DiagnosticsMap, params: &Value) {
-    let Some(uri) = params.get("uri").and_then(|u| u.as_str()) else {
-        return;
-    };
-    let list: Vec<Diagnostic> = params
-        .get("diagnostics")
+    if let Some(uri) = params.get("uri").and_then(|u| u.as_str()) {
+        store_diagnostics(store, uri, params.get("diagnostics"));
+    }
+}
+
+fn store_diagnostics(store: &DiagnosticsMap, uri: &str, list: Option<&Value>) {
+    let list: Vec<Diagnostic> = list
         .and_then(|d| d.as_array())
         .map(|arr| arr.iter().filter_map(Diagnostic::from_value).collect())
         .unwrap_or_default();
@@ -738,9 +817,28 @@ fn handle_publish_diagnostics(store: &DiagnosticsMap, params: &Value) {
     }
 }
 
-fn server_request_reply(id: Value, method: &str) -> Value {
+/// The line that starts a server on a remote machine: 127 when the program isn't there.
+fn remote_command_line(os: &str, program: &str, args: &[String]) -> String {
+    let windows = os == "windows";
+    let args: Vec<String> = args
+        .iter()
+        .map(|a| crate::agent::cli_process::quote(a, windows))
+        .collect();
+    let args = args.join(" ");
+    if windows {
+        format!("& {program} {args}")
+    } else {
+        format!("command -v {program} >/dev/null 2>&1 || exit 127; exec {program} {args}")
+    }
+}
+
+fn server_request_reply(id: Value, method: &str, params: &Value) -> Value {
     match method {
-        "workspace/configuration" => response_envelope(id, json!([null])),
+        // One answer per section asked about: nothing set.
+        "workspace/configuration" => {
+            let asked = params.get("items").and_then(|i| i.as_array());
+            response_envelope(id, json!(vec![Value::Null; asked.map_or(1, Vec::len)]))
+        }
         "client/registerCapability"
         | "client/unregisterCapability"
         | "window/workDoneProgress/create"
@@ -782,6 +880,7 @@ mod tests {
             program: "cmd".into(),
             args: vec!["/C".into(), "ping -n 30 127.0.0.1 >nul".into()],
             source: "path",
+            pulls_diagnostics: false,
         };
         let mut child = LspServer::launch("", &resolved).unwrap();
         assert!(crate::agent::cli_process::in_agent_job(child.id()));
@@ -806,7 +905,9 @@ mod tests {
     }
 
     /// A server on a local socket that answers `initialize` and then does what the test says.
-    fn fake_server() -> (
+    fn fake_server(
+        pulls_diagnostics: bool,
+    ) -> (
         Arc<LspServer>,
         std::net::TcpStream,
         BufReader<std::net::TcpStream>,
@@ -818,6 +919,8 @@ mod tests {
         let mut their_in = BufReader::new(theirs);
         let answer = std::thread::spawn(move || {
             let init = read_message(&mut their_in).unwrap().unwrap();
+            let asks = &init["params"]["capabilities"]["textDocument"]["diagnostic"];
+            assert_eq!(asks.is_object(), pulls_diagnostics);
             write_message(
                 &mut their_out,
                 &response_envelope(init["id"].clone(), json!({ "capabilities": {} })),
@@ -833,6 +936,7 @@ mod tests {
             "typescript",
             "fake".into(),
             None,
+            pulls_diagnostics,
             LspChild::Local(child),
             Box::new(ours.try_clone().unwrap()),
             Box::new(ours),
@@ -860,7 +964,7 @@ mod tests {
 
     #[test]
     fn waits_for_the_edited_files_own_fresh_diagnostics() {
-        let (server, mut out, mut inp) = fake_server();
+        let (server, mut out, mut inp) = fake_server(false);
         let uri = "file:///E:/proj/src/a.ts";
         // Diagnostics from before the edit.
         publish(&mut out, uri, &["old error"]);
@@ -905,6 +1009,74 @@ mod tests {
     }
 
     #[test]
+    fn a_server_that_doesnt_publish_is_asked_for_the_files_diagnostics() {
+        let (server, mut out, mut inp) = fake_server(true);
+        let uri = "file:///E:/proj/src/a.ts";
+        let answers = std::thread::spawn(move || {
+            let mut asked = 0;
+            let mut methods = Vec::new();
+            while let Ok(Some(msg)) = read_message(&mut inp) {
+                methods.push(msg["method"].as_str().unwrap_or_default().to_string());
+                if msg["method"] != "textDocument/diagnostic" {
+                    continue;
+                }
+                assert_eq!(
+                    msg["params"]["textDocument"]["uri"],
+                    "file:///E:/proj/src/a.ts"
+                );
+                asked += 1;
+                let id = msg["id"].clone();
+                // The first time it was still reading the project.
+                let reply = if asked == 1 {
+                    error_envelope(id, -32802, "server cancelled")
+                } else {
+                    response_envelope(
+                        id,
+                        json!({ "kind": "full", "items": [{ "range": { "start": { "line": 0, "character": 6 }, "end": { "line": 0, "character": 7 } }, "severity": 1, "code": 2322, "source": "ts", "message": "wrong type" }] }),
+                    )
+                };
+                write_message(&mut out, &reply).unwrap();
+                if asked == 2 {
+                    break;
+                }
+            }
+            (methods, out, inp)
+        });
+        server.did_change(uri, "typescript", "const a: string = 1;");
+        let settle = Duration::from_millis(50);
+        assert!(server.wait_for_file(uri, Duration::from_secs(5), settle));
+        let found = server.diagnostics_for("file:///e%3A/proj/src/a.ts");
+        let codes: Vec<_> = found.values().flatten().map(|d| d.code.clone()).collect();
+        assert_eq!(codes, [Some("2322".to_string())]);
+        // Asked after the text was sent, so the answer is about it.
+        let (methods, _out, _inp) = answers.join().unwrap();
+        assert_eq!(methods[0], "textDocument/didOpen");
+        // Nobody answers now: that isn't a clean file.
+        assert!(!server.wait_for_file(uri, Duration::from_millis(200), settle));
+        server.kill();
+    }
+
+    #[test]
+    fn answers_each_section_of_the_configuration_asked_for() {
+        let params = json!({ "items": [{ "section": "js/ts" }, { "section": "editor" }] });
+        let reply = server_request_reply(json!(1), "workspace/configuration", &params);
+        assert_eq!(reply["result"], json!([null, null]));
+    }
+
+    #[test]
+    fn a_remote_server_gets_its_arguments_quoted() {
+        let args = super::super::typescript::args("/home/me/it's a repo/bin/tsc".into());
+        assert_eq!(
+            remote_command_line("linux", "node", &args),
+            r"command -v node >/dev/null 2>&1 || exit 127; exec node '/home/me/it'\''s a repo/bin/tsc' '--lsp' '--stdio'"
+        );
+        assert_eq!(
+            remote_command_line("windows", "node", &args),
+            "& node '/home/me/it''s a repo/bin/tsc' '--lsp' '--stdio'"
+        );
+    }
+
+    #[test]
     fn a_server_that_never_initializes_is_killed() {
         let mut child = silent_process();
         let pid = child.id();
@@ -915,6 +1087,7 @@ mod tests {
             "rust",
             "silent".into(),
             None,
+            false,
             LspChild::Local(child),
             Box::new(stdin),
             Box::new(stdout),

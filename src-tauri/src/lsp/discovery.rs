@@ -15,11 +15,19 @@ pub enum Launch {
         names: &'static [&'static str],
     },
     Node {
+        /// Each with its major version: the newest one of `typescript` (7) came without the file
+        /// its server runs, and `yaml-language-server` 2 is another program again.
         npm_packages: &'static [&'static str],
         bin_package: &'static str,
         bin_name: &'static str,
+        /// A file under `node_modules` the server doesn't start without: an install missing it
+        /// is done again.
+        needs: Option<&'static str>,
     },
 }
+
+/// What typescript-language-server runs, which TypeScript 7 no longer has.
+const TSSERVER: &str = "typescript/lib/tsserver.js";
 
 pub struct ServerSpec {
     pub language: &'static str,
@@ -31,18 +39,20 @@ pub const SERVER_SPECS: &[ServerSpec] = &[
     ServerSpec {
         language: "typescript",
         launch: Launch::Node {
-            npm_packages: &["typescript-language-server", "typescript"],
+            npm_packages: &["typescript-language-server@6", "typescript@6"],
             bin_package: "typescript-language-server",
             bin_name: "typescript-language-server",
+            needs: Some(TSSERVER),
         },
         args: &["--stdio"],
     },
     ServerSpec {
         language: "javascript",
         launch: Launch::Node {
-            npm_packages: &["typescript-language-server", "typescript"],
+            npm_packages: &["typescript-language-server@6", "typescript@6"],
             bin_package: "typescript-language-server",
             bin_name: "typescript-language-server",
+            needs: Some(TSSERVER),
         },
         args: &["--stdio"],
     },
@@ -56,72 +66,80 @@ pub const SERVER_SPECS: &[ServerSpec] = &[
     ServerSpec {
         language: "python",
         launch: Launch::Node {
-            npm_packages: &["pyright"],
+            npm_packages: &["pyright@1"],
             bin_package: "pyright",
             bin_name: "pyright-langserver",
+            needs: None,
         },
         args: &["--stdio"],
     },
     ServerSpec {
         language: "json",
         launch: Launch::Node {
-            npm_packages: &["vscode-langservers-extracted"],
+            npm_packages: &["vscode-langservers-extracted@4"],
             bin_package: "vscode-langservers-extracted",
             bin_name: "vscode-json-language-server",
+            needs: None,
         },
         args: &["--stdio"],
     },
     ServerSpec {
         language: "html",
         launch: Launch::Node {
-            npm_packages: &["vscode-langservers-extracted"],
+            npm_packages: &["vscode-langservers-extracted@4"],
             bin_package: "vscode-langservers-extracted",
             bin_name: "vscode-html-language-server",
+            needs: None,
         },
         args: &["--stdio"],
     },
     ServerSpec {
         language: "css",
         launch: Launch::Node {
-            npm_packages: &["vscode-langservers-extracted"],
+            npm_packages: &["vscode-langservers-extracted@4"],
             bin_package: "vscode-langservers-extracted",
             bin_name: "vscode-css-language-server",
+            needs: None,
         },
         args: &["--stdio"],
     },
     ServerSpec {
         language: "scss",
         launch: Launch::Node {
-            npm_packages: &["vscode-langservers-extracted"],
+            npm_packages: &["vscode-langservers-extracted@4"],
             bin_package: "vscode-langservers-extracted",
             bin_name: "vscode-css-language-server",
+            needs: None,
         },
         args: &["--stdio"],
     },
     ServerSpec {
         language: "less",
         launch: Launch::Node {
-            npm_packages: &["vscode-langservers-extracted"],
+            npm_packages: &["vscode-langservers-extracted@4"],
             bin_package: "vscode-langservers-extracted",
             bin_name: "vscode-css-language-server",
+            needs: None,
         },
         args: &["--stdio"],
     },
     ServerSpec {
         language: "yaml",
         launch: Launch::Node {
-            npm_packages: &["yaml-language-server"],
+            npm_packages: &["yaml-language-server@1"],
             bin_package: "yaml-language-server",
             bin_name: "yaml-language-server",
+            needs: None,
         },
         args: &["--stdio"],
     },
     ServerSpec {
         language: "bash",
         launch: Launch::Node {
-            npm_packages: &["bash-language-server"],
+            npm_packages: &["bash-language-server@5"],
             bin_package: "bash-language-server",
             bin_name: "bash-language-server",
+            needs: None,
         },
         args: &["start"],
     },
@@ -132,7 +150,7 @@ pub fn spec_for(language: &str) -> Option<&'static ServerSpec> {
 }
 
 /// The program and arguments to start a language's server on a remote machine, where it has
-/// to be on the PATH (`npm i -g typescript-language-server typescript`, `rustup component add
+/// to be on the PATH (`npm i -g typescript-language-server typescript@6`, `rustup component add
 /// rust-analyzer`...).
 pub fn remote_command(language: &str) -> Option<(String, Vec<String>)> {
     let spec = spec_for(language)?;
@@ -147,6 +165,24 @@ pub struct ResolvedCommand {
     pub program: PathBuf,
     pub args: Vec<String>,
     pub source: &'static str,
+    /// The server only answers a file's diagnostics when asked (`textDocument/diagnostic`),
+    /// instead of publishing them.
+    pub pulls_diagnostics: bool,
+}
+
+/// The command that starts the server TypeScript 7 comes with, when it's the one `workspace`
+/// uses (`typescript::native_entry`).
+pub fn project_typescript(workspace: &str, language: &str) -> Option<ResolvedCommand> {
+    if !super::typescript::speaks(language) {
+        return None;
+    }
+    let entry = super::typescript::native_entry(workspace)?;
+    Some(ResolvedCommand {
+        program: node_program()?,
+        args: super::typescript::args(entry),
+        source: "project",
+        pulls_diagnostics: true,
+    })
 }
 
 pub fn resolve(language: &str) -> Option<ResolvedCommand> {
@@ -163,6 +199,7 @@ pub fn resolve(language: &str) -> Option<ResolvedCommand> {
                     program: p,
                     args,
                     source: "path",
+                    pulls_diagnostics: false,
                 });
             }
             for name in *names {
@@ -172,6 +209,7 @@ pub fn resolve(language: &str) -> Option<ResolvedCommand> {
                         program: p,
                         args,
                         source: "managed",
+                        pulls_diagnostics: false,
                     });
                 }
             }
@@ -180,6 +218,7 @@ pub fn resolve(language: &str) -> Option<ResolvedCommand> {
         Launch::Node {
             bin_package,
             bin_name,
+            needs,
             ..
         } => {
             // A Node server can't be asked for its version (`--version` would start it): a
@@ -189,10 +228,11 @@ pub fn resolve(language: &str) -> Option<ResolvedCommand> {
                     program: shim,
                     args,
                     source: "path",
+                    pulls_diagnostics: false,
                 });
             }
             let servers = managed_servers_dir();
-            if !node_package_installed(&servers, bin_package) {
+            if !node_package_installed(&servers, bin_package, *needs) {
                 return None;
             }
             let pkg_dir = servers.join("node_modules").join(bin_package);
@@ -204,6 +244,7 @@ pub fn resolve(language: &str) -> Option<ResolvedCommand> {
                 program: node,
                 args: full,
                 source: "managed",
+                pulls_diagnostics: false,
             })
         }
     }

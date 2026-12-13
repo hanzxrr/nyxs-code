@@ -1,7 +1,7 @@
 import { tool, type ToolSet } from "ai";
 import { z } from "zod";
 import { relativeTo, isDependencyResolutionNoise, isJsxEnvironmentNoise } from "@/lib/diagnostics";
-import { lspConfig, extToLanguage, ensureServerForFile, syncFile, lspDiagnosticsWait, lspHover, lspDefinition, lspReferences, lspDocumentSymbols, pathToUri, pickForFile, formatDiagnostic } from "@/lib/lsp";
+import { lspConfig, extToLanguage, ensureServerForFile, syncFile, lspDiagnosticsWait, lspHover, lspDefinition, lspReferences, lspDocumentSymbols, pathToUri, findForFile, formatDiagnostic } from "@/lib/lsp";
 import { formatLspResult } from "@/tools/Lsp/format";
 import { toOneBasedPositions } from "@/tools/Lsp/positions";
 import { getLspDescription } from "@/tools/Lsp/prompt";
@@ -57,9 +57,14 @@ export function addLspTools(tools: ToolSet, ctx: ToolContext): void {
         let result: unknown;
         switch (action) {
           case "diagnostics": {
-            const map = await lspDiagnosticsWait(workspace, language, lspConfig().diagnosticsWaitMs);
+            const fresh = findForFile(await lspDiagnosticsWait(workspace, language, lspConfig().diagnosticsWaitMs, uri), abs);
+            // A server may say nothing about a file whose errors didn't change: the last ones stand.
+            const known = fresh ?? findForFile(await lspDiagnosticsWait(workspace, language, 0), abs);
+            if (!known) {
+              return `${Names.LSP_TOOL_NAME} diagnostics: the language server didn't answer about ${file_path} in time, which doesn't mean it has no errors. Try again, or check it another way.`;
+            }
             const display = relativeTo(workspace, abs) ?? abs;
-            const found = pickForFile(map, abs).filter(
+            const found = known.filter(
               (d) => !isDependencyResolutionNoise(d.message) && !isJsxEnvironmentNoise(d.message),
             );
             if (found.length === 0) return `${Names.LSP_TOOL_NAME} diagnostics: no errors or warnings in ${file_path}.`;

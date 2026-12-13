@@ -85,7 +85,8 @@ arranque el ayudante no cuenta el rato del diálogo.
   arrancar (carpeta inexistente o sin permiso, un recurso de red sin eventos, inotify sin
   vigilancias), sondea cada 2 s y lo dice en su stderr, que la app copia en su log.
 - LSP: `lsp/server.rs` arranca el servidor en la máquina (`LspChild::Remote`) y traduce URIs
-  `ssh://` ↔ `file://` (`to_server_uri`, `app_uri`, `app_uris`).
+  `ssh://` ↔ `file://` (`to_server_uri`, `app_uri`, `app_uris`). El servidor tiene que estar en
+  el PATH de la máquina; con TypeScript 7 se usa el del propio proyecto, que solo pide Node.
 - Claude Code y los demás CLIs: `cli_process::spawn_remote_cli` (`CliChild::Remote`). Claude
   Code se prepara solo en el primer turno (`agent/claude_code/remote.rs`, `lib/remoteClaude.ts`):
   se instala o actualiza con su instalador y solo pide iniciar sesión, con el navegador de este

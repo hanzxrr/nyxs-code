@@ -31,6 +31,19 @@ build. On 2026-12-12 this kept the app at 2 to 4 cores of kernel time:
 - **What runs git on file changes listens with `subscribeSourceChange`** (`src/lib/fsWatch.ts`), not
   `subscribeFsChange`: it leaves out the folders git ignores, where builds write for minutes.
 
+## Language servers (`src-tauri/src/lsp/`)
+
+- **TypeScript 7 is its own server** (`tsc --lsp --stdio`) and has no `tsserver.js`, so
+  typescript-language-server can't run it. `lsp/typescript.rs` picks one by the project's closest
+  TypeScript; a project without one gets Nyxs' own (version 6).
+- **It doesn't publish diagnostics: it has to be asked** (`pulls_diagnostics`). Started without that,
+  every file looks as if its check never came. Don't tell other servers they can be asked:
+  rust-analyzer then stops publishing.
+- Don't declare `didChangeWatchedFiles`: TypeScript 7 then leaves watching the disk to Nyxs, which
+  doesn't do it.
+- npm servers are installed with their major version (`npm_packages`), since a new one may be another
+  program. Before raising one, run `live_typescript` in `lsp/mod.rs` (or the like) against the real one.
+
 ## Writing files
 
 - Persisted state is written atomically with `crate::agent::text_io::write_atomic` (temporary

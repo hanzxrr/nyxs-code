@@ -264,7 +264,7 @@ export async function ensureServerForFile(
   if (!cfg.enabled || !workspace) return null;
   const language = extToLanguage(absPath);
   if (!language) return null;
-  // rust-analyzer runs build scripts and proc macros, the TypeScript one the repo's own tsserver.
+  // rust-analyzer runs build scripts and proc macros, the TypeScript one the repo's own compiler.
   if (!(await folderCodeTrusted(workspace))) return null;
 
   if (language === "typescript" || language === "javascript") {
@@ -417,7 +417,7 @@ export function pickForFile(
 }
 
 /** The file's diagnostics in `map`, or null when it has no entry at all. */
-function findForFile(map: Record<string, LspDiagnostic[]>, absPath: string): LspDiagnostic[] | null {
+export function findForFile(map: Record<string, LspDiagnostic[]>, absPath: string): LspDiagnostic[] | null {
   const want = absPath.replace(/\\/g, "/").toLowerCase();
   for (const [uri, list] of Object.entries(map)) {
     if (uriToComparablePath(uri) === want) return list;

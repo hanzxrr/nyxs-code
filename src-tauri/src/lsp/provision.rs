@@ -70,10 +70,13 @@ fn package_marker(servers: &Path, package: &str) -> PathBuf {
 }
 
 /// Whether npm finished installing `package` under `servers`: its folder is there and no
-/// install of it was cut short (npm's folder appears long before it's complete).
-pub fn node_package_installed(servers: &Path, package: &str) -> bool {
-    servers.join("node_modules").join(package).is_dir()
+/// install of it was cut short (npm's folder appears long before it's complete). `needs`: a file
+/// under `node_modules` it doesn't run without.
+pub fn node_package_installed(servers: &Path, package: &str, needs: Option<&str>) -> bool {
+    let modules = servers.join("node_modules");
+    modules.join(package).is_dir()
         && !package_marker(servers, package).exists()
+        && needs.is_none_or(|file| modules.join(file).is_file())
 }
 
 /// Installs one at a time: two at once (the first Edit of two languages, a retry) wrote the
@@ -345,8 +348,9 @@ pub fn provision(language: &str, report: &Report) -> Result<(), String> {
         Launch::Node {
             npm_packages,
             bin_package,
+            needs,
             ..
-        } => provision_node_server(report, npm_packages, bin_package),
+        } => provision_node_server(report, npm_packages, bin_package, *needs),
     }
 }
 
@@ -394,12 +398,13 @@ fn provision_node_server(
     report: &Report,
     npm_packages: &[&str],
     bin_package: &str,
+    needs: Option<&str>,
 ) -> Result<(), String> {
     ensure_node(report)?;
 
     let servers = managed_servers_dir();
     let pkg_dir = servers.join("node_modules").join(bin_package);
-    if node_package_installed(&servers, bin_package) {
+    if node_package_installed(&servers, bin_package, needs) {
         return Ok(());
     }
     fs::create_dir_all(&servers).map_err(|e| e.to_string())?;
@@ -445,6 +450,9 @@ fn provision_node_server(
         return Err(format!(
             "npm finished but the package {bin_package} wasn't found"
         ));
+    }
+    if let Some(file) = needs.filter(|f| !servers.join("node_modules").join(f).is_file()) {
+        return Err(format!("npm finished but {file} wasn't installed"));
     }
     fs::remove_file(&marker).map_err(|e| format!("Couldn't finish the install: {e}"))
 }
@@ -568,12 +576,35 @@ mod tests {
     fn a_cut_npm_install_doesnt_count_as_installed() {
         let servers = temp_dir("npm");
         fs::create_dir_all(servers.join("node_modules").join("pyright")).unwrap();
-        let legacy = node_package_installed(&servers, "pyright");
+        let legacy = node_package_installed(&servers, "pyright", None);
         fs::write(package_marker(&servers, "pyright"), "").unwrap();
-        let cut = node_package_installed(&servers, "pyright");
+        let cut = node_package_installed(&servers, "pyright", None);
         let _ = fs::remove_dir_all(&servers);
         assert!(legacy, "an install from before the marker still counts");
         assert!(!cut);
+    }
+
+    /// What installs from before the versions were fixed have: TypeScript 7 next to a server that
+    /// can't run it.
+    #[test]
+    fn an_install_without_the_file_it_runs_is_done_again() {
+        let servers = temp_dir("needs");
+        let modules = servers.join("node_modules");
+        fs::create_dir_all(modules.join("typescript-language-server")).unwrap();
+        fs::create_dir_all(modules.join("typescript/lib")).unwrap();
+        let installed = || {
+            node_package_installed(
+                &servers,
+                "typescript-language-server",
+                Some("typescript/lib/tsserver.js"),
+            )
+        };
+        let with_7 = installed();
+        fs::write(modules.join("typescript/lib/tsserver.js"), "").unwrap();
+        let with_6 = installed();
+        let _ = fs::remove_dir_all(&servers);
+        assert!(!with_7);
+        assert!(with_6);
     }
 
     #[test]

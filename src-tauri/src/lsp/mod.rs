@@ -5,6 +5,7 @@ pub(crate) use provision::managed_node_program;
 mod registry;
 mod server;
 mod transport;
+mod typescript;
 
 use std::collections::HashMap;
 use std::process::Command;
@@ -323,6 +324,66 @@ mod tests {
             .contains("typescript-language-server"));
 
         let _ = std::fs::remove_dir_all(&tmp);
+    }
+
+    /// What the app asks a server about a project, against the real ones: `NYXS_LSP_LIVE` is a
+    /// folder with `src/a.ts` (a function `greet`) and `src/b.ts`, which imports it, uses it on
+    /// its second line from column 19, and has a type error there.
+    #[test]
+    #[ignore]
+    fn live_typescript() {
+        let Ok(ws) = std::env::var("NYXS_LSP_LIVE") else {
+            return;
+        };
+        if let Ok(root) = std::env::var("NYXS_LSP_ROOT") {
+            provision::set_managed_root(root.into());
+        }
+        if discovery::project_typescript(&ws, "typescript").is_none()
+            && discovery::resolve("typescript").is_none()
+        {
+            provision::provision("typescript", &|phase, _, _, _| eprintln!("  {phase}")).unwrap();
+        }
+        let file = |f: &str| crate::agent::vfs::join(&ws, f);
+        let lang = || "typescript".to_string();
+        let status = lsp_ensure_server(ws.clone(), lang()).unwrap();
+        eprintln!("server: {}", status.binary);
+        let text = crate::agent::vfs::read_to_string(&file("src/b.ts")).unwrap();
+        let uri = file("src/b.ts");
+        lsp_did_open(
+            ws.clone(),
+            lang(),
+            uri.clone(),
+            lang(),
+            1,
+            text.clone(),
+            None,
+        )
+        .unwrap();
+        let wait = || {
+            let found =
+                lsp_diagnostics_wait(ws.clone(), lang(), 15_000, Some(uri.clone())).unwrap();
+            assert_eq!(found.len(), 1, "the file's diagnostics came");
+            let list = found.into_values().next().unwrap();
+            list.iter()
+                .filter(|d| d.severity == 1)
+                .map(|d| d.code.clone().unwrap_or_default())
+                .collect::<Vec<_>>()
+        };
+        let started = std::time::Instant::now();
+        assert_eq!(wait(), ["2322"]);
+        eprintln!("first diagnostics: {:?}", started.elapsed());
+        let definition = lsp_definition(ws.clone(), lang(), uri.clone(), 1, 20).unwrap();
+        assert!(definition.to_string().contains("a.ts"), "{definition}");
+        let references = lsp_references(ws.clone(), lang(), uri.clone(), 1, 20, true).unwrap();
+        assert!(references.as_array().unwrap().len() >= 3, "{references}");
+        let hover = lsp_hover(ws.clone(), lang(), uri.clone(), 1, 20).unwrap();
+        assert!(hover.to_string().contains("greet"), "{hover}");
+        let symbols = lsp_document_symbols(ws.clone(), lang(), uri.clone()).unwrap();
+        assert!(symbols.to_string().contains("\"n\""), "{symbols}");
+        let fixed = text.replace(": number", ": string");
+        lsp_did_change(ws.clone(), lang(), uri.clone(), lang(), fixed, Some(true)).unwrap();
+        assert!(wait().is_empty());
+        assert_eq!(lsp_dispose_workspace(ws), 1);
     }
 
     #[test]
