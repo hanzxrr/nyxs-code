@@ -2325,6 +2325,9 @@ const t: Translations = {
     worktreesKeptTitle: "{n} worktrees mantidas",
     worktreesKeptTitleOne: "1 worktree mantida",
     worktreesKeptBody: "O Git não as removeu com suas sessões, normalmente porque têm alterações sem commit. Os branches também continuam.",
+    routineNotRunTitleOne: "1 tarefa agendada não foi executada",
+    routineNotRunTitle: "{n} tarefas agendadas não foram executadas",
+    routineNotRunBody: "O Nyxs não conseguiu abrir a pasta do projeto: ela pode ter sido movida ou excluída, ou a abertura foi cancelada.",
   },
   demo: {
     recording: "Gravando uma demonstração",

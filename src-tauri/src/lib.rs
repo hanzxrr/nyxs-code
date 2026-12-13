@@ -13,6 +13,7 @@ mod code_search;
 mod computer;
 mod connectors;
 mod cookie_import;
+mod cron;
 mod data_export;
 mod demos;
 mod device;
@@ -43,6 +44,7 @@ mod pty;
 mod quick_window;
 mod rag;
 mod remote;
+mod routines;
 mod secrets;
 #[cfg(test)]
 mod security_config;
@@ -75,7 +77,7 @@ fn save_window_state(app: tauri::AppHandle) -> Result<(), String> {
         .map_err(|e| e.to_string())
 }
 
-const MAIN_LABEL: &str = "main";
+pub(crate) const MAIN_LABEL: &str = "main";
 
 /// How long the normal exit (and its cleanup in `RunEvent::Exit`) gets before the process is
 /// ended anyway.
@@ -500,7 +502,12 @@ pub fn run() {
             storage_usage::storage_usage,
             autostart::autostart_get,
             autostart::autostart_set,
-            wake_timer::routine_wake_at,
+            routines::routines_take,
+            routines::routines_started,
+            routines::routines_answer,
+            routines::routines_save,
+            routines::reminders_watch,
+            routines::reminder_claim,
             system_memory::system_memory_load,
             mcp_host::mcp_stdio_start,
             mcp_host::mcp_stdio_request,
@@ -673,6 +680,7 @@ pub fn run() {
             }
             video::sweep_channel_data();
             stall_watch::start(app.handle());
+            routines::start(app.handle().clone());
             startup::setup_done();
             Ok(())
         })

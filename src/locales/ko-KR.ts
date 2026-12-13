@@ -2325,6 +2325,9 @@ const t: Translations = {
     worktreesKeptTitle: "워크트리 {n}개를 유지했습니다",
     worktreesKeptTitleOne: "워크트리 1개를 유지했습니다",
     worktreesKeptBody: "Git이 세션과 함께 제거하지 않았습니다. 보통 커밋되지 않은 변경 사항이 있기 때문입니다. 브랜치도 그대로 남습니다.",
+    routineNotRunTitleOne: "예약된 작업 1개가 실행되지 않았습니다",
+    routineNotRunTitle: "예약된 작업 {n}개가 실행되지 않았습니다",
+    routineNotRunBody: "Nyxs가 프로젝트 폴더를 열지 못했습니다. 폴더가 이동되거나 삭제되었거나 열기가 취소되었을 수 있습니다.",
   },
   demo: {
     recording: "데모 녹화 중",

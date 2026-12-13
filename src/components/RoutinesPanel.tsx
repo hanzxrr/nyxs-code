@@ -186,8 +186,8 @@ export function RoutinesPanel({
 
   const persist = useCallback(async (next: RoutinesData) => {
     setData(next);
-    await saveRoutines(next);
-  }, []);
+    await saveRoutines(next, data);
+  }, [data]);
 
   const saveFields = async (f: TaskFields) => {
     const [cron, ...extra] = f.crons;

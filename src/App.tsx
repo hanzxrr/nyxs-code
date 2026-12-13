@@ -49,11 +49,10 @@ import { setSessionEnvironments } from "@/lib/environments";
 import { ThemeSound } from "@/components/ThemeSound";
 import { minimizeView } from "@/lib/minimizedViews";
 import { MinimizedViews } from "@/components/MinimizedViews";
-import { createScheduler } from "@/lib/scheduler";
+import { useRoutineRuns } from "@/lib/useRoutineRuns";
 import { type ScheduledTask } from "@/lib/scheduledTasks";
 import type { PermissionMode } from "@/lib/configSchema";
 import { useSessionAutosave } from "@/lib/useSessionAutosave";
-import { routinePaused } from "@/lib/projects/projectPause";
 import { clearSystemPromptCache } from "@/lib/systemPrompt";
 import { BackgroundWaker, type FinishedShell } from "@/lib/backgroundWake";
 import { useConfirm } from "@/lib/useConfirm";
@@ -428,30 +427,8 @@ export default function App() {
 
   const importCliSession = (session: CliSessionSummary, messages: CliMessage[]) => continueCliSession(session, messages, { workspace, chats, effectiveModel, modeRef, hydratedRef, setChats, setActiveId, setSection, refreshSessions });
 
-  // A routine made from a session runs in that session's project: the project opens first, and
-  // the routine starts once it is the open one (the chat and its turn take the open folder).
-  const pendingRoutineRef = useRef<ScheduledTask | null>(null);
-  const runRoutine = useCallback(
-    (task: ScheduledTask) => {
-      // A paused project's routines don't run (Settings › Advanced of the project).
-      if (routinePaused(task.workspace)) return;
-      if (!task.workspace || task.workspace === workspace) {
-        startChatWithPrompt(task.name || "Routine", task.prompt, { model: task.model, permissionMode: task.permissionMode, scheduled: true });
-        return;
-      }
-      pendingRoutineRef.current = task;
-      void ensureWorkspaceActive(task.workspace).then((ok) => {
-        if (!ok && pendingRoutineRef.current === task) pendingRoutineRef.current = null;
-      });
-    },
-    [startChatWithPrompt, workspace, ensureWorkspaceActive],
-  );
-  useEffect(() => {
-    const task = pendingRoutineRef.current;
-    if (!task || task.workspace !== workspace) return;
-    pendingRoutineRef.current = null;
+  const startRoutine = (task: ScheduledTask) =>
     startChatWithPrompt(task.name || "Routine", task.prompt, { model: task.model, permissionMode: task.permissionMode, scheduled: true });
-  }, [workspace, startChatWithPrompt]);
 
   // A clicked notification opens its session, Settings closed (see agent/notify.rs).
   const openFromNotification = (id: string) => {
@@ -463,7 +440,8 @@ export default function App() {
     void resumeSession(id, sessions.find((s) => s.id === id)?.workspace ?? findThread(id)?.workspace ?? undefined);
   };
   // For listeners subscribed once: the latest version of each, under a fixed identity.
-  const latest = useStableHandlers({ startChatWithPrompt, openFromNotification, runRoutine });
+  const latest = useStableHandlers({ startChatWithPrompt, openFromNotification, startRoutine });
+  const runRoutine = useRoutineRuns({ ready: chatsReady, models: modelOptions, selectedModel: effectiveModel, settings, workspace, start: latest.startRoutine, openFolder: ensureWorkspaceActive });
   useEffect(() => {
     if (!("__TAURI_INTERNALS__" in window)) return;
     const off = listen<string>("quick:prompt", (e) => {
@@ -474,12 +452,6 @@ export default function App() {
   }, [latest]);
 
   useAppSessionDirectory({ blockedIds, pending, pendingQuestion, sessions, chats, streamingIds, latest });
-
-  useEffect(() => {
-    const sched = createScheduler((task) => latest.runRoutine(task));
-    sched.start();
-    return () => sched.stop();
-  }, [latest]);
 
   const renameChat = (id: string, title: string) => {
     const t = title.trim();

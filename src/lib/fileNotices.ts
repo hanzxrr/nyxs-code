@@ -13,7 +13,14 @@ export type FileNotice =
    *  left as they were. */
   | { kind: "rewindFailed"; files: string[] }
   /** Deleted sessions' worktrees git didn't remove (uncommitted work), left as they were. */
-  | { kind: "worktreesKept"; paths: string[] };
+  | { kind: "worktreesKept"; paths: string[] }
+  /** Scheduled tasks that didn't run because their folder couldn't be opened. */
+  | { kind: "routineNotRun"; tasks: SkippedRoutine[] };
+
+export interface SkippedRoutine {
+  name: string;
+  folder: string;
+}
 
 // One at a time: a new notice replaces the one showing.
 let current: FileNotice | null = null;
@@ -25,6 +32,14 @@ export function showFileNotice(notice: FileNotice): void {
   if (same(current, notice)) return;
   current = notice;
   for (const fn of [...listeners]) fn();
+}
+
+/** Adds a task to the notice of the ones that didn't run: several due with the window hidden are
+ *  all there when the user comes back. */
+export function noticeRoutineNotRun(task: SkippedRoutine): void {
+  const before = current?.kind === "routineNotRun" ? current.tasks : [];
+  if (before.some((t) => t.name === task.name && t.folder === task.folder)) return;
+  showFileNotice({ kind: "routineNotRun", tasks: [...before, task] });
 }
 
 export function dismissFileNotice(): void {

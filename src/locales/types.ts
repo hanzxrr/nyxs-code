@@ -2303,6 +2303,9 @@ export interface Translations {
     worktreesKeptTitle: string;
     worktreesKeptTitleOne: string;
     worktreesKeptBody: string;
+    routineNotRunTitleOne: string;
+    routineNotRunTitle: string;
+    routineNotRunBody: string;
   };
   demo: {
     recording: string;

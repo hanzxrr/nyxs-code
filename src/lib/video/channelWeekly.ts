@@ -25,5 +25,5 @@ export async function setWeeklyReview(workspace: string, on: boolean, name = "We
   if (!old && !on) return;
   const task: ScheduledTask = { ...(old ?? { id: newId("task"), name, prompt: PROMPT, cron: MONDAY_MORNING, createdAt: Date.now(), workspace, template: TEMPLATE }), enabled: on };
   task.nextRunAt = on ? (computeNextRun(task) ?? undefined) : undefined;
-  await saveRoutines({ ...data, tasks: old ? data.tasks.map((t) => (t.id === old.id ? task : t)) : [task, ...data.tasks] });
+  await saveRoutines({ ...data, tasks: old ? data.tasks.map((t) => (t.id === old.id ? task : t)) : [task, ...data.tasks] }, data);
 }

@@ -57,6 +57,8 @@ notify = "6"
 reqwest = { version = "0.12", default-features = false, features = ["rustls-tls", "blocking", "cookies"] }
 # The random verifier and state of a connector's sign-in (connectors/sign_in.rs). In the tree already.
 getrandom = "0.3"
+# Local time for the scheduled tasks' clock (cron.rs), with the PC's DST rules. In the lock already.
+chrono = { version = "0.4", default-features = false, features = ["clock"] }
 # Descarga + extracción de servidores LSP gestionados (modelo VS Code): la app
 # baja los binarios a su carpeta de datos. rust-analyzer viene .gz (unix) / .zip
 # (win); Node viene .tar.gz (unix) / .zip (win).

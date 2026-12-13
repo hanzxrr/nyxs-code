@@ -2325,6 +2325,9 @@ const t: Translations = {
     worktreesKeptTitle: "{n} worktree dipertahankan",
     worktreesKeptTitleOne: "1 worktree dipertahankan",
     worktreesKeptBody: "Git tidak menghapusnya bersama sesinya, biasanya karena ada perubahan yang belum di-commit. Branch-nya juga tetap ada.",
+    routineNotRunTitleOne: "1 tugas terjadwal tidak berjalan",
+    routineNotRunTitle: "{n} tugas terjadwal tidak berjalan",
+    routineNotRunBody: "Nyxs tidak dapat membuka folder proyek: mungkin sudah dipindahkan atau dihapus, atau pembukaannya dibatalkan.",
   },
   demo: {
     recording: "Merekam demonstrasi",

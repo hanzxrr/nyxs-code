@@ -272,6 +272,13 @@ const handlers: Record<string, Handler> = {
   nyxs_session_write_transcript: ({ sessionId, content }, s) =>
     void s.transcripts.set(String(sessionId), String(content).split("\n").filter(Boolean)),
   nyxs_session_write_meta: ({ sessionId, json }, s) => void s.metas.set(String(sessionId), String(json)),
+  // The scheduled tasks' clock: nothing is due.
+  routines_take: () => ({ run: [], missed: [] }),
+  routines_started: () => null,
+  routines_answer: () => [],
+  routines_save: () => null,
+  reminders_watch: () => null,
+  reminder_claim: () => true,
   nyxs_session_read: ({ sessionId }, s) => ({
     transcript: (s.transcripts.get(String(sessionId)) ?? []).join("\n"),
     meta: s.metas.get(String(sessionId)) ?? "",

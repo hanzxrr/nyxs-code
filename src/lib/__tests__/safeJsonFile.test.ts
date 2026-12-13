@@ -5,6 +5,8 @@ const files = new Map<string, string>();
 const failing = new Set<string>();
 /** Paths that exist but don't read as text (binary, too large). */
 const binary = new Set<string>();
+/** What the last save of the scheduled tasks sent. */
+let savedRoutines: unknown;
 
 const norm = (p: unknown) => String(p ?? "").replace(/\\/g, "/");
 
@@ -20,6 +22,10 @@ vi.mock("@tauri-apps/api/core", () => ({
     if (cmd === "agent_write_file") {
       files.set(path, String(args.content));
       return "OK";
+    }
+    if (cmd === "routines_save") {
+      savedRoutines = args;
+      return null;
     }
     throw new Error(`unexpected command ${cmd}`);
   }),
@@ -147,7 +153,7 @@ describe("routines.json", () => {
     files.set(ROUTINES, original);
     const data = await routines.loadRoutines();
     expect(data.tasks).toEqual([]);
-    await expect(routines.saveRoutines(data)).rejects.toBeInstanceOf(safe.UnreadableFileError);
+    await expect(routines.saveRoutines(data, data)).rejects.toBeInstanceOf(safe.UnreadableFileError);
     expect(files.get(ROUTINES)).toBe(original);
     expect(files.get(`${ROUTINES}.bak`)).toBe(original);
   });
@@ -155,7 +161,8 @@ describe("routines.json", () => {
   it("saves normally after a good read", async () => {
     files.set(ROUTINES, '{"teams":[],"tasks":[]}');
     const data = await routines.loadRoutines();
-    await routines.saveRoutines({ ...data, teams: [{ id: "a", name: "A", members: [] }] });
-    expect(JSON.parse(files.get(ROUTINES)!).teams).toHaveLength(1);
+    const next = { ...data, teams: [{ id: "a", name: "A", members: [] }] };
+    await routines.saveRoutines(next, data);
+    expect(savedRoutines).toEqual({ base: data, next });
   });
 });

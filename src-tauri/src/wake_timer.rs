@@ -1,7 +1,7 @@
 //! Wakes the PC from sleep for the next routine: a Windows waitable timer set with `fResume`,
 //! the same mechanism as a scheduled task's "Wake the computer to run this task". It only works
 //! while Nyxs runs (asleep with the PC); a routine whose time came with the app closed is caught
-//! as missed when it opens (src/lib/scheduler.ts). Windows honours it only when "Allow wake
+//! as missed when it opens (routines.rs). Windows honours it only when "Allow wake
 //! timers" is on in the power plan, which many laptops turn off on battery.
 
 /// How long before the routine the PC wakes, so the app's scheduler is running again on the
@@ -80,8 +80,7 @@ mod imp {
 
 /// Wakes the PC from sleep at `at_ms` (Unix ms) for the next routine, replacing the previous
 /// time; `None` takes it away. Does nothing outside Windows.
-#[tauri::command]
-pub fn routine_wake_at(at_ms: Option<u64>) -> Result<(), String> {
+pub fn set(at_ms: Option<u64>) -> Result<(), String> {
     #[cfg(windows)]
     {
         imp::set(at_ms)

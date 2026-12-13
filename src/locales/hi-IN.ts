@@ -2325,6 +2325,9 @@ const t: Translations = {
     worktreesKeptTitle: "{n} worktrees रखे गए",
     worktreesKeptTitleOne: "1 worktree रखा गया",
     worktreesKeptBody: "Git ने इन्हें इनके सत्रों के साथ नहीं हटाया, आमतौर पर बिना commit किए बदलावों के कारण। इनकी branches भी बनी रहती हैं।",
+    routineNotRunTitleOne: "1 शेड्यूल किया गया कार्य नहीं चला",
+    routineNotRunTitle: "{n} शेड्यूल किए गए कार्य नहीं चले",
+    routineNotRunBody: "Nyxs प्रोजेक्ट फ़ोल्डर नहीं खोल सका: हो सकता है कि उसे कहीं और ले जाया गया हो, हटा दिया गया हो, या उसे खोलना रद्द कर दिया गया हो।",
   },
   demo: {
     recording: "डेमो रिकॉर्ड हो रहा है",

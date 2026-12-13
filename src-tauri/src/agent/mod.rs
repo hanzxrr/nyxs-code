@@ -111,6 +111,7 @@ mod file_history;
 #[cfg(windows)]
 mod host_pipe;
 mod login_lock;
+pub(crate) use login_lock::FileLock;
 mod managed_dirs;
 mod mcp_bridge;
 pub(crate) mod memories;

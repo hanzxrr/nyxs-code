@@ -39,6 +39,7 @@ or in the component that uses it.
 | `src/lib/usePromptSuggestion.ts` | The guessed next message after a reply. |
 | `src/lib/prompts/appActions.ts` | The instructions the app's own buttons send (dev server, apply plan). |
 | `src/lib/useStreamingChats.ts` | Which chats have a reply running, what each turn reports on the side (Claude Code compacting, retrying), and which chats Nyxs is summarising (`compactingIds`, per chat). |
+| `src/lib/useRoutineRuns.ts` | Starting the scheduled tasks when the backend's clock (`src-tauri/src/routines.rs`) says they are due, each in its own folder. |
 | `src/lib/useProjectCommands.ts` | The folder's skills and `/` commands for the chat box, and its file list for `@`. |
 | `src/lib/useChatModeAndModel.ts` | The picker's model and permission mode, following the open chat; `chatModeOf`; "skip permissions" falling back when settings stop allowing it. |
 | `src/lib/useRewind.ts` | Rewinding a chat to a message (code, conversation or both) and the dialog's state. |

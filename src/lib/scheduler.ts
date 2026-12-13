@@ -1,40 +1,59 @@
 import { useSyncExternalStore } from "react";
+import { listen } from "@tauri-apps/api/event";
 import { invoke } from "@/lib/ipc";
-import {
-  loadRoutines,
-  saveRoutines,
-  dueTasks,
-  computeNextRun,
-  overdueTasks,
-  soonestRun,
-  type ScheduledTask,
-} from "./scheduledTasks";
+import type { ScheduledTask } from "./scheduledTasks";
 
+// The scheduled tasks' clock runs in the backend (routines.rs), which decides what is due and gives
+// each run out once, also with several windows or after a reload. Here the window starts them.
+
+/** Starts a task's run. Resolves once it has started (its turn goes on after that). */
 export type FireTask = (task: ScheduledTask) => void | Promise<void>;
 
-export interface Scheduler {
-  start(): void;
-  stop(): void;
-  tickNow(): Promise<void>;
-}
-
-const DEFAULT_TICK_MS = 30_000;
-
-/** A run whose time went by with the app closed or the PC asleep, waiting for the user to say
- *  whether it runs now (the "ask" policy). `at`: when it should have run. */
-export interface MissedRun {
+interface Run {
+  runId: string;
   task: ScheduledTask;
   at: number;
 }
 
+/** What this window can run a task on: the backend only gives it the tasks that can start here, and
+ *  the rest wait for another Nyxs, or for a model. */
+export interface RoutineModels {
+  /** The models on offer, and whether each can be used. */
+  offered: Record<string, boolean>;
+  /** Whether the selected one can: a task without a model of its own, or whose model is no longer
+   *  on offer, runs on it. */
+  selected: boolean;
+}
+
+/** A run whose time went by with the app closed or the PC asleep, waiting for the user to say
+ *  whether it runs now (the "ask" policy). `at`: when it should have run. */
+export type MissedRun = Run;
+
+const isTauri = typeof window !== "undefined" && "__TAURI_INTERNALS__" in window;
+/** This page: the runs given to an earlier one that went before starting them are given out again. */
+const PAGE = String(performance.timeOrigin);
+
 let missed: MissedRun[] = [];
 const missedListeners = new Set<() => void>();
-let fireMissed: FireTask = () => {};
+let fire: FireTask = () => {};
+let models: RoutineModels = { offered: {}, selected: false };
+/** Asks the backend what there is to run; nothing until the scheduler starts. */
+let askNow = () => {};
+
+/** The models changed (one was set up, a key was removed): what was waiting for one is asked for
+ *  again. */
+export function setRoutineModels(next: RoutineModels): void {
+  models = next;
+  askNow();
+}
 
 function setMissed(next: MissedRun[]) {
+  if (next.length === missed.length && next.every((m, i) => m.runId === missed[i].runId)) return;
   missed = next;
   for (const l of missedListeners) l();
 }
+
+export const missedRuns = (): MissedRun[] => missed;
 
 /** The missed runs waiting for an answer (MissedRoutines shows them). */
 export function useMissedRuns(): MissedRun[] {
@@ -45,91 +64,77 @@ export function useMissedRuns(): MissedRun[] {
         missedListeners.delete(l);
       };
     },
-    () => missed,
-    () => missed,
+    missedRuns,
+    missedRuns,
+  );
+}
+
+/** Starts a run and then tells the backend, which keeps it until it hears: a page that goes before
+ *  starting it doesn't lose it. One that fails is told too, or it would come back forever. */
+async function start({ runId, task }: Run): Promise<void> {
+  try {
+    await fire(task);
+  } catch (e) {
+    console.warn(`[routines] couldn't start "${task.name}":`, e);
+  }
+  await invoke("routines_started", { runIds: [runId] }).catch((e: unknown) =>
+    console.warn("[routines] couldn't note a run as started:", e),
   );
 }
 
 /** Runs the missed runs waiting for an answer, or lets them go (`run: false`). */
 export async function answerMissedRuns(run: boolean): Promise<void> {
-  const runs = missed;
+  const runIds = missed.map((m) => m.runId);
   setMissed([]);
-  if (!run) return;
-  for (const { task } of runs) {
-    try {
-      await fireMissed(task);
-    } catch {
-      // As in the tick: one failing must not keep the others from running.
-    }
+  if (!runIds.length) return;
+  try {
+    // Only the ones another window hasn't answered for.
+    const toRun = await invoke<Run[]>("routines_answer", { runIds, run, page: PAGE, models });
+    for (const r of toRun) void start(r);
+  } catch (e) {
+    // They stay in the backend, which brings them back the next time it's asked.
+    console.warn("[routines] couldn't answer the missed runs:", e);
   }
 }
 
-/** The PC wake last asked of the backend, so a tick only calls it on a change. */
-let wakeSent: number | null = null;
-
-function syncWake(at: number | null) {
-  if (at === wakeSent) return;
-  wakeSent = at;
-  void invoke("routine_wake_at", { atMs: at }).catch(() => {
-    wakeSent = null;
-  });
-}
-
-export function createScheduler(fire: FireTask, tickMs = DEFAULT_TICK_MS): Scheduler {
-  let timer: ReturnType<typeof setInterval> | null = null;
-  let running = false;
-  fireMissed = fire;
-
-  const tick = async (): Promise<void> => {
-    if (running) return;
-    running = true;
-    try {
-      const data = await loadRoutines();
-      const now = new Date();
-      const due = dueTasks(data.tasks, now);
-      const dueIds = new Set(due.map((t) => t.id));
-      // A run whose minute went by without a tick (the app closed, the PC asleep, a busy
-      // window) used to be skipped for good: a few minutes late it still runs; later than that
-      // it goes by the user's choice.
-      const overdue = overdueTasks(data.tasks, now);
-      const late = overdue.late.filter((t) => !dueIds.has(t.id));
-      const gone = overdue.missed.filter((t) => !dueIds.has(t.id));
-      const policy = data.missedRuns ?? "ask";
-      const toRun = [...due, ...late, ...(policy === "run" ? gone : [])];
-      for (const task of toRun) {
-        try {
-          await fire(task);
-        } catch {
-          // A failing task must not stop the loop or block the others.
-        }
-        task.lastRunAt = now.getTime();
-      }
-      if (policy === "ask" && gone.length) {
-        const queued = new Set(missed.map((m) => m.task.id));
-        setMissed([...missed, ...gone.filter((t) => !queued.has(t.id)).map((task) => ({ task, at: task.nextRunAt! }))]);
-      }
-      const changed = [...toRun, ...gone];
-      for (const task of changed) task.nextRunAt = computeNextRun(task, now) ?? undefined;
-      if (changed.length) await saveRoutines(data);
-      syncWake(data.wakeToRun ? soonestRun(data.tasks) : null);
-    } catch {
-      // Best-effort: a load/save failure just means we retry next tick.
-    } finally {
-      running = false;
+/** Starts each task when its time comes. Returns what stops it. */
+export function startScheduler(fireTask: FireTask): () => void {
+  fire = fireTask;
+  if (!isTauri) return () => {};
+  let alive = true;
+  let asking = false;
+  let again = false;
+  const ask = async () => {
+    if (asking) {
+      again = true;
+      return;
     }
-  };
-
-  return {
-    start() {
-      if (!timer) timer = setInterval(() => void tick(), tickMs);
-    },
-    stop() {
-      if (timer) {
-        clearInterval(timer);
-        timer = null;
+    asking = true;
+    do {
+      again = false;
+      try {
+        const taken = await invoke<{ run: Run[]; missed: MissedRun[] }>("routines_take", { page: PAGE, models });
+        setMissed(taken.missed);
+        // Not awaited: one waiting for its folder to be trusted must not hold the others.
+        for (const r of taken.run) void start(r);
+      } catch (e) {
+        // The clock says so again in a few seconds while something is due.
+        console.warn("[routines] couldn't read the scheduled tasks:", e);
       }
-    },
-    tickNow: tick,
+    } while (again && alive);
+    asking = false;
+  };
+  const off = listen("routines:due", () => void ask());
+  // What came due before this page was listening, and the missed runs still to be answered.
+  void off.then(() => {
+    if (!alive) return;
+    askNow = () => void ask();
+    askNow();
+  });
+  return () => {
+    alive = false;
+    askNow = () => {};
+    void off.then((fn) => fn());
   };
 }
 
@@ -137,7 +142,8 @@ export function createScheduler(fire: FireTask, tickMs = DEFAULT_TICK_MS): Sched
 export const __schedulerForTests = {
   reset: () => {
     missed = [];
-    wakeSent = null;
-    fireMissed = () => {};
+    fire = () => {};
+    models = { offered: {}, selected: false };
+    askNow = () => {};
   },
 };

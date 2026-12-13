@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { describeTrigger, fromCron, toCron, type Trigger } from "../scheduleTriggers";
-import { computeNextRun, dueTasks, type ScheduledTask } from "../scheduledTasks";
+import { computeNextRun, type ScheduledTask } from "../scheduledTasks";
 
 const words = {
   hourly: "Every hour at minute {minute}",
@@ -54,12 +54,6 @@ describe("a task with several schedules", () => {
     enabled: true,
     createdAt: 0,
   };
-
-  it("runs at any of them", () => {
-    expect(dueTasks([task], new Date(2026, 10, 24, 9, 0))).toHaveLength(1);
-    expect(dueTasks([task], new Date(2026, 10, 24, 18, 30))).toHaveLength(1);
-    expect(dueTasks([task], new Date(2026, 10, 24, 12, 0))).toHaveLength(0);
-  });
 
   it("comes next at the soonest one", () => {
     const next = computeNextRun(task, new Date(2026, 10, 24, 10, 0));

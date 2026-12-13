@@ -15,8 +15,8 @@ vi.mock("@/lib/ipc", () => ({
 }));
 
 import { FileNoticeBanner } from "@/components/FileNoticeBanner";
-import { currentFileNotice, dismissFileNotice, showFileNotice } from "@/lib/fileNotices";
-import { setLanguage } from "@/lib/i18n";
+import { currentFileNotice, dismissFileNotice, noticeRoutineNotRun, showFileNotice } from "@/lib/fileNotices";
+import { getTranslations, setLanguage } from "@/lib/i18n";
 
 beforeAll(() => setLanguage("es-ES"));
 
@@ -80,6 +80,18 @@ describe("FileNoticeBanner", () => {
     expect(screen.getByText(/Se apartó a/).textContent).toBe(
       "Se apartó a index.json.corrupt y no se ha borrado nada. Tus sesiones siguen en Recientes.",
     );
+  });
+
+  it("lists the scheduled tasks that didn't run, each once", () => {
+    const tn = getTranslations("es-ES").fileNotices;
+    render(<FileNoticeBanner />);
+    act(() => noticeRoutineNotRun({ name: "Informe", folder: "E:/viejo" }));
+    expect(screen.getByText(tn.routineNotRunTitleOne)).toBeTruthy();
+    act(() => noticeRoutineNotRun({ name: "Informe", folder: "E:/viejo" }));
+    act(() => noticeRoutineNotRun({ name: "Copia", folder: "E:/otro" }));
+    expect(screen.getByText(tn.routineNotRunTitle.replace("{n}", "2"))).toBeTruthy();
+    expect(screen.getByText(tn.routineNotRunBody)).toBeTruthy();
+    expect(screen.getAllByRole("listitem").map((li) => li.textContent)).toEqual(["Informe · E:/viejo", "Copia · E:/otro"]);
   });
 
   it("closes with the X", () => {

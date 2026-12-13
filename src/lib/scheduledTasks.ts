@@ -1,6 +1,7 @@
 import { homeDir } from "@tauri-apps/api/path";
-import { readJsonFile, writeJsonFile } from "@/lib/safeJsonFile";
-import { parseCron, cronMatches, nextRun } from "./cron";
+import { isWriteBlocked, readJsonFile, writeJsonFile } from "@/lib/safeJsonFile";
+import { invoke } from "@/lib/ipc";
+import { parseCron, nextRun } from "./cron";
 import type { PermissionMode } from "./configSchema";
 
 const isTauri = typeof window !== "undefined" && "__TAURI_INTERNALS__" in window;
@@ -119,49 +120,16 @@ export async function loadRoutines(): Promise<RoutinesData> {
   };
 }
 
-/** Throws `UnreadableFileError`, leaving the file alone, when routines.json couldn't be read. */
-export async function saveRoutines(data: RoutinesData): Promise<void> {
+/** Saves what the app changed from `base`, the version it had read, to `next`. The backend applies
+ *  only that to the file as it is now (routines.rs), so the stamps of a run, or a task an agent
+ *  added meanwhile, aren't undone. Throws `UnreadableFileError`, leaving the file alone, when
+ *  routines.json couldn't be read. */
+export async function saveRoutines(next: RoutinesData, base: RoutinesData): Promise<void> {
   if (!isTauri) return;
-  await writeJsonFile(await routinesPath(), data);
-}
-
-export function dueTasks(tasks: ScheduledTask[], now: Date): ScheduledTask[] {
-  const thisMinute = Math.floor(now.getTime() / 60_000);
-  return tasks.filter((t) => {
-    if (!t.enabled) return false;
-    const matches = taskCrons(t).some((c) => {
-      const spec = parseCron(c);
-      return !!spec && cronMatches(spec, now);
-    });
-    if (!matches) return false;
-    if (t.lastRunAt && Math.floor(t.lastRunAt / 60_000) === thisMinute) return false;
-    return true;
-  });
-}
-
-/** A run this late (a tick lost to a busy or throttled window, a short sleep) still just runs;
- *  later than this it counts as missed. */
-export const LATE_GRACE_MS = 10 * 60_000;
-
-/** Enabled tasks whose next run went by without running, before this minute: the app was
- *  closed, the PC asleep, or the minute's tick never came. `late`: within LATE_GRACE_MS. */
-export function overdueTasks(tasks: ScheduledTask[], now: Date): { late: ScheduledTask[]; missed: ScheduledTask[] } {
-  const thisMinute = Math.floor(now.getTime() / 60_000) * 60_000;
-  const late: ScheduledTask[] = [];
-  const missed: ScheduledTask[] = [];
-  for (const t of tasks) {
-    if (!t.enabled || t.nextRunAt == null || t.nextRunAt >= thisMinute) continue;
-    if (t.lastRunAt != null && t.lastRunAt >= t.nextRunAt) continue;
-    (now.getTime() - t.nextRunAt <= LATE_GRACE_MS ? late : missed).push(t);
-  }
-  return { late, missed };
-}
-
-/** The soonest next run among the enabled tasks. */
-export function soonestRun(tasks: ScheduledTask[]): number | null {
-  let best: number | null = null;
-  for (const t of tasks) if (t.enabled && t.nextRunAt != null && (best === null || t.nextRunAt < best)) best = t.nextRunAt;
-  return best;
+  const path = await routinesPath();
+  // Refused there, with its notice.
+  if (isWriteBlocked(path)) return writeJsonFile(path, next);
+  await invoke("routines_save", { base, next });
 }
 
 /** The soonest of the task's schedules. */

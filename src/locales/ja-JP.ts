@@ -2325,6 +2325,9 @@ const t: Translations = {
     worktreesKeptTitle: "{n} 個のワークツリーを残しました",
     worktreesKeptTitleOne: "1 個のワークツリーを残しました",
     worktreesKeptBody: "Git はセッションと一緒に削除しませんでした。通常、コミットされていない変更があるためです。ブランチも残ります。",
+    routineNotRunTitleOne: "1 件のスケジュールタスクが実行されませんでした",
+    routineNotRunTitle: "{n} 件のスケジュールタスクが実行されませんでした",
+    routineNotRunBody: "Nyxs がプロジェクトフォルダーを開けませんでした。移動または削除されたか、開く操作がキャンセルされた可能性があります。",
   },
   demo: {
     recording: "デモを録画中",

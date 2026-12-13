@@ -2325,6 +2325,9 @@ const t: Translations = {
     worktreesKeptTitle: "{n} worktree mantenuti",
     worktreesKeptTitleOne: "1 worktree mantenuto",
     worktreesKeptBody: "Git non li ha rimossi con le loro sessioni, di solito perché hanno modifiche non committate. Anche i loro branch restano.",
+    routineNotRunTitleOne: "1 attività pianificata non è stata eseguita",
+    routineNotRunTitle: "{n} attività pianificate non sono state eseguite",
+    routineNotRunBody: "Nyxs non è riuscito ad aprire la cartella del progetto: potrebbe essere stata spostata o eliminata, oppure l'apertura è stata annullata.",
   },
   demo: {
     recording: "Registrazione di una dimostrazione",
