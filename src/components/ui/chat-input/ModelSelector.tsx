@@ -132,15 +132,16 @@ export const ModelSelector: React.FC<{
     useMenuKeys(isOpen, pick, () => setIsOpen(false));
 
     return (
-        <div className="relative flex" ref={dropdownRef}>
+        <div className="relative flex min-w-0" ref={dropdownRef}>
             <button
                 onClick={() => (isOpen ? setIsOpen(false) : open())}
-                className={`inline-flex items-center justify-center relative shrink-0 h-5 transition-colors duration-[120ms] ease-[cubic-bezier(.32,.72,0,1)] rounded-[5px] px-2 active:scale-[0.98] whitespace-nowrap text-[12px] gap-1 ${isOpen ? "bg-bg-200 text-text-100 dark:bg-[#454540] dark:text-[#ECECEC]" : "text-text-300 hover:text-text-200 hover:bg-bg-200 dark:text-[#B4B4B4] dark:hover:text-[#ECECEC] dark:hover:bg-[#454540]"}`}
+                className={`inline-flex min-w-0 items-center justify-center relative h-5 transition-colors duration-[120ms] ease-[cubic-bezier(.32,.72,0,1)] rounded-[5px] px-2 active:scale-[0.98] whitespace-nowrap text-[12px] gap-1 ${isOpen ? "bg-bg-200 text-text-100 dark:bg-[#454540] dark:text-[#ECECEC]" : "text-text-300 hover:text-text-200 hover:bg-bg-200 dark:text-[#B4B4B4] dark:hover:text-[#ECECEC] dark:hover:bg-[#454540]"}`}
             >
-                <div className="font-ui inline-flex gap-[3px] text-[14px] h-[14px] leading-none items-baseline">
-                    <div className="flex items-center gap-[5px]">
+                <div className="font-ui inline-flex min-w-0 gap-[3px] text-[14px] h-[14px] leading-none items-baseline">
+                    <div className="flex min-w-0 items-center gap-[5px]">
                         {currentModel && <ModelLogo model={currentModel} className="w-3.5 h-3.5" />}
-                        <div className="whitespace-nowrap select-none font-medium">
+                        {/* Cut sideways only: `truncate` would cut the letters' tails too. */}
+                        <div data-model-name className="min-w-0 text-ellipsis whitespace-nowrap select-none font-medium [overflow-x:clip]">
                             {currentModel?.name ?? "Model"}
                         </div>
                         {effortLevels && (

@@ -25,7 +25,7 @@ export function WorktreeToggle({ workspace }: { workspace: string | null | undef
       className={`inline-flex shrink-0 items-center gap-1.5 h-6 px-1.5 rounded-[5px] text-[12px] transition-colors ${on ? "bg-accent/15 text-accent" : "text-text-300 hover:text-text-100 hover:bg-bg-200"}`}
     >
       <GitBranch className="w-3.5 h-3.5" />
-      {t.toggle}
+      <span data-fold="worktree">{t.toggle}</span>
     </button>
   );
 }

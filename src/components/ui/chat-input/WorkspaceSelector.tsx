@@ -72,7 +72,7 @@ export const WorkspaceSelector: React.FC<{
                 type="button"
             >
                 {current ? <Layers className="w-3.5 h-3.5 shrink-0 text-accent" /> : <Folder className="w-3.5 h-3.5 shrink-0" />}
-                <span className="truncate">{current ? current.name : workspace ? workspaceName(workspace) : t.chooseFolder}</span>
+                <span data-fold="folder" className="truncate">{current ? current.name : workspace ? workspaceName(workspace) : t.chooseFolder}</span>
             </button>
             {open && (
                 <div data-mod-menu data-composer-menu role="menu" className="absolute bottom-full left-0 mb-2 w-72 bg-bg-100 border border-bg-300 rounded-[5px] shadow-2xl z-50 p-1">

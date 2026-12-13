@@ -75,7 +75,7 @@ export const PermissionSelector: React.FC<{ mode: PermissionMode; onChange: (m: 
                 type="button"
             >
                 <CurrentIcon className="w-3.5 h-3.5 shrink-0" aria-hidden />
-                <span className="leading-none">
+                <span data-fold="permissions" className="leading-none">
                     {t[MODE_LABEL_KEY[current.id]]}
                 </span>
             </button>

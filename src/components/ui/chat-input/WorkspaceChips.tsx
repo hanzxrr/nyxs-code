@@ -54,9 +54,9 @@ export const LockedMachineChip: React.FC<{ workspace?: string | null }> = ({ wor
     const host = remoteHostOf(workspace);
     if (!host) return null;
     return (
-        <span className="inline-flex items-center gap-1.5 h-6 px-1.5 max-w-[180px] text-[12px] text-text-300 shrink-0">
+        <span data-fold-box className="inline-flex items-center gap-1.5 h-6 px-1.5 max-w-[180px] text-[12px] text-text-300 shrink-0">
             <Server className="w-3.5 h-3.5 shrink-0" />
-            <span className="truncate">{machineLabel(host)}</span>
+            <span data-fold="machine" className="truncate">{machineLabel(host)}</span>
         </span>
     );
 };

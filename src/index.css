@@ -598,6 +598,17 @@ input::-ms-clear {
   display: none;
 }
 
+/* A label of the row under the text box that doesn't fit (chat-input/foldLabels.ts): off the
+   screen, and still its button's name for a screen reader. */
+[data-fold][data-folded] {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
+}
+
 /* Scrollbar fino para artefactos y listas */
 .custom-scrollbar::-webkit-scrollbar {
   width: 6px;

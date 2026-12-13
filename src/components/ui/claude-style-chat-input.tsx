@@ -20,6 +20,7 @@ import { LockedMachineChip, WorkspaceChips } from "./chat-input/WorkspaceChips";
 import { SlashMenu, MentionMenu } from "./chat-input/SuggestionMenus";
 import { PlusMenu } from "./chat-input/PlusMenu";
 import { SessionFolderChips } from "./chat-input/SessionFolderChips";
+import { useFoldingLabels } from "./chat-input/foldLabels";
 import { MicButton } from "./chat-input/VoiceControls";
 import { VoiceCallButton } from "./chat-input/VoiceCallButton";
 import { VoiceOrb } from "./chat-input/VoiceOrb";
@@ -406,6 +407,9 @@ export const ClaudeChatInput: React.FC<ClaudeChatInputProps> = ({
         }
     };
 
+    const rowRef = useRef<HTMLDivElement>(null);
+    useFoldingLabels(rowRef);
+
     const hasContent = Boolean(message.trim() || files.length > 0 || pastedContent.length > 0 || attachedElements.length > 0);
     // A message that starts with a slash command shows the command in the link color, as it will in the chat.
     const commandMatch = /^\/([A-Za-z0-9_:-]+)/.exec(message);
@@ -521,8 +525,8 @@ export const ClaudeChatInput: React.FC<ClaudeChatInputProps> = ({
                     )}
                 </div>
             </div>
-            <div className="flex items-center justify-between gap-1.5 mx-2 md:mx-0 px-1 pt-1.5">
-                <div className="flex items-center gap-1 min-w-0">
+            <div ref={rowRef} className="flex items-center justify-between gap-1.5 mx-2 md:mx-0 px-1 pt-1.5 data-[wrap]:flex-wrap">
+                <div className="flex shrink-0 items-center gap-1 max-w-full [[data-wrap]>&]:shrink [[data-wrap]>&]:flex-wrap">
                     {lockWorkspace ? (
                         <LockedMachineChip workspace={workspace} />
                     ) : (
@@ -537,7 +541,7 @@ export const ClaudeChatInput: React.FC<ClaudeChatInputProps> = ({
                     {!sideChat && <SessionFolderChips sessionKey={draftKey} />}
                     {!sideChat && <PermissionSelector mode={permissionMode} onChange={(m) => onPermissionModeChange?.(m)} allowBypass={allowPermissionBypass} />}
                 </div>
-                <div className="flex items-center gap-1">
+                <div className="flex min-w-0 items-center gap-1 [[data-wrap]>&]:ml-auto">
                     <ModelSelector
                         models={models}
                         selectedModel={selectedModel}
