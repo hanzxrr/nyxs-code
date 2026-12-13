@@ -1,6 +1,5 @@
 import { readFileSync } from "node:fs";
-import { test, expect } from "@playwright/test";
-import type { Page } from "@playwright/test";
+import { test, expect, type Page } from "@playwright/test";
 
 // An exported artboard shows its page's background as the browser paints it: over the whole page,
 // also where the content doesn't reach. The editor's own exports run on a page with its engine;
@@ -13,7 +12,8 @@ const H = 300;
 const pageOf = (css: string, body = "<h1>Short page</h1><p>Less tall than its artboard.</p>") =>
   `<!doctype html><html><head><meta charset="utf-8"><style>body{margin:0;font:16px Arial}h1{margin:30px}p{margin:20px}${css}</style></head><body>${body}</body></html>`;
 
-const DOT = `url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='40' height='40'%3E%3Crect width='20' height='40' fill='%230a7'/%3E%3C/svg%3E")`;
+const picture = (w: number, h: number, inside: string) => `url("data:image/svg+xml,${encodeURIComponent(`<svg xmlns='http://www.w3.org/2000/svg' width='${w}' height='${h}'>${inside}</svg>`)}")`;
+const DOT = picture(40, 40, "<rect width='20' height='40' fill='#0a7'/>");
 
 const PAGES: [string, string][] = [
   ["a color on the body", pageOf("body{background:#fffbe6}")],
@@ -29,94 +29,118 @@ const PAGES: [string, string][] = [
 ];
 
 type Kind = "png1" | "png2" | "pdf" | "copyPng";
+type Picture = { w: number; h: number; rgba: number[] };
 
-/** Runs the editor's export of an artboard with this page, and gives the pictures it made (a PDF's,
- *  taken out of it) as RGBA at 1×. */
-async function exported(page: Page, html: string, kind: Kind): Promise<{ w: number; h: number; rgba: number[] }> {
-  await page.route(/nyxspreview/, (r) => r.fulfill({ contentType: "text/html", body: html.replace("</body>", () => `<script>${ENGINE}</script></body>`) }));
-  await page.route("**/export-ground.html", (r) => r.fulfill({ contentType: "text/html", body: "<!doctype html><html><body></body></html>" }));
-  await page.goto("/export-ground.html");
-  return page.evaluate(
-    async ({ kind, W, H }) => {
+// One page with the editor's modules loaded, and one to see the artboards' pages alone, for every
+// case: loading them is nearly all the time a case would take.
+test.describe.configure({ mode: "default", timeout: 90_000 });
+
+let editor: Page;
+let alone: Page;
+let board = "";
+
+test.beforeAll(async ({ browser, baseURL }) => {
+  test.setTimeout(180_000);
+  editor = await browser.newPage({ baseURL, bypassCSP: true });
+  alone = await browser.newPage({ viewport: { width: W, height: H } });
+  await editor.route(/nyxspreview/, (r) => r.fulfill({ contentType: "text/html", body: board.replace("</body>", () => `<script>${ENGINE}</script></body>`) }));
+  await editor.route("**/export-ground.html", (r) => r.fulfill({ contentType: "text/html", body: "<!doctype html><html><body></body></html>" }));
+  await editor.goto("/export-ground.html");
+  await editor.evaluate(
+    async ({ W, H }) => {
       const made: Blob[] = [];
-      const bytes = (b64: string) => Uint8Array.from(atob(b64), (c) => c.charCodeAt(0));
+      type Item = { items: Record<string, Blob | Promise<Blob>> };
       Object.assign(window, {
         __TAURI_INTERNALS__: {
           invoke: async (cmd: string, args: { options?: { defaultPath: string }; data?: string }) => {
             if (cmd === "plugin:dialog|save") return args.options?.defaultPath;
-            if (cmd === "nyxs_artifact_save_bytes" && args.data) return void made.push(new Blob([bytes(args.data)]));
+            if (cmd === "nyxs_artifact_save_bytes" && args.data) return void made.push(new Blob([Uint8Array.from(atob(args.data), (c) => c.charCodeAt(0))]));
             throw new Error(`not here: ${cmd}`);
           },
         },
         ClipboardItem: class {
-          constructor(readonly items: Record<string, Promise<Blob>>) {}
+          static supports(): boolean {
+            return true;
+          }
+          constructor(readonly items: Record<string, Blob | Promise<Blob>>) {}
         },
       });
-      Object.defineProperty(navigator, "clipboard", {
-        value: { write: async ([item]: { items: Record<string, Promise<Blob>> }[]) => void made.push(await item.items["image/png"]) },
-      });
+      Object.defineProperty(navigator, "clipboard", { value: { write: async ([item]: Item[]) => void made.push(await item.items["image/png"]) } });
+      const at = (path: string) => import(/* @vite-ignore */ `${location.origin}/src/${path}`);
+      const [{ exportBoards }, { onPageEvent }] = await Promise.all([at("components/artifacts/design/exportDesign.ts"), at("lib/artifacts/design/boardBridge.ts")]);
       // The open editor is what hears the artboards answer.
-      const { onPageEvent } = await import(/* @vite-ignore */ `${location.origin}/src/lib/artifacts/design/boardBridge.ts`);
       onPageEvent(() => {});
-      const { exportBoards } = await import(/* @vite-ignore */ `${location.origin}/src/components/artifacts/design/exportDesign.ts`);
-      await exportBoards({ kind, boards: [{ kind: "artboard", id: "main", source: "main", title: "Board", x: 0, y: 0, w: W, h: H, print: "fixed" }], artifactId: "a-1", t: { savedName: "{name}" } });
-      if (!made.length) throw new Error("nothing was exported");
-      let blob = made[0];
-      if (kind === "pdf") {
-        // The page's picture: the JPEG inside.
-        const all = new Uint8Array(await blob.arrayBuffer());
-        const start = all.findIndex((b, i) => b === 0xff && all[i + 1] === 0xd8 && all[i + 2] === 0xff);
-        blob = new Blob([all.subarray(start)], { type: "image/jpeg" });
-      }
-      const pic = await createImageBitmap(blob);
-      const c = new OffscreenCanvas(W, H);
-      const ctx = c.getContext("2d")!;
-      ctx.drawImage(pic, 0, 0, W, H);
-      return { w: pic.width, h: pic.height, rgba: [...ctx.getImageData(0, 0, W, H).data] };
+      const size = { w: W, h: H };
+      Object.assign(window, {
+        async exportGround(kind: string): Promise<Picture> {
+          made.length = 0;
+          await exportBoards({ kind, boards: [{ kind: "artboard", id: "main", source: "main", title: "Board", x: 0, y: 0, ...size, print: "fixed" }], artifactId: "a-1", t: { savedName: "{name}" } });
+          if (!made.length) throw new Error("nothing was exported");
+          let blob = made[0];
+          if (kind === "pdf") {
+            // The page's picture: the JPEG inside.
+            const all = new Uint8Array(await blob.arrayBuffer());
+            blob = new Blob([all.subarray(all.findIndex((b, i) => b === 0xff && all[i + 1] === 0xd8 && all[i + 2] === 0xff))], { type: "image/jpeg" });
+          }
+          const pic = new Image();
+          pic.src = URL.createObjectURL(blob);
+          await pic.decode();
+          const ctx = new OffscreenCanvas(W, H).getContext("2d")!;
+          ctx.fillStyle = "#fff";
+          ctx.fillRect(0, 0, W, H);
+          ctx.drawImage(pic, 0, 0, W, H);
+          return { w: pic.naturalWidth, h: pic.naturalHeight, rgba: [...ctx.getImageData(0, 0, W, H).data] };
+        },
+        async pixelsOf(png: string): Promise<number[]> {
+          const img = new Image();
+          img.src = `data:image/png;base64,${png}`;
+          await img.decode();
+          const ctx = new OffscreenCanvas(W, H).getContext("2d")!;
+          ctx.drawImage(img, 0, 0);
+          return [...ctx.getImageData(0, 0, W, H).data];
+        },
+      });
     },
-    { kind, W, H },
+    { W, H },
   );
-}
+});
 
-/** The page opened alone, as RGBA. */
-async function shown(page: Page, html: string): Promise<number[]> {
-  await page.setViewportSize({ width: W, height: H });
-  await page.setContent(html);
-  const png = (await page.screenshot({ scale: "css" })).toString("base64");
-  return page.evaluate(
-    async ({ png, W, H }) => {
-      const img = new Image();
-      img.src = `data:image/png;base64,${png}`;
-      await img.decode();
-      const c = new OffscreenCanvas(W, H);
-      const ctx = c.getContext("2d")!;
-      ctx.drawImage(img, 0, 0);
-      return [...ctx.getImageData(0, 0, W, H).data];
+test.afterAll(async () => {
+  await editor?.close();
+  await alone?.close();
+});
+
+type Tools = { exportGround: (kind: string) => Promise<Picture>; pixelsOf: (png: string) => Promise<number[]> };
+
+/** The size of what the export made, and the share of its pixels clearly another color than the
+ *  page's own (text edges aren't drawn alike in both). */
+async function compare(html: string, kind: Kind): Promise<{ size: number[]; off: number }> {
+  board = html;
+  await alone.setContent(html);
+  const png = (await alone.screenshot({ scale: "css" })).toString("base64");
+  return editor.evaluate(
+    async ({ kind, png }) => {
+      const { exportGround, pixelsOf } = window as unknown as Tools;
+      const want = await pixelsOf(png);
+      const got = await exportGround(kind);
+      let off = 0;
+      for (let i = 0; i < want.length; i += 4) if ([0, 1, 2, 3].some((k) => Math.abs(got.rgba[i + k] - want[i + k]) > 24)) off++;
+      return { size: [got.w, got.h], off: off / (want.length / 4) };
     },
-    { png, W, H },
+    { kind, png },
   );
-}
-
-/** The share of pixels clearly another color (text edges aren't drawn alike in both). */
-function off(a: number[], b: number[]): number {
-  let n = 0;
-  for (let i = 0; i < a.length; i += 4) if (Math.max(...[0, 1, 2, 3].map((k) => Math.abs(a[i + k] - b[i + k]))) > 24) n++;
-  return n / (a.length / 4);
 }
 
 for (const [name, html] of PAGES)
-  test(`a PNG has the page's background: ${name}`, async ({ page, context }) => {
-    const want = await shown(await context.newPage(), html);
-    const got = await exported(page, html, "png1");
-    expect([got.w, got.h]).toEqual([W, H]);
-    expect(off(got.rgba, want)).toBeLessThan(0.02);
+  test(`a PNG has the page's background: ${name}`, async () => {
+    const got = await compare(html, "png1");
+    expect(got.size).toEqual([W, H]);
+    expect(got.off).toBeLessThan(0.02);
   });
 
 for (const [kind, scale] of [["png2", 2], ["pdf", 3], ["copyPng", 2]] as [Kind, number][])
-  test(`so has ${kind}`, async ({ page, context }) => {
-    const html = PAGES[1][1];
-    const want = await shown(await context.newPage(), html);
-    const got = await exported(page, html, kind);
-    expect([got.w, got.h]).toEqual([W * scale, H * scale]);
-    expect(off(got.rgba, want)).toBeLessThan(0.02);
+  test(`so has ${kind}`, async () => {
+    const got = await compare(PAGES[1][1], kind);
+    expect(got.size).toEqual([W * scale, H * scale]);
+    expect(got.off).toBeLessThan(0.02);
   });
