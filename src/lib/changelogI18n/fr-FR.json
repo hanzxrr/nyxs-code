@@ -1,4 +1,31 @@
 {
+ "0.9.0": {
+  "added": [
+   "Les scènes 3D de vos vidéos se lisent sans à-coups. Nyxs les dessine en arrière-plan, en commençant par le plan sous la tête de lecture, et montre ces images pendant la lecture ; en pause, vous voyez la vraie scène. Modifiez un plan et seul ce qui a changé est redessiné.",
+   "Si un panneau latéral échoue, seul ce panneau l'affiche, avec un bouton pour réessayer. Le chat et le reste de l'application continuent.",
+   "Votre session se renouvelle pendant que vous utilisez Nyxs : plus besoin de vous reconnecter chaque mois. Si elle prend fin, un avis vous invite à vous reconnecter.",
+   "La clé env de vos paramètres parvient aux commandes de l'agent, à Claude Code et aux autres agents en ligne de commande.",
+   "Avec un thème sombre, Nyxs s'ouvre sur un fond sombre avec une encre argentée."
+  ],
+  "improved": [
+   "Pendant la lecture d'une vidéo, les vérifications de l'agent attendent leur tour pour éviter les saccades.",
+   "L'agent demande avant d'exécuter du code sur une page où un mot de passe est saisi, et les mots de passe sont masqués dans ce qu'il lit.",
+   "Le navigateur intégré ne se fie plus à ce qu'une page dit de ses cadres, clics et raccourcis.",
+   "La recherche et l'annulation des changements regardent dans les dossiers build, dist, target ou coverage quand Git ne les ignore pas.",
+   "Les rapports d'erreur, si vous les avez activés, disent ce que faisait Nyxs et si le PC manquait de mémoire, de CPU ou de disque. Ils n'incluent jamais vos chats, votre code ni des chemins de fichiers.",
+   "L'écran d'erreur est dans votre langue."
+  ],
+  "fixed": [
+   "L'application pouvait tomber quand une session démarrait avec le salon du projet ouvert.",
+   "Après un rechargement avec une réponse en cours, une partie pouvait apparaître deux fois et rester à l'écran dans d'autres sessions.",
+   "Le navigateur d'un agent pouvait se fermer pendant qu'il y travaillait.",
+   "Modifications marquait des fichiers comme trop volumineux quand le diff était gros.",
+   "Annuler les changements d'une réponse pouvait défaire ce que vous modifiiez dans un autre programme pendant qu'une autorisation attendait.",
+   "Sous Windows, les vidéos en cours de rendu et le lecteur vidéo continuaient après une fermeture brutale de Nyxs.",
+   "Ouvrir une nouvelle session figeait les indicateurs de la barre latérale.",
+   "La chanson s'arrêtait au rechargement de l'application."
+  ]
+ },
  "0.8.102": {
   "added": [
    "Chaque projet a un salon dans le panneau latéral où ses sessions s'écrivent entre elles et vous écrivent. Mentionnez-en une avec @ : elle répond entre deux étapes de son travail, sans s'arrêter.",

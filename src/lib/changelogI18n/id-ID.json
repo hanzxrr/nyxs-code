@@ -1,4 +1,31 @@
 {
+ "0.9.0": {
+  "added": [
+   "Adegan 3D di video Anda diputar dengan mulus. Nyxs menggambarnya di latar belakang, mulai dari adegan di posisi pemutar, lalu menampilkan gambar itu saat video berjalan; saat dijeda, Anda melihat adegan aslinya. Ubah satu adegan dan hanya yang berubah yang digambar ulang.",
+   "Jika panel samping gagal, hanya panel itu yang menampilkannya, dengan tombol untuk mencoba lagi. Chat dan bagian lain tetap berjalan.",
+   "Sesi Anda diperbarui selama memakai Nyxs, jadi tidak perlu masuk lagi setiap bulan. Jika berakhir, sebuah pemberitahuan meminta Anda masuk lagi.",
+   "Kunci env di pengaturan Anda kini berlaku untuk perintah agen, Claude Code, dan agen baris perintah lainnya.",
+   "Dengan tema gelap, Nyxs dibuka di latar gelap dengan tinta perak."
+  ],
+  "improved": [
+   "Saat video diputar, pemeriksaan agen menunggu giliran agar pemutaran tidak tersendat.",
+   "Agen bertanya sebelum menjalankan kode di halaman yang kata sandinya terisi, dan kata sandi disembunyikan dari yang dibacanya.",
+   "Browser bawaan tidak lagi memercayai apa yang dikatakan halaman tentang frame, klik, dan pintasannya.",
+   "Pencarian dan pengembalian perubahan melihat isi folder build, dist, target, atau coverage bila Git tidak mengabaikannya.",
+   "Laporan galat, jika diaktifkan, menyebutkan apa yang sedang dilakukan Nyxs dan apakah PC kekurangan memori, CPU, atau disk. Tidak pernah berisi chat, kode, atau jalur file Anda.",
+   "Layar galat tampil dalam bahasa Anda."
+  ],
+  "fixed": [
+   "Aplikasi bisa berhenti saat sesi dimulai dengan ruang proyek terbuka.",
+   "Setelah memuat ulang saat balasan berjalan, sebagiannya bisa muncul dua kali dan tertinggal di layar pada sesi lain.",
+   "Browser agen bisa tertutup saat agen sedang bekerja di dalamnya.",
+   "Perubahan menandai file terlalu besar bila diff-nya besar.",
+   "Mengembalikan perubahan bisa membatalkan yang Anda sunting di program lain selagi izin menunggu.",
+   "Di Windows, render video dan pemutar video tetap berjalan setelah Nyxs tertutup mendadak.",
+   "Membuka sesi baru membekukan indikator di bilah samping.",
+   "Lagu berhenti saat aplikasi dimuat ulang."
+  ]
+ },
  "0.8.102": {
   "added": [
    "Setiap proyek punya ruang di panel samping tempat sesi-sesinya saling menulis dan menulis kepada Anda. Sebut salah satunya dengan @ dan ia menjawab di antara dua langkah kerjanya, tanpa berhenti.",

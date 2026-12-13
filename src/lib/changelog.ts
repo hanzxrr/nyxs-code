@@ -13,6 +13,296 @@ export interface ChangelogEntry {
 
 export const CHANGELOG: ChangelogEntry[] = [
   {
+    "version": "0.9.0",
+    "date": "December 13, 2026",
+    "added": [
+      "3D scenes in your videos play smoothly. Nyxs draws them in the background, starting with the shot under the playhead, and shows those pictures while the video plays; paused, you see the real scene. Change a shot and only what changed is drawn again.",
+      "If a side panel fails, only that panel shows it, with a button to try again. The chat and the rest of the app go on.",
+      "Your session renews itself while you use Nyxs, so you don't have to sign in every month. If it ends, a notice asks you to sign in again.",
+      "The env key of your settings reaches the agent's commands, Claude Code and the other command-line agents.",
+      "With a dark theme, Nyxs opens on a dark background with silver ink."
+    ],
+    "improved": [
+      "While a video plays, the agent's checks wait their turn, so playback doesn't stutter.",
+      "The agent asks before running code on a page where a password is filled in, and passwords come out masked in what it reads.",
+      "The built-in browser no longer trusts what a page says about its frames, clicks and shortcuts.",
+      "Search and Revert look inside folders named build, dist, target or coverage when Git doesn't ignore them.",
+      "Error reports, if you have them on, say what Nyxs was doing and whether the PC was short of memory, CPU or disk. They never include your chats, code or file paths.",
+      "The error screen is in your language."
+    ],
+    "fixed": [
+      "The app could go down when a session started with the project's room open.",
+      "After reloading with a reply running, part of it could appear twice and stay on screen in other sessions.",
+      "An agent's browser could close while it was working in it.",
+      "Changes marked files as too large when the diff was big.",
+      "Revert could undo what you edited in another program while a permission was waiting.",
+      "Videos being rendered, and the video player, went on after Nyxs closed abruptly on Windows.",
+      "Opening a new session froze the spinners in the sidebar.",
+      "The song stopped when the app reloaded."
+    ],
+    "card": {
+      "v": 1,
+      "slides": [
+        {
+          "title": {
+            "en-US": "Smooth 3D scenes",
+            "es-ES": "Escenas 3D fluidas",
+            "fr-FR": "Scènes 3D fluides",
+            "de-DE": "Flüssige 3D-Szenen",
+            "it-IT": "Scene 3D fluide",
+            "pt-BR": "Cenas 3D fluidas",
+            "id-ID": "Adegan 3D mulus",
+            "ja-JP": "なめらかな3Dシーン",
+            "ko-KR": "부드러운 3D 장면",
+            "hi-IN": "बिना अटके 3D सीन"
+          },
+          "desc": {
+            "en-US": "Your videos play without stutters. Change a shot and only that one is drawn again.",
+            "es-ES": "Tus vídeos se ven sin tirones. Cambia un plano y solo se vuelve a dibujar ese.",
+            "fr-FR": "Vos vidéos défilent sans à-coups. Modifiez un plan, lui seul est redessiné.",
+            "de-DE": "Videos laufen ruckelfrei. Änderst du eine Szene, wird nur sie neu gezeichnet.",
+            "it-IT": "I video scorrono senza scatti. Cambi una scena e si ridisegna solo quella.",
+            "pt-BR": "Seus vídeos rodam sem travar. Mude uma cena e só ela é redesenhada.",
+            "id-ID": "Video diputar tanpa tersendat. Ubah satu adegan, hanya itu yang digambar ulang.",
+            "ja-JP": "動画がカクつかず再生。変えたカットだけを描き直します。",
+            "ko-KR": "영상이 끊김 없이 재생됩니다. 바꾼 장면만 다시 그립니다.",
+            "hi-IN": "वीडियो बिना अटके चलते हैं। जो शॉट बदलें, बस वही दोबारा बनता है।"
+          },
+          "scene": {
+            "kind": "mascot",
+            "steps": [
+              {
+                "pose": "code",
+                "label": {
+                  "en-US": "Drawing shot 3",
+                  "es-ES": "Dibujo el plano 3",
+                  "fr-FR": "Dessin du plan 3",
+                  "de-DE": "Zeichne Szene 3",
+                  "it-IT": "Disegno scena 3",
+                  "pt-BR": "Desenho cena 3",
+                  "id-ID": "Gambar adegan 3",
+                  "ja-JP": "カット3を描画中",
+                  "ko-KR": "장면 3 그리는 중",
+                  "hi-IN": "शॉट 3 बन रहा है"
+                }
+              },
+              {
+                "pose": "celebrate",
+                "label": {
+                  "en-US": "30 / 30 fps",
+                  "es-ES": "30 / 30 fps",
+                  "fr-FR": "30 / 30 fps",
+                  "de-DE": "30 / 30 fps",
+                  "it-IT": "30 / 30 fps",
+                  "pt-BR": "30 / 30 fps",
+                  "id-ID": "30 / 30 fps",
+                  "ja-JP": "30 / 30 fps",
+                  "ko-KR": "30 / 30 fps",
+                  "hi-IN": "30 / 30 fps"
+                }
+              }
+            ]
+          }
+        },
+        {
+          "title": {
+            "en-US": "One panel, not the app",
+            "es-ES": "Falla un panel, no la app",
+            "fr-FR": "Un panneau, pas l'appli",
+            "de-DE": "Nur das Panel fällt aus",
+            "it-IT": "Un pannello, non l'app",
+            "pt-BR": "Só o painel, não o app",
+            "id-ID": "Hanya panelnya saja",
+            "ja-JP": "止まるのはパネルだけ",
+            "ko-KR": "앱이 아닌 패널만",
+            "hi-IN": "रुके पैनल, ऐप नहीं"
+          },
+          "desc": {
+            "en-US": "If a side panel breaks, the chat goes on and you can try the panel again.",
+            "es-ES": "Si un panel lateral falla, el chat sigue y puedes reintentar el panel.",
+            "fr-FR": "Si un panneau latéral échoue, le chat continue et vous pouvez le relancer.",
+            "de-DE": "Fällt ein Seitenpanel aus, läuft der Chat weiter. Starte es einfach neu.",
+            "it-IT": "Se un pannello laterale si blocca, la chat continua e puoi riprovare.",
+            "pt-BR": "Se um painel lateral falhar, o chat continua e você pode tentar de novo.",
+            "id-ID": "Jika panel samping gagal, chat tetap jalan dan Anda bisa mencoba lagi.",
+            "ja-JP": "横のパネルが止まってもチャットは続き、やり直せます。",
+            "ko-KR": "옆 패널에 오류가 나도 채팅은 계속되고 다시 시도할 수 있습니다.",
+            "hi-IN": "साइड पैनल रुके तो भी चैट चलती है, और पैनल फिर से खोल सकते हैं।"
+          },
+          "scene": {
+            "kind": "mascot",
+            "steps": [
+              {
+                "pose": "surprised",
+                "label": {
+                  "en-US": "A panel failed",
+                  "es-ES": "Falló un panel",
+                  "fr-FR": "Panneau en panne",
+                  "de-DE": "Panel defekt",
+                  "it-IT": "Pannello bloccato",
+                  "pt-BR": "Um painel falhou",
+                  "id-ID": "Panel gagal",
+                  "ja-JP": "パネルでエラー",
+                  "ko-KR": "패널 오류",
+                  "hi-IN": "पैनल रुका"
+                }
+              },
+              {
+                "pose": "wave",
+                "label": {
+                  "en-US": "The chat goes on",
+                  "es-ES": "El chat sigue",
+                  "fr-FR": "Le chat continue",
+                  "de-DE": "Chat läuft weiter",
+                  "it-IT": "La chat continua",
+                  "pt-BR": "O chat continua",
+                  "id-ID": "Chat tetap jalan",
+                  "ja-JP": "チャットは継続",
+                  "ko-KR": "채팅은 계속",
+                  "hi-IN": "चैट जारी है"
+                }
+              }
+            ]
+          }
+        },
+        {
+          "title": {
+            "en-US": "Your passwords, safe",
+            "es-ES": "Tus contraseñas, a salvo",
+            "fr-FR": "Mots de passe protégés",
+            "de-DE": "Passwörter geschützt",
+            "it-IT": "Password al sicuro",
+            "pt-BR": "Senhas protegidas",
+            "id-ID": "Kata sandi aman",
+            "ja-JP": "パスワードを守る",
+            "ko-KR": "비밀번호 보호",
+            "hi-IN": "पासवर्ड सुरक्षित"
+          },
+          "desc": {
+            "en-US": "With a password filled in on a page, the agent asks before running code there.",
+            "es-ES": "Con una contraseña en la página, el agente pregunta antes de ejecutar código.",
+            "fr-FR": "Si un mot de passe est saisi, l'agent demande avant d'exécuter du code.",
+            "de-DE": "Steht ein Passwort auf der Seite, fragt der Agent, bevor er Code ausführt.",
+            "it-IT": "Se nella pagina c'è una password, l'agente chiede prima di eseguire codice.",
+            "pt-BR": "Com uma senha preenchida na página, o agente pergunta antes de rodar código.",
+            "id-ID": "Jika ada kata sandi terisi di halaman, agen bertanya dulu.",
+            "ja-JP": "入力済みのパスワードがあるページでは、実行前に確認します。",
+            "ko-KR": "비밀번호가 입력된 페이지에서는 코드 실행 전에 묻습니다.",
+            "hi-IN": "पेज पर पासवर्ड भरा हो तो एजेंट कोड चलाने से पहले पूछता है।"
+          },
+          "scene": {
+            "kind": "browser",
+            "url": "app.example.com/login",
+            "element": {
+              "en-US": "Sign in",
+              "es-ES": "Entrar",
+              "fr-FR": "Connexion",
+              "de-DE": "Anmelden",
+              "it-IT": "Accedi",
+              "pt-BR": "Entrar",
+              "id-ID": "Masuk",
+              "ja-JP": "ログイン",
+              "ko-KR": "로그인",
+              "hi-IN": "साइन इन"
+            },
+            "selector": "input.password"
+          }
+        },
+        {
+          "title": {
+            "en-US": "Stay signed in",
+            "es-ES": "Sin volver a entrar",
+            "fr-FR": "Restez connecté",
+            "de-DE": "Angemeldet bleiben",
+            "it-IT": "Resti connesso",
+            "pt-BR": "Continue conectado",
+            "id-ID": "Tetap masuk",
+            "ja-JP": "ログインしたまま",
+            "ko-KR": "로그인 유지",
+            "hi-IN": "साइन इन बने रहें"
+          },
+          "desc": {
+            "en-US": "Your session renews itself while you use Nyxs. If it ends, a notice tells you.",
+            "es-ES": "Tu sesión se renueva mientras usas Nyxs. Si termina, un aviso te lo dice.",
+            "fr-FR": "Votre session se renouvelle à l'usage. Si elle expire, un avis vous prévient.",
+            "de-DE": "Deine Anmeldung erneuert sich von selbst. Endet sie, sagt es dir ein Hinweis.",
+            "it-IT": "La sessione si rinnova mentre usi Nyxs. Se scade, un avviso te lo dice.",
+            "pt-BR": "Sua sessão se renova com o uso. Se acabar, você recebe um aviso.",
+            "id-ID": "Sesi diperbarui selama Anda memakai Nyxs. Jika berakhir, ada pemberitahuan.",
+            "ja-JP": "使っている間に自動で更新。切れたときはお知らせします。",
+            "ko-KR": "사용하는 동안 자동으로 갱신되고, 끝나면 알려 줍니다.",
+            "hi-IN": "इस्तेमाल के दौरान सत्र खुद नया होता है। खत्म हो तो सूचना मिलती है।"
+          },
+          "scene": {
+            "kind": "icon",
+            "icon": "refresh"
+          }
+        },
+        {
+          "title": {
+            "en-US": "And also",
+            "es-ES": "Y además",
+            "fr-FR": "Et aussi",
+            "de-DE": "Und außerdem",
+            "it-IT": "E inoltre",
+            "pt-BR": "E também",
+            "id-ID": "Dan juga",
+            "ja-JP": "そのほか",
+            "ko-KR": "그 밖에도",
+            "hi-IN": "और भी"
+          },
+          "desc": {
+            "en-US": "Fixes that make every day steadier.",
+            "es-ES": "Arreglos que hacen el día a día más estable.",
+            "fr-FR": "Des corrections pour un quotidien plus stable.",
+            "de-DE": "Korrekturen für einen stabileren Alltag.",
+            "it-IT": "Correzioni per giornate più stabili.",
+            "pt-BR": "Correções para um dia a dia mais estável.",
+            "id-ID": "Perbaikan agar pemakaian lebih stabil.",
+            "ja-JP": "毎日がもっと安定する修正です。",
+            "ko-KR": "매일 더 안정적으로 쓰도록 고쳤습니다.",
+            "hi-IN": "रोज़ का काम और स्थिर बनाने वाले सुधार।"
+          },
+          "scene": {
+            "kind": "list",
+            "items": [
+              {
+                "tag": "fixed",
+                "text": {
+                  "en-US": "Changes shows every file of a large diff.",
+                  "es-ES": "Cambios enseña todos los archivos de un diff grande.",
+                  "fr-FR": "Modifications affiche tous les fichiers d'un gros diff.",
+                  "de-DE": "Änderungen zeigt alle Dateien eines großen Diffs.",
+                  "it-IT": "Modifiche mostra tutti i file di un diff grande.",
+                  "pt-BR": "Alterações mostra todos os arquivos de um diff grande.",
+                  "id-ID": "Perubahan menampilkan semua file dari diff besar.",
+                  "ja-JP": "大きな差分でも全ファイルを表示。",
+                  "ko-KR": "큰 diff도 모든 파일을 보여 줍니다.",
+                  "hi-IN": "बड़े diff की हर फ़ाइल दिखती है।"
+                }
+              },
+              {
+                "tag": "improved",
+                "text": {
+                  "en-US": "Search looks inside build and dist.",
+                  "es-ES": "La búsqueda mira dentro de build y dist.",
+                  "fr-FR": "La recherche regarde dans build et dist.",
+                  "de-DE": "Die Suche schaut auch in build und dist.",
+                  "it-IT": "La ricerca guarda dentro build e dist.",
+                  "pt-BR": "A busca olha dentro de build e dist.",
+                  "id-ID": "Pencarian melihat isi build dan dist.",
+                  "ja-JP": "build や dist の中も検索します。",
+                  "ko-KR": "build와 dist 안도 검색합니다.",
+                  "hi-IN": "खोज build और dist के अंदर भी देखती है।"
+                }
+              }
+            ]
+          }
+        }
+      ]
+    }
+  },
+  {
     "version": "0.8.102",
     "date": "December 13, 2026",
     "added": [

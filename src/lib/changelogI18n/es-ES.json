@@ -1,4 +1,31 @@
 {
+ "0.9.0": {
+  "added": [
+   "Las escenas 3D de tus vídeos se reproducen fluidas. Nyxs las dibuja en segundo plano, empezando por el plano en el que está el cabezal, y muestra esas imágenes mientras el vídeo avanza; en pausa ves la escena real. Si cambias un plano, solo se vuelve a dibujar lo que ha cambiado.",
+   "Si un panel lateral falla, solo se ve en ese panel, con un botón para reintentar. El chat y el resto de la app siguen funcionando.",
+   "Tu sesión se renueva mientras usas Nyxs, así que no tienes que volver a entrar cada mes. Si termina, un aviso te pide iniciar sesión.",
+   "La clave env de tus ajustes llega a los comandos del agente, a Claude Code y a los demás agentes de línea de comandos.",
+   "Con un tema oscuro, Nyxs se abre sobre fondo oscuro y con tinta plateada."
+  ],
+  "improved": [
+   "Mientras se reproduce un vídeo, las revisiones del agente esperan su turno para que no vaya a tirones.",
+   "El agente pregunta antes de ejecutar código en una página con una contraseña escrita, y las contraseñas salen ocultas en lo que lee.",
+   "El navegador integrado ya no se fía de lo que una página dice de sus marcos, clics y atajos.",
+   "La búsqueda y Revertir miran dentro de las carpetas build, dist, target o coverage cuando Git no las ignora.",
+   "Los informes de error, si los tienes activados, dicen qué estaba haciendo Nyxs y si al PC le faltaba memoria, CPU o disco. Nunca incluyen tus chats, tu código ni rutas de archivos.",
+   "La pantalla de error está en tu idioma."
+  ],
+  "fixed": [
+   "La app podía caerse al empezar una sesión con la sala del proyecto abierta.",
+   "Al recargar con una respuesta en marcha, parte de ella podía salir repetida y quedarse en pantalla en otras sesiones.",
+   "El navegador de un agente podía cerrarse mientras trabajaba en él.",
+   "Cambios marcaba archivos como demasiado grandes cuando el diff era grande.",
+   "Revertir podía deshacer lo que editabas en otro programa mientras un permiso esperaba.",
+   "En Windows, los vídeos que se estaban renderizando y el reproductor seguían en marcha si Nyxs se cerraba de golpe.",
+   "Abrir una sesión nueva congelaba los indicadores de la barra lateral.",
+   "La canción se paraba al recargar la app."
+  ]
+ },
  "0.8.102": {
   "added": [
    "Cada proyecto tiene una sala en el panel lateral donde sus sesiones se escriben entre ellas y contigo. Menciona a una con @ y responde entre dos pasos de su trabajo, sin parar.",

@@ -1,4 +1,31 @@
 {
+ "0.9.0": {
+  "added": [
+   "3D-Szenen in deinen Videos laufen flüssig. Nyxs zeichnet sie im Hintergrund, beginnend mit der Einstellung unter dem Abspielkopf, und zeigt diese Bilder beim Abspielen; in der Pause siehst du die echte Szene. Änderst du eine Einstellung, wird nur das Geänderte neu gezeichnet.",
+   "Fällt ein Seitenpanel aus, zeigt das nur dieses Panel, mit einer Schaltfläche zum erneuten Versuch. Chat und App laufen weiter.",
+   "Deine Anmeldung erneuert sich, während du Nyxs benutzt; du musst dich nicht mehr jeden Monat anmelden. Endet sie, bittet dich ein Hinweis um die Anmeldung.",
+   "Der Schlüssel env deiner Einstellungen gilt jetzt für die Befehle des Agenten, für Claude Code und die übrigen Kommandozeilen-Agenten.",
+   "Mit einem dunklen Design öffnet sich Nyxs auf dunklem Grund mit silberner Tinte."
+  ],
+  "improved": [
+   "Während ein Video läuft, warten die Prüfungen des Agenten, damit nichts ruckelt.",
+   "Der Agent fragt, bevor er Code auf einer Seite mit ausgefülltem Passwort ausführt, und Passwörter sind in dem, was er liest, verdeckt.",
+   "Der integrierte Browser verlässt sich nicht mehr auf das, was eine Seite über ihre Frames, Klicks und Tastenkürzel angibt.",
+   "Suche und Rückgängig schauen in Ordner namens build, dist, target oder coverage, wenn Git sie nicht ignoriert.",
+   "Fehlerberichte sagen, falls du sie aktiviert hast, was Nyxs gerade tat und ob dem PC Speicher, CPU oder Festplatte fehlte. Nie enthalten sie deine Chats, deinen Code oder Dateipfade.",
+   "Der Fehlerbildschirm erscheint in deiner Sprache."
+  ],
+  "fixed": [
+   "Die App konnte abstürzen, wenn eine Sitzung bei geöffnetem Projektraum begann.",
+   "Nach dem Neuladen während einer laufenden Antwort konnte ein Teil davon doppelt erscheinen und in anderen Sitzungen stehen bleiben.",
+   "Der Browser eines Agenten konnte sich schließen, während er darin arbeitete.",
+   "Änderungen markierte Dateien als zu groß, wenn der Diff groß war.",
+   "Das Rückgängigmachen konnte verwerfen, was du in einem anderen Programm geändert hast, während eine Berechtigung wartete.",
+   "Unter Windows liefen Video-Renderings und der Videoplayer weiter, wenn Nyxs abrupt beendet wurde.",
+   "Eine neue Sitzung zu öffnen ließ die Ladeanzeigen der Seitenleiste einfrieren.",
+   "Das Lied stoppte beim Neuladen der App."
+  ]
+ },
  "0.8.102": {
   "added": [
    "Jedes Projekt hat einen Raum im Seitenpanel, in dem seine Sitzungen einander und dir schreiben. Erwähne eine mit @, und sie antwortet zwischen zwei Arbeitsschritten, ohne anzuhalten.",

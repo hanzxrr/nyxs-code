@@ -1,4 +1,31 @@
 {
+ "0.9.0": {
+  "added": [
+   "Le scene 3D dei tuoi video scorrono fluide. Nyxs le disegna in background, a partire dall'inquadratura sotto la testina, e mostra quelle immagini durante la riproduzione; in pausa vedi la scena reale. Se cambi un'inquadratura, si ridisegna solo ciò che è cambiato.",
+   "Se un pannello laterale si blocca, lo mostra solo quel pannello, con un pulsante per riprovare. La chat e il resto dell'app continuano.",
+   "La sessione si rinnova mentre usi Nyxs, quindi non devi più accedere ogni mese. Se scade, un avviso ti chiede di accedere di nuovo.",
+   "La chiave env delle impostazioni arriva ai comandi dell'agente, a Claude Code e agli altri agenti da riga di comando.",
+   "Con un tema scuro, Nyxs si apre su sfondo scuro con inchiostro argento."
+  ],
+  "improved": [
+   "Durante la riproduzione di un video, i controlli dell'agente aspettano il loro turno per evitare scatti.",
+   "L'agente chiede prima di eseguire codice in una pagina con una password inserita, e le password sono nascoste in ciò che legge.",
+   "Il browser integrato non si fida più di ciò che una pagina dice dei propri frame, clic e scorciatoie.",
+   "La ricerca e il ripristino guardano dentro le cartelle build, dist, target o coverage quando Git non le ignora.",
+   "Le segnalazioni di errore, se le hai attivate, dicono cosa stava facendo Nyxs e se al PC mancavano memoria, CPU o disco. Non includono mai le tue chat, il tuo codice o percorsi di file.",
+   "La schermata di errore è nella tua lingua."
+  ],
+  "fixed": [
+   "L'app poteva bloccarsi quando una sessione iniziava con la stanza del progetto aperta.",
+   "Ricaricando con una risposta in corso, una parte poteva apparire due volte e restare sullo schermo in altre sessioni.",
+   "Il browser di un agente poteva chiudersi mentre ci stava lavorando.",
+   "Modifiche segnava alcuni file come troppo grandi quando il diff era grande.",
+   "Il ripristino poteva annullare ciò che modificavi in un altro programma mentre un permesso era in attesa.",
+   "Su Windows, i video in rendering e il lettore video restavano attivi dopo una chiusura improvvisa di Nyxs.",
+   "Aprire una nuova sessione bloccava gli indicatori della barra laterale.",
+   "La canzone si fermava ricaricando l'app."
+  ]
+ },
  "0.8.102": {
   "added": [
    "Ogni progetto ha una stanza nel pannello laterale dove le sue sessioni si scrivono tra loro e scrivono a te. Menzionane una con @ e risponde tra due passaggi del suo lavoro, senza fermarsi.",
