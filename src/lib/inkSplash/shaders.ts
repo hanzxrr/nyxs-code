@@ -129,8 +129,9 @@ void main() {
   vec2 at = (p - area.xy) / area.zw;
   vec2 q = (p + warp * (textureLod(currents, at, 0.0).rg - 0.5)) * freq;
   vec2 redAlphaA = turbulence(fineA, q), redAlphaB = turbulence(fineB, q * 0.9);
-  float a = redAlphaA.y * share, b = redAlphaB.y * (1.0 - share);
-  float noise = (redAlphaA.x * a + redAlphaB.x * b) / max(a + b, 1e-4);
+  // At least 0.08: where one had no weight at all the other took over at once, and left a speck.
+  float a = max(redAlphaA.y, 0.08) * share, b = max(redAlphaB.y, 0.08) * (1.0 - share);
+  float noise = (redAlphaA.x * a + redAlphaB.x * b) / (a + b);
   float veins = clamp(1.3 - 3.0 * noise, 0.0, 1.0);
   vec2 ink = textureLod(dabs, at + fray * (noise - 0.5) / area.zw, 0.0).rg * (0.85 * veins + 0.473);
   ink = min(ink, 1.0);

@@ -26,7 +26,7 @@ self.onmessage = ({ data: order }: MessageEvent<InkOrder>) => {
   try {
     if (order.type === "start") {
       order.canvas.addEventListener("webglcontextlost", () => tell("failed"));
-      scene = inkScene(order.canvas);
+      scene = inkScene(order.canvas, order.night);
       scene.resize(order.width, order.height, order.ratio);
       if (order.still) return scene.draw((shown = RESOLVED_AT));
       scene.warmUp();

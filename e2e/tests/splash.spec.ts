@@ -88,3 +88,40 @@ test("with less motion the splash doesn't play: it goes as soon as the app is th
   await expect.poll(() => page.evaluate(() => document.getElementById("nyxs-splash")?.getAnimations({ subtree: true }).length ?? 0)).toBe(0);
   await expectApp(page);
 });
+
+// The paper is there from the first paint: a light one before a dark app would flash.
+const DARK = "rgb(33, 33, 33)";
+const LIGHT = "rgb(245, 244, 240)";
+
+test("the splash's paper is the one of the theme, from the start", async ({ page, app }) => {
+  await page.addInitScript(() => {
+    new MutationObserver((_, seen) => {
+      const splash = document.getElementById("nyxs-splash");
+      if (!splash) return;
+      seen.disconnect();
+      (window as Probe).__splash = [getComputedStyle(splash).backgroundColor];
+    }).observe(document, { subtree: true, childList: true });
+  });
+
+  // Until a theme is chosen, the system's.
+  await page.emulateMedia({ colorScheme: "dark" });
+  await app();
+  expect(await shown(page)).toEqual([DARK]);
+  await page.emulateMedia({ colorScheme: "light" });
+  await page.reload();
+  expect(await shown(page)).toEqual([LIGHT]);
+
+  // The chosen one, whatever the system's.
+  const chooseTheme = (name: "dark" | "light") =>
+    page.evaluate(async (name) => {
+      const theme: { setThemePreference(theme: string): void } = await import(/* @vite-ignore */ `${location.origin}/src/lib/theme.ts`);
+      theme.setThemePreference(name);
+    }, name);
+  await chooseTheme("dark");
+  await page.reload();
+  expect(await shown(page)).toEqual([DARK]);
+  await page.emulateMedia({ colorScheme: "dark" });
+  await chooseTheme("light");
+  await page.reload();
+  expect(await shown(page)).toEqual([LIGHT]);
+});

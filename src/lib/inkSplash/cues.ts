@@ -17,8 +17,9 @@ export const INK_MS = (RESOLVED_AT / FPS) * 1000 + REST_MS;
 
 /** What the page tells the thread. Sizes are the window's, in CSS pixels. */
 export type InkOrder =
-  /** Play as soon as it can; `still`: only the finished name, for who asks for less motion. */
-  | { type: "start"; canvas: OffscreenCanvas; width: number; height: number; ratio: number; still: boolean }
+  /** Play as soon as it can; `night`: on the dark paper; `still`: only the finished name, for who
+   *  asks for less motion. */
+  | { type: "start"; canvas: OffscreenCanvas; width: number; height: number; ratio: number; night: boolean; still: boolean }
   | { type: "resize"; width: number; height: number; ratio: number };
 
 /** What the thread answers: when it started (ms since the epoch: each thread's clock has its own

@@ -7,7 +7,6 @@ import { BLUR, CLOUD, COVER, CURRENTS, DABS, DABS_VERTEX, PICTURE, PICTURE_VERTE
 /** The values of remocn's InkBloom the user chose; its times are in cues.ts. */
 const SEED = 3;
 const SINK = 0.33;
-const ACCENT = rgb("#3B5BFD");
 
 /** The scene is laid out in this space, whatever the window's size, and fitted to the window. */
 const W = 1280;
@@ -22,11 +21,31 @@ const DROP_Y = H * 0.17;
 const NAME_H = 96 * U;
 const NAME_TOP = DROP_Y + SINK * H * 0.98 - NAME_H / 2;
 
-const DROP_COLOR = "#120D33";
-const NAME_COLOR = "#121214";
-/** The cloud's colour by density, thin to thick: while it blooms, and once it has thinned out. */
-const BLOOM = ["#C9B0FF", "#A77BFF", "#5A44C4", "#3B2A9E", "#120D33", "#120D33"].map(rgb);
-const THINNED = ["#D9C6FF", "#B994FF", "#8A66F0", "#6A4FD6", "#4B37B0", "#3B2A9E"].map(rgb);
+interface Ink {
+  drop: string;
+  name: string;
+  accent: number[];
+  /** The cloud's colour by density, thin to thick: while it blooms, and once it has thinned out. */
+  bloom: number[][];
+  thinned: number[][];
+}
+
+const DAY: Ink = {
+  drop: "#120D33",
+  name: "#121214",
+  accent: rgb("#3B5BFD"),
+  bloom: ["#C9B0FF", "#A77BFF", "#5A44C4", "#3B2A9E", "#120D33", "#120D33"].map(rgb),
+  thinned: ["#D9C6FF", "#B994FF", "#8A66F0", "#6A4FD6", "#4B37B0", "#3B2A9E"].map(rgb),
+};
+
+/** On the dark paper: silver, and the thicker the brighter. The user chose it over a violet one. */
+const NIGHT: Ink = {
+  drop: "#F3F1F8",
+  name: "#ECECEC",
+  accent: rgb("#7F93FF"),
+  bloom: ["#4A4760", "#716D8C", "#A09BBD", "#C9C4DE", "#ECE9F5", "#FFFFFF"].map(rgb),
+  thinned: ["#34323F", "#4A4759", "#646078", "#827D99", "#A09BB8", "#BDB8D2"].map(rgb),
+};
 
 /** Pixels of the cloud for each unit of the scene. It is soft, so it needs no more on a big
  *  window; what feeds it is blurred and needs half; the currents that move it, hardly any. */
@@ -295,7 +314,8 @@ function painter(gl: WebGL2RenderingContext) {
 }
 
 /** The scene on a canvas: `resize` it to the window, then `draw` any of its frames. */
-export function inkScene(canvas: OffscreenCanvas) {
+export function inkScene(canvas: OffscreenCanvas, night: boolean) {
+  const ink = night ? NIGHT : DAY;
   const gl = gpu(canvas);
   gl.getExtension("KHR_parallel_shader_compile");
   const paint = painter(gl);
@@ -375,7 +395,7 @@ export function inkScene(canvas: OffscreenCanvas) {
 
     [sketch.width, sketch.height] = [nameSpot[2], nameSpot[3]];
     pen.setTransform(scale, 0, 0, scale, left - nameSpot[0], top + NAME_TOP * scale - nameSpot[1]);
-    pen.fillStyle = NAME_COLOR;
+    pen.fillStyle = ink.name;
     pen.fill(new Path2D(NAME_PATH));
     paint.fill(namePicture, sketch);
   }
@@ -399,7 +419,7 @@ export function inkScene(canvas: OffscreenCanvas) {
     const spot: Vec4 = [Math.floor(x - 9 * size), Math.floor(y - 64 * size), Math.ceil(18 * size), Math.ceil(76 * size)];
     [sketch.width, sketch.height] = [spot[2], spot[3]];
     pen.setTransform(size, 0, 0, size, x - spot[0], y - spot[1]);
-    pen.fillStyle = DROP_COLOR;
+    pen.fillStyle = ink.drop;
     for (const far of [3, 2, 1]) {
       pen.globalAlpha = 0.07 * (4 - far) * fall;
       pen.beginPath();
@@ -451,8 +471,8 @@ export function inkScene(canvas: OffscreenCanvas) {
       share: 0.5 + 0.5 * Math.cos(t / 33),
       fray: (26 + 14 * settle(age, 40)) * U,
       strength: 1 - thin * 0.6,
-      "shades[0]": BLOOM.flatMap((color, i) => color.map((v, ch) => mix(v, THINNED[i][ch], thin))),
-      accent: ACCENT,
+      "shades[0]": ink.bloom.flatMap((color, i) => color.map((v, ch) => mix(v, ink.thinned[i][ch], thin))),
+      accent: ink.accent,
     });
     put(cloud.texture, [0, 0, canvas.width, canvas.height], 1);
   }

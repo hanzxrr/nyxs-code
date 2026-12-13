@@ -2,7 +2,8 @@ import { reducedMotion } from "@/lib/appearance";
 import { INK_MS, now, type InkNews, type InkOrder } from "./cues";
 
 // The start-up splash: a drop of ink falls on paper, blooms into a cloud and the cloud settles into
-// "Nyxs Code". index.html has its paper, on #nyxs-splash.
+// "Nyxs Code". index.html has its paper, on #nyxs-splash, and public/splash-mode.js says whether it
+// is the night one.
 //
 // A thread of its own draws it (worker.ts), so it starts as soon as the window opens, while the app
 // is still loading, and a page that busy can't make it stutter. `playSplash` (src/main.tsx) adds
@@ -31,7 +32,8 @@ function inkSplash(splash: HTMLElement): void {
   };
   const resize = () => tell({ type: "resize", ...size() });
   const still = reducedMotion();
-  tell({ type: "start", canvas: offscreen, still, ...size() }, [offscreen]);
+  const night = document.documentElement.hasAttribute("data-splash-night");
+  tell({ type: "start", canvas: offscreen, night, still, ...size() }, [offscreen]);
   addEventListener("resize", resize);
 
   new MutationObserver((_, gone) => {

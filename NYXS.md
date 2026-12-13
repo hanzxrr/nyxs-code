@@ -127,7 +127,9 @@ work around them on your own; if a task seems to need it, ask the user first.
 - **The splash is the ink animation, and it plays whole** (`src/lib/inkSplash/`; the user chose it
   over the logo's for v0.8.102): a drop of ink on light paper that settles into "Nyxs Code", with
   the values in `cues.ts` and `scene.ts`. It starts as soon as the window opens, and the splash
-  fades once it has ended and the app has mounted (`playSplash` in `src/main.tsx`). Don't shorten,
+  fades once it has ended and the app has mounted (`playSplash` in `src/main.tsx`). With a dark
+  theme the paper is the app's dark background and the ink is silver (the user chose it over a
+  violet one); `public/splash-mode.js` decides before the first paint, so nothing flashes. Don't shorten,
   remove or restyle it to speed up startup. It is drawn in a Worker with WebGL because the page's
   thread is busy then: keep it off that thread.
 - **The logo's animation stays, as the fallback** where the ink can't be drawn (no GPU, no

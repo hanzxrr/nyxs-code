@@ -139,6 +139,10 @@ export const DEFAULT_PREFERENCE: ThemePreference = "auto";
 
 const isPreference = (v: string | null): v is ThemePreference => v === "auto" || v === "light" || v === "dark" || v === "pink";
 
+/** The mode the app wears ("auto" when it follows the system), for the start-up splash: it is
+ *  drawn before this code is there (public/splash-mode.js). */
+const SPLASH_MODE_KEY = "nyxs.splashMode.v1";
+
 /** Where the old high contrast switch kept the theme it replaced. */
 const BEFORE_HIGH_CONTRAST_KEY = "nyxs.theme.beforeHighContrast.v1";
 
@@ -243,7 +247,9 @@ export function applyTheme(id: ThemeId): void {
   root.classList.toggle("pink", id === "pink");
   root.style.colorScheme = theme.mode;
   applyCodePalette(theme.mode);
-  syncNativeTheme(getThemePreference() === "auto" && !schemeOverride ? null : theme.mode);
+  const followed = getThemePreference() === "auto" && !schemeOverride;
+  localStorage.setItem(SPLASH_MODE_KEY, followed ? "auto" : theme.mode);
+  syncNativeTheme(followed ? null : theme.mode);
   afterApply?.(theme.mode);
 }
 
