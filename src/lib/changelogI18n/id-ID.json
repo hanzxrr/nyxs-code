@@ -1,4 +1,20 @@
 {
+ "0.8.101": {
+  "added": [
+   "Semua agen kini menyimpan catatan yang sama tentang proyek Anda. Model bawaan, Codex, Grok, Cursor, dan lainnya membaca dan menyimpan catatan yang sudah dikelola Claude Code.",
+   "Saat agen menyimpan, mengubah, atau menghapus catatan, obrolan menampilkannya dalam satu baris, tempat Anda bisa membuka catatan itu atau mengurungkan perubahannya.",
+   "Agen bisa mencari di riwayat proyek terbaru Anda yang lain saat Anda menyebut pekerjaan yang dilakukan di sana."
+  ],
+  "improved": [
+   "Nyxs memakai CPU jauh lebih sedikit saat agen bekerja, terutama di layar dengan refresh rate tinggi dan dengan tema beranimasi.",
+   "Video dengan adegan 3D dirender lebih cepat dan tidak lagi memenuhi memori komputer.",
+   "Editor video membebaskan memori pemutarnya setelah lima menit tidak terlihat dan memuatnya lagi saat Anda kembali.",
+   "Alat yang terhubung memakan lebih sedikit konteks di setiap percakapan."
+  ],
+  "fixed": [
+   "Menu di Pengaturan kembali memakai warna dialog, bukan warna tema."
+  ]
+ },
  "0.8.100": {
   "added": [
    "Render menunjukkan saat video masih disiapkan, misalnya selagi kartu grafis disiapkan, dan sudah berapa lama, bukan hitungan yang diam di 0."

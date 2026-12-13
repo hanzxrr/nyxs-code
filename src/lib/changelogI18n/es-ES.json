@@ -1,4 +1,20 @@
 {
+ "0.8.101": {
+  "added": [
+   "Todos los agentes llevan ahora las mismas notas sobre tu proyecto. Los modelos integrados, Codex, Grok, Cursor y los demás leen y guardan las que Claude Code ya llevaba.",
+   "Cuando un agente guarda, cambia o quita una nota, el chat lo muestra en una línea, donde puedes abrir la nota o deshacer el cambio.",
+   "El agente puede buscar en el historial de tus otros proyectos recientes cuando mencionas trabajo hecho en otro sitio."
+  ],
+  "improved": [
+   "Nyxs usa mucha menos CPU mientras trabaja un agente, sobre todo en pantallas con alta frecuencia de actualización y con un tema animado.",
+   "Los videos con escenas 3D se renderizan más rápido y ya no llenan la memoria del equipo.",
+   "El editor de video libera la memoria de su reproductor tras cinco minutos sin estar a la vista y lo vuelve a cargar cuando regresas.",
+   "Las herramientas conectadas ocupan menos contexto en cada conversación."
+  ],
+  "fixed": [
+   "Los menús de Ajustes vuelven a tener el color del diálogo en lugar del color del tema."
+  ]
+ },
  "0.8.100": {
   "added": [
    "Renders muestra cuándo un video todavía se está preparando, por ejemplo mientras se prepara la tarjeta gráfica, y cuánto tiempo lleva, en lugar de un contador parado en 0."

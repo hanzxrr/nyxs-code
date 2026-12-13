@@ -13,6 +13,243 @@ export interface ChangelogEntry {
 
 export const CHANGELOG: ChangelogEntry[] = [
   {
+    "version": "0.8.101",
+    "date": "December 12, 2026",
+    "added": [
+      "Every agent now keeps the same notes about your project. Built-in models, Codex, Grok, Cursor and the others read and save the ones Claude Code already kept.",
+      "When an agent saves, changes or removes a note, the chat shows it on one line, where you can open the note or undo the change.",
+      "The agent can look through the history of your other recent projects when you mention work done elsewhere."
+    ],
+    "improved": [
+      "Nyxs uses far less CPU while an agent works, above all on high refresh rate screens and with an animated theme.",
+      "Videos with 3D scenes render faster and no longer fill the computer's memory.",
+      "The video editor frees its player's memory after five minutes out of sight and loads it again when you come back.",
+      "Connected tools take up less of each conversation's context."
+    ],
+    "fixed": [
+      "Menus in Settings have the dialog's color again instead of the theme's."
+    ],
+    "card": {
+      "v": 1,
+      "slides": [
+        {
+          "title": {
+            "en-US": "Notes every agent shares",
+            "es-ES": "Notas para cada agente",
+            "fr-FR": "Des notes pour tous",
+            "de-DE": "Notizen für alle Agenten",
+            "it-IT": "Note per ogni agente",
+            "pt-BR": "Notas para todo agente",
+            "id-ID": "Catatan untuk semua agen",
+            "ja-JP": "全エージェント共有のメモ",
+            "ko-KR": "모든 에이전트의 메모",
+            "hi-IN": "हर एजेंट के लिए नोट्स"
+          },
+          "desc": {
+            "en-US": "Every agent remembers your project. Undo any note from the chat.",
+            "es-ES": "Todos los agentes recuerdan tu proyecto. Deshaz notas desde el chat.",
+            "fr-FR": "Chaque agent se souvient du projet. Annulez une note dans le chat.",
+            "de-DE": "Alle Agenten merken sich dein Projekt. Notizen im Chat widerrufbar.",
+            "it-IT": "Ogni agente ricorda il progetto. Annulla le note dalla chat.",
+            "pt-BR": "Todo agente lembra do seu projeto. Desfaça notas no chat.",
+            "id-ID": "Semua agen mengingat proyek Anda. Urungkan catatan dari chat.",
+            "ja-JP": "どのエージェントもプロジェクトを記憶。メモはチャットで取り消せます。",
+            "ko-KR": "모든 에이전트가 프로젝트를 기억합니다. 메모는 채팅에서 취소하세요.",
+            "hi-IN": "हर एजेंट आपका प्रोजेक्ट याद रखता है। नोट चैट से वापस लें।"
+          },
+          "scene": {
+            "kind": "mascot",
+            "steps": [
+              {
+                "pose": "search",
+                "label": {
+                  "en-US": "Reading notes",
+                  "es-ES": "Leyendo notas",
+                  "fr-FR": "Lit les notes",
+                  "de-DE": "Liest Notizen",
+                  "it-IT": "Legge le note",
+                  "pt-BR": "Lendo notas",
+                  "id-ID": "Baca catatan",
+                  "ja-JP": "メモを確認",
+                  "ko-KR": "메모 읽는 중",
+                  "hi-IN": "नोट पढ़ना"
+                }
+              },
+              {
+                "pose": "code",
+                "label": {
+                  "en-US": "Saving a note",
+                  "es-ES": "Guarda una nota",
+                  "fr-FR": "Note en cours",
+                  "de-DE": "Speichert Notiz",
+                  "it-IT": "Salva una nota",
+                  "pt-BR": "Salvando nota",
+                  "id-ID": "Simpan catatan",
+                  "ja-JP": "メモを保存",
+                  "ko-KR": "메모 저장 중",
+                  "hi-IN": "नोट सहेजना"
+                }
+              },
+              {
+                "pose": "celebrate",
+                "label": {
+                  "en-US": "Remembered",
+                  "es-ES": "Recordado",
+                  "fr-FR": "C’est retenu",
+                  "de-DE": "Gemerkt",
+                  "it-IT": "Ricordato",
+                  "pt-BR": "Lembrado",
+                  "id-ID": "Diingat",
+                  "ja-JP": "覚えました",
+                  "ko-KR": "기억했어요",
+                  "hi-IN": "याद रहा"
+                }
+              }
+            ]
+          }
+        },
+        {
+          "title": {
+            "en-US": "A much lighter Nyxs",
+            "es-ES": "Nyxs, mucho más ligero",
+            "fr-FR": "Nyxs bien plus léger",
+            "de-DE": "Nyxs ist viel leichter",
+            "it-IT": "Nyxs molto più leggero",
+            "pt-BR": "Nyxs bem mais leve",
+            "id-ID": "Nyxs jauh lebih ringan",
+            "ja-JP": "Nyxsがぐっと軽く",
+            "ko-KR": "훨씬 가벼워진 Nyxs",
+            "hi-IN": "बहुत हल्का Nyxs"
+          },
+          "desc": {
+            "en-US": "Far less CPU while an agent works, above all on fast screens.",
+            "es-ES": "Mucha menos CPU mientras trabaja un agente, sobre todo en pantallas rápidas.",
+            "fr-FR": "Bien moins de CPU quand un agent travaille, surtout sur écran rapide.",
+            "de-DE": "Viel weniger CPU, während ein Agent arbeitet, vor allem bei hoher Hz-Zahl.",
+            "it-IT": "Molta meno CPU mentre un agente lavora, soprattutto su schermi veloci.",
+            "pt-BR": "Bem menos CPU enquanto um agente trabalha, ainda mais em telas rápidas.",
+            "id-ID": "CPU jauh lebih hemat saat agen bekerja, terutama di layar cepat.",
+            "ja-JP": "作業中のCPU使用量を大幅に削減。高速な画面ほど効果的です。",
+            "ko-KR": "에이전트 작업 중 CPU를 훨씬 덜 씁니다. 고주사율 화면에서 특히요.",
+            "hi-IN": "एजेंट के काम में CPU बहुत कम लगता है, खासकर तेज़ स्क्रीन पर।"
+          },
+          "scene": {
+            "kind": "icon",
+            "icon": "gauge"
+          }
+        },
+        {
+          "title": {
+            "en-US": "Faster 3D renders",
+            "es-ES": "Renders 3D más rápidos",
+            "fr-FR": "Rendus 3D plus rapides",
+            "de-DE": "Schnellere 3D-Videos",
+            "it-IT": "Render 3D più veloci",
+            "pt-BR": "Renders 3D mais rápidos",
+            "id-ID": "Render 3D lebih cepat",
+            "ja-JP": "3Dレンダリングが高速に",
+            "ko-KR": "더 빠른 3D 렌더링",
+            "hi-IN": "तेज़ 3D रेंडर"
+          },
+          "desc": {
+            "en-US": "3D videos finish sooner and leave memory for the rest of your PC.",
+            "es-ES": "Los videos 3D acaban antes y dejan memoria para el resto del equipo.",
+            "fr-FR": "Les vidéos 3D finissent plus tôt et laissent de la mémoire au PC.",
+            "de-DE": "3D-Videos sind eher fertig und lassen dem PC genug Speicher.",
+            "it-IT": "I video 3D finiscono prima e lasciano memoria al resto del PC.",
+            "pt-BR": "Vídeos 3D terminam antes e deixam memória para o resto do PC.",
+            "id-ID": "Video 3D selesai lebih cepat dan menyisakan memori untuk PC Anda.",
+            "ja-JP": "3D動画が早く完成し、PCのメモリにも余裕が残ります。",
+            "ko-KR": "3D 영상이 더 빨리 끝나고 PC 메모리도 여유가 남습니다.",
+            "hi-IN": "3D वीडियो जल्दी पूरे होते हैं और PC की मेमोरी भी बचती है।"
+          },
+          "scene": {
+            "kind": "terminal",
+            "lines": [
+              {
+                "kind": "out",
+                "text": "240 frames in 3D"
+              },
+              {
+                "kind": "out",
+                "text": "before: 147 s"
+              },
+              {
+                "kind": "out",
+                "text": "now: 58 s"
+              },
+              {
+                "kind": "ok",
+                "text": "video.mp4 saved"
+              }
+            ]
+          }
+        },
+        {
+          "title": {
+            "en-US": "And also",
+            "es-ES": "Y además",
+            "fr-FR": "Et aussi",
+            "de-DE": "Außerdem",
+            "it-IT": "E inoltre",
+            "pt-BR": "E também",
+            "id-ID": "Dan juga",
+            "ja-JP": "ほかにも",
+            "ko-KR": "그리고",
+            "hi-IN": "और भी"
+          },
+          "desc": {
+            "en-US": "Two more changes you'll notice.",
+            "es-ES": "Dos cambios más que notarás.",
+            "fr-FR": "Deux autres changements visibles.",
+            "de-DE": "Zwei weitere Änderungen.",
+            "it-IT": "Altre due novità.",
+            "pt-BR": "Mais duas mudanças.",
+            "id-ID": "Dua perubahan lainnya.",
+            "ja-JP": "さらに2つの変更です。",
+            "ko-KR": "두 가지가 더 달라졌습니다.",
+            "hi-IN": "दो और बदलाव।"
+          },
+          "scene": {
+            "kind": "list",
+            "items": [
+              {
+                "tag": "new",
+                "text": {
+                  "en-US": "The agent can search your other projects",
+                  "es-ES": "El agente puede buscar en tus otros proyectos",
+                  "fr-FR": "L’agent peut chercher dans vos autres projets",
+                  "de-DE": "Der Agent kann deine anderen Projekte durchsuchen",
+                  "it-IT": "L’agente può cercare negli altri tuoi progetti",
+                  "pt-BR": "O agente pode buscar nos seus outros projetos",
+                  "id-ID": "Agen bisa mencari di proyek Anda yang lain",
+                  "ja-JP": "他のプロジェクトの履歴も検索できます",
+                  "ko-KR": "다른 프로젝트 기록도 검색합니다",
+                  "hi-IN": "एजेंट आपके दूसरे प्रोजेक्ट में भी खोज सकता है"
+                }
+              },
+              {
+                "tag": "fixed",
+                "text": {
+                  "en-US": "Menus in Settings match the dialog's color",
+                  "es-ES": "Los menús de Ajustes tienen el color del diálogo",
+                  "fr-FR": "Les menus des réglages ont la couleur de la fenêtre",
+                  "de-DE": "Menüs in den Einstellungen passen zum Dialog",
+                  "it-IT": "I menu delle impostazioni hanno il colore giusto",
+                  "pt-BR": "Os menus dos ajustes têm a cor da janela",
+                  "id-ID": "Menu di Pengaturan sewarna dengan dialognya",
+                  "ja-JP": "設定のメニューがダイアログと同じ色に",
+                  "ko-KR": "설정 메뉴가 대화상자 색과 같아졌습니다",
+                  "hi-IN": "सेटिंग्स के मेन्यू अब डायलॉग के रंग में"
+                }
+              }
+            ]
+          }
+        }
+      ]
+    }
+  },
+  {
     "version": "0.8.100",
     "date": "December 12, 2026",
     "added": [

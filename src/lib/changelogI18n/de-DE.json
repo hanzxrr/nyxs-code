@@ -1,4 +1,20 @@
 {
+ "0.8.101": {
+  "added": [
+   "Alle Agenten führen jetzt dieselben Notizen zu deinem Projekt. Integrierte Modelle, Codex, Grok, Cursor und die anderen lesen und speichern die, die Claude Code schon führte.",
+   "Wenn ein Agent eine Notiz speichert, ändert oder entfernt, zeigt der Chat das in einer Zeile. Dort kannst du die Notiz öffnen oder die Änderung rückgängig machen.",
+   "Der Agent kann den Verlauf deiner anderen letzten Projekte durchsuchen, wenn du Arbeit von dort erwähnst."
+  ],
+  "improved": [
+   "Nyxs braucht viel weniger CPU, während ein Agent arbeitet, vor allem auf Bildschirmen mit hoher Bildwiederholrate und mit einem animierten Theme.",
+   "Videos mit 3D-Szenen werden schneller gerendert und füllen nicht mehr den Speicher des Computers.",
+   "Der Videoeditor gibt den Speicher seines Players nach fünf Minuten außer Sicht frei und lädt ihn neu, wenn du zurückkommst.",
+   "Verbundene Tools belegen weniger vom Kontext jeder Unterhaltung."
+  ],
+  "fixed": [
+   "Menüs in den Einstellungen haben wieder die Farbe des Dialogs statt der des Themes."
+  ]
+ },
  "0.8.100": {
   "added": [
    "Renderings zeigt, wenn ein Video noch vorbereitet wird, etwa während die Grafikkarte vorbereitet wird, und wie lange schon, statt eines Zählers, der bei 0 steht."
