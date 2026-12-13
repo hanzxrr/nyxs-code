@@ -3,6 +3,7 @@ import { generateUniqueWordSlug } from "@/lib/words";
 import { descendantsOf } from "@/lib/sessionTree";
 import type { SessionPrLink } from "@/lib/sessionPrLinks";
 import type { Chat } from "@/lib/chatStore";
+import { withoutRepeated } from "@/lib/chatMessages";
 import { showFileNotice } from "@/lib/fileNotices";
 import { withoutOldToolImages } from "@/lib/toolImageHistory";
 import { messageLine } from "@/lib/messageLine";
@@ -498,7 +499,7 @@ async function readTranscriptPaged(
   try {
     let page = await invoke<TranscriptPage>("nyxs_session_read_tail", { workspace, sessionId, limit: TAIL_MESSAGES });
     const pages = [parseLines(page.lines)];
-    if (page.start > 0) onTail?.(pages[0]);
+    if (page.start > 0) onTail?.(withoutRepeated(pages[0]));
     while (page.start > 0) {
       await yieldToUi();
       const { start: cursor, len, mtime } = page;
@@ -587,7 +588,7 @@ async function loadSession(
     messages = parseLines(whole.transcript.split(/\r?\n/));
   }
   if (!messages.length && !meta.trim()) return null;
-  const chat = chatWith(messages);
+  const chat = chatWith(withoutRepeated(messages));
   if (paged?.stamp) setReadStamp(chat, paged.stamp);
   return chat;
 }

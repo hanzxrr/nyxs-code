@@ -113,6 +113,13 @@ export function withoutEmptyReply(messages: ChatMessage[], id: string): ChatMess
   return messages.filter((m) => m.id !== id || !isEmptyReply(m));
 }
 
+/** A saved chat without the messages that repeat another's id, which v0.8.102 and earlier could leave
+ *  when the app reloaded with a reply running. The last one stays: it's the one in its place. */
+export function withoutRepeated(messages: ChatMessage[]): ChatMessage[] {
+  const last = new Map(messages.map((m, i) => [m.id, i]));
+  return last.size === messages.length ? messages : messages.filter((m, i) => !m.id || last.get(m.id) === i);
+}
+
 /** Messages the user queued during a reply were delivered to the model mid-turn: the reply so
  *  far ends there (dropped if still empty), the queued messages follow it, and a new reply
  *  `nextId` starts after them. */

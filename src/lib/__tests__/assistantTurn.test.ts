@@ -209,6 +209,28 @@ describe("runAssistantTurn", () => {
     expect(fake.notified).toEqual([]);
   });
 
+  // After a reload Claude Code sends a running turn again in one go, so a message that split it
+  // arrives before React has run the change that adds the reply.
+  it("gives each part its own id when the chats' changes run late", async () => {
+    const { env, turn, messages } = setup();
+    const late: SetStateAction<Chat[]>[] = [];
+    const now = env.setChats;
+    env.setChats = (action) => void late.push(action);
+    const run = () => late.splice(0).forEach((a) => now(a));
+    fake.run = async (o) => {
+      o.onChunk("antes");
+      o.inbox.consumed([{ id: "q1", text: "otra cosa" }]);
+      run();
+      o.onChunk("despues");
+    };
+    env.patchMessage = (chatId, msgId, fn) =>
+      env.setChats((prev) => prev.map((c) => (c.id === chatId ? { ...c, messages: c.messages.map((m) => (m.id === msgId ? fn(m) : m)) } : c)));
+    await runAssistantTurn(turn, env);
+    run();
+    expect(messages().map((m) => m.content)).toEqual(["hola", "antes", "cola q1", "despues"]);
+    expect(new Set(messages().map((m) => m.id)).size).toBe(4);
+  });
+
   it("starts a new reply after queued messages reach the model", async () => {
     const { env, turn, messages } = setup();
     fake.run = async (o) => {

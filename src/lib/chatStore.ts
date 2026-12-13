@@ -2,6 +2,7 @@ import { invoke } from "@/lib/ipc";
 import { folderOf, showFileNotice } from "@/lib/fileNotices";
 import { withoutOldToolImages } from "@/lib/toolImageHistory";
 import { messageLine } from "@/lib/messageLine";
+import { withoutRepeated } from "@/lib/chatMessages";
 import type { ChatMessage } from "@/components/Message";
 import type { SerializedFileHistory } from "@/lib/fileHistory";
 import type { PermissionMode } from "@/components/ui/claude-style-chat-input";
@@ -166,7 +167,7 @@ export async function loadChatMessages(
     if (!raw) return { messages: [] };
     const parsed = JSON.parse(raw) as ChatFile | null;
     return {
-      messages: (parsed?.messages ?? []).map((m) => ({ ...m, streaming: false })),
+      messages: withoutRepeated((parsed?.messages ?? []).map((m) => ({ ...m, streaming: false }))),
       fileHistory: parsed?.fileHistory,
       synced: parsed?.synced,
     };

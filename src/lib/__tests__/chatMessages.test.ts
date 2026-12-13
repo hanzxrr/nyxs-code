@@ -7,12 +7,20 @@ import {
   stripToolMarkers,
   withNextSegment,
   withoutEmptyReply,
+  withoutRepeated,
 } from "@/lib/chatMessages";
 
 const user = (id: string, extra: Partial<ChatMessage> = {}): ChatMessage => ({ id, role: "user", content: id, createdAt: 0, ...extra });
 const reply = (id: string, content = "", extra: Partial<ChatMessage> = {}): ChatMessage => ({ id, role: "assistant", content, createdAt: 0, ...extra });
 
 describe("chatMessages", () => {
+  it("drops a saved message repeated under the same id, keeping the last", () => {
+    const saved = [user("u"), reply("a", "x"), user("mail"), reply("a", "x")];
+    expect(withoutRepeated(saved).map((m) => m.id)).toEqual(["u", "mail", "a"]);
+    const clean = [user("u"), reply("a", "x")];
+    expect(withoutRepeated(clean)).toBe(clean);
+  });
+
   it("can resend a reply unless its user message had images", () => {
     expect(canResendBefore([user("u"), reply("a", "x")], 1)).toBe(true);
     expect(canResendBefore([user("u", { images: [{} as never] }), reply("a", "x")], 1)).toBe(false);

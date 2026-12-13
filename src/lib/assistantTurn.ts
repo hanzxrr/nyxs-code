@@ -181,13 +181,17 @@ export async function runAssistantTurn(turn: AssistantTurn, env: TurnEnv): Promi
     patchChat((c) => ({ ...c, messages: withPausedNotice(c.messages) }));
     return;
   }
-  let assistantId = uid();
-  const segmentIds = [assistantId];
+  // `assistantId` moves on as the reply is split, and React runs a chat's change later than it's
+  // asked for: a change that needs the id takes it now, in a constant. One that read it late gave
+  // two parts the same id, and a repeated id leaves rows of one chat on screen in the others.
+  const firstId = uid();
+  let assistantId = firstId;
+  const segmentIds = [firstId];
   const toolOwners = new Map<string, string>();
   const patchReply = (fn: (m: ChatMessage) => ChatMessage) => env.patchMessage(chatId, assistantId, fn);
   patchChat((c) => ({
     ...c,
-    messages: [...c.messages, { id: assistantId, role: "assistant", content: "", streaming: true, startedAt: Date.now(), createdAt: Date.now() }],
+    messages: [...c.messages, { id: firstId, role: "assistant", content: "", streaming: true, startedAt: Date.now(), createdAt: Date.now() }],
   }));
 
   const controller = new AbortController();
@@ -475,7 +479,8 @@ export async function runAssistantTurn(turn: AssistantTurn, env: TurnEnv): Promi
     // Some providers end a stopped turn by returning, not throwing: it's still a stopped turn.
     if (controller.signal.aborted) patchReply(interruptedReply);
     else patchReply((m) => ({ ...m, streaming: false }));
-    if (turn.attachSession) patchChat((c) => ({ ...c, messages: withoutEmptyReply(c.messages, assistantId) }));
+    const lastId = assistantId;
+    if (turn.attachSession) patchChat((c) => ({ ...c, messages: withoutEmptyReply(c.messages, lastId) }));
   } catch (err) {
     stream.flush();
     if (controller.signal.aborted) {
