@@ -204,7 +204,7 @@ export default function App() {
   const attachElementRef = useRef<((el: PickedElement) => void) | null>(null);
   const attachFilesRef = useRef<((files: File[]) => void) | null>(null);
   const { currentViews, viewsOpen, openViews, previewSlots, patchViews, setViewsOpen, showPreviewOf, openView, claimDraftViews, dropChatViews } =
-    useChatViews(activeId, chatViewsWorkspace(chats, activeId, workspace), (id) => chatViewsWorkspace(chats, id, workspace));
+    useChatViews(activeId, chatViewsWorkspace(chats, activeId, workspace), (id) => chatViewsWorkspace(chats, id, workspace), busyIds);
 
   const [diffNonce, setDiffNonce] = useState(0);
   const { pendingRewind, revertTo, confirmRewind, cancelRewind } = useRewind({

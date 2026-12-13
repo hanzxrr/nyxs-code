@@ -1,8 +1,8 @@
 // @vitest-environment jsdom
-import { beforeEach, describe, expect, it } from "vitest";
+import { beforeEach, describe, expect, it, vi } from "vitest";
 import { act, renderHook } from "@testing-library/react";
-import { restoreChatViews, useChatViews, withView } from "@/lib/useChatViews";
-import { OPEN_PREVIEW_EVENT } from "@/lib/previewControl";
+import { MAX_BUSY_PREVIEWS, restoreChatViews, useChatViews, withView } from "@/lib/useChatViews";
+import { OPEN_PREVIEW_EVENT, registerPreviewTab } from "@/lib/previewControl";
 import { OPEN_DIFF_EVENT } from "@/lib/diffComments";
 import { requestShowPane } from "@/lib/showPane";
 
@@ -104,6 +104,124 @@ describe("useChatViews", () => {
     expect(diffs).toEqual(["D:/p/a.ts"]);
     rerender({ id: "pane-busy" });
     expect(result.current.openViews).toEqual(["terminal"]);
+  });
+
+  /** The user goes to each chat in turn and opens its browser. */
+  function openBrowsersIn(rerender: (props: { id: string | null; busy: ReadonlySet<string> }) => void, chats: string[], busy: ReadonlySet<string>, result: { current: ReturnType<typeof useChatViews> }) {
+    for (const id of chats) {
+      rerender({ id, busy });
+      act(() => result.current.patchViews((cur) => withView(cur, "preview")));
+    }
+  }
+
+  const liveSlots = (result: { current: ReturnType<typeof useChatViews> }) => result.current.previewSlots.map((p) => p.slot);
+
+  it("keeps the browser an agent works with in the background while the user opens four others", () => {
+    const none: ReadonlySet<string> = new Set();
+    const { result, rerender } = renderHook(({ id, busy }) => useChatViews(id, "D:\\p", () => "D:\\p", busy), {
+      initialProps: { id: "c1" as string | null, busy: none },
+    });
+    act(() => {
+      window.dispatchEvent(new CustomEvent(OPEN_PREVIEW_EVENT, { detail: { chat: "agent" } }));
+    });
+    const agentSlot = result.current.previewSlots.find((p) => p.slot !== result.current.currentViews?.slot)?.slot;
+    expect(agentSlot).toBeTruthy();
+    openBrowsersIn(rerender, ["c1", "c2", "c3", "c4"], none, result);
+    expect(liveSlots(result)).toContain(agentSlot);
+    expect(liveSlots(result).length).toBeLessThanOrEqual(5);
+  });
+
+  it("keeps the browser of a chat with a turn running, however long ago it was used", () => {
+    vi.useFakeTimers({ now: 1_000_000 });
+    try {
+      const busy: ReadonlySet<string> = new Set(["agent"]);
+      const { result, rerender } = renderHook(({ id, busy }) => useChatViews(id, "D:\\p", () => "D:\\p", busy), {
+        initialProps: { id: "c1" as string | null, busy },
+      });
+      act(() => {
+        window.dispatchEvent(new CustomEvent(OPEN_PREVIEW_EVENT, { detail: { chat: "agent" } }));
+      });
+      const agentSlot = result.current.previewSlots[0]?.slot;
+      vi.setSystemTime(1_000_000 + 60 * 60_000);
+      openBrowsersIn(rerender, ["c1", "c2", "c3", "c4"], busy, result);
+      expect(liveSlots(result)).toContain(agentSlot);
+      // Once its turn is over and an hour has passed, it's the first to go.
+      rerender({ id: "c4", busy: new Set() });
+      expect(liveSlots(result)).not.toContain(agentSlot);
+      expect(liveSlots(result)).toHaveLength(4);
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
+  it("keeps the browser the user is working in when an agent in the background is on it", () => {
+    vi.useFakeTimers({ now: 1_000_000 });
+    try {
+      const none: ReadonlySet<string> = new Set();
+      const busy: ReadonlySet<string> = new Set(["c1"]);
+      const { result, rerender } = renderHook(({ id, busy }) => useChatViews(id, "D:\\p", () => "D:\\p", busy), {
+        initialProps: { id: "c1" as string | null, busy: none },
+      });
+      act(() => result.current.patchViews((cur) => withView(cur, "preview")));
+      const c1 = result.current.currentViews?.slot;
+      vi.setSystemTime(1_000_000 + 60 * 60_000);
+      // c1's agent goes on working while the user moves through four other chats.
+      openBrowsersIn(rerender, ["c2", "c3", "c4", "c5"], busy, result);
+      expect(liveSlots(result)).toContain(c1);
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
+  it("puts a browser with no pages to sleep before one with pages when an agent starts its own", () => {
+    const none: ReadonlySet<string> = new Set();
+    const { result, rerender } = renderHook(({ id, busy }) => useChatViews(id, "D:\\p", () => "D:\\p", busy), {
+      initialProps: { id: "p2" as string | null, busy: none },
+    });
+    const slots: Record<string, string> = {};
+    for (const id of ["p2", "p3", "empty", "p4"]) {
+      rerender({ id, busy: none });
+      act(() => result.current.patchViews((cur) => withView(cur, "preview")));
+      slots[id] = result.current.currentViews!.slot;
+    }
+    const tab = (kind: "external" | "empty") => ({
+      info: () => ({ kind, url: kind === "empty" ? "" : "https://mail.example.com" }),
+      navigate: async () => "",
+      reload: async () => "",
+      exec: async () => "",
+      bounds: () => null,
+      capture: async () => "",
+      onScreen: () => false,
+    });
+    const offs = [
+      registerPreviewTab(slots.p2, "t", tab("external")),
+      registerPreviewTab(slots.p3, "t", tab("external")),
+      registerPreviewTab(slots.empty, "t", tab("empty")),
+      registerPreviewTab(slots.p4, "t", tab("external")),
+    ];
+    try {
+      act(() => {
+        window.dispatchEvent(new CustomEvent(OPEN_PREVIEW_EVENT, { detail: { chat: "agent" } }));
+      });
+      const live = liveSlots(result);
+      expect(live).toHaveLength(4);
+      expect(live).toEqual(expect.arrayContaining([slots.p2, slots.p3, slots.p4]));
+      expect(live).not.toContain(slots.empty);
+    } finally {
+      offs.forEach((off) => off());
+    }
+  });
+
+  it("doesn't grow without end when every chat's agent is on its browser", () => {
+    const chats = Array.from({ length: 12 }, (_, i) => `busy-${i}`);
+    const busy: ReadonlySet<string> = new Set(chats);
+    const { result } = renderHook(() => useChatViews("shown", "D:\\p", () => "D:\\p", busy));
+    for (const chat of chats) {
+      act(() => {
+        window.dispatchEvent(new CustomEvent(OPEN_PREVIEW_EVENT, { detail: { chat } }));
+      });
+    }
+    expect(result.current.previewSlots).toHaveLength(MAX_BUSY_PREVIEWS);
   });
 
   it("doesn't give a new chat the slot of a deleted chat whose tabs are still saved", () => {

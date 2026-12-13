@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
-import type { ViewId } from "@/components/ViewsPanel";
+import type { PreviewSlot, ViewId } from "@/components/ViewsPanel";
 import { OPEN_IN_BROWSER_EVENT } from "@/lib/openExternal";
-import { OPEN_PREVIEW_EVENT, setPreviewSlots } from "@/lib/previewControl";
+import { OPEN_PREVIEW_EVENT, previewTabsOf, setPreviewSlots } from "@/lib/previewControl";
 import { OPEN_FILE_EVENT, openInFilesPanel } from "@/lib/filePaths";
 import { openDiff } from "@/lib/diffComments";
 import { SHOW_PANE_EVENT, type ShowPaneRequest } from "@/lib/showPane";
@@ -19,13 +19,71 @@ export interface ChatViews {
   slot: string;
   previewStarted: boolean;
   usedAt: number;
+  /** When the chat's agent last used its browser (a browser tool or the Preview tool). */
+  agentAt?: number;
   workspace: string | null;
 }
 
 /** The views of a chat not created yet; they pass to the chat when its first message makes it. */
 const DRAFT_VIEWS = "__draft__";
 
+const NO_CHATS: ReadonlySet<string> = new Set();
+
+/** Browsers kept alive (each is a WebView2 page or more), the one on screen included. */
 const MAX_LIVE_PREVIEWS = 4;
+
+/** The hard cap: browsers an agent works with may go past MAX_LIVE_PREVIEWS up to here. Past
+ *  it the one its agent used least recently sleeps; the agent's next browser command starts it
+ *  again, with its saved tabs. */
+export const MAX_BUSY_PREVIEWS = 8;
+
+/** How long after its agent's last browser command a browser counts as in use. Measured from
+ *  the latest browser start or switch (`usedAt`), not from the clock, so the choice stays a pure
+ *  function of the state: it is made when another browser starts. */
+const AGENT_USE_MS = 3 * 60_000;
+
+/** How often an agent's browser commands may touch its chat's views: each touch re-renders. */
+const TOUCH_MS = 30_000;
+
+/** The browsers that stay alive. The one on screen always does; then those an agent is working
+ *  with (its turn is running, or it ran a browser command lately), up to MAX_BUSY_PREVIEWS; then
+ *  the rest up to MAX_LIVE_PREVIEWS, those with pages open before empty ones, the most recently
+ *  used first. The list keeps one order (when each browser was created): reordering it on every
+ *  switch remounted the browser that moved, closing its page and loading it again. */
+export function livePreviews(
+  viewsByChat: Record<string, ChatViews>,
+  shown: string,
+  busy: ReadonlySet<string>,
+  hasPages: (slot: string) => boolean,
+): [string, ChatViews][] {
+  const started = Object.entries(viewsByChat).filter(([, v]) => v.previewStarted);
+  const latest = Math.max(0, ...started.map(([, v]) => Math.max(v.usedAt, v.agentAt ?? 0)));
+  const working = (k: string, v: ChatViews) => busy.has(k) || (!!v.agentAt && latest - v.agentAt < AGENT_USE_MS);
+  const byUse = ([, a]: [string, ChatViews], [, b]: [string, ChatViews]) => Math.max(b.usedAt, b.agentAt ?? 0) - Math.max(a.usedAt, a.agentAt ?? 0);
+  const cur = started.filter(([k]) => k === shown);
+  const others = started.filter(([k]) => k !== shown);
+  const agents = others.filter(([k, v]) => working(k, v)).sort(byUse);
+  const idle = others
+    .filter(([k, v]) => !working(k, v))
+    .map((e) => ({ e, pages: hasPages(e[1].slot) }))
+    .sort((a, b) => Number(b.pages) - Number(a.pages) || byUse(a.e, b.e))
+    .map(({ e }) => e);
+  const kept = [...cur, ...agents].slice(0, MAX_BUSY_PREVIEWS);
+  for (const e of idle) {
+    if (kept.length >= MAX_LIVE_PREVIEWS) break;
+    kept.push(e);
+  }
+  return kept.sort(([, a], [, b]) => slotNumber(a.slot) - slotNumber(b.slot));
+}
+
+/** Marks the chat's agent as working with its browser, at most every TOUCH_MS. */
+function agentTouch(cur: ChatViews): Partial<ChatViews> {
+  const now = Date.now();
+  return now - (cur.agentAt ?? 0) < TOUCH_MS ? {} : { agentAt: now };
+}
+
+/** Whether a mounted browser shows any page. One put to sleep has no tabs mounted. */
+const slotHasPages = (slot: string) => previewTabsOf(slot).some((t) => t.page.kind !== "empty");
 
 const MAX_PANES = 4;
 
@@ -125,8 +183,14 @@ export function restoreChatViews(): Record<string, ChatViews> {
 }
 
 /** The side panel of each chat: which views it shows, the file or address in its browser, and
- *  which chats keep a live preview in the background. */
-export function useChatViews(activeId: string | null, workspace: string | null, workspaceOf: (chatId: string) => string | null) {
+ *  which chats keep a live preview in the background. `busy` are the chats with a turn running:
+ *  their browsers are never put to sleep below MAX_BUSY_PREVIEWS. */
+export function useChatViews(
+  activeId: string | null,
+  workspace: string | null,
+  workspaceOf: (chatId: string) => string | null,
+  busy: ReadonlySet<string> = NO_CHATS,
+) {
   const [viewsByChat, setViewsByChat] = useState<Record<string, ChatViews>>(restoreChatViews);
   useEffect(() => saveReloadState("views", viewsByChat), [viewsByChat]);
   // The agent's browser tools find each chat's own browser by its slot.
@@ -161,12 +225,13 @@ export function useChatViews(activeId: string | null, workspace: string | null, 
     if (chat === viewKeyRef.current) {
       // A file the agent wrote doesn't push out a view the user has open: with the panel full,
       // the browser takes the file without coming up.
-      patchViews((cur) => ({ previewFile, ...(opts?.auto && !autoOpenFits(cur) ? {} : withView(cur, "preview")) }));
+      patchViews((cur) => ({ previewFile, ...agentTouch(cur), ...(opts?.auto && !autoOpenFits(cur) ? {} : withView(cur, "preview")) }));
       return;
     }
     setViewsByChat((prev) => {
       const cur = prev[chat] ?? freshChatViews(prev);
-      return { ...prev, [chat]: { ...cur, previewFile, previewStarted: true, usedAt: Date.now(), workspace: workspaceOfRef.current(chat) } };
+      const now = Date.now();
+      return { ...prev, [chat]: { ...cur, previewFile, previewStarted: true, usedAt: now, agentAt: now, workspace: workspaceOfRef.current(chat) } };
     });
   }, [patchViews]);
   const openView = useCallback((v: ViewId) => patchViews((cur) => withView(cur, v)), [patchViews]);
@@ -198,23 +263,17 @@ export function useChatViews(activeId: string | null, workspace: string | null, 
   useEffect(() => {
     if (previewShown) patchViews(() => ({ previewStarted: true, usedAt: Date.now(), workspace }));
   }, [viewKey, previewShown, workspace, patchViews]);
-  const previewSlots = useMemo(() => {
-    const started = Object.entries(viewsByChat)
-      .filter(([, v]) => v.previewStarted)
-      .sort(([, a], [, b]) => b.usedAt - a.usedAt);
-    const kept = started.slice(0, MAX_LIVE_PREVIEWS);
-    const cur = started.find(([k]) => k === viewKey);
-    if (cur && !kept.includes(cur)) kept.push(cur);
-    // The most recent decide which stay alive, but the list keeps one order (when each browser
-    // was created): reordering it on every switch remounted the browser that moved, closing its
-    // page and loading it again.
-    kept.sort(([, a], [, b]) => slotNumber(a.slot) - slotNumber(b.slot));
-    return kept.map(([k, v]) => ({
-      slot: v.slot,
-      workspace: k === viewKey ? workspace : v.workspace,
-      previewFile: v.previewFile,
-    }));
-  }, [viewsByChat, viewKey, workspace]);
+  // Which browsers have pages is read when the choice is made (a browser starts, the user
+  // switches chats, a turn starts or ends), not followed between those moments.
+  const previewSlots = useMemo<PreviewSlot[]>(
+    () =>
+      livePreviews(viewsByChat, viewKey, busy, slotHasPages).map(([k, v]) => ({
+        slot: v.slot,
+        workspace: k === viewKey ? workspace : v.workspace,
+        previewFile: v.previewFile,
+      })),
+    [viewsByChat, viewKey, workspace, busy],
+  );
   // Chat links, when the browser is set to open them in the app.
   useEffect(() => {
     const onOpen = (e: Event) => {
@@ -228,15 +287,16 @@ export function useChatViews(activeId: string | null, workspace: string | null, 
     const onShow = (e: Event) => {
       const chat = (e as CustomEvent<{ chat?: string } | undefined>).detail?.chat;
       if (!chat || chat === viewKeyRef.current) {
-        patchViews((cur) => withView(cur, "preview"));
+        patchViews((cur) => ({ ...withView(cur, "preview"), ...agentTouch(cur) }));
         return;
       }
       setViewsByChat((prev) => {
         const cur = prev[chat] ?? freshChatViews(prev);
         const ws = workspaceOfRef.current(chat);
+        const now = Date.now();
         // Already live: touching it on every call would only re-render the panel.
-        if (cur.previewStarted && cur.workspace === ws && Date.now() - cur.usedAt < 60_000) return prev;
-        return { ...prev, [chat]: { ...cur, previewStarted: true, usedAt: Date.now(), workspace: ws } };
+        if (cur.previewStarted && cur.workspace === ws && now - (cur.agentAt ?? 0) < TOUCH_MS) return prev;
+        return { ...prev, [chat]: { ...cur, previewStarted: true, usedAt: now, agentAt: now, workspace: ws } };
       });
     };
     // A file path clicked in the chat opens in the Files panel.
