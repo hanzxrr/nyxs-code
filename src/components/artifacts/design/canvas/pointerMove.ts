@@ -1,6 +1,6 @@
 import { ask, type Rect } from "@/lib/artifacts/design/boardBridge";
 import { editDesign } from "@/lib/artifacts/design/designStore";
-import { boxFrom, contains, fitStroke, intersects, scalePath, snap45, snapBox, snapPoint, type SnapGuide } from "@/lib/artifacts/design/geometry";
+import { boxFrom, contains, fitStroke, intersects, scalePath, snap45, snapBox, snapPoint, type SnapGuide, pointInTurned, resizedTurned } from "@/lib/artifacts/design/geometry";
 import { boundsOf, type CanvasItem, type ShapeItem } from "@/lib/artifacts/design/model";
 import { groupOf, patchItems } from "@/lib/artifacts/design/ops";
 import { clampZoom } from "@/lib/artifacts/design/viewport";
@@ -129,7 +129,10 @@ export function canvasPointerMove(e: React.PointerEvent<HTMLDivElement>, env: Pi
       let y1 = b.y + b.h;
       let px = p.x;
       let py = p.y;
-      if (!snapOff) {
+      // A turned piece is resized along its own sides, which line up with nothing to snap to.
+      const turn = g.orig.length === 1 ? (g.orig[0].rotate ?? 0) : 0;
+      if (turn) ({ x: px, y: py } = pointInTurned(px, py, b, turn));
+      else if (!snapOff) {
         const s = snapPoint(px, py, snapTargets(new Set(g.ids)), thr);
         px = s.x;
         py = s.y;
@@ -148,6 +151,10 @@ export function canvasPointerMove(e: React.PointerEvent<HTMLDivElement>, env: Pi
           else y1 = y0 + w / ratio;
         } else if (g.handle.includes("w")) x0 = x1 - h * ratio;
         else x1 = x0 + h * ratio;
+      }
+      if (turn) {
+        const r = resizedTurned(b, { x: x0, y: y0, w: x1 - x0, h: y1 - y0 }, turn);
+        [x0, y0, x1, y1] = [r.x, r.y, r.x + r.w, r.y + r.h];
       }
       const sx = (x1 - x0) / Math.max(1, b.w);
       const sy = (y1 - y0) / Math.max(1, b.h);

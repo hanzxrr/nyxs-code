@@ -1,3 +1,4 @@
+import { turnPoint } from "@/lib/artifacts/design/geometry";
 import { editDesign, replaceDesign } from "@/lib/artifacts/design/designStore";
 import { radiusCss, MAIN_BOARD_ID, noteMetrics, SHAPE_FILL, STROKE, strokeOf, type CanvasItem, type Page, type DesignDoc } from "@/lib/artifacts/design/model";
 import { pageOf, patchItems, removeItems } from "@/lib/artifacts/design/ops";
@@ -93,7 +94,9 @@ export function CanvasPieces({
               const d = cropDragRef.current;
               if (!d) return;
               cropDragRef.current = { x: e.clientX, y: e.clientY };
-              setPieceCropTo(panCrop(it.crop ?? NO_CROP, (e.clientX - d.x) / view.zoom, (e.clientY - d.y) / view.zoom, it.w, it.h));
+              // Along the picture's own sides: it may be turned or flipped.
+              const by = turnPoint((e.clientX - d.x) / view.zoom, (e.clientY - d.y) / view.zoom, 0, 0, -(it.rotate ?? 0));
+              setPieceCropTo(panCrop(it.crop ?? NO_CROP, it.flipX ? -by.x : by.x, it.flipY ? -by.y : by.y, it.w, it.h));
             }}
             onPointerUp={() => (cropDragRef.current = null)}
             onDoubleClick={(e) => {

@@ -20,7 +20,7 @@ import {
   useDesign,
 } from "@/lib/artifacts/design/designStore";
 import { focusRegion, nextRegion, regionsIn } from "@/lib/artifacts/design/regions";
-import { contains, type Box } from "@/lib/artifacts/design/geometry";
+import { contains, pointInTurned, type Box } from "@/lib/artifacts/design/geometry";
 import {
   BLANK_BOARD_HTML,
   boundsOf,
@@ -478,7 +478,8 @@ export function DesignEditor({ artifactId }: { artifactId: string }) {
       if (i.kind === "artboard") return false;
       const b = live(i);
       const pad = 6 / view.zoom;
-      return x >= b.x - pad && x <= b.x + b.w + pad && y >= b.y - pad && y <= b.y + b.h + pad;
+      const p = pointInTurned(x, y, b, i.rotate ?? 0);
+      return p.x >= b.x - pad && p.x <= b.x + b.w + pad && p.y >= b.y - pad && p.y <= b.y + b.h + pad;
     });
 
   // Pieces made with a tool: on the canvas, or inside the artboard drawn on.

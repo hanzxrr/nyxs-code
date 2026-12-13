@@ -124,7 +124,8 @@ export function NoteView({ item, editing, onText, onDone }: { item: NoteItem; ed
   );
 }
 
-/** The CSS of a shape's own style overrides, for the box drawn. */
+/** The CSS of a shape's own style overrides, for the box drawn. Its turn isn't here: the box the
+ *  canvas puts it in is the one turned (CanvasPieces), as its selection ring is. */
 function boxCss(item: ShapeItem): React.CSSProperties {
   const c = item.css ?? {};
   return {
@@ -132,7 +133,7 @@ function boxCss(item: ShapeItem): React.CSSProperties {
     boxShadow: c["box-shadow"],
     filter: c.filter,
     backdropFilter: c["backdrop-filter"],
-    transform: [item.flipX ? "scaleX(-1)" : "", item.flipY ? "scaleY(-1)" : "", item.rotate ? `rotate(${item.rotate}deg)` : ""].filter(Boolean).join(" ") || undefined,
+    transform: [item.flipX ? "scaleX(-1)" : "", item.flipY ? "scaleY(-1)" : ""].filter(Boolean).join(" ") || undefined,
   };
 }
 

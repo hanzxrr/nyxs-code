@@ -338,3 +338,23 @@ export function scalePath(d: string, sx: number, sy: number): string {
   let i = 0;
   return d.replace(/-?\d+(\.\d+)?/g, (n) => String(r1(Number(n) * (i++ % 2 === 0 ? sx : sy))));
 }
+
+/** The point (x, y) turned `deg` degrees clockwise around (cx, cy). */
+export function turnPoint(x: number, y: number, cx: number, cy: number, deg: number): { x: number; y: number } {
+  const a = (deg * Math.PI) / 180;
+  const dx = x - cx;
+  const dy = y - cy;
+  return { x: cx + dx * Math.cos(a) - dy * Math.sin(a), y: cy + dx * Math.sin(a) + dy * Math.cos(a) };
+}
+
+/** The point as a piece turned `deg` degrees around the middle of its box sees it: where it would
+ *  be with the piece straight. */
+export const pointInTurned = (x: number, y: number, box: Box, deg: number) => turnPoint(x, y, box.x + box.w / 2, box.y + box.h / 2, -deg);
+
+/** A turned piece's box after a resize made on it as if it were straight (`next`, from `box`),
+ *  moved so the edges that weren't dragged stay where they are drawn: a piece turns around its
+ *  middle, and the resize moved it. */
+export function resizedTurned(box: Box, next: Box, deg: number): Box {
+  const at = turnPoint(next.x + next.w / 2, next.y + next.h / 2, box.x + box.w / 2, box.y + box.h / 2, deg);
+  return { ...next, x: at.x - next.w / 2, y: at.y - next.h / 2 };
+}
