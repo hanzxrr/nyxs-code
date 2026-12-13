@@ -178,6 +178,58 @@ describe("a session another PC went on with", () => {
     await waitFor(() => expect(shown(r)).toEqual(["a", "b", "c", "d"]));
   });
 
+  // Another PC on a remote project, or another Nyxs of this one on a local folder.
+  it.each([WS, "E:/app"])("keeps them from a save of the chat as it still was, asked for after the merge (%s)", async (folder) => {
+    disk.index = disk.index.replace(WS, folder);
+    saveWorkspace(folder);
+    saveHere([A, B], [A, B]);
+    const r = await openChat();
+    // A reply being written here: what's read of the chats is a copy with its text folded in.
+    const reply = JSON.stringify({ id: "r", role: "assistant", content: "", createdAt: 5, streaming: true });
+    add(r, reply);
+    await waitFor(() => expect(idsIn(disk.transcript)).toEqual(["a", "b", "r"]), { timeout: 2500 });
+    act(() => r.current.patchMessage("s1", "r", (m) => ({ ...m, content: "Wri" })));
+    const state = r.current.chats[0];
+    saveThere(A, B, C);
+    await act(async () => {
+      await storage.saveSession(folder, state, 5);
+      expect(idsIn(disk.transcript)).toContain("c");
+      // React hasn't applied the merge yet: the app's chat is still the one from before it.
+      expect(r.current.chats[0]).toBe(state);
+      await storage.saveSession(folder, state, 6);
+      expect(idsIn(disk.transcript).sort()).toEqual(["a", "b", "c", "r"]);
+      // Nor the one it has become since, with something added here.
+      await storage.saveSession(folder, { ...state, messages: [...state.messages, JSON.parse(D)] }, 7);
+      expect(idsIn(disk.transcript).sort()).toEqual(["a", "b", "c", "d", "r"]);
+    });
+    // Applied: a save is again the chat as it is here, also without what was removed from it.
+    expect(sync.mergeUnapplied("s1")).toBe(false);
+    expect(shown(r)).toContain("c");
+    const now = r.current.chats[0];
+    await act(() => storage.saveSession(folder, { ...now, messages: now.messages.filter((m) => m.id !== "b") }, 8));
+    expect(idsIn(disk.transcript)).not.toContain("b");
+  });
+
+  it("keeps what the page saved before a reload, when its own copy here fell behind", async () => {
+    disk.index = JSON.stringify({ ...JSON.parse(disk.index), activeId: "s1" });
+    // The session is saved more often than the chat's file while a reply is written.
+    saveHere([A, B], [A, B]);
+    saveThere(A, B, C);
+    let answer = () => {};
+    disk.gate = new Promise<void>((r) => { answer = r; });
+    const { result } = open();
+    await waitFor(() => expect(result.current.chatsReady).toBe(true));
+    const state = result.current.chats[0];
+    const whole = result.current.ensureHydrated("s1");
+    await act(async () => {
+      answer();
+      await whole;
+      await storage.saveSession(WS, state, 5);
+      expect(idsIn(disk.transcript)).toEqual(["a", "b", "c"]);
+    });
+    expect(shown(result)).toEqual(["a", "b", "c"]);
+  });
+
   it("keeps them from a save asked for before the merge", async () => {
     saveHere([A, B], [A, B]);
     const r = await openChat();

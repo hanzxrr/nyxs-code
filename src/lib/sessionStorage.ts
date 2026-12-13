@@ -13,6 +13,7 @@ import { latestTotals, readTotals, type TokenTotals } from "@/lib/projects/proje
 import { conversationSig, mergeSessionCopies } from "@/lib/sessionMerge";
 import {
   mergeReadSession,
+  mergeUnapplied,
   sameStamp,
   sessionMerges,
   setReadStamp,
@@ -267,12 +268,14 @@ export async function saveSession(
 ): Promise<void> {
   if (!isTauri || !workspace || deletedSessions.has(asked.id)) return;
   const merges = sessionMerges(asked.id);
+  // Asked for with the chat as it was before a merge: it's all kept, over nothing.
+  const predates = mergeUnapplied(asked.id) || wasReplaced(asked.messages);
 
   // The transcript is written under the lock too, so a delete queued behind it removes it and a
   // save queued behind a delete writes nothing.
   await withMetaLock(workspace, asked.id, async () => {
     if (deletedSessions.has(asked.id)) return;
-    const chat = await writeTranscript(workspace, asked, wasReplaced(asked.messages) || sessionMerges(asked.id) !== merges);
+    const chat = await writeTranscript(workspace, asked, predates || wasReplaced(asked.messages) || sessionMerges(asked.id) !== merges);
     if (!chat) return;
     await editSessionMeta(workspace, chat.id, (existing) => ({
       ...metaFromChat(chat, existing?.createdAt ?? now, now),

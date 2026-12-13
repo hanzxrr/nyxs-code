@@ -62,13 +62,22 @@ export function setSessionMerger(fn: Merger | null): void {
 // its copy, without them, must not be written as the newer one.
 const merges = new Map<string, number>();
 const replaced = new WeakSet<ChatMessage[]>();
+/** The sessions merged since React last applied the chats' state: until it does, the chat read there
+ *  is still the one from before, whatever its list of messages (with a reply being written, the
+ *  one merged was a copy with its text folded in). */
+const unapplied = new Set<string>();
 
 export const sessionMerges = (sessionId: string): number => merges.get(sessionId) ?? 0;
 export const wasReplaced = (messages: ChatMessage[]): boolean => replaced.has(messages);
+export const mergeUnapplied = (sessionId: string): boolean => unapplied.has(sessionId);
+export function mergeApplied(sessionId: string): void {
+  unapplied.delete(sessionId);
+}
 
 export function noteMerged(sessionId: string, before: ChatMessage[]): void {
   merges.set(sessionId, sessionMerges(sessionId) + 1);
   replaced.add(before);
+  unapplied.add(sessionId);
 }
 
 /** Merges a transcript just read into the chat in memory, which from then on comes from it.

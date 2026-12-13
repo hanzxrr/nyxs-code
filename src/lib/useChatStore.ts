@@ -22,6 +22,7 @@ import { conversationSig, mergeSessionCopies } from "@/lib/sessionMerge";
 import { pullSession, readSession } from "@/lib/sessionStorage";
 import {
   adoptReadSession,
+  mergeApplied,
   noteMerged,
   onSyncedTranscript,
   setSessionMerger,
@@ -99,6 +100,8 @@ export function useChatStore() {
   // them again undid every patch asked for in between (a turn that ended in that moment lost its
   // usage and the point its session resumes from, and any text not yet committed).
   const asked = useRef({ last: 0, held: 0, by: new WeakMap<Chat[], number>() });
+  // The merges asked of the state (sessionSync) and not held yet, by session, with their number.
+  const mergesRef = useRef<Map<string, number>>(new Map());
   const setChats = useCallback((action: SetStateAction<Chat[]>) => {
     const replies = asked.current.held === asked.current.last ? snapshotLiveMessages() : NO_REPLIES;
     const n = ++asked.current.last;
@@ -117,6 +120,11 @@ export function useChatStore() {
     if (n !== undefined && n > asked.current.held) {
       asked.current.held = n;
       clearLiveMessages();
+      for (const [id, at] of mergesRef.current) {
+        if (at > n) continue;
+        mergesRef.current.delete(id);
+        mergeApplied(id);
+      }
     }
   });
 
@@ -206,6 +214,7 @@ export function useChatStore() {
       if (whole) markChatAsOnDisk(after);
       if (saved.fileHistory && after.fileHistory === saved.fileHistory && (whole || !fhRef.current.has(id))) adoptFileHistory(id, saved.fileHistory);
       setChats((prev) => prev.map((c) => (c.id !== id ? c : c === before ? after : mergeSessionCopies(c, saved, base))));
+      mergesRef.current.set(id, asked.current.last);
       liveChatsRef.current = liveChatsRef.current.map((c) => (c.id === id ? after : c));
     });
     return () => setSessionMerger(null);
