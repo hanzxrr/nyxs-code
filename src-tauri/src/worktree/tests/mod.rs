@@ -8,7 +8,6 @@ mod subagent;
 
 use std::fs;
 use std::path::{Path, PathBuf};
-use std::process::Command;
 
 use super::git::{git, git_with_config};
 
@@ -48,7 +47,7 @@ fn tmp_location(name: &str) -> PathBuf {
 fn dir_link(target: &Path, link: &Path) {
     #[cfg(windows)]
     {
-        let out = Command::new("cmd")
+        let out = std::process::Command::new("cmd")
             .args(["/C", "mklink", "/J"])
             .arg(link)
             .arg(target)
