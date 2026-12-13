@@ -19,6 +19,7 @@ import { useSettings } from "@/lib/useSettings";
 /** What `nyxs_export_data` put in the zip. */
 type ExportSummary = { projects: number; sessions: number; artifacts: number; configFiles: number };
 import { PaneGroup, PaneRow, SettingsToggle, paneButtonClass } from "./settingsControls";
+import { localDate } from "@/lib/localDate";
 
 /** One of the explanations under the intro: a row that opens to its points. */
 function Disclosure({ title, children }: { title: string; children: ReactNode }) {
@@ -180,7 +181,7 @@ export function PrivacySection({ title, workspace }: { title: ReactNode; workspa
   // which leaves out caches and indexes and takes every key and token out.
   const exportData = async () => {
     setExportError(null);
-    const day = new Date().toISOString().slice(0, 10);
+    const day = localDate();
     let target: string | null;
     try {
       target = await save({

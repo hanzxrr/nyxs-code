@@ -17,6 +17,7 @@ import {
   writeProjectMemoryFile,
 } from "./projectStore";
 import { MEMORY_INDEX_PATH, PROJECT_MEMORY_MAX, type ThreadStatus } from "./types";
+import { localDateTime } from "@/lib/localDate";
 
 // The tools of a project's sessions (docs/proyectos-nube-spec.md): the coordinator opens and
 // follows threads, asks the user to decide and keeps the memory; a thread reports back. Same
@@ -168,7 +169,7 @@ const COORDINATOR_OWN_TOOLS: SessionToolDef[] = [
       if (!entry.threads.length) return "No threads yet.";
       return entry.threads
         .map((t) => {
-          const when = new Date(t.updatedAt).toISOString().slice(0, 16).replace("T", " ");
+          const when = localDateTime(t.updatedAt);
           const preview = t.preview ? ` · ${t.preview.replace(/\s+/g, " ").slice(0, 160)}` : "";
           return `${t.id} · ${t.title} · ${GROUP_WORDS[t.group]}${t.branch ? ` · ${t.branch}` : ""} · ${when}${preview}`;
         })
@@ -268,7 +269,7 @@ export const MEMORY_TOOLS: SessionToolDef[] = [
       const project = memoryProject(ctx);
       await refreshProjectMemoryFiles(project.id);
       const index = `${MEMORY_INDEX_PATH} (${projectMemory(project.id).length} / ${PROJECT_MEMORY_MAX} characters, the index)`;
-      const files = projectMemoryFiles(project.id).map((f) => `${f.path} (${kb(f.size)}${f.modifiedMs ? `, changed ${new Date(f.modifiedMs).toISOString().slice(0, 16).replace("T", " ")}` : ""})`);
+      const files = projectMemoryFiles(project.id).map((f) => `${f.path} (${kb(f.size)}${f.modifiedMs ? `, changed ${localDateTime(f.modifiedMs)}` : ""})`);
       return [index, ...files].join("\n") + (files.length ? "" : "\nNo other memory files yet.");
     },
   }),

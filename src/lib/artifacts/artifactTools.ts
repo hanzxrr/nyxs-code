@@ -5,6 +5,7 @@ import { ARTIFACTS_MCP_SERVER } from "./names";
 import { DESIGN_ARTBOARDS_TOOL } from "./design/designAgent";
 import { MAIN_BOARD_ID } from "./design/model";
 import { noteNyxsWork } from "./design/nyxsWork";
+import { localDateTime } from "@/lib/localDate";
 
 // The agent's tools for the user's artifacts (the Artifacts page): make one,
 // change it, read it, list them. One set of definitions serves the built-in models (agentTools.ts)
@@ -55,7 +56,7 @@ const str = (v: unknown) => (typeof v === "string" ? v : v == null ? "" : String
 const MAX_READ = 120_000;
 
 function describe(a: Artifact): string {
-  return `${a.id} · "${a.name}" · ${a.type} · v${a.version} · changed ${new Date(a.updatedAt).toISOString().slice(0, 16).replace("T", " ")}`;
+  return `${a.id} · "${a.name}" · ${a.type} · v${a.version} · changed ${localDateTime(a.updatedAt)}`;
 }
 
 function found(id: string): Artifact {

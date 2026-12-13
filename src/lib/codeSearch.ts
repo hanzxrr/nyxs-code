@@ -5,6 +5,7 @@ import { isReadDenied, loadFileRules } from "@/lib/permissions";
 import { settingsSnapshotFor } from "@/lib/settingsRuntime";
 import { truncateForTool } from "@/tools/limits";
 import { HISTORY_SEARCH_TOOL_NAME, RETRIEVE_CONTEXT_TOOL_NAME } from "@/tools/toolNames";
+import { localDate } from "@/lib/localDate";
 
 /** What the code search tool does, for the built-in models (`retrieve_context`) and the CLI
  *  agents (`search_code` on the nyxs-search MCP server). */
@@ -57,7 +58,7 @@ export interface HistorySearchInput {
   allProjects?: boolean;
 }
 
-const day = (ms: number) => (ms > 0 ? new Date(ms).toISOString().slice(0, 10) : "undated");
+const day = (ms: number) => (ms > 0 ? localDate(ms) : "undated");
 
 /** A note about the project is due for a check after this long (as memories.rs has it). */
 const REVIEW_AFTER_MS = 90 * 86_400_000;

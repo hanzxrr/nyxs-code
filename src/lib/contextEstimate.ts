@@ -1,3 +1,4 @@
+import { localDate } from "./localDate";
 import type { ModelMessage, ToolSet } from "ai";
 import type { ChatMessage } from "@/components/Message";
 import { buildTools, usesApplyPatch } from "./agentTools";
@@ -237,7 +238,7 @@ ${mcpServers.map((s) => `- ${s.name}`).join("\n")}`
     autoPullRequest: merged.pullRequests?.autoCreate ?? false,
     autoPullRequestDraft: merged.pullRequests?.draft ?? true,
     autoFixPullRequest: merged.pullRequests?.autoFix ?? false,
-    date: new Date().toISOString().slice(0, 10),
+    date: localDate(),
     leanReasoning: model.provider === "minimax-anthropic",
     modelFamily: modelFamilyOf(model.provider, model.apiModel),
     patchEdits,

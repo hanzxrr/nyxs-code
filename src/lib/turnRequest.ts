@@ -24,6 +24,7 @@ import { loadShellInfo } from "../tools/env";
 import { FileStateCache, fileStateFor, type ToolSession } from "./fileStateCache";
 import { MAX_API_RETRIES, COMPAT_MAX_OUTPUT_TOKENS, providerSdkReady, thinkingOptions, withPromptCacheKey } from "./modelClient";
 import { toolResultTexts, buildSystemMessages } from "./turnSupport";
+import { localDate } from "./localDate";
 import { toModelMessage, describeAttachedImages } from "./turnInput";
 import type { TurnCallOptions } from "./turnContext";
 import { collectExtraAgents, createSubagentRunner } from "./turnSubagents";
@@ -215,7 +216,7 @@ For a multi-dimension code review, or whenever the user asks to "use Workflow", 
 
   const mergedSettings = turnSettings;
   const replyLanguage = (mergedSettings.language ?? "").toString();
-  const today = new Date().toISOString().slice(0, 10);
+  const today = localDate();
   const sessionSettings = sessionSettingsFor(sessionKey, mergedSettings);
   const effectiveOutputStylePrompt = getOutputStyle(sessionSettings.outputStyle).prompt || outputStylePrompt;
 

@@ -63,8 +63,8 @@ describe("the code search MCP server", () => {
 
   it("searches the history and says what each match is, when and from which session", async () => {
     fake.history = [
-      { kind: "summary", title: "Effort per session", at: Date.UTC(2026, 11, 4), session: "calm-river", snippet: "…the effort moved to each chat…", score: 1 },
-      { kind: "commit", title: "Break the import cycle", at: Date.UTC(2026, 11, 5), session: "6baa7fdd56", snippet: "It froze the app", score: 0.5 },
+      { kind: "summary", title: "Effort per session", at: new Date(2026, 11, 4, 12).getTime(), session: "calm-river", snippet: "…the effort moved to each chat…", score: 1 },
+      { kind: "commit", title: "Break the import cycle", at: new Date(2026, 11, 5, 12).getTime(), session: "6baa7fdd56", snippet: "It froze the app", score: 0.5 },
       { kind: "memory", title: "[feedback] Answer in Spanish", at: 0, session: "", snippet: "Spanish only", score: 0.4 },
     ];
     const out = await call({ query: "effort", kind: "summary", limit: 2 }, "chat-a", "search_history");

@@ -8,6 +8,7 @@ import { PROPOSE_TASK_TOOL, proposeTaskToolsFor } from "@/lib/proposeTask";
 import { MARK_CHAPTER_TOOL } from "@/lib/chapters";
 import { PROPOSE_GOAL_TOOL } from "@/lib/proposeGoal";
 import { checkSessionLanguage } from "@/lib/sessionLanguage";
+import { localDateTime } from "@/lib/localDate";
 
 // The user's other sessions, as the agent gets them: list, read, message,
 // create (nested under this one), rename and archive. One set of definitions serves the
@@ -80,7 +81,7 @@ export const SESSION_TOOLS: SessionToolDef[] = [
       const list = bridge().list(ctx.chat).slice(0, MAX_LISTED);
       if (!list.length) return `${self}No other sessions.`;
       return self + list
-        .map((s) => `${s.id} · ${s.title || "(untitled)"} · ${s.project} · ${new Date(s.modifiedAt).toISOString().slice(0, 16).replace("T", " ")}${s.working ? " · working" : ""}`)
+        .map((s) => `${s.id} · ${s.title || "(untitled)"} · ${s.project} · ${localDateTime(s.modifiedAt)}${s.working ? " · working" : ""}`)
         .join("\n");
     },
   },
