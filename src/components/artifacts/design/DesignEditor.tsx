@@ -630,7 +630,7 @@ export function DesignEditor({ artifactId }: { artifactId: string }) {
   };
   const onKey = (k: KeyLike) => canvasKey(k, {
     heldTyping, fullscreen, exitFullscreen, cycleRegion, cancelGesture, mediaPiece, pieceCrop, finishPieceCrop, setPieceCropTo, elementDragRef,
-    keyMenu, space, setSpace, editingText, sel, editingNote, crop, finishCrop, setCrop, flash, t, vector, vectorAnchors, setVector, writeVector,
+    keyMenu, space, setSpace, editingText, sel, editingNote, crop, finishCrop, setCrop, flash, t, vector, vectorAnchors, vectorItem, setVector, writeVector,
     setSpoken, redo, undo, toggleInspector, expanded, mode, fit, setSingleZoom, zoomStep, fitAll, fitSelection, toggleGuides, setExpanded, setMode,
     boards, prototypeScreens, screenBoard, effectivePage, setPageId, setScreen, playing, setPlaying, draft, setDraft, scaling, setScaling, tool,
     setTool, setSel, items, cmd, copyAsPng, latestRef, oneObject, editNote, enterVector, chooseShape,

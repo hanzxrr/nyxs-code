@@ -1,3 +1,4 @@
+import type { PlacedBox } from "@/lib/artifacts/design/pieceSpace";
 import type { AreaInfo, Rect } from "@/lib/artifacts/design/boardBridge";
 import type { Box } from "@/lib/artifacts/design/geometry";
 import type { ArtboardItem, Paint, DesignComment, CanvasItem, NoteItem, ShapeItem, MediaCrop, ShapeKind, StrokeStyle, Tool, Page, DesignDoc } from "@/lib/artifacts/design/model";
@@ -267,7 +268,7 @@ export interface DesignScope {
   boardPathItem: ShapeItem | undefined;
   vectorItem: ShapeItem | undefined;
   vectorAnchors: Anchor[] | null;
-  writeVector: (anchors: Anchor[], merge: boolean, origin?: Point) => void;
+  writeVector: (anchors: Anchor[], merge: boolean, origin?: PlacedBox) => void;
   enterVector: (id: string) => void;
   pressPoint: (e: React.PointerEvent, n: number) => void;
   pressStroke: (e: React.PointerEvent) => boolean;

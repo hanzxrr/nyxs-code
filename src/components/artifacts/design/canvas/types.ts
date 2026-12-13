@@ -1,5 +1,6 @@
 // The canvas's gestures, what they draw on the way, and the events that reach the editor.
 
+import type { PlacedBox } from "@/lib/artifacts/design/pieceSpace";
 import type { Rect } from "@/lib/artifacts/design/boardBridge";
 import type { Box, SnapGuide } from "@/lib/artifacts/design/geometry";
 import type { ArtboardItem, CanvasItem } from "@/lib/artifacts/design/model";
@@ -33,7 +34,8 @@ export type Gesture =
       before: Record<string, string | null>;
       at: { left: number; top: number } | null;
     }
-  | { kind: "vecPoint"; i: number; sx: number; sy: number; orig: Anchor[]; ox: number; oy: number; started: boolean; pull?: boolean }
+  /** `from`: the stroke as it was when `orig` was read. */
+  | { kind: "vecPoint"; i: number; sx: number; sy: number; orig: Anchor[]; from: PlacedBox; started: boolean; pull?: boolean }
   | { kind: "vecHandle"; i: number; which: "in" | "out"; started: boolean; alone?: boolean }
   | { kind: "crop"; handle: Handle; sx: number; sy: number; inset: Inset };
 

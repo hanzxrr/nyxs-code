@@ -3,6 +3,7 @@ import { COMPONENT_COLOR } from "./settings";
 import { SelectionRing } from "./SelectionRing";
 import { VectorPoints } from "./VectorPoints";
 import { CropBox } from "./CropBox";
+import { fromPiece } from "@/lib/artifacts/design/pieceSpace";
 import type { DesignScope } from "./scope";
 
 /** What is hovered and selected: rings, handles, a path's points and the crop. */
@@ -48,7 +49,10 @@ export function SelectionMarks({
           anchors={vectorAnchors}
           current={Math.min(vector?.point ?? 0, vectorAnchors.length - 1)}
           handle={vector?.handle}
-          at={(q) => toScreen(vectorItem.x + q.x, vectorItem.y + q.y)}
+          at={(q) => {
+            const p = fromPiece(q, vectorItem);
+            return toScreen(p.x, p.y);
+          }}
           onPoint={pressPoint}
           onHandle={pressHandle}
           t={t}

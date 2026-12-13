@@ -4,11 +4,12 @@ import type { CanvasItem } from "@/lib/artifacts/design/model";
 import { patchItems } from "@/lib/artifacts/design/ops";
 import { frameFor } from "@/lib/artifacts/design/frames";
 import { anchorsBounds, insertAnchor, nearestOnPath, parsePath, shiftAnchors, writePath, type Anchor } from "@/lib/artifacts/design/vector";
+import { cornerOf, toPiece, type PlacedBox } from "@/lib/artifacts/design/pieceSpace";
 import type { DesignScope } from "./scope";
 
-// `anchors` count from `origin` (the stroke's corner when they were read); the stroke's box
-// then follows them.
-export function writeAnchors(anchors: Anchor[], merge: boolean, origin: { x: number; y: number } | undefined, env: Pick<DesignScope, "boardPathItem" | "boardPath" | "setBoardPath" | "vectorItem" | "page">) {
+// `anchors` count from the corner of `origin` (the stroke as it was when they were read); the
+// stroke's box then follows them.
+export function writeAnchors(anchors: Anchor[], merge: boolean, origin: PlacedBox | undefined, env: Pick<DesignScope, "boardPathItem" | "boardPath" | "setBoardPath" | "vectorItem" | "page">) {
   const { boardPathItem, boardPath, setBoardPath, vectorItem, page } = env;
   if (boardPathItem && boardPath) {
     // In the page: the points stay in the drawing's own units; one drag is one undo step.
@@ -18,10 +19,11 @@ export function writeAnchors(anchors: Anchor[], merge: boolean, origin: { x: num
     return;
   }
   if (!vectorItem || !page) return;
-  const o = origin ?? { x: vectorItem.x, y: vectorItem.y };
   const b = anchorsBounds(anchors);
+  const size = { w: Math.max(2, b.w), h: Math.max(2, b.h) };
+  const at = cornerOf({ x: b.x, y: b.y, ...size }, origin ?? vectorItem);
   const d = writePath(shiftAnchors(anchors, -b.x, -b.y));
-  editDesign((doc2) => patchItems(doc2, page.id, [vectorItem.id], (i) => ({ ...i, x: o.x + b.x, y: o.y + b.y, w: Math.max(2, b.w), h: Math.max(2, b.h), d }) as CanvasItem), { merge });
+  editDesign((doc2) => patchItems(doc2, page.id, [vectorItem.id], (i) => ({ ...i, ...at, ...size, d }) as CanvasItem), { merge });
 }
 
 // A drawing of one path in an artboard (double-clicked): its points, when they can be edited.
@@ -42,14 +44,14 @@ export function addPointOnStroke(e: React.PointerEvent, env: Pick<DesignScope, "
   const { vectorAnchors, vectorItem, toCanvasPt, view, writeVector, setVector, setStrokeHover, setSpoken, t, vpRef, startGesture } = env;
   if (!vectorAnchors || !vectorItem) return false;
   const p = toCanvasPt(e.clientX, e.clientY);
-  const hit = nearestOnPath(vectorAnchors, { x: p.x - vectorItem.x, y: p.y - vectorItem.y }, 6 / view.zoom);
+  const hit = nearestOnPath(vectorAnchors, toPiece(p, vectorItem), 6 / view.zoom);
   if (!hit) return false;
   const next = insertAnchor(vectorAnchors, hit.seg, hit.t);
-  writeVector(next, false, { x: vectorItem.x, y: vectorItem.y });
+  writeVector(next, false, vectorItem);
   setVector((v) => (v ? { ...v, point: hit.seg + 1, handle: undefined } : v));
   setStrokeHover(null);
   setSpoken(t.pointAdded);
   vpRef.current?.setPointerCapture(e.pointerId);
-  startGesture({ kind: "vecPoint", i: hit.seg + 1, sx: e.clientX, sy: e.clientY, orig: next, ox: vectorItem.x, oy: vectorItem.y, started: true });
+  startGesture({ kind: "vecPoint", i: hit.seg + 1, sx: e.clientX, sy: e.clientY, orig: next, from: vectorItem, started: true });
   return true;
 }

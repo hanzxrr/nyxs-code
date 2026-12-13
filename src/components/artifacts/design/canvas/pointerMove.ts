@@ -8,6 +8,7 @@ import { frameFor } from "@/lib/artifacts/design/frames";
 import { moveAnchor, moveHandle, moveHandleAlone, nearestOnPath, pullHandles } from "@/lib/artifacts/design/vector";
 import type { Inset } from "./types";
 import { DRAG_PX } from "./settings";
+import { fromPiece, moveInPiece, toPiece } from "@/lib/artifacts/design/pieceSpace";
 import type { DesignScope } from "./scope";
 
 export function canvasPointerMove(e: React.PointerEvent<HTMLDivElement>, env: Pick<DesignScope, "fingers" | "gestureRef" | "vectorAnchors" | "vectorItem" | "toCanvasPt" | "view" | "setStrokeHover" | "tool" | "space" | "setHoverItem" | "itemAt" | "setGhost" | "ghost" | "commentHoverBusy" | "boardAt" | "setHover" | "vpRef" | "setView" | "items" | "live" | "setSelState" | "boards" | "snapTargets" | "effectivePage" | "shape" | "crop" | "setCrop" | "writeVector">) {
@@ -20,8 +21,8 @@ export function canvasPointerMove(e: React.PointerEvent<HTMLDivElement>, env: Pi
   const g = gestureRef.current;
   if (!g && vectorAnchors && vectorItem) {
     const q = toCanvasPt(e.clientX, e.clientY);
-    const hit = nearestOnPath(vectorAnchors, { x: q.x - vectorItem.x, y: q.y - vectorItem.y }, 6 / view.zoom);
-    setStrokeHover(hit ? { x: vectorItem.x + hit.at.x, y: vectorItem.y + hit.at.y } : null);
+    const hit = nearestOnPath(vectorAnchors, toPiece(q, vectorItem), 6 / view.zoom);
+    setStrokeHover(hit ? fromPiece(hit.at, vectorItem) : null);
   }
   if (!g) {
     if (tool === "select" && !space) {
@@ -276,15 +277,15 @@ export function canvasPointerMove(e: React.PointerEvent<HTMLDivElement>, env: Pi
     }
     case "vecPoint": {
       if (!vectorAnchors) return;
-      const dx = (e.clientX - g.sx) / view.zoom;
-      const dy = (e.clientY - g.sy) / view.zoom;
-      writeVector(g.pull ? pullHandles(g.orig, g.i, { x: g.orig[g.i].x + dx, y: g.orig[g.i].y + dy }) : moveAnchor(g.orig, g.i, dx, dy), g.started, { x: g.ox, y: g.oy });
+      const by = moveInPiece((e.clientX - g.sx) / view.zoom, (e.clientY - g.sy) / view.zoom, g.from);
+      writeVector(g.pull ? pullHandles(g.orig, g.i, { x: g.orig[g.i].x + by.x, y: g.orig[g.i].y + by.y }) : moveAnchor(g.orig, g.i, by.x, by.y), g.started, g.from);
       g.started = true;
       return;
     }
     case "vecHandle": {
       if (!vectorAnchors || !vectorItem) return;
-      writeVector((g.alone ? moveHandleAlone : moveHandle)(vectorAnchors, g.i, g.which, p.x - vectorItem.x, p.y - vectorItem.y), g.started);
+      const at = toPiece(p, vectorItem);
+      writeVector((g.alone ? moveHandleAlone : moveHandle)(vectorAnchors, g.i, g.which, at.x, at.y), g.started);
       g.started = true;
       return;
     }

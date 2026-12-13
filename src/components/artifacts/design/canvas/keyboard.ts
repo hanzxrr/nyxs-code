@@ -11,6 +11,7 @@ import { isDrawingPart } from "@/lib/artifacts/design/drawingPart";
 import { readingOrder } from "../exportDesign";
 import type { KeyLike } from "./types";
 import { TOOL_KEYS } from "./settings";
+import { moveInPiece } from "@/lib/artifacts/design/pieceSpace";
 import type { DesignScope } from "./scope";
 
 // Keys: the tools, the selection's commands, zoom and the view.
@@ -54,10 +55,10 @@ export function undoGesture(env: Pick<DesignScope, "gestureRef" | "setBusy" | "s
   return true;
 }
 
-export function canvasKey(k: KeyLike, env: Pick<DesignScope, "heldTyping" | "fullscreen" | "exitFullscreen" | "cycleRegion" | "cancelGesture" | "mediaPiece" | "pieceCrop" | "finishPieceCrop" | "setPieceCropTo" | "elementDragRef" | "keyMenu" | "space" | "setSpace" | "editingText" | "sel" | "editingNote" | "crop" | "finishCrop" | "setCrop" | "flash" | "t" | "vector" | "vectorAnchors" | "setVector" | "writeVector" | "setSpoken" | "redo" | "undo" | "toggleInspector" | "expanded" | "mode" | "fit" | "setSingleZoom" | "zoomStep" | "fitAll" | "fitSelection" | "toggleGuides" | "setExpanded" | "setMode" | "boards" | "prototypeScreens" | "screenBoard" | "effectivePage" | "setPageId" | "setScreen" | "playing" | "setPlaying" | "draft" | "setDraft" | "scaling" | "setScaling" | "tool" | "setTool" | "setSel" | "items" | "cmd" | "copyAsPng" | "latestRef" | "oneObject" | "editNote" | "enterVector" | "chooseShape">) {
+export function canvasKey(k: KeyLike, env: Pick<DesignScope, "heldTyping" | "fullscreen" | "exitFullscreen" | "cycleRegion" | "cancelGesture" | "mediaPiece" | "pieceCrop" | "finishPieceCrop" | "setPieceCropTo" | "elementDragRef" | "keyMenu" | "space" | "setSpace" | "editingText" | "sel" | "editingNote" | "crop" | "finishCrop" | "setCrop" | "flash" | "t" | "vector" | "vectorAnchors" | "vectorItem" | "setVector" | "writeVector" | "setSpoken" | "redo" | "undo" | "toggleInspector" | "expanded" | "mode" | "fit" | "setSingleZoom" | "zoomStep" | "fitAll" | "fitSelection" | "toggleGuides" | "setExpanded" | "setMode" | "boards" | "prototypeScreens" | "screenBoard" | "effectivePage" | "setPageId" | "setScreen" | "playing" | "setPlaying" | "draft" | "setDraft" | "scaling" | "setScaling" | "tool" | "setTool" | "setSel" | "items" | "cmd" | "copyAsPng" | "latestRef" | "oneObject" | "editNote" | "enterVector" | "chooseShape">) {
   const {
     heldTyping, fullscreen, exitFullscreen, cycleRegion, cancelGesture, mediaPiece, pieceCrop, finishPieceCrop, setPieceCropTo, elementDragRef,
-    keyMenu, space, setSpace, editingText, sel, editingNote, crop, finishCrop, setCrop, flash, t, vector, vectorAnchors, setVector, writeVector,
+    keyMenu, space, setSpace, editingText, sel, editingNote, crop, finishCrop, setCrop, flash, t, vector, vectorAnchors, vectorItem, setVector, writeVector,
     setSpoken, redo, undo, toggleInspector, expanded, mode, fit, setSingleZoom, zoomStep, fitAll, fitSelection, toggleGuides, setExpanded, setMode,
     boards, prototypeScreens, screenBoard, effectivePage, setPageId, setScreen, playing, setPlaying, draft, setDraft, scaling, setScaling, tool,
     setTool, setSel, items, cmd, copyAsPng, latestRef, oneObject, editNote, enterVector, chooseShape,
@@ -147,7 +148,7 @@ export function canvasKey(k: KeyLike, env: Pick<DesignScope, "heldTyping" | "ful
     if (!["Shift", "Control", "Alt", "Meta", "Tab", " "].includes(key)) return finishCrop();
     return;
   }
-  if (vector && vectorAnchors) {
+  if (vector && vectorAnchors && vectorItem) {
     const i = Math.min(vector.point, vectorAnchors.length - 1);
     const pointSaid = (a: Anchor, n: number) => t.pointOf.replace("{index}", String(n + 1)).replace("{count}", String(vectorAnchors.length)).replace("{kind}", isSmooth(a) ? t.smooth : t.corner);
     if (key === "Escape") {
@@ -183,12 +184,14 @@ export function canvasKey(k: KeyLike, env: Pick<DesignScope, "heldTyping" | "ful
     if (key.startsWith("Arrow")) {
       k.prevent();
       const step = shift ? 10 : 1;
+      // The arrows move it as seen on the canvas, however the stroke is turned.
+      const by = moveInPiece(key === "ArrowLeft" ? -step : key === "ArrowRight" ? step : 0, key === "ArrowUp" ? -step : key === "ArrowDown" ? step : 0, vectorItem);
       const hnd = vector.handle ? vectorAnchors[i][vector.handle] : undefined;
       if (vector.handle && hnd) {
-        writeVector(moveHandle(vectorAnchors, i, vector.handle, hnd.x + (key === "ArrowLeft" ? -step : key === "ArrowRight" ? step : 0), hnd.y + (key === "ArrowUp" ? -step : key === "ArrowDown" ? step : 0)), false);
+        writeVector(moveHandle(vectorAnchors, i, vector.handle, hnd.x + by.x, hnd.y + by.y), false);
         return;
       }
-      writeVector(moveAnchor(vectorAnchors, i, key === "ArrowLeft" ? -step : key === "ArrowRight" ? step : 0, key === "ArrowUp" ? -step : key === "ArrowDown" ? step : 0), false);
+      writeVector(moveAnchor(vectorAnchors, i, by.x, by.y), false);
       return;
     }
     return;
