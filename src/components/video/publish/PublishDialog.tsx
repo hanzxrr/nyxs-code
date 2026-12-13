@@ -41,7 +41,7 @@ import {
 import { slotTakenBy, slotToUtc } from "@/lib/video/publishPlan";
 import { closePublishReview, type PublishReview } from "@/lib/video/publishReview";
 import { isUserPress } from "@/lib/video/userPress";
-import { disconnectYouTube, isYouTubeConnected, youtubeAccessToken, YouTubeAuthError, youtubeChannel, type YouTubeChannel } from "@/lib/video/youtubeAuth";
+import { disconnectYouTube, isYouTubeConnected, YouTubeAuthError, youtubeChannel, youtubeReady, type YouTubeChannel } from "@/lib/video/youtubeAuth";
 import { ConnectYouTubeDialog } from "./ConnectYouTubeDialog";
 import { issueText, publishErrorText } from "./publishTexts";
 
@@ -269,10 +269,10 @@ export function PublishDialog({ review }: { review: PublishReview }) {
     try {
       const ready = pkg.id && base && samePackage(pkg, base) ? pkg : await save(pkg);
       id = ready.id;
-      const token = await youtubeAccessToken();
+      await youtubeReady();
       if (cancelAsked.current) throw new BackendError({ code: "publishCancelled", message: "The upload was cancelled." });
       uploadingId.current = id;
-      const done = await uploadConfirmedPackage(workspace, { id, revision: ready.revision, fileStamp, publishAtUtc: utcOf(ready) }, token);
+      const done = await uploadConfirmedPackage(workspace, { id, revision: ready.revision, fileStamp, publishAtUtc: utcOf(ready) });
       uploadingId.current = null;
       setProgress(null);
       show(done);

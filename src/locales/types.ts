@@ -2446,17 +2446,12 @@ export interface Translations {
     unsafeSkillSource: string;
     unsafePluginPath: string;
     localFolderOnly: string;
-    oauthNeedsClient: string;
-    oauthTokenNotSaved: string;
     googleDataBlocked: string;
     checkoutCommitFailed: string;
     checkoutRefFailed: string;
     wrongCommit: string;
     settingsUnreadable: string;
     signInNoToken: string;
-    oauthStateMismatch: string;
-    oauthNoCode: string;
-    oauthNoToken: string;
     nyxsNoAccess: string;
   };
   helpModal: {
@@ -2942,6 +2937,11 @@ export interface Translations {
     browserOpenFailed: string;
     oauthNoParams: string;
     oauthTimedOut: string;
+    oauthNeedsClient: string;
+    oauthStateMismatch: string;
+    oauthNoCode: string;
+    oauthNoToken: string;
+    oauthTokenNotSaved: string;
     commandStartFailed: string;
     invalidUrl: string;
     serverExited: string;

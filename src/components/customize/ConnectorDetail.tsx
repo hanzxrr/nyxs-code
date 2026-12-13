@@ -2,7 +2,7 @@ import { useState } from "react";
 import { ArrowLeft, ArrowUpRight, BadgeCheck, Check, ChevronDown, Copy, Info, Loader2, MoreHorizontal, Power, Trash2 } from "lucide-react";
 import { handleExternalLinkClick } from "@/lib/openExternal";
 import { cachedMcpTools, type ConnectorCatalogEntry } from "@/lib/mcp";
-import { connectorAccessToken } from "@/lib/connectorTokens";
+import { connectorSignedIn } from "@/lib/connectorSecrets";
 import { connectorFailure } from "@/lib/connectorFailure";
 import { getLanguage, useTranslations } from "@/lib/i18n";
 import { cn } from "@/lib/utils";
@@ -119,7 +119,7 @@ export function ConnectorDetail({
    *  sign-in connector with no token to send signs in again: retrying would fail the same way. */
   const onConnect = async () => {
     if (failed) {
-      if (entry.auth === "oauth" && (!server?.oauth || !(await connectorAccessToken(server.id)))) connect();
+      if (entry.auth === "oauth" && (!server?.oauth || !(await connectorSignedIn(server.id, server.url)))) connect();
       else connectors.retry();
     } else if (!server && needsClient) setAskClient(true);
     else connect();

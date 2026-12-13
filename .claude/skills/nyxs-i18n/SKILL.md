@@ -56,7 +56,7 @@ node scripts/add-locale-keys.mjs design C:/Users/<you>/AppData/Local/Temp/keys.j
 
 A service that writes text the user reads gets the app's language: Google's Workspace MCP
 servers localize their confirmation question and choices from `Accept-Language`
-(`workspaceHeaders` in `src/lib/mcpElicitation.ts`); without it they answer in English. Don't
+(`workspace` in `src-tauri/src/connectors/mcp.rs`); without it they answer in English. Don't
 replace a service's own labels with Nyxs' unless it documents fixed values.
 
 ## Checks

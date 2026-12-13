@@ -1,7 +1,8 @@
 import { useEffect, useState } from "react";
 import { Dialog, DialogFooter, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { Button } from "@/components/ui/button";
-import { GOOGLE_PERSONAL_CLIENT_URL, getOAuthClient, getOAuthClientSecret, type ConnectorCatalogEntry } from "@/lib/mcp";
+import { GOOGLE_PERSONAL_CLIENT_URL, type ConnectorCatalogEntry } from "@/lib/mcp";
+import { getOAuthClientId, hasOAuthClientSecret, SAVED_CLIENT_SECRET, typedClientSecret } from "@/lib/connectorSecrets";
 import { handleExternalLinkClick } from "@/lib/openExternal";
 import { useTranslations } from "@/lib/i18n";
 import type { ManualClient } from "./useConnectors";
@@ -38,15 +39,15 @@ export function OAuthClientDialog({
   onConnect: (client: ManualClient) => void;
 }) {
   const t = useTranslations().customizePage;
-  const [clientId, setClientId] = useState(() => getOAuthClient(entry.name).clientId);
+  const [clientId, setClientId] = useState(() => getOAuthClientId(entry.name));
   const [clientSecret, setClientSecret] = useState("");
 
-  // The secret comes from the keychain, a moment after the dialog opens.
+  // Whether the keychain has the secret is known a moment after the dialog opens.
   useEffect(() => {
     if (!open) return;
     let alive = true;
-    void getOAuthClientSecret(entry.name).then((secret) => {
-      if (alive && secret) setClientSecret(secret);
+    void hasOAuthClientSecret(entry.name).then((saved) => {
+      if (alive && saved) setClientSecret(SAVED_CLIENT_SECRET);
     });
     return () => {
       alive = false;
@@ -111,7 +112,7 @@ export function OAuthClientDialog({
         <input
           type="password"
           value={clientSecret}
-          onChange={(e) => setClientSecret(e.target.value)}
+          onChange={(e) => setClientSecret(typedClientSecret(e.target.value))}
           placeholder="Client secret"
           aria-label="Client secret"
           className={FIELD}

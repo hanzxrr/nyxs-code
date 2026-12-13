@@ -252,6 +252,52 @@ impl CmdError {
         Self::new("oauthTimedOut", "The OAuth sign-in timed out".into())
     }
 
+    // ── Signing in to a connector (`connectors/sign_in.rs`)
+
+    /// The service only lets registered apps in, and Nyxs has none for it.
+    pub fn oauth_needs_client(service: &str) -> Self {
+        Self::new(
+            "oauthNeedsClient",
+            format!("{service} only lets registered apps sign in, and Nyxs has no OAuth app for it yet."),
+        )
+        .with("service", service)
+    }
+
+    pub fn oauth_state_mismatch(service: &str) -> Self {
+        Self::new(
+            "oauthStateMismatch",
+            format!(
+                "{service}: the OAuth state didn't match the request (possible fixation attempt)."
+            ),
+        )
+        .with("service", service)
+    }
+
+    pub fn oauth_no_code(service: &str) -> Self {
+        Self::new(
+            "oauthNoCode",
+            format!("{service}: the OAuth callback brought no authorization code."),
+        )
+        .with("service", service)
+    }
+
+    pub fn oauth_no_token(service: &str) -> Self {
+        Self::new(
+            "oauthNoToken",
+            format!("{service}: the token endpoint returned no access_token."),
+        )
+        .with("service", service)
+    }
+
+    /// The keychain didn't keep the token, so the connector could only fail.
+    pub fn oauth_token_not_saved(service: &str) -> Self {
+        Self::new(
+            "oauthTokenNotSaved",
+            format!("{service}'s sign-in worked, but its token couldn't be saved."),
+        )
+        .with("service", service)
+    }
+
     // ── Commands and dev servers
 
     pub fn command_start_failed(detail: impl fmt::Display) -> Self {

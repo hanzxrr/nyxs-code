@@ -142,47 +142,71 @@ fn with_vault<T>(
     f(&mut vault, backend)
 }
 
+pub(crate) fn secret_get(app: &AppHandle, account: &str) -> Result<Option<String>, String> {
+    if let Some(found) = crate::test_data_dir::secret_get(account) {
+        return found;
+    }
+    if let Some(found) = crate::headless::job_secret_get(account) {
+        return found;
+    }
+    let backend = Keyring::new(app);
+    if ONE_KEYCHAIN_ITEM {
+        return with_vault(&backend, |v, b| v.get(b, account));
+    }
+    Chunked(&backend).get(account)
+}
+
+pub(crate) fn secret_set(app: &AppHandle, account: &str, secret: &str) -> Result<(), String> {
+    if let Some(done) = crate::test_data_dir::secret_set(account, secret) {
+        return done;
+    }
+    if let Some(done) = crate::headless::job_secret_set(account, secret) {
+        return done;
+    }
+    let backend = Keyring::new(app);
+    if ONE_KEYCHAIN_ITEM {
+        return with_vault(&backend, |v, b| v.set(b, account, secret));
+    }
+    Chunked(&backend).set(account, secret)
+}
+
+pub(crate) fn secret_delete(app: &AppHandle, account: &str) -> Result<(), String> {
+    if let Some(done) = crate::test_data_dir::secret_delete(account) {
+        return done;
+    }
+    if let Some(done) = crate::headless::job_secret_delete(account) {
+        return done;
+    }
+    let backend = Keyring::new(app);
+    if ONE_KEYCHAIN_ITEM {
+        return with_vault(&backend, |v, b| v.delete(b, account));
+    }
+    Chunked(&backend).delete(account)
+}
+
+/// A connector's tokens and keys are used in Rust and never given to the interface, so its
+/// commands can't read or replace them (`crate::connectors`).
+fn interface_may_use(account: &str) -> Result<(), String> {
+    if crate::connectors::is_reserved(account) {
+        return Err(format!("{account} is only used by Nyxs' connectors"));
+    }
+    Ok(())
+}
+
 #[tauri::command(async)]
 pub fn nyxs_secret_get(app: AppHandle, account: String) -> Result<Option<String>, String> {
-    if let Some(found) = crate::test_data_dir::secret_get(&account) {
-        return found;
-    }
-    if let Some(found) = crate::headless::job_secret_get(&account) {
-        return found;
-    }
-    let backend = Keyring::new(&app);
-    if ONE_KEYCHAIN_ITEM {
-        return with_vault(&backend, |v, b| v.get(b, &account));
-    }
-    Chunked(&backend).get(&account)
+    interface_may_use(&account)?;
+    secret_get(&app, &account)
 }
 
 #[tauri::command(async)]
 pub fn nyxs_secret_set(app: AppHandle, account: String, secret: String) -> Result<(), String> {
-    if let Some(done) = crate::test_data_dir::secret_set(&account, &secret) {
-        return done;
-    }
-    if let Some(done) = crate::headless::job_secret_set(&account, &secret) {
-        return done;
-    }
-    let backend = Keyring::new(&app);
-    if ONE_KEYCHAIN_ITEM {
-        return with_vault(&backend, |v, b| v.set(b, &account, &secret));
-    }
-    Chunked(&backend).set(&account, &secret)
+    interface_may_use(&account)?;
+    secret_set(&app, &account, &secret)
 }
 
 #[tauri::command(async)]
 pub fn nyxs_secret_delete(app: AppHandle, account: String) -> Result<(), String> {
-    if let Some(done) = crate::test_data_dir::secret_delete(&account) {
-        return done;
-    }
-    if let Some(done) = crate::headless::job_secret_delete(&account) {
-        return done;
-    }
-    let backend = Keyring::new(&app);
-    if ONE_KEYCHAIN_ITEM {
-        return with_vault(&backend, |v, b| v.delete(b, &account));
-    }
-    Chunked(&backend).delete(&account)
+    interface_may_use(&account)?;
+    secret_delete(&app, &account)
 }

@@ -54,7 +54,9 @@ globset = "0.4"
 notify = "6"
 # Already in the tree via tauri-plugin-http; used directly to fetch dev-server
 # HTML for the preview (no CORS / no frontend HTTP scope to fight).
-reqwest = { version = "0.12", default-features = false, features = ["rustls-tls", "blocking"] }
+reqwest = { version = "0.12", default-features = false, features = ["rustls-tls", "blocking", "cookies"] }
+# The random verifier and state of a connector's sign-in (connectors/sign_in.rs). In the tree already.
+getrandom = "0.3"
 # Descarga + extracción de servidores LSP gestionados (modelo VS Code): la app
 # baja los binarios a su carpeta de datos. rust-analyzer viene .gz (unix) / .zip
 # (win); Node viene .tar.gz (unix) / .zip (win).

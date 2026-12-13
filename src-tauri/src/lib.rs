@@ -11,6 +11,7 @@ mod cli_sessions;
 mod clipboard_permission;
 mod code_search;
 mod computer;
+mod connectors;
 mod cookie_import;
 mod data_export;
 mod demos;
@@ -505,6 +506,25 @@ pub fn run() {
             mcp_host::mcp_stdio_request,
             mcp_host::mcp_stdio_stop,
             mcp_host::mcp_stdio_set_idle,
+            connectors::mcp_http_connect,
+            connectors::mcp_http_request,
+            connectors::connector_sign_in_start,
+            connectors::connector_sign_in_finish,
+            connectors::connector_sign_in_cancel,
+            connectors::connector_signed_in,
+            connectors::connector_adopt_token,
+            connectors::connector_save_private,
+            connectors::connector_forget,
+            connectors::connector_save_client_secret,
+            connectors::connector_has_client_secret,
+            connectors::connector_github,
+            connectors::youtube_connected,
+            connectors::youtube_can_read,
+            connectors::youtube_connect,
+            connectors::youtube_channel,
+            connectors::youtube_ready,
+            connectors::youtube_read,
+            connectors::youtube_disconnect,
             headless::nyxs_headless_args,
             headless::nyxs_headless_write,
             headless::nyxs_headless_exit,

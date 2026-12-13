@@ -4,17 +4,11 @@ import { accountKey } from "@/lib/accountScope";
 import { getLanguage } from "@/lib/i18n";
 import { SOURCE_PRECEDENCE, getPerSourceSnapshot, settingsSnapshotFor } from "@/lib/settingsRuntime";
 import { getCachedPluginComponents } from "@/lib/plugins/pluginLoader";
-import { connectorAccessToken, renewConnectorToken } from "@/lib/connectorTokens";
-import { getSecret, setSecret } from "@/lib/secureStore";
-import { withoutWebviewOrigin } from "@/lib/webviewOrigin";
 import { rememberMcpAnnotations, rememberMcpServerSummary } from "@/lib/mcpAnnotations";
 import {
   answerInputRequests,
-  isGoogleWorkspaceMcp,
   isInputRequired,
   MCP_CALL,
-  workspaceHeaders,
-  workspaceMcpMeta,
   type McpApprovalAsk,
 } from "@/lib/mcpElicitation";
 
@@ -32,8 +26,12 @@ export interface McpServer {
   headers?: Record<string, string>;
   oauthClientId?: string;
   oauthClientSecret?: string;
-  /** Signed in with OAuth: its tokens are in the keychain (connectorTokens), not in `headers`. */
+  /** Signed in with OAuth. Its tokens are in the keychain, where only Rust reads them. */
   oauth?: boolean;
+  /** Its headers are in the keychain too (connectorSecrets.ts), not in `headers`. */
+  privateHeaders?: boolean;
+  /** Its environment is in the keychain (connectorSecrets.ts), not in `env`. */
+  privateEnv?: boolean;
   /** A stdio server stops after this many minutes without a call and starts again on the next
    *  one. Off (unset) by default: a server that keeps state (a browser, a database session)
    *  loses it. */
@@ -125,53 +123,6 @@ const FILEVINE_OAUTH = {
 };
 const FILEVINE_CALLBACK_PORT = 47831;
 
-const OAUTH_CLIENTS_KEY ="optimicer.oauthClients.v1";
-
-/** A manual OAuth client's secret is kept in the keychain; its id stays in localStorage. */
-const clientSecretAccount = (name: string) => accountKey(`mcp-oauth-client:${name}`);
-
-function loadOAuthClients(): Record<string, { clientId?: string; clientSecret?: string }> {
-  try {
-    const map = JSON.parse(localStorage.getItem(accountKey(OAUTH_CLIENTS_KEY)) || "{}");
-    return map && typeof map === "object" ? map : {};
-  } catch {
-    return {};
-  }
-}
-
-function saveOAuthClients(map: Record<string, { clientId?: string; clientSecret?: string }>): void {
-  try {
-    localStorage.setItem(accountKey(OAUTH_CLIENTS_KEY), JSON.stringify(map));
-  } catch {
-    /* storage unavailable */
-  }
-}
-
-export function getOAuthClient(name: string): { clientId: string } {
-  return { clientId: loadOAuthClients()[name]?.clientId || "" };
-}
-
-/** The secret of a manual OAuth client. One an earlier version left in localStorage moves to
- *  the keychain on the way. */
-export async function getOAuthClientSecret(name: string): Promise<string> {
-  const map = loadOAuthClients();
-  const legacy = map[name]?.clientSecret;
-  if (legacy) {
-    await setSecret(clientSecretAccount(name), legacy);
-    delete map[name].clientSecret;
-    saveOAuthClients(map);
-    return legacy;
-  }
-  return (await getSecret(clientSecretAccount(name))) ?? "";
-}
-
-export function setOAuthClient(name: string, v: { clientId: string; clientSecret: string }): void {
-  const map = loadOAuthClients();
-  map[name] = { clientId: v.clientId };
-  saveOAuthClients(map);
-  void setSecret(clientSecretAccount(name), v.clientSecret);
-}
-
 const CN_ICON = "/connector-icons";
 
 export const CONNECTOR_CATALOG: ConnectorCatalogEntry[] = [
@@ -238,7 +189,6 @@ export function withCatalogUrls(servers: McpServer[], catalog: ConnectorCatalogE
       ...rest,
       url: entry.url,
       ...(entry.oauthClientId ? { oauthClientId: entry.oauthClientId } : {}),
-      ...(entry.oauthClientSecret ? { oauthClientSecret: entry.oauthClientSecret } : {}),
     };
   });
   return { servers: out, changed };
@@ -383,21 +333,11 @@ export function parseMcpToolName(full: string): { server: string; tool: string }
   return { server: parts[1], tool: parts.slice(2).join("__") };
 }
 
-type FetchImpl = typeof fetch;
-
 export type InvokeImpl = <T>(cmd: string, args?: Record<string, unknown>) => Promise<T>;
 
 export interface McpDeps {
-  fetchImpl?: FetchImpl;
   invokeImpl?: InvokeImpl;
   toolImages?: boolean;
-}
-
-interface JsonRpcMessage {
-  jsonrpc: "2.0";
-  id?: number | string;
-  result?: unknown;
-  error?: { code: number; message: string };
 }
 
 interface McpToolDef {
@@ -415,19 +355,10 @@ interface McpClient {
   callTool(name: string, args: unknown, ask?: McpApprovalAsk): Promise<unknown>;
 }
 
-const PROTOCOL_VERSION = "2025-06-18";
-const CLIENT_VERSION = "0.1.0";
-
 function instructionsOf(initialized: unknown): string | undefined {
   const text = (initialized as { instructions?: unknown } | null | undefined)?.instructions;
   return typeof text === "string" ? text : undefined;
 }
-
-const INITIALIZE_PARAMS = {
-  protocolVersion: PROTOCOL_VERSION,
-  capabilities: {},
-  clientInfo: { name: "Nyxs", version: CLIENT_VERSION },
-};
 
 /** How many times one call may come back asking for confirmation before Nyxs gives up. */
 const MAX_CONFIRMATION_ROUNDS = 3;
@@ -444,17 +375,6 @@ function hostError(e: unknown): Error {
   return new Error(errorText(e).replace(HOST_ERROR_PREFIX, ""));
 }
 
-export function withTimeout<T>(work: Promise<T>, ms: number, label: string, onTimeout?: () => void): Promise<T> {
-  let timer: ReturnType<typeof setTimeout> | undefined;
-  const expiry = new Promise<never>((_, reject) => {
-    timer = setTimeout(() => {
-      onTimeout?.();
-      reject(new Error(label));
-    }, ms);
-  });
-  return Promise.race([work, expiry]).finally(() => clearTimeout(timer));
-}
-
 async function collectTools(fetchPage: (cursor?: string) => Promise<unknown>): Promise<McpToolDef[]> {
   const tools: McpToolDef[] = [];
   let cursor: string | undefined;
@@ -467,128 +387,38 @@ async function collectTools(fetchPage: (cursor?: string) => Promise<unknown>): P
   return tools;
 }
 
-const SESSION_EXPIRED = Symbol("mcp-session-expired");
-
-interface RpcOptions {
-  notification?: boolean;
-  timeoutMs?: number;
-  retried?: boolean;
-}
-
-/** Where an OAuth connector's access token comes from, and how a rejected one is renewed. */
-interface McpHttpAuth {
-  token: () => Promise<string | null>;
-  renew: () => Promise<string | null>;
-}
-
+/** A remote server. Rust does the talking (src-tauri/src/connectors/mcp.rs): it adds the
+ *  connector's token or keys, which never come here, keeps the session and reads the answer. */
 class McpHttpClient implements McpClient {
-  private sessionId: string | undefined;
-  private nextId = 1;
-  private readonly url: string;
-  private readonly headers: Record<string, string>;
-  private readonly fetchImpl: FetchImpl;
-  private readonly auth: McpHttpAuth | undefined;
-  private readonly serverName: string;
-  /** Google Workspace's stateless servers: they're told on each tools call that Nyxs can show
-   *  their confirmations, in the protocol they speak. Other servers get what they always got. */
-  private readonly workspace: boolean;
-  /** Called when a response carries `notifications/tools/list_changed`. */
-  private readonly onToolsChanged: (() => void) | undefined;
+  private readonly server: McpServer;
+  private readonly invokeImpl: InvokeImpl;
 
-  constructor(url: string, headers: Record<string, string>, fetchImpl: FetchImpl, auth?: McpHttpAuth, serverName = "", onToolsChanged?: () => void) {
-    this.url = url;
-    this.headers = headers;
-    this.fetchImpl = fetchImpl;
-    this.auth = auth;
-    this.serverName = serverName;
-    this.workspace = isGoogleWorkspaceMcp(url);
-    this.onToolsChanged = onToolsChanged;
+  constructor(server: McpServer, invokeImpl: InvokeImpl) {
+    this.server = server;
+    this.invokeImpl = invokeImpl;
   }
 
-  /** `params` with the confirmation support a Workspace server needs to see. */
-  private withMeta(params: Record<string, unknown>): Record<string, unknown> {
-    return this.workspace ? { ...params, _meta: workspaceMcpMeta(CLIENT_VERSION) } : params;
+  /** What every command takes. `headers` are only those of a settings file or a plugin. */
+  private target() {
+    const { id, url, headers, oauth, privateHeaders } = this.server;
+    const own = Object.fromEntries(Object.entries(headers ?? {}).map(([name, value]) => [name, String(value)]));
+    return { server: { id, url, headers: own, oauth: !!oauth, privateHeaders: !!privateHeaders }, language: getLanguage() };
   }
 
-  private async send(method: string, params: unknown, notification: boolean, signal: AbortSignal, mayRenew = true): Promise<unknown> {
-    const id = this.nextId++;
-    const hadSession = this.sessionId !== undefined;
-    const body = notification
-      ? { jsonrpc: "2.0" as const, method, ...(params !== undefined ? { params } : {}) }
-      : { jsonrpc: "2.0" as const, id, method, ...(params !== undefined ? { params } : {}) };
-
-    const token = this.auth ? await this.auth.token() : null;
-    const res = await this.fetchImpl(this.url, withoutWebviewOrigin({
-      method: "POST",
-      headers: {
-        "Content-Type": "application/json",
-        Accept: "application/json, text/event-stream",
-        ...(this.sessionId ? { "Mcp-Session-Id": this.sessionId } : {}),
-        ...(this.workspace && method.startsWith("tools/") ? workspaceHeaders(method, params, getLanguage()) : {}),
-        ...this.headers,
-        ...(token ? { Authorization: `Bearer ${token}` } : {}),
-      },
-      body: JSON.stringify(body),
-      signal,
-    }));
-
-    // The access token expired or was revoked: renewed once, and the request goes again.
-    if (res.status === 401 && this.auth && mayRenew && (await this.auth.renew())) {
-      return this.send(method, params, notification, signal, false);
+  private async send(cmd: string, args: Record<string, unknown>): Promise<unknown> {
+    try {
+      return await this.invokeImpl(cmd, { ...this.target(), ...args });
+    } catch (e) {
+      throw e instanceof Error ? e : new Error(String(e));
     }
-
-    const sid = res.headers.get("Mcp-Session-Id") ?? res.headers.get("mcp-session-id");
-    if (sid) this.sessionId = sid;
-
-    if (notification) return undefined;
-
-    if (!res.ok) {
-      const detail = await res.text().catch(() => "");
-      const expired = res.status === 404 || (res.status === 400 && /session/i.test(detail));
-      if (hadSession && expired && method !== "initialize") return SESSION_EXPIRED;
-      throw new Error(`HTTP ${res.status} ${res.statusText}${detail ? ` — ${detail.slice(0, 300)}` : ""}`);
-    }
-
-    const contentType = res.headers.get("content-type") ?? "";
-    let message: JsonRpcMessage | null;
-    if (contentType.includes("text/event-stream")) {
-      const text = await res.text();
-      // The server may send notifications in the same stream as the answer.
-      if (text.includes("notifications/tools/list_changed")) this.onToolsChanged?.();
-      message = parseSseForId(text, id);
-    } else {
-      message = (await res.json()) as JsonRpcMessage;
-    }
-
-    if (!message) throw new Error("no JSON-RPC response from server");
-    if (message.error) throw new Error(`${message.error.message} (code ${message.error.code})`);
-    return message.result;
-  }
-
-  private async rpc(method: string, params: unknown, opts: RpcOptions = {}): Promise<unknown> {
-    const timeoutMs = opts.timeoutMs ?? MCP_TIMEOUTS.list;
-    const controller = new AbortController();
-    const outcome = await withTimeout(
-      this.send(method, params, !!opts.notification, controller.signal),
-      timeoutMs,
-      `MCP request "${method}" timed out after ${timeoutMs} ms`,
-      () => controller.abort(),
-    );
-    if (outcome !== SESSION_EXPIRED) return outcome;
-    if (opts.retried) throw new Error("the MCP session expired and could not be renewed");
-    this.sessionId = undefined;
-    await this.initialize();
-    return this.rpc(method, params, { ...opts, retried: true });
   }
 
   async initialize(): Promise<string | undefined> {
-    const initialized = await this.rpc("initialize", INITIALIZE_PARAMS, { timeoutMs: MCP_TIMEOUTS.initialize });
-    await this.rpc("notifications/initialized", undefined, { notification: true });
-    return instructionsOf(initialized);
+    return instructionsOf(await this.send("mcp_http_connect", { timeoutMs: MCP_TIMEOUTS.initialize }));
   }
 
   listTools(): Promise<McpToolDef[]> {
-    return collectTools((cursor) => this.rpc("tools/list", this.withMeta(cursor ? { cursor } : {}), { timeoutMs: MCP_TIMEOUTS.list }));
+    return collectTools((cursor) => this.send("mcp_http_request", { method: "tools/list", params: cursor ? { cursor } : {}, timeoutMs: MCP_TIMEOUTS.list }));
   }
 
   /** A call that needs the user's approval comes back asking; it's asked in the chat and the
@@ -596,31 +426,13 @@ class McpHttpClient implements McpClient {
   async callTool(name: string, args: unknown, ask?: McpApprovalAsk): Promise<unknown> {
     let retry: Record<string, unknown> = {};
     for (let round = 0; round <= MAX_CONFIRMATION_ROUNDS; round++) {
-      const result = await this.rpc("tools/call", this.withMeta({ name, arguments: args ?? {}, ...retry }), { timeoutMs: MCP_TIMEOUTS.call });
+      const result = await this.send("mcp_http_request", { method: "tools/call", params: { name, arguments: args ?? {}, ...retry }, timeoutMs: MCP_TIMEOUTS.call });
       if (!isInputRequired(result)) return result;
-      const inputResponses = await answerInputRequests(result.inputRequests, ask, { server: this.serverName, tool: name });
+      const inputResponses = await answerInputRequests(result.inputRequests, ask, { server: this.server.name, tool: name });
       retry = { requestState: result.requestState, inputResponses };
     }
-    throw new Error(`${this.serverName || "The MCP server"} kept asking for confirmation`);
+    throw new Error(`${this.server.name || "The MCP server"} kept asking for confirmation`);
   }
-}
-
-function parseSseForId(text: string, id: number): JsonRpcMessage | null {
-  const messages: JsonRpcMessage[] = [];
-  for (const block of text.split(/\r?\n\r?\n/)) {
-    const data = block
-      .split(/\r?\n/)
-      .filter((l) => l.startsWith("data:"))
-      .map((l) => l.slice(5).trim())
-      .join("\n");
-    if (!data) continue;
-    try {
-      messages.push(JSON.parse(data) as JsonRpcMessage);
-    } catch {
-      continue;
-    }
-  }
-  return messages.find((m) => m.id === id) ?? messages.find((m) => m.result !== undefined || m.error) ?? null;
 }
 
 class McpStdioClient implements McpClient {
@@ -639,6 +451,7 @@ class McpStdioClient implements McpClient {
       args: this.server.args ?? [],
       env: this.server.env ?? {},
       cwd: this.server.cwd?.trim() ? this.server.cwd : null,
+      privateEnv: !!this.server.privateEnv,
     };
     try {
       status = await this.invokeImpl("mcp_stdio_start", { id: this.server.id, config, timeoutMs: MCP_TIMEOUTS.initialize, idleMs: idleMs(this.server) });
@@ -669,11 +482,8 @@ class McpStdioClient implements McpClient {
 }
 
 export function createMcpClient(server: McpServer, deps: McpDeps = {}): McpClient {
-  if (isStdioServer(server)) {
-    return new McpStdioClient(server, deps.invokeImpl ?? invoke);
-  }
-  const auth = server.oauth ? { token: () => connectorAccessToken(server.id), renew: () => renewConnectorToken(server.id) } : undefined;
-  return new McpHttpClient(server.url, server.headers ?? {}, deps.fetchImpl ?? fetch, auth, server.name, () => forgetMcpTools(server.id));
+  const invokeImpl = deps.invokeImpl ?? invoke;
+  return isStdioServer(server) ? new McpStdioClient(server, invokeImpl) : new McpHttpClient(server, invokeImpl);
 }
 
 export async function stopMcpServer(server: McpServer, deps: McpDeps = {}): Promise<void> {
@@ -883,7 +693,8 @@ export function forgetMcpTools(serverId: string): void {
 
 let toolsChangedListening = false;
 
-/** Listens once for the stdio host's `mcp-tools-changed` and `mcp-server-idle` (see `mcp_host.rs`). */
+/** Listens once for `mcp-tools-changed`, which both kinds of server send, and the stdio host's
+ *  `mcp-server-idle` (see `mcp_host.rs` and `connectors/mcp.rs`). */
 function listenForToolChanges(): void {
   if (toolsChangedListening || typeof window === "undefined" || !("__TAURI_INTERNALS__" in window)) return;
   toolsChangedListening = true;
@@ -907,6 +718,9 @@ function mcpCacheKey(server: McpServer, deps: McpDeps): string {
     server.args ?? [],
     server.env ?? {},
     server.cwd ?? "",
+    !!server.oauth,
+    !!server.privateHeaders,
+    !!server.privateEnv,
     !!deps.toolImages,
   ]);
 }

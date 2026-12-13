@@ -10,10 +10,13 @@ const h = vi.hoisted(() => ({
   calls: [] as { cmd: string; args: Record<string, unknown> }[],
   issues: [] as { code: string; level: "error" | "warning"; message: string; params?: Record<string, unknown> }[],
   stamp: "10-1",
-  upload: (async () => ({})) as (confirmed: Record<string, unknown>, token: string) => Promise<unknown>,
+  upload: (async () => ({})) as (confirmed: Record<string, unknown>) => Promise<unknown>,
   progress: null as ((e: { payload: unknown }) => void) | null,
-  keychain: new Map<string, string>(),
-  google: vi.fn(),
+  /** The channel connected in Rust, and the sign-in's problem with it. */
+  channel: null as string | null,
+  problem: null as string | null,
+  /** Renewing the sign-in before an upload. */
+  ready: async (): Promise<void> => undefined,
   trusted: true,
   opened: [] as string[],
   runtime: "ready" as "ready" | "missing" | "broken",
@@ -49,13 +52,20 @@ vi.mock("@/lib/ipc", async (original) => ({
       case "video_publish_exports":
         return h.exports;
       case "video_publish_upload":
-        return h.upload(args.confirmed as Record<string, unknown>, String(args.accessToken));
-      case "oauth_reserve":
-        return 4321;
-      case "agent_open_external":
-        return void h.opened.push(String(args.url));
-      case "oauth_wait":
-        return `code=c&state=${new URL(h.opened.at(-1) ?? "http://x").searchParams.get("state")}`;
+        return h.upload(args.confirmed as Record<string, unknown>);
+      case "youtube_connected":
+        return h.channel !== null;
+      case "youtube_connect":
+      case "youtube_channel":
+      case "youtube_ready": {
+        const { BackendError } = await original<typeof import("@/lib/ipc")>();
+        if (h.problem) throw new BackendError({ code: h.problem, message: "why" });
+        if (cmd === "youtube_connect") h.channel = "Ocho Brazos";
+        return cmd === "youtube_ready" ? h.ready() : { id: "UC1", title: h.channel, thumbnail: null };
+      }
+      case "youtube_disconnect":
+        h.channel = null;
+        return { told: true, forgotten: true };
       default:
         return undefined;
     }
@@ -68,15 +78,8 @@ vi.mock("@tauri-apps/api/event", () => ({
     return () => undefined;
   }),
 }));
-vi.mock("@tauri-apps/plugin-http", () => ({ fetch: h.google }));
 vi.mock("@/lib/openExternal", () => ({ openExternalUrl: (url: string) => void h.opened.push(url) }));
 vi.mock("@/lib/oauthPage", () => ({ connectorCallbackPage: vi.fn(async () => ({})) }));
-vi.mock("@/lib/auth", () => ({ closeOAuthPort: vi.fn(async () => undefined) }));
-vi.mock("@/lib/secureStore", () => ({
-  getSecret: vi.fn(async (k: string) => h.keychain.get(k) ?? null),
-  setSecret: vi.fn(async (k: string, v: string) => void h.keychain.set(k, v)),
-  deleteSecret: vi.fn(async (k: string) => void h.keychain.delete(k)),
-}));
 vi.mock("@/lib/video/userPress", () => ({ isUserPress: () => h.trusted }));
 
 const { PublishHost } = await import("../publish/PublishHost");
@@ -93,19 +96,7 @@ const { getTranslations, loadAllLanguages } = await import("@/lib/i18n");
 const all = getTranslations("en-US");
 const t = all.videoPublish;
 
-const SCOPES = "https://www.googleapis.com/auth/youtube.upload https://www.googleapis.com/auth/youtube.readonly";
-const json = (body: unknown, status = 200) => new Response(JSON.stringify(body), { status });
-
-function fakeGoogle({ channel = "Ocho Brazos", token = {} }: { channel?: string; token?: Record<string, unknown> } = {}) {
-  h.google.mockImplementation(async (url: string) => {
-    if (url.includes("/token")) return json({ access_token: "tok", refresh_token: "r1", expires_in: 3600, scope: SCOPES, ...token });
-    if (url.includes("/channels")) return json({ items: [{ id: "UC1", snippet: { title: channel } }] });
-    return json({});
-  });
-}
-
-const connect = (over: Record<string, unknown> = {}) =>
-  h.keychain.set("youtube-publish", JSON.stringify({ clientId: "a.apps.googleusercontent.com", clientSecret: "s", accessToken: "tok", refreshToken: "r1", expiresAt: Date.now() + 3_600_000, ...over }));
+const connect = () => void (h.channel = "Ocho Brazos");
 
 const ready = (over: Partial<PublishPackage> = {}): PublishPackage => ({ ...emptyPackage(), id: "pub-1", revision: 3, videoPath: "C:\\w\\out\\a.mp4", title: "Three hearts", sources: [{ title: "NASA", url: "https://nasa.gov" }], language: "en", realisticAi: false, madeForKids: false, ...over });
 
@@ -136,8 +127,9 @@ beforeEach(() => {
   h.calls = [];
   h.issues = [];
   h.stamp = "10-1";
-  h.keychain.clear();
-  h.google.mockReset();
+  h.channel = null;
+  h.problem = null;
+  h.ready = async () => undefined;
   h.trusted = true;
   h.opened = [];
   h.upload = async (c) => {
@@ -145,7 +137,6 @@ beforeEach(() => {
     h.list = h.list.map((x) => (x.id === p.id ? p : x));
     return p;
   };
-  fakeGoogle();
   setVideoChatContext({ active: () => "c", workspaceOf: () => "/w" });
 });
 
@@ -269,7 +260,7 @@ describe("uploading", () => {
     await screen.findByText("Ocho Brazos");
     await userEvent.click(await waitEnabled(t.uploadAs.private));
     expect(await screen.findByText(t.done)).toBeTruthy();
-    expect(uploads().map((c) => c.args)).toEqual([{ workspace: "/w", confirmed: { id: "pub-1", revision: 3, fileStamp: "10-1", publishAtUtc: null }, accessToken: "tok" }]);
+    expect(uploads().map((c) => c.args)).toEqual([{ workspace: "/w", confirmed: { id: "pub-1", revision: 3, fileStamp: "10-1", publishAtUtc: null } }]);
     expect(screen.queryByText(new RegExp(t.terms))).toBeNull();
     expect(screen.getByLabelText<HTMLInputElement>(t.fieldTitle).matches(":disabled")).toBe(true);
     await userEvent.click(button(t.openStudio));
@@ -349,17 +340,15 @@ describe("uploading", () => {
   });
 
   it("a cancel before the upload starts stops it", async () => {
-    connect({ expiresAt: 0 });
-    let answer: (r: Response) => void = () => {};
-    h.google.mockImplementation((url: string) => (url.includes("/channels") ? Promise.resolve(json({ items: [{ id: "UC1", snippet: { title: "Ocho Brazos" } }] })) : url.includes("/token") && uploading ? new Promise<Response>((r) => (answer = r)) : Promise.resolve(json({ access_token: "tok", expires_in: 1, scope: SCOPES }))));
-    let uploading = false;
+    connect();
+    let renewed: () => void = () => {};
+    h.ready = () => new Promise((r) => (renewed = r));
     await openPackage(ready());
     await screen.findByText("Ocho Brazos");
     const press = await waitEnabled(t.uploadAs.private);
-    uploading = true;
     await userEvent.click(press);
     await userEvent.click(await screen.findByRole("button", { name: t.cancel }));
-    await act(async () => answer(json({ access_token: "tok2", expires_in: 3600 })));
+    await act(async () => renewed());
     await waitEnabled(t.uploadAs.private);
     expect(uploads()).toEqual([]);
   });
@@ -430,7 +419,7 @@ describe("connecting YouTube", () => {
     await userEvent.click(dialog.getByRole("button", { name: t.connectButton }));
     expect(await screen.findByText("Ocho Brazos")).toBeTruthy();
     expect(screen.queryByRole("dialog", { name: t.connect })).toBeNull();
-    expect([...h.keychain.keys()]).toEqual(["youtube-publish"]);
+    expect(h.calls.find((c) => c.cmd === "youtube_connect")?.args).toMatchObject({ clientId: "1-a.apps.googleusercontent.com", clientSecret: "s" });
     expect(uploads()).toEqual([]);
   });
 
@@ -452,10 +441,10 @@ describe("connecting YouTube", () => {
     expect((await dialog.findByRole("alert")).textContent).toBe(t.auth.webClient);
     await userEvent.upload(dialog.getByLabelText(t.chooseFile, { selector: "input" }), clientFile(CLIENT, "x.json"));
     await dialog.findByText("x.json");
-    fakeGoogle({ token: { scope: "https://www.googleapis.com/auth/youtube.upload" } });
+    h.problem = "missingScope";
     await userEvent.click(dialog.getByRole("button", { name: t.connectButton }));
     expect((await dialog.findByRole("alert")).textContent).toBe(t.auth.missingScope);
-    expect(h.keychain.size).toBe(0);
+    expect(h.channel).toBeNull();
   });
 
   it("disconnects, and tells when Google couldn't be told", async () => {
@@ -463,13 +452,12 @@ describe("connecting YouTube", () => {
     await openPackage(ready());
     await userEvent.click(await screen.findByRole("button", { name: t.disconnect }));
     expect(await screen.findByText(t.notConnected)).toBeTruthy();
-    expect(h.keychain.size).toBe(0);
-    expect(h.calls.some((c) => c.cmd === "video_channel_forget_youtube")).toBe(true);
+    expect(h.calls.some((c) => c.cmd === "youtube_disconnect")).toBe(true);
   });
 
   it("offers to connect again when Google took the permission back", async () => {
-    connect({ expiresAt: 0 });
-    h.google.mockResolvedValue(json({ error: "invalid_grant" }, 400));
+    connect();
+    h.problem = "signInExpired";
     await openPackage(ready());
     expect(await screen.findByText(t.auth.signInExpired)).toBeTruthy();
     expect(button(t.connect)).toBeTruthy();

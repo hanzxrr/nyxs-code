@@ -68,14 +68,6 @@ vi.mock("@/lib/scheduledTasks", () => ({
 }));
 
 const youtube = vi.hoisted(() => ({ calls: [] as URL[], connected: true, mayRead: true, authError: null as Error | null, answer: (_url: URL): { status?: number; body: unknown } => ({ body: {} }) }));
-vi.mock("@tauri-apps/plugin-http", () => ({
-  fetch: vi.fn(async (address: string) => {
-    const url = new URL(address);
-    youtube.calls.push(url);
-    const { status, body } = youtube.answer(url);
-    return new Response(JSON.stringify(body), { status: status ?? 200 });
-  }),
-}));
 vi.mock("@/lib/video/youtubeAuth", () => {
   class YouTubeAuthError extends Error {
     readonly code: string;
@@ -88,16 +80,20 @@ vi.mock("@/lib/video/youtubeAuth", () => {
     YouTubeAuthError,
     isYouTubeConnected: vi.fn(async () => youtube.connected),
     canReadYouTubeResults: vi.fn(async () => youtube.mayRead),
-    youtubeAccessToken: vi.fn(async () => {
-      throw new Error("the token that can upload must never be asked for here");
+    youtubeChannel: vi.fn(async () => {
+      throw new Error("the sign-in that can upload must never be used here");
     }),
-    youtubeReadToken: vi.fn(async () => {
+    youtubeReadChannel: vi.fn(async () => {
       if (youtube.authError) throw youtube.authError;
-      return "secret-token";
-    }),
-    youtubeChannel: vi.fn(async (token?: string) => {
-      if (token !== "secret-token") throw new Error("the channel was asked for without the read-only token");
       return { id: "UC1", title: "Paper Tales", thumbnail: null };
+    }),
+    // Told apart by the address Rust asks, as YouTube has them.
+    youtubeRead: vi.fn(async (report: "videos" | "analytics", params: Record<string, string>) => {
+      const url = new URL(report === "videos" ? "https://www.googleapis.com/youtube/v3/videos" : "https://youtubeanalytics.googleapis.com/v2/reports");
+      url.search = new URLSearchParams(params).toString();
+      youtube.calls.push(url);
+      const { status, body } = youtube.answer(url);
+      return { status: status ?? 200, body: structuredClone(body) as Record<string, unknown> };
     }),
   };
 });
@@ -649,7 +645,7 @@ describe("the rules of the house", () => {
     const dir = "src/lib/video";
     for (const f of readdirSync(dir).filter((n) => /^channel.*\.ts$/.test(n))) {
       const code = readFileSync(join(dir, f), "utf8");
-      expect(code, f).not.toMatch(/youtubeAccessToken|youtubeChannel\(\)/);
+      expect(code, f).not.toMatch(/youtubeReady|youtubeChannel\b|reading: false/);
     }
   });
 

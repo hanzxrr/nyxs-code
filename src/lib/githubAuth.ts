@@ -1,16 +1,11 @@
 import { useEffect, useState, useSyncExternalStore } from "react";
-import { fetch as tauriFetch } from "@tauri-apps/plugin-http";
+import { invoke } from "@/lib/ipc";
 import { CONNECTOR_CATALOG, type ConnectorCatalogEntry, type McpServer } from "@/lib/mcp";
-import { connectorAccessToken, renewConnectorToken } from "@/lib/connectorTokens";
 import { connectCatalogEntry, connectorServers, lastConnectorError, removeConnector, subscribeConnectors } from "@/components/customize/useConnectors";
 
 // The user's GitHub account, so the agent can use their repositories:
 // it is the GitHub connector (Customize › Connectors), signed in with Nyxs' own OAuth app. One
 // connection: connecting here adds the connector, and a connector added there connects here.
-
-const API = "https://api.github.com";
-const isTauri = typeof window !== "undefined" && "__TAURI_INTERNALS__" in window;
-const http = (input: string, init?: RequestInit): Promise<Response> => (isTauri ? (tauriFetch as typeof fetch) : globalThis.fetch)(input, init);
 
 export const GITHUB_CONNECTOR: ConnectorCatalogEntry = CONNECTOR_CATALOG.find((e) => e.name === "GitHub")!;
 
@@ -61,20 +56,10 @@ export function disconnectGithub(): void {
   }
 }
 
-async function api<T>(path: string, connectorId: string): Promise<{ data: T; next: boolean }> {
-  const call = async (token: string) =>
-    http(`${API}${path}`, { headers: { Accept: "application/vnd.github+json", Authorization: `Bearer ${token}`, "X-GitHub-Api-Version": "2022-11-28" } });
-  const token = await connectorAccessToken(connectorId);
-  if (!token) throw new Error("GitHub isn't connected");
-  let res = await call(token);
-  // An expired token: renewed once, as the connector's own requests do.
-  if (res.status === 401) {
-    const renewed = await renewConnectorToken(connectorId);
-    if (renewed) res = await call(renewed);
-  }
-  if (!res.ok) throw new Error(`GitHub answered ${res.status}`);
-  return { data: (await res.json()) as T, next: /rel="next"/.test(res.headers.get("link") ?? "") };
-}
+/** Reads GitHub's API with the connector's token, which stays in Rust: it only takes the paths
+ *  used here (`GITHUB_PATHS` in src-tauri/src/connectors/mod.rs). */
+const api = <T>(path: string, connectorId: string): Promise<{ data: T; next: boolean }> =>
+  invoke<{ data: T; next: boolean }>("connector_github", { id: connectorId, path });
 
 async function fetchLogin(connectorId: string): Promise<string | null> {
   const { data } = await api<{ login?: string }>("/user", connectorId);

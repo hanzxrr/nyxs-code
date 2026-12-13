@@ -1,8 +1,7 @@
-import { fetch as tauriFetch } from "@tauri-apps/plugin-http";
 import { forgetYouTubeData, readChannel, writeChannel } from "./channelApi";
 import type { Decision, Memory, VideoCard } from "./channelMemory";
 import { todayIn } from "./publishPlan";
-import { canReadYouTubeResults, isYouTubeConnected, YouTubeAuthError, youtubeChannel, youtubeReadToken } from "./youtubeAuth";
+import { canReadYouTubeResults, isYouTubeConnected, YouTubeAuthError, youtubeRead, youtubeReadChannel } from "./youtubeAuth";
 
 // What YouTube's official API says about the channel's videos, read with the user's own sign-in.
 // No scraping and no browser: YouTube's terms forbid both.
@@ -13,10 +12,8 @@ import { canReadYouTubeResults, isYouTubeConnected, YouTubeAuthError, youtubeCha
 //   deleted (`channel.rs`), and so is what belongs to a deleted video or another channel.
 // - Only the user and the model they agreed to see them.
 //
-// Everything here goes with the token that only looks: nothing it can do changes the channel.
-
-const DATA_API = "https://www.googleapis.com/youtube/v3/videos";
-const ANALYTICS_API = "https://youtubeanalytics.googleapis.com/v2/reports";
+// Everything here goes with the token that only looks, which stays in Rust: nothing it can do
+// changes the channel.
 
 /** YouTube's days are Pacific. */
 const ZONE = "America/Los_Angeles";
@@ -69,15 +66,16 @@ class ReadError extends Error {
   }
 }
 
-async function get(url: string, params: Record<string, string>, token: string): Promise<Record<string, unknown>> {
-  let res: Response;
+async function get(report: "videos" | "analytics", params: Record<string, string>): Promise<Record<string, unknown>> {
+  let res: { status: number; body: Record<string, unknown> };
   try {
-    res = await (tauriFetch as unknown as typeof fetch)(`${url}?${new URLSearchParams(params).toString()}`, { headers: { Authorization: `Bearer ${token}` } });
-  } catch {
+    res = await youtubeRead(report, params);
+  } catch (e) {
+    if (signInGone(e)) throw new ReadError("notConnected", e.message);
     throw new ReadError("offline", "YouTube couldn't be reached.");
   }
-  const json = (await res.json().catch(() => ({}))) as Record<string, unknown>;
-  if (res.ok) return json;
+  const json = res.body;
+  if (res.status >= 200 && res.status < 300) return json;
   const error = (json.error ?? {}) as { message?: string; errors?: { reason?: string }[]; details?: { reason?: string }[] };
   const reasons = [...(error.errors ?? []), ...(error.details ?? [])].map((e) => String(e.reason ?? "")).join(" ");
   const said = error.message ?? `YouTube answered ${res.status}`;
@@ -88,6 +86,8 @@ async function get(url: string, params: Record<string, string>, token: string): 
   if (res.status === 403) throw new ReadError("noPermission", said);
   throw new ReadError("other", said);
 }
+
+const signInGone = (e: unknown): e is YouTubeAuthError => e instanceof YouTubeAuthError && (e.code === "signInExpired" || e.code === "notConnected");
 
 /** A report's rows by column name: YouTube asks to go by the header, not by position. */
 function rowsOf(report: Record<string, unknown>): Record<string, unknown>[] {
@@ -107,27 +107,23 @@ export function windowDays(publishedAt: string, window: Window, now: number): { 
 
 const numbersOf = (row: Record<string, unknown> | undefined): Numbers => Object.fromEntries(METRICS.flatMap((m) => (typeof row?.[m] === "number" ? [[m, row[m]]] : [])));
 
-async function readVideo(v: YouTubeVideo, videoId: string, token: string, now: number): Promise<void> {
+async function readVideo(v: YouTubeVideo, videoId: string, now: number): Promise<void> {
   for (const window of WINDOWS) {
     const days = windowDays(v.publishedAt, window, now);
     const known = v.windows[window];
     if (!days || (known && now - known.readAt < REFRESH_MS)) continue;
-    const report = await get(ANALYTICS_API, { ids: "channel==MINE", metrics: METRICS.join(","), filters: `video==${videoId}`, ...days }, token);
+    const report = await get("analytics", { ids: "channel==MINE", metrics: METRICS.join(","), filters: `video==${videoId}`, ...days });
     v.windows[window] = { ...numbersOf(rowsOf(report)[0]), readAt: now };
   }
   if (!windowDays(v.publishedAt, 1, now)) return;
-  const report = await get(
-    ANALYTICS_API,
-    {
-      ids: "channel==MINE",
-      metrics: "audienceWatchRatio",
-      dimensions: "elapsedVideoTimeRatio",
-      filters: `video==${videoId};audienceType==ORGANIC`,
-      startDate: day(Date.parse(v.publishedAt)),
-      endDate: day(now),
-    },
-    token,
-  );
+  const report = await get("analytics", {
+    ids: "channel==MINE",
+    metrics: "audienceWatchRatio",
+    dimensions: "elapsedVideoTimeRatio",
+    filters: `video==${videoId};audienceType==ORGANIC`,
+    startDate: day(Date.parse(v.publishedAt)),
+    endDate: day(now),
+  });
   v.curve = rowsOf(report).flatMap((r) => (typeof r.elapsedVideoTimeRatio === "number" && typeof r.audienceWatchRatio === "number" ? [{ at: r.elapsedVideoTimeRatio, ratio: r.audienceWatchRatio }] : []));
 }
 
@@ -140,10 +136,10 @@ interface Item {
 }
 
 /** The videos' totals right now. What YouTube doesn't answer for is gone from it. */
-async function readTotals(ids: string[], token: string): Promise<Map<string, Item>> {
+async function readTotals(ids: string[]): Promise<Map<string, Item>> {
   const out = new Map<string, Item>();
   for (let i = 0; i < ids.length; i += IDS_PER_CALL) {
-    const answer = await get(DATA_API, { part: "snippet,statistics,status,contentDetails", id: ids.slice(i, i + IDS_PER_CALL).join(",") }, token);
+    const answer = await get("videos", { part: "snippet,statistics,status,contentDetails", id: ids.slice(i, i + IDS_PER_CALL).join(",") });
     for (const item of (answer.items ?? []) as Item[]) out.set(item.id, item);
   }
   return out;
@@ -180,13 +176,11 @@ export async function refreshYouTube(workspace: string, cards: VideoCard[], now 
     return fail("notConnected", "YouTube isn't connected.");
   }
   const old = await storedYouTube(workspace);
-  let token: string;
   let channel: { id: string; title: string };
   try {
-    token = await youtubeReadToken();
-    channel = await youtubeChannel(token);
+    channel = await youtubeReadChannel();
   } catch (e) {
-    const gone = e instanceof YouTubeAuthError && (e.code === "signInExpired" || e.code === "notConnected");
+    const gone = signInGone(e);
     if (gone) await forgetYouTubeData();
     const auth = e instanceof YouTubeAuthError ? (e.code === "missingScope" ? "noPermission" : "other") : "offline";
     return fail(gone ? "notConnected" : auth, e instanceof Error ? e.message : String(e), gone ? null : old);
@@ -196,7 +190,7 @@ export async function refreshYouTube(workspace: string, cards: VideoCard[], now 
   const wanted = cards.filter((c): c is VideoCard & { videoId: string } => !!c.videoId);
   const data: YouTubeData = { channelId: channel.id, channelTitle: channel.title, readAt: now, videos: [], decisions: old?.channelId === channel.id ? old.decisions : undefined };
   try {
-    const items = await readTotals(wanted.map((c) => c.videoId), token);
+    const items = await readTotals(wanted.map((c) => c.videoId));
     const jobs: { v: YouTubeVideo; videoId: string }[] = [];
     for (const c of wanted) {
       const item = items.get(c.videoId);
@@ -220,7 +214,7 @@ export async function refreshYouTube(workspace: string, cards: VideoCard[], now 
     await Promise.all(
       Array.from({ length: AT_ONCE }, async () => {
         for (let job = queue.shift(); job && !failures.length; job = queue.shift()) {
-          await readVideo(job.v, job.videoId, token, now).catch((e: unknown) => failures.push(e));
+          await readVideo(job.v, job.videoId, now).catch((e: unknown) => failures.push(e));
         }
       }),
     );

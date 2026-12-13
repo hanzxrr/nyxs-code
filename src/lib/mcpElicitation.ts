@@ -8,13 +8,11 @@ import type { AskUserFn } from "./agentTools";
  * `resultType: "input_required"` with the question, and the client repeats the same call with
  * the user's answer. A client that doesn't say so gets mail it didn't send hidden
  * (DATA_PROTECTION_POLICY) and "This action requires user confirmation, which this client does
- * not support". https://developers.google.com/workspace/guides/mcp-elicitation
+ * not support". What each request carries to say it is added in Rust (`workspace` in
+ * src-tauri/src/connectors/mcp.rs). https://developers.google.com/workspace/guides/mcp-elicitation
  */
 
 type Json = Record<string, unknown>;
-
-/** The protocol Google's Workspace servers speak; sent only to them. */
-export const GOOGLE_MCP_PROTOCOL = "2026-07-28";
 
 /** Google Workspace's remote MCP servers (gmailmcp.googleapis.com, calendarmcp…). */
 export function isGoogleWorkspaceMcp(url: string): boolean {
@@ -24,29 +22,6 @@ export function isGoogleWorkspaceMcp(url: string): boolean {
   } catch {
     return false;
   }
-}
-
-/** The headers such a server checks against the body: without them it answers "Header missing",
- *  and with a method or tool that doesn't match, "Header mismatch" (-32020). `language` (the app's,
- *  a BCP 47 tag) makes the server write its confirmation question and choices in it; without it
- *  they come in English. */
-export function workspaceHeaders(method: string, params: unknown, language?: string): Record<string, string> {
-  const name = (params as { name?: unknown } | undefined)?.name;
-  return {
-    "MCP-Protocol-Version": GOOGLE_MCP_PROTOCOL,
-    "Mcp-Method": method,
-    ...(method === "tools/call" && typeof name === "string" ? { "Mcp-Name": name } : {}),
-    ...(language ? { "Accept-Language": language } : {}),
-  };
-}
-
-/** What goes in `params._meta` of every `tools/list` and `tools/call` to such a server. */
-export function workspaceMcpMeta(version: string): Json {
-  return {
-    "io.modelcontextprotocol/protocolVersion": GOOGLE_MCP_PROTOCOL,
-    "io.modelcontextprotocol/clientInfo": { name: "Nyxs", version },
-    "io.modelcontextprotocol/clientCapabilities": { elicitation: { form: {} } },
-  };
 }
 
 /** One choice the server offers (Allow once, Don't allow, Always allow…). */

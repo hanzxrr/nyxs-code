@@ -16,7 +16,7 @@ description: How the animated-shorts parts of Nyxs Video work (3D kit, voice, so
   `docs/shorts-voice-api.md`. Settings: `VoiceSettingsSection` (its place is provisional).
 - **Sound**: `nyxs/sfx.mjs`, `nyxs/lib/sampleSfx.mjs`, `nyxs/loudness.mjs`, `src/lib/video/sfxTool.ts`;
   the user's sound library in `src-tauri/src/video/sfx_library.rs` (`~/.nyxs/sound-library`).
-- **YouTube**: `src-tauri/src/video/publish*.rs`, `src/lib/video/publish*.ts`, `youtubeAuth.ts`,
+- **YouTube**: `src-tauri/src/video/publish*.rs`, `src/lib/video/publish*.ts`, `youtubeAuth.ts` (its tokens stay in Rust: `src-tauri/src/connectors/youtube.rs`),
   `src/components/video/publish/`.
 - **Checker**: `nyxs/lib/audit.mjs` (rules, pure), `kit3d/audit.ts` (what the kit notes), `check` in `nyxs/review.mjs`; `nyxs/lib/frameCache.mjs` keeps the frames it drew for the sheets.
 - **Second look**: `src/lib/video/watchTool.ts`, a model that takes video watching the draft.
@@ -43,7 +43,7 @@ description: How the animated-shorts parts of Nyxs Video work (3D kit, voice, so
 - API data is shown, sorted, summed and averaged. Scores, predictions, grouping by our own tags and
   the retention curve joined to the script stay off (`channelPolicy.ts`) until Google grants the
   derived-metrics permission.
-- Results are read with `youtubeReadToken()`, never the token that can upload. The consent text must
+- Results are read with `youtubeReadChannel()` and `youtubeRead()`, never the token that can upload. The consent text must
   say exactly what the code does, in the 10 languages.
 - A paid voice never spends without the amount the user accepted, and nothing switches voice alone.
 - Sound effects are recorded once with the user's ElevenLabs key and kept in their library, never shipped in

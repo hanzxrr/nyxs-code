@@ -1,5 +1,4 @@
 import { useEffect, useState, useSyncExternalStore } from "react";
-import { fetch as tauriFetch } from "@tauri-apps/plugin-http";
 import { isTauri } from "@/lib/plugins/paths";
 import {
   loadMcpServers,
@@ -10,18 +9,14 @@ import {
   applyMcpIdleStop,
   getMcpStatuses,
   subscribeMcpStatuses,
-  setOAuthClient,
   type McpServer,
   type McpServerStatus,
   type ConnectorCatalogEntry,
 } from "@/lib/mcp";
-import { OAuthCancelledError, runMcpOAuth } from "@/lib/mcpOAuth";
-import { connectorAccessToken, forgetConnectorTokens, saveConnectorTokens } from "@/lib/connectorTokens";
-import { LocalizedError } from "@/lib/localizedError";
+import { OAuthCancelledError, runMcpOAuth, type OAuthOptions } from "@/lib/mcpOAuth";
+import { clientSecretAccount, connectorSignedIn, forgetConnector, keepPrivate, saveOAuthClient } from "@/lib/connectorSecrets";
 import { localizedError } from "@/lib/i18n";
 import type { CustomPrefill } from "@/components/settings/ConnectorDirectory";
-
-const probeDeps = { fetchImpl: tauriFetch as unknown as typeof fetch };
 
 type State = {
   servers: McpServer[];
@@ -74,11 +69,11 @@ function stopIfRunning(server: McpServer | undefined) {
 
 export type ManualClient = { clientId: string; clientSecret: string };
 
-/** Removes a connector: stops it, forgets its OAuth tokens. */
+/** Removes a connector: stops it, forgets its tokens and keys. */
 export function removeConnector(id: string): void {
   const target = getState().servers.find((x) => x.id === id);
   stopIfRunning(target);
-  if (target?.oauth) void forgetConnectorTokens(id);
+  if (target) void forgetConnector(id);
   persist(state.servers.filter((x) => x.id !== id));
 }
 
@@ -102,7 +97,7 @@ export async function connectCatalogEntry(
   // What decides is the token, not the flag: one added by its URL alone, or saved as OAuth with
   // a token the keychain never kept, answers 401 forever unless Connect signs in again. It signs
   // in on that same connector, so the list doesn't grow a second one.
-  const holdsToken = existing?.oauth ? !!(await connectorAccessToken(existing.id)) : false;
+  const holdsToken = existing?.oauth ? await connectorSignedIn(existing.id, existing.url) : false;
   if (existing && (entry.auth !== "oauth" || holdsToken)) {
     if (!existing.enabled) persist(state.servers.map((x) => (x.id === existing.id ? { ...x, enabled: true } : x)));
     return true;
@@ -115,7 +110,7 @@ export async function connectCatalogEntry(
     persist([...state.servers, { id: crypto.randomUUID(), name: entry.name, url: entry.url, enabled: true }]);
     return true;
   }
-  let clientOpts: { clientId?: string; clientSecret?: string } = {};
+  let clientOpts: Pick<OAuthOptions, "clientId" | "clientSecret" | "clientSecretAccount"> = {};
   if (entry.oauthManualClient) {
     const builtinId = entry.oauthClientId?.trim();
     if (builtinId) {
@@ -126,8 +121,13 @@ export async function connectCatalogEntry(
         set({ error: `${entry.name}: ${missingClientMessage}` });
         return false;
       }
-      setOAuthClient(entry.name, { clientId: cid, clientSecret: manual?.clientSecret.trim() ?? "" });
-      clientOpts = { clientId: cid, clientSecret: manual?.clientSecret.trim() };
+      try {
+        await saveOAuthClient(entry.name, entry.url, { clientId: cid, clientSecret: manual?.clientSecret.trim() ?? "" });
+      } catch (e) {
+        set({ error: `${entry.name}: ${localizedError(e)}` });
+        return false;
+      }
+      clientOpts = { clientId: cid, clientSecretAccount: clientSecretAccount(entry.name) };
     }
   }
   // A new sign-in calls off the one still waiting (its tab may be long closed).
@@ -144,7 +144,9 @@ export async function connectCatalogEntry(
   };
   set({ error: null, opening: entry.name });
   try {
-    const tokens = await runMcpOAuth(entry.url, entry.name, {
+    // The tokens go to the keychain; the connector only says it signs in with OAuth.
+    const id = existing?.id ?? crypto.randomUUID();
+    await runMcpOAuth(id, entry.url, entry.name, {
       scopes: entry.oauthScopes,
       callbackPort: entry.oauthCallbackPort,
       waitMs: entry.oauthWaitMinutes ? entry.oauthWaitMinutes * 60_000 : undefined,
@@ -154,17 +156,6 @@ export async function connectCatalogEntry(
       onOpened: stopSpinner,
       ...clientOpts,
     });
-    // The tokens go to the keychain; the connector only says it signs in with OAuth.
-    const id = existing?.id ?? crypto.randomUUID();
-    await saveConnectorTokens(id, tokens);
-    // A keychain that drops it leaves a connector that can only fail: better said than hidden.
-    if (!(await connectorAccessToken(id))) {
-      throw new LocalizedError(
-        "oauthTokenNotSaved",
-        { service: entry.name },
-        `${entry.name}'s sign-in worked, but its token couldn't be saved.`,
-      );
-    }
     persist(
       existing
         ? state.servers.map((x) => (x.id === id ? { ...x, oauth: true, enabled: true } : x))
@@ -198,11 +189,11 @@ export function useConnectors() {
   }, []);
 
   useEffect(() => {
-    if (isTauri) void probeMcpServers([...s.servers, ...configServers], probeDeps);
+    if (isTauri) void probeMcpServers([...s.servers, ...configServers]);
   }, [s.servers, configServers]);
 
   const retry = () => {
-    if (isTauri) void probeMcpServers([...state.servers, ...configServers], probeDeps, true);
+    if (isTauri) void probeMcpServers([...state.servers, ...configServers], {}, true);
   };
 
   const installedUrls = new Set(s.servers.map((x) => x.url));
@@ -229,9 +220,10 @@ export function useConnectors() {
 
   const remove = removeConnector;
 
+  /** Adds a server from the form, its keys kept in the keychain before it's saved. */
   const addServer = (server: McpServer) => {
-    persist([...state.servers, server]);
     set({ customPrefill: undefined });
+    void keepPrivate(server).then((kept) => persist([...state.servers, kept]));
   };
 
   const openCustom = (prefill: CustomPrefill) => set({ customPrefill: prefill });

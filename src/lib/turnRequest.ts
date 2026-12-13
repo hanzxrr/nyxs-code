@@ -22,7 +22,7 @@ import { liveToolResultFingerprints } from "./microcompact";
 import { seenNestedDirs } from "../tools/Read/nested";
 import { loadShellInfo } from "../tools/env";
 import { FileStateCache, fileStateFor, type ToolSession } from "./fileStateCache";
-import { httpFetch, MAX_API_RETRIES, COMPAT_MAX_OUTPUT_TOKENS, providerSdkReady, thinkingOptions, withPromptCacheKey } from "./modelClient";
+import { MAX_API_RETRIES, COMPAT_MAX_OUTPUT_TOKENS, providerSdkReady, thinkingOptions, withPromptCacheKey } from "./modelClient";
 import { toolResultTexts, buildSystemMessages } from "./turnSupport";
 import { toModelMessage, describeAttachedImages } from "./turnInput";
 import type { TurnCallOptions } from "./turnContext";
@@ -181,7 +181,7 @@ export async function prepareTurnRequest(o: TurnRequestOptions, deps: AgentTurnD
     isTauri && workspace ? cachedGitContext(workspace) : Promise.resolve(""),
     isTauri && enabledMcpServers.length > 0
       ? // A server slower than this keeps connecting in the background for the next turn.
-        loadMcpTools(enabledMcpServers, { fetchImpl: (httpFetch ?? fetch) as typeof fetch, toolImages: mcpToolImages }, { waitMs: 10_000 })
+        loadMcpTools(enabledMcpServers, { toolImages: mcpToolImages }, { waitMs: 10_000 })
       : Promise.resolve({ tools: {} as ToolSet, errors: [] as string[] }),
     setupPathScope(),
   ]);

@@ -3,13 +3,12 @@ import type { ConnectorCatalogEntry, McpServer } from "@/lib/mcp";
 
 // The store these tests drive: what the page reads at start and what it saves back.
 let stored: McpServer[] = [];
-/** The token the keychain holds for the connector. */
-let token: string | null = null;
+/** Whether the keychain holds a sign-in for the connector. */
+let signedIn = false;
 /** Whether the keychain keeps what the sign-in hands it (a locked one doesn't). */
 let savesToken = true;
 const saved = vi.fn();
 
-vi.mock("@tauri-apps/plugin-http", () => ({ fetch: vi.fn() }));
 vi.mock("@/lib/plugins/paths", () => ({ isTauri: false }));
 vi.mock("@/lib/i18n", () => ({ localizedError: (e: unknown) => String((e as Error)?.message ?? e) }));
 vi.mock("@/lib/mcp", () => ({
@@ -24,22 +23,20 @@ vi.mock("@/lib/mcp", () => ({
   applyMcpIdleStop: async () => {},
   getMcpStatuses: () => ({}),
   subscribeMcpStatuses: () => () => {},
-  setOAuthClient: () => {},
 }));
-vi.mock("@/lib/connectorTokens", () => ({
-  connectorAccessToken: async () => token,
-  saveConnectorTokens: async () => {
-    if (savesToken) token = "access-token";
-  },
-  forgetConnectorTokens: async () => {},
+vi.mock("@/lib/connectorSecrets", () => ({
+  connectorSignedIn: async () => signedIn,
+  forgetConnector: async () => {},
+  keepPrivate: async (server: McpServer) => server,
+  clientSecretAccount: (name: string) => name,
+  saveOAuthClient: async () => {},
 }));
 vi.mock("@/lib/mcpOAuth", () => ({
   OAuthCancelledError: class OAuthCancelledError extends Error {},
-  runMcpOAuth: vi.fn(async () => ({
-    accessToken: "access-token",
-    tokenEndpoint: "https://mcp.vidiq.com/mcp/token",
-    resource: "https://mcp.vidiq.com/mcp",
-  })),
+  runMcpOAuth: vi.fn(async () => {
+    if (!savesToken) throw new Error("vidIQ's sign-in worked, but its token couldn't be saved.");
+    signedIn = true;
+  }),
 }));
 
 const vidIQ: ConnectorCatalogEntry = {
@@ -59,7 +56,7 @@ async function page(servers: McpServer[]) {
 beforeEach(() => {
   // The mocked modules keep one instance across resets: their call counts have to start over.
   vi.clearAllMocks();
-  token = null;
+  signedIn = false;
   savesToken = true;
 });
 
@@ -87,7 +84,7 @@ describe("connecting a connector that signs in", () => {
   });
 
   it("only turns it on while its token still works", async () => {
-    token = "access-token";
+    signedIn = true;
     const { connectCatalogEntry } = await page([
       { id: "v1", name: "vidIQ", url: vidIQ.url, oauth: true, enabled: false },
     ]);

@@ -154,8 +154,8 @@ export const deletePackage = (workspace: string, id: string) => invoke<void>("vi
 export const checkPackage = (pkg: PublishPackage, publishAtUtc: string | null) => invoke<PublishCheck>("video_publish_check", { package: pkg, publishAtUtc });
 
 /** Sends the video. Only the publish dialog's button may call it (a test checks nothing else does). */
-export const uploadConfirmedPackage = (workspace: string, confirmed: PublishConfirmation, accessToken: string) =>
-  invoke<PublishPackage>("video_publish_upload", { workspace, confirmed, accessToken });
+export const uploadConfirmedPackage = (workspace: string, confirmed: PublishConfirmation) =>
+  invoke<PublishPackage>("video_publish_upload", { workspace, confirmed });
 
 export const cancelUpload = (id: string) => invoke<void>("video_publish_cancel", { id });
 

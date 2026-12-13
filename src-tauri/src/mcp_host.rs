@@ -30,6 +30,9 @@ pub struct StdioConfig {
     pub env: HashMap<String, String>,
     #[serde(default)]
     pub cwd: Option<String>,
+    /// Its environment is in the keychain (`connectors::private_env`), added before it starts.
+    #[serde(default)]
+    pub private_env: bool,
 }
 
 #[derive(Clone, Copy, PartialEq)]
@@ -757,14 +760,26 @@ pub fn shutdown_all() {
 pub async fn mcp_stdio_start(
     app: tauri::AppHandle,
     id: String,
-    config: StdioConfig,
+    mut config: StdioConfig,
     timeout_ms: Option<u64>,
     idle_ms: Option<u64>,
 ) -> Result<StdioStatus, String> {
-    let _ = APP.set(app);
-    tauri::async_runtime::spawn_blocking(move || start_blocking(id, config, timeout_ms, idle_ms))
-        .await
-        .map_err(|e| format!("Couldn't start the MCP server: {e}"))?
+    let _ = APP.set(app.clone());
+    tauri::async_runtime::spawn_blocking(move || {
+        if config.private_env {
+            let saved = crate::connectors::private_env(
+                &app,
+                &id,
+                &config.command,
+                &config.args,
+                config.cwd.as_deref(),
+            )?;
+            config.env.extend(saved);
+        }
+        start_blocking(id, config, timeout_ms, idle_ms)
+    })
+    .await
+    .map_err(|e| format!("Couldn't start the MCP server: {e}"))?
 }
 
 #[tauri::command]
@@ -811,6 +826,7 @@ mod tests {
             args: vec![FIXTURE.into()],
             env: HashMap::from([("MCP_TEST_TOKEN".to_string(), "s3cret".to_string())]),
             cwd: None,
+            private_env: false,
         }
     }
 
@@ -871,6 +887,7 @@ mod tests {
             args: args.into_iter().map(String::from).collect(),
             env: HashMap::new(),
             cwd: None,
+            private_env: false,
         }
     }
 

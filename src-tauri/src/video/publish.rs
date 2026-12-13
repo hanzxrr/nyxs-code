@@ -527,8 +527,8 @@ pub async fn video_publish_upload(
     app: AppHandle,
     workspace: String,
     confirmed: Confirmed,
-    access_token: String,
 ) -> Result<Package, CmdError> {
+    let token = crate::connectors::youtube_upload_token(&app).await?;
     tauri::async_runtime::spawn_blocking(move || {
         let tools = runtime::ready_dir(&app)?;
         let id = confirmed.id.clone();
@@ -543,7 +543,7 @@ pub async fn video_publish_upload(
             |video, body, stop| {
                 publish_upload::send(
                     publish_upload::YOUTUBE_UPLOAD,
-                    &access_token,
+                    &token,
                     video,
                     body,
                     stop,

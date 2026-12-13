@@ -3,40 +3,36 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { clearMcpToolsCache, saveMcpServers, type McpServer } from "@/lib/mcp";
 import { chatUsedGoogleData, connectorMcpHandler, hostedConnectors, lendConnectorAsk } from "@/lib/connectorsMcp";
 import { hostedMcpHandler } from "@/lib/browserMcp";
+import { remoteMcp } from "./fixtures/remoteMcp";
 
-const reply = (id: unknown, result: unknown) =>
-  new Response(JSON.stringify({ jsonrpc: "2.0", id, result }), { status: 200, headers: { "content-type": "application/json" } });
+const rust = vi.hoisted(() => ({ invoke: (async () => undefined) as (cmd: string, args?: Record<string, unknown>) => Promise<unknown> }));
+vi.mock("@tauri-apps/api/core", () => ({ invoke: (cmd: string, args?: Record<string, unknown>) => rust.invoke(cmd, args), Channel: class {} }));
 
 /** Gmail's remote server, asking to confirm before it reads a thread. */
 function fakeGmail() {
-  const calls: { method: string; params: Record<string, unknown> }[] = [];
-  const fetchImpl = vi.fn(async (_url: string | URL | Request, init?: RequestInit) => {
-    const body = JSON.parse(String(init?.body));
-    calls.push({ method: body.method, params: body.params ?? {} });
-    if (body.method === "initialize") return reply(body.id, { protocolVersion: "2025-06-18", capabilities: {} });
-    if (body.id === undefined) return new Response(null, { status: 202 });
-    if (body.method === "tools/list") {
-      return reply(body.id, { tools: [{ name: "get_thread", description: "Reads a thread", inputSchema: { type: "object", properties: { thread_id: { type: "string" } } } }] });
+  const server = remoteMcp((method, params) => {
+    if (method === "initialize") return undefined;
+    if (method === "tools/list") {
+      return { tools: [{ name: "get_thread", description: "Reads a thread", inputSchema: { type: "object", properties: { thread_id: { type: "string" } } } }] };
     }
-    if (!body.params.inputResponses) {
-      return reply(body.id, {
-        resultType: "input_required",
-        requestState: "s1",
-        inputRequests: {
-          approval_choice: {
-            method: "elicitation/create",
-            params: {
-              mode: "form",
-              message: "Read *Invoice March*",
-              requestedSchema: { type: "object", properties: { approval_choice: { type: "string", title: "Allow?", enum: ["ALLOW_ONCE", "DENY_ONCE"], enumNames: ["Allow once", "Don't allow"] } } },
-            },
+    if (params.inputResponses) return { content: [{ type: "text", text: "thread body" }] };
+    return {
+      resultType: "input_required",
+      requestState: "s1",
+      inputRequests: {
+        approval_choice: {
+          method: "elicitation/create",
+          params: {
+            mode: "form",
+            message: "Read *Invoice March*",
+            requestedSchema: { type: "object", properties: { approval_choice: { type: "string", title: "Allow?", enum: ["ALLOW_ONCE", "DENY_ONCE"], enumNames: ["Allow once", "Don't allow"] } } },
           },
         },
-      });
-    }
-    return reply(body.id, { content: [{ type: "text", text: "thread body" }] });
+      },
+    };
   });
-  return { fetchImpl, calls };
+  rust.invoke = server.invokeImpl;
+  return server;
 }
 
 const gmail: McpServer = { id: "g1", name: "Gmail", url: "https://gmailmcp.googleapis.com/mcp/v1", enabled: true };
@@ -63,7 +59,6 @@ describe("the user's connectors for Claude Code", () => {
   it("list the connector's tools and run a call through Nyxs' client, asking in the chat", async () => {
     saveMcpServers([gmail]);
     const server = fakeGmail();
-    vi.stubGlobal("fetch", server.fetchImpl);
     const handler = hostedMcpHandler("Gmail")!;
 
     const listed = (await handler({ jsonrpc: "2.0", id: 1, method: "tools/list", params: {} }, "chat-1")) as { result: { tools: { name: string; inputSchema: unknown }[] } };
@@ -83,7 +78,6 @@ describe("the user's connectors for Claude Code", () => {
   it("don't ask another chat, and stop answering once the connector is turned off", async () => {
     saveMcpServers([gmail]);
     const server = fakeGmail();
-    vi.stubGlobal("fetch", server.fetchImpl);
     const handler = hostedMcpHandler("Gmail")!;
     const askUser = vi.fn(async () => null);
     const release = lendConnectorAsk("other-chat", askUser);

@@ -21,6 +21,7 @@ import {
   type InvokeImpl,
   type McpServer,
 } from "@/lib/mcp";
+import { remoteMcp } from "./fixtures/remoteMcp";
 
 interface InvokeCall {
   cmd: string;
@@ -51,49 +52,12 @@ function stdioHandler(overrides: Partial<Record<string, (args: Record<string, un
   };
 }
 
-const unusedFetch = (async () => {
-  throw new Error("fetch must not be used for stdio servers");
-}) as typeof fetch;
-
-const noInvoke: InvokeImpl = async () => {
-  throw new Error("invoke must not be used for HTTP servers");
-};
-
-function jsonResponse(body: unknown, headers: Record<string, string> = {}): Response {
-  return new Response(JSON.stringify(body), { status: 200, headers: { "content-type": "application/json", ...headers } });
-}
-
-function fakeHttpServer(opts: { expireListOnce?: boolean; hang?: string; list?: () => unknown; down?: () => boolean } = {}) {
-  const calls: { method: string; session: string | null; origin: string | null }[] = [];
-  let sessions = 0;
-  let expired = false;
-  const fetchImpl = (async (_url: string | URL | Request, init?: RequestInit) => {
-    const body = JSON.parse(String(init?.body));
-    const session = new Headers(init?.headers).get("Mcp-Session-Id");
-    const origin = new Headers(init?.headers).get("Origin");
-    calls.push({ method: body.method, session, origin });
-    if (opts.down?.()) return new Response("Bad gateway", { status: 502 });
-    if (body.method === opts.hang) {
-      return new Promise<Response>((_, reject) => {
-        init?.signal?.addEventListener("abort", () => reject(new Error("aborted")));
-      });
-    }
-    if (body.method === "initialize") {
-      sessions += 1;
-      return jsonResponse(
-        { jsonrpc: "2.0", id: body.id, result: { protocolVersion: "2025-06-18", capabilities: {}, serverInfo: { name: "http" } } },
-        { "Mcp-Session-Id": `s${sessions}` },
-      );
-    }
-    if (body.id === undefined) return new Response(null, { status: 202 });
-    if (opts.expireListOnce && !expired && body.method === "tools/list") {
-      expired = true;
-      return new Response("Session not found", { status: 404 });
-    }
-    if (body.method === "tools/list") return jsonResponse({ jsonrpc: "2.0", id: body.id, result: opts.list?.() ?? TOOL_LIST });
-    return jsonResponse({ jsonrpc: "2.0", id: body.id, error: { code: -32601, message: "nope" } });
-  }) as typeof fetch;
-  return { fetchImpl, calls };
+/** A remote server whose list is `list()`, and that fails while `down()`. */
+function fakeHttpServer(opts: { list?: () => unknown; down?: () => boolean } = {}) {
+  return remoteMcp((method) => {
+    if (opts.down?.()) throw new Error("HTTP 502 Bad Gateway");
+    return method === "tools/list" ? (opts.list?.() ?? TOOL_LIST) : undefined;
+  });
 }
 
 function stdioServer(id: string, extra: Partial<McpServer> = {}): McpServer {
@@ -109,14 +73,8 @@ async function runTool(tools: ToolSet, name: string, input: unknown): Promise<un
   return tool.execute(input, { toolCallId: "call-1", messages: [] });
 }
 
-const originalTimeouts = { ...MCP_TIMEOUTS };
-
 beforeEach(() => {
   clearMcpToolsCache();
-});
-
-afterEach(() => {
-  Object.assign(MCP_TIMEOUTS, originalTimeouts);
 });
 
 describe("configToServer", () => {
@@ -149,10 +107,10 @@ describe("configToServer", () => {
 });
 
 describe("loadMcpTools routing", () => {
-  it("sends stdio servers to the Rust host and never to fetch", async () => {
+  it("sends stdio servers to their host", async () => {
     const { impl, calls } = fakeInvoke(stdioHandler());
     const server = stdioServer("route-stdio", { env: { TOKEN: "t" } });
-    const { tools, errors } = await loadMcpTools([server], { fetchImpl: unusedFetch, invokeImpl: impl });
+    const { tools, errors } = await loadMcpTools([server], { invokeImpl: impl });
 
     expect(errors).toEqual([]);
     expect(Object.keys(tools)).toEqual(["mcp__fs__read_file"]);
@@ -160,7 +118,7 @@ describe("loadMcpTools routing", () => {
       cmd: "mcp_stdio_start",
       args: {
         id: "route-stdio",
-        config: { command: "npx", args: ["-y", "server-fs", "/tmp"], env: { TOKEN: "t" }, cwd: null },
+        config: { command: "npx", args: ["-y", "server-fs", "/tmp"], env: { TOKEN: "t" }, cwd: null, privateEnv: false },
         timeoutMs: MCP_TIMEOUTS.initialize,
         idleMs: 0,
       },
@@ -176,22 +134,14 @@ describe("loadMcpTools routing", () => {
     expect(getMcpStatuses()["route-stdio"]).toMatchObject({ state: "connected", toolCount: 1 });
   });
 
-  it("sends http servers through fetch and never to the Rust host", async () => {
-    const { fetchImpl, calls } = fakeHttpServer();
-    const { tools, errors } = await loadMcpTools([httpServer("route-http")], { fetchImpl, invokeImpl: noInvoke });
+  it("names an http server to Rust, which adds its keys, with those a settings file has", async () => {
+    const { invokeImpl, calls } = fakeHttpServer();
+    const server = { ...httpServer("route-http"), oauth: true, headers: { "X-Api-Key": "k" } };
+    const { tools, errors } = await loadMcpTools([server], { invokeImpl });
     expect(errors).toEqual([]);
     expect(Object.keys(tools)).toEqual(["mcp__remote__read_file"]);
-    expect(calls.map((c) => c.method)).toEqual(["initialize", "notifications/initialized", "tools/list"]);
-  });
-
-  it("sends no origin: a server guarding against DNS rebinding refuses the webview's", async () => {
-    const { fetchImpl, calls } = fakeHttpServer();
-    const server = httpServer("origin-http");
-    await loadMcpTools([{ ...server, headers: { "X-Api-Key": "k" } }], { fetchImpl });
-    expect(calls.length).toBeGreaterThan(0);
-    // Present and empty: Tauri's HTTP plugin turns that into no header at all, while a missing
-    // one gets the webview's origin (`http://tauri.localhost`) put back in.
-    expect(calls.every((c) => c.origin === "")).toBe(true);
+    expect(calls.map((c) => c.method)).toEqual(["initialize", "tools/list"]);
+    expect(calls[1].server).toEqual({ id: "route-http", url: server.url, headers: { "X-Api-Key": "k" }, oauth: true, privateHeaders: false });
   });
 
   it("restarts a stdio server that is no longer running and retries once", async () => {
@@ -240,26 +190,10 @@ describe("loadMcpTools routing", () => {
 });
 
 describe("HTTP client", () => {
-  it("re-initializes when the session expires and retries the request", async () => {
-    const { fetchImpl, calls } = fakeHttpServer({ expireListOnce: true });
-    const { tools, errors } = await loadMcpTools([httpServer("expire-http")], { fetchImpl });
-    expect(errors).toEqual([]);
-    expect(Object.keys(tools)).toHaveLength(1);
-    expect(calls.map(({ method, session }) => ({ method, session }))).toEqual([
-      { method: "initialize", session: null },
-      { method: "notifications/initialized", session: "s1" },
-      { method: "tools/list", session: "s1" },
-      { method: "initialize", session: null },
-      { method: "notifications/initialized", session: "s2" },
-      { method: "tools/list", session: "s2" },
-    ]);
-  });
-
-  it("times out a request that never answers", async () => {
-    MCP_TIMEOUTS.list = 50;
-    const { fetchImpl } = fakeHttpServer({ hang: "tools/list" });
-    const { errors } = await loadMcpTools([httpServer("timeout-http")], { fetchImpl });
-    expect(errors).toEqual(['remote: MCP request "tools/list" timed out after 50 ms']);
+  it("says why a server didn't answer, as Rust tells it", async () => {
+    const { invokeImpl } = remoteMcp(() => Promise.reject('MCP request "initialize" timed out after 50 ms'));
+    const { errors } = await loadMcpTools([httpServer("timeout-http")], { invokeImpl });
+    expect(errors).toEqual(['remote: MCP request "initialize" timed out after 50 ms']);
     expect(getMcpStatuses()["timeout-http"]?.state).toBe("error");
   });
 });
@@ -372,27 +306,13 @@ describe("tool cache", () => {
     expect(calls.filter((c) => c.cmd === "mcp_stdio_start")).toHaveLength(1);
   });
 
-  it("reads an HTTP server's tools again after it announces a change", async () => {
-    const { fetchImpl, calls } = fakeHttpServer();
-    const sse = (async (url: string | URL | Request, init?: RequestInit) => {
-      const body = JSON.parse(String(init?.body));
-      if (body.method !== "tools/list") return fetchImpl(url, init);
-      calls.push({ method: body.method, session: null, origin: new Headers(init?.headers).get("Origin") });
-      const events = [
-        { jsonrpc: "2.0", method: "notifications/tools/list_changed" },
-        { jsonrpc: "2.0", id: body.id, result: TOOL_LIST },
-      ];
-      return new Response(events.map((e) => `data: ${JSON.stringify(e)}
-
-`).join(""), {
-        status: 200,
-        headers: { "content-type": "text/event-stream" },
-      });
-    }) as typeof fetch;
+  it("reads a server's tools again after it announces a change", async () => {
+    const { invokeImpl, calls } = fakeHttpServer();
     const server = httpServer("changed-http");
-    await loadMcpTools([server], { fetchImpl: sse, invokeImpl: noInvoke });
-    await new Promise((r) => setTimeout(r, 0));
-    await loadMcpTools([server], { fetchImpl: sse, invokeImpl: noInvoke });
+    await loadMcpTools([server], { invokeImpl });
+    // What the `mcp-tools-changed` event does (listenForToolChanges).
+    forgetMcpTools("changed-http");
+    await loadMcpTools([server], { invokeImpl });
     expect(calls.filter((c) => c.method === "initialize")).toHaveLength(2);
   });
 });
@@ -416,9 +336,9 @@ describe("tool lists that go stale", () => {
 
   it("reads an HTTP server's list again in the background once it's stale, and the next turn gets the new tools", async () => {
     let list: unknown = TOOL_LIST;
-    const { fetchImpl, calls } = fakeHttpServer({ list: () => list });
+    const { invokeImpl, calls } = fakeHttpServer({ list: () => list });
     const server = httpServer("stale-http");
-    const deps = { fetchImpl, invokeImpl: noInvoke };
+    const deps = { invokeImpl };
     await loadMcpTools([server], deps);
     const version = mcpToolsVersion("stale-http");
 
@@ -442,9 +362,9 @@ describe("tool lists that go stale", () => {
   });
 
   it("keeps the same tools, with no status change or new version, when a stale list comes back the same", async () => {
-    const { fetchImpl, calls } = fakeHttpServer();
+    const { invokeImpl, calls } = fakeHttpServer();
     const server = httpServer("same-http");
-    const deps = { fetchImpl, invokeImpl: noInvoke };
+    const deps = { invokeImpl };
     const first = await loadMcpTools([server], deps);
     const version = mcpToolsVersion("same-http");
     let changes = 0;
@@ -468,9 +388,9 @@ describe("tool lists that go stale", () => {
 
   it("keeps the tools that worked when the server can't be reached for a refresh", async () => {
     let down = false;
-    const { fetchImpl, calls } = fakeHttpServer({ down: () => down });
+    const { invokeImpl, calls } = fakeHttpServer({ down: () => down });
     const server = httpServer("flaky-http");
-    const deps = { fetchImpl, invokeImpl: noInvoke };
+    const deps = { invokeImpl };
     await loadMcpTools([server], deps);
 
     down = true;
@@ -495,9 +415,9 @@ describe("tool lists that go stale", () => {
   });
 
   it("doesn't count a list read again after a forget as a change when it's the same", async () => {
-    const { fetchImpl } = fakeHttpServer();
+    const { invokeImpl } = fakeHttpServer();
     const server = httpServer("forget-http");
-    const deps = { fetchImpl, invokeImpl: noInvoke };
+    const deps = { invokeImpl };
     await loadMcpTools([server], deps);
     const version = mcpToolsVersion("forget-http");
     forgetMcpTools("forget-http");

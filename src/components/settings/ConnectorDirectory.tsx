@@ -1,6 +1,5 @@
 import { useState, useEffect, useRef, useSyncExternalStore, type ReactNode } from "react";
 import { ArrowLeft, ExternalLink, Check, Trash2, Loader2, Plus, Search, ChevronRight, ChevronDown, Copy, TrendingUp, RefreshCw } from "lucide-react";
-import { fetch as tauriFetch } from "@tauri-apps/plugin-http";
 import { handleExternalLinkClick } from "@/lib/openExternal";
 import { isTauri } from "@/lib/plugins/paths";
 import {
@@ -19,21 +18,31 @@ import {
   subscribeMcpStatuses,
   CONNECTOR_CATALOG,
   GOOGLE_PERSONAL_CLIENT_URL,
-  getOAuthClient,
-  getOAuthClientSecret,
-  setOAuthClient,
   type McpServer,
   type McpServerStatus,
   type ConnectorCatalogEntry,
 } from "@/lib/mcp";
-import { runMcpOAuth } from "@/lib/mcpOAuth";
-import { forgetConnectorTokens, saveConnectorTokens } from "@/lib/connectorTokens";
+import { runMcpOAuth, type OAuthOptions } from "@/lib/mcpOAuth";
+import { clientSecretAccount, forgetConnector, getOAuthClientId, hasOAuthClientSecret, keepPrivate, SAVED_CLIENT_SECRET, saveOAuthClient, typedClientSecret } from "@/lib/connectorSecrets";
 import { Button } from "@/components/ui/button";
 import { Dialog, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { localizedError, useTranslations, type Translations } from "@/lib/i18n";
 import { SettingSelect } from "./SettingSelect";
 
 export type CustomPrefill = { name: string; url: string } | null;
+
+/** The headers typed as JSON: an object of names and texts, or null. */
+function parseHeaders(text: string): Record<string, string> | null {
+  try {
+    const value: unknown = JSON.parse(text);
+    if (!value || typeof value !== "object" || Array.isArray(value)) return null;
+    const entries = Object.entries(value);
+    if (entries.some(([, v]) => typeof v !== "string" && typeof v !== "number" && typeof v !== "boolean")) return null;
+    return Object.fromEntries(entries.map(([k, v]) => [k, String(v)]));
+  } catch {
+    return null;
+  }
+}
 
 export function CustomConnectorModal({
   prefill,
@@ -103,12 +112,12 @@ export function CustomConnectorModal({
     }
     let parsedHeaders: Record<string, string> | undefined;
     if (headers.trim()) {
-      try {
-        parsedHeaders = JSON.parse(headers);
-      } catch {
+      const parsed = parseHeaders(headers);
+      if (!parsed) {
         setError(t.errHeadersJson);
         return;
       }
+      parsedHeaders = parsed;
     }
     onAdd({
       id: crypto.randomUUID(),
@@ -263,8 +272,6 @@ function ConnectorIcon({ entry, size = 40 }: { entry: ConnectorCatalogEntry; siz
     </span>
   );
 }
-
-const probeDeps = { fetchImpl: tauriFetch as unknown as typeof fetch };
 
 function useMcpStatuses(): Record<string, McpServerStatus> {
   return useSyncExternalStore(subscribeMcpStatuses, getMcpStatuses);
@@ -489,10 +496,10 @@ export function ConnectorDirectory() {
   const [configServers] = useState<McpServer[]>(() => loadMergedMcpServers().filter((s) => s.id.startsWith("file:")));
   const statuses = useMcpStatuses();
   useEffect(() => {
-    if (isTauri) void probeMcpServers([...servers, ...configServers], probeDeps);
+    if (isTauri) void probeMcpServers([...servers, ...configServers]);
   }, [servers, configServers]);
   const retryProbe = () => {
-    if (isTauri) void probeMcpServers([...servers, ...configServers], probeDeps, true);
+    if (isTauri) void probeMcpServers([...servers, ...configServers], {}, true);
   };
   const [customPrefill, setCustomPrefill] = useState<CustomPrefill | undefined>(undefined);
   const [query, setQuery] = useState("");
@@ -506,16 +513,16 @@ export function ConnectorDirectory() {
   if (selected !== credsFor) {
     setCredsFor(selected);
     if (selected?.oauthManualClient) {
-      setClientId(getOAuthClient(selected.name).clientId);
+      setClientId(getOAuthClientId(selected.name));
       setClientSecret("");
     }
   }
-  // The client secret comes from the keychain, a moment after the form opens.
+  // Whether the keychain has the client secret is known a moment after the form opens.
   useEffect(() => {
     if (!credsFor?.oauthManualClient) return;
     let alive = true;
-    void getOAuthClientSecret(credsFor.name).then((secret) => {
-      if (alive && secret) setClientSecret(secret);
+    void hasOAuthClientSecret(credsFor.name).then((saved) => {
+      if (alive && saved) setClientSecret(SAVED_CLIENT_SECRET);
     });
     return () => { alive = false; };
   }, [credsFor]);
@@ -532,7 +539,11 @@ export function ConnectorDirectory() {
   const filterActive = typeFilter != null || categoryFilter != null;
 
   const persist = (next: McpServer[]) => { setServers(next); saveMcpServers(next); };
-  const addServer = (server: McpServer) => { persist([...servers, server]); setCustomPrefill(undefined); };
+  const addServer = (server: McpServer) => {
+    setCustomPrefill(undefined);
+    // Its keys go to the keychain before it's saved.
+    void keepPrivate(server).then((kept) => persist([...loadMcpServers(), kept]));
+  };
   const stopIfRunning = (server: McpServer | undefined) => {
     if (isTauri && server) void stopMcpServer(server);
   };
@@ -550,18 +561,18 @@ export function ConnectorDirectory() {
   const remove = (id: string) => {
     const target = servers.find((s) => s.id === id);
     stopIfRunning(target);
-    if (target?.oauth) void forgetConnectorTokens(id);
+    if (target) void forgetConnector(id);
     persist(servers.filter((s) => s.id !== id));
   };
   const installedUrls = new Set(servers.map((s) => s.url));
 
-  const addDirect = (entry: ConnectorCatalogEntry, headers?: Record<string, string>) =>
-    persist([...servers, { id: crypto.randomUUID(), name: entry.name, url: entry.url, headers, enabled: true }]);
+  const addDirect = (entry: ConnectorCatalogEntry) =>
+    persist([...servers, { id: crypto.randomUUID(), name: entry.name, url: entry.url, enabled: true }]);
 
   const connect = async (entry: ConnectorCatalogEntry) => {
     if (installedUrls.has(entry.url)) return;
     if (entry.auth === "oauth") {
-      let clientOpts: { clientId?: string; clientSecret?: string } = {};
+      let clientOpts: Pick<OAuthOptions, "clientId" | "clientSecret" | "clientSecretAccount"> = {};
       if (entry.oauthManualClient) {
         const builtinId = entry.oauthClientId?.trim();
         if (builtinId) {
@@ -573,14 +584,21 @@ export function ConnectorDirectory() {
             setOauthError(`${entry.name}: falta el Client ID de OAuth (configura el cliente integrado o pega uno aquí).`);
             return;
           }
-          setOAuthClient(entry.name, { clientId: cid, clientSecret: clientSecret.trim() });
-          clientOpts = { clientId: cid, clientSecret: clientSecret.trim() };
+          try {
+            await saveOAuthClient(entry.name, entry.url, { clientId: cid, clientSecret: clientSecret.trim() });
+          } catch (e) {
+            setOauthError(`${entry.name}: ${localizedError(e)}`);
+            return;
+          }
+          clientOpts = { clientId: cid, clientSecretAccount: clientSecretAccount(entry.name) };
         }
       }
       setOauthError(null);
       setConnecting(entry.name);
       try {
-        const tokens = await runMcpOAuth(entry.url, entry.name, {
+        // The tokens go to the keychain; the connector only says it signs in with OAuth.
+        const id = crypto.randomUUID();
+        await runMcpOAuth(id, entry.url, entry.name, {
           scopes: entry.oauthScopes,
           callbackPort: entry.oauthCallbackPort,
           waitMs: entry.oauthWaitMinutes ? entry.oauthWaitMinutes * 60_000 : undefined,
@@ -588,9 +606,6 @@ export function ConnectorDirectory() {
           color: entry.color,
           ...clientOpts,
         });
-        // The tokens go to the keychain; the connector only says it signs in with OAuth.
-        const id = crypto.randomUUID();
-        await saveConnectorTokens(id, tokens);
         persist([...servers, { id, name: entry.name, url: entry.url, oauth: true, enabled: true }]);
         setSelected(null);
       } catch (e) {
@@ -697,7 +712,7 @@ export function ConnectorDirectory() {
                 <input
                   type="password"
                   value={clientSecret}
-                  onChange={(e) => setClientSecret(e.target.value)}
+                  onChange={(e) => setClientSecret(typedClientSecret(e.target.value))}
                   placeholder={d.clientSecretPlaceholder}
                   className="w-full px-3 py-2 text-sm rounded-md bg-bg-100 border border-bg-300 text-text-100 placeholder:text-text-400 outline-none focus:border-accent font-mono"
                 />

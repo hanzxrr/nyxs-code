@@ -1,4 +1,3 @@
-import { fetch as tauriFetch } from "@tauri-apps/plugin-http";
 import type { AskUserFn } from "./agentTools";
 import { CONNECTOR_CATALOG, isMcpServerConfigured, loadMcpServers, loadMergedMcpServers, loadMcpTools, mcpToolName, normalizeNameForMCP, parseMcpToolName, type McpContentOutput, type McpServer } from "./mcp";
 import { askMcpApproval, isGoogleWorkspaceMcp, MCP_CALL, type McpApprovalAsk } from "./mcpElicitation";
@@ -16,8 +15,6 @@ import { gatedTurnFor, permissionDenied } from "./chatMcp";
 type Json = Record<string, unknown>;
 
 const PROTOCOL_VERSION = "2025-06-18";
-
-const isTauri = typeof window !== "undefined" && "__TAURI_INTERNALS__" in window;
 
 /** The connectors to host, by the server name the CLI gets. Names Nyxs uses for its own servers
  *  (`nyxs-…`) are left out, and of two connectors with the same name, the first. */
@@ -101,7 +98,7 @@ function failure(id: unknown, code: number, message: string): Json {
 }
 
 async function connectorTools(server: McpServer) {
-  return loadMcpTools([server], { fetchImpl: (isTauri ? tauriFetch : fetch) as typeof fetch, toolImages: true });
+  return loadMcpTools([server], { toolImages: true });
 }
 
 /** Starts reading these connectors' tools without waiting: a first read the CLI's `tools/list`

@@ -20,6 +20,7 @@ import { installNativeContextMenuGuard } from "./lib/nativeContextMenu";
 import { hydrateProviderKeys } from "./lib/settings";
 import { getCurrentUserId, getToken } from "./lib/auth";
 import { adoptLegacyAccountData } from "./lib/accountScope";
+import { moveConnectorSecrets } from "./lib/connectorSecrets";
 import { runMigrations } from "./lib/migrations";
 import { refreshNotificationPrefs } from "./lib/notificationPrefs";
 import { runHeadless, type HeadlessArgs } from "./headless";
@@ -69,6 +70,7 @@ function mount(): void {
       await getToken().catch(() => null);
       await invoke("nyxs_set_account", { account: getCurrentUserId() });
       await adoptLegacyAccountData();
+      await moveConnectorSecrets();
       restorePersistedTheme();
     } catch (err) {
       console.error("No se pudo inicializar el aislamiento por cuenta", err);

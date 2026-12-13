@@ -125,7 +125,7 @@ pub async fn oauth_wait(
         .map_err(|e| e.to_string())?
 }
 
-fn oauth_wait_blocking(
+pub(crate) fn oauth_wait_blocking(
     port: u16,
     timeout_ms: u64,
     state: Option<String>,

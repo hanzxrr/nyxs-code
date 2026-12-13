@@ -120,6 +120,7 @@ dependencies = [
  "cookie",
  "dirs",
  "flate2",
+ "getrandom 0.3.4",
  "globset",
  "ignore",
  "jpeg-encoder",
