@@ -29,7 +29,7 @@ por proyecto, junto a las sesiones:
 - Override de tests: env `NYXS_PROJECTS_ROOT` (apúntalo a temp en los tests para
   no tocar el `~/.nyxs` real).
 - Ya migrados a este esquema: `rag/` (índice), `file-history/`.
-- Excepción intencionada, los **worktrees** (`src-tauri/src/worktree.rs::worktree_path`):
+- Excepción intencionada, los **worktrees** (`src-tauri/src/worktree/paths.rs::worktree_path`):
   van en `~/.nyxs/worktree/<encode_project_path>/<id>` o bajo la ruta de Ajustes >
   Worktree, sin hash y fuera de `projects/`, porque git los conoce por su ruta absoluta
   y una ruta que cambiara (hash, cuenta) dejaría la sesión sin su worktree. Solo sin

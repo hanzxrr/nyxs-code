@@ -16,8 +16,15 @@ full HTML page in its own iframe. It copies Claude's design editor; for parity w
   `crop`, `cover`, guides, launch), `ops.ts` (pure edits, one undo step each),
   `designStore.ts` (the open design, history, saves to `design.json` through
   `agent/artifacts.rs`).
-- **The canvas**: `src/components/artifacts/design/DesignEditor.tsx` (≈3800 lines: tools,
-  selection, drags, keys, paste, crop, drop zones, overlays), `CanvasShapes.tsx` (pieces),
+- **The canvas**: `src/components/artifacts/design/DesignEditor.tsx` keeps the state and wires it
+  to the pieces in `canvas/`: handlers as plain functions run against an env (`pointerDown.ts`,
+  `pointerMove.ts`, `pointerUp.ts`, `keyboard.ts`, `boardEvents.ts` for what an artboard's engine
+  says, `insert.ts`, `createPieces.ts`, `commentActions.ts`, `exportActions.ts`…), hooks
+  (`useCanvasView`, `useVectorPath`, `useCropping`, `useFollowNyxs`…) and layers of JSX with no
+  state (`CanvasPieces`, `SelectionMarks`, `GestureMarks`, `EditorDialogs`…). Each takes
+  `Pick<DesignScope, …>` (`canvas/scope.ts`): the names it uses and no more. New behaviour goes
+  in the piece it belongs to, not in `DesignEditor.tsx`. A ref passed to one must end in `Ref`
+  if it writes to it (the compiler's lint). Also `CanvasShapes.tsx` (pieces),
   `ArtboardFrame.tsx`/`ArtboardHeader.tsx`, `DesignTopBar.tsx`, `DesignToolbar.tsx`,
   `SelectionStrip.tsx` (the floating toolbar over a selection), `commands.ts` (`cmd`: what
   keys, menus and the strip call).

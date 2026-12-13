@@ -316,7 +316,7 @@
 
   // ---- Nyxs, around the page ---------------------------------------------------------------
 
-  // What Nyxs says with each call it makes (src-tauri/src/preview_webview.rs, run_agent):
+  // What Nyxs says with each call it makes (src-tauri/src/preview_webview/agent.rs, run_agent):
   // whether it can send real input, how many of the page's requests the command started are
   // still running, and the requests that failed since it last said.
   var hostTrusted = false;

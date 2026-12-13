@@ -1,102 +1,59 @@
-import { memo, Suspense, useCallback, useEffect, useMemo, useRef, useState, type ComponentProps, type ReactNode } from "react";
-import { lazyRetry } from "@/lib/lazyRetry";
-import { invoke } from "@/lib/ipc";
+import { memo, useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { listen } from "@tauri-apps/api/event";
 import { Sidebar, type ChatSummary } from "@/components/Sidebar";
-import { sectionLabel, useOpenSectionEvent, type Section } from "@/lib/sections";
-import { type ChatMessage } from "@/components/Message";
-import type { AttachedFile, PastedSnippet } from "@/components/ui/chat-input/types";
+import { useOpenSectionEvent, type Section } from "@/lib/sections";
 import { ViewsPanel, type ViewId } from "@/components/ViewsPanel";
-import { GitBar } from "@/components/GitBar";
 import { PlanLimitBar } from "@/components/PlanLimitBar";
-import { SessionRecap } from "@/components/SessionRecap";
-import type { DiffFocus } from "@/components/DiffPanel";
-import { prefetchChanges } from "@/components/diff/load";
-import { loadSettings as loadDiffSettings } from "@/components/diff/settings";
-import { diffModeFor } from "@/lib/gitBase";
-import { useChatPanelVisual, type PanelVisual } from "@/lib/visualPanel";
 import { useArtifactNavigation } from "@/components/artifacts/useArtifactNavigation";
-import { ArtifactStartGreeting } from "@/components/artifacts/ArtifactStartGreeting";
-import { ArtifactSurface } from "@/components/artifacts/ArtifactSurface";
-import { useArtifactOnScreen, useArtifactStart } from "@/components/artifacts/useArtifactStart";
-import { VISUAL_PROMPT_EVENT } from "@/lib/visualBridge";
-import { VIDEO_ASK_EVENT, type VideoAsk, type VideoSelection } from "@/lib/video/editorSelection";
+import { useArtifactStart } from "@/components/artifacts/useArtifactStart";
 import { ChangelogModal } from "@/components/ChangelogModal";
-import { NEW_TERMINAL_EVENT } from "@/lib/terminalShortcut";
 import { TooltipLayer } from "@/components/TooltipLayer";
 import { TitleBar as TitleBarBase } from "@/components/TitleBar";
-import type { MenuBarActions } from "@/components/titlebar/MenuBar";
-import { useAppNavigation, type AppNavSnapshot } from "@/lib/appNavigation";
-import { ClaudeChatInput, type Model, type SendPayload } from "@/components/ui/claude-style-chat-input";
+import { type SendPayload } from "@/components/ui/claude-style-chat-input";
 import { useTranslations } from "@/lib/i18n";
 import { cn } from "@/lib/utils";
-import { GlyphBackground } from "@/components/ui/backgrounds-glyph";
-import { useAppearance, transcriptZoom, chatWidthClass } from "@/lib/appearance";
-import { getActiveModels, getModel, getContextWindow, modelLogo, PROVIDERS } from "@/lib/models";
+import { useAppearance, chatWidthClass } from "@/lib/appearance";
 import { loadSettings, type Settings } from "@/lib/settings";
 import { loadEffort, saveEffort, type EffortLevel } from "@/lib/effort";
-import { loadWorkspace } from "@/lib/workspace";
 import { startupSettingsSection } from "@/lib/onboarding";
 import { useSettings } from "@/lib/useSettings";
 import { requestSettingHighlight } from "@/lib/settingsHighlight";
 import { useSessionStates } from "@/lib/sessionState";
 import { runStartupAutoUpdate } from "@/lib/plugins";
 import { type Chat } from "@/lib/chatStore";
-import {
-  claudeCodeSessionOf,
-  onClaudeCodeWake,
-  onClaudeCodeUnattendedPermission,
-  reattachClaudeCodeRuns,
-} from "@/lib/claudeCode";
 import { clampTitle } from "@/lib/titles";
 import { CornerNotices } from "@/components/CornerNotices";
 import { DemoRecorder } from "@/components/demo/DemoRecorder";
 import { SshAskpassDialog } from "@/components/SshAskpassDialog";
 import { PublishHost } from "@/components/video/publish/PublishHost";
 import { TranscriptViewNotice } from "@/components/TranscriptViewNotice";
-import { SideChatCard, SideChatPane, type SideChatInputBase } from "@/components/SideChat";
-import { closeSideChat, openSideChatFor, setSideChatAvailable, setSideChatDocked, setSideChatFor, setSideChatHost, sideKey, toggleSideChat, useSideChat } from "@/lib/sideChat";
+import { SideChatCard } from "@/components/SideChat";
+import { closeSideChat, sideKey } from "@/lib/sideChat";
 import { useSessionBridge } from "@/lib/useSessionBridge";
 import { useKeepAwakeWhileWorking } from "@/lib/useKeepAwakeWhileWorking";
 import { useAttentionBadge } from "@/lib/attentionBadge";
-import { useSessionHost, type SessionHost } from "@/lib/sessionHost";
-import { latestStep, questionAtEnd, useSessionDirectoryHost, waitingAsks } from "@/lib/sessionDirectory";
 import { CliResumeDialog } from "@/components/CliResumeDialog";
-import { chatFromCliSession, type CliMessage, type CliSessionSummary } from "@/lib/cliSessions";
+import { type CliMessage, type CliSessionSummary } from "@/lib/cliSessions";
 import { type PickedElement } from "@/lib/pickedElement";
-import { replyAttachTarget } from "@/lib/replyAttachTarget";
 import { ChatPane as ChatPaneBase, SessionDropZone } from "@/components/ChatPane";
 import { useSplitView } from "@/lib/useSplitView";
 import { setVideoAgentStopper } from "@/lib/video/videoControl";
 import { useChatStore } from "@/lib/useChatStore";
 import { usePromptSuggestion } from "@/lib/usePromptSuggestion";
-import { outgoingMessage } from "@/lib/outgoingMessage";
-import { runShortcutAction, useAppShortcuts, type AppShortcutActions } from "@/lib/useAppShortcuts";
-import { adjacentSession } from "@/lib/sessionOrder";
 import { setShownChats } from "@/lib/streamBuffer";
 import { setNotifyContext } from "@/lib/notify";
 import { markScheduledChat } from "@/lib/notificationPrefs";
-import { OPEN_DIFF_EVENT } from "@/lib/diffComments";
-import { createSessionWorktree, worktreeSupported } from "@/lib/worktree";
-import { worktreeBaseOf } from "@/lib/worktreeBase";
 import { usePublishFolderSessions } from "@/lib/folderSessions";
-import { moveCommandsToBackground } from "@/lib/commandBackground";
 import { useSessionWorktrees } from "@/lib/useSessionWorktrees";
 import { setSessionEnvironments } from "@/lib/environments";
-import { allowWorkspaceAccess } from "@/lib/workspace";
-import { localizedError } from "@/lib/i18n";
-import { SKILL_FROM_SESSION_PROMPT } from "@/lib/skillFromSession";
 import { ThemeSound } from "@/components/ThemeSound";
-import { setComposerAttach } from "@/lib/composerAttach";
-import { forgetMinimized, minimizeView } from "@/lib/minimizedViews";
+import { minimizeView } from "@/lib/minimizedViews";
 import { MinimizedViews } from "@/components/MinimizedViews";
-import { BUILTIN_COMMANDS, BUILTIN_PROMPT_COMMANDS, parseBuiltinCommand, matchBuiltinPromptCommand, localizeCommandDescription, type SlashCommand } from "@/lib/slashCommand";
 import { createScheduler } from "@/lib/scheduler";
-import { startRoutineDraft, type ScheduledTask } from "@/lib/scheduledTasks";
+import { type ScheduledTask } from "@/lib/scheduledTasks";
 import type { PermissionMode } from "@/lib/configSchema";
-import { matchCommand } from "@/lib/commands";
-import { saveSession, renameSession } from "@/lib/sessionStorage";
 import { useSessionAutosave } from "@/lib/useSessionAutosave";
+import { routinePaused } from "@/lib/projects/projectPause";
 import { clearSystemPromptCache } from "@/lib/systemPrompt";
 import { BackgroundWaker, type FinishedShell } from "@/lib/backgroundWake";
 import { useConfirm } from "@/lib/useConfirm";
@@ -105,12 +62,9 @@ import { useProjectCommands } from "@/lib/useProjectCommands";
 import { useRewind } from "@/lib/useRewind";
 import { useChatModeAndModel } from "@/lib/useChatModeAndModel";
 import { useReviewSync } from "@/lib/review/useReview";
-import { useMessageQueue } from "@/lib/useMessageQueue";
-import { toggleViewGuarded } from "@/lib/viewCloseGuard";
-import { releasePreviews } from "@/lib/attachmentPreviews";
 import { runBuiltinCommand, type BuiltinContext } from "@/lib/builtinCommands";
 import { useHeavySessionsHost } from "@/lib/heavySessions";
-import { chatViewsWorkspace, toggledView, useChatViews, withView, withoutView } from "@/lib/useChatViews";
+import { chatViewsWorkspace, useChatViews, withoutView } from "@/lib/useChatViews";
 import { useModelContext } from "@/lib/useModelContext";
 import { useSessionList } from "@/lib/useSessionList";
 import { lastSessionOf } from "@/lib/lastSession";
@@ -121,18 +75,14 @@ import { useRagAutoIndex } from "@/lib/useRagAutoIndex";
 import { usePermissionPrompts } from "@/lib/usePermissionPrompts";
 import { chatHistory } from "@/lib/chatHistory";
 import { ADD_DEV_SERVER_PROMPT, applyPlanPrompt, START_DEV_SERVER_PROMPT } from "@/lib/prompts/appActions";
-import { resendOf, textPayload, userMessageBefore } from "@/lib/chatMessages";
+import { textPayload } from "@/lib/chatMessages";
 import { runAssistantTurn, type AssistantTurn, type TurnEnv } from "@/lib/assistantTurn";
 import { newChatId, sendMessage, type SendEnv } from "@/lib/sendMessage";
 import * as sessionActions from "@/lib/sessionActions";
 import type { SessionActionsEnv } from "@/lib/sessionActions";
-import { continueCutTurn, markCutBySleep, resumeInterruptedTurns, wakeChatForShells, wakeClaudeCodeChat, type WakeEnv } from "@/lib/chatWake";
-import { claudeCodeJobs, goalTurnEnded, type GoalEnv } from "@/lib/goalMode";
-import { GoalCard } from "@/components/goal/GoalCard";
-import { WrapUpTray } from "@/components/WrapUpTray";
-import { lastWrapUpOf, type WrapUp } from "@/lib/turnWrapUp";
-import { proposalsOf } from "@/lib/proposeTask";
-import { draftModKey, matchModCommand, modKeyOf, useMods } from "@/lib/mods/useMods";
+import { resumeInterruptedTurns, wakeChatForShells, wakeClaudeCodeChat, type WakeEnv } from "@/lib/chatWake";
+import { goalTurnEnded, type GoalEnv } from "@/lib/goalMode";
+import { draftModKey, matchModCommand, modKeyOf } from "@/lib/mods/useMods";
 import { useComputerControlLayout } from "@/lib/useComputerControlLayout";
 import { modHost } from "@/lib/mods/io";
 import { ModBackdrop } from "@/components/mods/ModBackdrop";
@@ -144,70 +94,45 @@ import { projectTurnEnded } from "@/lib/projects/projectHost";
 import { isProjectHubDir } from "@/lib/projects/projectStore";
 import { findThread, projectRoleOf } from "@/lib/projects/projectDirectory";
 import { projectById } from "@/lib/projects/projectStore";
-import { routinePaused } from "@/lib/projects/projectPause";
 import { useJsonStable, useStableHandlers, useStableSet } from "@/lib/stableProps";
-import { MountWhenOpened } from "@/components/MountWhenOpened";
 import { noteVoiceChatCreated, useVoiceTurns } from "@/lib/claudeVoice/voiceTurns";
-import { NEW_VOICE_CHAT } from "@/lib/claudeVoice/call";
 import { VOICE_EFFORT } from "@/lib/claudeVoice/speech";
 import { prewarmNewChat } from "@/lib/claudeCodePrewarm";
-
-const uid = () => Math.random().toString(36).slice(2, 11);
-
-// Loaded the first time they show, not at start-up: Settings, the full pages and the dialogs.
-const SettingsPanel = lazyRetry(() => import("@/components/SettingsPanel").then((m) => ({ default: m.SettingsPanel })));
-const ManageModelsModal = lazyRetry(() => import("@/components/ManageModelsModal").then((m) => ({ default: m.ManageModelsModal })));
-const DoctorModal = lazyRetry(() => import("@/components/DoctorModal").then((m) => ({ default: m.DoctorModal })));
-const HelpModal = lazyRetry(() => import("@/components/HelpModal").then((m) => ({ default: m.HelpModal })));
-const ShortcutsModal = lazyRetry(() => import("@/components/ShortcutsModal").then((m) => ({ default: m.ShortcutsModal })));
-const SessionSearchModal = lazyRetry(() => import("@/components/SessionSearchModal").then((m) => ({ default: m.SessionSearchModal })));
-const TrustWorkspaceModal = lazyRetry(() => import("@/components/TrustWorkspaceModal").then((m) => ({ default: m.TrustWorkspaceModal })));
-const OpenProjectModal = lazyRetry(() => import("@/components/OpenProjectModal").then((m) => ({ default: m.OpenProjectModal })));
-const ProjectOnboardingModal = lazyRetry(() => import("@/components/ProjectOnboardingModal").then((m) => ({ default: m.ProjectOnboardingModal })));
-const CustomizePanel = lazyRetry(() => import("@/components/CustomizePanel").then((m) => ({ default: m.CustomizePanel })));
-const RoutinesPanel = lazyRetry(() => import("@/components/RoutinesPanel").then((m) => ({ default: m.RoutinesPanel })));
-const SessionsPage = lazyRetry(() => import("@/components/SessionsPage").then((m) => ({ default: m.SessionsPage })));
-const ArtifactsPage = lazyRetry(() => import("@/components/artifacts/ArtifactsPage").then((m) => ({ default: m.ArtifactsPage })));
-const RewindDialog = lazyRetry(() => import("@/components/RewindDialog").then((m) => ({ default: m.RewindDialog })));
-const ProjectsPage = lazyRetry(() => import("@/components/projects/ProjectsPage").then((m) => ({ default: m.ProjectsPage })));
+import { worktreeForNewSession, continueCliSession, replyFromNyxs } from "@/lib/app/chatStarts";
+import { renameSaved } from "@/lib/app/sessionNaming";
+import { toggleSessionView } from "@/lib/app/viewToggle";
+import { watchBackgroundShells } from "@/lib/app/backgroundShells";
+import { SectionPage } from "@/components/app/SectionPage";
+import { NewSessionScreen } from "@/components/app/NewSessionScreen";
+import { AppDialogs } from "@/components/app/AppDialogs";
+import { useNavSnapshots } from "@/lib/app/useNavSnapshots";
+import { useModelOptions } from "@/lib/app/useModelOptions";
+import { useResumeSession } from "@/lib/app/useResumeSession";
+import { useSideChatDock } from "@/lib/app/useSideChatDock";
+import { useAppSessionDirectory } from "@/lib/app/useAppSessionDirectory";
+import { useAppCommands } from "@/lib/app/useAppCommands";
+import { useQueuedMessages } from "@/lib/app/useQueuedMessages";
+import { useVisualPrompts } from "@/lib/app/useVisualPrompts";
+import { useSessionHostActions } from "@/lib/app/useSessionHostActions";
+import { useClaudeCodeWakes } from "@/lib/app/useClaudeCodeWakes";
+import { useShortcutActions } from "@/lib/app/useShortcutActions";
+import { useComposerAttach } from "@/lib/app/useComposerAttach";
+import { useResend } from "@/lib/app/useResend";
+import { useChatHandlers } from "@/lib/app/useChatHandlers";
+import { useChatInputProps } from "@/lib/app/useChatInputProps";
+import { usePaneProps } from "@/lib/app/usePaneProps";
+import { usePaneTopBars } from "@/components/app/usePaneTopBars";
+import { useTitleBarHandlers } from "@/lib/app/useTitleBarHandlers";
+import { useSidebarHandlers } from "@/lib/app/useSidebarHandlers";
+import { useSideChatProps } from "@/components/app/useSideChatProps";
+import type { ViewsPanelHandlers } from "@/components/app/handlerTypes";
 
 // Memoized here: App re-renders on every streaming tick and passes them the same props then.
 const TitleBar = memo(TitleBarBase);
 const ChatPane = memo(ChatPaneBase);
 
-type HandlersOf<P, K extends keyof P> = Required<Pick<P, K>>;
-type TitleBarHandlers = HandlersOf<ComponentProps<typeof TitleBarBase>, "onWhatsNew" | "onToggleView" | "onPrepareView" | "onToggleSidebar" | "onBack" | "onForward">;
-type SidebarHandlers = HandlersOf<
-  ComponentProps<typeof Sidebar>,
-  | "onOpenSearch" | "onSectionChange" | "onNewChat" | "onSelectChat" | "onDeleteChat" | "onRenameChat" | "onRenameSession"
-  | "onOpenSettings" | "onOpenUsage" | "onSelectSession" | "onDeleteSession" | "onRewindSession" | "onArchiveSession" | "onArchiveSessions"
-  | "onDeleteSessions" | "onNewSideChat" | "onForkSession" | "onScheduleSession" | "onSkillFromSession" | "onCopySession"
-  | "onMoveSession" | "uncommittedFilesOf" | "onOpenHelp" | "onOpenShortcuts" | "onOpenPrivacy" | "onOpenArchived" | "onNewSessionIn" | "onOpenFolder" | "onRemoveProject"
->;
-type ViewsPanelHandlers = HandlersOf<
-  ComponentProps<typeof ViewsPanel>,
-  "onCloseView" | "onMinimizeView" | "onRequestDevServer" | "onAddServer" | "onPickElement" | "onAttachImage"
->;
-/** What the bar over a pane's composer shows, as data (the memo of `paneTopBars` keys on it). */
-interface PaneTopBar {
-  id: string;
-  working: boolean;
-  claudeCode: boolean;
-  goal: Chat["goal"] | null;
-  /** The session's output tokens, for the goal card's own (GoalCard). */
-  output: number | null;
-  started: boolean;
-  gitDir: string | null;
-  sessionWorkspace: string | null;
-  /** The chat's last message, which its recap belongs to (SessionRecap). */
-  lastId: string | null;
-  /** The wrap-up its last reply ended with, and the tasks it proposed (WrapUpTray). */
-  wrapUp: WrapUp | null;
-  proposals: { title: string; message: string }[];
-}
 const NO_VIEWS: ViewId[] = [];
 const NO_PENDING: never[] = [];
-const NO_SIDE_MESSAGES: ChatMessage[] = [];
 
 export default function App() {
   // Too big for the React Compiler (it bails out on it anyway): App memoizes by hand what it
@@ -275,9 +200,6 @@ export default function App() {
     dismissProjectOnboarding,
   } = useWorkspace(() => setActiveId(null));
 
-
-
-
   const fillInputRef = useRef<((value: string | SendPayload) => void) | null>(null);
 
   const attachElementRef = useRef<((el: PickedElement) => void) | null>(null);
@@ -296,27 +218,7 @@ export default function App() {
   const commandRunEnv = useMemo(() => ({ workspace, openView: (v: string) => openView(v as ViewId) }), [workspace, openView]);
   const [whatsNewOpen, setWhatsNewOpen] = useState(false);
 
-  const applyNav = useCallback((snap: AppNavSnapshot) => {
-    setSection(snap.section);
-    setSettingsOpen(snap.settingsOpen);
-    setSettingsSection(snap.settingsSection);
-  }, [setSection, setSettingsOpen, setSettingsSection]);
-  const { canGoBack, canGoForward, navigate, goBack, goForward } = useAppNavigation(
-    { settingsOpen: false, section: "code", settingsSection: undefined },
-    applyNav,
-  );
-  const navSnapshot = useCallback(
-    (patch: Partial<AppNavSnapshot>): AppNavSnapshot => ({
-      settingsOpen,
-      settingsSection,
-      section,
-      ...patch,
-    }),
-    [settingsOpen, settingsSection, section],
-  );
-  const closeSettings = useCallback(() => {
-    navigate(navSnapshot({ settingsOpen: false, settingsSection: undefined }));
-  }, [navigate, navSnapshot]);
+  const { canGoBack, canGoForward, navigate, goBack, goForward, navSnapshot, closeSettings } = useNavSnapshots({ setSection, setSettingsOpen, setSettingsSection, settingsOpen, settingsSection, section });
 
   const effortRef = useRef(effort);
   useEffect(() => { effortRef.current = effort; }, [effort]);
@@ -358,31 +260,12 @@ export default function App() {
   const goalEnvRef = useRef<() => GoalEnv>(() => { throw new Error("goal env not ready"); });
   const backgroundWakerRef = useRef<BackgroundWaker | null>(null);
 
-
-
   const { searchProjectFiles, skillCommands, fileCommands, commandsRef } = useProjectCommands(workspace);
 
   const { sessions, sessionsLoaded, setSessions, orderedSessions, archivedSessions, refreshSessions, dropSessions, bumpRecent } =
     useSessionList(workspace, streamingIds.size === 0, (id) => id === liveActiveIdRef.current || streamingIdsRef.current.has(id));
 
-
-  const customProviderName = t.settings.customProviderName;
-  const modelOptions: Model[] = useMemo(
-    () =>
-      getActiveModels(settings).map((m) => ({
-        id: m.id,
-        name: m.name,
-        description: m.description,
-        badge: m.badge,
-        context: getContextWindow(m),
-        ...modelLogo(m),
-        provider: m.provider,
-        providerName: m.provider === "custom" ? customProviderName : PROVIDERS[m.provider]?.name,
-        providerLogo: PROVIDERS[m.provider]?.logo,
-        providerLogoMono: PROVIDERS[m.provider]?.logoMono,
-      })),
-    [settings, customProviderName],
-  );
+  const modelOptions = useModelOptions({ t, settings });
 
   const effectiveModel = modelOptions.some((m) => m.id === selectedModel)
     ? selectedModel
@@ -425,7 +308,6 @@ export default function App() {
 
   const reindexRag = useRagAutoIndex(workspace, streamingIds.size === 0);
 
-
   const shownSuggestion = usePromptSuggestion({
     activeId,
     streaming,
@@ -434,8 +316,6 @@ export default function App() {
     settings,
     model: effectiveModel,
   });
-
-
 
   const blockedIds = [...pending.map((p) => p.chatId), ...(pendingQuestion ? [pendingQuestion.chatId] : [])];
   const sessionStates = useSessionStates(classifyStates, sessions, blockedIds, streamingIds);
@@ -447,28 +327,7 @@ export default function App() {
 
   useSessionAutosave({ ready: chatsReady, workspace, activeChat, restorableMsgIds, withFileHistory, onSaved: refreshSessions });
 
-  const resumeSession = useCallback(
-    async (sessionId: string, sessionWorkspace?: string | null) => {
-      setSection("code");
-
-      const target = sessionWorkspace ?? loadWorkspace();
-      if (target && target !== loadWorkspace()) {
-        if (!(await ensureWorkspaceActive(target))) return;
-      }
-
-      if (liveChatsRef.current.some((c) => c.id === sessionId)) {
-        setActiveId(sessionId);
-        return;
-      }
-      // A long session shows its last page first; it isn't saved or sent to until it's all in.
-      if (target) await openSession(target, sessionId);
-    },
-    [ensureWorkspaceActive, openSession, liveChatsRef, setActiveId],
-  );
-  const showSession = useCallback(
-    (id: string) => void resumeSession(id, liveChatsRef.current.find((c) => c.id === id)?.workspace),
-    [resumeSession, liveChatsRef],
-  );
+  const { resumeSession, showSession } = useResumeSession({ setSection, ensureWorkspaceActive, liveChatsRef, setActiveId, openSession });
   const computerControlled = useComputerControlLayout(sidebarOpen, setSidebarOpen, activeId, showSession);
 
   const [confirm, confirmElement] = useConfirm();
@@ -479,25 +338,7 @@ export default function App() {
   /** Where a chat's turns work: its worktree, else the open project. */
   const workDirOfChat = (id: string) => chats.find((c) => c.id === id)?.worktree?.path ?? workspace;
 
-  /** The worktree a new session starts in when the composer's switch is on. Undefined: no
-   *  worktree (not a git project, or the user goes on without one after it failed). Null: the
-   *  user gave up sending. */
-  const startSessionWorktree = async (ws: string | null, id: string) => {
-    if (!ws || !(await worktreeSupported(ws))) return undefined;
-    try {
-      const wt = await createSessionWorktree(ws, id, undefined, worktreeBaseOf(ws));
-      await allowWorkspaceAccess(wt.path);
-      return wt;
-    } catch (e) {
-      const goOn = await confirm({
-        title: t.worktree.failedTitle,
-        message: t.worktree.failedBody.replace("{error}", localizedError(e)),
-        confirmLabel: t.worktree.continueWithout,
-        cancelLabel: t.modals.cancel,
-      });
-      return goOn ? undefined : null;
-    }
-  };
+  const startSessionWorktree = (ws: string | null, id: string) => worktreeForNewSession(ws, id, { confirm, t });
 
   // What the session actions (archive, rewind, delete, fork) read and change; built when one runs.
   const sessionActionsEnv = (): SessionActionsEnv => ({
@@ -527,52 +368,12 @@ export default function App() {
 
   const chooseWorkspace = () => { void pickAndTrustWorkspace(); };
 
-  /** The views menu and its shortcuts: closing a view (Files with an unsaved file) asks as its X does. */
-  // The side chat has a conversation to forget on close and a minimized card besides the view.
-  const toggleViewOf = (v: ViewId) => {
-    // The panel belongs to the session (see panelShown): from a full page (Plugins, Routines…)
-    // a view's button goes back to the session with that view open, instead of closing it
-    // unseen.
-    if (section !== "code") {
-      navigate(navSnapshot({ section: "code", settingsOpen: false, settingsSection: undefined }));
-      if (openViews.includes(v)) return;
-      if (v === "sidechat") toggleSideChat();
-      else patchViews((cur) => withView(cur, v));
-      return;
-    }
-    if (v === "sidechat") toggleSideChat();
-    else toggleViewGuarded(v, openViews.includes(v), () => patchViews((cur) => toggledView(cur, v)));
-  };
+  const toggleViewOf = (v: ViewId) => toggleSessionView(v, { section, navigate, navSnapshot, openViews, patchViews });
   // The views panel (browser, previews, terminal…) shows beside a session only. Hidden, not
   // closed: back in the session its pages and terminals are as they were.
   const panelShown = viewsOpen && !computerControlled && section === "code";
 
-  // Each session's side chat: a view of its own panel, so switching sessions hides it with the
-  // rest of the panel; its minimized card shows only for the session on screen.
-  useEffect(() => { setSideChatFor(activeId); }, [activeId]);
-  useEffect(() => {
-    setSideChatHost({
-      dock: () => patchViews((cur) => withView(cur, "sidechat")),
-      undock: () => patchViews((cur) => withoutView(cur, "sidechat")),
-    });
-    return () => setSideChatHost(null);
-  }, [patchViews]);
-  const sideDocked = openViews.includes("sidechat");
-  // A minimized panel opened again, from its card or its title-bar button: its card goes.
-  useEffect(() => {
-    if (openViews.includes("preview")) forgetMinimized("preview");
-    if (openViews.includes("terminal")) forgetMinimized("terminal");
-  }, [openViews]);
-  useEffect(() => { setSideChatDocked(sideDocked); }, [sideDocked]);
-  const sideFloating = useSideChat().sessions[sideKey(activeId)]?.floating ?? false;
-  // Only for a session with messages: there's nothing to ask about before, and a new session
-  // only gets its id with its first message.
-  const sideAvailable = (activeChat?.messages.length ?? 0) > 0;
-  useEffect(() => {
-    setSideChatAvailable(sideAvailable);
-    // Emptied by /clear while open.
-    if (!sideAvailable && (sideDocked || sideFloating)) closeSideChat();
-  }, [sideAvailable, sideDocked, sideFloating]);
+  const { sideDocked, sideFloating } = useSideChatDock({ activeId, patchViews, openViews, activeChat });
 
   const selectWorkspace = useCallback(async (path: string) => {
     if (path === workspace) return;
@@ -625,23 +426,7 @@ export default function App() {
     );
   }, [chats, workspace, effectiveModel, modelOptions, hydratedRef, modeRef, setChats, setActiveId]);
 
-  /** /resume: a Claude Code CLI session continues here as a saved chat of the project. */
-  const importCliSession = (session: CliSessionSummary, messages: CliMessage[]) => {
-    if (!workspace) return;
-    const chat = chatFromCliSession({
-      chatId: newChatId(chats),
-      workspace,
-      session,
-      messages,
-      model: effectiveModel.startsWith("claude-code:") ? effectiveModel : "claude-code:opus",
-      permissionMode: modeRef.current,
-    });
-    hydratedRef.current.add(chat.id);
-    setChats((prev) => [chat, ...prev]);
-    setActiveId(chat.id);
-    setSection("code");
-    void saveSession(workspace, chat, Date.now()).then(refreshSessions);
-  };
+  const importCliSession = (session: CliSessionSummary, messages: CliMessage[]) => continueCliSession(session, messages, { workspace, chats, effectiveModel, modeRef, hydratedRef, setChats, setActiveId, setSection, refreshSessions });
 
   // A routine made from a session runs in that session's project: the project opens first, and
   // the routine starts once it is the open one (the chat and its turn take the open folder).
@@ -688,46 +473,7 @@ export default function App() {
     return () => { void off.then((fn) => fn()); };
   }, [latest]);
 
-  // The chat's session cards (a session an agent created, a message from another) read this.
-  const blockedKey = blockedIds.join("\n");
-  // What each waiting session asks (a voice call tells the user), keyed by its text.
-  const asksKey = JSON.stringify([...waitingAsks(pending, pendingQuestion)]);
-  const sessionDirectory = useMemo(() => {
-    const saved = new Set(sessions.map((s) => s.id));
-    const blocked = new Set(blockedKey ? blockedKey.split("\n") : []);
-    const asks = new Map<string, string>(JSON.parse(asksKey) as [string, string][]);
-    // What each session at work is doing now, for the card of the sessions an agent created;
-    // and the question a finished one's last reply ends with.
-    const activity = new Map<string, string>();
-    const questions = new Map<string, string>();
-    for (const c of chats) {
-      const last = c.messages[c.messages.length - 1];
-      if (last?.role !== "assistant") continue;
-      const step = streamingIds.has(c.id) ? latestStep(last.content) : undefined;
-      if (step) activity.set(c.id, step);
-      const question = streamingIds.has(c.id) || last.notice ? undefined : questionAtEnd(last.content);
-      if (question) questions.set(c.id, question);
-    }
-    const entry = (e: { id: string; title: string; parentId?: string }) => ({
-      id: e.id,
-      title: e.title,
-      parentId: e.parentId,
-      working: streamingIds.has(e.id),
-      waiting: blocked.has(e.id),
-      activity: activity.get(e.id),
-      asks: asks.get(e.id),
-      question: questions.get(e.id),
-    });
-    return [...sessions.map(entry), ...chats.filter((c) => !saved.has(c.id)).map(entry)];
-  }, [sessions, chats, streamingIds, blockedKey, asksKey]);
-  useSessionDirectoryHost(sessionDirectory, latest.openFromNotification);
-  useEffect(() => {
-    if (!("__TAURI_INTERNALS__" in window)) return;
-    const off = listen<string>("notification-open", (e) => {
-      if (e.payload) latest.openFromNotification(e.payload);
-    });
-    return () => { void off.then((fn) => fn()); };
-  }, [latest]);
+  useAppSessionDirectory({ blockedIds, pending, pendingQuestion, sessions, chats, streamingIds, latest });
 
   useEffect(() => {
     const sched = createScheduler((task) => latest.runRoutine(task));
@@ -741,59 +487,11 @@ export default function App() {
     setChats((prev) => prev.map((c) => (c.id === id ? { ...c, title: t } : c)));
   };
 
-  const renameSavedSession = async (id: string, title: string) => {
-    const t = title.trim();
-    if (!t) return;
-    const ws = sessions.find((s) => s.id === id)?.workspace ?? workspace;
-    await renameSession(ws, id, t);
-    setSessions((prev) => prev.map((s) => (s.id === id ? { ...s, title: t } : s)));
-    setChats((prev) => prev.map((c) => (c.id === id ? { ...c, title: t } : c)));
-  };
+  const renameSavedSession = (id: string, title: string) => renameSaved(id, title, { sessions, workspace, setSessions, setChats });
 
-  const hasMessages = (activeChat?.messages.length ?? 0) > 0;
-  const appCommands = useMemo<SlashCommand[]>(() => {
-    const sc = t.slashCommands as unknown as Record<string, string>;
-    const loc = (name: string, fallback: string) => localizeCommandDescription(name, sc, fallback);
-    const builtins: SlashCommand[] = BUILTIN_COMMANDS
-      // The side chat reads the session's messages: not offered before there are any.
-      .filter((c) => c.name !== "btw" || hasMessages)
-      .map((c) => ({ ...c, description: loc(c.name, c.description) }));
-    const promptCmds: SlashCommand[] = BUILTIN_PROMPT_COMMANDS.map((c) => ({ name: c.name, description: loc(c.name, c.description) }));
-    const skillCmds: SlashCommand[] = skillCommands.map((c) => ({ name: c.name, description: loc(c.name, c.description) }));
-    const taken = new Set([...builtins, ...promptCmds, ...skillCmds].map((c) => c.name.toLowerCase()));
-    const fileCmds = fileCommands
-      .filter((c) => !taken.has(c.name.toLowerCase()))
-      .map((c) => ({ name: c.name, description: c.description }));
-    // A skill named like a built-in (a project's own `commit`) is listed once: as the one that runs,
-    // which is the first here, since sending checks them in this order.
-    const seen = new Set<string>();
-    return [...builtins, ...promptCmds, ...skillCmds, ...fileCmds].filter((c) => {
-      const name = c.name.toLowerCase();
-      if (seen.has(name)) return false;
-      seen.add(name);
-      return true;
-    });
-  }, [skillCommands, fileCommands, t, hasMessages]);
-  const appCommandNames = useMemo(() => [...BUILTIN_COMMANDS.map((c) => c.name), ...appCommands.map((c) => c.name)], [appCommands]);
-  // An artifact on screen takes the plugin theme off the whole window, as the full pages do.
-  const artifactOnScreen = useArtifactOnScreen();
-  const { modKey, modCommands } = useMods({ activeId, workspace, chats, reservedCommands: appCommandNames, themed: section === "code" && !artifactOnScreen });
-  const allCommands = useMemo<SlashCommand[]>(() => [...appCommands, ...modCommands], [appCommands, modCommands]);
+  const { artifactOnScreen, modKey, allCommands } = useAppCommands({ activeChat, t, skillCommands, fileCommands, activeId, workspace, chats, section });
 
-  /** A message from Nyxs in `chatId`, or in a new chat when there is none. */
-  const appendLocalAssistant = (content: string, chatId: string | null) => {
-    let id = chatId;
-    if (!id) {
-      id = newChatId(chats);
-      const chat: Chat = { id, title: "Comandos", workspace, messages: [], model: effectiveModel, permissionMode: modeRef.current };
-      hydratedRef.current.add(id);
-      setChats((prev) => [chat, ...prev]);
-      claimDraftViews(id);
-      setActiveId(id);
-    }
-    const msg: ChatMessage = { id: uid(), role: "assistant", content, createdAt: Date.now() };
-    setChats((prev) => prev.map((c) => (c.id === id ? { ...c, messages: [...c.messages, msg] } : c)));
-  };
+  const appendLocalAssistant = (content: string, chatId: string | null) => replyFromNyxs(content, chatId, { chats, workspace, effectiveModel, modeRef, hydratedRef, setChats, claimDraftViews, setActiveId });
 
   // Runs against the chat that issued the command, which may no longer be the open one when
   // the command waited in that chat's queue.
@@ -851,110 +549,13 @@ export default function App() {
   };
   useEffect(() => setVideoAgentStopper(abortTurn));
 
-  const queue = useMessageQueue<SendPayload>({
-    activeId,
-    busyIds,
-    send: async (item, chatId) => {
-      queuedUserMsgs.current.delete(item.id);
-      await turnDoneRef.current.get(chatId);
-      // To the chat it was queued in, even if the user opened another one meanwhile.
-      return handleSendRef.current?.(item.payload, item.displayText, chatId);
-    },
-    abort: abortTurn,
-    release: (item) => releasePreviews(item.payload.files),
-    prepare: async (item) => {
-      const p = item.payload;
-      const text = p.message.trim();
-      if (item.displayText || parseBuiltinCommand(text) || matchBuiltinPromptCommand(text) || matchCommand(text, commandsRef.current) || matchModCommand(text, modKey)) return null;
-      const out = await outgoingMessage(p);
-      if (!out) return null;
-      queuedUserMsgs.current.set(item.id, out.userMessage);
-      return { id: item.id, text: out.modelText, images: out.modelImages };
-    },
-  });
-  const queuedUserMsgs = useRef(new Map<string, ChatMessage>());
-  const queuedAsMessages = (items: { id: string }[]): ChatMessage[] => {
-    const now = Date.now();
-    return items.flatMap((it) => {
-      const m = queuedUserMsgs.current.get(it.id);
-      queuedUserMsgs.current.delete(it.id);
-      return m ? [{ ...m, createdAt: now }] : [];
-    });
-  };
+  const { queue, queuedAsMessages } = useQueuedMessages({ activeId, busyIds, turnDoneRef, handleSendRef, abortTurn, commandsRef, modKey });
 
   useReviewSync(activeId, workspace);
 
-  const [diffFocus, setDiffFocus] = useState<DiffFocus | null>(null);
-  /** Opens the changes view, at a file when one is given. */
-  const openReview = (path?: string) => {
-    if (path) setDiffFocus((prev) => ({ path, nonce: (prev?.nonce ?? 0) + 1 }));
-    openView("diff");
-  };
-  // `sendPrompt(text)` from a visual: sent like a message the user typed.
-  const sendVisualPrompt = (text: string, video?: VideoSelection) => {
-    const payload = { message: text, files: [], pastedContent: [], model: effectiveModel, isThinkingEnabled: false, ...(video ? { video } : {}) };
-    if (busy) queue.enqueue(payload);
-    else void handleSendRef.current?.(payload);
-  };
-  const latestUi = useStableHandlers({ openReview, sendVisualPrompt });
-  // A review card's "Show in diff" and "Walk through in diff".
-  useEffect(() => {
-    const onOpen = (e: Event) => latestUi.openReview((e as CustomEvent<string | undefined>).detail);
-    window.addEventListener(OPEN_DIFF_EVENT, onOpen);
-    return () => window.removeEventListener(OPEN_DIFF_EVENT, onOpen);
-  }, [latestUi]);
+  const { diffFocus, openReview, sendGitCommand } = useVisualPrompts({ openView, effectiveModel, busy, queue, handleSendRef, activeId, patchViews });
 
-  const sendGitCommand = (command: "/create-pr") =>
-    void handleSendRef.current?.({ message: command, files: [], pastedContent: [], model: effectiveModel, isThinkingEnabled: false });
-
-
-  // A visual moved to the side panel ("Show in another panel") gets its own view there.
-  // Each chat has its own visual: going to another chat leaves both panels as they were.
-  const panelVisual = useChatPanelVisual(activeId);
-  // `undefined` until the first run: a view kept from the last start has no visual left to show.
-  const prevPanelVisual = useRef<{ chat: string | null; visual: PanelVisual | null } | undefined>(undefined);
-  useEffect(() => {
-    const was = prevPanelVisual.current;
-    prevPanelVisual.current = { chat: activeId, visual: panelVisual };
-    if (was && was.chat !== activeId) return;
-    if (panelVisual) patchViews((cur) => withView(cur, "visual"));
-    else if (was && was.visual !== null) patchViews((cur) => (cur.views.includes("visual") ? withoutView(cur, "visual") : {}));
-  }, [panelVisual, activeId, patchViews]);
-
-  useEffect(() => {
-    const onPrompt = (e: Event) => latestUi.sendVisualPrompt((e as CustomEvent<string>).detail);
-    window.addEventListener(VISUAL_PROMPT_EVENT, onPrompt);
-    // The video editor's "Ask Nyxs…": the user's words, with what was selected there.
-    const onVideoAsk = (e: Event) => {
-      const { text, selection } = (e as CustomEvent<VideoAsk>).detail;
-      latestUi.sendVisualPrompt(text, selection);
-    };
-    window.addEventListener(VIDEO_ASK_EVENT, onVideoAsk);
-    return () => {
-      window.removeEventListener(VISUAL_PROMPT_EVENT, onPrompt);
-      window.removeEventListener(VIDEO_ASK_EVENT, onVideoAsk);
-    };
-  }, [latestUi]);
-
-  useEffect(() => {
-    const waker = new BackgroundWaker({
-      isTurnRunning: (chatId) => abortControllers.current.has(chatId),
-      readTail: async (shellId) =>
-        (await invoke<{ output: string }>("agent_bg_output", { id: shellId, after: 0, waitMs: 0 })).output,
-      wake: (chatId, shells) => void wakeChatRef.current?.(chatId, shells),
-    });
-    backgroundWakerRef.current = waker;
-    const unlisten = listen<{ id: string; status: string; code: number | null }>("bg-shell-exit", (e) => {
-      void waker.exited(e.payload.id, e.payload.status, e.payload.code);
-    });
-    // A monitor's new lines wake its chat's agent (the Monitor tool).
-    const unlistenOutput = listen<{ id: string; line: string }>("bg-shell-output", (e) => waker.output(e.payload.id, e.payload.line));
-    return () => {
-      void unlisten.then((f) => f());
-      void unlistenOutput.then((f) => f());
-      if (backgroundWakerRef.current === waker) backgroundWakerRef.current = null;
-    };
-  }, []);
+  useEffect(() => watchBackgroundShells({ abortControllers, wakeChatRef, backgroundWakerRef }), []);
 
   // What a turn reads and changes in the app; built when the turn starts.
   const turnEnv = (): TurnEnv => ({
@@ -1023,30 +624,7 @@ export default function App() {
     streamTurn: streamAssistantTurn,
   });
   useEffect(() => { wakeChatRef.current = (chatId, shells) => wakeChatForShells(chatId, shells, wakeEnv()); });
-  // A wrap-up card's or a notification's button: sent to its own session, open or not.
-  const sessionHostRef = useRef<SessionHost | null>(null);
-  useEffect(() => {
-    sessionHostRef.current = {
-      sendAsUser: (chatId, text, shown) => {
-        const model = liveChatsRef.current.find((c) => c.id === chatId)?.model ?? effectiveModel;
-        const payload = { message: text, files: [], pastedContent: [], model, isThinkingEnabled: false };
-        if (busyIds.has(chatId)) queue.enqueue(payload, shown, chatId);
-        else void handleSendRef.current?.(payload, shown, chatId);
-      },
-      markCutBySleep: (chatId, turn) => markCutBySleep(chatId, turn, wakeEnv()),
-      continueCut: (chatId) => void continueCutTurn(chatId, wakeEnv()),
-      startSession: (title, prompt) => startChatWithPrompt(clampTitle(title), prompt),
-    };
-  });
-  useSessionHost(sessionHostRef);
-  useEffect(() => {
-    goalEnvRef.current = () => ({
-      ...wakeEnv(),
-      liveChat: (chatId) => liveChatsRef.current.find((c) => c.id === chatId),
-      queued: (chatId) => queue.hasQueued(chatId),
-      backgroundJobs: (chatId) => [...claudeCodeJobs(chatId), ...(backgroundWakerRef.current?.running(chatId) ?? [])],
-    });
-  });
+  useSessionHostActions({ liveChatsRef, effectiveModel, busyIds, queue, handleSendRef, wakeEnv, startChatWithPrompt, goalEnvRef, backgroundWakerRef });
 
   useSessionBridge({
     streamAssistantTurn,
@@ -1123,22 +701,7 @@ export default function App() {
     prewarm: () => void prewarmNewChat({ modelId: effectiveModel, effort: VOICE_EFFORT, planMode: permissionMode === "plan", workspace }),
   });
 
-  useEffect(() => onClaudeCodeWake(latestWake.wakeClaudeCode), [latestWake]);
-  useEffect(() => {
-    if (!chatsReady) return;
-    void reattachClaudeCodeRuns();
-    void latestWake.resumeInterrupted();
-  }, [chatsReady, latestWake]);
-  useEffect(
-    () =>
-      onClaudeCodeUnattendedPermission(async (sessionId, toolName, input) => {
-        const chat = liveChatsRef.current.find(
-          (c) => claudeCodeSessionOf(c.messages.map((m) => m.responseMessages)) === sessionId,
-        );
-        return isAllowed(chat?.id, toolName, input);
-      }),
-    [isAllowed, liveChatsRef],
-  );
+  useClaudeCodeWakes({ latestWake, chatsReady, liveChatsRef, isAllowed });
 
   const stop = () => {
     if (!activeId) return;
@@ -1164,32 +727,9 @@ export default function App() {
     setNotifyContext(activeId, (id) => sessions.find((s) => s.id === id)?.title ?? summaries.find((c) => c.id === id)?.title);
   });
 
-  const shortcutsRef = useRef<AppShortcutActions | null>(null);
-  useAppShortcuts(shortcutsRef);
-  useEffect(() => {
-    shortcutsRef.current = {
-      streaming: busy,
-      stop,
-      newChat,
-      toggleSettings: () => navigate(navSnapshot({ settingsOpen: !settingsOpen, settingsSection: undefined })),
-      toggleShortcuts: () => setShortcutsOpen((o) => !o),
-      openFind: () => setFindOpen(true),
-      toggleSessionSearch: () => setSessionSearchOpen((o) => !o),
-      toggleSidebar: () => setSidebarOpen((o) => !o),
-      closeViews: () => setViewsOpen(false),
-      toggleView: toggleViewOf,
-      openNewTerminal: () => {
-        patchViews((cur) => withView(cur, "terminal"));
-        window.dispatchEvent(new Event(NEW_TERMINAL_EVENT));
-      },
-      goBack,
-      goForward,
-      cycleSession: (step) => {
-        const id = adjacentSession(activeId, step, orderedSessions.map((s) => s.id));
-        if (id) void resumeSession(id, sessions.find((s) => s.id === id)?.workspace);
-      },
-      moveToBackground: () => moveCommandsToBackground(activeId ?? undefined),
-    };
+  const shortcutsRef = useShortcutActions({
+    busy, stop, newChat, navigate, navSnapshot, settingsOpen, setShortcutsOpen, setFindOpen, setSessionSearchOpen, setSidebarOpen, setViewsOpen,
+    toggleViewOf, patchViews, goBack, goForward, activeId, orderedSessions, resumeSession, sessions,
   });
 
   const steer = (payload: SendPayload, displayText?: string) => {
@@ -1205,23 +745,7 @@ export default function App() {
   const requestAddServer = () => { if (!streaming) sendAction(ADD_DEV_SERVER_PROMPT); };
   const requestDevServer = () => { if (!streaming) sendAction(START_DEV_SERVER_PROMPT); };
 
-  const pickElementContext = (element: PickedElement) => {
-    const reply = replyAttachTarget();
-    if (reply) reply.element(element);
-    else attachElementRef.current?.(element);
-  };
-
-  const attachPreviewImage = (file: File) => {
-    const reply = replyAttachTarget();
-    if (reply) reply.files([file]);
-    else attachFilesRef.current?.([file]);
-  };
-  // The image viewer's "Add to message" (an annotated picture) lands where a page's screenshot does.
-  const latestAttach = useStableHandlers({ attachPreviewImage });
-  useEffect(() => {
-    setComposerAttach((files) => files.forEach((f) => latestAttach.attachPreviewImage(f)));
-    return () => setComposerAttach(null);
-  }, [latestAttach]);
+  const { pickElementContext, attachPreviewImage } = useComposerAttach({ attachElementRef, attachFilesRef });
 
   const applyPlan = () => {
     handlePermissionModeChange("acceptEdits");
@@ -1229,122 +753,20 @@ export default function App() {
     sendAction(applyPlanPrompt(activeChat?.plan), effectiveModel);
   };
 
-  const resendFrom = (userMessageId: string, text?: string) => {
-    if (!activeId || streaming) return;
-    const chatId = activeId;
-    const chat = liveChatsRef.current.find((c) => c.id === chatId);
-    const resend = chat && resendOf(chat.messages, userMessageId, text, effectiveModel);
-    if (!resend) return;
-    liveChatsRef.current = liveChatsRef.current.map((c) => (c.id === chatId ? { ...c, messages: resend.messages } : c));
-    setChats((prev) => prev.map((c) => (c.id === chatId ? { ...c, messages: resend.messages } : c)));
-    setTimeout(() => handleSendRef.current?.(resend.payload), 0);
-  };
-  const forkFrom = (messageId: string) => sessionActions.forkOpenChat(messageId, sessionActionsEnv());
-  // Stable: the panes get these inside an object prop, which the React Compiler would otherwise
-  // follow into the Date.now above as if it ran during render.
-  const { retryAssistant, editUserMessage, forkMessage } = useStableHandlers({
-    retryAssistant: (assistantId: string) => {
-      const chat = liveChatsRef.current.find((c) => c.id === liveActiveIdRef.current);
-      const asked = chat && userMessageBefore(chat.messages, assistantId);
-      if (asked) resendFrom(asked.id);
-    },
-    editUserMessage: (userId: string, text: string) => resendFrom(userId, text),
-    forkMessage: forkFrom,
+  const { retryAssistant, editUserMessage, forkMessage } = useResend({ activeId, streaming, liveChatsRef, effectiveModel, setChats, handleSendRef, sessionActionsEnv, liveActiveIdRef });
+
+  const h = useChatHandlers({
+    handleSend, stop, steer, navigate, navSnapshot, setManageModelsOpen, handleModelChange, handlePermissionModeChange, activeChat, setChats,
+    setEffort, chooseWorkspace, selectWorkspace, closeWorkspace, searchProjectFiles, workDir, queue, openView, revertTo, wakeEnv, openReview,
+    sendGitCommand, liveChatsRef, effectiveModel, settings, busy, applyPlan, respondPermission, respondQuestion, setActiveId, abortTurn, closePane,
+    patchMessage, setFindOpen, fillInputRef, openSessionToSide,
   });
 
-  // Handlers for the memoized children below (sidebar, title bar, views panel, chat panes and
-  // composers): stable, and always the latest version, so a streaming tick (App re-renders on
-  // each one) doesn't re-render them for new arrows alone.
-  const h = useStableHandlers({
-    send: handleSend,
-    stop,
-    steer,
-    openSettings: () => navigate(navSnapshot({ settingsOpen: true, settingsSection: undefined })),
-    manageModels: () => setManageModelsOpen(true),
-    changeModel: handleModelChange,
-    changePermissionMode: handlePermissionModeChange,
-    // In an open session the effort is that session's alone; the app's own, the one new sessions
-    // start with, changes from the composer with no session open.
-    changeEffort: (level: EffortLevel) => {
-      if (activeChat) setChats((prev) => prev.map((c) => (c.id === activeChat.id ? { ...c, effort: level } : c)));
-      else setEffort(level);
-    },
-    pickWorkspace: chooseWorkspace,
-    selectWorkspace: (p: string) => void selectWorkspace(p),
-    closeWorkspace,
-    // The chat's own files: its worktree's when it has one.
-    searchFiles: (query: string) => searchProjectFiles(workDir, query),
-    enqueue: queue.enqueue,
-    openView: (v: string) => openView(v as ViewId),
-    revert: revertTo,
-    continueTurn: (chatId: string) => void continueCutTurn(chatId, wakeEnv()),
-    openReview,
-    createPr: () => sendGitCommand("/create-pr"),
-    recapInput: (chatId: string) => {
-      const chat = liveChatsRef.current.find((c) => c.id === chatId);
-      return chat ? { messages: chat.messages, modelId: chat.model ?? effectiveModel, settings } : null;
-    },
-    replyToSelection: (message: string, { files, pastedContent, elements }: { files: AttachedFile[]; pastedContent: PastedSnippet[]; elements: PickedElement[] }) => {
-      const payload = { message, files, pastedContent, model: effectiveModel, isThinkingEnabled: false, elements: elements.length ? elements : undefined };
-      if (busy) queue.enqueue(payload);
-      else void handleSend(payload);
-    },
-    applyPlan,
-    respondPermission,
-    respondQuestion,
-    focusChat: (chatId: string) => setActiveId(chatId),
-    abortTurn,
-    closePane,
-    highlightsChange: (chatId: string, messageId: string, next: NonNullable<ChatMessage["highlights"]>) =>
-      patchMessage(chatId, messageId, (m) => ({ ...m, highlights: next.length ? next : undefined })),
-    closeFind: () => setFindOpen(false),
-    editGoal: (text: string) => fillInputRef.current?.(`/goal ${text}`),
-    clearGoal: (chatId: string) => setChats((prev) => prev.map((c) => (c.id === chatId ? { ...c, goal: undefined } : c))),
-    openSessionToSide,
+  const chatInputProps = useChatInputProps({
+    busy, chatWidth, modelOptions, effectiveModel, h, contextShown, contextTotal, loadContextDetails, loadPlanUsage, cachedPlanUsage, sessionUsage,
+    permissionMode, allowPermissionBypass, shownEffort, effortLevels, recommendedEffort, workspace, recentWorkspaces, allCommands, fillInputRef,
+    attachElementRef, attachFilesRef,
   });
-
-  // The chat box under a chat and the one on the new-chat page differ only in a few props.
-  // Primitives the compiler can tell apart from objects it may see mutated later.
-  const busyShown = !!busy;
-  const chatInputProps = useMemo(() => ({
-    widthClass: chatWidth,
-    models: modelOptions,
-    selectedModel: effectiveModel,
-    onModelChange: h.changeModel,
-    onSendMessage: h.send,
-    onOpenSettings: h.openSettings,
-    onManageModels: h.manageModels,
-    isStreaming: busyShown,
-    onStop: h.stop,
-    contextUsed: contextShown,
-    contextTotal: contextTotal,
-    onLoadContextDetails: loadContextDetails,
-    onLoadPlanUsage: loadPlanUsage,
-    cachedPlanUsage: cachedPlanUsage,
-    sessionUsage: sessionUsage,
-    permissionMode: permissionMode,
-    onPermissionModeChange: h.changePermissionMode,
-    allowPermissionBypass: allowPermissionBypass,
-    effort: shownEffort,
-    onEffortChange: h.changeEffort,
-    effortLevels: effortLevels,
-    recommendedEffort: recommendedEffort,
-    workspace: workspace,
-    onPickWorkspace: h.pickWorkspace,
-    recentWorkspaces: recentWorkspaces,
-    onSelectWorkspace: h.selectWorkspace,
-    onCloseWorkspace: h.closeWorkspace,
-    onSearchFiles: h.searchFiles,
-    commands: allCommands,
-    onSteer: h.steer,
-    fillRef: fillInputRef,
-    attachRef: attachElementRef,
-    attachFilesRef: attachFilesRef,
-  }) satisfies Partial<ComponentProps<typeof ClaudeChatInput>>, [
-    h, chatWidth, modelOptions, effectiveModel, busyShown, contextShown, contextTotal, loadContextDetails, loadPlanUsage, cachedPlanUsage,
-    sessionUsage, permissionMode, allowPermissionBypass, shownEffort, effortLevels, recommendedEffort, workspace,
-    recentWorkspaces, allCommands,
-  ]);
 
   /** Opens a session next to the open one; without an open chat, or for another folder's
    *  session, it just opens. */
@@ -1368,111 +790,11 @@ export default function App() {
     keepShown(ids);
   }, [shownIds, keepShown]);
 
-  // What both panes of a split view share; the per-chat state goes to each ChatPane.
-  const zoom = transcriptZoom(appearance.transcriptTextSize);
-  const { items: queueItems, delivering: queueDelivering, paused: queuePaused, edit: queueEdit, remove: queueRemove, move: queueMove, sendNow: queueSendNow, resume: queueResume } = queue;
-  const paneTranscript = useMemo(() => ({
-    zoom,
-    widthClass: chatWidth,
-    commandRunEnv,
-    restorableMsgIds,
-    onOpenView: h.openView,
-    onRevert: h.revert,
-    onRetry: retryAssistant,
-    onContinue: h.continueTurn,
-    onEdit: editUserMessage,
-    onFork: forkMessage,
-    onReviewChanges: h.openReview,
-    queue: { items: queueItems, delivering: queueDelivering, paused: queuePaused, onEdit: queueEdit, onRemove: queueRemove, onMove: queueMove, onSendNow: queueSendNow, onResume: queueResume },
-    onReplyToSelection: h.replyToSelection,
-  }), [
-    h, zoom, chatWidth, commandRunEnv, restorableMsgIds, retryAssistant, editUserMessage, forkMessage, queueItems,
-    queueDelivering, queuePaused, queueEdit, queueRemove, queueMove, queueSendNow, queueResume,
-  ]);
-  const planReady = permissionMode === "plan" && !streaming;
-  const panePrompts = useMemo(() => ({
-    widthClass: chatWidth,
-    planReady,
-    onApplyPlan: h.applyPlan,
-    onRespondPermission: h.respondPermission,
-    onAnswerQuestion: h.respondQuestion,
-  }), [h, chatWidth, planReady]);
-  const slashPlaceholder = tChat.slashCommandsPlaceholder;
-  const paneInput = useMemo(
-    () => ({ ...chatInputProps, placeholder: slashPlaceholder, suggestion: shownSuggestion, onQueue: h.enqueue }),
-    [h, chatInputProps, slashPlaceholder, shownSuggestion],
-  );
-  const coordinatorPlaceholder = t.projects.composerPlaceholder;
-  const coordinatorInput = useMemo(() => ({ ...paneInput, placeholder: coordinatorPlaceholder }), [paneInput, coordinatorPlaceholder]);
-  // A project row's menu in the sidebar: the same object while nothing in it changes.
-  const projectRowActions = useMemo(
-    () => ({ onSave: projectsApi.updateProject, onDelete: projectsApi.removeProject, models: modelOptions, defaultModel: effectiveModel }),
-    [projectsApi.updateProject, projectsApi.removeProject, modelOptions, effectiveModel],
-  );
-  const threadPlaceholder = t.projects.threadComposerPlaceholder;
-  const threadInput = useMemo(() => ({ ...paneInput, placeholder: threadPlaceholder }), [paneInput, threadPlaceholder]);
-  // Each pane's own handlers and prompts: the same objects while its chat stays in it.
-  const paneHandlers = useMemo(
-    () => new Map((shownIds ? shownIds.split("\n") : []).map((id) => [id, {
-      onFocus: () => h.focusChat(id),
-      onStop: () => h.abortTurn(id),
-      onClose: () => h.closePane(id),
-    }])),
-    [h, shownIds],
-  );
-  const pendingByChat = useMemo(() => {
-    const out = new Map<string, typeof pending>();
-    for (const p of pending) out.set(p.chatId, [...(out.get(p.chatId) ?? []), p]);
-    return out;
-  }, [pending]);
-  const usesClaudeCodeIn = (chat: Chat) => (chat.id === activeId ? usesClaudeCode : getModel(chat.model ?? effectiveModel, settings)?.provider === "claude-code");
-  // The bars over each pane's composer, built again only when what they show changes.
-  const topBarKey = `${JSON.stringify(paneChats.map((c): PaneTopBar => ({
-    id: c.id,
-    working: streamingIds.has(c.id),
-    claudeCode: usesClaudeCodeIn(c),
-    goal: c.goal ?? null,
-    output: c.goal ? (c.usageTotals?.output ?? null) : null,
-    started: c.messages.length > 0,
-    gitDir: c.worktree?.path ?? workspace,
-    sessionWorkspace: c.workspace ?? workspace,
-    lastId: c.messages[c.messages.length - 1]?.id ?? null,
-    wrapUp: lastWrapUpOf(c.messages[c.messages.length - 1]) ?? null,
-    proposals: proposalsOf(c.messages[c.messages.length - 1]),
-  })))}`;
-  const paneTopBars = useMemo(() => {
-    const bars = JSON.parse(topBarKey) as PaneTopBar[];
-    return new Map(bars.map((b) => [b.id, (
-      <>
-        <ModBand sessionKey={b.id} isWorking={b.working} />
-        {b.claudeCode && <PlanLimitBar chatId={b.id} />}
-        <SessionRecap chatId={b.id} lastId={b.lastId} streaming={b.working} wrappedUp={!!b.wrapUp} read={h.recapInput} />
-        {(b.wrapUp || b.proposals.length > 0) && b.lastId && !b.working && <WrapUpTray key={b.lastId} chatId={b.id} replyId={b.lastId} wrapUp={b.wrapUp} proposals={b.proposals} />}
-        {b.goal && (
-          <GoalCard
-            chatId={b.id}
-            goal={b.goal}
-            working={b.working}
-            sessionOutput={b.output ?? undefined}
-            onEdit={() => h.editGoal(b.goal?.text ?? "")}
-            onClear={() => h.clearGoal(b.id)}
-          />
-        )}
-        {b.started && (
-          <GitBar
-            key={`${b.gitDir ?? ""}\n${b.id}`}
-            workspace={b.gitDir}
-            sessionId={b.id}
-            sessionWorkspace={b.sessionWorkspace}
-            refreshKey={diffNonce}
-            disabled={b.working}
-            onOpenChanges={() => h.openReview()}
-            onCreatePr={h.createPr}
-          />
-        )}
-      </>
-    )]));
-  }, [h, topBarKey, diffNonce]);
+  const { paneTranscript, panePrompts, paneInput, coordinatorInput, projectRowActions, threadInput, paneHandlers, pendingByChat } = usePaneProps({
+    appearance, queue, chatWidth, commandRunEnv, restorableMsgIds, h, retryAssistant, editUserMessage, forkMessage, permissionMode, streaming, tChat,
+    chatInputProps, shownSuggestion, t, projectsApi, modelOptions, effectiveModel, shownIds, pending,
+  });
+  const paneTopBars = usePaneTopBars({ activeId, usesClaudeCode, effectiveModel, settings, paneChats, streamingIds, workspace, h, diffNonce });
   /** One session's conversation and composer: a pane of the chat area, or the thread open in
    *  its project's panel ("Steer this thread…"). */
   function renderPane(chat: Chat, key: string | number, inSplit: boolean) {
@@ -1508,27 +830,7 @@ export default function App() {
     [workspace, usesClaudeCode],
   );
 
-
-  const titleBarHandlers = useStableHandlers<TitleBarHandlers>({
-    onWhatsNew: () => setWhatsNewOpen(true),
-    onToggleView: toggleViewOf,
-    // Changes takes about a second of git runs to read: they start when the pointer reaches
-    // its button, and the view usually opens with them done.
-    onPrepareView: (v) => { if (v === "diff" && workDir) prefetchChanges(workDir, diffModeFor(workDir), loadDiffSettings().hideWhitespace); },
-    onToggleSidebar: () => setSidebarOpen((o) => !o),
-    onBack: goBack,
-    onForward: goForward,
-  });
-  const titleBarMenu = useStableHandlers<MenuBarActions>({
-    runShortcut: (id) => { if (shortcutsRef.current) runShortcutAction(id, shortcutsRef.current); },
-    newTerminal: () => shortcutsRef.current?.openNewTerminal(),
-    openFolder: chooseWorkspace,
-    openSettings: (s) => navigate(navSnapshot({ settingsOpen: true, settingsSection: s })),
-    whatsNew: () => setWhatsNewOpen(true),
-    goBack,
-    goForward,
-    cycleSession: (step) => shortcutsRef.current?.cycleSession(step),
-  });
+  const { titleBarHandlers, titleBarMenu } = useTitleBarHandlers({ setWhatsNewOpen, toggleViewOf, workDir, setSidebarOpen, goBack, goForward, shortcutsRef, chooseWorkspace, navigate, navSnapshot });
   const navToCode = () => navigate(navSnapshot({ section: "code", settingsOpen: false, settingsSection: undefined }));
   useOpenSectionEvent((s) => navigate(navSnapshot({ section: s, settingsOpen: false, settingsSection: undefined })));
   const artifactStart = useArtifactStart();
@@ -1542,84 +844,10 @@ export default function App() {
     },
     openPage: () => navigate(navSnapshot({ section: "artifacts", settingsOpen: false, settingsSection: undefined })),
   });
-  const sidebarHandlers = useStableHandlers<SidebarHandlers>({
-    onOpenSearch: () => setSessionSearchOpen(true),
-    onSectionChange: (s) => navigate(navSnapshot({ section: s, settingsOpen: false, settingsSection: undefined })),
-    onNewChat: newChat,
-    onSelectChat: (id) => {
-      setActiveId(id);
-      navToCode();
-    },
-    onDeleteChat: deleteChat,
-    onRenameChat: renameChat,
-    onRenameSession: (id, title) => { void renameSavedSession(id, title); },
-    onOpenSettings: () => navigate(navSnapshot({ settingsOpen: true, settingsSection: undefined })),
-    onOpenUsage: () => navigate(navSnapshot({ settingsOpen: true, settingsSection: "uso" })),
-    onSelectSession: (id) => { void resumeSession(id, sessions.find((s) => s.id === id)?.workspace); },
-    onDeleteSession: (id, withNested) => {
-      void sessionActions.deleteSessionsWithUndo([id], !!withNested, sessionActionsEnv).catch((e) => console.error("deleting session failed", e));
-    },
-    onRewindSession: (id) => { void sessionActions.rewindSavedSession(id, sessionActionsEnv()); },
-    onArchiveSession: (id) => { void sessionActions.archiveSession(id, sessionActionsEnv()); },
-    onArchiveSessions: (ids) => {
-      // One after the other: each may ask about its uncommitted files.
-      void (async () => {
-        for (const id of ids) await sessionActions.archiveSession(id, sessionActionsEnv());
-      })();
-    },
-    onDeleteSessions: (ids) => {
-      void sessionActions.deleteSessionsWithUndo(ids, false, sessionActionsEnv).catch((e) => console.error("deleting sessions failed", e));
-    },
-    onNewSideChat: (id) => {
-      openSideChatFor(id);
-      void resumeSession(id, sessions.find((s) => s.id === id)?.workspace);
-    },
-    onForkSession: (id) => {
-      void sessionActions.forkSession(id, sessionActionsEnv()).then((fork) => fork && resumeSession(fork.id, fork.workspace));
-    },
-    onScheduleSession: (id) => {
-      const session = sessions.find((s) => s.id === id);
-      startRoutineDraft({ name: session?.title || chats.find((c) => c.id === id)?.title || "", prompt: "", workspace: session?.workspace ?? workspace ?? undefined });
-      setSection("routines");
-    },
-    onSkillFromSession: (id) => {
-      // Opens the session, then its agent writes the skill from what it did there.
-      // A turn running there ends first, as for a queued message.
-      void (async () => {
-        await resumeSession(id, sessions.find((s) => s.id === id)?.workspace);
-        await turnDoneRef.current.get(id);
-        const shown = t.sidebarMenu.turnIntoSkillMessage;
-        await handleSendRef.current?.(textPayload(SKILL_FROM_SESSION_PROMPT, effectiveModel), shown, id);
-      })();
-    },
-    onCopySession: (id, what) => {
-      void sessionActions.sessionCopyText(id, what, sessionActionsEnv()).then((text) => {
-        if (text) void navigator.clipboard.writeText(text);
-      });
-    },
-    onMoveSession: (id, ws) => {
-      void sessionActions.moveSession(id, ws, sessionActionsEnv()).then((moved) => {
-        if (moved?.wasActive) void resumeSession(moved.id, moved.workspace);
-      });
-    },
-    uncommittedFilesOf,
-    onOpenHelp: () => setHelpOpen(true),
-    onOpenShortcuts: () => setShortcutsOpen(true),
-    onOpenPrivacy: () => navigate(navSnapshot({ settingsOpen: true, settingsSection: "privacidad" })),
-    // "View all" in the organize menu: every session, archived ones included, on their own page.
-    onOpenArchived: () => { refreshSessions(); navigate(navSnapshot({ section: "sessions", settingsOpen: false, settingsSection: undefined })); },
-    onNewSessionIn: (ws) => {
-      void ensureWorkspaceActive(ws).then((ok) => {
-        if (!ok) return;
-        newChat();
-        navToCode();
-      });
-    },
-    onOpenFolder: (ws) => { void invoke("agent_open_path", { path: ws }).catch(() => {}); },
-    onRemoveProject: (ws) => {
-      forgetWorkspace(ws);
-      refreshSessions();
-    },
+  const sidebarHandlers = useSidebarHandlers({
+    setSessionSearchOpen, navigate, navSnapshot, newChat, setActiveId, navToCode, deleteChat, renameChat, renameSavedSession, resumeSession,
+    sessions, sessionActionsEnv, chats, workspace, setSection, turnDoneRef, t, handleSendRef, effectiveModel, uncommittedFilesOf, setHelpOpen,
+    setShortcutsOpen, refreshSessions, ensureWorkspaceActive, forgetWorkspace,
   });
   const awaitingPermissionIds = useStableSet(pending.map((p) => p.chatId));
   const awaitingQuestionIds = useStableSet(pendingQuestion ? [pendingQuestion.chatId] : []);
@@ -1640,26 +868,7 @@ export default function App() {
     onPickElement: pickElementContext,
     onAttachImage: attachPreviewImage,
   });
-  // After the handlers above: the compiler takes a hook given closures over the chats as one
-  // that may change them, and these memos read a chat's messages.
-  const sideChatInput: SideChatInputBase = useMemo(
-    () => ({ models: modelOptions, onOpenSettings: h.openSettings, onManageModels: h.manageModels, workspace }),
-    [h, modelOptions, workspace],
-  );
-  // The side chat reads the conversation only when it sends: closed, it doesn't get every tick's.
-  const sideMessages = (sideDocked || sideFloating) && activeChat ? activeChat.messages : NO_SIDE_MESSAGES;
-  // The compiler can't tell these messages aren't changed later in App; App isn't compiled ("use no
-  // memo") and the memo only keeps the side chat from re-rendering on every tick.
-  /* eslint-disable react-hooks/preserve-manual-memoization */
-  const sideChatProps = useMemo(
-    () => ({ chatId: activeId, messages: sideMessages, modelId: effectiveModel, settings, input: sideChatInput }),
-    [activeId, sideMessages, effectiveModel, settings, sideChatInput],
-  );
-  /* eslint-enable react-hooks/preserve-manual-memoization */
-  const sideChatView = useCallback(
-    (pane: { onToggleMaximize: () => void; maximized: boolean }) => <SideChatPane key={sideKey(activeId)} {...sideChatProps} {...pane} />,
-    [activeId, sideChatProps],
-  );
+  const { sideChatProps, sideChatView } = useSideChatProps({ modelOptions, h, workspace, sideDocked, sideFloating, activeChat, activeId, effectiveModel, settings });
 
   return (
     <div className="isolate flex flex-col h-full w-full bg-bg-0 text-text-100">
@@ -1705,66 +914,14 @@ export default function App() {
       />
       )}
 
-
       <main data-side-chat-area className={cn("flex-1 flex flex-col min-w-0", panelMaximized && panelShown && "hidden")}>
-        {section === "customize" ? (
-          <Suspense fallback={null}><CustomizePanel workspace={workspace} onStartChat={startChatWithPrompt} /></Suspense>
-        ) : section === "projects" ? (
-          <Suspense fallback={null}>
-            <ProjectsPage
-              loaded={projectsApi.loaded}
-              models={modelOptions}
-              defaultModel={effectiveModel}
-              onOpen={projectsApi.openProject}
-              onCreate={projectsApi.createProject}
-              onSave={projectsApi.updateProject}
-              onDelete={projectsApi.removeProject}
-            />
-          </Suspense>
-        ) : section === "sessions" ? (
-          <Suspense fallback={null}>
-            <SessionsPage
-              sessions={recentsSessions}
-              archived={recentsArchived}
-              onOpen={(s) => { void resumeSession(s.id, s.workspace); }}
-              onOpenArchived={(s) => { void sessionActions.unarchiveSession(s, { refreshSessions }).then(() => resumeSession(s.id, s.workspace)); }}
-              onNewSession={() => { newChat(); navToCode(); }}
-              onRename={(id, title) => { void renameSavedSession(id, title); }}
-              onFork={sidebarHandlers.onForkSession}
-              onArchive={sidebarHandlers.onArchiveSession}
-              onUnarchive={(s) => { void sessionActions.unarchiveSession(s, { refreshSessions }); }}
-              onDelete={(id) => sidebarHandlers.onDeleteSession(id, false)}
-            />
-          </Suspense>
-        ) : section === "artifacts" ? (
-          <Suspense fallback={null}>
-            <ArtifactsPage
-              onOpen={(a) => { void artifactNav.open(a); }}
-              onStartType={(k) => { void artifactNav.startType(k); }}
-              onPromptType={artifactNav.startPrompt}
-              onNewChat={() => { newChat(); navToCode(); }}
-            />
-          </Suspense>
-        ) : section === "routines" ? (
-          <Suspense fallback={null}>
-            <RoutinesPanel
-              onRun={runRoutine}
-              onStartChat={startChatWithPrompt}
-              models={modelOptions}
-              defaultModel={effectiveModel}
-            />
-          </Suspense>
-        ) : section !== "code" ? (
-          <div className="flex-1 flex flex-col items-center justify-center text-center px-4">
-            <h2 className="text-2xl font-serif font-light text-text-200 mb-2">
-              {(t.sidebarMenu as Record<string, string>)[section] ?? sectionLabel(section)}{" "}
-              <span className="text-accent">·</span> {tApp.comingSoon}
-            </h2>
-            <p className="text-sm text-text-400">{tApp.sectionReserved}</p>
-          </div>
-        ) : (
-        <>
-        {activeChat ? (
+        <SectionPage
+          section={section} workspace={workspace} startChatWithPrompt={startChatWithPrompt} projectsApi={projectsApi} modelOptions={modelOptions}
+          effectiveModel={effectiveModel} recentsSessions={recentsSessions} recentsArchived={recentsArchived} resumeSession={resumeSession}
+          refreshSessions={refreshSessions} newChat={newChat} navToCode={navToCode} renameSavedSession={renameSavedSession} sidebarHandlers={sidebarHandlers}
+          artifactNav={artifactNav} runRoutine={runRoutine} t={t} tApp={tApp}
+        />
+        {section === "code" && (activeChat ? (
           <SessionDropZone enabled={splitViewOn} onOpenSession={openSessionToSide}>
             <ProjectFrame
               chat={projectPair ? projectPair.coordinator : activeChat}
@@ -1796,41 +953,11 @@ export default function App() {
           </SessionDropZone>
         ) : (
           // A new session with no messages yet: drifting glyphs behind the empty screen.
-          <NewChatGround artifact={artifactStart}>
-            <div className="relative flex-1 min-h-0 overflow-y-auto custom-scrollbar px-4 pt-6">
-              {artifactStart && <ArtifactStartGreeting />}
-              {workspace && lastHere && !artifactStart && (
-                <div className="max-w-2xl mx-auto px-2 mt-3 flex justify-center">
-                  <button
-                    onClick={() => void resumeSession(lastHere.id, lastHere.workspace ?? workspace)}
-                    className="inline-flex items-center gap-2 px-3.5 py-2 rounded-[8px] border border-bg-300 bg-bg-100 text-sm text-text-200 hover:bg-bg-200 transition-colors"
-                  >
-                    <span className="w-1.5 h-1.5 rounded-full bg-accent" />
-                    <span className="truncate max-w-[20rem]">
-                      {tApp.continueLastSession}
-                      {lastHere.title ? ` · ${lastHere.title}` : ""}
-                    </span>
-                  </button>
-                </div>
-              )}
-            </div>
-            <div className="relative px-4 pb-2 pt-2 shrink-0">
-              <div className={cn("relative mx-auto", chatWidth)}>
-                <ClaudeChatInput
-                  {...chatInputProps}
-                  placeholder={tChat.codingRequestPlaceholder}
-                  lockWorkspace={false}
-                  mascot="intro"
-                  topBar={draftTopBar}
-                  draftKey={`new:${workspace ?? ""}`}
-                  voiceChatId={usesClaudeCode && workspace ? NEW_VOICE_CHAT : undefined}
-                />
-              </div>
-            </div>
-          </NewChatGround>
-        )}
-        </>
-        )}
+          <NewSessionScreen
+            artifactStart={artifactStart} workspace={workspace} lastHere={lastHere} resumeSession={resumeSession} tApp={tApp} chatWidth={chatWidth}
+            chatInputProps={chatInputProps} tChat={tChat} draftTopBar={draftTopBar} usesClaudeCode={usesClaudeCode}
+          />
+        ))}
       </main>
 
       <ViewsPanel
@@ -1849,117 +976,20 @@ export default function App() {
       />
       </div>
 
-      <MountWhenOpened open={settingsOpen}>
-      <SettingsPanel
-        open={settingsOpen}
-        settings={settings}
-        workspace={workspace}
-        onClose={closeSettings}
-        onSectionChange={setSettingsSection}
-        onChange={setSettings}
-        rules={rules}
-        onDeleteRule={deleteRule}
-        onClearRules={clearRules}
-        onWhatsNew={() => { closeSettings(); setWhatsNewOpen(true); }}
-        initialSection={settingsSection}
+      <AppDialogs
+        settingsOpen={settingsOpen} settings={settings} workspace={workspace} closeSettings={closeSettings} setSettingsSection={setSettingsSection}
+        setSettings={setSettings} rules={rules} deleteRule={deleteRule} clearRules={clearRules} setWhatsNewOpen={setWhatsNewOpen} settingsSection={settingsSection}
+        manageModelsOpen={manageModelsOpen} setManageModelsOpen={setManageModelsOpen} navigate={navigate} navSnapshot={navSnapshot} doctorOpen={doctorOpen}
+        setDoctorOpen={setDoctorOpen} permissionMode={permissionMode} effectiveModel={effectiveModel} helpOpen={helpOpen} setHelpOpen={setHelpOpen}
+        skillCommands={skillCommands} fileCommands={fileCommands} shortcutsOpen={shortcutsOpen} setShortcutsOpen={setShortcutsOpen} sessionSearchOpen={sessionSearchOpen}
+        setSessionSearchOpen={setSessionSearchOpen} recentWorkspaces={recentWorkspaces} resumeSession={resumeSession} pendingOpenProject={pendingOpenProject}
+        respondOpenProject={respondOpenProject} pendingRewind={pendingRewind} confirmRewind={confirmRewind} cancelRewind={cancelRewind} confirmElement={confirmElement}
+        pendingTrust={pendingTrust} respondTrust={respondTrust} pendingOnboarding={pendingOnboarding} createProjectMemory={createProjectMemory}
+        dismissProjectOnboarding={dismissProjectOnboarding}
       />
-      </MountWhenOpened>
-
-      <MountWhenOpened open={manageModelsOpen}>
-      <ManageModelsModal
-        open={manageModelsOpen}
-        settings={settings}
-        onChange={setSettings}
-        onClose={() => setManageModelsOpen(false)}
-        onConnectProvider={() => navigate(navSnapshot({ settingsOpen: true, settingsSection: "providers" }))}
-      />
-      </MountWhenOpened>
-
-      <MountWhenOpened open={doctorOpen}>
-      <DoctorModal
-        open={doctorOpen}
-        onClose={() => setDoctorOpen(false)}
-        settings={settings}
-        workspace={workspace}
-        permissionMode={permissionMode}
-        selectedModel={effectiveModel}
-      />
-      </MountWhenOpened>
-
-      <MountWhenOpened open={helpOpen}>
-      <HelpModal
-        open={helpOpen}
-        onClose={() => setHelpOpen(false)}
-        skillCommands={skillCommands}
-        fileCommands={fileCommands}
-      />
-      </MountWhenOpened>
-
-      <MountWhenOpened open={shortcutsOpen}>
-        <ShortcutsModal open={shortcutsOpen} onClose={() => setShortcutsOpen(false)} />
-      </MountWhenOpened>
-      <Suspense fallback={null}>
-      {sessionSearchOpen && (
-        <SessionSearchModal
-          onClose={() => setSessionSearchOpen(false)}
-          workspaces={[workspace, ...recentWorkspaces]}
-          onOpen={(hit) => { void resumeSession(hit.sessionId, hit.workspace); }}
-        />
-      )}
-      </Suspense>
-
-      <Suspense fallback={null}>
-      {pendingOpenProject && (
-        <OpenProjectModal
-          onOpen={() => respondOpenProject(true)}
-          onCancel={() => respondOpenProject(false)}
-        />
-      )}
-
-      {pendingRewind && (
-        <RewindDialog
-          prompt={pendingRewind.prompt}
-          preview={pendingRewind.preview}
-          onConfirm={(mode) => void confirmRewind(mode)}
-          onCancel={cancelRewind}
-        />
-      )}
-      </Suspense>
-      {confirmElement}
-      <Suspense fallback={null}>
-      {pendingTrust && (
-        <TrustWorkspaceModal
-          path={pendingTrust.path}
-          kind={pendingTrust.kind}
-          status={pendingTrust.status}
-          findings={pendingTrust.findings}
-          onTrust={() => respondTrust(true)}
-          onCancel={() => respondTrust(false)}
-        />
-      )}
-
-      {pendingOnboarding && (
-        <ProjectOnboardingModal
-          name={pendingOnboarding.name}
-          onCreate={() => void createProjectMemory()}
-          onDismiss={dismissProjectOnboarding}
-        />
-      )}
-      </Suspense>
 
       <PublishHost />
       <TooltipLayer />
     </div>
-  );
-}
-
-/** The new session's ground: drifting glyphs, or for an artifact's new chat the artifact's own
- *  plain surface (ArtifactSurface). */
-function NewChatGround({ artifact, children }: { artifact: boolean; children: ReactNode }) {
-  if (artifact) return <ArtifactSurface className="flex-1 flex flex-col min-h-0">{children}</ArtifactSurface>;
-  return (
-    <GlyphBackground className="flex-1 flex flex-col min-h-0" glowColor="var(--text-400)" shapeColor="var(--accent)">
-      {children}
-    </GlyphBackground>
   );
 }

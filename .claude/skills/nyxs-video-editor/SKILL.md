@@ -23,7 +23,9 @@ tool or default changes, change the guide in the same commit.
   `<Player>`; messages in `src/lib/video/playerProtocol.ts`), `nyxs/engine/` (what the player AND the render
   draw), and `nyxs/*.mjs` scripts the app runs with the runtime's Node (`render`, `reframe`, `review`…).
 - **Rust**: `src-tauri/src/video/` (media, pan WAVs, reframe model download, renders, loudness).
-- **Agent**: `src/lib/videoTools.ts` (tools), `src/lib/video/agentEdits.ts` (edits the tools and the UI share),
+- **Agent**: `src/lib/videoTools.ts` (the registry, its order, `editor` and `batch`) with the tools in
+  `src/lib/video/tools/` (one file per theme: `overview`, `review`, `media`, `projects`, `view`, `clips`, `scenes`, `footage`,
+  `output`; what they share in `toolDef`, `shared`, `jobs`, `describe` and `capture`), `src/lib/video/agentEdits.ts` (edits the tools and the UI share),
   `src/lib/video/commands.ts` (the command registry the `editor` tool lists and runs).
 
 ## Rules

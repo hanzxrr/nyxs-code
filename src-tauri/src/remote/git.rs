@@ -1,6 +1,6 @@
 //! git on a remote machine, for the code that runs it here with `Command::new("git")`
 //! (worktrees, shadow snapshots): the same arguments, run there through the helper, with the
-//! same results and error messages as the local helpers in `worktree.rs`.
+//! same results and error messages as the local helpers in `worktree/git.rs`.
 
 use std::collections::HashMap;
 

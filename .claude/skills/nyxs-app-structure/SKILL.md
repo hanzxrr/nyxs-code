@@ -45,6 +45,8 @@ or in the component that uses it.
 | `src/components/ChatPane.tsx` | One chat's transcript, banners and composer, with its own scroll (`useChatScroll`). Split view mounts two; the focused pane is always `activeId`, and the other swaps in its own model and state (`unfocusedInput`). |
 | `src/lib/useSplitView.ts` | The two sessions of split view, reconciled during render with the open chat (with tests). |
 | `src/lib/sessionState.ts` | `useSessionStates`: the sidebar's blocked/review/done badges. |
+| `src/lib/app/` | What was App's own wiring, by topic: `useSidebarHandlers`, `useTitleBarHandlers`, `useChatHandlers` (`h`), `useChatInputProps` and `usePaneProps` (the panes and composers), `useAppCommands`, `useQueuedMessages`, `useVisualPrompts`, `useShortcutActions`, `useAppSessionDirectory`, `useSideChatDock`… Each takes `Pick<AppScope, …>` (`appScope.ts`), the names it uses. |
+| `src/components/app/` | App's JSX: `AppDialogs` (Settings and every dialog), `SectionPage` (the full pages), `NewSessionScreen`, `usePaneTopBars`, `useSideChatProps`. |
 
 The composer under a chat (in `ChatPane`, via `paneInput`) and the one on the new-chat page share
 their props through `chatInputProps`; add a prop there unless it really differs between them.
@@ -52,12 +54,17 @@ Objects passed to `ChatPane` (`paneTranscript`, `panePrompts`) must hold stable 
 React Compiler treats functions inside an object prop as possibly called during render (see
 `forkMessage`).
 
-What is left in App.tsx (about 1270 lines) is coordination: building the `TurnEnv`, `SendEnv`,
+What is left in App.tsx (about 970 lines) is coordination: building the `TurnEnv`, `SendEnv`,
 `WakeEnv` and `SessionActionsEnv` objects when they are used, small actions (resend, rename,
 start a chat with a prompt), and the JSX wiring of the sidebar, panels and dialogs. A new turn-related behaviour
 goes in `assistantTurn.ts` (extend `TurnEnv` if it needs something from App) with a test, not in
 App. Sending goes in `sendMessage.ts` and waking a chat in `chatWake.ts`, the same way. Pure
 message logic goes in `chatMessages.ts`.
+
+A hook in `src/lib/app/` starts with `"use no memo"`: App isn't compiled, memoizes by hand and
+reads some state outside React while rendering, so a hook taken out of it must not be compiled
+either, or the built app would keep the first value it read. They are called in the order their
+code had in App: effects run in that order.
 
 These modules are plain async functions run against an env, not hooks: App builds the env when
 it calls them (`turnEnv()`, `sendEnv()`, `wakeEnv()`, `sessionActionsEnv()`), so it reads App's state at that moment and

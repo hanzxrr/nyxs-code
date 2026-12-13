@@ -69,7 +69,7 @@ arranque el ayudante no cuenta el rato del diálogo.
   Nyxs instalado allí. Por eso dos PCs ven las mismas sesiones.
 - Terminal: `pty.rs` abre `ssh -tt` con la shell de la máquina en la carpeta del proyecto (con
   terminal propia, así que una contraseña se pide allí mismo).
-- Worktrees: `worktree_remote.rs` (desde `worktree.rs`): los de sesión y los de subagentes
+- Worktrees: `worktree/remote.rs`: los de sesión y los de subagentes
   viven en la máquina, en `~/.nyxs/worktree/<proyecto>/<id>` (o bajo la ubicación de Ajustes
   si empieza por `~/` o es una ruta absoluta de ese sistema). El estado sin confirmar se lleva
   al worktree de un subagente con un índice temporal y `read-tree`, y los parches van a

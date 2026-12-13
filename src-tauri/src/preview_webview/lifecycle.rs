@@ -1,0 +1,157 @@
+//! An open page's life after that: moved, hidden, reloaded, kept through a reload of the app, closed.
+
+use std::sync::Mutex;
+use std::time::Duration;
+
+use tauri::{AppHandle, LogicalPosition, LogicalSize, Manager};
+
+#[cfg(windows)]
+use super::layers::clip_window;
+use super::pages::{find, tab_lock, with_pages};
+
+#[tauri::command]
+pub async fn preview_set_bounds(
+    app: AppHandle,
+    tab: String,
+    x: f64,
+    y: f64,
+    width: f64,
+    height: f64,
+) -> Result<(), String> {
+    if let Some(wv) = find(&app, &tab) {
+        place(&wv, x, y, width, height)?;
+        // Only answer once the main thread got here: the panel sends the next bounds after this
+        // reply (previewWebview.ts), so a fast drag can't pile up moves the page then replays late.
+        let (done, mut applied) = tauri::async_runtime::channel::<()>(1);
+        app.run_on_main_thread(move || {
+            let _ = done.try_send(());
+        })
+        .map_err(|e| e.to_string())?;
+        let _ = applied.recv().await;
+    }
+    Ok(())
+}
+
+/// Moves and sizes the page in one step. Separate set_position and set_size calls leave it for a
+/// moment with the new position and the old size, sticking out of its box.
+pub(super) fn place(
+    wv: &tauri::Webview,
+    x: f64,
+    y: f64,
+    width: f64,
+    height: f64,
+) -> Result<(), String> {
+    wv.set_bounds(tauri::Rect {
+        position: LogicalPosition::new(x, y).into(),
+        size: LogicalSize::new(width, height).into(),
+    })
+    .map_err(|e| e.to_string())
+}
+
+/// Puts a tab's page in the background: hidden, but still loaded (with less memory, and
+/// suspended after a while: `preview_memory.rs`).
+#[tauri::command]
+pub async fn preview_hide(app: AppHandle, tab: String) -> Result<(), String> {
+    if let Some(wv) = find(&app, &tab) {
+        wv.hide().map_err(|e| e.to_string())?;
+        crate::preview_memory::hidden(&wv);
+    }
+    Ok(())
+}
+
+#[tauri::command]
+pub async fn preview_reload(app: AppHandle, tab: String) -> Result<(), String> {
+    if let Some(wv) = find(&app, &tab) {
+        wv.eval("location.reload()").map_err(|e| e.to_string())?;
+    }
+    Ok(())
+}
+
+/// Tabs whose page is waiting, hidden, for the reloaded app to pick it up again.
+static UNCLAIMED: Mutex<Option<std::collections::HashSet<String>>> = Mutex::new(None);
+
+const CLAIM_WINDOW: Duration = Duration::from_secs(45);
+
+static RELOADS: std::sync::atomic::AtomicU64 = std::sync::atomic::AtomicU64::new(0);
+
+pub(super) fn claim(tab: &str) {
+    if let Some(set) = UNCLAIMED.lock().unwrap_or_else(|e| e.into_inner()).as_mut() {
+        set.remove(tab);
+    }
+}
+
+/// The app's page is reloading. Each tab's website is hidden rather than closed, so the
+/// reloaded app shows it again exactly as it was (scroll, forms, where it was browsed to);
+/// pages no tab claims within a short while are closed, as nothing could move or close them.
+pub fn hide_all_for_reload(app: &AppHandle) {
+    let tabs: Vec<(String, String)> = with_pages(|pages| {
+        pages
+            .iter()
+            .map(|(tab, p)| (tab.clone(), p.label.clone()))
+            .collect()
+    });
+    if tabs.is_empty() {
+        return;
+    }
+    for (_, label) in &tabs {
+        if let Some(wv) = app.get_webview(label) {
+            let _ = wv.hide();
+            // A menu that was open when the page went away leaves its hole behind.
+            #[cfg(windows)]
+            let _ = wv.with_webview(|pw| unsafe {
+                let mut hwnd = Default::default();
+                if pw.controller().ParentWindow(&mut hwnd).is_ok() {
+                    clip_window(hwnd.0 as _, &[], 1.0);
+                }
+            });
+        }
+    }
+    *UNCLAIMED.lock().unwrap_or_else(|e| e.into_inner()) =
+        Some(tabs.iter().map(|(tab, _)| tab.clone()).collect());
+    let generation = RELOADS.fetch_add(1, std::sync::atomic::Ordering::SeqCst) + 1;
+    let app = app.clone();
+    std::thread::spawn(move || {
+        std::thread::sleep(CLAIM_WINDOW);
+        // Another reload since then started its own wait.
+        if RELOADS.load(std::sync::atomic::Ordering::SeqCst) != generation {
+            return;
+        }
+        let left = UNCLAIMED
+            .lock()
+            .unwrap_or_else(|e| e.into_inner())
+            .take()
+            .unwrap_or_default();
+        for tab in left {
+            if let Some(wv) = find(&app, &tab) {
+                let _ = wv.close();
+            }
+            with_pages(|pages| pages.remove(&tab));
+        }
+    });
+}
+
+/// Tabs the reloaded app restored: their pages stay open even if not shown yet.
+#[tauri::command]
+pub fn preview_claim(tabs: Vec<String>) {
+    for tab in tabs {
+        claim(&tab);
+    }
+}
+
+#[tauri::command]
+pub async fn preview_close(app: AppHandle, tab: String) -> Result<(), String> {
+    // After an opening still under way: closed before it, its page would show up afterwards.
+    let lock = tab_lock(&tab);
+    let _turn = lock.lock().await;
+    if let Some(wv) = find(&app, &tab) {
+        crate::preview_cdp::forget(wv.label());
+        crate::preview_devtools::forget(wv.label());
+        #[cfg(windows)]
+        crate::preview_frames::forget(&app, wv.label());
+        crate::preview_frames::forget_places(wv.label());
+        crate::preview_memory::forget(wv.label());
+        wv.close().map_err(|e| e.to_string())?;
+    }
+    with_pages(|pages| pages.remove(&tab));
+    Ok(())
+}

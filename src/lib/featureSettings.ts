@@ -17,7 +17,7 @@ const snap = () => getMergedSnapshot() as FeatureSettings;
 
 /** Pages in the built-in browser see the app's light or dark theme. */
 export const browserFollowsTheme = () => snap().browser?.followTheme ?? true;
-/** A page that doesn't repaint for a theme change is reloaded (see preview_webview.rs). */
+/** A page that doesn't repaint for a theme change is reloaded (see preview_webview/scheme.rs). */
 export const browserReloadsOnTheme = () => snap().browser?.reloadOnTheme ?? true;
 /** Where the address bar sends a search (Google unless another engine is chosen). */
 export const browserSearch = (): SearchChoice => ({

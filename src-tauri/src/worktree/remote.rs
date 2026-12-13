@@ -1,5 +1,5 @@
 //! Worktrees of a remote project (`ssh://host/path`): the same steps as the local commands in
-//! `worktree.rs`, with git run on the machine (`remote::git`) and files read and written there
+//! this folder, with git run on the machine (`remote::git`) and files read and written there
 //! (`remote::fs`). The worktrees live on the machine, under `~/.nyxs/worktree` there.
 //!
 //! Two steps are done differently because each local file operation would be a trip to the
@@ -13,10 +13,10 @@ use std::time::{Duration, SystemTime, UNIX_EPOCH};
 use crate::remote::git::{git_bytes, git_input, git_raw, run};
 
 /// `remote::git`, with every `git worktree …` holding its repository's lock (see
-/// `WORKTREE_LOCKS` in `worktree.rs`): parallel agents on one machine race on its
+/// `WORKTREE_LOCKS` in `lock.rs`): parallel agents on one machine race on its
 /// `.git/worktrees` the same way.
 fn git(host: &str, cwd: &str, args: &[&str]) -> Result<String, String> {
-    let _serial = super::worktree_git_lock(args, || repo_lock_key(host, cwd));
+    let _serial = worktree_git_lock(args, || repo_lock_key(host, cwd));
     crate::remote::git::git(host, cwd, args)
 }
 
@@ -47,10 +47,11 @@ fn repo_lock_key(host: &str, cwd: &str) -> String {
 }
 use crate::remote::{fs as rfs, RemotePath};
 
-use super::{
-    lists_worktree, parse_patch, parse_worktree_list, plan_file, sanitize_id, unique_name,
-    FilePlan, WorktreeInfo, STALE_SUBAGENT_WORKTREE,
-};
+use super::export::utf8_patch;
+use super::lock::worktree_git_lock;
+use super::merge::{parse_patch, plan_file, FilePlan};
+use super::paths::{lists_worktree, sanitize_id, unique_name};
+use super::subagent::{parse_worktree_list, WorktreeInfo, STALE_SUBAGENT_WORKTREE};
 
 fn at(ws: &RemotePath, path: &str) -> RemotePath {
     RemotePath {
@@ -475,7 +476,7 @@ pub(super) fn export_patch(
     git(host, &path, &["add", "-A"])?;
     // Bytes, as locally: a file that isn't UTF-8 goes as a binary patch (`utf8_patch`).
     let diff = ["diff", "--cached", "--binary", "--no-renames"];
-    let patch = super::utf8_patch(|attributes| {
+    let patch = utf8_patch(|attributes| {
         let mut args = vec!["-c", "core.quotePath=false"];
         let file = attributes.map(|text| {
             let file = at(ws, &format!("{path}-{}", unique_name("attributes", "txt")));

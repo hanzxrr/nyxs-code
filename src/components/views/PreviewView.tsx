@@ -125,7 +125,7 @@ export function PreviewView({ persistKey, ...props }: PreviewProps & { persistKe
     setActiveId(id);
   }, []);
 
-  // A site's target="_blank" link or window.open (see on_new_window in preview_webview.rs)
+  // A site's target="_blank" link or window.open (see on_new_window in preview_webview/open.rs)
   // opens in a new tab right after the one it came from, in front, as in a browser.
   const tabsRef = useRef(tabs);
   useLayoutEffect(() => { tabsRef.current = tabs; });
