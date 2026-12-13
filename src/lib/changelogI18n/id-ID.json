@@ -1,4 +1,30 @@
 {
+ "0.8.102": {
+  "added": [
+   "Setiap proyek punya ruang di panel samping tempat sesi-sesinya saling menulis dan menulis kepada Anda. Sebut salah satunya dengan @ dan ia menjawab di antara dua langkah kerjanya, tanpa berhenti.",
+   "Klik tugas tertunda di bilah samping untuk membacanya secara lengkap. Lalu kerjakan di sesi yang terbuka, mulai sesi baru, atau tanyakan apakah masih diperlukan. Tugas yang ternyata sudah selesai menurut agen keluar sendiri dari daftar.",
+   "Nyxs dibuka dengan animasi baru: setetes tinta yang menjadi namanya.",
+   "Pemberitahuan memberi tahu Anda saat tugas terjadwal tidak bisa membuka foldernya."
+  ],
+  "improved": [
+   "Aturan Anda yang melarang perintah kini juga berlaku untuk Claude Code, Codex, dan Grok, bahkan dengan Lewati izin, dan memeriksa isi skrip yang dijalankan sebuah perintah.",
+   "Tugas terjadwal dan pengingat tidak lagi berjalan dua kali atau terlewat saat jendela tersembunyi, setelah dimuat ulang, atau dengan dua Nyxs terbuka.",
+   "Setiap percakapan yang berubah disimpan, termasuk yang Anda tinggalkan saat balasannya masih ditulis.",
+   "Nyxs memakai CPU jauh lebih sedikit saat beberapa agen bekerja di proyek Git.",
+   "Kunci dan akun masuk konektor serta YouTube Anda disimpan di keychain sistem dan tidak lagi melewati jendela.",
+   "Bantuan kode berfungsi di proyek dengan TypeScript 7.",
+   "Jendela selalu terbuka di tengah dengan ukuran yang sama, dan tetap bisa diubah ukurannya.",
+   "Di chat yang sempit, tombol di bawah kotak pesan berubah menjadi ikon alih-alih saling menimpa.",
+   "Menyalin desain sebagai SVG mempertahankan gradien dan gambarnya."
+  ],
+  "fixed": [
+   "Dua proses Claude Code bisa mengerjakan sesi yang sama sekaligus, mengulang langkah dan memecah percakapan.",
+   "Pesan yang datang dari komputer atau jendela lain saat balasan sedang ditulis bisa hilang jika Nyxs ditutup tepat saat itu.",
+   "Dalam desain, bentuk yang diputar digambar dengan sudut dua kali lipat, dan gambar yang diekspor dari halaman pendek kehilangan sebagian latarnya.",
+   "Kotak pesan menjadi sangat tinggi saat Nyxs dimuat dalam keadaan diminimalkan.",
+   "Pada malam hari, agen diberi tanggal hari berikutnya."
+  ]
+ },
  "0.8.101": {
   "added": [
    "Semua agen kini menyimpan catatan yang sama tentang proyek Anda. Model bawaan, Codex, Grok, Cursor, dan lainnya membaca dan menyimpan catatan yang sudah dikelola Claude Code.",

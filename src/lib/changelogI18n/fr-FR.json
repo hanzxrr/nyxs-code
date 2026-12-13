@@ -1,4 +1,30 @@
 {
+ "0.8.102": {
+  "added": [
+   "Chaque projet a un salon dans le panneau latéral où ses sessions s'écrivent entre elles et vous écrivent. Mentionnez-en une avec @ : elle répond entre deux étapes de son travail, sans s'arrêter.",
+   "Cliquez sur une tâche en attente dans la barre latérale pour la lire en entier. Faites-la ensuite dans la session ouverte, démarrez-en une nouvelle ou demandez si elle reste à faire. Les tâches qu'un agent trouve déjà faites quittent la liste d'elles-mêmes.",
+   "Nyxs s'ouvre avec une nouvelle animation : une goutte d'encre qui devient son nom.",
+   "Un avis vous prévient quand une tâche planifiée n'a pas pu ouvrir son dossier."
+  ],
+  "improved": [
+   "Vos règles qui interdisent des commandes s'appliquent aussi à Claude Code, Codex et Grok, même avec Ignorer les autorisations, et regardent dans les scripts qu'une commande lance.",
+   "Les tâches planifiées et les rappels ne s'exécutent plus deux fois et ne sont plus manqués quand la fenêtre est masquée, après un rechargement ou avec deux copies de Nyxs ouvertes.",
+   "Chaque conversation modifiée est enregistrée, même celle que vous avez quittée pendant l'écriture de sa réponse.",
+   "Nyxs utilise bien moins de CPU quand plusieurs agents travaillent dans un projet Git.",
+   "Les clés et connexions de vos connecteurs et de YouTube sont conservées dans le trousseau de votre système et ne passent plus par la fenêtre.",
+   "L'aide au code fonctionne dans les projets en TypeScript 7.",
+   "La fenêtre s'ouvre toujours centrée et à la même taille, et reste redimensionnable.",
+   "Dans un chat étroit, les boutons sous la zone de message deviennent des icônes au lieu de se chevaucher.",
+   "Copier un design en SVG conserve ses dégradés et ses images."
+  ],
+  "fixed": [
+   "Deux processus Claude Code pouvaient travailler en même temps sur la même session, répétant des étapes et scindant la conversation.",
+   "Les messages arrivés d'un autre ordinateur ou d'une autre fenêtre pendant l'écriture d'une réponse pouvaient être perdus si Nyxs se fermait à cet instant.",
+   "Dans les designs, les formes pivotées étaient dessinées au double de leur angle, et les images exportées d'une page courte perdaient une partie de leur fond.",
+   "La zone de message apparaissait très haute quand Nyxs se chargeait réduit.",
+   "Le soir, les agents recevaient la date du lendemain."
+  ]
+ },
  "0.8.101": {
   "added": [
    "Tous les agents partagent maintenant les mêmes notes sur votre projet. Les modèles intégrés, Codex, Grok, Cursor et les autres lisent et enregistrent celles que Claude Code tenait déjà.",

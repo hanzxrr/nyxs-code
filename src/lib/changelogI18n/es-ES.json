@@ -1,4 +1,30 @@
 {
+ "0.8.102": {
+  "added": [
+   "Cada proyecto tiene una sala en el panel lateral donde sus sesiones se escriben entre ellas y contigo. Menciona a una con @ y responde entre dos pasos de su trabajo, sin parar.",
+   "Haz clic en una tarea pendiente de la barra lateral para leerla entera. Después hazla en la sesión abierta, empieza una nueva o pregunta si aún falta. Las tareas que un agente ve que ya están hechas salen solas de la lista.",
+   "Nyxs se abre con una animación nueva: una gota de tinta que se convierte en su nombre.",
+   "Un aviso te dice cuándo una tarea programada no pudo abrir su carpeta."
+  ],
+  "improved": [
+   "Tus reglas que prohíben comandos ahora valen también para Claude Code, Codex y Grok, incluso con Omitir permisos, y miran dentro de los scripts que ejecuta un comando.",
+   "Las tareas programadas y los recordatorios ya no se ejecutan dos veces ni se pierden con la ventana oculta, tras una recarga o con dos copias de Nyxs abiertas.",
+   "Se guarda cada conversación que cambia, también la que dejaste mientras se escribía su respuesta.",
+   "Nyxs usa mucha menos CPU con varios agentes trabajando en un proyecto Git.",
+   "Las claves y los inicios de sesión de tus conectores y de YouTube se guardan en el llavero de tu sistema y ya no pasan por la ventana.",
+   "La ayuda de código funciona en proyectos con TypeScript 7.",
+   "La ventana se abre siempre centrada y con el mismo tamaño, y se puede redimensionar.",
+   "En un chat estrecho, los botones bajo el cuadro de mensaje pasan a iconos en vez de pisarse.",
+   "Al copiar un diseño como SVG se conservan sus degradados e imágenes."
+  ],
+  "fixed": [
+   "Dos procesos de Claude Code podían trabajar a la vez en la misma sesión, repitiendo pasos y dividiendo la conversación.",
+   "Los mensajes que llegaban de otro ordenador o ventana mientras se escribía una respuesta podían perderse si Nyxs se cerraba justo entonces.",
+   "En los diseños, las figuras giradas se dibujaban con el doble de su ángulo, y las imágenes exportadas de una página corta perdían parte del fondo.",
+   "El cuadro de mensaje salía muy alto cuando Nyxs cargaba minimizado.",
+   "Por la noche, los agentes recibían la fecha del día siguiente."
+  ]
+ },
  "0.8.101": {
   "added": [
    "Todos los agentes llevan ahora las mismas notas sobre tu proyecto. Los modelos integrados, Codex, Grok, Cursor y los demás leen y guardan las que Claude Code ya llevaba.",

@@ -13,6 +13,284 @@ export interface ChangelogEntry {
 
 export const CHANGELOG: ChangelogEntry[] = [
   {
+    "version": "0.8.102",
+    "date": "December 13, 2026",
+    "added": [
+      "Each project has a room in the side panel where its sessions write to each other and to you. Mention one with @ and it answers between two steps of its work, without stopping.",
+      "Click a pending task in the sidebar to read it whole. Then do it in the open session, start a new one, or ask whether it's still needed. Tasks an agent finds done leave the list by themselves.",
+      "Nyxs opens with a new animation: a drop of ink that becomes its name.",
+      "A notice tells you when a scheduled task couldn't open its folder."
+    ],
+    "improved": [
+      "Your rules that forbid commands now hold Claude Code, Codex and Grok too, even with Skip permissions, and look inside the scripts a command runs.",
+      "Scheduled tasks and reminders no longer run twice or get missed with the window hidden, after a reload or with two copies of Nyxs open.",
+      "Every conversation that changes is saved, also one you left while its reply was being written.",
+      "Nyxs uses far less CPU with several agents at work in a Git project.",
+      "The keys and sign-ins of your connectors and YouTube are kept in your system's keychain and no longer pass through the window.",
+      "Code help works in projects with TypeScript 7.",
+      "The window always opens centered and at the same size, and stays resizable.",
+      "In a narrow chat, the buttons under the message box turn into icons instead of overlapping.",
+      "Copying a design as SVG keeps its gradients and pictures."
+    ],
+    "fixed": [
+      "Two Claude Code processes could work on the same session at once, repeating steps and splitting the conversation.",
+      "Messages that arrived from another computer or window while a reply was being written could be lost if Nyxs closed right then.",
+      "In designs, rotated shapes were drawn at twice their angle, and pictures exported from a short page lost part of their background.",
+      "The message box came out very tall when Nyxs loaded minimized.",
+      "Agents were told tomorrow's date in the evening."
+    ],
+    "card": {
+      "v": 1,
+      "slides": [
+        {
+          "title": {
+            "en-US": "A room for your project",
+            "es-ES": "Una sala por proyecto",
+            "fr-FR": "Un salon par projet",
+            "de-DE": "Ein Raum pro Projekt",
+            "it-IT": "Una stanza per progetto",
+            "pt-BR": "Uma sala por projeto",
+            "id-ID": "Ruang untuk tiap proyek",
+            "ja-JP": "プロジェクトごとのルーム",
+            "ko-KR": "프로젝트마다 방 하나",
+            "hi-IN": "हर प्रोजेक्ट का रूम"
+          },
+          "desc": {
+            "en-US": "Your sessions talk to each other and to you. Call one with @.",
+            "es-ES": "Tus sesiones hablan entre ellas y contigo. Llama a una con @.",
+            "fr-FR": "Vos sessions se parlent et vous parlent. Appelez-en une avec @.",
+            "de-DE": "Deine Sitzungen reden miteinander und mit dir. Ruf eine mit @.",
+            "it-IT": "Le sessioni parlano tra loro e con te. Chiamane una con @.",
+            "pt-BR": "Suas sessões conversam entre si e com você. Chame uma com @.",
+            "id-ID": "Sesi Anda saling berbicara dan dengan Anda. Panggil dengan @.",
+            "ja-JP": "セッション同士やあなたと会話。@で呼び出せます。",
+            "ko-KR": "세션끼리, 그리고 나와 대화합니다. @로 부르세요.",
+            "hi-IN": "सत्र आपस में और आपसे बात करते हैं। @ से बुलाएँ।"
+          },
+          "scene": {
+            "kind": "reactions",
+            "steps": [
+              {
+                "pose": "think",
+                "text": {
+                  "en-US": "@api is it ready?",
+                  "es-ES": "@api ¿ya está?",
+                  "fr-FR": "@api c'est prêt ?",
+                  "de-DE": "@api bist du fertig?",
+                  "it-IT": "@api è pronto?",
+                  "pt-BR": "@api já acabou?",
+                  "id-ID": "@api sudah siap?",
+                  "ja-JP": "@api 終わった?",
+                  "ko-KR": "@api 다 됐어?",
+                  "hi-IN": "@api हो गया?"
+                }
+              },
+              {
+                "pose": "celebrate",
+                "text": {
+                  "en-US": "@all ship it!",
+                  "es-ES": "@todas ¡a subirlo!",
+                  "fr-FR": "@tous on livre !",
+                  "de-DE": "@alle raus damit!",
+                  "it-IT": "@tutte si parte!",
+                  "pt-BR": "@todas pode subir!",
+                  "id-ID": "@semua rilis!",
+                  "ja-JP": "@全員 公開!",
+                  "ko-KR": "@모두 배포!",
+                  "hi-IN": "@सब भेजो!"
+                }
+              }
+            ]
+          }
+        },
+        {
+          "title": {
+            "en-US": "Pending tasks, in full",
+            "es-ES": "Tareas pendientes enteras",
+            "fr-FR": "Tâches en attente, en entier",
+            "de-DE": "Offene Aufgaben im Ganzen",
+            "it-IT": "Attività in sospeso intere",
+            "pt-BR": "Tarefas pendentes inteiras",
+            "id-ID": "Tugas tertunda, lengkap",
+            "ja-JP": "保留タスクを全文表示",
+            "ko-KR": "대기 작업을 전부 보기",
+            "hi-IN": "बाकी काम, पूरा पढ़ें"
+          },
+          "desc": {
+            "en-US": "Read a task whole and do it right here, or check if it's still needed.",
+            "es-ES": "Lee la tarea entera y hazla aquí mismo, o comprueba si aún falta.",
+            "fr-FR": "Lisez-la en entier et faites-la ici, ou vérifiez si elle reste à faire.",
+            "de-DE": "Lies sie ganz und erledige sie hier, oder prüfe, ob sie noch offen ist.",
+            "it-IT": "Leggila intera e falla qui, o controlla se serve ancora.",
+            "pt-BR": "Leia a tarefa inteira e faça aqui, ou veja se ainda falta.",
+            "id-ID": "Baca lengkap dan kerjakan di sini, atau cek apakah masih perlu.",
+            "ja-JP": "全文を読んでその場で実行。まだ必要かも確認できます。",
+            "ko-KR": "전부 읽고 바로 여기서 하거나, 아직 필요한지 확인하세요.",
+            "hi-IN": "पूरा काम पढ़ें और यहीं करें, या देखें कि बाकी है या नहीं।"
+          },
+          "scene": {
+            "kind": "mascot",
+            "steps": [
+              {
+                "pose": "search",
+                "label": {
+                  "en-US": "Reading the task",
+                  "es-ES": "Lee la tarea",
+                  "fr-FR": "Lit la tâche",
+                  "de-DE": "Liest Aufgabe",
+                  "it-IT": "Legge l'attività",
+                  "pt-BR": "Lendo a tarefa",
+                  "id-ID": "Membaca tugas",
+                  "ja-JP": "タスクを確認",
+                  "ko-KR": "작업 읽는 중",
+                  "hi-IN": "काम पढ़ना"
+                }
+              },
+              {
+                "pose": "code",
+                "label": {
+                  "en-US": "Doing it here",
+                  "es-ES": "La hace aquí",
+                  "fr-FR": "La fait ici",
+                  "de-DE": "Erledigt sie",
+                  "it-IT": "La fa qui",
+                  "pt-BR": "Fazendo aqui",
+                  "id-ID": "Dikerjakan",
+                  "ja-JP": "ここで実行",
+                  "ko-KR": "여기서 하는 중",
+                  "hi-IN": "यहीं करना"
+                }
+              },
+              {
+                "pose": "celebrate",
+                "label": {
+                  "en-US": "Off the list",
+                  "es-ES": "Fuera de la lista",
+                  "fr-FR": "Tâche finie",
+                  "de-DE": "Abgehakt",
+                  "it-IT": "Fatta",
+                  "pt-BR": "Concluída",
+                  "id-ID": "Selesai",
+                  "ja-JP": "完了",
+                  "ko-KR": "목록에서 빠짐",
+                  "hi-IN": "पूरा हुआ"
+                }
+              }
+            ]
+          }
+        },
+        {
+          "title": {
+            "en-US": "Rules for every agent",
+            "es-ES": "Reglas para cada agente",
+            "fr-FR": "Des règles pour tous",
+            "de-DE": "Regeln für alle Agenten",
+            "it-IT": "Regole per ogni agente",
+            "pt-BR": "Regras para todo agente",
+            "id-ID": "Aturan untuk semua agen",
+            "ja-JP": "全エージェントにルール",
+            "ko-KR": "모든 에이전트에 규칙",
+            "hi-IN": "हर एजेंट पर नियम"
+          },
+          "desc": {
+            "en-US": "What you forbid, Claude Code, Codex and Grok can't run, not even from a script.",
+            "es-ES": "Lo que prohíbes no lo ejecutan Claude Code, Codex ni Grok, ni desde un script.",
+            "fr-FR": "Ce que vous interdisez, Claude Code, Codex et Grok ne le lancent plus.",
+            "de-DE": "Was du verbietest, führen Claude Code, Codex und Grok nicht mehr aus.",
+            "it-IT": "Ciò che vieti non lo eseguono più Claude Code, Codex e Grok.",
+            "pt-BR": "O que você proíbe, Claude Code, Codex e Grok não executam.",
+            "id-ID": "Yang Anda larang tidak dijalankan Claude Code, Codex, dan Grok.",
+            "ja-JP": "禁止したコマンドはClaude Code、Codex、Grokも実行できません。",
+            "ko-KR": "금지한 명령은 Claude Code, Codex, Grok도 실행하지 못합니다.",
+            "hi-IN": "जो आप रोकें, वह Claude Code, Codex और Grok भी नहीं चलाते।"
+          },
+          "scene": {
+            "kind": "terminal",
+            "lines": [
+              {
+                "kind": "cmd",
+                "text": "./deploy.sh"
+              },
+              {
+                "kind": "out",
+                "text": "runs: git push --force"
+              },
+              {
+                "kind": "out",
+                "text": "denied by your rule"
+              },
+              {
+                "kind": "ok",
+                "text": "nothing was run"
+              }
+            ]
+          }
+        },
+        {
+          "title": {
+            "en-US": "And also",
+            "es-ES": "Y además",
+            "fr-FR": "Et aussi",
+            "de-DE": "Und außerdem",
+            "it-IT": "E inoltre",
+            "pt-BR": "E também",
+            "id-ID": "Dan juga",
+            "ja-JP": "そのほか",
+            "ko-KR": "그 밖에도",
+            "hi-IN": "और भी"
+          },
+          "desc": {
+            "en-US": "Steadier scheduled tasks, safer saving and a new opening.",
+            "es-ES": "Tareas programadas más fiables, guardado más seguro y otro inicio.",
+            "fr-FR": "Tâches planifiées plus fiables, sauvegarde plus sûre, nouvelle ouverture.",
+            "de-DE": "Zuverlässigere geplante Aufgaben, sichereres Speichern, neuer Start.",
+            "it-IT": "Attività pianificate più affidabili, salvataggio più sicuro, nuovo avvio.",
+            "pt-BR": "Tarefas agendadas mais confiáveis, salvamento mais seguro, nova abertura.",
+            "id-ID": "Tugas terjadwal lebih andal, simpan lebih aman, pembuka baru.",
+            "ja-JP": "予約タスクと保存がより確実に。起動画面も新しく。",
+            "ko-KR": "예약 작업과 저장이 더 안정적으로. 새 시작 화면도.",
+            "hi-IN": "तय काम और सेव अब ज़्यादा भरोसेमंद, और नई शुरुआत।"
+          },
+          "scene": {
+            "kind": "list",
+            "items": [
+              {
+                "tag": "improved",
+                "text": {
+                  "en-US": "Far less CPU with several agents at work",
+                  "es-ES": "Mucha menos CPU con varios agentes trabajando",
+                  "fr-FR": "Bien moins de CPU avec plusieurs agents",
+                  "de-DE": "Viel weniger CPU mit mehreren Agenten",
+                  "it-IT": "Molta meno CPU con più agenti al lavoro",
+                  "pt-BR": "Bem menos CPU com vários agentes",
+                  "id-ID": "CPU jauh lebih hemat dengan banyak agen",
+                  "ja-JP": "複数エージェントでもCPUを大幅に節約",
+                  "ko-KR": "여러 에이전트에도 CPU를 훨씬 덜 사용",
+                  "hi-IN": "कई एजेंट के साथ भी बहुत कम CPU"
+                }
+              },
+              {
+                "tag": "fixed",
+                "text": {
+                  "en-US": "Rotated shapes in designs show their real angle",
+                  "es-ES": "Las figuras giradas se ven con su ángulo real",
+                  "fr-FR": "Les formes pivotées ont leur vrai angle",
+                  "de-DE": "Gedrehte Formen zeigen ihren echten Winkel",
+                  "it-IT": "Le forme ruotate mostrano il loro vero angolo",
+                  "pt-BR": "Formas giradas mostram o ângulo real",
+                  "id-ID": "Bentuk yang diputar tampil dengan sudut asli",
+                  "ja-JP": "回転した図形が正しい角度で表示",
+                  "ko-KR": "회전한 도형이 실제 각도로 표시",
+                  "hi-IN": "घुमाई गई आकृतियाँ सही कोण पर"
+                }
+              }
+            ]
+          }
+        }
+      ]
+    }
+  },
+  {
     "version": "0.8.101",
     "date": "December 12, 2026",
     "added": [

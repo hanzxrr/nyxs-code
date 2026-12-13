@@ -1,4 +1,30 @@
 {
+ "0.8.102": {
+  "added": [
+   "Jedes Projekt hat einen Raum im Seitenpanel, in dem seine Sitzungen einander und dir schreiben. Erwähne eine mit @, und sie antwortet zwischen zwei Arbeitsschritten, ohne anzuhalten.",
+   "Klick auf eine offene Aufgabe in der Seitenleiste, um sie ganz zu lesen. Erledige sie dann in der offenen Sitzung, starte eine neue oder frag, ob sie noch nötig ist. Aufgaben, die ein Agent als erledigt erkennt, verschwinden von selbst aus der Liste.",
+   "Nyxs öffnet mit einer neuen Animation: ein Tintentropfen, der zu seinem Namen wird.",
+   "Ein Hinweis sagt dir, wenn eine geplante Aufgabe ihren Ordner nicht öffnen konnte."
+  ],
+  "improved": [
+   "Deine Regeln, die Befehle verbieten, gelten jetzt auch für Claude Code, Codex und Grok, auch im Modus „Berechtigungen überspringen“, und sehen in die Skripte, die ein Befehl startet.",
+   "Geplante Aufgaben und Erinnerungen laufen nicht mehr doppelt und werden nicht mehr verpasst, wenn das Fenster verborgen ist, nach einem Neuladen oder mit zwei geöffneten Nyxs.",
+   "Jede geänderte Unterhaltung wird gespeichert, auch eine, die du verlassen hast, während ihre Antwort geschrieben wurde.",
+   "Nyxs braucht viel weniger CPU, wenn mehrere Agenten in einem Git-Projekt arbeiten.",
+   "Die Schlüssel und Anmeldungen deiner Konnektoren und von YouTube liegen im Schlüsselbund deines Systems und laufen nicht mehr durch das Fenster.",
+   "Die Codehilfe funktioniert in Projekten mit TypeScript 7.",
+   "Das Fenster öffnet sich immer zentriert und in derselben Größe und lässt sich weiter anpassen.",
+   "In einem schmalen Chat werden die Schaltflächen unter dem Nachrichtenfeld zu Symbolen, statt sich zu überlappen.",
+   "Ein als SVG kopiertes Design behält seine Verläufe und Bilder."
+  ],
+  "fixed": [
+   "Zwei Claude-Code-Prozesse konnten gleichzeitig an derselben Sitzung arbeiten, Schritte wiederholen und die Unterhaltung spalten.",
+   "Nachrichten, die während einer laufenden Antwort von einem anderen Computer oder Fenster kamen, konnten verloren gehen, wenn Nyxs genau dann geschlossen wurde.",
+   "In Designs wurden gedrehte Formen mit dem doppelten Winkel gezeichnet, und exportierte Bilder einer kurzen Seite verloren einen Teil des Hintergrunds.",
+   "Das Nachrichtenfeld war sehr hoch, wenn Nyxs minimiert lud.",
+   "Abends bekamen Agenten das Datum von morgen."
+  ]
+ },
  "0.8.101": {
   "added": [
    "Alle Agenten führen jetzt dieselben Notizen zu deinem Projekt. Integrierte Modelle, Codex, Grok, Cursor und die anderen lesen und speichern die, die Claude Code schon führte.",

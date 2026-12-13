@@ -1,4 +1,30 @@
 {
+ "0.8.102": {
+  "added": [
+   "Ogni progetto ha una stanza nel pannello laterale dove le sue sessioni si scrivono tra loro e scrivono a te. Menzionane una con @ e risponde tra due passaggi del suo lavoro, senza fermarsi.",
+   "Fai clic su un'attività in sospeso nella barra laterale per leggerla intera. Poi falla nella sessione aperta, iniziane una nuova o chiedi se serve ancora. Le attività che un agente trova già fatte escono da sole dall'elenco.",
+   "Nyxs si apre con una nuova animazione: una goccia d'inchiostro che diventa il suo nome.",
+   "Un avviso ti dice quando un'attività pianificata non è riuscita ad aprire la sua cartella."
+  ],
+  "improved": [
+   "Le tue regole che vietano comandi ora valgono anche per Claude Code, Codex e Grok, anche con Salta permessi, e guardano dentro gli script avviati da un comando.",
+   "Le attività pianificate e i promemoria non vengono più eseguiti due volte né persi con la finestra nascosta, dopo un ricaricamento o con due copie di Nyxs aperte.",
+   "Ogni conversazione che cambia viene salvata, anche quella che hai lasciato mentre la risposta veniva scritta.",
+   "Nyxs usa molta meno CPU con più agenti al lavoro in un progetto Git.",
+   "Le chiavi e gli accessi dei tuoi connettori e di YouTube restano nel portachiavi del sistema e non passano più dalla finestra.",
+   "L'assistenza al codice funziona nei progetti con TypeScript 7.",
+   "La finestra si apre sempre centrata e della stessa dimensione, e resta ridimensionabile.",
+   "In una chat stretta, i pulsanti sotto la casella del messaggio diventano icone invece di sovrapporsi.",
+   "Copiando un design come SVG si conservano sfumature e immagini."
+  ],
+  "fixed": [
+   "Due processi di Claude Code potevano lavorare insieme sulla stessa sessione, ripetendo passaggi e dividendo la conversazione.",
+   "I messaggi arrivati da un altro computer o da un'altra finestra mentre veniva scritta una risposta potevano andare persi se Nyxs si chiudeva proprio allora.",
+   "Nei design, le forme ruotate erano disegnate al doppio del loro angolo e le immagini esportate da una pagina corta perdevano parte dello sfondo.",
+   "La casella del messaggio risultava molto alta quando Nyxs si caricava ridotto a icona.",
+   "La sera gli agenti ricevevano la data del giorno dopo."
+  ]
+ },
  "0.8.101": {
   "added": [
    "Ora tutti gli agenti tengono le stesse note sul tuo progetto. I modelli integrati, Codex, Grok, Cursor e gli altri leggono e salvano quelle che Claude Code teneva già.",
