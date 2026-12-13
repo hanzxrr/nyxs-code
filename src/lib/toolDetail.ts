@@ -5,6 +5,7 @@ import { browserToolFor, describeBrowserCall } from "@/lib/browserTools";
 import { sessionToolFor } from "@/lib/sessionTools";
 import { decisionOf, type Decision } from "@/lib/projects/projectTools";
 import { statusLine, wrapUpOf, type WrapUp } from "@/lib/turnWrapUp";
+import { taskTitleOf } from "@/lib/pendingTasks";
 import { proposalOf } from "@/lib/proposeTask";
 import { chapterTitle } from "@/lib/chapters";
 import { roomPostDetail } from "@/lib/room/roomTools";
@@ -500,6 +501,8 @@ export function describeToolCall(toolName: string, input: unknown): ToolCallLabe
     // Its card (ProposedTaskCard) finds the proposal by this title.
     case "ProposeTask":
       return { name: "ProposeTask", detail: proposalOf(i)?.title ?? "" };
+    case "ResolveTask":
+      return { name: toolName, detail: taskTitleOf(str(i.task).trim()) ?? str(i.task).trim() };
     case "ProposeGoal":
       return { name: "ProposeGoal", detail: str(i.condition) };
     // The chapter's divider and the chapter index read its title from here (chapters.ts).

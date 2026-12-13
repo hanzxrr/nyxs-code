@@ -78,6 +78,10 @@ const t: Translations = {
     deletedNoticeMany: "{count} sessions deleted",
     undoDelete: "Undo",
     undoDeleteFailed: "Couldn't restore it",
+    pendingTaskFrom: "Proposed by {session}",
+    pendingTaskGoesTo: "“{action}” sends it to {session}",
+    pendingTaskCheck: "Check if it's still needed",
+    pendingTaskCheckShown: "Check whether this task is still pending: {title}",
   },
   app: {
     splitClosePane: "Close pane",
@@ -642,7 +646,7 @@ const t: Translations = {
     deliveryRead: "Read",
     deliveryReplied: "Replied",
   },
-  toolVerbs: { RoomPost: ["Writing in the room", "Wrote in the room"], RoomRead: ["Looking in the room", "Looked in the room"], GenerateImage: ["Generating image", "Generated image"] },
+  toolVerbs: { ResolveTask: ["Closing a pending task", "Closed a pending task"], RoomPost: ["Writing in the room", "Wrote in the room"], RoomRead: ["Looking in the room", "Looked in the room"], GenerateImage: ["Generating image", "Generated image"] },
   modals: {
     close: "Close",
     openProjectTitle: "Open a project folder",
@@ -2691,6 +2695,8 @@ const t: Translations = {
     memoryAddedMany: "Added {count} memories",
     memoryChangedMany: "Updated {count} memories",
     memoryOpen: "Open note",
+    proposalElsewhere: "Sent to another session",
+    proposalDone: "Already done",
   },
   menu: {
     recommended: "Recommended",

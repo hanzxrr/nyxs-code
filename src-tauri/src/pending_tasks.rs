@@ -25,14 +25,17 @@ pub struct PendingTask {
     from_session: Option<String>,
     /// Milliseconds since the epoch.
     created_at: f64,
-    /// "pending", or how the user handled it: "started" (a new session), "here" (sent to the
-    /// session that proposed it) or "dismissed".
+    /// "pending"; how the user handled it: "started" (a new session), "here" (sent to the open
+    /// session, `taken_by`) or "dismissed"; or "done", when an agent found it solved.
     status: String,
+    /// The session it was sent to, or the one that marked it done.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    taken_by: Option<String>,
     #[serde(default, skip_serializing_if = "Option::is_none")]
     handled_at: Option<f64>,
 }
 
-const STATUSES: [&str; 4] = ["pending", "started", "here", "dismissed"];
+const STATUSES: [&str; 5] = ["pending", "started", "here", "dismissed", "done"];
 
 /// Read-modify-writes of the lists run one at a time, so two proposals arriving together both stay.
 fn lock() -> std::sync::MutexGuard<'static, ()> {
@@ -120,6 +123,7 @@ pub fn pending_tasks_add(workspace: String, mut task: PendingTask) -> Result<(),
     }
     task.status = "pending".into();
     task.handled_at = None;
+    task.taken_by = None;
     let _guard = lock();
     let path = tasks_path(&workspace)?;
     let mut list = read(&path)?;
@@ -129,12 +133,14 @@ pub fn pending_tasks_add(workspace: String, mut task: PendingTask) -> Result<(),
     write(&path, &list)
 }
 
-/// Marks how the user handled a proposal. False when it isn't in the list (expired).
+/// Marks how a proposal was handled, and by which session when it was one (`by`). False when it
+/// isn't in the list (expired).
 #[tauri::command(async)]
 pub fn pending_tasks_set_status(
     workspace: String,
     id: String,
     status: String,
+    by: Option<String>,
 ) -> Result<bool, String> {
     if !STATUSES.contains(&status.as_str()) {
         return Err(format!("Unknown task status: {status}"));
@@ -146,6 +152,7 @@ pub fn pending_tasks_set_status(
         return Ok(false);
     };
     task.handled_at = (status != "pending").then(now_ms);
+    task.taken_by = by.filter(|_| status != "pending");
     task.status = status;
     write(&path, &list)?;
     Ok(true)
@@ -189,6 +196,7 @@ mod tests {
             from_session: Some("s1".into()),
             created_at,
             status: "started".into(),
+            taken_by: None,
             handled_at: Some(1.0),
         }
     }
@@ -208,15 +216,24 @@ mod tests {
         assert!(list
             .iter()
             .all(|t| t.status == "pending" && t.handled_at.is_none()));
-        assert!(pending_tasks_set_status(ws.0.clone(), "a".into(), "dismissed".into()).unwrap());
-        assert!(!pending_tasks_set_status(ws.0.clone(), "zz".into(), "here".into()).unwrap());
-        assert!(pending_tasks_set_status(ws.0.clone(), "a".into(), "nope".into()).is_err());
+        let set = |id: &str, status: &str, by: Option<&str>| {
+            pending_tasks_set_status(ws.0.clone(), id.into(), status.into(), by.map(Into::into))
+        };
+        assert!(set("a", "done", Some("s2")).unwrap());
+        assert!(!set("zz", "here", None).unwrap());
+        assert!(set("a", "nope", None).is_err());
         let a = pending_tasks_list(ws.0.clone())
             .unwrap()
             .into_iter()
             .find(|t| t.id == "a")
             .unwrap();
-        assert_eq!(a.status, "dismissed");
+        assert_eq!(
+            (a.status.as_str(), a.taken_by.as_deref()),
+            ("done", Some("s2"))
+        );
+        assert!(set("a", "pending", Some("s2")).unwrap());
+        let a = pending_tasks_list(ws.0.clone()).unwrap().remove(1);
+        assert_eq!((a.handled_at, a.taken_by), (None, None));
         let path = tasks_path(&ws.0).unwrap();
         assert!(!path.starts_with(&ws.0), "{}", path.display());
     }

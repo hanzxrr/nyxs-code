@@ -6,6 +6,7 @@ import { Message, type ChatMessage } from "@/components/Message";
 import { getTranslations } from "@/lib/i18n";
 import { lastWrapUpOf, noteWrapUp, wrapUpStatus } from "@/lib/turnWrapUp";
 import { proposalsOf } from "@/lib/proposeTask";
+import { withLanguageNote } from "@/lib/slashCommand";
 
 const host = vi.hoisted(() => ({ sent: [] as { chatId: string; text: string; shown?: string }[] }));
 vi.mock("@/lib/sessionHost", () => ({
@@ -81,7 +82,7 @@ describe("the tasks a turn proposed", () => {
   it("Do it here shows a short line in the chat and sends the whole task", () => {
     render(<WrapUpTray chatId="c3" replyId="a3" proposals={proposalsOf(proposing)} />);
     fireEvent.click(screen.getByRole("button", { name: tc.proposalDoHere }));
-    expect(host.sent.at(-1)).toEqual({ chatId: "c3", text: "Long brief: audit 70 pictures, then update them in 10 languages.", shown: tc.proposalDoHereShown.replace("{title}", "Update the site pictures") });
+    expect(host.sent.at(-1)).toEqual({ chatId: "c3", text: withLanguageNote("Long brief: audit 70 pictures, then update them in 10 languages."), shown: tc.proposalDoHereShown.replace("{title}", "Update the site pictures") });
   });
 });
 

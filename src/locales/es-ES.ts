@@ -78,6 +78,10 @@ const t: Translations = {
     deletedNoticeMany: "{count} sesiones eliminadas",
     undoDelete: "Deshacer",
     undoDeleteFailed: "No se pudo restaurar",
+    pendingTaskFrom: "Propuesta por {session}",
+    pendingTaskGoesTo: "«{action}» la envía a {session}",
+    pendingTaskCheck: "Comprobar si falta",
+    pendingTaskCheckShown: "Comprueba si esta tarea sigue pendiente: {title}",
   },
   app: {
     splitClosePane: "Cerrar panel",
@@ -674,7 +678,7 @@ const t: Translations = {
     VideoRemoveSilences: ["Quitando silencios", "Silencios quitados"],
     VideoCutByTranscript: ["Cortando por transcripción", "Cortado por transcripción"],
     VideoImportMedia: ["Importando medios", "Medios importados"],
-    RoomPost: ["Escribiendo en la sala", "Escribió en la sala"], RoomRead: ["Consultando la sala", "Consultó la sala"], GenerateImage: ["Generando imagen", "Imagen generada"],
+    ResolveTask: ["Cerrando una tarea pendiente", "Cerró una tarea pendiente"], RoomPost: ["Escribiendo en la sala", "Escribió en la sala"], RoomRead: ["Consultando la sala", "Consultó la sala"], GenerateImage: ["Generando imagen", "Imagen generada"],
   },
   modals: {
     close: "Cerrar",
@@ -2724,6 +2728,8 @@ const t: Translations = {
     memoryAddedMany: "Se han añadido {count} recuerdos",
     memoryChangedMany: "Se han actualizado {count} recuerdos",
     memoryOpen: "Abrir nota",
+    proposalElsewhere: "Enviada a otra sesión",
+    proposalDone: "Ya está hecha",
   },
   menu: {
     recommended: "Recomendado",

@@ -683,7 +683,7 @@ function SidebarView({
       >
         <ArtifactPinsList />
         {onOpenProject && <ProjectsList activeProjectId={activeProjectId} onOpen={onOpenProject} actions={projectActions} />}
-        <PendingTasksList workspace={currentWorkspace ?? null} />
+        <PendingTasksList workspace={currentWorkspace ?? null} activeChatId={activeChatId} />
         {/* The organize button sits in every project's row (the user asked for it in each, not
             only the first as in Claude's desktop app); a list without project rows keeps a small
             header to hold it. */}

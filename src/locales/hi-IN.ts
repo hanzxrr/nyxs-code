@@ -78,6 +78,10 @@ const t: Translations = {
     deletedNoticeMany: "{count} सत्र हटाए गए",
     undoDelete: "पूर्ववत करें",
     undoDeleteFailed: "वापस नहीं लाया जा सका",
+    pendingTaskFrom: "{session} ने सुझाया",
+    pendingTaskGoesTo: "“{action}” इसे {session} में भेजता है",
+    pendingTaskCheck: "देखें कि बाकी है या नहीं",
+    pendingTaskCheckShown: "देखो कि यह काम अब भी बाकी है या नहीं: {title}",
   },
   app: {
     splitClosePane: "पैन बंद करें",
@@ -642,7 +646,7 @@ const t: Translations = {
     deliveryRead: "पढ़ा गया",
     deliveryReplied: "जवाब दिया",
   },
-  toolVerbs: { Video: ["वीडियो संपादित हो रहा है", "वीडियो संपादित"], RoomPost: ["रूम में लिख रहा है", "रूम में लिखा"], RoomRead: ["रूम देख रहा है", "रूम देखा"], GenerateImage: ["छवि बनाई जा रही है", "छवि बनाई गई"] },
+  toolVerbs: { Video: ["वीडियो संपादित हो रहा है", "वीडियो संपादित"], ResolveTask: ["बाकी काम बंद कर रहा है", "बाकी काम बंद किया"], RoomPost: ["रूम में लिख रहा है", "रूम में लिखा"], RoomRead: ["रूम देख रहा है", "रूम देखा"], GenerateImage: ["छवि बनाई जा रही है", "छवि बनाई गई"] },
   modals: {
     close: "बंद करें",
     openProjectTitle: "प्रोजेक्ट फ़ोल्डर खोलें",
@@ -2691,6 +2695,8 @@ const t: Translations = {
     memoryAddedMany: "{count} मेमोरी जोड़ी गईं",
     memoryChangedMany: "{count} मेमोरी अपडेट की गईं",
     memoryOpen: "नोट खोलें",
+    proposalElsewhere: "दूसरे सत्र में भेजा गया",
+    proposalDone: "पहले ही पूरा हो चुका है",
   },
   menu: {
     recommended: "अनुशंसित",

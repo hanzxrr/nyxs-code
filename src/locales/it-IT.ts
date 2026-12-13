@@ -78,6 +78,10 @@ const t: Translations = {
     deletedNoticeMany: "{count} sessioni eliminate",
     undoDelete: "Annulla",
     undoDeleteFailed: "Impossibile ripristinare",
+    pendingTaskFrom: "Proposta da {session}",
+    pendingTaskGoesTo: "«{action}» la invia a {session}",
+    pendingTaskCheck: "Controlla se serve ancora",
+    pendingTaskCheckShown: "Controlla se questa attività è ancora da fare: {title}",
   },
   app: {
     splitClosePane: "Chiudi riquadro",
@@ -642,7 +646,7 @@ const t: Translations = {
     deliveryRead: "Letto",
     deliveryReplied: "Risposto",
   },
-  toolVerbs: { Video: ["Modifica del video", "Video modificato"], RoomPost: ["Scrive nella stanza", "Ha scritto nella stanza"], RoomRead: ["Consulta la stanza", "Ha consultato la stanza"], GenerateImage: ["Generazione immagine", "Immagine generata"] },
+  toolVerbs: { Video: ["Modifica del video", "Video modificato"], ResolveTask: ["Chiude un’attività in sospeso", "Ha chiuso un’attività in sospeso"], RoomPost: ["Scrive nella stanza", "Ha scritto nella stanza"], RoomRead: ["Consulta la stanza", "Ha consultato la stanza"], GenerateImage: ["Generazione immagine", "Immagine generata"] },
   modals: {
     close: "Chiudi",
     openProjectTitle: "Apri una cartella di progetto",
@@ -2691,6 +2695,8 @@ const t: Translations = {
     memoryAddedMany: "Aggiunti {count} ricordi",
     memoryChangedMany: "Aggiornati {count} ricordi",
     memoryOpen: "Apri nota",
+    proposalElsewhere: "Inviata a un’altra sessione",
+    proposalDone: "Già fatta",
   },
   menu: {
     recommended: "Consigliato",

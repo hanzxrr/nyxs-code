@@ -3,7 +3,8 @@ import { ListPlus, MessageSquarePlus, Play } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { useTranslations } from "@/lib/i18n";
 import { setPendingTaskStatus, useProposal, type PendingTaskStatus } from "@/lib/pendingTasks";
-import { sendAsUser, startSessionWith } from "@/lib/sessionHost";
+import { startSessionWith } from "@/lib/sessionHost";
+import { takeTaskHere } from "@/lib/takeTask";
 
 /** A task the agent proposed (ProposeTask, proposeTask.ts), inside the turn's card over the
  *  composer (WrapUpTray): its title and what it would do, with "New session" and "Do it here".
@@ -17,15 +18,17 @@ export function ProposedTaskRow({ chatId, title, message }: { chatId?: string; t
   const status: PendingTaskStatus = taken ?? found?.task.status ?? "pending";
   const take = (next: "started" | "here") => {
     // "Do it here" shows a short line in the chat; the agent gets the whole task.
-    const done = next === "started" ? startSessionWith(title, message) : !!chatId && sendAsUser(chatId, message, t.proposalDoHereShown.replace("{title}", title));
+    const done = next === "started" ? startSessionWith(title, message) : !!chatId && takeTaskHere(chatId, { message }, t.proposalDoHereShown.replace("{title}", title));
     if (!done) return;
     setTaken(next);
-    if (found) void setPendingTaskStatus(found.workspace, found.task.id, next);
+    if (found) void setPendingTaskStatus(found.workspace, found.task.id, next, next === "here" ? chatId : undefined);
   };
   const handled: Record<Exclude<PendingTaskStatus, "pending">, string> = {
     started: t.proposalStarted,
-    here: t.proposalHere,
+    // From the sidebar it can go to another session than the one that proposed it.
+    here: found?.task.takenBy && found.task.takenBy !== chatId ? t.proposalElsewhere : t.proposalHere,
     dismissed: t.proposalDismissed,
+    done: t.proposalDone,
   };
 
   return (

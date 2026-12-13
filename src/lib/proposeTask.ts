@@ -1,7 +1,7 @@
 import { projectRoleOf } from "@/lib/projects/projectDirectory";
 import { sessionBridge } from "@/lib/sessionBridge";
 import type { SessionToolDef } from "@/lib/sessionTools";
-import { addPendingTask } from "@/lib/pendingTasks";
+import { addPendingTask, loadPendingTasks, pendingTasksOf, setPendingTaskStatus } from "@/lib/pendingTasks";
 
 // An agent that notices work apart from its task (a bug in another module, a follow-up, a
 // cleanup) proposes it instead of doing it or opening a session for it (a
@@ -52,10 +52,52 @@ export const PROPOSE_TASK_TOOL: SessionToolDef = {
   },
 };
 
-/** The tool, in the sessions that get it: not a project's coordinator or threads, which hand
+/** How many pending tasks an agent is reminded of: the newest. */
+const LISTED = 10;
+const listed = (workspace: string) =>
+  pendingTasksOf(workspace).slice(0, LISTED).map((t) => `- ${t.id}: ${t.title}`).join("\n");
+
+/** The folder's pending tasks, for an agent that is closing its turn: the one it has just solved
+ *  would stay in the user's list otherwise. Empty when there are none. */
+export async function pendingTasksNote(chatId: string | undefined | null): Promise<string> {
+  const workspace = chatId ? sessionBridge()?.workspaceOf?.(chatId) : null;
+  if (!workspace || projectRoleOf(chatId)) return "";
+  await loadPendingTasks(workspace);
+  const tasks = listed(workspace);
+  return tasks ? `The user's pending tasks in this folder:\n${tasks}\nIf this turn's work fully solved one, mark it with resolve_task; leave the rest alone and don't mention them.` : "";
+}
+
+/** The other end of ProposeTask: an agent that solved a pending task, or checked that it was
+ *  solved, takes it off the user's list. */
+export const RESOLVE_TASK_TOOL: SessionToolDef = {
+  name: "ResolveTask",
+  mcpName: "resolve_task",
+  description:
+    "Mark one of the user's pending tasks in this folder (tasks agents proposed and the user hasn't taken) as done, so it leaves their list. " +
+    "Only when all of it is solved: you just did it, or you checked in the code that it already was. Never to tidy the list or because a task seems old.",
+  inputSchema: {
+    type: "object",
+    properties: { task: { type: "string", description: "The task's id, or its exact title." } },
+    required: ["task"],
+    additionalProperties: false,
+  },
+  readOnly: true,
+  run: async (input, ctx) => {
+    const wanted = str((input as Record<string, unknown> | null)?.task).trim();
+    const workspace = ctx.chat ? sessionBridge()?.workspaceOf?.(ctx.chat) : null;
+    if (!workspace) throw new Error("Tasks are kept per project folder, and this session has none.");
+    await loadPendingTasks(workspace);
+    const task = pendingTasksOf(workspace).find((t) => t.id === wanted || t.title.toLowerCase() === wanted.toLowerCase());
+    if (!task) throw new Error(`No pending task "${wanted}". ${listed(workspace) ? `Pending:\n${listed(workspace)}` : "There are none pending."}`);
+    await setPendingTaskStatus(workspace, task.id, "done", ctx.chat ?? undefined);
+    return `Marked "${task.title}" as done.`;
+  },
+};
+
+/** The tools, in the sessions that get them: not a project's coordinator or threads, which hand
  *  out work through the project. */
 export function proposeTaskToolsFor(chatId: string | undefined | null): SessionToolDef[] {
-  return projectRoleOf(chatId) ? [] : [PROPOSE_TASK_TOOL];
+  return projectRoleOf(chatId) ? [] : [PROPOSE_TASK_TOOL, RESOLVE_TASK_TOOL];
 }
 
 /** The tasks a reply proposed, from its tool details, in the order it proposed them (one per title). */

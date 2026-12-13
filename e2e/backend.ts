@@ -233,6 +233,8 @@ interface ClaudeRun {
 
 type RoomRow = { id: string; readBy: string[]; agreement?: boolean };
 const room: RoomRow[] = [];
+type PendingRow = { id: string; status: string };
+const pendingTasks: PendingRow[] = [];
 
 const handlers: Record<string, Handler> = {
   // Account, keychain and settings.
@@ -287,6 +289,13 @@ const handlers: Record<string, Handler> = {
   routines_save: () => null,
   reminders_watch: () => null,
   reminder_claim: () => true,
+  // The tasks agents proposed (src-tauri/src/pending_tasks.rs).
+  pending_tasks_list: () => pendingTasks,
+  pending_tasks_add: ({ task }) => void pendingTasks.unshift(task as PendingRow),
+  pending_tasks_set_status: ({ id, status }) => {
+    for (const t of pendingTasks) if (t.id === id) t.status = String(status);
+    return true;
+  },
   // The project's room (src-tauri/src/room.rs).
   room_list: () => room,
   room_add: ({ message }) => void room.push(message as RoomRow),

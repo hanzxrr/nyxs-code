@@ -91,6 +91,10 @@ export interface Translations {
     deletedNoticeMany: string;
     undoDelete: string;
     undoDeleteFailed: string;
+    pendingTaskFrom: string;
+    pendingTaskGoesTo: string;
+    pendingTaskCheck: string;
+    pendingTaskCheckShown: string;
   };
   app: {
     splitClosePane: string;
@@ -2671,6 +2675,8 @@ export interface Translations {
     memoryAddedMany: string;
     memoryChangedMany: string;
     memoryOpen: string;
+    proposalElsewhere: string;
+    proposalDone: string;
   };
   menu: {
     recommended: string;

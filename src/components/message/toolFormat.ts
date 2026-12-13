@@ -1,5 +1,6 @@
 import type { ComponentType } from "react";
 import {
+  ListChecks,
   FileText,
   FilePlus,
   Pencil,
@@ -51,6 +52,7 @@ export const TOOL_ICONS: Record<string, ComponentType<{ className?: string }>> =
   AskUserQuestion: MessageCircleQuestion,
   RoomPost: MessagesSquare,
   RoomRead: MessagesSquare,
+  ResolveTask: ListChecks,
   Video: Clapperboard,
   VideoCreate: Clapperboard,
   VideoStill: ImageIcon,
@@ -168,6 +170,7 @@ export const TOOL_VERBS: Record<string, [string, string]> = {
   AskUserQuestion: ["Asking", "Asked"],
   RoomPost: ["Writing in the room", "Wrote in the room"],
   RoomRead: ["Looking in the room", "Looked in the room"],
+  ResolveTask: ["Closing a pending task", "Closed a pending task"],
   Video: ["Editing video", "Edited video"],
   VideoCreate: ["Creating video", "Created video"],
   VideoStill: ["Rendering frames", "Rendered frames"],

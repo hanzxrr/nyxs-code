@@ -78,6 +78,10 @@ const t: Translations = {
     deletedNoticeMany: "{count} 件のセッションを削除しました",
     undoDelete: "元に戻す",
     undoDeleteFailed: "復元できませんでした",
+    pendingTaskFrom: "{session} からの提案",
+    pendingTaskGoesTo: "「{action}」で {session} に送信します",
+    pendingTaskCheck: "未完了か確認",
+    pendingTaskCheckShown: "このタスクがまだ未完了か確認して: {title}",
   },
   app: {
     splitClosePane: "ペインを閉じる",
@@ -642,7 +646,7 @@ const t: Translations = {
     deliveryRead: "既読",
     deliveryReplied: "返信済み",
   },
-  toolVerbs: { Video: ["ビデオを編集中", "ビデオを編集しました"], RoomPost: ["ルームに書き込み中", "ルームに書き込み"], RoomRead: ["ルームを確認中", "ルームを確認"], GenerateImage: ["画像を生成中", "画像を生成しました"] },
+  toolVerbs: { Video: ["ビデオを編集中", "ビデオを編集しました"], ResolveTask: ["保留中のタスクを完了にしています", "保留中のタスクを完了にしました"], RoomPost: ["ルームに書き込み中", "ルームに書き込み"], RoomRead: ["ルームを確認中", "ルームを確認"], GenerateImage: ["画像を生成中", "画像を生成しました"] },
   modals: {
     close: "閉じる",
     openProjectTitle: "プロジェクトフォルダーを開く",
@@ -2691,6 +2695,8 @@ const t: Translations = {
     memoryAddedMany: "{count}件のメモリを追加しました",
     memoryChangedMany: "{count}件のメモリを更新しました",
     memoryOpen: "メモを開く",
+    proposalElsewhere: "別のセッションに送信済み",
+    proposalDone: "完了済み",
   },
   menu: {
     recommended: "推奨",

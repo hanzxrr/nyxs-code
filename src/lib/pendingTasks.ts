@@ -6,7 +6,8 @@ import { invoke } from "@/lib/ipc";
 // (PendingTasksList). The backend keeps them in the project's data folder for 30 days
 // (src-tauri/src/pending_tasks.rs); this module mirrors each folder's list once read.
 
-export type PendingTaskStatus = "pending" | "started" | "here" | "dismissed";
+/** `here`: sent to the open session (`takenBy`). `done`: an agent found it solved (ResolveTask). */
+export type PendingTaskStatus = "pending" | "started" | "here" | "dismissed" | "done";
 
 export interface PendingTask {
   id: string;
@@ -17,6 +18,8 @@ export interface PendingTask {
   fromSession?: string;
   createdAt: number;
   status: PendingTaskStatus;
+  /** The session it was sent to, or the one that marked it done. */
+  takenBy?: string;
   handledAt?: number;
 }
 
@@ -46,17 +49,32 @@ export function loadPendingTasks(workspace: string): Promise<void> {
 }
 
 /** Adds a proposal to the folder's list, pending. */
-export async function addPendingTask(workspace: string, task: Omit<PendingTask, "status" | "handledAt">): Promise<void> {
+export async function addPendingTask(workspace: string, task: Omit<PendingTask, "status" | "handledAt" | "takenBy">): Promise<void> {
   const added: PendingTask = { ...task, status: "pending" };
   publish(workspace, [added, ...(lists.get(workspace) ?? []).filter((t) => t.id !== task.id)]);
   if (isTauri) await invoke("pending_tasks_add", { workspace, task: added });
 }
 
-/** Marks how the user handled a proposal: in a new session, here, or dismissed. */
-export async function setPendingTaskStatus(workspace: string, id: string, status: PendingTaskStatus): Promise<void> {
+/** Marks how a proposal was handled, and by which session when it was one. */
+export async function setPendingTaskStatus(workspace: string, id: string, status: PendingTaskStatus, by?: string): Promise<void> {
   const list = lists.get(workspace);
-  if (list) publish(workspace, list.map((t) => (t.id === id ? { ...t, status, handledAt: status === "pending" ? undefined : Date.now() } : t)));
-  if (isTauri) await invoke("pending_tasks_set_status", { workspace, id, status }).catch(() => undefined);
+  const handled = status === "pending" ? { handledAt: undefined, takenBy: undefined } : { handledAt: Date.now(), takenBy: by };
+  if (list) publish(workspace, list.map((t) => (t.id === id ? { ...t, status, ...handled } : t)));
+  if (isTauri) await invoke("pending_tasks_set_status", { workspace, id, status, by: by ?? null }).catch(() => undefined);
+}
+
+/** The folder's tasks nobody has taken, as last read. */
+export function pendingTasksOf(workspace: string): PendingTask[] {
+  return (lists.get(workspace) ?? NO_TASKS).filter((t) => t.status === "pending");
+}
+
+/** A task's title by its id, in any folder read so far. */
+export function taskTitleOf(id: string): string | undefined {
+  for (const list of lists.values()) {
+    const task = list.find((t) => t.id === id);
+    if (task) return task.title;
+  }
+  return undefined;
 }
 
 /** The proposal a session made under this title, in any folder read so far (the newest). */
@@ -77,7 +95,6 @@ function subscribe(listener: () => void): () => void {
   return () => listeners.delete(listener);
 }
 
-/** Changes whenever any folder's list does (for cards that look a proposal up by title). */
 /** `findProposal`, kept up to date. The task and its folder are the snapshots (a task is replaced
  *  when it changes), since the React Compiler would keep a plain call's first answer. */
 export function useProposal(fromSession: string | undefined, title: string): { workspace: string; task: PendingTask } | null {

@@ -78,6 +78,10 @@ const t: Translations = {
     deletedNoticeMany: "세션 {count}개 삭제됨",
     undoDelete: "실행 취소",
     undoDeleteFailed: "복원하지 못했습니다",
+    pendingTaskFrom: "{session}에서 제안함",
+    pendingTaskGoesTo: "‘{action}’을 누르면 {session}(으)로 보냅니다",
+    pendingTaskCheck: "아직 필요한지 확인",
+    pendingTaskCheckShown: "이 작업이 아직 남아 있는지 확인해 줘: {title}",
   },
   app: {
     splitClosePane: "창 닫기",
@@ -642,7 +646,7 @@ const t: Translations = {
     deliveryRead: "읽음",
     deliveryReplied: "답장함",
   },
-  toolVerbs: { Video: ["비디오 편집 중", "비디오 편집됨"], RoomPost: ["방에 쓰는 중", "방에 씀"], RoomRead: ["방 확인 중", "방 확인함"], GenerateImage: ["이미지 생성 중", "이미지 생성됨"] },
+  toolVerbs: { Video: ["비디오 편집 중", "비디오 편집됨"], ResolveTask: ["대기 중인 작업을 완료 처리 중", "대기 중인 작업을 완료 처리함"], RoomPost: ["방에 쓰는 중", "방에 씀"], RoomRead: ["방 확인 중", "방 확인함"], GenerateImage: ["이미지 생성 중", "이미지 생성됨"] },
   modals: {
     close: "닫기",
     openProjectTitle: "프로젝트 폴더 열기",
@@ -2691,6 +2695,8 @@ const t: Translations = {
     memoryAddedMany: "메모리 {count}개 추가됨",
     memoryChangedMany: "메모리 {count}개 업데이트됨",
     memoryOpen: "메모 열기",
+    proposalElsewhere: "다른 세션으로 보냄",
+    proposalDone: "이미 완료됨",
   },
   menu: {
     recommended: "추천",

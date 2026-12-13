@@ -78,6 +78,10 @@ const t: Translations = {
     deletedNoticeMany: "{count} sesi dihapus",
     undoDelete: "Urungkan",
     undoDeleteFailed: "Tidak dapat dipulihkan",
+    pendingTaskFrom: "Diusulkan oleh {session}",
+    pendingTaskGoesTo: "“{action}” mengirimnya ke {session}",
+    pendingTaskCheck: "Cek apakah masih perlu",
+    pendingTaskCheckShown: "Cek apakah tugas ini masih tertunda: {title}",
   },
   app: {
     splitClosePane: "Tutup panel",
@@ -642,7 +646,7 @@ const t: Translations = {
     deliveryRead: "Dibaca",
     deliveryReplied: "Dibalas",
   },
-  toolVerbs: { Video: ["Mengedit video", "Video diedit"], RoomPost: ["Menulis di ruang", "Menulis di ruang"], RoomRead: ["Melihat ruang", "Melihat ruang"], GenerateImage: ["Membuat gambar", "Gambar dibuat"] },
+  toolVerbs: { Video: ["Mengedit video", "Video diedit"], ResolveTask: ["Menutup tugas tertunda", "Menutup tugas tertunda"], RoomPost: ["Menulis di ruang", "Menulis di ruang"], RoomRead: ["Melihat ruang", "Melihat ruang"], GenerateImage: ["Membuat gambar", "Gambar dibuat"] },
   modals: {
     close: "Tutup",
     openProjectTitle: "Buka folder proyek",
@@ -2691,6 +2695,8 @@ const t: Translations = {
     memoryAddedMany: "{count} memori ditambahkan",
     memoryChangedMany: "{count} memori diperbarui",
     memoryOpen: "Buka catatan",
+    proposalElsewhere: "Dikirim ke sesi lain",
+    proposalDone: "Sudah selesai",
   },
   menu: {
     recommended: "Disarankan",

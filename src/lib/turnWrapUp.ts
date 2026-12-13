@@ -3,6 +3,7 @@ import { accountKey } from "@/lib/accountScope";
 import { turnWrapUp } from "@/lib/featureSettings";
 import { getLanguage, getTranslations } from "@/lib/i18n";
 import { projectRoleOf } from "@/lib/projects/projectDirectory";
+import { pendingTasksNote } from "@/lib/proposeTask";
 import type { SessionToolDef } from "@/lib/sessionTools";
 
 // The turn's wrap-up (`wrap_up`): at the end of a turn that did work, the agent
@@ -268,7 +269,8 @@ export const WRAP_UP_TOOL: SessionToolDef = {
     const wrapUp = wrapUpOf(input);
     if (!wrapUp) throw new Error("Pass the recap.");
     if (ctx.chat) noteWrapUp(ctx.chat, wrapUp);
-    return "Shown to the user. Now end the turn with your final message as visible text (what you did, what you found, what is left), unless you wrote it in full just before this call.";
+    const tasks = await pendingTasksNote(ctx.chat).catch(() => "");
+    return `Shown to the user. Now end the turn with your final message as visible text (what you did, what you found, what is left), unless you wrote it in full just before this call.${tasks && `\n\n${tasks}`}`;
   },
 };
 

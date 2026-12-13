@@ -78,6 +78,10 @@ const t: Translations = {
     deletedNoticeMany: "{count} Sitzungen gelöscht",
     undoDelete: "Rückgängig",
     undoDeleteFailed: "Wiederherstellen fehlgeschlagen",
+    pendingTaskFrom: "Vorgeschlagen von {session}",
+    pendingTaskGoesTo: "„{action}“ sendet sie an {session}",
+    pendingTaskCheck: "Prüfen, ob noch offen",
+    pendingTaskCheckShown: "Prüfe, ob diese Aufgabe noch offen ist: {title}",
   },
   app: {
     splitClosePane: "Bereich schließen",
@@ -642,7 +646,7 @@ const t: Translations = {
     deliveryRead: "Gelesen",
     deliveryReplied: "Beantwortet",
   },
-  toolVerbs: { Video: ["Video wird bearbeitet", "Video bearbeitet"], RoomPost: ["Schreibt im Raum", "Schrieb im Raum"], RoomRead: ["Sieht im Raum nach", "Sah im Raum nach"], GenerateImage: ["Bild wird erstellt", "Bild erstellt"] },
+  toolVerbs: { Video: ["Video wird bearbeitet", "Video bearbeitet"], ResolveTask: ["Schließt eine offene Aufgabe ab", "Schloss eine offene Aufgabe ab"], RoomPost: ["Schreibt im Raum", "Schrieb im Raum"], RoomRead: ["Sieht im Raum nach", "Sah im Raum nach"], GenerateImage: ["Bild wird erstellt", "Bild erstellt"] },
   modals: {
     close: "Schließen",
     openProjectTitle: "Projektordner öffnen",
@@ -2691,6 +2695,8 @@ const t: Translations = {
     memoryAddedMany: "{count} Gedächtniseinträge hinzugefügt",
     memoryChangedMany: "{count} Gedächtniseinträge aktualisiert",
     memoryOpen: "Notiz öffnen",
+    proposalElsewhere: "An eine andere Sitzung gesendet",
+    proposalDone: "Bereits erledigt",
   },
   menu: {
     recommended: "Empfohlen",
