@@ -22,7 +22,7 @@ const EARLY_MS = 4;
 let timer: ReturnType<typeof setTimeout> | 0 = 0;
 let raf = 0;
 let due = 0;
-/** Counts the 60 Hz beats: the ones at 30 draw on the even ones, all together. */
+/** Counts the beats while something runs at 60: the ones at 30 draw on the even ones, all together. */
 let beat = 0;
 
 const rate = (): ClockRate => {
@@ -44,10 +44,13 @@ function schedule(now: number) {
 function tick(now: number) {
   raf = 0;
   if (!subscribers.size) return;
-  beat += rate() === 60 ? 1 : 2;
+  // At 30 every beat is theirs. Skipping by the beat's parity alone froze them all for good when the
+  // last one at 60 left on an odd beat: a new composer's dictation dots draw one frame at 60 and stop,
+  // so opening a new session stopped every spinner and shimmer in the sidebar.
+  const half = rate() === 60 && ++beat % 2 === 1;
   schedule(now);
   for (const s of [...subscribers]) {
-    if (!subscribers.has(s) || (s.fps === 30 && beat % 2 === 1)) continue;
+    if (!subscribers.has(s) || (s.fps === 30 && half)) continue;
     try {
       s.run(now);
     } catch (e) {

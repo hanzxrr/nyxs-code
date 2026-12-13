@@ -66,6 +66,36 @@ describe("the frame clock", () => {
     off();
   });
 
+  it("keeps the ones at 30 moving after the last one at 60 goes, whatever frame it went on", () => {
+    // A theme's shader at 60 goes away (opening a new session) while the sidebar's spinners at 30 keep
+    // running: they must not stand still, whichever beat the shader left on.
+    for (const leaveAfter of [100, 104, 108, 113, 117]) {
+      const run = vi.fn();
+      const off30 = onFrame(30, run);
+      const off60 = onFrame(60, () => {});
+      screen(leaveAfter);
+      off60();
+      run.mockClear();
+      screen(500);
+      expect(run.mock.calls.length, `left after ${leaveAfter} ms`).toBeGreaterThan(10);
+      off30();
+    }
+  });
+
+  it("keeps the ones at 30 moving when one at 60 draws a single frame and stops", () => {
+    // A new composer's dictation dots ask for 60, find nothing to draw and stop on their first frame.
+    const run = vi.fn();
+    const off30 = onFrame(30, run);
+    screen(200);
+    const offDots: (() => void)[] = [];
+    offDots.push(onFrame(60, () => offDots[0]()));
+    screen(50);
+    run.mockClear();
+    screen(500);
+    expect(run.mock.calls.length).toBeGreaterThan(10);
+    off30();
+  });
+
   it("drops one that fails and keeps the rest moving", () => {
     const error = vi.spyOn(console, "error").mockImplementation(() => {});
     const run = vi.fn();
