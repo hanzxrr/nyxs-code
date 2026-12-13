@@ -5,6 +5,8 @@ use std::sync::mpsc;
 use std::sync::{Arc, Mutex, OnceLock};
 use std::time::Duration;
 
+use ignore::gitignore::Gitignore;
+use ignore::Match;
 use notify::{Event, RecommendedWatcher, RecursiveMode, Watcher};
 use tauri::{AppHandle, Emitter, Listener};
 
@@ -15,9 +17,17 @@ use git_state::extra_git_watches;
 use git_state::{dirs_below, git_state_dirs, is_git_state, norm, rel_to, GitDirs};
 
 /// What a watcher says: the event (`fs-change` or `git-change`), the project folder, as the
-/// app gave it, so each subscriber hears about its own project only, and for `fs-change` the
-/// paths that changed when they are known (`None`: unknown, or too many to list).
-type Emit = Arc<dyn Fn(&'static str, &str, Option<Vec<String>>) + Send + Sync>;
+/// app gave it, so each subscriber hears about its own project only, and for `fs-change` what
+/// is known of the files.
+type Emit = Arc<dyn Fn(&'static str, &str, Files) + Send + Sync>;
+
+#[derive(Debug, Default, PartialEq)]
+struct Files {
+    /// The paths that changed; `None`: unknown, or too many to list.
+    paths: Option<Vec<String>>,
+    /// All of them are in folders git ignores: nothing git says of the project changed.
+    ignored: bool,
+}
 
 /// A burst of changes is reported once it has been quiet this long…
 const QUIET: Duration = Duration::from_millis(250);
@@ -26,16 +36,93 @@ const MAX_WAIT: Duration = Duration::from_secs(1);
 /// Past this many paths in one report, they aren't listed: the listener reads everything again.
 const MAX_PATHS: usize = 1000;
 
+/// Which folders git leaves out (the project's `.gitignore` files). A build writes in them for
+/// minutes, whatever they're called (`target-test`), and the Git bar read the whole repository
+/// again every second of it. Folders only: a file that matches a rule may have been added anyway.
+#[derive(Default)]
+struct IgnoredDirs {
+    /// The repository's top folder; `None` outside one, where nothing is ignored.
+    top: Option<PathBuf>,
+    /// What is known, until `forget`: a `.gitignore` can change.
+    rules: HashMap<PathBuf, Gitignore>,
+    dirs: HashMap<PathBuf, bool>,
+}
+
+impl IgnoredDirs {
+    fn of(project: &Path) -> Self {
+        let top = project.ancestors().find(|d| d.join(".git").exists());
+        IgnoredDirs {
+            top: top.map(Path::to_path_buf),
+            ..Default::default()
+        }
+    }
+
+    fn forget(&mut self) {
+        self.rules.clear();
+        self.dirs.clear();
+    }
+
+    /// Whether `path` is one of those folders or something in one.
+    fn holds(&mut self, path: &Path) -> bool {
+        self.top.is_some()
+            && (path.parent().is_some_and(|d| self.leaves_out(d))
+                || (path.is_dir() && self.leaves_out(path)))
+    }
+
+    fn leaves_out(&mut self, dir: &Path) -> bool {
+        let Some(top) = self.top.clone() else {
+            return false;
+        };
+        if dir == top || !dir.starts_with(&top) {
+            return false;
+        }
+        if let Some(known) = self.dirs.get(dir) {
+            return *known;
+        }
+        // Nothing inside an ignored folder can be brought back.
+        let out = dir.parent().is_some_and(|d| self.leaves_out(d)) || self.matches(dir, &top);
+        self.dirs.insert(dir.to_path_buf(), out);
+        out
+    }
+
+    /// Whether a rule names `dir`; the closest `.gitignore` decides.
+    fn matches(&mut self, dir: &Path, top: &Path) -> bool {
+        for d in dir.ancestors().skip(1).take_while(|d| d.starts_with(top)) {
+            let rules = self
+                .rules
+                .entry(d.to_path_buf())
+                .or_insert_with(|| Gitignore::new(d.join(".gitignore")).0);
+            match rules.matched(dir, true) {
+                Match::Ignore(_) => return true,
+                Match::Whitelist(_) => return false,
+                Match::None => {}
+            }
+        }
+        false
+    }
+}
+
 /// The project's paths changed since the last report, without repeats.
 #[derive(Default)]
 struct Changed {
     paths: Vec<String>,
     seen: std::collections::HashSet<String>,
     overflow: bool,
+    /// One of them is outside the folders git ignores.
+    matters: bool,
+    ignored: IgnoredDirs,
 }
 
 impl Changed {
+    fn of(project: &Path) -> Self {
+        Changed {
+            ignored: IgnoredDirs::of(project),
+            ..Default::default()
+        }
+    }
+
     fn add(&mut self, path: &Path) {
+        self.matters = self.matters || !self.ignored.holds(path);
         if self.overflow {
             return;
         }
@@ -53,30 +140,36 @@ impl Changed {
     /// What to report: `None` when nothing changed since the last report (its changes came
     /// after the burst's wait but before it was reported, so they went with it), else the paths,
     /// themselves `None` past `MAX_PATHS`.
-    fn take(&mut self) -> Option<Option<Vec<String>>> {
+    fn take(&mut self) -> Option<Files> {
         let overflow = std::mem::take(&mut self.overflow);
+        let ignored = !std::mem::take(&mut self.matters);
+        self.ignored.forget();
         self.seen.clear();
         let paths = std::mem::take(&mut self.paths);
-        if overflow {
-            Some(None)
-        } else if paths.is_empty() {
-            None
-        } else {
-            Some(Some(paths))
+        if paths.is_empty() && !overflow {
+            return None;
         }
+        Some(Files {
+            paths: (!overflow).then_some(paths),
+            ignored,
+        })
     }
 }
 
-/// The payload of an event: `fs-change` is `{ root, paths? }` (`paths` absolute, only when
-/// known); `git-change` is the root alone.
-fn payload(event: &str, root: &str, paths: Option<Vec<String>>) -> serde_json::Value {
+/// The payload of an event: `fs-change` is `{ root, paths?, ignored? }` (`paths` absolute, only
+/// when known; `ignored` only when true); `git-change` is the root alone.
+fn payload(event: &str, root: &str, files: Files) -> serde_json::Value {
     if event != "fs-change" {
         return serde_json::Value::String(root.to_string());
     }
-    match paths {
-        Some(paths) => serde_json::json!({ "root": root, "paths": paths }),
-        None => serde_json::json!({ "root": root }),
+    let mut out = serde_json::json!({ "root": root });
+    if let Some(paths) = files.paths {
+        out["paths"] = paths.into();
     }
+    if files.ignored {
+        out["ignored"] = true.into();
+    }
+    out
 }
 
 /// One project folder's watcher: the system's file events for a folder on this PC, or the
@@ -184,14 +277,14 @@ fn emit_debounced(
                     break;
                 }
             }
-            let paths = match &changed {
+            let files = match &changed {
                 Some(c) => match c.lock().unwrap_or_else(|e| e.into_inner()).take() {
-                    Some(paths) => paths,
+                    Some(files) => files,
                     None => continue,
                 },
-                None => None,
+                None => Files::default(),
             };
-            emit(event, &root, paths);
+            emit(event, &root, files);
         }
     });
 }
@@ -322,7 +415,7 @@ fn start_local_watch(path: &str, emit: Emit) -> Result<Watch, String> {
     let watched_git = git_dirs.clone();
     let event_roots = roots.clone();
     let (dir_tx, dir_rx) = mpsc::channel::<PathBuf>();
-    let changed = Arc::new(Mutex::new(Changed::default()));
+    let changed = Arc::new(Mutex::new(Changed::of(root)));
     let event_changed = changed.clone();
 
     let watcher = notify::recommended_watcher(move |res: Result<Event, notify::Error>| {
@@ -420,7 +513,10 @@ fn start_remote_watch(
     );
     for (watch_id, event) in [(id.clone(), "fs-change"), (git_watch_id(&id), "git-change")] {
         let (emit, root) = (emit.clone(), path.to_string());
-        conn.on_watch(&watch_id, Arc::new(move || emit(event, &root, None)));
+        conn.on_watch(
+            &watch_id,
+            Arc::new(move || emit(event, &root, Files::default())),
+        );
     }
     if let Err(e) = conn.call(
         "watch",
@@ -499,8 +595,8 @@ fn listen_for_reconnects(app: &AppHandle, emit: Emit) {
 pub fn fs_watch_start(app: AppHandle, path: String) -> Result<(), String> {
     let emit: Emit = {
         let app = app.clone();
-        Arc::new(move |event, root, paths| {
-            let _ = app.emit(event, payload(event, root, paths));
+        Arc::new(move |event, root, files| {
+            let _ = app.emit(event, payload(event, root, files));
         })
     };
     listen_for_reconnects(&app, emit.clone());
@@ -730,7 +826,7 @@ mod tests {
     fn recorder() -> (Emit, mpsc::Receiver<(String, String)>) {
         let (tx, rx) = mpsc::channel();
         let tx = Mutex::new(tx);
-        let emit: Emit = Arc::new(move |event, root, _paths| {
+        let emit: Emit = Arc::new(move |event, root, _files| {
             let _ = tx
                 .lock()
                 .unwrap()
@@ -746,24 +842,77 @@ mod tests {
         c.add(Path::new("/p/a.ts"));
         c.add(Path::new("/p/a.ts"));
         c.add(Path::new("/p/b.ts"));
-        assert_eq!(
-            c.take(),
-            Some(Some(vec!["/p/a.ts".into(), "/p/b.ts".into()]))
-        );
+        let some = |paths: &[&str]| Files {
+            paths: Some(paths.iter().map(|p| p.to_string()).collect()),
+            ignored: false,
+        };
+        assert_eq!(c.take(), Some(some(&["/p/a.ts", "/p/b.ts"])));
         assert_eq!(c.take(), None);
         for i in 0..=MAX_PATHS {
             c.add(Path::new(&format!("/p/{i}.ts")));
         }
-        assert_eq!(c.take(), Some(None), "too many: listed as unknown");
         assert_eq!(
-            payload("fs-change", "/p", Some(vec!["/p/a.ts".into()])),
+            c.take(),
+            Some(Files::default()),
+            "too many: listed as unknown"
+        );
+        assert_eq!(
+            payload("fs-change", "/p", some(&["/p/a.ts"])),
             serde_json::json!({ "root": "/p", "paths": ["/p/a.ts"] })
         );
         assert_eq!(
-            payload("fs-change", "/p", None),
+            payload("fs-change", "/p", Files::default()),
             serde_json::json!({ "root": "/p" })
         );
-        assert_eq!(payload("git-change", "/p", None), serde_json::json!("/p"));
+        assert_eq!(
+            payload("git-change", "/p", Files::default()),
+            serde_json::json!("/p")
+        );
+    }
+
+    #[test]
+    fn says_when_only_folders_git_ignores_changed() {
+        let repo = temp_dir("ignored");
+        let app = repo.join("app");
+        for d in [".git", "app/src", "app/target-test/debug", "app/kept"] {
+            fs::create_dir_all(repo.join(d)).unwrap();
+        }
+        fs::write(repo.join(".gitignore"), "app/target-*\nkept/\n").unwrap();
+        fs::write(app.join(".gitignore"), "!kept/\n*.log\n").unwrap();
+        let mut c = Changed::of(&app);
+        let mut ignored = |paths: &[PathBuf]| {
+            for p in paths {
+                c.add(p);
+            }
+            c.take().unwrap().ignored
+        };
+        let built = app.join("target-test").join("debug").join("a.o");
+        assert!(ignored(&[built.clone(), app.join("target-test")]));
+        assert!(!ignored(&[built.clone(), app.join("src").join("a.ts")]));
+        // A closer .gitignore brought the folder back.
+        assert!(!ignored(&[app.join("kept").join("a.ts")]));
+        // Ignored by a file rule, but git may have it all the same.
+        assert!(!ignored(&[app.join("a.log")]));
+        assert!(!ignored(&[app.join(".gitignore")]));
+        let many: Vec<PathBuf> = (0..=MAX_PATHS)
+            .map(|i| built.with_file_name(format!("{i}.o")))
+            .collect();
+        assert!(ignored(&many), "too many to list, and still ignored");
+        // The rules are read again after each report.
+        fs::write(repo.join(".gitignore"), "").unwrap();
+        assert!(!ignored(&[built]));
+        assert_eq!(
+            payload(
+                "fs-change",
+                "/p",
+                Files {
+                    paths: None,
+                    ignored: true
+                }
+            ),
+            serde_json::json!({ "root": "/p", "ignored": true })
+        );
+        let _ = fs::remove_dir_all(&repo);
     }
 
     #[test]

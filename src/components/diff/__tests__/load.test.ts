@@ -1,19 +1,34 @@
 import { afterAll, beforeAll, describe, expect, it, vi } from "vitest";
 import { spawnSync } from "node:child_process";
-import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
+import { mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 
+const gitRuns: string[][] = [];
+
 // Real git in a temporary repo; only the bridge to Rust is replaced.
-vi.mock("@/lib/ipc", () => ({ invoke: vi.fn(async () => null) }));
+vi.mock("@/lib/ipc", () => ({
+  invoke: vi.fn(async (cmd: string, args: { workspace: string; paths: string[]; withText: boolean }) => {
+    if (cmd !== "agent_new_files") return null;
+    return args.paths.map((p) => {
+      const text = readFileSync(join(args.workspace, p), "utf8");
+      const lines = text.split("\n").length - (text.endsWith("\n") || !text ? 1 : 0);
+      return { lines, binary: false, ...(args.withText ? { text } : {}) };
+    });
+  }),
+}));
 vi.mock("@/lib/gitErrors", () => ({
   runGit: async (cwd: string, args: string[]) => {
+    gitRuns.push(args);
+    // A remote folder's git runs on its machine, in the folder its address names.
+    cwd = cwd.replace(/^ssh:\/\/[^/]+\/(?=[a-z]:)/i, "").replace(/^ssh:\/\/[^/]+/, "");
     const r = spawnSync("git", args, { cwd, encoding: "utf8" });
     return { stdout: r.stdout ?? "", stderr: r.stderr ?? "", code: r.status ?? 1, timed_out: false };
   },
 }));
 
 const { loadChanges } = await import("../load");
+const { newFileLines, readNewFiles } = await import("@/lib/gitNewFiles");
 
 let repo = "";
 const git = (...args: string[]) => {
@@ -57,5 +72,25 @@ describe("loadChanges", () => {
     const added = byPath.get("notas/año.txt");
     expect(added?.added).toBe(1);
     expect(added?.missing).toBe(false);
+    expect(added?.hunks).toEqual([
+      { oldStart: 0, oldCount: 0, newStart: 1, newCount: 1, rows: [{ type: "add", text: "hola", newLn: 1 }] },
+    ]);
+  });
+
+  it("doesn't start a git for each new file, except in a remote folder, with the same result", async () => {
+    writeFileSync(join(repo, "notas", "b.txt"), "1\n2");
+    writeFileSync(join(repo, "notas", "empty.txt"), "");
+    const paths = ["notas/año.txt", "notas/b.txt", "notas/empty.txt"];
+    gitRuns.length = 0;
+    const here = await readNewFiles(repo, paths);
+    expect(await newFileLines(repo, paths)).toBe(3);
+    expect(gitRuns).toEqual([]);
+
+    const remote = `ssh://box/${repo.replace(/\\/g, "/").replace(/^\//, "")}`;
+    const there = await readNewFiles(remote, paths);
+    expect(gitRuns).toHaveLength(3);
+    expect(there.map((f) => f?.lines)).toEqual(here.map((f) => f?.lines));
+    expect(there.map((f) => f?.text?.trimEnd())).toEqual(here.map((f) => f?.text?.trimEnd()));
+    expect(await newFileLines(remote, paths)).toBe(3);
   });
 });

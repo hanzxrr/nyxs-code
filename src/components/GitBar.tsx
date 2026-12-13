@@ -4,8 +4,9 @@ import { VISUAL_PROMPT_EVENT } from "@/lib/visualBridge";
 import { checkPrFeedback, ciFixAlreadyAsked, ciFixKey, noteCiFixAsked, prFeedbackPrompt, setPrAutoFix, usePrAutoFix } from "@/lib/prAutoFix";
 import { cn } from "@/lib/utils";
 import { useTranslations } from "@/lib/i18n";
-import { subscribeFsChange, subscribeGitChange } from "@/lib/fsWatch";
+import { subscribeGitChange, subscribeSourceChange } from "@/lib/fsWatch";
 import { runGit } from "@/lib/gitErrors";
+import { MAX_NEW_FILES, newFileLines } from "@/lib/gitNewFiles";
 import {
   fetchBranchPrDetails,
   isMergedPrLink,
@@ -29,7 +30,6 @@ import { openExternalUrl } from "@/lib/openExternal";
 import { GitPushButton } from "@/components/GitPushButton";
 import { DIFF_FLAGS, PLAIN_PATHS, resolveDiffBase, useDiffMode, type DiffMode } from "@/lib/gitBase";
 
-const MAX_UNTRACKED_COUNTED = 50;
 const POLL_MS = 15_000;
 const CI_POLL_MS = 15_000;
 /** An open PR gets merged or closed on GitHub, often by someone else: its card and Recents'
@@ -94,12 +94,7 @@ async function loadGitState(cwd: string, mode: DiffMode): Promise<GitState | nul
   ]);
   const totals = sumNumstat(numstat.stdout);
   const newFiles = untracked.code === 0 ? untracked.stdout.split("\0").filter(Boolean) : [];
-  const newStats = await Promise.all(
-    newFiles.slice(0, MAX_UNTRACKED_COUNTED).map((p) =>
-      git(cwd, [...PLAIN_PATHS, "diff", "--no-index", "--numstat", "--", "/dev/null", p]).catch(() => null),
-    ),
-  );
-  for (const s of newStats) if (s) totals.added += sumNumstat(s.stdout).added;
+  totals.added += await newFileLines(cwd, newFiles.slice(0, MAX_NEW_FILES)).catch(() => 0);
 
   return {
     branch,
@@ -333,7 +328,7 @@ export function GitBar({
     if (!workspace) return;
     const onChange = () => void load(false);
     const onFocus = () => void load(true);
-    const unsub = subscribeFsChange(workspace, onChange);
+    const unsub = subscribeSourceChange(workspace, onChange);
     const unsubGit = subscribeGitChange(workspace, onChange);
     window.addEventListener("focus", onFocus);
     const poll = setInterval(() => { if (document.visibilityState === "visible") onChange(); }, POLL_MS);

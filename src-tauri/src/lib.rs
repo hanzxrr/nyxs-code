@@ -229,6 +229,7 @@ pub fn run() {
             agent::agent_run_cancel,
             agent::agent_run_to_background,
             agent::agent_git,
+            agent::agent_new_files,
             agent::agent_exec,
             agent::agent_run_background,
             agent::agent_bg_output,

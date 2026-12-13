@@ -1,9 +1,8 @@
 import { invoke } from "@/lib/ipc";
 import { classifyGitFailure, runGit, type GitFailure } from "@/lib/gitErrors";
+import { MAX_NEW_FILES, readNewFiles } from "@/lib/gitNewFiles";
 import { DIFF_FLAGS, PLAIN_PATHS, defaultBaseRef, resolveDiffBase, type DiffMode } from "@/lib/gitBase";
-import { comparePaths, parseNumstat, parsePatch, type DiffFile } from "./parse";
-
-const MAX_UNTRACKED_DIFFS = 50;
+import { comparePaths, newFileHunks, parseNumstat, parsePatch, type DiffFile } from "./parse";
 
 export interface Loaded {
   branch: string;
@@ -18,15 +17,17 @@ export interface Loaded {
 export async function untrackedChanges(workspace: string): Promise<DiffFile[]> {
   const untracked = await runGit(workspace, ["--no-optional-locks", "ls-files", "--others", "--exclude-standard", "-z"]);
   const newPaths = untracked.code === 0 ? untracked.stdout.split("\0").filter(Boolean) : [];
-  const newDiffs = await Promise.all(
-    newPaths.slice(0, MAX_UNTRACKED_DIFFS).map((p) =>
-      runGit(workspace, ["--no-optional-locks", ...PLAIN_PATHS, "diff", "--no-index", "--", "/dev/null", p]).catch(() => null),
-    ),
-  );
+  const read = await readNewFiles(workspace, newPaths.slice(0, MAX_NEW_FILES)).catch(() => []);
   return newPaths.map((path, i) => {
-    const p = newDiffs[i] ? parsePatch(newDiffs[i]!.stdout).values().next().value : undefined;
-    const added = p ? p.hunks.reduce((n, h) => n + h.rows.length, 0) : 0;
-    return { path, added, removed: 0, hunks: p?.hunks ?? [], binary: p?.binary, missing: !p };
+    const f = read[i];
+    return {
+      path,
+      added: f?.lines ?? 0,
+      removed: 0,
+      hunks: f?.text ? newFileHunks(f.text) : [],
+      binary: f?.binary || undefined,
+      missing: !f || (!f.binary && f.text === undefined),
+    };
   });
 }
 

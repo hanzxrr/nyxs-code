@@ -8,7 +8,9 @@ type ChangeCallback = () => void;
  *  native watcher that serves both, running while anyone is subscribed to either; the backend
  *  names the folder in every event, so a chat in the background watching another project never
  *  takes the events away from the one on screen. */
-type ChangeEvent = "fs-change" | "git-change";
+type NativeEvent = "fs-change" | "git-change";
+/** "source-change": a file change outside the folders git ignores. */
+type ChangeEvent = NativeEvent | "source-change";
 
 interface Root {
   /** The folder as the first subscriber gave it: what the watcher is started with. */
@@ -22,7 +24,7 @@ const roots = new Map<string, Root>();
 /** The folders the backend is watching now, by `keyOf`, with the path it was started with. */
 const applied = new Map<string, string>();
 const retries = new Map<string, ReturnType<typeof setTimeout>>();
-const listening = new Set<ChangeEvent>();
+const listening = new Set<NativeEvent>();
 const dispatchTimers = new Map<string, ReturnType<typeof setTimeout>>();
 let reconciling: Promise<void> = Promise.resolve();
 
@@ -50,32 +52,39 @@ function dispatchChange(event: ChangeEvent, key: string): void {
   }
 }
 
-/** `fs-change` comes as `{ root, paths? }` (the paths are for the backend's file index);
- *  `git-change`, and `fs-change` from before, as the root alone. */
-type ChangePayload = string | { root?: unknown; paths?: unknown };
+/** `fs-change` comes as `{ root, paths?, ignored? }` (the paths are for the backend's file index;
+ *  `ignored`: all of them in folders git ignores); `git-change`, and `fs-change` from before, as
+ *  the root alone. */
+type ChangePayload = string | { root?: unknown; paths?: unknown; ignored?: unknown };
 
 function rootOf(payload: ChangePayload): string | null {
   if (typeof payload === "string") return payload;
   return payload && typeof payload.root === "string" ? payload.root : null;
 }
 
-function attachListener(event: ChangeEvent): void {
+function dispatchSoon(event: ChangeEvent, key: string): void {
+  const timer = `${event}\n${key}`;
+  const pending = dispatchTimers.get(timer);
+  if (pending !== undefined) clearTimeout(pending);
+  dispatchTimers.set(
+    timer,
+    setTimeout(() => {
+      dispatchTimers.delete(timer);
+      dispatchChange(event, key);
+    }, FS_CHANGE_DEBOUNCE_MS),
+  );
+}
+
+function attachListener(event: NativeEvent): void {
   if (listening.has(event)) return;
   listening.add(event);
   void listen<ChangePayload>(event, (e) => {
     const root = rootOf(e.payload);
     if (root === null) return;
     const key = keyOf(root);
-    const timer = `${event}\n${key}`;
-    const pending = dispatchTimers.get(timer);
-    if (pending !== undefined) clearTimeout(pending);
-    dispatchTimers.set(
-      timer,
-      setTimeout(() => {
-        dispatchTimers.delete(timer);
-        dispatchChange(event, key);
-      }, FS_CHANGE_DEBOUNCE_MS),
-    );
+    dispatchSoon(event, key);
+    const ignored = typeof e.payload === "object" && e.payload.ignored === true;
+    if (event === "fs-change" && !ignored) dispatchSoon("source-change", key);
   });
 }
 
@@ -111,11 +120,11 @@ function reconcile(key: string): void {
 }
 
 function subscribe(event: ChangeEvent, workspace: string, cb: ChangeCallback): () => void {
-  attachListener(event);
+  attachListener(event === "source-change" ? "fs-change" : event);
   const key = keyOf(workspace);
   let root = roots.get(key);
   if (!root) {
-    root = { path: workspace, subscribers: { "fs-change": new Set(), "git-change": new Set() }, count: 0 };
+    root = { path: workspace, subscribers: { "fs-change": new Set(), "git-change": new Set(), "source-change": new Set() }, count: 0 };
     roots.set(key, root);
   }
   root.subscribers[event].add(cb);
@@ -136,6 +145,12 @@ function subscribe(event: ChangeEvent, workspace: string, cb: ChangeCallback): (
 
 export function subscribeFsChange(workspace: string, cb: ChangeCallback): () => void {
   return subscribe("fs-change", workspace, cb);
+}
+
+/** File changes that can change what git says of the project: not those in the folders it ignores,
+ *  where a build writes for minutes. For what runs git on every change. */
+export function subscribeSourceChange(workspace: string, cb: ChangeCallback): () => void {
+  return subscribe("source-change", workspace, cb);
 }
 
 export function subscribeGitChange(workspace: string, cb: ChangeCallback): () => void {

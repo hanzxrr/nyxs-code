@@ -11,7 +11,7 @@ vi.mock("@tauri-apps/api/event", () => ({
 }));
 vi.mock("@/lib/ipc", () => ({ invoke: (cmd: string, args?: unknown) => invoke(cmd, args) }));
 
-const { subscribeFsChange, subscribeGitChange } = await import("../fsWatch");
+const { subscribeFsChange, subscribeGitChange, subscribeSourceChange } = await import("../fsWatch");
 
 /** Lets the queued start/stop calls run. */
 const settle = () => vi.advanceTimersByTimeAsync(0);
@@ -87,6 +87,29 @@ describe("fsWatch", () => {
     await vi.advanceTimersByTimeAsync(250);
     expect(onScreen).toHaveBeenCalledTimes(2);
     offScreen();
+    await settle();
+  });
+
+  it("leaves out of source changes those in folders git ignores", async () => {
+    const onFiles = vi.fn();
+    const onSource = vi.fn();
+    const offFiles = subscribeFsChange("D:\\app", onFiles);
+    const offSource = subscribeSourceChange("D:\\app", onSource);
+    await settle();
+    const change = (ignored?: boolean) => handlers.get("fs-change")?.({ payload: { root: "D:\\app", ...(ignored ? { ignored } : {}) } });
+
+    change(true);
+    await vi.advanceTimersByTimeAsync(250);
+    expect(onFiles).toHaveBeenCalledTimes(1);
+    expect(onSource).not.toHaveBeenCalled();
+
+    // A source file saved in the middle of a build still counts.
+    change();
+    change(true);
+    await vi.advanceTimersByTimeAsync(250);
+    expect(onSource).toHaveBeenCalledTimes(1);
+    offFiles();
+    offSource();
     await settle();
   });
 

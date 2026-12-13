@@ -12,7 +12,7 @@ import {
 } from "lucide-react";
 import { cn } from "@/lib/utils";
 import { useTranslations } from "@/lib/i18n";
-import { subscribeFsChange, subscribeGitChange } from "@/lib/fsWatch";
+import { subscribeGitChange, subscribeSourceChange } from "@/lib/fsWatch";
 import { classifyGitFailure, trustRepository, type GitFailure } from "@/lib/gitErrors";
 import { FileIcon } from "@/components/views/FileIcon";
 import { reuseUnchanged, type DiffFile } from "./diff/parse";
@@ -139,7 +139,7 @@ function DiffPanelView({
   useEffect(() => {
     if (!workspace) return;
     const refresh = () => void load({ silent: true });
-    const unsub = subscribeFsChange(workspace, refresh);
+    const unsub = subscribeSourceChange(workspace, refresh);
     const unsubGit = subscribeGitChange(workspace, refresh);
     window.addEventListener("focus", refresh);
     return () => { window.removeEventListener("focus", refresh); unsub(); unsubGit(); };

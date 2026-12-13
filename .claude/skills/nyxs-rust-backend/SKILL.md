@@ -19,6 +19,18 @@ window freezes. A command declared `#[tauri::command(async)]` runs on a worker t
   async without a lock or queue like that: on the pool, two writes can race.
 - Commands that only touch memory (a `HashMap` behind a mutex) can stay sync.
 
+## Starting processes
+
+A process costs the PC tens of milliseconds, and the project changes every second while agents
+build. On 2026-12-12 this kept the app at 2 to 4 cores of kernel time:
+
+- **Never one process per file.** Read the files in Rust (`agent/new_files.rs`) or give git all the
+  paths in one run.
+- **No Toolhelp snapshot on a path that runs often.** Walking the PC's threads takes about 50 ms, and
+  more when several do it at once. Work from the handle you have (`resume` in `agent/job.rs`).
+- **What runs git on file changes listens with `subscribeSourceChange`** (`src/lib/fsWatch.ts`), not
+  `subscribeFsChange`: it leaves out the folders git ignores, where builds write for minutes.
+
 ## Writing files
 
 - Persisted state is written atomically with `crate::agent::text_io::write_atomic` (temporary

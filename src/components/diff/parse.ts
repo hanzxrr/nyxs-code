@@ -65,6 +65,15 @@ export function parsePatch(raw: string): Map<string, Pick<DiffFile, "hunks" | "b
   return out;
 }
 
+/** The one hunk of a file git doesn't track yet: all its lines, added. */
+export function newFileHunks(text: string): Hunk[] {
+  const lines = text.split("\n");
+  if (lines[lines.length - 1] === "") lines.pop();
+  if (!lines.length) return [];
+  const rows = lines.map((l, i): Row => ({ type: "add", text: l, newLn: i + 1 }));
+  return [{ oldStart: 0, oldCount: 0, newStart: 1, newCount: rows.length, rows }];
+}
+
 /** `git diff --numstat` lines: "added\tremoved\tpath" ("-" for binary). */
 export function parseNumstat(raw: string): { path: string; added: number; removed: number; binary: boolean }[] {
   return raw

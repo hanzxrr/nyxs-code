@@ -289,7 +289,7 @@ pub(crate) fn spawn_contained(cmd: &mut std::process::Command) -> std::io::Resul
     yield_to_ui(&child);
     // Not in the job is how it was before; it runs all the same.
     unsafe { AssignProcessToJobObject(job, child.as_raw_handle() as HANDLE) };
-    if let Err(e) = resume_main_thread(child.id()) {
+    if let Err(e) = resume(&child) {
         // Suspended forever is worse than not started.
         let _ = child.kill();
         let _ = child.wait();
@@ -298,39 +298,22 @@ pub(crate) fn spawn_contained(cmd: &mut std::process::Command) -> std::io::Resul
     Ok(child)
 }
 
-/// Lets a process created suspended run: a new process has just its main thread.
-fn resume_main_thread(pid: u32) -> std::io::Result<()> {
-    use windows_sys::Win32::System::Diagnostics::ToolHelp::{
-        CreateToolhelp32Snapshot, Thread32First, Thread32Next, TH32CS_SNAPTHREAD, THREADENTRY32,
-    };
-    use windows_sys::Win32::System::Threading::{OpenThread, ResumeThread, THREAD_SUSPEND_RESUME};
-    unsafe {
-        let snap = CreateToolhelp32Snapshot(TH32CS_SNAPTHREAD, 0);
-        if snap == windows_sys::Win32::Foundation::INVALID_HANDLE_VALUE {
-            return Err(std::io::Error::last_os_error());
-        }
-        let mut entry: THREADENTRY32 = std::mem::zeroed();
-        entry.dwSize = std::mem::size_of::<THREADENTRY32>() as u32;
-        let mut resumed = 0;
-        let mut more = Thread32First(snap, &mut entry) != 0;
-        while more {
-            if entry.th32OwnerProcessID == pid {
-                let thread = OpenThread(THREAD_SUSPEND_RESUME, 0, entry.th32ThreadID);
-                if !thread.is_null() {
-                    if ResumeThread(thread) != u32::MAX {
-                        resumed += 1;
-                    }
-                    CloseHandle(thread);
-                }
-            }
-            more = Thread32Next(snap, &mut entry) != 0;
-        }
-        CloseHandle(snap);
-        if resumed == 0 {
-            return Err(std::io::Error::other("couldn't resume the new process"));
-        }
-        Ok(())
+/// Lets a process created suspended run. By its own handle: finding its main thread took a
+/// snapshot of every thread on the PC, some 50 ms of the kernel's time with 5,000 of them, and
+/// the app runs git many times a minute.
+fn resume(child: &Child) -> std::io::Result<()> {
+    use std::os::windows::io::AsRawHandle;
+    #[link(name = "ntdll", kind = "raw-dylib")]
+    extern "system" {
+        fn NtResumeProcess(process: HANDLE) -> i32;
     }
+    let status = unsafe { NtResumeProcess(child.as_raw_handle() as HANDLE) };
+    if status < 0 {
+        return Err(std::io::Error::other(format!(
+            "couldn't resume the new process ({status:#x})"
+        )));
+    }
+    Ok(())
 }
 
 #[cfg(test)]
