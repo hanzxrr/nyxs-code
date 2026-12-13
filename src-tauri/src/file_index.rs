@@ -98,6 +98,8 @@ fn mtime_ms(m: &fs::Metadata) -> u64 {
         .map_or(0, |d| d.as_millis() as u64)
 }
 
+/// Changes in output folders the walk leaves out never come here: the watcher drops them
+/// (`fswatch.rs`).
 fn in_ignored_dir(rel: &str) -> bool {
     rel.split('/')
         .any(|c| crate::walk::IGNORED_DIRS.contains(&c))
@@ -123,12 +125,16 @@ fn git_files(root: &str) -> Option<Vec<String>> {
     if !out.status.success() {
         return None;
     }
+    // git lists what it doesn't ignore; the walk also leaves out output folders tagged as a
+    // cache, which git would list file by file when nobody ignored them.
+    let base = Path::new(root);
+    let mut skipped = crate::walk::IgnoredDirs::of(base);
     Some(
         out.stdout
             .split(|b| *b == 0)
             .filter(|s| !s.is_empty())
             .map(|s| String::from_utf8_lossy(s).into_owned())
-            .filter(|p| !in_ignored_dir(p))
+            .filter(|p| !skipped.skips(base, p))
             .collect(),
     )
 }

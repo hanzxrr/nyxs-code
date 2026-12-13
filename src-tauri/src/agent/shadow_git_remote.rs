@@ -8,8 +8,8 @@ use crate::remote::git::run;
 use crate::remote::{fs as rfs, RemotePath};
 
 use super::{
-    changed_files, has_tree, join_nul, safe_relative, shadow_lock, split_nul, take_snapshot,
-    ShadowRepo, CHANGED_ARGS, DEFAULT_EXCLUDES, LARGE_LIST, LITERAL,
+    changed_files, excludes, excludes_due, has_tree, join_nul, safe_relative, shadow_lock,
+    split_nul, take_snapshot, ShadowRepo, CHANGED_ARGS, LARGE_LIST, LITERAL,
 };
 
 fn at(ws: &RemotePath, path: &str) -> RemotePath {
@@ -64,6 +64,28 @@ fn text(bytes: Vec<u8>) -> String {
     String::from_utf8_lossy(&bytes).into_owned()
 }
 
+/// As `write_excludes` in `shadow_git.rs`, on the machine: whether the project is in a git
+/// repository is git's answer there.
+fn write_excludes(ws: &RemotePath, dir: &str) {
+    let in_git = run(
+        &ws.host,
+        Some(&ws.path),
+        &["rev-parse", "--is-inside-work-tree"],
+        None,
+        None,
+    )
+    .is_ok_and(|r| r.code == 0 && String::from_utf8_lossy(&r.stdout).trim() == "true");
+    let own = rfs::read(&at(ws, &join(&ws.path, ".git/info/exclude")), 1024 * 1024)
+        .ok()
+        .map(|b| String::from_utf8_lossy(&b).into_owned());
+    let want = excludes(in_git, own.as_deref());
+    let path = at(ws, &join(dir, "info/exclude"));
+    let have = rfs::read(&path, 1024 * 1024).ok();
+    if have.as_deref() != Some(want.as_bytes()) {
+        let _ = rfs::write(&path, want.as_bytes());
+    }
+}
+
 /// As `ensure_repo`: the shadow repository on the machine, made the first time.
 fn ensure_repo(ws: &RemotePath) -> Result<String, String> {
     let uri = crate::project_paths::project_feature_dir_str(&ws.uri(), "snapshots")
@@ -76,6 +98,9 @@ fn ensure_repo(ws: &RemotePath) -> Result<String, String> {
         .flatten()
         .is_some_and(|s| s.is_file)
     {
+        if excludes_due(&ws.uri()) {
+            write_excludes(ws, &dir);
+        }
         return Ok(dir);
     }
     rfs::mkdir(&at(ws, &dir))
@@ -98,10 +123,8 @@ fn ensure_repo(ws: &RemotePath) -> Result<String, String> {
     ] {
         let _ = git(ws, &dir, &["config", key, value]);
     }
-    let _ = rfs::write(
-        &at(ws, &join(&dir, "info/exclude")),
-        DEFAULT_EXCLUDES.as_bytes(),
-    );
+    excludes_due(&ws.uri());
+    write_excludes(ws, &dir);
     let real_objects = join(&ws.path, ".git/objects");
     if rfs::stat(&at(ws, &real_objects))
         .ok()

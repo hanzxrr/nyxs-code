@@ -903,23 +903,11 @@ fn poll(root: &str, stop: &AtomicBool, changed: &dyn Fn(), git_changed: &dyn Fn(
 }
 
 /// The folders the watcher listens to on Linux: the ones the project walk visits, so
-/// `node_modules`, `target`, the other ignored folders and what `.gitignore` leaves out cost
-/// no watch.
+/// `node_modules`, a `target` git ignores, the other ignored folders and what `.gitignore`
+/// leaves out cost no watch.
 #[cfg_attr(not(target_os = "linux"), allow(dead_code))]
 fn project_dirs(root: &Path) -> Vec<std::path::PathBuf> {
-    ignore::WalkBuilder::new(root)
-        .hidden(false)
-        .git_ignore(true)
-        .git_global(true)
-        .git_exclude(true)
-        .require_git(false)
-        .parents(true)
-        .filter_entry(|e| {
-            !(e.file_type().is_some_and(|t| t.is_dir())
-                && e.file_name()
-                    .to_str()
-                    .is_some_and(|n| walk::IGNORED_DIRS.contains(&n)))
-        })
+    walk::project_walker(root)
         .build()
         .filter_map(|e| e.ok())
         .filter(|e| e.file_type().is_some_and(|t| t.is_dir()))
@@ -927,19 +915,32 @@ fn project_dirs(root: &Path) -> Vec<std::path::PathBuf> {
         .collect()
 }
 
-/// Whether a change at `path` is one the project walk would skip: inside an ignored folder, or
-/// matched by the project's top `.gitignore` (a log a dev server keeps writing).
-fn ignored_change(root: &Path, gitignore: &ignore::gitignore::Gitignore, path: &Path) -> bool {
+/// What the watcher knows of the project's ignore rules: its top `.gitignore`, and the folders
+/// the walk leaves out (`walk::IgnoredDirs`), read again after each `changed`.
+struct Rules {
+    gitignore: ignore::gitignore::Gitignore,
+    skipped: walk::IgnoredDirs,
+}
+
+impl Rules {
+    fn of(root: &Path) -> Self {
+        Rules {
+            gitignore: ignore::gitignore::Gitignore::new(root.join(".gitignore")).0,
+            skipped: walk::IgnoredDirs::of(root),
+        }
+    }
+}
+
+/// Whether a change at `path` is one the project walk would skip: inside a folder it leaves out
+/// (`node_modules`, a `dist` git ignores…), or matched by the project's top `.gitignore` (a log
+/// a dev server keeps writing).
+fn ignored_change(root: &Path, rules: &mut Rules, path: &Path) -> bool {
     let Ok(rel) = path.strip_prefix(root) else {
         return true;
     };
-    let in_ignored_dir = rel.components().any(|c| {
-        c.as_os_str()
-            .to_str()
-            .is_some_and(|n| walk::IGNORED_DIRS.contains(&n))
-    });
-    in_ignored_dir
-        || gitignore
+    rules.skipped.skips(root, &rel.to_string_lossy())
+        || rules
+            .gitignore
             .matched_path_or_any_parents(rel, path.is_dir())
             .is_ignore()
 }
@@ -1009,15 +1010,11 @@ impl Batch {
 
 /// Whether an event says the project changed: not a read, and on a path the project walk
 /// keeps, or a lost queue (`need_rescan`), which may hide anything.
-fn event_matters(
-    ev: &notify::Event,
-    root: &Path,
-    gitignore: &ignore::gitignore::Gitignore,
-) -> bool {
+fn event_matters(ev: &notify::Event, root: &Path, rules: &mut Rules) -> bool {
     if matches!(ev.kind, notify::EventKind::Access(_)) {
         return false;
     }
-    ev.need_rescan() || ev.paths.iter().any(|p| !ignored_change(root, gitignore, p))
+    ev.need_rescan() || ev.paths.iter().any(|p| !ignored_change(root, rules, p))
 }
 
 /// Whether `dir` gives change events. ReadDirectoryChangesW fails at once on a file system
@@ -1164,7 +1161,7 @@ fn listen(
         .as_ref()
         .map(|g| git_state::norm(&g.common_dir.join("refs")));
     let mut git_batch = Batch::default();
-    let gitignore = ignore::gitignore::Gitignore::new(root_path.join(".gitignore")).0;
+    let mut rules = Rules::of(root_path);
     // Only where events can be lost without a word (see `Batch`).
     let mut last_print = cfg!(windows).then(|| fingerprint(root));
     let mut batch = Batch::default();
@@ -1187,7 +1184,7 @@ fn listen(
                             .is_some_and(|r| git_state::rel_to(&git_state::norm(p), r).is_some());
                         if p.is_dir() && in_refs {
                             add_git(&mut watcher, &git_state::dirs_below(p, &|_| false))?;
-                        } else if p.is_dir() && !ignored_change(root_path, &gitignore, p) {
+                        } else if p.is_dir() && !ignored_change(root_path, &mut rules, p) {
                             add(&mut watcher, p)?;
                         }
                     }
@@ -1199,7 +1196,7 @@ fn listen(
                 {
                     git_batch.saw(now, true);
                 }
-                batch.saw(now, event_matters(&ev, root_path, &gitignore));
+                batch.saw(now, event_matters(&ev, root_path, &mut rules));
             }
             Ok(Err(_e)) =>
             {
@@ -1216,7 +1213,11 @@ fn listen(
         }
         match batch.tick(Instant::now()) {
             Tick::Nothing => {}
-            Tick::Changed => changed(),
+            Tick::Changed => {
+                // A `.gitignore` or a cache tag may have changed with it.
+                rules.skipped.forget();
+                changed();
+            }
             Tick::Recheck => {
                 if let Some(last) = &mut last_print {
                     let now = fingerprint(root);
@@ -1349,6 +1350,14 @@ fn handle(req: &Value) -> Answer {
                     search_core::SearchError::Regex { .. } => fail("invalidRegex", e.message()),
                     search_core::SearchError::Glob { .. } => fail("invalidGlob", e.message()),
                 })
+        }
+        "skippedNote" => {
+            let patterns: Vec<&str> = req
+                .get("patterns")
+                .and_then(Value::as_array)
+                .map(|a| a.iter().filter_map(Value::as_str).collect())
+                .unwrap_or_default();
+            Ok(json!(search_core::skipped_note(s(req, "root")?, &patterns)))
         }
         "walkText" => walk_text(req),
         "exec" => exec(req),
@@ -1520,15 +1529,15 @@ mod tests {
         dirs.sort();
         assert_eq!(dirs, ["", "src", "src/lib"]);
 
-        let gi = ignore::gitignore::Gitignore::new(t.0.join(".gitignore")).0;
-        assert!(!ignored_change(&t.0, &gi, &t.0.join("src/a.ts")));
+        let mut gi = Rules::of(&t.0);
+        assert!(!ignored_change(&t.0, &mut gi, &t.0.join("src/a.ts")));
         assert!(ignored_change(
             &t.0,
-            &gi,
+            &mut gi,
             &t.0.join("node_modules/pkg/x.js")
         ));
-        assert!(ignored_change(&t.0, &gi, &t.0.join("dev.log")));
-        assert!(ignored_change(&t.0, &gi, &t.0.join("logs/out.txt")));
+        assert!(ignored_change(&t.0, &mut gi, &t.0.join("dev.log")));
+        assert!(ignored_change(&t.0, &mut gi, &t.0.join("logs/out.txt")));
     }
 
     /// `path` the way the app sends it: on Windows without the `\\?\` that canonicalize adds.
@@ -1580,36 +1589,36 @@ mod tests {
         use notify::{Event, EventKind};
         let t = Temp::new("matters");
         fs::write(t.0.join(".gitignore"), "*.log\n").unwrap();
-        let gi = ignore::gitignore::Gitignore::new(t.0.join(".gitignore")).0;
+        let mut gi = Rules::of(&t.0);
         let ev = |kind: EventKind, paths: &[&str]| {
             paths
                 .iter()
                 .fold(Event::new(kind), |e, p| e.add_path(t.0.join(p)))
         };
         let create = EventKind::Create(CreateKind::Any);
-        assert!(event_matters(&ev(create, &["src/a.ts"]), &t.0, &gi));
+        assert!(event_matters(&ev(create, &["src/a.ts"]), &t.0, &mut gi));
         assert!(!event_matters(
             &ev(create, &["node_modules/x/index.js"]),
             &t.0,
-            &gi
+            &mut gi
         ));
-        assert!(!event_matters(&ev(create, &[".git/index"]), &t.0, &gi));
-        assert!(!event_matters(&ev(create, &["dev.log"]), &t.0, &gi));
+        assert!(!event_matters(&ev(create, &[".git/index"]), &t.0, &mut gi));
+        assert!(!event_matters(&ev(create, &["dev.log"]), &t.0, &mut gi));
         assert!(!event_matters(
             &ev(EventKind::Access(AccessKind::Any), &["src/a.ts"]),
             &t.0,
-            &gi
+            &mut gi
         ));
         // A rename out of an ignored folder into the project matters.
         let rename = EventKind::Modify(ModifyKind::Name(RenameMode::Both));
         assert!(event_matters(
             &ev(rename, &["target/out.ts", "src/out.ts"]),
             &t.0,
-            &gi
+            &mut gi
         ));
         // A lost queue may hide anything.
         let lost = Event::new(EventKind::Other).set_flag(Flag::Rescan);
-        assert!(event_matters(&lost, &t.0, &gi));
+        assert!(event_matters(&lost, &t.0, &mut gi));
     }
 
     #[test]

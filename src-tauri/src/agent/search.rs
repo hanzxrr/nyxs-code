@@ -39,6 +39,28 @@ pub fn agent_glob(
     search_core::glob(&pattern, &root, &|p: &str| p.to_string()).map_err(glob_error)
 }
 
+/// What Glob or Grep add when the folder their pattern names was left out of the search
+/// (`search_core::skipped_note`); `None` when it wasn't.
+#[tauri::command(async)]
+pub fn agent_search_note(
+    root: String,
+    patterns: Vec<String>,
+    scope: Option<String>,
+) -> Result<Option<String>, String> {
+    confine(&root, scope.as_deref())?;
+    if let Some(r) = crate::remote::parse(&root) {
+        // A helper from an older version doesn't know the request: no note, as before.
+        let v = crate::remote::call(
+            &r.host,
+            "skippedNote",
+            serde_json::json!({ "root": r.path, "patterns": patterns }),
+        );
+        return Ok(v.ok().and_then(|v| v.as_str().map(str::to_string)));
+    }
+    let patterns: Vec<&str> = patterns.iter().map(String::as_str).collect();
+    Ok(search_core::skipped_note(&root, &patterns))
+}
+
 #[tauri::command(async)]
 #[allow(clippy::too_many_arguments)]
 pub fn agent_grep(

@@ -223,6 +223,7 @@ pub fn run() {
             agent::agent_glob,
             agent::agent_grep,
             agent::agent_run,
+            agent::agent_search_note,
             agent::agent_command_permit,
             agent::agent_command_denied,
             agent::agent_command_check_line,

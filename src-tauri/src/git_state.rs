@@ -117,15 +117,18 @@ pub fn extra_git_watches(project: &Path, dirs: &GitDirs) -> Vec<PathBuf> {
 
 /// `dir` and every folder below it, without following links; `skip` leaves a folder out with
 /// everything below it.
-pub fn dirs_below(dir: &Path, skip: &dyn Fn(&str) -> bool) -> Vec<PathBuf> {
+pub fn dirs_below(dir: &Path, skip: &dyn Fn(&Path) -> bool) -> Vec<PathBuf> {
     let mut out = vec![dir.to_path_buf()];
     let mut i = 0;
     while i < out.len() {
         if let Ok(entries) = fs::read_dir(&out[i]) {
             for e in entries.flatten() {
                 let is_dir = e.file_type().is_ok_and(|t| t.is_dir());
-                if is_dir && !e.file_name().to_str().is_some_and(skip) {
-                    out.push(e.path());
+                if is_dir {
+                    let path = e.path();
+                    if !skip(&path) {
+                        out.push(path);
+                    }
                 }
             }
         }

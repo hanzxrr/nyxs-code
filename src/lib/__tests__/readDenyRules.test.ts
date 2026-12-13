@@ -23,6 +23,7 @@ vi.mock("@tauri-apps/api/core", () => ({
     if (cmd === "agent_list_dir") return ["a.txt"];
     if (cmd === "agent_grep") return grepOut;
     if (cmd === "agent_glob") return globOut;
+    if (cmd === "agent_search_note") return null;
     if (cmd === "agent_git") return { stdout: gitOut, stderr: "", code: 0, timed_out: false };
     return "OK";
   }),

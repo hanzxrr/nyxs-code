@@ -5,10 +5,10 @@ use std::sync::mpsc;
 use std::sync::{Arc, Mutex, OnceLock};
 use std::time::Duration;
 
-use ignore::gitignore::Gitignore;
-use ignore::Match;
 use notify::{Event, RecommendedWatcher, RecursiveMode, Watcher};
 use tauri::{AppHandle, Emitter, Listener};
+
+use crate::walk::IgnoredDirs;
 
 #[path = "git_state.rs"]
 mod git_state;
@@ -36,72 +36,6 @@ const MAX_WAIT: Duration = Duration::from_secs(1);
 /// Past this many paths in one report, they aren't listed: the listener reads everything again.
 const MAX_PATHS: usize = 1000;
 
-/// Which folders git leaves out (the project's `.gitignore` files). A build writes in them for
-/// minutes, whatever they're called (`target-test`), and the Git bar read the whole repository
-/// again every second of it. Folders only: a file that matches a rule may have been added anyway.
-#[derive(Default)]
-struct IgnoredDirs {
-    /// The repository's top folder; `None` outside one, where nothing is ignored.
-    top: Option<PathBuf>,
-    /// What is known, until `forget`: a `.gitignore` can change.
-    rules: HashMap<PathBuf, Gitignore>,
-    dirs: HashMap<PathBuf, bool>,
-}
-
-impl IgnoredDirs {
-    fn of(project: &Path) -> Self {
-        let top = project.ancestors().find(|d| d.join(".git").exists());
-        IgnoredDirs {
-            top: top.map(Path::to_path_buf),
-            ..Default::default()
-        }
-    }
-
-    fn forget(&mut self) {
-        self.rules.clear();
-        self.dirs.clear();
-    }
-
-    /// Whether `path` is one of those folders or something in one.
-    fn holds(&mut self, path: &Path) -> bool {
-        self.top.is_some()
-            && (path.parent().is_some_and(|d| self.leaves_out(d))
-                || (path.is_dir() && self.leaves_out(path)))
-    }
-
-    fn leaves_out(&mut self, dir: &Path) -> bool {
-        let Some(top) = self.top.clone() else {
-            return false;
-        };
-        if dir == top || !dir.starts_with(&top) {
-            return false;
-        }
-        if let Some(known) = self.dirs.get(dir) {
-            return *known;
-        }
-        // Nothing inside an ignored folder can be brought back.
-        let out = dir.parent().is_some_and(|d| self.leaves_out(d)) || self.matches(dir, &top);
-        self.dirs.insert(dir.to_path_buf(), out);
-        out
-    }
-
-    /// Whether a rule names `dir`; the closest `.gitignore` decides.
-    fn matches(&mut self, dir: &Path, top: &Path) -> bool {
-        for d in dir.ancestors().skip(1).take_while(|d| d.starts_with(top)) {
-            let rules = self
-                .rules
-                .entry(d.to_path_buf())
-                .or_insert_with(|| Gitignore::new(d.join(".gitignore")).0);
-            match rules.matched(dir, true) {
-                Match::Ignore(_) => return true,
-                Match::Whitelist(_) => return false,
-                Match::None => {}
-            }
-        }
-        false
-    }
-}
-
 /// The project's paths changed since the last report, without repeats.
 #[derive(Default)]
 struct Changed {
@@ -110,15 +44,42 @@ struct Changed {
     overflow: bool,
     /// One of them is outside the folders git ignores.
     matters: bool,
+    /// Which folders git leaves out (the project's `.gitignore` files). A build writes in them
+    /// for minutes, whatever they're called (`target-test`), and the Git bar read the whole
+    /// repository again every second of it.
     ignored: IgnoredDirs,
+    /// The project folder as the app gave it and as the system resolves it (`root_forms`).
+    roots: Vec<PathBuf>,
 }
 
 impl Changed {
     fn of(project: &Path) -> Self {
+        let mut roots = vec![project.to_path_buf()];
+        if let Ok(real) = fs::canonicalize(project) {
+            let real = real.to_string_lossy();
+            let real = PathBuf::from(real.strip_prefix(r"\\?\").unwrap_or(&real));
+            if !roots.contains(&real) {
+                roots.push(real);
+            }
+        }
         Changed {
             ignored: IgnoredDirs::of(project),
+            roots,
             ..Default::default()
         }
+    }
+
+    /// Whether `path` is in an output folder the project walk leaves out (`walk::OUTPUT_DIRS`):
+    /// its changes aren't the project's, like those in `node_modules` (`is_project_change`).
+    fn skips(&mut self, path: &Path) -> bool {
+        let Some((root, rel)) = self
+            .roots
+            .iter()
+            .find_map(|r| Some((r.clone(), path.strip_prefix(r).ok()?.to_path_buf())))
+        else {
+            return false;
+        };
+        self.ignored.skips(&root, &rel.to_string_lossy())
     }
 
     fn add(&mut self, path: &Path) {
@@ -206,9 +167,10 @@ pub(crate) fn watched_roots() -> Vec<String> {
         .collect()
 }
 
-/// Folders whose changes the Files panel doesn't show.
+/// Folders whose changes the Files panel doesn't show. Build output (`target`, `dist`…) only
+/// when the project walk leaves it out (`Changed::skips`).
 fn is_ignored_name(name: &str) -> bool {
-    matches!(name, ".git" | "node_modules" | "target" | "dist" | ".next")
+    matches!(name, ".git" | "node_modules" | ".next")
 }
 
 /// The ways the project folder can show up in the system's events: as the app gave it, and as
@@ -290,10 +252,18 @@ fn emit_debounced(
 }
 
 /// Folders inotify isn't asked to watch: those the Files panel leaves out, and the generated
-/// ones that can hold tens of thousands of folders (each costs a watch).
+/// ones that can hold tens of thousands of folders (each costs a watch): `node_modules` and the
+/// like, and the output folders the project walk leaves out (`target` once git ignores it).
 #[cfg_attr(not(target_os = "linux"), allow(dead_code))]
-fn skip_watching(name: &str) -> bool {
-    is_ignored_name(name) || crate::walk::IGNORED_DIRS.contains(&name)
+fn skip_watching(root: &Path, dir: &Path, ignored: &mut IgnoredDirs) -> bool {
+    let name = dir.file_name().and_then(|n| n.to_str()).unwrap_or("");
+    if is_ignored_name(name) || crate::walk::IGNORED_DIRS.contains(&name) {
+        return true;
+    }
+    crate::walk::OUTPUT_DIRS.contains(&name)
+        && dir
+            .strip_prefix(root)
+            .is_ok_and(|rel| ignored.skips(root, &rel.to_string_lossy()))
 }
 
 /// The folders to watch one by one where each costs a watch from the user's inotify limit
@@ -301,7 +271,8 @@ fn skip_watching(name: &str) -> bool {
 /// the like; and the repository's state (its top folders, logs and refs), not its objects.
 #[cfg_attr(not(target_os = "linux"), allow(dead_code))]
 fn linux_watch_dirs(root: &Path, git: Option<&GitDirs>) -> Vec<PathBuf> {
-    let mut dirs = dirs_below(root, &skip_watching);
+    let ignored = std::cell::RefCell::new(IgnoredDirs::of(root));
+    let mut dirs = dirs_below(root, &|d| skip_watching(root, d, &mut ignored.borrow_mut()));
     if let Some(g) = git {
         dirs.extend(git_state_dirs(g));
     }
@@ -369,6 +340,7 @@ fn add_watches(
 fn watch_new_dirs(
     watcher: std::sync::Weak<Mutex<RecommendedWatcher>>,
     rx: mpsc::Receiver<PathBuf>,
+    root: PathBuf,
     roots: Vec<String>,
     git: Option<GitDirs>,
 ) {
@@ -381,14 +353,13 @@ fn watch_new_dirs(
             let in_refs = refs
                 .as_ref()
                 .is_some_and(|r| rel_to(&norm(&p), r).is_some());
-            let skipped = p
-                .file_name()
-                .and_then(|n| n.to_str())
-                .is_some_and(skip_watching);
+            // A `.gitignore` may have changed since the last folder: its rules are read again.
+            let ignored = std::cell::RefCell::new(IgnoredDirs::of(&root));
+            let skip = |d: &Path| skip_watching(&root, d, &mut ignored.borrow_mut());
             let dirs = if in_refs {
                 dirs_below(&p, &|_| false)
-            } else if is_project_change(&p, &roots) && !skipped {
-                dirs_below(&p, &skip_watching)
+            } else if is_project_change(&p, &roots) && !skip(&p) {
+                dirs_below(&p, &skip)
             } else {
                 continue;
             };
@@ -433,11 +404,17 @@ fn start_local_watch(path: &str, emit: Emit) -> Result<Watch, String> {
             .peekable();
         if project.peek().is_some() {
             let mut c = event_changed.lock().unwrap_or_else(|e| e.into_inner());
+            let mut any = false;
             for p in project {
-                c.add(p);
+                if !c.skips(p) {
+                    c.add(p);
+                    any = true;
+                }
             }
             drop(c);
-            let _ = tx.send(());
+            if any {
+                let _ = tx.send(());
+            }
         }
         if let Some(dirs) = &watched_git {
             if ev.paths.iter().any(|p| is_git_state(p, dirs)) {
@@ -464,7 +441,13 @@ fn start_local_watch(path: &str, emit: Emit) -> Result<Watch, String> {
         git_dirs.as_ref(),
     )?;
     #[cfg(target_os = "linux")]
-    watch_new_dirs(Arc::downgrade(&watcher), dir_rx, roots, git_dirs);
+    watch_new_dirs(
+        Arc::downgrade(&watcher),
+        dir_rx,
+        root.to_path_buf(),
+        roots,
+        git_dirs,
+    );
     #[cfg(not(target_os = "linux"))]
     drop((dir_rx, roots));
 
@@ -916,6 +899,24 @@ mod tests {
     }
 
     #[test]
+    fn changes_in_output_folders_count_only_where_the_walk_goes() {
+        let repo = temp_dir("output");
+        for d in [".git", "src/app/build", "web/dist", "target/debug"] {
+            fs::create_dir_all(repo.join(d)).unwrap();
+        }
+        fs::write(repo.join("web").join(".gitignore"), "dist/\n").unwrap();
+        fs::write(repo.join("target").join("CACHEDIR.TAG"), "Signature\n").unwrap();
+        let mut c = Changed::of(&repo);
+        assert!(!c.skips(&repo.join("src/app/build/page.tsx")));
+        assert!(c.skips(&repo.join("web/dist/bundle.js")));
+        assert!(c.skips(&repo.join("target/debug/out.o")));
+        assert!(!c.skips(&repo.join("web/src/a.ts")));
+        // Outside the project nothing is decided here.
+        assert!(!c.skips(&repo.with_file_name("elsewhere").join("dist/x.js")));
+        let _ = fs::remove_dir_all(&repo);
+    }
+
+    #[test]
     fn changes_that_never_stop_are_still_reported() {
         let (tx, rx) = mpsc::channel();
         let (emit, got) = recorder();
@@ -1019,7 +1020,7 @@ mod tests {
         let roots = vec![norm(&root)];
         assert!(is_project_change(&root.join("src").join("a.ts"), &roots));
         assert!(is_project_change(&root, &roots));
-        for ignored in ["node_modules", "target", "dist", ".next", ".git"] {
+        for ignored in ["node_modules", ".next", ".git"] {
             assert!(
                 !is_project_change(&root.join(ignored).join("x.js"), &roots),
                 "{ignored}"
@@ -1037,6 +1038,7 @@ mod tests {
         let p = temp_dir("plan");
         for d in [
             "src/deep",
+            "src/app/build",
             "node_modules/react/lib",
             "target/debug/deps",
             "build/out",
@@ -1047,6 +1049,9 @@ mod tests {
         ] {
             fs::create_dir_all(p.join(d)).unwrap();
         }
+        // Output folders follow git and cache tags; `src/app/build` is code.
+        fs::write(p.join(".gitignore"), "/build/\n").unwrap();
+        fs::write(p.join("target").join("CACHEDIR.TAG"), "Signature\n").unwrap();
         let git = find_git_dirs(&p).unwrap();
         let mut got: Vec<String> = linux_watch_dirs(&p, Some(&git))
             .iter()
@@ -1062,6 +1067,8 @@ mod tests {
             ".git/refs/heads/feature",
             ".git/refs/tags",
             "src",
+            "src/app",
+            "src/app/build",
             "src/deep",
         ];
         assert_eq!(got, want);

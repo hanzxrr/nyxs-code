@@ -41,7 +41,62 @@ fn local_lock(workspace: &str) -> ShadowGuard {
     shadow_lock(&shadow_dir(workspace).to_string_lossy())
 }
 
-const DEFAULT_EXCLUDES: &str = "node_modules/\n.venv/\nvenv/\n__pycache__/\ntarget/\ndist/\nbuild/\n.next/\n.nuxt/\n.turbo/\n.cache/\ncoverage/\n*.log\n.DS_Store\nThumbs.db\n";
+/// What the snapshots leave out besides the project's `.gitignore` files, for a project outside a
+/// git repository: build output by name too, as earlier versions did for every project.
+const EXCLUDES_OUTSIDE_GIT: &str = "node_modules/\n.venv/\nvenv/\n__pycache__/\ntarget/\ndist/\nbuild/\n.next/\n.nuxt/\n.turbo/\n.cache/\ncoverage/\n*.log\n.DS_Store\nThumbs.db\n";
+/// In a repository, `target/`, `dist/`, `build/` and `coverage/` follow git as the project walk
+/// does (`walk::OUTPUT_DIRS`): a change to `src/app/build/page.tsx` can be reverted.
+const EXCLUDES_IN_GIT: &str =
+    "node_modules/\n.venv/\nvenv/\n__pycache__/\n.next/\n.nuxt/\n.turbo/\n.cache/\n*.log\n.DS_Store\nThumbs.db\n";
+
+/// The shadow repository's `info/exclude` for a project in or outside a git repository. The
+/// project's own `.git/info/exclude` (`project_exclude`) goes at the end: the shadow repository
+/// reads the work tree's `.gitignore` files but not it, and git may leave `dist/` out that way.
+fn excludes(in_git: bool, project_exclude: Option<&str>) -> String {
+    let mut out = if in_git {
+        EXCLUDES_IN_GIT
+    } else {
+        EXCLUDES_OUTSIDE_GIT
+    }
+    .to_string();
+    if let Some(own) = project_exclude.filter(|t| !t.trim().is_empty()) {
+        out.push_str("# The project's .git/info/exclude\n");
+        out.push_str(own);
+        if !own.ends_with('\n') {
+            out.push('\n');
+        }
+    }
+    out
+}
+
+/// The snapshots repositories whose excludes were brought up to date in this run of the app.
+/// Only once per run: between a command's snapshot before and after, a `git init` (or a new
+/// `.git/info/exclude` line) would otherwise change what they leave out, and a file there would
+/// read as made or deleted by the command, which a revert then undoes. Between runs, a tree
+/// taken with other excludes only makes a later check see more files as changed, and those are
+/// kept rather than restored (`sortShellRestore` in `src/lib/fileHistory.ts`).
+static EXCLUDES_CHECKED: Mutex<BTreeSet<String>> = Mutex::new(BTreeSet::new());
+
+/// Whether `key`'s excludes still need their check this run; marks it as done.
+fn excludes_due(key: &str) -> bool {
+    EXCLUDES_CHECKED
+        .lock()
+        .unwrap_or_else(|e| e.into_inner())
+        .insert(key.to_string())
+}
+
+/// Writes the excludes a local project's snapshots repository `dir` should have now. Machine
+/// state that `ensure_repo` writes again, so a failed write only keeps the previous ones.
+fn write_excludes(dir: &Path, workspace: &str) {
+    let ws = Path::new(workspace);
+    let own = fs::read_to_string(ws.join(".git").join("info").join("exclude")).ok();
+    let want = excludes(crate::walk::in_git_repo(ws), own.as_deref());
+    let path = dir.join("info").join("exclude");
+    if fs::read_to_string(&path).ok().as_deref() != Some(want.as_str()) {
+        let _ = fs::create_dir_all(dir.join("info"));
+        let _ = fs::write(path, want);
+    }
+}
 
 /// Files over this size that neither the snapshots nor the project's own git track yet are left
 /// out (as opencode does): hashing them makes a big folder's first snapshot slow, and every
@@ -493,6 +548,9 @@ fn prune_if_due(workspace: &str) {
 fn ensure_repo(workspace: &str) -> Result<PathBuf, String> {
     let dir = shadow_dir(workspace);
     if dir.join("HEAD").is_file() {
+        if excludes_due(&dir.to_string_lossy()) {
+            write_excludes(&dir, workspace);
+        }
         return Ok(dir);
     }
     fs::create_dir_all(&dir)
@@ -514,9 +572,8 @@ fn ensure_repo(workspace: &str) -> Result<PathBuf, String> {
     ] {
         let _ = run(&dir, workspace, &["config", key, value]);
     }
-    let info = dir.join("info");
-    let _ = fs::create_dir_all(&info);
-    let _ = fs::write(info.join("exclude"), DEFAULT_EXCLUDES);
+    excludes_due(&dir.to_string_lossy());
+    write_excludes(&dir, workspace);
     let real_objects = Path::new(workspace).join(".git").join("objects");
     if real_objects.is_dir() {
         let alternates = dir.join("objects").join("info");
@@ -929,6 +986,93 @@ mod tests {
         assert_eq!(
             fs::read_to_string(ws.join("other.txt")).unwrap(),
             "other session, after the command\n"
+        );
+    }
+
+    fn git_in(ws: &Path, args: &[&str]) {
+        let mut cmd = Command::new("git");
+        cmd.args(args).current_dir(ws);
+        output(cmd, None).unwrap();
+    }
+
+    #[test]
+    fn in_a_repository_a_change_in_a_build_folder_is_reverted() {
+        let tmp = workspace("build-folder");
+        let (ws, wss) = (&tmp.path, tmp.name.as_str());
+        git_in(ws, &["init", "--quiet"]);
+        let page = "src/app/build/page.tsx";
+        fs::create_dir_all(ws.join("src/app/build")).unwrap();
+        fs::create_dir_all(ws.join("web/dist")).unwrap();
+        fs::write(ws.join(page), "v1\n").unwrap();
+        fs::write(ws.join("web/.gitignore"), "dist/\n").unwrap();
+        fs::write(ws.join("web/dist/bundle.js"), "a\n").unwrap();
+        let before = snapshot_blocking(wss).unwrap();
+
+        fs::write(ws.join(page), "v2\n").unwrap();
+        fs::write(ws.join("web/dist/bundle.js"), "b\n").unwrap();
+        let after = snapshot_blocking(wss).unwrap();
+        let changed = changed_blocking(wss, &before, &after).unwrap();
+        assert_eq!(changed, vec![page], "git ignores web/dist");
+        assert_eq!(restore_blocking(wss, &before, &changed).unwrap(), 1);
+        assert_eq!(fs::read_to_string(ws.join(page)).unwrap(), "v1\n");
+        assert_eq!(
+            fs::read_to_string(ws.join("web/dist/bundle.js")).unwrap(),
+            "b\n"
+        );
+    }
+
+    #[test]
+    fn outside_a_repository_build_output_stays_out_of_the_snapshots() {
+        let tmp = workspace("build-nogit");
+        let (ws, wss) = (&tmp.path, tmp.name.as_str());
+        fs::create_dir_all(ws.join("build")).unwrap();
+        fs::write(ws.join("build/out.js"), "a\n").unwrap();
+        fs::write(ws.join("a.txt"), "1\n").unwrap();
+        let before = snapshot_blocking(wss).unwrap();
+        fs::write(ws.join("build/out.js"), "b\n").unwrap();
+        fs::write(ws.join("a.txt"), "2\n").unwrap();
+        let after = snapshot_blocking(wss).unwrap();
+        assert_eq!(
+            changed_blocking(wss, &before, &after).unwrap(),
+            vec!["a.txt"]
+        );
+    }
+
+    #[test]
+    fn snapshots_taken_with_the_old_excludes_dont_touch_build_output() {
+        let tmp = workspace("old-excludes");
+        let (ws, wss) = (&tmp.path, tmp.name.as_str());
+        git_in(ws, &["init", "--quiet"]);
+        let page = "src/build/page.tsx";
+        fs::create_dir_all(ws.join("src/build")).unwrap();
+        fs::write(ws.join(page), "user's\n").unwrap();
+        fs::write(ws.join("a.txt"), "1\n").unwrap();
+        // A repository made by an earlier version: every `build/` left out.
+        let dir = ensure_repo(wss).unwrap();
+        fs::write(dir.join("info").join("exclude"), EXCLUDES_OUTSIDE_GIT).unwrap();
+        let before = snapshot_blocking(wss).unwrap();
+        fs::write(ws.join("a.txt"), "2\n").unwrap();
+        let after = snapshot_blocking(wss).unwrap();
+        let files = changed_blocking(wss, &before, &after).unwrap();
+        assert_eq!(files, vec!["a.txt"]);
+
+        // The app starts again with this version: the build folder is in the snapshots now.
+        write_excludes(&dir, wss);
+        let items: Vec<(String, String, String)> = files
+            .iter()
+            .map(|f| (f.clone(), before.clone(), after.clone()))
+            .collect();
+        assert_eq!(revert(wss, &items), 1);
+        assert_eq!(fs::read_to_string(ws.join("a.txt")).unwrap(), "1\n");
+        assert_eq!(
+            fs::read_to_string(ws.join(page)).unwrap(),
+            "user's\n",
+            "not deleted as if the old command had made it"
+        );
+        let now = snapshot_blocking(wss).unwrap();
+        assert_eq!(
+            read_blocking(wss, &now, page).unwrap().as_deref(),
+            Some("user's\n")
         );
     }
 

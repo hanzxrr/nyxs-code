@@ -360,6 +360,81 @@ pub fn grep(o: &GrepOptions, display: Display) -> Result<String, SearchError> {
     Ok(result)
 }
 
+/// What a search should say when it was asked for a folder the walk leaves out (`dist/**` where
+/// git ignores `dist`, a glob into `node_modules`): without it, "No matches." reads as "nothing
+/// there". `patterns` are Glob's pattern or Grep's glob, relative to `root` or absolute. A folder
+/// named with a wildcard before it (`**/dist/**`) isn't looked for on disk: the note then says
+/// which ones are left out.
+pub fn skipped_note(root: &str, patterns: &[&str]) -> Option<String> {
+    use crate::walk::{Skipped, IGNORED_DIRS, OUTPUT_DIRS};
+    let root_path = std::path::Path::new(root);
+    let root_slash = root.replace('\\', "/");
+    let root_slash = root_slash.trim_end_matches('/');
+    let mut ignored = crate::walk::IgnoredDirs::of(root_path);
+    let hint = "Pass it as `path` to search inside it.";
+    for pattern in patterns {
+        let pattern = pattern.replace('\\', "/");
+        let rel = match pattern.get(..root_slash.len()) {
+            Some(head)
+                if !root_slash.is_empty()
+                    && (head == root_slash
+                        || (cfg!(windows) && head.eq_ignore_ascii_case(root_slash)))
+                    && pattern[root_slash.len()..].starts_with('/') =>
+            {
+                &pattern[root_slash.len()..]
+            }
+            _ if pattern.starts_with('/') || pattern.get(1..2) == Some(":") => continue,
+            _ => pattern.as_str(),
+        };
+        let mut dir = root_path.to_path_buf();
+        let mut shown = String::new();
+        let mut literal = true;
+        for name in rel.split('/').filter(|n| !n.is_empty() && *n != ".") {
+            if name.contains(['*', '?', '[', '{']) {
+                literal = false;
+                continue;
+            }
+            if literal {
+                dir.push(name);
+                shown.push_str(name);
+                shown.push('/');
+                if !dir.is_dir() {
+                    literal = false;
+                    continue;
+                }
+                let why = crate::walk::skipped_by_name(&dir)
+                    .or_else(|| ignored.leaves_out(&dir).then_some(Skipped::GitIgnored));
+                let reason = match why {
+                    None => continue,
+                    Some(Skipped::GitIgnored) => "git ignores it".to_string(),
+                    Some(Skipped::NeverCode) => {
+                        "dependency, cache and VCS folders are always left out".to_string()
+                    }
+                    Some(Skipped::Cache) => "it's tagged as a cache (CACHEDIR.TAG)".to_string(),
+                    Some(Skipped::OutsideGit) => format!(
+                        "outside a git repository, build output folders ({}) are left out",
+                        OUTPUT_DIRS.join(", ")
+                    ),
+                };
+                return Some(format!("Note: `{shown}` wasn't searched: {reason}. {hint}"));
+            }
+            if IGNORED_DIRS.contains(&name) {
+                return Some(format!(
+                    "Note: folders named `{name}` are always left out of searches. {hint}"
+                ));
+            }
+            if OUTPUT_DIRS.contains(&name) {
+                return Some(if crate::walk::in_git_repo(root_path) {
+                    format!("Note: `{name}` folders git ignores, or tagged as a cache (CACHEDIR.TAG), are left out of searches. {hint}")
+                } else {
+                    format!("Note: outside a git repository, folders named `{name}` are left out of searches. {hint}")
+                });
+            }
+        }
+    }
+    None
+}
+
 /// The project's files relative to `root`, newest first, as the file picker lists them.
 pub fn list_files(root: &str, limit: usize) -> Vec<String> {
     let mut hits: Vec<(String, u128)> = Vec::new();
@@ -474,6 +549,109 @@ mod tests {
             out,
             "a.txt-1-1\na.txt:2:hit\na.txt-3-3\na.txt:4:hit\na.txt-5-5\n--\na.txt-7-7\na.txt:8:hit\n--\nb.txt:1:hit"
         );
+    }
+
+    fn git_init(dir: &Dir) {
+        let ok = std::process::Command::new("git")
+            .args(["init", "-q"])
+            .current_dir(&dir.0)
+            .output()
+            .is_ok_and(|o| o.status.success());
+        assert!(ok, "git init failed");
+    }
+
+    fn globbed(dir: &Dir, pattern: &str) -> Vec<String> {
+        let root = dir.0.to_string_lossy().to_string();
+        let shown = |p: &str| {
+            p.strip_prefix(&root)
+                .unwrap_or(p)
+                .trim_start_matches(['/', '\\'])
+                .replace('\\', "/")
+        };
+        let mut found = glob(pattern, &root, &shown).unwrap_or_default();
+        found.sort();
+        found
+    }
+
+    /// A monorepo: code in a folder named `build`, a `dist/` kept in git on purpose, a package
+    /// whose own `.gitignore` leaves its `dist/` out, and cargo's `target/` nobody ignored.
+    fn repository_with_output_folders(tag: &str) -> Dir {
+        let dir = project(
+            tag,
+            &[
+                ("src/app/build/page.tsx", b"needle\n"),
+                ("dist/kept.js", b"needle\n"),
+                ("packages/web/.gitignore", b"dist/\n"),
+                ("packages/web/src/a.ts", b"needle\n"),
+                ("packages/web/dist/bundle.js", b"needle\n"),
+                (
+                    "target/CACHEDIR.TAG",
+                    b"Signature: 8a477f597d28d172789f06886806bc55\n",
+                ),
+                ("target/debug/out.rs", b"needle\n"),
+                ("node_modules/pkg/index.js", b"needle\n"),
+            ],
+        );
+        git_init(&dir);
+        dir
+    }
+
+    #[test]
+    fn in_a_repository_output_folders_are_searched_unless_git_ignores_them() {
+        let dir = repository_with_output_folders("output-git");
+        let want = vec![
+            "dist/kept.js",
+            "packages/web/src/a.ts",
+            "src/app/build/page.tsx",
+        ];
+        assert_eq!(globbed(&dir, "**/*.{ts,tsx,js,rs}"), want);
+        let mut grepped: Vec<String> = run(&dir, "needle", |_| {})
+            .lines()
+            .map(str::to_string)
+            .collect();
+        grepped.sort();
+        assert_eq!(grepped, want);
+        assert_eq!(
+            list_files(&dir.0.to_string_lossy(), 100)
+                .iter()
+                .filter(|f| f.contains("build/"))
+                .count(),
+            1
+        );
+    }
+
+    #[test]
+    fn outside_a_repository_output_folders_are_left_out() {
+        let dir = project(
+            "output-nogit",
+            &[
+                ("src/app/build/page.tsx", b"needle\n"),
+                ("src/main.ts", b"needle\n"),
+            ],
+        );
+        assert_eq!(globbed(&dir, "**/*.{ts,tsx}"), vec!["src/main.ts"]);
+        assert_eq!(run(&dir, "needle", |_| {}), "src/main.ts");
+    }
+
+    #[test]
+    fn says_when_the_folder_asked_for_was_left_out() {
+        let dir = repository_with_output_folders("output-note");
+        let root = dir.0.to_string_lossy().to_string();
+        let note = |p: &str| skipped_note(&root, &[p]);
+        let ignored = note("packages/web/dist/**/*.js").expect("git ignores it");
+        assert!(ignored.contains("`packages/web/dist/`"), "{ignored}");
+        assert!(note("target/debug/*.rs").is_some(), "tagged as a cache");
+        assert!(note("node_modules/pkg/*.js").is_some());
+        assert!(note("**/node_modules/**").is_some());
+        assert!(note("src/app/build/*.tsx").is_none(), "searched");
+        assert!(note("dist/*.js").is_none(), "kept in git, searched");
+        assert!(note("src/**/*.ts").is_none());
+        let absolute = format!("{}/packages/web/dist/*.js", root.replace('\\', "/"));
+        assert!(note(&absolute).is_some());
+
+        let plain = project("output-note-nogit", &[("build/out.js", b"x\n")]);
+        let root = plain.0.to_string_lossy().to_string();
+        assert!(skipped_note(&root, &["build/*.js"]).is_some());
     }
 
     #[test]

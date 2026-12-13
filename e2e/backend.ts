@@ -334,6 +334,7 @@ const handlers: Record<string, Handler> = {
   agent_list_files: (_a, s) => [...s.files.keys()].filter((p) => p.startsWith(`${WORKSPACE}/`)),
   agent_glob: () => [],
   agent_grep: () => "",
+  agent_search_note: () => null,
   agent_file_mtime: ({ path }, s) => (s.files.has(norm(path)) ? 1 : null),
   agent_read_text: ({ path }, s) => s.files.get(norm(path)) ?? null,
   // A seeded text file (an ASCII STL, say) as the 3D view's bytes.

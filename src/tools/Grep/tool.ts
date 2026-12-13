@@ -6,6 +6,7 @@ import type { ToolContext } from "@/tools/context";
 import { checkGate } from "@/tools/gate";
 import { withoutDeniedFiles } from "@/tools/Grep/filter";
 import { truncateForTool } from "@/tools/limits";
+import { skippedNote, withNote } from "@/tools/searchNote";
 import * as Names from "@/tools/toolNames";
 
 export function createGrepTool(ctx: ToolContext) {
@@ -46,18 +47,21 @@ export function createGrepTool(ctx: ToolContext) {
       const abs = path ? resolveRead(path) : undefined;
       const denied = (await checkGate(gate, "Grep", { pattern, path })) ?? (path && abs ? await gateRead(path, abs, true) : null);
       if (denied) return denied;
-      const found = await invoke<string>("agent_grep", {
-        pattern,
-        cwd: abs ?? workspace,
-        glob,
-        outputMode: output_mode,
-        caseInsensitive: case_insensitive,
-        contextLines: context_lines,
-        headLimit: head_limit,
-        multiline,
-        scope,
-      });
-      return truncateForTool(Names.GREP_TOOL_NAME, withoutDeniedFiles(found, output_mode, readDenied));
+      const [found, note] = await Promise.all([
+        invoke<string>("agent_grep", {
+          pattern,
+          cwd: abs ?? workspace,
+          glob,
+          outputMode: output_mode,
+          caseInsensitive: case_insensitive,
+          contextLines: context_lines,
+          headLimit: head_limit,
+          multiline,
+          scope,
+        }),
+        skippedNote(abs ?? workspace, [glob], scope),
+      ]);
+      return withNote(truncateForTool(Names.GREP_TOOL_NAME, withoutDeniedFiles(found, output_mode, readDenied)), note);
     },
   });
 }
