@@ -115,8 +115,8 @@ describe("the start-up line", () => {
   });
 
   it("gives a reload's stages since the reload started", () => {
-    expect(describeReload({ mount: 2403.4, sidebar: 2410, ready: 2511.6 })).toBe(
-      "[startup] reload: mounted 2403 ms, sidebar painted 2410 ms, ready to type 2512 ms (since the reload started)",
+    expect(describeReload({ mount: 2403.4, sidebar: 2410, ready: 2511.6 }, "F5")).toBe(
+      "[startup] reload: mounted 2403 ms, sidebar painted 2410 ms, ready to type 2512 ms (since the reload started), cause: F5",
     );
   });
 });

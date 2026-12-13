@@ -100,6 +100,7 @@ pub async fn preview_open(
     // It starts blank and navigates once the color scheme is set: sites like Google pick light
     // or dark on the server from the first request, which would otherwise carry the window's.
     let blank = Url::parse("about:blank").map_err(|e| e.to_string())?;
+    let music = tab == crate::music::MUSIC_TAB;
     let mut builder = WebviewBuilder::new(&label, WebviewUrl::External(blank))
         .focused(focus)
         // Where the DevTools protocol follows the page's requests, the bridge leaves the
@@ -147,7 +148,19 @@ window.__nyxsNative = {};
         })
         // A page that loads while a dialog is open (reloaded for the theme, or navigating on its
         // own) would come up bright beside the dimmed app.
-        .on_page_load(|wv, payload| {
+        .on_page_load(move |wv, payload| {
+            // The music page loads once; loading again means its song went with the old document.
+            if music {
+                let at = log_origin(payload.url().as_str());
+                match payload.event() {
+                    tauri::webview::PageLoadEvent::Started => {
+                        log::info!("[music] its page starts loading {at}")
+                    }
+                    tauri::webview::PageLoadEvent::Finished => {
+                        log::info!("[music] its page loaded {at}")
+                    }
+                }
+            }
             if payload.event() != tauri::webview::PageLoadEvent::Finished {
                 // The old document's requests won't finish now.
                 crate::preview_cdp::with_net(wv.label(), |net| net.new_document());
@@ -205,6 +218,14 @@ window.__nyxsNative = {};
     #[cfg(windows)]
     {
         crate::preview_cdp::watch_network(&wv);
+        crate::stall_watch::watch_page_process(
+            &wv,
+            if music {
+                "the music page"
+            } else {
+                "a browser tab"
+            },
+        );
         crate::preview_tools::watch(&wv);
         crate::preview_frames::watch(&wv);
     }

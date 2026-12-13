@@ -36,6 +36,7 @@ import { useSavedField } from "./useSaveOnLeave";
 import { ShortcutField } from "./desktop/ShortcutField";
 import { StorageDialog } from "./desktop/StorageDialog";
 import { TrustedFoldersDialog } from "./desktop/TrustedFoldersDialog";
+import { reloadApp } from "@/lib/reloadCause";
 
 const ShortcutsModal = lazy(() => import("@/components/ShortcutsModal").then((m) => ({ default: m.ShortcutsModal })));
 
@@ -260,7 +261,7 @@ export function DesktopAppSection({ onWhatsNew, onOpenSection }: { onWhatsNew?: 
           <button
             type="button"
             className={paneButtonClass}
-            onClick={() => void resetOnboarding().then(() => window.location.reload())}
+            onClick={() => void resetOnboarding().then(() => reloadApp("setup started over"))}
           >
             {o.replayAction}
           </button>

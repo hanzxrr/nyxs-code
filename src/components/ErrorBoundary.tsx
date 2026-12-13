@@ -1,5 +1,6 @@
 import { Component, type ErrorInfo, type ReactNode } from "react";
 import { reportCaughtError } from "@/lib/errorReports";
+import { reloadApp } from "@/lib/reloadCause";
 
 interface Props {
   children: ReactNode;
@@ -45,7 +46,7 @@ export class ErrorBoundary extends Component<Props, State> {
           <div className="mt-4 flex gap-2">
             <button
               type="button"
-              onClick={() => window.location.reload()}
+              onClick={() => reloadApp("error screen")}
               className="rounded-md bg-accent px-3.5 py-2 text-[13px] font-medium text-bg-0 hover:bg-accent-hover"
             >
               Reload app

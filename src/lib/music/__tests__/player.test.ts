@@ -57,6 +57,7 @@ const commands = () => fake.invoke.mock.calls.map((c) => c[0]);
 beforeEach(async () => {
   store.reset();
   localStorage.clear();
+  sessionStorage.clear();
   fake.invoke.mockReset().mockResolvedValue(null);
   // The engine is put in a page once per module: each case starts with no page.
   await closeYoutubeHost();
@@ -399,11 +400,38 @@ describe("YouTube Music", () => {
     expect(nowPlaying(store.get())?.title).toBe("Nosotros");
   });
 
+  it("shows the song again after the app's page reloads, without starting it over", async () => {
+    answerPage();
+    await connectYouTube();
+    store.reset();
+    engine.calls = [];
+    fake.invoke.mockClear();
+
+    await store.resumeAfterReload();
+    expect(nowPlaying(store.get())).toMatchObject({ source: "youtube", title: "Nosotros", position: 92, playing: true });
+    // Opening it again is what keeps the backend from closing it.
+    expect(commands()).toContain("preview_open");
+    expect(engine.calls.some((c) => c.startsWith("play"))).toBe(false);
+  });
+
+  it("opens no page after a reload when it wasn't in use or was disconnected", async () => {
+    answerPage();
+    await store.resumeAfterReload();
+    expect(commands()).not.toContain("preview_open");
+
+    await connectYouTube();
+    disconnectYouTube();
+    store.reset();
+    fake.invoke.mockClear();
+    await store.resumeAfterReload();
+    expect(commands()).not.toContain("preview_open");
+  });
+
   it("passes what the engine noted to the app's log, once each", async () => {
     answerPage();
     await connectYouTube();
     engine.events = ["song didn't start: TypeError: Failed to fetch", "session renewed"];
-    const logged = () => fake.invoke.mock.calls.filter(([cmd]) => cmd === "nyxs_log_frontend").map(([, args]) => args);
+    const logged = () => fake.invoke.mock.calls.filter(([cmd, args]) => cmd === "nyxs_log_frontend" && (args as { level: string }).level === "warn").map(([, args]) => args);
 
     await store.pollYoutube();
     await vi.waitFor(() => expect(logged()).toHaveLength(2));
@@ -417,9 +445,69 @@ describe("YouTube Music", () => {
     expect(logged()).toHaveLength(2);
   });
 
+  const warnings = () => fake.invoke.mock.calls
+    .filter(([cmd, args]) => cmd === "nyxs_log_frontend" && (args as { level: string }).level === "warn")
+    .map(([, args]) => (args as { message: string }).message);
+
+  it("logs once why its page stopped answering, and when it answers again", async () => {
+    answerPage();
+    await connectYouTube();
+    const answering = fake.invoke.getMockImplementation()!;
+    fake.invoke.mockImplementation(async (cmd: string, args?: unknown) => {
+      if (cmd === "music_page_run") throw "The music page isn't open.";
+      return answering(cmd, args);
+    });
+    for (let i = 0; i < 5; i++) await store.pollYoutube();
+    expect(warnings().filter((m) => m.includes("didn't answer"))).toEqual(["[music] its page didn't answer 3 reads in a row: The music page isn't open."]);
+
+    fake.invoke.mockImplementation(answering);
+    await store.pollYoutube();
+    await vi.waitFor(() => expect(fake.invoke.mock.calls.some(([, a]) => (a as { message?: string })?.message?.includes("answers again"))).toBe(true));
+  });
+
+  it("logs when the bar loses the song, with what the page said", async () => {
+    answerPage();
+    await connectYouTube();
+    store.patch({ youtube: null });
+    expect(warnings()).toContain("[music] the bar shows nothing (was youtube); YouTube page open true: nothing read");
+  });
+
+  it("logs a song that didn't start, by its reason, never its title", async () => {
+    answerPage({ track: null, loaded: false, playing: false, failWith: "unplayable" });
+    await expect(playYouTubeResult("n1")).rejects.toThrow();
+    expect(warnings()).toContain("[music] the song didn't start: unplayable");
+    expect(warnings().join(" ")).not.toContain("n1");
+  });
+
   it("other apps' volume can't be changed", () => {
     store.patch({ systemEnabled: true, system: spotify });
     expect(nowPlaying(store.get())?.adjustable).toBe(false);
+  });
+});
+
+describe("a folder's song when the app's page reloads", () => {
+  async function reloadWhile(playing: boolean) {
+    fake.invoke.mockImplementation(async (cmd: string) => (cmd === "music_scan_folder" ? { tracks: TRACKS, truncated: false } : null));
+    await chooseFolder("C:/m");
+    await playTrack(1);
+    FakeAudio.last.currentTime = 42;
+    FakeAudio.last.dispatchEvent(new Event("timeupdate"));
+    if (!playing) toggle();
+    window.dispatchEvent(new Event("pagehide"));
+    store.reset();
+    await store.resumeAfterReload();
+  }
+
+  it("goes on where it was", async () => {
+    await reloadWhile(true);
+    expect(nowPlaying(store.get())).toMatchObject({ source: "local", title: "Canción 2", position: 42, playing: true });
+    expect(FakeAudio.last.currentTime).toBe(42);
+  });
+
+  it("stays paused if it was paused", async () => {
+    await reloadWhile(false);
+    expect(nowPlaying(store.get())).toMatchObject({ title: "Canción 2", position: 42, playing: false });
+    expect(FakeAudio.last.paused).toBe(true);
   });
 });
 

@@ -172,10 +172,21 @@ export function toPlayback(state: EngineState): YoutubePlayback {
   };
 }
 
+let pageError: string | null = null;
+
+/** Why the last read of the page found nothing, for the log. */
+export const lastPageError = (): string | null => pageError;
+
 /** What the engine is playing. Only reads: a missing engine is put back by the next command. */
 export async function readYoutube(): Promise<YoutubePlayback | null> {
-  const state = await run<EngineState>(engineCall("state()")).catch(() => null);
-  return state ? toPlayback(state) : null;
+  try {
+    const state = await run<EngineState>(engineCall("state()"));
+    if (state) return toPlayback(state);
+    pageError = "the page answered without the engine";
+  } catch (e) {
+    pageError = e instanceof Error ? e.message : String(e);
+  }
+  return null;
 }
 
 /** The engine's events since the last read (`log()`), for the app's log. An engine left in the

@@ -46,6 +46,7 @@ import { SESSION_DRAG_TYPE } from "@/lib/useSplitView";
 import { isComposingKey } from "@/lib/imeKeys";
 import { useShortcutLabel } from "@/lib/keyBindings";
 import { UserAvatar } from "./settings/UserAvatar";
+import { reloadApp } from "@/lib/reloadCause";
 
 /** How far each level of nested sessions is indented, in px. */
 const NEST_INDENT = 14;
@@ -610,7 +611,7 @@ function SidebarView({
 
   const handleSignOut = async () => {
     await signOut();
-    window.location.reload();
+    reloadApp("signed out");
   };
 
   const openLang = () => {

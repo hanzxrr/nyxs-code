@@ -659,15 +659,95 @@ fn failure_reason(reason: i32) -> &'static str {
     }
 }
 
+/// A navigation of the app's page, as the log tells it: a reload stops what lives only in the
+/// page (the music's bar, a song of the folder), and who asked for it is what finds the cause.
+#[cfg_attr(not(windows), allow(dead_code))]
+fn describe_navigation(kind: i32, by_user: bool) -> String {
+    let what = match kind {
+        0 => "reloads",
+        1 => "goes back or forward",
+        _ => "opens a new document",
+    };
+    // WebView2 counts its own keys and menu, and the app's native side, as the user.
+    let who = if by_user {
+        "from a key (F5, Ctrl+R), the page's menu or the native side"
+    } else {
+        "from a script in the page"
+    };
+    format!("[reload] the app's page {what}, {who}")
+}
+
+/// What ended, from WebView2's report: the dashboard's code, the cause sent with it and the words.
 #[cfg(windows)]
-fn watch_processes(app: &tauri::AppHandle) {
-    use tauri::Manager;
+struct Failure {
+    code_of: &'static str,
+    cause: String,
+    said: String,
+}
+
+#[cfg(windows)]
+unsafe fn read_failure(
+    args: &webview2_com::Microsoft::Web::WebView2::Win32::ICoreWebView2ProcessFailedEventArgs,
+) -> windows_core::Result<Failure> {
     use webview2_com::Microsoft::Web::WebView2::Win32::{
         ICoreWebView2ProcessFailedEventArgs2, COREWEBVIEW2_PROCESS_FAILED_KIND,
         COREWEBVIEW2_PROCESS_FAILED_REASON,
     };
-    use webview2_com::ProcessFailedEventHandler;
     use windows_core::Interface;
+    let mut kind = COREWEBVIEW2_PROCESS_FAILED_KIND::default();
+    args.ProcessFailedKind(&mut kind)?;
+    let (code_of, what) = failed_process(kind.0);
+    let mut cause = code_of.to_string();
+    let mut why = String::new();
+    if let Ok(more) = args.cast::<ICoreWebView2ProcessFailedEventArgs2>() {
+        let mut reason = COREWEBVIEW2_PROCESS_FAILED_REASON::default();
+        let mut code = 0i32;
+        more.Reason(&mut reason)?;
+        more.ExitCode(&mut code)?;
+        let reason = failure_reason(reason.0);
+        cause = format!("{code_of}:{reason}");
+        why = format!(" ({reason}, exit code {code:#x})");
+    }
+    Ok(Failure {
+        code_of,
+        cause,
+        said: format!("{what}{why}"),
+    })
+}
+
+/// Notes in the log when the process of a tab's own page ends (the music player's, or a site's):
+/// such a page goes blank or silent and left no trace. What the whole browser shares (its main
+/// process, the GPU) the app's window already reports.
+#[cfg(windows)]
+pub(crate) fn watch_page_process(wv: &tauri::Webview, name: &'static str) {
+    use webview2_com::ProcessFailedEventHandler;
+    let _ = wv.with_webview(move |pw| unsafe {
+        let Ok(core) = pw.controller().CoreWebView2() else {
+            return;
+        };
+        let handler = ProcessFailedEventHandler::create(Box::new(move |_, args| {
+            let Some(args) = args else {
+                return Ok(());
+            };
+            let failure = read_failure(&args)?;
+            if matches!(failure.code_of, "page" | "page-unresponsive" | "frame") {
+                log::warn!("[webview-process] {name}: {}", failure.said);
+            }
+            Ok(())
+        }));
+        let mut token = 0i64;
+        let _ = core.add_ProcessFailed(&handler, &mut token);
+    });
+}
+
+#[cfg(windows)]
+fn watch_processes(app: &tauri::AppHandle) {
+    use tauri::Manager;
+    use webview2_com::Microsoft::Web::WebView2::Win32::{
+        ICoreWebView2NavigationStartingEventArgs3, COREWEBVIEW2_NAVIGATION_KIND,
+    };
+    use webview2_com::{NavigationStartingEventHandler, ProcessFailedEventHandler};
+    use windows_core::{Interface, BOOL};
     let Some(window) = app.get_webview_window("main") else {
         return;
     };
@@ -680,30 +760,17 @@ fn watch_processes(app: &tauri::AppHandle) {
             let Some(args) = args else {
                 return Ok(());
             };
-            let mut kind = COREWEBVIEW2_PROCESS_FAILED_KIND::default();
-            args.ProcessFailedKind(&mut kind)?;
-            let (code_of, what) = failed_process(kind.0);
-            let mut cause = code_of.to_string();
-            let mut why = String::new();
-            if let Ok(more) = args.cast::<ICoreWebView2ProcessFailedEventArgs2>() {
-                let mut reason = COREWEBVIEW2_PROCESS_FAILED_REASON::default();
-                let mut code = 0i32;
-                more.Reason(&mut reason)?;
-                more.ExitCode(&mut code)?;
-                let reason = failure_reason(reason.0);
-                cause = format!("{code_of}:{reason}");
-                why = format!(" ({reason}, exit code {code:#x})");
-            }
-            let line = format!("[webview-process] {what}{why}");
+            let failure = read_failure(&args)?;
+            let line = format!("[webview-process] {}", failure.said);
             log::warn!("{line}");
             let fault = Fault {
                 kind: "crash",
-                cause,
+                cause: failure.cause,
                 message: line,
                 duration: None,
                 load: None,
             };
-            if code_of == "gpu" {
+            if failure.code_of == "gpu" {
                 add_graphics_fault(&app, fault);
             } else {
                 add_fault(&app, fault);
@@ -714,6 +781,21 @@ fn watch_processes(app: &tauri::AppHandle) {
         if let Err(e) = core.add_ProcessFailed(&handler, &mut token) {
             log::warn!("WebView2's process failures aren't watched: {e}");
         }
+        let navigation = NavigationStartingEventHandler::create(Box::new(|_, args| {
+            let Some(args) = args else {
+                return Ok(());
+            };
+            let mut by_user = BOOL::default();
+            args.IsUserInitiated(&mut by_user)?;
+            let mut kind = COREWEBVIEW2_NAVIGATION_KIND(2);
+            if let Ok(more) = args.cast::<ICoreWebView2NavigationStartingEventArgs3>() {
+                more.NavigationKind(&mut kind)?;
+            }
+            log::info!("{}", describe_navigation(kind.0, by_user.as_bool()));
+            Ok(())
+        }));
+        let mut token = 0i64;
+        let _ = core.add_NavigationStarting(&navigation, &mut token);
     });
 }
 
@@ -726,6 +808,19 @@ mod tests {
 
     const fn ms(n: u64) -> Duration {
         Duration::from_millis(n)
+    }
+
+    #[test]
+    fn a_navigation_says_what_it_is_and_who_asked() {
+        assert_eq!(
+            describe_navigation(0, true),
+            "[reload] the app's page reloads, from a key (F5, Ctrl+R), the page's menu or the native side"
+        );
+        assert_eq!(
+            describe_navigation(0, false),
+            "[reload] the app's page reloads, from a script in the page"
+        );
+        assert!(describe_navigation(2, true).contains("opens a new document"));
     }
 
     #[test]

@@ -1,4 +1,5 @@
 import { lazy, type ComponentType } from "react";
+import { reloadApp } from "./reloadCause";
 
 /** When the page last reloaded itself for a chunk that wouldn't load (sessionStorage). */
 const RELOAD_KEY = "nyxs.lazyChunkReloadAt";
@@ -39,7 +40,7 @@ export function lazyRetry<T extends LazyComponent>(load: () => Promise<{ default
         return await load();
       } catch (err) {
         if (!claimReload()) throw err;
-        window.location.reload();
+        reloadApp("a part of the app didn't load");
         // Never settles: the page is going away.
         return new Promise<never>(() => {});
       }

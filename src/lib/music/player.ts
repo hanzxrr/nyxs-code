@@ -3,6 +3,7 @@ import { convertFileSrc } from "@tauri-apps/api/core";
 import { accountKey } from "@/lib/accountScope";
 import { desktopOs } from "@/lib/desktopOs";
 import { invoke } from "@/lib/ipc";
+import { loadReloadState, saveReloadState } from "@/lib/reloadState";
 import {
   closeYoutubeHost,
   readYoutube,
@@ -17,8 +18,10 @@ import {
   youtubeSetMuted,
   youtubeSetVolume,
   readYoutubeLog,
+  lastPageError,
   youtubeEngineLost,
   youtubeRestore,
+  YoutubeMusicError,
   type YoutubePlayback,
   type YoutubeResult,
 } from "./youtubeMusic";
@@ -107,6 +110,12 @@ const VOLUME_SETTLE_MS = 1500;
 const UNMUTE_VOLUME = 0.5;
 /** Past this, "previous" goes back to the start of the song instead of the song before. */
 const RESTART_AFTER_SECS = 3;
+/** What a reload of the app's page must find again: that the hidden page was open (it goes on
+ *  playing by itself), and the song of the folder, whose `<audio>` goes away with the page. */
+const HOST_RELOAD_KEY = "music.youtube";
+const LOCAL_RELOAD_KEY = "music.local";
+interface LocalReload { path: string; position: number; playing: boolean }
+
 /** Reads of the hidden page that find no engine before checking whether it lost it. */
 const LOST_AFTER_MISSES = 3;
 
@@ -228,9 +237,26 @@ let volumeChangedAt = 0;
 let playSeq = 0;
 let coverKey: string | null = null;
 let coverSeq = 0;
+let reloadResumed = false;
+/** The source the bar showed last, to log when it changes or goes away. */
+let shownSource: NowPlaying["source"] | null = null;
+
+/** The bar changed source, or went away: the log says so, with what the YouTube page reported
+ *  then, as "the player closed" is this line. */
+function noteShown(source: NowPlaying["source"] | null) {
+  if (source === shownSource) return;
+  const was = shownSource;
+  shownSource = source;
+  const y = state.youtube;
+  const page = y
+    ? `loaded ${y.loaded}, starting ${y.starting}, failed ${y.failed}, playing ${y.playing}, at ${Math.round(y.position)} s, titled ${!!y.title}`
+    : "nothing read";
+  logMusic(`the bar shows ${source ?? "nothing"} (was ${was ?? "nothing"}); YouTube page open ${hostOpen}: ${page}`, source ? "info" : "warn");
+}
 
 function refreshCover() {
   const now = nowPlaying(state);
+  noteShown(now?.source ?? null);
   const key = now?.key ?? null;
   if (key === coverKey) return;
   coverKey = key;
@@ -299,7 +325,10 @@ function player(): HTMLAudioElement {
   a.addEventListener("pause", () => patch({ localPlaying: false }));
   a.addEventListener("timeupdate", () => patch({ localPosition: a.currentTime }));
   a.addEventListener("durationchange", () => { if (Number.isFinite(a.duration)) patch({ localDuration: a.duration }); });
-  a.addEventListener("error", () => patch({ localPlaying: false, playFailed: true }));
+  a.addEventListener("error", () => {
+    logMusic(`a song of the folder stopped: media error ${a.error?.code ?? "unknown"}`);
+    patch({ localPlaying: false, playFailed: true });
+  });
   a.addEventListener("ended", () => {
     if (state.index < state.tracks.length - 1) void playTrack(state.index + 1);
     else patch({ localPlaying: false, localPosition: 0 });
@@ -308,27 +337,36 @@ function player(): HTMLAudioElement {
     navigator.mediaSession.setActionHandler?.("previoustrack", () => void previous());
     navigator.mediaSession.setActionHandler?.("nexttrack", () => void next());
   }
+  window.addEventListener("pagehide", saveLocalForReload);
   audio = a;
   return a;
 }
 
-/** Starts a song of the list. Each new one cancels what an earlier call was still waiting for. */
-export async function playTrack(index: number): Promise<void> {
+function saveLocalForReload() {
+  const path = state.tracks[state.index]?.path;
+  saveReloadState(LOCAL_RELOAD_KEY, path ? ({ path, position: state.localPosition, playing: state.localPlaying } satisfies LocalReload) : null);
+}
+
+/** Starts a song of the list, or with `resume` leaves it where it was. Each new one cancels what
+ *  an earlier call was still waiting for. */
+export async function playTrack(index: number, resume?: { at: number; paused: boolean }): Promise<void> {
   const track = state.tracks[index];
   if (!track) return;
   const seq = ++playSeq;
-  patch({ index, localPosition: 0, localDuration: track.duration, playFailed: false });
-  if (state.youtube?.playing) void youtubePause();
+  patch({ index, localPosition: resume?.at ?? 0, localDuration: track.duration, playFailed: false });
+  if (state.youtube?.playing && !resume?.paused) void youtubePause();
   try {
     await invoke("music_allow_track", { path: track.path });
     if (seq !== playSeq) return;
     const a = player();
     a.src = convertFileSrc(track.path);
+    if (resume) a.currentTime = resume.at;
     describeToSystem(track);
-    await a.play();
+    if (!resume?.paused) await a.play();
   } catch (e) {
     // Another song or a pause came first: not a failure of this one.
     if (seq !== playSeq || (e as Error).name === "AbortError") return;
+    logMusic(`a song of the folder didn't start: ${describeError(e)}`);
     patch({ localPlaying: false, playFailed: true });
   }
 }
@@ -361,9 +399,11 @@ async function pollYoutube() {
   const youtube = await readYoutube();
   if (!state.youtubeConnected) return;
   if (!youtube) {
+    if (++youtubeMisses === LOST_AFTER_MISSES) logMusic(`its page didn't answer ${LOST_AFTER_MISSES} reads in a row: ${lastPageError() ?? "no reason given"}`);
     void noticeLostEngine();
     return;
   }
+  if (youtubeMisses >= LOST_AFTER_MISSES) logMusic(`its page answers again, after ${youtubeMisses} reads without`, "info");
   youtubeMisses = 0;
   void forwardYoutubeLog();
   if ((youtube.loaded || youtube.failed) && youtube.title) youtubeSeenAt = Date.now();
@@ -380,8 +420,14 @@ async function pollYoutube() {
   if (JSON.stringify(youtube) !== JSON.stringify(state.youtube)) patch({ youtube });
 }
 
-function logMusic(message: string) {
-  void invoke("nyxs_log_frontend", { level: "warn", message: `[music] ${message}` }).catch(() => {});
+/** A line of the player's in Nyxs.log. Never a song's title or id: logs get shared. */
+function logMusic(message: string, level: "info" | "warn" = "warn") {
+  void invoke("nyxs_log_frontend", { level, message: `[music] ${message}` }).catch(() => {});
+}
+
+function describeError(e: unknown): string {
+  if (e instanceof YoutubeMusicError) return e.code;
+  return e instanceof Error ? `${e.name}: ${e.message}` : String(e);
 }
 
 /** The engine swallows its errors to keep the music going: what went wrong or was mended goes to
@@ -395,7 +441,7 @@ async function forwardYoutubeLog() {
  *  otherwise the bar stays frozen, and the next click finds an empty engine and closes it. */
 async function noticeLostEngine() {
   const was = state.youtube;
-  if (!was?.id || !was.title || restoringYoutube || ++youtubeMisses < LOST_AFTER_MISSES) return;
+  if (!was?.id || !was.title || restoringYoutube || youtubeMisses < LOST_AFTER_MISSES) return;
   restoringYoutube = true;
   try {
     if (!(await youtubeEngineLost())) return;
@@ -412,14 +458,15 @@ async function noticeLostEngine() {
   }
 }
 
-function afterYoutube(command: Promise<unknown>) {
-  void command.then(() => setTimeout(() => void pollYoutube(), 300));
+function afterYoutube(what: string, command: () => Promise<unknown>) {
+  logMusic(`${what} asked`, "info");
+  void command().then(() => setTimeout(() => void pollYoutube(), 300));
 }
 
 export function toggle(): void {
   const now = nowPlaying(state);
   if (now?.source === "system") controlSystem("toggle");
-  else if (now?.source === "youtube") afterYoutube(now.playing ? youtubePause() : youtubeResume());
+  else if (now?.source === "youtube") afterYoutube(now.playing ? "pause" : "resume", now.playing ? youtubePause : youtubeResume);
   else if (now?.source === "local") {
     const a = player();
     if (!a.src) void playTrack(state.index);
@@ -431,14 +478,14 @@ export function toggle(): void {
 export function next(): void {
   const now = nowPlaying(state);
   if (now?.source === "system") controlSystem("next");
-  else if (now?.source === "youtube") afterYoutube(youtubeNext());
+  else if (now?.source === "youtube") afterYoutube("next", youtubeNext);
   else if (now?.canNext) void playTrack(state.index + 1);
 }
 
 export function previous(): void {
   const now = nowPlaying(state);
   if (now?.source === "system") controlSystem("previous");
-  else if (now?.source === "youtube") afterYoutube(youtubePrevious());
+  else if (now?.source === "youtube") afterYoutube("previous", youtubePrevious);
   else if (now?.source === "local") {
     if (state.localPosition > RESTART_AFTER_SECS || state.index === 0) player().currentTime = 0;
     else void playTrack(state.index - 1);
@@ -499,8 +546,39 @@ export function setSystemEnabled(on: boolean): void {
 
 async function openHost() {
   if (hostOpen) return;
-  await youtubeHostOpen();
+  const started = Date.now();
+  try {
+    await youtubeHostOpen();
+  } catch (e) {
+    logMusic(`its page didn't open: ${describeError(e)}`);
+    throw e;
+  }
   hostOpen = true;
+  logMusic(`its page is open (${Date.now() - started} ms)`, "info");
+  saveReloadState(HOST_RELOAD_KEY, true);
+}
+
+/** After a reload of the app's page (F5, Ctrl+R), takes the music up where it was. The hidden
+ *  page never stopped, but the backend closes it unless it is opened again soon. */
+async function resumeAfterReload(): Promise<void> {
+  if (reloadResumed) return;
+  reloadResumed = true;
+  loadPrefs();
+  const local = loadReloadState<LocalReload>(LOCAL_RELOAD_KEY);
+  saveReloadState(LOCAL_RELOAD_KEY, null);
+  if (state.youtubeConnected && loadReloadState<boolean>(HOST_RELOAD_KEY)) {
+    logMusic("the app's page reloaded with YouTube Music's page open: taking it back", "info");
+    await openHost().then(pollYoutube).catch(() => {});
+  }
+  if (!local) return;
+  await ensureLibrary();
+  const index = state.tracks.findIndex((t) => t.path === local.path);
+  // The user may have chosen another song while the folder was read.
+  if (index < 0) logMusic("the app's page reloaded, and the folder's song is no longer in it");
+  if (index < 0 || state.index >= 0) return;
+  const paused = !local.playing || state.youtube?.playing === true;
+  logMusic(`the app's page reloaded: the folder's song goes on at ${Math.round(local.position)} s${paused ? ", paused" : ""}`, "info");
+  await playTrack(index, { at: local.position, paused });
 }
 
 /** From Settings: from now on YouTube Music is a source. Its hidden page opens now, so the first
@@ -515,6 +593,8 @@ export async function connectYouTube(): Promise<void> {
 export function disconnectYouTube(): void {
   const wasOpen = hostOpen;
   hostOpen = false;
+  if (wasOpen) logMusic("turned off in Settings: its page closes", "info");
+  saveReloadState(HOST_RELOAD_KEY, null);
   patch({ youtubeConnected: false, youtube: null });
   savePrefs();
   if (wasOpen) void closeYoutubeHost().catch(() => {});
@@ -530,15 +610,23 @@ async function beforeYoutubeStarts() {
 }
 
 /** Searches YouTube Music and plays the first song found; rejects with what went wrong. */
-export async function playOnYouTube(query: string): Promise<YoutubePlayback> {
-  await beforeYoutubeStarts();
-  return startedOnYouTube(await youtubePlay(query));
+export function playOnYouTube(query: string): Promise<YoutubePlayback> {
+  return startOnYouTube("a song by search", () => youtubePlay(query));
 }
 
-function startedOnYouTube(youtube: YoutubePlayback): YoutubePlayback {
-  youtubeSeenAt = Date.now();
-  patch({ youtube });
-  return youtube;
+async function startOnYouTube(how: string, start: () => Promise<YoutubePlayback>): Promise<YoutubePlayback> {
+  logMusic(`${how} asked`, "info");
+  try {
+    await beforeYoutubeStarts();
+    const youtube = await start();
+    youtubeSeenAt = Date.now();
+    patch({ youtube });
+    logMusic("the song plays", "info");
+    return youtube;
+  } catch (e) {
+    logMusic(`the song didn't start: ${describeError(e)}`);
+    throw e;
+  }
 }
 
 /** Opens the hidden page ahead of a search, so the first one doesn't wait for the engine. */
@@ -553,9 +641,8 @@ export async function searchYouTube(query: string): Promise<YoutubeResult[]> {
 }
 
 /** Plays one of the results of `searchYouTube`. */
-export async function playYouTubeResult(id: string): Promise<YoutubePlayback> {
-  await beforeYoutubeStarts();
-  return startedOnYouTube(await youtubePlaySong(id));
+export function playYouTubeResult(id: string): Promise<YoutubePlayback> {
+  return startOnYouTube("a song from the list", () => youtubePlaySong(id));
 }
 
 /** The songs of the folder that fit a search, as indexes in the list: all its words in the title,
@@ -630,6 +717,7 @@ export function useMusic(): MusicState {
 /** Follows the sources Nyxs doesn't hear about by itself, while they're on. Mounted once, by the
  *  title bar's player. */
 export function useMusicPolling(systemEnabled: boolean, youtubeConnected: boolean): void {
+  useEffect(() => void resumeAfterReload(), []);
   useEffect(() => {
     if (!systemEnabled) return;
     void pollSystem();
@@ -649,6 +737,7 @@ export const __musicForTests = {
   patch,
   pollSystem,
   pollYoutube,
+  resumeAfterReload,
   reset: () => {
     state = INITIAL;
     audio = null;
@@ -663,5 +752,7 @@ export const __musicForTests = {
     playSeq = 0;
     coverKey = null;
     coverSeq = 0;
+    reloadResumed = false;
+    shownSource = null;
   },
 };

@@ -80,9 +80,14 @@ pub(super) fn claim(tab: &str) {
     }
 }
 
+fn hides_on_reload(tab: &str) -> bool {
+    tab != crate::music::MUSIC_TAB
+}
+
 /// The app's page is reloading. Each tab's website is hidden rather than closed, so the
 /// reloaded app shows it again exactly as it was (scroll, forms, where it was browsed to);
 /// pages no tab claims within a short while are closed, as nothing could move or close them.
+/// The music player's page is left as it is, so the song doesn't stop: it sits off the window.
 pub fn hide_all_for_reload(app: &AppHandle) {
     let tabs: Vec<(String, String)> = with_pages(|pages| {
         pages
@@ -93,7 +98,7 @@ pub fn hide_all_for_reload(app: &AppHandle) {
     if tabs.is_empty() {
         return;
     }
-    for (_, label) in &tabs {
+    for (_, label) in tabs.iter().filter(|(tab, _)| hides_on_reload(tab)) {
         if let Some(wv) = app.get_webview(label) {
             let _ = wv.hide();
             // A menu that was open when the page went away leaves its hole behind.
@@ -106,6 +111,11 @@ pub fn hide_all_for_reload(app: &AppHandle) {
             });
         }
     }
+    let waiting: Vec<&str> = tabs.iter().map(|(tab, _)| tab.as_str()).collect();
+    log::info!(
+        "[reload] the app's page is reloading; its tabs wait for it: {}",
+        waiting.join(", ")
+    );
     *UNCLAIMED.lock().unwrap_or_else(|e| e.into_inner()) =
         Some(tabs.iter().map(|(tab, _)| tab.clone()).collect());
     let generation = RELOADS.fetch_add(1, std::sync::atomic::Ordering::SeqCst) + 1;
@@ -121,6 +131,13 @@ pub fn hide_all_for_reload(app: &AppHandle) {
             .unwrap_or_else(|e| e.into_inner())
             .take()
             .unwrap_or_default();
+        if !left.is_empty() {
+            let names: Vec<&str> = left.iter().map(String::as_str).collect();
+            log::info!(
+                "[reload] closed the tabs no view took back: {}",
+                names.join(", ")
+            );
+        }
         for tab in left {
             if let Some(wv) = find(&app, &tab) {
                 let _ = wv.close();
@@ -144,6 +161,7 @@ pub async fn preview_close(app: AppHandle, tab: String) -> Result<(), String> {
     let lock = tab_lock(&tab);
     let _turn = lock.lock().await;
     if let Some(wv) = find(&app, &tab) {
+        log::info!("closed the tab {tab}");
         crate::preview_cdp::forget(wv.label());
         crate::preview_devtools::forget(wv.label());
         #[cfg(windows)]
@@ -154,4 +172,15 @@ pub async fn preview_close(app: AppHandle, tab: String) -> Result<(), String> {
     }
     with_pages(|pages| pages.remove(&tab));
     Ok(())
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn a_reload_hides_the_websites_but_not_the_music() {
+        assert!(!hides_on_reload("music-youtube"));
+        assert!(hides_on_reload("tab-1"));
+    }
 }

@@ -1,4 +1,5 @@
 import { invoke } from "@/lib/ipc";
+import { takeReloadCause, watchReloadKeys } from "@/lib/reloadCause";
 
 /** A frame that kept the interface from answering this long goes to the log. */
 const BLOCK_MS = 200;
@@ -240,8 +241,8 @@ export function describeStartup(m: StartupMarks): string {
 }
 
 /** The `[startup]` line of a reload: each stage since the reload started. */
-export function describeReload(m: Omit<StartupMarks, "setup">): string {
-  return `[startup] reload: mounted ${Math.round(m.mount)} ms, sidebar painted ${Math.round(m.sidebar)} ms, ready to type ${Math.round(m.ready)} ms (since the reload started)`;
+export function describeReload(m: Omit<StartupMarks, "setup">, cause: string): string {
+  return `[startup] reload: mounted ${Math.round(m.mount)} ms, sidebar painted ${Math.round(m.sidebar)} ms, ready to type ${Math.round(m.ready)} ms (since the reload started), cause: ${cause}`;
 }
 
 /** Whether this document comes from a reload (Ctrl+R, or a full reload in dev). */
@@ -262,6 +263,8 @@ const STAGES: [keyof Omit<StartupMarks, "setup">, () => boolean][] = [
 /** Notes when each stage first shows (after the frame that paints it), then logs the line. */
 function watchStartup(): void {
   if (typeof MutationObserver === "undefined" || typeof document === "undefined") return;
+  // Read now: by the time the line is written, a key could have noted the next one.
+  const cause = takeReloadCause();
   const seen: Partial<Record<keyof StartupMarks, number>> = {};
   let queued = false;
   const check = () => {
@@ -290,7 +293,7 @@ function watchStartup(): void {
     // On the process's clock a reload would also count the time the app was open before it,
     // so it's timed from its own start (the page's clock), and it isn't the app's start-up.
     if (isReload()) {
-      info(describeReload({ mount: seen.mount!, sidebar: seen.sidebar!, ready: seen.ready! }));
+      info(describeReload({ mount: seen.mount!, sidebar: seen.sidebar!, ready: seen.ready! }, cause));
       return;
     }
     void invoke<{ sinceStartMs: number; setupMs: number }>("nyxs_startup_marks")
@@ -310,4 +313,5 @@ function watchStartup(): void {
 export function installPerfWatch(): void {
   watchLongFrames();
   watchStartup();
+  watchReloadKeys();
 }
