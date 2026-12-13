@@ -2619,6 +2619,11 @@ const t: Translations = {
     warnEditsMany: "많은 파일이나 줄을 한 번에 변경합니다",
     warnOutsideProject: "프로젝트 밖의 경로를 사용합니다",
     warnConnector: "데이터를 보내거나 삭제할 수 있습니다",
+    passwordQuestion: "{site}에 비밀번호가 채워져 있습니다. 에이전트가 그곳에서 실행하려는 코드가 비밀번호를 읽을 수 있습니다. 실행할까요?",
+    passwordUnchecked: "Nyxs가 {site}에 비밀번호가 채워져 있는지 확인하지 못했습니다. 에이전트가 그곳에서 실행하려는 코드가 비밀번호를 읽을 수 있습니다. 실행할까요?",
+    passwordHeader: "비밀번호",
+    passwordRun: "실행",
+    passwordDontRun: "실행 안 함",
   },
   quick: {
     placeholder: "Nyxs가 무엇을 할까요?",

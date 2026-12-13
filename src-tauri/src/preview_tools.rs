@@ -301,7 +301,9 @@ fn detail(wv: &tauri::Webview, id: &str) -> Result<String, String> {
             let mut h = line(r)
                 .trim_start_matches("- ")
                 .replacen(&format!("id {}: ", r.id), "", 1);
+            // A sign-in's body carries the password: it never goes to the agent.
             if let Some(p) = &r.post {
+                let p = crate::preview_passwords::hide_sent(wv.label(), p);
                 h.push_str(&format!("\n\nRequest body:\n{p}"));
             }
             (h, r.mime.clone(), r.status.is_some() && r.error.is_none())

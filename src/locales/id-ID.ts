@@ -2619,6 +2619,11 @@ const t: Translations = {
     warnEditsMany: "Mengubah banyak file atau baris sekaligus",
     warnOutsideProject: "Memakai path di luar proyek",
     warnConnector: "Dapat mengirim atau menghapus data",
+    passwordQuestion: "{site} memiliki kata sandi yang sudah terisi. Kode yang ingin dijalankan agen di sana bisa membacanya. Jalankan?",
+    passwordUnchecked: "Nyxs tidak bisa memeriksa apakah {site} memiliki kata sandi yang terisi. Kode yang ingin dijalankan agen di sana bisa membacanya. Jalankan?",
+    passwordHeader: "Kata sandi",
+    passwordRun: "Jalankan",
+    passwordDontRun: "Jangan jalankan",
   },
   quick: {
     placeholder: "Apa yang harus dilakukan Nyxs?",

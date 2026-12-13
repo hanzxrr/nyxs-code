@@ -69,6 +69,12 @@ function antigravityConversation(params: Json): string | undefined {
   return typeof id === "string" ? id : undefined;
 }
 
+/** The question card of the turn running in `chat` (an agent that talks to Nyxs' servers over
+ *  ACP), for a server that must ask the user itself whatever the mode. */
+export function turnAskUser(chat: string | undefined): AskUserFn | undefined {
+  return chat ? turnFor(chat, undefined)?.askUser : undefined;
+}
+
 /** The running turn whose permission check a call to another of Nyxs' servers must pass, with
  *  its chat: for the agents that can't ask the user themselves, headless Antigravity (by the
  *  conversation it names) and Codex, which runs MCP tools without asking (by the chat in its

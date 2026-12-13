@@ -1,6 +1,8 @@
 import { invoke } from "@/lib/ipc";
 import { tunnelUrl } from "@/lib/remote";
 import { ensurePreview, hasActivePreview, previewForAddress, previewWorkspace, showAgentTab, type PreviewController } from "@/lib/previewControl";
+import { askBeforeCodeNearPassword, hidePasswords } from "@/lib/browserPasswords";
+import type { AskUserFn } from "@/tools/AskUserQuestion/types";
 
 // The agent's control of the built-in browser (the Preview view). One set of definitions
 // serves both the built-in models (src/tools/Browser) and Claude Code, which reaches them
@@ -19,8 +21,9 @@ export interface BrowserToolDef {
   /** Only looks at the page, so it never needs the user's permission. */
   readOnly: boolean;
   /** `chat` is the chat the agent runs in: it drives that chat's browser, never another's.
-   *  `gate` is asked before each step of a batch, which otherwise runs them unchecked. */
-  run(input: Record<string, unknown>, chat?: string, gate?: BrowserStepGate): Promise<BrowserToolResult>;
+   *  `gate` is asked before each step of a batch, which otherwise runs them unchecked. `ask` is
+   *  the chat's question card, for what asks the user in every mode (code near a password). */
+  run(input: Record<string, unknown>, chat?: string, gate?: BrowserStepGate, ask?: AskUserFn): Promise<BrowserToolResult>;
 }
 
 /** Whether a step may run: null when it may, or why it was refused. */
@@ -61,6 +64,20 @@ async function exec(chat: string | undefined, cmd: string, args: Record<string, 
   const page = await ensurePreview(chat);
   const text = await page.exec(cmd, args, timeoutMs);
   return { text: clip(NAVIGATED.test(text) ? await withSnapshot(page, text) : text) };
+}
+
+/** `exec` for what can carry what a script read in the page (eval, the console, requests): a
+ *  password filled in there comes back hidden. */
+async function execHidingPasswords(chat: string | undefined, cmd: string, args: Record<string, unknown> = {}, timeoutMs?: number): Promise<BrowserToolResult> {
+  const out = await exec(chat, cmd, args, timeoutMs);
+  return { ...out, text: await hidePasswords(await ensurePreview(chat), out.text) };
+}
+
+/** `eval`: asks the user first when a password is filled in the page, whatever the mode. */
+async function runCode(chat: string | undefined, expression: unknown, frame: unknown, ask?: AskUserFn): Promise<BrowserToolResult> {
+  const refused = await askBeforeCodeNearPassword(await ensurePreview(chat), String(expression ?? ""), ask);
+  if (refused) return { text: refused };
+  return execHidingPasswords(chat, "eval", { expression, frame }, 30_000);
 }
 
 /** Each chat's last screenshot size against the page's, to turn its pixels into page coordinates. */
@@ -161,6 +178,11 @@ export const BROWSER_TOOLS: BrowserToolDef[] = [
     run: async ({ url }, chat) => {
       let page = await ensurePreview(chat);
       const asked = typeof url === "string" ? url.trim() : "";
+      // Code in the page goes through eval, which asks first when a password is filled in there.
+      // Browsers drop spaces and control characters from an address, so they can't hide one.
+      if (/^javascript:/i.test([...asked].filter((c) => c.charCodeAt(0) > 32).join(""))) {
+        return { text: "navigate opens addresses; to run code in the page, use eval." };
+      }
       // A remote project's dev server runs on its machine: its localhost goes through a tunnel.
       // The project is the chat's own: the one on screen may be another chat's.
       const target = asked ? await tunnelUrl(asked, previewWorkspace(chat)) : "";
@@ -332,7 +354,7 @@ export const BROWSER_TOOLS: BrowserToolDef[] = [
       additionalProperties: false,
     },
     readOnly: false,
-    run: ({ expression, frame }, chat) => exec(chat, "eval", { expression, frame }, 30_000),
+    run: ({ expression, frame }, chat, _gate, ask) => runCode(chat, expression, frame, ask),
   },
   {
     name: "console_logs",
@@ -350,7 +372,7 @@ export const BROWSER_TOOLS: BrowserToolDef[] = [
       additionalProperties: false,
     },
     readOnly: true,
-    run: (input, chat) => exec(chat, "console", input),
+    run: (input, chat) => execHidingPasswords(chat, "console", input),
   },
   {
     name: "screenshot",
@@ -455,7 +477,7 @@ export const BROWSER_TOOLS: BrowserToolDef[] = [
       additionalProperties: false,
     },
     readOnly: false,
-    run: ({ actions }, chat, gate) => runBatch(Array.isArray(actions) ? actions : [], chat, gate),
+    run: ({ actions }, chat, gate, ask) => runBatch(Array.isArray(actions) ? actions : [], chat, gate, ask),
   },
   // New tools go last: the catalog's order is part of the prompt the models cache.
   {
@@ -475,7 +497,7 @@ export const BROWSER_TOOLS: BrowserToolDef[] = [
       additionalProperties: false,
     },
     readOnly: true,
-    run: (input, chat) => exec(chat, "network", input),
+    run: (input, chat) => execHidingPasswords(chat, "network", input),
   },
   {
     name: "viewport",
@@ -551,7 +573,7 @@ export function viewportSize(input: Record<string, unknown>): { width: number; h
   return { width: Math.round(w), height: Math.round(h), mobile: w < 800 };
 }
 
-async function runBatch(actions: unknown[], chat: string | undefined, gate?: BrowserStepGate): Promise<BrowserToolResult> {
+async function runBatch(actions: unknown[], chat: string | undefined, gate?: BrowserStepGate, ask?: AskUserFn): Promise<BrowserToolResult> {
   if (!actions.length) throw new Error("Pass the actions to run: [{tool, input}].");
   if (actions.length > MAX_BATCH) throw new Error(`A batch runs at most ${MAX_BATCH} actions.`);
   const parts: string[] = [];
@@ -569,7 +591,7 @@ async function runBatch(actions: unknown[], chat: string | undefined, gate?: Bro
       break;
     }
     try {
-      const out = await def.run(input, chat);
+      const out = await def.run(input, chat, undefined, ask);
       parts.push(`${i + 1}. ${def.name}: ${out.text}`);
       if (out.image) image = out.image;
       if (left && def.name !== "navigate" && NAVIGATED.test(out.text)) {

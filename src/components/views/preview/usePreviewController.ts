@@ -1,6 +1,7 @@
 import { useEffect, useMemo, useRef, type RefObject } from "react";
 import { invoke } from "@/lib/ipc";
 import { reloadPreviewWebview, PREVIEW_ORIGIN, previewMessageTarget, previewSite, type Bounds } from "@/lib/previewWebview";
+import type { PasswordState } from "@/lib/browserPasswords";
 import { registerPreviewTab, setPreviewFront, type PreviewController, type PreviewPageInfo } from "@/lib/previewControl";
 import type { LoadTarget } from "./usePageAddress";
 
@@ -246,6 +247,13 @@ export function usePreviewController({
       setViewport: (size) => {
         viewport.current = size;
         fitViewport.current();
+      },
+      passwords: async (text) => {
+        const now = info();
+        if (now.kind === "external") return invoke<PasswordState>("preview_passwords", { tab: tabId, site: null, text: text ?? null });
+        const site = now.kind === "local" ? previewSite(iframeRef.current?.src ?? "") : null;
+        if (!site) return { filled: 0, checked: true, text };
+        return invoke<PasswordState>("preview_passwords", { tab: null, site, text: text ?? null });
       },
     };
   }, [tabId, contentBounds, setManual, setReloadKey, targetRef, iframeRef]);

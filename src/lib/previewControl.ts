@@ -1,4 +1,5 @@
 import type { Bounds } from "@/lib/previewWebview";
+import type { PasswordState } from "@/lib/browserPasswords";
 import { pickAgentTab, type BrowserTabInfo } from "@/lib/previewTabs";
 
 /** What a tab of the built-in browser shows. */
@@ -27,6 +28,9 @@ export interface PreviewController {
   /** A local page laid out at `size` (a phone, a tablet), fitted into the panel, or at the
    *  panel's own size again with null. Websites do it through the DevTools protocol instead. */
   setViewport?(size: { width: number; height: number } | null): void;
+  /** How many passwords are filled in the page, read from the browser (never from the page), and
+   *  `text` with them hidden (browserPasswords.ts). */
+  passwords?(text?: string): Promise<PasswordState>;
 }
 
 /** What a chat's browser (PreviewView) lets the agent's tools do with its tabs. */

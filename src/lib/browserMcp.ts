@@ -1,7 +1,7 @@
 import { BROWSER_MCP_SERVER, BROWSER_TOOLS, type BrowserStepGate } from "@/lib/browserTools";
 import { sessionToolsFor, SESSIONS_MCP_SERVER } from "@/lib/sessionTools";
 import { mcpNamer, projectPromptFor } from "@/lib/projects/projectPrompt";
-import { CHAT_MCP_SERVER, gatedTurnFor, handleChatMcp, permissionDenied } from "@/lib/chatMcp";
+import { CHAT_MCP_SERVER, gatedTurnFor, handleChatMcp, permissionDenied, turnAskUser } from "@/lib/chatMcp";
 import { roomMailForToolResult } from "@/lib/room/roomMail";
 import { handleComputerMcp } from "@/lib/computerMcp";
 import { COMPUTER_MCP_SERVER } from "@/tools/Computer/actions";
@@ -11,7 +11,7 @@ import { handleMusicMcp } from "@/lib/musicMcp";
 import { MUSIC_MCP_SERVER } from "@/tools/Music/tool";
 import { handleWhatsAppMcp } from "@/lib/whatsappMcp";
 import { WHATSAPP_MCP_SERVER } from "@/tools/WhatsApp/tool";
-import { connectorMcpHandler } from "@/lib/connectorsMcp";
+import { connectorMcpHandler, lentAskUser } from "@/lib/connectorsMcp";
 import { handleCodeSearchMcp } from "@/lib/codeSearchMcp";
 import { CODE_SEARCH_MCP_SERVER } from "@/tools/toolNames";
 import { handleArtifactsMcp } from "@/lib/artifacts/artifactsMcp";
@@ -86,7 +86,10 @@ export async function handleBrowserMcp(message: Json, chat?: string): Promise<Js
         ? async (step, input) => ((await agyGate(`mcp__${BROWSER_MCP_SERVER}__${step.name}`, input)) ? null : denial(step.name))
         : undefined;
       try {
-        const out = await def.run(args, chat ?? agy?.chatKey, stepGate);
+        const target = chat ?? agy?.chatKey;
+        // The chat's question card, lent by its turn: Claude Code and Codex lend it to Nyxs'
+        // servers, the ACP agents register it with their turn.
+        const out = await def.run(args, target, stepGate, lentAskUser(target) ?? turnAskUser(target));
         const content: Json[] = [{ type: "text", text: out.text }];
         if (out.image) content.push({ type: "image", data: out.image.data, mimeType: out.image.mediaType });
         return reply(id, { content });

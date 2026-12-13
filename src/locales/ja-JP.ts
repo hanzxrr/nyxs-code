@@ -2619,6 +2619,11 @@ const t: Translations = {
     warnEditsMany: "多数のファイルや行を一度に変更します",
     warnOutsideProject: "プロジェクト外のパスを使います",
     warnConnector: "データを送信または削除する可能性があります",
+    passwordQuestion: "{site} にパスワードが入力されています。エージェントがそこで実行しようとしているコードはそれを読み取れます。実行しますか？",
+    passwordUnchecked: "{site} にパスワードが入力されているか Nyxs は確認できませんでした。エージェントがそこで実行しようとしているコードはそれを読み取れます。実行しますか？",
+    passwordHeader: "パスワード",
+    passwordRun: "実行する",
+    passwordDontRun: "実行しない",
   },
   quick: {
     placeholder: "Nyxs に何をさせますか？",

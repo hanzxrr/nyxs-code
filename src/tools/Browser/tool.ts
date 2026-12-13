@@ -5,7 +5,7 @@ import { checkGate } from "@/tools/gate";
 
 /** Lets the built-in models look at and drive the app in the built-in browser. */
 export function addBrowserTools(tools: ToolSet, ctx: ToolContext): void {
-  const { allowImages, nativeToolImages, browserChat, gate } = ctx;
+  const { allowImages, nativeToolImages, browserChat, gate, askUser } = ctx;
   const stepGate: BrowserStepGate = (step, input) => checkGate(gate, builtinBrowserToolName(step.name), input);
   for (const def of BROWSER_TOOLS) {
     // A model that can't see images gets no screenshots; snapshot covers the rest.
@@ -22,7 +22,7 @@ export function addBrowserTools(tools: ToolSet, ctx: ToolContext): void {
           if (denied) return { text: denied };
         }
         try {
-          return await def.run(input ?? {}, browserChat, stepGate);
+          return await def.run(input ?? {}, browserChat, stepGate, askUser);
         } catch (e) {
           return { text: `Error: ${e instanceof Error ? e.message : String(e)}` };
         }

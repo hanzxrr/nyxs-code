@@ -2619,6 +2619,11 @@ const t: Translations = {
     warnEditsMany: "Changes many files or lines at once",
     warnOutsideProject: "Uses paths outside the project",
     warnConnector: "Can send or delete data",
+    passwordQuestion: "{site} has a password filled in. The code the agent wants to run there could read it. Run it?",
+    passwordUnchecked: "Nyxs couldn't check whether {site} has a password filled in. The code the agent wants to run there could read one. Run it?",
+    passwordHeader: "Password",
+    passwordRun: "Run it",
+    passwordDontRun: "Don't run it",
   },
   quick: {
     placeholder: "What should Nyxs do?",

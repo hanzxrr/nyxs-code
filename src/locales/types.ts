@@ -2600,6 +2600,11 @@ export interface Translations {
     warnEditsMany: string;
     warnOutsideProject: string;
     warnConnector: string;
+    passwordQuestion: string;
+    passwordUnchecked: string;
+    passwordHeader: string;
+    passwordRun: string;
+    passwordDontRun: string;
   };
   quick: {
     placeholder: string;

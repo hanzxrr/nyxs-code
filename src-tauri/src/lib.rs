@@ -36,6 +36,7 @@ mod preview_cdp;
 mod preview_devtools;
 mod preview_frames;
 mod preview_memory;
+mod preview_passwords;
 mod preview_profile;
 mod preview_tools;
 mod preview_webview;
@@ -222,8 +223,8 @@ pub fn run() {
             agent::nyxs_remove_managed_dir,
             agent::agent_glob,
             agent::agent_grep,
-            agent::agent_run,
             agent::agent_search_note,
+            agent::agent_run,
             agent::agent_command_permit,
             agent::agent_command_denied,
             agent::agent_command_check_line,
@@ -272,6 +273,7 @@ pub fn run() {
             preview_webview::preview_pick,
             preview_webview::preview_agent_run,
             preview_devtools::preview_local_devtools,
+            preview_passwords::preview_passwords,
             keep_awake::keep_awake_set,
             keep_awake::keep_awake_get,
             keep_awake::keep_awake_working,

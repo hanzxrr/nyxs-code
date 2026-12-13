@@ -317,6 +317,16 @@ pub fn run(
     }
 }
 
+/// The webview `scope`'s page is in, with the DevTools sessions to read it in: the page's own
+/// first ("" for a tab's), then every frame of another site under it. Windows only.
+#[cfg(windows)]
+pub fn page_sessions(
+    app: &tauri::AppHandle,
+    scope: &Scope,
+) -> Result<(tauri::Webview, Vec<String>), String> {
+    win::page_sessions(app, scope)
+}
+
 /// `run` for the local page at the preview site `site`, shown in the app's own webview.
 #[tauri::command]
 pub async fn preview_local_devtools(
@@ -529,6 +539,18 @@ mod win {
                 Ok((wv, page.0, page.1))
             }
         }
+    }
+
+    pub fn page_sessions(
+        app: &tauri::AppHandle,
+        scope: &Scope,
+    ) -> Result<(tauri::Webview, Vec<String>), String> {
+        let (wv, page, _) = page_of(app, scope)?;
+        let label = wv.label().to_string();
+        let under = with_tree(&label, |t| inside(&t.sessions, &page));
+        let mut sessions = vec![page];
+        sessions.extend(under.into_iter().map(|s| s.id));
+        Ok((wv, sessions))
     }
 
     /// An embedded page the agent named.

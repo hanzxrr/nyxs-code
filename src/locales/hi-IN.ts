@@ -2619,6 +2619,11 @@ const t: Translations = {
     warnEditsMany: "एक साथ बहुत सी फ़ाइलें या पंक्तियाँ बदलता है",
     warnOutsideProject: "प्रोजेक्ट के बाहर के पाथ इस्तेमाल करता है",
     warnConnector: "डेटा भेज या मिटा सकता है",
+    passwordQuestion: "{site} पर पासवर्ड भरा हुआ है। एजेंट वहाँ जो कोड चलाना चाहता है, वह उसे पढ़ सकता है। चलाएँ?",
+    passwordUnchecked: "Nyxs यह जाँच नहीं सका कि {site} पर पासवर्ड भरा है या नहीं। एजेंट वहाँ जो कोड चलाना चाहता है, वह उसे पढ़ सकता है। चलाएँ?",
+    passwordHeader: "पासवर्ड",
+    passwordRun: "चलाएँ",
+    passwordDontRun: "न चलाएँ",
   },
   quick: {
     placeholder: "Nyxs क्या करे?",
