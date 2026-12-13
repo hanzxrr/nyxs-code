@@ -14,6 +14,7 @@ const pageOf = (css: string, body = "<h1>Short page</h1><p>Less tall than its ar
 
 const picture = (w: number, h: number, inside: string) => `url("data:image/svg+xml,${encodeURIComponent(`<svg xmlns='http://www.w3.org/2000/svg' width='${w}' height='${h}'>${inside}</svg>`)}")`;
 const DOT = picture(40, 40, "<rect width='20' height='40' fill='#0a7'/>");
+const WIDE = picture(80, 20, "<rect width='80' height='20' fill='#1e40af'/><rect width='40' height='10' fill='#f59e0b'/>");
 
 const PAGES: [string, string][] = [
   ["a color on the body", pageOf("body{background:#fffbe6}")],
@@ -28,7 +29,30 @@ const PAGES: [string, string][] = [
   ["a body that fills the page", pageOf("body{background:#fffbe6;min-height:300px;box-sizing:border-box;padding:1px}")],
 ];
 
-type Kind = "png1" | "png2" | "pdf" | "copyPng";
+// What only "Copy as SVG" has to work out for itself: the pictures are drawn by the browser.
+const tall = (css: string) => pageOf(`body{height:200px;${css}}`, "");
+const SVG_PAGES: [string, string][] = [
+  ...PAGES.slice(0, 5),
+  ...PAGES.slice(6, 8),
+  ["to a side", tall("background:linear-gradient(to right,#1e40af,#f59e0b)")],
+  ["to a corner", tall("background:linear-gradient(to bottom right,#1e40af 20%,#fff,#f59e0b)")],
+  ["at an angle, with places in px", tall("background:linear-gradient(35deg,#1e40af 40px,#f59e0b 160px)")],
+  ["stripes", tall("background:repeating-linear-gradient(45deg,#1e40af 0 20px,#fff 20px 40px)")],
+  ["a circle", tall("background:radial-gradient(circle,#fff 0%,#1e40af 100%)")],
+  ["an ellipse off its middle", tall("background:radial-gradient(closest-side at 30% 60%,#f59e0b,#1e40af)")],
+  ["a picture that covers", tall(`background:${WIDE} center / cover`)],
+  ["a picture that fits, once, over a gradient", tall(`background:${WIDE} right 10px bottom 20px / contain no-repeat,linear-gradient(90deg,#fff,#0a7)`)],
+  ["a small picture in a row", tall(`background:#eee ${WIDE} 0 30px / 50px repeat-x`)],
+  [
+    "boxes with their own",
+    pageOf(
+      "body{background:#fffbe6}div{position:absolute;width:150px;height:100px;box-sizing:border-box}",
+      `<div style="left:20px;top:20px;background:radial-gradient(circle,#f59e0b,#1e40af)"></div><div style="left:200px;top:20px;border:6px solid #123;background:linear-gradient(to top left,#0a7,#fff) no-repeat"></div><div style="left:20px;top:150px;background:${DOT}"></div><div style="left:200px;top:150px;border-radius:30px;background:linear-gradient(90deg,#c00,#00c)"></div>`,
+    ),
+  ],
+];
+
+type Kind = "png1" | "png2" | "pdf" | "copyPng" | "copySvg";
 type Picture = { w: number; h: number; rgba: number[] };
 
 // One page with the editor's modules loaded, and one to see the artboards' pages alone, for every
@@ -65,16 +89,29 @@ test.beforeAll(async ({ browser, baseURL }) => {
           constructor(readonly items: Record<string, Blob | Promise<Blob>>) {}
         },
       });
-      Object.defineProperty(navigator, "clipboard", { value: { write: async ([item]: Item[]) => void made.push(await item.items["image/png"]) } });
+      Object.defineProperty(navigator, "clipboard", { value: { write: async ([item]: Item[]) => void made.push(await (item.items["image/png"] ?? item.items["image/svg+xml"])) } });
       const at = (path: string) => import(/* @vite-ignore */ `${location.origin}/src/${path}`);
-      const [{ exportBoards }, { onPageEvent }] = await Promise.all([at("components/artifacts/design/exportDesign.ts"), at("lib/artifacts/design/boardBridge.ts")]);
+      const [{ exportBoards }, { onPageEvent }, { boardFrames }] = await Promise.all([at("components/artifacts/design/exportDesign.ts"), at("lib/artifacts/design/boardBridge.ts"), at("lib/artifacts/design/frames.ts")]);
       // The open editor is what hears the artboards answer.
       onPageEvent(() => {});
       const size = { w: W, h: H };
       Object.assign(window, {
         async exportGround(kind: string): Promise<Picture> {
           made.length = 0;
+          // A copy as SVG is written by the artboard on the canvas.
+          let frame: HTMLIFrameElement | undefined;
+          if (kind === "copySvg") {
+            frame = document.createElement("iframe");
+            frame.setAttribute("sandbox", "allow-scripts");
+            frame.style.cssText = `border:0;width:${W}px;height:${H}px`;
+            frame.src = `http://nyxspreview.localhost/?r=${Math.random()}`;
+            document.body.append(frame);
+            await new Promise((r) => (frame!.onload = r));
+            boardFrames.set("main", frame);
+          }
           await exportBoards({ kind, boards: [{ kind: "artboard", id: "main", source: "main", title: "Board", x: 0, y: 0, ...size, print: "fixed" }], artifactId: "a-1", t: { savedName: "{name}" } });
+          boardFrames.clear();
+          frame?.remove();
           if (!made.length) throw new Error("nothing was exported");
           let blob = made[0];
           if (kind === "pdf") {
@@ -143,4 +180,11 @@ for (const [kind, scale] of [["png2", 2], ["pdf", 3], ["copyPng", 2]] as [Kind, 
     const got = await compare(PAGES[1][1], kind);
     expect(got.size).toEqual([W * scale, H * scale]);
     expect(got.off).toBeLessThan(0.02);
+  });
+
+for (const [name, html] of SVG_PAGES)
+  test(`a copy as SVG has the backgrounds: ${name}`, async () => {
+    const got = await compare(html, "copySvg");
+    expect(got.size).toEqual([W, H]);
+    expect(got.off).toBeLessThan(0.03);
   });

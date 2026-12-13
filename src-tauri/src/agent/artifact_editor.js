@@ -678,39 +678,230 @@
     return c && c !== "transparent" && !/rgba\([^)]*,\s*0\)$/.test(c);
   }
 
-  // A linear gradient as SVG (its angle and stops); null for anything else.
-  function svgGradient(css, id) {
-    var m = /linear-gradient\((.*)\)/.exec(css || "");
-    if (!m) return null;
-    var parts = [];
+  // A CSS list's items: cut at its commas (or spaces), not at those inside brackets.
+  function cssItems(v, at) {
+    var out = [];
     var depth = 0;
     var cur = "";
-    for (var i = 0; i < m[1].length; i++) {
-      var ch = m[1][i];
+    for (var i = 0; i < v.length; i++) {
+      var ch = v[i];
       if (ch === "(") depth++;
       if (ch === ")") depth--;
-      if (ch === "," && !depth) {
-        parts.push(cur.trim());
+      if (ch === at && !depth) {
+        if (cur.trim()) out.push(cur.trim());
         cur = "";
       } else cur += ch;
     }
-    parts.push(cur.trim());
-    var angle = 180;
-    var deg = /^(-?[\d.]+)deg$/.exec(parts[0]);
-    if (deg) {
-      angle = parseFloat(deg[1]);
-      parts.shift();
-    } else if (/^to /.test(parts[0])) parts.shift();
-    var rad = ((angle - 90) * Math.PI) / 180;
-    var x = Math.cos(rad) / 2;
-    var y = Math.sin(rad) / 2;
-    var stops = parts.map(function (p, n) {
-      var at = /\s(-?[\d.]+)%$/.exec(p);
-      var color = at ? p.slice(0, at.index) : p;
-      var off = at ? parseFloat(at[1]) : parts.length > 1 ? (n / (parts.length - 1)) * 100 : 0;
-      return '<stop offset="' + off + '%" stop-color="' + xmlEsc(color.trim()) + '"/>';
+    if (cur.trim()) out.push(cur.trim());
+    return out;
+  }
+
+  // A computed length ("50%", "12px", "calc(100% - 10px)") in px, its percentages of `whole`.
+  function cssPx(v, whole) {
+    var pct = /(-?[\d.]+)%/.exec(v);
+    var px = /([+-]\s)?(-?[\d.]+)px/.exec(v);
+    return (pct ? (parseFloat(pct[1]) * whole) / 100 : 0) + (px ? parseFloat(px[2]) * (px[1] && px[1][0] === "-" ? -1 : 1) : 0);
+  }
+
+  // A linear or radial gradient as SVG, over the box x, y, w, h; null for anything else (a conic
+  // one has no SVG). Its line, or its circle, is the one CSS draws.
+  function svgGradient(css, id, x, y, w, h) {
+    var m = /^(repeating-)?(linear|radial)-gradient\(([\s\S]*)\)$/i.exec(css || "");
+    if (!m || !(w > 0 && h > 0)) return null;
+    var parts = cssItems(m[3], ",");
+    var place;
+    // What a stop given in px is a share of.
+    var len;
+    if (m[2].toLowerCase() === "linear") {
+      var turn = Math.PI;
+      var deg = /^(-?[\d.]+)deg/.exec(parts[0]);
+      if (deg) turn = (parseFloat(deg[1]) * Math.PI) / 180;
+      else if (/^to /.test(parts[0])) {
+        var right = /right/.test(parts[0]);
+        var left = /left/.test(parts[0]);
+        var bottom = /bottom/.test(parts[0]);
+        var top = /top/.test(parts[0]);
+        // To a corner: square to the diagonal between the other two.
+        if ((right || left) && (top || bottom)) turn = Math.atan2(right ? h : -h, top ? w : -w);
+        else turn = right ? Math.PI / 2 : left ? -Math.PI / 2 : top ? 0 : Math.PI;
+      }
+      if (deg || /^to /.test(parts[0])) parts.shift();
+      len = Math.abs(w * Math.sin(turn)) + Math.abs(h * Math.cos(turn));
+      var dx = (Math.sin(turn) * len) / 2;
+      var dy = (-Math.cos(turn) * len) / 2;
+      place = function (a, b) {
+        var at = function (t) {
+          return { x: x + w / 2 + dx * (2 * t - 1), y: y + h / 2 + dy * (2 * t - 1) };
+        };
+        return 'x1="' + num(at(a).x) + '" y1="' + num(at(a).y) + '" x2="' + num(at(b).x) + '" y2="' + num(at(b).y) + '"';
+      };
+    } else {
+      var how = /^(circle|ellipse|closest|farthest|at |-?[\d.]+(px|%))/.test(parts[0]) ? parts.shift() : "";
+      var cut = how.split(/(?:^|\s)at\s/);
+      var centre = cut[1] ? cssItems(cut[1], " ") : ["50%", "50%"];
+      var cx = cssPx(centre[0], w);
+      var cy = cssPx(centre[1] || "50%", h);
+      var sizes = cssItems(cut[0].replace(/circle|ellipse/g, ""), " ").filter(function (v) {
+        return /\d/.test(v);
+      });
+      var round = /circle/.test(cut[0]) || sizes.length === 1;
+      var far = !/closest/.test(cut[0]);
+      var pick = far ? Math.max : Math.min;
+      var rx = pick(Math.abs(cx), Math.abs(w - cx));
+      var ry = pick(Math.abs(cy), Math.abs(h - cy));
+      if (sizes.length) {
+        rx = cssPx(sizes[0], w);
+        ry = sizes[1] ? cssPx(sizes[1], h) : rx;
+      } else if (/side/.test(cut[0])) {
+        if (round) rx = ry = pick(rx, ry);
+      } else if (round) rx = ry = Math.sqrt(rx * rx + ry * ry);
+      else {
+        rx *= Math.SQRT2;
+        ry *= Math.SQRT2;
+      }
+      len = rx;
+      place = function (a, b) {
+        return 'cx="0" cy="0" r="' + num(b) + '" fr="' + num(a) + '" gradientTransform="translate(' + num(x + cx) + " " + num(y + cy) + ") scale(" + num(rx) + " " + num(ry) + ')"';
+      };
+    }
+    var stops = [];
+    parts.forEach(function (p) {
+      var ats = [];
+      var one;
+      while ((one = /\s(-?[\d.]+)(%|px)$/.exec(p))) {
+        ats.unshift(one[2] === "%" ? parseFloat(one[1]) / 100 : len ? parseFloat(one[1]) / len : 0);
+        p = p.slice(0, one.index);
+      }
+      // A place with no color only says where two colors meet halfway.
+      if (/^-?[\d.]+(%|px)$/.test(p)) return;
+      if (!ats.length) ats = [null];
+      ats.forEach(function (at) {
+        stops.push({ color: p.trim(), at: at });
+      });
     });
-    return '<linearGradient id="' + id + '" x1="' + num(0.5 - x) + '" y1="' + num(0.5 - y) + '" x2="' + num(0.5 + x) + '" y2="' + num(0.5 + y) + '">' + stops.join("") + "</linearGradient>";
+    if (!stops.length) return null;
+    if (stops[0].at === null) stops[0].at = 0;
+    if (stops[stops.length - 1].at === null) stops[stops.length - 1].at = 1;
+    for (var n = 1, from = 0; n < stops.length; n++) {
+      if (stops[n].at === null) continue;
+      stops[n].at = Math.max(stops[n].at, stops[from].at);
+      for (var k = from + 1; k < n; k++) stops[k].at = stops[from].at + ((stops[n].at - stops[from].at) * (k - from)) / (n - from);
+      from = n;
+    }
+    // A repeating one goes over and over between its first and last stops.
+    var first = stops[0].at;
+    var last = stops[stops.length - 1].at;
+    var again = !!m[1] && last > first;
+    var a0 = again ? first : 0;
+    var a1 = again ? last : 1;
+    var name = m[2].toLowerCase() + "Gradient";
+    return (
+      "<" + name + ' id="' + id + '" gradientUnits="userSpaceOnUse" ' + place(a0, a1) + (again ? ' spreadMethod="repeat"' : "") + ">" +
+      stops
+        .map(function (st) {
+          return '<stop offset="' + num(((st.at - a0) / (a1 - a0)) * 100) + '%" stop-color="' + xmlEsc(st.color) + '"/>';
+        })
+        .join("") +
+      "</" + name + ">"
+    );
+  }
+
+  // The pictures of backgrounds, loaded for a copy as SVG: their own size says how they're drawn.
+  var pictures = {};
+  function withPictures(root, then) {
+    var left = 0;
+    var done = false;
+    var finish = function () {
+      if (done) return;
+      done = true;
+      then();
+    };
+    var els = [document.documentElement, root].concat(Array.prototype.slice.call(root.querySelectorAll("*")));
+    els.forEach(function (el) {
+      cssItems(getComputedStyle(el).backgroundImage, ",").forEach(function (one) {
+        var url = /^url\("?([\s\S]*?)"?\)$/.exec(one);
+        if (!url || pictures[url[1]]) return;
+        var img = new Image();
+        pictures[url[1]] = img;
+        left++;
+        img.onload = img.onerror = function () {
+          if (!--left) finish();
+        };
+        img.src = url[1];
+      });
+    });
+    if (!left) finish();
+    else setTimeout(finish, 2500);
+  }
+
+  // The gradients and pictures of a background, as SVG over the box `on`: each placed, sized and
+  // repeated in the box `area` as CSS does. `shape` is `on` as an open tag (rounded or not).
+  function svgBackground(cs, area, on, shape, defs, newId) {
+    var out = [];
+    var images = cssItems(cs.backgroundImage, ",");
+    var sizes = cssItems(cs.backgroundSize, ",");
+    var xs = cssItems(cs.backgroundPositionX, ",");
+    var ys = cssItems(cs.backgroundPositionY, ",");
+    var repeats = cssItems(cs.backgroundRepeat, ",");
+    for (var i = images.length - 1; i >= 0; i--) {
+      var url = /^url\("?([\s\S]*?)"?\)$/.exec(images[i]);
+      var img = url && pictures[url[1]];
+      var own = img && img.naturalWidth ? { w: img.naturalWidth, h: img.naturalHeight } : null;
+      if (images[i] === "none" || (url && !own) || !(area.w > 0 && area.h > 0)) continue;
+      var size = sizes[i % sizes.length] || "auto";
+      var w = own ? own.w : area.w;
+      var h = own ? own.h : area.h;
+      if (size === "cover" || size === "contain") {
+        var by = (size === "cover" ? Math.max : Math.min)(area.w / w, area.h / h);
+        w *= by;
+        h *= by;
+      } else {
+        var wh = cssItems(size, " ");
+        var sw = wh[0] === "auto" ? null : cssPx(wh[0], area.w);
+        var sh = !wh[1] || wh[1] === "auto" ? null : cssPx(wh[1], area.h);
+        if (sw !== null && sh === null) h = own ? (h * sw) / w : h;
+        if (sh !== null && sw === null) w = own ? (w * sh) / h : w;
+        if (sw !== null) w = sw;
+        if (sh !== null) h = sh;
+      }
+      if (!(w > 0.01 && h > 0.01)) continue;
+      var x = area.x + cssPx(xs[i % xs.length], area.w - w);
+      var y = area.y + cssPx(ys[i % ys.length], area.h - h);
+      var rep = cssItems(repeats[i % repeats.length], " ");
+      var acrossX = rep[0] === "repeat-y" ? "no-repeat" : rep[0] === "repeat-x" ? "repeat" : rep[0];
+      var acrossY = rep[0] === "repeat-x" ? "no-repeat" : rep[0] === "repeat-y" ? "repeat" : rep[1] || rep[0];
+      var id = newId("g");
+      // One tile just as large as the box: the box itself, painted with it.
+      if (!url && Math.abs(x - on.x) < 0.5 && Math.abs(y - on.y) < 0.5 && Math.abs(w - on.w) < 1 && Math.abs(h - on.h) < 1) {
+        var whole = svgGradient(images[i], id, x, y, w, h);
+        if (!whole) continue;
+        defs.push(whole);
+        out.push(shape + ' fill="url(#' + id + ')"/>');
+        continue;
+      }
+      var tile;
+      if (url) tile = '<image href="' + xmlEsc(/^data:/.test(url[1]) ? url[1] : pictureData(img) || url[1]) + '" width="' + num(w) + '" height="' + num(h) + '" preserveAspectRatio="none"/>';
+      else {
+        var grad = svgGradient(images[i], id, 0, 0, w, h);
+        if (!grad) continue;
+        defs.push(grad);
+        tile = '<rect width="' + num(w) + '" height="' + num(h) + '" fill="url(#' + id + ')"/>';
+      }
+      var cid = newId("c");
+      defs.push('<clipPath id="' + cid + '">' + shape + "/></clipPath>");
+      var x0 = acrossX === "no-repeat" ? x : x - Math.ceil((x - on.x) / w) * w;
+      var y0 = acrossY === "no-repeat" ? y : y - Math.ceil((y - on.y) / h) * h;
+      var nx = acrossX === "no-repeat" ? 1 : Math.ceil((on.x + on.w - x0) / w);
+      var ny = acrossY === "no-repeat" ? 1 : Math.ceil((on.y + on.h - y0) / h);
+      var tiles = [];
+      if (nx * ny > 400) {
+        // Too many to write one by one.
+        defs.push('<pattern id="p' + id + '" patternUnits="userSpaceOnUse" x="' + num(x0) + '" y="' + num(y0) + '" width="' + num(w) + '" height="' + num(h) + '">' + tile + "</pattern>");
+        tiles.push('<rect x="' + num(x0) + '" y="' + num(y0) + '" width="' + num(nx * w) + '" height="' + num(ny * h) + '" fill="url(#p' + id + ')"/>');
+      } else for (var ty = 0; ty < ny; ty++) for (var tx = 0; tx < nx; tx++) tiles.push('<g transform="translate(' + num(x0 + tx * w) + " " + num(y0 + ty * h) + ')">' + tile + "</g>");
+      out.push('<g clip-path="url(#' + cid + ')">' + tiles.join("") + "</g>");
+    }
+    return out;
   }
 
   // A text node's lines as the page lays them out: each line's box (viewport px) and its text, found
@@ -773,7 +964,9 @@
 
   function svgOf(root) {
     var whole = root === document.body;
-    var base = whole ? document.documentElement.getBoundingClientRect() : root.getBoundingClientRect();
+    // The page from its corner: the html may have a margin.
+    var base = whole ? { left: -window.scrollX, top: -window.scrollY } : root.getBoundingClientRect();
+    var ground = whole ? groundOf() : null;
     var W = Math.ceil(whole ? document.documentElement.scrollWidth : base.width);
     var H = Math.ceil(whole ? document.documentElement.scrollHeight : base.height);
     var defs = [];
@@ -815,21 +1008,19 @@
       var rx = parseFloat(cs.borderTopLeftRadius) || 0;
       var shape = '<rect x="' + x + '" y="' + y + '" width="' + w + '" height="' + h + '"' + (rx ? ' rx="' + num(Math.min(rx, w / 2, h / 2)) + '"' : "");
       var g = [];
-      if (el !== document.body || !whole || painted(cs.backgroundColor)) {
+      // The body's own background is the page's ground when the html has none: drawn under it all.
+      if (!whole || el !== ground) {
         if (painted(cs.backgroundColor)) g.push(shape + ' fill="' + xmlEsc(cs.backgroundColor) + '"/>');
-        var gid = newId("g");
-        var grad = svgGradient(cs.backgroundImage, gid);
-        if (grad) {
-          defs.push(grad);
-          g.push(shape + ' fill="url(#' + gid + ')"/>');
-        }
-        var bgUrl = /url\("?([^")]+)"?\)/.exec(cs.backgroundImage || "");
-        if (bgUrl) g.push('<image href="' + xmlEsc(bgUrl[1]) + '" x="' + x + '" y="' + y + '" width="' + w + '" height="' + h + '" preserveAspectRatio="xMidYMid ' + (cs.backgroundSize === "contain" ? "meet" : "slice") + '"/>');
-        var bw = parseFloat(cs.borderTopWidth) || 0;
-        if (bw && cs.borderTopStyle !== "none") {
-          var dash = cs.borderTopStyle === "dashed" ? ' stroke-dasharray="' + bw * 3 + " " + bw * 2 + '"' : cs.borderTopStyle === "dotted" ? ' stroke-dasharray="' + bw + " " + bw + '"' : "";
-          g.push('<rect x="' + num(x + bw / 2) + '" y="' + num(y + bw / 2) + '" width="' + num(Math.max(0, w - bw)) + '" height="' + num(Math.max(0, h - bw)) + '"' + (rx ? ' rx="' + num(Math.max(0, rx - bw / 2)) + '"' : "") + ' fill="none" stroke="' + xmlEsc(cs.borderTopColor) + '" stroke-width="' + bw + '"' + dash + "/>");
-        }
+        var inset = function (side) {
+          return parseFloat(cs["border" + side + "Width"]) || 0;
+        };
+        var area = { x: r.left - base.left + inset("Left"), y: r.top - base.top + inset("Top"), w: r.width - inset("Left") - inset("Right"), h: r.height - inset("Top") - inset("Bottom") };
+        g = g.concat(svgBackground(cs, area, { x: x, y: y, w: w, h: h }, shape, defs, newId));
+      }
+      var bw = parseFloat(cs.borderTopWidth) || 0;
+      if (bw && cs.borderTopStyle !== "none") {
+        var dash = cs.borderTopStyle === "dashed" ? ' stroke-dasharray="' + bw * 3 + " " + bw * 2 + '"' : cs.borderTopStyle === "dotted" ? ' stroke-dasharray="' + bw + " " + bw + '"' : "";
+        g.push('<rect x="' + num(x + bw / 2) + '" y="' + num(y + bw / 2) + '" width="' + num(Math.max(0, w - bw)) + '" height="' + num(Math.max(0, h - bw)) + '"' + (rx ? ' rx="' + num(Math.max(0, rx - bw / 2)) + '"' : "") + ' fill="none" stroke="' + xmlEsc(cs.borderTopColor) + '" stroke-width="' + bw + '"' + dash + "/>");
       }
       if (tag === "IMG") {
         var src = pictureData(el) || el.currentSrc || el.src;
@@ -863,9 +1054,13 @@
 
     var body = [];
     if (whole) {
-      var pageBg = getComputedStyle(document.documentElement).backgroundColor;
-      if (!painted(pageBg)) pageBg = getComputedStyle(document.body).backgroundColor;
-      if (painted(pageBg)) body.push('<rect width="' + W + '" height="' + H + '" fill="' + xmlEsc(pageBg) + '"/>');
+      var on = { x: 0, y: 0, w: W, h: H };
+      var sheet = '<rect width="' + W + '" height="' + H + '"';
+      if (ground) {
+        var gs = getComputedStyle(ground);
+        if (painted(gs.backgroundColor)) body.push(sheet + ' fill="' + xmlEsc(gs.backgroundColor) + '"/>');
+        body = body.concat(svgBackground(gs, groundArea(gs), on, sheet, defs, newId));
+      }
     }
     walk(root, body);
     return '<svg xmlns="http://www.w3.org/2000/svg" width="' + W + '" height="' + H + '" viewBox="0 0 ' + W + " " + H + '">' + (defs.length ? "<defs>" + defs.join("") + "</defs>" : "") + body.join("") + "</svg>";
@@ -1471,24 +1666,27 @@
     return has(document.documentElement) ? document.documentElement : has(document.body) ? document.body : null;
   }
 
-  // That background as a box over the page's w×h. It repeats past the html's own box, which its
-  // pictures and gradients are placed and sized by: the padding makes the content box that one.
+  // The box that background is placed and sized in (page px): the html's, or the window's for a
+  // fixed one.
+  function groundArea(cs) {
+    var html = document.documentElement;
+    if (cs.backgroundAttachment.split(",")[0].trim() === "fixed") return { x: 0, y: 0, w: html.clientWidth, h: html.clientHeight };
+    var hs = getComputedStyle(html);
+    var r = html.getBoundingClientRect();
+    var origin = cs.backgroundOrigin.split(",")[0].trim();
+    var edge = function (side) {
+      return (origin === "border-box" ? 0 : parseFloat(hs["border" + side + "Width"]) || 0) + (origin === "content-box" ? parseFloat(hs["padding" + side]) || 0 : 0);
+    };
+    return { x: r.left + window.scrollX + edge("Left"), y: r.top + window.scrollY + edge("Top"), w: r.width - edge("Left") - edge("Right"), h: r.height - edge("Top") - edge("Bottom") };
+  }
+
+  // That background as a box over the page's w×h. It repeats past the box it's placed in, which
+  // the padding makes the content box.
   function groundBox(w, h) {
     var from = groundOf();
     if (!from) return null;
     var cs = getComputedStyle(from);
-    var html = document.documentElement;
-    var hs = getComputedStyle(html);
-    var r = html.getBoundingClientRect();
-    var at = { x: r.left + window.scrollX, y: r.top + window.scrollY, w: r.width, h: r.height };
-    if (cs.backgroundAttachment.split(",")[0].trim() === "fixed") at = { x: 0, y: 0, w: html.clientWidth, h: html.clientHeight };
-    else {
-      var origin = cs.backgroundOrigin.split(",")[0].trim();
-      var edge = function (side) {
-        return (origin === "border-box" ? 0 : parseFloat(hs["border" + side + "Width"]) || 0) + (origin === "content-box" ? parseFloat(hs["padding" + side]) || 0 : 0);
-      };
-      at = { x: at.x + edge("Left"), y: at.y + edge("Top"), w: at.w - edge("Left") - edge("Right"), h: at.h - edge("Top") - edge("Bottom") };
-    }
+    var at = groundArea(cs);
     var pad = function (n) {
       return Math.max(0, n) + "px";
     };
@@ -2178,6 +2376,10 @@
         changed(m.key || "style");
         return reply(true);
       case "action":
+        if (m.name === "copySvg" && el)
+          return withPictures(el, function () {
+            reply(svgOf(el));
+          });
         return reply(action(m.name, el, m.arg));
       case "insert": {
         // A piece made with a tool on the artboard: placed where it was drawn.
@@ -2277,7 +2479,9 @@
         document.execCommand("insertText", false, m.text);
         return reply(true);
       case "svg":
-        return reply(svgOf(document.body));
+        return withPictures(document.body, function () {
+          reply(svgOf(document.body));
+        });
       case "typeStyles":
         return reply(typeStyles());
       case "loadFont": {

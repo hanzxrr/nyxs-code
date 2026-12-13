@@ -331,6 +331,16 @@ async function svgOf(b: ArtboardItem): Promise<string> {
   return `<svg xmlns="http://www.w3.org/2000/svg" width="${b.w}" height="${b.h}" viewBox="0 0 ${b.w} ${b.h}"><foreignObject width="100%" height="100%"><div xmlns="http://www.w3.org/1999/xhtml"><style>${styles}</style>${body}</div></foreignObject></svg>`;
 }
 
+/** The SVG with its pictures inside it: their addresses only open in the app. */
+async function withItsPictures(svg: string): Promise<string> {
+  const urls = [...new Set([...svg.matchAll(/<image href="(https?:[^"]+)"/g)].map((m) => m[1]))];
+  const data = await dataUrls(urls.map((u) => u.replace(/&amp;/g, "&")));
+  return urls.reduce((out, u) => {
+    const d = data.get(u.replace(/&amp;/g, "&"));
+    return d ? out.split(`href="${u}"`).join(`href="${d}"`) : out;
+  }, svg);
+}
+
 /** Puts text on the clipboard as its own type and as plain text (plain only where the type isn't
  *  supported). */
 async function copyTyped(type: string, text: string): Promise<void> {
@@ -370,7 +380,7 @@ export async function exportBoards(o: { kind: ExportKind; boards: ArtboardItem[]
       // A real SVG drawn from the artboard (boxes, text lines, pictures).
       const frame = frameFor(b.id);
       const svg = (frame ? await (o.elementId ? ask<string>(frame, "action", { target: o.elementId, name: "copySvg" }) : ask<string>(frame, "svg")).catch(() => null) : null) ?? (await svgOf(b));
-      await copyTyped("image/svg+xml", svg);
+      await copyTyped("image/svg+xml", await withItsPictures(svg));
       return t.copiedAsSvg;
     }
     if (kind === "copyPng") {
