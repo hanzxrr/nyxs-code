@@ -88,10 +88,22 @@
         #nyxs-splash .mark img { opacity: 1; }
         #nyxs-splash .wm { clip-path: none; }
       }
+
+      /* ===== The ink splash (src/lib/inkSplash/), the one that plays: data-splash="ink". Only its
+         paper is here, with its grain and its darker edges, so it is there from the first paint.
+         Where the ink can't be drawn, page.ts changes it to "logo" and the one above plays. ===== */
+      #nyxs-splash[data-splash="ink"] { background: #f5f4f0; }
+      #nyxs-splash[data-splash="ink"] .grp { display: none; }
+      #nyxs-splash[data-splash="ink"]::after {
+        content: ""; position: absolute; inset: 0; will-change: transform;
+        background:
+          url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='240' height='240'%3E%3Cfilter id='g' x='0' y='0' width='100%25' height='100%25'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='.85' numOctaves='2' seed='7' stitchTiles='stitch'/%3E%3CfeColorMatrix values='0 0 0 0 .5 0 0 0 0 .5 0 0 0 0 .5 0 0 0 .9 0'/%3E%3C/filter%3E%3Crect width='240' height='240' filter='url(%23g)' opacity='.05'/%3E%3C/svg%3E"),
+          radial-gradient(ellipse 80% 75% at 50% 50%, transparent 50%, rgba(110, 100, 85, .12) 100%);
+      }
     </style>
   </head>
   <body>
-    <div id="nyxs-splash">
+    <div id="nyxs-splash" data-splash="ink">
       <div class="grp">
         <div class="mark">
           <img class="half-l" src="/logo.png" alt="" />
@@ -101,6 +113,7 @@
       </div>
     </div>
     <div id="root"></div>
+    <script type="module" src="/src/lib/inkSplash/page.ts"></script>
     <script type="module" src="/src/main.tsx"></script>
   </body>
 </html>

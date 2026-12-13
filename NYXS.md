@@ -124,10 +124,17 @@ work around them on your own; if a task seems to need it, ask the user first.
 
 ### Startup
 
-- **The splash's logo animation plays whole** (`playSplash` in `src/main.tsx`): `index.html` holds
-  it still, it starts once the app has mounted and the page is idle (earlier, start-up froze it
-  halfway), and the splash fades only after it has ended. Don't shorten or remove it to speed up
-  startup. Animate only transform, opacity and clip-path there.
+- **The splash is the ink animation, and it plays whole** (`src/lib/inkSplash/`; the user chose it
+  over the logo's for v0.8.102): a drop of ink on light paper that settles into "Nyxs Code", with
+  the values in `cues.ts` and `scene.ts`. It starts as soon as the window opens, and the splash
+  fades once it has ended and the app has mounted (`playSplash` in `src/main.tsx`). Don't shorten,
+  remove or restyle it to speed up startup. It is drawn in a Worker with WebGL because the page's
+  thread is busy then: keep it off that thread.
+- **The logo's animation stays, as the fallback** where the ink can't be drawn (no GPU, no
+  `OffscreenCanvas`, a Worker that fails or doesn't answer). `index.html` holds it still until the
+  app has mounted and the page is idle (earlier, start-up froze it halfway). Animate only
+  transform, opacity and clip-path there. Whatever fails, the splash must always go away
+  (`e2e/tests/splash.spec.ts`).
 - **Nyxs always opens in a 1408×1054 window, never maximized** (`src-tauri/src/start_window.rs`,
   the size in `tauri.conf.json`): in the middle of the display it was last on, however it was
   left, also when it comes back from the tray. Don't restore its last size or maximized state.

@@ -103,7 +103,7 @@ function mount(): void {
   else window.setTimeout(prewarmQuick, 2000);
 })();
 
-/** A beat on the empty background (the logo has already shrunk away) before the fade. */
+/** A beat once the animation has ended, before the fade. */
 const SPLASH_HOLD_MS = 100;
 /** Never wait longer than this once the animation has started, even if it never reports its end. */
 const SPLASH_MAX_MS = 5000;
@@ -111,10 +111,11 @@ const SPLASH_MAX_MS = 5000;
 const SPLASH_FALLBACK_MS = 10000;
 let splashStarted = false;
 
-/** Plays the start-up splash's logo animation (#nyxs-splash in index.html, held still until
- *  `.nyxs-go`) and fades the splash out once it has played whole. It starts once the app has
- *  mounted and the page is idle: during start-up the main thread is too busy to draw it, and an
- *  animation started earlier was seen half done and cut off. */
+/** The app is there: fades the start-up splash (#nyxs-splash in index.html) out once its animation
+ *  has played whole. The ink's started on its own when the window opened, on its own thread
+ *  (lib/inkSplash/page.ts). The logo's, which plays where the ink can't be drawn, is held still
+ *  until `.nyxs-go`, once the app has mounted and the page is idle: during start-up the main thread
+ *  is too busy to draw it, and an animation started earlier was seen half done and cut off. */
 function playSplash(): void {
   const splash = document.getElementById("nyxs-splash");
   if (!splash || splashStarted) return;
