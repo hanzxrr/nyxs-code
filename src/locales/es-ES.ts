@@ -552,6 +552,9 @@ const t: Translations = {
     modelHint: "Arrastra para girar y usa la rueda para acercar. Las flechas giran; Mayús con una flecha lo mueve.",
     modelOtherFiles: "Su forma está guardada en otros archivos, que la vista previa no puede abrir.",
     modelUnreadable: "No se pudo leer este modelo: {error}",
+    viewFailed: "Esta vista ha fallado",
+    viewFailedDesc: "El chat y las demás vistas siguen funcionando.",
+    viewRetry: "Reintentar",
   },
   question: {
     agentAsks: "El agente pregunta",
@@ -2414,6 +2417,12 @@ const t: Translations = {
   messageFallback: {
     couldNotShow: "No se pudo mostrar este mensaje.",
     copyText: "Copiar texto",
+  },
+  errorScreen: {
+    title: "La interfaz ha fallado",
+    description: "Se ha producido un error al dibujar la interfaz. Recarga para recuperarla; los detalles de abajo ayudan a saber qué ha pasado.",
+    reload: "Recargar la app",
+    tryToContinue: "Intentar continuar",
   },
   pluginsModal: {
     noManifest: "Sin manifiesto",

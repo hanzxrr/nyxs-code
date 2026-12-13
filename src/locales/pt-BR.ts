@@ -552,6 +552,9 @@ const t: Translations = {
     modelHint: "Arraste para girar, use a roda para aproximar. As setas giram; Shift com uma seta o move.",
     modelOtherFiles: "A forma dele está em outros arquivos, que a pré-visualização não consegue abrir.",
     modelUnreadable: "Não foi possível ler este modelo: {error}",
+    viewFailed: "Esta visualização falhou",
+    viewFailedDesc: "O chat e as outras visualizações continuam funcionando.",
+    viewRetry: "Tentar novamente",
   },
   question: {
     agentAsks: "O agente pergunta",
@@ -2381,6 +2384,12 @@ const t: Translations = {
   messageFallback: {
     couldNotShow: "Não foi possível mostrar esta mensagem.",
     copyText: "Copiar texto",
+  },
+  errorScreen: {
+    title: "A interface falhou",
+    description: "Ocorreu um erro ao exibir a interface. Recarregue para recuperá-la; os detalhes abaixo ajudam a entender o problema.",
+    reload: "Recarregar o app",
+    tryToContinue: "Tentar continuar",
   },
   pluginsModal: {
     noManifest: "Sem manifesto",

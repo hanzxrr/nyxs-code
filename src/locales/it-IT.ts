@@ -552,6 +552,9 @@ const t: Translations = {
     modelHint: "Trascina per ruotare, rotellina per lo zoom. Le frecce ruotano; Maiusc con una freccia lo sposta.",
     modelOtherFiles: "La sua forma è salvata in altri file, che l’anteprima non può aprire.",
     modelUnreadable: "Impossibile leggere questo modello: {error}",
+    viewFailed: "Questa vista si è bloccata",
+    viewFailedDesc: "La chat e le altre viste continuano a funzionare.",
+    viewRetry: "Riprova",
   },
   question: {
     agentAsks: "L'agente chiede",
@@ -2381,6 +2384,12 @@ const t: Translations = {
   messageFallback: {
     couldNotShow: "Impossibile mostrare questo messaggio.",
     copyText: "Copia testo",
+  },
+  errorScreen: {
+    title: "L'interfaccia si è bloccata",
+    description: "Si è verificato un errore durante la visualizzazione dell'interfaccia. Ricarica per ripristinarla; i dettagli qui sotto aiutano a capire il problema.",
+    reload: "Ricarica l'app",
+    tryToContinue: "Prova a continuare",
   },
   pluginsModal: {
     noManifest: "Nessun manifest",

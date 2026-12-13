@@ -552,6 +552,9 @@ const t: Translations = {
     modelHint: "Drag to rotate, scroll to zoom. Arrow keys rotate; Shift with an arrow moves it.",
     modelOtherFiles: "Its shape is stored in other files, which the preview can’t open.",
     modelUnreadable: "Couldn’t read this model: {error}",
+    viewFailed: "This view failed",
+    viewFailedDesc: "The chat and the other views keep working.",
+    viewRetry: "Retry",
   },
   question: {
     agentAsks: "The agent asks",
@@ -2381,6 +2384,12 @@ const t: Translations = {
   messageFallback: {
     couldNotShow: "This message couldn't be shown.",
     copyText: "Copy text",
+  },
+  errorScreen: {
+    title: "Something broke in the UI",
+    description: "The interface hit a render error. Reload to recover; the details below help diagnose it.",
+    reload: "Reload app",
+    tryToContinue: "Try to continue",
   },
   pluginsModal: {
     noManifest: "No manifest",

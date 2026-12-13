@@ -2,7 +2,7 @@
 import { Component, Suspense, type ReactNode } from "react";
 import { act, cleanup, render, screen } from "@testing-library/react";
 import { afterEach, describe, expect, it, vi } from "vitest";
-import { lazyRetry } from "@/lib/lazyRetry";
+import { lazyRetry, retryFailedLoads } from "@/lib/lazyRetry";
 
 function Hello() {
   return <p>hello</p>;
@@ -70,5 +70,29 @@ describe("lazyRetry", () => {
     } finally {
       Object.defineProperty(window, "location", { configurable: true, value: location });
     }
+  });
+
+  it("loads again, when asked to, a view that didn't load", async () => {
+    vi.useFakeTimers();
+    sessionStorage.setItem("nyxs.lazyChunkReloadAt", String(Date.now()));
+    vi.spyOn(console, "error").mockImplementation(() => {});
+    let works = false;
+    const View = lazyRetry(async () => {
+      if (!works) throw new TypeError("Failed to fetch dynamically imported module");
+      return { default: Hello };
+    });
+    const ui = (key: string) => <Boundary key={key}><Suspense fallback={<p>loading</p>}><View /></Suspense></Boundary>;
+    const { rerender } = render(ui("a"));
+    const settle = () => act(async () => { await vi.advanceTimersByTimeAsync(1000); });
+    await settle();
+    expect(screen.getByText("broken")).toBeTruthy();
+    works = true;
+    rerender(ui("b"));
+    await settle();
+    expect(screen.getByText("broken")).toBeTruthy();
+    retryFailedLoads();
+    rerender(ui("c"));
+    await settle();
+    expect(screen.getByText("hello")).toBeTruthy();
   });
 });

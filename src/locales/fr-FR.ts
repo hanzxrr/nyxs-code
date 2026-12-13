@@ -552,6 +552,9 @@ const t: Translations = {
     modelHint: "Fais glisser pour tourner, la molette pour zoomer. Les flèches tournent ; Maj avec une flèche le déplace.",
     modelOtherFiles: "Sa forme est enregistrée dans d’autres fichiers, que l’aperçu ne peut pas ouvrir.",
     modelUnreadable: "Impossible de lire ce modèle : {error}",
+    viewFailed: "Cette vue a planté",
+    viewFailedDesc: "Le chat et les autres vues fonctionnent toujours.",
+    viewRetry: "Réessayer",
   },
   question: {
     agentAsks: "L'agent demande",
@@ -2381,6 +2384,12 @@ const t: Translations = {
   messageFallback: {
     couldNotShow: "Impossible d'afficher ce message.",
     copyText: "Copier le texte",
+  },
+  errorScreen: {
+    title: "L'interface a planté",
+    description: "Une erreur est survenue à l'affichage de l'interface. Rechargez pour la rétablir ; les détails ci-dessous aident à comprendre le problème.",
+    reload: "Recharger l'application",
+    tryToContinue: "Essayer de continuer",
   },
   pluginsModal: {
     noManifest: "Aucun manifeste",

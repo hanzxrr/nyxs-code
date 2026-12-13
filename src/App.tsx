@@ -3,6 +3,7 @@ import { listen } from "@tauri-apps/api/event";
 import { Sidebar, type ChatSummary } from "@/components/Sidebar";
 import { useOpenSectionEvent, type Section } from "@/lib/sections";
 import { ViewsPanel, type ViewId } from "@/components/ViewsPanel";
+import { ViewErrorBoundary } from "@/components/ViewErrorBoundary";
 import { useReportContext } from "@/lib/reportContext";
 import { PlanLimitBar } from "@/components/PlanLimitBar";
 import { useArtifactNavigation } from "@/components/artifacts/useArtifactNavigation";
@@ -864,7 +865,11 @@ export default function App() {
       <SshAskpassDialog />
       <TranscriptViewNotice />
       <CliResumeDialog workspace={workspace} onImport={importCliSession} />
-      {sideFloating && <SideChatCard key={sideKey(activeId)} {...sideChatProps} />}
+      {sideFloating && (
+        <ViewErrorBoundary view="sidechat card" resetKey={sideKey(activeId)} fallback={() => null}>
+          <SideChatCard key={sideKey(activeId)} {...sideChatProps} />
+        </ViewErrorBoundary>
+      )}
       <div className="flex flex-1 min-h-0 w-full">
       {sidebarOpen && (
       <Sidebar

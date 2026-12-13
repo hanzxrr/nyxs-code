@@ -552,6 +552,9 @@ const t: Translations = {
     modelHint: "Seret untuk memutar, gulir untuk zoom. Tombol panah memutar; Shift dengan panah menggesernya.",
     modelOtherFiles: "Bentuknya disimpan di file lain, yang tidak bisa dibuka pratinjau.",
     modelUnreadable: "Tidak bisa membaca model ini: {error}",
+    viewFailed: "Tampilan ini gagal",
+    viewFailedDesc: "Chat dan tampilan lainnya tetap berfungsi.",
+    viewRetry: "Coba lagi",
   },
   question: {
     agentAsks: "Agen bertanya",
@@ -2381,6 +2384,12 @@ const t: Translations = {
   messageFallback: {
     couldNotShow: "Pesan ini tidak dapat ditampilkan.",
     copyText: "Salin teks",
+  },
+  errorScreen: {
+    title: "Antarmuka mengalami kesalahan",
+    description: "Terjadi kesalahan saat menampilkan antarmuka. Muat ulang untuk memulihkannya; detail di bawah membantu mencari penyebabnya.",
+    reload: "Muat ulang aplikasi",
+    tryToContinue: "Coba lanjutkan",
   },
   pluginsModal: {
     noManifest: "Tidak ada manifest",

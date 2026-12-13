@@ -552,6 +552,9 @@ const t: Translations = {
     modelHint: "ドラッグで回転、ホイールでズーム。矢印キーで回転、Shift と矢印で移動します。",
     modelOtherFiles: "形状がほかのファイルに保存されているため、プレビューで開けません。",
     modelUnreadable: "このモデルを読み込めませんでした: {error}",
+    viewFailed: "このビューでエラーが発生しました",
+    viewFailedDesc: "チャットとほかのビューは引き続き使えます。",
+    viewRetry: "再試行",
   },
   question: {
     agentAsks: "エージェントからの質問",
@@ -2381,6 +2384,12 @@ const t: Translations = {
   messageFallback: {
     couldNotShow: "このメッセージを表示できませんでした。",
     copyText: "テキストをコピー",
+  },
+  errorScreen: {
+    title: "画面の表示中にエラーが発生しました",
+    description: "画面を表示できませんでした。再読み込みすると元に戻ります。下の詳細は原因を調べるのに役立ちます。",
+    reload: "アプリを再読み込み",
+    tryToContinue: "このまま続ける",
   },
   pluginsModal: {
     noManifest: "マニフェストなし",

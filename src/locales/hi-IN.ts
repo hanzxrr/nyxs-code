@@ -552,6 +552,9 @@ const t: Translations = {
     modelHint: "घुमाने के लिए खींचें, ज़ूम के लिए स्क्रॉल करें। तीर कुंजियाँ घुमाती हैं; Shift के साथ तीर खिसकाता है।",
     modelOtherFiles: "इसका आकार दूसरी फ़ाइलों में है, जिन्हें प्रीव्यू नहीं खोल सकता।",
     modelUnreadable: "यह मॉडल पढ़ा नहीं जा सका: {error}",
+    viewFailed: "इस व्यू में गड़बड़ी हुई",
+    viewFailedDesc: "चैट और बाकी व्यू काम कर रहे हैं।",
+    viewRetry: "फिर से कोशिश करें",
   },
   question: {
     agentAsks: "एजेंट पूछता है",
@@ -2381,6 +2384,12 @@ const t: Translations = {
   messageFallback: {
     couldNotShow: "यह संदेश दिखाया नहीं जा सका।",
     copyText: "टेक्स्ट कॉपी करें",
+  },
+  errorScreen: {
+    title: "इंटरफ़ेस में गड़बड़ी हुई",
+    description: "इंटरफ़ेस दिखाने में गड़बड़ी हुई। इसे ठीक करने के लिए रीलोड करें; नीचे दी गई जानकारी वजह समझने में मदद करती है।",
+    reload: "ऐप रीलोड करें",
+    tryToContinue: "जारी रखने की कोशिश करें",
   },
   pluginsModal: {
     noManifest: "कोई manifest नहीं",

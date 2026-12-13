@@ -552,6 +552,9 @@ const t: Translations = {
     modelHint: "Ziehen zum Drehen, Mausrad zum Zoomen. Pfeiltasten drehen; Umschalt mit Pfeil verschiebt.",
     modelOtherFiles: "Seine Form liegt in anderen Dateien, die die Vorschau nicht öffnen kann.",
     modelUnreadable: "Das Modell ließ sich nicht lesen: {error}",
+    viewFailed: "Diese Ansicht ist abgestürzt",
+    viewFailedDesc: "Der Chat und die anderen Ansichten funktionieren weiter.",
+    viewRetry: "Erneut versuchen",
   },
   question: {
     agentAsks: "Der Agent fragt",
@@ -2381,6 +2384,12 @@ const t: Translations = {
   messageFallback: {
     couldNotShow: "Diese Nachricht konnte nicht angezeigt werden.",
     copyText: "Text kopieren",
+  },
+  errorScreen: {
+    title: "Die Oberfläche ist abgestürzt",
+    description: "Beim Anzeigen der Oberfläche ist ein Fehler aufgetreten. Lade neu, um sie wiederherzustellen; die Details unten helfen bei der Diagnose.",
+    reload: "App neu laden",
+    tryToContinue: "Trotzdem fortfahren",
   },
   pluginsModal: {
     noManifest: "Kein Manifest",

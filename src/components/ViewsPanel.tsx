@@ -25,6 +25,7 @@ import { useTranslations, type Translations } from "@/lib/i18n";
 import { DiffPanel, type DiffFocus } from "@/components/DiffPanel";
 import { getTaskRegistry } from "@/lib/taskRegistrySingleton";
 import { PlanView } from "./views/PlanView";
+import { ViewErrorBoundary, ViewFailure } from "./ViewErrorBoundary";
 import { roomWorkspaceOf, setCurrentRoom } from "@/lib/room/roomSeen";
 import { setPanelVisual, usePanelVisual } from "@/lib/visualPanel";
 import { closeViewGuarded } from "@/lib/viewCloseGuard";
@@ -73,9 +74,10 @@ function viewMeta(id: ViewId) {
   return VIEWS.find((v) => v.id === id) ?? VIEWS[0];
 }
 
-function viewLabel(t: Translations["views"], id: ViewId): string {
+function viewLabel(t: Translations, id: ViewId): string {
   const key = VIEW_LABEL_KEY[id];
-  return key ? t[key] : id;
+  if (key) return t.views[key];
+  return id === "video" ? t.videoPanel.title : id === "sidechat" ? t.sideChat.title : id === "room" ? t.room.title : "";
 }
 
 const LAYOUT_KEY = "nyxs.viewsLayout";
@@ -189,7 +191,8 @@ type Drag = "panel" | "col" | 0 | 1;
 const OFF = { on: false, solo: null as ViewId | null };
 
 function ViewsPanelView({ open, views, onCloseView, onMinimizeView, plan, workspace, previews, activePreviewSlot, diffNonce, diffFocus, onRequestDevServer, onAddServer, onPickElement, onAttachImage, chatId, onMaximizedChange, sideChat }: ViewsPanelProps) {
-  const tViews = useTranslations().views;
+  const t = useTranslations();
+  const tViews = t.views;
   const panelVisual = usePanelVisual();
   const asideRef = useRef<HTMLElement>(null);
   const gridRef = useRef<HTMLDivElement>(null);
@@ -412,6 +415,8 @@ function ViewsPanelView({ open, views, onCloseView, onMinimizeView, plan, worksp
       v === "terminal" && "dark:bg-[#1a1a18]",
     );
 
+  const closeView = (v: ViewId) => () => closeViewGuarded(v, () => (v === "visual" ? setPanelVisual(null) : onCloseView(v)));
+
   /** Views without a header of their own get the panel's: name, maximize, close. */
   const withHeader = (v: ViewId, body: ReactNode) => {
     const meta = viewMeta(v);
@@ -421,13 +426,13 @@ function ViewsPanelView({ open, views, onCloseView, onMinimizeView, plan, worksp
         <div className="flex items-center justify-between px-3 py-2">
           <div className="flex items-center gap-2 text-[13px] font-medium text-text-100">
             <meta.icon className="w-4 h-4 text-text-300" />
-            <span className="truncate">{viewLabel(tViews, v)}</span>
+            <span className="truncate">{v === "visual" ? panelVisual?.title : viewLabel(t, v)}</span>
           </div>
           <div className="flex items-center gap-0.5">
             <button onClick={paneMaximize(v)} aria-label={isMax ? tViews.showChat : tViews.diffExpandPanel} className="p-1.5 rounded-[6px] text-text-400 hover:text-text-200 hover:bg-bg-200">
               {isMax ? <Minimize2 className="w-4 h-4" /> : <Maximize2 className="w-4 h-4" />}
             </button>
-            <button onClick={() => closeViewGuarded(v, () => onCloseView(v))} aria-label={tViews.close} className="p-1.5 rounded-[6px] text-text-400 hover:text-text-200 hover:bg-bg-200">
+            <button onClick={closeView(v)} aria-label={tViews.close} className="p-1.5 rounded-[6px] text-text-400 hover:text-text-200 hover:bg-bg-200">
               <X className="w-4 h-4" />
             </button>
           </div>
@@ -436,6 +441,18 @@ function ViewsPanelView({ open, views, onCloseView, onMinimizeView, plan, worksp
       </>
     );
   };
+
+  /** A view that fails shows it in its own place. `shows` is what it's drawn for: a failed one is
+   *  tried again once that changes. The header is the panel's, as the view's own went with it. */
+  const guarded = (v: ViewId, shows: string, body: ReactNode) => (
+    <ViewErrorBoundary
+      view={v}
+      resetKey={`${chatId}|${workspace}|${shows}`}
+      fallback={(error, retry) => withHeader(v, <ViewFailure error={error} onRetry={retry} onClose={closeView(v)} />)}
+    >
+      {body}
+    </ViewErrorBoundary>
+  );
 
   const content = (v: ViewId): ReactNode => {
     switch (v) {
@@ -516,16 +533,18 @@ function ViewsPanelView({ open, views, onCloseView, onMinimizeView, plan, worksp
           const style = showTerminal && ws === wsKey ? place("terminal") : null;
           return (
             <div key={`terminal:${ws}`} className={style ? paneClass("terminal") : "hidden"} style={style ?? undefined}>
-              <Suspense fallback={null}>
-              <TerminalView
-                workspace={ws || null}
-                onClose={() => onCloseView("terminal")}
-                visible={!!style}
-                onMinimize={onMinimizeView ? () => onMinimizeView("terminal") : undefined}
-                onToggleMaximize={paneMaximize("terminal")}
-                maximized={paneMaximized("terminal")}
-              />
-              </Suspense>
+              {guarded("terminal", `${!!style}`,
+                <Suspense fallback={null}>
+                  <TerminalView
+                    workspace={ws || null}
+                    onClose={() => onCloseView("terminal")}
+                    visible={!!style}
+                    onMinimize={onMinimizeView ? () => onMinimizeView("terminal") : undefined}
+                    onToggleMaximize={paneMaximize("terminal")}
+                    maximized={paneMaximized("terminal")}
+                  />
+                </Suspense>,
+              )}
             </div>
           );
         })}
@@ -533,37 +552,41 @@ function ViewsPanelView({ open, views, onCloseView, onMinimizeView, plan, worksp
           const style = showPreview && p.slot === activePreviewSlot ? place("preview") : null;
           return (
             <div key={`preview:${p.slot}`} className={style ? paneClass("preview") : "hidden"} style={style ?? undefined}>
-              <Suspense fallback={null}>
-              <PreviewView
-                persistKey={p.slot}
-                workspace={p.workspace}
-                requestedFile={p.previewFile}
-                onRequestDevServer={onRequestDevServer}
-                onAddServer={onAddServer}
-                onClose={() => onCloseView("preview")}
-                onMinimize={onMinimizeView ? () => onMinimizeView("preview") : undefined}
-                onToggleMaximize={paneMaximize("preview")}
-                maximized={paneMaximized("preview")}
-                onPickElement={onPickElement}
-                onAttachImage={onAttachImage}
-                visible={!!style}
-              />
-              </Suspense>
+              {guarded("preview", `${!!style}|${p.previewFile}`,
+                <Suspense fallback={null}>
+                  <PreviewView
+                    persistKey={p.slot}
+                    workspace={p.workspace}
+                    requestedFile={p.previewFile}
+                    onRequestDevServer={onRequestDevServer}
+                    onAddServer={onAddServer}
+                    onClose={() => onCloseView("preview")}
+                    onMinimize={onMinimizeView ? () => onMinimizeView("preview") : undefined}
+                    onToggleMaximize={paneMaximize("preview")}
+                    maximized={paneMaximized("preview")}
+                    onPickElement={onPickElement}
+                    onAttachImage={onAttachImage}
+                    visible={!!style}
+                  />
+                </Suspense>,
+              )}
             </div>
           );
         })}
         {videoKept && (
           <div key="video" className={showVideo ? paneClass("video") : "hidden"} style={place("video") ?? undefined}>
-            <Suspense fallback={null}>
-              <VideoView workspace={videoKept.workspace} chatId={chatId} onClose={() => onCloseView("video")} onToggleMaximize={paneMaximize("video")} maximized={paneMaximized("video")} visible={showVideo} />
-            </Suspense>
+            {guarded("video", `${showVideo}`,
+              <Suspense fallback={null}>
+                <VideoView workspace={videoKept.workspace} chatId={chatId} onClose={() => onCloseView("video")} onToggleMaximize={paneMaximize("video")} maximized={paneMaximized("video")} visible={showVideo} />
+              </Suspense>,
+            )}
           </div>
         )}
         {panes
           .filter((v) => v !== "terminal" && v !== "preview" && v !== "video")
           .map((v) => (
             <div key={v} className={paneClass(v)} style={place(v) ?? undefined}>
-              {content(v)}
+              {guarded(v, v === "visual" ? panelVisual?.src ?? "" : "", content(v))}
             </div>
           ))}
         {splitters}

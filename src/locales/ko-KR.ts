@@ -552,6 +552,9 @@ const t: Translations = {
     modelHint: "드래그로 회전, 휠로 확대해요. 화살표 키로 회전하고, Shift와 화살표로 이동해요.",
     modelOtherFiles: "모양이 다른 파일에 저장돼 있어 미리 보기로 열 수 없어요.",
     modelUnreadable: "이 모델을 읽지 못했어요: {error}",
+    viewFailed: "이 보기에 오류가 발생했습니다",
+    viewFailedDesc: "채팅과 다른 보기는 계속 사용할 수 있습니다.",
+    viewRetry: "다시 시도",
   },
   question: {
     agentAsks: "에이전트의 질문",
@@ -2381,6 +2384,12 @@ const t: Translations = {
   messageFallback: {
     couldNotShow: "이 메시지를 표시할 수 없습니다.",
     copyText: "텍스트 복사",
+  },
+  errorScreen: {
+    title: "화면을 표시하는 중 오류가 발생했습니다",
+    description: "화면을 표시하지 못했습니다. 다시 로드하면 복구됩니다. 아래 세부 정보는 원인을 찾는 데 도움이 됩니다.",
+    reload: "앱 다시 로드",
+    tryToContinue: "계속 시도",
   },
   pluginsModal: {
     noManifest: "매니페스트 없음",

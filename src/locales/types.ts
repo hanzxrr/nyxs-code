@@ -566,6 +566,9 @@ export interface Translations {
     modelHint: string;
     modelOtherFiles: string;
     modelUnreadable: string;
+    viewFailed: string;
+    viewFailedDesc: string;
+    viewRetry: string;
   };
   question: {
     agentAsks: string;
@@ -2359,6 +2362,12 @@ export interface Translations {
   messageFallback: {
     couldNotShow: string;
     copyText: string;
+  };
+  errorScreen: {
+    title: string;
+    description: string;
+    reload: string;
+    tryToContinue: string;
   };
   pluginsModal: {
     noManifest: string;
