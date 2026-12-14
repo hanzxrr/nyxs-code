@@ -5,8 +5,7 @@ import { checkPrFeedback, ciFixAlreadyAsked, ciFixKey, noteCiFixAsked, prFeedbac
 import { cn } from "@/lib/utils";
 import { useTranslations } from "@/lib/i18n";
 import { subscribeGitChange, subscribeSourceChange } from "@/lib/fsWatch";
-import { runGit } from "@/lib/gitErrors";
-import { MAX_NEW_FILES, newFileLines } from "@/lib/gitNewFiles";
+import { loadGitState, type GitState } from "@/lib/gitState";
 import {
   fetchBranchPrDetails,
   isMergedPrLink,
@@ -28,7 +27,7 @@ import { addMergedPrCard, dismissMergedPrCards, useMergedPrCards } from "@/lib/m
 import { MergedPrCards } from "@/components/MergedPrCards";
 import { openExternalUrl } from "@/lib/openExternal";
 import { GitPushButton } from "@/components/GitPushButton";
-import { DIFF_FLAGS, PLAIN_PATHS, resolveDiffBase, useDiffMode, type DiffMode } from "@/lib/gitBase";
+import { useDiffMode } from "@/lib/gitBase";
 
 const POLL_MS = 15_000;
 const CI_POLL_MS = 15_000;
@@ -41,78 +40,6 @@ const FRESH_PR_MS = 10 * 60_000;
 /** A pushed branch without a PR yet: one can be opened anywhere (GitHub's site, a terminal, a
  *  teammate), with nothing in the app to say so. */
 const NO_PR_POLL_MS = 30_000;
-
-interface GitState {
-  branch: string;
-  defaultBranch: string | null;
-  added: number;
-  removed: number;
-  dirty: boolean;
-  /** Commits on HEAD that the default branch doesn't have. */
-  ahead: number;
-  /** The commit origin has for the branch ("" when it was never pushed): a push changes it. */
-  pushed: string;
-}
-
-const git = (cwd: string, args: string[]) => runGit(cwd, ["--no-optional-locks", ...args], 15_000);
-
-function sumNumstat(raw: string): { added: number; removed: number } {
-  let added = 0;
-  let removed = 0;
-  for (const line of raw.split("\n")) {
-    const [a, r] = line.split("\t");
-    added += Number(a) || 0;
-    removed += Number(r) || 0;
-  }
-  return { added, removed };
-}
-
-/** The branch and what it changes, in the folder's diff mode (see gitBase): against the
- *  merge-base with the default branch, so uncommitted edits, the branch's commits and new files
- *  all count, or only what isn't committed. The changes panel counts the same way. */
-async function loadGitState(cwd: string, mode: DiffMode): Promise<GitState | null> {
-  const head = await git(cwd, ["rev-parse", "--abbrev-ref", "HEAD"]);
-  let branch = head.stdout.trim();
-  const hasHead = head.code === 0;
-  if (!hasHead) {
-    const sym = await git(cwd, ["symbolic-ref", "--short", "HEAD"]);
-    if (sym.code !== 0) return null;
-    branch = sym.stdout.trim();
-  }
-  const { base: diffBase, baseRef } = await resolveDiffBase(cwd, mode, hasHead);
-  // A PR needs a remote: commits ahead of a local main (a repo without origin) don't offer one.
-  const remoteBase = baseRef?.startsWith("origin/") ? baseRef : null;
-
-  // Pending edits by content, not `git status`: that one also lists files that were only touched
-  // or only had their line endings converted, and the bar would offer a PR for nothing.
-  const [numstat, pending, untracked, ahead, pushed] = await Promise.all([
-    git(cwd, [...PLAIN_PATHS, "diff", "--numstat", ...DIFF_FLAGS, diffBase]),
-    hasHead ? git(cwd, ["diff", "--quiet", "--ignore-cr-at-eol", "HEAD"]) : git(cwd, ["status", "--porcelain"]),
-    git(cwd, ["ls-files", "--others", "--exclude-standard", "-z"]),
-    remoteBase ? git(cwd, ["rev-list", "--count", `${remoteBase}..HEAD`]) : null,
-    hasHead ? pushedCommit(cwd, branch) : null,
-  ]);
-  const totals = sumNumstat(numstat.stdout);
-  const newFiles = untracked.code === 0 ? untracked.stdout.split("\0").filter(Boolean) : [];
-  totals.added += await newFileLines(cwd, newFiles.slice(0, MAX_NEW_FILES)).catch(() => 0);
-
-  return {
-    branch,
-    defaultBranch: baseRef ? baseRef.replace(/^origin\//, "") : null,
-    added: totals.added,
-    removed: totals.removed,
-    dirty: newFiles.length > 0 || (hasHead ? pending.code === 1 : pending.code === 0 && pending.stdout.trim() !== ""),
-    ahead: ahead?.code === 0 ? Number(ahead.stdout.trim()) || 0 : 0,
-    pushed: pushed?.code === 0 ? pushed.stdout.trim() : "",
-  };
-}
-
-/** What the branch's remote has, wherever it pushes to: `@{push}` follows a branch pushed under
- *  another name or to a fork; origin/<branch> covers a push that set no upstream. */
-async function pushedCommit(cwd: string, branch: string) {
-  const push = await git(cwd, ["rev-parse", "--verify", "--quiet", "@{push}"]);
-  return push.code === 0 ? push : git(cwd, ["rev-parse", "--verify", "--quiet", `refs/remotes/origin/${branch}`]);
-}
 
 /** The PR the bar shows: the checked-out branch's (`local`), or else one the session opened
  *  from another branch or worktree. */

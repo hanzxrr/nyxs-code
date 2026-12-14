@@ -101,6 +101,10 @@ function fakeDiff(repo: FakeRepo, args: string[]) {
     files.set(c.path, { added: f.added + c.added, removed: f.removed + c.removed });
   }
   if (args.includes("--quiet")) return out("", changes.uncommitted.length ? 1 : 0);
+  if (args.includes("--shortstat")) {
+    const sum = (what: "added" | "removed") => [...files.values()].reduce((n, f) => n + f[what], 0);
+    return out(files.size ? ` ${files.size} files changed, ${sum("added")} insertions(+), ${sum("removed")} deletions(-)` : "");
+  }
   if (args.includes("--numstat")) return out([...files].map(([p, f]) => `${f.added}\t${f.removed}\t${p}`).join(NL));
   const patch = [...files].flatMap(([p, f]) => [
     `diff --git a/${p} b/${p}`,
