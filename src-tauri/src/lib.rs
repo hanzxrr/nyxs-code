@@ -235,6 +235,8 @@ pub fn run() {
             agent::agent_git_patch,
             agent::agent_git_list,
             agent::agent_new_files,
+            agent::agent_new_file_text,
+            agent::agent_new_lines,
             agent::agent_exec,
             agent::agent_run_background,
             agent::agent_bg_output,

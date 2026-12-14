@@ -29,15 +29,20 @@ function listOf(cwd: string, args: string[]): { text: string; cut: boolean } {
 
 // Real git in a temporary repo; only the bridge to Rust is replaced.
 vi.mock("@/lib/ipc", () => ({
-  invoke: vi.fn(async (cmd: string, args: { workspace: string; paths: string[]; withText: boolean; cwd: string; args: string[] }) => {
+  invoke: vi.fn(async (cmd: string, args: { workspace: string; path: string; paths: string[]; texts: number; cwd: string; args: string[] }) => {
     if (cmd === "agent_git_patch") return patchOf(args.cwd, args.args);
     if (cmd === "agent_git_list") return listOf(args.cwd, args.args);
-    if (cmd !== "agent_new_files") return null;
-    return args.paths.map((p) => {
-      const text = readFileSync(join(args.workspace, p), "utf8");
+    if (cmd === "agent_new_file_text") return readFileSync(join(args.workspace, args.path), "utf8");
+    const read = (p: string, withText: boolean) => {
+      const bytes = readFileSync(join(args.workspace, p));
+      const [text, long] = [bytes.toString("utf8"), bytes.length > 512 * 1024];
       const lines = text.split("\n").length - (text.endsWith("\n") || !text ? 1 : 0);
-      return { lines, binary: false, ...(args.withText ? { text } : {}) };
-    });
+      return { lines, binary: false, long, stamp: String(bytes.length), ...(withText && !long ? { text } : {}) };
+    };
+    if (cmd === "agent_new_files") return { files: args.paths.map((p, i) => read(p, i < args.texts)), more: false };
+    if (cmd !== "agent_new_lines") return null;
+    const paths = listOf(args.workspace, args.args).text.split("\0").filter(Boolean);
+    return { files: paths.length, lines: paths.reduce((n, p) => n + read(p, false).lines, 0), more: false };
   }),
 }));
 /** What Rust's capture keeps of a long output (`CaptureBuf` in shell/capture.rs): its first and
@@ -60,7 +65,7 @@ vi.mock("@/lib/gitErrors", () => ({
 }));
 
 const { loadChanges } = await import("../load");
-const { newFileLines, readNewFiles } = await import("@/lib/gitNewFiles");
+const { countNewFiles, readNewFiles } = await import("@/lib/gitNewFiles");
 const { EMPTY_TREE } = await import("@/lib/gitBase");
 
 /** The same folder as a remote one, whose diff is read through the cut output of `agent_git`. */
@@ -119,15 +124,17 @@ describe("loadChanges", () => {
     const paths = ["notas/año.txt", "notas/b.txt", "notas/empty.txt"];
     gitRuns.length = 0;
     const here = await readNewFiles(repo, paths);
-    expect(await newFileLines(repo, paths)).toBe(3);
     expect(gitRuns).toEqual([]);
+    expect(await countNewFiles(repo, 5000)).toMatchObject({ files: 3, lines: 3 });
+    expect(gitRuns).toHaveLength(1);
+    gitRuns.length = 0;
 
     const remote = asRemote(repo);
     const there = await readNewFiles(remote, paths);
     expect(gitRuns).toHaveLength(3);
     expect(there.map((f) => f?.lines)).toEqual(here.map((f) => f?.lines));
     expect(there.map((f) => f?.text?.trimEnd())).toEqual(here.map((f) => f?.text?.trimEnd()));
-    expect(await newFileLines(remote, paths)).toBe(3);
+    expect(await countNewFiles(remote, 5000)).toEqual({ files: 3, lines: 3 });
   });
 });
 
@@ -188,6 +195,31 @@ describe("loadChanges with a diff bigger than what a git run returns", () => {
     // was cut: not one per file.
     if (remote) expect(gitRuns.length).toBeLessThanOrEqual(8);
     else expect(gitRuns).toHaveLength(3);
+  });
+});
+
+describe("loadChanges with many new files", { timeout: 60_000 }, () => {
+  let dir = "";
+  afterAll(() => {
+    if (dir) rmSync(dir, { recursive: true, force: true });
+  });
+
+  it.each([50, 51, 500])("counts and shows every one of %i, and calls too large only the one that is", async (count) => {
+    if (dir) rmSync(dir, { recursive: true, force: true });
+    dir = mkdtempSync(join(tmpdir(), "nyxs-newfiles-"));
+    spawnSync("git", ["init", "-q"], { cwd: dir });
+    mkdirSync(join(dir, "carpeta nueva", "ñ"), { recursive: true });
+    for (let i = 1; i < count; i++) writeFileSync(join(dir, "carpeta nueva", i % 2 ? "ñ" : ".", `${String(i).padStart(3, "0")}.txt`), `${i}\n2`);
+    writeFileSync(join(dir, "zz long.txt"), "a line of it\n".repeat(50_000));
+    const { files } = await loadChanges(dir, false, EMPTY_TREE);
+    expect(files).toHaveLength(count);
+    expect(files.filter((f) => f.missing).map((f) => f.path)).toEqual(["zz long.txt"]);
+    expect(files.filter((f) => f.later !== undefined)).toHaveLength(Math.max(0, count - 51));
+    expect(files.filter((f) => f.hunks.length)).toHaveLength(Math.min(50, count - 1));
+    // The same number in the Git bar.
+    const total = 50_000 + (count - 1) * 2;
+    expect(files.reduce((n, f) => n + f.added, 0)).toBe(total);
+    expect(await countNewFiles(dir, 5000)).toMatchObject({ files: count, lines: total });
   });
 });
 

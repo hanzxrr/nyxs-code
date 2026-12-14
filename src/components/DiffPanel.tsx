@@ -21,6 +21,7 @@ import { useDiffMode, type DiffMode } from "@/lib/gitBase";
 import { SETTINGS_KEY, TEST_OR_BUILD, loadSettings, type Settings } from "./diff/settings";
 import { Counts, FileBody, LazyBody } from "./diff/DiffBody";
 import { LazyList } from "./diff/LazyList";
+import { LaterBody } from "./diff/LaterBody";
 import { OtherFilesComments, ReviewBar } from "./diff/DiffComments";
 import { sendDiffReview } from "@/lib/diffComments";
 import { splitPath } from "./diff/tree";
@@ -438,7 +439,9 @@ function DiffPanelView({
                           <p className="px-4 py-3 text-[12px] text-text-400">{f.binary ? t.diffBinary : t.diffTooLarge}</p>
                         ) : (
                           <LazyBody file={f} root={scrollRef}>
-                            <FileBody file={f} settings={settings} workspace={workspace} />
+                            {f.later === undefined
+                              ? <FileBody file={f} settings={settings} workspace={workspace} />
+                              : <LaterBody file={f} settings={settings} workspace={workspace} tooLarge={<p className="px-4 py-3 text-[12px] text-text-400">{t.diffTooLarge}</p>} />}
                           </LazyBody>
                         ))}
                     </div>

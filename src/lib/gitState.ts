@@ -1,6 +1,6 @@
 import { runGit } from "@/lib/gitErrors";
 import { DIFF_FLAGS, EMPTY_TREE, resolveDiffBase, type DiffMode } from "@/lib/gitBase";
-import { MAX_NEW_FILES, newFileLines } from "@/lib/gitNewFiles";
+import { countNewFiles } from "@/lib/gitNewFiles";
 import { isRemotePath } from "@/lib/remote";
 
 // What the Git bar shows of a folder. It is read every time a file of the project changes and
@@ -18,7 +18,8 @@ export interface GitState {
   pushed: string;
 }
 
-const git = (cwd: string, args: string[]) => runGit(cwd, ["--no-optional-locks", ...args], 15_000);
+const TIMEOUT_MS = 15_000;
+const git = (cwd: string, args: string[]) => runGit(cwd, ["--no-optional-locks", ...args], TIMEOUT_MS);
 
 /** "3 files changed, 10 insertions(+), 2 deletions(-)": the sums of `--numstat`, which in a diff
  *  of ten thousand files is longer than what a git run returns. Empty when nothing changed. */
@@ -204,22 +205,20 @@ async function countChanges(
     pushed: string | Promise<string>;
   },
 ): Promise<GitState> {
-  const [stat, pending, untracked, ahead, pushed] = await Promise.all([
+  const [stat, pending, newFiles, ahead, pushed] = await Promise.all([
     git(cwd, ["diff", "--shortstat", ...DIFF_FLAGS, known.diffBase]),
     known.pending,
-    git(cwd, ["ls-files", "--others", "--exclude-standard", "-z"]),
+    countNewFiles(cwd, TIMEOUT_MS).catch(() => ({ files: 0, lines: 0 })),
     known.ahead,
     known.pushed,
   ]);
   const totals = parseShortstat(stat.stdout);
-  const newFiles = untracked.code === 0 ? untracked.stdout.split("\0").filter(Boolean) : [];
-  totals.added += await newFileLines(cwd, newFiles.slice(0, MAX_NEW_FILES)).catch(() => 0);
   return {
     branch: known.branch,
     defaultBranch: known.defaultBranch?.replace(/^origin\//, "") ?? null,
-    added: totals.added,
+    added: totals.added + newFiles.lines,
     removed: totals.removed,
-    dirty: newFiles.length > 0 || (pending ?? (stat.code === 0 && stat.stdout.trim() !== "")),
+    dirty: newFiles.files > 0 || (pending ?? (stat.code === 0 && stat.stdout.trim() !== "")),
     ahead,
     pushed,
   };

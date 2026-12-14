@@ -2,7 +2,7 @@ import { useCallback, useEffect, useSyncExternalStore } from "react";
 import { invoke } from "@/lib/ipc";
 import { placeDiffComments } from "@/lib/diffComments";
 import { classifyGitFailure, runGit, type GitFailure } from "@/lib/gitErrors";
-import { MAX_NEW_FILES, readNewFiles } from "@/lib/gitNewFiles";
+import { LIST_NEW, readNewFiles, type NewFile } from "@/lib/gitNewFiles";
 import { DIFF_FLAGS, PLAIN_PATHS, defaultBaseRef, resolveDiffBase, type DiffMode } from "@/lib/gitBase";
 import { parseShortstat } from "@/lib/gitState";
 import { isRemotePath } from "@/lib/remote";
@@ -29,21 +29,25 @@ async function gitList(workspace: string, args: string[]): Promise<{ text: strin
   return { text: r.stdout, cut: false };
 }
 
-/** The files git doesn't track yet, each with its whole text as added lines. They don't depend on
- *  the base, so `readChanges` starts them before it knows it. */
+/** The files git doesn't track yet, each with its whole text as added lines, or to be read when
+ *  it's shown past the first ones (`later`). They don't depend on the base, so `readChanges`
+ *  starts them before it knows it. */
 export async function untrackedChanges(workspace: string): Promise<DiffFile[]> {
-  const untracked = await gitList(workspace, ["--no-optional-locks", "ls-files", "--others", "--exclude-standard", "-z"]);
+  const untracked = await gitList(workspace, LIST_NEW);
   const newPaths = untracked.text.split("\0").filter(Boolean);
-  const read = await readNewFiles(workspace, newPaths.slice(0, MAX_NEW_FILES)).catch(() => []);
-  return newPaths.map((path, i) => {
+  const read: (NewFile | null)[] = await readNewFiles(workspace, newPaths).catch(() => []);
+  const onDemand = !isRemotePath(workspace);
+  return newPaths.map((path, i): DiffFile => {
     const f = read[i];
+    const unread = !f || (!f.binary && f.text === undefined);
     return {
       path,
       added: f?.lines ?? 0,
       removed: 0,
       hunks: f?.text ? newFileHunks(f.text) : [],
       binary: f?.binary || undefined,
-      missing: !f || (!f.binary && f.text === undefined),
+      // One that couldn't be read just now (another program had it open) is tried again when shown.
+      ...(unread && onDemand && !f?.long ? { missing: false, later: f?.stamp ?? "" } : { missing: unread }),
     };
   });
 }

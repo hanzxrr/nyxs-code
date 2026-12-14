@@ -25,6 +25,8 @@ export interface DiffFile {
   binary?: boolean;
   /** Listed by `--numstat` but cut from the patch output, which is size-capped. */
   missing?: boolean;
+  /** A new file whose text is read when it's shown (`LaterBody`): which version of it this is. */
+  later?: string;
 }
 
 /** Parses a normal `git diff` (3 lines of context). The unchanged lines between hunks are
@@ -169,7 +171,7 @@ export function reuseUnchanged(prev: DiffFile[], next: DiffFile[]): DiffFile[] {
   let same = prev.length === next.length;
   const out = next.map((f, i) => {
     const old = byPath.get(f.path);
-    const keep = !!old && old.from === f.from && old.added === f.added && old.removed === f.removed && old.binary === f.binary && old.missing === f.missing
+    const keep = !!old && old.from === f.from && old.added === f.added && old.removed === f.removed && old.binary === f.binary && old.missing === f.missing && old.later === f.later
       && sameHunks(old.hunks, f.hunks);
     if (!keep || prev[i] !== old) same = false;
     return keep ? old : f;
@@ -179,6 +181,6 @@ export function reuseUnchanged(prev: DiffFile[], next: DiffFile[]): DiffFile[] {
 
 /** About how tall a file's diff is, before it's drawn. */
 export function bodyHeight(file: DiffFile): number {
-  const rows = file.hunks.reduce((n, h) => n + h.rows.length, 0);
+  const rows = file.later === undefined ? file.hunks.reduce((n, h) => n + h.rows.length, 0) : file.added;
   return rows * 20 + (file.hunks.length + 1) * 24 + 8;
 }

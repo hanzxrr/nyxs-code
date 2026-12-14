@@ -26,6 +26,8 @@ export interface FakeRepo {
   remoteMoved?: boolean;
   /** What the branch changes: in its commits, and not committed yet. */
   changes?: { committed: FakeChange[]; uncommitted: FakeChange[] };
+  /** This many files git doesn't track yet, `nuevos/000000.ts` and so on, of three lines each. */
+  newFiles?: number;
 }
 
 export interface FakeChange {
@@ -117,6 +119,9 @@ function fakeDiff(repo: FakeRepo, args: string[]) {
   return out(patch.join(NL));
 }
 
+const newPaths = (repo: FakeRepo | undefined) => Array.from({ length: repo?.newFiles ?? 0 }, (_, i) => `nuevos/${String(i).padStart(6, "0")}.ts`);
+const newText = (path: string) => `// ${path}\nconst a = 1;\nconst b = 2;\n`;
+
 /** Just enough git for the Git bar: a clean feature branch with commits ahead of its upstream. */
 function fakeGit(repo: FakeRepo, raw: string[]) {
   const args = raw.filter((a) => a !== "--no-optional-locks");
@@ -127,6 +132,7 @@ function fakeGit(repo: FakeRepo, raw: string[]) {
   if (line === "symbolic-ref --short refs/remotes/origin/HEAD") return out("origin/main");
   if (line === "rev-parse --abbrev-ref --symbolic-full-name @{u}") return out(`origin/${repo.branch}`);
   if (args[0] === "merge-base") return out("base");
+  if (args[0] === "ls-files") return out(newPaths(repo).map((p) => p + String.fromCharCode(0)).join(""));
   if (args[0] === "diff" && !args.includes("--no-index")) return fakeDiff(repo, args);
   if (line.startsWith("rev-list --count")) return out(String(repo.ahead + 1));
   if (line.startsWith("rev-list --left-right --count")) return out(`${repo.ahead} ${repo.remoteMoved ? 1 : 0}`);
@@ -409,6 +415,12 @@ const handlers: Record<string, Handler> = {
   agent_git: ({ args }, s) =>
     s.repo ? fakeGit(s.repo, (args as string[]) ?? []) : { ...ok, code: 128, stderr: "fatal: not a git repository" },
   agent_git_list: ({ args }, s) => ({ text: s.repo ? fakeGit(s.repo, (args as string[]) ?? []).stdout : "", cut: false }),
+  agent_new_lines: (_a, s) => ({ files: s.repo?.newFiles ?? 0, lines: (s.repo?.newFiles ?? 0) * 3, more: false }),
+  agent_new_files: ({ paths, texts }) => ({
+    files: (paths as string[]).map((p, i) => ({ lines: 3, binary: false, long: false, stamp: "1", ...(i < (texts as number) ? { text: newText(p) } : {}) })),
+    more: false,
+  }),
+  agent_new_file_text: ({ path }) => newText(String(path)),
   agent_git_patch: ({ args }, s) => (s.repo ? fakeGit(s.repo, (args as string[]) ?? []).stdout : ""),
   agent_exec: ({ program, args }, s) => {
     const a = (args as string[]) ?? [];

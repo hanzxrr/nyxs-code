@@ -36,3 +36,28 @@ test("thousands of changed files are all listed, and any of them is a click away
   await page.waitForTimeout(500);
   expect(await fromTop()).toBeLessThan(2);
 });
+
+test("thousands of new files count in the bar as in the view, and each shows its text", async ({ page, app }) => {
+  const newFiles = Number(process.env.NYXS_E2E_FILES ?? 5000);
+  await app({ repo: { branch: "feature/login", prNumber: 7, ahead: 0, changes: { committed: [], uncommitted: [] }, newFiles } });
+  await sendPrompt(page, "Hola");
+  const bar = page.getByRole("button", { name: "View changes" });
+  await expect(bar).toHaveText(`+${newFiles * 3}-0`);
+  const start = Date.now();
+  await bar.click();
+  await expect(page.getByLabel(`${newFiles * 3} lines added, 0 removed`)).toBeVisible();
+  const diff = page.locator(".custom-scrollbar.flex-1.min-w-0");
+  await expect(diff.getByText("// nuevos/000000.ts")).toBeVisible();
+  test.info().annotations.push({ type: "open", description: `${Date.now() - start} ms` });
+
+  const list = page.locator(".custom-scrollbar.w-60");
+  const last = `${String(newFiles - 1).padStart(6, "0")}.ts`;
+  const entry = list.getByRole("button", { name: last });
+  await expect(async () => {
+    await list.evaluate((el) => { el.scrollTop = el.scrollHeight; });
+    await expect(entry).toBeVisible({ timeout: 500 });
+  }).toPass();
+  await entry.click();
+  await expect(diff.getByText(`// nuevos/${last}`)).toBeInViewport();
+  await expect(page.getByText("Too large")).toHaveCount(0);
+});

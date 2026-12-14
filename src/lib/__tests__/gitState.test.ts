@@ -8,6 +8,15 @@ import { join } from "node:path";
 import type { DiffMode } from "@/lib/gitBase";
 
 const runs: string[][] = [];
+/** A new file's lines; a folder (a repository inside this one) has none. */
+function linesOf(path: string): number {
+  try {
+    const text = readFileSync(path, "utf8");
+    return text.split("\n").length - (text.endsWith("\n") || !text ? 1 : 0);
+  } catch {
+    return 0;
+  }
+}
 vi.mock("@/lib/gitErrors", () => ({
   runGit: (cwd: string, args: string[]) =>
     new Promise((done) => {
@@ -20,20 +29,15 @@ vi.mock("@/lib/gitErrors", () => ({
     }),
 }));
 vi.mock("@/lib/ipc", () => ({
-  invoke: async (_cmd: string, { workspace, paths }: { workspace: string; paths: string[] }) =>
-    paths.map((p) => {
-      try {
-        const text = readFileSync(join(workspace, p), "utf8");
-        return { binary: false, lines: text.split("\n").length - (text.endsWith("\n") || !text ? 1 : 0) };
-      } catch {
-        return null;
-      }
-    }),
+  invoke: async (_cmd: string, { workspace, args }: { workspace: string; args: string[] }) => {
+    const { runGit } = await import("@/lib/gitErrors");
+    const paths = (await runGit(workspace, args)).stdout.split("\0").filter(Boolean);
+    return { files: paths.length, lines: paths.reduce((n, p) => n + linesOf(join(workspace, p)), 0), more: false };
+  },
 }));
 
 const { runGit } = await import("@/lib/gitErrors");
 const { DIFF_FLAGS, PLAIN_PATHS, resolveDiffBase } = await import("@/lib/gitBase");
-const { newFileLines } = await import("@/lib/gitNewFiles");
 const { loadGitState } = await import("@/lib/gitState");
 
 /** How the bar read its state until 2026-12-13, one question per git run. */
@@ -67,7 +71,7 @@ async function before(cwd: string, mode: DiffMode) {
     totals.removed += Number(r) || 0;
   }
   const newFiles = untracked.code === 0 ? untracked.stdout.split("\0").filter(Boolean) : [];
-  totals.added += await newFileLines(cwd, newFiles.slice(0, 50)).catch(() => 0);
+  totals.added += newFiles.reduce((n, p) => n + linesOf(join(cwd, p)), 0);
   return {
     branch,
     defaultBranch: baseRef ? baseRef.replace(/^origin\//, "") : null,

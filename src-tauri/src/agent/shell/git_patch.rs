@@ -184,6 +184,15 @@ fn read_list(
     Ok(list)
 }
 
+/// The same list for Rust's own use.
+pub(crate) fn list_files(
+    args: &[String],
+    cwd: &str,
+    timeout_ms: Option<u64>,
+) -> Result<String, String> {
+    read_list(args, cwd, timeout_ms, MAX_LIST).map(|list| list.text)
+}
+
 /// The files a git run (`args`) lists in a folder on this PC, one per line or NUL: a `--numstat`
 /// or `ls-files`. A remote folder's go through `agent_git`.
 #[tauri::command]
