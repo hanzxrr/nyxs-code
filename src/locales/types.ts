@@ -2757,6 +2757,27 @@ export interface Translations {
     keepsMessage: string;
     retry: string;
   };
+  richBlocks: {
+    drawing: string;
+    preparingSteps: string;
+    showTable: string;
+    showChart: string;
+    showCode: string;
+    showDiagram: string;
+    enlarge: string;
+    diagram: string;
+    diagramFailed: string;
+    chart: string;
+    series: string;
+    copyImage: string;
+    copyFormula: string;
+    step: string;
+    allSteps: string;
+    oneByOne: string;
+    back: string;
+    next: string;
+    startOver: string;
+  };
   inlinePreview: {
     created: string;
     creating: string;

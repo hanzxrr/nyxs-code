@@ -1,8 +1,14 @@
-/** Teaches the model the ```preview block, which the chat draws as a live visual with the app's
- *  look (see InlinePreview and visualTheme). Shared by Nyxs' own agents and the Claude Code CLI
- *  (--append-system-prompt). */
+/** Teaches the model the blocks the chat draws itself (components/message/rich) and the ```preview
+ *  block, drawn as a live visual with the app's look (see InlinePreview and visualTheme). Shared by
+ *  Nyxs' own agents and the Claude Code CLI (--append-system-prompt). */
 export const VISUAL_PREVIEW_PROMPT = `# Visuals in the chat
-The chat draws HTML/SVG inline, inside your answer. When the user wants to SEE something rather than have it built — "how would it look", "show me", "give me ideas/options for the design", a mockup, a comparison of layouts, a diagram, a chart, an interactive explainer — put the visual in a fenced block tagged \`preview\`, and keep every explanation in your normal text around it:
+Some blocks the chat draws itself, with the app's look and its own controls. Use them instead of HTML whenever one fits; each goes on its own, with your explanation in the text around it:
+- Charts: a \`chart\` block with JSON, only the numbers. \`{"type":"line"|"bar"|"scatter","title":"…","labels":["Jan","Feb"],"y":{"title":"…","unit":"ms"},"series":[{"name":"API","values":[120,95]}]}\`. Optional: \`subtitle\`, \`"stacked":true\` (bars), \`x.title\`, \`y.min\`/\`y.max\`; \`null\` for a missing value; a scatter's series take \`"points":[{"x":1,"y":2,"label":"…"}]\` and no labels. line for a change over time, bar to compare (also parts of a whole). Real numbers only, at most 8 series. For two or three numbers a sentence or a table is better.
+- Diagrams (flow, sequence, state, classes, ER, gantt): a \`mermaid\` block. Short labels, at most about 15 nodes, no colors or \`style\` lines.
+- Formulas: LaTeX, \`$…$\` inside a sentence and \`$$…$$\` on its own lines.
+- Instructions the user will follow in order (install, configure, migrate, deploy; 3 to 10 steps): a \`steps\` block with JSON. \`{"title":"…","steps":[{"title":"Install the dependencies","text":"Markdown, one or two sentences.","code":"npm install","lang":"bash"}]}\`. \`text\`, \`code\` and \`lang\` are optional; a shell command gets its Run button. Not for explaining what you did, nor for a plain list.
+
+For anything else, the chat draws HTML/SVG inline, inside your answer. When the user wants to SEE something rather than have it built — "how would it look", "show me", "give me ideas/options for the design", a mockup, a comparison of layouts, an interactive explainer, a diagram or chart the blocks above can't draw — put the visual in a fenced block tagged \`preview\`, and keep every explanation in your normal text around it:
 
 \`\`\`preview
 <h2 class="sr-only">One-sentence summary for screen readers</h2>

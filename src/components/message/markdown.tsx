@@ -11,6 +11,8 @@ import { InlineCode } from "./FilePathCode";
 import { ChatImage } from "./ChatImage";
 import { currentWorkspace, openPathRef, parsePathRef, pathKind } from "@/lib/filePaths";
 import { CODE_TEXT } from "@/lib/appearance";
+import { INLINE_MATH, looksLikeMath, mathBlockAfter, opensMathBlock, readMathBlock } from "@/lib/rich/math";
+import { MathBlock, MathText } from "./rich/MathText";
 
 export const Highlighted = memo(function Highlighted({ code, lang }: { code: string; lang: string }) {
   const tokens = useMemo(() => tokenize(code, lang), [code, lang]);
@@ -55,9 +57,12 @@ function BlockCode({ code, lang, closed }: { code: string; lang: string; closed:
 
 // Then a bare http(s) URL, without the punctuation that usually follows a link in prose (a final
 // ".", ",", ")"...), and last an image, `![description](path or URL)`: it starts one character
-// before its "[", so it wins over the plain link that would otherwise match there.
-const INLINE =
-  /\*\*([^*]+)\*\*|`([^`]+)`|\*([^*\n]+)\*|_([^_\n]+)_|\[([^\]]+)\]\(([^)\s]+)\)|(https?:\/\/[^\s<>()[\]`]*[^\s<>()[\]`.,;:!?'"]|nyxs:\/\/artifact\/[A-Za-z0-9_-]+(?:#(?:page|artboard|comment)-[A-Za-z0-9_-]+)?)|!\[([^\]]*)\]\(<?([^)\s>]+)>?(?:\s+"[^"]*")?\)/g;
+// before its "[", so it wins over the plain link that would otherwise match there. The last
+// alternatives are the formulas.
+const INLINE = new RegExp(
+  /\*\*([^*]+)\*\*|`([^`]+)`|\*([^*\n]+)\*|_([^_\n]+)_|\[([^\]]+)\]\(([^)\s]+)\)|(https?:\/\/[^\s<>()[\]`]*[^\s<>()[\]`.,;:!?'"]|nyxs:\/\/artifact\/[A-Za-z0-9_-]+(?:#(?:page|artboard|comment)-[A-Za-z0-9_-]+)?)|!\[([^\]]*)\]\(<?([^)\s>]+)>?(?:\s+"[^"]*")?\)/.source + "|" + INLINE_MATH,
+  "g",
+);
 
 const LINK_CLS = "text-[color:var(--link)] hover:underline underline-offset-2 cursor-pointer";
 
@@ -106,6 +111,12 @@ function renderInline(text: string, keyPrefix: string, streaming = false): React
   let m: RegExpExecArray | null;
   INLINE.lastIndex = 0;
   while ((m = INLINE.exec(text)) !== null) {
+    const insideWord = m[4] !== undefined && (WORD_CHAR.test(text[m.index - 1] ?? "") || WORD_CHAR.test(text[INLINE.lastIndex] ?? ""));
+    // An underscore of a name (snake_case) or a lone dollar is text, but what follows it may not be.
+    if (insideWord || (m[13] !== undefined && !looksLikeMath(m[13]))) {
+      INLINE.lastIndex = m.index + 1;
+      continue;
+    }
     if (m.index > last) pushText(text.slice(last, m.index));
     const key = `${keyPrefix}-${k++}`;
     if (m[1] !== undefined) {
@@ -114,8 +125,6 @@ function renderInline(text: string, keyPrefix: string, streaming = false): React
       INLINE.lastIndex = end;
     } else if (m[2] !== undefined) {
       nodes.push(<InlineCode key={key} text={m[2]} />);
-    } else if (m[4] !== undefined && (WORD_CHAR.test(text[m.index - 1] ?? "") || WORD_CHAR.test(text[INLINE.lastIndex] ?? ""))) {
-      pushText(m[0]);
     } else if (m[3] !== undefined || m[4] !== undefined) {
       // The match ends here; reading what's inside runs the same regex again.
       const end = INLINE.lastIndex;
@@ -123,6 +132,10 @@ function renderInline(text: string, keyPrefix: string, streaming = false): React
       INLINE.lastIndex = end;
     } else if (m[9] !== undefined) {
       nodes.push(<ChatImage key={key} src={m[9]} alt={m[8] ?? ""} />);
+    } else if (m[10] !== undefined || m[12] !== undefined) {
+      nodes.push(<MathText key={key} tex={(m[10] ?? m[12]).trim()} display />);
+    } else if (m[11] !== undefined || m[13] !== undefined) {
+      nodes.push(<MathText key={key} tex={(m[11] ?? m[13]).trim()} />);
     } else if (m[5] !== undefined || m[7] !== undefined) {
       const url = m[6] ?? m[7]!;
       nodes.push(
@@ -163,12 +176,14 @@ function parseRow(line: string): string[] {
 }
 
 /** The stretches of `text` between blank lines. No block (paragraph, list, table, quote) spans
- *  a blank line, so each one parses on its own. */
+ *  a blank line, so each one parses on its own; only a formula may have one inside. */
 function chunksOf(text: string): string[] {
   const out: string[] = [];
   let cur: string[] = [];
+  let math: string | null = null;
   for (const line of text.split("\n")) {
-    if (line.trim()) cur.push(line);
+    math = mathBlockAfter(line, math);
+    if (line.trim() || math) cur.push(line);
     else if (cur.length) {
       out.push(cur.join("\n"));
       cur = [];
@@ -210,6 +225,14 @@ function buildBlocks(text: string, streaming = false): ReactNode[] {
 
     if (/^\s*([-*_])(?:\s*\1){2,}\s*$/.test(line)) {
       i++;
+      continue;
+    }
+
+    const formula = opensMathBlock(line) ? readMathBlock(lines, i) : null;
+    if (formula && (formula.closed || streaming)) {
+      i = formula.next;
+      blocks.push(<MathBlock key={key} tex={formula.tex} />);
+      key++;
       continue;
     }
 
@@ -310,7 +333,8 @@ function buildBlocks(text: string, streaming = false): ReactNode[] {
       !isHeading(lines[i]) &&
       !isQuote(lines[i]) &&
       !isBullet(lines[i]) &&
-      !isNumbered(lines[i])
+      !isNumbered(lines[i]) &&
+      !(para.length && opensMathBlock(lines[i]))
     ) {
       para.push(lines[i]);
       i++;

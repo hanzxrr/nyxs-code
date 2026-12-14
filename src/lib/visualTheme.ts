@@ -8,7 +8,7 @@ import interUrl from "@fontsource-variable/inter/files/inter-latin-wght-normal.w
 
 let fontData: Promise<string> | null = null;
 
-function interDataUrl(): Promise<string> {
+export function interDataUrl(): Promise<string> {
   fontData ??= fetch(interUrl)
     .then((r) => r.blob())
     .then(

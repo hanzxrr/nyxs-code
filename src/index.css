@@ -105,6 +105,15 @@
   --link: #2f6fc4;
   /* The user's message bubble: a neutral grey rather than the warm surface tone. */
   --user-bubble: #f0f0ef;
+  /* Series of a chart, in this order: neighbours stay apart for colour-blind readers too. */
+  --chart-1: #2370cd;
+  --chart-2: #f47230;
+  --chart-3: #00b894;
+  --chart-4: #f2a600;
+  --chart-5: #ee7fac;
+  --chart-6: #008a17;
+  --chart-7: #6a4ce2;
+  --chart-8: #ec4647;
   --ease-silk: cubic-bezier(0.2, 0, 0, 1);
 }
 
@@ -129,6 +138,14 @@
   --inline-code-border: #3f3f3b;
   --link: #79aaf0;
   --user-bubble: #303030;
+  --chart-1: #338ced;
+  --chart-2: #e76624;
+  --chart-3: #00a888;
+  --chart-4: #d28e05;
+  --chart-5: #e24d8b;
+  --chart-6: #0aac23;
+  --chart-7: #9887ef;
+  --chart-8: #eb6263;
 }
 
 .pink {

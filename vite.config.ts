@@ -127,6 +127,19 @@ function pageScriptPlugin(): Plugin {
   };
 }
 
+/** KaTeX's stylesheet lists each font in three formats; the webview only ever reads woff2. Without
+ *  this the installer carried 40 font files nobody loads. */
+function katexFontsPlugin(): Plugin {
+  return {
+    name: "nyxs-katex-fonts",
+    enforce: "pre",
+    transform(code, id) {
+      if (!/katex(\.min)?\.css/.test(id)) return null;
+      return { code: code.replace(/,\s*url\([^)]+\.(?:woff|ttf)\)\s*format\("[^"]+"\)/g, ""), map: null };
+    },
+  };
+}
+
 export default defineConfig({
   // The React Compiler memoizes components and hooks in the build, so a streaming tick only
   // re-renders what its data reaches. Opt a file out with "use no memo" if it misbehaves.
@@ -142,6 +155,7 @@ export default defineConfig({
     })),
     tailwindcss(),
     pageScriptPlugin(),
+    katexFontsPlugin(),
     devCspPlugin(),
     devResiliencePlugin(),
   ],

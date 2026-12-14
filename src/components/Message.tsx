@@ -33,6 +33,10 @@ import { RunnableCommand } from "./message/RunnableCommand";
 import { isShellLang } from "./message/commandRun";
 import { InlinePreview } from "./message/InlinePreview";
 import { ReviewCard } from "./message/ReviewCard";
+import { ChartCard } from "./message/rich/ChartCard";
+import { MathBlock } from "./message/rich/MathText";
+import { MermaidCard } from "./message/rich/MermaidCard";
+import { StepsCard } from "./message/rich/StepsCard";
 import { WorkTrace, ReasoningSummary, type TraceNotice } from "./message/WorkTrace";
 import { ImageGenerationCard } from "./message/ImageGenerationCard";
 import { isImageGenTool } from "@/tools/ImageGen/names";
@@ -363,8 +367,20 @@ function renderSegment(
 ) {
   switch (seg.type) {
     case "code":
-      if (seg.lang.toLowerCase() === "preview") return <InlinePreview key={i} html={seg.content} closed={seg.closed} />;
-      if (seg.lang.toLowerCase() === "nyxs-review") return <ReviewCard key={i} content={seg.content} closed={seg.closed} />;
+      switch (seg.lang.toLowerCase()) {
+        case "preview":
+          return <InlinePreview key={i} html={seg.content} closed={seg.closed} />;
+        case "nyxs-review":
+          return <ReviewCard key={i} content={seg.content} closed={seg.closed} />;
+        case "chart":
+          return <ChartCard key={i} source={seg.content} closed={seg.closed} />;
+        case "mermaid":
+          return <MermaidCard key={i} code={seg.content} closed={seg.closed} />;
+        case "steps":
+          return <StepsCard key={i} source={seg.content} closed={seg.closed} />;
+        case "math":
+          return <MathBlock key={i} tex={seg.content.trim()} />;
+      }
       if (isShellLang(seg.lang)) return <RunnableCommand key={i} lang={seg.lang} content={seg.content} closed={seg.closed} />;
       return <CodeBlock key={i} lang={seg.lang} content={seg.content} closed={seg.closed} />;
     case "todo":
