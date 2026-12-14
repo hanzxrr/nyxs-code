@@ -60,7 +60,7 @@ fn chats_file(app: &AppHandle) -> Result<PathBuf, String> {
 /// JSON. They used to run one after another on it; this lock keeps two of them from writing (or
 /// a load from setting a corrupt file aside) at the same time. The order of a chat's own saves
 /// is kept by the app, which sends the next one only after the previous one answered.
-fn chat_files_lock() -> std::sync::MutexGuard<'static, ()> {
+pub(super) fn chat_files_lock() -> std::sync::MutexGuard<'static, ()> {
     static LOCK: Mutex<()> = Mutex::new(());
     LOCK.lock().unwrap_or_else(|e| e.into_inner())
 }
@@ -121,7 +121,7 @@ fn corrupt_path(path: &Path) -> PathBuf {
         .unwrap_or(first)
 }
 
-fn sanitize_chat_id(raw: &str) -> String {
+pub(super) fn sanitize_chat_id(raw: &str) -> String {
     raw.chars()
         .filter(|c| c.is_ascii_alphanumeric() || *c == '_' || *c == '-')
         .take(128)

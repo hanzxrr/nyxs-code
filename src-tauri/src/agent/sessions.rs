@@ -1622,7 +1622,10 @@ pub struct CleanupReport {
 }
 
 #[tauri::command(async)]
-pub fn nyxs_cleanup_old_sessions(period_days: u64) -> Result<CleanupReport, String> {
+pub fn nyxs_cleanup_old_sessions(
+    app: AppHandle,
+    period_days: u64,
+) -> Result<CleanupReport, String> {
     let mut report = CleanupReport {
         sessions_deleted: 0,
         projects_scanned: 0,
@@ -1632,6 +1635,7 @@ pub fn nyxs_cleanup_old_sessions(period_days: u64) -> Result<CleanupReport, Stri
             purge_trash(&project.path().to_string_lossy(), TRASH_KEEP);
         }
     }
+    super::chat_leftovers::clean_once(&app, TRASH_KEEP);
     if period_days == 0 {
         return Ok(report);
     }
