@@ -1,11 +1,11 @@
 //! Pictures of what the preview shows.
 
-#[cfg(windows)]
+#[cfg(any(windows, target_os = "macos"))]
 use std::time::Duration;
 
 use tauri::{AppHandle, Manager};
 
-#[cfg(windows)]
+#[cfg(any(windows, target_os = "macos"))]
 use super::pages::find;
 
 /// Saves what the preview shows right now — `x/y/width/height` are the page area in the
@@ -112,7 +112,7 @@ fn encode_png(rgba: &[u8], width: u32, height: u32) -> Result<Vec<u8>, String> {
 }
 
 /// A PNG as 8-bit RGBA, whatever its own color type.
-#[cfg(any(windows, test))]
+#[cfg(any(windows, target_os = "macos", test))]
 fn decode_rgba(png_bytes: &[u8]) -> Result<(Vec<u8>, u32, u32), String> {
     let mut decoder = png::Decoder::new(png_bytes);
     decoder.set_transformations(png::Transformations::EXPAND | png::Transformations::STRIP_16);
@@ -143,10 +143,9 @@ fn decode_rgba(png_bytes: &[u8]) -> Result<(Vec<u8>, u32, u32), String> {
 /// A picture of the window area `x/y/width/height` (CSS pixels). It comes from the webview
 /// itself, so another window over Nyxs or a panel partly off the screen doesn't show in it:
 /// the tab's own webview when `tab` has a website open, else the app's webview (a local page,
-/// with the drawings the annotation bar adds to it, is an iframe there). Only WebView2 can
-/// draw a webview this way here; elsewhere the area is copied from the screen. If WebView2's
-/// picture fails, the screen is used only while Nyxs is the focused window: otherwise another
-/// app's window over it could end up in the picture.
+/// with the drawings the annotation bar adds to it, is an iframe there). WebView2 and WebKit
+/// draw it; on Linux nothing does. If WebView2's picture fails, the screen is used only while
+/// Nyxs is the focused window: otherwise another app's window over it could end up in the picture.
 async fn capture_png(
     app: &AppHandle,
     x: f64,
@@ -164,6 +163,15 @@ async fn capture_png(
     let scale = window.scale_factor().map_err(|e| e.to_string())?;
     if (width * scale).round() < 1.0 || (height * scale).round() < 1.0 {
         return Err("Nothing to capture.".into());
+    }
+    #[cfg(target_os = "macos")]
+    {
+        let view = tab
+            .as_deref()
+            .and_then(|t| find(app, t))
+            .or_else(|| app.get_webview("main"))
+            .ok_or("The page is gone.")?;
+        capture_view(&view, (x, y, width, height), scale).await
     }
     #[cfg(windows)]
     {
@@ -186,24 +194,27 @@ async fn capture_png(
             }
         }
     }
-    #[cfg(not(windows))]
-    let _ = tab;
-    let origin = window.inner_position().map_err(|e| e.to_string())?;
-    let left = origin.x + (x * scale).round() as i32;
-    let top = origin.y + (y * scale).round() as i32;
-    let w = (width * scale).round() as i32;
-    let h = (height * scale).round() as i32;
-    // Copying and encoding the pixels is CPU work: off the async runtime's threads.
-    tauri::async_runtime::spawn_blocking(move || {
-        let rgba = capture_screen(left, top, w, h)?;
-        encode_png(&rgba, w as u32, h as u32)
-    })
-    .await
-    .map_err(|e| e.to_string())?
+    #[cfg(not(target_os = "macos"))]
+    {
+        #[cfg(not(windows))]
+        let _ = tab;
+        let origin = window.inner_position().map_err(|e| e.to_string())?;
+        let left = origin.x + (x * scale).round() as i32;
+        let top = origin.y + (y * scale).round() as i32;
+        let w = (width * scale).round() as i32;
+        let h = (height * scale).round() as i32;
+        // Copying and encoding the pixels is CPU work: off the async runtime's threads.
+        tauri::async_runtime::spawn_blocking(move || {
+            let rgba = capture_screen(left, top, w, h)?;
+            encode_png(&rgba, w as u32, h as u32)
+        })
+        .await
+        .map_err(|e| e.to_string())?
+    }
 }
 
-/// The window area `rect` (CSS pixels) as WebView2 draws it in `view` (`CapturePreview`).
-#[cfg(windows)]
+/// The window area `rect` (CSS pixels) as `view` draws it.
+#[cfg(any(windows, target_os = "macos"))]
 async fn capture_view(
     view: &tauri::Webview,
     rect: (f64, f64, f64, f64),
@@ -237,6 +248,42 @@ async fn capture_view(
     })
     .await
     .map_err(|e| e.to_string())?
+}
+
+/// Asks WebKit for a PNG of everything the webview shows, holes for the app's menus or not; it
+/// arrives through `tx`.
+#[cfg(target_os = "macos")]
+fn start_capture_preview(
+    pw: &tauri::webview::PlatformWebview,
+    tx: std::sync::mpsc::Sender<Result<Vec<u8>, String>>,
+) -> Result<(), String> {
+    use objc2::msg_send;
+    use objc2::runtime::AnyObject;
+    use objc2_app_kit::{NSBitmapImageFileType, NSBitmapImageRep, NSImage};
+    use objc2_foundation::{NSDictionary, NSError};
+
+    let view = unsafe { pw.inner().cast::<AnyObject>().as_ref() }.ok_or("The page is gone.")?;
+    let done = block2::RcBlock::new(move |image: *mut NSImage, error: *mut NSError| {
+        let png = unsafe { image.as_ref() }
+            .and_then(|image| image.TIFFRepresentation())
+            .and_then(|tiff| NSBitmapImageRep::imageRepWithData(&tiff))
+            .and_then(|rep| unsafe {
+                rep.representationUsingType_properties(
+                    NSBitmapImageFileType::PNG,
+                    &NSDictionary::new(),
+                )
+            })
+            .map(|png| png.to_vec());
+        let _ = tx.send(png.ok_or_else(|| match unsafe { error.as_ref() } {
+            Some(e) => e.localizedDescription().to_string(),
+            None => "The page gave no picture.".into(),
+        }));
+    });
+    let whole: *const AnyObject = std::ptr::null();
+    unsafe {
+        let () = msg_send![view, takeSnapshotWithConfiguration: whole, completionHandler: &*done];
+    }
+    Ok(())
 }
 
 /// Asks WebView2 for a PNG of everything the webview shows; it arrives through `tx`.
@@ -333,9 +380,9 @@ fn capture_screen(left: i32, top: i32, w: i32, h: i32) -> Result<Vec<u8>, String
     }
 }
 
-#[cfg(not(windows))]
+#[cfg(not(any(windows, target_os = "macos")))]
 fn capture_screen(_left: i32, _top: i32, _w: i32, _h: i32) -> Result<Vec<u8>, String> {
-    Err("Screenshots are only available on Windows for now.".into())
+    Err("Screenshots aren't available on Linux.".into())
 }
 
 #[cfg(test)]

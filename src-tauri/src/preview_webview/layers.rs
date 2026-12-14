@@ -5,15 +5,15 @@ use tauri::AppHandle;
 use super::pages::{find, with_pages};
 
 /// A rectangle of the app (a menu) to show through a tab's page, relative to the page's
-/// top-left corner in logical pixels. Only Windows cuts them; elsewhere they're parsed and dropped.
+/// top-left corner in logical pixels. Linux can't cut them: there they're parsed and dropped.
 #[derive(serde::Deserialize)]
-#[cfg_attr(not(windows), allow(dead_code))]
+#[cfg_attr(not(any(windows, target_os = "macos")), allow(dead_code))]
 pub struct Hole {
-    x: f64,
-    y: f64,
-    width: f64,
-    height: f64,
-    radius: f64,
+    pub(super) x: f64,
+    pub(super) y: f64,
+    pub(super) width: f64,
+    pub(super) height: f64,
+    pub(super) radius: f64,
     /// The panel's CSS `box-shadow`, which falls on the page around the hole.
     #[serde(default)]
     shadow: Option<String>,
@@ -21,7 +21,7 @@ pub struct Hole {
 
 /// The argument of preview_shadows.js for these holes: the ones with a shadow, and the page's
 /// width in logical pixels. "" when none has one, so the page draws nothing.
-#[cfg_attr(not(windows), allow(dead_code))]
+#[cfg_attr(not(any(windows, target_os = "macos")), allow(dead_code))]
 fn shadows_arg(holes: &[Hole], page_width: f64) -> String {
     let boxes: Vec<_> = holes
         .iter()
@@ -69,7 +69,7 @@ pub async fn preview_set_holes(
     holes: Vec<Hole>,
     page_width: Option<f64>,
 ) -> Result<bool, String> {
-    #[cfg(windows)]
+    #[cfg(any(windows, target_os = "macos"))]
     {
         let Some(wv) = find(&app, &tab) else {
             return Ok(false);
@@ -86,7 +86,17 @@ pub async fn preview_set_holes(
             let arg = if shadows.is_empty() { "null" } else { &shadows };
             let _ = wv.eval(format!("{SHADOWS_JS}({arg});"));
         }
+        #[cfg(target_os = "macos")]
+        {
+            let through = dim_of(wv.label()) > 0.0;
+            wv.with_webview(move |pw| unsafe {
+                super::mac_holes::cut(pw.inner(), &holes, through);
+            })
+            .map_err(|e| e.to_string())?;
+        }
+        #[cfg(windows)]
         let scale = wv.window().scale_factor().map_err(|e| e.to_string())?;
+        #[cfg(windows)]
         wv.with_webview(move |pw| unsafe {
             // WebView2 runs inside a child window of wry's; clipping it clips the page.
             let mut hwnd = Default::default();
@@ -97,7 +107,7 @@ pub async fn preview_set_holes(
         .map_err(|e| e.to_string())?;
         Ok(true)
     }
-    #[cfg(not(windows))]
+    #[cfg(not(any(windows, target_os = "macos")))]
     {
         let _ = (app, tab, holes, page_width);
         Ok(false)
@@ -143,7 +153,8 @@ pub(super) const DIM_JS: &str = include_str!("../preview_dim.js");
 
 /// Dims a tab's page by `alpha` (0 removes it) while one of the app's dialogs is open. The
 /// dialog's backdrop is drawn by the app, under the native webview, so it can't darken the
-/// page: a layer inside the page does it instead. It lets clicks through, like the page did.
+/// page: a layer inside the page does it instead. It keeps clicks from the page: on Windows it
+/// reports them, on macOS the whole page lets them through to the backdrop.
 #[tauri::command]
 pub async fn preview_set_dim(app: AppHandle, tab: String, alpha: f64) -> Result<(), String> {
     if let Some(wv) = find(&app, &tab) {
@@ -157,6 +168,11 @@ pub async fn preview_set_dim(app: AppHandle, tab: String, alpha: f64) -> Result<
                 p.dim = alpha
             }
         });
+        #[cfg(target_os = "macos")]
+        wv.with_webview(move |pw| unsafe {
+            super::mac_holes::set_through(pw.inner(), alpha > 0.0);
+        })
+        .map_err(|e| e.to_string())?;
         wv.eval(format!("{DIM_JS}({alpha});"))
             .map_err(|e| e.to_string())?;
     }

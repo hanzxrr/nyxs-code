@@ -225,17 +225,15 @@ pub fn agent_open_in_editor(editor: String, path: String, line: Option<u32>) -> 
 }
 
 pub(super) const PREVIEW_PICKER_JS: &str = r#"<script>(function(){
-  var hl,last;
   function sel(el){var t=el.tagName.toLowerCase();var id=el.id?'#'+el.id:'';var c=(typeof el.className==='string'&&el.className.trim())?'.'+el.className.trim().split(/\s+/).slice(0,3).join('.'):'';return t+id+c;}
   function path(el){var p=[],c=el;while(c&&c.tagName&&c.tagName.toLowerCase()!=='body'&&p.length<6){p.unshift(sel(c));c=c.parentElement;}return p.join(' > ');}
   function ids(){return window.__nyxsPickIds||(window.__nyxsPickIds={n:0,doc:Date.now().toString(36)+Math.random().toString(36).slice(2,6),map:typeof WeakMap==='function'?new WeakMap():null});}
   function uid(el){var m=ids();if(!m.map)return '';var k=m.map.get(el);if(!k){k=m.doc+'-'+(++m.n);m.map.set(el,k);}return k;}
-  function box(){if(hl)return;hl=document.createElement('div');hl.style.cssText='position:fixed;pointer-events:none;z-index:2147483647;background:rgba(42,120,214,.18);outline:2px solid #2a78d6;border-radius:2px;';document.body.appendChild(hl);}
-  function move(e){var t=e.target;if(!t||t===hl)return;last=t;var r=t.getBoundingClientRect();box();hl.style.left=r.left+'px';hl.style.top=r.top+'px';hl.style.width=r.width+'px';hl.style.height=r.height+'px';}
-  function click(e){e.preventDefault();e.stopPropagation();var el=last||e.target;if(el){var d;if(window.__nyxsDescribe){d=window.__nyxsDescribe(el);}else{var text=(el.textContent||'').replace(/\s+/g,' ').trim().slice(0,140);var html=el.outerHTML.replace(/\s+/g,' ').trim();if(html.length>700)html=html.slice(0,700)+'\u2026';d={selector:sel(el),uid:uid(el),path:path(el),text:text,html:html};}d.source='nyxs-pick';parent.postMessage(d,'*');}stop();}
-  function start(){window.__nyxsPicking=true;document.addEventListener('mousemove',move,true);document.addEventListener('click',click,true);if(document.body)document.body.style.cursor='crosshair';}
-  function stop(){window.__nyxsPicking=false;document.removeEventListener('mousemove',move,true);document.removeEventListener('click',click,true);if(hl){hl.remove();hl=null;}if(document.body)document.body.style.cursor='';}
-  window.addEventListener('message',function(e){if(!e.data)return;if(e.data.type==='nyxs-pick-start')start();else if(e.data.type==='nyxs-pick-stop')stop();});
+  function click(e){e.preventDefault();e.stopPropagation();var el=(window.__nyxsPickTarget&&window.__nyxsPickTarget())||e.target;if(el){var d;if(window.__nyxsDescribe){d=window.__nyxsDescribe(el);}else{var text=(el.textContent||'').replace(/\s+/g,' ').trim().slice(0,140);var html=el.outerHTML.replace(/\s+/g,' ').trim();if(html.length>700)html=html.slice(0,700)+'\u2026';d={selector:sel(el),uid:uid(el),path:path(el),text:text,html:html};}d.source='nyxs-pick';parent.postMessage(d,'*');}stop();}
+  function follow(on,words){if(window.__nyxsPickFollow)window.__nyxsPickFollow(on,words,function(){parent.postMessage({source:'nyxs-pick-measured'},'*');});}
+  function start(words){window.__nyxsPicking=true;follow(true,words);document.addEventListener('click',click,true);}
+  function stop(){window.__nyxsPicking=false;follow(false);document.removeEventListener('click',click,true);}
+  window.addEventListener('message',function(e){if(!e.data)return;if(e.data.type==='nyxs-pick-start')start(e.data.hint);else if(e.data.type==='nyxs-pick-stop')stop();else if(e.data.type==='nyxs-pick-alt'&&window.__nyxsPickAlt)window.__nyxsPickAlt(!!e.data.on);});
 })();</script>"#;
 
 /// What a preview site serves: a folder of HTML files. Dev servers open at their real origin in

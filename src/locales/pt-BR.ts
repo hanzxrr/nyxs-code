@@ -469,6 +469,7 @@ const t: Translations = {
     reload: "Recarregar",
     close: "Fechar",
     writeUrlOrFile: "Digite uma URL ou arquivo…",
+    annotMeasure: "Segure {key} para medir",
     openInBrowser: "Abrir no navegador",
     inspectFailed: "Não foi possível inspecionar esta página. Recarregue (↻) e tente novamente; se for uma URL externa que não retorna HTML, não é possível selecioná-la.",
     devServerSaved: "Servidor de desenvolvimento salvo",

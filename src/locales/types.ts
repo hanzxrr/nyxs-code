@@ -483,6 +483,7 @@ export interface Translations {
     reload: string;
     close: string;
     writeUrlOrFile: string;
+    annotMeasure: string;
     openInBrowser: string;
     inspectFailed: string;
     devServerSaved: string;

@@ -1,27 +1,22 @@
 import { useEffect, useRef, useState, type ReactNode } from "react";
-import { ArrowUpRight, Check, ChevronDown, Circle, Pencil, Redo2, Slash, Square, Trash2, Type, Undo2, X } from "lucide-react";
 import { cn } from "@/lib/utils";
 import { useTranslations } from "@/lib/i18n";
 import { ANNOT_COLORS, ANNOT_WIDTHS, type AnnotShape, type AnnotTool } from "@/lib/annotations";
-import { CursorIcon } from "@/components/ui/cursor-icon";
-import { ACTIVE_TOGGLE } from "@/lib/uiClasses";
+import { Check } from "@/components/artifacts/design/claudeIcons";
+import { ArrowIcon, CloseIcon, CursorIcon, EllipseIcon, LineIcon, PenIcon, RectangleIcon, RedoIcon, StepIcon, TextIcon, TrashIcon, UndoIcon } from "@/components/ui/tool-icons";
+import { ACTIVE_TOOL } from "@/lib/uiClasses";
 
-/** A numbered step marker: a circle with a 1 in it. */
-function StepIcon({ className }: { className?: string }) {
-  return (
-    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth={1.8} className={className} aria-hidden="true">
-      <circle cx="12" cy="12" r="9" />
-      <path d="M10.5 9.5 12.5 8v8" strokeLinecap="round" strokeLinejoin="round" />
-    </svg>
-  );
-}
+const SHAPE_ICONS: Record<AnnotShape, typeof LineIcon> = {
+  line: LineIcon,
+  arrow: ArrowIcon,
+  rect: RectangleIcon,
+  ellipse: EllipseIcon,
+  step: StepIcon,
+};
 
 function ShapeIcon({ shape, className }: { shape: AnnotShape; className?: string }) {
-  if (shape === "line") return <Slash className={className} strokeWidth={1.8} />;
-  if (shape === "arrow") return <ArrowUpRight className={className} strokeWidth={1.8} />;
-  if (shape === "ellipse") return <Circle className={className} strokeWidth={1.8} />;
-  if (shape === "step") return <StepIcon className={className} />;
-  return <Square className={className} strokeWidth={1.8} />;
+  const Icon = SHAPE_ICONS[shape];
+  return <Icon className={className} />;
 }
 
 const SHAPES: AnnotShape[] = ["line", "arrow", "rect", "ellipse", "step"];
@@ -61,9 +56,9 @@ function BarButton({
         aria-label={label}
         aria-pressed={active}
         className={cn(
-          "inline-flex items-center justify-center gap-0.5 h-7 min-w-7 px-1.5 rounded-md transition-colors disabled:opacity-35 disabled:cursor-default",
+          "inline-flex size-7 items-center justify-center rounded-[6px] transition-colors disabled:opacity-35 disabled:cursor-default",
           active
-            ? ACTIVE_TOGGLE
+            ? ACTIVE_TOOL
             : cn("text-text-200 enabled:hover:bg-bg-200 enabled:hover:text-text-100", open && "bg-bg-200 text-text-100"),
           className,
         )}
@@ -100,7 +95,8 @@ const menuRow = "w-full flex items-center gap-2.5 px-2.5 py-1.5 rounded-md text-
 
 /** The browser's annotation toolbar, floating at the bottom of the page while the element
  *  picker is on: pick an element, draw (pen, shapes, steps), write, then add the annotated
- *  screenshot to the chat. */
+ *  screenshot to the chat. The color and the width show only with a drawing tool in hand, and
+ *  undo and redo once something is drawn. */
 export function AnnotationBar({
   tool,
   shape,
@@ -166,27 +162,26 @@ export function AnnotationBar({
     step: t.annotStep,
   };
   const isShape = !!tool && (SHAPES as string[]).includes(tool);
-  const sep = <span className="w-px h-4 mx-1 bg-bg-300 shrink-0" aria-hidden />;
+  const drawing = tool !== null && tool !== "select";
 
   return (
     <div
       ref={rootRef}
       data-webview-hole
       onKeyDown={(e) => { if (e.key === "Escape") setMenu(null); }}
-      className="flex items-center gap-0.5 rounded-lg border border-bg-300 bg-bg-100 shadow-lg px-1.5 py-1"
+      className="flex w-max items-center gap-1 rounded-[8px] border border-bg-300 bg-bg-100 p-1 shadow-lg"
     >
       {pageTools && (
         <BarButton label={t.selectElement} active={tool === "select"} tip={tip} onClick={() => { setMenu(null); onTool("select"); }}>
-          <CursorIcon className="w-4 h-4" />
+          <CursorIcon className="size-4" filled={tool === "select"} />
         </BarButton>
       )}
       <BarButton label={t.annotPen} active={tool === "pen"} tip={tip} onClick={() => { setMenu(null); onTool("pen"); }}>
-        <Pencil className="w-4 h-4" strokeWidth={1.8} />
+        <PenIcon className="w-4 h-4" />
       </BarButton>
       <div className="relative">
         <BarButton label={t.annotShapes} active={isShape} tip={tip} onClick={() => { onTool(shape); toggle("shape"); }}>
           <ShapeIcon shape={shape} className="w-4 h-4" />
-          <ChevronDown className="w-3 h-3 opacity-60" />
         </BarButton>
         {menu === "shape" && (
           <MenuPanel className="left-1/2 -translate-x-1/2 w-40">
@@ -201,79 +196,89 @@ export function AnnotationBar({
       </div>
       {pageTools && (
         <BarButton label={t.annotText} active={tool === "text"} tip={tip} onClick={() => { setMenu(null); onTool("text"); }}>
-          <Type className="w-4 h-4" strokeWidth={1.8} />
+          <TextIcon className="w-4 h-4" />
         </BarButton>
       )}
-      {sep}
-      <div className="relative">
-        <BarButton label={t.annotColor} tip={tip} open={menu === "color"} onClick={() => toggle("color")}>
-          <span className="w-3.5 h-3.5 rounded-full border border-black/15" style={{ background: color }} />
-          <ChevronDown className="w-3 h-3 opacity-60" />
-        </BarButton>
-        {menu === "color" && (
-          <MenuPanel className="left-1/2 -translate-x-1/2 w-32">
-            {ANNOT_COLORS.map((c, i) => (
-              <button
-                key={c}
-                type="button"
-                role="menuitemradio"
-                aria-checked={c === color}
-                aria-label={`${t.annotColor} ${i + 1}`}
-                className={menuRow}
-                onClick={() => { onColor(c); setMenu(null); }}
-              >
-                <span className="w-3.5 h-3.5 rounded-full border border-black/20 shrink-0" style={{ background: c }} />
-                <span className="flex-1" />
-                {c === color && <Check className="w-3.5 h-3.5 text-sky-600 dark:text-sky-300" />}
-              </button>
-            ))}
-          </MenuPanel>
-        )}
-      </div>
-      <div className="relative">
-        <BarButton label={t.annotWidth} tip={tip} open={menu === "width"} onClick={() => toggle("width")}>
-          <span className="w-5 rounded-full bg-current" style={{ height: Math.max(2, Math.round(width / 1.6)) }} />
-          <ChevronDown className="w-3 h-3 opacity-60" />
-        </BarButton>
-        {menu === "width" && (
-          <MenuPanel className="left-1/2 -translate-x-1/2 w-32">
-            {ANNOT_WIDTHS.map((w, i) => (
-              <button
-                key={w}
-                type="button"
-                role="menuitemradio"
-                aria-checked={w === width}
-                aria-label={`${t.annotWidth} ${i + 1}`}
-                className={menuRow}
-                onClick={() => { onWidth(w); setMenu(null); }}
-              >
-                <span className="w-6 rounded-full bg-text-100 shrink-0" style={{ height: Math.max(2, Math.round(w / 1.6)) }} />
-                <span className="flex-1" />
-                {w === width && <Check className="w-3.5 h-3.5 text-sky-600 dark:text-sky-300" />}
-              </button>
-            ))}
-          </MenuPanel>
-        )}
-      </div>
-      {sep}
-      <BarButton label={t.annotUndo} disabled={!canUndo} tip={tip} onClick={() => { setMenu(null); onUndo(); }}>
-        <Undo2 className="w-4 h-4" strokeWidth={1.8} />
-      </BarButton>
-      <BarButton label={t.annotRedo} disabled={!canRedo} tip={tip} onClick={() => { setMenu(null); onRedo(); }}>
-        <Redo2 className="w-4 h-4" strokeWidth={1.8} />
-      </BarButton>
+      {drawing && (
+        <>
+          <div className="relative">
+            <BarButton label={t.annotColor} tip={tip} open={menu === "color"} onClick={() => toggle("color")}>
+              <span className="w-3.5 h-3.5 rounded-full border border-black/15" style={{ background: color }} />
+            </BarButton>
+            {menu === "color" && (
+              <MenuPanel className="left-1/2 -translate-x-1/2 w-32">
+                {ANNOT_COLORS.map((c, i) => (
+                  <button
+                    key={c}
+                    type="button"
+                    role="menuitemradio"
+                    aria-checked={c === color}
+                    aria-label={`${t.annotColor} ${i + 1}`}
+                    className={menuRow}
+                    onClick={() => { onColor(c); setMenu(null); }}
+                  >
+                    <span className="w-3.5 h-3.5 rounded-full border border-black/20 shrink-0" style={{ background: c }} />
+                    <span className="flex-1" />
+                    {c === color && <Check className="w-3.5 h-3.5 text-sky-600 dark:text-sky-300" />}
+                  </button>
+                ))}
+              </MenuPanel>
+            )}
+          </div>
+          <div className="relative">
+            <BarButton label={t.annotWidth} tip={tip} open={menu === "width"} onClick={() => toggle("width")}>
+              <span className="w-5 rounded-full bg-current" style={{ height: Math.max(2, Math.round(width / 1.6)) }} />
+            </BarButton>
+            {menu === "width" && (
+              <MenuPanel className="left-1/2 -translate-x-1/2 w-32">
+                {ANNOT_WIDTHS.map((w, i) => (
+                  <button
+                    key={w}
+                    type="button"
+                    role="menuitemradio"
+                    aria-checked={w === width}
+                    aria-label={`${t.annotWidth} ${i + 1}`}
+                    className={menuRow}
+                    onClick={() => { onWidth(w); setMenu(null); }}
+                  >
+                    <span className="w-6 rounded-full bg-text-100 shrink-0" style={{ height: Math.max(2, Math.round(w / 1.6)) }} />
+                    <span className="flex-1" />
+                    {w === width && <Check className="w-3.5 h-3.5 text-sky-600 dark:text-sky-300" />}
+                  </button>
+                ))}
+              </MenuPanel>
+            )}
+          </div>
+        </>
+      )}
+      {(canUndo || canRedo) && (
+        <>
+          <BarButton label={t.annotUndo} disabled={!canUndo} tip={tip} onClick={() => { setMenu(null); onUndo(); }}>
+            <UndoIcon className="size-4" />
+          </BarButton>
+          <BarButton label={t.annotRedo} disabled={!canRedo} tip={tip} onClick={() => { setMenu(null); onRedo(); }}>
+            <RedoIcon className="size-4" />
+          </BarButton>
+        </>
+      )}
       <BarButton label={t.annotClear} disabled={!canClear} tip={tip} onClick={() => { setMenu(null); onClear(); }}>
-        <Trash2 className="w-4 h-4" strokeWidth={1.8} />
+        <TrashIcon className="w-4 h-4" />
       </BarButton>
       <button
         type="button"
         onClick={() => { setMenu(null); onAddToChat(); }}
-        className="ml-1 h-6 px-2 rounded-md text-[12px] font-semibold whitespace-nowrap bg-[#1a1a19] text-white hover:bg-black dark:bg-text-100 dark:text-bg-0 dark:hover:bg-white transition-colors"
+        className={cn(
+          "h-7 px-2.5 rounded-[6px] text-[13px] whitespace-nowrap transition-colors",
+          // Quiet until there is a drawing to send; without one it adds the page as it is.
+          canClear
+            ? "bg-[#1a1a19] text-white hover:bg-black dark:bg-text-100 dark:text-bg-0 dark:hover:bg-white"
+            : "bg-text-100/5 text-text-300 hover:bg-text-100/10 hover:text-text-100",
+        )}
       >
         {addLabel ?? t.annotAddToChat}
       </button>
       <BarButton label={t.annotClose} tip={tip} onClick={() => { setMenu(null); onClose(); }}>
-        <X className="w-4 h-4" strokeWidth={1.8} />
+        <CloseIcon className="w-4 h-4" />
       </BarButton>
     </div>
   );

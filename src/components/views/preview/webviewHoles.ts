@@ -7,7 +7,7 @@ import { NATIVE_HOLES } from "./helpers";
 
 /** Whether something of the app's own (settings, a dialog, a menu) is drawn over the page
  *  area. The native webview always draws on top of the app, so it has to hide meanwhile.
- *  On Windows a dialog that marks its backdrop `data-webview-backdrop` and its panel
+ *  On Windows and macOS a dialog that marks its backdrop `data-webview-backdrop` and its panel
  *  `data-webview-hole` doesn't count: the page cuts a hole for the panel instead and keeps
  *  playing around it (`dialog`), where a snapshot would freeze a video. */
 export function useCoveredByApp(
@@ -204,8 +204,8 @@ export function useWebviewHoles(root: RefObject<HTMLElement | null>, tabId: stri
     };
   }, [root, tabId, getBounds, enabled, dialog]);
 
-  // The page covers the dialog's backdrop around the panel; its dim layer reports a press
-  // there instead (preview-backdrop).
+  // The page covers the dialog's backdrop around the panel; on Windows its dim layer reports a
+  // press there instead (preview-backdrop). On macOS the press goes through the page.
   useEffect(() => {
     if (!enabled || !dialog) return;
     const unlisten = listen<string>("preview-backdrop", ({ payload }) => {

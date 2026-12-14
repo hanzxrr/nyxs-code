@@ -15,7 +15,7 @@ const visual = { id: "abc", src: "http://nyxspreview.localhost/__nyxs/mockup/abc
 function mount(active = true) {
   const onPickElement = vi.fn();
   const view = render(
-    <VisualCanvas visual={visual} active={active} onClose={() => {}} onToggleMaximize={() => {}} maximized={false} onPickElement={onPickElement} />,
+    <VisualCanvas visual={visual} active={active} onPickElement={onPickElement} />,
   );
   const frame = () => screen.getByTitle(visual.title) as HTMLIFrameElement;
   return { ...view, onPickElement, frame };
@@ -39,7 +39,7 @@ describe("VisualCanvas", () => {
     const { frame } = mount();
     const post = vi.spyOn(frame().contentWindow as Window, "postMessage");
     await act(async () => { fireEvent.click(screen.getByRole("button", { name: tr.views.selectElement })); });
-    expect(post).toHaveBeenCalledWith({ type: "nyxs-pick-start" }, "*");
+    expect(post).toHaveBeenCalledWith(expect.objectContaining({ type: "nyxs-pick-start" }), "*");
     // A sandboxed frame has no origin to name: naming one would drop the message.
     expect(post).toHaveBeenCalledWith(expect.objectContaining({ source: "nyxs-agent", cmd: "annotate" }), "*");
     // The header's arrow and the one in the drawing toolbar.

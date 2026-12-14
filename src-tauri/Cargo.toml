@@ -141,6 +141,8 @@ objc2-core-foundation = "0.3"
 objc2-core-graphics = "0.3"
 objc2-application-services = "0.3"
 objc2-screen-capture-kit = "0.3"
+# The mask that shows the app's menus through a page (preview_webview/mac_holes.rs).
+objc2-quartz-core = "0.3"
 
 [target.'cfg(target_os = "linux")'.dependencies]
 keyring = { version = "3", features = ["sync-secret-service", "crypto-rust"] }

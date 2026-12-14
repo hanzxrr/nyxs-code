@@ -75,9 +75,9 @@ export function nextPaint(): Promise<void> {
   return new Promise((resolve) => requestAnimationFrame(() => requestAnimationFrame(() => resolve())));
 }
 
-/** Windows can cut holes in the native webview (see preview_set_holes), so the app's menus show
- *  through the page at once instead of hiding it behind a snapshot. */
-export const NATIVE_HOLES = typeof navigator !== "undefined" && /Windows/i.test(navigator.userAgent);
+/** Windows and macOS can cut holes in the native webview (see preview_set_holes), so the app's
+ *  menus show through the page at once instead of hiding it behind a snapshot. */
+export const NATIVE_HOLES = typeof navigator !== "undefined" && /Windows|Macintosh/i.test(navigator.userAgent);
 
 /** Whether two addresses point at the same server; any local host name counts as the same. */
 export function sameServer(a: string, b: string): boolean {
@@ -132,12 +132,10 @@ export interface PreviewProps {
   onRequestDevServer?: () => void;
   /** Asks the agent to add an entry to .claude/launch.json. */
   onAddServer?: () => void;
+  /** Its last tab was closed. */
   onClose?: () => void;
-  onToggleMaximize?: () => void;
-  /** Hides the panel and leaves a card in a corner of the chat to bring it back. */
-  onMinimize?: () => void;
-  /** The panel covers the chat; the maximize button brings it back. */
-  maximized?: boolean;
+  /** The tab with the requested file was closed: the same file can be asked for again. */
+  onRequestClosed?: () => void;
   onPickElement?: (element: PickedElement) => void;
   /** Attaches the annotated screenshot to the chat's message box. */
   onAttachImage?: (file: File) => void;

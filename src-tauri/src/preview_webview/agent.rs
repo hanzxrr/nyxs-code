@@ -54,21 +54,25 @@ pub async fn preview_agent_status(
     .map_err(|e| e.to_string())?
 }
 
-/// Starts or stops the element picker in a tab's website, or takes the element the user
-/// clicked (null until they do).
+/// Starts or stops the element picker in a tab's website, shows or hides its measures (Alt held
+/// in the app), or takes the element the user clicked (null until they do; `{measured: true}` the
+/// first time they measure). `hint` is the text that says how to, in its three parts.
 #[tauri::command]
 pub async fn preview_pick(
     app: AppHandle,
     tab: String,
     action: String,
+    hint: Option<Vec<String>>,
 ) -> Result<serde_json::Value, String> {
     let call = match action.as_str() {
-        "start" => "window.__nyxsPickStart()",
-        "stop" => "window.__nyxsPickStop()",
-        "take" => "window.__nyxsPickTake()",
+        "start" => format!("window.__nyxsPickStart({})", serde_json::json!(hint)),
+        "stop" => "window.__nyxsPickStop()".into(),
+        "take" => "window.__nyxsPickTake()".into(),
+        "measure" => "window.__nyxsPickAlt(true)".into(),
+        "unmeasure" => "window.__nyxsPickAlt(false)".into(),
         _ => return Err(format!("Unknown picker action {action}")),
     };
-    let js = with_bridge(call);
+    let js = with_bridge(&call);
     tauri::async_runtime::spawn_blocking(move || eval_in(&app, &tab, js, Duration::from_secs(5)))
         .await
         .map_err(|e| e.to_string())?

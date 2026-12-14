@@ -5,8 +5,8 @@ import { useTranslations } from "@/lib/i18n";
 import type { FeatureSettings } from "@/lib/featureSettings";
 import { searchEngineName } from "@/lib/searchEngines";
 import { useSettings } from "@/lib/useSettings";
-import { CursorIcon } from "@/components/ui/cursor-icon";
-import { ACTIVE_TOGGLE } from "@/lib/uiClasses";
+import { CursorIcon } from "@/components/ui/tool-icons";
+import { ACTIVE_TOOL } from "@/lib/uiClasses";
 import { PICK_SHORTCUT } from "./helpers";
 import { PickElementTip } from "./PickElementTip";
 import type { AddressSuggestion } from "./addressSuggestions";
@@ -191,11 +191,11 @@ export function AddressBar({
           aria-pressed={picking && hasPage}
           aria-keyshortcuts={PICK_SHORTCUT}
           className={cn(
-            "p-1 rounded shrink-0 disabled:opacity-40 disabled:cursor-default",
-            picking && hasPage ? ACTIVE_TOGGLE : "text-text-400 enabled:hover:text-text-100 enabled:hover:bg-bg-200",
+            "flex size-[26px] items-center justify-center rounded-[6px] shrink-0 disabled:opacity-40 disabled:cursor-default",
+            picking && hasPage ? ACTIVE_TOOL : "text-text-400 enabled:hover:text-text-100 enabled:hover:bg-bg-200",
           )}
         >
-          <CursorIcon className="w-[18px] h-[18px]" />
+          <CursorIcon className="size-4" filled={picking && hasPage} />
         </button>
         {pickTipShown && <PickElementTip />}
       </div>

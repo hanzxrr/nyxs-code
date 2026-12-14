@@ -1,10 +1,11 @@
 import { useCallback, useEffect, useRef, useState } from "react";
-import { Check, Copy, Download, Maximize2, Minimize2, MoreVertical, RotateCw, Shapes, X } from "lucide-react";
-import { CursorIcon } from "@/components/ui/cursor-icon";
+import { Check, Copy, Download, MoreVertical, RotateCw } from "lucide-react";
+import { CursorIcon } from "@/components/ui/tool-icons";
 import { VIEWPORT_SIZES, type Viewport } from "@/lib/browserPrefs";
+import { PanelActions } from "@/components/panel/PanelActions";
 import { useTranslations } from "@/lib/i18n";
 import type { PickedElement } from "@/lib/pickedElement";
-import { ACTIVE_TOGGLE } from "@/lib/uiClasses";
+import { ACTIVE_TOOL } from "@/lib/uiClasses";
 import { cn } from "@/lib/utils";
 import { copyVisualImage, saveVisualHtml } from "@/lib/visualActions";
 import { useVisualBridge } from "@/lib/visualBridge";
@@ -31,18 +32,12 @@ const menuRow = "flex w-full items-center gap-2.5 rounded-[6px] px-2 py-1.5 text
 export function VisualCanvas({
   visual,
   active,
-  onClose,
-  onToggleMaximize,
-  maximized,
   onPickElement,
   onAttachImage,
 }: {
   visual: PanelVisual;
-  /** Whether Ctrl+Shift+S is for this pane: an open browser panel keeps it. */
+  /** Whether it is the view on screen. Behind another tab it stays mounted. */
   active: boolean;
-  onClose: () => void;
-  onToggleMaximize: () => void;
-  maximized: boolean;
   onPickElement?: (element: PickedElement) => void;
   onAttachImage?: (file: File) => void;
 }) {
@@ -169,9 +164,9 @@ export function VisualCanvas({
           aria-label={tv.selectElement}
           aria-pressed={picking && pickArmed}
           aria-keyshortcuts={PICK_SHORTCUT}
-          className={cn("block p-1 rounded-[6px]", picking && pickArmed ? ACTIVE_TOGGLE : "text-text-400 hover:text-text-200 hover:bg-bg-200")}
+          className={cn("block p-1 rounded-[6px]", picking && pickArmed ? ACTIVE_TOOL : "text-text-400 hover:text-text-200 hover:bg-bg-200")}
         >
-          <CursorIcon className="w-[18px] h-[18px]" />
+          <CursorIcon className="size-4" filled={picking} />
         </button>
         {pickTip && !picking && <PickElementTip />}
       </div>
@@ -225,32 +220,13 @@ export function VisualCanvas({
           </div>
         )}
       </div>
-      <button type="button" onClick={onToggleMaximize} aria-label={maximized ? tv.showChat : tv.diffExpandPanel} className={iconButton}>
-        {maximized ? <Minimize2 className="w-4 h-4" /> : <Maximize2 className="w-4 h-4" />}
-      </button>
-      <button type="button" onClick={onClose} aria-label={tv.close} className={iconButton}>
-        <X className="w-4 h-4" />
-      </button>
-    </>
-  );
-
-  const windowButtons = (
-    <>
-      <button type="button" onClick={onToggleMaximize} aria-label={maximized ? tv.showChat : tv.diffExpandPanel} className={iconButton}>
-        {maximized ? <Minimize2 className="w-4 h-4" /> : <Maximize2 className="w-4 h-4" />}
-      </button>
-      <button type="button" onClick={onClose} aria-label={tv.close} className={iconButton}>
-        <X className="w-4 h-4" />
-      </button>
     </>
   );
 
   if (design && visual.artifactId) {
     return (
       <ArtifactSurface className="flex min-h-0 flex-1 flex-col">
-        <ArtifactPanelHeader artifactId={visual.artifactId} version={visual.artifactVersion ?? 0} live>
-          {windowButtons}
-        </ArtifactPanelHeader>
+        <ArtifactPanelHeader artifactId={visual.artifactId} version={visual.artifactVersion ?? 0} live />
         <div className="relative flex min-h-0 flex-1 border-t border-bg-300">
           <DesignEditor artifactId={visual.artifactId} />
         </div>
@@ -265,15 +241,9 @@ export function VisualCanvas({
           {tools}
         </ArtifactPanelHeader>
       ) : (
-        <div className="flex items-center gap-2 px-3 py-2">
-          <div className="flex min-w-0 flex-1 items-center gap-2 text-[13px] font-medium text-text-100">
-            <Shapes className="w-4 h-4 shrink-0 text-text-300" />
-            <span className="truncate">{visual.title}</span>
-          </div>
-          <div className="flex shrink-0 items-center gap-0.5">{tools}</div>
-        </div>
+        <PanelActions show={active}>{tools}</PanelActions>
       )}
-      <div className={cn("relative flex flex-1 min-h-0", vpSize ? "items-center justify-center overflow-hidden bg-bg-200 p-3" : "px-3 pb-3")}>
+      <div className={cn("relative flex flex-1 min-h-0", vpSize ? "items-center justify-center overflow-hidden bg-bg-200 p-3" : visual.artifactId ? "px-3 pb-3" : "p-3")}>
         <div
           ref={contentRef}
           className={cn(vpSize ? "bg-bg-100 shadow-sm ring-1 ring-bg-300" : "min-w-0 flex-1")}

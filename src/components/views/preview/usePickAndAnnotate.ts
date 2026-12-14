@@ -4,6 +4,8 @@ import { toPickedElement, type PickedElement } from "@/lib/pickedElement";
 import { previewMessageTarget, type Bounds } from "@/lib/previewWebview";
 import { ANNOT_COLORS, type AnnotShape, type AnnotTool } from "@/lib/annotations";
 import { isRecordingShortcut, isShortcut } from "@/lib/keyBindings";
+import { useTranslations } from "@/lib/i18n";
+import { markMeasured, measureHint } from "./measureHint";
 import { nextPaint } from "./helpers";
 
 /** The element picker (Ctrl+Shift+S) and the annotation toolbar shown with it: picks and
@@ -48,6 +50,7 @@ export function usePickAndAnnotate({
   /** Where the page's commands may go; a sandboxed frame has no origin to name, so it takes "*". */
   messageTarget?: string;
 }) {
+  const hintText = useTranslations().views.annotMeasure;
   // The annotation toolbar shown while picking: "select" is the element picker itself.
   const [annTool, setAnnTool] = useState<AnnotTool>("select");
   const [annShape, setAnnShape] = useState<AnnotShape>("rect");
@@ -93,12 +96,13 @@ export function usePickAndAnnotate({
   useEffect(() => {
     const onMsg = (e: MessageEvent) => {
       const d = e.data as (PickedElement & { source?: string }) | null;
-      if (!d || d.source !== "nyxs-pick") return;
+      if (!d || (d.source !== "nyxs-pick" && d.source !== "nyxs-pick-measured")) return;
       // Every tab listens; only the one whose page sent it answers.
       if (e.source !== iframeRef.current?.contentWindow) return;
       // A page's own scripts can post this too: it only counts while the picker is on.
       if (!pickerOnRef.current) return;
-      deliverPick.current(d);
+      if (d.source === "nyxs-pick-measured") markMeasured();
+      else deliverPick.current(d);
     };
     window.addEventListener("message", onMsg);
     return () => window.removeEventListener("message", onMsg);
@@ -124,8 +128,8 @@ export function usePickAndAnnotate({
     if (extUrl) return;
     const win = iframeRef.current?.contentWindow;
     if (!win || (pickerOn && !pickable)) return;
-    win.postMessage({ type: pickerOn ? "nyxs-pick-start" : "nyxs-pick-stop" }, "*");
-  }, [pickerOn, loaded, pickable, extUrl, iframeRef]);
+    win.postMessage(pickerOn ? { type: "nyxs-pick-start", hint: measureHint(hintText) } : { type: "nyxs-pick-stop" }, "*");
+  }, [pickerOn, loaded, pickable, extUrl, iframeRef, hintText]);
 
   useEffect(() => {
     if (!extUrl || !pickerOn || webviewHidden) return;
@@ -138,15 +142,39 @@ export function usePickAndAnnotate({
         deliverPick.current(el);
         return;
       }
+      if ((el as { measured?: unknown } | null)?.measured === true) markMeasured();
       timer = window.setTimeout(() => void poll(), 250);
     };
-    void invoke("preview_pick", { tab: tabId, action: "start" }).catch(() => {}).then(() => { if (alive) void poll(); });
+    void invoke("preview_pick", { tab: tabId, action: "start", hint: measureHint(hintText) }).catch(() => {}).then(() => { if (alive) void poll(); });
     return () => {
       alive = false;
       window.clearTimeout(timer);
       void invoke("preview_pick", { tab: tabId, action: "stop" }).catch(() => {});
     };
-  }, [extUrl, pickerOn, webviewHidden, tabId]);
+  }, [extUrl, pickerOn, webviewHidden, tabId, hintText]);
+
+  // The picker was turned on from the app, which keeps the keyboard: the page isn't told of Alt.
+  useEffect(() => {
+    if (!pickerOn) return;
+    const tell = (on: boolean) => {
+      if (extUrl) void invoke("preview_pick", { tab: tabId, action: on ? "measure" : "unmeasure" }).catch(() => {});
+      else iframeRef.current?.contentWindow?.postMessage({ type: "nyxs-pick-alt", on }, "*");
+    };
+    const onKey = (e: KeyboardEvent) => {
+      if (e.key !== "Alt" || e.repeat) return;
+      e.preventDefault();
+      tell(e.type === "keydown");
+    };
+    const release = () => tell(false);
+    window.addEventListener("keydown", onKey);
+    window.addEventListener("keyup", onKey);
+    window.addEventListener("blur", release);
+    return () => {
+      window.removeEventListener("keydown", onKey);
+      window.removeEventListener("keyup", onKey);
+      window.removeEventListener("blur", release);
+    };
+  }, [pickerOn, extUrl, tabId, iframeRef]);
 
   /** Runs a command of the page's annotation layer (agent/preview_agent.js) and keeps the
    *  toolbar's undo/redo state from its answer. */

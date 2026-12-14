@@ -8,6 +8,8 @@ mod clear_data;
 mod default_browser;
 mod layers;
 mod lifecycle;
+#[cfg(target_os = "macos")]
+mod mac_holes;
 mod open;
 mod page_messages;
 mod pages;

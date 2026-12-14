@@ -1,5 +1,8 @@
-import { useEffect, useRef, useState, type ReactNode } from "react";
-import { X, MoreVertical, Globe, Maximize2, Minimize2, Minus } from "lucide-react";
+import { useEffect, useRef, useState } from "react";
+import { Globe } from "lucide-react";
+import { MoreGlyph } from "@/components/panel/icons";
+import { PanelActions } from "@/components/panel/PanelActions";
+import { PANEL_BUTTON } from "@/components/panel/panelSlot";
 import { invoke } from "@/lib/ipc";
 import { cn } from "@/lib/utils";
 import { PREVIEW_ORIGIN, previewSite } from "@/lib/previewWebview";
@@ -45,10 +48,6 @@ export function PreviewPage({
   requestedFile,
   onRequestDevServer,
   onAddServer,
-  onClose,
-  onToggleMaximize,
-  onMinimize,
-  maximized,
   onPickElement,
   onAttachImage,
   slot,
@@ -56,7 +55,6 @@ export function PreviewPage({
   front,
   active,
   fresh,
-  strip,
   tabId,
   onLabel,
   onIcon,
@@ -72,7 +70,6 @@ export function PreviewPage({
   active: boolean;
   /** Opened with "+": starts blank instead of jumping to a running dev server. */
   fresh: boolean;
-  strip: ReactNode;
   tabId: string;
   onLabel: (tabId: string, label: string) => void;
   /** The page's icon (a data URL or an address), or "" for none. */
@@ -287,8 +284,7 @@ export function PreviewPage({
     <div ref={rootRef} className="flex flex-col h-full">
       {stopConfirm}
       <div className="relative border-b border-bg-300">
-        <div className="flex items-center gap-1 px-2 pt-1.5">
-          <div className="min-w-0 flex-1">{strip}</div>
+        <PanelActions show={active}>
           {(launch.length > 0 || onAddServer) && (
             <ServersMenu
               launch={launch}
@@ -320,25 +316,11 @@ export function PreviewPage({
             aria-haspopup="menu"
             aria-expanded={menuOpen}
             data-tooltip={menuOpen ? undefined : t.browserSettings}
-            className={cn("p-1 rounded hover:bg-bg-200 shrink-0", menuOpen ? "bg-bg-200 text-text-100" : "text-text-400 hover:text-text-100")}
+            className={cn(PANEL_BUTTON, menuOpen && "bg-bg-300 text-text-100")}
           >
-            <MoreVertical className="w-3.5 h-3.5" />
+            <MoreGlyph className="h-4 w-4" />
           </button>
-          {onMinimize && (
-            <button type="button" onClick={onMinimize} aria-label={t.minimizePanel} data-tooltip={t.minimizePanel} className="p-1 rounded text-text-400 hover:text-text-100 hover:bg-bg-200 shrink-0">
-              <Minus className="w-3.5 h-3.5" />
-            </button>
-          )}
-          {onToggleMaximize && (
-            <button type="button" onClick={onToggleMaximize} aria-label={maximized ? t.showChat : t.diffExpandPanel} data-tooltip={maximized ? t.showChat : t.diffExpandPanel} className="p-1 rounded text-text-400 hover:text-text-100 hover:bg-bg-200 shrink-0">
-              {maximized ? <Minimize2 className="w-3.5 h-3.5" /> : <Maximize2 className="w-3.5 h-3.5" />}
-            </button>
-          )}
-          <button type="button" onClick={onClose} aria-label={t.close} data-tooltip={t.close} className="p-1 rounded text-text-400 hover:text-text-100 hover:bg-bg-200 shrink-0">
-            <X className="w-4 h-4" />
-          </button>
-
-        </div>
+        </PanelActions>
         <AddressBar
           canBack={canBack}
           canForward={canForward}

@@ -1853,7 +1853,6 @@
   };
 
   // The element picker for pages in a native webview, which Nyxs starts, stops and polls.
-  var pickBox = null;
   var pickLast = null;
   var picked = null;
   function pickSel(el) {
@@ -1884,21 +1883,204 @@
     if (!k) { k = pickIds.doc + "-" + ++pickIds.n; pickIds.map.set(el, k); }
     return k;
   }
+  // What the picker draws over the page: the element's box with its name and, with Alt held, its
+  // size and how far it is from what's around it. In a popover of its own, so it shows over the
+  // page's dialogs, and in a closed shadow tree, so the page's styles don't reach it.
+  var hl = null;
+  var HL_PAPER = "0 0 0 1px rgba(255,255,255,.5)";
+  var HL_FONT = "system-ui, sans-serif";
+  function hlCss(el, styles) {
+    for (var k in styles) el.style.setProperty(k, styles[k], "important");
+    return el;
+  }
+  function hlMake(styles, text) {
+    var el = document.createElementNS("http://www.w3.org/1999/xhtml", "div");
+    hlCss(el, styles);
+    if (text !== undefined) el.textContent = text;
+    return el;
+  }
+  function hlOpen() {
+    if (hl) return hl;
+    var still = window.matchMedia && window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+    var host = hlMake({ all: "initial", display: "block", position: "fixed", inset: "0", width: "100%", height: "100%", margin: "0",
+      padding: "0", border: "none", background: "transparent", overflow: "hidden", "pointer-events": "none", "z-index": "2147483647" });
+    host.setAttribute("aria-hidden", "true");
+    var box = hlMake({ position: "absolute", "box-sizing": "border-box", "border-radius": "4px", "box-shadow": "inset " + HL_PAPER });
+    var label = hlMake({ position: "absolute", "box-sizing": "border-box", "max-width": "240px", height: "18px", padding: "0 6px",
+      background: "#257de0", "border-radius": "4px", "box-shadow": HL_PAPER, color: "#ffffff", font: "500 11px/18px " + HL_FONT,
+      direction: "ltr", "white-space": "nowrap", overflow: "hidden", "text-overflow": "ellipsis" });
+    var marks = hlMake({ display: "contents" });
+    var root = host.attachShadow ? host.attachShadow({ mode: "closed" }) : host;
+    [box, label, marks].forEach(function (el) { root.appendChild(el); });
+    document.documentElement.appendChild(host);
+    if (host.showPopover) {
+      try { host.popover = "manual"; host.showPopover(); } catch (_) { /* an old engine: the z-index does */ }
+    }
+    hl = { host: host, root: root, box: box, label: label, marks: marks, tip: null, still: still };
+    return hl;
+  }
+  // "Hold Alt to measure", beside the name: it waits a little, so it doesn't follow a quick mouse.
+  function hlTip(words) {
+    if (!words || hl.tip) return hl.tip;
+    var tip = hlMake({ position: "absolute", "box-sizing": "border-box", height: "18px", padding: "0 6px", background: "#202020",
+      "border-radius": "4px", "box-shadow": HL_PAPER, color: "#ffffff", font: "500 11px/18px " + HL_FONT, "white-space": "nowrap", opacity: "0" });
+    words.forEach(function (w, i) {
+      tip.appendChild(hlMake(i === 1
+        ? { display: "inline-block", "box-sizing": "border-box", "min-width": "14px", padding: "0 3px", background: "rgba(255,255,255,.24)",
+            "border-radius": "3px", font: "500 10px/14px " + HL_FONT, "text-align": "center" }
+        : { display: "inline", "white-space": "pre" }, w));
+    });
+    hl.root.appendChild(tip);
+    hl.tip = tip;
+    void tip.offsetWidth;
+    hlCss(tip, { transition: "opacity " + (hl.still ? 0 : 200) + "ms ease-out 600ms", opacity: "1" });
+    return tip;
+  }
+  function hlPx(n) { return String(Math.round(n * 10) / 10); }
+  // Whether the page is dark behind an element, by the first solid background under it.
+  function hlDark(el) {
+    for (var c = el; c; c = c.parentElement) {
+      var m = /^rgba?\(([\d.]+), ([\d.]+), ([\d.]+)(?:, ([\d.]+))?\)$/.exec(getComputedStyle(c).backgroundColor);
+      if (!m || (m[4] !== undefined && m[4] < 0.9)) continue;
+      return (0.2126 * m[1] + 0.7152 * m[2] + 0.0722 * m[3]) / 255 < 0.45;
+    }
+    return false;
+  }
+  // For each side, the nearest thing the element faces: a neighbour, or else its parent's edge.
+  function hlGaps(el, r) {
+    var parent = el.parentElement;
+    if (!parent || parent === document.documentElement) return [];
+    var p = parent.getBoundingClientRect();
+    var near = { left: p.left + parent.clientLeft, top: p.top + parent.clientTop, right: p.right, bottom: p.bottom };
+    var span = { left: [r.top, r.bottom], right: [r.top, r.bottom], top: [r.left, r.right], bottom: [r.left, r.right] };
+    Array.prototype.slice.call(parent.children, 0, 400).forEach(function (k) {
+      if (k === el) return;
+      var b = k.getBoundingClientRect();
+      if (!b.width || !b.height) return;
+      var row = Math.min(b.bottom, r.bottom) - Math.max(b.top, r.top) > 0.5;
+      var col = Math.min(b.right, r.right) - Math.max(b.left, r.left) > 0.5;
+      var tall = [Math.max(b.top, r.top), Math.min(b.bottom, r.bottom)];
+      var wide = [Math.max(b.left, r.left), Math.min(b.right, r.right)];
+      if (row && b.right <= r.left + 0.5 && b.right >= near.left) { near.left = b.right; span.left = tall; }
+      if (row && b.left >= r.right - 0.5 && b.left <= near.right) { near.right = b.left; span.right = tall; }
+      if (col && b.bottom <= r.top + 0.5 && b.bottom >= near.top) { near.top = b.bottom; span.top = wide; }
+      if (col && b.top >= r.bottom - 0.5 && b.top <= near.bottom) { near.bottom = b.top; span.bottom = wide; }
+    });
+    return [
+      { x: near.left, y: span.left[0], w: r.left - near.left, h: span.left[1] - span.left[0], across: true },
+      { x: r.right, y: span.right[0], w: near.right - r.right, h: span.right[1] - span.right[0], across: true },
+      { x: span.top[0], y: near.top, w: span.top[1] - span.top[0], h: r.top - near.top, across: false },
+      { x: span.bottom[0], y: r.bottom, w: span.bottom[1] - span.bottom[0], h: near.bottom - r.bottom, across: false }
+    ].filter(function (g) { return (g.across ? g.w : g.h) > 0.5; });
+  }
+  function hlMeasure(el, r) {
+    var dark = hlDark(el);
+    var line = dark ? "#efefef" : "#202020";
+    var halo = "0 0 0 1px " + (dark ? "rgba(11,11,11,.8)" : "rgba(255,255,255,.9)");
+    var put = function (x, y, w, h, styles) {
+      hl.marks.appendChild(hlMake(Object.assign({ position: "absolute", "box-sizing": "border-box", left: x + "px", top: y + "px",
+        width: w + "px", height: h + "px" }, styles)));
+    };
+    var pill = function (x, y, text, styles) {
+      var el = hlMake(Object.assign({ position: "absolute", "box-sizing": "border-box", height: "16px", padding: "0 4px", "border-radius": "4px",
+        "box-shadow": halo, font: "600 11px/16px " + HL_FONT, "font-variant-numeric": "tabular-nums", "white-space": "nowrap", direction: "ltr" }, styles), text);
+      hl.marks.appendChild(el);
+      var w = el.offsetWidth;
+      hlCss(el, { left: Math.max(2, Math.min(x - w / 2, window.innerWidth - w - 2)) + "px", top: Math.max(2, Math.min(y - 8, window.innerHeight - 18)) + "px" });
+    };
+    var gaps = hlGaps(el, r);
+    gaps.forEach(function (g) { put(g.x, g.y, g.w, g.h, { background: dark ? "rgba(255,255,255,.16)" : "rgba(11,11,11,.12)" }); });
+    gaps.forEach(function (g) {
+      if (g.across) put(g.x, g.y + g.h / 2, g.w, 1, { background: line, "box-shadow": halo });
+      else put(g.x + g.w / 2, g.y, 1, g.h, { background: line, "box-shadow": halo });
+    });
+    var ink = { background: dark ? "#e0e0e0" : "#202020", color: dark ? "#0b0b0b" : "#ffffff" };
+    gaps.forEach(function (g) { pill(g.x + g.w / 2, g.y + g.h / 2, hlPx(g.across ? g.w : g.h), ink); });
+    var cs = getComputedStyle(el);
+    var radius = parseFloat(cs.borderTopLeftRadius) || 0;
+    var size = hlPx(r.width) + " \u00d7 " + hlPx(r.height);
+    // Inside the box, at its bottom, where no distance goes; under it when it's a low one.
+    pill(r.left + r.width / 2, r.height > 44 ? r.bottom - 12 : r.bottom + 12, size, { background: "#2370cd", color: "#ffffff" });
+    if (radius > 0.5 && r.height > 44 && r.width > 120) pill(r.left + 22, r.top + 12, "r " + hlPx(radius), ink);
+  }
+  function hlShow(el, measuring, words) {
+    var r = el.getBoundingClientRect();
+    hlOpen();
+    if (!hl.host.isConnected) document.documentElement.appendChild(hl.host);
+    hlCss(hl.box, { left: r.left + "px", top: r.top + "px", width: r.width + "px", height: r.height + "px",
+      border: "1px solid rgba(37,125,224,.55)", background: "rgba(37,125,224," + (measuring ? 0 : 0.06) + ")" });
+    hl.marks.textContent = "";
+    if (measuring) hlMeasure(el, r);
+    hl.label.textContent = pickSel(el);
+    var view = document.documentElement.clientWidth || window.innerWidth;
+    var above = r.top >= 20;
+    var top = above ? r.top - 20 : Math.max(0, r.top) + 2;
+    var w = hl.label.offsetWidth;
+    var left = Math.max(0, Math.min(r.left, view - w));
+    hlCss(hl.label, { left: left + "px", top: top + "px" });
+    if (measuring || !words) {
+      if (hl.tip) { hl.tip.remove(); hl.tip = null; }
+      return;
+    }
+    var tip = hlTip(words);
+    var tw = tip.offsetWidth;
+    var beside = left + w + 4 + tw <= view ? left + w + 4 : left - 4 - tw >= 0 ? left - 4 - tw : null;
+    hlCss(tip, beside === null
+      ? { left: Math.max(0, Math.min(left, view - tw)) + "px", top: Math.max(r.bottom, top + 18) + 2 + "px" }
+      : { left: beside + "px", top: top + "px" });
+  }
+  function hlHide() {
+    if (hl) { hl.host.remove(); hl = null; }
+  }
+
+  // Follows the mouse and the Alt key while picking; the local pages' own picker (agent/preview.rs)
+  // uses it too. `words` are the hint's three parts, `measured` is told the first time Alt is used.
+  var pickHover = { on: false, alt: false, words: null, told: null };
+  function pickDraw() {
+    if (!pickHover.on || !pickLast || !pickLast.isConnected) { hlHide(); return; }
+    hlShow(pickLast, pickHover.alt, pickHover.words);
+  }
+  function pickAlt(on) {
+    if (pickHover.alt === on) return;
+    pickHover.alt = on;
+    if (on && pickLast) {
+      pickHover.words = null;
+      if (pickHover.told) pickHover.told();
+    }
+    pickDraw();
+  }
   function pickMove(e) {
     var t = e.target;
-    if (!t || t === pickBox || !t.getBoundingClientRect) return;
+    if (!t || !t.getBoundingClientRect) return;
+    var moved = t !== pickLast;
     pickLast = t;
-    if (!pickBox) {
-      pickBox = document.createElement("div");
-      pickBox.style.cssText = "position:fixed;pointer-events:none;z-index:2147483647;background:rgba(42,120,214,.18);outline:2px solid #2a78d6;border-radius:2px;";
-      document.body.appendChild(pickBox);
-    }
-    var r = t.getBoundingClientRect();
-    pickBox.style.left = r.left + "px";
-    pickBox.style.top = r.top + "px";
-    pickBox.style.width = r.width + "px";
-    pickBox.style.height = r.height + "px";
+    if (e.altKey !== pickHover.alt) pickAlt(e.altKey);
+    else if (moved || !hl) pickDraw();
   }
+  function pickKey(e) {
+    if (e.key !== "Alt") return;
+    e.preventDefault();
+    pickAlt(e.type === "keydown");
+  }
+  function pickOut(e) {
+    if (!e.relatedTarget) { pickLast = null; hlHide(); }
+  }
+  function pickFollow(on, words, measured) {
+    var way = on ? "addEventListener" : "removeEventListener";
+    document[way]("mousemove", pickMove, true);
+    document[way]("mouseout", pickOut, true);
+    window[way]("keydown", pickKey, true);
+    window[way]("keyup", pickKey, true);
+    window[way]("scroll", pickDraw, true);
+    window[way]("resize", pickDraw, true);
+    pickHover = { on: on, alt: false, words: on && words && words.length === 3 ? words : null, told: on ? measured : null };
+    if (!on) hlHide();
+    if (document.body) document.body.style.cursor = on ? "crosshair" : "";
+  }
+  api.__nyxsPickFollow = pickFollow;
+  api.__nyxsPickAlt = pickAlt;
+  api.__nyxsPickTarget = function () { return pickLast; };
+
   // What the chat shows about a picked element (and sends to the model): its tag, text, place,
   // the styles that shape it, its HTML and its siblings, and where it is for a screenshot.
   var PICK_STYLES = ["display", "position", "flex-direction", "justify-content", "align-items", "width", "height", "padding", "margin",
@@ -1942,18 +2124,16 @@
     pickStop();
   }
   function pickStop() {
-    document.removeEventListener("mousemove", pickMove, true);
+    pickFollow(false);
     document.removeEventListener("click", pickClick, true);
-    if (pickBox) { pickBox.remove(); pickBox = null; }
-    if (document.body) document.body.style.cursor = "";
     return "stopped";
   }
-  api.__nyxsPickStart = function () {
+  api.__nyxsPickStart = function (words) {
     pickStop();
     picked = null;
-    document.addEventListener("mousemove", pickMove, true);
+    pickLast = null;
+    pickFollow(true, words, function () { if (!picked) picked = { measured: true }; });
     document.addEventListener("click", pickClick, true);
-    if (document.body) document.body.style.cursor = "crosshair";
     return "started";
   };
   api.__nyxsPickStop = pickStop;

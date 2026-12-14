@@ -469,6 +469,7 @@ const t: Translations = {
     reload: "再読み込み",
     close: "閉じる",
     writeUrlOrFile: "URL またはファイルを入力…",
+    annotMeasure: "{key} を長押しで計測",
     openInBrowser: "ブラウザーで開く",
     inspectFailed: "このページを検査できませんでした。再読み込み（↻）して再試行してください。HTML を返さない外部 URL の場合は選択できません。",
     devServerSaved: "開発サーバーを保存しました",

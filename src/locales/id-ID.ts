@@ -469,6 +469,7 @@ const t: Translations = {
     reload: "Muat ulang",
     close: "Tutup",
     writeUrlOrFile: "Ketik URL atau berkas…",
+    annotMeasure: "Tahan {key} untuk mengukur",
     openInBrowser: "Buka di peramban",
     inspectFailed: "Tidak dapat memeriksa halaman ini. Muat ulang (↻) dan coba lagi; jika ini URL eksternal yang tidak mengembalikan HTML, halaman tidak dapat dipilih.",
     devServerSaved: "Server pengembangan disimpan",

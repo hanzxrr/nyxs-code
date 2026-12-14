@@ -469,6 +469,7 @@ const t: Translations = {
     reload: "पुनः लोड करें",
     close: "बंद करें",
     writeUrlOrFile: "URL या फ़ाइल टाइप करें…",
+    annotMeasure: "मापने के लिए {key} दबाए रखें",
     openInBrowser: "ब्राउज़र में खोलें",
     inspectFailed: "इस पृष्ठ का निरीक्षण नहीं किया जा सका। पुनः लोड करें (↻) और फिर प्रयास करें; यदि यह कोई बाहरी URL है जो HTML नहीं लौटाता, तो इसे चुना नहीं जा सकता।",
     devServerSaved: "डेव सर्वर सहेजा गया",

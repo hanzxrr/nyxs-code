@@ -17,6 +17,7 @@ import { installErrorReports } from "./lib/errorReports";
 import { splashGone } from "./lib/splash";
 import { initAppearance } from "./lib/appearance";
 import { installMacKeyGuard } from "./lib/macKeyGuard";
+import { installPagePointer } from "./lib/pagePointer";
 import { installNativeContextMenuGuard } from "./lib/nativeContextMenu";
 import { hydrateProviderKeys } from "./lib/settings";
 import { getCurrentUserId, getToken } from "./lib/auth";
@@ -34,7 +35,10 @@ installErrorReports();
 initTheme();
 initAppearance();
 installNativeContextMenuGuard();
-if (/Mac/i.test(navigator.platform || navigator.userAgent)) installMacKeyGuard();
+if (/Mac/i.test(navigator.platform || navigator.userAgent)) {
+  installMacKeyGuard();
+  installPagePointer();
+}
 
 function mount(): void {
   createRoot(document.getElementById("root")!).render(

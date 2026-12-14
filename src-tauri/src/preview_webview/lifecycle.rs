@@ -109,6 +109,10 @@ pub fn hide_all_for_reload(app: &AppHandle) {
                     clip_window(hwnd.0 as _, &[], 1.0);
                 }
             });
+            #[cfg(target_os = "macos")]
+            let _ = wv.with_webview(|pw| unsafe {
+                super::mac_holes::cut(pw.inner(), &[], false);
+            });
         }
     }
     let waiting: Vec<&str> = tabs.iter().map(|(tab, _)| tab.as_str()).collect();

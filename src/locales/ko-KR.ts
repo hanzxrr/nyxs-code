@@ -469,6 +469,7 @@ const t: Translations = {
     reload: "새로 고침",
     close: "닫기",
     writeUrlOrFile: "URL 또는 파일 입력…",
+    annotMeasure: "{key} 키를 누른 채 측정",
     openInBrowser: "브라우저에서 열기",
     inspectFailed: "이 페이지를 검사할 수 없습니다. 새로 고침(↻) 후 다시 시도하세요. HTML을 반환하지 않는 외부 URL은 선택할 수 없습니다.",
     devServerSaved: "개발 서버 저장됨",

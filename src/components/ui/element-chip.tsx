@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from "react";
 import { ChevronDown, ChevronRight, X } from "lucide-react";
-import { CursorIcon } from "@/components/ui/cursor-icon";
+import { CursorIcon } from "@/components/ui/tool-icons";
 import { elementTagLabel, type PickedElement } from "@/lib/pickedElement";
 import { useTranslations } from "@/lib/i18n";
 

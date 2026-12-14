@@ -14,6 +14,23 @@ use super::scheme::apply_scheme;
 
 const LABEL: &str = "preview-ext";
 
+/// The address a popup navigates to when its page calls `window.close()`: WebKit asks the view's
+/// UI delegate to close the window, and nothing there closes the app's, so the popup's guard
+/// closes it instead (see `POPUP_CLOSE_JS` and `open_popup`).
+#[cfg(any(target_os = "macos", test))]
+const POPUP_CLOSE_URL: &str = "nyxs-popup://close";
+
+/// Runs in every page of a tab, and so in every popup it opens (they share the tab's
+/// configuration): a window the page didn't open has nowhere to close to, as in a browser, so
+/// only a popup replaces `window.close`.
+const POPUP_CLOSE_JS: &str = r#"if (window.opener) {
+  window.close = function () { location.replace("nyxs-popup://close"); };
+}"#;
+
+/// Numbers the popups' labels, so each one has a window of its own.
+#[cfg(target_os = "macos")]
+static POPUP_SEQ: std::sync::atomic::AtomicUsize = std::sync::atomic::AtomicUsize::new(0);
+
 /// What a browser tab says it is on macOS. WKWebView's own user agent has no `Version/… Safari/…`
 /// part, and Google's sites take it for an outdated browser: YouTube Music answered "Tu navegador
 /// está obsoleto" without its player, so music never searched or played on a Mac. It is Safari's
@@ -108,7 +125,8 @@ pub async fn preview_open(
         .initialization_script(format!(
             "window.__nyxsDoc = Math.random().toString(36).slice(2);
 window.__nyxsNative = {};
-{AGENT_JS}",
+{AGENT_JS}
+{POPUP_CLOSE_JS}",
             crate::preview_cdp::AVAILABLE
         ))
         // Websites, and the user's own address bar, stay off the app's protocols: Tauri would
@@ -128,7 +146,7 @@ window.__nyxsNative = {};
             let app = app.clone();
             let tab = tab.clone();
             move |url, features| match new_window_choice(&url, features.size().is_some()) {
-                NewWindow::Popup => tauri::webview::NewWindowResponse::Allow,
+                NewWindow::Popup => open_popup(&app, &url, features),
                 NewWindow::NewTab => {
                     // The browser's view opens it in a tab of its own (PreviewView).
                     let _ = app.emit(
@@ -217,6 +235,24 @@ window.__nyxsNative = {};
     watch_address(&wv);
     watch_keys(&wv);
     watch_messages(&wv);
+    #[cfg(target_os = "macos")]
+    if let Some(main) = app.get_webview("main") {
+        use tauri::Emitter;
+        let app = app.clone();
+        let page = wv.clone();
+        let _ = main.with_webview(move |main| {
+            let main = main.inner() as usize;
+            let _ = page.with_webview(move |page| unsafe {
+                super::mac_holes::watch_pointer(
+                    main as *mut _,
+                    page.inner(),
+                    Box::new(move || {
+                        let _ = app.emit_to("main", "preview-pointer", ());
+                    }),
+                );
+            });
+        });
+    }
     #[cfg(windows)]
     {
         crate::preview_cdp::watch_network(&wv);
@@ -266,10 +302,11 @@ fn new_window_choice(url: &Url, sized: bool) -> NewWindow {
         return NewWindow::Refuse;
     }
     let blank = url.as_str() == "about:blank";
-    // On Windows the popup is WebView2's own window: none of the app's protocols or scripts
-    // reach it. Elsewhere it would share the tab's configuration, the app's protocols
-    // included, and its later navigations wouldn't pass `on_navigation`.
-    if cfg!(windows) && (sized || blank) {
+    // A window the page asked a size for, or one it opens empty to fill later, is the popup a
+    // sign-in or payment flow needs; without features it's the new tab a link opens. WebView2
+    // makes the popup's window itself on Windows, and the app makes it on macOS (see
+    // `open_popup`); Linux, without `Create`, gets a tab and the page gets no window back.
+    if cfg!(any(windows, target_os = "macos")) && (sized || blank) {
         return NewWindow::Popup;
     }
     if blank {
@@ -277,6 +314,81 @@ fn new_window_choice(url: &Url, sized: bool) -> NewWindow {
     } else {
         NewWindow::NewTab
     }
+}
+
+/// Opens the window a page asked for with `window.open`: a real popup, related to the page
+/// (`window.opener`), which sign-in and payment flows use to talk back to it and close
+/// themselves.
+fn open_popup<R: tauri::Runtime>(
+    app: &AppHandle<R>,
+    url: &Url,
+    features: tauri::webview::NewWindowFeatures,
+) -> tauri::webview::NewWindowResponse<R> {
+    // WebView2 makes it: a window of its own, with none of the app's scripts or protocols in it.
+    #[cfg(windows)]
+    {
+        let _ = (app, url, features);
+        tauri::webview::NewWindowResponse::Allow
+    }
+    // Elsewhere the app makes it, so that it passes the same guard as the tab it came from.
+    #[cfg(target_os = "macos")]
+    {
+        let n = POPUP_SEQ.fetch_add(1, std::sync::atomic::Ordering::Relaxed);
+        let label = format!("preview-popup-{n}");
+        // The opener's own webview configuration, as WebKit demands of the webview it gets
+        // back: the popup shares the tab's cookies and data store, and stays private with it.
+        let closing = app.clone();
+        let guard_label = label.clone();
+        // It starts blank because WebKit itself loads the address in the webview it gets back:
+        // loading it here too would spend a sign-in's one-time address twice.
+        let Ok(blank) = Url::parse("about:blank") else {
+            return tauri::webview::NewWindowResponse::Deny;
+        };
+        let builder = tauri::WebviewWindowBuilder::new(app, &label, WebviewUrl::External(blank))
+            .window_features(features)
+            .title(url.host_str().unwrap_or("Nyxs"))
+            .user_agent(MAC_SAFARI_UA)
+            .on_document_title_changed(|window, title| {
+                let _ = window.set_title(&title);
+            })
+            .on_navigation(move |url| {
+                if is_popup_close(url) {
+                    // Close it off this callback: taking the window away here would pull its
+                    // webview out from under WebKit, which is asking this very question.
+                    if let Some(window) = closing.get_webview_window(&guard_label) {
+                        std::thread::spawn(move || {
+                            let _ = window.close();
+                        });
+                    }
+                    return false;
+                }
+                crate::nav_guard::site_may_open(url)
+            });
+        match builder.build() {
+            Ok(window) => {
+                log::info!(
+                    "preview_open: opened a page's window for {}",
+                    log_origin(url.as_str())
+                );
+                tauri::webview::NewWindowResponse::Create { window }
+            }
+            Err(e) => {
+                log::error!("preview_open: couldn't open a page's window: {e}");
+                tauri::webview::NewWindowResponse::Deny
+            }
+        }
+    }
+    #[cfg(not(any(windows, target_os = "macos")))]
+    {
+        let _ = (app, url, features);
+        tauri::webview::NewWindowResponse::Deny
+    }
+}
+
+/// Whether a navigation is a popup's page asking to be closed (see `POPUP_CLOSE_JS`).
+#[cfg(any(target_os = "macos", test))]
+fn is_popup_close(url: &Url) -> bool {
+    url.as_str() == POPUP_CLOSE_URL
 }
 
 /// A tab's address as the log keeps it: its origin alone. The path, query and fragment can
@@ -304,7 +416,7 @@ mod tests {
         // A sign-in or payment popup needs `window.opener`: a real popup where it's safe.
         let popup = new_window_choice(&url("https://accounts.google.com/o/oauth2"), true);
         let blank = new_window_choice(&url("about:blank"), false);
-        if cfg!(windows) {
+        if cfg!(any(windows, target_os = "macos")) {
             assert_eq!((popup, blank), (NewWindow::Popup, NewWindow::Popup));
         } else {
             assert_eq!((popup, blank), (NewWindow::NewTab, NewWindow::Refuse));
@@ -314,6 +426,15 @@ mod tests {
             new_window_choice(&url("tauri://localhost/"), true),
             NewWindow::Refuse
         );
+    }
+
+    #[test]
+    fn only_its_own_address_closes_a_popup() {
+        let url = |s: &str| Url::parse(s).unwrap();
+        assert!(is_popup_close(&url(POPUP_CLOSE_URL)));
+        assert!(POPUP_CLOSE_JS.contains(POPUP_CLOSE_URL));
+        assert!(!is_popup_close(&url("https://accounts.google.com/close")));
+        assert!(!is_popup_close(&url("about:blank")));
     }
 
     #[test]
