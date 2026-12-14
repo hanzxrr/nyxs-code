@@ -78,4 +78,42 @@ describe("the side panel's width", () => {
     fireEvent(window, new Event("resize"));
     expect(widthOf(container)).toBe("800px");
   });
+
+  const resizeWindow = (width: number) => {
+    vi.stubGlobal("innerWidth", width);
+    fireEvent(window, new Event("resize"));
+  };
+
+  it.each([
+    ["with room for part of it", 1400, "1020px"],
+    ["down to the panel's minimum", 900, "600px"],
+  ])("comes back after the window shrinks and grows again, %s", (_, small, shrunk) => {
+    const { container } = render(panel("a"));
+    dragTo(container, 1150);
+    resizeWindow(small);
+    expect(widthOf(container)).toBe(shrunk);
+    // A click on the edge there chooses nothing.
+    fireEvent.mouseDown(container.querySelector("[data-panel-resize]")!);
+    fireEvent.mouseUp(document);
+    resizeWindow(2000);
+    expect(widthOf(container)).toBe("1150px");
+  });
+
+  it("opens in a small window and takes its own width once there is room, not all of it", () => {
+    localStorage.setItem(accountKey("nyxs.viewsWidth"), "1150");
+    vi.stubGlobal("innerWidth", 1400);
+    const { container } = render(panel("a"));
+    expect(widthOf(container)).toBe("1020px");
+    resizeWindow(2000);
+    expect(widthOf(container)).toBe("1150px");
+  });
+
+  it("keeps filling the room when it was dragged to the end", () => {
+    const { container } = render(panel("a"));
+    dragTo(container, 1900);
+    resizeWindow(1400);
+    expect(widthOf(container)).toBe("1020px");
+    resizeWindow(2000);
+    expect(widthOf(container)).toBe("1620px");
+  });
 });

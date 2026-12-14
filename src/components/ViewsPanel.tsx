@@ -94,12 +94,19 @@ function ViewsPanelView({ open, views, front: asked, onOpenView = nothing, onClo
   const panelVisual = usePanelVisual();
   const asideRef = useRef<HTMLElement>(null);
   const [actionsSlot, setActionsSlot] = useState<HTMLElement | null>(null);
+  // The width the user chose, which a window too small for it doesn't change: it comes back once
+  // there is room again. `maxWidth` is the room there is now.
   const [width, setWidth] = useState(() => loadViewsWidth(chatId, MIN_PANEL));
+  const [maxWidth, setMaxWidth] = useState(Infinity);
+  /** Dragged as far as it goes: it keeps filling the room beside the chat as that changes. */
+  const [pinned, setPinned] = useState(false);
+  const shownWidth = Math.max(MIN_PANEL, pinned ? maxWidth : Math.min(width, maxWidth));
   // Each session has its own width: the one coming on screen brings its own.
   const [widthChat, setWidthChat] = useState(chatId);
   if (widthChat !== chatId) {
     setWidthChat(chatId);
     setWidth(loadViewsWidth(chatId, MIN_PANEL));
+    setPinned(false);
   }
   useEffect(() => {
     if (open && chatId) keepViewsWidth(chatId, MIN_PANEL);
@@ -206,9 +213,6 @@ function ViewsPanelView({ open, views, front: asked, onOpenView = nothing, onClo
     return Math.max(MIN_PANEL, window.innerWidth - chatLeft - MIN_CHAT);
   };
 
-  const pinnedRef = useRef(false);
-  // Pinned to the edge is the other session's; this one's is worked out again from its width.
-  useLayoutEffect(() => { pinnedRef.current = false; }, [chatId]);
   const maximizedRef = useRef(false);
   /** The panel's edge is being dragged: its width lives on the element until the drag ends. */
   const panelDragRef = useRef(false);
@@ -217,24 +221,15 @@ function ViewsPanelView({ open, views, front: asked, onOpenView = nothing, onClo
     onMaximizedChange?.(maximized);
   }, [maximized, onMaximizedChange]);
 
-  useEffect(() => {
+  useLayoutEffect(() => {
     if (!open) return;
     const adjust = () => {
       // The hidden chat measures zero; its width is fitted again once it's back.
       if (maximizedRef.current || panelDragRef.current) return;
       // Minimized, the window shrinks the app's page to nothing (the window itself never gets
-      // this narrow). Fitting the panel to that pinned it to the edge, so once the window was
-      // back it stretched over the chat.
+      // this narrow): that isn't the room there is.
       if (window.innerWidth < MIN_CHAT || document.hidden) return;
-      const max = maxPanelWidth();
-      setWidth((w) => {
-        const next = pinnedRef.current ? max : Math.min(w, max);
-        // A window too narrow for the panel beside the chat leaves it at its minimum, which is
-        // also its maximum there: that says nothing of the user pinning it to the edge, and
-        // pinning it then stretched it over the chat once the window was wide again.
-        if (max > MIN_PANEL) pinnedRef.current = next >= max - 1;
-        return next;
-      });
+      setMaxWidth(maxPanelWidth());
     };
     adjust();
     window.addEventListener("resize", adjust);
@@ -292,7 +287,7 @@ function ViewsPanelView({ open, views, front: asked, onOpenView = nothing, onClo
 
   const startResize = (e: React.MouseEvent) => {
     e.preventDefault();
-    let latest = Math.max(width, MIN_PANEL);
+    let latest: number | null = null;
     const max = maxPanelWidth();
     panelDragRef.current = true;
     track(
@@ -303,7 +298,10 @@ function ViewsPanelView({ open, views, front: asked, onOpenView = nothing, onClo
       },
       () => {
         panelDragRef.current = false;
-        pinnedRef.current = latest >= max - 1;
+        // A click on the edge, or the double click that maximizes, chooses no width.
+        if (latest === null) return;
+        setMaxWidth(max);
+        setPinned(latest >= max - 1);
         setWidth(latest);
         saveViewsWidth(chatId, latest);
         requestAnimationFrame(() => window.dispatchEvent(new Event("resize")));
@@ -368,7 +366,7 @@ function ViewsPanelView({ open, views, front: asked, onOpenView = nothing, onClo
         maximized ? "flex-1 min-w-0" : "shrink-0",
         !open && "hidden",
       )}
-      style={maximized ? undefined : { width: Math.max(width, MIN_PANEL) }}
+      style={maximized ? undefined : { width: shownWidth }}
     >
       {!maximized && (
         <div data-panel-resize onMouseDown={startResize} onDoubleClick={toggleMaximize} className="absolute left-0 top-0 h-full w-1.5 cursor-col-resize z-40" />
