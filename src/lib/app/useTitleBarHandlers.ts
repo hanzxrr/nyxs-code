@@ -5,17 +5,20 @@ import type { MenuBarActions } from "@/components/titlebar/MenuBar";
 import { runShortcutAction } from "@/lib/useAppShortcuts";
 import { useStableHandlers } from "@/lib/stableProps";
 import type { TitleBarHandlers } from "@/components/app/handlerTypes";
+import type { ViewId } from "@/components/ViewsPanel";
 import type { AppScope } from "./appScope";
 
 /** The title bar's buttons and menu. */
-export function useTitleBarHandlers({ setWhatsNewOpen, toggleViewOf, workDir, setSidebarOpen, goBack, goForward, shortcutsRef, chooseWorkspace, navigate, navSnapshot }: Pick<AppScope, "setWhatsNewOpen" | "toggleViewOf" | "workDir" | "setSidebarOpen" | "goBack" | "goForward" | "shortcutsRef" | "chooseWorkspace" | "navigate" | "navSnapshot">) {
+export function useTitleBarHandlers({ setWhatsNewOpen, toggleViewOf, togglePanelOf, front, workDir, setSidebarOpen, goBack, goForward, shortcutsRef, chooseWorkspace, navigate, navSnapshot }: Pick<AppScope, "setWhatsNewOpen" | "toggleViewOf" | "togglePanelOf" | "front" | "workDir" | "setSidebarOpen" | "goBack" | "goForward" | "shortcutsRef" | "chooseWorkspace" | "navigate" | "navSnapshot">) {
   "use no memo"; // App isn't compiled either: what it memoizes, it memoizes by hand.
+  // Changes takes about a second of git runs to read: they start when the pointer reaches its
+  // item (or the panel's button, when it's the view that shows), and it usually opens with them done.
+  const prepareView = (v: ViewId) => { if (v === "diff" && workDir) prefetchChanges(workDir, diffModeFor(workDir), loadDiffSettings().hideWhitespace); };
   const titleBarHandlers = useStableHandlers<TitleBarHandlers>({
     onWhatsNew: () => setWhatsNewOpen(true),
     onToggleView: toggleViewOf,
-    // Changes takes about a second of git runs to read: they start when the pointer reaches
-    // its button, and the view usually opens with them done.
-    onPrepareView: (v) => { if (v === "diff" && workDir) prefetchChanges(workDir, diffModeFor(workDir), loadDiffSettings().hideWhitespace); },
+    onTogglePanel: togglePanelOf,
+    onPreparePanel: () => { if (front) prepareView(front); },
     onToggleSidebar: () => setSidebarOpen((o) => !o),
     onBack: goBack,
     onForward: goForward,
@@ -30,5 +33,5 @@ export function useTitleBarHandlers({ setWhatsNewOpen, toggleViewOf, workDir, se
     goForward,
     cycleSession: (step) => shortcutsRef.current?.cycleSession(step),
   });
-  return { titleBarHandlers, titleBarMenu };
+  return { titleBarHandlers, titleBarMenu, prepareView };
 }

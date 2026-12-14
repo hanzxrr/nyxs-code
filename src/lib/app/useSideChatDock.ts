@@ -5,7 +5,7 @@ import { withView, withoutView } from "@/lib/useChatViews";
 import type { AppScope } from "./appScope";
 
 /** The session's side chat as a view of its panel, or a card. */
-export function useSideChatDock({ activeId, patchViews, openViews, activeChat }: Pick<AppScope, "activeId" | "patchViews" | "openViews" | "activeChat">) {
+export function useSideChatDock({ activeId, patchViews, openViews, currentViews, activeChat }: Pick<AppScope, "activeId" | "patchViews" | "openViews" | "currentViews" | "activeChat">) {
   "use no memo"; // App isn't compiled either: what it memoizes, it memoizes by hand.
   // Each session's side chat: a view of its own panel, so switching sessions hides it with the
   // rest of the panel; its minimized card shows only for the session on screen.
@@ -18,6 +18,7 @@ export function useSideChatDock({ activeId, patchViews, openViews, activeChat }:
     return () => setSideChatHost(null);
   }, [patchViews]);
   const sideDocked = openViews.includes("sidechat");
+  const sideTab = currentViews?.views.includes("sidechat") ?? false;
   // A minimized panel opened again, from its card or its title-bar button: its card goes.
   useEffect(() => {
     if (openViews.includes("preview")) forgetMinimized("preview");
@@ -31,7 +32,7 @@ export function useSideChatDock({ activeId, patchViews, openViews, activeChat }:
   useEffect(() => {
     setSideChatAvailable(sideAvailable);
     // Emptied by /clear while open.
-    if (!sideAvailable && (sideDocked || sideFloating)) closeSideChat();
-  }, [sideAvailable, sideDocked, sideFloating]);
+    if (!sideAvailable && (sideTab || sideFloating)) closeSideChat();
+  }, [sideAvailable, sideTab, sideFloating]);
   return { sideDocked, sideFloating };
 }

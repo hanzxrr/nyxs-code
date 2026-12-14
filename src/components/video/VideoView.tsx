@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import { open as openDialog } from "@tauri-apps/plugin-dialog";
-import { AlertTriangle, Clapperboard, ExternalLink, Loader2, Maximize2, Minimize2, RefreshCw, X } from "lucide-react";
+import { AlertTriangle, Clapperboard, ExternalLink, Loader2, RefreshCw } from "lucide-react";
 import { accountKey } from "@/lib/accountScope";
 import { subscribeFsChange } from "@/lib/fsWatch";
 import { useTranslations } from "@/lib/i18n";
@@ -62,15 +62,12 @@ const errText = (e: unknown) => (e instanceof Error ? e.message : String(e));
 interface Props {
   workspace: string | null;
   chatId?: string;
-  onClose: () => void;
-  onToggleMaximize: () => void;
-  maximized: boolean;
   /** False while the panel keeps it mounted but out of sight. */
   visible?: boolean;
 }
 
 /** The Video view of the right-hand panel: the project picker, then the editor. */
-export function VideoView({ workspace, chatId, onClose, onToggleMaximize, maximized, visible = true }: Props) {
+export function VideoView({ workspace, chatId, visible = true }: Props) {
   const t = useTranslations().videoPanel;
   const [env, setEnv] = useState<VideoEnv | null>(null);
   const [envError, setEnvError] = useState<string | null>(null);
@@ -273,17 +270,6 @@ export function VideoView({ workspace, chatId, onClose, onToggleMaximize, maximi
       .finally(() => setInstalling(null));
   };
 
-  const viewButtons = (
-    <>
-      <button type="button" onClick={onToggleMaximize} aria-label={maximized ? t.restore : t.maximize} data-tooltip={maximized ? t.restore : t.maximize} className="rounded-[6px] p-1.5 text-text-400 hover:bg-bg-200 hover:text-text-200">
-        {maximized ? <Minimize2 className="h-4 w-4" /> : <Maximize2 className="h-4 w-4" />}
-      </button>
-      <button type="button" onClick={onClose} aria-label={t.close} data-tooltip={t.close} className="rounded-[6px] p-1.5 text-text-400 hover:bg-bg-200 hover:text-text-200">
-        <X className="h-4 w-4" />
-      </button>
-    </>
-  );
-
   const copyName = useCallback((name: string) => t.duplicateName.replace("{name}", name), [t.duplicateName]);
   const actions = useProjectActions({ workspace, copyName, refresh, openSlug, open });
   const deleteDialog = actions.confirmDelete && (
@@ -316,7 +302,7 @@ export function VideoView({ workspace, chatId, onClose, onToggleMaximize, maximi
   if (workspace && envOk && runtimeReady && project) {
     return (
       <>
-        <VideoEditor key={`${workspace}|${project.slug}`} workspace={workspace} project={project} start={start} onBack={() => open(null)} viewButtons={viewButtons} projectActions={actions} visible={visible} thumbUpdate={thumbs[project.slug]} chatId={chatId} />
+        <VideoEditor key={`${workspace}|${project.slug}`} workspace={workspace} project={project} start={start} onBack={() => open(null)} projectActions={actions} visible={visible} thumbUpdate={thumbs[project.slug]} chatId={chatId} />
         {deleteDialog}
         <VideoConfirmHost />
       </>
@@ -325,13 +311,6 @@ export function VideoView({ workspace, chatId, onClose, onToggleMaximize, maximi
 
   return (
     <div className="flex h-full min-h-0 flex-col">
-      <div className="flex items-center justify-between px-3 py-2">
-        <div className="flex items-center gap-2 text-[13px] font-medium text-text-100">
-          <Clapperboard className="h-4 w-4 text-text-300" />
-          <span>{t.title}</span>
-        </div>
-        <div className="flex items-center gap-0.5">{viewButtons}</div>
-      </div>
       <div className="min-h-0 flex-1">
         {!workspace ? (
           <Centered>

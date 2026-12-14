@@ -16,6 +16,7 @@ const CUBE = (() => {
 
 test("a 3D model opens in the Files panel's 3D view", async ({ page, app }) => {
   await app({ files: { "cube.stl": CUBE } });
+  await page.getByRole("button", { name: "Show side panel" }).click();
   await page.getByRole("button", { name: "Files", exact: true }).click();
   await page.getByText("cube.stl", { exact: true }).first().click();
   const view = page.getByRole("img", { name: "3D view of cube.stl" });

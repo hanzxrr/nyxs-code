@@ -13,8 +13,10 @@ import { claimDraftPanelVisual, dropPanelVisual, setPanelVisualChat } from "@/li
 
 export interface ChatViews {
   open: boolean;
-  /** The views laid out side by side in the panel, in the order they were opened. */
+  /** The views open in the panel, each with its tab, in the order they were opened. */
   views: ViewId[];
+  /** The one it shows (see `frontView`). */
+  front?: ViewId | null;
   previewFile: string;
   slot: string;
   previewStarted: boolean;
@@ -85,28 +87,36 @@ function agentTouch(cur: ChatViews): Partial<ChatViews> {
 /** Whether a mounted browser shows any page. One put to sleep has no tabs mounted. */
 const slotHasPages = (slot: string) => previewTabsOf(slot).some((t) => t.page.kind !== "empty");
 
-const MAX_PANES = 4;
+/** The view the panel shows: the others open in it are behind, as tabs. */
+export function frontView(cur: Pick<ChatViews, "views" | "front">): ViewId | null {
+  return cur.front && cur.views.includes(cur.front) ? cur.front : cur.views.at(-1) ?? null;
+}
 
-/** Shows a view beside the ones already open; past MAX_PANES the oldest makes room. A hidden
- *  panel comes back with just that view. */
+/** Shows a view in front, with its tab added when it wasn't open. */
 export function withView(cur: ChatViews, v: ViewId): Partial<ChatViews> {
-  if (!cur.open) return { open: true, views: [v] };
-  if (cur.views.includes(v)) return {};
-  return { views: [...cur.views, v].slice(-MAX_PANES) };
+  return { open: true, front: v, views: cur.views.includes(v) ? cur.views : [...cur.views, v] };
 }
 
-/** Whether the browser can come up in the panel without closing another view. */
-export function autoOpenFits(cur: ChatViews): boolean {
-  return !cur.open || cur.views.includes("preview") || cur.views.length < MAX_PANES;
+/** Adds a view's tab. The panel comes up with it when it was hidden, but the view the user has in
+ *  front stays there. */
+export function withViewBehind(cur: ChatViews, v: ViewId): Partial<ChatViews> {
+  const front = cur.open ? frontView(cur) : null;
+  return front ? { ...withView(cur, v), front } : withView(cur, v);
 }
 
+/** Closes a view's tab. The one before it comes to the front (or the next), and the panel hides
+ *  with its last one. */
 export function withoutView(cur: ChatViews, v: ViewId): Partial<ChatViews> {
-  const rest = cur.views.filter((x) => x !== v);
-  return rest.length ? { views: rest } : { open: false };
+  const at = cur.views.indexOf(v);
+  if (at < 0) return {};
+  const views = cur.views.filter((x) => x !== v);
+  if (!views.length) return { open: false, views, front: null };
+  return { views, front: frontView(cur) === v ? views[Math.max(0, at - 1)] : frontView(cur) };
 }
 
+/** A view's shortcut: brings it to the front, or hides the panel when it's there already. */
 export function toggledView(cur: ChatViews, v: ViewId): Partial<ChatViews> {
-  return cur.open && cur.views.includes(v) ? withoutView(cur, v) : withView(cur, v);
+  return cur.open && frontView(cur) === v ? { open: false } : withView(cur, v);
 }
 
 /** The project a chat's panel belongs to: the chat's own folder, and the open project only for
@@ -151,7 +161,7 @@ function catchUpSlots(taken: Record<string, ChatViews>): void {
 
 const freshChatViews = (taken: Record<string, ChatViews>): ChatViews => ({
   open: false,
-  views: ["preview"],
+  views: [],
   previewFile: "",
   slot: nextSlot(taken),
   previewStarted: false,
@@ -167,13 +177,12 @@ export function restoreChatViews(): Record<string, ChatViews> {
   for (const v of Object.values(saved)) {
     // Saved before the panel could hold several views.
     if (!Array.isArray(v.views)) v.views = [(v as { view?: ViewId }).view ?? "preview"];
+    // Saved while a chat that never opened its panel had the browser in it.
+    if (!v.open && v.front === undefined && !v.previewStarted) v.views = v.views.filter((id) => id !== "preview");
     // A view that no longer exists would come back as an empty pane, and the side chat's
     // conversation lives in memory: after a reload it would come back empty.
     v.views = v.views.filter((id) => (id as string) !== "music" && id !== "sidechat");
-    if (!v.views.length) {
-      v.views = ["preview"];
-      v.open = false;
-    }
+    if (!v.views.length) v.open = false;
     // Saved while two chats shared a slot: the second gets a browser of its own.
     if (seen.has(v.slot)) v.slot = nextSlot(saved);
     seen.add(v.slot);
@@ -209,7 +218,9 @@ export function useChatViews(
   }, []);
   const currentViews = viewsByChat[viewKey];
   const viewsOpen = currentViews?.open ?? false;
-  const openViews = useMemo(() => (viewsOpen ? currentViews?.views ?? [] : []), [viewsOpen, currentViews?.views]);
+  const front = currentViews ? frontView(currentViews) : null;
+  /** What is on screen: the view in front, while the panel is open. */
+  const openViews = useMemo<ViewId[]>(() => (viewsOpen && front ? [front] : []), [viewsOpen, front]);
   const previewShown = openViews.includes("preview");
   const patchViews = useCallback((patch: (cur: ChatViews) => Partial<ChatViews>) => {
     setViewsByChat((prev) => {
@@ -218,14 +229,18 @@ export function useChatViews(
       return { ...prev, [key]: { ...cur, ...patch(cur) } };
     });
   }, []);
-  const setViewsOpen = useCallback((open: boolean) => patchViews(() => ({ open })), [patchViews]);
+  /** A browser used behind another tab runs out of sight, as one of a chat in the background. */
+  const startedBehind = useCallback((cur: ChatViews): Partial<ChatViews> => {
+    const key = viewKeyRef.current;
+    return cur.previewStarted ? {} : { previewStarted: true, usedAt: Date.now(), workspace: key === DRAFT_VIEWS ? null : workspaceOfRef.current(key) };
+  }, []);
   /** Opens a page in the browser of `chat`: the panel comes up for the chat on screen, and a chat
    *  in the background loads it out of sight, never in the browser the user is looking at. */
   const showPreviewOf = useCallback((chat: string, previewFile: string, opts?: { auto?: boolean }) => {
     if (chat === viewKeyRef.current) {
-      // A file the agent wrote doesn't push out a view the user has open: with the panel full,
-      // the browser takes the file without coming up.
-      patchViews((cur) => ({ previewFile, ...agentTouch(cur), ...(opts?.auto && !autoOpenFits(cur) ? {} : withView(cur, "preview")) }));
+      // A file the agent wrote doesn't take the place of the view the user has in front: the
+      // browser takes the file in a tab behind it.
+      patchViews((cur) => ({ previewFile, ...agentTouch(cur), ...startedBehind(cur), ...(opts?.auto ? withViewBehind(cur, "preview") : withView(cur, "preview")) }));
       return;
     }
     setViewsByChat((prev) => {
@@ -233,7 +248,7 @@ export function useChatViews(
       const now = Date.now();
       return { ...prev, [chat]: { ...cur, previewFile, previewStarted: true, usedAt: now, agentAt: now, workspace: workspaceOfRef.current(chat) } };
     });
-  }, [patchViews]);
+  }, [patchViews, startedBehind]);
   const openView = useCallback((v: ViewId) => patchViews((cur) => withView(cur, v)), [patchViews]);
   const claimDraftViews = useCallback((id: string) => {
     claimDraftPanelVisual(id);
@@ -287,7 +302,8 @@ export function useChatViews(
     const onShow = (e: Event) => {
       const chat = (e as CustomEvent<{ chat?: string } | undefined>).detail?.chat;
       if (!chat || chat === viewKeyRef.current) {
-        patchViews((cur) => ({ ...withView(cur, "preview"), ...agentTouch(cur) }));
+        // Each of its commands asks for it: one the user left behind another tab stays there.
+        patchViews((cur) => ({ ...(cur.open && cur.views.includes("preview") ? startedBehind(cur) : withView(cur, "preview")), ...agentTouch(cur) }));
         return;
       }
       setViewsByChat((prev) => {
@@ -348,7 +364,7 @@ export function useChatViews(
       window.removeEventListener(OPEN_PREVIEW_EVENT, onShow);
       window.removeEventListener(OPEN_FILE_EVENT, onFile);
     };
-  }, [patchViews]);
+  }, [patchViews, startedBehind]);
 
   return {
     currentViews,
@@ -356,7 +372,7 @@ export function useChatViews(
     openViews,
     previewSlots,
     patchViews,
-    setViewsOpen,
+    front,
     showPreviewOf,
     openView,
     claimDraftViews,

@@ -5,10 +5,7 @@ import {
   GitBranch,
   ListTree,
   Loader2,
-  Maximize2,
-  Minimize2,
   Search,
-  X,
 } from "lucide-react";
 import { cn } from "@/lib/utils";
 import { useTranslations } from "@/lib/i18n";
@@ -52,16 +49,10 @@ function DiffPanelView({
   workspace,
   refreshKey = 0,
   focus,
-  onClose,
-  onToggleMaximize,
-  maximized = false,
 }: {
   workspace: string | null;
   refreshKey?: number;
   focus?: DiffFocus | null;
-  onClose?: () => void;
-  onToggleMaximize?: () => void;
-  maximized?: boolean;
 }) {
   const t = useTranslations().views;
   const tComments = useTranslations().diffComments;
@@ -321,16 +312,6 @@ function DiffPanelView({
           onExpandAll={() => setCollapsed(new Set())}
           onRefresh={() => void load()}
         />
-        {onToggleMaximize && (
-          <button type="button" onClick={onToggleMaximize} aria-label={maximized ? t.showChat : t.diffExpandPanel} data-tooltip={maximized ? t.showChat : t.diffExpandPanel} className={iconBtn}>
-            {maximized ? <Minimize2 className="w-4 h-4" /> : <Maximize2 className="w-4 h-4" />}
-          </button>
-        )}
-        {onClose && (
-          <button type="button" onClick={onClose} aria-label={t.close} data-tooltip={t.close} className={iconBtn}>
-            <X className="w-4 h-4" />
-          </button>
-        )}
       </div>
 
       <ReviewBar workspace={workspace} />

@@ -23,7 +23,7 @@ export function useSideChatProps({ modelOptions, h, workspace, sideDocked, sideF
     [activeId, sideMessages, effectiveModel, settings, sideChatInput],
   );
   const sideChatView = useCallback(
-    (pane: { onToggleMaximize: () => void; maximized: boolean }) => <SideChatPane key={sideKey(activeId)} {...sideChatProps} {...pane} />,
+    () => <SideChatPane key={sideKey(activeId)} {...sideChatProps} />,
     [activeId, sideChatProps],
   );
   return { sideChatProps, sideChatView };

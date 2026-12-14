@@ -1,23 +1,29 @@
 import type { ViewId } from "@/components/ViewsPanel";
 import { toggleSideChat } from "@/lib/sideChat";
-import { toggleViewGuarded } from "@/lib/viewCloseGuard";
 import { toggledView, withView } from "@/lib/useChatViews";
 import type { AppScope } from "./appScope";
 
-/** The views menu and its shortcuts: closing a view (Files with an unsaved file) asks as its X does. */
+type ToggleEnv = Pick<AppScope, "section" | "navigate" | "navSnapshot" | "patchViews">;
+
+/** The panel belongs to the session (see panelShown): from a full page (Plugins, Routines…) its
+ *  buttons and shortcuts go back to the session, where it shows, instead of changing it unseen. */
+function backToSession({ section, navigate, navSnapshot }: ToggleEnv): boolean {
+  if (section === "code") return false;
+  navigate(navSnapshot({ section: "code", settingsOpen: false, settingsSection: undefined }));
+  return true;
+}
+
+/** The View menu and the views' shortcuts. */
 // The side chat has a conversation to forget on close and a minimized card besides the view.
-export function toggleSessionView(v: ViewId, env: Pick<AppScope, "section" | "navigate" | "navSnapshot" | "openViews" | "patchViews">) {
-  const { section, navigate, navSnapshot, openViews, patchViews } = env;
-  // The panel belongs to the session (see panelShown): from a full page (Plugins, Routines…)
-  // a view's button goes back to the session with that view open, instead of closing it
-  // unseen.
-  if (section !== "code") {
-    navigate(navSnapshot({ section: "code", settingsOpen: false, settingsSection: undefined }));
-    if (openViews.includes(v)) return;
-    if (v === "sidechat") toggleSideChat();
-    else patchViews((cur) => withView(cur, v));
-    return;
-  }
+export function toggleSessionView(v: ViewId, env: ToggleEnv & Pick<AppScope, "openViews">) {
+  const back = backToSession(env);
+  if (back && env.openViews.includes(v)) return;
   if (v === "sidechat") toggleSideChat();
-  else toggleViewGuarded(v, openViews.includes(v), () => patchViews((cur) => toggledView(cur, v)));
+  else env.patchViews((cur) => (back ? withView(cur, v) : toggledView(cur, v)));
+}
+
+/** Shows or hides the panel. Hidden, everything open in it stays as it was. */
+export function togglePanel(env: ToggleEnv) {
+  const back = backToSession(env);
+  env.patchViews((cur) => ({ open: back || !cur.open }));
 }

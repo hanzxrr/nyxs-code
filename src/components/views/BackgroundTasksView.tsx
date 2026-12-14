@@ -1,7 +1,10 @@
 import { useEffect, useRef, useState, useSyncExternalStore } from "react";
 import { invoke } from "@/lib/ipc";
-import { Boxes, ChevronDown, ChevronRight, Loader2, Maximize2, Minimize2, Square, Trash, X } from "lucide-react";
+import { Boxes, ChevronDown, ChevronRight, Loader2, Square, Trash } from "lucide-react";
 import { useTranslations, type Translations } from "@/lib/i18n";
+import { PanelActions } from "@/components/panel/PanelActions";
+import { PANEL_BUTTON } from "@/components/panel/panelSlot";
+import { cn } from "@/lib/utils";
 import { stripAnsi } from "@/lib/ansi";
 import { WorkflowCounts, WorkflowProgress } from "@/components/WorkflowProgress";
 import { getWorkflowStore, resetWorkflow } from "@/lib/workflowSession";
@@ -267,16 +270,10 @@ function WorkflowGroup({ store }: { store: WorkflowStore }) {
 export function BackgroundTasksView({
   sessionId = "draft",
   workspace,
-  onClose,
-  onToggleMaximize,
-  maximized = false,
 }: {
   sessionId?: string;
   /** Only this project's tasks are shown: mixing every project's was confusing. */
   workspace?: string | null;
-  onClose?: () => void;
-  onToggleMaximize?: () => void;
-  maximized?: boolean;
 }) {
   const t = useTranslations().views;
   const { list, setShells } = useBgShells(workspace);
@@ -302,33 +299,20 @@ export function BackgroundTasksView({
       .catch(() => {});
   };
 
-  const iconBtn = "p-1.5 rounded-md text-text-400 hover:text-text-100 hover:bg-bg-200 transition-colors disabled:opacity-40 disabled:pointer-events-none";
-
   return (
     <div className="h-full flex flex-col">
-      <div className="flex items-center gap-1 px-3 py-2">
-        <span className="flex-1 truncate text-[13px] font-medium text-text-100">{t.backgroundTasks}</span>
-        <button onClick={clearFinished} disabled={finished.length === 0 && !workflowFinished} aria-label={t.clearFinished} data-tooltip={t.clearFinished} className={iconBtn}>
+      <PanelActions>
+        <button onClick={clearFinished} disabled={finished.length === 0 && !workflowFinished} aria-label={t.clearFinished} data-tooltip={t.clearFinished} className={cn(PANEL_BUTTON, "disabled:pointer-events-none disabled:opacity-40")}>
           <Trash className="w-4 h-4" strokeWidth={1.75} />
         </button>
-        {onToggleMaximize && (
-          <button onClick={onToggleMaximize} aria-label={maximized ? t.showChat : t.diffExpandPanel} data-tooltip={maximized ? t.showChat : t.diffExpandPanel} className={iconBtn}>
-            {maximized ? <Minimize2 className="w-4 h-4" /> : <Maximize2 className="w-4 h-4" />}
-          </button>
-        )}
-        {onClose && (
-          <button onClick={onClose} aria-label={t.close} data-tooltip={t.close} className={iconBtn}>
-            <X className="w-4 h-4" />
-          </button>
-        )}
-      </div>
+      </PanelActions>
       {rows.length === 0 && !hasWorkflow ? (
         <div className="flex flex-1 flex-col items-center justify-center text-center px-6">
           <Boxes className="w-7 h-7 text-text-500 mb-2" />
           <p className="text-sm text-text-300">{t.noBackgroundTasks}</p>
         </div>
       ) : (
-        <div className="flex-1 min-h-0 overflow-y-auto custom-scrollbar px-1.5 pb-3 flex flex-col gap-2">
+        <div className="flex-1 min-h-0 overflow-y-auto custom-scrollbar px-1.5 py-3 flex flex-col gap-2">
           <WorkflowGroup store={workflowStore} />
           <TaskGroup label={t.running} rows={running} now={now} focus={focus} />
           <TaskGroup

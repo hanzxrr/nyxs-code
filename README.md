@@ -42,8 +42,8 @@ the model you prefer, and <strong>every change it makes can be rewound.</strong>
   local model through Ollama or LM Studio, or run Claude Code, Codex, Cursor and other agent
   CLIs inside Nyxs with your existing subscription.
 - **Everything an agent needs in one window.** Chat, terminal, file tree, diff review, browser
-  preview, background tasks and a video editor sit side by side, and the agent can use all of
-  them.
+  preview, background tasks and a video editor open as tabs of one side panel, and the agent can
+  use all of them.
 - **Safe to let loose.** Every change is tracked in a shadow git repository, so you can rewind
   the code, the conversation or both to any message. Permission modes and per-tool rules
   decide what runs without asking.

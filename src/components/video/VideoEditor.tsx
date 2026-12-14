@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState, type ReactNode } from "react";
+import { useEffect, useRef, useState } from "react";
 import { AlertTriangle, ChevronLeft, Clapperboard, Download, Loader2, PanelLeft, PanelRight, Redo2, Square, Undo2, X, Wrench } from "lucide-react";
 import { useTranslations } from "@/lib/i18n";
 import { cn } from "@/lib/utils";
@@ -37,8 +37,6 @@ interface Props {
   project: VideoProjectInfo;
   start: EditorStart | null;
   onBack: () => void;
-  /** The view's own buttons (maximize, close), at the right of the top bar. */
-  viewButtons: ReactNode;
   /** Rename, duplicate, delete… shared with the picker (VideoView owns them and the dialog). */
   projectActions: ProjectActions;
   /** False while the view is mounted but out of sight. */
@@ -49,7 +47,7 @@ interface Props {
   chatId?: string;
 }
 
-export function VideoEditor({ workspace, project, start, onBack, viewButtons, projectActions, visible, thumbUpdate, chatId }: Props) {
+export function VideoEditor({ workspace, project, start, onBack, projectActions, visible, thumbUpdate, chatId }: Props) {
   const t = useTranslations().videoPanel;
   const slug = project.slug;
   const [box, setBox] = useState<EditorBox>({ width: 1200, height: 900 });
@@ -346,8 +344,6 @@ export function VideoEditor({ workspace, project, start, onBack, viewButtons, pr
           <Button variant="primary" className="ml-1 h-7" onClick={() => setRenderOpen(true)} disabled={!comp}>
             {t.render}
           </Button>
-          <span className="mx-1 h-4 w-px bg-bg-300" />
-          {viewButtons}
         </div>
       </div>
 

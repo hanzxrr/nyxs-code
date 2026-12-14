@@ -1,10 +1,10 @@
-import { useCallback, useEffect, useLayoutEffect, useRef, useState, type Dispatch, type SetStateAction } from "react";
-import { X, Globe, Plus } from "lucide-react";
+import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, type Dispatch, type SetStateAction } from "react";
 import { listen } from "@tauri-apps/api/event";
 import { invoke } from "@/lib/ipc";
 import { cn } from "@/lib/utils";
 import { loadReloadState, reloadStateEntries, saveReloadState } from "@/lib/reloadState";
 import { previewTabsOf, registerPreviewBrowser } from "@/lib/previewControl";
+import { browserTabsKey, usePublishPanelTabs } from "@/lib/panelTabs";
 import { pickAgentTab } from "@/lib/previewTabs";
 import { useTranslations } from "@/lib/i18n";
 import type { PageSnapshot, PreviewProps } from "./preview/helpers";
@@ -71,14 +71,8 @@ function useAgentTabs(
   return useCallback((id: string) => markAgentTab(id, false), [markAgentTab]);
 }
 
-/** A tab's page icon, or the globe while there is none or it doesn't load. */
-function TabIcon({ src }: { src?: string }) {
-  const [failed, setFailed] = useState("");
-  if (!src || failed === src) return <Globe className="w-3.5 h-3.5 shrink-0 text-text-400" />;
-  return <img src={src} alt="" draggable={false} onError={() => setFailed(src)} className="w-3.5 h-3.5 shrink-0 object-contain" />;
-}
-
-/** The preview as a small browser: several tabs, Ctrl+T for a new one. */
+/** The preview as a small browser: several tabs, shown in the side panel's bar, and Ctrl+T for a
+ *  new one. */
 export function PreviewView({ persistKey, ...props }: PreviewProps & { persistKey?: string }) {
   const t = useTranslations().views;
   const [restored] = useState(() => {
@@ -151,17 +145,22 @@ export function PreviewView({ persistKey, ...props }: PreviewProps & { persistKe
     };
   }, []);
 
-  const closeTab = (id: string) => {
-    const i = tabs.findIndex((tab) => tab.id === id);
-    const rest = tabs.filter((tab) => tab.id !== id);
+  const closeTabs = (ids: string[], done?: () => void) => {
+    const rest = tabs.filter((tab) => !ids.includes(tab.id));
+    // Asked for again, what a closed tab showed has to open: the request starts over.
+    if (props.requestedFile && ids.some((id) => routed.byTab[id] === props.requestedFile)) props.onRequestClosed?.();
     if (rest.length === 0) {
+      // The browser goes with its last tab; the next open finds an empty one.
       const fresh = { id: newTabId(), fresh: true };
       setTabs([fresh]);
       setActiveId(fresh.id);
-      return;
+      props.onClose?.();
+    } else {
+      setTabs(rest);
+      const at = tabs.findIndex((tab) => tab.id === activeId);
+      if (ids.includes(activeId)) setActiveId((tabs.slice(0, at).reverse().find((tab) => rest.includes(tab)) ?? rest[0]).id);
     }
-    setTabs(rest);
-    if (id === activeId) setActiveId(rest[Math.max(0, i - 1)].id);
+    done?.();
   };
 
   useEffect(() => {
@@ -185,59 +184,15 @@ export function PreviewView({ persistKey, ...props }: PreviewProps & { persistKe
   }, []);
   const onUserLoad = useAgentTabs(slot, tabs, props.workspace, setTabs, setActiveId);
 
+  const barTabs = useMemo(() => tabs.map((tab) => ({ id: tab.id, label: labels[tab.id] || t.newTab, icon: icons[tab.id] || undefined })), [tabs, labels, icons, t.newTab]);
+  usePublishPanelTabs(browserTabsKey(slot), barTabs, activeId, { activate: setActiveId, close: closeTabs, add: newTab });
+
   if (props.requestedFile !== routed.file) {
     const tab = props.requestedFile ? tabForRequest(props.requestedFile, slot, props.workspace) : activeId;
     setTabs((list) => (list.some((t) => t.id === tab) ? list : [...list, { id: tab, fresh: true }]));
     setActiveId(tab);
     setRouted({ file: props.requestedFile, byTab: { ...routed.byTab, [tab]: props.requestedFile } });
   }
-
-  const strip = (
-    <div className="flex items-center gap-1 min-w-0 overflow-x-auto no-scrollbar">
-      {tabs.map((tab) => {
-        const on = tab.id === activeId;
-        const label = labels[tab.id] || t.newTab;
-        return (
-          <div
-            key={tab.id}
-            role="tab"
-            aria-selected={on}
-            onClick={() => setActiveId(tab.id)}
-            onMouseDown={(e) => { if (e.button === 1) { e.preventDefault(); closeTab(tab.id); } }}
-            className={cn(
-              "group flex items-center gap-1.5 h-7 pl-2 pr-1 rounded-md text-[12.5px] max-w-[11rem] shrink-0 cursor-default transition-colors",
-              on ? "bg-bg-200 text-text-100" : "text-text-300 hover:bg-bg-200/60",
-            )}
-          >
-            <TabIcon src={icons[tab.id]} />
-            <span className="min-w-0 truncate">{label}</span>
-            <button
-              type="button"
-              onClick={(e) => { e.stopPropagation(); closeTab(tab.id); }}
-              aria-label={t.closeTab}
-              className={cn(
-                "shrink-0 p-0.5 rounded text-text-400 hover:text-text-100 hover:bg-bg-300 transition-opacity",
-                on ? "opacity-100" : "opacity-0 group-hover:opacity-100",
-              )}
-            >
-              <X className="w-3 h-3" />
-            </button>
-          </div>
-        );
-      })}
-      <button
-        type="button"
-        onClick={newTab}
-        aria-label={t.newTab}
-        data-tooltip={t.newTab}
-        data-tooltip-kbd="Ctrl+T"
-        aria-keyshortcuts="Ctrl+T"
-        className="shrink-0 p-1 rounded text-text-400 hover:text-text-100 hover:bg-bg-200"
-      >
-        <Plus className="w-4 h-4" />
-      </button>
-    </div>
-  );
 
   return (
     <>
@@ -251,7 +206,6 @@ export function PreviewView({ persistKey, ...props }: PreviewProps & { persistKe
             front={tab.id === activeId}
             active={visible && tab.id === activeId}
             fresh={tab.fresh}
-            strip={strip}
             tabId={tab.id}
             onLabel={setLabel}
             onIcon={setIcon}

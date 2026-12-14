@@ -141,7 +141,7 @@ export function BrowserMenu({
   );
 
   return (
-    <div data-mod-menu ref={menuRef} role="menu" aria-label={t.browserSettings} data-webview-hole className="absolute top-9 right-2 z-30 w-72 rounded-[5px] border border-bg-300 bg-bg-100 shadow-lg p-1">
+    <div data-mod-menu ref={menuRef} role="menu" aria-label={t.browserSettings} data-webview-hole className="absolute top-1 right-2 z-30 w-72 rounded-[5px] border border-bg-300 bg-bg-100 shadow-lg p-1">
       <MenuItem onClick={openExternal} disabled={!isHttp} onHover={() => setSub(null)}>{openInLabel}</MenuItem>
       <MenuItem onClick={copyUrl} disabled={!hasPage} onHover={() => setSub(null)}>{t.copyUrl}</MenuItem>
       <MenuItem onClick={() => void saveScreenshot()} disabled={!hasPage} onHover={() => setSub(null)}>{t.saveScreenshot}</MenuItem>

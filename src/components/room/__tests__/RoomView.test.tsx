@@ -29,7 +29,7 @@ afterEach(() => {
   setSessionDirectory([]);
 });
 
-const show = () => render(<RoomView workspace={WS} onClose={() => undefined} onToggleMaximize={() => undefined} maximized={false} />);
+const show = () => render(<RoomView workspace={WS} />);
 const box = () => screen.getByRole<HTMLTextAreaElement>("textbox");
 const type = (value: string) => fireEvent.change(box(), { target: { value, selectionStart: value.length } });
 

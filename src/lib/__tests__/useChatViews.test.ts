@@ -1,7 +1,7 @@
 // @vitest-environment jsdom
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { act, renderHook } from "@testing-library/react";
-import { MAX_BUSY_PREVIEWS, restoreChatViews, useChatViews, withView } from "@/lib/useChatViews";
+import { MAX_BUSY_PREVIEWS, restoreChatViews, toggledView, useChatViews, withoutView, withView } from "@/lib/useChatViews";
 import { OPEN_PREVIEW_EVENT, registerPreviewTab } from "@/lib/previewControl";
 import { OPEN_DIFF_EVENT } from "@/lib/diffComments";
 import { requestShowPane } from "@/lib/showPane";
@@ -78,15 +78,48 @@ describe("useChatViews", () => {
     expect(result.current.previewSlots.find((p) => p.slot === result.current.currentViews?.slot)?.previewFile).toBe("index.html");
   });
 
-  it("brings up the browser for a file the agent wrote only when it closes no other view", () => {
+  it("opens a file the agent wrote behind the view the user has in front", () => {
     const { result } = renderHook(() => useChatViews("w", "D:\\w", () => "D:\\w"));
+    const slotFile = () => result.current.previewSlots.find((p) => p.slot === result.current.currentViews?.slot)?.previewFile;
+    // With nothing on screen the panel comes up with it.
     act(() => result.current.showPreviewOf("w", "D:\\w\\a.html", { auto: true }));
     expect(result.current.openViews).toEqual(["preview"]);
-    act(() => result.current.patchViews(() => ({ views: ["diff", "terminal", "files", "video"] })));
+    act(() => result.current.patchViews((cur) => withoutView(cur, "preview")));
+    act(() => result.current.openView("diff"));
     act(() => result.current.showPreviewOf("w", "D:\\w\\b.png", { auto: true }));
-    // The four views stay; the browser still takes the file.
-    expect(result.current.openViews).toEqual(["diff", "terminal", "files", "video"]);
-    expect(result.current.previewSlots.find((p) => p.slot === result.current.currentViews?.slot)?.previewFile).toBe("D:\\w\\b.png");
+    expect(result.current.openViews).toEqual(["diff"]);
+    expect(result.current.currentViews?.views).toEqual(["diff", "preview"]);
+    expect(slotFile()).toBe("D:\\w\\b.png");
+  });
+
+  it("leaves the user's tab in front while the agent works in a browser behind it", () => {
+    const { result } = renderHook(() => useChatViews("w", "D:\\w", () => "D:\\w"));
+    const command = () => act(() => { window.dispatchEvent(new CustomEvent(OPEN_PREVIEW_EVENT, { detail: { chat: "w" } })); });
+    command();
+    expect(result.current.openViews).toEqual(["preview"]);
+    act(() => result.current.openView("terminal"));
+    command();
+    expect(result.current.openViews).toEqual(["terminal"]);
+    expect(result.current.previewSlots).toHaveLength(1);
+  });
+
+  it("closes a tab onto the one before it, and the panel with the last; hidden, it keeps them", () => {
+    const { result } = renderHook(() => useChatViews("w", "D:\\w", () => "D:\\w"));
+    const open = () => [result.current.viewsOpen, result.current.front, result.current.currentViews?.views];
+    for (const v of ["diff", "files", "terminal"] as const) act(() => result.current.openView(v));
+    act(() => result.current.openView("files"));
+    expect(open()).toEqual([true, "files", ["diff", "files", "terminal"]]);
+    act(() => result.current.patchViews((cur) => toggledView(cur, "files")));
+    expect(open()).toEqual([false, "files", ["diff", "files", "terminal"]]);
+    expect(result.current.openViews).toEqual([]);
+    act(() => result.current.patchViews((cur) => toggledView(cur, "terminal")));
+    expect(open()).toEqual([true, "terminal", ["diff", "files", "terminal"]]);
+    act(() => result.current.patchViews((cur) => withoutView(cur, "diff")));
+    expect(open()).toEqual([true, "terminal", ["files", "terminal"]]);
+    act(() => result.current.patchViews((cur) => withoutView(cur, "terminal")));
+    expect(open()).toEqual([true, "files", ["files"]]);
+    act(() => result.current.patchViews((cur) => withoutView(cur, "files")));
+    expect(open()).toEqual([false, null, []]);
   });
 
   it("shows the agent's pane in its own chat's panel, and Changes the way the user opens it", () => {

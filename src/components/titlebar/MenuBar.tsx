@@ -297,7 +297,7 @@ export function MenuBar({
                     aria-label={m.label}
                     data-webview-hole
                     onMouseLeave={() => setItem(-1)}
-                    className={cn("absolute left-full -top-1 ml-1.5 w-64", PANEL)}
+                    className={cn("absolute left-full -top-1 ml-1.5 w-80", PANEL)}
                   >
                     {m.items.map((it, j) =>
                       it === null ? (

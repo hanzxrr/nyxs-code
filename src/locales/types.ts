@@ -483,11 +483,11 @@ export interface Translations {
     annotRedo: string;
     annotClear: string;
     annotAddToChat: string;
+    annotMeasure: string;
     annotClose: string;
     reload: string;
     close: string;
     writeUrlOrFile: string;
-    annotMeasure: string;
     openInBrowser: string;
     inspectFailed: string;
     devServerSaved: string;
@@ -574,6 +574,13 @@ export interface Translations {
     viewFailed: string;
     viewFailedDesc: string;
     viewRetry: string;
+    showPanel: string;
+    hidePanel: string;
+    panelTabs: string;
+    closeOtherTabs: string;
+    closeTabsToRight: string;
+    closeAllTabs: string;
+    movedTab: string;
   };
   question: {
     agentAsks: string;
@@ -1380,6 +1387,7 @@ export interface Translations {
       compactSection: string;
       compactTitle: string;
       compactDesc: string;
+      compactUnset: string;
       sandboxSection: string;
       sandboxTitle: string;
       sandboxDesc: string;
@@ -1387,7 +1395,6 @@ export interface Translations {
       sandboxOffHint: string;
       sandboxOn: string;
       sandboxOnHint: string;
-      compactUnset: string;
       sandboxStrict: string;
       sandboxStrictHint: string;
       sandboxUnavailable: string;

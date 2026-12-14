@@ -1,6 +1,7 @@
 import { useEffect, useMemo, useRef, useState, type ComponentProps, type PointerEvent as ReactPointerEvent } from "react";
-import { Maximize2, MessageCircleQuestion, Minimize2, PanelRight, PictureInPicture2, X } from "lucide-react";
+import { MessageCircleQuestion, PanelRight, X } from "lucide-react";
 import { Message, type ChatMessage } from "@/components/Message";
+import { PanelActions } from "@/components/panel/PanelActions";
 import { ScrollToBottom } from "@/components/ScrollToBottom";
 import { ClaudeChatInput } from "@/components/ui/claude-style-chat-input";
 import { useChatScroll } from "@/lib/useChatScroll";
@@ -11,7 +12,6 @@ import {
   closeSideChat,
   dockSideChat,
   hasSideSession,
-  minimizeSideChat,
   nearestCorner,
   setSideAbort,
   setSideCorner,
@@ -148,32 +148,16 @@ function SideChatBody({ chatId, messages, modelId, settings, input }: SideChatPr
 
 const headerButton = "p-1.5 rounded-[6px] text-text-400 hover:text-text-200 hover:bg-bg-200";
 
-/** The side chat as a view of the session's panel: minimize, maximize and close. */
-export function SideChatPane(props: SideChatProps & { onToggleMaximize: () => void; maximized: boolean }) {
+/** The side chat as a view of the session's panel, whose tab bar has its minimize, expand and
+ *  close. */
+export function SideChatPane(props: SideChatProps) {
   const t = useTranslations().sideChat;
-  const tViews = useTranslations().views;
-  const { onToggleMaximize, maximized, ...body } = props;
   return (
     <div className="flex h-full min-h-0 flex-col">
-      <div className="flex items-center justify-between px-3 py-2">
-        <div className="flex min-w-0 items-center gap-2">
-          <MessageCircleQuestion className="h-4 w-4 shrink-0 text-text-300" />
-          <span className="truncate text-[13px] font-medium text-text-100">{t.title}</span>
-          <span className="truncate text-[12px] text-text-400">{t.notSaved}</span>
-        </div>
-        <div className="flex shrink-0 items-center gap-0.5">
-          <button type="button" onClick={minimizeSideChat} aria-label={t.minimize} data-tooltip={t.minimize} className={headerButton}>
-            <PictureInPicture2 className="h-4 w-4" />
-          </button>
-          <button type="button" onClick={onToggleMaximize} aria-label={maximized ? tViews.showChat : tViews.diffExpandPanel} className={headerButton}>
-            {maximized ? <Minimize2 className="h-4 w-4" /> : <Maximize2 className="h-4 w-4" />}
-          </button>
-          <button type="button" onClick={closeSideChat} aria-label={t.close} className={headerButton}>
-            <X className="h-4 w-4" />
-          </button>
-        </div>
-      </div>
-      <SideChatBody {...body} />
+      <PanelActions>
+        <span className="max-w-[12rem] truncate px-1 text-[12px] text-text-400">{t.notSaved}</span>
+      </PanelActions>
+      <SideChatBody {...props} />
     </div>
   );
 }

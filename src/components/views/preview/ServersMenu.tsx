@@ -1,6 +1,7 @@
 import type { Dispatch, RefObject, SetStateAction } from "react";
 import { ArrowRight, Loader2, Play, Server, Square } from "lucide-react";
 import { Button } from "@/components/ui/button";
+import { PANEL_BUTTON } from "@/components/panel/panelSlot";
 import { cn } from "@/lib/utils";
 import { useTranslations } from "@/lib/i18n";
 import type { LaunchEntry } from "@/lib/launchConfig";
@@ -89,9 +90,9 @@ export function ServersMenu({
         aria-label={t.servers}
         aria-expanded={serversOpen}
         data-tooltip={serversOpen ? undefined : t.servers}
-        className={cn("p-1 rounded hover:bg-bg-200", serversOpen ? "bg-bg-200 text-text-100" : "text-text-400 hover:text-text-100")}
+        className={cn(PANEL_BUTTON, serversOpen && "bg-bg-300 text-text-100")}
       >
-        <Server className="w-3.5 h-3.5" />
+        <Server className="h-4 w-4" />
       </button>
       {serversOpen && (
         <div data-mod-menu role="menu" data-webview-hole className="absolute right-0 top-full mt-1 z-30 w-56 rounded-[5px] border border-bg-300 bg-bg-100 shadow-lg p-1">

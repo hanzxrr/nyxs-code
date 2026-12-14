@@ -20,7 +20,7 @@ function mount() {
     openFind: vi.fn(),
     toggleSessionSearch: vi.fn(),
     toggleSidebar: vi.fn(),
-    closeViews: vi.fn(),
+    togglePanel: vi.fn(),
     toggleView: vi.fn(),
     openNewTerminal: vi.fn(),
     goBack: vi.fn(),
@@ -85,7 +85,7 @@ describe("useAppShortcuts", () => {
         expect(e.defaultPrevented, `${key} (${flagged})`).toBe(false);
       }
     }
-    expect(a.closeViews).not.toHaveBeenCalled();
+    expect(a.togglePanel).not.toHaveBeenCalled();
     expect(a.toggleShortcuts).not.toHaveBeenCalled();
   });
 
@@ -98,7 +98,7 @@ describe("useAppShortcuts", () => {
     press({ key: ",", code: "Comma", ctrlKey: true });
     expect(a.toggleShortcuts).toHaveBeenCalledTimes(1);
     expect(a.toggleSidebar).toHaveBeenCalledTimes(1);
-    expect(a.closeViews).toHaveBeenCalledTimes(1);
+    expect(a.togglePanel).toHaveBeenCalledTimes(1);
     expect(a.toggleSettings).toHaveBeenCalledTimes(1);
   });
 
@@ -123,7 +123,7 @@ describe("useAppShortcuts", () => {
     press({ key: "?", code: "Slash", ctrlKey: true, shiftKey: true });
     expect(a.toggleShortcuts).toHaveBeenCalledTimes(1);
     expect(a.toggleSidebar).toHaveBeenCalledTimes(1);
-    expect(a.closeViews).toHaveBeenCalledTimes(1);
+    expect(a.togglePanel).toHaveBeenCalledTimes(1);
     expect(a.newChat).toHaveBeenCalledTimes(1);
     expect(a.toggleView).toHaveBeenCalledWith("diff");
   });

@@ -23,10 +23,3 @@ export function closeViewGuarded(view: string, close: () => void, cancel?: () =>
 export function leaveViewGuarded(view: string): Promise<boolean> {
   return new Promise((resolve) => closeViewGuarded(view, () => resolve(true), () => resolve(false)));
 }
-
-/** Toggles a view (the views menu, its shortcut): closing it goes through its guard, opening it
- *  doesn't. */
-export function toggleViewGuarded(view: string, isOpen: boolean, toggle: () => void): void {
-  if (isOpen) closeViewGuarded(view, toggle);
-  else toggle();
-}

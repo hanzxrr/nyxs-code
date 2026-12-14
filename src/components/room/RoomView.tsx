@@ -1,5 +1,5 @@
 import { useEffect, useLayoutEffect, useMemo, useRef, useState, type CSSProperties } from "react";
-import { Check, CheckCheck, Maximize2, MessagesSquare, Minimize2, Pin, PinOff, Reply, X } from "lucide-react";
+import { Check, CheckCheck, MessagesSquare, Pin, PinOff, Reply } from "lucide-react";
 import { getLanguage, useTranslations } from "@/lib/i18n";
 import { openSession, useSessionDirectory } from "@/lib/sessionDirectory";
 import { postAsUser } from "@/lib/room/roomPost";
@@ -18,7 +18,6 @@ const COLORS = ["var(--success)", "var(--warning)", "var(--inline-code-fg)", "co
 /** How many messages are drawn at once; reaching the top brings the ones before. */
 const PAGE = 120;
 
-const headerButton = "p-1.5 rounded-[6px] text-text-400 hover:text-text-200 hover:bg-bg-200";
 const bubbleButton = "rounded-[6px] p-1 text-text-400 hover:bg-bg-200 hover:text-text-100";
 
 /** "Conexiones MCP a Rust" → "CM". */
@@ -39,9 +38,8 @@ function dayLabel(at: number, now: number, locale: string): string {
 }
 
 /** The project's room: a group chat of its sessions and the user, like any messaging app's. */
-export function RoomView({ workspace, onClose, onToggleMaximize, maximized }: { workspace: string | null; onClose: () => void; onToggleMaximize: () => void; maximized: boolean }) {
+export function RoomView({ workspace }: { workspace: string | null }) {
   const t = useTranslations().room;
-  const tViews = useTranslations().views;
   const locale = getLanguage();
   const messages = useRoom(workspace);
   const team = useRoomTeam(workspace);
@@ -133,14 +131,6 @@ export function RoomView({ workspace, onClose, onToggleMaximize, maximized }: { 
             <p className="truncate text-[13px] font-medium leading-[18px] text-text-100">{workspace ? t.roomOf.replace("{project}", workspaceName(workspace)) : t.title}</p>
             {workspace && <p className="truncate text-[12px] leading-4 text-text-400">{[...team.map((m) => m.title), t.you].join(", ")}</p>}
           </div>
-        </div>
-        <div className="flex shrink-0 items-center gap-0.5">
-          <button type="button" onClick={onToggleMaximize} aria-label={maximized ? tViews.showChat : tViews.diffExpandPanel} className={headerButton}>
-            {maximized ? <Minimize2 className="h-4 w-4" /> : <Maximize2 className="h-4 w-4" />}
-          </button>
-          <button type="button" onClick={onClose} aria-label={tViews.close} className={headerButton}>
-            <X className="h-4 w-4" />
-          </button>
         </div>
       </div>
 

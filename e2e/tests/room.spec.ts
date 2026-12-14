@@ -6,6 +6,7 @@ test("a session asked something in the room starts, answers there, and shows why
   await sendPrompt(page, "Primera pregunta");
   await expect(page.getByText("Respuesta uno.")).toBeVisible();
 
+  await page.getByRole("button", { name: "Show side panel" }).click();
   await page.getByRole("button", { name: "Project room" }).click();
   const log = page.getByRole("log", { name: "Project room" });
   const box = page.getByRole("textbox", { name: "Write in the room, or use @ to call a session" });

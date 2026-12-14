@@ -61,6 +61,17 @@ export const DEFAULT_BINDINGS: Record<ShortcutId, Chord> = {
   dictation: "Ctrl+D",
 };
 
+const isMac = typeof navigator !== "undefined" && /Mac/i.test(navigator.platform || navigator.userAgent);
+const MAC_KEYS: Record<string, string> = { Ctrl: "⌘", Shift: "⇧", Alt: "⌥" };
+
+/** A chord beside a menu's item: "Ctrl+Shift+D", and "⇧⌘D" on macOS. */
+export function chordLabel(chord: Chord, mac = isMac): string {
+  if (!mac) return chord;
+  const keys = chord.split("+");
+  const key = keys.pop() ?? "";
+  return ["Alt", "Shift", "Ctrl"].filter((m) => keys.includes(m)).map((m) => MAC_KEYS[m]).join("") + key;
+}
+
 /** The user's changes (settings.json `shortcuts`): a chord, or null for no shortcut. */
 export type ShortcutOverrides = Partial<Record<string, Chord | null | undefined>>;
 

@@ -17,7 +17,7 @@ export interface AppShortcutActions {
   openFind: () => void;
   toggleSessionSearch: () => void;
   toggleSidebar: () => void;
-  closeViews: () => void;
+  togglePanel: () => void;
   toggleView: (view: ViewId) => void;
   openNewTerminal: () => void;
   goBack: () => void;
@@ -40,7 +40,7 @@ const ACTIONS: Partial<Record<ShortcutId, (a: AppShortcutActions) => void>> = {
   toggleDiff: (a) => a.toggleView("diff"),
   togglePreview: (a) => a.toggleView("preview"),
   toggleFiles: (a) => a.toggleView("files"),
-  closePanel: (a) => a.closeViews(),
+  closePanel: (a) => a.togglePanel(),
   toggleSidebar: (a) => a.toggleSidebar(),
   transcriptView: () => cycleTranscriptView(),
   sideChat: () => toggleSideChat(),

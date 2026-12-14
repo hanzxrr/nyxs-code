@@ -3,6 +3,7 @@ import { test, expect } from "../fixtures";
 test.describe("Built-in browser address bar", () => {
   test.beforeEach(async ({ page, app }) => {
     await app({ files: { "README.md": "# Hola\n", "src/app.ts": "export {};\n" } });
+    await page.getByRole("button", { name: "Show side panel" }).click();
     await page.getByRole("button", { name: "Browser", exact: true }).click();
   });
 

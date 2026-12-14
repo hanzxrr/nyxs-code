@@ -1,7 +1,7 @@
-import { useEffect, useRef, useState, useSyncExternalStore, type ComponentType } from "react";
-import { PanelLeft, ArrowLeft, ArrowRight, Minus, Square, X, Terminal, Globe, Folder, MoreVertical, Diamond, ListChecks, Bot, Clapperboard, MessageCircleQuestion, MessagesSquare } from "lucide-react";
+import { useEffect, useRef, useState, useSyncExternalStore } from "react";
+import { PanelLeft, ArrowLeft, ArrowRight, Minus, Square, X, Ellipsis } from "lucide-react";
+import { PanelGlyph } from "@/components/panel/icons";
 import { MusicPlayerBar } from "@/components/music/MusicPlayerBar";
-import { ACTIVE_TOGGLE } from "@/lib/uiClasses";
 import { getCurrentWindow } from "@tauri-apps/api/window";
 import { subscribeSettings } from "@/lib/settingsRuntime";
 import { keepAwakeEnabled, setDesktopSettings } from "@/lib/desktopSettings";
@@ -11,8 +11,8 @@ import { useBindings } from "@/lib/keyBindings";
 import { useRoomUnseen } from "@/lib/room/roomSeen";
 import { MenuBar, type MenuBarActions } from "@/components/titlebar/MenuBar";
 
-/** The views the title bar opens: its own buttons, in the order shown, then the ⋮ menu. */
-export type TitleBarView = "terminal" | "diff" | "preview" | "files" | "background" | "plan" | "fleet" | "video" | "sidechat" | "room";
+/** The views the View menu opens. */
+export type TitleBarView = "terminal" | "diff" | "preview" | "files" | "sidechat" | "room";
 
 /** Changes: a square with a plus over a minus. */
 export function ChangesIcon({ className }: { className?: string }) {
@@ -41,8 +41,9 @@ export function TitleBar({
   minimal = false,
   onWhatsNew,
   onToggleView,
-  onPrepareView,
-  openViews = [],
+  onTogglePanel,
+  onPreparePanel,
+  panelOpen = false,
   showChanges = false,
   divider = false,
 }: {
@@ -58,42 +59,20 @@ export function TitleBar({
   minimal?: boolean;
   onWhatsNew?: () => void;
   onToggleView?: (view: TitleBarView) => void;
-  /** The pointer or focus is on a view's button: a slow view can start loading before the click. */
-  onPrepareView?: (view: TitleBarView) => void;
-  /** The views showing in the side panel, so their buttons read as on. */
-  openViews?: string[];
-  /** The Changes button, and background tasks, plan and the side chat in the ⋮ menu, only appear
-   *  once the chat has messages. */
+  onTogglePanel?: () => void;
+  /** The pointer or focus is on the panel's button: what it shows can start loading before the click. */
+  onPreparePanel?: () => void;
+  /** The side panel is on screen. */
+  panelOpen?: boolean;
+  /** The chat has messages: the View menu's Changes and side chat are about them. */
   showChanges?: boolean;
 }) {
   const t = useTranslations().titleBar;
   const tViews = useTranslations().views;
   const tChangelog = useTranslations().changelog;
-  const tVideo = useTranslations().videoPanel;
-  const tSide = useTranslations().sideChat;
-  const tRoom = useTranslations().room;
-  const roomUnseen = useRoomUnseen() && !openViews.includes("room");
+  const roomUnseen = useRoomUnseen();
+  const panelLabel = panelOpen ? tViews.hidePanel : tViews.showPanel;
   const keys = useBindings();
-  const viewButtons: { id: TitleBarView; icon: ComponentType<{ className?: string }>; label: string; kbd?: string }[] = [
-    { id: "terminal", icon: Terminal, label: tViews.terminal, kbd: keys.toggleTerminal ?? undefined },
-    ...(showChanges ? [{ id: "diff" as const, icon: ChangesIcon, label: tViews.diff, kbd: keys.toggleDiff ?? undefined }] : []),
-    { id: "preview", icon: Globe, label: t.browser, kbd: keys.togglePreview ?? undefined },
-    { id: "files", icon: Folder, label: tViews.files, kbd: keys.toggleFiles ?? undefined },
-    { id: "room", icon: MessagesSquare, label: tRoom.title },
-  ];
-  // Background tasks and the plan belong to a chat that has started; agents are always there.
-  const menuViews: { id: TitleBarView; icon: ComponentType<{ className?: string }>; label: string }[] = [
-    ...(showChanges
-      ? [
-          { id: "background" as const, icon: Diamond, label: tViews.backgroundTasks },
-          { id: "plan" as const, icon: ListChecks, label: tViews.plan },
-        ]
-      : []),
-    { id: "fleet", icon: Bot, label: tViews.agentsView },
-    { id: "video", icon: Clapperboard, label: tVideo.title },
-    // It reads the chat's messages: nothing to ask about before there are any.
-    ...(showChanges ? [{ id: "sidechat" as const, icon: MessageCircleQuestion, label: tSide.title }] : []),
-  ];
   const [optionsOpen, setOptionsOpen] = useState(false);
   // In full screen macOS hides its window buttons, so their room goes back to the bar.
   const [fullscreen, setFullscreen] = useState(false);
@@ -184,27 +163,6 @@ export function TitleBar({
             {tChangelog.whatsNew}
           </button>
         )}
-        {!minimal && onToggleView && viewButtons.map((b) => (
-          <button
-            key={b.id}
-            type="button"
-            data-tooltip={b.label}
-            data-tooltip-kbd={b.kbd}
-            aria-label={b.label}
-            aria-keyshortcuts={b.kbd}
-            aria-pressed={openViews.includes(b.id)}
-            onClick={() => onToggleView(b.id)}
-            onMouseEnter={() => { if (!openViews.includes(b.id)) onPrepareView?.(b.id); }}
-            onFocus={() => { if (!openViews.includes(b.id)) onPrepareView?.(b.id); }}
-            className={cn(
-              "relative inline-flex items-center justify-center w-8 h-7 rounded-md transition-colors",
-              openViews.includes(b.id) ? ACTIVE_TOGGLE : "text-text-300 hover:text-text-100 hover:bg-bg-200",
-            )}
-          >
-            <b.icon className="w-4 h-4" />
-            {b.id === "room" && roomUnseen && <span className="absolute right-1 top-1 h-1.5 w-1.5 rounded-full bg-accent" />}
-          </button>
-        ))}
         {!minimal && onToggleView && (
           <div ref={optionsRef} className="relative">
             <button
@@ -216,33 +174,13 @@ export function TitleBar({
               data-tooltip={optionsOpen ? undefined : t.viewOptions}
               className={cn(
                 "inline-flex items-center justify-center w-8 h-7 rounded-md transition-colors",
-                menuViews.some((v) => openViews.includes(v.id))
-                  ? ACTIVE_TOGGLE
-                  : optionsOpen
-                    ? "bg-bg-200 text-text-100"
-                    : "text-text-300 hover:text-text-100 hover:bg-bg-200",
+                optionsOpen ? "bg-bg-200 text-text-100" : "text-text-300 hover:text-text-100 hover:bg-bg-200",
               )}
             >
-              <MoreVertical className="w-4 h-4" />
+              <Ellipsis className="w-4 h-4" />
             </button>
             {optionsOpen && (
               <div data-mod-menu role="menu" aria-label={t.viewOptions} data-webview-hole className="absolute right-0 top-full mt-1 z-[70] w-60 rounded-[5px] border border-bg-300 bg-bg-100 shadow-lg p-1">
-                {menuViews.map((v) => (
-                  <button
-                    key={v.id}
-                    type="button"
-                    role="menuitem"
-                    onClick={() => { setOptionsOpen(false); onToggleView(v.id); }}
-                    className={cn(
-                      "flex items-center gap-2.5 w-full text-left px-2 py-1 rounded-[5px] text-[13px] transition-colors hover:bg-bg-200",
-                      openViews.includes(v.id) ? "text-text-100 bg-bg-200" : "text-text-100",
-                    )}
-                  >
-                    <v.icon className="w-4 h-4 shrink-0 text-text-300" />
-                    <span className="truncate">{v.label}</span>
-                  </button>
-                ))}
-                <div className="my-1 mx-1 border-t border-bg-300" />
                 <button
                   type="button"
                   role="menuitemcheckbox"
@@ -261,6 +199,24 @@ export function TitleBar({
               </div>
             )}
           </div>
+        )}
+        {/* Right over the panel, in the same place whether it is open or not. */}
+        {!minimal && onTogglePanel && (
+          <button
+            type="button"
+            data-tooltip={panelLabel}
+            data-tooltip-kbd={keys.closePanel ?? undefined}
+            aria-label={panelLabel}
+            aria-expanded={panelOpen}
+            aria-keyshortcuts={keys.closePanel ?? undefined}
+            onClick={onTogglePanel}
+            onMouseEnter={panelOpen ? undefined : onPreparePanel}
+            onFocus={panelOpen ? undefined : onPreparePanel}
+            className={cn("relative inline-flex items-center justify-center w-8 h-7 rounded-md transition-colors hover:text-text-100 hover:bg-bg-200", panelOpen ? "text-text-100" : "text-text-300")}
+          >
+            <PanelGlyph className="h-[18px] w-[18px]" />
+            {roomUnseen && !panelOpen && <span className="absolute right-1 top-1 h-1.5 w-1.5 rounded-full bg-accent" />}
+          </button>
         )}
         {appWindow && !isMac && (
         <div className="flex items-center ml-2">

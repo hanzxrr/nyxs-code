@@ -4,7 +4,7 @@ import { ViewsPanel } from "@/components/ViewsPanel";
 import { TitleBar as TitleBarBase } from "@/components/TitleBar";
 
 type HandlersOf<P, K extends keyof P> = Required<Pick<P, K>>;
-export type TitleBarHandlers = HandlersOf<ComponentProps<typeof TitleBarBase>, "onWhatsNew" | "onToggleView" | "onPrepareView" | "onToggleSidebar" | "onBack" | "onForward">;
+export type TitleBarHandlers = HandlersOf<ComponentProps<typeof TitleBarBase>, "onWhatsNew" | "onToggleView" | "onTogglePanel" | "onPreparePanel" | "onToggleSidebar" | "onBack" | "onForward">;
 
 export type SidebarHandlers = HandlersOf<
   ComponentProps<typeof Sidebar>,
@@ -16,5 +16,5 @@ export type SidebarHandlers = HandlersOf<
 
 export type ViewsPanelHandlers = HandlersOf<
   ComponentProps<typeof ViewsPanel>,
-  "onCloseView" | "onMinimizeView" | "onRequestDevServer" | "onAddServer" | "onPickElement" | "onAttachImage"
+  "onOpenView" | "onCloseView" | "onPrepareView" | "onMinimizeView" | "onRequestClosed" | "onRequestDevServer" | "onAddServer" | "onPickElement" | "onAttachImage"
 >;

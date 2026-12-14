@@ -13,6 +13,7 @@ test("a view of the side panel that fails leaves the chat working, and Retry bri
   await sendPrompt(page, "Primera pregunta");
   await expect(page.getByText("Respuesta uno.")).toBeVisible();
 
+  await page.getByRole("button", { name: "Show side panel" }).click();
   await page.getByRole("button", { name: "Files", exact: true }).click();
   const notice = page.getByRole("alert").filter({ hasText: "This view failed" });
   await expect(notice).toContainText("no files");

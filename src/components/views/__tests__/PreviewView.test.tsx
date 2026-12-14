@@ -1,8 +1,9 @@
 // @vitest-environment jsdom
 import { useEffect, useMemo, useState } from "react";
-import { act, cleanup, render, screen } from "@testing-library/react";
+import { act, cleanup, render } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { ensurePreview, previewForAddress, registerPreviewTab, setPreviewFront, setPreviewSlots, startPreviewTurn, type PreviewController, type PreviewPageInfo } from "@/lib/previewControl";
+import { browserTabsKey, usePanelTabs, type PanelTabs } from "@/lib/panelTabs";
 import { PreviewView } from "../PreviewView";
 
 vi.mock("@/lib/ipc", () => ({ invoke: vi.fn(async () => undefined) }));
@@ -25,13 +26,12 @@ const pages = new Map<string, { slot: string; url: string; load: (url: string, b
 
 // The tab's page without its webview: what it shows and how the agent's tools reach it.
 vi.mock("../preview/PreviewPage", () => ({
-  PreviewPage: function FakePage({ slot, tabId, front, active, requestedFile, strip, onUserLoad }: {
+  PreviewPage: function FakePage({ slot, tabId, front, active, requestedFile, onUserLoad }: {
     slot: string;
     tabId: string;
     front: boolean;
     active: boolean;
     requestedFile?: string;
-    strip: React.ReactNode;
     onUserLoad: (id: string) => void;
   }) {
     const [url, setUrl] = useState(requestedFile ?? "");
@@ -72,9 +72,17 @@ vi.mock("../preview/PreviewPage", () => ({
     useEffect(() => {
       if (front) setPreviewFront(slot, tabId, active);
     }, [slot, tabId, front, active, controller]);
-    return front ? <div data-testid={`strip-${slot}`}>{strip}</div> : null;
+    return null;
   },
 }));
+
+/** The browser's tabs as the side panel's bar gets them. */
+let bar: PanelTabs | undefined;
+function Bar({ slot }: { slot: string }) {
+  const tabs = usePanelTabs(browserTabsKey(slot));
+  useEffect(() => { bar = tabs; });
+  return null;
+}
 
 const urlsOf = (slot: string) => [...pages.values()].filter((p) => p.slot === slot).map((p) => p.url);
 
@@ -131,13 +139,14 @@ describe("PreviewView with the agent's tools", () => {
   });
 
   it("opens a link a site sends to a new window in a new tab, in front", async () => {
-    render(<PreviewView persistKey="views-1" workspace="D:\project" />);
+    render(<><PreviewView persistKey="views-1" workspace="D:\project" /><Bar slot="views-1" /></>);
     await act(async () => {});
     const first = [...pages.keys()][0];
     await userOpens(first, "https://shop.example.com/");
     await emit("preview-new-tab", { tab: first, url: "https://shop.example.com/terms" });
     expect(urlsOf("views-1")).toEqual(["https://shop.example.com/", "https://shop.example.com/terms"]);
-    expect(screen.getByRole("tab", { selected: true }).textContent).toContain("New tab");
+    expect(bar?.tabs.map((tab) => tab.label)).toEqual(["New tab", "New tab"]);
+    expect(bar?.activeId).toBe(tabIdShowing("https://shop.example.com/terms"));
     // A tab of another browser isn't this one's to follow.
     await emit("preview-new-tab", { tab: "tab-elsewhere", url: "https://other.example.com/" });
     expect(urlsOf("views-1")).toHaveLength(2);
@@ -158,23 +167,24 @@ describe("PreviewView with the agent's tools", () => {
       <>
         <PreviewView persistKey="views-1" workspace="D:\project" visible={false} />
         <PreviewView persistKey="views-2" workspace="D:\project" />
+        <Bar slot="views-2" />
       </>,
     );
     await act(async () => {});
     const [, otherTab] = [...pages.keys()];
     await userOpens(otherTab, "https://www.youtube.com/");
-    const before = screen.getByTestId("strip-views-2").textContent;
+    const before = bar;
 
     await agentNavigate("work", "https://example.com/");
     await agentNavigate("work", "https://example.org/");
 
     expect(urlsOf("views-1")).toEqual(["https://example.org/"]);
     expect(urlsOf("views-2")).toEqual(["https://www.youtube.com/"]);
-    expect(screen.getByTestId("strip-views-2").textContent).toBe(before);
+    expect(bar).toBe(before);
   });
 
   it("keeps the agent's commands in its tab while the user is on theirs", async () => {
-    render(<PreviewView persistKey="views-1" workspace="D:\project" />);
+    render(<><PreviewView persistKey="views-1" workspace="D:\project" /><Bar slot="views-1" /></>);
     await act(async () => {});
     const first = [...pages.keys()][0];
     await userOpens(first, "https://www.youtube.com/");
@@ -182,12 +192,41 @@ describe("PreviewView with the agent's tools", () => {
     await agentNavigate("work", "https://example.com/");
     const own = tabIdShowing("https://example.com/");
 
-    await act(async () => screen.getAllByRole("tab")[0].click());
+    await act(async () => bar?.activate(first));
     expect(await (await ensurePreview("work")).exec("snapshot")).toBe(own);
 
     // The next message is about what the user is looking at.
     startPreviewTurn("work");
     expect(await (await ensurePreview("work")).exec("snapshot")).toBe(first);
+  });
+
+  it("closes with its last tab, and opens the same file again when it's asked for again", async () => {
+    const onClose = vi.fn();
+    const onRequestClosed = vi.fn();
+    const view = (file: string) => (
+      <>
+        <PreviewView persistKey="views-1" workspace="D:\project" requestedFile={file} onClose={onClose} onRequestClosed={onRequestClosed} />
+        <Bar slot="views-1" />
+      </>
+    );
+    const { rerender } = render(view("http://localhost:5173/"));
+    await act(async () => bar?.add());
+    expect(bar?.tabs).toHaveLength(2);
+    await act(async () => bar?.close([bar.tabs[0].id]));
+    expect(onRequestClosed).toHaveBeenCalledOnce();
+    expect(onClose).not.toHaveBeenCalled();
+    const done = vi.fn();
+    await act(async () => bar?.close(bar.tabs.map((tab) => tab.id), done));
+    expect(onClose).toHaveBeenCalledOnce();
+    expect(done).toHaveBeenCalledOnce();
+    // Another, empty one waits for the next time.
+    expect(bar?.tabs).toHaveLength(1);
+
+    pages.clear();
+    rerender(view(""));
+    rerender(view("http://localhost:5173/"));
+    await act(async () => {});
+    expect(urlsOf("views-1")).toContain("http://localhost:5173/");
   });
 
   it("opens a page asked for from the chat in a new tab, without closing the page it had", async () => {

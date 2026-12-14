@@ -30,7 +30,7 @@ import { SshAskpassDialog } from "@/components/SshAskpassDialog";
 import { PublishHost } from "@/components/video/publish/PublishHost";
 import { TranscriptViewNotice } from "@/components/TranscriptViewNotice";
 import { SideChatCard } from "@/components/SideChat";
-import { closeSideChat, sideKey } from "@/lib/sideChat";
+import { closeSideChat, dockSideChat, minimizeSideChat, sideKey } from "@/lib/sideChat";
 import { useSessionBridge } from "@/lib/useSessionBridge";
 import { useKeepAwakeWhileWorking } from "@/lib/useKeepAwakeWhileWorking";
 import { useAttentionBadge } from "@/lib/attentionBadge";
@@ -101,7 +101,7 @@ import { VOICE_EFFORT } from "@/lib/claudeVoice/speech";
 import { prewarmNewChat } from "@/lib/claudeCodePrewarm";
 import { worktreeForNewSession, continueCliSession, replyFromNyxs } from "@/lib/app/chatStarts";
 import { renameSaved } from "@/lib/app/sessionNaming";
-import { toggleSessionView } from "@/lib/app/viewToggle";
+import { togglePanel, toggleSessionView } from "@/lib/app/viewToggle";
 import { watchBackgroundShells } from "@/lib/app/backgroundShells";
 import { SectionPage } from "@/components/app/SectionPage";
 import { NewSessionScreen } from "@/components/app/NewSessionScreen";
@@ -205,7 +205,7 @@ export default function App() {
 
   const attachElementRef = useRef<((el: PickedElement) => void) | null>(null);
   const attachFilesRef = useRef<((files: File[]) => void) | null>(null);
-  const { currentViews, viewsOpen, openViews, previewSlots, patchViews, setViewsOpen, showPreviewOf, openView, claimDraftViews, dropChatViews } =
+  const { currentViews, viewsOpen, openViews, previewSlots, patchViews, front, showPreviewOf, openView, claimDraftViews, dropChatViews } =
     useChatViews(activeId, chatViewsWorkspace(chats, activeId, workspace), (id) => chatViewsWorkspace(chats, id, workspace), busyIds);
 
   const [diffNonce, setDiffNonce] = useState(0);
@@ -370,11 +370,12 @@ export default function App() {
   const chooseWorkspace = () => { void pickAndTrustWorkspace(); };
 
   const toggleViewOf = (v: ViewId) => toggleSessionView(v, { section, navigate, navSnapshot, openViews, patchViews });
+  const togglePanelOf = () => togglePanel({ section, navigate, navSnapshot, patchViews });
   // The views panel (browser, previews, terminal…) shows beside a session only. Hidden, not
   // closed: back in the session its pages and terminals are as they were.
   const panelShown = viewsOpen && !computerControlled && section === "code";
 
-  const { sideDocked, sideFloating } = useSideChatDock({ activeId, patchViews, openViews, activeChat });
+  const { sideDocked, sideFloating } = useSideChatDock({ activeId, patchViews, openViews, currentViews, activeChat });
 
   const selectWorkspace = useCallback(async (path: string) => {
     if (path === workspace) return;
@@ -702,8 +703,8 @@ export default function App() {
   });
 
   const shortcutsRef = useShortcutActions({
-    busy, stop, newChat, navigate, navSnapshot, settingsOpen, setShortcutsOpen, setFindOpen, setSessionSearchOpen, setSidebarOpen, setViewsOpen,
-    toggleViewOf, patchViews, goBack, goForward, activeId, orderedSessions, resumeSession, sessions,
+    busy, stop, newChat, navigate, navSnapshot, settingsOpen, setShortcutsOpen, setFindOpen, setSessionSearchOpen, setSidebarOpen, togglePanelOf,
+    toggleViewOf, patchViews, currentViews, workDir, goBack, goForward, activeId, orderedSessions, resumeSession, sessions,
   });
 
   const steer = (payload: SendPayload, displayText?: string) => {
@@ -804,7 +805,7 @@ export default function App() {
     [workspace, usesClaudeCode],
   );
 
-  const { titleBarHandlers, titleBarMenu } = useTitleBarHandlers({ setWhatsNewOpen, toggleViewOf, workDir, setSidebarOpen, goBack, goForward, shortcutsRef, chooseWorkspace, navigate, navSnapshot });
+  const { titleBarHandlers, titleBarMenu, prepareView } = useTitleBarHandlers({ setWhatsNewOpen, toggleViewOf, togglePanelOf, front, workDir, setSidebarOpen, goBack, goForward, shortcutsRef, chooseWorkspace, navigate, navSnapshot });
   const navToCode = () => navigate(navSnapshot({ section: "code", settingsOpen: false, settingsSection: undefined }));
   useOpenSectionEvent((s) => navigate(navSnapshot({ section: s, settingsOpen: false, settingsSection: undefined })));
   const artifactStart = useArtifactStart();
@@ -834,7 +835,14 @@ export default function App() {
   const sidebarProjects = useJsonStable([...new Set([workspace, ...recentWorkspaces].filter((w): w is string => !!w && !isProjectHubDir(w)))]);
   const viewsHandlers = useStableHandlers<ViewsPanelHandlers>({
     onCloseView: (v) => (v === "sidechat" ? closeSideChat() : patchViews((cur) => withoutView(cur, v))),
+    onOpenView: (v) => (v === "sidechat" ? dockSideChat() : openView(v)),
+    onPrepareView: prepareView,
+    onRequestClosed: () => patchViews(() => ({ previewFile: "" })),
     onMinimizeView: (v) => {
+      if (v === "sidechat") {
+        minimizeSideChat();
+        return;
+      }
       patchViews((cur) => withoutView(cur, v));
       minimizeView(v);
     },
@@ -850,7 +858,7 @@ export default function App() {
       <ModBackdrop hidden={section !== "code" || artifactOnScreen} />
       <TitleBar
         {...titleBarHandlers}
-        openViews={section === "code" ? openViews : NO_VIEWS}
+        panelOpen={panelShown}
         showChanges={(activeChat?.messages.length ?? 0) > 0}
         divider={section === "code" && !!activeChat?.projectId}
         menu={titleBarMenu}
@@ -942,7 +950,9 @@ export default function App() {
       <ViewsPanel
         {...viewsHandlers}
         open={panelShown}
-        views={openViews}
+        views={currentViews?.views ?? NO_VIEWS}
+        front={front}
+        started={(activeChat?.messages.length ?? 0) > 0}
         sideChat={sideChatView}
         plan={activeChat?.plan ?? ""}
         workspace={workDir}

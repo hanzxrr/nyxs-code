@@ -1,5 +1,5 @@
 import { useEffect, useRef } from "react";
-import { NEW_TERMINAL_EVENT } from "@/lib/terminalShortcut";
+import { addPanelTab, terminalTabsKey } from "@/lib/panelTabs";
 import { useAppShortcuts, type AppShortcutActions } from "@/lib/useAppShortcuts";
 import { adjacentSession } from "@/lib/sessionOrder";
 import { moveCommandsToBackground } from "@/lib/commandBackground";
@@ -8,9 +8,9 @@ import type { AppScope } from "./appScope";
 
 /** What the keyboard shortcuts do. */
 export function useShortcutActions({
-  busy, stop, newChat, navigate, navSnapshot, settingsOpen, setShortcutsOpen, setFindOpen, setSessionSearchOpen, setSidebarOpen, setViewsOpen,
-  toggleViewOf, patchViews, goBack, goForward, activeId, orderedSessions, resumeSession, sessions,
-}: Pick<AppScope, "busy" | "stop" | "newChat" | "navigate" | "navSnapshot" | "settingsOpen" | "setShortcutsOpen" | "setFindOpen" | "setSessionSearchOpen" | "setSidebarOpen" | "setViewsOpen" | "toggleViewOf" | "patchViews" | "goBack" | "goForward" | "activeId" | "orderedSessions" | "resumeSession" | "sessions">) {
+  busy, stop, newChat, navigate, navSnapshot, settingsOpen, setShortcutsOpen, setFindOpen, setSessionSearchOpen, setSidebarOpen, togglePanelOf,
+  toggleViewOf, patchViews, currentViews, workDir, goBack, goForward, activeId, orderedSessions, resumeSession, sessions,
+}: Pick<AppScope, "busy" | "stop" | "newChat" | "navigate" | "navSnapshot" | "settingsOpen" | "setShortcutsOpen" | "setFindOpen" | "setSessionSearchOpen" | "setSidebarOpen" | "togglePanelOf" | "currentViews" | "workDir" | "toggleViewOf" | "patchViews" | "goBack" | "goForward" | "activeId" | "orderedSessions" | "resumeSession" | "sessions">) {
   "use no memo"; // App isn't compiled either: what it memoizes, it memoizes by hand.
   const shortcutsRef = useRef<AppShortcutActions | null>(null);
   useAppShortcuts(shortcutsRef);
@@ -24,11 +24,12 @@ export function useShortcutActions({
       openFind: () => setFindOpen(true),
       toggleSessionSearch: () => setSessionSearchOpen((o) => !o),
       toggleSidebar: () => setSidebarOpen((o) => !o),
-      closeViews: () => setViewsOpen(false),
+      togglePanel: togglePanelOf,
       toggleView: toggleViewOf,
       openNewTerminal: () => {
+        // A terminal view that opens now comes with a shell of its own.
+        if (currentViews?.views.includes("terminal")) addPanelTab(terminalTabsKey(workDir));
         patchViews((cur) => withView(cur, "terminal"));
-        window.dispatchEvent(new Event(NEW_TERMINAL_EVENT));
       },
       goBack,
       goForward,

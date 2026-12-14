@@ -18,7 +18,7 @@ import { useArtifactActions } from "./useArtifactActions";
  * copy link, download, versions, all artifacts, delete) and Share; the panel's own buttons go
  * after it (`children`). Viewing an older version shows a bar to restore it or go back.
  */
-export function ArtifactPanelHeader({ artifactId, version, live, children }: { artifactId: string; version: number; /** Always the current version (the design editor, whose saves make new ones). */ live?: boolean; children: ReactNode }) {
+export function ArtifactPanelHeader({ artifactId, version, live, children }: { artifactId: string; version: number; /** Always the current version (the design editor, whose saves make new ones). */ live?: boolean; children?: ReactNode }) {
   const t = useTranslations().artifacts;
   const td = useTranslations().design;
   const { artifacts } = useArtifacts();

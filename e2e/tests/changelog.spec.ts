@@ -8,7 +8,7 @@ test("What's new loads its list when it opens, and offers Retry when it can't", 
     return broken ? route.abort() : route.continue();
   });
   await app();
-  await expect(page.getByRole("button", { name: "Files", exact: true })).toBeVisible();
+  await expect(page.getByRole("button", { name: "Show side panel" })).toBeVisible();
   expect(requests).toBe(0);
 
   const open = async () => {

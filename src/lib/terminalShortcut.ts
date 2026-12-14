@@ -10,6 +10,3 @@ export function isTerminalShortcut(e: KeyboardEvent): boolean {
 export function isNewTerminalShortcut(e: KeyboardEvent): boolean {
   return !isRecordingShortcut() && isShortcut("newTerminal", e);
 }
-
-/** Asks the terminal view for a new tab (sent by the app-wide Ctrl+Shift+` handler). */
-export const NEW_TERMINAL_EVENT = "nyxs:new-terminal";

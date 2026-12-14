@@ -1,11 +1,11 @@
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import { invoke } from "@/lib/ipc";
 import { Terminal as XTerm, type ITheme } from "@xterm/xterm";
 import { FitAddon } from "@xterm/addon-fit";
 import "@xterm/xterm/css/xterm.css";
-import { Maximize2, Minimize2, Minus, Plus, Terminal as TerminalIcon, X } from "lucide-react";
 import { APPEARANCE_EVENT, getAppearance } from "@/lib/appearance";
-import { isNewTerminalShortcut, isTerminalShortcut, NEW_TERMINAL_EVENT } from "@/lib/terminalShortcut";
+import { isNewTerminalShortcut, isTerminalShortcut } from "@/lib/terminalShortcut";
+import { terminalTabsKey, usePublishPanelTabs } from "@/lib/panelTabs";
 import { loadReloadState, saveReloadState } from "@/lib/reloadState";
 import { useTranslations } from "@/lib/i18n";
 import { cn } from "@/lib/utils";
@@ -213,28 +213,21 @@ function TerminalPane({ workspace, tabId, active }: { workspace: string | null; 
 
 const tabsKey = (workspace: string | null) => `terminalTabs:${workspace ?? ""}`;
 
-/** Several shells side by side, as tabs (like the preview's browser tabs). One per project:
+/** Several shells, each a tab of the side panel's bar. One per project:
  *  the panel keeps each project's terminals running while another project is shown, so
  *  `visible` says whether this is the one on screen. */
 export function TerminalView({
   workspace,
   onClose,
   visible = true,
-  onToggleMaximize,
-  onMinimize,
-  maximized = false,
 }: {
   workspace: string | null;
   onClose: () => void;
   visible?: boolean;
-  onToggleMaximize?: () => void;
-  /** Hides the panel and leaves a card in a corner of the chat to bring it back. */
-  onMinimize?: () => void;
-  maximized?: boolean;
 }) {
   const tAll = useTranslations();
   const t = tAll.views;
-  const [confirm, setConfirm] = useState<{ id: number; process: string } | null>(null);
+  const [confirm, setConfirm] = useState<{ ids: number[]; process: string; done?: () => void } | null>(null);
   const [tabs, setTabs] = useState<number[]>(() => {
     const saved = loadReloadState<{ tabs: number[] }>(tabsKey(workspace));
     return saved?.tabs?.length ? saved.tabs : [1];
@@ -253,30 +246,21 @@ export function TerminalView({
     setTabs((list) => [...list, id]);
     setActiveId(id);
   };
-  const newTabRef = useRef(newTab);
-  useEffect(() => { newTabRef.current = newTab; });
 
-  // Only the project on screen opens the new tab.
-  useEffect(() => {
-    if (!visible) return;
-    const onNew = () => newTabRef.current();
-    window.addEventListener(NEW_TERMINAL_EVENT, onNew);
-    return () => window.removeEventListener(NEW_TERMINAL_EVENT, onNew);
-  }, [visible]);
-
-  const closeTab = (id: number) => {
-    const i = tabs.indexOf(id);
-    const rest = tabs.filter((x) => x !== id);
+  const closeNow = (ids: number[], done?: () => void) => {
+    const rest = tabs.filter((x) => !ids.includes(x));
     if (rest.length === 0) {
-      // Closing the last one hides the panel; the next open finds a fresh shell waiting.
+      // Closing the last one closes the view; the next open finds a fresh shell waiting.
       const fresh = nextId();
       setTabs([fresh]);
       setActiveId(fresh);
       onClose();
-      return;
+    } else {
+      setTabs(rest);
+      const at = tabs.indexOf(activeId);
+      if (ids.includes(activeId)) setActiveId(tabs.slice(0, at).reverse().find((x) => rest.includes(x)) ?? rest[0]);
     }
-    setTabs(rest);
-    if (id === activeId) setActiveId(rest[Math.max(0, i - 1)]);
+    done?.();
   };
 
   // Shells started by the chat's Run buttons, handed over by "Open in terminal": shown as a tab
@@ -305,78 +289,26 @@ export function TerminalView({
     return subscribeTerminalAdoptions(drain);
   }, [visible, workspace]);
 
-  // A dev server left running in the tab would be stopped (with its whole process tree), so ask.
-  const requestClose = async (id: number) => {
-    const termId = loadReloadState<string>(paneKey(workspace, id));
-    const busy = termId ? await invoke<string | null>("term_busy", { id: termId }).catch(() => null) : null;
-    if (busy) setConfirm({ id, process: busy });
-    else closeTab(id);
+  // A dev server left running in a tab would be stopped (with its whole process tree), so ask.
+  const requestClose = async (ids: number[], done?: () => void) => {
+    const busy = await Promise.all(ids.map((id) => {
+      const termId = loadReloadState<string>(paneKey(workspace, id));
+      return termId ? invoke<string | null>("term_busy", { id: termId }).catch(() => null) : null;
+    }));
+    const processes = [...new Set(busy.filter((p): p is string => !!p))];
+    if (processes.length) setConfirm({ ids, process: processes.join(", "), done });
+    else closeNow(ids, done);
   };
 
-  const label = (i: number) => (tabs.length > 1 ? `${t.terminal} ${i + 1}` : t.terminal);
+  const barTabs = useMemo(() => tabs.map((id, i) => ({ id: String(id), label: tabs.length > 1 ? `${t.terminal} ${i + 1}` : t.terminal })), [tabs, t.terminal]);
+  usePublishPanelTabs(terminalTabsKey(workspace), barTabs, String(activeId), {
+    activate: (id) => setActiveId(Number(id)),
+    close: (ids, done) => void requestClose(ids.map(Number), done),
+    add: newTab,
+  });
 
   return (
     <div className="flex flex-col h-full">
-      <div className="flex items-center justify-between gap-2 px-3 py-2">
-        <div role="tablist" className="flex items-center gap-1 min-w-0 overflow-x-auto no-scrollbar">
-          {tabs.map((id, i) => {
-            const on = id === activeId;
-            return (
-              <div
-                key={id}
-                role="tab"
-                aria-selected={on}
-                onClick={() => setActiveId(id)}
-                onMouseDown={(e) => { if (e.button === 1) { e.preventDefault(); void requestClose(id); } }}
-                className={cn(
-                  "group flex items-center gap-1.5 h-7 pl-2 pr-1 rounded-[6px] text-[12.5px] max-w-[11rem] shrink-0 cursor-default transition-colors",
-                  on ? "bg-bg-200 text-text-100" : "text-text-300 hover:bg-bg-200/60",
-                )}
-              >
-                <TerminalIcon className="w-3.5 h-3.5 shrink-0 text-text-400" />
-                <span className="min-w-0 truncate">{label(i)}</span>
-                <button
-                  type="button"
-                  onClick={(e) => { e.stopPropagation(); void requestClose(id); }}
-                  aria-label={t.closeTab}
-                  className={cn(
-                    "shrink-0 p-0.5 rounded text-text-400 hover:text-text-100 hover:bg-bg-300 transition-opacity",
-                    on ? "opacity-100" : "opacity-0 group-hover:opacity-100",
-                  )}
-                >
-                  <X className="w-3 h-3" />
-                </button>
-              </div>
-            );
-          })}
-          <button
-            type="button"
-            onClick={newTab}
-            aria-label={t.newTerminal}
-            data-tooltip={t.newTerminal}
-            data-tooltip-kbd="Ctrl+Shift+`"
-            aria-keyshortcuts="Ctrl+Shift+`"
-            className="shrink-0 p-1 rounded text-text-400 hover:text-text-100 hover:bg-bg-200"
-          >
-            <Plus className="w-4 h-4" />
-          </button>
-        </div>
-        <div className="flex shrink-0 items-center gap-0.5">
-          {onMinimize && (
-            <button onClick={onMinimize} aria-label={t.minimizePanel} data-tooltip={t.minimizePanel} className="p-1.5 rounded-[6px] text-text-400 hover:text-text-200 hover:bg-bg-200">
-              <Minus className="w-4 h-4" />
-            </button>
-          )}
-          {onToggleMaximize && (
-            <button onClick={onToggleMaximize} aria-label={maximized ? t.showChat : t.diffExpandPanel} className="p-1.5 rounded-[6px] text-text-400 hover:text-text-200 hover:bg-bg-200">
-              {maximized ? <Minimize2 className="w-4 h-4" /> : <Maximize2 className="w-4 h-4" />}
-            </button>
-          )}
-          <button onClick={onClose} aria-label={t.close} className="p-1.5 rounded-[6px] text-text-400 hover:text-text-200 hover:bg-bg-200">
-            <X className="w-4 h-4" />
-          </button>
-        </div>
-      </div>
       <div className="flex-1 min-h-0">
         {tabs.map((id) => (
           <div key={id} className={cn("h-full", id !== activeId && "hidden")}>
@@ -391,7 +323,7 @@ export function TerminalView({
           confirmLabel={t.closeTerminal}
           cancelLabel={tAll.modals.cancel}
           danger
-          onConfirm={() => { closeTab(confirm.id); setConfirm(null); }}
+          onConfirm={() => { closeNow(confirm.ids, confirm.done); setConfirm(null); }}
           onCancel={() => setConfirm(null)}
         />
       )}

@@ -54,22 +54,20 @@ afterEach(() => {
 describe("a view of the side panel that fails", () => {
   it("shows it in its own place, and the chat and the other views stay", async () => {
     plan.draw = fails;
-    await act(async () => { render(app(["plan", "preview"])); });
+    await act(async () => { render(app(["preview", "plan"])); });
     const notice = screen.getByRole("alert");
     expect(notice.textContent).toContain(t.views.viewFailed);
     expect(notice.textContent).toContain("no plan");
-    expect(screen.getByText(t.views.plan)).toBeTruthy();
+    expect(screen.getByRole("tab", { name: new RegExp(t.views.plan), selected: true })).toBeTruthy();
     expect(screen.getByText("the chat")).toBeTruthy();
-    expect(screen.getByText("the page")).toBeTruthy();
+    expect(screen.getByText("the hidden page")).toBeTruthy();
     expect(reportCaughtError).toHaveBeenCalledWith(expect.any(TypeError), { view: "plan", componentStack: expect.stringContaining("PlanView") });
   });
 
   it("is drawn anew once by itself, so a passing failure isn't seen", () => {
-    let first = true;
     plan.draw = () => {
-      // React itself draws a failed component a second time before giving up on it.
-      if (first && plan.drawn <= 2) throw new Error("passing");
-      first = false;
+      // React itself draws a failed component again before giving up on it.
+      if (!vi.mocked(reportCaughtError).mock.calls.length) throw new Error("passing");
       return "the plan";
     };
     render(app(["plan"]));
@@ -99,10 +97,11 @@ describe("a view of the side panel that fails", () => {
     expect(screen.getByText("the plan")).toBeTruthy();
   });
 
-  it("closes from its button and from the header's", () => {
+  it("closes from its button and from its tab's", () => {
     plan.draw = fails;
     render(app(["plan"]));
-    for (const b of button(t.views.close)) fireEvent.click(b);
+    fireEvent.click(button(t.views.close)[0]);
+    fireEvent.click(button(t.views.closeTab)[0]);
     expect(onCloseView.mock.calls).toEqual([["plan"], ["plan"]]);
   });
 
@@ -111,7 +110,6 @@ describe("a view of the side panel that fails", () => {
     let rerender!: (ui: React.ReactNode) => void;
     await act(async () => { ({ rerender } = render(app(["plan", "preview"]))); });
     expect(screen.getByRole("alert").textContent).toContain("bad page");
-    expect(screen.getByText("the plan")).toBeTruthy();
     preview.fails = false;
     rerender(app(["plan"]));
     rerender(app(["plan", "preview"]));
@@ -121,11 +119,9 @@ describe("a view of the side panel that fails", () => {
   it("names the view, and closes the chat's visual the way it's closed", async () => {
     setPanelVisual({ id: "v", src: "x", title: "Mi visual" });
     await act(async () => { render(app(["room", "visual"])); });
-    expect(screen.getByText(t.room.title)).toBeTruthy();
-    expect(screen.getByText("Mi visual")).toBeTruthy();
-    expect(screen.getAllByRole("alert")).toHaveLength(2);
-    const visual = screen.getByText("Mi visual").closest(".absolute")!;
-    fireEvent.click(visual.querySelector('[role="alert"] button:last-child')!);
+    expect(screen.getByRole("tab", { name: new RegExp(t.room.title), selected: false })).toBeTruthy();
+    expect(screen.getByRole("tab", { name: /Mi visual/, selected: true })).toBeTruthy();
+    fireEvent.click(screen.getByRole("alert").querySelector("button:last-child")!);
     expect(panelVisualNow()).toBeNull();
     expect(onCloseView).not.toHaveBeenCalled();
   });
@@ -145,7 +141,7 @@ describe("a view of the side panel that fails", () => {
       </div>,
     );
     expect(screen.getByRole("alert").textContent).toContain("Maximum update depth exceeded");
-    expect(screen.getByText(t.sideChat.title)).toBeTruthy();
+    expect(screen.getByRole("tab", { name: new RegExp(t.sideChat.title) })).toBeTruthy();
     expect(screen.getByText("the chat")).toBeTruthy();
   });
 });

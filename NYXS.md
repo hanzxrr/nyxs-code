@@ -99,8 +99,8 @@ work around them on your own; if a task seems to need it, ask the user first.
 
 ### Side chat (`src/components/SideChat.tsx`, `src/lib/sideChat.ts`)
 
-- It opens as a view of the right panel (`ViewId` `"sidechat"`), from the ⋮ menu, Ctrl+J or
-  `/btw`. Its header has minimize, maximize and close.
+- It opens as a tab of the side panel (`ViewId` `"sidechat"`), from the panel's "+" menu or its
+  list, Ctrl+J or `/btw`. Minimize, expand and close are the panel's tab bar's.
 - Minimized, it's a card the user drags by its header; on release it snaps to the nearest corner
   of the **chat area** (`[data-side-chat-area]`, between the sidebar and the side panel), never
   over the sidebar or the panel.
@@ -110,8 +110,20 @@ work around them on your own; if a task seems to need it, ask the user first.
   the user is at the end, so they can scroll up while it writes). Don't give it its own input,
   message look or scroll logic.
 - Each session has its own. Switching sessions hides it; coming back shows it again.
-- It's only available once the session has messages: the ⋮ entry, `/btw` in the command list,
-  Ctrl+J and `/btw` itself do nothing before. (A new session has no id until its first message.)
+- It's only available once the session has messages: its entry in the panel, `/btw` in the command
+  list, Ctrl+J and `/btw` itself do nothing before. (A new session has no id until its first message.)
+
+### Side panel (`src/components/ViewsPanel.tsx`, `src/components/panel/`)
+
+- **One panel with tabs, one view on screen at a time**, as Claude's. Every view is a tab, and so
+  is each page of the browser and each terminal (the views keep them and publish them with
+  `usePublishPanelTabs`, `src/lib/panelTabs.ts`). Don't bring back views side by side, or a header
+  or tab strip of a view's own: its buttons go in the bar with `PanelActions`.
+- The title bar has one button for it, which shows and hides it: what is open stays. With nothing
+  open it lists the views; closing the last tab hides it.
+- **Each tab's close button has its own room after the name**, never over it.
+- Tabs are arranged by dragging (`useTabDrag.ts`): the tab follows the pointer, the others slide to
+  make it room, the order changes on release and Escape takes it back. Ctrl+Shift+arrows do it too.
 
 ### Changes view (`src/components/DiffPanel.tsx`, `src/components/diff/load.ts`)
 

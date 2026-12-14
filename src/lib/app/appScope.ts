@@ -94,7 +94,10 @@ export interface AppScope {
   attachFilesRef: RefObject<((files: File[]) => void) | null>;
   openViews: ViewId[];
   patchViews: (patch: (cur: ChatViews) => Partial<ChatViews>) => void;
-  setViewsOpen: (open: boolean) => void;
+  /** The view in front of the panel, open or hidden. */
+  front: ViewId | null;
+  currentViews: ChatViews | undefined;
+  togglePanelOf: () => void;
   openView: (v: ViewId) => void;
   claimDraftViews: (id: string) => void;
   diffNonce: number;
