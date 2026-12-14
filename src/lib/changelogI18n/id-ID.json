@@ -1,4 +1,29 @@
 {
+ "0.9.1": {
+  "added": [
+   "Balasan bisa menggambar grafik, diagram, rumus, panduan langkah demi langkah, dan perbandingan langsung di chat.",
+   "Tanyakan cuaca, tempat, atau rencana perjalanan, dan balasannya datang berupa kartu: prakiraan cuaca, peta dengan foto tiap tempat, atau rencana per hari. Resep, kuis, kartu belajar, draf, dan terjemahan juga punya kartunya sendiri.",
+   "Saat agen memakai halaman web, tiap halaman dikutip di samping isinya, dan semuanya dikumpulkan di bawah balasan beserta ikonnya. Pencarian web menampilkan hasilnya.",
+   "Gambar dalam balasan dikumpulkan menjadi galeri dengan penampil. Sebuah visual bisa diperbesar, disimpan sebagai gambar, atau diunduh sebagai SVG."
+  ],
+  "improved": [
+   "Chat panjang berisi gambar tidak lagi membebani jendela saat balasan sedang ditulis.",
+   "Indeks semantik proyek hanya memakai sebagian kecil memori, dilepas saat tidak dipakai, dan menemukan lebih cepat.",
+   "Perubahan menampilkan dan menghitung semua file, bahkan ribuan, dan membandingkan file besar tidak lagi membekukan jendela.",
+   "Bilah Git menjalankan separuh jumlah proses Git.",
+   "Balasan dari Codex, Cursor, Grok, dan agen baris perintah lainnya tiba lebih mulus.",
+   "Mode izin punya ikon baru.",
+   "Menghapus sesi juga menghapus pesannya dari ruang proyek, dan salinan tambahan milik Nyxs hilang setelah seminggu."
+  ],
+  "fixed": [
+   "Komentar di Perubahan bisa menunjuk ke kode lain setelah agen mengedit file. Kini komentar mengikuti barisnya, dan teks yang sedang kamu tulis tidak hilang saat tampilan diperbarui.",
+   "Perubahan menandai file sebagai terlalu besar padahal tidak.",
+   "Pencarian di sesi lama bisa melewatkan akhir beberapa balasan.",
+   "Halaman lokal tidak memuat font dan skrip modulnya sendiri di browser bawaan.",
+   "Saat dua salinan Nyxs terbuka, salah satunya bisa merusak indeks semantik yang lain.",
+   "Teks miring di dalam teks tebal meninggalkan tanda bintang di balasan."
+  ]
+ },
  "0.9.0": {
   "added": [
    "Adegan 3D di video Anda diputar dengan mulus. Nyxs menggambarnya di latar belakang, mulai dari adegan di posisi pemutar, lalu menampilkan gambar itu saat video berjalan; saat dijeda, Anda melihat adegan aslinya. Ubah satu adegan dan hanya yang berubah yang digambar ulang.",

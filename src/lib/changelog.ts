@@ -13,6 +13,315 @@ export interface ChangelogEntry {
 
 export const CHANGELOG: ChangelogEntry[] = [
   {
+    "version": "0.9.1",
+    "date": "December 14, 2026",
+    "added": [
+      "Replies can draw charts, diagrams, formulas, step-by-step guides and comparisons in the chat.",
+      "Ask about the weather, places or a trip and the reply comes with cards: the forecast, a map with photos of each place, or a plan by days. Recipes, quizzes, study cards, drafts and translations have theirs too.",
+      "When the agent uses web pages, it cites each one next to what it says, and they are gathered under the reply with their icons. Web searches show their results.",
+      "Pictures in a reply come together in a gallery with a viewer. A visual can be opened larger, saved as an image or downloaded as SVG."
+    ],
+    "improved": [
+      "Long chats with pictures no longer weigh on the window while a reply is being written.",
+      "The project's semantic index uses a fraction of the memory, is let go when you don't use it, and finds faster.",
+      "Changes lists and counts every file, even with thousands of them, and comparing large files no longer freezes the window.",
+      "The Git bar runs half as many Git processes.",
+      "Replies from Codex, Cursor, Grok and the other command-line agents arrive more smoothly.",
+      "The permission modes have new icons.",
+      "Deleting a session also clears its messages from the project's room, and Nyxs' extra copy of it goes after a week."
+    ],
+    "fixed": [
+      "A comment in Changes could end up pointing at other code after the agent edited the file. It now follows its line, and what you are writing isn't lost when the view refreshes.",
+      "Changes marked files as too large when they weren't.",
+      "Searching past sessions could miss the end of some replies.",
+      "Local pages in the built-in browser didn't load their own fonts and module scripts.",
+      "With two copies of Nyxs open, one could damage the other's semantic index.",
+      "Italics inside bold text left loose asterisks in replies."
+    ],
+    "card": {
+      "v": 1,
+      "slides": [
+        {
+          "title": {
+            "en-US": "Replies with cards",
+            "es-ES": "Respuestas con tarjetas",
+            "fr-FR": "Réponses en cartes",
+            "de-DE": "Antworten mit Karten",
+            "it-IT": "Risposte con schede",
+            "pt-BR": "Respostas com cartões",
+            "id-ID": "Balasan berupa kartu",
+            "ja-JP": "カードで届く返信",
+            "ko-KR": "카드로 받는 답변",
+            "hi-IN": "कार्ड वाले जवाब"
+          },
+          "desc": {
+            "en-US": "Charts, maps, the weather, recipes or a trip by days, drawn in the chat.",
+            "es-ES": "Gráficas, mapas, el tiempo, recetas o un viaje por días, dibujados en el chat.",
+            "fr-FR": "Graphiques, cartes, météo, recettes ou voyage jour par jour, dans le chat.",
+            "de-DE": "Diagramme, Karten, Wetter, Rezepte oder Reisepläne, direkt im Chat.",
+            "it-IT": "Grafici, mappe, meteo, ricette o un viaggio giorno per giorno, nella chat.",
+            "pt-BR": "Gráficos, mapas, o tempo, receitas ou uma viagem por dias, no chat.",
+            "id-ID": "Grafik, peta, cuaca, resep, atau rencana perjalanan, langsung di chat.",
+            "ja-JP": "グラフ、地図、天気、レシピ、旅の日程をチャットに表示。",
+            "ko-KR": "차트, 지도, 날씨, 레시피, 여행 일정을 채팅에 그려 줍니다.",
+            "hi-IN": "चार्ट, नक्शे, मौसम, रेसिपी या यात्रा की योजना, सीधे चैट में।"
+          },
+          "scene": {
+            "kind": "reactions",
+            "steps": [
+              {
+                "pose": "search",
+                "text": {
+                  "en-US": "weather in Rome?",
+                  "es-ES": "¿qué tiempo hace?",
+                  "fr-FR": "météo à Rome ?",
+                  "de-DE": "wetter in rom?",
+                  "it-IT": "che tempo fa a roma?",
+                  "pt-BR": "tempo em roma?",
+                  "id-ID": "cuaca di roma?",
+                  "ja-JP": "ローマの天気は?",
+                  "ko-KR": "로마 날씨 어때?",
+                  "hi-IN": "रोम का मौसम?"
+                }
+              },
+              {
+                "pose": "celebrate",
+                "text": {
+                  "en-US": "plan a day in Rome",
+                  "es-ES": "un día en roma",
+                  "fr-FR": "une journée à rome",
+                  "de-DE": "ein tag in rom",
+                  "it-IT": "un giorno a roma",
+                  "pt-BR": "um dia em roma",
+                  "id-ID": "sehari di roma",
+                  "ja-JP": "ローマで1日",
+                  "ko-KR": "로마에서 하루",
+                  "hi-IN": "रोम में एक दिन"
+                }
+              }
+            ]
+          }
+        },
+        {
+          "title": {
+            "en-US": "Sources at hand",
+            "es-ES": "Las fuentes, a mano",
+            "fr-FR": "Sources à portée",
+            "de-DE": "Quellen griffbereit",
+            "it-IT": "Fonti a portata",
+            "pt-BR": "Fontes à mão",
+            "id-ID": "Sumber mudah dilihat",
+            "ja-JP": "出典がすぐわかる",
+            "ko-KR": "바로 보는 출처",
+            "hi-IN": "स्रोत सामने"
+          },
+          "desc": {
+            "en-US": "Each page is cited next to what it says, and all of them wait under the reply.",
+            "es-ES": "Cada página se cita junto a lo que dice, y todas esperan bajo la respuesta.",
+            "fr-FR": "Chaque page est citée à côté de la phrase, et toutes attendent sous la réponse.",
+            "de-DE": "Jede Seite steht neben ihrer Aussage, alle zusammen unter der Antwort.",
+            "it-IT": "Ogni pagina è citata accanto alla frase, e tutte stanno sotto la risposta.",
+            "pt-BR": "Cada página é citada junto à frase, e todas ficam embaixo da resposta.",
+            "id-ID": "Tiap halaman dikutip di samping kalimatnya, semuanya ada di bawah balasan.",
+            "ja-JP": "各ページを文の横に引用し、返信の下にまとめて表示。",
+            "ko-KR": "각 페이지를 문장 옆에 인용하고 답변 아래에 모아 둡니다.",
+            "hi-IN": "हर पेज अपनी बात के साथ दिखता है, और सभी जवाब के नीचे मिलते हैं।"
+          },
+          "scene": {
+            "kind": "mascot",
+            "steps": [
+              {
+                "pose": "search",
+                "label": {
+                  "en-US": "Reading react.dev",
+                  "es-ES": "Leo react.dev",
+                  "fr-FR": "Je lis react.dev",
+                  "de-DE": "Lese react.dev",
+                  "it-IT": "Leggo react.dev",
+                  "pt-BR": "Lendo react.dev",
+                  "id-ID": "Baca react.dev",
+                  "ja-JP": "react.devを確認",
+                  "ko-KR": "react.dev 읽는 중",
+                  "hi-IN": "react.dev पढ़ा"
+                }
+              },
+              {
+                "pose": "celebrate",
+                "label": {
+                  "en-US": "4 sources",
+                  "es-ES": "4 fuentes",
+                  "fr-FR": "4 sources",
+                  "de-DE": "4 Quellen",
+                  "it-IT": "4 fonti",
+                  "pt-BR": "4 fontes",
+                  "id-ID": "4 sumber",
+                  "ja-JP": "出典4件",
+                  "ko-KR": "출처 4개",
+                  "hi-IN": "4 स्रोत"
+                }
+              }
+            ]
+          }
+        },
+        {
+          "title": {
+            "en-US": "Comments that follow",
+            "es-ES": "Comentarios que siguen",
+            "fr-FR": "Commentaires fidèles",
+            "de-DE": "Kommentare bleiben dran",
+            "it-IT": "Commenti che seguono",
+            "pt-BR": "Comentários que seguem",
+            "id-ID": "Komentar ikut kodenya",
+            "ja-JP": "コードを追うコメント",
+            "ko-KR": "코드를 따라가는 댓글",
+            "hi-IN": "कोड के साथ टिप्पणी"
+          },
+          "desc": {
+            "en-US": "In Changes, your comment stays on its line even if the agent goes on editing.",
+            "es-ES": "En Cambios, tu comentario sigue en su línea aunque el agente siga editando.",
+            "fr-FR": "Dans Modifications, votre commentaire reste sur sa ligne même si l'agent édite.",
+            "de-DE": "In Änderungen bleibt dein Kommentar an seiner Zeile, auch wenn der Agent editiert.",
+            "it-IT": "In Modifiche, il commento resta sulla sua riga anche se l'agente modifica.",
+            "pt-BR": "Em Alterações, seu comentário fica na linha mesmo se o agente editar.",
+            "id-ID": "Di Perubahan, komentar tetap di barisnya walau agen terus mengedit.",
+            "ja-JP": "差分ビューのコメントは、編集が続いても元の行に残ります。",
+            "ko-KR": "변경 사항의 댓글은 에이전트가 계속 편집해도 제 줄에 남습니다.",
+            "hi-IN": "बदलावों में आपकी टिप्पणी अपनी लाइन पर रहती है, एजेंट बदलता रहे तब भी।"
+          },
+          "scene": {
+            "kind": "reply",
+            "quote": {
+              "en-US": "const total = sum(items);",
+              "es-ES": "const total = sum(items);",
+              "fr-FR": "const total = sum(items);",
+              "de-DE": "const total = sum(items);",
+              "it-IT": "const total = sum(items);",
+              "pt-BR": "const total = sum(items);",
+              "id-ID": "const total = sum(items);",
+              "ja-JP": "const total = sum(items);",
+              "ko-KR": "const total = sum(items);",
+              "hi-IN": "const total = sum(items);"
+            },
+            "attach": [
+              {
+                "icon": "message",
+                "label": "cart.ts"
+              }
+            ]
+          }
+        },
+        {
+          "title": {
+            "en-US": "Lighter and faster",
+            "es-ES": "Más ligero y rápido",
+            "fr-FR": "Plus léger et rapide",
+            "de-DE": "Leichter und schneller",
+            "it-IT": "Più leggero e veloce",
+            "pt-BR": "Mais leve e rápido",
+            "id-ID": "Lebih ringan dan cepat",
+            "ja-JP": "より軽く、より速く",
+            "ko-KR": "더 가볍고 빠르게",
+            "hi-IN": "हल्का और तेज़"
+          },
+          "desc": {
+            "en-US": "The project's index uses far less memory, and large diffs no longer freeze the window.",
+            "es-ES": "El índice del proyecto ocupa mucha menos memoria y los diffs grandes no frenan.",
+            "fr-FR": "L'index du projet prend bien moins de mémoire, et les gros diffs ne figent plus rien.",
+            "de-DE": "Der Projektindex braucht viel weniger Speicher, große Diffs bremsen nicht mehr.",
+            "it-IT": "L'indice del progetto usa molta meno memoria e i diff grandi non bloccano più.",
+            "pt-BR": "O índice do projeto usa bem menos memória e diffs grandes não travam mais.",
+            "id-ID": "Indeks proyek jauh lebih hemat memori, dan diff besar tidak lagi membeku.",
+            "ja-JP": "インデックスのメモリを大幅に削減。大きな差分でも止まりません。",
+            "ko-KR": "프로젝트 색인이 메모리를 훨씬 적게 쓰고, 큰 diff도 멈추지 않습니다.",
+            "hi-IN": "प्रोजेक्ट का इंडेक्स बहुत कम मेमोरी लेता है, और बड़े diff पर विंडो नहीं अटकती।"
+          },
+          "scene": {
+            "kind": "terminal",
+            "lines": [
+              {
+                "kind": "cmd",
+                "text": "search \"save session\""
+              },
+              {
+                "kind": "ok",
+                "text": "found in 6 ms"
+              },
+              {
+                "kind": "cmd",
+                "text": "git diff main"
+              },
+              {
+                "kind": "ok",
+                "text": "621 files in 0.3 s"
+              }
+            ]
+          }
+        },
+        {
+          "title": {
+            "en-US": "And also",
+            "es-ES": "Y además",
+            "fr-FR": "Et aussi",
+            "de-DE": "Und außerdem",
+            "it-IT": "E anche",
+            "pt-BR": "E também",
+            "id-ID": "Dan juga",
+            "ja-JP": "さらに",
+            "ko-KR": "그리고 또",
+            "hi-IN": "और भी"
+          },
+          "desc": {
+            "en-US": "New icons for the permission modes, and smoother replies from Codex and the rest.",
+            "es-ES": "Iconos nuevos en los permisos y respuestas más fluidas de Codex y los demás.",
+            "fr-FR": "Nouvelles icônes pour les permissions, et réponses plus fluides de Codex et autres.",
+            "de-DE": "Neue Symbole für die Berechtigungen und flüssigere Antworten von Codex und Co.",
+            "it-IT": "Nuove icone per i permessi e risposte più fluide da Codex e gli altri.",
+            "pt-BR": "Novos ícones nas permissões e respostas mais fluidas do Codex e dos outros.",
+            "id-ID": "Ikon baru untuk mode izin, dan balasan Codex dan lainnya lebih mulus.",
+            "ja-JP": "権限モードの新アイコンと、Codexなどのよりなめらかな返信。",
+            "ko-KR": "권한 모드의 새 아이콘과 Codex 등의 더 매끄러운 답변.",
+            "hi-IN": "अनुमति मोड के नए आइकन, और Codex वगैरह के जवाब अब ज़्यादा सहज।"
+          },
+          "scene": {
+            "kind": "list",
+            "items": [
+              {
+                "tag": "fixed",
+                "text": {
+                  "en-US": "Local pages load their own fonts in the browser",
+                  "es-ES": "Las páginas locales cargan sus fuentes en el navegador",
+                  "fr-FR": "Les pages locales chargent leurs polices",
+                  "de-DE": "Lokale Seiten laden ihre eigenen Schriften",
+                  "it-IT": "Le pagine locali caricano i propri font",
+                  "pt-BR": "Páginas locais carregam suas próprias fontes",
+                  "id-ID": "Halaman lokal memuat font-nya sendiri",
+                  "ja-JP": "ローカルページが自分のフォントを読み込みます",
+                  "ko-KR": "로컬 페이지가 자체 글꼴을 불러옵니다",
+                  "hi-IN": "लोकल पेज अपने फ़ॉन्ट लोड करते हैं"
+                }
+              },
+              {
+                "tag": "fixed",
+                "text": {
+                  "en-US": "Changes shows every new file, not only the first 50",
+                  "es-ES": "Cambios enseña todos los archivos nuevos, no solo 50",
+                  "fr-FR": "Modifications montre tous les nouveaux fichiers",
+                  "de-DE": "Änderungen zeigt alle neuen Dateien, nicht nur 50",
+                  "it-IT": "Modifiche mostra tutti i nuovi file, non solo 50",
+                  "pt-BR": "Alterações mostra todos os arquivos novos, não só 50",
+                  "id-ID": "Perubahan menampilkan semua file baru, bukan hanya 50",
+                  "ja-JP": "差分に新規ファイルをすべて表示。50件までではなく",
+                  "ko-KR": "변경 사항에 새 파일이 50개가 아니라 모두 나옵니다",
+                  "hi-IN": "बदलावों में सभी नई फ़ाइलें दिखती हैं, सिर्फ़ 50 नहीं"
+                }
+              }
+            ]
+          }
+        }
+      ]
+    }
+  },
+  {
     "version": "0.9.0",
     "date": "December 13, 2026",
     "added": [

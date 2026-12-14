@@ -1,4 +1,29 @@
 {
+ "0.9.1": {
+  "added": [
+   "Antworten können Diagramme, Schaubilder, Formeln, Schritt-für-Schritt-Anleitungen und Vergleiche im Chat zeichnen.",
+   "Frag nach dem Wetter, nach Orten oder einer Reise, und die Antwort kommt mit Karten: die Vorhersage, ein Stadtplan mit Fotos zu jedem Ort oder ein Plan nach Tagen. Auch für Rezepte, Quizze, Lernkarten, Entwürfe und Übersetzungen gibt es welche.",
+   "Wenn der Agent Webseiten nutzt, nennt er jede direkt neben der passenden Aussage, und alle stehen gesammelt mit ihren Symbolen unter der Antwort. Websuchen zeigen ihre Ergebnisse.",
+   "Bilder in einer Antwort erscheinen gesammelt in einer Galerie mit Betrachter. Eine Grafik lässt sich größer anzeigen, als Bild speichern oder als SVG herunterladen."
+  ],
+  "improved": [
+   "Lange Chats mit Bildern belasten das Fenster nicht mehr, während eine Antwort geschrieben wird.",
+   "Der semantische Index des Projekts braucht nur noch einen Bruchteil des Speichers, wird bei Nichtgebrauch freigegeben und findet schneller.",
+   "Änderungen zeigt und zählt alle Dateien, auch wenn es Tausende sind, und der Vergleich großer Dateien friert das Fenster nicht mehr ein.",
+   "Die Git-Leiste startet nur noch halb so viele Git-Prozesse.",
+   "Antworten von Codex, Cursor, Grok und den anderen Kommandozeilen-Agenten kommen flüssiger an.",
+   "Die Berechtigungsmodi haben neue Symbole.",
+   "Beim Löschen einer Sitzung verschwinden auch ihre Nachrichten aus dem Raum des Projekts, und die zusätzliche Kopie von Nyxs wird nach einer Woche entfernt."
+  ],
+  "fixed": [
+   "Ein Kommentar in Änderungen konnte auf anderen Code zeigen, nachdem der Agent die Datei bearbeitet hatte. Er folgt jetzt seiner Zeile, und dein angefangener Text geht beim Aktualisieren der Ansicht nicht mehr verloren.",
+   "Änderungen markierte Dateien als zu groß, obwohl sie es nicht waren.",
+   "Bei der Suche in früheren Sitzungen konnte das Ende mancher Antworten fehlen.",
+   "Lokale Seiten luden im integrierten Browser ihre eigenen Schriften und Modul-Skripte nicht.",
+   "Waren zwei Kopien von Nyxs offen, konnte eine den semantischen Index der anderen beschädigen.",
+   "Kursiver Text innerhalb von fettem Text hinterließ einzelne Sternchen in Antworten."
+  ]
+ },
  "0.9.0": {
   "added": [
    "3D-Szenen in deinen Videos laufen flüssig. Nyxs zeichnet sie im Hintergrund, beginnend mit der Einstellung unter dem Abspielkopf, und zeigt diese Bilder beim Abspielen; in der Pause siehst du die echte Szene. Änderst du eine Einstellung, wird nur das Geänderte neu gezeichnet.",

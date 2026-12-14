@@ -1,4 +1,29 @@
 {
+ "0.9.1": {
+  "added": [
+   "Las respuestas pueden dibujar gráficas, diagramas, fórmulas, guías paso a paso y comparaciones en el chat.",
+   "Pregunta por el tiempo, unos lugares o un viaje y la respuesta llega con tarjetas: la previsión, un mapa con fotos de cada sitio o un plan por días. También las hay para recetas, cuestionarios, tarjetas de estudio, borradores y traducciones.",
+   "Cuando el agente usa páginas web, cita cada una junto a lo que dice, y todas quedan reunidas bajo la respuesta con sus iconos. Las búsquedas web enseñan sus resultados.",
+   "Las imágenes de una respuesta se reúnen en una galería con visor. Un visual se puede ver más grande, guardar como imagen o descargar en SVG."
+  ],
+  "improved": [
+   "Los chats largos con imágenes ya no cargan la ventana mientras se escribe una respuesta.",
+   "El índice semántico del proyecto usa una fracción de la memoria, se libera cuando no lo usas y encuentra más rápido.",
+   "Cambios muestra y cuenta todos los archivos, aunque sean miles, y comparar archivos grandes ya no congela la ventana.",
+   "La barra de Git lanza la mitad de procesos de Git.",
+   "Las respuestas de Codex, Cursor, Grok y los demás agentes de línea de comandos llegan con más fluidez.",
+   "Los modos de permisos tienen iconos nuevos.",
+   "Al borrar una sesión se van también sus mensajes de la sala del proyecto, y la copia extra que guarda Nyxs desaparece a la semana."
+  ],
+  "fixed": [
+   "Un comentario en Cambios podía acabar señalando otro código después de que el agente editara el archivo. Ahora sigue a su línea, y lo que estás escribiendo no se pierde cuando la vista se actualiza.",
+   "Cambios marcaba archivos como demasiado grandes sin serlo.",
+   "Al buscar en sesiones anteriores podía faltar el final de algunas respuestas.",
+   "Las páginas locales no cargaban sus propias fuentes ni sus scripts de módulo en el navegador integrado.",
+   "Con dos copias de Nyxs abiertas, una podía dañar el índice semántico de la otra.",
+   "La cursiva dentro de la negrita dejaba asteriscos sueltos en las respuestas."
+  ]
+ },
  "0.9.0": {
   "added": [
    "Las escenas 3D de tus vídeos se reproducen fluidas. Nyxs las dibuja en segundo plano, empezando por el plano en el que está el cabezal, y muestra esas imágenes mientras el vídeo avanza; en pausa ves la escena real. Si cambias un plano, solo se vuelve a dibujar lo que ha cambiado.",

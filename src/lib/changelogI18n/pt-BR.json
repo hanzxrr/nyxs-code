@@ -1,4 +1,29 @@
 {
+ "0.9.1": {
+  "added": [
+   "As respostas podem desenhar gráficos, diagramas, fórmulas, guias passo a passo e comparações no chat.",
+   "Pergunte sobre o tempo, lugares ou uma viagem e a resposta vem com cartões: a previsão, um mapa com fotos de cada lugar ou um roteiro por dias. Também há cartões para receitas, questionários, cartões de estudo, rascunhos e traduções.",
+   "Quando o agente usa páginas da web, ele cita cada uma ao lado do que ela diz, e todas ficam reunidas embaixo da resposta com seus ícones. As buscas na web mostram os resultados.",
+   "As imagens de uma resposta ficam reunidas em uma galeria com visualizador. Um visual pode ser ampliado, salvo como imagem ou baixado em SVG."
+  ],
+  "improved": [
+   "Chats longos com imagens não pesam mais na janela enquanto uma resposta é escrita.",
+   "O índice semântico do projeto usa uma fração da memória, é liberado quando você não o usa e encontra mais rápido.",
+   "Alterações mostra e conta todos os arquivos, mesmo que sejam milhares, e comparar arquivos grandes não trava mais a janela.",
+   "A barra do Git inicia metade dos processos do Git.",
+   "As respostas do Codex, Cursor, Grok e dos outros agentes de linha de comando chegam com mais fluidez.",
+   "Os modos de permissão têm novos ícones.",
+   "Excluir uma sessão também remove as mensagens dela da sala do projeto, e a cópia extra guardada pelo Nyxs some depois de uma semana."
+  ],
+  "fixed": [
+   "Um comentário em Alterações podia acabar apontando para outro código depois que o agente editava o arquivo. Agora ele acompanha a linha, e o que você está escrevendo não se perde quando a visualização é atualizada.",
+   "Alterações marcava arquivos como grandes demais sem que fossem.",
+   "A busca em sessões anteriores podia deixar de fora o final de algumas respostas.",
+   "Páginas locais não carregavam suas próprias fontes nem seus scripts de módulo no navegador integrado.",
+   "Com duas cópias do Nyxs abertas, uma podia danificar o índice semântico da outra.",
+   "O itálico dentro do negrito deixava asteriscos soltos nas respostas."
+  ]
+ },
  "0.9.0": {
   "added": [
    "As cenas 3D dos seus vídeos rodam sem travar. O Nyxs as desenha em segundo plano, começando pela tomada em que está o cursor, e mostra essas imagens durante a reprodução; em pausa, você vê a cena real. Mude uma tomada e só o que mudou é redesenhado.",

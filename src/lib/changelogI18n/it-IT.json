@@ -1,4 +1,29 @@
 {
+ "0.9.1": {
+  "added": [
+   "Le risposte possono disegnare grafici, diagrammi, formule, guide passo passo e confronti nella chat.",
+   "Chiedi del meteo, di alcuni luoghi o di un viaggio e la risposta arriva con delle schede: le previsioni, una mappa con le foto di ogni posto o un programma giorno per giorno. Ci sono anche per ricette, quiz, schede di studio, bozze e traduzioni.",
+   "Quando l'agente usa pagine web, cita ciascuna accanto a ciò che dice, e tutte sono raccolte sotto la risposta con le loro icone. Le ricerche web mostrano i risultati.",
+   "Le immagini di una risposta si raccolgono in una galleria con visualizzatore. Un elemento visivo si può ingrandire, salvare come immagine o scaricare in SVG."
+  ],
+  "improved": [
+   "Le chat lunghe con immagini non appesantiscono più la finestra mentre viene scritta una risposta.",
+   "L'indice semantico del progetto usa una frazione della memoria, viene liberato quando non lo usi e trova più in fretta.",
+   "Modifiche mostra e conta tutti i file, anche a migliaia, e confrontare file grandi non blocca più la finestra.",
+   "La barra Git avvia la metà dei processi Git.",
+   "Le risposte di Codex, Cursor, Grok e degli altri agenti da riga di comando arrivano con più fluidità.",
+   "Le modalità di permesso hanno nuove icone.",
+   "Eliminando una sessione spariscono anche i suoi messaggi dalla stanza del progetto, e la copia extra tenuta da Nyxs viene rimossa dopo una settimana."
+  ],
+  "fixed": [
+   "Un commento in Modifiche poteva finire per indicare altro codice dopo una modifica dell'agente al file. Ora segue la sua riga, e ciò che stai scrivendo non si perde quando la vista si aggiorna.",
+   "Modifiche segnava file come troppo grandi quando non lo erano.",
+   "Cercando nelle sessioni passate poteva mancare la fine di alcune risposte.",
+   "Le pagine locali non caricavano i propri font e script di modulo nel browser integrato.",
+   "Con due copie di Nyxs aperte, una poteva danneggiare l'indice semantico dell'altra.",
+   "Il corsivo dentro il grassetto lasciava asterischi nelle risposte."
+  ]
+ },
  "0.9.0": {
   "added": [
    "Le scene 3D dei tuoi video scorrono fluide. Nyxs le disegna in background, a partire dall'inquadratura sotto la testina, e mostra quelle immagini durante la riproduzione; in pausa vedi la scena reale. Se cambi un'inquadratura, si ridisegna solo ciò che è cambiato.",

@@ -1,4 +1,29 @@
 {
+ "0.9.1": {
+  "added": [
+   "Les réponses peuvent dessiner des graphiques, des diagrammes, des formules, des guides pas à pas et des comparaisons dans le chat.",
+   "Demandez la météo, des lieux ou un voyage et la réponse arrive avec des cartes : les prévisions, un plan avec des photos de chaque lieu ou un programme jour par jour. Il y en a aussi pour les recettes, les quiz, les fiches de révision, les brouillons et les traductions.",
+   "Quand l'agent s'appuie sur des pages web, il cite chacune à côté de ce qu'elle dit, et toutes sont réunies sous la réponse avec leurs icônes. Les recherches web montrent leurs résultats.",
+   "Les images d'une réponse sont réunies dans une galerie avec visionneuse. Un visuel peut être agrandi, enregistré en image ou téléchargé en SVG."
+  ],
+  "improved": [
+   "Les longs chats avec des images n'alourdissent plus la fenêtre pendant l'écriture d'une réponse.",
+   "L'index sémantique du projet utilise une fraction de la mémoire, est libéré quand vous ne l'utilisez pas et trouve plus vite.",
+   "Modifications affiche et compte tous les fichiers, même par milliers, et comparer de gros fichiers ne fige plus la fenêtre.",
+   "La barre Git lance deux fois moins de processus Git.",
+   "Les réponses de Codex, Cursor, Grok et des autres agents en ligne de commande arrivent avec plus de fluidité.",
+   "Les modes de permission ont de nouvelles icônes.",
+   "Supprimer une session efface aussi ses messages du salon du projet, et la copie supplémentaire gardée par Nyxs disparaît après une semaine."
+  ],
+  "fixed": [
+   "Un commentaire dans Modifications pouvait finir par désigner un autre code après une modification du fichier par l'agent. Il suit maintenant sa ligne, et ce que vous écrivez n'est plus perdu quand la vue s'actualise.",
+   "Modifications marquait des fichiers comme trop volumineux alors qu'ils ne l'étaient pas.",
+   "La recherche dans les sessions passées pouvait manquer la fin de certaines réponses.",
+   "Les pages locales ne chargeaient ni leurs polices ni leurs scripts de module dans le navigateur intégré.",
+   "Avec deux copies de Nyxs ouvertes, l'une pouvait endommager l'index sémantique de l'autre.",
+   "L'italique à l'intérieur du gras laissait des astérisques dans les réponses."
+  ]
+ },
  "0.9.0": {
   "added": [
    "Les scènes 3D de vos vidéos se lisent sans à-coups. Nyxs les dessine en arrière-plan, en commençant par le plan sous la tête de lecture, et montre ces images pendant la lecture ; en pause, vous voyez la vraie scène. Modifiez un plan et seul ce qui a changé est redessiné.",
