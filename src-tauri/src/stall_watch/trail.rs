@@ -50,12 +50,13 @@ const TELL: usize = 12;
 /// Asked again after this long, it's another time and not the same burst.
 const BURST: Duration = Duration::from_secs(30);
 /// Asked all the time or by the reports themselves: they say nothing of what the user was doing.
-const NOISE: [&str; 5] = [
+const NOISE: [&str; 6] = [
     "nyxs_log_frontend",
     "nyxs_load_now",
     "nyxs_take_faults",
     "nyxs_trail",
     "nyxs_startup_marks",
+    "window_in_front",
 ];
 
 struct Step {

@@ -3,6 +3,7 @@ import { convertFileSrc } from "@tauri-apps/api/core";
 import { modHost } from "@/lib/mods/io";
 import { isElement, type Backdrop, type Gradient, type RenderNode, type StandingTheme } from "@/lib/mods/types";
 import { svgSource } from "@/lib/mods/svg";
+import { SceneLayer } from "./SceneLayer";
 import { ShaderLayer } from "./ShaderLayer";
 
 /** The design system's names a still ground may color with, as Nyxs paints them. */
@@ -142,6 +143,8 @@ export function ModBackdrop({ hidden = false }: { hidden?: boolean }) {
   const [svg, setSvg] = useState<{ source: string; alt: string } | null>(null);
   const [shader, setShader] = useState<{ module: string; values?: Record<string, number> } | null>(null);
   const still = useRef<HTMLImageElement>(null);
+  /** The scene the canvases are playing: its picture is out of sight then, where the browser doesn't draw it. */
+  const [playing, setPlaying] = useState<string | null>(null);
   if (settled && theme !== shown) {
     setShown(theme);
     if (!sceneOf(theme)) {
@@ -171,7 +174,8 @@ export function ModBackdrop({ hidden = false }: { hidden?: boolean }) {
   if (!ground && !(scene && svg)) return null;
   return (
     <div aria-hidden className="pointer-events-none fixed inset-0 -z-10 overflow-hidden" style={ground ?? undefined}>
-      {scene && svg && <img ref={still} src={svgSource(svg.source)} alt={svg.alt} draggable={false} className="h-full w-full select-none object-cover" />}
+      {scene && svg && <img ref={still} src={svgSource(svg.source)} alt={svg.alt} draggable={false} className="h-full w-full select-none object-cover" style={{ visibility: playing === svg.source && !shader ? "hidden" : undefined }} />}
+      {scene && svg && !shader && <SceneLayer source={svg.source} onPlaying={setPlaying} />}
       {scene && svg && shader && <ShaderLayer key={`${shown.root}|${shader.module}`} root={shown.root} entry={shown.entry} module={shader.module} values={shader.values} still={still} />}
     </div>
   );

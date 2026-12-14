@@ -23,7 +23,8 @@ test("deleting sessions leaves the project's theme running", async ({ page, app,
   await page.getByRole("button", { name: /^Sesión 2/ }).first().click();
   await expect(page.getByText("Pregunta 2", { exact: true })).toBeVisible();
   await sendPrompt(page, "/custom-theme sakura-drift-night");
-  await expect(page.locator("div.fixed.inset-0.-z-10 img")).toBeVisible();
+  // Out of sight once its canvases play it (themeScene.spec.ts), and the same element all along.
+  await expect(page.locator("div.fixed.inset-0.-z-10 img")).toHaveCount(1);
   await page.waitForTimeout(500);
 
   await page.evaluate(() => {

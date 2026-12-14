@@ -63,6 +63,7 @@ mod video;
 mod wake_timer;
 mod walk;
 mod whatsapp;
+mod window_front;
 mod worktree;
 
 #[cfg(windows)]
@@ -655,6 +656,7 @@ pub fn run() {
             update_prep::nyxs_prepare_update,
             update_prep::nyxs_update_install_failed,
             startup::nyxs_startup_marks,
+            window_front::window_in_front,
             stall_watch::nyxs_load_now,
             stall_watch::nyxs_native_blocks,
             stall_watch::nyxs_take_faults,

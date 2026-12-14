@@ -1,14 +1,15 @@
-import { useEffect, useRef, useState, useSyncExternalStore, type RefObject } from "react";
+import { useEffect, useRef, useState, type RefObject } from "react";
 import { invoke } from "@/lib/ipc";
 import type { ShaderProgram } from "@/lib/mods/shader/compile";
 import type { ShaderPlayer } from "@/lib/mods/shader/player";
 import { shaderPath } from "@/lib/mods/shader/path";
+import { isWindowInFront, onWindowInFront, useSystemReducedMotion } from "@/lib/windowInFront";
 
 /**
  * A theme's `Shader` played over its still Svg. The module file is read from the mod's folder and
  * compiled once per source; the canvas only shows once the GPU has compiled every pass, so the Svg
- * stays in view meanwhile. Nothing plays under Reduce Motion, and the player stops while the window
- * is hidden; any failure leaves the Svg alone (as Claude's apps do), with the reason in the console.
+ * stays in view meanwhile. Nothing plays under Reduce Motion, and the player rests while another
+ * window is in front; any failure leaves the Svg alone (as Claude's apps do), with the reason in the console.
  */
 
 /** Compiled programs by source text: switching sessions back to the same theme compiles nothing. */
@@ -24,12 +25,6 @@ async function programFor(source: string): Promise<ShaderProgram> {
   return p;
 }
 
-const reducedQuery = typeof window !== "undefined" ? window.matchMedia("(prefers-reduced-motion: reduce)") : null;
-const subscribeReduced = (cb: () => void) => {
-  reducedQuery?.addEventListener("change", cb);
-  return () => reducedQuery?.removeEventListener("change", cb);
-};
-
 export function ShaderLayer({ root, entry, module, values, still }: { root: string; entry?: string; module: string; values?: Record<string, number>; still: RefObject<HTMLImageElement | null> }) {
   const canvas = useRef<HTMLCanvasElement>(null);
   const valuesRef = useRef(values);
@@ -37,7 +32,7 @@ export function ShaderLayer({ root, entry, module, values, still }: { root: stri
     valuesRef.current = values;
   }, [values]);
   const [ready, setReady] = useState(false);
-  const reduced = useSyncExternalStore(subscribeReduced, () => reducedQuery?.matches ?? false);
+  const reduced = useSystemReducedMotion();
 
   useEffect(() => {
     if (reduced || !canvas.current) return;
@@ -50,11 +45,7 @@ export function ShaderLayer({ root, entry, module, values, still }: { root: stri
     let dead = false;
     let feedDispose: (() => void) | null = null;
     const el = canvas.current;
-    const onVisibility = () => {
-      if (!player) return;
-      if (document.hidden) player.stop();
-      else player.start();
-    };
+    let offFront: (() => void) | null = null;
     void (async () => {
       try {
         const source = await invoke<string>("nyxs_read_text", { path });
@@ -72,8 +63,11 @@ export function ShaderLayer({ root, entry, module, values, still }: { root: stri
         if (dead) return;
         // The still is taken once it has loaded (the player waits for it).
         if (still.current) player.setScene(still.current);
-        document.addEventListener("visibilitychange", onVisibility);
-        if (!document.hidden) player.start();
+        const playing = player;
+        offFront = onWindowInFront(() => (isWindowInFront() ? playing.start() : playing.stop()));
+        // In the back too it gets its first frame, or the canvas would come up empty.
+        playing.start();
+        if (!isWindowInFront()) setTimeout(() => isWindowInFront() || playing.stop(), 500);
         setReady(true);
       } catch (e) {
         console.warn(`[theme shader] ${module} isn't played: ${e instanceof Error ? e.message : String(e)}`);
@@ -82,7 +76,7 @@ export function ShaderLayer({ root, entry, module, values, still }: { root: stri
     })();
     return () => {
       dead = true;
-      document.removeEventListener("visibilitychange", onVisibility);
+      offFront?.();
       player?.dispose();
       feedDispose?.();
     };
