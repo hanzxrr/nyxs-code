@@ -2855,6 +2855,8 @@ const t: Translations = {
     searchResults: "{n}件",
     previousImage: "前の画像",
     nextImage: "次の画像",
+    sources: "出典",
+    close: "閉じる",
   },
   inlinePreview: {
     created: "ビジュアルを作成しました",

@@ -4,7 +4,7 @@ import { useTranslations } from "@/lib/i18n";
 import { parseWeather, toUnit, type Condition } from "@/lib/rich/weather";
 import { cn } from "@/lib/utils";
 import { CodeBlock } from "../markdown";
-import { Drawing } from "./Drawing";
+import { CardSkeleton } from "./CardSkeleton";
 import { WeatherSky } from "./WeatherSky";
 
 const ICONS: Record<Condition, LucideIcon> = { clear: Sun, partly: CloudSun, cloudy: Cloud, fog: CloudFog, rain: CloudRain, storm: CloudLightning, snow: CloudSnow, wind: Wind };
@@ -35,7 +35,7 @@ export const WeatherCard = memo(function WeatherCard({ source, closed }: { sourc
   const w = useMemo(() => (closed ? parseWeather(source) : null), [source, closed]);
   const [chosen, setChosen] = useState(savedUnit);
   const gradient = useId().replace(/[^\w-]/g, "");
-  if (!closed) return <Drawing label={t.drawing} />;
+  if (!closed) return <CardSkeleton kind="weather" label={t.drawing} />;
   if (!w) return <CodeBlock lang="json" content={source} />;
 
   const unit = chosen ?? w.unit;

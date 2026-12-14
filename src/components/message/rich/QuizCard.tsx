@@ -5,7 +5,7 @@ import { parseQuiz, type QuizQuestion } from "@/lib/rich/quiz";
 import { cn } from "@/lib/utils";
 import { CodeBlock, Highlighted } from "../markdown";
 import { PRIMARY, QUIET, SECONDARY } from "./buttons";
-import { Drawing } from "./Drawing";
+import { CardSkeleton } from "./CardSkeleton";
 import { Segments } from "./Segments";
 
 const LETTERS = "ABCDEFGHIJ";
@@ -111,7 +111,7 @@ export const QuizCard = memo(function QuizCard({ source, closed }: { source: str
   const [picks, setPicks] = useState<Record<number, number>>({});
   // The hint of a question, or the back of a card.
   const [open, setOpen] = useState(false);
-  if (!closed) return <Drawing label={t.drawing} />;
+  if (!closed) return <CardSkeleton kind="quiz" label={t.drawing} />;
   if (!quiz) return <CodeBlock lang="json" content={source} />;
 
   const mode = chosen ?? quiz.mode;

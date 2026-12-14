@@ -10,7 +10,9 @@ import { MarkdownTable } from "./MarkdownTable";
 import { InlineCode } from "./FilePathCode";
 import { ChatImage } from "./ChatImage";
 import { ImageGallery } from "./ImageGallery";
+import { SourcesList } from "./SourcesList";
 import { withGalleries } from "@/lib/rich/gallery";
+import { withSources } from "@/lib/rich/sources";
 import { currentWorkspace, openPathRef, parsePathRef, pathKind } from "@/lib/filePaths";
 import { CODE_TEXT } from "@/lib/appearance";
 import { INLINE_MATH, looksLikeMath, mathBlockAfter, opensMathBlock, readMathBlock } from "@/lib/rich/math";
@@ -204,11 +206,17 @@ const MarkdownChunk = memo(function MarkdownChunk({ text, streaming }: { text: s
 
 /** `streaming`: the model is still writing this text, so its new words animate in. */
 export function MarkdownText({ text, streaming = false }: { text: string; streaming?: boolean }) {
-  const chunks = useMemo(() => withGalleries(chunksOf(text)), [text]);
+  const chunks = useMemo(() => withSources(withGalleries(chunksOf(text)), streaming), [text, streaming]);
   return (
     <>
       {chunks.map((c, i) =>
-        typeof c === "string" ? <MarkdownChunk key={i} text={c} streaming={streaming && i === chunks.length - 1} /> : <ImageGallery key={i} images={c} />,
+        typeof c === "string" ? (
+          <MarkdownChunk key={i} text={c} streaming={streaming && i === chunks.length - 1} />
+        ) : Array.isArray(c) ? (
+          <ImageGallery key={i} images={c} />
+        ) : (
+          <SourcesList key={i} links={c.sources} />
+        ),
       )}
     </>
   );

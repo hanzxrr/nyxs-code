@@ -3,6 +3,7 @@ import { ImageOff } from "lucide-react";
 import { ImageLightbox } from "@/components/ImageLightbox";
 import { useTranslations } from "@/lib/i18n";
 import type { GalleryImage } from "@/lib/rich/gallery";
+import { publicPage, siteName } from "@/lib/rich/links";
 import { downloadImage } from "@/lib/saveImage";
 import { useImageSource } from "@/lib/useImageSource";
 import { cn } from "@/lib/utils";
@@ -23,6 +24,8 @@ function Tile({ image, more, whole, className, onOpen }: { image: GalleryImage; 
   const source = useImageSource(image.src);
   const [shown, setShown] = useState(false);
   const [broken, setBroken] = useState(false);
+  const page = publicPage(image.src);
+  const site = page && siteName(page.href);
   const failed = broken || source.state === "failed";
   const url = source.state === "ready" && !broken ? source.url : null;
   return (
@@ -31,7 +34,7 @@ function Tile({ image, more, whole, className, onOpen }: { image: GalleryImage; 
       disabled={!url}
       onClick={onOpen}
       aria-label={image.alt ? `${t.openImage}: ${image.alt}` : t.openImage}
-      className={cn("relative min-h-0 min-w-0 overflow-hidden bg-bg-200 enabled:cursor-zoom-in", !shown && !failed && "animate-pulse", className)}
+      className={cn("relative min-h-0 min-w-0 overflow-hidden bg-bg-200 enabled:cursor-zoom-in", !shown && !failed && "bone", className)}
     >
       {url && (
         <img
@@ -49,6 +52,7 @@ function Tile({ image, more, whole, className, onOpen }: { image: GalleryImage; 
           <span className="line-clamp-2 text-center">{image.alt || t.imageUnavailable}</span>
         </span>
       )}
+      {shown && !more && site && <span className="absolute inset-x-0 bottom-0 truncate bg-gradient-to-t from-black/60 to-transparent px-2.5 pb-1.5 pt-6 text-right text-[12px] leading-4 text-white">{site}</span>}
       {more > 0 && <span className="absolute inset-0 grid place-items-center bg-black/50 text-[20px] font-medium text-white">+{more}</span>}
     </button>
   );

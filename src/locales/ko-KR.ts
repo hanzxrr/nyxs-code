@@ -2855,6 +2855,8 @@ const t: Translations = {
     searchResults: "결과 {n}개",
     previousImage: "이전 이미지",
     nextImage: "다음 이미지",
+    sources: "출처",
+    close: "닫기",
   },
   inlinePreview: {
     created: "시각 요소를 만들었습니다",

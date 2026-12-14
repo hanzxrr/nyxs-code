@@ -4,7 +4,7 @@ import { useTranslations } from "@/lib/i18n";
 import { parseComparison, type CompareValue } from "@/lib/rich/compare";
 import { cn } from "@/lib/utils";
 import { CodeBlock } from "../markdown";
-import { Drawing } from "./Drawing";
+import { CardSkeleton } from "./CardSkeleton";
 
 function Value({ value }: { value: CompareValue }) {
   const t = useTranslations().richBlocks;
@@ -23,7 +23,7 @@ function Value({ value }: { value: CompareValue }) {
 export const CompareCard = memo(function CompareCard({ source, closed }: { source: string; closed: boolean }) {
   const t = useTranslations().richBlocks;
   const data = useMemo(() => (closed ? parseComparison(source) : null), [source, closed]);
-  if (!closed) return <Drawing label={t.drawing} />;
+  if (!closed) return <CardSkeleton kind="compare" label={t.drawing} />;
   if (!data) return <CodeBlock lang="json" content={source} />;
   const { items, rows, pick, title } = data;
   const cell = (i: number) => cn("min-w-0 break-words px-3.5", i === pick && "@min-[34rem]:bg-accent/10");

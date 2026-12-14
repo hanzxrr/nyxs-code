@@ -5,7 +5,7 @@ import { copyText } from "@/lib/rich/copyText";
 import { parseTranslation } from "@/lib/rich/translation";
 import { CodeBlock } from "../markdown";
 import { CopyAction } from "./CardAction";
-import { Drawing } from "./Drawing";
+import { CardSkeleton } from "./CardSkeleton";
 
 /** The computer's voice for a language, once its voices are known. */
 function useVoice(lang: string | undefined): SpeechSynthesisVoice | null {
@@ -64,7 +64,7 @@ export const TranslationCard = memo(function TranslationCard({ source, closed }:
   const t = useTranslations().richBlocks;
   const tr = useMemo(() => (closed ? parseTranslation(source) : null), [source, closed]);
   const voice = useVoice(tr?.lang);
-  if (!closed) return <Drawing label={t.writing} />;
+  if (!closed) return <CardSkeleton kind="translation" label={t.writing} />;
   if (!tr) return <CodeBlock lang="json" content={source} />;
   return (
     <div className="@container my-3 w-full overflow-hidden rounded-[8px] border border-bg-300 bg-bg-100">

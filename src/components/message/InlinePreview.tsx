@@ -10,6 +10,7 @@ import { setPanelVisual, usePanelVisual } from "@/lib/visualPanel";
 import { useVisualBridge } from "@/lib/visualBridge";
 import { copyVisualImage, saveSvg, saveVisualHtml, saveVisualImage, svgFile } from "@/lib/visualActions";
 import { Highlighted } from "./markdown";
+import { CardSkeleton } from "./rich/CardSkeleton";
 
 const MIN_HEIGHT = 48;
 
@@ -154,9 +155,12 @@ export function InlinePreview({ html, closed }: { html: string; closed: boolean 
 
   if (!closed || !ready) {
     return (
-      <div className="my-2 flex items-center gap-1.5 text-[13px] text-text-400">
-        <Loader2 className="h-3.5 w-3.5 animate-spin" />
-        {t.creating}
+      <div className="my-2">
+        <div className="flex items-center gap-1.5 text-[13px] text-text-400">
+          <Loader2 className="h-3.5 w-3.5 animate-spin" />
+          {t.creating}
+        </div>
+        <CardSkeleton kind="visual" label={t.creating} />
       </div>
     );
   }

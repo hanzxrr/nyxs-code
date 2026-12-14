@@ -270,3 +270,14 @@ test("cards are as wide as the chat, whatever its width and the text around them
     expect((await widths())[0]).toBeGreaterThan(box.width * 0.85);
   }
 });
+
+test("a card has its shape while it is written, and the sources at the end are cards too", async ({ page, app, model }) => {
+  await app();
+  model.queue({ text: 'Un momento:\n\n```places\n{"title": "Ma' }, { text: "Listo.\n\n**Sources:**\n\n- [Vite 8](https://vite.dev/blog)\n- [Releases](https://github.com/vitejs/vite/releases)" });
+  await sendPrompt(page, "¿Dónde voy?");
+  await expect(page.getByRole("status", { name: "Drawing…" })).toBeVisible();
+
+  await sendPrompt(page, "¿Y Vite?");
+  await expect(page.getByRole("heading", { name: "Sources" })).toBeVisible();
+  await expect(page.getByRole("link", { name: /Releases/ })).toContainText("github.com");
+});

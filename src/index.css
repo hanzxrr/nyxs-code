@@ -880,14 +880,25 @@ html[data-reduce-motion="on"] .usage-cell { animation-delay: 0s !important; }
   animation: image-gen-grain 0.6s steps(3) infinite;
 }
 
-/* The map of a places card, with the app's colours on its controls. Its dark style is almost
-   black: it is raised to the app's own background. */
-.dark .places-map .maplibregl-canvas { filter: brightness(1.7) contrast(0.86); }
-.places-map .maplibregl-ctrl-group { background: var(--bg-0); border: 1px solid var(--bg-300); border-radius: 6px; box-shadow: none; overflow: hidden; }
-.places-map .maplibregl-ctrl-group button { width: 26px; height: 26px; }
+/* The map of a places card: its controls in the app's colours, and its pins, labels with a tip. */
+.places-map .maplibregl-ctrl-bottom-left { z-index: 1; }
+.places-map .maplibregl-ctrl-group { margin: 0 0 8px 8px; background: var(--bg-0); border-radius: 8px; box-shadow: 0 2px 8px rgb(0 0 0 / 0.18); overflow: hidden; }
+.places-map .maplibregl-ctrl-group button { width: 32px; height: 32px; }
 .places-map .maplibregl-ctrl-group button + button { border-top-color: var(--bg-300); }
 .places-map .maplibregl-ctrl-group button:not(:disabled):hover { background: var(--bg-200); }
-.places-map .maplibregl-ctrl-attrib.maplibregl-compact { margin: 6px; background: var(--bg-0); border-radius: 6px; font: 10px/16px inherit; color: var(--text-400); }
-.places-map .maplibregl-ctrl-attrib a { color: var(--text-300); }
-.places-map .maplibregl-ctrl-attrib-button { background-color: transparent; }
-.dark .places-map .maplibregl-ctrl-icon, .dark .places-map .maplibregl-ctrl-attrib-button { filter: invert(1) brightness(0.8); }
+.dark .places-map .maplibregl-ctrl-icon { filter: invert(1); }
+.places-map .maplibregl-ctrl.maplibregl-ctrl-attrib { padding: 1px 8px; border-top-left-radius: 4px; background: color-mix(in srgb, var(--bg-0) 75%, transparent); font-family: inherit; font-size: 10px; line-height: 16px; color: var(--text-300); }
+.places-map .maplibregl-ctrl-attrib a, .places-map .maplibregl-ctrl-attrib a:hover { color: inherit; }
+.places-pin { position: relative; min-width: 26px; height: 26px; padding: 0 8px; border-radius: 8px; background: var(--bg-0); color: var(--text-100); font-size: 13px; font-weight: 600; line-height: 26px; text-align: center; cursor: pointer; filter: drop-shadow(0 1px 3px rgb(0 0 0 / 0.35)); }
+.places-pin::after { content: ""; position: absolute; left: 50%; top: 100%; transform: translateX(-50%); border: 6px solid transparent; border-top-color: var(--bg-0); border-bottom-width: 0; }
+/* On the dark map the pins are light, or they would be lost in it. */
+.dark .places-pin:not([data-active]) { background: var(--text-100); color: var(--bg-0); }
+.dark .places-pin:not([data-active])::after { border-top-color: var(--text-100); }
+.places-pin:hover { z-index: 1; }
+.places-pin[data-active] { z-index: 2; background: var(--accent); color: white; }
+.places-pin[data-active]::after { border-top-color: var(--accent); }
+
+/* A piece of a card that is still on its way (CardSkeleton), swept by the same light as a picture. */
+.bone { background-color: color-mix(in srgb, var(--text-100) 8%, var(--bg-0)); position: relative; overflow: hidden; }
+.bone.absolute { position: absolute; }
+.bone::after { content: ""; position: absolute; inset: 0; background: linear-gradient(100deg, transparent 30%, color-mix(in srgb, var(--bg-0) 65%, transparent) 50%, transparent 70%); background-size: 220% 100%; animation: chat-image-sweep 1.6s steps(48) infinite; }

@@ -4,14 +4,14 @@ import { parseItinerary } from "@/lib/rich/itinerary";
 import { cn } from "@/lib/utils";
 import { CodeBlock } from "../markdown";
 import { TAB, TAB_OFF, TAB_ON } from "./buttons";
-import { Drawing } from "./Drawing";
+import { CardSkeleton } from "./CardSkeleton";
 
 /** An ```itinerary block: a tab per day and its stops in order, with their times. */
 export const ItineraryCard = memo(function ItineraryCard({ source, closed }: { source: string; closed: boolean }) {
   const t = useTranslations().richBlocks;
   const plan = useMemo(() => (closed ? parseItinerary(source) : null), [source, closed]);
   const [at, setAt] = useState(0);
-  if (!closed) return <Drawing label={t.drawing} />;
+  if (!closed) return <CardSkeleton kind="itinerary" label={t.drawing} />;
   if (!plan) return <CodeBlock lang="json" content={source} />;
   const { stops } = plan.days[at];
   const timed = stops.some((s) => s.time);

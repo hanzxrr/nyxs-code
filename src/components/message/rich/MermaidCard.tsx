@@ -6,7 +6,7 @@ import { drawMermaid, type DiagramPicture } from "@/lib/rich/mermaid";
 import { useThemeVersion } from "@/lib/rich/themeVersion";
 import { CodeBlock } from "../markdown";
 import { CardAction, CopyAction } from "./CardAction";
-import { Drawing } from "./Drawing";
+import { CardSkeleton } from "./CardSkeleton";
 
 /** A ```mermaid block, drawn as the diagram it describes. One with an error shows its code. */
 export const MermaidCard = memo(function MermaidCard({ code, closed }: { code: string; closed: boolean }) {
@@ -42,7 +42,7 @@ export const MermaidCard = memo(function MermaidCard({ code, closed }: { code: s
       </div>
     );
   }
-  if (!closed || !picture) return <Drawing label={t.drawing} />;
+  if (!closed || !picture) return <CardSkeleton kind="diagram" label={t.drawing} />;
   return (
     <div className="my-3 w-full overflow-hidden rounded-[8px] border border-bg-300 bg-bg-100">
       <div className="flex items-center justify-end gap-0.5 px-1.5 pt-1.5">

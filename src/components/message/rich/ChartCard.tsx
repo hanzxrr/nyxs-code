@@ -6,7 +6,7 @@ import { copyVisualImage } from "@/lib/visualActions";
 import { CodeBlock } from "../markdown";
 import { MarkdownTable } from "../MarkdownTable";
 import { CardAction, CopyAction } from "./CardAction";
-import { Drawing } from "./Drawing";
+import { CardSkeleton } from "./CardSkeleton";
 
 const HEIGHT = 240;
 /** About how wide a character of the 12 px labels is, where there is no canvas to measure with. */
@@ -378,7 +378,7 @@ export const ChartCard = memo(function ChartCard({ source, closed }: { source: s
   const nameOf = (k: number) => spec?.series[k].name ?? t.series.replace("{n}", String(k + 1));
   const plot = spec && width > 0 ? layout(spec, width, locale, nameOf) : null;
 
-  if (!closed) return <Drawing label={t.drawing} />;
+  if (!closed) return <CardSkeleton kind="chart" label={t.drawing} />;
   if (!spec) return <CodeBlock lang="json" content={source} />;
 
   const label = spec.title ?? t.chart;

@@ -8,7 +8,7 @@ import { cn } from "@/lib/utils";
 import { CodeBlock } from "../markdown";
 import { PRIMARY, TAB, TAB_OFF, TAB_ON } from "./buttons";
 import { CopyAction } from "./CardAction";
-import { Drawing } from "./Drawing";
+import { CardSkeleton } from "./CardSkeleton";
 
 const ROW = "flex items-baseline gap-2 border-b border-bg-200 px-4 py-2 text-[14px]";
 
@@ -29,7 +29,7 @@ export const DraftCard = memo(function DraftCard({ source, closed }: { source: s
     el.style.height = "0px";
     el.style.height = `${el.scrollHeight}px`;
   }, [text]);
-  if (!closed) return <Drawing label={t.writing} />;
+  if (!closed) return <CardSkeleton kind="draft" label={t.writing} />;
   if (!draft || !version) return <CodeBlock lang="json" content={source} />;
 
   const subject = edits[at]?.subject ?? version.subject ?? "";

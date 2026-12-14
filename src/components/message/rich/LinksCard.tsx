@@ -5,7 +5,7 @@ import { parseLinks, siteName, type LinkCard, type PageInfo } from "@/lib/rich/l
 import { pageInfo } from "@/lib/rich/pageInfo";
 import { cn } from "@/lib/utils";
 import { CodeBlock } from "../markdown";
-import { Drawing } from "./Drawing";
+import { CardSkeleton } from "./CardSkeleton";
 import { SiteIcon } from "./SiteIcon";
 
 function Preview({ link }: { link: LinkCard }) {
@@ -37,7 +37,7 @@ function Preview({ link }: { link: LinkCard }) {
     >
       {/* The picture's place is there from the start, so the text doesn't move when it arrives. Its
           shape is the one sites make these pictures in, so their words aren't cut. */}
-      <span className={cn("relative grid aspect-square w-[88px] shrink-0 place-items-center overflow-hidden rounded-[6px] bg-bg-200 @min-[30rem]:aspect-[1.91/1] @min-[30rem]:w-[184px]", !page && "animate-pulse")}>
+      <span className={cn("relative grid aspect-square w-[88px] shrink-0 place-items-center overflow-hidden rounded-[6px] bg-bg-200 @min-[30rem]:aspect-[1.91/1] @min-[30rem]:w-[184px]", !page && "bone")}>
         {page && !image && <SiteIcon src={page.icon} className="h-7 w-7" />}
         {image && (
           <img
@@ -66,7 +66,7 @@ function Preview({ link }: { link: LinkCard }) {
 export const LinksCard = memo(function LinksCard({ source, closed }: { source: string; closed: boolean }) {
   const t = useTranslations().richBlocks;
   const links = useMemo(() => (closed ? parseLinks(source) : null), [source, closed]);
-  if (!closed) return <Drawing label={t.drawing} />;
+  if (!closed) return <CardSkeleton kind="links" label={t.drawing} />;
   if (!links) return <CodeBlock lang="json" content={source} />;
   return (
     <div className="@container my-3 w-full">

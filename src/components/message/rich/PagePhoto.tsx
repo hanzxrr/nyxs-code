@@ -2,7 +2,7 @@ import { useEffect, useState } from "react";
 import { pageInfo } from "@/lib/rich/pageInfo";
 import { cn } from "@/lib/utils";
 
-/** The photo of a place or a dish: its own address, or the one its page shows of itself. Takes no
+/** The photo of a dish: its own address, or the one its page shows of itself. Takes no
  *  room when there is none. */
 export function PagePhoto({ image, page, alt, className }: { image?: string; page?: string; alt: string; className: string }) {
   const [fromPage, setFromPage] = useState<string | null | undefined>(undefined);
@@ -21,7 +21,7 @@ export function PagePhoto({ image, page, alt, className }: { image?: string; pag
   const waiting = !src && !!page && fromPage === undefined;
   if (!src && !waiting) return null;
   return (
-    <span className={cn("block shrink-0 overflow-hidden bg-bg-200", waiting && "animate-pulse", className)}>
+    <span className={cn("relative block shrink-0 overflow-hidden", shown ? "bg-bg-200" : "bone", className)}>
       {src && (
         <img
           src={src}
@@ -29,7 +29,7 @@ export function PagePhoto({ image, page, alt, className }: { image?: string; pag
           referrerPolicy="no-referrer"
           onLoad={() => setShown(true)}
           onError={() => setBroken(src)}
-          className={cn("h-full w-full object-cover transition-opacity duration-300", shown ? "opacity-100" : "opacity-0")}
+          className={cn("relative h-full w-full object-cover transition-opacity duration-300", shown ? "opacity-100" : "opacity-0")}
         />
       )}
     </span>

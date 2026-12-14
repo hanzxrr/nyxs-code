@@ -2855,6 +2855,8 @@ const t: Translations = {
     searchResults: "{n} résultats",
     previousImage: "Image précédente",
     nextImage: "Image suivante",
+    sources: "Sources",
+    close: "Fermer",
   },
   inlinePreview: {
     created: "A créé un élément visuel",

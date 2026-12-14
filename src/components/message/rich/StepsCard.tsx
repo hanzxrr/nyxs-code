@@ -6,7 +6,7 @@ import { cn } from "@/lib/utils";
 import { isShellLang } from "../commandRun";
 import { CodeBlock, MarkdownText } from "../markdown";
 import { RunnableCommand } from "../RunnableCommand";
-import { Drawing } from "./Drawing";
+import { CardSkeleton } from "./CardSkeleton";
 
 const BUTTON = "inline-flex h-7 items-center gap-1.5 rounded-[6px] px-3 text-[13px] font-medium transition-colors";
 const SECONDARY = cn(BUTTON, "border border-bg-300 text-text-200 hover:bg-bg-200");
@@ -34,7 +34,7 @@ export const StepsCard = memo(function StepsCard({ source, closed }: { source: s
   const [at, setAt] = useState(0);
   const [whole, setWhole] = useState(false);
 
-  if (!closed) return <Drawing label={t.preparingSteps} />;
+  if (!closed) return <CardSkeleton kind="steps" label={t.preparingSteps} />;
   if (!guide) return <CodeBlock lang="json" content={source} />;
   const { steps, title } = guide;
   const total = steps.length;

@@ -8,7 +8,7 @@ import { cn } from "@/lib/utils";
 import { CodeBlock } from "../markdown";
 import { ROUND } from "./buttons";
 import { CopyAction } from "./CardAction";
-import { Drawing } from "./Drawing";
+import { CardSkeleton } from "./CardSkeleton";
 import { PagePhoto } from "./PagePhoto";
 
 const two = (n: number) => String(n).padStart(2, "0");
@@ -69,7 +69,7 @@ export const RecipeCard = memo(function RecipeCard({ source, closed }: { source:
   const recipe = useMemo(() => (closed ? parseRecipe(source) : null), [source, closed]);
   const [chosen, setChosen] = useState<number | null>(null);
   const [done, setDone] = useState<ReadonlySet<number>>(() => new Set());
-  if (!closed) return <Drawing label={t.drawing} />;
+  if (!closed) return <CardSkeleton kind="recipe" label={t.drawing} />;
   if (!recipe) return <CodeBlock lang="json" content={source} />;
 
   const servings = chosen ?? recipe.servings;

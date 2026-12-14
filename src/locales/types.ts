@@ -2835,6 +2835,8 @@ export interface Translations {
     searchResults: string;
     previousImage: string;
     nextImage: string;
+    sources: string;
+    close: string;
   };
   inlinePreview: {
     created: string;
