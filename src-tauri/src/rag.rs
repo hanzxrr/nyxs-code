@@ -3,7 +3,7 @@ use std::fs;
 use std::path::{Path, PathBuf};
 use std::sync::atomic::{AtomicU64, Ordering};
 use std::sync::{Arc, Mutex, OnceLock};
-use std::time::SystemTime;
+use std::time::{Duration, Instant, SystemTime};
 
 use serde::{Deserialize, Serialize};
 
@@ -174,6 +174,8 @@ pub struct Stats {
 
 const META_FILE: &str = "meta.json";
 const VECTORS_FILE: &str = "vectors.bin";
+/// Held by the Nyxs that is saving; always empty.
+const LOCK_FILE: &str = "index.lock";
 /// The index before `vectors.bin`, migrated on first load.
 const LEGACY_FILE: &str = "index.json";
 const META_VERSION: u32 = 2;
@@ -298,18 +300,34 @@ fn move_aside(p: &Path, e: &serde_json::Error) {
     );
 }
 
+/// The index for a search, which goes on without one it can't read now.
 fn load_index(workspace: &str) -> Arc<Index> {
+    read_index(workspace).unwrap_or_else(|e| {
+        log::warn!("[rag] {e}");
+        Default::default()
+    })
+}
+
+/// The project's index, empty when it has none. One that is there but can't be read (an antivirus
+/// holds it, the disk fails) is an error: taken as empty, the pass would embed the whole project
+/// again and its save would write over every vector there was.
+fn read_index(workspace: &str) -> Result<Arc<Index>, String> {
     let dir = rag_dir(workspace);
     let meta_p = dir.join(META_FILE);
-    let Some(meta_stamp) = file_stamp(&meta_p) else {
-        cache().remove(&meta_p);
-        return migrate_legacy(&dir).unwrap_or_default();
+    let unreadable = |p: &Path, e: std::io::Error| format!("Couldn't read {}: {e}", p.display());
+    let meta_stamp = match fs::metadata(&meta_p) {
+        Ok(m) => (m.len(), m.modified().ok()),
+        Err(e) if e.kind() == std::io::ErrorKind::NotFound => {
+            cache().remove(&meta_p);
+            return Ok(migrate_legacy(&dir).unwrap_or_default());
+        }
+        Err(e) => return Err(unreadable(&meta_p, e)),
     };
     let bin_p = dir.join(VECTORS_FILE);
     let bin_stamp = file_stamp(&bin_p);
     if let Some(c) = cache().get(&meta_p) {
         if c.meta == meta_stamp && c.bin == bin_stamp {
-            return c.index.clone();
+            return Ok(c.index.clone());
         }
     }
     let meta = match fs::read(&meta_p).map(|raw| serde_json::from_slice::<Meta>(&raw)) {
@@ -317,9 +335,9 @@ fn load_index(workspace: &str) -> Arc<Index> {
         Ok(Err(e)) => {
             move_aside(&meta_p, &e);
             cache().remove(&meta_p);
-            return Default::default();
+            return Ok(Default::default());
         }
-        Err(_) => return Default::default(),
+        Err(e) => return Err(unreadable(&meta_p, e)),
     };
     let mut idx = Index {
         model: meta.model,
@@ -329,7 +347,7 @@ fn load_index(workspace: &str) -> Arc<Index> {
     match fs::read(&bin_p) {
         Ok(bytes) => read_vectors(&bytes, &mut idx),
         Err(e) if e.kind() == std::io::ErrorKind::NotFound => {}
-        Err(_) => return Default::default(),
+        Err(e) => return Err(unreadable(&bin_p, e)),
     }
     idx.entries = entries_for(&meta.entries, &idx.slots);
     let index = Arc::new(idx);
@@ -341,7 +359,7 @@ fn load_index(workspace: &str) -> Arc<Index> {
             index: index.clone(),
         },
     );
-    index
+    Ok(index)
 }
 
 /// Keeps a just-written index in the cache, with the stamps its files have now.
@@ -428,12 +446,50 @@ fn persist_whole(dir: &Path, idx: &Index, bin: &[u8]) -> Result<(), String> {
     Ok(())
 }
 
+/// How long a save waits for another Nyxs (the installed one and the one in development, say) to
+/// end its own on the same project. One takes well under a second.
+const LOCK_WAIT: Duration = Duration::from_secs(30);
+
+/// Keeps other processes from saving this index while the returned file is open. What's read
+/// before having it may be old: another Nyxs could write the files anew meanwhile. `None` where
+/// the disk has no locks, as it always was there.
+fn lock_index(dir: &Path) -> Result<Option<fs::File>, String> {
+    fs::create_dir_all(dir).map_err(|e| format!("Couldn't create {}: {e}", dir.display()))?;
+    let p = dir.join(LOCK_FILE);
+    let file = fs::OpenOptions::new()
+        .create(true)
+        .truncate(false)
+        .write(true)
+        .open(&p)
+        .map_err(|e| format!("Couldn't open {}: {e}", p.display()))?;
+    let deadline = Instant::now() + LOCK_WAIT;
+    loop {
+        match file.try_lock() {
+            Ok(()) => return Ok(Some(file)),
+            Err(fs::TryLockError::WouldBlock) if Instant::now() < deadline => {
+                std::thread::sleep(Duration::from_millis(25));
+            }
+            Err(fs::TryLockError::WouldBlock) => {
+                return Err("Another Nyxs is still saving this project's index.".into())
+            }
+            Err(fs::TryLockError::Error(e)) => {
+                log::warn!("[rag] saving without a lock on {}: {e}", p.display());
+                return Ok(None);
+            }
+        }
+    }
+}
+
 /// Adds records at the end of `vectors.bin`, after its last whole one.
 fn append_vectors(dir: &Path, at: u64, records: &[u8]) -> Result<(), String> {
     use std::io::{Seek, SeekFrom, Write};
     let p = dir.join(VECTORS_FILE);
     let fail = |e: std::io::Error| format!("Couldn't append to {}: {e}", p.display());
     let mut f = fs::OpenOptions::new().write(true).open(&p).map_err(fail)?;
+    // Shorter than it was read: past its end, the records would follow a hole that can't be read.
+    if f.metadata().map_err(fail)?.len() < at {
+        return Err(format!("{} changed while saving", p.display()));
+    }
     f.set_len(at).map_err(fail)?;
     f.seek(SeekFrom::Start(at)).map_err(fail)?;
     f.write_all(records).map_err(fail)?;
@@ -524,13 +580,13 @@ fn cut(rel: &str, content: &str, shown: &str, out: &mut Vec<Chunk>) {
 }
 
 /// The hashes already in the index for `model`: none when the index is another model's.
-fn known_hashes(workspace: &str, model: &str) -> std::collections::HashSet<String> {
-    let idx = load_index(workspace);
-    if idx.model == model {
+fn known_hashes(workspace: &str, model: &str) -> Result<std::collections::HashSet<String>, String> {
+    let idx = read_index(workspace)?;
+    Ok(if idx.model == model {
         idx.slots.keys().cloned().collect()
     } else {
         Default::default()
-    }
+    })
 }
 
 /// Marks the chunks already in the index and drops their text.
@@ -602,7 +658,7 @@ pub(crate) fn collect_chunks(
     max_file_bytes: Option<u64>,
     model: &str,
 ) -> Result<Vec<Chunk>, String> {
-    let known = known_hashes(workspace, model);
+    let known = known_hashes(workspace, model)?;
     let mut chunks = collect(workspace, max_file_bytes, &known)?;
     mark_known(&mut chunks, &known);
     Ok(chunks)
@@ -993,7 +1049,8 @@ pub(crate) fn save(
     static ONE_AT_A_TIME: Mutex<()> = Mutex::new(());
     let _guard = ONE_AT_A_TIME.lock().unwrap_or_else(|e| e.into_inner());
     let dir = rag_dir(workspace);
-    let old = load_index(workspace);
+    let _other_nyxs = lock_index(&dir)?;
+    let old = read_index(workspace)?;
     // Vectors of another size under the same name mean the service changed models: they start
     // a new index instead of being dropped against the old size, which left it stuck forever.
     let incoming_dim = new_entries.first().map(|e| e.vector.len());
@@ -1667,6 +1724,115 @@ mod tests {
         assert_eq!((reread.count, reread.bin_len), (2, after.len() as u64));
         assert_eq!(again.unwrap().chunks, 1);
         assert!(last.starts_with(&after) && last.len() == after.len() + 2 + 2 + 2 * 4);
+    }
+
+    /// Puts a folder where `p` is while `f` runs: there, but not a file anyone can read.
+    fn while_unreadable(p: &Path, f: impl FnOnce()) {
+        let aside = p.with_extension("aside");
+        fs::rename(p, &aside).unwrap();
+        fs::create_dir(p).unwrap();
+        f();
+        fs::remove_dir(p).unwrap();
+        fs::rename(&aside, p).unwrap();
+    }
+
+    #[test]
+    fn an_index_that_cant_be_read_now_isnt_started_over() {
+        let ws = tmp_ws("unreadable");
+        let ws_str = ws.to_string_lossy().to_string();
+        fs::write(ws.join("a.txt"), "text\n").unwrap();
+        let fake = fake_service(0);
+        run_pass(&ws_str, &fake.service()).unwrap();
+        let dir = rag_dir(&ws_str);
+        let before = fs::read(dir.join(VECTORS_FILE)).unwrap();
+        let mut failed = Vec::new();
+        for name in [VECTORS_FILE, META_FILE] {
+            while_unreadable(&dir.join(name), || {
+                cache().remove(&dir.join(META_FILE));
+                failed.push(rag_pass_start(ws_str.clone(), None, "m".into()).is_err());
+                let new = vec![vector("h2", vec![0.0, 1.0])];
+                let saved = store(ws_str.clone(), "m".into(), new, vec![at("b", 1, 1, "h2")]);
+                failed.push(saved.is_err());
+                // A search still answers, by words only.
+                assert!(rag_search(ws_str.clone(), vec![1.0, 0.0], None)
+                    .unwrap()
+                    .is_empty());
+            });
+        }
+        let after = fs::read(dir.join(VECTORS_FILE)).unwrap();
+        let (_, stats) = run_pass(&ws_str, &fake.service()).unwrap();
+        rag_clear(ws_str).unwrap();
+        let _ = fs::remove_dir_all(&ws);
+        assert_eq!(failed, [true; 4]);
+        assert!(before == after, "the vectors were touched");
+        assert_eq!(stats.chunks, 1);
+        assert_eq!(fake.inputs().len(), 1, "nothing was embedded again");
+    }
+
+    #[test]
+    fn a_save_waits_for_the_other_nyxs_and_goes_on_from_what_it_left() {
+        let ws = tmp_ws("two-nyxs");
+        let ws_str = ws.to_string_lossy().to_string();
+        let dir = rag_dir(&ws_str);
+        let one = |h: &str| vec![vector(h, vec![1.0, 0.0])];
+        let both = || {
+            vec![
+                at("a", 1, 1, "h1"),
+                at("b", 1, 1, "h2"),
+                at("c", 1, 1, "h3"),
+            ]
+        };
+        let (a, b) = (one("h1"), vec![at("a", 1, 1, "h1"), at("z", 1, 1, "gone")]);
+        store(ws_str.clone(), "m".into(), a, b).unwrap();
+        store(
+            ws_str.clone(),
+            "m".into(),
+            one("gone"),
+            vec![at("z", 1, 1, "gone")],
+        )
+        .unwrap();
+
+        // The other one has the index: this save waits, with its own copy already in memory.
+        let other = lock_index(&dir).unwrap();
+        let saving = {
+            let (ws_str, new, current) = (ws_str.clone(), one("h3"), both());
+            std::thread::spawn(move || store(ws_str, "m".into(), new, current))
+        };
+        std::thread::sleep(Duration::from_millis(300));
+        let waited = !saving.is_finished();
+        // It leaves a shorter file, as compacting does: h1 and its own h2, without `gone`.
+        let mut bin = vectors_header("m", 2);
+        push_record(&mut bin, "h1", &[1.0, 0.0]);
+        push_record(&mut bin, "h2", &[0.0, 1.0]);
+        fs::write(dir.join(VECTORS_FILE), &bin).unwrap();
+        drop(other);
+        let stats = saving.join().unwrap().unwrap();
+        let after = fs::read(dir.join(VECTORS_FILE)).unwrap();
+        cache().remove(&dir.join(META_FILE));
+        let reread = load_index(&ws_str);
+        rag_clear(ws_str).unwrap();
+        let _ = fs::remove_dir_all(&ws);
+        assert!(waited);
+        assert_eq!(stats.chunks, 3, "nobody's vectors were lost");
+        assert!(after.starts_with(&bin), "added after what the other left");
+        assert_eq!((reread.count, reread.entries.len()), (3, 3));
+    }
+
+    #[test]
+    fn nothing_is_added_past_the_end_of_a_file_that_shrank() {
+        let dir = tmp_ws("shrank");
+        let p = dir.join(VECTORS_FILE);
+        fs::write(&p, b"12345").unwrap();
+        let past = append_vectors(&dir, 6, b"x");
+        let same = fs::read(&p).unwrap();
+        append_vectors(&dir, 5, b"x").unwrap();
+        let added = fs::read(&p).unwrap();
+        let _ = fs::remove_dir_all(&dir);
+        assert!(past.is_err());
+        assert_eq!(
+            (same.as_slice(), added.as_slice()),
+            (&b"12345"[..], &b"12345x"[..])
+        );
     }
 
     #[test]
