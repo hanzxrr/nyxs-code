@@ -1,7 +1,7 @@
 import React, { useState, useRef, useEffect, useCallback } from "react";
-import { Hand, ListChecks, PencilLine, ShieldOff, Sparkles, type LucideIcon } from "lucide-react";
 import { useMenuKeys, useOpenComposerMenu } from "@/lib/composerMenus";
 import { useTranslations, type Translations } from "@/lib/i18n";
+import { ClaudeIcon, type ClaudeIconName } from "../ClaudeIcon";
 import { Icons } from "./icons";
 import type { PermissionMode } from "./types";
 
@@ -21,12 +21,12 @@ const MODE_LABEL_KEY: Record<PermissionMode, keyof Translations["chatInput"]> = 
     skip: "modeSkip",
 };
 
-const MODE_ICON: Record<PermissionMode, LucideIcon> = {
-    auto: Sparkles,
-    ask: Hand,
-    acceptEdits: PencilLine,
-    plan: ListChecks,
-    skip: ShieldOff,
+const MODE_ICON: Record<PermissionMode, ClaudeIconName> = {
+    auto: "Lightning",
+    ask: "Hand",
+    acceptEdits: "Code",
+    plan: "Scroll",
+    skip: "WarningShield",
 };
 
 const BYPASS_MODES: PermissionMode[] = ["skip"];
@@ -52,7 +52,6 @@ export const PermissionSelector: React.FC<{ mode: PermissionMode; onChange: (m: 
         return () => document.removeEventListener("mousedown", handle);
     }, []);
     const current = PERMISSION_MODES.find((m) => m.id === mode) ?? PERMISSION_MODES[0];
-    const CurrentIcon = MODE_ICON[current.id];
     const show = useCallback(() => setOpen(true), []);
     const close = useCallback(() => setOpen(false), []);
     const pick = useCallback((i: number) => {
@@ -68,13 +67,13 @@ export const PermissionSelector: React.FC<{ mode: PermissionMode; onChange: (m: 
             <button
                 onClick={() => setOpen(!open)}
                 // Same colors in every mode: a red chip was hard to read for low-vision users, and
-                // the shield-off icon already marks that permissions are skipped.
+                // the shield icon already marks that permissions are skipped.
                 className={`inline-flex items-center gap-1 h-5 rounded-[5px] px-2 text-[12px] font-medium transition-colors duration-[120ms] whitespace-nowrap ${
                     open ? "bg-bg-200 text-text-100" : "text-text-300 hover:text-text-100 hover:bg-bg-200"
                 }`}
                 type="button"
             >
-                <CurrentIcon className="w-3.5 h-3.5 shrink-0" aria-hidden />
+                <ClaudeIcon name={MODE_ICON[current.id]} className="w-4 h-4 -mx-px shrink-0" />
                 <span data-fold="permissions" className="leading-none">
                     {t[MODE_LABEL_KEY[current.id]]}
                 </span>
@@ -84,16 +83,14 @@ export const PermissionSelector: React.FC<{ mode: PermissionMode; onChange: (m: 
                     <div className="px-2 pt-0.5 pb-1 text-[12px] text-text-400">{t.mode}</div>
                     {PERMISSION_MODES.map((m, idx) => {
                         const locked = !allowBypass && BYPASS_MODES.includes(m.id);
-                        const ModeIcon = MODE_ICON[m.id];
                         return (
                         <button
                             key={m.id}
                             onClick={() => { onChange(m.id); setOpen(false); }}
                             className={`w-full text-left px-2 py-1 rounded-[5px] flex items-start gap-2 transition-colors hover:bg-bg-200 ${locked ? "opacity-70" : ""}`}
                         >
-                            {/* 14px and 4px down: centred on the title's letters, which sit
-                                about 1px below the middle of its 20px line. */}
-                            <ModeIcon className="w-3.5 h-3.5 mt-1 shrink-0 text-text-300" aria-hidden />
+                            {/* 2px down: centred on the title's 20px line. */}
+                            <ClaudeIcon name={MODE_ICON[m.id]} className="w-4 h-4 -mx-px mt-0.5 shrink-0 text-text-300" />
                             <span className="flex min-w-0 flex-1 flex-col">
                                 <span className="flex items-center gap-1.5">
                                     <span className="text-[13px] leading-5 text-text-100">{t[MODE_LABEL_KEY[m.id]]}</span>
