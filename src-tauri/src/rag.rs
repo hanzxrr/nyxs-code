@@ -1,12 +1,15 @@
-use std::collections::HashMap;
+use std::collections::{HashMap, VecDeque};
 use std::fs;
 use std::path::{Path, PathBuf};
+use std::sync::atomic::{AtomicU64, Ordering};
 use std::sync::{Arc, Mutex, OnceLock};
 use std::time::SystemTime;
 
 use serde::{Deserialize, Serialize};
 
 use crate::agent::text_io::write_atomic;
+
+mod embed;
 
 pub(crate) const DEFAULT_MAX_FILE_BYTES: u64 = 1_500_000;
 
@@ -36,18 +39,16 @@ pub(crate) fn looks_binary(bytes: &[u8]) -> bool {
     bytes.iter().take(8192).any(|&b| b == 0)
 }
 
-#[derive(Serialize, Clone)]
-#[serde(rename_all = "camelCase")]
+#[derive(Clone)]
 pub struct Chunk {
     pub path: String,
     pub start_line: usize,
     pub end_line: usize,
     pub hash: String,
-    /// Empty for a `known` chunk: only new text has to cross to the app to be embedded.
+    /// Empty for a `known` chunk: only new text has to be embedded.
     pub text: String,
     /// What is embedded before `text`: its path and the names it defines (`chunker::header`).
     /// Not part of `hash`, so a file that moves keeps its vectors; empty with `text`.
-    #[serde(skip_serializing_if = "String::is_empty")]
     pub context: String,
     /// Its vector is already in the index (for the same embeddings model).
     pub known: bool,
@@ -64,9 +65,18 @@ pub struct ChunkRef {
     pub hash: String,
 }
 
-#[derive(Deserialize)]
-#[serde(rename_all = "camelCase")]
-/// A new vector, by the hash of its text: where that text is comes with `current` (rag_store).
+impl From<&Chunk> for ChunkRef {
+    fn from(c: &Chunk) -> Self {
+        ChunkRef {
+            path: c.path.clone(),
+            start_line: c.start_line,
+            end_line: c.end_line,
+            hash: c.hash.clone(),
+        }
+    }
+}
+
+/// A new vector, by the hash of its text: where that text is comes with `current` (`save`).
 pub struct StoredInput {
     pub hash: String,
     pub vector: Vec<f32>,
@@ -514,11 +524,12 @@ fn cut(rel: &str, content: &str, shown: &str, out: &mut Vec<Chunk>) {
 }
 
 /// The hashes already in the index for `model`: none when the index is another model's.
-fn known_hashes(workspace: &str, model: Option<&str>) -> std::collections::HashSet<String> {
+fn known_hashes(workspace: &str, model: &str) -> std::collections::HashSet<String> {
     let idx = load_index(workspace);
-    match model {
-        Some(m) if idx.model == m => idx.slots.keys().cloned().collect(),
-        _ => Default::default(),
+    if idx.model == model {
+        idx.slots.keys().cloned().collect()
+    } else {
+        Default::default()
     }
 }
 
@@ -531,60 +542,171 @@ fn mark_known(chunks: &mut [Chunk], known: &std::collections::HashSet<String>) {
     }
 }
 
-/// Where the chunks of each project's pass in progress are, by workspace, with the model the
-/// pass embeds for: `rag_store` reads them from here instead of receiving them on every save.
-/// A newer pass on the same project replaces them; the pass's last save drops them.
-static PASSES: OnceLock<Mutex<Passes>> = OnceLock::new();
+/// How many texts go in each request.
+const EMBED_BATCH: usize = 64;
+/// How many new vectors are saved at a time: a batch that fails later loses only what came after
+/// the last save, not the whole pass.
+const STORE_EVERY: usize = 512;
 
-/// By workspace: the model the pass embeds for, and where its chunks are.
-type Passes = HashMap<String, (String, Arc<Vec<ChunkRef>>)>;
+/// A project's indexing pass in progress. The window asks for each batch (`rag_pass_embed`), as it
+/// has the session and the progress bar, but texts and vectors stay here: turning them to and
+/// from JSON froze it for up to a quarter of a second.
+struct Pass {
+    id: u64,
+    /// The model it embeds for.
+    model: String,
+    /// Where every chunk of the project is, for the pass's saves.
+    chunks: Arc<Vec<ChunkRef>>,
+    /// What's left to embed: the hash of each new text and the text as it's sent.
+    todo: VecDeque<(String, String)>,
+    /// How many `todo` had at the start.
+    total: usize,
+    /// Vectors that came and aren't saved yet.
+    ready: Vec<StoredInput>,
+}
 
-fn passes() -> std::sync::MutexGuard<'static, Passes> {
+/// By workspace. A newer pass on the same project takes the place of the one there, whose next
+/// step then fails; a pass leaves with its last save or its first failure.
+static PASSES: OnceLock<Mutex<HashMap<String, Pass>>> = OnceLock::new();
+
+fn passes() -> std::sync::MutexGuard<'static, HashMap<String, Pass>> {
     PASSES
         .get_or_init(|| Mutex::new(HashMap::new()))
         .lock()
         .unwrap_or_else(|e| e.into_inner())
 }
 
-/// The project's chunks as they are now. With `model`, those already in the index for it come
-/// without their text (`known`): after a turn that edited two files, only those files' new text
-/// crosses to the app instead of the whole project's. Where every chunk is stays here for the
-/// pass's `rag_store` calls.
-#[tauri::command(async)]
-pub fn rag_collect_chunks(
-    workspace: String,
-    max_file_bytes: Option<u64>,
-    model: Option<String>,
-) -> Result<Vec<Chunk>, String> {
-    let known = known_hashes(&workspace, model.as_deref());
-    let mut chunks = collect(&workspace, max_file_bytes, &known)?;
-    mark_known(&mut chunks, &known);
-    if let Some(model) = model {
-        let refs = chunks
-            .iter()
-            .map(|c| ChunkRef {
-                path: c.path.clone(),
-                start_line: c.start_line,
-                end_line: c.end_line,
-                hash: c.hash.clone(),
-            })
-            .collect();
-        passes().insert(workspace, (model, Arc::new(refs)));
+const NO_PASS: &str = "No indexing pass in progress for this project: index again.";
+
+/// Runs `f` on the project's pass while it's still the one numbered `id`.
+fn with_pass<T>(workspace: &str, id: u64, f: impl FnOnce(&mut Pass) -> T) -> Result<T, String> {
+    passes()
+        .get_mut(workspace)
+        .filter(|p| p.id == id)
+        .map(f)
+        .ok_or_else(|| NO_PASS.into())
+}
+
+fn end_pass(workspace: &str, id: u64) -> Option<Pass> {
+    let mut all = passes();
+    if all.get(workspace)?.id != id {
+        return None;
     }
+    all.remove(workspace)
+}
+
+/// The project's chunks as they are now; those already in the index for `model` come without
+/// their text (`known`).
+pub(crate) fn collect_chunks(
+    workspace: &str,
+    max_file_bytes: Option<u64>,
+    model: &str,
+) -> Result<Vec<Chunk>, String> {
+    let known = known_hashes(workspace, model);
+    let mut chunks = collect(workspace, max_file_bytes, &known)?;
+    mark_known(&mut chunks, &known);
     Ok(chunks)
 }
 
-/// The chunks of the pass `rag_collect_chunks` started for this project and model.
-fn pass_chunks(workspace: &str, model: &str, done: bool) -> Result<Arc<Vec<ChunkRef>>, String> {
-    let mut all = passes();
-    let refs = match all.get(workspace) {
-        Some((m, refs)) if m == model => refs.clone(),
-        _ => return Err("No indexing pass in progress for this project: index again.".into()),
+#[derive(Serialize)]
+pub struct PassStart {
+    /// What `rag_pass_embed` and `rag_pass_finish` ask for.
+    pub pass: u64,
+    /// How many new texts it has to embed.
+    pub total: usize,
+}
+
+/// Starts an indexing pass: finds the project's chunks and which of them have no vector for
+/// `model` yet.
+#[tauri::command(async)]
+pub fn rag_pass_start(
+    workspace: String,
+    max_file_bytes: Option<u64>,
+    model: String,
+) -> Result<PassStart, String> {
+    static NEXT: AtomicU64 = AtomicU64::new(1);
+    let chunks = collect_chunks(&workspace, max_file_bytes, &model)?;
+    let refs = chunks.iter().map(ChunkRef::from).collect();
+    let mut seen = std::collections::HashSet::new();
+    let todo: VecDeque<(String, String)> = chunks
+        .into_iter()
+        .filter(|c| !c.known && seen.insert(c.hash.clone()))
+        .map(|c| {
+            if c.context.is_empty() {
+                (c.hash, c.text)
+            } else {
+                (c.hash, format!("{}\n\n{}", c.context, c.text))
+            }
+        })
+        .collect();
+    let (id, total) = (NEXT.fetch_add(1, Ordering::Relaxed), todo.len());
+    let pass = Pass {
+        id,
+        model,
+        chunks: Arc::new(refs),
+        todo,
+        total,
+        ready: Vec::new(),
     };
-    if done {
-        all.remove(workspace);
+    passes().insert(workspace, pass);
+    Ok(PassStart { pass: id, total })
+}
+
+/// Embeds the pass's next batch, and saves once enough vectors are waiting (the last ones wait for
+/// `rag_pass_finish`). Returns how many texts are embedded so far. The window asks for one batch
+/// at a time, each with the session's token of that moment.
+#[tauri::command]
+pub async fn rag_pass_embed(
+    workspace: String,
+    pass: u64,
+    service: embed::Service,
+) -> Result<usize, String> {
+    let done = embed_next(&workspace, pass, &service).await;
+    if done.is_err() {
+        end_pass(&workspace, pass);
     }
-    Ok(refs)
+    done
+}
+
+async fn embed_next(workspace: &str, id: u64, service: &embed::Service) -> Result<usize, String> {
+    let (hashes, texts): (Vec<String>, Vec<String>) = with_pass(workspace, id, |p| {
+        let n = p.todo.len().min(EMBED_BATCH);
+        p.todo.drain(..n).unzip()
+    })?;
+    if !texts.is_empty() {
+        let vectors = embed::embed(service, texts, "passage").await?;
+        let new = hashes
+            .into_iter()
+            .zip(vectors)
+            .map(|(hash, vector)| StoredInput { hash, vector });
+        with_pass(workspace, id, |p| p.ready.extend(new))?;
+    }
+    let (embedded, save_now) = with_pass(workspace, id, |p| {
+        let due = p.ready.len() >= STORE_EVERY && !p.todo.is_empty();
+        let save = due.then(|| {
+            (
+                p.model.clone(),
+                std::mem::take(&mut p.ready),
+                p.chunks.clone(),
+            )
+        });
+        (p.total - p.todo.len(), save)
+    })?;
+    if let Some((model, ready, chunks)) = save_now {
+        let workspace = workspace.to_string();
+        tauri::async_runtime::spawn_blocking(move || save(&workspace, &model, ready, &chunks))
+            .await
+            .map_err(|e| e.to_string())??;
+    }
+    Ok(embedded)
+}
+
+/// The pass's last save, also with nothing new: the index follows files that moved or were
+/// deleted.
+#[tauri::command(async)]
+pub fn rag_pass_finish(workspace: String, pass: u64) -> Result<Stats, String> {
+    let p = end_pass(&workspace, pass).ok_or(NO_PASS)?;
+    save(&workspace, &p.model, p.ready, &p.chunks)
 }
 
 fn collect(
@@ -861,28 +983,17 @@ fn remote_chunks(
 ///
 /// Only the new vectors are written (appended to `vectors.bin`) plus `meta.json`; the vectors
 /// file is rewritten whole for another model or when less than half of it is still used.
-///
-/// Without `current`, the chunks are those the last `rag_collect_chunks` for this project and
-/// model kept, so a pass's partial saves don't send the whole project's list each time; `done`
-/// marks the pass's last save, which lets them go.
-#[tauri::command(async)]
-pub fn rag_store(
-    workspace: String,
-    model: String,
+pub(crate) fn save(
+    workspace: &str,
+    model: &str,
     new_entries: Vec<StoredInput>,
-    current: Option<Vec<ChunkRef>>,
-    done: Option<bool>,
+    current: &[ChunkRef],
 ) -> Result<Stats, String> {
-    let current = match current {
-        Some(c) => Arc::new(c),
-        None => pass_chunks(&workspace, &model, done.unwrap_or(false))?,
-    };
-    let current = current.as_slice();
     // Two saves at once would append at the same offset.
     static ONE_AT_A_TIME: Mutex<()> = Mutex::new(());
     let _guard = ONE_AT_A_TIME.lock().unwrap_or_else(|e| e.into_inner());
-    let dir = rag_dir(&workspace);
-    let old = load_index(&workspace);
+    let dir = rag_dir(workspace);
+    let old = load_index(workspace);
     // Vectors of another size under the same name mean the service changed models: they start
     // a new index instead of being dropped against the old size, which left it stuck forever.
     let incoming_dim = new_entries.first().map(|e| e.vector.len());
@@ -934,7 +1045,7 @@ pub fn rag_store(
                 .map(|s| old.vector(s))
                 .or_else(|| fresh_at.get(h).map(|&i| fresh[i].1.as_slice()))
         };
-        let (idx, bin) = build_whole(&model, dim, current, lookup);
+        let (idx, bin) = build_whole(model, dim, current, lookup);
         persist_whole(&dir, &idx, &bin)?;
         idx
     } else {
@@ -960,7 +1071,7 @@ pub fn rag_store(
         idx
     };
     let idx = remember(&dir, idx);
-    stats_from(&workspace, &idx)
+    stats_from(workspace, &idx)
 }
 
 fn stats_from(workspace: &str, idx: &Index) -> Result<Stats, String> {
@@ -997,11 +1108,13 @@ fn rag_clear(workspace: String) -> Result<(), String> {
     Ok(())
 }
 
-/// A search query as it may leave this PC to be embedded: without keys or passwords. The search
+/// The vector of a search query, which leaves this PC without its keys and passwords. The search
 /// by words, which stays here, uses it as written.
-#[tauri::command(async)]
-pub fn rag_query_text(query: String) -> String {
-    crate::secrets::mask_text(&query).into_owned()
+#[tauri::command]
+pub async fn rag_query_vector(query: String, service: embed::Service) -> Result<Vec<f32>, String> {
+    let text = crate::secrets::mask_text(&query).into_owned();
+    let vectors = embed::embed(&service, vec![text], "query").await?;
+    vectors.into_iter().next().ok_or_else(|| "no vector".into())
 }
 
 #[tauri::command(async)]
@@ -1138,6 +1251,7 @@ fn snippet_of(lines: &[String], start: usize, end: usize) -> Option<String> {
 
 #[cfg(test)]
 mod tests {
+    use super::embed::tests::Fake;
     use super::*;
     use serde_json::json;
     use std::collections::HashSet;
@@ -1148,7 +1262,7 @@ mod tests {
         new_entries: Vec<StoredInput>,
         current: Vec<ChunkRef>,
     ) -> Result<Stats, String> {
-        rag_store(workspace, model, new_entries, Some(current), None)
+        save(&workspace, &model, new_entries, &current)
     }
 
     fn tmp_ws(name: &str) -> PathBuf {
@@ -1451,7 +1565,7 @@ mod tests {
         let ws_str = ws.to_string_lossy().to_string();
         fs::write(ws.join("a.rs"), "fn a() {}\n").unwrap();
         fs::write(ws.join("b.rs"), "fn b() {}\n").unwrap();
-        let first = rag_collect_chunks(ws_str.clone(), None, Some("m".into())).unwrap();
+        let first = collect_chunks(&ws_str, None, "m").unwrap();
         assert!(first.iter().all(|c| !c.known && !c.text.is_empty()));
         let a = first.iter().find(|c| c.path == "a.rs").unwrap();
         let refs: Vec<ChunkRef> = first
@@ -1467,8 +1581,8 @@ mod tests {
         .unwrap();
 
         fs::write(ws.join("b.rs"), "fn b2() {}\n").unwrap();
-        let again = rag_collect_chunks(ws_str.clone(), None, Some("m".into())).unwrap();
-        let other_model = rag_collect_chunks(ws_str.clone(), None, Some("other".into())).unwrap();
+        let again = collect_chunks(&ws_str, None, "m").unwrap();
+        let other_model = collect_chunks(&ws_str, None, "other").unwrap();
         rag_clear(ws_str).unwrap();
         let _ = fs::remove_dir_all(&ws);
         let a2 = again.iter().find(|c| c.path == "a.rs").unwrap();
@@ -1587,7 +1701,7 @@ mod tests {
         let ws_str = ws.to_string_lossy().to_string();
         let file = ws.join("a.rs");
         fs::write(&file, "fn a() {}\n").unwrap();
-        let first = rag_collect_chunks(ws_str.clone(), None, Some("m".into())).unwrap();
+        let first = collect_chunks(&ws_str, None, "m").unwrap();
         let refs: Vec<ChunkRef> = first
             .iter()
             .map(|c| at(&c.path, c.start_line, c.end_line, &c.hash))
@@ -1607,9 +1721,9 @@ mod tests {
             .unwrap()
             .set_modified(mtime)
             .unwrap();
-        let cached = rag_collect_chunks(ws_str.clone(), None, Some("m".into())).unwrap();
+        let cached = collect_chunks(&ws_str, None, "m").unwrap();
         // Another model has none of those vectors: the file is read again.
-        let other = rag_collect_chunks(ws_str.clone(), None, Some("other".into())).unwrap();
+        let other = collect_chunks(&ws_str, None, "other").unwrap();
         rag_clear(ws_str).unwrap();
         let _ = fs::remove_dir_all(&ws);
         assert_eq!(cached.len(), 1);
@@ -1617,42 +1731,149 @@ mod tests {
         assert_eq!(other[0].text, "fn b() {}");
     }
 
+    /// The vector the fake service gives each text: the same on every request.
+    fn vector_of(text: &str) -> Vec<f32> {
+        vec![1.0, text.len() as f32]
+    }
+
+    fn fake_service(fail_on: usize) -> Fake {
+        let requests = AtomicU64::new(0);
+        Fake::new(move |body| {
+            if requests.fetch_add(1, Ordering::Relaxed) + 1 == fail_on as u64 {
+                return (503, "{}".into());
+            }
+            let texts: Vec<String> = serde_json::from_value(body["input"].clone()).unwrap();
+            let vectors: Vec<Vec<f32>> = texts.iter().map(|t| vector_of(t)).collect();
+            (200, json!({ "embeddings": vectors }).to_string())
+        })
+    }
+
+    fn step(ws: &str, pass: u64, service: &embed::Service) -> Result<usize, String> {
+        tauri::async_runtime::block_on(rag_pass_embed(ws.into(), pass, service.clone()))
+    }
+
+    /// A pass from start to end as the window runs it: how far it said it was after each batch.
+    fn run_pass(ws: &str, service: &embed::Service) -> Result<(Vec<usize>, Stats), String> {
+        let start = rag_pass_start(ws.into(), None, "m".into())?;
+        let mut progress = vec![0];
+        while *progress.last().unwrap() < start.total {
+            progress.push(step(ws, start.pass, service)?);
+        }
+        Ok((progress, rag_pass_finish(ws.into(), start.pass)?))
+    }
+
+    /// `n` files, each with a text of its own.
+    fn write_files(ws: &Path, n: usize) {
+        for i in 0..n {
+            fs::write(ws.join(format!("f{i}.txt")), format!("text {i}\n")).unwrap();
+        }
+    }
+
     #[test]
-    fn a_pass_saves_without_sending_its_chunks_again() {
+    fn a_pass_embeds_only_new_text_once_with_its_header() {
         let ws = tmp_ws("pass");
         let ws_str = ws.to_string_lossy().to_string();
+        let fake = fake_service(0);
         let text: String = (1..=120).map(|n| format!("line {n}\r\n")).collect();
         fs::write(ws.join("a.rs"), text).unwrap();
-        let chunks = rag_collect_chunks(ws_str.clone(), None, Some("m".into())).unwrap();
-        assert!(chunks.len() >= 2, "one file, several chunks");
-        let (first, rest) = chunks.split_at(1);
-        let one = |c: &Chunk| vector(&c.hash, vec![1.0, 0.0]);
-        // A partial save, then the last one: both read where the chunks are from the pass.
-        let partial =
-            rag_store(ws_str.clone(), "m".into(), vec![one(&first[0])], None, None).unwrap();
-        let last = rag_store(
-            ws_str.clone(),
-            "m".into(),
-            rest.iter().map(one).collect(),
-            None,
-            Some(true),
-        )
-        .unwrap();
-        let after = rag_store(ws_str.clone(), "m".into(), vec![], None, Some(true));
+        let (progress, stats) = run_pass(&ws_str, &fake.service()).unwrap();
+        fs::write(ws.join("b.txt"), "same\n").unwrap();
+        fs::write(ws.join("c.txt"), "same\n").unwrap();
+        fs::write(ws.join("config.ts"), "const password = \"hunter2\";\n").unwrap();
+        let (_, second) = run_pass(&ws_str, &fake.service()).unwrap();
+        // Nothing new: no request, but the index follows the file that was renamed.
+        fs::rename(ws.join("a.rs"), ws.join("z.rs")).unwrap();
+        let (third_progress, third) = run_pass(&ws_str, &fake.service()).unwrap();
         // Two hits in one file, each with its own lines and no `\r`.
-        let hits = rag_search(ws_str.clone(), vec![1.0, 0.0], Some(2)).unwrap();
+        let hits = rag_search(ws_str.clone(), vec![0.0, 1.0], Some(2)).unwrap();
         rag_clear(ws_str).unwrap();
         let _ = fs::remove_dir_all(&ws);
-        assert_eq!(partial.chunks, 1);
-        assert_eq!(last.chunks, chunks.len());
-        assert!(after.is_err(), "the last save ended the pass");
+        let inputs = fake.inputs();
+        assert_eq!(inputs.len(), 2, "one request per pass with new text");
+        assert!(inputs[0].len() >= 2, "one file, several chunks");
+        assert!(inputs[0][0].starts_with("a.rs\n\nline 1\n"));
+        assert_eq!(progress, [0, inputs[0].len()]);
+        assert_eq!(stats.chunks, inputs[0].len());
+        assert_eq!(
+            inputs[1],
+            [
+                "b.txt\n\nsame",
+                "config.ts · password\n\nconst password = \"[redacted]\";"
+            ],
+            "a text in two files goes once, and a secret never"
+        );
+        assert_eq!(second.chunks, stats.chunks + 3);
+        assert_eq!(third_progress, [0]);
+        assert_eq!(third.chunks, second.chunks);
         assert_eq!(hits.len(), 2);
         for h in &hits {
+            assert_eq!(h.path, "z.rs");
             let lines: Vec<&str> = h.snippet.lines().collect();
             assert_eq!(lines.len(), h.end_line - h.start_line + 1);
             assert_eq!(lines[0], format!("line {}", h.start_line));
             assert!(!h.snippet.contains('\r'));
         }
+    }
+
+    #[test]
+    fn a_batch_that_fails_keeps_what_was_saved_before_it() {
+        let ws = tmp_ws("pass-fails");
+        let ws_str = ws.to_string_lossy().to_string();
+        write_files(&ws, 600);
+        // Eight batches make the first save (512); the ninth fails.
+        let failing = fake_service(9);
+        let failed = run_pass(&ws_str, &failing.service()).err().unwrap();
+        let kept = rag_stats(ws_str.clone()).unwrap().chunks;
+        let left_over = passes().contains_key(&ws_str);
+        let again = fake_service(0);
+        let (progress, stats) = run_pass(&ws_str, &again.service()).unwrap();
+        rag_clear(ws_str).unwrap();
+        let _ = fs::remove_dir_all(&ws);
+        assert!(failed.contains("503"), "{failed}");
+        assert_eq!(kept, 512);
+        assert!(!left_over, "the failed pass let its texts go");
+        assert_eq!(
+            progress,
+            [0, 64, 88],
+            "only what was missing is asked again"
+        );
+        assert_eq!(stats.chunks, 600);
+        let sizes: Vec<usize> = failing.inputs().iter().map(Vec::len).collect();
+        assert_eq!(sizes, [64; 9]);
+    }
+
+    #[test]
+    fn a_newer_pass_on_the_project_ends_the_one_before() {
+        let ws = tmp_ws("pass-newer");
+        let ws_str = ws.to_string_lossy().to_string();
+        write_files(&ws, 2);
+        let fake = fake_service(0);
+        let start = || rag_pass_start(ws_str.clone(), None, "m".into()).unwrap();
+        let (old, new) = (start(), start());
+        let stale = step(&ws_str, old.pass, &fake.service());
+        let stale_end = rag_pass_finish(ws_str.clone(), old.pass);
+        let embedded = step(&ws_str, new.pass, &fake.service());
+        let stats = rag_pass_finish(ws_str.clone(), new.pass).unwrap();
+        let after = rag_pass_finish(ws_str.clone(), new.pass);
+        rag_clear(ws_str).unwrap();
+        let _ = fs::remove_dir_all(&ws);
+        assert!(stale.is_err() && stale_end.is_err());
+        assert_eq!((embedded, stats.chunks), (Ok(2), 2));
+        assert!(after.is_err(), "the last save ended the pass");
+        assert_eq!(fake.inputs().len(), 1, "the old pass asked for nothing");
+    }
+
+    #[test]
+    fn the_query_leaves_without_its_secrets() {
+        let fake = fake_service(0);
+        let query = "who uses password=hunter2".to_string();
+        let got = tauri::async_runtime::block_on(rag_query_vector(query, fake.service())).unwrap();
+        assert_eq!(fake.inputs(), [["who uses password=[redacted]"]]);
+        assert_eq!(got, vector_of("who uses password=[redacted]"));
+        assert!(fake.got.lock().unwrap()[0].contains(r#""inputType":"query""#));
+        let mock =
+            tauri::async_runtime::block_on(rag_query_vector("login".into(), embed::Service::Mock));
+        assert_eq!(mock.unwrap().len(), 256);
     }
 
     /// A made-up private key, put together here so no scanner takes it for a real one.
@@ -1687,10 +1908,6 @@ mod tests {
         let remote = [text_file("config.ts", 1, "const password = \"hunter2\";\n")];
         let (chunks, _) = chunks_from_walk(&remote, ROOT, &SeenFiles::new());
         assert_eq!(chunks[0].text, "const password = \"[redacted]\";");
-        assert_eq!(
-            rag_query_text("password=hunter2".into()),
-            "password=[redacted]"
-        );
     }
 
     #[test]
@@ -1726,7 +1943,7 @@ mod tests {
         store(ws_str.clone(), "m".into(), vectors.collect(), refs).unwrap();
         save_seen_files(&ws_str, "local-files-v2.json", &seen);
 
-        let chunks = rag_collect_chunks(ws_str.clone(), None, Some("m".into())).unwrap();
+        let chunks = collect_chunks(&ws_str, None, "m").unwrap();
         let old_list = rag_dir(&ws_str).join("local-files-v2.json").exists();
         rag_clear(ws_str).unwrap();
         let _ = fs::remove_dir_all(&ws);

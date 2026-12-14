@@ -420,7 +420,7 @@ const handlers: Record<string, Handler> = {
   agent_command_permit: ({ how }) => ({ answer: (how as { mode?: string }).mode === "ask" ? "ask" : "granted" }),
   agent_run: ({ command }, s) => fakeShell(s, String(command ?? "")),
   agent_bg_list: () => [],
-  rag_collect_chunks: () => [],
+  rag_pass_start: () => ({ pass: 1, total: 0 }),
   lsp_dispose_workspace: () => null,
   fs_watch_start: () => null,
   fs_watch_stop: () => null,

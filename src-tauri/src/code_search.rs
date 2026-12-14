@@ -966,7 +966,7 @@ mod tests {
         let ws = Ws::new("hybrid");
         ws.write("auth.rs", "fn login() {}\n");
         ws.write("math.rs", "fn add() {}\n");
-        let chunks = rag::rag_collect_chunks(ws.s(), None, Some("m".into())).unwrap();
+        let chunks = rag::collect_chunks(&ws.s(), None, "m").unwrap();
         let vector = |p: &str| {
             if p == "auth.rs" {
                 vec![1.0, 0.0]
@@ -981,7 +981,8 @@ mod tests {
                 vector: vector(&c.path),
             })
             .collect();
-        rag::rag_store(ws.s(), "m".into(), entries, None, Some(true)).unwrap();
+        let places: Vec<rag::ChunkRef> = chunks.iter().map(Into::into).collect();
+        rag::save(&ws.s(), "m", entries, &places).unwrap();
 
         // No word of the query is in auth.rs: only its meaning finds it.
         last_sync().remove(&ws.s());

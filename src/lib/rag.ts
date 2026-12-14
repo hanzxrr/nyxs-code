@@ -1,33 +1,9 @@
 import { invoke } from "@/lib/ipc";
-import { fetch as tauriFetch } from "@tauri-apps/plugin-http";
 import { AUTH_BASE, getToken } from "./auth";
 import { getMergedSnapshot } from "./settingsRuntime";
 import { DEFAULT_SETTINGS } from "./configSchema";
 import { getRagConsent } from "./globalConfig";
 import { privacySettings } from "./privacySettings";
-
-const http = tauriFetch as unknown as typeof fetch;
-
-/** A chunk of the project where it is now (rag_store follows moved files and repeated text). */
-interface Chunk {
-  path: string;
-  startLine: number;
-  endLine: number;
-  hash: string;
-  /** Empty for a `known` chunk: its vector is already in the index. */
-  text: string;
-  /** Its path and the names it defines (chunker.rs), embedded before the text. */
-  context?: string;
-  known: boolean;
-}
-
-/** What is embedded for a chunk: its header, then its text. */
-const embedded = (c: Chunk) => (c.context ? `${c.context}\n\n${c.text}` : c.text);
-
-interface StoredInput {
-  hash: string;
-  vector: number[];
-}
 
 export interface RagHit {
   path: string;
@@ -87,57 +63,19 @@ async function assertServiceAllowed(workspace: string): Promise<void> {
   }
 }
 
-const MOCK_DIM = 256;
+/** Who turns text into vectors (src-tauri/src/rag/embed.rs). */
+type EmbedService = { provider: "mock" } | { provider: "backend"; url: string; token: string; model: string };
 
-function mockEmbed(text: string): number[] {
-  const v = new Array(MOCK_DIM).fill(0);
-  const tokens = text.toLowerCase().match(/[a-z0-9_]+/g) ?? [];
-  for (const tok of tokens) {
-    let h = 2166136261;
-    for (let i = 0; i < tok.length; i++) {
-      h ^= tok.charCodeAt(i);
-      h = Math.imul(h, 16777619);
-    }
-    v[Math.abs(h) % MOCK_DIM] += 1;
-  }
-  return v;
-}
-
-async function embedTexts(
-  texts: string[],
-  cfg: RagConfig,
-  inputType: "passage" | "query" = "passage",
-): Promise<number[][]> {
-  if (cfg.provider === "mock") {
-    return texts.map(mockEmbed);
-  }
+/** Asked for again for each request: the session's token may be renewed, or the user sign out,
+ *  halfway through a long pass. */
+async function embedService(cfg: RagConfig): Promise<EmbedService> {
+  if (cfg.provider === "mock") return { provider: "mock" };
   const token = await getToken();
   if (!token) {
     throw new Error("No hay sesión iniciada: el indexado RAG necesita autenticación.");
   }
-  const res = await http(`${AUTH_BASE}/api/embeddings`, {
-    method: "POST",
-    headers: { "Content-Type": "application/json", Authorization: `Bearer ${token}` },
-    body: JSON.stringify({ input: texts, model: cfg.embeddingModel, inputType }),
-  });
-  if (!res.ok) {
-    throw new Error(
-      `El backend de embeddings respondió ${res.status}. ` +
-        `Verifica que /api/embeddings esté disponible o usa el proveedor "mock".`,
-    );
-  }
-  const data = (await res.json()) as
-    | { embeddings?: number[][] }
-    | { data?: { embedding: number[] }[] };
-  if ("embeddings" in data && Array.isArray(data.embeddings)) return data.embeddings;
-  if ("data" in data && Array.isArray(data.data)) return data.data.map((d) => d.embedding);
-  throw new Error("Respuesta de embeddings con formato inesperado.");
+  return { provider: "backend", url: `${AUTH_BASE}/api/embeddings`, token, model: cfg.embeddingModel };
 }
-
-const EMBED_BATCH = 64;
-/** How many new vectors are saved at a time: a batch that fails later loses only what came after
- *  the last save, not the whole pass. */
-const STORE_EVERY = 512;
 
 export interface IndexProgress {
   phase: "collecting" | "embedding" | "storing" | "done";
@@ -154,36 +92,23 @@ export async function ragIndex(
   onProgress?.({ phase: "collecting", embedded: 0, total: 0 });
 
   const model = `${cfg.provider}:${cfg.embeddingModel}`;
-  // The chunks already indexed for this model come without their text. Where every chunk is
-  // stays in Rust for this pass's saves, which then only carry the new vectors.
-  const chunks: Chunk[] = await invoke("rag_collect_chunks", {
+  // Texts and vectors stay in Rust (rag.rs): as JSON they froze the window. It says which batch
+  // is next, so a pass ends with the page that runs it.
+  const { pass, total } = await invoke<{ pass: number; total: number }>("rag_pass_start", {
     workspace,
     maxFileBytes: cfg.maxFileSize,
     model,
   });
-
-  const seen = new Set<string>();
-  const todo = chunks.filter((c) => !c.known && !seen.has(c.hash) && seen.add(c.hash));
-
-  const store = (newEntries: StoredInput[], done: boolean) =>
-    invoke<RagStats>("rag_store", { workspace, model, newEntries, done });
-  let pending: StoredInput[] = [];
-  for (let i = 0; i < todo.length; i += EMBED_BATCH) {
-    const batch = todo.slice(i, i + EMBED_BATCH);
-    const vectors = await embedTexts(batch.map(embedded), cfg);
-    batch.forEach((c, j) => pending.push({ hash: c.hash, vector: vectors[j] }));
-    onProgress?.({ phase: "embedding", embedded: Math.min(i + batch.length, todo.length), total: todo.length });
-    // The last vectors wait for the final save below.
-    if (pending.length >= STORE_EVERY && i + EMBED_BATCH < todo.length) {
-      await store(pending, false);
-      pending = [];
-    }
+  let embedded = 0;
+  while (embedded < total) {
+    embedded = await invoke<number>("rag_pass_embed", { workspace, pass, service: await embedService(cfg) });
+    onProgress?.({ phase: "embedding", embedded, total });
   }
 
-  onProgress?.({ phase: "storing", embedded: todo.length, total: todo.length });
+  onProgress?.({ phase: "storing", embedded, total });
   // Also with nothing new: the index follows files that moved or were deleted.
-  const stats = await store(pending, true);
-  onProgress?.({ phase: "done", embedded: todo.length, total: todo.length });
+  const stats = await invoke<RagStats>("rag_pass_finish", { workspace, pass });
+  onProgress?.({ phase: "done", embedded, total });
   return stats;
 }
 
@@ -200,10 +125,8 @@ async function queryVector(workspace: string, query: string, cfg: RagConfig): Pr
   const stats = await ragStats(workspace).catch(() => null);
   if (!stats?.chunks || stats.model !== `${cfg.provider}:${cfg.embeddingModel}`) return null;
   try {
-    // Keys and passwords in the query are masked, like those in the project's files (secrets.rs).
-    const text = await invoke<string>("rag_query_text", { query });
-    const [vector] = await embedTexts([text], cfg, "query");
-    return vector ?? null;
+    // Keys and passwords in the query are masked there, like those in the project's files.
+    return await invoke<number[]>("rag_query_vector", { query, service: await embedService(cfg) });
   } catch (e) {
     console.warn("[rag] searching by words only:", e);
     return null;

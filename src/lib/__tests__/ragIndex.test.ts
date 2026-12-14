@@ -6,34 +6,46 @@ interface Call {
 }
 
 const fake = vi.hoisted(() => ({
+  provider: "backend",
   calls: [] as Call[],
-  chunks: [] as { path: string; startLine: number; endLine: number; hash: string; text: string; context?: string; known: boolean }[],
-  embedRequests: [] as string[][],
-  /** The embeddings request (1-based) that fails, if any. */
+  /** How many new texts the pass has (src-tauri/src/rag.rs finds them and keeps them). */
+  total: 0,
+  /** The batch (1-based) that fails, if any. */
   failOn: 0,
+  /** One for each time the session is asked for its token; the last one repeats. */
+  tokens: [] as (string | null)[],
+  requests: 0,
 }));
+
+const BATCH = 64;
 
 vi.mock("@/lib/ipc", () => ({
   invoke: async (cmd: string, args: Record<string, unknown> = {}) => {
     fake.calls.push({ cmd, args });
-    if (cmd === "rag_collect_chunks") return fake.chunks;
-    if (cmd === "rag_store") return { chunks: 0, files: 0, model: String(args.model), dim: 2, exists: true };
+    if (cmd === "rag_pass_start") return { pass: 7, total: fake.total };
+    if (cmd === "rag_pass_embed") {
+      const batch = fake.calls.filter((c) => c.cmd === cmd).length;
+      if (batch === fake.failOn) throw "El backend de embeddings respondió 503.";
+      return Math.min(batch * BATCH, fake.total);
+    }
+    if (cmd === "rag_pass_finish") return { chunks: 3, files: 1, model: "m", dim: 2, exists: true };
     return null;
   },
 }));
 
-// A stand-in for the embeddings service: no real request leaves.
+// The window itself asks the service for nothing: Rust does.
 vi.mock("@tauri-apps/plugin-http", () => ({
-  fetch: async (_url: string, init: { body: string }) => {
-    const input = (JSON.parse(init.body) as { input: string[] }).input;
-    fake.embedRequests.push(input);
-    if (fake.embedRequests.length === fake.failOn) return { ok: false, status: 503, json: async () => ({}) };
-    return { ok: true, status: 200, json: async () => ({ embeddings: input.map(() => [1, 0]) }) };
+  fetch: async () => {
+    fake.requests++;
+    throw new Error("the window made a request");
   },
 }));
-vi.mock("@/lib/auth", () => ({ AUTH_BASE: "https://example.invalid", getToken: async () => "token" }));
+vi.mock("@/lib/auth", () => ({
+  AUTH_BASE: "https://example.invalid",
+  getToken: async () => (fake.tokens.length > 1 ? fake.tokens.shift() : fake.tokens[0]),
+}));
 vi.mock("@/lib/settingsRuntime", () => ({
-  getMergedSnapshot: () => ({ rag: { provider: "backend", embeddingModel: "embed-1" } }),
+  getMergedSnapshot: () => ({ rag: { provider: fake.provider, embeddingModel: "embed-1", maxFileSize: 1000 } }),
   // Semantic search on, and this project allowed (see ragConsent.test.ts for when it isn't).
   getSettingsForSource: async () => ({ privacy: { semanticSearch: true } }),
 }));
@@ -41,66 +53,73 @@ vi.mock("@/lib/globalConfig", () => ({ getRagConsent: async () => "granted" }));
 
 const { ragIndex } = await import("@/lib/rag");
 
-const chunk = (n: number, known = false) => ({
-  path: `src/f${n}.ts`,
-  startLine: 1,
-  endLine: 50,
-  hash: `h${n}`,
-  text: known ? "" : `export const v${n} = ${n};`,
-  known,
-});
-const stores = () => fake.calls.filter((c) => c.cmd === "rag_store").map((c) => c.args);
+const steps = () => fake.calls.map((c) => c.cmd);
+const services = () => fake.calls.filter((c) => c.cmd === "rag_pass_embed").map((c) => c.args.service);
 
 beforeEach(() => {
-  fake.calls = [];
-  fake.embedRequests = [];
-  fake.failOn = 0;
+  Object.assign(fake, { provider: "backend", calls: [], total: 0, failOn: 0, tokens: ["token"], requests: 0 });
 });
 
 describe("indexing the project", () => {
-  it("keeps what was embedded before a batch failed", async () => {
-    fake.chunks = Array.from({ length: 600 }, (_, i) => chunk(i));
-    fake.failOn = 9;
-    await expect(ragIndex("E:/proj")).rejects.toThrow(/503/);
-    const saved = stores();
-    expect(saved).toHaveLength(1);
-    expect((saved[0].newEntries as unknown[]).length).toBe(512);
-    // Where the chunks are stays in Rust from rag_collect_chunks: saves don't carry it.
-    expect(saved[0].current).toBeUndefined();
-    expect(saved[0].done).toBe(false);
+  it("asks for batch after batch until every text is embedded, and then for the last save", async () => {
+    fake.total = 130;
+    const progress: string[] = [];
+    const stats = await ragIndex("E:/proj", (p) => progress.push(`${p.phase} ${p.embedded}/${p.total}`));
+    expect(fake.calls[0]).toEqual({
+      cmd: "rag_pass_start",
+      args: { workspace: "E:/proj", maxFileBytes: 1000, model: "backend:embed-1" },
+    });
+    expect(steps().slice(1)).toEqual(["rag_pass_embed", "rag_pass_embed", "rag_pass_embed", "rag_pass_finish"]);
+    expect(fake.calls.slice(1).every((c) => c.args.workspace === "E:/proj" && c.args.pass === 7)).toBe(true);
+    expect(progress).toEqual([
+      "collecting 0/0",
+      "embedding 64/130",
+      "embedding 128/130",
+      "embedding 130/130",
+      "storing 130/130",
+      "done 130/130",
+    ]);
+    expect(stats).toMatchObject({ chunks: 3 });
+    expect(fake.requests).toBe(0);
   });
 
-  it("ends the pass with one last save", async () => {
-    fake.chunks = Array.from({ length: 1024 }, (_, i) => chunk(i));
+  it("says where the service is and who asks, with the session's token of each moment", async () => {
+    fake.total = 100;
+    fake.tokens = ["first", "renewed"];
     await ragIndex("E:/proj");
-    const saved = stores();
-    expect(saved.map((s) => [(s.newEntries as unknown[]).length, s.done])).toEqual([
-      [512, false],
-      [512, true],
+    const backend = { provider: "backend", url: "https://example.invalid/api/embeddings", model: "embed-1" };
+    expect(services()).toEqual([
+      { ...backend, token: "first" },
+      { ...backend, token: "renewed" },
     ]);
   });
 
-  it("only sends new text to be embedded", async () => {
-    fake.chunks = [chunk(1, true), chunk(2), chunk(3, true)];
-    await ragIndex("E:/proj");
-    expect(fake.calls[0]).toMatchObject({ cmd: "rag_collect_chunks", args: { model: "backend:embed-1" } });
-    expect(fake.embedRequests).toEqual([["export const v2 = 2;"]]);
-    const [saved] = stores();
-    expect(saved.newEntries).toEqual([{ hash: "h2", vector: [1, 0] }]);
-    expect(saved.done).toBe(true);
+  it("stops at a batch that fails, without a last save", async () => {
+    fake.total = 600;
+    fake.failOn = 2;
+    await expect(ragIndex("E:/proj")).rejects.toMatch(/503/);
+    expect(steps()).toEqual(["rag_pass_start", "rag_pass_embed", "rag_pass_embed"]);
   });
 
-  it("embeds each chunk with its path and names in front", async () => {
-    fake.chunks = [{ ...chunk(4), context: "src/f4.ts · v4" }];
-    await ragIndex("E:/proj");
-    expect(fake.embedRequests).toEqual([["src/f4.ts · v4\n\nexport const v4 = 4;"]]);
+  it("stops once the user signs out", async () => {
+    fake.total = 600;
+    fake.tokens = ["token", null];
+    await expect(ragIndex("E:/proj")).rejects.toThrow("No hay sesión iniciada");
+    expect(steps()).toEqual(["rag_pass_start", "rag_pass_embed"]);
   });
 
-  it("still updates the index when nothing is new, for files moved or deleted", async () => {
-    fake.chunks = [{ ...chunk(1, true), path: "src/renamed.ts" }];
+  it("still updates the index when nothing is new, for files moved or deleted, also signed out", async () => {
+    fake.tokens = [null];
     await ragIndex("E:/proj");
-    expect(fake.embedRequests).toEqual([]);
-    const saved = stores();
-    expect(saved).toEqual([{ workspace: "E:/proj", model: "backend:embed-1", newEntries: [], done: true }]);
+    expect(steps()).toEqual(["rag_pass_start", "rag_pass_finish"]);
+  });
+
+  it("the mock provider needs no session and gets no address to send to", async () => {
+    fake.provider = "mock";
+    fake.tokens = [null];
+    fake.total = 1;
+    await ragIndex("E:/proj");
+    expect(fake.calls[0].args.model).toBe("mock:embed-1");
+    expect(services()).toEqual([{ provider: "mock" }]);
   });
 });
