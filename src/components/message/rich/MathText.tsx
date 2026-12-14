@@ -1,7 +1,8 @@
 import { memo, useEffect, useLayoutEffect, useRef, useState } from "react";
 import type katexModule from "katex";
 import { useTranslations } from "@/lib/i18n";
-import { CardAction } from "./CardAction";
+import { copyText } from "@/lib/rich/copyText";
+import { CopyAction } from "./CardAction";
 
 type Katex = typeof katexModule;
 
@@ -56,7 +57,7 @@ export const MathBlock = memo(function MathBlock({ tex }: { tex: string }) {
         <MathText tex={tex} display />
       </div>
       <div className="absolute right-0 top-0 opacity-0 transition-opacity focus-within:opacity-100 group-hover/math:opacity-100">
-        <CardAction icon="Copy" label={t.copyFormula} onClick={() => void navigator.clipboard.writeText(tex)} />
+        <CopyAction label={t.copyFormula} copy={() => copyText(tex)} />
       </div>
     </div>
   );

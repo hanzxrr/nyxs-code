@@ -6,7 +6,8 @@
 export const INLINE_MATH = String.raw`\$\$([^$]+?)\$\$|\\\(([\s\S]+?)\\\)|\\\[([\s\S]+?)\\\]|(?<![\w$\\])\$(?!\s)((?:[^$\n\\]|\\.)+?)(?<!\s)\$(?![\w$])`;
 
 const WORD = /\p{L}{3,}/u;
-const ENV_NAME = /^\{?[A-Z_][A-Z0-9_]+\b/;
+/** HOME, MY_VAR: not C_0, PV or NPV, which are quantities. */
+const ENV_NAME = /^\{?(?:[A-Z]{4,}|[A-Z]{2,}_[A-Z]{2,})/;
 
 /** Whether what sits between two single dollars reads as a formula: "x^2" and "n" do, "5 en
  *  bolsa y 10" and "HOME/bin:" don't. */

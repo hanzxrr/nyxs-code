@@ -1,10 +1,11 @@
 import { memo, useEffect, useState } from "react";
 import { ImageLightbox } from "@/components/ImageLightbox";
 import { useTranslations } from "@/lib/i18n";
+import { copyText } from "@/lib/rich/copyText";
 import { drawMermaid, type DiagramPicture } from "@/lib/rich/mermaid";
 import { useThemeVersion } from "@/lib/rich/themeVersion";
 import { CodeBlock } from "../markdown";
-import { CardAction } from "./CardAction";
+import { CardAction, CopyAction } from "./CardAction";
 import { Drawing } from "./Drawing";
 
 /** A ```mermaid block, drawn as the diagram it describes. One with an error shows its code. */
@@ -46,7 +47,7 @@ export const MermaidCard = memo(function MermaidCard({ code, closed }: { code: s
     <div className="my-3 w-[48rem] max-w-full overflow-hidden rounded-[8px] border border-bg-300 bg-bg-100">
       <div className="flex items-center justify-end gap-0.5 px-1.5 pt-1.5">
         {asCode ? (
-          <CardAction icon="Copy" label={tx.copy} onClick={() => void navigator.clipboard.writeText(code)} />
+          <CopyAction label={tx.copy} copy={() => copyText(code)} />
         ) : (
           <CardAction icon="Expand" label={t.enlarge} onClick={() => setLarge(true)} />
         )}

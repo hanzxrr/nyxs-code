@@ -9,6 +9,10 @@ describe("single-dollar formulas", () => {
     expect(inline("La media $\\bar{x}$ de $n$ valores, con $a_1 + b^2 = c$.")).toEqual(["\\bar{x}", "n", "a_1 + b^2 = c"]);
   });
 
+  it("reads quantities named in capitals", () => {
+    expect(inline("donde $C_0$ es el capital, $PV$ el valor y $NPV_1 > 0$")).toEqual(["C_0", "PV", "NPV_1 > 0"]);
+  });
+
   it.each([
     "Cuesta entre $5 y $10 al mes.",
     "De $5-$10 a $20/mes.",

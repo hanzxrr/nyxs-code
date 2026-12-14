@@ -5,7 +5,7 @@ import { cn } from "@/lib/utils";
 import { copyVisualImage } from "@/lib/visualActions";
 import { CodeBlock } from "../markdown";
 import { MarkdownTable } from "../MarkdownTable";
-import { CardAction } from "./CardAction";
+import { CardAction, CopyAction } from "./CardAction";
 import { Drawing } from "./Drawing";
 
 const HEIGHT = 240;
@@ -60,6 +60,33 @@ function barPath(a: number, b: number, at: number, thick: number, across: boolea
   return across
     ? `M${a},${at}H${b - s * r}Q${b},${at} ${b},${at + r}V${at + thick - r}Q${b},${at + thick} ${b - s * r},${at + thick}H${a}Z`
     : `M${at},${a}V${b - s * r}Q${at},${b} ${at + r},${b}H${at + thick - r}Q${at + thick},${b} ${at + thick},${b - s * r}V${a}Z`;
+}
+
+interface PointLabel {
+  x: number;
+  y: number;
+  anchor: "start" | "end";
+  text: string;
+}
+
+/** The names beside the points of a scatter chart: to the right of each, or to its left near the
+ *  edge. One that would run into a point or another name is left for the tooltip. */
+function placePointLabels(names: (string | undefined)[], marks: Mark[], width: number): PointLabel[] {
+  const taken: { l: number; r: number; t: number; b: number }[] = marks.map((m) => ({ l: m.x - 6, r: m.x + 6, t: m.y - 6, b: m.y + 6 }));
+  const free = (box: (typeof taken)[number], own: number) => !taken.some((o, i) => i !== own && box.l < o.r && box.r > o.l && box.t < o.b && box.b > o.t);
+  return names.flatMap((text, i): PointLabel[] => {
+    if (!text) return [];
+    const { x, y } = marks[i];
+    const w = textWidth(text);
+    for (const anchor of ["start", "end"] as const) {
+      const l = anchor === "start" ? x + 9 : x - 9 - w;
+      const box = { l, r: l + w, t: y - 8, b: y + 8 };
+      if (box.l < 0 || box.r > width || !free(box, i)) continue;
+      taken.push(box);
+      return [{ x: anchor === "start" ? x + 9 : x - 9, y: y + 4, anchor, text }];
+    }
+    return [];
+  });
 }
 
 function layout(spec: ChartSpec, width: number, locale: string, nameOf: (k: number) => string): Plot {
@@ -127,8 +154,9 @@ function layout(spec: ChartSpec, width: number, locale: string, nameOf: (k: numb
   const scatter = spec.type === "scatter";
   const { min, max, ticks } = niceScale(lo, hi, 5, spec);
   const left = Math.max(...ticks.map((v) => textWidth(axis(v)))) + 10;
-  const top = 14;
-  const bottom = 24;
+  // Two measures need their names on their axes; one is already in the title or the subtitle.
+  const top = scatter && spec.yTitle ? 30 : 14;
+  const bottom = scatter && spec.xTitle ? 44 : 24;
   const plotH = HEIGHT - top - bottom;
   const y = (v: number) => top + plotH - ((v - min) / (max - min)) * plotH;
 
@@ -159,6 +187,7 @@ function layout(spec: ChartSpec, width: number, locale: string, nameOf: (k: numb
     return Math.max(half, Math.min(width - half, at));
   };
   const plain = numberFormat(locale, undefined);
+  const xAxis = numberFormat(locale, undefined, xs.some((v) => Math.abs(v) >= 10_000));
 
   const marks: Mark[] = scatter
     ? series.flatMap((s, k) =>
@@ -181,6 +210,8 @@ function layout(spec: ChartSpec, width: number, locale: string, nameOf: (k: numb
           return v === null || v === undefined ? [] : [{ color: colorOf(k), name: series.length > 1 ? nameOf(k) : undefined, value: full(v) }];
         }),
       }));
+
+  const pointLabels = scatter ? placePointLabels(series.flatMap((s) => s.points.map((p) => p.label)), marks, width) : [];
 
   const each = spec.stacked ? 1 : series.length;
   const thick = Math.max(2, Math.min(BAR, (band * 0.7 - 2 * (each - 1)) / each));
@@ -215,8 +246,8 @@ function layout(spec: ChartSpec, width: number, locale: string, nameOf: (k: numb
         ))}
         {xScale
           ? xScale.ticks.map((v) => (
-              <text key={v} x={place(plain(v), x(v))} y={HEIGHT - 5} textAnchor="middle">
-                {plain(v)}
+              <text key={v} x={place(xAxis(v), x(v))} y={HEIGHT - bottom + 19} textAnchor="middle">
+                {xAxis(v)}
               </text>
             ))
           : labels.map((label, i) =>
@@ -226,6 +257,21 @@ function layout(spec: ChartSpec, width: number, locale: string, nameOf: (k: numb
                 </text>
               ),
             )}
+        {scatter && spec.yTitle && (
+          <text x={0} y={11}>
+            {spec.yTitle}
+          </text>
+        )}
+        {scatter && spec.xTitle && (
+          <text x={left + plotW} y={HEIGHT - 5} textAnchor="end">
+            {spec.xTitle}
+          </text>
+        )}
+        {pointLabels.map((l, i) => (
+          <text key={`l${i}`} x={l.x} y={l.y} textAnchor={l.anchor} className="!fill-text-200">
+            {l.text}
+          </text>
+        ))}
         {scatter &&
           marks.map((m, i) => (
             <circle key={i} cx={m.x} cy={m.y} r={i === active ? 6 : 4} fill={m.rows[0].color} className="stroke-bg-100" strokeWidth={2} paintOrder="stroke" />
@@ -334,7 +380,7 @@ export const ChartCard = memo(function ChartCard({ source, closed }: { source: s
   if (!spec) return <CodeBlock lang="json" content={source} />;
 
   const label = spec.title ?? t.chart;
-  const axes = spec.subtitle ?? [spec.yTitle, spec.type === "scatter" ? spec.xTitle : undefined].filter(Boolean).join(" · ");
+  const axes = spec.subtitle ?? (spec.type === "scatter" ? undefined : spec.yTitle);
   const mark = plot?.marks[active];
   const move = (e: PointerEvent<SVGSVGElement>) => {
     const r = e.currentTarget.getBoundingClientRect();
@@ -349,8 +395,9 @@ export const ChartCard = memo(function ChartCard({ source, closed }: { source: s
   };
   const copyImage = async () => {
     setCapturing(true);
-    if (boxRef.current) await copyVisualImage(boxRef.current);
+    const done = !!boxRef.current && (await copyVisualImage(boxRef.current));
     setCapturing(false);
+    return done;
   };
   const table = asTable ? tableOf(spec, locale, nameOf) : null;
 
@@ -362,7 +409,7 @@ export const ChartCard = memo(function ChartCard({ source, closed }: { source: s
           {axes && <p className="text-[12px] leading-5 text-text-400">{axes}</p>}
         </div>
         <div className={cn("-mr-1.5 flex shrink-0 gap-0.5", capturing && "invisible")}>
-          <CardAction icon="Copy" label={t.copyImage} onClick={() => void copyImage()} />
+          <CopyAction label={t.copyImage} copy={copyImage} />
           <CardAction icon={asTable ? "Chart" : "Table"} label={asTable ? t.showChart : t.showTable} onClick={() => setAsTable((v) => !v)} />
         </div>
       </div>
