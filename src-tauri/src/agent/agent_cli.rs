@@ -4,6 +4,7 @@
 //! Grok, stream-json for Antigravity) is handled by the page.
 
 use super::claude_code::open_terminal;
+use super::cli_outbox::{spawn_flusher, Batched, Leaves, Outbox};
 use super::cli_process::{
     await_readers, run_cwd, spawn_exit_waiter, spawn_line_reader, spawn_remote_cli,
     spawn_stdin_writer, spawn_tied, CliChild, StreamCapture, EXIT_DRAIN_GRACE,
@@ -857,9 +858,63 @@ pub fn agent_cli_open_terminal(cli: String, action: String) -> Result<(), CmdErr
 #[derive(Clone, Serialize)]
 #[serde(tag = "kind", rename_all = "camelCase")]
 pub enum AgentCliEvent {
-    Stdout { line: String },
-    Stderr { line: String },
-    Exit { code: Option<i32> },
+    Stdout {
+        line: String,
+    },
+    Stderr {
+        line: String,
+    },
+    Exit {
+        code: Option<i32>,
+    },
+    /// Several of the others, in order.
+    Batch {
+        events: Vec<AgentCliEvent>,
+    },
+}
+
+impl Batched for AgentCliEvent {
+    fn batch(events: Vec<Self>) -> Self {
+        AgentCliEvent::Batch { events }
+    }
+}
+
+impl AgentCliEvent {
+    /// Only what streams may wait for the next batch: the pieces of a reply, and stderr, which the
+    /// page just keeps. The rest goes at once and last in its message: a permission request or a
+    /// tool about to change a file can't wait, and the page finishes with an answer before it
+    /// reads what came after it.
+    fn leaves(&self) -> Leaves {
+        match self {
+            AgentCliEvent::Exit { .. } => Leaves::Last,
+            AgentCliEvent::Stderr { .. } => Leaves::WithTheNext,
+            AgentCliEvent::Stdout { line } if is_streamed_piece(line) => Leaves::WithTheNext,
+            _ => Leaves::Now,
+        }
+    }
+}
+
+/// A piece of a streamed reply, thought or command output, read from the line's start: a line can
+/// be megabytes. One that isn't recognised only goes at once, as a message of its own.
+fn is_streamed_piece(line: &str) -> bool {
+    const HEAD: usize = 1024;
+    const PIECES: [&str; 7] = [
+        // ACP (Grok, Cursor, OpenCode, Devin, DeepSeek).
+        r#""sessionUpdate":"agent_message_chunk""#,
+        r#""sessionUpdate":"agent_thought_chunk""#,
+        r#""sessionUpdate":"user_message_chunk""#,
+        // Codex.
+        r#""method":"item/agentMessage/delta""#,
+        r#""method":"item/reasoning/"#,
+        r#""method":"item/commandExecution/outputDelta""#,
+        // Antigravity.
+        r#""text_delta":"#,
+    ];
+    let end = (0..=HEAD.min(line.len()))
+        .rev()
+        .find(|&i| line.is_char_boundary(i))
+        .unwrap_or(0);
+    PIECES.iter().any(|piece| line[..end].contains(piece))
 }
 
 struct AgentCliRun {
@@ -868,7 +923,7 @@ struct AgentCliRun {
     input: Option<std::sync::mpsc::Sender<Vec<u8>>>,
     child: Arc<Mutex<CliChild>>,
     /// Where its output goes: the page's channel, none while the page reloads.
-    channel: Arc<Mutex<Option<Channel<AgentCliEvent>>>>,
+    output: Arc<Mutex<Outbox<AgentCliEvent>>>,
     /// Kept between turns (an ACP agent the chat goes on prompting), so a reload detaches it
     /// rather than killing it.
     keep_alive: bool,
@@ -888,10 +943,12 @@ fn is_codex_app_server(cli: Cli, args: &[String]) -> bool {
 /// How long a kept-alive run waits for a reloaded page to pick it up before it's stopped.
 const DETACHED_KEEP: Duration = Duration::from_secs(20 * 60);
 
-fn send_event(channel: &Mutex<Option<Channel<AgentCliEvent>>>, event: AgentCliEvent) {
-    if let Some(c) = channel.lock().unwrap_or_else(|e| e.into_inner()).as_ref() {
-        let _ = c.send(event);
-    }
+fn send_event(output: &Mutex<Outbox<AgentCliEvent>>, event: AgentCliEvent) {
+    let leaves = event.leaves();
+    output
+        .lock()
+        .unwrap_or_else(|e| e.into_inner())
+        .send(event, leaves);
 }
 
 static RUNS: OnceLock<Mutex<HashMap<String, AgentCliRun>>> = OnceLock::new();
@@ -947,6 +1004,14 @@ pub async fn agent_cli_start(
         .map_err(|e| e.to_string())?
 }
 
+/// A CLI just started, here or on a remote project's machine.
+struct StartedCli {
+    child: CliChild,
+    input: Option<std::sync::mpsc::Sender<Vec<u8>>>,
+    stdout: Box<dyn Read + Send>,
+    stderr: Box<dyn Read + Send>,
+}
+
 fn start_run(
     request: AgentCliRunRequest,
     on_event: Channel<AgentCliEvent>,
@@ -956,8 +1021,7 @@ fn start_run(
         .into_iter()
         .map(|(k, v)| (k.clone(), v.clone()))
         .collect();
-    type Pipe = Box<dyn Read + Send>;
-    let (child, input, stdout, stderr, cwd): (CliChild, _, Pipe, Pipe, String) =
+    let (started, cwd): (StartedCli, String) =
         if let Some(r) = request.cwd.as_deref().and_then(crate::remote::parse) {
             // A remote project: the CLI runs on its machine (installed and signed in there),
             // found by its plain name on that machine's PATH.
@@ -969,13 +1033,13 @@ fn start_run(
             let input = child.stdin.take().map(spawn_stdin_writer);
             let stdout = child.stdout.take().ok_or("No stdout")?;
             let stderr = child.stderr.take().ok_or("No stderr")?;
-            (
-                CliChild::Remote(child.handle()),
+            let started = StartedCli {
+                child: CliChild::Remote(child.handle()),
                 input,
-                Box::new(stdout),
-                Box::new(stderr),
-                r.uri(),
-            )
+                stdout: Box::new(stdout),
+                stderr: Box::new(stderr),
+            };
+            (started, r.uri())
         } else {
             let bin = cli
                 .locate()
@@ -996,45 +1060,65 @@ fn start_run(
             let input = child.stdin.take().map(spawn_stdin_writer);
             let stdout = child.stdout.take().ok_or("No stdout")?;
             let stderr = child.stderr.take().ok_or("No stderr")?;
-            (
-                CliChild::Local(child),
+            let started = StartedCli {
+                child: CliChild::Local(child),
                 input,
-                Box::new(stdout),
-                Box::new(stderr),
-                cwd.to_string_lossy().into_owned(),
-            )
+                stdout: Box::new(stdout),
+                stderr: Box::new(stderr),
+            };
+            (started, cwd.to_string_lossy().into_owned())
         };
-    let child = Arc::new(Mutex::new(child));
-    let run_id = request.run_id.clone();
-    let channel = Arc::new(Mutex::new(Some(on_event)));
+    let exit_grace = is_codex_app_server(cli, &request.args).then_some(CODEX_EXIT_GRACE);
+    follow_run(
+        request.run_id,
+        started,
+        on_event,
+        request.keep_alive,
+        exit_grace,
+    );
+    Ok(cwd)
+}
+
+/// Registers the run and sends what it says to the page until it ends.
+fn follow_run(
+    run_id: String,
+    started: StartedCli,
+    on_event: Channel<AgentCliEvent>,
+    keep_alive: bool,
+    exit_grace: Option<Duration>,
+) {
+    let child = Arc::new(Mutex::new(started.child));
+    let mut outbox = Outbox::attached(on_event);
+    let wake = outbox.batched();
+    let output = Arc::new(Mutex::new(outbox));
+    spawn_flusher(&output, wake, |o| o);
     runs().lock().unwrap_or_else(|e| e.into_inner()).insert(
         run_id.clone(),
         AgentCliRun {
-            input,
+            input: started.input,
             child: child.clone(),
-            channel: channel.clone(),
-            keep_alive: request.keep_alive,
-            exit_grace: is_codex_app_server(cli, &request.args).then_some(CODEX_EXIT_GRACE),
+            output: output.clone(),
+            keep_alive,
+            exit_grace,
         },
     );
 
-    let out_channel = channel.clone();
-    let out_reader = spawn_line_reader(stdout, move |line| {
-        send_event(&out_channel, AgentCliEvent::Stdout { line });
+    let stdout_to = output.clone();
+    let out_reader = spawn_line_reader(started.stdout, move |line| {
+        send_event(&stdout_to, AgentCliEvent::Stdout { line });
     });
-    let err_channel = channel.clone();
-    let err_reader = spawn_line_reader(stderr, move |line| {
-        send_event(&err_channel, AgentCliEvent::Stderr { line });
+    let stderr_to = output.clone();
+    let err_reader = spawn_line_reader(started.stderr, move |line| {
+        send_event(&stderr_to, AgentCliEvent::Stderr { line });
     });
 
     spawn_exit_waiter(child, [out_reader, err_reader], move |code| {
-        send_event(&channel, AgentCliEvent::Exit { code });
+        send_event(&output, AgentCliEvent::Exit { code });
         runs()
             .lock()
             .unwrap_or_else(|e| e.into_inner())
             .remove(&run_id);
     });
-    Ok(cwd)
 }
 
 /// The kept-alive runs still going, for a page that just reloaded.
@@ -1059,7 +1143,10 @@ pub fn agent_cli_attach(run_id: String, on_event: Channel<AgentCliEvent>) -> Res
         .get(&run_id)
         .filter(|r| r.keep_alive)
         .ok_or_else(|| CmdError::cli_session_ended("CLI"))?;
-    *run.channel.lock().unwrap_or_else(|e| e.into_inner()) = Some(on_event);
+    run.output
+        .lock()
+        .unwrap_or_else(|e| e.into_inner())
+        .attach(on_event);
     Ok(())
 }
 
@@ -1145,7 +1232,7 @@ pub fn agent_cli_detach_all() {
             let mut kept = Vec::new();
             for (id, r) in runs.iter_mut() {
                 if r.keep_alive {
-                    *r.channel.lock().unwrap_or_else(|e| e.into_inner()) = None;
+                    r.output.lock().unwrap_or_else(|e| e.into_inner()).detach();
                     kept.push(id.clone());
                 } else {
                     r.input = None;
@@ -1177,10 +1264,10 @@ fn still_detached(ids: &[String]) -> Vec<String> {
     ids.iter()
         .filter(|id| {
             runs.get(*id).is_some_and(|r| {
-                r.channel
+                !r.output
                     .lock()
                     .unwrap_or_else(|e| e.into_inner())
-                    .is_none()
+                    .is_attached()
             })
         })
         .cloned()
@@ -1204,6 +1291,343 @@ pub fn agent_cli_shutdown_all() {
         if let Ok(mut c) = child.lock() {
             c.kill_tree();
         }
+    }
+}
+
+/// What a run says on its way to the page: order, batches, its exit, a reload and Stop, with
+/// processes and pipes standing in for the CLIs.
+#[cfg(test)]
+mod output_tests {
+    use super::super::cli_outbox::{recording, FLUSH_EVERY};
+    use super::*;
+    use serde_json::{json, Value};
+
+    /// A reload touches every run, and the tests share them.
+    static ONE_AT_A_TIME: Mutex<()> = Mutex::new(());
+
+    fn alone() -> std::sync::MutexGuard<'static, ()> {
+        ONE_AT_A_TIME.lock().unwrap_or_else(|e| e.into_inner())
+    }
+
+    type Messages = Arc<Mutex<Vec<String>>>;
+
+    fn messages(got: &Messages) -> Vec<Value> {
+        let got = got.lock().unwrap_or_else(|e| e.into_inner());
+        got.iter()
+            .map(|m| serde_json::from_str(m).unwrap())
+            .collect()
+    }
+
+    /// The events the page goes through, in order, whatever messages they came in.
+    fn events(got: &Messages) -> Vec<Value> {
+        messages(got)
+            .into_iter()
+            .flat_map(|m| match m["kind"].as_str() {
+                Some("batch") => m["events"].as_array().unwrap().clone(),
+                _ => vec![m],
+            })
+            .collect()
+    }
+
+    fn lines(got: &Messages) -> Vec<String> {
+        events(got)
+            .iter()
+            .filter_map(|e| e["line"].as_str().map(String::from))
+            .collect()
+    }
+
+    fn wait_for(what: &str, mut done: impl FnMut() -> bool) {
+        let started = Instant::now();
+        while !done() {
+            assert!(started.elapsed() < Duration::from_secs(20), "never: {what}");
+            std::thread::sleep(Duration::from_millis(2));
+        }
+    }
+
+    fn ended(got: &Messages) -> bool {
+        events(got).iter().any(|e| e["kind"] == "exit")
+    }
+
+    fn piece(n: usize) -> String {
+        json!({"jsonrpc": "2.0", "method": "session/update", "params": {"sessionId": "s", "update":
+            {"sessionUpdate": "agent_message_chunk", "content": {"type": "text", "text": n.to_string()}}}})
+        .to_string()
+        // As the CLIs write it: serde_json sorts the keys.
+        .replacen(
+            r#""update":{"content":{"text":"#,
+            r#""update":{"sessionUpdate":"agent_message_chunk","content":{"text":"#,
+            1,
+        )
+    }
+
+    const PERMISSION: &str = r#"{"jsonrpc":"2.0","id":7,"method":"session/request_permission","params":{"sessionId":"s","toolCall":{"toolCallId":"t"}}}"#;
+
+    fn batching() -> (Arc<Mutex<Outbox<AgentCliEvent>>>, Messages) {
+        let (channel, got) = recording();
+        let mut outbox = Outbox::attached(channel);
+        let wake = outbox.batched();
+        let output = Arc::new(Mutex::new(outbox));
+        spawn_flusher(&output, wake, |o| o);
+        (output, got)
+    }
+
+    fn say(output: &Mutex<Outbox<AgentCliEvent>>, line: &str) {
+        send_event(output, AgentCliEvent::Stdout { line: line.into() });
+    }
+
+    fn complain(output: &Mutex<Outbox<AgentCliEvent>>, line: &str) {
+        send_event(output, AgentCliEvent::Stderr { line: line.into() });
+    }
+
+    fn waiting_process() -> CliChild {
+        #[cfg(target_os = "windows")]
+        let mut cmd = {
+            let mut cmd = Command::new("cmd.exe");
+            cmd.args(["/c", "ping -n 60 127.0.0.1 >nul"]);
+            cmd
+        };
+        #[cfg(not(target_os = "windows"))]
+        let mut cmd = {
+            use std::os::unix::process::CommandExt;
+            let mut cmd = Command::new("sh");
+            cmd.args(["-c", "sleep 60"]).process_group(0);
+            cmd
+        };
+        hide_console(&mut cmd);
+        CliChild::Local(cmd.spawn().unwrap())
+    }
+
+    struct FakeCli {
+        id: &'static str,
+        stdout: std::io::PipeWriter,
+        stderr: std::io::PipeWriter,
+        got: Messages,
+    }
+
+    /// A run whose output the test writes; its process only waits. Its streams are read through
+    /// the same `dyn Read` as a remote project's.
+    fn fake_cli(id: &'static str, keep_alive: bool) -> FakeCli {
+        let (out, stdout) = std::io::pipe().unwrap();
+        let (err, stderr) = std::io::pipe().unwrap();
+        let (channel, got) = recording();
+        let started = StartedCli {
+            child: waiting_process(),
+            input: None,
+            stdout: Box::new(out),
+            stderr: Box::new(err),
+        };
+        follow_run(id.into(), started, channel, keep_alive, None);
+        FakeCli {
+            id,
+            stdout,
+            stderr,
+            got,
+        }
+    }
+
+    #[test]
+    fn only_what_streams_waits_for_a_batch() {
+        for line in [
+            piece(1).as_str(),
+            r#"{"method":"item/agentMessage/delta","params":{"delta":"a"}}"#,
+            r#"{"method":"item/reasoning/summaryTextDelta","params":{"delta":"a"}}"#,
+            r#"{"method":"item/commandExecution/outputDelta","params":{"delta":"a"}}"#,
+            r#"{"event":"step_update","step_update":{"step_index":1,"text_delta":"a"}}"#,
+        ] {
+            assert!(is_streamed_piece(line), "{line}");
+        }
+        for line in [
+            PERMISSION,
+            r#"{"id":3,"method":"item/commandExecution/requestApproval","params":{}}"#,
+            r#"{"jsonrpc":"2.0","id":4,"result":{"stopReason":"end_turn"}}"#,
+            r#"{"method":"session/update","params":{"update":{"sessionUpdate":"tool_call","toolCallId":"t"}}}"#,
+            r#"{"method":"item/started","params":{"item":{"type":"fileChange"}}}"#,
+            r#"{"event":"result","result":{"status":"SUCCESS"}}"#,
+            // Text that quotes a piece isn't one.
+            r#"{"id":5,"result":{"text":"{\"sessionUpdate\":\"agent_message_chunk\"}"}}"#,
+            "",
+        ] {
+            assert!(!is_streamed_piece(line), "{line}");
+        }
+        // Cut in the middle of a character.
+        assert!(!is_streamed_piece(&format!("x{}", "ñ".repeat(2000))));
+    }
+
+    #[test]
+    fn a_reply_comes_in_fewer_messages_and_in_the_order_it_was_said() {
+        let (output, got) = batching();
+        let mut said = Vec::new();
+        for n in 0..300 {
+            if n % 7 == 3 {
+                said.push(format!("warning {n}"));
+                complain(&output, &said[n]);
+            } else {
+                said.push(piece(n));
+                say(&output, &said[n]);
+            }
+            if n == 0 {
+                // The first one doesn't wait for anything.
+                assert_eq!(messages(&got).len(), 1);
+            }
+        }
+        wait_for("the last piece", || events(&got).len() == 300);
+        assert_eq!(lines(&got), said);
+        let kinds = events(&got);
+        assert_eq!(kinds[3]["kind"], "stderr");
+        assert_eq!(kinds[4]["kind"], "stdout");
+        let sent = messages(&got).len();
+        assert!(sent < 100, "{sent} messages for 300 lines");
+    }
+
+    #[test]
+    fn a_permission_request_goes_at_once_after_what_was_said_before_it() {
+        let (output, got) = batching();
+        for n in 0..20 {
+            say(&output, &piece(n));
+        }
+        say(&output, PERMISSION);
+        // No wait here: it left on the call itself, with everything before it.
+        let now = events(&got);
+        assert_eq!(now.len(), 21);
+        assert_eq!(now[20]["line"], PERMISSION);
+
+        // What comes after it never shares its message: the page has gone through it by then.
+        say(&output, &piece(20));
+        wait_for("the next piece", || events(&got).len() == 22);
+        let all = messages(&got);
+        assert_eq!(all.last().unwrap()["line"], piece(20).as_str());
+    }
+
+    #[test]
+    fn the_exit_comes_last_with_everything_said_before_it() {
+        let _alone = alone();
+        let mut cli = fake_cli("out-exit", false);
+        let said: Vec<String> = (0..500).map(piece).collect();
+        cli.stdout
+            .write_all((said.join("\n") + "\n").as_bytes())
+            .unwrap();
+        cli.stderr.write_all(b"one\ntwo\n").unwrap();
+        assert!(agent_cli_kill(cli.id.into()));
+        drop((cli.stdout, cli.stderr));
+        wait_for("its exit", || ended(&cli.got));
+        std::thread::sleep(FLUSH_EVERY * 4);
+        let all = events(&cli.got);
+        assert_eq!(all.len(), 503);
+        assert_eq!(all[502]["kind"], "exit");
+        let of = |kind: &str| -> Vec<String> {
+            all.iter()
+                .filter(|e| e["kind"] == kind)
+                .map(|e| e["line"].as_str().unwrap().to_string())
+                .collect()
+        };
+        assert_eq!(of("stdout"), said);
+        assert_eq!(of("stderr"), ["one", "two"]);
+        wait_for("the run forgotten", || {
+            agent_cli_attach(cli.id.into(), recording().0).is_err()
+                && !runs().lock().unwrap().contains_key(cli.id)
+        });
+    }
+
+    #[test]
+    fn a_process_s_last_words_arrive_before_its_code() {
+        let _alone = alone();
+        #[cfg(target_os = "windows")]
+        let mut cmd = {
+            let mut cmd = Command::new("cmd.exe");
+            cmd.args([
+                "/d",
+                "/c",
+                "(for /l %i in (1,1,200) do @echo out %i) & (echo oops)1>&2 & exit 3",
+            ]);
+            cmd
+        };
+        #[cfg(not(target_os = "windows"))]
+        let mut cmd = {
+            let mut cmd = Command::new("sh");
+            cmd.args([
+                "-c",
+                "i=1; while [ $i -le 200 ]; do echo out $i; i=$((i+1)); done; echo oops >&2; exit 3",
+            ]);
+            cmd
+        };
+        hide_console(&mut cmd);
+        let mut child = cmd
+            .stdin(Stdio::null())
+            .stdout(Stdio::piped())
+            .stderr(Stdio::piped())
+            .spawn()
+            .unwrap();
+        let (stdout, stderr) = (child.stdout.take().unwrap(), child.stderr.take().unwrap());
+        let (channel, got) = recording();
+        let started = StartedCli {
+            child: CliChild::Local(child),
+            input: None,
+            stdout: Box::new(stdout),
+            stderr: Box::new(stderr),
+        };
+        follow_run("out-words".into(), started, channel, false, None);
+        wait_for("its exit", || ended(&got));
+        let all = events(&got);
+        assert_eq!(all.last().unwrap(), &json!({"kind": "exit", "code": 3}));
+        let out: Vec<&str> = all
+            .iter()
+            .filter(|e| e["kind"] == "stdout")
+            .map(|e| e["line"].as_str().unwrap().trim())
+            .collect();
+        let said: Vec<String> = (1..=200).map(|n| format!("out {n}")).collect();
+        assert_eq!(out, said);
+        assert!(all
+            .iter()
+            .any(|e| e["kind"] == "stderr" && e["line"].as_str().unwrap().trim() == "oops"));
+    }
+
+    #[test]
+    fn a_reloaded_page_picks_up_a_kept_run_and_the_others_stop() {
+        let _alone = alone();
+        let mut kept = fake_cli("out-kept", true);
+        let turn = fake_cli("out-turn", false);
+        writeln!(kept.stdout, "{PERMISSION}").unwrap();
+        wait_for("the first line", || lines(&kept.got).len() == 1);
+        assert_eq!(agent_cli_runs(), ["out-kept"]);
+
+        agent_cli_detach_all();
+        // The turn's run went with the page. Its streams are the test's: they close now.
+        drop((turn.stdout, turn.stderr));
+        wait_for("the turn's run to end", || ended(&turn.got));
+        assert_eq!(still_detached(&["out-kept".into()]), ["out-kept"]);
+        // Said to nobody, as before the batches.
+        for n in 0..5 {
+            writeln!(kept.stdout, "{}", piece(n)).unwrap();
+        }
+        std::thread::sleep(Duration::from_millis(300));
+
+        let (channel, got) = recording();
+        assert!(agent_cli_attach("out-kept".into(), channel).is_ok());
+        assert!(still_detached(&["out-kept".into()]).is_empty());
+        let said: Vec<String> = (10..40).map(piece).collect();
+        for line in &said {
+            writeln!(kept.stdout, "{line}").unwrap();
+        }
+        wait_for("its output on the new page", || lines(&got).len() == 30);
+        assert_eq!(lines(&got), said);
+        assert_eq!(lines(&kept.got).len(), 1, "the old page got more");
+
+        agent_cli_kill("out-kept".into());
+        drop((kept.stdout, kept.stderr));
+        wait_for("its exit on the new page", || ended(&got));
+    }
+
+    #[test]
+    fn attaching_sends_what_was_waiting_to_the_page_it_was_for() {
+        let (output, before) = batching();
+        say(&output, &piece(0));
+        say(&output, &piece(1));
+        let (channel, after) = recording();
+        output.lock().unwrap().attach(channel);
+        say(&output, &piece(2));
+        wait_for("the third piece", || lines(&after).len() == 1);
+        assert_eq!(lines(&before), [piece(0), piece(1)]);
+        assert_eq!(lines(&after), [piece(2)]);
     }
 }
 

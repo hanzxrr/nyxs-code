@@ -506,7 +506,10 @@ export interface CliProcess {
   stderrTail: string[];
 }
 
-type ProcessEvent = { kind: "stdout"; line: string } | { kind: "stderr"; line: string } | { kind: "exit"; code: number | null };
+type OutputEvent = { kind: "stdout"; line: string } | { kind: "stderr"; line: string } | { kind: "exit"; code: number | null };
+/** The backend sends a reply's pieces in batches of ~16 ms, with whatever can't wait at the end of
+ *  its message (`agent_cli.rs`). */
+type ProcessEvent = OutputEvent | { kind: "batch"; events: OutputEvent[] };
 
 let runSeq = 0;
 
@@ -519,6 +522,19 @@ function processFor(runId: string, onLine: (line: string) => void): { channel: C
   });
   const channel = new Channel<ProcessEvent>();
   channel.onmessage = (event) => {
+    if (event.kind !== "batch") return handle(event);
+    for (const one of event.events) {
+      try {
+        handle(one);
+      } catch (error) {
+        // As Tauri does with a message of its own: one that fails doesn't take the rest with it.
+        queueMicrotask(() => {
+          throw error;
+        });
+      }
+    }
+  };
+  const handle = (event: OutputEvent) => {
     if (event.kind === "stdout") onLine(event.line);
     else if (event.kind === "stderr") {
       stderrTail.push(event.line);

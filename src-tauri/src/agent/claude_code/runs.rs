@@ -191,7 +191,7 @@ fn start_run(
             let mut s = sink.lock().unwrap_or_else(|e| e.into_inner());
             s.exit = Some(code);
             s.emit(ClaudeCodeEvent::Exit { code });
-            s.channel.is_some()
+            s.outbox.is_attached()
         };
         if attached {
             claude_runs()
@@ -289,7 +289,7 @@ fn attach_run(
     } else if let Some(code) = s.exit {
         let _ = on_event.send(ClaudeCodeEvent::Exit { code });
     }
-    s.channel = Some(on_event);
+    s.outbox.attach(on_event);
     let exited = s.exit.is_some();
     drop(s);
     if exited {

@@ -101,6 +101,7 @@ mod attachments;
 mod claude_code;
 mod cli_accounts;
 mod cli_install;
+mod cli_outbox;
 pub(crate) mod cli_process;
 mod cli_project_config;
 mod codex_login;

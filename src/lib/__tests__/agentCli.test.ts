@@ -4,7 +4,8 @@ import type { ChatTurn } from "@/lib/ai";
 import type { ModelInfo } from "@/lib/models";
 
 type Json = Record<string, unknown>;
-type ProcessEvent = { kind: "stdout"; line: string } | { kind: "stderr"; line: string } | { kind: "exit"; code: number | null };
+type OutputEvent = { kind: "stdout"; line: string } | { kind: "stderr"; line: string } | { kind: "exit"; code: number | null };
+type ProcessEvent = OutputEvent | { kind: "batch"; events: OutputEvent[] };
 
 const fake = vi.hoisted(() => ({
   starts: [] as Json[],
@@ -84,13 +85,16 @@ const { streamDeepseekCli } = await import("@/lib/deepseekCli");
 const { streamAntigravityCli } = await import("@/lib/antigravityCli");
 const { resetSessionHeadsForTest } = await import("@/lib/claudeCodeHeads");
 const { parseDevinCatalog, streamDevinCli } = await import("@/lib/devinCli");
-const { parseModelList, parseAntigravityUsage, parseGrokUsage, fetchAgentCliModels, agentCliEffortLevels, cliEffortFor, AgentCliAuthError } = await import(
+const { parseModelList, parseAntigravityUsage, parseGrokUsage, fetchAgentCliModels, agentCliEffortLevels, cliEffortFor, AgentCliAuthError, attachCliProcess, startCliProcess } = await import(
   "@/lib/agentCli"
 );
 
 const emit = (obj: Json, runId = fake.current) => fake.channels.get(runId)!.onmessage({ kind: "stdout", line: JSON.stringify(obj) });
 const stderr = (line: string, runId = fake.current) => fake.channels.get(runId)!.onmessage({ kind: "stderr", line });
 const exit = (code: number | null, runId = fake.current) => fake.channels.get(runId)!.onmessage({ kind: "exit", code });
+/** Several lines in one message, as Rust sends a reply's pieces. */
+const emitTogether = (...objs: Json[]) =>
+  fake.channels.get(fake.current)!.onmessage({ kind: "batch", events: objs.map((o) => ({ kind: "stdout", line: JSON.stringify(o) })) });
 const reply = (id: unknown, result: Json) => emit({ jsonrpc: "2.0", id, result });
 const update = (u: Json) => emit({ jsonrpc: "2.0", method: "session/update", params: { sessionId: "s1", update: u } });
 
@@ -264,6 +268,52 @@ describe("parseGrokUsage", () => {
   });
 });
 
+describe("output that comes in batches", () => {
+  const started = async (onLine: (line: string) => void) => {
+    const proc = await startCliProcess("grok", [], null, onLine);
+    return { proc, send: (...events: OutputEvent[]) => fake.channels.get(proc.runId)!.onmessage({ kind: "batch", events }) };
+  };
+  const out = (line: string): OutputEvent => ({ kind: "stdout", line });
+
+  it("is read line by line in its order, stderr and the exit included", async () => {
+    const lines: string[] = [];
+    const { proc, send } = await started((line) => lines.push(line));
+    let code: number | null | undefined;
+    void proc.exited.then((c) => (code = c));
+    send(out("1"), { kind: "stderr", line: "warning" }, out("2"));
+    expect(lines).toEqual(["1", "2"]);
+    expect(proc.stderrTail).toEqual(["warning"]);
+    send(out("3"), { kind: "stderr", line: "last words" }, { kind: "exit", code: 4 });
+    expect(lines).toEqual(["1", "2", "3"]);
+    await proc.exited;
+    expect(code).toBe(4);
+    expect(proc.stderrTail).toEqual(["warning", "last words"]);
+  });
+
+  it("goes on past a line that fails, and the failure is still reported", async () => {
+    const lines: string[] = [];
+    const { send } = await started((line) => {
+      if (line === "bad") throw new Error("bad line");
+      lines.push(line);
+    });
+    const reported: (() => void)[] = [];
+    const queue = vi.spyOn(globalThis, "queueMicrotask").mockImplementation((f) => void reported.push(f));
+    send(out("1"), out("bad"), out("2"));
+    queue.mockRestore();
+    expect(lines).toEqual(["1", "2"]);
+    expect(reported).toHaveLength(1);
+    expect(reported[0]).toThrow("bad line");
+  });
+
+  it("is read too by a page that picked the process up after a reload", async () => {
+    const lines: string[] = [];
+    const proc = await attachCliProcess("grok-kept", "C:/work", (line) => lines.push(line));
+    fake.channels.get("grok-kept")!.onmessage({ kind: "batch", events: [out("1"), out("2"), { kind: "exit", code: 0 }] });
+    expect(lines).toEqual(["1", "2"]);
+    expect(await proc.exited).toBe(0);
+  });
+});
+
 describe("Grok CLI over ACP", () => {
   /** A Grok agent that answers the handshake and runs `onPrompt` for the prompt. */
   const agent = (onPrompt: (id: unknown, params: Json) => void, opts: { loadSession?: boolean; authFails?: boolean } = {}) => {
@@ -376,6 +426,36 @@ describe("Grok CLI over ACP", () => {
       onShellChange: ({ before, after }) => changes.push([before, after]),
     });
     expect(changes).toEqual(recorded);
+  });
+
+  it("asks for permission as soon as the request comes, behind the text said before it", async () => {
+    const piece = (text: string) => ({ jsonrpc: "2.0", method: "session/update", params: { sessionId: "s1", update: { sessionUpdate: "agent_message_chunk", content: { type: "text", text } } } });
+    const chunks: string[] = [];
+    let before = "";
+    agent((id) => {
+      emitTogether(piece("I'll "), piece("run "), piece("it."), {
+        jsonrpc: "2.0",
+        id: 99,
+        method: "session/request_permission",
+        params: {
+          sessionId: "s1",
+          toolCall: { toolCallId: "t1", title: "npm test", kind: "execute", rawInput: { command: "npm test" } },
+          options: [{ optionId: "yes", kind: "allow_once" }, { optionId: "no", kind: "reject_once" }],
+        },
+      });
+      setTimeout(() => {
+        emitTogether(piece(" Done"), piece("."), { jsonrpc: "2.0", id, result: { stopReason: "end_turn" } });
+      }, 10);
+    });
+    const gate = vi.fn(async () => {
+      before = chunks.join("");
+      return true;
+    });
+    await streamGrokCli({ model: grokModel, history: [userTurn("test")], planMode: false, effort: "medium", gate, onChunk: (t) => chunks.push(t) });
+    expect(gate).toHaveBeenCalledTimes(1);
+    expect(before).toBe("I'll run it.");
+    expect(fake.sent.find((m) => m.id === 99)).toMatchObject({ result: { outcome: { outcome: "selected", optionId: "yes" } } });
+    expect(chunks.join("")).toBe("I'll run it. Done.");
   });
 
   it("rejects a tool the user denies", async () => {

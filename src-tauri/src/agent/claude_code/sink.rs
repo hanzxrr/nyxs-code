@@ -1,6 +1,7 @@
 //! Where a run's output goes: to the page's channel, and into a log of the turn in progress
 //! that is replayed when a reloaded page attaches again.
 
+use crate::agent::cli_outbox::{self, Batched, Leaves, Outbox};
 use crate::agent::*;
 use serde::Deserialize;
 use std::sync::mpsc;
@@ -9,14 +10,10 @@ use tauri::ipc::Channel;
 /// Where a run's output goes. The app's page can reload while Claude Code keeps working: the
 /// output of the turn in progress is kept, and replayed to the reloaded page when it attaches
 /// again, so the reply is rebuilt whole and the turn carries on.
-///
-/// Output reaches the page in batches: a line that comes right after another waits in
-/// `pending` until `FLUSH_EVERY` has passed since the last send, and the run's flusher
-/// (`spawn_flusher`) sends it then. A streamed reply is hundreds of lines a second, and one
-/// IPC message per line kept the page busy.
+/// Output reaches the page in batches (`cli_outbox.rs`).
 #[derive(Default)]
 pub(super) struct RunSink {
-    pub(super) channel: Option<Channel<ClaudeCodeEvent>>,
+    pub(super) outbox: Outbox<ClaudeCodeEvent>,
     log: Vec<ClaudeCodeEvent>,
     log_bytes: usize,
     /// The last turn ended: the next line starts a new one, and a new log.
@@ -25,19 +22,10 @@ pub(super) struct RunSink {
     pub(super) answered: std::collections::HashSet<String>,
     pub(super) session_id: Option<String>,
     pub(super) exit: Option<Option<i32>>,
-    /// Output for the page not sent yet.
-    pending: Vec<ClaudeCodeEvent>,
-    last_send: Option<Instant>,
-    /// Wakes the run's flusher when `pending` gets its first event. Without one (tests), every
-    /// event is sent at once.
-    wake: Option<mpsc::Sender<()>>,
 }
 
 /// Past this a turn's log stops growing; a replay then rebuilds only its start.
 const MAX_LOG_BYTES: usize = 128 * 1024 * 1024;
-
-/// At most one message to the page per this long while output streams.
-pub(super) const FLUSH_EVERY: Duration = Duration::from_millis(16);
 
 /// A replay goes in batches of this many events.
 const REPLAY_BATCH: usize = 256;
@@ -73,68 +61,32 @@ fn line_head(line: &str) -> Option<LineHead> {
 impl RunSink {
     pub(super) fn attached(channel: Channel<ClaudeCodeEvent>) -> Self {
         RunSink {
-            channel: Some(channel),
+            outbox: Outbox::attached(channel),
             ..RunSink::default()
         }
     }
 
     /// Sends the output to the page in batches from now on: `spawn_flusher` gets the other end.
     pub(super) fn batched(&mut self) -> mpsc::Receiver<()> {
-        let (tx, rx) = mpsc::channel();
-        self.wake = Some(tx);
-        rx
+        self.outbox.batched()
     }
 
     /// The page went away (it reloads): what wasn't sent to it is in the log for its replay.
     pub(super) fn detach(&mut self) {
-        self.channel = None;
-        self.pending.clear();
+        self.outbox.detach();
     }
 
     /// Sends what's pending, in one message.
     pub(super) fn flush(&mut self) {
-        if self.pending.is_empty() {
-            return;
-        }
-        let mut events = std::mem::take(&mut self.pending);
-        let message = if events.len() == 1 {
-            events.remove(0)
-        } else {
-            ClaudeCodeEvent::Batch { events }
-        };
-        self.last_send = Some(Instant::now());
-        if let Some(channel) = &self.channel {
-            if channel.send(message).is_err() {
-                self.channel = None;
-            }
-        }
-    }
-
-    /// How long the flusher waits before sending what's pending.
-    fn until_flush(&self) -> Duration {
-        self.last_send
-            .map_or(Duration::ZERO, |t| FLUSH_EVERY.saturating_sub(t.elapsed()))
+        self.outbox.flush();
     }
 
     fn send(&mut self, event: ClaudeCodeEvent) {
-        if self.channel.is_none() {
-            return;
-        }
-        let exit = matches!(event, ClaudeCodeEvent::Exit { .. });
-        self.pending.push(event);
-        if exit {
-            // The last event: everything goes now, and the flusher ends.
-            self.wake = None;
-        }
-        let Some(wake) = &self.wake else {
-            return self.flush();
+        let leaves = match event {
+            ClaudeCodeEvent::Exit { .. } => Leaves::Last,
+            _ => Leaves::WithTheNext,
         };
-        if self.pending.len() == 1 && self.until_flush().is_zero() {
-            return self.flush();
-        }
-        if self.pending.len() == 1 && wake.send(()).is_err() {
-            self.flush();
-        }
+        self.outbox.send(event, leaves);
     }
 
     pub(super) fn emit(&mut self, event: ClaudeCodeEvent) {
@@ -210,20 +162,9 @@ impl RunSink {
     }
 }
 
-/// Sends a run's pending output once `FLUSH_EVERY` has passed since the last send, each time
-/// `RunSink::send` wakes it. It ends with the run: on its exit, or once the sink is gone.
+/// Sends the run's pending output when its time comes (`cli_outbox::spawn_flusher`).
 pub(super) fn spawn_flusher(sink: &Arc<Mutex<RunSink>>, wake: mpsc::Receiver<()>) {
-    let sink = Arc::downgrade(sink);
-    std::thread::spawn(move || {
-        while wake.recv().is_ok() {
-            let Some(sink) = sink.upgrade() else {
-                return;
-            };
-            let wait = sink.lock().unwrap_or_else(|e| e.into_inner()).until_flush();
-            std::thread::sleep(wait);
-            sink.lock().unwrap_or_else(|e| e.into_inner()).flush();
-        }
-    });
+    cli_outbox::spawn_flusher(sink, wake, |s| &mut s.outbox);
 }
 
 fn as_str<S: serde::Serializer>(line: &Arc<str>, s: S) -> Result<S::Ok, S::Error> {
@@ -252,25 +193,19 @@ pub enum ClaudeCodeEvent {
     },
 }
 
+impl Batched for ClaudeCodeEvent {
+    fn batch(events: Vec<Self>) -> Self {
+        ClaudeCodeEvent::Batch { events }
+    }
+}
+
 #[cfg(test)]
 mod run_sink_tests {
     use super::*;
+    use crate::agent::cli_outbox::{recording, FLUSH_EVERY};
 
     fn out(line: &str) -> ClaudeCodeEvent {
         ClaudeCodeEvent::Stdout { line: line.into() }
-    }
-
-    /// A channel that keeps the JSON of each message it gets.
-    fn recording() -> (Channel<ClaudeCodeEvent>, Arc<Mutex<Vec<String>>>) {
-        let got = Arc::new(Mutex::new(Vec::new()));
-        let keep = got.clone();
-        let channel = Channel::new(move |body| {
-            if let tauri::ipc::InvokeResponseBody::Json(json) = body {
-                keep.lock().unwrap_or_else(|e| e.into_inner()).push(json);
-            }
-            Ok(())
-        });
-        (channel, got)
     }
 
     #[test]
