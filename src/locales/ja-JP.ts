@@ -2797,6 +2797,9 @@ const t: Translations = {
     back: "戻る",
     next: "次へ",
     startOver: "最初から",
+    recommended: "おすすめ",
+    yes: "はい",
+    no: "いいえ",
   },
   inlinePreview: {
     created: "ビジュアルを作成しました",

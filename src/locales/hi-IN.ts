@@ -2797,6 +2797,9 @@ const t: Translations = {
     back: "पीछे",
     next: "आगे",
     startOver: "फिर से शुरू करें",
+    recommended: "अनुशंसित",
+    yes: "हाँ",
+    no: "नहीं",
   },
   inlinePreview: {
     created: "एक विज़ुअल बनाया",

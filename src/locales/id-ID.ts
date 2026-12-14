@@ -2797,6 +2797,9 @@ const t: Translations = {
     back: "Kembali",
     next: "Berikutnya",
     startOver: "Mulai lagi",
+    recommended: "Disarankan",
+    yes: "Ya",
+    no: "Tidak",
   },
   inlinePreview: {
     created: "Membuat elemen visual",

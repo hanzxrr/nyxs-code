@@ -34,6 +34,8 @@ import { isShellLang } from "./message/commandRun";
 import { InlinePreview } from "./message/InlinePreview";
 import { ReviewCard } from "./message/ReviewCard";
 import { ChartCard } from "./message/rich/ChartCard";
+import { CompareCard } from "./message/rich/CompareCard";
+import { LinksCard } from "./message/rich/LinksCard";
 import { MathBlock } from "./message/rich/MathText";
 import { MermaidCard } from "./message/rich/MermaidCard";
 import { StepsCard } from "./message/rich/StepsCard";
@@ -374,6 +376,10 @@ function renderSegment(
           return <ReviewCard key={i} content={seg.content} closed={seg.closed} />;
         case "chart":
           return <ChartCard key={i} source={seg.content} closed={seg.closed} />;
+        case "compare":
+          return <CompareCard key={i} source={seg.content} closed={seg.closed} />;
+        case "links":
+          return <LinksCard key={i} source={seg.content} closed={seg.closed} />;
         case "mermaid":
           return <MermaidCard key={i} code={seg.content} closed={seg.closed} />;
         case "steps":

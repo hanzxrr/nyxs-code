@@ -2797,6 +2797,9 @@ const t: Translations = {
     back: "뒤로",
     next: "다음",
     startOver: "처음부터",
+    recommended: "추천",
+    yes: "예",
+    no: "아니요",
   },
   inlinePreview: {
     created: "시각 요소를 만들었습니다",

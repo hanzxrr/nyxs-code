@@ -76,3 +76,44 @@ test("a guide is followed step by step or read whole", async ({ page, app, model
   await page.getByRole("button", { name: "See all the steps" }).click();
   for (const s of STEPS.steps) await expect(page.getByText(s.title)).toBeVisible();
 });
+
+test("options are compared point by point, with the recommended one marked", async ({ page, app, model }) => {
+  await app();
+  model.queue({
+    text: block("compare", {
+      items: [{ name: "Prisma", note: "Gratis" }, { name: "Drizzle" }],
+      rows: [
+        { label: "Migraciones", values: ["Automáticas", "En SQL"] },
+        { label: "Motor aparte", values: [true, false] },
+      ],
+      pick: "Drizzle",
+    }),
+  });
+  await sendPrompt(page, "¿Prisma o Drizzle?");
+
+  const table = page.getByRole("table", { name: "Prisma, Drizzle" });
+  await expect(table.getByRole("columnheader", { name: "Drizzle" })).toContainText("Recommended");
+  await expect(table.getByRole("row", { name: "Motor aparte" }).getByRole("cell")).toHaveText(["Yes", "No"]);
+});
+
+test("links show each page's picture, or its site when it can't be read", async ({ page, app, model }) => {
+  await app();
+  const png = Buffer.from("iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNk+M9QDwADhgGAWjR9awAAAABJRU5ErkJggg==", "base64");
+  await page.route("https://guia.example/**", (route) =>
+    route.request().url().endsWith(".png")
+      ? route.fulfill({ contentType: "image/png", body: png })
+      : route.fulfill({
+          contentType: "text/html",
+          headers: { "access-control-allow-origin": "*" },
+          body: '<head><title>Guía de Vite</title><meta property="og:image" content="/foto.png"><link rel="icon" href="/icono.png"></head>',
+        }),
+  );
+  model.queue({ text: block("links", { links: [{ url: "https://guia.example/vite", text: "Para empezar" }, { url: "https://caida.example/", title: "Otra página" }] }) });
+  await sendPrompt(page, "¿Dónde lo leo?");
+
+  // The title comes from the page: the block didn't give one.
+  const first = page.getByRole("link", { name: /Guía de Vite/ });
+  await expect(first).toContainText("guia.example");
+  await expect(first.locator('img[src="https://guia.example/foto.png"]')).toHaveCSS("opacity", "1");
+  await expect(page.getByRole("link", { name: /Otra página/ })).toContainText("caida.example");
+});

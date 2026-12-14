@@ -7,7 +7,7 @@ description: How fenced code blocks and copyable drafts (emails, messages) must 
 
 A fenced block in an assistant message looks like Claude Code's: **no box**. No border, no background, no header with the language name and no "Copiar" label. Just the content, indented, with a copy icon at its top right.
 
-The component is `CodeBlock` in `src/components/message/markdown.tsx`. `Message.tsx` (`renderSegment`) sends every fenced block there, except `preview`, `nyxs-review`, shell languages (`RunnableCommand`) and the blocks the chat draws itself (`chart`, `mermaid`, `steps` and `math`, in `src/components/message/rich/`), which have their own components. Those fall back to `CodeBlock` when their content can't be read. Their format for the agent is in `src/lib/prompts/visualPreview.ts`; change both together.
+The component is `CodeBlock` in `src/components/message/markdown.tsx`. `Message.tsx` (`renderSegment`) sends every fenced block there, except `preview`, `nyxs-review`, shell languages (`RunnableCommand`) and the blocks the chat draws itself (`chart`, `mermaid`, `steps`, `compare`, `links` and `math`, in `src/components/message/rich/`), which have their own components. Those fall back to `CodeBlock` when their content can't be read. Their format for the agent is in `src/lib/prompts/visualPreview.ts`; change both together.
 
 ## The rules
 

@@ -2777,6 +2777,9 @@ export interface Translations {
     back: string;
     next: string;
     startOver: string;
+    recommended: string;
+    yes: string;
+    no: string;
   };
   inlinePreview: {
     created: string;

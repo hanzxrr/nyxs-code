@@ -2797,6 +2797,9 @@ const t: Translations = {
     back: "Back",
     next: "Next",
     startOver: "Start over",
+    recommended: "Recommended",
+    yes: "Yes",
+    no: "No",
   },
   inlinePreview: {
     created: "Created a visual",

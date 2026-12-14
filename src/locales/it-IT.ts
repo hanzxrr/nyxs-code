@@ -2797,6 +2797,9 @@ const t: Translations = {
     back: "Indietro",
     next: "Avanti",
     startOver: "Ricomincia",
+    recommended: "Consigliato",
+    yes: "Sì",
+    no: "No",
   },
   inlinePreview: {
     created: "Ha creato un elemento visivo",
