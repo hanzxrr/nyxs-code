@@ -25,7 +25,8 @@ function Tile({ image, more, whole, className, onOpen }: { image: GalleryImage; 
   const [shown, setShown] = useState(false);
   const [broken, setBroken] = useState(false);
   const page = publicPage(image.src);
-  const site = page && siteName(page.href);
+  // The site, not the server its pictures come from.
+  const site = page && siteName(page.href).replace(/^(?:thumb|upload|images?|img|static|media|cdn)\d*\.(?=.*\.)/, "");
   const failed = broken || source.state === "failed";
   const url = source.state === "ready" && !broken ? source.url : null;
   return (
