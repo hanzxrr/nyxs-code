@@ -226,6 +226,9 @@ pub struct TranscriptSave {
     /// The file isn't the one the caller knows and holds something else: nothing was written. The
     /// caller reads it and saves both together.
     changed_elsewhere: bool,
+    /// Only for a save that sent the end of the transcript: what goes before it isn't known here any
+    /// more, so nothing was written and the caller sends it whole.
+    needs_whole: bool,
 }
 
 /// How a save changes the transcript, from what is known of the file now.
@@ -279,7 +282,7 @@ fn record_transcript(path: &str, content: &[u8]) -> Option<TranscriptStamp> {
             hash: content_hash(content),
         },
     );
-    let count = content.iter().filter(|&&c| c == b'\n').count();
+    let count = line_count(content);
     remember(&COUNTS, path, m.len, m.mtime, count);
     Some(TranscriptStamp {
         len: m.len,
@@ -410,6 +413,228 @@ b
     }
 }
 
+#[cfg(test)]
+mod tail_tests {
+    use super::*;
+
+    /// A project of its own, gone with the test even when it fails.
+    struct Project {
+        ws: String,
+        id: String,
+    }
+
+    impl Project {
+        fn new(name: &str) -> Self {
+            std::env::set_var(
+                "NYXS_PROJECTS_ROOT",
+                std::env::temp_dir().join("nyxs-test-projects"),
+            );
+            Project {
+                ws: format!(r"C:\nyxs-tail-{name}-{}\App", std::process::id()),
+                id: "tail-session".into(),
+            }
+        }
+
+        fn path(&self) -> String {
+            session_jsonl(&self.ws, &self.id).unwrap()
+        }
+
+        fn disk(&self) -> String {
+            fs::read_to_string(self.path()).unwrap()
+        }
+
+        fn whole(&self, content: &str, known: Option<TranscriptStamp>) -> TranscriptSave {
+            nyxs_session_write_transcript(self.ws.clone(), self.id.clone(), content.into(), known)
+                .unwrap()
+        }
+
+        fn tail(&self, keep: usize, tail: &str, known: TranscriptStamp) -> TranscriptSave {
+            nyxs_session_write_tail(self.ws.clone(), self.id.clone(), keep, tail.into(), known)
+                .unwrap()
+        }
+    }
+
+    impl Drop for Project {
+        fn drop(&mut self) {
+            if let Ok(dir) = sessions_dir(&self.ws) {
+                let _ = fs::remove_dir_all(dir);
+            }
+        }
+    }
+
+    fn line(id: usize, content: &str) -> String {
+        serde_json::json!({ "id": format!("m{id}"), "content": content }).to_string() + "\n"
+    }
+
+    #[test]
+    fn a_tail_leaves_the_file_as_the_whole_save_does() {
+        let (a, b) = (Project::new("same-a"), Project::new("same-b"));
+        let picture = format!("data:image/png;base64,{}", "iVBORw0KGgo".repeat(40_000));
+        let texts = [
+            "hola",
+            "ñandú 日本 🦝",
+            "two\nlines\r\n",
+            "\u{2028} \\ \" ⟦TOOL⟧",
+            "",
+            &picture,
+        ];
+        // The same changes on every run.
+        let mut seed = 11u64;
+        let mut rnd = |n: usize| {
+            seed = seed * 48_271 % 2_147_483_647;
+            seed as usize % n
+        };
+        let mut lines = vec![line(0, &picture)];
+        let mut stamp = a.whole(&lines.concat(), None).stamp.unwrap();
+        let mut known = b.whole(&lines.concat(), None).stamp;
+        let mut sent = 0;
+        for n in 1..200 {
+            let before = lines.clone();
+            let last = lines.len() - 1;
+            match rnd(6) {
+                0 | 1 => lines.push(line(n, texts[rnd(texts.len())])),
+                // The reply at the end grows, shrinks or stays as it was.
+                2 | 3 => lines[last] = line(last, &texts[rnd(texts.len())].repeat(rnd(3))),
+                4 => lines.truncate(1 + rnd(lines.len())),
+                _ => {
+                    let at = rnd(lines.len());
+                    lines[at] = line(at, texts[rnd(texts.len())]);
+                }
+            }
+            let keep = before
+                .iter()
+                .zip(&lines)
+                .take_while(|(x, y)| x == y)
+                .count();
+            known = b.whole(&lines.concat(), known).stamp;
+            let save = a.tail(keep, &lines[keep..].concat(), stamp);
+            let save = if save.needs_whole {
+                assert_eq!(keep, 0, "only a save that keeps nothing has to be whole");
+                a.whole(&lines.concat(), Some(stamp))
+            } else {
+                sent += 1;
+                save
+            };
+            assert!(!save.changed_elsewhere);
+            stamp = save.stamp.unwrap();
+            assert!(
+                fs::read(a.path()).unwrap() == fs::read(b.path()).unwrap(),
+                "{n}"
+            );
+            assert!(a.disk() == lines.concat());
+            assert_eq!(stamp.len, known.unwrap().len);
+        }
+        assert!(sent > 120, "{sent}");
+    }
+
+    #[test]
+    fn the_same_message_saved_twice_leaves_the_file_and_its_time_alone() {
+        let p = Project::new("twice");
+        let first = p
+            .whole(&(line(1, "a") + &line(2, "b")), None)
+            .stamp
+            .unwrap();
+        std::thread::sleep(Duration::from_millis(20));
+        let again = p.tail(1, &line(2, "b"), first);
+        let nothing = p.tail(2, "", first);
+        assert_eq!((again.stamp, nothing.stamp), (Some(first), Some(first)));
+        assert_eq!(transcript_stamp(&p.path()).unwrap(), Some(first));
+        let grown = p.tail(1, &line(2, "b c"), first);
+        assert_ne!(grown.stamp, Some(first));
+        assert_eq!(p.disk(), line(1, "a") + &line(2, "b c"));
+    }
+
+    #[test]
+    fn a_tail_over_anything_but_what_was_written_last_writes_nothing() {
+        let p = Project::new("doubt");
+        let two = line(1, "a") + &line(2, "b");
+        let refused = |save: TranscriptSave, on_disk: &str| {
+            assert_eq!((save.needs_whole, save.stamp), (true, None));
+            assert!(!save.changed_elsewhere);
+            assert_eq!(p.disk(), on_disk);
+        };
+        let first = p.whole(&two, None).stamp.unwrap();
+        // More lines than there are, none, or an end that isn't whole.
+        refused(p.tail(3, &line(3, "c"), first), &two);
+        let first = p.whole(&two, Some(first)).stamp.unwrap();
+        refused(p.tail(0, &line(1, "z"), first), &two);
+        let first = p.whole(&two, Some(first)).stamp.unwrap();
+        refused(p.tail(1, "{\"id\":", first), &two);
+        // An older version than the one written last.
+        let first = p.whole(&two, Some(first)).stamp.unwrap();
+        let three = two.clone() + &line(3, "c");
+        p.whole(&three, Some(first));
+        refused(p.tail(1, &line(2, "old"), first), &three);
+        // Another Nyxs wrote it since, or a crash cut its last line.
+        let last = transcript_stamp(&p.path()).unwrap().unwrap();
+        p.whole(&three, Some(last));
+        let cut = &three[..three.len() - 8];
+        fs::write(p.path(), cut).unwrap();
+        refused(p.tail(3, &line(4, "d"), last), cut);
+        // The whole save that follows says so too, and the app merges both.
+        assert!(p.whole(&two, Some(last)).changed_elsewhere);
+        // A window that starts now, or a transcript let go of: nothing in memory.
+        let now = transcript_stamp(&p.path()).unwrap().unwrap();
+        let back = p.whole(&three, Some(now)).stamp.unwrap();
+        kept().remove(&p.path());
+        refused(p.tail(2, &line(3, "e"), back), &three);
+    }
+
+    #[test]
+    fn a_tail_never_brings_a_deleted_session_back_and_goes_on_after_an_undo() {
+        let p = Project::new("deleted");
+        let first = p.whole(&line(1, "a"), None).stamp.unwrap();
+        nyxs_session_delete(p.ws.clone(), p.id.clone()).unwrap();
+        let late = p.tail(1, &line(2, "late"), first);
+        assert_eq!(late, TranscriptSave::default());
+        assert!(!vfs::exists(&p.path()));
+        assert!(nyxs_session_restore(p.ws.clone(), p.id.clone()).unwrap());
+        // The file is back as it was, time included, but the app sends it whole once.
+        assert!(p.tail(1, &line(2, "b"), first).needs_whole);
+        let two = line(1, "a") + &line(2, "b");
+        let next = p.whole(&two, Some(first)).stamp.unwrap();
+        assert!(!p.tail(2, &line(3, "c"), next).needs_whole);
+        assert_eq!(p.disk(), two + &line(3, "c"));
+    }
+
+    #[test]
+    fn a_tail_that_cant_be_written_leaves_the_file_whole() {
+        let p = Project::new("fails");
+        let one = line(1, "a");
+        let first = p.whole(&one, None).stamp.unwrap();
+        // A folder where the file was: neither looking at it as the same nor writing it works.
+        fs::remove_file(p.path()).unwrap();
+        fs::create_dir_all(p.path()).unwrap();
+        let save = nyxs_session_write_tail(p.ws.clone(), p.id.clone(), 1, line(2, "b"), first);
+        assert!(save.is_err() || save.unwrap().needs_whole);
+        fs::remove_dir(p.path()).unwrap();
+        assert!(p.tail(1, &line(2, "b"), first).needs_whole);
+        assert!(p.whole(&one, Some(first)).stamp.is_some());
+        assert_eq!(p.disk(), one);
+    }
+
+    #[test]
+    fn transcripts_kept_in_memory_have_a_limit() {
+        let entry = |n: usize, age: u64| Kept {
+            stamp: TranscriptStamp { len: 0, mtime: 0 },
+            lines: 0,
+            bytes: vec![0; n],
+            at: Instant::now() - Duration::from_secs(age),
+        };
+        let mut all = HashMap::from([
+            ("old".to_string(), entry(40, 9)),
+            ("mid".to_string(), entry(40, 5)),
+            ("new".to_string(), entry(40, 1)),
+        ]);
+        trim_kept(&mut all, 90);
+        let mut left: Vec<_> = all.keys().cloned().collect();
+        left.sort();
+        assert_eq!(left, ["mid", "new"]);
+        trim_kept(&mut all, 10);
+        assert!(all.is_empty());
+    }
+}
+
 /// Saves the transcript over the version the caller knows (`known`; none: it knows of no file). One that
 /// changed since is left alone (`changed_elsewhere`): the project of a remote machine is used from
 /// several PCs, and writing an older copy over it lost the messages of the others.
@@ -421,8 +646,151 @@ pub fn nyxs_session_write_transcript(
     known: Option<TranscriptStamp>,
 ) -> Result<TranscriptSave, String> {
     with_session(&workspace, &session_id, || {
-        write_transcript(&workspace, &session_id, content.as_bytes(), known)
+        let bytes = content.into_bytes();
+        let lines = line_count(&bytes);
+        write_and_keep(&workspace, &session_id, bytes, lines, known)
     })
+}
+
+/// Saves a transcript of which only the end changed: the first `keep` lines stay as this process
+/// last wrote them and `tail` goes after them. The file ends up byte for byte as the whole save
+/// (`nyxs_session_write_transcript`) leaves it, through the same write. While a reply runs its
+/// session is saved every second, and one with pasted pictures crossed over IPC whole each time.
+/// Anything in doubt (another version on disk, a remote project, a transcript no longer in memory)
+/// answers `needs_whole` and writes nothing.
+#[tauri::command(async)]
+pub fn nyxs_session_write_tail(
+    workspace: String,
+    session_id: String,
+    keep: usize,
+    tail: String,
+    known: TranscriptStamp,
+) -> Result<TranscriptSave, String> {
+    let whole = || {
+        Ok(TranscriptSave {
+            needs_whole: true,
+            ..Default::default()
+        })
+    };
+    with_session(&workspace, &session_id, || {
+        if session_is_deleted(&workspace, &session_id) {
+            return Ok(TranscriptSave::default());
+        }
+        let path = session_jsonl(&workspace, &session_id)?;
+        // Out of the map while it's changed: a save that fails leaves none.
+        let Some(mut last) = kept().remove(&path) else {
+            return whole();
+        };
+        if last.stamp != known || transcript_stamp(&path)? != Some(known) {
+            return whole();
+        }
+        let end = line_end(&last.bytes, last.lines, keep);
+        let Some(end) = end.filter(|_| tail.is_empty() || tail.ends_with('\n')) else {
+            return whole();
+        };
+        last.bytes.truncate(end);
+        last.bytes.extend_from_slice(tail.as_bytes());
+        let lines = keep + line_count(tail.as_bytes());
+        write_and_keep(&workspace, &session_id, last.bytes, lines, Some(known))
+    })
+}
+
+/// A local transcript as this process last wrote it. Kept in memory because reading it back is slower
+/// than receiving it whole: on Windows the antivirus scans the file just written when it's opened
+/// (200 ms for 1.4 MB, measured on 2026-12-13).
+struct Kept {
+    stamp: TranscriptStamp,
+    lines: usize,
+    bytes: Vec<u8>,
+    at: Instant,
+}
+
+/// How long a transcript nobody saves stays in memory.
+const KEEP_FOR: Duration = Duration::from_secs(60);
+/// The most all of them take; past it the ones saved longest ago go.
+const KEEP_BYTES: usize = 64 * 1024 * 1024;
+
+static KEPT: OnceLock<Mutex<HashMap<String, Kept>>> = OnceLock::new();
+
+fn kept() -> std::sync::MutexGuard<'static, HashMap<String, Kept>> {
+    KEPT.get_or_init(|| Mutex::new(HashMap::new()))
+        .lock()
+        .unwrap_or_else(|e| e.into_inner())
+}
+
+fn line_count(bytes: &[u8]) -> usize {
+    bytes.iter().filter(|&&c| c == b'\n').count()
+}
+
+fn keep_transcript(path: String, stamp: TranscriptStamp, bytes: Vec<u8>, lines: usize) {
+    static RELEASING: std::sync::atomic::AtomicBool = std::sync::atomic::AtomicBool::new(false);
+    let at = Instant::now();
+    let mut all = kept();
+    all.insert(
+        path,
+        Kept {
+            stamp,
+            lines,
+            bytes,
+            at,
+        },
+    );
+    trim_kept(&mut all, KEEP_BYTES);
+    // Changed only under the map's lock, so the thread that ends and a save that comes then agree.
+    if !all.is_empty() && !RELEASING.swap(true, Ordering::Relaxed) {
+        std::thread::spawn(|| loop {
+            std::thread::sleep(KEEP_FOR / 4);
+            let mut all = kept();
+            all.retain(|_, k| k.at.elapsed() < KEEP_FOR);
+            if all.is_empty() {
+                RELEASING.store(false, Ordering::Relaxed);
+                return;
+            }
+        });
+    }
+}
+
+fn trim_kept(all: &mut HashMap<String, Kept>, most: usize) {
+    while all.values().map(|k| k.bytes.len()).sum::<usize>() > most {
+        let Some(oldest) = all.iter().min_by_key(|(_, k)| k.at).map(|(p, _)| p.clone()) else {
+            return;
+        };
+        all.remove(&oldest);
+    }
+}
+
+/// Where line `keep` ends in content of `lines` lines, looked for from its end, where a running
+/// reply is. `None` when there aren't as many.
+fn line_end(bytes: &[u8], lines: usize, keep: usize) -> Option<usize> {
+    let mut back = lines.checked_sub(keep)?;
+    if keep == 0 || bytes.last() != Some(&b'\n') {
+        return None;
+    }
+    let mut end = bytes.len();
+    while back > 0 {
+        end = bytes[..end - 1].iter().rposition(|&c| c == b'\n')? + 1;
+        back -= 1;
+    }
+    Some(end)
+}
+
+/// `write_transcript`, remembering what it left on disk for the next save's `nyxs_session_write_tail`.
+fn write_and_keep(
+    workspace: &str,
+    session_id: &str,
+    bytes: Vec<u8>,
+    lines: usize,
+    known: Option<TranscriptStamp>,
+) -> Result<TranscriptSave, String> {
+    let path = session_jsonl(workspace, session_id)?;
+    kept().remove(&path);
+    let save = write_transcript(workspace, session_id, &bytes, known)?;
+    if let Some(stamp) = save.stamp {
+        if stamp.len == bytes.len() as u64 && !crate::remote::is_remote(&path) {
+            keep_transcript(path, stamp, bytes, lines);
+        }
+    }
+    Ok(save)
 }
 
 fn write_transcript(
@@ -439,7 +807,7 @@ fn write_transcript(
     let saved = |stamp| {
         Ok(TranscriptSave {
             stamp,
-            changed_elsewhere: false,
+            ..Default::default()
         })
     };
     if let Some(now) = on_disk.filter(|now| known != Some(*now)) {
@@ -449,8 +817,8 @@ fn write_transcript(
         // An empty file has nothing to lose.
         if now.len > 0 {
             return Ok(TranscriptSave {
-                stamp: None,
                 changed_elsewhere: true,
+                ..Default::default()
             });
         }
     }
@@ -1037,7 +1405,9 @@ fn delete_session(workspace: &str, session_id: &str) -> Result<(), String> {
     let mark = deleted_mark(workspace, session_id)?;
     ensure_dir_of(&mark)?;
     vfs::write(&mark, b"").map_err(|e| format!("Couldn't delete the session: {e}"))?;
-    written().remove(&session_jsonl(workspace, session_id)?);
+    let transcript = session_jsonl(workspace, session_id)?;
+    written().remove(&transcript);
+    kept().remove(&transcript);
     for (file, kept) in trash_pairs(workspace, session_id)? {
         // A file that can't be moved (another process holds it) is removed as a listing would:
         // the session is deleted either way.
@@ -1077,6 +1447,7 @@ fn restore_session(workspace: &str, session_id: &str) -> Result<bool, String> {
         }
     }
     written().remove(&pairs[0].0);
+    kept().remove(&pairs[0].0);
     // The transcript last: until it's back the session isn't listed, and if a move fails it's
     // still whole in the trash.
     for (file, kept) in pairs.iter().rev() {

@@ -12,7 +12,7 @@ import type { ChatMessage } from "@/components/Message";
 import type { ProjectSessionFields } from "@/lib/projects/types";
 import { projectFieldsOf } from "@/lib/projects/sessionFields";
 import { latestTotals, readTotals, type TokenTotals } from "@/lib/projects/projectUsage";
-import { conversationSig, mergeSessionCopies } from "@/lib/sessionMerge";
+import { conversationSig, mergeSessionCopies, sharedStart } from "@/lib/sessionMerge";
 import {
   mergeReadSession,
   mergeUnapplied,
@@ -22,6 +22,7 @@ import {
   setSyncedTranscript,
   syncedTranscript,
   wasReplaced,
+  type SyncedTranscript,
   type TranscriptStamp,
 } from "@/lib/sessionSync";
 import { savedWrapUp, wrapUpStatusOf, type WrapUpStatus } from "@/lib/turnWrapUp";
@@ -225,16 +226,22 @@ async function writeTranscript(workspace: string, asked: Chat, predatesMerge: bo
       }
     }
     const messages = withoutOldToolImages(chat.messages);
-    const content = messages.map(messageLine).join("\n") + (messages.length ? "\n" : "");
+    const sig = conversationSig(messages);
     const known = syncedTranscript(chat.id);
-    const write = await invoke<TranscriptSave | null>("nyxs_session_write_transcript", {
-      workspace,
-      sessionId: chat.id,
-      content,
-      known: known ? { len: known.len, mtime: known.mtime } : null,
-    });
+    const write =
+      (await writeTail(workspace, chat.id, messages, sig, known)) ??
+      (await invoke<TranscriptSave | null>("nyxs_session_write_transcript", {
+        workspace,
+        sessionId: chat.id,
+        content: linesOf(messages),
+        known: known ? { len: known.len, mtime: known.mtime } : null,
+      }));
     if (!write?.changedElsewhere) {
-      if (write?.stamp) setSyncedTranscript(chat.id, { ...write.stamp, sig: conversationSig(messages) });
+      if (write?.stamp) {
+        const written = { ...write.stamp, sig };
+        ownWrites.set(chat.id, written);
+        setSyncedTranscript(chat.id, written);
+      }
       return chat;
     }
     merge = true;
@@ -243,11 +250,49 @@ async function writeTranscript(workspace: string, asked: Chat, predatesMerge: bo
   return null;
 }
 
-/** What `nyxs_session_write_transcript` answers. */
+const linesOf = (messages: ChatMessage[]): string => messages.map((m) => `${messageLine(m)}\n`).join("");
+
+/** Each transcript as this window last wrote it. One read from disk isn't here: its lines may not be
+ *  the ones `messageLine` gives (a broken one skipped, a message saved twice). */
+const ownWrites = new Map<string, SyncedTranscript>();
+
+/** Saves the chat by sending only the messages after the ones its transcript already has: a running
+ *  reply is saved every second, and the pictures pasted before it went over IPC each time. Null when
+ *  it has to be sent whole: not over this window's own last write, nothing before the change, a
+ *  remote project, or the backend no longer holds what goes before. */
+async function writeTail(
+  workspace: string,
+  sessionId: string,
+  messages: ChatMessage[],
+  sig: string,
+  known: SyncedTranscript | undefined,
+): Promise<TranscriptSave | null> {
+  const own = ownWrites.get(sessionId);
+  if (!known || !sameStamp(own, known) || own?.sig !== known.sig || workspace.startsWith("ssh://")) return null;
+  const keep = sharedStart(known.sig, sig);
+  if (!keep) return null;
+  try {
+    const write = await invoke<TranscriptSave | null>("nyxs_session_write_tail", {
+      workspace,
+      sessionId,
+      keep,
+      tail: linesOf(messages.slice(keep)),
+      known: { len: known.len, mtime: known.mtime },
+    });
+    return write && !write.needsWhole ? write : null;
+  } catch (e) {
+    console.warn(`[sessions] couldn't save the end of ${sessionId}, sending it whole:`, e);
+    return null;
+  }
+}
+
+/** What `nyxs_session_write_transcript` and `nyxs_session_write_tail` answer. */
 interface TranscriptSave {
   stamp: TranscriptStamp | null;
   /** The file isn't the version known here: nothing was written. */
   changedElsewhere: boolean;
+  /** Only for a tail: nothing was written, and the transcript has to be sent whole. */
+  needsWhole?: boolean;
 }
 
 /** Brings the chat in memory up to date with its session's transcript when that changed since the
@@ -711,6 +756,7 @@ export async function deleteSession(
   sessionId: string,
 ): Promise<void> {
   deletedSessions.add(sessionId);
+  ownWrites.delete(sessionId);
   if (!isTauri || !workspace) return;
   await withMetaLock(workspace, sessionId, () => invoke("nyxs_session_delete", { workspace, sessionId }));
   refreshRoom(workspace);

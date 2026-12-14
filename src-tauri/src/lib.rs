@@ -347,6 +347,7 @@ pub fn run() {
             agent::nyxs_delete_chat,
             agent::nyxs_session_append,
             agent::nyxs_session_write_transcript,
+            agent::nyxs_session_write_tail,
             agent::nyxs_session_write_meta,
             agent::nyxs_session_read,
             agent::nyxs_session_read_meta,

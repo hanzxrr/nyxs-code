@@ -33,6 +33,10 @@ export class SessionDisk {
   writes: string[] = [];
   /** Every command asked for, whatever came of it. */
   asked: string[] = [];
+  /** How much text each save of a transcript sent, in characters. */
+  sent: number[] = [];
+  /** The transcripts the backend still has in memory as it wrote them, with their stamp. */
+  kept = new Map<string, Stamp>();
   /** The most lines a page holds, under what the app asks for. */
   pageLines = Infinity;
   private clock = 1000;
@@ -71,7 +75,11 @@ export class SessionDisk {
     // What follows has no wait in it: the backend runs each one under the session's lock.
     switch (cmd) {
       case "nyxs_session_write_transcript":
+        this.sent.push(String(args.content).length);
         return this.writeTranscript(id, String(args.content), args.known as Stamp | null);
+      case "nyxs_session_write_tail":
+        this.sent.push(String(args.tail).length);
+        return this.writeTail(id, Number(args.keep), String(args.tail), args.known as Stamp);
       case "nyxs_session_write_meta":
         if (this.deleted.has(id)) return true;
         if (args.expected !== undefined && args.expected !== (this.metas.get(id) ?? "")) return false;
@@ -91,6 +99,7 @@ export class SessionDisk {
         return this.page(id, { cursor: Number(args.cursor), len: Number(args.len), mtime: Number(args.mtime) }, Number(args.limit));
       case "nyxs_session_delete": {
         this.deleted.add(id);
+        this.kept.delete(id);
         const transcript = this.transcripts.get(id);
         const meta = this.metas.get(id);
         if (transcript || meta !== undefined) this.trash.set(id, { transcript, meta });
@@ -133,16 +142,34 @@ export class SessionDisk {
     }
   };
 
+  private writeTail(id: string, keep: number, tail: string, known: Stamp) {
+    if (this.deleted.has(id)) return { stamp: null, changedElsewhere: false, needsWhole: false };
+    const mine = this.kept.get(id);
+    const now = stampOf(this.transcripts.get(id));
+    const same = (s: Stamp | null | undefined) => s?.len === known.len && s.mtime === known.mtime;
+    const lines = (this.text(id) ?? "").split("\n").slice(0, -1);
+    if (!same(mine) || !same(now) || keep < 1 || keep > lines.length || (tail && !tail.endsWith("\n"))) {
+      this.kept.delete(id);
+      return { stamp: null, changedElsewhere: false, needsWhole: true };
+    }
+    return { ...this.writeTranscript(id, lines.slice(0, keep).map((l) => `${l}\n`).join("") + tail, known), needsWhole: false };
+  }
+
   private writeTranscript(id: string, content: string, known: Stamp | null) {
     if (this.deleted.has(id)) return { stamp: null, changedElsewhere: false };
     const file = this.transcripts.get(id);
     const now = stampOf(file);
     // The same content leaves the file, and the time Recents sorts by, as they are.
-    if (file && file.text === content) return { stamp: now, changedElsewhere: false };
+    if (file && now && file.text === content) {
+      this.kept.set(id, now);
+      return { stamp: now, changedElsewhere: false };
+    }
     if (now && now.len > 0 && (known?.len !== now.len || known.mtime !== now.mtime)) return { stamp: null, changedElsewhere: true };
     this.put(id, content);
     this.writes.push(`transcript ${id}`);
-    return { stamp: stampOf(this.transcripts.get(id)), changedElsewhere: false };
+    const stamp = stampOf(this.transcripts.get(id))!;
+    this.kept.set(id, stamp);
+    return { stamp, changedElsewhere: false };
   }
 
   private page(id: string, before: { cursor: number; len: number; mtime: number } | null, limit: number) {

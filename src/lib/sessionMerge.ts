@@ -31,6 +31,15 @@ export function conversationSig(messages: ChatMessage[]): string {
   return withoutOldToolImages(messages).map(messageHash).join(".");
 }
 
+/** How many messages two conversations have in common from their start, by their `conversationSig`. */
+export function sharedStart(a: string, b: string): number {
+  if (!a || !b) return 0;
+  const [x, y] = [a.split("."), b.split(".")];
+  let n = 0;
+  while (n < x.length && n < y.length && x[n] === y[n]) n++;
+  return n;
+}
+
 const timeOf = (m: ChatMessage | undefined): number => m?.createdAt ?? m?.startedAt ?? 0;
 
 /** The same message in both copies: the one still being written here, or the one that holds more

@@ -162,7 +162,7 @@ describe("the chat's own copy", () => {
     app.create(replying(WS));
     await app.write("s1", 3000);
     // A locked folder, or a remote machine that went off.
-    disk.failing.add("nyxs_session_write_transcript");
+    disk.failing.add("nyxs_session_write_transcript").add("nyxs_session_write_tail");
     await app.write("s1", 3000);
     app.finish("s1");
     const whole = textOf(app.store().liveChatsRef.current[0].messages);
@@ -183,7 +183,7 @@ describe("the chat's own copy", () => {
     const app = await start();
     app.create(replying("ssh://box/app"));
     await wait(1000);
-    disk.failing.add("nyxs_session_write_transcript");
+    disk.failing.add("nyxs_session_write_transcript").add("nyxs_session_write_tail");
     await app.write("s1", 40_000);
     const shown = textOf(app.store().liveChatsRef.current[0].messages);
     app.kill();

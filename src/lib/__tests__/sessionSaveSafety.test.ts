@@ -136,10 +136,15 @@ describe("a saved transcript", () => {
           next = rnd(2) ? list.filter((_, i) => i !== at) : list.map((m, i) => (i === at ? { ...m, content: text[rnd(text.length)] } : m));
       }
       w.chat = { ...w.chat, messages: next };
+      // The backend lets go of it now and then: the next save goes whole.
+      if (step % 17 === 0) disk.kept.clear();
       await w.save();
       expect(sha(disk.text(ID))).toBe(sha(transcriptOf(next)));
     }
     expect(n).toBeGreaterThan(30);
+    const asked = (cmd: string) => disk.asked.filter((c) => c === `${cmd} ${ID}`).length;
+    expect(asked("nyxs_session_write_tail")).toBeGreaterThan(100);
+    expect(asked("nyxs_session_write_transcript")).toBeGreaterThan(5);
   });
 
   it("keeps its time when nothing changed, so the session stays where it is in Recents", async () => {
@@ -157,12 +162,90 @@ describe("a saved transcript", () => {
     const w = await openWindow();
     await w.add(said("m1"));
     const meta = disk.metas.get(ID);
-    disk.failing.add("nyxs_session_write_transcript");
+    disk.failing.add("nyxs_session_write_transcript").add("nyxs_session_write_tail");
     await expect(w.add(said("m2"))).rejects.toThrow("no space left");
     expect(ids()).toEqual(["m1"]);
     expect(disk.metas.get(ID)).toBe(meta);
     disk.failing.clear();
     await w.add(said("m3"));
+    expect(ids()).toEqual(["m1", "m2", "m3"]);
+  });
+});
+
+describe("what a save sends", () => {
+  const pictures = [picture("A"), picture("B")];
+  const replying = async (w: Window) => {
+    await w.add(said("m1", "look", { images: pictures as never }), said("r2", "", { role: "assistant", streaming: true }));
+    disk.sent = [];
+    disk.asked = [];
+  };
+  const write = (w: Window, text: string) => {
+    w.chat = { ...w.chat, messages: w.chat.messages.map((m) => (m.id === "r2" ? { ...m, content: text } : m)) };
+    return w.save();
+  };
+
+  it("is only the reply being written, not the pictures before it", async () => {
+    const w = await openWindow();
+    await replying(w);
+    for (const text of ["One", "One two", "One two three"]) await write(w, text);
+    await w.save();
+    expect(disk.sent).toHaveLength(4);
+    expect(Math.max(...disk.sent)).toBeLessThan(200);
+    // The last one had nothing new.
+    expect(disk.sent[3]).toBe(0);
+    expect(disk.text(ID)).toBe(transcriptOf(w.chat.messages));
+  });
+
+  it("is the whole transcript once when the backend no longer has what goes before", async () => {
+    const w = await openWindow();
+    await replying(w);
+    disk.kept.clear();
+    await write(w, "One");
+    await write(w, "One two");
+    expect(disk.sent.map((n) => n > 1000)).toEqual([false, true, false]);
+    expect(disk.text(ID)).toBe(transcriptOf(w.chat.messages));
+  });
+
+  it("is the whole transcript when sending its end fails", async () => {
+    const w = await openWindow();
+    await replying(w);
+    disk.failing.add("nyxs_session_write_tail");
+    await write(w, "One");
+    expect(disk.text(ID)).toBe(transcriptOf(w.chat.messages));
+  });
+
+  it("is the whole transcript from a window that only read it, and after another one's save", async () => {
+    const a = await openWindow();
+    // With a broken line and a message saved twice: what's read isn't line for line what's there.
+    disk.put(ID, [JSON.stringify(said("m1")), "{broken", JSON.stringify(said("m2", "old")), JSON.stringify(said("m2"))].map((l) => `${l}\n`).join(""));
+    await a.open();
+    await a.add(said("m3"));
+    expect(disk.asked.filter((c) => c.includes("_write_t"))).toEqual([`nyxs_session_write_transcript ${ID}`]);
+    expect(disk.text(ID)).toBe(transcriptOf(a.chat.messages));
+    const b = await openWindow();
+    await b.open();
+    await b.add(said("b4"));
+    await a.add(said("a5"));
+    expect(ids().sort()).toEqual(["a5", "b4", "m1", "m2", "m3"]);
+  });
+
+  it("is the whole transcript from a chat never compared with the one on disk, which is merged", async () => {
+    const a = await openWindow();
+    await a.add(said("m1"), said("m2"));
+    const b = await openWindow();
+    b.chat = { ...b.chat, messages: [said("m1"), said("b3")] };
+    await b.save();
+    expect(disk.asked.some((c) => c.startsWith("nyxs_session_write_tail"))).toBe(false);
+    expect(ids().sort()).toEqual(["b3", "m1", "m2"]);
+  });
+
+  it("is always the whole transcript for a project on another machine", async () => {
+    const w = await openWindow();
+    const remote = "ssh://box/app";
+    const chat = { ...w.chat, workspace: remote, messages: [said("m1"), said("m2")] };
+    await w.storage.saveSession(remote, chat, 1);
+    await w.storage.saveSession(remote, { ...chat, messages: [...chat.messages, said("m3")] }, 2);
+    expect(disk.asked.filter((c) => c.includes("_write_t"))).toEqual(Array(2).fill(`nyxs_session_write_transcript ${ID}`));
     expect(ids()).toEqual(["m1", "m2", "m3"]);
   });
 });
@@ -223,7 +306,7 @@ describe("a session deleted around a save", () => {
   it("stays deleted when the delete comes while the save is being written", async () => {
     const w = await openWindow();
     await w.add(said("m1"));
-    const go = disk.hold("nyxs_session_write_transcript");
+    const go = disk.hold("nyxs_session_write_tail");
     const saving = w.add(said("m2"));
     const deleting = w.storage.deleteSession(WS, ID);
     const late = w.add(said("m3"));
