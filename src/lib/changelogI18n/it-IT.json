@@ -1,4 +1,22 @@
 {
+ "0.9.2": {
+  "added": [
+   "Il pannello laterale ora ha le schede: ogni pagina del browser, ogni terminale, File, Modifiche e il resto si aprono in un solo pannello. Trascina le schede per ordinarle; un pulsante nella barra del titolo mostra o nasconde tutto.",
+   "Scegli quanto si riempie una chat di Claude prima che i messaggi meno recenti vengano riassunti, dal nuovo pannello del contesto: 1 M, 500K, 400K, 300K o automatico. Un valore più basso consuma meno il tuo piano.",
+   "Misura una pagina mentre scegli un elemento nel browser: tieni premuto Alt (⌥ su Mac) per vedere dimensioni, angoli e distanza da ciò che lo circonda."
+  ],
+  "improved": [
+   "L’anello del contesto ora è una piccola barra, e il suo pannello mostra cosa riempie la chat: strumenti, skill, messaggi e spazio libero.",
+   "Il selettore di elementi del browser indica il nome di ciò che punti, e la sua barra mostra solo gli strumenti utili in quel momento.",
+   "Su Mac, menu e finestre di dialogo si aprono sopra un sito senza nasconderlo, e il browser può fare screenshot.",
+   "I temi animati e le risposte in corso di scrittura usano meno processore e scheda grafica."
+  ],
+  "fixed": [
+   "Su Mac, l’accesso a un sito con Google non riusciva nel browser integrato: la finestra veniva bloccata o si apriva in due schede.",
+   "Su Mac, la pagina spariva passando il mouse sul pulsante per selezionare un elemento.",
+   "Cambiare quanto contesto usa Claude non aveva effetto su una chat già aperta. Ora si applica dal tuo prossimo messaggio."
+  ]
+ },
  "0.9.1": {
   "added": [
    "Le risposte possono disegnare grafici, diagrammi, formule, guide passo passo e confronti nella chat.",

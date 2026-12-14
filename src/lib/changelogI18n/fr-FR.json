@@ -1,4 +1,22 @@
 {
+ "0.9.2": {
+  "added": [
+   "Le panneau latéral a maintenant des onglets : chaque page du navigateur, chaque terminal, Fichiers, Modifications et le reste s’ouvrent dans un seul panneau. Faites glisser les onglets pour les ranger ; un bouton de la barre de titre affiche ou masque le tout.",
+   "Choisissez à quel point un chat Claude se remplit avant le résumé de ses anciens messages, depuis le nouveau panneau de contexte : 1 M, 500 k, 400 k, 300 k ou automatique. Une valeur plus basse consomme moins votre forfait.",
+   "Mesurez une page pendant que vous choisissez un élément dans le navigateur : maintenez Alt (⌥ sur Mac) pour voir sa taille, ses coins et la distance à ce qui l’entoure."
+  ],
+  "improved": [
+   "L’anneau de contexte est devenu une petite barre, et son panneau montre ce qui remplit le chat : outils, skills, messages et espace libre.",
+   "Le sélecteur d’éléments du navigateur nomme ce que vous pointez, et sa barre n’affiche que les outils utiles à chaque instant.",
+   "Sur Mac, les menus et les dialogues s’ouvrent au-dessus d’un site sans le masquer, et le navigateur peut faire des captures.",
+   "Les thèmes animés et les réponses en cours d’écriture sollicitent moins le processeur et la carte graphique."
+  ],
+  "fixed": [
+   "Sur Mac, la connexion à un site avec Google échouait dans le navigateur intégré : sa fenêtre était bloquée ou s’ouvrait en deux onglets.",
+   "Sur Mac, la page disparaissait au survol du bouton de sélection d’élément.",
+   "Changer la quantité de contexte utilisée par Claude n’avait aucun effet sur un chat déjà ouvert. Cela s’applique désormais dès votre prochain message."
+  ]
+ },
  "0.9.1": {
   "added": [
    "Les réponses peuvent dessiner des graphiques, des diagrammes, des formules, des guides pas à pas et des comparaisons dans le chat.",

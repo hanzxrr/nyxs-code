@@ -1,4 +1,22 @@
 {
+ "0.9.2": {
+  "added": [
+   "Die Seitenleiste hat jetzt Tabs: Jede Browserseite, jedes Terminal, Dateien, Änderungen und alles andere öffnen sich in einem einzigen Bereich. Ziehe die Tabs zum Ordnen; eine Schaltfläche in der Titelleiste blendet alles ein oder aus.",
+   "Lege im neuen Kontextbereich fest, wie voll ein Claude-Chat wird, bevor ältere Nachrichten zusammengefasst werden: 1 Mio., 500.000, 400.000, 300.000 oder automatisch. Ein kleinerer Wert verbraucht weniger von deinem Plan.",
+   "Miss eine Seite aus, während du im Browser ein Element auswählst: Halte Alt (⌥ auf dem Mac), um Größe, Ecken und den Abstand zur Umgebung zu sehen."
+  ],
+  "improved": [
+   "Der Kontextring ist jetzt ein kleiner Balken, und sein Bereich zeigt, was den Chat füllt: Tools, Skills, Nachrichten und der freie Platz.",
+   "Die Elementauswahl im Browser benennt, worauf du zeigst, und ihre Leiste zeigt nur die Werkzeuge, die du gerade brauchst.",
+   "Auf dem Mac öffnen sich Menüs und Dialoge über einer Website, ohne sie auszublenden, und der Browser kann Screenshots machen.",
+   "Animierte Designs und Antworten, die gerade geschrieben werden, belasten Prozessor und Grafikkarte weniger."
+  ],
+  "fixed": [
+   "Auf dem Mac schlug die Anmeldung mit Google im integrierten Browser fehl: Das Fenster wurde blockiert oder öffnete sich als zwei Tabs.",
+   "Auf dem Mac verschwand die Seite, sobald man auf die Schaltfläche der Elementauswahl zeigte.",
+   "Eine Änderung der Kontextgröße für Claude wirkte sich nicht auf einen bereits offenen Chat aus. Sie gilt jetzt ab deiner nächsten Nachricht."
+  ]
+ },
  "0.9.1": {
   "added": [
    "Antworten können Diagramme, Schaubilder, Formeln, Schritt-für-Schritt-Anleitungen und Vergleiche im Chat zeichnen.",

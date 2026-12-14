@@ -1,4 +1,22 @@
 {
+ "0.9.2": {
+  "added": [
+   "Panel samping kini punya tab: setiap halaman browser, setiap terminal, File, Perubahan, dan lainnya terbuka dalam satu panel. Seret tab untuk menatanya; satu tombol di bilah judul menampilkan atau menyembunyikan semuanya.",
+   "Pilih seberapa penuh chat Claude sebelum pesan lamanya diringkas, dari panel konteks yang baru: 1 jt, 500 rb, 400 rb, 300 rb, atau otomatis. Ukuran yang lebih kecil memakai lebih sedikit jatah paket Anda.",
+   "Ukur halaman saat memilih elemen di browser: tahan Alt (⌥ di Mac) untuk melihat ukuran, sudut, dan jaraknya ke elemen di sekitarnya."
+  ],
+  "improved": [
+   "Cincin konteks kini berupa bilah kecil, dan panelnya menunjukkan isi chat: alat, skill, pesan, dan ruang kosong.",
+   "Pemilih elemen di browser menyebutkan nama yang Anda tunjuk, dan bilahnya hanya menampilkan alat yang diperlukan saat itu.",
+   "Di Mac, menu dan dialog terbuka di atas situs tanpa menyembunyikannya, dan browser kini bisa mengambil tangkapan layar.",
+   "Tema animasi dan balasan yang sedang ditulis memakai lebih sedikit prosesor dan kartu grafis."
+  ],
+  "fixed": [
+   "Di Mac, masuk ke situs dengan Google gagal di browser bawaan: jendelanya diblokir atau terbuka sebagai dua tab.",
+   "Di Mac, halaman menghilang saat kursor berada di tombol pemilih elemen.",
+   "Mengubah jumlah konteks yang dipakai Claude tidak berpengaruh pada chat yang sudah terbuka. Kini berlaku mulai pesan Anda berikutnya."
+  ]
+ },
  "0.9.1": {
   "added": [
    "Balasan bisa menggambar grafik, diagram, rumus, panduan langkah demi langkah, dan perbandingan langsung di chat.",

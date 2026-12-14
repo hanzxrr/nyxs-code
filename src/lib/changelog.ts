@@ -13,6 +13,288 @@ export interface ChangelogEntry {
 
 export const CHANGELOG: ChangelogEntry[] = [
   {
+    "version": "0.9.2",
+    "date": "December 14, 2026",
+    "added": [
+      "The side panel now has tabs: each page of the browser, each terminal, Files, Changes and the rest open in one panel. Drag the tabs to arrange them, and one button in the title bar shows or hides it all.",
+      "Choose how full a Claude chat gets before its older messages are summarized, from the new context panel: 1M, 500K, 400K, 300K or automatic. A lower size uses less of your plan.",
+      "Measure a page while you pick an element in the browser: hold Alt (⌥ on a Mac) to see its size, its corners and the distance to what's around it."
+    ],
+    "improved": [
+      "The context ring is now a small bar, and its panel lists what fills the chat: tools, skills, messages and the free space.",
+      "The browser's element picker names what you point at, and its toolbar shows only the tools you need at each moment.",
+      "On a Mac, menus and dialogs open over a website without hiding it, and the browser can take screenshots.",
+      "Animated themes and replies being written use less of the processor and the graphics card."
+    ],
+    "fixed": [
+      "On a Mac, signing in to a site with Google failed in the built-in browser: its window was blocked or opened as two tabs.",
+      "On a Mac, the page vanished when you pointed at the element picker's button.",
+      "Changing how much context Claude uses had no effect on a chat already open. It now applies from your next message."
+    ],
+    "card": {
+      "v": 1,
+      "slides": [
+        {
+          "title": {
+            "en-US": "One panel, with tabs",
+            "es-ES": "Un panel con pestañas",
+            "fr-FR": "Un panneau à onglets",
+            "de-DE": "Ein Bereich mit Tabs",
+            "it-IT": "Un pannello a schede",
+            "pt-BR": "Um painel com abas",
+            "id-ID": "Satu panel, banyak tab",
+            "ja-JP": "タブ式のパネル",
+            "ko-KR": "탭이 있는 패널 하나",
+            "hi-IN": "एक पैनल, कई टैब"
+          },
+          "desc": {
+            "en-US": "Pages, terminals, files and changes open side by side as tabs. Drag to arrange them.",
+            "es-ES": "Páginas, terminales, archivos y cambios se abren como pestañas. Arrástralas a tu gusto.",
+            "fr-FR": "Pages, terminaux, fichiers et modifications s'ouvrent en onglets à faire glisser.",
+            "de-DE": "Seiten, Terminals, Dateien und Änderungen öffnen sich als Tabs, die du ziehen kannst.",
+            "it-IT": "Pagine, terminali, file e modifiche si aprono in schede da trascinare a piacere.",
+            "pt-BR": "Páginas, terminais, arquivos e alterações abrem em abas. Arraste para organizar.",
+            "id-ID": "Halaman, terminal, file, dan perubahan terbuka sebagai tab yang bisa diseret.",
+            "ja-JP": "ページ、ターミナル、ファイル、変更がタブで開き、ドラッグで並べ替え。",
+            "ko-KR": "페이지, 터미널, 파일, 변경 사항이 탭으로 열리고 끌어서 정리합니다.",
+            "hi-IN": "पेज, टर्मिनल, फ़ाइलें और बदलाव टैब में खुलते हैं। खींचकर क्रम बदलें।"
+          },
+          "scene": {
+            "kind": "icon",
+            "icon": "panel"
+          }
+        },
+        {
+          "title": {
+            "en-US": "You set the context",
+            "es-ES": "Tú pones el límite",
+            "fr-FR": "À vous de fixer la limite",
+            "de-DE": "Du setzt das Limit",
+            "it-IT": "Il limite lo scegli tu",
+            "pt-BR": "Você define o limite",
+            "id-ID": "Anda atur batasnya",
+            "ja-JP": "上限は自分で決める",
+            "ko-KR": "한도는 직접 정하세요",
+            "hi-IN": "सीमा आप तय करें"
+          },
+          "desc": {
+            "en-US": "See what fills a chat and choose when Claude summarizes it. Lower uses less plan.",
+            "es-ES": "Mira qué llena el chat y elige cuándo lo resume Claude. Más bajo gasta menos plan.",
+            "fr-FR": "Voyez ce qui remplit le chat et choisissez quand Claude le résume.",
+            "de-DE": "Sieh, was den Chat füllt, und wähle, wann Claude ihn zusammenfasst.",
+            "it-IT": "Vedi cosa riempie la chat e scegli quando Claude la riassume.",
+            "pt-BR": "Veja o que enche o chat e escolha quando o Claude o resume.",
+            "id-ID": "Lihat isi chat dan pilih kapan Claude meringkasnya.",
+            "ja-JP": "チャットの中身を確認し、Claudeが要約するタイミングを選べます。",
+            "ko-KR": "채팅을 채우는 항목을 보고 Claude가 요약할 시점을 고르세요.",
+            "hi-IN": "देखें चैट किससे भरी है और चुनें कि Claude कब सारांश बनाए।"
+          },
+          "scene": {
+            "kind": "mascot",
+            "steps": [
+              {
+                "pose": "search",
+                "label": {
+                  "en-US": "280K of 1M",
+                  "es-ES": "280 mil de 1 M",
+                  "fr-FR": "280 k sur 1 M",
+                  "de-DE": "280k von 1 Mio.",
+                  "it-IT": "280K su 1 M",
+                  "pt-BR": "280 mil de 1 mi",
+                  "id-ID": "280 rb dari 1 jt",
+                  "ja-JP": "28万 / 100万",
+                  "ko-KR": "28만 / 100만",
+                  "hi-IN": "2.8 / 10 लाख"
+                }
+              },
+              {
+                "pose": "think",
+                "label": {
+                  "en-US": "Summarizing…",
+                  "es-ES": "Resumiendo…",
+                  "fr-FR": "Je résume…",
+                  "de-DE": "Fasse zusammen…",
+                  "it-IT": "Riassumo…",
+                  "pt-BR": "Resumindo…",
+                  "id-ID": "Meringkas…",
+                  "ja-JP": "要約中…",
+                  "ko-KR": "요약 중…",
+                  "hi-IN": "सारांश…"
+                }
+              },
+              {
+                "pose": "celebrate",
+                "label": {
+                  "en-US": "Room again",
+                  "es-ES": "Hay sitio otra vez",
+                  "fr-FR": "De la place",
+                  "de-DE": "Wieder Platz",
+                  "it-IT": "C'è di nuovo spazio",
+                  "pt-BR": "Espaço de novo",
+                  "id-ID": "Lega lagi",
+                  "ja-JP": "空きができた",
+                  "ko-KR": "다시 여유 있음",
+                  "hi-IN": "फिर से जगह"
+                }
+              }
+            ]
+          }
+        },
+        {
+          "title": {
+            "en-US": "Pick and measure",
+            "es-ES": "Elige y mide",
+            "fr-FR": "Choisir et mesurer",
+            "de-DE": "Auswählen und messen",
+            "it-IT": "Scegli e misura",
+            "pt-BR": "Escolha e meça",
+            "id-ID": "Pilih dan ukur",
+            "ja-JP": "選んで測る",
+            "ko-KR": "고르고 측정하기",
+            "hi-IN": "चुनें और मापें"
+          },
+          "desc": {
+            "en-US": "Point at part of a page to see its name. Hold Alt for its size and distances.",
+            "es-ES": "Señala algo de una página y verás su nombre. Mantén Alt para ver sus medidas.",
+            "fr-FR": "Pointez un élément pour voir son nom. Maintenez Alt pour ses mesures.",
+            "de-DE": "Zeige auf ein Element, um seinen Namen zu sehen. Halte Alt für die Maße.",
+            "it-IT": "Punta un elemento per vederne il nome. Tieni premuto Alt per le misure.",
+            "pt-BR": "Aponte um elemento para ver o nome. Segure Alt para ver as medidas.",
+            "id-ID": "Arahkan ke elemen untuk melihat namanya. Tahan Alt untuk ukurannya.",
+            "ja-JP": "要素を指すと名前を表示。Altを押すとサイズと距離がわかります。",
+            "ko-KR": "요소를 가리키면 이름이 보이고, Alt를 누르면 크기와 거리가 나옵니다.",
+            "hi-IN": "किसी हिस्से पर जाएँ और नाम देखें। माप के लिए Alt दबाए रखें।"
+          },
+          "scene": {
+            "kind": "browser",
+            "url": "localhost:3000/pricing",
+            "element": {
+              "en-US": "Choose plan",
+              "es-ES": "Elegir plan",
+              "fr-FR": "Choisir",
+              "de-DE": "Plan wählen",
+              "it-IT": "Scegli piano",
+              "pt-BR": "Escolher plano",
+              "id-ID": "Pilih paket",
+              "ja-JP": "プランを選ぶ",
+              "ko-KR": "요금제 선택",
+              "hi-IN": "प्लान चुनें"
+            },
+            "selector": "button.plan"
+          }
+        },
+        {
+          "title": {
+            "en-US": "The browser on a Mac",
+            "es-ES": "El navegador en Mac",
+            "fr-FR": "Le navigateur sur Mac",
+            "de-DE": "Der Browser am Mac",
+            "it-IT": "Il browser su Mac",
+            "pt-BR": "O navegador no Mac",
+            "id-ID": "Browser di Mac",
+            "ja-JP": "Macのブラウザ",
+            "ko-KR": "Mac의 브라우저",
+            "hi-IN": "Mac पर ब्राउज़र"
+          },
+          "desc": {
+            "en-US": "Google sign-in works, menus open over the page, and you can take screenshots.",
+            "es-ES": "Ya entra con Google, los menús salen sobre la página y puedes hacer capturas.",
+            "fr-FR": "Connexion Google, menus par-dessus la page et captures d'écran : tout marche.",
+            "de-DE": "Google-Anmeldung, Menüs über der Seite und Screenshots funktionieren jetzt.",
+            "it-IT": "Accesso con Google, menu sopra la pagina e screenshot: ora funziona tutto.",
+            "pt-BR": "Login com Google, menus sobre a página e capturas de tela agora funcionam.",
+            "id-ID": "Masuk dengan Google, menu di atas halaman, dan tangkapan layar kini bisa.",
+            "ja-JP": "Googleログイン、ページ上のメニュー、スクリーンショットに対応。",
+            "ko-KR": "Google 로그인, 페이지 위 메뉴, 스크린샷이 이제 됩니다.",
+            "hi-IN": "Google साइन इन, पेज के ऊपर मेन्यू और स्क्रीनशॉट अब काम करते हैं।"
+          },
+          "scene": {
+            "kind": "reply",
+            "quote": {
+              "en-US": "This button is too close",
+              "es-ES": "Este botón está muy pegado",
+              "fr-FR": "Ce bouton est trop près",
+              "de-DE": "Dieser Button ist zu nah",
+              "it-IT": "Pulsante troppo vicino",
+              "pt-BR": "Este botão está perto demais",
+              "id-ID": "Tombol ini terlalu dekat",
+              "ja-JP": "このボタンが近すぎる",
+              "ko-KR": "이 버튼이 너무 가까워요",
+              "hi-IN": "यह बटन बहुत पास है"
+            },
+            "attach": [
+              {
+                "icon": "image",
+                "label": "screenshot.png"
+              }
+            ]
+          }
+        },
+        {
+          "title": {
+            "en-US": "And also",
+            "es-ES": "Y además",
+            "fr-FR": "Et aussi",
+            "de-DE": "Und außerdem",
+            "it-IT": "E anche",
+            "pt-BR": "E também",
+            "id-ID": "Dan juga",
+            "ja-JP": "さらに",
+            "ko-KR": "그리고 또",
+            "hi-IN": "और भी"
+          },
+          "desc": {
+            "en-US": "Small things that make a difference every day.",
+            "es-ES": "Detalles que se notan en el día a día.",
+            "fr-FR": "De petits détails qui comptent au quotidien.",
+            "de-DE": "Kleinigkeiten, die man jeden Tag merkt.",
+            "it-IT": "Piccole cose che si notano ogni giorno.",
+            "pt-BR": "Detalhes que fazem diferença no dia a dia.",
+            "id-ID": "Hal kecil yang terasa setiap hari.",
+            "ja-JP": "毎日の使いやすさを支える細かな改善。",
+            "ko-KR": "매일 쓸 때 느껴지는 작은 개선입니다.",
+            "hi-IN": "रोज़ के काम में फ़र्क लाने वाली छोटी बातें।"
+          },
+          "scene": {
+            "kind": "list",
+            "items": [
+              {
+                "tag": "improved",
+                "text": {
+                  "en-US": "Animated themes use less of your computer",
+                  "es-ES": "Los temas animados gastan menos equipo",
+                  "fr-FR": "Les thèmes animés consomment moins",
+                  "de-DE": "Animierte Designs brauchen weniger Leistung",
+                  "it-IT": "I temi animati consumano meno",
+                  "pt-BR": "Os temas animados gastam menos",
+                  "id-ID": "Tema animasi lebih hemat daya",
+                  "ja-JP": "アニメーションテーマがより軽く",
+                  "ko-KR": "애니메이션 테마가 더 가벼워짐",
+                  "hi-IN": "एनिमेटेड थीम अब हल्की हैं"
+                }
+              },
+              {
+                "tag": "fixed",
+                "text": {
+                  "en-US": "A new context size reaches open chats",
+                  "es-ES": "El límite nuevo llega a los chats abiertos",
+                  "fr-FR": "La nouvelle limite vaut pour les chats ouverts",
+                  "de-DE": "Neues Limit gilt auch für offene Chats",
+                  "it-IT": "Il nuovo limite vale nelle chat aperte",
+                  "pt-BR": "O novo limite vale nos chats abertos",
+                  "id-ID": "Batas baru berlaku di chat terbuka",
+                  "ja-JP": "新しい上限が開いているチャットにも適用",
+                  "ko-KR": "새 한도가 열린 채팅에도 적용됨",
+                  "hi-IN": "नई सीमा खुली चैट पर भी लागू"
+                }
+              }
+            ]
+          }
+        }
+      ]
+    }
+  },
+  {
     "version": "0.9.1",
     "date": "December 14, 2026",
     "added": [

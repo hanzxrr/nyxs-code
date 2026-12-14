@@ -1,4 +1,22 @@
 {
+ "0.9.2": {
+  "added": [
+   "El panel lateral ahora tiene pestañas: cada página del navegador, cada terminal, Archivos, Cambios y lo demás se abren en un solo panel. Arrastra las pestañas para ordenarlas; un botón de la barra de título lo muestra u oculta todo.",
+   "Elige cuánto se llena un chat de Claude antes de resumir los mensajes más antiguos, desde el nuevo panel de contexto: 1 M, 500 mil, 400 mil, 300 mil o automático. Un valor más bajo consume menos de tu plan.",
+   "Mide una página mientras eliges un elemento en el navegador: mantén Alt (⌥ en Mac) para ver su tamaño, sus esquinas y la distancia a lo que lo rodea."
+  ],
+  "improved": [
+   "El anillo de contexto es ahora una barrita, y su panel enseña qué llena el chat: herramientas, skills, mensajes y el espacio libre.",
+   "El selector de elementos del navegador dice el nombre de lo que señalas, y su barra enseña solo las herramientas que necesitas en cada momento.",
+   "En Mac, los menús y diálogos se abren sobre una web sin ocultarla, y el navegador ya puede hacer capturas.",
+   "Los temas animados y las respuestas que se están escribiendo usan menos procesador y tarjeta gráfica."
+  ],
+  "fixed": [
+   "En Mac, iniciar sesión con Google fallaba en el navegador integrado: su ventana se bloqueaba o se abría en dos pestañas.",
+   "En Mac, la página desaparecía al pasar el ratón por el botón de seleccionar elemento.",
+   "Cambiar cuánto contexto usa Claude no tenía efecto en un chat ya abierto. Ahora se aplica desde tu próximo mensaje."
+  ]
+ },
  "0.9.1": {
   "added": [
    "Las respuestas pueden dibujar gráficas, diagramas, fórmulas, guías paso a paso y comparaciones en el chat.",

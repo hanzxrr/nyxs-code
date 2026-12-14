@@ -1,4 +1,22 @@
 {
+ "0.9.2": {
+  "added": [
+   "O painel lateral agora tem abas: cada página do navegador, cada terminal, Arquivos, Alterações e o resto abrem em um só painel. Arraste as abas para organizá-las; um botão na barra de título mostra ou oculta tudo.",
+   "Escolha quanto um chat do Claude enche antes de as mensagens mais antigas serem resumidas, no novo painel de contexto: 1 mi, 500 mil, 400 mil, 300 mil ou automático. Um valor menor gasta menos do seu plano.",
+   "Meça uma página enquanto escolhe um elemento no navegador: segure Alt (⌥ no Mac) para ver o tamanho, os cantos e a distância do que está em volta."
+  ],
+  "improved": [
+   "O anel de contexto agora é uma barrinha, e o painel mostra o que enche o chat: ferramentas, skills, mensagens e o espaço livre.",
+   "O seletor de elementos do navegador mostra o nome do que você aponta, e a barra exibe só as ferramentas necessárias a cada momento.",
+   "No Mac, menus e diálogos abrem sobre um site sem escondê-lo, e o navegador já pode fazer capturas de tela.",
+   "Os temas animados e as respostas sendo escritas usam menos processador e placa de vídeo."
+  ],
+  "fixed": [
+   "No Mac, entrar em um site com o Google falhava no navegador integrado: a janela era bloqueada ou abria em duas abas.",
+   "No Mac, a página sumia ao passar o mouse no botão de selecionar elemento.",
+   "Mudar quanto contexto o Claude usa não tinha efeito em um chat já aberto. Agora vale a partir da sua próxima mensagem."
+  ]
+ },
  "0.9.1": {
   "added": [
    "As respostas podem desenhar gráficos, diagramas, fórmulas, guias passo a passo e comparações no chat.",
