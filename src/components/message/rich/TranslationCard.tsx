@@ -70,14 +70,16 @@ export const TranslationCard = memo(function TranslationCard({ source, closed }:
     <div className="@container my-3 w-[40rem] max-w-full overflow-hidden rounded-[8px] border border-bg-300 bg-bg-100">
       <div className="flex flex-col @min-[30rem]:flex-row">
         <div className={SIDE}>
-          <div className={HEAD}>{tr.from}</div>
+          <div className={HEAD}>
+            <span className="inline-block first-letter:uppercase">{tr.from}</span>
+          </div>
           <p dir="auto" className="whitespace-pre-wrap break-words text-[15px] leading-6 text-text-300">
             {tr.source}
           </p>
         </div>
         <div className={`${SIDE} border-t border-bg-300 @min-[30rem]:border-l @min-[30rem]:border-t-0`}>
           <div className={HEAD}>
-            {tr.to}
+            <span className="inline-block first-letter:uppercase">{tr.to}</span>
             <span className="-mr-1.5 ml-auto flex gap-0.5">
               {voice && <Listen text={tr.text} voice={voice} />}
               <CopyAction label={t.copyTranslation} copy={() => copyText(tr.text)} />

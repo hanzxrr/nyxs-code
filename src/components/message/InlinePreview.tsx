@@ -35,14 +35,29 @@ function Item({ icon, label, onClick }: { icon: ReactNode; label: string; onClic
   );
 }
 
-/** The visual over the app, as wide as it can be. */
-function LargeVisual({ src, title, onClose }: { src: string; title: string; onClose: () => void }) {
+/** At most this many times the size the visual has in the chat. */
+const MAX_SCALE = 2;
+
+/** The visual over the app: laid out as in the chat, then enlarged to what the window takes. */
+function LargeVisual({ src, title, width, chatHeight, onClose }: { src: string; title: string; width: number; chatHeight: number; onClose: () => void }) {
   const frame = useRef<HTMLIFrameElement>(null);
-  const [height, setHeight] = useState(MIN_HEIGHT);
+  const [height, setHeight] = useState(chatHeight);
+  const [room, setRoom] = useState(() => ({ w: window.innerWidth, h: window.innerHeight }));
   useVisualBridge(frame, setHeight);
+  useEffect(() => {
+    const measure = () => setRoom({ w: window.innerWidth, h: window.innerHeight });
+    window.addEventListener("resize", measure);
+    return () => window.removeEventListener("resize", measure);
+  }, []);
+  const most = room.h * 0.86;
+  const scale = Math.max(1, Math.min(MAX_SCALE, (room.w * 0.92 - 40) / width, most / height));
+  // Taller than the window even at its own size: it scrolls inside.
+  const shown = Math.min(height, most / scale);
   return (
-    <Dialog open onClose={onClose} label={title} className="w-[min(92vw,1280px)] max-w-none p-4">
-      <iframe ref={frame} src={src} title={title} sandbox="allow-scripts allow-forms" className="block w-full bg-transparent" style={{ height: `min(${Math.max(height, MIN_HEIGHT)}px, 82vh)` }} />
+    <Dialog open onClose={onClose} label={title} className="w-auto max-w-none p-5">
+      <div className="overflow-hidden" style={{ width: width * scale, height: shown * scale }}>
+        <iframe ref={frame} src={src} title={title} sandbox="allow-scripts allow-forms" className="block origin-top-left bg-transparent" style={{ width, height: shown, transform: `scale(${scale})` }} />
+      </div>
     </Dialog>
   );
 }
@@ -55,7 +70,8 @@ export function InlinePreview({ html, closed }: { html: string; closed: boolean 
   const [height, setHeight] = useState(MIN_HEIGHT);
   const [collapsed, setCollapsed] = useState(false);
   const [menuOpen, setMenuOpen] = useState(false);
-  const [large, setLarge] = useState(false);
+  // How wide the visual is in the chat, while it is open large.
+  const [large, setLarge] = useState(0);
   const [notice, setNotice] = useState<string | null>(null);
   const frameRef = useRef<HTMLIFrameElement>(null);
   const boxRef = useRef<HTMLDivElement>(null);
@@ -215,7 +231,7 @@ export function InlinePreview({ html, closed }: { html: string; closed: boolean 
                   label={t.enlarge}
                   onClick={() => {
                     setMenuOpen(false);
-                    setLarge(true);
+                    setLarge(frameRef.current?.clientWidth ?? 0);
                   }}
                 />
                 <Item icon={<Copy />} label={t.copyImage} onClick={() => void copyImage()} />
@@ -225,7 +241,7 @@ export function InlinePreview({ html, closed }: { html: string; closed: boolean 
               </div>
             )}
           </div>
-          {large && <LargeVisual src={ready.src} title={title} onClose={() => setLarge(false)} />}
+          {large > 0 && <LargeVisual src={ready.src} title={title} width={large} chatHeight={Math.max(height, MIN_HEIGHT)} onClose={() => setLarge(0)} />}
           {notice && (
             <div className="pointer-events-none absolute bottom-2 right-2 rounded-[6px] bg-bg-300 px-2 py-1 text-[12px] text-text-100 shadow-sm animate-fade-in">
               {notice}

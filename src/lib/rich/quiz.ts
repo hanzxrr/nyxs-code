@@ -2,6 +2,9 @@ import { isObj, num, readObject, text } from "./json";
 
 export interface QuizQuestion {
   question: string;
+  /** Code the question is about, on its own lines. */
+  code?: string;
+  lang: string;
   /** Empty for a card that is only turned over. */
   options: string[];
   /** The place of the right option. */
@@ -19,6 +22,17 @@ export interface Quiz {
   questions: QuizQuestion[];
 }
 
+const FENCE = /```(\w*)\n([\s\S]*?)```/;
+
+/** A question apart from the code written with it, fenced or on the lines after the first. */
+function withCode(asked: string): { question: string; code?: string; lang?: string } {
+  const fenced = FENCE.exec(asked);
+  if (fenced) return { question: asked.replace(FENCE, "").trim() || fenced[2].trim(), code: fenced[2].trimEnd(), lang: fenced[1] };
+  const end = asked.indexOf("\n");
+  const rest = end < 0 ? "" : asked.slice(end).replace(/^\n+/, "");
+  return /[{}();=<>]/.test(rest) ? { question: asked.slice(0, end), code: rest } : { question: asked };
+}
+
 function question(q: unknown): QuizQuestion[] {
   if (!isObj(q)) return [];
   const asked = text(q.question) ?? text(q.q);
@@ -27,7 +41,8 @@ function question(q: unknown): QuizQuestion[] {
   const given = q.answer ?? q.a;
   // The right one comes as its place or as its own text.
   const place = typeof given === "number" ? given : options.findIndex((o) => o.toLowerCase() === text(given)?.toLowerCase());
-  const base = { question: asked, why: text(q.why) ?? text(q.explanation), hint: text(q.hint) };
+  const split = withCode(asked);
+  const base = { ...split, code: text(q.code) ?? split.code, lang: text(q.lang) || split.lang || "js", why: text(q.why) ?? text(q.explanation), hint: text(q.hint) };
   if (options.length >= 2 && options[place] !== undefined) return [{ ...base, options, correct: place, answer: options[place] }];
   const answer = num(given) === null || !options.length ? text(given) : undefined;
   return answer ? [{ ...base, options: [], correct: -1, answer }] : [];

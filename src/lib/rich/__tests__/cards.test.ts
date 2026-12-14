@@ -54,11 +54,20 @@ it("takes a quiz's answer as a position or as its text, and cards without option
   expect(parseQuiz(json({ questions: [{ question: "x", options: ["a", "b"], answer: 7 }] }))).toBeNull();
 });
 
+it("keeps the code of a question on its own lines", () => {
+  const read = (q: object) => parseQuiz(json({ questions: [{ answer: "x", ...q }] }))!.questions[0];
+  expect(read({ question: "¿Qué falla?\nfunction A() {\n  return 1;\n}" })).toMatchObject({ question: "¿Qué falla?", code: "function A() {\n  return 1;\n}", lang: "js" });
+  expect(read({ question: "¿Qué imprime?\n```py\nprint(1)\n```" })).toMatchObject({ question: "¿Qué imprime?", code: "print(1)", lang: "py" });
+  expect(read({ question: "¿Y esto?", code: "a = 1", lang: "py" })).toMatchObject({ question: "¿Y esto?", code: "a = 1", lang: "py" });
+  expect(read({ question: "Una pregunta\nen dos líneas" }).code).toBeUndefined();
+});
+
 it("reads a recipe and writes its amounts as a cook would", () => {
   const r = parseRecipe(json({ title: "Arroz", servings: 4, ingredients: [{ amount: 300, unit: "g", name: "arroz" }, "sal"], steps: ["Lava el arroz.", { text: "Cuece.", minutes: 18 }] }))!;
   expect(r.ingredients).toEqual([{ amount: 300, unit: "g", name: "arroz" }, { name: "sal" }]);
   expect(r.steps).toEqual([{ text: "Lava el arroz." }, { text: "Cuece.", minutes: 18 }]);
   expect(parseRecipe(json({ title: "Arroz", ingredients: ["sal"] }))).toBeNull();
+  expect(parseRecipe(json({ title: "Arroz", ingredients: [{ amount: 2, unit: "u", name: "hojas de laurel" }], steps: ["Cuece."] }))!.ingredients[0].unit).toBeUndefined();
 
   expect(writeAmount(1.5, "tazas", "es-ES")).toBe("1½");
   expect(writeAmount(0.5, undefined, "es-ES")).toBe("½");

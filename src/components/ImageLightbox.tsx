@@ -119,7 +119,10 @@ export function ImageLightbox({
           <button onClick={() => series.onMove(series.at - 1)} disabled={series.at === 0} aria-label={tRich.previousImage} className={cn(BUTTON, "disabled:opacity-30")}>
             <ChevronLeft className="w-5 h-5" />
           </button>
-          {series.at + 1} / {series.total}
+          <span className="max-w-[60vw] truncate">
+            {series.at + 1} / {series.total}
+            {alt && ` · ${alt}`}
+          </span>
           <button onClick={() => series.onMove(series.at + 1)} disabled={series.at === series.total - 1} aria-label={tRich.nextImage} className={cn(BUTTON, "disabled:opacity-30")}>
             <ChevronRight className="w-5 h-5" />
           </button>

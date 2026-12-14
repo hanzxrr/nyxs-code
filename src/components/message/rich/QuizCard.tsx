@@ -3,12 +3,35 @@ import { ClaudeIcon } from "@/components/ui/ClaudeIcon";
 import { useTranslations } from "@/lib/i18n";
 import { parseQuiz, type QuizQuestion } from "@/lib/rich/quiz";
 import { cn } from "@/lib/utils";
-import { CodeBlock } from "../markdown";
+import { CodeBlock, Highlighted } from "../markdown";
 import { PRIMARY, QUIET, SECONDARY } from "./buttons";
 import { Drawing } from "./Drawing";
 import { Segments } from "./Segments";
 
 const LETTERS = "ABCDEFGHIJ";
+
+/** A question's or an answer's words, with the names between backticks as code. It goes inside
+ *  buttons, so it has none of its own. */
+function Words({ text }: { text: string }) {
+  return text.split(/`([^`]+)`/).map((part, i) =>
+    i % 2 ? (
+      <code key={i} className="rounded-[4px] bg-bg-300/60 px-1 font-mono text-[0.9em]">
+        {part}
+      </code>
+    ) : (
+      part
+    ),
+  );
+}
+
+function QuestionCode({ q }: { q: QuizQuestion }) {
+  if (!q.code) return null;
+  return (
+    <pre className="block w-full whitespace-pre-wrap rounded-[6px] bg-bg-200 px-3 py-2.5 text-left font-mono text-[13px] leading-[20px] [overflow-wrap:anywhere]">
+      <Highlighted code={q.code} lang={q.lang} />
+    </pre>
+  );
+}
 
 function Options({ q, picked, onPick }: { q: QuizQuestion; picked: number | undefined; onPick: (i: number) => void }) {
   const t = useTranslations().richBlocks;
@@ -38,7 +61,9 @@ function Options({ q, picked, onPick }: { q: QuizQuestion; picked: number | unde
             >
               {right ? <ClaudeIcon name="Check" className="h-3.5 w-3.5" /> : wrong ? <ClaudeIcon name="X" className="h-3.5 w-3.5" /> : LETTERS[i]}
             </span>
-            <span className="min-w-0 flex-1 break-words">{o}</span>
+            <span className="min-w-0 flex-1 break-words">
+              <Words text={o} />
+            </span>
             {(right || wrong) && <span className={cn("shrink-0 text-[12px]", right ? "text-success" : "text-danger")}>{right ? t.correct : t.incorrect}</span>}
           </button>
         );
@@ -63,7 +88,9 @@ function Results({ questions, picks }: { questions: QuizQuestion[]; picks: Recor
             <li key={i} className="flex gap-2.5">
               <ClaudeIcon name={ok ? "Check" : "X"} className={cn("mt-0.5 h-4 w-4 shrink-0", ok ? "text-success" : "text-danger")} />
               <div className="min-w-0">
-                <p className="text-[14px] leading-5 text-text-100">{q.question}</p>
+                <p className="text-[14px] leading-5 text-text-100">
+                  <Words text={q.question} />
+                </p>
                 {!ok && <p className="mt-0.5 text-[13px] leading-[18px] text-text-400">{t.rightWas.replace("{a}", q.answer)}</p>}
               </div>
             </li>
@@ -129,15 +156,24 @@ export const QuizCard = memo(function QuizCard({ source, closed }: { source: str
         <Results questions={questions} picks={picks} />
       ) : mode === "quiz" ? (
         <div key={at}>
-          <p className="mb-3 text-[17px] font-medium leading-6 text-text-100">{q.question}</p>
+          <div className="mb-3 flex flex-col gap-2.5">
+            <p className="text-[17px] font-medium leading-6 text-text-100">
+              <Words text={q.question} />
+            </p>
+            <QuestionCode q={q} />
+          </div>
           <Options q={q} picked={picked} onPick={(i) => setPicks((p) => ({ ...p, [at]: i }))} />
           <div role="status" className="text-[14px] leading-[21px] text-text-300">
             {picked !== undefined ? (
               <p className="mt-3">
-                <span className="font-medium text-text-100">{picked === q.correct ? t.thatsRight : t.notQuite}</span> {q.why}
+                <span className="font-medium text-text-100">{picked === q.correct ? t.thatsRight : t.notQuite}</span> {q.why && <Words text={q.why} />}
               </p>
             ) : (
-              open && <p className="mt-3">{q.hint}</p>
+              open && q.hint && (
+                <p className="mt-3">
+                  <Words text={q.hint} />
+                </p>
+              )
             )}
           </div>
         </div>
@@ -149,8 +185,15 @@ export const QuizCard = memo(function QuizCard({ source, closed }: { source: str
           className="flex min-h-44 w-full flex-col items-center justify-center gap-3 rounded-[6px] border border-bg-300 bg-bg-100 px-8 py-6 text-center transition-colors hover:bg-bg-200"
         >
           <span key={String(open)} className="flex animate-fade-in flex-col items-center gap-2">
-            <span className="text-[17px] font-medium leading-6 text-text-100">{open ? q.answer : q.question}</span>
-            {open && q.why && <span className="text-[14px] leading-[21px] text-text-300">{q.why}</span>}
+            <span className="text-[17px] font-medium leading-6 text-text-100">
+              <Words text={open ? q.answer : q.question} />
+            </span>
+            {!open && <QuestionCode q={q} />}
+            {open && q.why && (
+              <span className="text-[14px] leading-[21px] text-text-300">
+                <Words text={q.why} />
+              </span>
+            )}
           </span>
           <span className="text-[12px] text-text-400">{open ? t.seeQuestion : t.seeAnswer}</span>
         </button>

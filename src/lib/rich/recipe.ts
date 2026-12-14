@@ -18,6 +18,9 @@ export interface Recipe {
   notes?: string;
 }
 
+/** "2 units of eggs" is how a model fills the field, not how a recipe says it. */
+const PLAIN_UNIT = /^(u|ud|uds|uni|unit|units|unidad|unidades|unidade|unité|unités|pieza|piezas|piece|pieces|pc|pcs|stück|stk)\.?$/i;
+
 /** A ```recipe block. Null without ingredients or steps. */
 export function parseRecipe(source: string): Recipe | null {
   const raw = readObject(source);
@@ -27,7 +30,8 @@ export function parseRecipe(source: string): Recipe | null {
     const name = isObj(i) ? text(i.name) : text(i);
     if (!name) return [];
     const amount = isObj(i) ? num(i.amount) : null;
-    return [{ name, amount: amount !== null && amount > 0 ? amount : undefined, unit: isObj(i) ? text(i.unit) : undefined }];
+    const unit = isObj(i) ? text(i.unit) : undefined;
+    return [{ name, amount: amount !== null && amount > 0 ? amount : undefined, unit: unit && PLAIN_UNIT.test(unit) ? undefined : unit }];
   });
   const steps = (Array.isArray(raw.steps) ? raw.steps : []).flatMap((s) => {
     const body = isObj(s) ? text(s.text) : text(s);
