@@ -22,7 +22,7 @@ const git = (cwd: string, args: string[]) => runGit(cwd, ["--no-optional-locks",
 
 /** "3 files changed, 10 insertions(+), 2 deletions(-)": the sums of `--numstat`, which in a diff
  *  of ten thousand files is longer than what a git run returns. Empty when nothing changed. */
-function shortstat(raw: string): { added: number; removed: number } {
+export function parseShortstat(raw: string): { added: number; removed: number } {
   const n = (what: string) => Number(new RegExp(`(\\d+) ${what}`).exec(raw)?.[1]) || 0;
   return { added: n("insertion"), removed: n("deletion") };
 }
@@ -211,7 +211,7 @@ async function countChanges(
     known.ahead,
     known.pushed,
   ]);
-  const totals = shortstat(stat.stdout);
+  const totals = parseShortstat(stat.stdout);
   const newFiles = untracked.code === 0 ? untracked.stdout.split("\0").filter(Boolean) : [];
   totals.added += await newFileLines(cwd, newFiles.slice(0, MAX_NEW_FILES)).catch(() => 0);
   return {

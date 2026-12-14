@@ -133,6 +133,8 @@ export function parseNumstat(raw: string): NumstatEntry[] {
     });
 }
 
+const byName = new Intl.Collator(undefined, { sensitivity: "base" });
+
 /** Folders before files at every level, then by name — the order the tree shows. */
 export function comparePaths(a: string, b: string): number {
   const pa = a.split("/");
@@ -142,7 +144,7 @@ export function comparePaths(a: string, b: string): number {
     const aDir = i < pa.length - 1;
     const bDir = i < pb.length - 1;
     if (aDir !== bDir) return aDir ? -1 : 1;
-    return pa[i].localeCompare(pb[i], undefined, { sensitivity: "base" });
+    return byName.compare(pa[i], pb[i]);
   }
   return pa.length - pb.length;
 }
@@ -173,4 +175,10 @@ export function reuseUnchanged(prev: DiffFile[], next: DiffFile[]): DiffFile[] {
     return keep ? old : f;
   });
   return same ? prev : out;
+}
+
+/** About how tall a file's diff is, before it's drawn. */
+export function bodyHeight(file: DiffFile): number {
+  const rows = file.hunks.reduce((n, h) => n + h.rows.length, 0);
+  return rows * 20 + (file.hunks.length + 1) * 24 + 8;
 }

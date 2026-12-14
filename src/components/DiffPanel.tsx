@@ -1,4 +1,4 @@
-import { Fragment, memo, useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { Fragment, memo, useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 import {
   ArrowRight,
   ChevronRight,
@@ -15,15 +15,16 @@ import { useTranslations } from "@/lib/i18n";
 import { subscribeGitChange, subscribeSourceChange } from "@/lib/fsWatch";
 import { classifyGitFailure, trustRepository, type GitFailure } from "@/lib/gitErrors";
 import { FileIcon } from "@/components/views/FileIcon";
-import { reuseUnchanged, type DiffFile } from "./diff/parse";
+import { bodyHeight, reuseUnchanged, type DiffFile } from "./diff/parse";
 import { lastLoaded, readChangesShared } from "./diff/load";
 import { useDiffMode, type DiffMode } from "@/lib/gitBase";
 import { SETTINGS_KEY, TEST_OR_BUILD, loadSettings, type Settings } from "./diff/settings";
 import { Counts, FileBody, LazyBody } from "./diff/DiffBody";
+import { LazyList } from "./diff/LazyList";
 import { OtherFilesComments, ReviewBar } from "./diff/DiffComments";
 import { sendDiffReview } from "@/lib/diffComments";
-import { buildTree, splitPath } from "./diff/tree";
-import { TreeItem } from "./diff/FileTree";
+import { splitPath } from "./diff/tree";
+import { FileTree } from "./diff/FileTree";
 import { SettingsMenu } from "./diff/SettingsMenu";
 
 // ── Panel ──────────────────────────────────────────────────────────────────
@@ -41,6 +42,9 @@ function sameFile(gitPath: string, absPath: string): boolean {
   const rel = gitPath.replace(/\\/g, "/").toLowerCase();
   return abs === rel || abs.endsWith(`/${rel}`);
 }
+
+const pathOf = (f: DiffFile) => f.path;
+const HEADER_HEIGHT = 34;
 
 function DiffPanelView({
   workspace,
@@ -73,6 +77,8 @@ function DiffPanelView({
   const cacheKey = workspace ? `${workspace}|${diffMode}` : "";
   const cached = workspace ? lastLoaded.get(cacheKey) : undefined;
   const [files, setFiles] = useState<DiffFile[]>(cached?.files ?? []);
+  /** Read apart when the files are too many to list them all. */
+  const [wholeTotals, setWholeTotals] = useState(cached?.totals);
   const [branch, setBranch] = useState(cached?.branch ?? "");
   /** The default branch "All branch changes" compares with; null when there is none to offer. */
   const [baseRef, setBaseRef] = useState<string | null>(cached?.baseRef ?? null);
@@ -87,6 +93,7 @@ function DiffPanelView({
   const [active, setActive] = useState<string | null>(null);
   const sectionRefs = useRef(new Map<string, HTMLDivElement>());
   const scrollRef = useRef<HTMLDivElement>(null);
+  const treeRef = useRef<HTMLDivElement>(null);
 
   const load = useCallback(
     async (opts?: { silent?: boolean }) => {
@@ -108,6 +115,7 @@ function DiffPanelView({
           setBaseRef(loaded.baseRef);
           setShownMode(loaded.mode);
           setFailure(null);
+          setWholeTotals(loaded.totals);
           setFiles((prev) => reuseUnchanged(prev, loaded.files));
         })
         .catch((e: unknown) => {
@@ -169,8 +177,8 @@ function DiffPanelView({
 
   // The whole change, whatever the search shows: the same +N −M as the Git bar.
   const totals = useMemo(
-    () => files.reduce((acc, f) => ({ added: acc.added + f.added, removed: acc.removed + f.removed }), { added: 0, removed: 0 }),
-    [files],
+    () => wholeTotals ?? files.reduce((acc, f) => ({ added: acc.added + f.added, removed: acc.removed + f.removed }), { added: 0, removed: 0 }),
+    [files, wholeTotals],
   );
   const q = query.trim().toLowerCase();
   const shown = useMemo(() => (q ? files.filter((f) => f.path.toLowerCase().includes(q)) : files), [files, q]);
@@ -184,11 +192,20 @@ function DiffPanelView({
     ];
   }, [shown, settings.separateTests, t.diffTestsGroup]);
 
+  // The file to go to, once it's drawn: in a long list only the ones near the view are, and the
+  // active one.
+  const goTo = useRef<string | null>(null);
+  useLayoutEffect(() => {
+    const el = goTo.current === null ? undefined : sectionRefs.current.get(goTo.current);
+    if (!el) return;
+    goTo.current = null;
+    // Straight there, no scrolling animation: the user doesn't want one when moving between files.
+    el.scrollIntoView({ block: "start", behavior: "instant" });
+  });
   const pick = (path: string) => {
+    goTo.current = path;
     setActive(path);
     setCollapsed((s) => { const n = new Set(s); n.delete(path); return n; });
-    // Straight there, no scrolling animation: the user doesn't want one when moving between files.
-    requestAnimationFrame(() => sectionRefs.current.get(path)?.scrollIntoView({ block: "start", behavior: "instant" }));
   };
 
   // Jumps to a requested file once the list has it (the panel may still be loading).
@@ -199,10 +216,10 @@ function DiffPanelView({
     if (!hit) return;
     handledFocus.current = focus.nonce;
     void Promise.resolve().then(() => {
+      goTo.current = hit.path;
       setQuery("");
       setActive(hit.path);
       setCollapsed((s) => { const n = new Set(s); n.delete(hit.path); return n; });
-      requestAnimationFrame(() => sectionRefs.current.get(hit.path)?.scrollIntoView({ block: "start", behavior: "instant" }));
     });
   }, [focus, files]);
 
@@ -351,13 +368,13 @@ function DiffPanelView({
       ) : (
         <div className="flex flex-1 min-h-0">
           {settings.showFiles && (
-            <div className="w-60 shrink-0 border-r border-bg-300 overflow-y-auto custom-scrollbar py-1.5 px-1">
+            <div ref={treeRef} className="w-60 shrink-0 border-r border-bg-300 overflow-y-auto custom-scrollbar py-1.5 px-1">
               {groups.map((g) => (
                 <div key={g.key} className={cn(g.label && "mt-2 pt-2 border-t border-bg-300")}>
                   {g.label && <p className="px-2 pb-1 text-[11px] font-medium uppercase tracking-wide text-text-500">{g.label}</p>}
                   {settings.groupByFolder
-                    ? buildTree(g.files).map((n) => <TreeItem key={n.path} node={n} depth={0} onPick={pick} active={active} />)
-                    : g.files.map((f) => {
+                    ? <FileTree files={g.files} onPick={pick} active={active} root={treeRef} />
+                    : <LazyList items={g.files} keyOf={pathOf} height={() => 26} wanted={null} root={treeRef}>{(f) => {
                         const { name, dir } = splitPath(f.path);
                         return (
                           <button
@@ -377,7 +394,7 @@ function DiffPanelView({
                             <Counts added={f.added} removed={f.removed} />
                           </button>
                         );
-                      })}
+                      }}</LazyList>}
                 </div>
               ))}
             </div>
@@ -387,7 +404,13 @@ function DiffPanelView({
             {groups.map((g) => (
               <Fragment key={g.key}>
                 {g.label && <p className="px-3 pt-3 pb-1 text-[11px] font-medium uppercase tracking-wide text-text-500">{g.label}</p>}
-                {g.files.map((f) => {
+                <LazyList
+                  items={g.files}
+                  keyOf={pathOf}
+                  height={(f) => HEADER_HEIGHT + (collapsed.has(f.path) ? 0 : f.binary || f.missing ? 42 : bodyHeight(f))}
+                  wanted={active}
+                  root={scrollRef}
+                >{(f) => {
                   const { name, dir } = splitPath(f.path);
                   const isOpen = !collapsed.has(f.path);
                   return (
@@ -420,7 +443,7 @@ function DiffPanelView({
                         ))}
                     </div>
                   );
-                })}
+                }}</LazyList>
               </Fragment>
             ))}
           </div>

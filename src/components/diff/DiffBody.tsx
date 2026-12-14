@@ -5,7 +5,7 @@ import { useTranslations } from "@/lib/i18n";
 import { langFromPath, tokenize } from "@/lib/highlight";
 import { startDiffComment } from "@/lib/diffComments";
 import { useExpansion, type Segment } from "./expansion";
-import type { DiffFile, Row } from "./parse";
+import { bodyHeight, type DiffFile, type Row } from "./parse";
 import type { Settings } from "./settings";
 import { useWordMarks, type Ranges } from "./wordDiff";
 import { CommentButton, FileLooseComments, LineComments, type LineTarget } from "./DiffComments";
@@ -236,10 +236,8 @@ export function LazyBody({ file, root, children }: { file: DiffFile; root: React
     io.observe(el);
     return () => io.disconnect();
   }, [shown, root]);
-  const rows = file.hunks.reduce((n, h) => n + h.rows.length, 0);
-  const estimate = rows * 20 + (file.hunks.length + 1) * 24 + 8;
   return (
-    <div ref={ref} style={shown ? undefined : { height: estimate }}>
+    <div ref={ref} style={shown ? undefined : { height: bodyHeight(file) }}>
       {shown ? children : null}
     </div>
   );

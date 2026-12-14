@@ -31,9 +31,10 @@ vi.mock("@/lib/gitErrors", () => ({
 }));
 vi.mock("@/lib/ipc", () => ({
   invoke: vi.fn(async (cmd: string, { args }: { args: string[] }) => {
-    if (cmd !== "agent_git_patch") return null;
+    if (cmd !== "agent_git_patch" && cmd !== "agent_git_list") return null;
     const { runGit } = await import("@/lib/gitErrors");
-    return (await runGit("", args)).stdout;
+    const { stdout } = await runGit("", args);
+    return cmd === "agent_git_list" ? { text: stdout, cut: false } : stdout;
   }),
 }));
 
@@ -111,7 +112,7 @@ describe("loadChanges", () => {
   it("reads against the given base with the Git bar's diff options", async () => {
     repo.numstat = "3\t1\tsrc/a.ts\n";
     repo.patch = "diff --git a/src/a.ts b/src/a.ts\n--- a/src/a.ts\n+++ b/src/a.ts\n@@ -1,1 +1,3 @@\n-a\n+b\n+c\n+d\n";
-    const files = await loadChanges("C:/p", false, "base123");
+    const { files } = await loadChanges("C:/p", false, "base123");
     expect(files.map((f) => [f.path, f.added, f.removed])).toEqual([["src/a.ts", 3, 1]]);
     const diffs = repo.calls.filter((c) => c[0] === "diff");
     expect(diffs).toContainEqual(["diff", "--numstat", ...DIFF_FLAGS, "base123"]);

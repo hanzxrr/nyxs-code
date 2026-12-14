@@ -17,10 +17,21 @@ function patchOf(cwd: string, args: string[]): string {
     .join("");
 }
 
+/** The longest list of files Rust gives whole, 8 MB there. */
+let maxList = Infinity;
+function listOf(cwd: string, args: string[]): { text: string; cut: boolean } {
+  gitRuns.push(args);
+  const out = (spawnSync("git", args, { cwd, maxBuffer: 1 << 30 }).stdout ?? Buffer.alloc(0)).toString("utf8");
+  if (out.length <= maxList) return { text: out, cut: false };
+  const kept = out.slice(0, maxList);
+  return { text: kept.slice(0, Math.max(kept.lastIndexOf("\n"), kept.lastIndexOf("\0")) + 1), cut: true };
+}
+
 // Real git in a temporary repo; only the bridge to Rust is replaced.
 vi.mock("@/lib/ipc", () => ({
   invoke: vi.fn(async (cmd: string, args: { workspace: string; paths: string[]; withText: boolean; cwd: string; args: string[] }) => {
     if (cmd === "agent_git_patch") return patchOf(args.cwd, args.args);
+    if (cmd === "agent_git_list") return listOf(args.cwd, args.args);
     if (cmd !== "agent_new_files") return null;
     return args.paths.map((p) => {
       const text = readFileSync(join(args.workspace, p), "utf8");
@@ -86,7 +97,7 @@ afterAll(() => {
 
 describe("loadChanges", () => {
   it("shows the diff of files with accents and ñ in their path", async () => {
-    const files = await loadChanges(repo, false, "HEAD");
+    const files = (await loadChanges(repo, false, "HEAD")).files;
     const byPath = new Map(files.map((f) => [f.path, f]));
     const guide = byPath.get("docs/guía.md");
     expect(guide, [...byPath.keys()].join(", ")).toBeTruthy();
@@ -158,7 +169,7 @@ describe("loadChanges with a diff bigger than what a git run returns", () => {
   it.each(["here", "in a remote folder"])("shows each file's patch, and calls too big only the file whose own patch is, %s", async (where) => {
     const remote = where !== "here";
     gitRuns.length = 0;
-    const files = await loadChanges(remote ? asRemote(big) : big, false, "HEAD");
+    const files = (await loadChanges(remote ? asRemote(big) : big, false, "HEAD")).files;
     const byPath = new Map(files.map((f) => [f.path, f]));
     const added = (path: string) => byPath.get(path)?.hunks.flatMap((h) => h.rows).filter((r) => r.type === "add").length;
     for (const path of ["b/1.txt", "b/2.txt", "b/3.txt", "d/1.txt"]) {
@@ -177,6 +188,47 @@ describe("loadChanges with a diff bigger than what a git run returns", () => {
     // was cut: not one per file.
     if (remote) expect(gitRuns.length).toBeLessThanOrEqual(8);
     else expect(gitRuns).toHaveLength(3);
+  });
+});
+
+describe("loadChanges with thousands of files", { timeout: 60_000 }, () => {
+  let many = "";
+  const count = 6000;
+  const path = (i: number) => `a folder with quite a long name ${i % 50}/and one more inside it/file number ${i}.txt`;
+  beforeAll(() => {
+    many = mkdtempSync(join(tmpdir(), "nyxs-manyfiles-"));
+    const run = (...args: string[]) => {
+      const r = spawnSync("git", args, { cwd: many, encoding: "utf8" });
+      if (r.status !== 0) throw new Error(`git ${args.join(" ")}: ${r.stderr}`);
+    };
+    run("init", "-q");
+    // Written straight into the index: the files themselves are gone, so each is a deleted one.
+    const blob = spawnSync("git", ["hash-object", "-w", "--stdin"], { cwd: many, input: "1\n2\n", encoding: "utf8" }).stdout.trim();
+    const index = Array.from({ length: count }, (_, i) => `100644 ${blob}\t${path(i)}\n`).join("");
+    spawnSync("git", ["update-index", "--index-info"], { cwd: many, input: index });
+    run("-c", "user.name=T", "-c", "user.email=t@e.c", "-c", "commit.gpgsign=false", "commit", "-q", "-m", "init");
+    writeFileSync(join(many, "new.txt"), "1\n2\n3\n");
+  });
+  afterAll(() => {
+    maxList = Infinity;
+    if (many) rmSync(many, { recursive: true, force: true });
+  });
+
+  it("lists them all", async () => {
+    const { files, totals } = await loadChanges(many, false, "HEAD");
+    expect(files).toHaveLength(count + 1);
+    expect(files.every((f) => !f.missing)).toBe(true);
+    expect(totals).toBeUndefined();
+  });
+
+  it("keeps the count right, and the names whole, past what it can list", async () => {
+    maxList = 100_000;
+    const { files, totals } = await loadChanges(many, false, "HEAD");
+    expect(files.length).toBeGreaterThan(500);
+    expect(files.length).toBeLessThan(count);
+    const all = new Set(Array.from({ length: count }, (_, i) => path(i)));
+    expect(files.filter((f) => !all.has(f.path)).map((f) => f.path)).toEqual(["new.txt"]);
+    expect(totals).toEqual({ added: 3, removed: count * 2 });
   });
 });
 
@@ -257,8 +309,8 @@ describe("loadChanges here and in a remote folder", () => {
     ["a commit that isn't there", false, "nonsense"],
   ])("gives the same against %s", async (_name, hideWhitespace, base) => {
     const work = join(dir, "work");
-    const here = await loadChanges(work, hideWhitespace, base);
-    expect(here).toEqual(await loadChanges(asRemote(work), hideWhitespace, base));
+    const here = (await loadChanges(work, hideWhitespace, base)).files;
+    expect(here).toEqual((await loadChanges(asRemote(work), hideWhitespace, base)).files);
     if (base === "nonsense") return expect(here.map((f) => f.path)).toEqual(["untracked ñ.txt"]);
     expect(here.filter((f) => f.missing)).toEqual([]);
     expect(here.map((f) => f.path)).toEqual(expect.arrayContaining(["module", "image.bin", "new name.txt", "src/other/moved.ts", "src/edited again.ts", "untracked ñ.txt", "con espacios/año nuevo.txt"]));
@@ -284,8 +336,8 @@ describe("loadChanges here and in a remote folder", () => {
     run(work, "checkout", "-q", "main");
     commit("three\n");
     expect(() => run(work, "merge", "other")).toThrow();
-    const here = await loadChanges(work, false, "HEAD");
-    expect(here).toEqual(await loadChanges(asRemote(work), false, "HEAD"));
+    const here = (await loadChanges(work, false, "HEAD")).files;
+    expect(here).toEqual((await loadChanges(asRemote(work), false, "HEAD")).files);
     expect(here.map((f) => f.path)).toEqual(["a.txt"]);
   });
 });

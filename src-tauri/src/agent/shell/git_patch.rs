@@ -1,8 +1,10 @@
-//! The patch of a `git diff` for the Changes view. `agent_git` keeps the first and last 256 KB of
-//! what git prints, which of a long diff left files in the middle without theirs, to be read again
-//! in up to 16 more git runs. Here it is read whole, and only a file too big to show is left out.
+//! What the Changes view reads from git: the patch of a diff and the list of its files. `agent_git`
+//! keeps the first and last 256 KB of what git prints, which of a long diff left files in the middle
+//! without their patch, to be read again in up to 16 more git runs, and out of the list. Here it is
+//! read whole, and only a file too big to show is left without its patch.
 
-use super::run::{exec_direct, AgentOpts};
+use super::run::{exec_direct, AgentOpts, RunResult};
+use serde::Serialize;
 use std::sync::{Arc, Mutex};
 
 /// How a file's part starts. A line of the file itself never does: it has a mark before it.
@@ -11,6 +13,8 @@ const HEADER: &[u8] = b"diff --git ";
 const MAX_FILE: usize = 768 * 1024;
 /// And all of them together: a file that doesn't fit is left out, and the smaller ones go on.
 const MAX_TOTAL: usize = 16 * 1024 * 1024;
+/// The longest list of files, some hundred thousand.
+const MAX_LIST: usize = 8 * 1024 * 1024;
 
 struct PatchReader {
     kept: Vec<u8>,
@@ -98,25 +102,99 @@ impl PatchReader {
     }
 }
 
-fn read_patch(
+/// Runs git with `feed` getting what it prints as it comes, then an empty slice at the end.
+fn run_git<T: Send + 'static>(
     args: &[String],
-    cwd: Option<String>,
+    cwd: &str,
     timeout_ms: Option<u64>,
-) -> Result<String, String> {
-    let reader = Arc::new(Mutex::new(PatchReader::new(MAX_FILE, MAX_TOTAL)));
+    reader: T,
+    feed: fn(&mut T, &[u8]),
+) -> Result<(RunResult, Arc<Mutex<T>>), String> {
+    if crate::remote::parse(cwd).is_some() {
+        return Err("A remote folder is read with agent_git.".into());
+    }
+    let reader = Arc::new(Mutex::new(reader));
     let sink = reader.clone();
     let opts = AgentOpts {
         stdout_to: Some(Box::new(move |data| {
-            sink.lock().unwrap_or_else(|e| e.into_inner()).feed(data)
+            feed(&mut sink.lock().unwrap_or_else(|e| e.into_inner()), data)
         })),
         ..Default::default()
     };
-    let run = exec_direct("git", args, cwd, timeout_ms, None, opts)?;
-    let patch = reader
-        .lock()
-        .unwrap_or_else(|e| e.into_inner())
-        .finish(run.code == 0 && !run.timed_out);
-    Ok(patch)
+    let run = exec_direct("git", args, Some(cwd.into()), timeout_ms, None, opts)?;
+    Ok((run, reader))
+}
+
+fn read_patch(args: &[String], cwd: &str, timeout_ms: Option<u64>) -> Result<String, String> {
+    let reader = PatchReader::new(MAX_FILE, MAX_TOTAL);
+    let (run, reader) = run_git(args, cwd, timeout_ms, reader, PatchReader::feed)?;
+    let mut reader = reader.lock().unwrap_or_else(|e| e.into_inner());
+    Ok(reader.finish(run.code == 0 && !run.timed_out))
+}
+
+#[derive(Serialize, Debug, PartialEq)]
+pub struct GitList {
+    /// Whole entries only, each with the newline or NUL it ends in.
+    text: String,
+    /// There were more than fit.
+    cut: bool,
+}
+
+struct ListReader {
+    kept: Vec<u8>,
+    cut: bool,
+    max: usize,
+}
+
+impl ListReader {
+    fn feed(&mut self, data: &[u8]) {
+        if self.cut {
+            return;
+        }
+        let room = self.max - self.kept.len();
+        self.cut = data.len() > room;
+        self.kept.extend_from_slice(&data[..data.len().min(room)]);
+    }
+
+    fn finish(&mut self) -> GitList {
+        let mut kept = std::mem::take(&mut self.kept);
+        // Half an entry would be another file's name.
+        let end = kept.iter().rposition(|b| matches!(b, b'\n' | 0));
+        kept.truncate(end.map_or(0, |i| i + 1));
+        GitList {
+            text: String::from_utf8_lossy(&kept).into_owned(),
+            cut: self.cut,
+        }
+    }
+}
+
+fn read_list(
+    args: &[String],
+    cwd: &str,
+    timeout_ms: Option<u64>,
+    max: usize,
+) -> Result<GitList, String> {
+    let reader = ListReader {
+        kept: Vec::new(),
+        cut: false,
+        max,
+    };
+    let (_, reader) = run_git(args, cwd, timeout_ms, reader, ListReader::feed)?;
+    let list = reader.lock().unwrap_or_else(|e| e.into_inner()).finish();
+    Ok(list)
+}
+
+/// The files a git run (`args`) lists in a folder on this PC, one per line or NUL: a `--numstat`
+/// or `ls-files`. A remote folder's go through `agent_git`.
+#[tauri::command]
+pub async fn agent_git_list(
+    args: Vec<String>,
+    cwd: String,
+    timeout_ms: Option<u64>,
+) -> Result<GitList, String> {
+    tauri::async_runtime::spawn_blocking(move || read_list(&args, &cwd, timeout_ms, MAX_LIST))
+        .await
+        .map_err(|e| format!("Couldn't run git: {e}"))?
 }
 
 /// What `git diff` (`args`) prints in a folder on this PC, without the files whose part is too
@@ -127,10 +205,7 @@ pub async fn agent_git_patch(
     cwd: String,
     timeout_ms: Option<u64>,
 ) -> Result<String, String> {
-    if crate::remote::parse(&cwd).is_some() {
-        return Err("A remote folder's patch is read with agent_git.".into());
-    }
-    tauri::async_runtime::spawn_blocking(move || read_patch(&args, Some(cwd), timeout_ms))
+    tauri::async_runtime::spawn_blocking(move || read_patch(&args, &cwd, timeout_ms))
         .await
         .map_err(|e| format!("Couldn't run git: {e}"))?
 }
@@ -243,9 +318,61 @@ mod tests {
         let huge = all.find("diff --git a/huge.txt").unwrap();
         let after = all.find("diff --git a/z.txt").unwrap();
         let args: Vec<String> = args.map(String::from).to_vec();
-        let cwd = Some(repo.0.to_string_lossy().into_owned());
-        let got = read_patch(&args, cwd.clone(), None).unwrap();
+        let cwd = repo.0.to_string_lossy().into_owned();
+        let got = read_patch(&args, &cwd, None).unwrap();
         assert!(got == format!("{}{}", &all[..huge], &all[after..]));
-        assert_eq!(read_patch(&["nonsense".into()], cwd, None).unwrap(), "");
+        assert_eq!(read_patch(&["nonsense".into()], &cwd, None).unwrap(), "");
+
+        let args: Vec<String> = ["ls-files", "-z"].map(String::from).to_vec();
+        let list = |max| read_list(&args, &cwd, None, max).unwrap();
+        let all = "a.txt\0b año.txt\0c.txt\0huge.txt\0z.txt\0";
+        let whole = |text: &str, cut| GitList {
+            text: text.into(),
+            cut,
+        };
+        assert_eq!(list(MAX_LIST), whole(all, false));
+        assert_eq!(list(all.len()), whole(all, false));
+        // Cut inside a name, also in the middle of a letter, the last whole one is the end.
+        assert_eq!(
+            list(all.len() - 1),
+            whole("a.txt\0b año.txt\0c.txt\0huge.txt\0", true)
+        );
+        assert_eq!(list(10), whole("a.txt\0", true));
+        assert_eq!(list(3), whole("", true));
+        let nonsense = read_list(&["nonsense".into()], &cwd, None, MAX_LIST).unwrap();
+        assert_eq!(nonsense, whole("", false));
+        assert!(read_list(&args, "ssh://box/home/me", None, MAX_LIST).is_err());
+    }
+
+    #[test]
+    fn a_list_is_the_same_in_whatever_pieces_it_comes() {
+        let text = b"one\ntwo\nthree\n";
+        for max in 0..=text.len() + 1 {
+            for size in 1..=text.len() {
+                let mut reader = ListReader {
+                    kept: Vec::new(),
+                    cut: false,
+                    max,
+                };
+                text.chunks(size).for_each(|c| reader.feed(c));
+                reader.feed(&[]);
+                let end = match max {
+                    0..4 => 0,
+                    4..8 => 4,
+                    8..14 => 8,
+                    _ => 14,
+                };
+                let expected = String::from_utf8_lossy(&text[..end]).into_owned();
+                let cut = max < text.len();
+                assert_eq!(
+                    reader.finish(),
+                    GitList {
+                        text: expected,
+                        cut
+                    },
+                    "{max}/{size}"
+                );
+            }
+        }
     }
 }

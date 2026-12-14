@@ -4,6 +4,7 @@ import { placeDiffComments } from "@/lib/diffComments";
 import { classifyGitFailure, runGit, type GitFailure } from "@/lib/gitErrors";
 import { MAX_NEW_FILES, readNewFiles } from "@/lib/gitNewFiles";
 import { DIFF_FLAGS, PLAIN_PATHS, defaultBaseRef, resolveDiffBase, type DiffMode } from "@/lib/gitBase";
+import { parseShortstat } from "@/lib/gitState";
 import { isRemotePath } from "@/lib/remote";
 import { readWorkspaceLines } from "@/lib/workspaceText";
 import { comparePaths, newFileHunks, parseNumstat, parsePatch, parseWholeFiles, type DiffFile, type NumstatEntry } from "./parse";
@@ -14,13 +15,25 @@ export interface Loaded {
   /** The mode the files were read in, and the default branch "All branch changes" compares with. */
   mode: DiffMode;
   baseRef: string | null;
+  /** The lines added and removed, when `files` isn't all of them: past some hundred thousand. */
+  totals?: { added: number; removed: number };
+}
+
+const READ_TIMEOUT_MS = 20_000;
+
+/** What a git run that lists files prints: whole on this PC (up to 8 MB, then `cut`), and only
+ *  its two ends in a remote folder (see `splitCut`). */
+async function gitList(workspace: string, args: string[]): Promise<{ text: string; cut: boolean }> {
+  if (!isRemotePath(workspace)) return invoke("agent_git_list", { args, cwd: workspace, timeoutMs: READ_TIMEOUT_MS });
+  const r = await runGit(workspace, args);
+  return { text: r.stdout, cut: false };
 }
 
 /** The files git doesn't track yet, each with its whole text as added lines. They don't depend on
  *  the base, so `readChanges` starts them before it knows it. */
 export async function untrackedChanges(workspace: string): Promise<DiffFile[]> {
-  const untracked = await runGit(workspace, ["--no-optional-locks", "ls-files", "--others", "--exclude-standard", "-z"]);
-  const newPaths = untracked.code === 0 ? untracked.stdout.split("\0").filter(Boolean) : [];
+  const untracked = await gitList(workspace, ["--no-optional-locks", "ls-files", "--others", "--exclude-standard", "-z"]);
+  const newPaths = untracked.text.split("\0").filter(Boolean);
   const read = await readNewFiles(workspace, newPaths.slice(0, MAX_NEW_FILES)).catch(() => []);
   return newPaths.map((path, i) => {
     const f = read[i];
@@ -42,11 +55,13 @@ export async function loadChanges(
   hideWhitespace: boolean,
   base: string,
   untracked: Promise<DiffFile[]> = untrackedChanges(workspace),
-): Promise<DiffFile[]> {
+): Promise<Pick<Loaded, "files" | "totals">> {
   const options = [...DIFF_FLAGS, ...(hideWhitespace ? ["-w"] : []), base];
   // Two runs at once: a single one for both (`--numstat -p`) compares the files twice in a row.
-  const statsRun = runGit(workspace, ["--no-optional-locks", ...PLAIN_PATHS, "diff", "--numstat", ...options]).then((r) => parseNumstat(r.stdout));
-  const [stats, patches, newFiles] = await Promise.all([
+  const list = gitList(workspace, ["--no-optional-locks", ...PLAIN_PATHS, "diff", "--numstat", ...options]);
+  const statsRun = list.then((r) => parseNumstat(r.text));
+  const [{ cut }, stats, patches, newFiles] = await Promise.all([
+    list,
     statsRun,
     isRemotePath(workspace) ? remotePatches(workspace, options, statsRun) : localPatches(workspace, options),
     untracked,
@@ -55,19 +70,21 @@ export async function loadChanges(
     const p = patches.get(n.path);
     return { path: n.path, ...(n.from !== undefined ? { from: n.from } : {}), added: n.added, removed: n.removed, hunks: p?.hunks ?? [], binary: n.binary || p?.binary, missing: !p && !n.binary };
   });
-  files.push(...newFiles);
-  return files.sort((a, b) => comparePaths(a.path, b.path));
+  for (const f of newFiles) files.push(f);
+  files.sort((a, b) => comparePaths(a.path, b.path));
+  if (!cut) return { files };
+  // Their sum would fall short of what the Git bar counts.
+  const whole = await runGit(workspace, ["--no-optional-locks", "diff", "--shortstat", ...options]).then((r) => parseShortstat(r.stdout));
+  return { files, totals: { added: newFiles.reduce((n, f) => n + f.added, whole.added), removed: whole.removed } };
 }
 
 type Patches = Map<string, Pick<DiffFile, "hunks" | "binary">>;
-
-const PATCH_TIMEOUT_MS = 20_000;
 
 /** The changed files' patches in a folder on this PC: the whole diff in one git run, without the
  *  files whose patch is too big to show (`git_patch.rs`). */
 async function localPatches(workspace: string, options: string[]): Promise<Patches> {
   const args = ["--no-optional-locks", ...PLAIN_PATHS, "diff", ...options];
-  return parsePatch(await invoke<string>("agent_git_patch", { args, cwd: workspace, timeoutMs: PATCH_TIMEOUT_MS }));
+  return parsePatch(await invoke<string>("agent_git_patch", { args, cwd: workspace, timeoutMs: READ_TIMEOUT_MS }));
 }
 
 /** The same in a remote folder, where a git run returns only the two ends of a long output: the
@@ -168,10 +185,10 @@ export async function readChanges(workspace: string, mode: DiffMode, hideWhitesp
   }
   if (headFailure) return { ok: false, failure: headFailure };
   const base = await resolveDiffBase(workspace, mode, !!branch && head.code === 0, baseRef);
-  const [files, showUnfolded] = await Promise.all([loadChanges(workspace, hideWhitespace, base.base, untracked), readUnfolded(workspace)]);
+  const [{ files, totals }, showUnfolded] = await Promise.all([loadChanges(workspace, hideWhitespace, base.base, untracked), readUnfolded(workspace)]);
   await placeDiffComments(workspace, files);
   showUnfolded();
-  const loaded: Loaded = { branch, files, mode: base.mode, baseRef: base.baseRef };
+  const loaded: Loaded = { branch, files, mode: base.mode, baseRef: base.baseRef, totals };
   lastLoaded.set(`${workspace}|${mode}`, loaded);
   return { ok: true, loaded };
 }

@@ -48,6 +48,7 @@ vi.mock("@/lib/ipc", async (real) => ({
   ...(await real<typeof import("@/lib/ipc")>()),
   invoke: async (cmd: string, args: { args: string[]; path: string }) => {
     if (cmd === "agent_git_patch") return fakeGit(args.args);
+    if (cmd === "agent_git_list") return { text: fakeGit(args.args), cut: false };
     if (cmd !== "agent_read_text") return null;
     if (repo.readFails) throw new Error("no connection");
     return repo.disk[args.path.replace(/\\/g, "/").replace(`${WS}/`, "")] ?? null;

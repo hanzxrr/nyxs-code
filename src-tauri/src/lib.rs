@@ -233,6 +233,7 @@ pub fn run() {
             agent::agent_run_to_background,
             agent::agent_git,
             agent::agent_git_patch,
+            agent::agent_git_list,
             agent::agent_new_files,
             agent::agent_exec,
             agent::agent_run_background,

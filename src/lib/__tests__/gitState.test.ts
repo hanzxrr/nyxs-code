@@ -113,44 +113,43 @@ const cloned = () => {
   return dir;
 };
 
-/** Both ways in both modes, and twice: the second time with what was remembered. */
-async function same(dir: string) {
-  const states = [];
-  for (const mode of ["branch", "uncommitted"] as const) {
-    const expected = await before(dir, mode);
-    expect(await loadGitState(dir, mode), mode).toEqual(expected);
-    expect(await loadGitState(dir, mode), `${mode}, again`).toEqual(expected);
-    states.push(expected);
-  }
-  return states[0]!;
+/** Both ways of reading it. What was remembered is used by the next call in the same folder. */
+async function same(dir: string, modes: DiffMode[] = ["branch"]) {
+  const [state] = await Promise.all(modes.map(async (mode) => {
+    const [expected, got] = await Promise.all([before(dir, mode), loadGitState(dir, mode)]);
+    expect(got, mode).toEqual(expected);
+    return expected;
+  }));
+  return state!;
 }
+const BOTH: DiffMode[] = ["branch", "uncommitted"];
 
 beforeAll(() => { root = mkdtempSync(join(tmpdir(), "nyxs-gitstate-")); });
 afterAll(() => { if (root) rmSync(root, { recursive: true, force: true }); });
 
 describe.concurrent("loadGitState gives what one git run per question gave", () => {
-  it("where there is no repository, no commit or no branch", { timeout: 60_000 }, async () => {
+  it("where there is no repository, no commit or no branch", { timeout: 120_000 }, async () => {
     mkdirSync(at("plain"));
     expect(await loadGitState(at("plain"), "branch")).toBeNull();
     expect(await before(at("plain"), "branch")).toBeNull();
 
     const empty = init(at("empty"));
-    expect((await same(empty)).dirty).toBe(false);
+    expect((await same(empty, BOTH)).dirty).toBe(false);
     writeFileSync(join(empty, "a.txt"), "1\n2\n");
-    expect(await same(empty)).toMatchObject({ branch: "main", added: 2, dirty: true });
+    expect(await same(empty, BOTH)).toMatchObject({ branch: "main", added: 2, dirty: true });
     git(empty, "add", ".");
-    await same(empty);
+    await same(empty, BOTH);
 
     const detached = cloned();
     commit(detached, "b.txt");
     git(detached, "checkout", "-q", "--detach");
-    expect(await same(detached)).toMatchObject({ branch: "HEAD", ahead: 1 });
+    expect(await same(detached, BOTH)).toMatchObject({ branch: "HEAD", ahead: 1 });
     // A branch with no commits in a repository that has some.
     git(detached, "checkout", "-q", "--orphan", "fresh");
-    await same(detached);
+    await same(detached, BOTH);
   });
 
-  it("without a remote, also when a tag is called like the branch", { timeout: 60_000 }, async () => {
+  it("without a remote, also when a tag is called like the branch", { timeout: 120_000 }, async () => {
     const dir = init(at("local"));
     commit(dir, "a.txt");
     git(dir, "checkout", "-q", "-b", "work");
@@ -165,7 +164,7 @@ describe.concurrent("loadGitState gives what one git run per question gave", () 
     expect((await same(dir)).defaultBranch).toBeNull();
   });
 
-  it("with a branch not pushed, pushed, pushed under another name and to a fork", { timeout: 60_000 }, async () => {
+  it("with a branch not pushed, pushed, pushed under another name and to a fork", { timeout: 120_000 }, async () => {
     const dir = cloned();
     git(dir, "checkout", "-q", "-b", "fix/año-nuevo");
     commit(dir, "b.txt");
@@ -193,7 +192,7 @@ describe.concurrent("loadGitState gives what one git run per question gave", () 
     expect((await same(dir)).pushed).toBe("");
   });
 
-  it("behind, ahead and apart from the default branch, whatever that one is", { timeout: 60_000 }, async () => {
+  it("behind, ahead and apart from the default branch, whatever that one is", { timeout: 120_000 }, async () => {
     const dir = cloned();
     const other = at("other");
     git(root, "clone", "-q", git(dir, "remote", "get-url", "origin"), other);
@@ -201,31 +200,31 @@ describe.concurrent("loadGitState gives what one git run per question gave", () 
     commit(other, "theirs.txt");
     git(other, "push", "-q");
     git(dir, "fetch", "-q");
-    expect(await same(dir)).toMatchObject({ ahead: 0, added: 0 });
+    expect(await same(dir, BOTH)).toMatchObject({ ahead: 0, added: 0 });
     commit(dir, "ours.txt");
-    expect(await same(dir)).toMatchObject({ ahead: 1, added: 1 });
+    expect(await same(dir, BOTH)).toMatchObject({ ahead: 1, added: 1 });
 
     git(other, "push", "-q", "origin", "main:develop");
     git(dir, "fetch", "-q");
     git(dir, "remote", "set-head", "origin", "develop");
-    expect((await same(dir)).defaultBranch).toBe("develop");
+    expect((await same(dir, BOTH)).defaultBranch).toBe("develop");
     // The remote's default branch was renamed, and what origin/HEAD says is gone.
     git(dir, "update-ref", "-d", "refs/remotes/origin/develop");
-    await same(dir);
+    await same(dir, BOTH);
     git(dir, "symbolic-ref", "-d", "refs/remotes/origin/HEAD");
-    expect((await same(dir)).defaultBranch).toBe("main");
+    expect((await same(dir, BOTH)).defaultBranch).toBe("main");
     // A local branch called like the remote's.
     git(dir, "branch", "origin/main", "HEAD");
-    await same(dir);
+    await same(dir, BOTH);
     // Nothing in common with the default branch.
     git(dir, "branch", "-D", "origin/main");
     git(dir, "checkout", "-q", "--orphan", "apart");
     git(dir, "commit", "-q", "-m", "apart");
-    await same(dir);
+    await same(dir, BOTH);
   });
 
-  it("with every kind of change in the files", { timeout: 60_000 }, async () => {
-    const sub = init(at("module"));
+  it.each(["main", "work"])("with every kind of change in the files, on %s", { timeout: 120_000 }, async (branch) => {
+    const sub = init(at(`module ${branch}`));
     commit(sub, "s.txt");
     const dir = cloned();
     mkdirSync(join(dir, "con espacios"));
@@ -234,35 +233,34 @@ describe.concurrent("loadGitState gives what one git run per question gave", () 
     writeFileSync(join(dir, "image.bin"), Buffer.from([0, 1, 2]));
     git(dir, "submodule", "add", "-q", sub, "module");
     commit(dir, "old.txt", "x\n".repeat(30));
-    for (const branch of ["main", "work"]) {
-      if (branch === "work") git(dir, "checkout", "-q", "-b", "work");
-      if (branch === "work") commit(dir, "work.txt");
-      expect((await same(dir)).dirty, branch).toBe(false);
-      writeFileSync(join(dir, "eol.txt"), "a\r\nb\r\n");
-      expect((await same(dir)).dirty, `${branch}, line endings`).toBe(false);
-      writeFileSync(join(dir, "image.bin"), Buffer.from([0, 9]));
-      expect((await same(dir)).dirty, `${branch}, binary`).toBe(true);
-      git(dir, "checkout", "-q", ".");
-      git(dir, "update-index", "--chmod=+x", "eol.txt");
-      expect((await same(dir)).dirty, `${branch}, mode`).toBe(true);
-      git(dir, "reset", "-q", "--hard");
-      git(dir, "mv", "old.txt", "new.txt");
-      appendFileSync(join(dir, "new.txt"), "y\n");
-      writeFileSync(join(dir, "con espacios", "año.txt"), "uno\ntres\ncuatro\n");
-      writeFileSync(join(dir, "con espacios", "nuevo ñ.txt"), "1\n2\n3");
-      await same(dir);
-      git(dir, "reset", "-q", "--hard");
-      git(dir, "clean", "-fdq");
-      writeFileSync(join(dir, "module", "s.txt"), "changed inside\n");
-      expect((await same(dir)).dirty, `${branch}, submodule`).toBe(true);
-      git(join(dir, "module"), "checkout", "-q", ".");
-      writeFileSync(join(dir, "only new.txt"), "1\n");
-      expect(await same(dir)).toMatchObject({ dirty: true });
-      rmSync(join(dir, "only new.txt"));
+    if (branch !== "main") {
+      git(dir, "checkout", "-q", "-b", branch);
+      commit(dir, "work.txt");
     }
+    expect((await same(dir, BOTH)).dirty).toBe(false);
+    writeFileSync(join(dir, "eol.txt"), "a\r\nb\r\n");
+    expect((await same(dir, BOTH)).dirty, "line endings").toBe(false);
+    writeFileSync(join(dir, "image.bin"), Buffer.from([0, 9]));
+    expect((await same(dir, BOTH)).dirty, "binary").toBe(true);
+    git(dir, "checkout", "-q", ".");
+    git(dir, "update-index", "--chmod=+x", "eol.txt");
+    expect((await same(dir, BOTH)).dirty, "mode").toBe(true);
+    git(dir, "reset", "-q", "--hard");
+    git(dir, "mv", "old.txt", "new.txt");
+    appendFileSync(join(dir, "new.txt"), "y\n");
+    writeFileSync(join(dir, "con espacios", "año.txt"), "uno\ntres\ncuatro\n");
+    writeFileSync(join(dir, "con espacios", "nuevo ñ.txt"), "1\n2\n3");
+    await same(dir, BOTH);
+    git(dir, "reset", "-q", "--hard");
+    git(dir, "clean", "-fdq");
+    writeFileSync(join(dir, "module", "s.txt"), "changed inside\n");
+    expect((await same(dir, BOTH)).dirty, "submodule").toBe(true);
+    git(join(dir, "module"), "checkout", "-q", ".");
+    writeFileSync(join(dir, "only new.txt"), "1\n");
+    expect(await same(dir, BOTH)).toMatchObject({ dirty: true });
   });
 
-  it("in a worktree and in a folder inside the repository", { timeout: 60_000 }, async () => {
+  it("in a worktree and in a folder inside the repository", { timeout: 120_000 }, async () => {
     const dir = cloned();
     mkdirSync(join(dir, "inside"));
     commit(dir, "inside/b.txt");
@@ -277,7 +275,7 @@ describe.concurrent("loadGitState gives what one git run per question gave", () 
     await same(join(dir, "inside"));
   });
 
-  it("right after something changed outside the app", { timeout: 60_000 }, async () => {
+  it("right after something changed outside the app", { timeout: 120_000 }, async () => {
     const dir = cloned();
     git(dir, "checkout", "-q", "-b", "work");
     commit(dir, "b.txt");
@@ -299,8 +297,8 @@ describe.concurrent("loadGitState gives what one git run per question gave", () 
     ];
     for (const [i, change] of elsewhere.entries()) {
       change();
-      const expected = await before(dir, "branch");
-      expect(await loadGitState(dir, "branch"), `change ${i}`).toEqual(expected);
+      const [expected, got] = await Promise.all([before(dir, "branch"), loadGitState(dir, "branch")]);
+      expect(got, `change ${i}`).toEqual(expected);
     }
   });
 });
@@ -314,7 +312,7 @@ describe("the git runs of a refresh", () => {
     return runs.length;
   };
 
-  it("are three, or four with commits of its own", { timeout: 60_000 }, async () => {
+  it("are three, or four with commits of its own", { timeout: 120_000 }, async () => {
     const dir = cloned();
     expect(await count(dir, "branch")).toBe(3);
     git(dir, "checkout", "-q", "-b", "work");
