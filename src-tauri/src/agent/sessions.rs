@@ -110,7 +110,7 @@ fn purge_trash(dir: &str, keep: Duration) {
     }
 }
 
-fn is_deleted(workspace: &str, session_id: &str) -> bool {
+pub(crate) fn session_is_deleted(workspace: &str, session_id: &str) -> bool {
     deleted_mark(workspace, session_id).is_ok_and(|p| vfs::exists(&p))
 }
 
@@ -154,7 +154,7 @@ pub fn nyxs_session_append(
     line: String,
 ) -> Result<(), String> {
     with_session(&workspace, &session_id, || {
-        if is_deleted(&workspace, &session_id) {
+        if session_is_deleted(&workspace, &session_id) {
             return Ok(());
         }
         let path = session_jsonl(&workspace, &session_id)?;
@@ -431,7 +431,7 @@ fn write_transcript(
     bytes: &[u8],
     known: Option<TranscriptStamp>,
 ) -> Result<TranscriptSave, String> {
-    if is_deleted(workspace, session_id) {
+    if session_is_deleted(workspace, session_id) {
         return Ok(TranscriptSave::default());
     }
     let path = session_jsonl(workspace, session_id)?;
@@ -487,7 +487,7 @@ pub fn nyxs_session_write_meta(
     expected: Option<String>,
 ) -> Result<bool, String> {
     with_session(&workspace, &session_id, || {
-        if is_deleted(&workspace, &session_id) {
+        if session_is_deleted(&workspace, &session_id) {
             return Ok(true);
         }
         let path = session_meta_path(&workspace, &session_id)?;
@@ -897,7 +897,7 @@ mod list_tests {
         std::thread::sleep(Duration::from_millis(20));
         purge_trash(&dir, Duration::ZERO);
         assert!(!nyxs_session_restore(ws.clone(), id.clone()).unwrap());
-        assert!(ids().is_empty() && is_deleted(&ws, &id));
+        assert!(ids().is_empty() && session_is_deleted(&ws, &id));
         let _ = fs::remove_dir_all(dir);
     }
 
@@ -1026,7 +1026,9 @@ mod list_tests {
 pub fn nyxs_session_delete(workspace: String, session_id: String) -> Result<(), String> {
     with_session(&workspace, &session_id, || {
         delete_session(&workspace, &session_id)
-    })
+    })?;
+    crate::room::session_deleted(&workspace);
+    Ok(())
 }
 
 fn delete_session(workspace: &str, session_id: &str) -> Result<(), String> {
@@ -1053,9 +1055,13 @@ fn delete_session(workspace: &str, session_id: &str) -> Result<(), String> {
 /// its transcript is no longer there.
 #[tauri::command(async)]
 pub fn nyxs_session_restore(workspace: String, session_id: String) -> Result<bool, String> {
-    with_session(&workspace, &session_id, || {
+    let back = with_session(&workspace, &session_id, || {
         restore_session(&workspace, &session_id)
-    })
+    })?;
+    if back {
+        crate::room::session_restored(&workspace, &session_id);
+    }
+    Ok(back)
 }
 
 fn restore_session(workspace: &str, session_id: &str) -> Result<bool, String> {

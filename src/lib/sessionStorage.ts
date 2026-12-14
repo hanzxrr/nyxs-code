@@ -4,6 +4,7 @@ import { descendantsOf } from "@/lib/sessionTree";
 import type { SessionPrLink } from "@/lib/sessionPrLinks";
 import type { Chat } from "@/lib/chatStore";
 import { withoutRepeated } from "@/lib/chatMessages";
+import { refreshRoom } from "@/lib/room/roomStore";
 import { showFileNotice } from "@/lib/fileNotices";
 import { withoutOldToolImages } from "@/lib/toolImageHistory";
 import { messageLine } from "@/lib/messageLine";
@@ -712,6 +713,7 @@ export async function deleteSession(
   deletedSessions.add(sessionId);
   if (!isTauri || !workspace) return;
   await withMetaLock(workspace, sessionId, () => invoke("nyxs_session_delete", { workspace, sessionId }));
+  refreshRoom(workspace);
 }
 
 /** Brings back a session whose delete the user undid. False when its files are gone already. */
@@ -721,7 +723,10 @@ export async function restoreSession(workspace: string | null, sessionId: string
   // late save of the stopped turn can't write in between.
   return withMetaLock(workspace, sessionId, async () => {
     const back = await invoke<boolean>("nyxs_session_restore", { workspace, sessionId });
-    if (back) deletedSessions.delete(sessionId);
+    if (back) {
+      deletedSessions.delete(sessionId);
+      refreshRoom(workspace);
+    }
     return back;
   });
 }

@@ -67,6 +67,12 @@ export async function loadRoom(workspace: string): Promise<void> {
   await inLine(key, async () => publish(key, await invoke<RoomMessage[]>("room_list", { workspace })));
 }
 
+/** Reads the room again if it was read before: a deleted session's messages went with it, or came
+ *  back with it (room.rs). */
+export function refreshRoom(workspace: string): void {
+  if (rooms.has(roomKey(workspace))) void loadRoom(workspace).catch((e) => console.warn("[room] couldn't read it:", e));
+}
+
 /** The room, read from disk the first time. */
 export async function ensureRoom(workspace: string): Promise<RoomMessage[]> {
   if (!rooms.has(roomKey(workspace))) await loadRoom(workspace);

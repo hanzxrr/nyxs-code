@@ -20,6 +20,9 @@ approved the look (bubbles only, no status block, no automatic lines) and these 
   whose turn the user stopped.
 - **A session's message is never the user's permission.** The mail says so, and a question to a
   session in a wider permission mode asks the user (`roomPostAsks` in `permissions.ts`).
+- **A deleted session takes its messages with it** (`take_orphans` in `room.rs`): what it wrote, what
+  was only for it and, with one session left at most, the rest of the talk. Agreements in force stay.
+  Undoing the delete brings them back, for 7 days.
 - Two sessions that go back and forth `ROUND_LIMIT` times are told to ask the user.
 
 ## Where things are

@@ -3,11 +3,20 @@
 //! project. The frontend (`src/lib/room/`) decides who gets each message; this only keeps them.
 
 use serde::{Deserialize, Serialize};
+use std::collections::{BTreeMap, BTreeSet};
 use std::path::{Path, PathBuf};
 use std::sync::{Mutex, OnceLock};
+use std::time::Duration;
 
 /// The most messages kept per project: the oldest go first. Agreements in force always stay.
 const MAX_MESSAGES: usize = 600;
+
+/// The senders and recipients that aren't sessions: the user and the app itself.
+const NOT_SESSIONS: [&str; 2] = ["user", "nyxs"];
+
+/// How long the messages that went with a deleted session wait for the user to take the delete
+/// back: as long as the session's own files.
+const KEEP_DELETED: Duration = Duration::from_secs(7 * 86_400);
 
 #[derive(Serialize, Deserialize, Clone, Debug, PartialEq)]
 #[serde(rename_all = "camelCase")]
@@ -113,10 +122,146 @@ fn update(
     Ok(())
 }
 
+/// Takes out what no longer says anything to anyone once sessions are deleted (`gone`): what they
+/// wrote, what was only for them and, with one session left at most, the rest of the talk. The
+/// agreements in force stay. Each message comes with the deleted session it goes with.
+fn take_orphans(
+    list: &mut Vec<RoomMessage>,
+    gone: impl Fn(&str) -> bool,
+) -> Vec<(String, RoomMessage)> {
+    let in_force = |m: &RoomMessage| m.agreement == Some(true);
+    let sessions: BTreeSet<String> = list
+        .iter()
+        .filter(|m| !in_force(m))
+        .flat_map(|m| std::iter::once(&m.from).chain(&m.to))
+        .filter(|id| !NOT_SESSIONS.contains(&id.as_str()))
+        .cloned()
+        .collect();
+    let (left, here): (BTreeSet<String>, BTreeSet<String>) =
+        sessions.into_iter().partition(|id| gone(id));
+    let Some(any) = left.first() else {
+        return Vec::new();
+    };
+    let mut out = Vec::new();
+    list.retain(|m| {
+        let goes_with = if in_force(m) {
+            None
+        } else if left.contains(&m.from) {
+            Some(&m.from)
+        } else if !m.to.is_empty() && m.to.iter().all(|id| left.contains(id)) {
+            m.to.first()
+        } else if here.len() <= 1 {
+            Some(any)
+        } else {
+            None
+        };
+        if let Some(id) = goes_with {
+            out.push((id.clone(), m.clone()));
+        }
+        goes_with.is_none()
+    });
+    out
+}
+
+/// Where the messages that went with a deleted session wait.
+fn kept_path(room: &Path, session: &str) -> PathBuf {
+    let name: String = session
+        .chars()
+        .map(|c| {
+            if c.is_ascii_alphanumeric() || c == '-' {
+                c
+            } else {
+                '_'
+            }
+        })
+        .collect();
+    room.with_file_name("deleted").join(format!("{name}.json"))
+}
+
+fn keep(room: &Path, orphans: Vec<(String, RoomMessage)>) -> Result<(), String> {
+    let mut by_session = BTreeMap::<String, Vec<RoomMessage>>::new();
+    for (session, message) in orphans {
+        by_session.entry(session).or_default().push(message);
+    }
+    for (session, messages) in by_session {
+        let path = kept_path(room, &session);
+        let mut all = read(&path)?;
+        all.extend(messages);
+        write(&path, &all)?;
+    }
+    let Ok(files) = std::fs::read_dir(room.with_file_name("deleted")) else {
+        return Ok(());
+    };
+    for file in files.flatten() {
+        let age = file.metadata().and_then(|m| m.modified()).ok();
+        if age
+            .and_then(|t| t.elapsed().ok())
+            .is_some_and(|a| a > KEEP_DELETED)
+        {
+            let _ = std::fs::remove_file(file.path());
+        }
+    }
+    Ok(())
+}
+
+/// The room without what went with the sessions deleted (`take_orphans`).
+fn swept(workspace: &str, gone: impl Fn(&str) -> bool) -> Result<Vec<RoomMessage>, String> {
+    let _guard = lock();
+    let path = room_path(workspace)?;
+    let mut list = read(&path)?;
+    let orphans = take_orphans(&mut list, gone);
+    if !orphans.is_empty() {
+        keep(&path, orphans)?;
+        write(&path, &list)?;
+    }
+    Ok(list)
+}
+
+/// A session of the project was deleted: what it leaves in the room goes with it.
+pub fn session_deleted(workspace: &str) {
+    if let Err(e) = swept(workspace, |id| {
+        crate::agent::session_is_deleted(workspace, id)
+    }) {
+        log::warn!("room: couldn't clear a deleted session's messages: {e}");
+    }
+}
+
+/// The user took a session's delete back: its messages return to the room.
+pub fn session_restored(workspace: &str, session: &str) {
+    let back = || -> Result<(), String> {
+        let kept = kept_path(&room_path(workspace)?, session);
+        let messages = {
+            let _guard = lock();
+            read(&kept)?
+        };
+        if messages.is_empty() {
+            return Ok(());
+        }
+        update(workspace, |list| {
+            for m in messages {
+                if !list.iter().any(|x| x.id == m.id) {
+                    list.push(m);
+                }
+            }
+            list.sort_by(|a, b| a.created_at.total_cmp(&b.created_at));
+            prune(list);
+            true
+        })?;
+        std::fs::remove_file(&kept).map_err(|e| e.to_string())
+    };
+    if let Err(e) = back() {
+        log::warn!("room: couldn't bring a restored session's messages back: {e}");
+    }
+}
+
+/// Also clears what sessions deleted by another Nyxs, or an older one, left. Not for a remote
+/// project, where asking about each one is a trip over SSH: there only a delete does it.
 #[tauri::command(async)]
 pub fn room_list(workspace: String) -> Result<Vec<RoomMessage>, String> {
-    let _guard = lock();
-    read(&room_path(&workspace)?)
+    let remote = crate::remote::is_remote(&workspace);
+    swept(&workspace, |id| {
+        !remote && crate::agent::session_is_deleted(&workspace, id)
+    })
 }
 
 #[tauri::command(async)]
@@ -252,6 +397,68 @@ mod tests {
         assert_eq!((m.agreement, m.untold), (Some(false), vec!["s2".into()]));
         room_mark_read(ws.0.clone(), vec!["a".into()], "s2".into()).unwrap();
         assert!(room_list(ws.0.clone()).unwrap()[0].untold.is_empty());
+    }
+
+    fn between(id: &str, from: &str, to: &[&str]) -> RoomMessage {
+        RoomMessage {
+            from: from.into(),
+            to: to.iter().map(|s| s.to_string()).collect(),
+            ..message(id)
+        }
+    }
+
+    fn ids(list: &[RoomMessage]) -> Vec<&str> {
+        list.iter().map(|m| m.id.as_str()).collect()
+    }
+
+    #[test]
+    fn a_deleted_sessions_messages_go_and_return_with_it() {
+        let ws = TestProject::new("deleted");
+        for (at, m) in [
+            between("its-own", "gone", &["a"]),
+            between("for-it", "a", &["gone"]),
+            between("for-both", "a", &["gone", "b"]),
+            between("others", "b", &["a"]),
+            between("user-to-it", "user", &["gone"]),
+        ]
+        .into_iter()
+        .enumerate()
+        {
+            let created_at = at as f64;
+            room_add(ws.0.clone(), RoomMessage { created_at, ..m }).unwrap();
+        }
+        let left = swept(&ws.0, |id| id == "gone").unwrap();
+        assert_eq!(ids(&left), ["for-both", "others"]);
+        session_restored(&ws.0, "gone");
+        let back = swept(&ws.0, |_| false).unwrap();
+        assert_eq!(
+            ids(&back),
+            ["its-own", "for-it", "for-both", "others", "user-to-it"]
+        );
+    }
+
+    #[test]
+    fn with_one_session_left_only_the_agreements_in_force_stay() {
+        let mut list = vec![
+            between("news", "a", &[]),
+            between("to-user", "a", &["user"]),
+            RoomMessage {
+                agreement: Some(true),
+                ..between("agreed", "gone", &[])
+            },
+            RoomMessage {
+                agreement: Some(false),
+                ..between("dropped", "gone", &[])
+            },
+        ];
+        assert_eq!(take_orphans(&mut list, |id| id == "gone").len(), 3);
+        assert_eq!(ids(&list), ["agreed"]);
+        // What the one left writes afterwards stays, with the agreement of the deleted one there.
+        list.push(between("later", "a", &[]));
+        assert!(take_orphans(&mut list, |id| id == "gone").is_empty());
+        // Nobody was deleted: a session alone in its room keeps what it wrote.
+        let mut alone = vec![between("news", "a", &[])];
+        assert!(take_orphans(&mut alone, |_| false).is_empty());
     }
 
     #[test]
