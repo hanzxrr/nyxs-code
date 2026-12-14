@@ -98,6 +98,8 @@ mod account;
 mod agent_cli;
 mod artifacts;
 mod attachments;
+#[cfg(test)]
+mod chat_leftovers;
 mod claude_code;
 mod cli_accounts;
 mod cli_install;
