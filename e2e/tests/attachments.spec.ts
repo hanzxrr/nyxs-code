@@ -85,8 +85,11 @@ test("files held over the chat cover it with the drop sign until they leave", as
     }, type);
   const sign = page.locator("[data-file-drop-overlay]");
 
-  await drag("dragenter");
-  await expect(sign).toHaveText("Drop files here");
+  // `app()` returns before the chat is on screen, and until then there is nothing to drag over.
+  await expect(async () => {
+    await drag("dragenter");
+    await expect(sign).toHaveText("Drop files here", { timeout: 500 });
+  }).toPass();
   const [zone, box] = await Promise.all([page.locator("[data-file-drop-zone]").boundingBox(), sign.boundingBox()]);
   expect(Math.round(box!.width)).toBe(Math.round(zone!.width) - 18);
   expect(Math.round(box!.height)).toBe(Math.round(zone!.height) - 18);
