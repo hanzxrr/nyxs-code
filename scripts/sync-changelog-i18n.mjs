@@ -5,13 +5,13 @@
 // improved / fixed lists, one file per language, loaded only when What's new opens.
 //
 // Usage: node scripts/sync-changelog-i18n.mjs [<site landing dir>]
-// The dir defaults to $NYXS_SITE_DIR, then ../nyxsdev/landing, then ../nyxs-backend/landing.
+// The dir defaults to $NYXS_SITE_DIR, then ../nyxs-backend/landing.
 import { existsSync, mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import { dirname, join, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 
 const root = resolve(dirname(fileURLToPath(import.meta.url)), "..");
-const candidates = [process.argv[2], process.env.NYXS_SITE_DIR, join(root, "../nyxsdev/landing"), join(root, "../nyxs-backend/landing")];
+const candidates = [process.argv[2], process.env.NYXS_SITE_DIR, join(root, "../nyxs-backend/landing")];
 const site = candidates.find((d) => d && existsSync(join(d, "scripts/changelog/i18n")));
 if (!site) {
   console.error("sync-changelog-i18n: no website checkout found; pass its landing dir.");

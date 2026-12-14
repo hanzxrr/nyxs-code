@@ -57,7 +57,7 @@ or multi-line strings.
 
 ### The website draws the app — update it with every visual change
 
-nyxs.dev (`E:\nyxs-backend\landing`) shows the app in about 70 pictures rebuilt in HTML: the
+nyxs.dev (`C:\nyxs-backend\landing`) shows the app in about 70 pictures rebuilt in HTML: the
 landing hero and rows, the docs figures, blog covers and changelog figures, in ten languages.
 Any change in `src/` that a user can see (layout, a label or its translation, an icon, a button,
 menu item, setting or view added, renamed or removed) also updates every picture that shows it,

@@ -9,7 +9,7 @@ use serde::Serialize;
 use serde_json::Value;
 
 /// The folder the CLI keeps a project's sessions in: its path with every character that isn't
-/// a letter or digit turned into "-" (`D:\optimicer` → `D--optimicer`).
+/// a letter or digit turned into "-" (`C:\nyxs-code` → `C--nyxs-code`).
 pub(crate) fn project_dir(workspace: &str) -> Option<PathBuf> {
     let base = std::env::var_os("CLAUDE_CONFIG_DIR")
         .map(PathBuf::from)

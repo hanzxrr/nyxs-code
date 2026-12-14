@@ -65,7 +65,7 @@ All must pass. Fix failures before releasing.
   from `src/lib/changelogI18n/<lang>.json`, a copy of the website's translations. Translate the
   entry with the website's `scripts/changelog/i18n-tool.mjs` (`todo` → translate → `merge` →
   `check`, as in the website steps below), then `node scripts/sync-changelog-i18n.mjs` (it finds
-  the website at `$NYXS_SITE_DIR`, `../nyxsdev/landing` or `../nyxs-backend/landing`) and commit
+  the website at `$NYXS_SITE_DIR` or `../nyxs-backend/landing`) and commit
   the JSON files with the release. A version left untranslated shows in English there.
 - Give the entry its update card (`card`): the animated slides the installed app shows when it
   offers this version. Follow the `nyxs-update-card` skill, and don't tag until its unit test
@@ -120,7 +120,7 @@ landing's version and news line, and any docs or pictures the release changed. I
 "sacar la release": never ask whether to do it, and never stop before it's live.
 
 - **Prepare it while CI and the Release workflow run** (the changelog entry is already in
-  `changelog.ts`): translate, build, check and commit in `E:\nyxs-backend`.
+  `changelog.ts`): translate, build, check and commit in `C:\nyxs-backend`.
 - **Push it as soon as the release is published** (`gh release view vX.Y.Z -R nyxs-code/nyxs-code`
   lists the assets): not earlier, because the hero links to the new version's changelog page and
   the download buttons read the latest release; not later, and never left for the user to ask.

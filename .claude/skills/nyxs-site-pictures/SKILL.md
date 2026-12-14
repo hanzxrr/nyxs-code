@@ -5,7 +5,7 @@ description: Keep the pictures of the app on nyxs.dev (landing hero and rows, do
 
 # The site draws the app: keep every picture in step
 
-nyxs.dev (`E:\nyxs-backend\landing`) shows the app in about 70 pictures, each the app's real
+nyxs.dev (`C:\nyxs-backend\landing`) shows the app in about 70 pictures, each the app's real
 markup rebuilt in HTML with its texts, icons and colours, in ten languages. When the app changes
 and they don't, the site shows a product that no longer exists. That happened with the sidebar,
 the composer and the account button in the landing hero.
@@ -21,7 +21,7 @@ you touched: its old texts (from `src/locales/en-US.ts`), the lucide icons it us
 distinctive words.
 
 ```bash
-cd /e/nyxs-backend/landing
+cd /c/nyxs-backend/landing
 grep -rln --include=*.html --include=*.css --include=*.mjs --include=*.cjs \
   -e "Old label" -e "icon-name" \
   index.html docs/_src/mocks blog/_src scripts/changelog css/shots.css css/mockups.css
@@ -57,7 +57,7 @@ pictures get added:
 
 ## 2. Update each copy from the app's code
 
-Follow the `nyxs-landing` skill in the site repo (`E:\nyxs-backend\.claude\skills\nyxs-landing\SKILL.md`,
+Follow the `nyxs-landing` skill in the site repo (`C:\nyxs-backend\.claude\skills\nyxs-landing\SKILL.md`,
 section "Pictures of the app"). In short:
 
 1. Copy from the component itself: sizes (Tailwind → px), spacing, texts, lucide icons, colours
@@ -78,7 +78,7 @@ the picture and in the docs text that names it.
 
 ## 3. Rebuild, check, show
 
-From `E:\nyxs-backend` (all generators, since several copy the same markup):
+From `C:\nyxs-backend` (all generators, since several copy the same markup):
 
 ```bash
 node landing/scripts/build-landing.mjs        # the landing in each language

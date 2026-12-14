@@ -5,7 +5,7 @@ description: How to check a Nyxs change in the running dev app without disturbin
 
 # Checking a change in the dev app
 
-The user keeps their own sessions open in the dev app (`E:\optimicer\src-tauri\target\debug\app.exe`,
+The user keeps their own sessions open in the dev app (`C:\nyxs-code\src-tauri\target\debug\app.exe`,
 served from `http://localhost:1420`) and in the installed Nyxs. Both read the same sessions.
 
 ## Before

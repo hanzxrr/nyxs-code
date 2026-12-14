@@ -106,7 +106,7 @@ pub struct ClaudeMemory {
 }
 
 /// Claude Code names a project's folder after its path with every non-alphanumeric character
-/// turned into `-` (`D:\optimicer` → `D--optimicer`).
+/// turned into `-` (`C:\nyxs-code` → `C--nyxs-code`).
 fn claude_project_slug(workspace: &str) -> String {
     workspace
         .trim_end_matches(['\\', '/'])

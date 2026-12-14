@@ -298,7 +298,7 @@ fn copy_all(from: &Path, to: &Path) {
 }
 
 /// Converts a COPY of a real project of the first design and renders it on the runtime.
-/// `NYXS_VIDEO_LEGACY_SAMPLE=D:\optimicer\videos\nyxs-demo-2 cargo test --lib
+/// `NYXS_VIDEO_LEGACY_SAMPLE=<project folder> cargo test --lib
 /// video::e2e_tests::converts -- --ignored --nocapture` (needs the runtime test above first).
 #[test]
 #[ignore]

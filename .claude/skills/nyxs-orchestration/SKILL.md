@@ -1,11 +1,11 @@
 ---
 name: nyxs-orchestration
-description: How to work alongside other Nyxs sessions on the same checkout and repos, and how to hand work to a new session. Use when orchestrating several sessions, creating a session for a task (create_session), committing or pushing while other sessions may be editing E:\optimicer or E:\nyxs-backend, or before a release.
+description: How to work alongside other Nyxs sessions on the same checkout and repos, and how to hand work to a new session. Use when orchestrating several sessions, creating a session for a task (create_session), committing or pushing while other sessions may be editing C:\nyxs-code or C:\nyxs-backend, or before a release.
 ---
 
 # Several sessions, one checkout
 
-The user often runs several sessions at once on `E:\optimicer` and `E:\nyxs-backend`. They share
+The user often runs several sessions at once on `C:\nyxs-code` and `C:\nyxs-backend`. They share
 the working tree, the dev app and the repos' `main`.
 
 ## Commits

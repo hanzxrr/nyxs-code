@@ -27,7 +27,7 @@ tools `start_thread_session`, `message_thread`, `fetch_thread`, `ask_decision`,
 thread lifecycle quiet 3 days / auto-resolve 7 days). The mockup the user approved is option 1 of
 the design conversation (project view with coordinator chat, thread cards, overview panel).
 
-## Phase 1 — Projects and local threads (app, `E:\optimicer`)
+## Phase 1 — Projects and local threads (app, `C:\nyxs-code`)
 
 ### Data
 
@@ -78,9 +78,9 @@ CLI agents through the `nyxs-sessions` MCP server):
 
 ### Pieces
 
-1. **Cloud API** in `E:\nyxs-backend\server` (Express, existing `requireAuth` with the Nyxs
+1. **Cloud API** in `C:\nyxs-backend\server` (Express, existing `requireAuth` with the Nyxs
    account token, Postgres `nyxsdev`): tables `cloud_threads`, `cloud_events`, `cloud_secrets`.
-2. **Runner** (`E:\nyxs-backend\cloud-runner`, a Node service deployed on tnp-ai, not public):
+2. **Runner** (`C:\nyxs-backend\cloud-runner`, a Node service deployed on tnp-ai, not public):
    claims queued turns, runs each in a sandboxed container, streams events into the API's DB.
 3. **Worker image** `nyxs-cloud-worker`: Linux build of Nyxs run headless (`nyxs --headless`)
    under Xvfb, plus git, gh, node and the agent CLIs (claude, codex, gemini…) so CLI providers

@@ -91,7 +91,7 @@ The built-in browser is signed in as @nyxscode.
    are kept; X shows "N characters remaining"). Check it with
    `eval` on `[data-testid="tweetTextarea_0"]`'s `innerText`.
 2. The image: the browser's `upload` only reads files inside the project, so copy the PNG into
-   `E:\optimicer` for the moment, `upload` it to `input[data-testid="fileInput"]`, and delete the
+   `C:\nyxs-code` for the moment, `upload` it to `input[data-testid="fileInput"]`, and delete the
    copy right after (it must never be committed).
 3. Alt text: "Add description" → X asks whether to generate one; that prompt's "No, thanks" closes
    the whole dialog, so open "Add description" again, `fill` the box with what the image shows and
