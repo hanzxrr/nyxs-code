@@ -5,7 +5,9 @@
 //!
 //! Each note has a kind, a date, the session it comes from and a topic, its stable key: reading a
 //! source again (a memory edited, a transcript that grew) replaces its notes instead of adding
-//! copies. Transcripts only grow, so each sync reads just the lines added since the last one.
+//! copies. Claude Code's transcripts only grow, so each sync reads just the lines added since the
+//! last one; Nyxs' own are written over while a reply runs, on a rewind or on a merge, so the lines
+//! of one that changed are compared with those known and only the new ones are read into notes.
 
 use std::collections::{HashMap, HashSet};
 use std::fs;
@@ -79,7 +81,8 @@ struct SourceState {
     /// How far a transcript was read, up to its last whole line.
     offset: u64,
     /// For a Claude Code transcript: how it was run ("cli" in a terminal), which says whether its
-    /// messages are indexed here or from Nyxs' own copy of the session.
+    /// messages are indexed here or from Nyxs' own copy of the session. For a Nyxs one: its lines
+    /// (`known_lines`).
     entry: String,
     /// The session's title, for the notes its later lines add.
     title: String,
@@ -134,10 +137,9 @@ fn cut(text: &str, max: usize) -> String {
     }
 }
 
-/// Adds a note, in place of the one with the same topic if there is one.
-fn put(tx: &Transaction, source: &str, n: Note) -> Result<(), String> {
+fn drop_note(tx: &Transaction, topic: &str) -> Result<(), String> {
     let old: Option<i64> = tx
-        .query_row("SELECT id FROM notes WHERE topic = ?1", [&n.topic], |r| {
+        .query_row("SELECT id FROM notes WHERE topic = ?1", [topic], |r| {
             r.get(0)
         })
         .optional()
@@ -148,6 +150,12 @@ fn put(tx: &Transaction, source: &str, n: Note) -> Result<(), String> {
         tx.execute("DELETE FROM notes WHERE id = ?1", [id])
             .map_err(sql)?;
     }
+    Ok(())
+}
+
+/// Adds a note, in place of the one with the same topic if there is one.
+fn put(tx: &Transaction, source: &str, n: Note) -> Result<(), String> {
+    drop_note(tx, &n.topic)?;
     let body = cut(n.body.trim(), MAX_NOTE_CHARS);
     tx.execute(
         "INSERT INTO notes(topic, source, kind, title, at, session, body) VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7)",
@@ -226,6 +234,126 @@ fn read_new_lines(
     Ok(true)
 }
 
+/// Starts what `SourceState::entry` keeps of a Nyxs transcript. One without it was read by a
+/// version that took transcripts for files that only grow, and lost the end of the replies it read
+/// halfway: it's read whole again, once.
+const LINES_MARK: &str = "lines1";
+
+/// The messages of a Nyxs transcript as last read: the hash of each one's line, by its id.
+fn known_lines(entry: &str) -> Option<HashMap<String, u64>> {
+    let rows = entry.strip_prefix(LINES_MARK)?;
+    Some(
+        rows.lines()
+            .filter_map(|row| {
+                let (hash, id) = row.split_once(' ')?;
+                Some((id.to_string(), u64::from_str_radix(hash, 16).ok()?))
+            })
+            .collect(),
+    )
+}
+
+fn line_hash(line: &[u8]) -> u64 {
+    use std::hash::{Hash, Hasher};
+    let mut h = std::collections::hash_map::DefaultHasher::new();
+    line.hash(&mut h);
+    h.finish()
+}
+
+fn message_topic(session: &str, message: &str) -> String {
+    format!("msg:nyxs:{session}:{message}")
+}
+
+/// The note of a Nyxs message, none when it shows no text.
+fn message_note(v: &Value, session: &str, id: &str, title: &str) -> Option<Note> {
+    let who = match v["role"].as_str()? {
+        "user" => "User",
+        "assistant" => "Agent",
+        _ => return None,
+    };
+    let text = visible_text(v["content"].as_str()?);
+    if text.is_empty() {
+        return None;
+    }
+    Some(Note {
+        topic: message_topic(session, id),
+        kind: "message",
+        title: title.to_string(),
+        at: v["createdAt"].as_i64().unwrap_or(0),
+        session: session.to_string(),
+        body: format!("{who}: {text}"),
+    })
+}
+
+/// Brings a Nyxs transcript's notes up to date. Any line of it may have changed since the last
+/// sync, so its lines are told by their hash: a known one isn't parsed, and one that's gone takes
+/// its note along. A last line still being written is left for the next sync.
+fn read_session(
+    tx: &Transaction,
+    source: &str,
+    path: &Path,
+    session: &str,
+    title: &str,
+    state: &mut SourceState,
+) -> Result<bool, String> {
+    let Ok(meta) = fs::metadata(path) else {
+        return Ok(false);
+    };
+    let stamp = stamp_of(&meta);
+    let known = known_lines(&state.entry);
+    if known.is_some() && state.stamp == stamp {
+        return Ok(false);
+    }
+    if known.is_none() {
+        drop_source(tx, source)?;
+    }
+    let known = known.unwrap_or_default();
+    let ids: HashMap<u64, &str> = known.iter().map(|(id, h)| (*h, id.as_str())).collect();
+    let read_err = |e: std::io::Error| format!("{}: {e}", path.display());
+    let mut reader = BufReader::with_capacity(1 << 16, fs::File::open(path).map_err(read_err)?);
+    let mut buf = Vec::new();
+    let mut now: HashMap<String, u64> = HashMap::new();
+    // Read again here: a message saved twice (v0.8.102 could) counts as its last line says.
+    let mut again: HashSet<String> = HashSet::new();
+    state.offset = 0;
+    loop {
+        buf.clear();
+        let n = reader.read_until(b'\n', &mut buf).map_err(read_err)?;
+        if n == 0 || buf.last() != Some(&b'\n') {
+            break;
+        }
+        state.offset += n as u64;
+        let hash = line_hash(&buf);
+        if let Some(id) = ids.get(&hash).filter(|id| !again.contains(**id)) {
+            now.insert(id.to_string(), hash);
+            continue;
+        }
+        let Ok(v) = serde_json::from_slice::<Value>(&buf) else {
+            continue;
+        };
+        let id = v["id"]
+            .as_str()
+            .filter(|id| !id.is_empty() && !id.contains(['\n', '\r']))
+            .map_or_else(|| format!("{hash:x}"), str::to_string);
+        match message_note(&v, session, &id, title) {
+            Some(note) => put(tx, source, note)?,
+            None => drop_note(tx, &message_topic(session, &id))?,
+        }
+        now.insert(id.clone(), hash);
+        again.insert(id);
+    }
+    for id in known.keys().filter(|id| !now.contains_key(*id)) {
+        drop_note(tx, &message_topic(session, id))?;
+    }
+    state.entry = LINES_MARK.to_string();
+    for (id, hash) in &now {
+        state.entry.push_str(&format!("\n{hash:x} {id}"));
+    }
+    state.title = title.to_string();
+    state.stamp = stamp;
+    save_state(tx, source, state)?;
+    Ok(true)
+}
+
 /// What a Nyxs transcript line shows the user: its text without the tool calls, their results
 /// and the reasoning, but with each wrap-up's recap.
 fn visible_text(content: &str) -> String {
@@ -272,12 +400,17 @@ fn nyxs_sessions(
     let Ok(entries) = fs::read_dir(dir) else {
         return Ok(0);
     };
+    let deleted = dir.join(".deleted-sessions");
     let mut changed = 0;
     for entry in entries.flatten() {
         let name = entry.file_name().to_string_lossy().to_string();
         let Some(id) = name.strip_suffix(".meta.json") else {
             continue;
         };
+        // Files written around a delete, until the sessions' list removes them (sessions.rs).
+        if deleted.join(id).exists() {
+            continue;
+        }
         let session_topic = format!("session:nyxs:{id}");
         let meta_source = format!("nyxs-meta:{id}");
         seen.insert(meta_source.clone());
@@ -332,37 +465,8 @@ fn nyxs_sessions(
         let source = format!("nyxs:{id}");
         seen.insert(source.clone());
         let mut state = states.get(&source).cloned().unwrap_or_default();
-        state.title = title;
-        let read = read_new_lines(
-            tx,
-            &source,
-            &dir.join(format!("{id}.jsonl")),
-            &mut state,
-            |line, at, st| {
-                let v: Value = serde_json::from_str(line).ok()?;
-                let role = v["role"].as_str()?;
-                let who = match role {
-                    "user" => "User",
-                    "assistant" => "Agent",
-                    _ => return None,
-                };
-                let text = visible_text(v["content"].as_str()?);
-                if text.is_empty() {
-                    return None;
-                }
-                let line_id = v["id"]
-                    .as_str()
-                    .map_or_else(|| at.to_string(), str::to_string);
-                Some(Note {
-                    topic: format!("msg:nyxs:{id}:{line_id}"),
-                    kind: "message",
-                    title: st.title.clone(),
-                    at: v["createdAt"].as_i64().unwrap_or(0),
-                    session: id.to_string(),
-                    body: format!("{who}: {text}"),
-                })
-            },
-        )?;
+        let transcript = dir.join(format!("{id}.jsonl"));
+        let read = read_session(tx, &source, &transcript, id, &title, &mut state)?;
         changed += usize::from(read);
     }
     Ok(changed)
@@ -956,7 +1060,8 @@ mod tests {
                 "NYXS_PROJECTS_ROOT",
                 std::env::temp_dir().join("nyxs-test-projects"),
             );
-            let root = std::env::temp_dir().join(format!("nyxs-history-{name}"));
+            let root =
+                std::env::temp_dir().join(format!("nyxs-history-{name}-{}", std::process::id()));
             let _ = fs::remove_dir_all(&root);
             let ws = root.join("ws");
             for d in ["ws", "nyxs", "cli", "memory"] {
@@ -1080,6 +1185,176 @@ mod tests {
         // A deleted session leaves.
         fs::remove_file(f.root.join("nyxs/s1.meta.json")).unwrap();
         assert!(f.search("gamma", None).is_empty());
+    }
+
+    impl Fixture {
+        /// Every note of the sessions' messages: its row, topic and text.
+        fn messages(&self) -> Vec<(i64, String, String)> {
+            let conn = code_search::open(&self.s()).unwrap();
+            let mut stmt = conn
+                .prepare("SELECT id, topic, body FROM notes WHERE kind = 'message' ORDER BY topic")
+                .unwrap();
+            let rows = stmt
+                .query_map([], |r| Ok((r.get(0)?, r.get(1)?, r.get(2)?)))
+                .unwrap();
+            rows.collect::<Result<_, _>>().unwrap()
+        }
+
+        fn bodies(&self) -> Vec<String> {
+            self.sync();
+            self.messages().into_iter().map(|(_, _, b)| b).collect()
+        }
+    }
+
+    #[test]
+    fn a_reply_indexed_halfway_is_found_whole_once_it_ends() {
+        let f = Fixture::new("halfway");
+        f.write("nyxs/s1.meta.json", r#"{"title":"T"}"#);
+        let asked = nyxs_line("m1", "user", "alpha question", 1);
+        let reply = |text: &str| asked.clone() + &nyxs_line("m2", "assistant", text, 2);
+        f.write("nyxs/s1.jsonl", &reply(""));
+        assert_eq!(f.bodies(), ["User: alpha question"]);
+        f.write("nyxs/s1.jsonl", &reply("The walrus"));
+        assert_eq!(f.bodies(), ["User: alpha question", "Agent: The walrus"]);
+        f.write("nyxs/s1.jsonl", &reply("The walrus needs a zebra lock."));
+        assert_eq!(
+            f.bodies(),
+            [
+                "User: alpha question",
+                "Agent: The walrus needs a zebra lock."
+            ]
+        );
+        assert_eq!(f.search("zebra", None).len(), 1);
+        // And the next message, after a reply that grew.
+        f.append("nyxs/s1.jsonl", &nyxs_line("m3", "user", "thanks", 3));
+        assert_eq!(f.bodies().len(), 3);
+    }
+
+    #[test]
+    fn a_message_that_changes_in_place_replaces_its_note_and_no_other() {
+        let f = Fixture::new("in-place");
+        f.write("nyxs/s1.meta.json", r#"{"title":"T"}"#);
+        let with = |middle: &str| {
+            nyxs_line("m1", "user", "alpha", 1)
+                + &nyxs_line("m2", "user", middle, 2)
+                + &nyxs_line("m3", "user", "omega", 3)
+        };
+        f.write("nyxs/s1.jsonl", &with("walrus"));
+        assert_eq!(f.sync().changed, 2);
+        let before = f.messages();
+        // The same size, another text.
+        std::thread::sleep(Duration::from_millis(20));
+        f.write("nyxs/s1.jsonl", &with("badger"));
+        assert_eq!(f.bodies(), ["User: alpha", "User: badger", "User: omega"]);
+        assert!(f.search("walrus", None).is_empty());
+        let after = f.messages();
+        assert_eq!((&before[0], &before[2]), (&after[0], &after[2]));
+        // Nothing new: nothing read.
+        assert_eq!(f.sync().changed, 0);
+        assert_eq!(f.messages(), after);
+    }
+
+    #[test]
+    fn a_transcript_that_shrinks_keeps_only_what_is_left_in_it() {
+        let f = Fixture::new("shrinks");
+        f.write("nyxs/s1.meta.json", r#"{"title":"T"}"#);
+        let first = nyxs_line("m1", "user", "alpha", 1);
+        f.write(
+            "nyxs/s1.jsonl",
+            &(first.clone() + &nyxs_line("m2", "assistant", "walrus", 2)),
+        );
+        assert_eq!(f.bodies().len(), 2);
+        // A rewind.
+        f.write("nyxs/s1.jsonl", &first);
+        assert_eq!(f.bodies(), ["User: alpha"]);
+        // One that goes on from there, longer by now than what was read before it.
+        f.write(
+            "nyxs/s1.jsonl",
+            &(first.clone()
+                + &nyxs_line("m3", "assistant", "badger", 3)
+                + &nyxs_line("m4", "user", "omega", 4)),
+        );
+        assert_eq!(f.bodies(), ["User: alpha", "Agent: badger", "User: omega"]);
+        // And one rewound and gone on from between two syncs, so it never looked shorter.
+        let long = "a longer reply ".repeat(20);
+        f.write(
+            "nyxs/s1.jsonl",
+            &(first + &nyxs_line("m5", "assistant", &long, 5)),
+        );
+        assert_eq!(
+            f.bodies(),
+            ["User: alpha", &format!("Agent: {}", long.trim())]
+        );
+    }
+
+    #[test]
+    fn a_deleted_session_never_comes_back_to_the_history() {
+        let f = Fixture::new("deleted");
+        f.write("nyxs/s1.meta.json", r#"{"title":"Walrus"}"#);
+        f.write("nyxs/s1.jsonl", &nyxs_line("m1", "user", "walrus", 1));
+        assert_eq!(f.search("walrus", None).len(), 2);
+        fs::create_dir_all(f.root.join("nyxs/.deleted-sessions")).unwrap();
+        fs::write(f.root.join("nyxs/.deleted-sessions/s1"), "").unwrap();
+        fs::remove_file(f.root.join("nyxs/s1.meta.json")).unwrap();
+        fs::remove_file(f.root.join("nyxs/s1.jsonl")).unwrap();
+        assert!(f.search("walrus", None).is_empty());
+        // Files written around the delete, which the sessions' list removes later.
+        f.write("nyxs/s1.meta.json", r#"{"title":"Walrus"}"#);
+        f.write("nyxs/s1.jsonl", &nyxs_line("m1", "user", "walrus", 1));
+        assert!(f.search("walrus", None).is_empty());
+        // The user takes the delete back.
+        fs::remove_file(f.root.join("nyxs/.deleted-sessions/s1")).unwrap();
+        assert_eq!(f.search("walrus", None).len(), 2);
+    }
+
+    #[test]
+    fn a_message_saved_twice_counts_as_its_last_line_says() {
+        let f = Fixture::new("twice");
+        f.write("nyxs/s1.meta.json", r#"{"title":"T"}"#);
+        let twice = |first: &str, last: &str| {
+            nyxs_line("m1", "assistant", first, 1) + &nyxs_line("m1", "assistant", last, 1)
+        };
+        for (first, last) in [("a", "b"), ("c", "b"), ("c", "d"), ("d", "c")] {
+            f.write("nyxs/s1.jsonl", &twice(first, last));
+            f.append(
+                "nyxs/s1.jsonl",
+                &format!("{{\"role\":\"{first}{last}\"}}\n"),
+            );
+            assert_eq!(f.bodies(), [format!("Agent: {last}")]);
+        }
+    }
+
+    #[test]
+    fn an_index_made_before_lines_were_compared_mends_itself_once() {
+        let f = Fixture::new("mends");
+        f.write("nyxs/s1.meta.json", r#"{"title":"T"}"#);
+        f.write(
+            "nyxs/s1.jsonl",
+            &(nyxs_line("m1", "user", "alpha", 1)
+                + &nyxs_line("m2", "assistant", "The walrus needs a lock", 2)
+                + &nyxs_line("m3", "user", "omega", 3)),
+        );
+        f.sync();
+        // As 0.9.0 left it: a reply cut, a message missing, the transcript read to its end.
+        {
+            let conn = code_search::open(&f.s()).unwrap();
+            conn.execute_batch(
+                "UPDATE notes SET body = 'Agent: The wal' WHERE topic = 'msg:nyxs:s1:m2';
+                 DELETE FROM notes_text WHERE rowid IN (SELECT id FROM notes WHERE topic = 'msg:nyxs:s1:m3');
+                 DELETE FROM notes WHERE topic = 'msg:nyxs:s1:m3';
+                 UPDATE note_sources SET entry = '' WHERE source = 'nyxs:s1';",
+            )
+            .unwrap();
+        }
+        assert_eq!(
+            f.bodies(),
+            [
+                "User: alpha",
+                "Agent: The walrus needs a lock",
+                "User: omega"
+            ]
+        );
+        assert_eq!(f.sync().changed, 0);
     }
 
     fn cli_line(
