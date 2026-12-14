@@ -1,5 +1,5 @@
 import { describe, it, expect, beforeEach, afterEach, vi } from "vitest";
-import { DARK_PRESETS, LIGHT_PRESETS, applyPreset, derivePalette, getThemeColors, mix, normalizeHex, setModeColor } from "@/lib/themeColors";
+import { DARK_PRESETS, LIGHT_PRESETS, THEME_COLORS_KEY, applyPreset, derivePalette, getThemeColors, mix, normalizeHex, setModeColor } from "@/lib/themeColors";
 
 describe("normalizeHex", () => {
   it("accepts 3 or 6 digits with or without #, and rejects the rest", () => {
@@ -46,6 +46,19 @@ describe("presets and edits", () => {
     expect(getThemeColors().dark).toMatchObject({ preset: "custom", accent: "#FF0000" });
     setModeColor("dark", "accent", "#BD93F9");
     expect(getThemeColors().dark.preset).toBe("dracula");
+    expect(getThemeColors().light.preset).toBe("nyxs");
+  });
+
+  it("starts light on white, also when Nyxs was saved with the colors of an older version", () => {
+    expect(getThemeColors().light.background).toBe("#FFFFFF");
+    localStorage.setItem(THEME_COLORS_KEY, JSON.stringify({ light: { preset: "nyxs", background: "#FAF9F5", foreground: "#1F1E1D", accent: "#2A78D6" } }));
+    expect(getThemeColors().light).toMatchObject({ preset: "nyxs", background: "#FFFFFF" });
+    setModeColor("light", "accent", "#ff0000");
+    expect(getThemeColors().light).toMatchObject({ preset: "custom", background: "#FFFFFF", accent: "#FF0000" });
+  });
+
+  it("takes colors picked by hand for Nyxs when they are the ones it has now", () => {
+    localStorage.setItem(THEME_COLORS_KEY, JSON.stringify({ light: { preset: "custom", background: "#FFFFFF", foreground: "#1F1E1D", accent: "#2A78D6" } }));
     expect(getThemeColors().light.preset).toBe("nyxs");
   });
 

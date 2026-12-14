@@ -38,10 +38,10 @@ export const THEMES: Record<ThemeId, Theme> = {
     id: "light",
     mode: "light",
     palette: {
-      "bg-0": "#faf9f5",
-      "bg-000": "#faf9f5",
+      "bg-0": "#ffffff",
+      "bg-000": "#ffffff",
       "bg-100": "#ffffff",
-      "bg-200": "#f0eee6",
+      "bg-200": "#f4f4f4",
       "bg-300": "#dddddd",
       "text-100": "#1f1e1d",
       "text-200": "#3d3d3a",

@@ -19,7 +19,7 @@ export interface ThemePreset extends ThemeColors {
 }
 
 export const LIGHT_PRESETS: ThemePreset[] = [
-  { id: "nyxs", label: "Nyxs", background: "#FAF9F5", foreground: "#1F1E1D", accent: "#2A78D6" },
+  { id: "nyxs", label: "Nyxs", background: "#FFFFFF", foreground: "#1F1E1D", accent: "#2A78D6" },
   { id: "default", label: "Default Light", background: "#F9F9F9", foreground: "#101010", accent: "#007ACC" },
   { id: "catppuccin", label: "Catppuccin", background: "#EAECF0", foreground: "#4C4F69", accent: "#8839EF" },
   { id: "gruvbox-material", label: "Gruvbox Material", background: "#F9F5D7", foreground: "#4F3829", accent: "#C35E0A" },
@@ -121,12 +121,16 @@ export const THEME_COLORS_EVENT = "nyxs:theme-colors-changed";
 function validMode(raw: unknown, fallback: ModeTheme): ModeTheme {
   const r = (raw ?? {}) as Partial<ModeTheme>;
   const pick = (v: unknown, d: string) => (typeof v === "string" && HEX.test(v) ? v.toUpperCase() : d);
-  return {
+  const saved = {
     preset: typeof r.preset === "string" && r.preset ? r.preset : fallback.preset,
     background: pick(r.background, fallback.background),
     foreground: pick(r.foreground, fallback.foreground),
     accent: pick(r.accent, fallback.accent),
   };
+  // The app's own theme is saved with the colors it had then, which a version can change; and
+  // colors picked by hand can be the ones it has now.
+  const own = saved.preset === fallback.preset || (saved.background === fallback.background && saved.foreground === fallback.foreground && saved.accent === fallback.accent);
+  return own ? fallback : saved;
 }
 
 export function getThemeColors(): ThemeColorPrefs {

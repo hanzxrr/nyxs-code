@@ -82,10 +82,10 @@
 }
 
 :root {
-  --bg-0: #faf9f5;
-  --bg-000: #faf9f5;
+  --bg-0: #ffffff;
+  --bg-000: #ffffff;
   --bg-100: #ffffff;
-  --bg-200: #f0eee6;
+  --bg-200: #f4f4f4;
   --bg-300: #dddddd;
   --text-100: #1f1e1d;
   --text-200: #3d3d3a;
@@ -100,10 +100,10 @@
   --radius: 0.5rem;
   /* Chat text: inline code in crimson on a quiet chip, links in plain blue. */
   --inline-code-fg: #a32f4f;
-  --inline-code-bg: #f4f3ee;
-  --inline-code-border: #e3e1d9;
+  --inline-code-bg: #f5f5f5;
+  --inline-code-border: #e4e4e4;
   --link: #2f6fc4;
-  /* The user's message bubble: a neutral grey rather than the warm surface tone. */
+  /* The user's message bubble: a neutral grey, a step darker than the surfaces. */
   --user-bubble: #f0f0ef;
   /* Series of a chart, in this order: neighbours stay apart for colour-blind readers too. */
   --chart-1: #2370cd;
