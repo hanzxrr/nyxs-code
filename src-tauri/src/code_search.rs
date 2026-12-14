@@ -961,6 +961,21 @@ mod tests {
         assert_eq!(fused.len(), 3);
     }
 
+    /// The semantic index leaves lock files out (rag.rs); their packages are still found by name.
+    #[test]
+    fn finds_a_package_in_the_lock_file_by_its_name() {
+        let ws = Ws::new("lock");
+        ws.write("a.ts", "export const a = 1;\n");
+        ws.write(
+            "package-lock.json",
+            "{ \"packages\": { \"node_modules/leftpadish\": { \"version\": \"1.2.3\" } } }\n",
+        );
+        let semantic = rag::collect_chunks(&ws.s(), None, "m").unwrap();
+        let hits = search(&ws, "leftpadish", None);
+        assert!(semantic.iter().all(|c| c.path == "a.ts"));
+        assert_eq!(hits[0].path, "package-lock.json");
+    }
+
     #[test]
     fn mixes_in_the_semantic_index() {
         let ws = Ws::new("hybrid");

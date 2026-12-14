@@ -30,6 +30,30 @@ pub(crate) fn has_ignored_ext(path: &Path) -> bool {
         .unwrap_or(false)
 }
 
+/// The lock files package managers write whose name doesn't end in `.lock` (those are in
+/// `IGNORED_EXTS`). Thousands of lines of versions and checksums: their meaning is never what
+/// someone asks for. Only the semantic index leaves them out, so a package's exact name is still
+/// found in them by its words.
+const GENERATED_LOCKS: &[&str] = &[
+    "package-lock.json",
+    "npm-shrinkwrap.json",
+    "pnpm-lock.yaml",
+    "packages.lock.json",
+    "gradle.lockfile",
+    "go.sum",
+    "package.resolved",
+    ".terraform.lock.hcl",
+];
+
+/// Whether the semantic index leaves a file out by its name.
+fn has_no_meaning(path: &Path) -> bool {
+    has_ignored_ext(path)
+        || path
+            .file_name()
+            .and_then(|n| n.to_str())
+            .is_some_and(|n| GENERATED_LOCKS.contains(&n.to_ascii_lowercase().as_str()))
+}
+
 fn fnv1a(s: &str) -> String {
     let mut h: u64 = 0xcbf2_9ce4_8422_2325;
     for b in s.as_bytes() {
@@ -774,7 +798,7 @@ fn collect(
 
     for entry in crate::walk::project_files(root) {
         let path = entry.path();
-        if has_ignored_ext(path) || crate::walk::is_secret_file(path) {
+        if has_no_meaning(path) || crate::walk::is_secret_file(path) {
             continue;
         }
         let stamp = entry.metadata().ok().map(|m| (mtime_nanos(&m), m.len()));
@@ -962,6 +986,20 @@ fn chunks_from_walk(
             continue;
         };
         let rel = path.strip_prefix(root).unwrap_or(path);
+        let stamp = f["mtime"].as_u64().zip(f["size"].as_u64());
+        if has_no_meaning(Path::new(path)) {
+            // Kept with no chunks, so the helper doesn't send its text on every pass.
+            if let Some((mtime, size)) = stamp {
+                let chunks = Vec::new();
+                let file = SeenFile {
+                    mtime,
+                    size,
+                    chunks,
+                };
+                next.insert(path.to_string(), file);
+            }
+            continue;
+        }
         if f["unchanged"].as_bool() == Some(true) {
             // Only files this side offered come back unchanged; any other can't be cut here.
             let Some(prev) = seen.get(path) else {
@@ -974,12 +1012,12 @@ fn chunks_from_walk(
         let Some(text) = f["text"].as_str() else {
             continue;
         };
-        if text.is_empty() || has_ignored_ext(Path::new(path)) || looks_binary(text.as_bytes()) {
+        if text.is_empty() || looks_binary(text.as_bytes()) {
             continue;
         }
         let first = chunks.len();
         chunk_to_send(rel, text, &mut chunks);
-        if let (Some(mtime), Some(size)) = (f["mtime"].as_u64(), f["size"].as_u64()) {
+        if let Some((mtime, size)) = stamp {
             next.insert(
                 path.to_string(),
                 SeenFile {
@@ -2660,6 +2698,138 @@ mod tests {
         // A file that is gone is forgotten.
         let (_, seen3) = chunks_from_walk(&second[..1], ROOT, &seen2);
         assert_eq!(seen3.len(), 1);
+    }
+
+    /// Every chunk of these files with a vector in the index, as an earlier version left them: the
+    /// lock file's too.
+    fn index_as_before(ws: &str, name: &str, stamps: &SeenFiles, texts: &[(&str, &str)]) {
+        let mut chunks = Vec::new();
+        let mut seen = SeenFiles::new();
+        for (path, text) in texts {
+            let first = chunks.len();
+            let rel = path.strip_prefix(ROOT).unwrap_or(path);
+            chunk_to_send(rel, text, &mut chunks);
+            let kept = chunks[first..].iter().map(SeenChunk::from).collect();
+            let file = SeenFile {
+                chunks: kept,
+                ..stamps[*path].clone()
+            };
+            seen.insert(path.to_string(), file);
+        }
+        let refs = chunks.iter().map(ChunkRef::from).collect();
+        let vectors = chunks.iter().map(|c| vector(&c.hash, vec![1.0, 0.0]));
+        store(ws.into(), "m".into(), vectors.collect(), refs).unwrap();
+        save_seen_files(ws, name, &seen);
+    }
+
+    const LOCK: &str = "{ \"name\": \"app\", \"packages\": { \"node_modules/leftpadish\": {} } }\n";
+
+    #[test]
+    fn lock_files_leave_an_index_that_has_them_without_a_request() {
+        let ws = tmp_ws("locks");
+        let ws_str = ws.to_string_lossy().to_string();
+        let files = [
+            ("a.ts", "export const a = 1;\n"),
+            ("package-lock.json", LOCK),
+        ];
+        let mut stamps = SeenFiles::new();
+        for (name, text) in files {
+            fs::write(ws.join(name), text).unwrap();
+            let meta = fs::metadata(ws.join(name)).unwrap();
+            let file = SeenFile {
+                mtime: mtime_nanos(&meta),
+                size: meta.len(),
+                chunks: Vec::new(),
+            };
+            stamps.insert(name.into(), file);
+        }
+        index_as_before(&ws_str, LOCAL_SEEN, &stamps, &files);
+        let before = rag_stats(ws_str.clone()).unwrap();
+        // The other lock files arrive now; one written by hand with a similar name stays.
+        for name in [
+            "pnpm-lock.yaml",
+            "go.sum",
+            "Cargo.lock",
+            "web/package-lock.json",
+        ] {
+            let p = ws.join(name);
+            fs::create_dir_all(p.parent().unwrap()).unwrap();
+            fs::write(p, "something: 1\n").unwrap();
+        }
+        let fake = fake_service(0);
+        let (progress, after) = run_pass(&ws_str, &fake.service()).unwrap();
+        let paths: Vec<String> = load_index(&ws_str)
+            .entries
+            .iter()
+            .map(|e| e.path.clone())
+            .collect();
+        fs::write(
+            ws.join("lock-notes.json"),
+            "{ \"why\": \"kept by hand\" }\n",
+        )
+        .unwrap();
+        let (_, by_hand) = run_pass(&ws_str, &fake.service()).unwrap();
+        rag_clear(ws_str).unwrap();
+        let _ = fs::remove_dir_all(&ws);
+        assert_eq!((before.files, after.files), (2, 1));
+        assert_eq!(paths, ["a.ts"]);
+        assert_eq!(progress, [0], "nothing was embedded");
+        assert_eq!(by_hand.files, 2);
+        assert_eq!(fake.inputs().len(), 1);
+    }
+
+    #[test]
+    fn lock_files_leave_a_remote_projects_index_and_arent_sent_again() {
+        let ws = "ssh://test-rag-locks/home/me/app";
+        std::env::set_var(
+            "NYXS_PROJECTS_ROOT",
+            std::env::temp_dir().join("nyxs-test-projects"),
+        );
+        let a = format!("{ROOT}a.ts");
+        let (lock, yarn) = (
+            format!("{ROOT}package-lock.json"),
+            format!("{ROOT}yarn.lock"),
+        );
+        let texts = [(a.as_str(), "export const a = 1;\n"), (lock.as_str(), LOCK)];
+        let stamp = |mtime: u64, size: usize| SeenFile {
+            mtime,
+            size: size as u64,
+            chunks: Vec::new(),
+        };
+        let stamps = SeenFiles::from([
+            (a.clone(), stamp(10, texts[0].1.len())),
+            (lock.clone(), stamp(20, LOCK.len())),
+        ]);
+        index_as_before(ws, REMOTE_SEEN, &stamps, &texts);
+        let indexed = known_hashes(ws, "m").unwrap();
+        let seen = load_seen_files(ws, REMOTE_SEEN);
+        let offered = known_for_helper(&seen, &indexed).len();
+        // The helper says both are as they were, and sends a lock file it hadn't told about.
+        let unchanged = |path: &str, f: &SeenFile| json!({ "path": path, "mtime": f.mtime, "size": f.size, "unchanged": true });
+        let walk = [
+            unchanged(&a, &seen[&a]),
+            unchanged(&lock, &seen[&lock]),
+            text_file("yarn.lock", 30, "left-pad@1:\n"),
+        ];
+        let (mut chunks, next) = chunks_from_walk(&walk, ROOT, &seen);
+        mark_known(&mut chunks, &indexed);
+        let refs = chunks.iter().map(ChunkRef::from).collect();
+        let stats = store(ws.into(), "m".into(), vec![], refs).unwrap();
+        let mut offered_next: Vec<String> = known_for_helper(&next, &indexed)
+            .iter()
+            .map(|k| k["path"].as_str().unwrap().to_string())
+            .collect();
+        offered_next.sort_unstable();
+        // It changes: its text comes once more, and still isn't indexed.
+        let changed = [text_file("package-lock.json", 21, "{ \"packages\": {} }\n")];
+        let (none, after) = chunks_from_walk(&changed, ROOT, &next);
+        let _ = rag_clear(ws.into());
+        let _ = fs::remove_dir_all(rag_dir(ws));
+        assert_eq!(offered, 2);
+        assert!(chunks.len() == 1 && chunks[0].known && chunks[0].path == "a.ts");
+        assert_eq!((stats.chunks, stats.files), (1, 1));
+        assert_eq!(offered_next, [a, lock.clone(), yarn], "none is sent again");
+        assert!(none.is_empty() && after[&lock].mtime == 21);
     }
 
     #[test]
