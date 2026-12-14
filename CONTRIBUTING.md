@@ -26,6 +26,11 @@ npm run tauri dev      # desktop app with hot reload (Vite on port 1420)
 npm run tauri build    # installer for your platform
 ```
 
+On macOS, `tauri dev` signs the app it runs with your "Apple Development" certificate, if you have
+one (Xcode creates it for free), so the keychain remembers "Always Allow" between builds. Without
+one the app runs the same, but the keychain asks again after every Rust change. To use another
+certificate, put its name in `NYXS_DEV_SIGN_IDENTITY`; `-` turns the signing off.
+
 ## Checks
 
 The same ones CI runs:
