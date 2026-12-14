@@ -144,7 +144,8 @@ work around them on your own; if a task seems to need it, ask the user first.
 ### Chat
 
 - **Streaming words fade in with a blur** (`index.css`, the word animation of `markdown.tsx`):
-  each new word goes from blurred and transparent to sharp in 0.5 s. Keep the blur; don't swap it
+  each new word goes from blurred and transparent to sharp in 0.5 s, at 60 frames a second
+  (the user agreed to that pace on 2026-12-14, to save CPU). Keep the blur; don't swap it
   for an opacity-only fade for performance. "Reduce motion" already turns it off.
 
 ### Releases

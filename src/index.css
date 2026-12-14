@@ -339,16 +339,34 @@ html[data-reduce-motion="on"] .setting-flash {
   }
 }
 
-/* A word the model just wrote while a reply streams: it comes in blurred and clears. */
+/* A word the model just wrote while a reply streams: it comes in blurred and clears. In steps, 60 a
+   second, since at a 240 Hz screen's pace the blur was half of what a reply cost to draw. Steps leave
+   no room for an easing, so the keys are the points of an ease-out. */
 @keyframes stream-word-in {
   from {
     opacity: 0;
     filter: blur(5px);
   }
+  20% {
+    opacity: 0.308;
+    filter: blur(3.46px);
+  }
+  40% {
+    opacity: 0.571;
+    filter: blur(2.15px);
+  }
+  60% {
+    opacity: 0.785;
+    filter: blur(1.07px);
+  }
+  80% {
+    opacity: 0.938;
+    filter: blur(0.31px);
+  }
 }
 
 .stream-word {
-  animation: stream-word-in 0.5s ease-out both;
+  animation: stream-word-in 0.5s steps(6) both;
 }
 
 /* The update card's demos (src/components/update/). */
