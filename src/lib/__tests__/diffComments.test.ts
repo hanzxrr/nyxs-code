@@ -1,5 +1,5 @@
 // @vitest-environment jsdom
-import { describe, expect, it } from "vitest";
+import { describe, expect, it, vi } from "vitest";
 import { VISUAL_PROMPT_EVENT } from "@/lib/visualBridge";
 import { addDiffComment, diffComments, formatDiffReview, removeDiffComment, sendDiffReview, updateDiffComment } from "@/lib/diffComments";
 
@@ -23,7 +23,7 @@ describe("diff comments", () => {
     );
   });
 
-  it("keeps comments per project, edits and removes them, and sends them all at once", () => {
+  it("keeps comments per project, edits and removes them, and sends them all at once", async () => {
     addDiffComment("D:\\p", { path: "a.ts", side: "new", line: 1, code: "x", text: "one" });
     addDiffComment("D:\\p", { path: "a.ts", side: "new", line: 2, code: "y", text: "two" });
     addDiffComment("D:\\q", { path: "b.ts", side: "new", line: 1, code: "z", text: "other project" });
@@ -37,6 +37,7 @@ describe("diff comments", () => {
     window.addEventListener(VISUAL_PROMPT_EVENT, on);
     expect(sendDiffReview("D:\\p", labels)).toBe(true);
     expect(sendDiffReview("D:\\p", labels)).toBe(false);
+    await vi.waitFor(() => expect(sent).toHaveLength(1));
     window.removeEventListener(VISUAL_PROMPT_EVENT, on);
     expect(sent).toEqual(["Comments on the changes:\n\n`a.ts:1`\n> x\none, edited"]);
     expect(diffComments("D:\\p")).toEqual([]);

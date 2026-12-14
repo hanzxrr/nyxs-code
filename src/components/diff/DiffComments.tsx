@@ -1,10 +1,15 @@
-import { useState } from "react";
+import { useLayoutEffect, useRef, useState } from "react";
 import { MessageSquare, Plus } from "lucide-react";
 import { useTranslations } from "@/lib/i18n";
 import { cn } from "@/lib/utils";
+import { CODE_TEXT_SM } from "@/lib/appearance";
+import { FileIcon } from "@/components/views/FileIcon";
+import { splitPath } from "./tree";
 import {
-  addDiffComment,
+  cancelDiffComment,
   clearDiffComments,
+  diffDraft,
+  editDiffComment,
   removeDiffComment,
   sendDiffReview,
   updateDiffComment,
@@ -27,16 +32,34 @@ export function CommentButton({ onClick }: { onClick: () => void }) {
   );
 }
 
-function CommentEditor({ initial, onSave, onCancel, workspace }: { initial: string; onSave: (text: string) => void; onCancel: () => void; workspace: string }) {
+/** The box a comment is written in. A refresh that moves its line draws it again elsewhere: the
+ *  text, the focus and the cursor go with it (`diffDraft`). */
+function CommentEditor({ id, workspace }: { id: string; workspace: string }) {
   const t = useTranslations().diffComments;
-  const [text, setText] = useState(initial);
+  const [text, setText] = useState(() => diffDraft(id).text);
+  const box = useRef<HTMLTextAreaElement>(null);
+  useLayoutEffect(() => {
+    const el = box.current;
+    const draft = diffDraft(id);
+    if (!el) return;
+    if (draft.focused) {
+      el.focus();
+      el.setSelectionRange(...draft.selection);
+    }
+    return () => {
+      draft.focused = document.activeElement === el;
+      draft.selection = [el.selectionStart, el.selectionEnd];
+    };
+  }, [id]);
+  const onSave = (next: string) => updateDiffComment(workspace, id, next);
+  const onCancel = () => cancelDiffComment(workspace, id);
   const save = () => { if (text.trim()) onSave(text.trim()); };
   return (
     <div className="my-1 mx-3 rounded-[8px] border border-bg-300 bg-bg-100 p-2 font-sans">
       <textarea
-        autoFocus
+        ref={box}
         value={text}
-        onChange={(e) => setText(e.target.value)}
+        onChange={(e) => { setText(e.target.value); diffDraft(id).text = e.target.value; }}
         onKeyDown={(e) => {
           if (e.key === "Escape") { e.preventDefault(); onCancel(); return; }
           // Ctrl+Enter keeps this comment and sends them all.
@@ -65,22 +88,12 @@ function CommentEditor({ initial, onSave, onCancel, workspace }: { initial: stri
 
 function CommentCard({ comment, workspace }: { comment: DiffComment; workspace: string }) {
   const t = useTranslations().diffComments;
-  const [editing, setEditing] = useState(false);
-  if (editing) {
-    return (
-      <CommentEditor
-        initial={comment.text}
-        workspace={workspace}
-        onCancel={() => setEditing(false)}
-        onSave={(text) => { updateDiffComment(workspace, comment.id, text); setEditing(false); }}
-      />
-    );
-  }
+  if (comment.editing) return <CommentEditor id={comment.id} workspace={workspace} />;
   return (
     <div className="my-1 mx-3 flex items-start gap-2 rounded-[8px] border border-bg-300 bg-bg-100 px-2.5 py-1.5 font-sans">
       <MessageSquare className="mt-0.5 h-3.5 w-3.5 shrink-0 text-accent" />
       <p className="min-w-0 flex-1 whitespace-pre-wrap break-words text-[13px] text-text-100">{comment.text}</p>
-      <button type="button" onClick={() => setEditing(true)} className="shrink-0 text-[12px] text-text-400 hover:text-text-100">{t.edit}</button>
+      <button type="button" onClick={() => editDiffComment(workspace, comment.id)} className="shrink-0 text-[12px] text-text-400 hover:text-text-100">{t.edit}</button>
       <button type="button" onClick={() => removeDiffComment(workspace, comment.id)} className="shrink-0 text-[12px] text-text-400 hover:text-red-500">{t.remove}</button>
     </div>
   );
@@ -93,31 +106,63 @@ export interface LineTarget {
   code: string;
 }
 
-/** Under a diff line: its comments, and the editor while a new one is being written. */
-export function LineComments({ workspace, path, target, writing, onDone }: { workspace: string; path: string; target: LineTarget | null; writing: boolean; onDone: () => void }) {
+/** Under a diff line: its comments, each as a card or as the box it's being written in. */
+export function LineComments({ workspace, path, target }: { workspace: string; path: string; target: LineTarget | null }) {
   const all = useDiffComments(workspace);
   if (!target) return null;
   const here = all.filter((c) => c.path === path && c.side === target.side && c.line === target.line);
-  if (!here.length && !writing) return null;
+  if (!here.length) return null;
+  return <>{here.map((c) => <CommentCard key={c.id} comment={c} workspace={workspace} />)}</>;
+}
+
+/** Comments whose line isn't drawn, each under the line as it was when it was written. */
+function LooseComments({ comments, workspace }: { comments: DiffComment[]; workspace: string }) {
+  return comments.map((c) => (
+    <div key={c.id}>
+      <div className={cn("flex font-mono leading-[1.667] border-l-[3px] border-l-transparent", CODE_TEXT_SM)}>
+        <span className="w-12 shrink-0 pr-3 text-right select-none text-[color:var(--code-line)]">{c.line}</span>
+        <span className="min-w-0 pl-4 pr-4 truncate whitespace-pre">{c.code}</span>
+      </div>
+      <CommentCard comment={c} workspace={workspace} />
+    </div>
+  ));
+}
+
+/** Above a file's lines: its comments on a line that changed, was deleted or is folded. */
+export function FileLooseComments({ workspace, path, isDrawn }: { workspace: string; path: string; isDrawn: (side: "old" | "new", line: number) => boolean }) {
+  const loose = useDiffComments(workspace).filter((c) => c.path === path && (c.line === null || !isDrawn(c.side, c.line)));
+  return loose.length ? <LooseComments comments={loose} workspace={workspace} /> : null;
+}
+
+/** Above the diff: the comments on files that have no lines in it (any more). */
+export function OtherFilesComments({ workspace, hasLines }: { workspace: string; hasLines: (path: string) => boolean }) {
+  const loose = useDiffComments(workspace).filter((c) => !hasLines(c.path));
+  if (!loose.length) return null;
   return (
-    <>
-      {here.map((c) => <CommentCard key={c.id} comment={c} workspace={workspace} />)}
-      {writing && (
-        <CommentEditor
-          initial=""
-          workspace={workspace}
-          onCancel={onDone}
-          onSave={(text) => { addDiffComment(workspace, { path, ...target, text }); onDone(); }}
-        />
-      )}
-    </>
+    <div className="max-h-[40%] shrink-0 overflow-y-auto border-b border-bg-300 py-1 custom-scrollbar">
+      {[...new Set(loose.map((c) => c.path))].map((path) => {
+        const { name, dir } = splitPath(path);
+        return (
+          <div key={path}>
+            <div className="flex items-center gap-2 px-3 py-1.5">
+              <FileIcon name={name} className="!w-3.5 !h-3.5" />
+              <span className="min-w-0 truncate text-[13px] text-text-100">
+                {name}
+                {dir && <span className="ml-1.5 text-[12px] text-text-400">{dir}</span>}
+              </span>
+            </div>
+            <LooseComments comments={loose.filter((c) => c.path === path)} workspace={workspace} />
+          </div>
+        );
+      })}
+    </div>
   );
 }
 
 /** Above the diff while there are comments: how many, send them all, or drop them. */
 export function ReviewBar({ workspace }: { workspace: string }) {
   const t = useTranslations().diffComments;
-  const count = useDiffComments(workspace).length;
+  const count = useDiffComments(workspace).filter((c) => c.text).length;
   if (!count) return null;
   return (
     <div className="flex shrink-0 items-center gap-2 border-b border-bg-300 bg-bg-100 px-3 py-1.5">

@@ -20,7 +20,7 @@ import { lastLoaded, readChangesShared } from "./diff/load";
 import { useDiffMode, type DiffMode } from "@/lib/gitBase";
 import { SETTINGS_KEY, TEST_OR_BUILD, loadSettings, type Settings } from "./diff/settings";
 import { Counts, FileBody, LazyBody } from "./diff/DiffBody";
-import { ReviewBar } from "./diff/DiffComments";
+import { OtherFilesComments, ReviewBar } from "./diff/DiffComments";
 import { sendDiffReview } from "@/lib/diffComments";
 import { buildTree, splitPath } from "./diff/tree";
 import { TreeItem } from "./diff/FileTree";
@@ -312,6 +312,10 @@ function DiffPanelView({
       </div>
 
       <ReviewBar workspace={workspace} />
+      {/* Not before the changes are read: until then no file has lines. */}
+      {!failure && !loading && lastLoaded.has(cacheKey) && (
+        <OtherFilesComments workspace={workspace} hasLines={(path) => files.some((f) => f.path === path && !f.binary && !f.missing)} />
+      )}
 
       {failure ? (
         <div className="flex flex-col items-center justify-center flex-1 text-center px-6 gap-2">

@@ -1,13 +1,14 @@
-import { Fragment, memo, useEffect, useMemo, useRef, useState, type ReactNode } from "react";
+import { Fragment, memo, useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import { ChevronsUpDown } from "lucide-react";
 import { cn } from "@/lib/utils";
 import { useTranslations } from "@/lib/i18n";
 import { langFromPath, tokenize } from "@/lib/highlight";
-import { useExpansion } from "./expansion";
+import { startDiffComment } from "@/lib/diffComments";
+import { useExpansion, type Segment } from "./expansion";
 import type { DiffFile, Row } from "./parse";
 import type { Settings } from "./settings";
 import { useWordMarks, type Ranges } from "./wordDiff";
-import { CommentButton, LineComments, type LineTarget } from "./DiffComments";
+import { CommentButton, FileLooseComments, LineComments, type LineTarget } from "./DiffComments";
 import { CODE_TEXT_SM } from "@/lib/appearance";
 
 /** Syntax-highlighted line text with the changed character ranges marked. */
@@ -71,26 +72,29 @@ function targetOf(row: Row | undefined, side: "old" | "new"): LineTarget | null 
   return row && line ? { side, line, code: row.text } : null;
 }
 
-const keyOf = (t: LineTarget | null) => (t ? `${t.side}:${t.line}` : "");
+/** Whether a line a comment is on is among the ones drawn. */
+const isDrawn = (view: Segment[], side: "old" | "new", line: number) =>
+  view.some((seg) => seg.kind === "rows" && seg.rows.some((r) => (side === "old" ? r.type === "del" && r.oldLn === line : r.newLn === line)));
 
-/** One line of the unified view with its comments. Memoized: opening a comment box, or a file
- *  refresh, re-renders only the lines it touches. */
-const UnifiedRow = memo(function UnifiedRow({ row, lang, marks, wrap, workspace, path, writing, onWrite }: {
+const useStartComment = (workspace: string, file: DiffFile) =>
+  useCallback((target: LineTarget) => startDiffComment(workspace, { path: file.path, ...target }, file), [workspace, file]);
+
+/** One line of the unified view with its comments. Memoized: a comment, or a file refresh,
+ *  re-renders only the lines it touches. */
+const UnifiedRow = memo(function UnifiedRow({ row, lang, marks, wrap, workspace, path, onComment }: {
   row: Row;
   lang: string;
   marks?: Ranges;
   wrap: boolean;
   workspace: string;
   path: string;
-  /** A comment is being written on this line. */
-  writing: boolean;
-  onWrite: (key: string) => void;
+  onComment: (target: LineTarget) => void;
 }) {
   const target = targetOf(row, row.type === "del" ? "old" : "new");
   return (
     <>
       <div className={cn("group/line relative flex", ROW_BG[row.type], ROW_BAR[row.type])}>
-        {target && <CommentButton onClick={() => onWrite(keyOf(target))} />}
+        {target && <CommentButton onClick={() => onComment(target)} />}
         <span className="w-12 shrink-0 pr-3 text-right select-none text-[color:var(--code-line)]">{row.newLn ?? row.oldLn}</span>
         <span className={cn("w-4 shrink-0 select-none", row.type === "add" ? "text-green-600" : row.type === "del" ? "text-red-500" : "")}>
           {MARKER[row.type]}
@@ -99,7 +103,7 @@ const UnifiedRow = memo(function UnifiedRow({ row, lang, marks, wrap, workspace,
           <LineText text={row.text} lang={lang} marks={marks} tone={row.type === "add" ? "add" : "del"} />
         </span>
       </div>
-      <LineComments workspace={workspace} path={path} target={target} writing={writing} onDone={() => onWrite("")} />
+      <LineComments workspace={workspace} path={path} target={target} />
     </>
   );
 });
@@ -108,26 +112,13 @@ export const UnifiedBody = memo(function UnifiedBody({ file, settings, workspace
   const lang = langFromPath(file.path);
   const { view, expand } = useExpansion(file, workspace);
   const marks = useWordMarks(file, settings.wordHighlight);
-  // The line a comment is being written on.
-  const [writing, setWriting] = useState("");
-  const renderRow = (row: Row, key: string) => {
-    const target = targetOf(row, row.type === "del" ? "old" : "new");
-    return (
-      <UnifiedRow
-        key={key}
-        row={row}
-        lang={lang}
-        marks={marks.get(row)}
-        wrap={settings.wrap}
-        workspace={workspace}
-        path={file.path}
-        writing={!!target && writing === keyOf(target)}
-        onWrite={setWriting}
-      />
-    );
-  };
+  const onComment = useStartComment(workspace, file);
+  const renderRow = (row: Row, key: string) => (
+    <UnifiedRow key={key} row={row} lang={lang} marks={marks.get(row)} wrap={settings.wrap} workspace={workspace} path={file.path} onComment={onComment} />
+  );
   return (
     <div className={cn("font-mono leading-[1.667] py-1", CODE_TEXT_SM, !settings.wrap && "overflow-x-auto custom-scrollbar")}>
+      <FileLooseComments workspace={workspace} path={file.path} isDrawn={(side, line) => isDrawn(view, side, line)} />
       <div className={cn(!settings.wrap && "min-w-max")}>
         {view.map((seg) =>
           seg.kind === "rows" ? (
@@ -165,10 +156,8 @@ export const SplitBody = memo(function SplitBody({ file, settings, workspace }: 
   const lang = langFromPath(file.path);
   const { view, expand } = useExpansion(file, workspace);
   const marks = useWordMarks(file, settings.wordHighlight);
-  const [writing, setWriting] = useState("");
-  const under = (target: LineTarget | null) => (
-    <LineComments workspace={workspace} path={file.path} target={target} writing={!!target && writing === keyOf(target)} onDone={() => setWriting("")} />
-  );
+  const onComment = useStartComment(workspace, file);
+  const under = (target: LineTarget | null) => <LineComments workspace={workspace} path={file.path} target={target} />;
   // An unchanged line shows on both sides: it's commented on the new side only.
   const sideTarget = (side: Side, which: "old" | "new") =>
     which === "old" && side.row?.type === "context" ? null : targetOf(side.row, which);
@@ -185,7 +174,7 @@ export const SplitBody = memo(function SplitBody({ file, settings, workspace }: 
           : cn(ROW_BG.add, ROW_BAR.add);
     return (
       <div className={cn("group/line relative flex min-w-0 flex-1", tone, !row && "bg-bg-200/40")}>
-        {target && <CommentButton onClick={() => setWriting(keyOf(target))} />}
+        {target && <CommentButton onClick={() => onComment(target)} />}
         <span className="w-10 shrink-0 pr-2 text-right select-none text-[color:var(--code-line)]">{ln ?? ""}</span>
         <span className={cn("min-w-0 flex-1 pr-3", settings.wrap ? "whitespace-pre-wrap break-all" : "whitespace-pre overflow-hidden")}>
           {row ? <LineText text={row.text} lang={lang} marks={marks.get(row)} tone={which === "new" ? "add" : "del"} /> : null}
@@ -196,6 +185,7 @@ export const SplitBody = memo(function SplitBody({ file, settings, workspace }: 
 
   return (
     <div className={cn("font-mono leading-[1.667] py-1", CODE_TEXT_SM)}>
+      <FileLooseComments workspace={workspace} path={file.path} isDrawn={(side, line) => isDrawn(view, side, line)} />
       {view.map((seg) =>
         seg.kind === "rows" ? (
           <Fragment key={seg.key}>

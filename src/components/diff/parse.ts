@@ -17,6 +17,8 @@ export interface Hunk {
 
 export interface DiffFile {
   path: string;
+  /** A renamed file's old path. */
+  from?: string;
   added: number;
   removed: number;
   hunks: Hunk[];
@@ -165,7 +167,7 @@ export function reuseUnchanged(prev: DiffFile[], next: DiffFile[]): DiffFile[] {
   let same = prev.length === next.length;
   const out = next.map((f, i) => {
     const old = byPath.get(f.path);
-    const keep = !!old && old.added === f.added && old.removed === f.removed && old.binary === f.binary && old.missing === f.missing
+    const keep = !!old && old.from === f.from && old.added === f.added && old.removed === f.removed && old.binary === f.binary && old.missing === f.missing
       && sameHunks(old.hunks, f.hunks);
     if (!keep || prev[i] !== old) same = false;
     return keep ? old : f;

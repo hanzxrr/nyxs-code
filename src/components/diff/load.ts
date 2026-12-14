@@ -1,8 +1,11 @@
+import { useCallback, useEffect, useSyncExternalStore } from "react";
 import { invoke } from "@/lib/ipc";
+import { placeDiffComments } from "@/lib/diffComments";
 import { classifyGitFailure, runGit, type GitFailure } from "@/lib/gitErrors";
 import { MAX_NEW_FILES, readNewFiles } from "@/lib/gitNewFiles";
 import { DIFF_FLAGS, PLAIN_PATHS, defaultBaseRef, resolveDiffBase, type DiffMode } from "@/lib/gitBase";
 import { isRemotePath } from "@/lib/remote";
+import { readWorkspaceLines } from "@/lib/workspaceText";
 import { comparePaths, newFileHunks, parseNumstat, parsePatch, parseWholeFiles, type DiffFile, type NumstatEntry } from "./parse";
 
 export interface Loaded {
@@ -50,7 +53,7 @@ export async function loadChanges(
   ]);
   const files: DiffFile[] = stats.map((n) => {
     const p = patches.get(n.path);
-    return { path: n.path, added: n.added, removed: n.removed, hunks: p?.hunks ?? [], binary: n.binary || p?.binary, missing: !p && !n.binary };
+    return { path: n.path, ...(n.from !== undefined ? { from: n.from } : {}), added: n.added, removed: n.removed, hunks: p?.hunks ?? [], binary: n.binary || p?.binary, missing: !p && !n.binary };
   });
   files.push(...newFiles);
   return files.sort((a, b) => comparePaths(a.path, b.path));
@@ -165,7 +168,9 @@ export async function readChanges(workspace: string, mode: DiffMode, hideWhitesp
   }
   if (headFailure) return { ok: false, failure: headFailure };
   const base = await resolveDiffBase(workspace, mode, !!branch && head.code === 0, baseRef);
-  const files = await loadChanges(workspace, hideWhitespace, base.base, untracked);
+  const [files, showUnfolded] = await Promise.all([loadChanges(workspace, hideWhitespace, base.base, untracked), readUnfolded(workspace)]);
+  await placeDiffComments(workspace, files);
+  showUnfolded();
   const loaded: Loaded = { branch, files, mode: base.mode, baseRef: base.baseRef };
   lastLoaded.set(`${workspace}|${mode}`, loaded);
   return { ok: true, loaded };
@@ -192,19 +197,38 @@ export function prefetchChanges(workspace: string | null, mode: DiffMode, hideWh
 // Last result per folder and mode, so reopening the panel shows it at once while it refreshes.
 export const lastLoaded = new Map<string, Loaded>();
 
-/** The working-copy text of a changed file, read once when its hidden lines are unfolded. */
-const fileTextCache = new Map<string, Promise<string[] | null>>();
-export function fileLines(workspace: string, path: string): Promise<string[] | null> {
-  const sep = workspace.includes("\\") ? "\\" : "/";
-  const abs = `${workspace.replace(/[\\/]+$/, "")}${sep}${path.replace(/\//g, sep)}`;
-  let p = fileTextCache.get(abs);
-  if (!p) {
-    p = invoke<string | null>("agent_read_text", { path: abs })
-      .then((t) => (t === null ? null : t.replace(/\r\n?/g, "\n").split("\n")))
-      .catch(() => null);
-    fileTextCache.set(abs, p);
-    // Changes keep coming; forget it soon so the next unfold reads the current text.
-    setTimeout(() => fileTextCache.delete(abs), 5000);
-  }
-  return p;
+/** The files with unfolded lines, each with its text as of the last time the changes were read: a
+ *  refresh brings both together, so the lines never mix an old text with new numbers. */
+const unfolded = new Map<string, { workspace: string; path: string; users: number; lines?: string[] | null }>();
+const textListeners = new Set<() => void>();
+
+/** Reads them; what it returns puts them on screen, for when the diff they go with is there too. */
+async function readUnfolded(workspace: string, only?: string): Promise<() => void> {
+  const files = [...unfolded.values()].filter((f) => f.workspace === workspace && (only === undefined || f.path === only));
+  const read = await Promise.all(files.map((f) => readWorkspaceLines(workspace, f.path).catch(() => null)));
+  return () => {
+    files.forEach((f, i) => { f.lines = read[i]; });
+    if (files.length) for (const l of [...textListeners]) l();
+  };
+}
+
+/** The lines of a file as it is now, while some of its hidden ones are unfolded (`on`). Null when
+ *  it can't be read, undefined until it has been. */
+export function useUnfoldedText(workspace: string, path: string, on: boolean): string[] | null | undefined {
+  const key = `${workspace}|${path}`;
+  useEffect(() => {
+    if (!on) return;
+    const file = unfolded.get(key) ?? { workspace, path, users: 0 };
+    file.users++;
+    unfolded.set(key, file);
+    if (file.users === 1) void readUnfolded(workspace, path).then((show) => show());
+    return () => {
+      if (--file.users === 0) unfolded.delete(key);
+    };
+  }, [on, key, workspace, path]);
+  const subscribe = useCallback((l: () => void) => {
+    textListeners.add(l);
+    return () => { textListeners.delete(l); };
+  }, []);
+  return useSyncExternalStore(subscribe, () => unfolded.get(key)?.lines);
 }

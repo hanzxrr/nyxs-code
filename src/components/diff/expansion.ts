@@ -1,5 +1,5 @@
 import { useMemo, useState } from "react";
-import { fileLines } from "./load";
+import { useUnfoldedText } from "./load";
 import type { DiffFile, Row } from "./parse";
 
 // ── Rendering helpers ──────────────────────────────────────────────────────
@@ -27,27 +27,29 @@ export function segmentsOf(file: DiffFile): Segment[] {
   return segs;
 }
 
-/** Unfolds gaps on click, reading the file once for the hidden lines. */
+/** Unfolds gaps on click, reading the file for the hidden lines. What the user unfolded is kept as
+ *  stretches of the version before: a change somewhere else renumbers the gaps, and one inside
+ *  cuts them in two. */
 export function useExpansion(file: DiffFile, workspace: string) {
-  const [lines, setLines] = useState<string[] | null | undefined>(undefined);
-  const [open, setOpen] = useState<Set<string>>(() => new Set());
+  const [open, setOpen] = useState<[from: number, to: number][]>([]);
+  const lines = useUnfoldedText(workspace, file.path, open.length > 0);
   const segments = useMemo(() => segmentsOf(file), [file]);
+  const reach = (seg: Segment & { kind: "gap" }) => (seg.count === null ? Infinity : seg.oldFrom + seg.count - 1);
   const expand = (key: string) => {
-    setOpen((s) => new Set(s).add(key));
-    if (lines === undefined) void fileLines(workspace, file.path).then(setLines);
+    const seg = segments.find((s) => s.key === key);
+    if (seg?.kind === "gap") setOpen((o) => [...o, [seg.oldFrom, reach(seg)]]);
   };
   const view: Segment[] = [];
   for (const seg of segments) {
     if (seg.kind !== "gap") { view.push(seg); continue; }
     if (lines) {
-      const text = lines[lines.length - 1] === "" ? lines.slice(0, -1) : lines;
-      const count = seg.count ?? Math.max(0, text.length - seg.newFrom + 1);
+      const count = seg.count ?? Math.max(0, lines.length - seg.newFrom + 1);
       if (count === 0) continue;
-      if (open.has(seg.key)) {
+      if (open.some(([from, to]) => from <= reach(seg) && to >= seg.oldFrom)) {
         view.push({
           kind: "rows",
           key: seg.key,
-          rows: text.slice(seg.newFrom - 1, seg.newFrom - 1 + count).map((t, i) => ({ type: "context", text: t, newLn: seg.newFrom + i, oldLn: seg.oldFrom + i })),
+          rows: lines.slice(seg.newFrom - 1, seg.newFrom - 1 + count).map((t, i) => ({ type: "context", text: t, newLn: seg.newFrom + i, oldLn: seg.oldFrom + i })),
         });
         continue;
       }
