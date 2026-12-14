@@ -2458,12 +2458,15 @@ mod tests {
         assert!(inputs[0][0].starts_with("a.rs\n\nline 1\n"));
         assert_eq!(progress, [0, inputs[0].len()]);
         assert_eq!(stats.chunks, inputs[0].len());
+        // Under whichever of the two files the disk lists first.
+        assert!(
+            ["b.txt\n\nsame", "c.txt\n\nsame"].contains(&inputs[1][0].as_str()),
+            "{:?}",
+            inputs[1]
+        );
         assert_eq!(
-            inputs[1],
-            [
-                "b.txt\n\nsame",
-                "config.ts · password\n\nconst password = \"[redacted]\";"
-            ],
+            inputs[1][1..],
+            ["config.ts · password\n\nconst password = \"[redacted]\";"],
             "a text in two files goes once, and a secret never"
         );
         assert_eq!(second.chunks, stats.chunks + 3);

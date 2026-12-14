@@ -2,7 +2,7 @@
 // real git in temporary repositories.
 import { afterAll, beforeAll, describe, expect, it, vi } from "vitest";
 import { spawn, spawnSync } from "node:child_process";
-import { appendFileSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
+import { appendFileSync, chmodSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import type { DiffMode } from "@/lib/gitBase";
@@ -247,7 +247,9 @@ describe.concurrent("loadGitState gives what one git run per question gave", () 
     writeFileSync(join(dir, "image.bin"), Buffer.from([0, 9]));
     expect((await same(dir, BOTH)).dirty, "binary").toBe(true);
     git(dir, "checkout", "-q", ".");
+    // In the index for Windows, whose files have no such mode, and on disk for the others.
     git(dir, "update-index", "--chmod=+x", "eol.txt");
+    chmodSync(join(dir, "eol.txt"), 0o755);
     expect((await same(dir, BOTH)).dirty, "mode").toBe(true);
     git(dir, "reset", "-q", "--hard");
     git(dir, "mv", "old.txt", "new.txt");
