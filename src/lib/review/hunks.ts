@@ -1,5 +1,7 @@
-import { diffLines } from "diff";
 import type { DiffLine } from "@/lib/agentTools";
+import { diffLines, splitLines } from "@/lib/lineDiff";
+
+export { splitLines };
 
 export interface ReviewHunk {
   oldStart: number;
@@ -20,19 +22,6 @@ interface Op {
 
 export const REVIEW_CONTEXT_LINES = 3;
 
-export function splitLines(text: string): string[] {
-  const out: string[] = [];
-  let start = 0;
-  for (let i = 0; i < text.length; i++) {
-    if (text.charCodeAt(i) === 10) {
-      out.push(text.slice(start, i + 1));
-      start = i + 1;
-    }
-  }
-  if (start < text.length) out.push(text.slice(start));
-  return out;
-}
-
 function stripEol(line: string): string {
   if (line.endsWith("\r\n")) return line.slice(0, -2);
   if (line.endsWith("\n")) return line.slice(0, -1);
@@ -43,11 +32,11 @@ function toOps(base: string, current: string): Op[] {
   const ops: Op[] = [];
   let o = 0;
   let n = 0;
-  for (const change of diffLines(base, current)) {
-    for (const text of splitLines(change.value)) {
-      if (change.added) ops.push({ type: "add", oldIdx: o, newIdx: n++, text });
-      else if (change.removed) ops.push({ type: "del", oldIdx: o++, newIdx: n, text });
-      else ops.push({ type: "context", oldIdx: o++, newIdx: n++, text });
+  for (const { type, lines } of diffLines(base, current)) {
+    for (const text of lines) {
+      if (type === "add") ops.push({ type, oldIdx: o, newIdx: n++, text });
+      else if (type === "del") ops.push({ type, oldIdx: o++, newIdx: n, text });
+      else ops.push({ type, oldIdx: o++, newIdx: n++, text });
     }
   }
   return ops;

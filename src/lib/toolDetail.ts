@@ -1,6 +1,6 @@
 import { invoke } from "@/lib/ipc";
-import { diffLines, structuredPatch } from "diff";
 import { stripAnsi } from "@/lib/ansi";
+import { diffLines, patchHunks } from "@/lib/lineDiff";
 import { browserToolFor, describeBrowserCall } from "@/lib/browserTools";
 import { sessionToolFor } from "@/lib/sessionTools";
 import { decisionOf, type Decision } from "@/lib/projects/projectTools";
@@ -152,13 +152,11 @@ export function buildPatchDiff(fileContents: string, edits: FileEdit[]): DiffLin
     return edit.replace_all ? acc.replaceAll(oldStr, () => newStr) : acc.replace(oldStr, () => newStr);
   }, prepared);
 
-  const patch = structuredPatch("file", "file", prepared, updated, undefined, undefined, {
-    context: CONTEXT_LINES,
-  });
-  if (!patch.hunks.length) return null;
+  const hunks = patchHunks(diffLines(prepared, updated), CONTEXT_LINES);
+  if (!hunks.length) return null;
 
   const diff: DiffLine[] = [];
-  patch.hunks.forEach((hunk, hi) => {
+  hunks.forEach((hunk, hi) => {
     if (hi > 0) diff.push({ type: "hunk", text: "⋯" });
     let oldLn = hunk.oldStart;
     let newLn = hunk.newStart;
@@ -190,12 +188,9 @@ export function diffStatsOf(diff: DiffLine[]): { added: number; removed: number 
 /** A real line diff of one replacement. Counting every line of old_string as removed and every
  *  line of new_string as added inflated the numbers by the unchanged context the model quotes. */
 function lineDiff(oldText: string, newText: string): DiffLine[] {
-  const out: DiffLine[] = [];
-  for (const change of diffLines(oldText.replace(/\r\n/g, "\n"), newText.replace(/\r\n/g, "\n"))) {
-    const type = change.added ? "add" : change.removed ? "del" : "context";
-    for (const text of splitLines(change.value)) out.push({ type, text });
-  }
-  return out;
+  return diffLines(oldText.replace(/\r\n/g, "\n"), newText.replace(/\r\n/g, "\n")).flatMap(({ type, lines }) =>
+    lines.map((line): DiffLine => ({ type, text: line.endsWith("\n") ? line.slice(0, -1) : line })),
+  );
 }
 
 /** Claude Code's own diff of an edit it applied (tool_use_result.structuredPatch). It is exact,

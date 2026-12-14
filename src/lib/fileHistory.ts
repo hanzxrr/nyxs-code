@@ -1,5 +1,5 @@
 import { invoke } from "@/lib/ipc";
-import { diffLines } from "diff";
+import { diffLines } from "@/lib/lineDiff";
 import { fileActivity } from "./fileActivity";
 import { shadowDiff, shadowSnapshot, type ShadowDiff, type ShadowSnapshot, type ShellChange } from "./shellChanges";
 
@@ -477,8 +477,8 @@ export async function fileHistoryRewindPreview(
     preview.paths.push(relativeTo(workspace, path));
     if (then === null) return;
     for (const change of diffLines(unixText(now ?? ""), unixText(then))) {
-      if (change.added) preview.added += change.count ?? 0;
-      else if (change.removed) preview.removed += change.count ?? 0;
+      if (change.type === "add") preview.added += change.lines.length;
+      else if (change.type === "del") preview.removed += change.lines.length;
     }
   };
 
