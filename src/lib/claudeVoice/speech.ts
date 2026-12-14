@@ -1,5 +1,6 @@
 import { parseMessage } from "@/components/message/parse";
 import type { EffortLevel } from "@/lib/effort";
+import { withoutCites } from "@/lib/rich/sources";
 
 /** The effort a turn said in a voice call runs at: thinking delays the first spoken word. */
 export const VOICE_EFFORT: EffortLevel = "low";
@@ -35,7 +36,7 @@ export function speakableText(content: string): string {
 }
 
 function forSpeech(prose: string): string {
-  return prose
+  return withoutCites(prose)
     .split("\n")
     .map((line) => {
       let l = line.trim();

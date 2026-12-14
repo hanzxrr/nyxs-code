@@ -275,13 +275,35 @@ test("cards are as wide as the chat, whatever its width and the text around them
   }
 });
 
-test("a card has its shape while it is written, and the sources at the end are cards too", async ({ page, app, model }) => {
+test("a card has its shape while it is written", async ({ page, app, model }) => {
   await app();
-  model.queue({ text: 'Un momento:\n\n```places\n{"title": "Ma' }, { text: "Listo.\n\n**Sources:**\n\n- [Vite 8](https://vite.dev/blog)\n- [Releases](https://github.com/vitejs/vite/releases)" });
+  model.queue({ text: 'Un momento:\n\n```places\n{"title": "Ma' });
   await sendPrompt(page, "¿Dónde voy?");
   await expect(page.getByRole("status", { name: "Drawing…" })).toBeVisible();
+});
 
-  await sendPrompt(page, "¿Y Vite?");
-  await expect(page.getByRole("heading", { name: "Sources" })).toBeVisible();
-  await expect(page.getByRole("link", { name: /Releases/ })).toContainText("github.com");
+test("a reply's sources are cited in the text and listed under its buttons", async ({ page, app, model }) => {
+  await app();
+  const VITE = "https://vite.dev/blog";
+  const REL = "https://github.com/vitejs/vite/releases";
+  const LOG = "https://github.com/vitejs/vite/blob/main/CHANGELOG.md";
+  model.queue({ text: `Vite 8 usa Rolldown. [cite](${VITE}) La 8.4 trae DevTools. [cite](${LOG}) [cite](${REL})\n\n**Sources:**\n\n- [Vite 8.0 is out!](${VITE})\n- [CHANGELOG](${LOG})\n- [Releases](${REL})` });
+  await sendPrompt(page, "¿Qué trae Vite?");
+
+  const button = page.getByRole("button", { name: "3 sources" });
+  await expect(button).toBeVisible();
+  await expect(page.getByText("Sources:")).toHaveCount(0);
+  const cites = page.locator("[data-cite]");
+  await expect(cites).toHaveText([/vite/, /github\s*\+1/]);
+
+  await button.click();
+  await cites.nth(1).hover();
+  const card = page.getByRole("tooltip");
+  await expect(card.getByRole("link")).toHaveText([/CHANGELOG.*github\.com/, /Releases.*github\.com/]);
+  await expect(page.locator(".sources-row[data-marked]")).toHaveCount(2);
+  await page.mouse.move(5, 5);
+  await expect(card).toHaveCount(0);
+
+  await button.click();
+  await expect(button).toHaveAttribute("aria-expanded", "false");
 });

@@ -10,9 +10,9 @@ import { MarkdownTable } from "./MarkdownTable";
 import { InlineCode } from "./FilePathCode";
 import { ChatImage } from "./ChatImage";
 import { ImageGallery } from "./ImageGallery";
-import { SourcesList } from "./SourcesList";
+import { Cites } from "./Cites";
 import { withGalleries } from "@/lib/rich/gallery";
-import { withSources } from "@/lib/rich/sources";
+import { citesFrom, isCite, withoutHalfCite } from "@/lib/rich/sources";
 import { currentWorkspace, openPathRef, parsePathRef, pathKind } from "@/lib/filePaths";
 import { CODE_TEXT } from "@/lib/appearance";
 import { INLINE_MATH, looksLikeMath, mathBlockAfter, opensMathBlock, readMathBlock } from "@/lib/rich/math";
@@ -140,6 +140,10 @@ function renderInline(text: string, keyPrefix: string, streaming = false): React
       nodes.push(<MathText key={key} tex={(m[10] ?? m[12]).trim()} display />);
     } else if (m[11] !== undefined || m[13] !== undefined) {
       nodes.push(<MathText key={key} tex={(m[11] ?? m[13]).trim()} />);
+    } else if (m[5] !== undefined && isCite(m[5], m[6])) {
+      const more = citesFrom(text, INLINE.lastIndex);
+      nodes.push(<Cites key={key} urls={[m[6], ...more.urls]} />);
+      INLINE.lastIndex = more.end;
     } else if (m[5] !== undefined || m[7] !== undefined) {
       const url = m[6] ?? m[7]!;
       nodes.push(
@@ -206,16 +210,14 @@ const MarkdownChunk = memo(function MarkdownChunk({ text, streaming }: { text: s
 
 /** `streaming`: the model is still writing this text, so its new words animate in. */
 export function MarkdownText({ text, streaming = false }: { text: string; streaming?: boolean }) {
-  const chunks = useMemo(() => withSources(withGalleries(chunksOf(text)), streaming), [text, streaming]);
+  const chunks = useMemo(() => withGalleries(chunksOf(streaming ? withoutHalfCite(text) : text)), [text, streaming]);
   return (
     <>
       {chunks.map((c, i) =>
         typeof c === "string" ? (
           <MarkdownChunk key={i} text={c} streaming={streaming && i === chunks.length - 1} />
-        ) : Array.isArray(c) ? (
-          <ImageGallery key={i} images={c} />
         ) : (
-          <SourcesList key={i} links={c.sources} />
+          <ImageGallery key={i} images={c} />
         ),
       )}
     </>

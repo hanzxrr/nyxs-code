@@ -1,4 +1,4 @@
-import { useState, useEffect, useRef, useMemo, memo, type ReactNode } from "react";
+import { useState, useEffect, useId, useRef, useMemo, memo, type ReactNode } from "react";
 import {
   Copy,
   Check,
@@ -38,6 +38,9 @@ import { CompareCard } from "./message/rich/CompareCard";
 import { LinksCard } from "./message/rich/LinksCard";
 import { MathBlock } from "./message/rich/MathText";
 import { MermaidCard } from "./message/rich/MermaidCard";
+import { SourcesButton, SourcesPanel } from "./message/ReplySources";
+import { ReplySourcesContext } from "./message/replySourcesContext";
+import { citesAsLinks, replySources, takeSources } from "@/lib/rich/sources";
 import { StepsCard } from "./message/rich/StepsCard";
 import { DraftCard } from "./message/rich/DraftCard";
 import { ItineraryCard } from "./message/rich/ItineraryCard";
@@ -810,6 +813,22 @@ function MessageBody({
   const locale = useLanguageSetting();
   const now = useMinuteClock();
 
+  // The pages the reply used: its list of them leaves the text for the row of buttons below.
+  const { shown, sources } = useMemo(() => {
+    const end = segments.length - 1 - [...segments].reverse().findIndex((s) => s.type !== "text" || !!s.content.trim());
+    const last = segments[end];
+    if (isUser || last?.type !== "text") return { shown: segments, sources: [] };
+    const taken = takeSources(last.content, streaming);
+    const texts = segments.flatMap((s) => (s.type === "text" ? [s.content] : []));
+    const searched = Object.values(message.toolData ?? {}).flatMap((d) => d.links ?? []);
+    const all = replySources(taken.sources, texts, searched);
+    return { shown: taken.text === last.content ? segments : segments.map((s, i) => (i === end ? { ...last, content: taken.text } : s)), sources: all };
+  }, [segments, isUser, streaming, message.toolData]);
+  const [sourcesOpen, setSourcesOpen] = useState(false);
+  const [marked, setMarked] = useState<string[]>([]);
+  const sourcesId = useId();
+  const citing = useMemo(() => ({ sources, mark: (urls: string[]) => setMarked((was) => (was.length || urls.length ? urls : was)) }), [sources]);
+
   const copyText = useMemo(
     () =>
       segments
@@ -832,6 +851,7 @@ function MessageBody({
   const bgKeys = useShortcutLabel("moveToBackground");
 
   return (
+    <ReplySourcesContext value={citing}>
     <div data-message-id={message.id} className={cn("group flex px-4 py-3.5", isUser ? "justify-end" : "justify-start")}>
       <div
         className={cn(
@@ -890,7 +910,7 @@ function MessageBody({
               <div className="flex gap-2">
                 <VoiceGlyph className={PERSON_CALL_GLYPH} />
                 <div className="min-w-0 flex-1 [&>*:first-child]:mt-0">
-                  {renderSegments(segments, endMap, streaming, toolData, todos, onOpenView, awaitingPermission, message.reasoningData ?? {}, message.reasoningTimes ?? {}, leadNotices, chatId, message.id)}
+                  {renderSegments(shown, endMap, streaming, toolData, todos, onOpenView, awaitingPermission, message.reasoningData ?? {}, message.reasoningTimes ?? {}, leadNotices, chatId, message.id)}
                 </div>
               </div>
             ) : slashCommand ? (
@@ -905,11 +925,11 @@ function MessageBody({
                   <ClaudeIcon name="Voice" className="w-4 h-4" />
                 </span>
                 <div className="min-w-0 flex-1 [&>*:first-child]:mt-0">
-                  {renderSegments(segments, endMap, streaming, toolData, todos, onOpenView, awaitingPermission, message.reasoningData ?? {}, message.reasoningTimes ?? {}, leadNotices, chatId, message.id)}
+                  {renderSegments(shown, endMap, streaming, toolData, todos, onOpenView, awaitingPermission, message.reasoningData ?? {}, message.reasoningTimes ?? {}, leadNotices, chatId, message.id)}
                 </div>
               </div>
             ) : (
-              renderSegments(segments, endMap, streaming, toolData, todos, onOpenView, awaitingPermission, message.reasoningData ?? {}, message.reasoningTimes ?? {}, leadNotices, chatId, message.id)
+              renderSegments(shown, endMap, streaming, toolData, todos, onOpenView, awaitingPermission, message.reasoningData ?? {}, message.reasoningTimes ?? {}, leadNotices, chatId, message.id)
             )}
             {streaming && (
               <LiveStatus
@@ -951,11 +971,13 @@ function MessageBody({
         {showActions && (
           <div
             className={cn(
-              "mt-1 flex items-center gap-2 opacity-0 transition-opacity duration-150 group-hover:opacity-100 focus-within:opacity-100",
+              "mt-1 flex items-center gap-2",
+              // With sources the row is part of the reply, always in sight.
+              sources.length === 0 && "opacity-0 transition-opacity duration-150 group-hover:opacity-100 focus-within:opacity-100",
               isUser ? "justify-end" : "justify-start",
             )}
           >
-            {copyText && <CopyMessageButton text={copyText} />}
+            {copyText && <CopyMessageButton text={citesAsLinks(copyText)} />}
             {showRetry && (
               <ActionButton label={tUi.retry} onClick={() => onRetry!(message.id)}>
                 <RotateCcw className="w-3.5 h-3.5" />
@@ -976,8 +998,9 @@ function MessageBody({
                 <RotateCcw className="w-3.5 h-3.5" />
               </ActionButton>
             )}
+            {sources.length > 0 && <SourcesButton sources={sources} open={sourcesOpen} panelId={sourcesId} onToggle={() => setSourcesOpen((o) => !o)} />}
             {!isUser && messageTime != null && (
-              <span className="text-[11px] text-text-500" data-tooltip={fullDateTime(messageTime, locale)}>
+              <span className={cn("text-[11px] text-text-500", sources.length > 0 && "ml-auto")} data-tooltip={fullDateTime(messageTime, locale)}>
                 {relativeTime(messageTime, locale, now)}
                 {message.tokens ? ` · ${tokensLabel(message.tokens)}` : ""}
               </span>
@@ -993,8 +1016,10 @@ function MessageBody({
             )}
           </div>
         )}
+        {showActions && sources.length > 0 && <SourcesPanel id={sourcesId} sources={sources} open={sourcesOpen} marked={marked} />}
       </div>
     </div>
+    </ReplySourcesContext>
   );
 }
 

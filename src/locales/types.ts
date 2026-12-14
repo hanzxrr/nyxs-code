@@ -2835,11 +2835,12 @@ export interface Translations {
     searchResults: string;
     previousImage: string;
     nextImage: string;
-    sources: string;
     close: string;
     placeOf: string;
     previousPlace: string;
     nextPlace: string;
+    oneSource: string;
+    manySources: string;
   };
   inlinePreview: {
     created: string;

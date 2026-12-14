@@ -900,6 +900,13 @@ html[data-reduce-motion="on"] .usage-cell { animation-delay: 0s !important; }
 .dark .places-pin[data-active] { background: var(--accent); color: white; }
 .dark .places-pin[data-active]::after { border-top-color: var(--accent); }
 
+/* The pages a reply used: the open list under its buttons (ReplySources), and a citation in the
+   text with the pointer on it (Cites). */
+:root { --cite-on: color-mix(in srgb, var(--accent) 16%, var(--bg-100)); }
+.dark { --cite-on: color-mix(in srgb, var(--accent) 24%, var(--bg-0)); }
+.sources-panel, .sources-button:hover { background: color-mix(in srgb, var(--bg-200) 70%, var(--bg-0)); }
+.sources-row:hover, .sources-row[data-marked] { background: color-mix(in srgb, var(--text-100) 4%, var(--bg-200)); color: var(--text-100); }
+
 /* A piece of a card that is still on its way (CardSkeleton), swept by the same light as a picture. */
 .bone { background-color: color-mix(in srgb, var(--text-100) 8%, var(--bg-0)); position: relative; overflow: hidden; }
 .bone.absolute { position: absolute; }

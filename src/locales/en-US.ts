@@ -2855,11 +2855,12 @@ const t: Translations = {
     searchResults: "{n} results",
     previousImage: "Previous image",
     nextImage: "Next image",
-    sources: "Sources",
     close: "Close",
     placeOf: "{n} of {total}",
     previousPlace: "Previous place",
     nextPlace: "Next place",
+    oneSource: "1 source",
+    manySources: "{n} sources",
   },
   inlinePreview: {
     created: "Created a visual",

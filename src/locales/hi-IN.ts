@@ -2855,11 +2855,12 @@ const t: Translations = {
     searchResults: "{n} नतीजे",
     previousImage: "पिछली तस्वीर",
     nextImage: "अगली तस्वीर",
-    sources: "स्रोत",
     close: "बंद करें",
     placeOf: "{total} में से {n}",
     previousPlace: "पिछली जगह",
     nextPlace: "अगली जगह",
+    oneSource: "1 स्रोत",
+    manySources: "{n} स्रोत",
   },
   inlinePreview: {
     created: "एक विज़ुअल बनाया",
