@@ -62,7 +62,7 @@ function BlockCode({ code, lang, closed }: { code: string; lang: string; closed:
 // before its "[", so it wins over the plain link that would otherwise match there. The last
 // alternatives are the formulas.
 const INLINE = new RegExp(
-  /\*\*([^*]+)\*\*|`([^`]+)`|\*([^*\n]+)\*|_([^_\n]+)_|\[([^\]]+)\]\(([^)\s]+)\)|(https?:\/\/[^\s<>()[\]`]*[^\s<>()[\]`.,;:!?'"]|nyxs:\/\/artifact\/[A-Za-z0-9_-]+(?:#(?:page|artboard|comment)-[A-Za-z0-9_-]+)?)|!\[([^\]]*)\]\(<?([^)\s>]+)>?(?:\s+"[^"]*")?\)/.source + "|" + INLINE_MATH,
+  /\*\*((?:[^*]|\*(?![\s*])[^*\n]+\*|\*(?=\s))+)\*\*|`([^`]+)`|\*(?!\s)([^*\n]+)\*|_([^_\n]+)_|\[([^\]]+)\]\(([^)\s]+)\)|(https?:\/\/[^\s<>()[\]`]*[^\s<>()[\]`.,;:!?'"]|nyxs:\/\/artifact\/[A-Za-z0-9_-]+(?:#(?:page|artboard|comment)-[A-Za-z0-9_-]+)?)|!\[([^\]]*)\]\(<?([^)\s>]+)>?(?:\s+"[^"]*")?\)/.source + "|" + INLINE_MATH,
   "g",
 );
 
