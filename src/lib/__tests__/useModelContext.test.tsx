@@ -1,7 +1,6 @@
 // @vitest-environment jsdom
 import { act, renderHook } from "@testing-library/react";
 import { describe, expect, it, vi } from "vitest";
-import { accountKey } from "@/lib/accountScope";
 import type { ContextBreakdown } from "@/lib/claudeCode";
 import type { EffortLevel } from "@/lib/effort";
 import type { ModelInfo } from "@/lib/models";
@@ -144,27 +143,30 @@ describe("useModelContext", () => {
     expect(other.result.current.contextTotal).toBe(1_000_000);
   });
 
-  it("shows the whole window as soon as the setting is on, and the usual one when it's off again", async () => {
+  it("shows the size chosen as soon as it is, though the chat's process still has the old one", async () => {
     session.id = "flip";
-    session.live.mockResolvedValue(sized(100, 400_000));
-    localStorage.setItem(accountKey("nyxs.claudeCodeWindows.v1"), JSON.stringify({ [claude.id]: 1_000_000 }));
+    session.live.mockResolvedValue(sized(100, 1_000_000));
     const { result, rerender } = renderHook(() => useModelContext({ ...options(claude), contextUsed: 100 }));
-    const load = () => act(async () => { await result.current.loadContextDetails?.(); });
-    await load();
-    expect(result.current.contextTotal).toBe(400_000);
-
-    // The process holds the smaller window until its next message.
-    session.live.mockResolvedValue({ ...sized(100, 400_000), windowPending: true });
-    prefs.settings = { claudeCodeFullContext: true };
-    rerender();
+    let details: ContextBreakdown | null | undefined;
+    const load = () => act(async () => { details = await result.current.loadContextDetails?.(); });
     await load();
     expect(result.current.contextTotal).toBe(1_000_000);
 
-    session.live.mockResolvedValue({ ...sized(100, 1_000_000), windowPending: true });
+    session.live.mockResolvedValue({ ...sized(100, 1_000_000), windowChanged: true });
+    baseline.mockResolvedValue({ ...sized(50, 300_000), compactSource: "settings" });
+    prefs.settings = { claudeCodeCompactWindow: 300_000 };
+    rerender();
+    await load();
+    expect(baseline).toHaveBeenLastCalledWith(claude.apiModel, null, 300_000);
+    expect(details).toMatchObject({ totalTokens: 100, maxTokens: 300_000, windowChanged: true });
+    expect(result.current.contextTotal).toBe(300_000);
+
+    session.live.mockResolvedValue(sized(100, 1_000_000));
+    baseline.mockResolvedValue(measured);
     prefs.settings = {};
     rerender();
     await load();
-    expect(result.current.contextTotal).toBe(400_000);
+    expect(result.current.contextTotal).toBe(1_000_000);
   });
 
   it("measures a chat on opening it, and keeps each chat's own window", async () => {

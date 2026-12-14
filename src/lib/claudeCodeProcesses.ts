@@ -1,4 +1,4 @@
-import { FULL_CONTEXT_FIELD } from "./claudeCodeFullContext";
+import { COMPACT_WINDOW_FIELD, type CompactWindow } from "./claudeCodeCompactWindow";
 import { Channel } from "@tauri-apps/api/core";
 import { invoke } from "@/lib/ipc";
 import type { ClaudeCodeSandboxMode } from "@/lib/claudeCodeSandbox";
@@ -173,8 +173,8 @@ export interface SpawnOptions {
   sandbox?: ClaudeCodeSandboxMode;
   /** Claude Code's Ultracode for the session (ultracode.ts). */
   ultracode?: boolean;
-  /** The chat fills the model's whole window before it compacts (claudeCodeFullContext.ts). */
-  fullContext?: boolean;
+  /** The context size the chat compacts at (claudeCodeCompactWindow.ts). */
+  compactWindow?: CompactWindow | null;
   /** Claude Code guesses the user's next message after each turn (see onClaudeCodeSuggestion). */
   promptSuggestions?: boolean;
   /** Folders the session was given besides its own (sessionFolders.ts): `--add-dir`. */
@@ -472,14 +472,12 @@ function newProc(runId: string, config: string): LiveProcess {
   return proc;
 }
 
-export { FULL_CONTEXT_FIELD };
-
-/** Whether a process was started, or switched, to use the model's whole window. */
-export function runsFullContext(proc: LiveProcess): boolean {
+/** The size a process was started to compact at; null when Claude Code's own settings decide. */
+export function compactWindowOf(proc: LiveProcess): CompactWindow | null {
   try {
-    return (JSON.parse(proc.config) as unknown[])[FULL_CONTEXT_FIELD] === true;
+    return ((JSON.parse(proc.config) as unknown[])[COMPACT_WINDOW_FIELD] as CompactWindow | null | undefined) ?? null;
   } catch {
-    return false;
+    return null;
   }
 }
 
@@ -509,7 +507,7 @@ export async function spawnLive(o: SpawnOptions): Promise<LiveProcess> {
       untrustedProject: o.untrustedProject ?? false,
       sandbox: o.sandbox && o.sandbox !== "off" ? o.sandbox : null,
       ultracode: o.ultracode === true,
-      fullContext: o.fullContext === true,
+      compactWindow: o.compactWindow ?? null,
       addDirs: o.addDirs ?? [],
     },
     onEvent: channel,

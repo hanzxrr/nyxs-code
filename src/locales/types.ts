@@ -260,7 +260,6 @@ export interface Translations {
     reasoning: string;
     noReasoningLevels: string;
     contextWindow: string;
-    ctxNote: string;
     ctxNoteEstimated: string;
     sessionUsage: string;
     sessionCost: string;
@@ -292,9 +291,14 @@ export interface Translations {
     ctxBuffer: string;
     ctxTitle: string;
     ctxUsed: string;
+    ctxCompactAt: string;
+    ctxCompactHint: string;
+    ctxCompactNext: string;
+    ctxCompactAuto: string;
+    ctxCompactAutoSized: string;
+    ctxCompactNow: string;
     ctxMcpToolsDeferred: string;
     ctxSystemToolsDeferred: string;
-    ctxEstimatedDetail: string;
     ctxNoteChildrenEstimated: string;
     ctxTipSystemPrompt: string;
     ctxTipSystemTools: string;
@@ -1383,6 +1387,7 @@ export interface Translations {
       sandboxOffHint: string;
       sandboxOn: string;
       sandboxOnHint: string;
+      compactUnset: string;
       sandboxStrict: string;
       sandboxStrictHint: string;
       sandboxUnavailable: string;

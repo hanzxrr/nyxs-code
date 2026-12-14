@@ -543,19 +543,24 @@ describe("what Claude Code is started with", () => {
       ]);
     });
 
-    it("takes the whole window in place when the user turns it on", async () => {
-      withTask("sess-full");
+    it("keeps its size to compact at while its task runs, and a new process takes the new one", async () => {
+      const finish = withTask("sess-window");
       const r1 = await turn([userTurn("arranca")], { planMode: false, effort: "medium" });
-      expect(fake.starts[0]).toMatchObject({ fullContext: false });
+      expect(fake.starts[0]).toMatchObject({ compactWindow: null });
       answerControls(true);
-      fake.folderSettings[""] = { claudeCodeFullContext: true };
+      fake.folderSettings[""] = { claudeCodeCompactWindow: 300_000 };
       try {
-        await turn([userTurn("arranca"), r1, userTurn("sigue")], { planMode: false, effort: "medium" });
+        const r2 = await turn([userTurn("arranca"), r1, userTurn("sigue")], { planMode: false, effort: "medium" });
+        expect(fake.starts).toHaveLength(1);
+        // The CLI would answer "success" and go on with the old size.
+        expect(controls).toEqual([]);
+        finish();
+        await turn([userTurn("arranca"), r1, userTurn("sigue"), r2, userTurn("otra")], { planMode: false, effort: "medium" });
       } finally {
         delete fake.folderSettings[""];
       }
-      expect(fake.starts).toHaveLength(1);
-      expect(controls).toEqual([{ subtype: "apply_flag_settings", settings: { autoCompactWindow: 1_000_000 } }]);
+      expect(fake.starts).toHaveLength(2);
+      expect(fake.starts[1]).toMatchObject({ compactWindow: 300_000, resume: "sess-window" });
     });
 
     it("ends the process before another takes its session when the CLI won't switch", async () => {

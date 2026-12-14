@@ -17,7 +17,7 @@ import { useTranslations } from "@/lib/i18n";
 import { chatColumnMeasure } from "@/lib/appearance";
 import { cn } from "@/lib/utils";
 import { claudeCodeSessionOf } from "@/lib/claudeCodeUsage";
-import { claudeCodeFullContext } from "@/lib/claudeCodeFullContext";
+import { claudeCodeCompactWindow } from "@/lib/claudeCodeCompactWindow";
 import { useSettings } from "@/lib/useSettings";
 import { contextModelKey, contextUsedOf, readClaudeWindows, useContextReading, useRealWindow, type ContextReading } from "@/lib/claudeContextReadings";
 import { onComposerTyping, prewarmChat } from "@/lib/claudeCodePrewarm";
@@ -68,7 +68,7 @@ const NO_QUEUE: never[] = [];
 /** The composer of the pane without focus: its own model, effort, context and reply, and none
  *  of the open chat's hooks (refs the views panel fills, files dropped on the window, the
  *  guessed next message). A click makes it the open chat, and then it gets those back. */
-function unfocusedInput(input: ComponentProps<typeof ClaudeChatInput>, chat: Chat, own: string, reading: ContextReading | undefined, realWindow: number | undefined, streaming: boolean, onStop: () => void): ComponentProps<typeof ClaudeChatInput> {
+function unfocusedInput(input: ComponentProps<typeof ClaudeChatInput>, chat: Chat, own: string, contextKey: string, reading: ContextReading | undefined, realWindow: number | undefined, streaming: boolean, onStop: () => void): ComponentProps<typeof ClaudeChatInput> {
   const listed = input.models.find((m) => m.id === own);
   return {
     ...input,
@@ -76,7 +76,7 @@ function unfocusedInput(input: ComponentProps<typeof ClaudeChatInput>, chat: Cha
     isStreaming: streaming,
     onStop,
     contextUsed: contextUsedOf(reading, chat.contextTokens ?? 0),
-    contextTotal: reading?.max || (listed?.provider === "claude-code" && (realWindow || readClaudeWindows()[own])) || listed?.context,
+    contextTotal: reading?.max || (listed?.provider === "claude-code" && (realWindow || readClaudeWindows()[contextKey])) || listed?.context,
     onLoadContextDetails: undefined,
     effort: chat.effort ?? input.effort,
     suggestion: undefined,
@@ -116,10 +116,10 @@ export function ChatPane({
     () => (focused ? undefined : claudeCodeSessionOf(chat.messages.map((m) => m.responseMessages))),
     [focused, chat.messages],
   );
-  const contextKey = contextModelKey(ownModel, claudeCodeFullContext(useSettings().settings));
+  const contextKey = contextModelKey(ownModel, claudeCodeCompactWindow(useSettings().settings));
   const reading = useContextReading(claudeSession, contextKey);
   const realWindow = useRealWindow(contextKey);
-  const paneInput = focused ? input : unfocusedInput(input, chat, ownModel, reading, realWindow, streaming || compacting, onStop);
+  const paneInput = focused ? input : unfocusedInput(input, chat, ownModel, contextKey, reading, realWindow, streaming || compacting, onStop);
   // Starting to type in a Claude Code session with no live process starts one meanwhile.
   const prewarmRef = useRef<() => void>(() => {});
   useEffect(() => {

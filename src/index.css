@@ -114,6 +114,10 @@
   --chart-6: #008a17;
   --chart-7: #6a4ce2;
   --chart-8: #ec4647;
+  /* The parts of a chart with no color of their own: the rest, what's set aside, what's free. */
+  --chart-other: #878787;
+  --chart-muted: #c2c2c2;
+  --chart-free: rgb(135 135 135 / 0.15);
   --ease-silk: cubic-bezier(0.2, 0, 0, 1);
 }
 
@@ -146,6 +150,9 @@
   --chart-6: #0aac23;
   --chart-7: #9887ef;
   --chart-8: #eb6263;
+  --chart-other: #959595;
+  --chart-muted: #5e5e5e;
+  --chart-free: rgb(149 149 149 / 0.15);
 }
 
 .pink {

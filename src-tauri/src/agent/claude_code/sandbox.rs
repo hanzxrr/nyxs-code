@@ -65,11 +65,12 @@ pub fn claude_code_sandbox_install() -> Result<Value, String> {
 
 /// The `--settings` JSON: the sandbox mode Nyxs' setting names (`on` turns it on, `strict` also
 /// forbids commands from running outside it; anything else leaves the user's own settings),
-/// Ultracode when the session has it on, and the model's whole window before it compacts.
+/// Ultracode when the session has it on, and the context size `model` compacts at.
 pub(super) fn settings_arg(
     mode: Option<&str>,
     ultracode: bool,
-    full_context: bool,
+    compact_window: Option<&Value>,
+    model: Option<&str>,
 ) -> Option<String> {
     let mut settings = serde_json::Map::new();
     match mode {
@@ -87,9 +88,19 @@ pub(super) fn settings_arg(
     if ultracode {
         settings.insert("ultracode".into(), json!(true));
     }
-    if full_context {
-        // The CLI caps it at the model's own window.
-        settings.insert("autoCompactWindow".into(), json!(1_000_000));
+    match (compact_window, model) {
+        // Over the user's own size for the model, and capped by the CLI at the model's window.
+        (Some(Value::Number(tokens)), _) if tokens.is_u64() => {
+            settings.insert("autoCompactWindow".into(), json!(tokens));
+        }
+        // The CLI takes "auto" only as a model's own setting; it resolves an alias ("opus").
+        (Some(Value::String(auto)), Some(model)) if auto == "auto" => {
+            settings.insert(
+                "modelSettings".into(),
+                json!({ model: { "autoCompactWindow": "auto" } }),
+            );
+        }
+        _ => {}
     }
     (!settings.is_empty()).then(|| Value::Object(settings).to_string())
 }
@@ -108,20 +119,21 @@ mod tests {
     #[test]
     fn the_mode_becomes_the_cli_settings() {
         assert_eq!(
-            settings_arg(Some("on"), false, false).unwrap(),
+            settings_arg(Some("on"), false, None, None).unwrap(),
             r#"{"sandbox":{"enabled":true}}"#
         );
         let strict: Value =
-            serde_json::from_str(&settings_arg(Some("strict"), false, false).unwrap()).unwrap();
+            serde_json::from_str(&settings_arg(Some("strict"), false, None, None).unwrap())
+                .unwrap();
         assert_eq!(strict["sandbox"]["allowUnsandboxedCommands"], false);
-        assert_eq!(settings_arg(Some("off"), false, false), None);
-        assert_eq!(settings_arg(None, false, false), None);
+        assert_eq!(settings_arg(Some("off"), false, None, None), None);
+        assert_eq!(settings_arg(None, false, None, None), None);
         assert_eq!(
-            settings_arg(None, false, true).unwrap(),
+            settings_arg(None, false, Some(&json!(1_000_000)), None).unwrap(),
             r#"{"autoCompactWindow":1000000}"#
         );
         let both: Value =
-            serde_json::from_str(&settings_arg(Some("on"), true, false).unwrap()).unwrap();
+            serde_json::from_str(&settings_arg(Some("on"), true, None, None).unwrap()).unwrap();
         assert_eq!(both["ultracode"], true);
         assert_eq!(both["sandbox"]["enabled"], true);
     }

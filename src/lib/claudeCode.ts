@@ -33,7 +33,7 @@ import { PR_CREATED_PROMPT } from "./prCreatedTag";
 import { projectInstructionsSection } from "./systemPrompt";
 import { cachedNyxsMemory } from "./preflight";
 import { effortFor } from "./claudeCodeModels";
-import { claudeCodeFullContext, FULL_CONTEXT_FIELD, FULL_CONTEXT_TOKENS } from "./claudeCodeFullContext";
+import { claudeCodeCompactWindow, COMPACT_WINDOW_FIELD } from "./claudeCodeCompactWindow";
 import { ultracodeAvailableFor, ultracodeOn } from "./ultracode";
 import { runningClaudeCodeTasks } from "./claudeCodeTasks";
 import {
@@ -593,7 +593,7 @@ async function startOrTake(t: ClaudeCodeTurn, resumeId: string | undefined, resu
     !(folder?.worktreeTrust && (await worktreeConfigAccepted(folder.worktreeTrust, { quiet: ephemeral, signal: t.signal })));
   // Windows' sandbox is this PC's: a session on another machine runs with that machine's settings.
   const sandbox = remoteHostOf(workspace) ? "off" : claudeCodeSandboxMode(settings);
-  const fullContext = !ephemeral && claudeCodeFullContext(settings);
+  const compactWindow = ephemeral ? null : claudeCodeCompactWindow(settings);
   // The built-in browser, under the same setting as for the other models.
   const allowPreview = (settings as { allowPreview?: boolean }).allowPreview !== false;
   // The user's sessions too: without them, Claude answered "create
@@ -664,7 +664,7 @@ async function startOrTake(t: ClaudeCodeTurn, resumeId: string | undefined, resu
   // So do the variables: `config` is kept in sessionStorage to find the process after a reload,
   // and a saved environment's values are often keys.
   // Trusting the folder, or its config changing, starts a fresh process the same way.
-  const config = JSON.stringify([workspace ?? "", t.model.apiModel, permissionMode, effort, noTools, hostedMcp, appendSystemPrompt && fingerprint(appendSystemPrompt), envFingerprint(env), t.maxTurns ?? null, untrustedProject, promptSuggestions, sandbox, ultracode, fullContext, addDirs, connectorToolVersions]);
+  const config = JSON.stringify([workspace ?? "", t.model.apiModel, permissionMode, effort, noTools, hostedMcp, appendSystemPrompt && fingerprint(appendSystemPrompt), envFingerprint(env), t.maxTurns ?? null, untrustedProject, promptSuggestions, sandbox, ultracode, compactWindow, addDirs, connectorToolVersions]);
 
   const own = resumeId && !ephemeral && !resumeAt && !fork ? resumeId : undefined;
   const parked = own ? live.get(own) : undefined;
@@ -680,7 +680,7 @@ async function startOrTake(t: ClaudeCodeTurn, resumeId: string | undefined, resu
   if (usable) existing.taken = true;
   const busy = usable && (runningClaudeCodeTasks(existing.runId) > 0 || !!existing.autonomous);
   let wanted = busy ? laterWhatWaits(existing.config, config) : config;
-  const to = { model: t.model.apiModel, permissionMode, effort, ultracode, fullContext };
+  const to = { model: t.model.apiModel, permissionMode, effort, ultracode };
   if (usable && existing.config !== wanted && (busy || onlyEffortDiffers(existing.config, wanted))) {
     let switched = await switchInPlace(existing, wanted, to);
     // An older CLI can't take servers or folders in place: its work isn't ended for those.
@@ -711,7 +711,7 @@ async function startOrTake(t: ClaudeCodeTurn, resumeId: string | undefined, resu
       await endRun(other);
     }
     await readyRemoteMachine(t);
-    proc = await spawnLive({ config, cwd: workspace, model: t.model.apiModel, resume: resumeId, resumeAt, fork, permissionMode, effort, noTools, ephemeral, hostedMcp, appendSystemPrompt, env, maxTurns: t.maxTurns, untrustedProject, promptSuggestions, sandbox, ultracode, fullContext, addDirs });
+    proc = await spawnLive({ config, cwd: workspace, model: t.model.apiModel, resume: resumeId, resumeAt, fork, permissionMode, effort, noTools, ephemeral, hostedMcp, appendSystemPrompt, env, maxTurns: t.maxTurns, untrustedProject, promptSuggestions, sandbox, ultracode, compactWindow, addDirs });
   }
   if (t.chatKey && proc.chatKey !== t.chatKey) {
     proc.chatKey = t.chatKey;
@@ -725,11 +725,13 @@ const SERVERS_FIELD = 5;
 const DIRS_FIELD = 14;
 const TOOL_VERSIONS_FIELD = 15;
 /** `config`'s fields Claude Code can change on a running process, by their place in it. */
-const SWITCHABLE = [1, 2, 3, SERVERS_FIELD, 12, FULL_CONTEXT_FIELD, DIRS_FIELD, TOOL_VERSIONS_FIELD];
+const SWITCHABLE = [1, 2, 3, SERVERS_FIELD, 12, DIRS_FIELD, TOOL_VERSIONS_FIELD];
 const EFFORT_FIELD = 3;
 /** Those it can't, and that can wait for its background work to end: Nyxs' prompt with the
- *  project's instructions, the variables, the most turns, the next-message guess. */
-const WAITS = [6, 7, 8, 10];
+ *  project's instructions, the variables, the most turns, the next-message guess, the size it
+ *  compacts at (the CLI answers "success" to a new `autoCompactWindow`, but reads it only when it
+ *  starts: seen in 2.1.346, also after a turn). */
+const WAITS = [6, 7, 8, 10, COMPACT_WINDOW_FIELD];
 
 /** `to`, with what can wait as it is in `from`, the config of a process with work under way. */
 function laterWhatWaits(from: string, to: string, waits: readonly number[] = WAITS): string {
@@ -758,14 +760,14 @@ function onlyEffortDiffers(a: string, b: string): boolean {
 }
 
 /**
- * Changes a live process's model, permission mode, effort, Ultracode, window, hosted MCP servers and
+ * Changes a live process's model, permission mode, effort, Ultracode, hosted MCP servers and
  * added folders with Claude Code's own control requests (set_model, set_permission_mode,
  * apply_flag_settings: 2.1.322 has them; mcp_set_servers: 2.1.346), when nothing else of its
  * config differs. False when something else did or the CLI turned one down.
  * Without `--permission-mode` a process runs in the user's default mode, which Nyxs doesn't
  * know: leaving plan mode goes to "default", which asks before more, never less.
  */
-async function switchInPlace(proc: LiveProcess, config: string, to: { model: string; permissionMode: string | null; effort: string | null; ultracode: boolean; fullContext: boolean }): Promise<boolean> {
+async function switchInPlace(proc: LiveProcess, config: string, to: { model: string; permissionMode: string | null; effort: string | null; ultracode: boolean }): Promise<boolean> {
   let from: unknown[];
   let next: unknown[];
   try {
@@ -781,9 +783,6 @@ async function switchInPlace(proc: LiveProcess, config: string, to: { model: str
   if (from[2] !== next[2]) requests.push({ subtype: "set_permission_mode", mode: to.permissionMode ?? "default" });
   if (from[3] !== next[3]) requests.push({ subtype: "apply_flag_settings", settings: { effortLevel: to.effort } });
   if (from[12] !== next[12]) requests.push({ subtype: "apply_flag_settings", settings: { ultracode: to.ultracode } });
-  if (from[FULL_CONTEXT_FIELD] !== next[FULL_CONTEXT_FIELD]) {
-    requests.push({ subtype: "apply_flag_settings", settings: { autoCompactWindow: to.fullContext ? FULL_CONTEXT_TOKENS : null } });
-  }
   const differs = (i: number) => JSON.stringify(from[i]) !== JSON.stringify(next[i]);
   if (differs(SERVERS_FIELD)) {
     const servers = Object.fromEntries((next[SERVERS_FIELD] as string[]).map((name) => [name, { type: "sdk", name }]));

@@ -330,6 +330,7 @@ pub async fn claude_code_context_baseline(
     cwd: Option<String>,
     session: Option<String>,
     untrusted_project: Option<bool>,
+    compact_window: Option<serde_json::Value>,
 ) -> Result<serde_json::Value, CmdError> {
     tauri::async_runtime::spawn_blocking(move || {
         let request = ClaudeCodeRunRequest {
@@ -351,7 +352,7 @@ pub async fn claude_code_context_baseline(
             untrusted_project: untrusted_project.unwrap_or(false),
             sandbox: None,
             ultracode: false,
-            full_context: false,
+            compact_window,
             add_dirs: Vec::new(),
         };
         control_probe(

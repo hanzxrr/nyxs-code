@@ -26,6 +26,8 @@ export interface SettingSelectOption<T extends string> {
   description?: string;
   /** Draws the label in this font (a font picker shows each font in itself). */
   font?: string;
+  /** Why it can't be picked now, shown dimmed after the label. */
+  disabledNote?: string;
 }
 
 /** Compact value button for a settings row that opens a menu of options, each with an optional
@@ -42,6 +44,7 @@ export function SettingSelect<T extends string>({
   pill = false,
   pane = false,
   filled = false,
+  compact = false,
   placeholder,
   trailing,
   onOpenChange,
@@ -57,6 +60,8 @@ export function SettingSelect<T extends string>({
   pane?: boolean;
   /** With `pane`: a full-width button on a translucent fill (a code theme over its preview). */
   filled?: boolean;
+  /** A 24 px button and 28 px options, for a panel denser than Settings (the context panel). */
+  compact?: boolean;
   /** Shown dimmed while `value` matches no option. */
   placeholder?: string;
   /** Something at the right of an option, before its check (a voice's play button). The row is a
@@ -157,7 +162,7 @@ export function SettingSelect<T extends string>({
             ? filled
               ? `flex w-full items-center justify-between gap-1.5 h-7 pl-2 pr-1.5 rounded-[8px] text-[14px] whitespace-nowrap text-text-100 transition-colors ${open ? "bg-text-100/10" : "bg-text-100/[0.06] hover:bg-text-100/10"}`
               : `inline-flex items-center gap-1.5 h-[27px] pl-2 pr-1 rounded-[8px] text-[14px] whitespace-nowrap transition-colors ${current ? "text-text-100" : "text-text-300"} ${open ? "bg-text-100/[0.05]" : "hover:bg-text-100/[0.05]"}`
-            : `inline-flex items-center gap-1.5 h-8 px-3 rounded-md text-[13px] text-text-100 transition-colors whitespace-nowrap ${
+            : `inline-flex items-center gap-1.5 ${compact ? "h-6 pl-2 pr-1.5" : "h-8 px-3"} rounded-md text-[13px] text-text-100 transition-colors whitespace-nowrap ${
                 pill ? (open ? "bg-bg-300" : "bg-bg-200 hover:bg-bg-300") : open ? "bg-bg-200" : "hover:bg-bg-200"
               }`
         }
@@ -187,14 +192,19 @@ export function SettingSelect<T extends string>({
                 type="button"
                 role="menuitemradio"
                 aria-checked={active}
+                aria-disabled={o.disabledNote ? true : undefined}
                 onClick={() => {
+                  if (o.disabledNote) return;
                   onChange(o.id);
                   setOpen(false);
                 }}
-                className={`group w-full text-left px-2.5 py-2 rounded-md flex items-start justify-between gap-3 transition-colors hover:bg-bg-200 ${active && wide ? "bg-bg-200/60" : ""}`}
+                className={`group w-full text-left px-2.5 ${compact ? "py-1" : "py-2"} rounded-md flex items-start justify-between gap-3 transition-colors ${o.disabledNote ? "cursor-default" : "hover:bg-bg-200"} ${active && wide ? "bg-bg-200/60" : ""}`}
               >
                 <span className="flex min-w-0 flex-col gap-0.5">
-                  <span className="text-[13px] text-text-100" style={o.font ? { fontFamily: o.font } : undefined}>{o.label}</span>
+                  <span className={`text-[13px] ${o.disabledNote ? "text-text-400" : "text-text-100"}`} style={o.font ? { fontFamily: o.font } : undefined}>
+                    {o.label}
+                    {o.disabledNote && <span className="ml-2 text-[12px]">{o.disabledNote}</span>}
+                  </span>
                   {o.description && <span className="text-[11px] leading-snug text-text-400">{o.description}</span>}
                 </span>
                 {trailing && <span className="-my-1 flex shrink-0 items-center">{trailing(o)}</span>}

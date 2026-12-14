@@ -14,7 +14,7 @@ import {
   hasLiveClaudeCodeProcess,
   type ContextBreakdown,
 } from "@/lib/claudeCode";
-import { claudeCodeFullContext } from "@/lib/claudeCodeFullContext";
+import { claudeCodeCompactWindow } from "@/lib/claudeCodeCompactWindow";
 import { contextModelKey, contextUsedOf, readClaudeWindows, rememberContextReading, saveClaudeWindows, useContextReading, useRealWindow, withRealWindow } from "@/lib/claudeContextReadings";
 import { EFFORT_LEVELS, type EffortLevel } from "@/lib/effort";
 import { getContextWindow, getModel } from "@/lib/models";
@@ -48,8 +48,8 @@ export function useModelContext({ model, settings, workspace, effort, messages, 
   // Claude Code measures its own context and reports the account's plan limits; other
   // providers only give the total, so the panel estimates the split from the prompt it sends.
   const usesClaudeCode = currentModel?.provider === "claude-code";
-  const fullContext = claudeCodeFullContext(useSettings().settings);
-  const contextKey = contextModelKey(model, fullContext);
+  const compactWindow = claudeCodeCompactWindow(useSettings().settings);
+  const contextKey = contextModelKey(model, compactWindow);
   const claudeApiModel = usesClaudeCode ? currentModel?.apiModel : undefined;
   // Antigravity CLI, Grok CLI and Codex CLI report their plan limits too.
   const modelCli = currentModel ? agentCliOf(currentModel.provider) : undefined;
@@ -123,30 +123,35 @@ export function useModelContext({ model, settings, workspace, effort, messages, 
   const measureSession = useCallback(
     async (session: string, resume: () => boolean) => {
       const stamp = streamed.current.contextUsed;
-      let measured = await fetchClaudeCodeContext(session, fullContext);
+      let measured = await fetchClaudeCodeContext(session, compactWindow);
+      if (measured?.windowChanged) {
+        // Its process keeps the size it started with; a new one tells what the chosen size gives.
+        const next = await fetchClaudeCodeBaseline(claudeApiModel, workspace, compactWindow);
+        if (next) measured = { ...measured, maxTokens: next.maxTokens, windowPending: next.windowPending, compactSource: next.compactSource, autoWindow: next.autoWindow };
+      }
       // A live process too busy to answer isn't replaced: the last reading stays.
       if (!measured && resume() && !hasLiveClaudeCodeProcess(session)) {
-        measured = await fetchClaudeCodeSessionContext(session, claudeApiModel, workspace, stamp);
+        measured = await fetchClaudeCodeSessionContext(session, claudeApiModel, workspace, stamp, compactWindow);
       }
-      measured = withRealWindow(measured, session, model, fullContext);
+      measured = withRealWindow(measured, session, contextKey);
       rememberContextReading(session, contextKey, measured, stamp);
       return measured;
     },
-    [claudeApiModel, workspace, model, fullContext, contextKey],
+    [claudeApiModel, workspace, compactWindow, contextKey],
   );
   const loadContextDetails = useMemo(
     () =>
       claudeSession
         ? async () => withEstimatedRows(await measureSession(claudeSession, () => true))
         : usesClaudeCode
-          ? async () => withEstimatedRows(withRealWindow(await fetchClaudeCodeBaseline(claudeApiModel, workspace), undefined, model, fullContext))
+          ? async () => withEstimatedRows(withRealWindow(await fetchClaudeCodeBaseline(claudeApiModel, workspace, compactWindow), undefined, contextKey))
           : currentModel
             ? () =>
                 loadContextEstimate().then(({ estimateProviderContext }) =>
                   estimateProviderContext({ model: currentModel, workspace, used: streamed.current.contextUsed, messages: streamed.current.messages }),
                 )
             : undefined,
-    [claudeSession, usesClaudeCode, claudeApiModel, currentModel, workspace, withEstimatedRows, measureSession, model, fullContext],
+    [claudeSession, usesClaudeCode, claudeApiModel, currentModel, workspace, withEstimatedRows, measureSession, compactWindow, contextKey],
   );
   const loadCliPlanUsage = useCallback(() => (usageCli ? fetchAgentCliPlanUsage(usageCli) : Promise.resolve(null)), [usageCli]);
   const cachedCliPlanUsage = useCallback(() => (usageCli ? cachedAgentCliPlanUsage(usageCli) : null), [usageCli]);
@@ -171,34 +176,34 @@ export function useModelContext({ model, settings, workspace, effort, messages, 
       void measureSession(claudeSession, () => alive).then(async (measured) => {
         if (measured || !alive || hasLiveClaudeCodeProcess(claudeSession)) return;
         // A session that can't be resumed still has its model's window.
-        const max = (await fetchClaudeCodeBaseline(claudeApiModel, workspace))?.maxTokens;
-        if (alive && max) setClaudeWindows((prev) => (prev[model] === max ? prev : { ...prev, [model]: max }));
+        const max = (await fetchClaudeCodeBaseline(claudeApiModel, workspace, compactWindow))?.maxTokens;
+        if (alive && max) setClaudeWindows((prev) => (prev[contextKey] === max ? prev : { ...prev, [contextKey]: max }));
       });
     }, RESUME_DELAY_MS);
     return () => {
       alive = false;
       clearTimeout(timer);
     };
-  }, [claudeSession, streaming, contextUsed, measureSession, model, claudeApiModel, workspace]);
+  }, [claudeSession, streaming, contextUsed, measureSession, contextKey, claudeApiModel, workspace, compactWindow]);
   // Before the first message the ring shows that starting context, not zero.
   const [claudeBaseline, setClaudeBaseline] = useState<{ key: string; used: number } | null>(null);
   useEffect(() => {
     if (!usesClaudeCode || claudeSession) return;
     let alive = true;
-    const key = `${model}|${workspace ?? ""}`;
-    void fetchClaudeCodeBaseline(claudeApiModel, workspace).then((d) => {
+    const key = `${contextKey}|${workspace ?? ""}`;
+    void fetchClaudeCodeBaseline(claudeApiModel, workspace, compactWindow).then((d) => {
       if (!alive || !d) return;
       setClaudeBaseline((prev) => (prev?.key === key && prev.used === d.totalTokens ? prev : { key, used: d.totalTokens }));
-      if (d.maxTokens) setClaudeWindows((prev) => (prev[model] === d.maxTokens ? prev : { ...prev, [model]: d.maxTokens }));
+      if (d.maxTokens) setClaudeWindows((prev) => (prev[contextKey] === d.maxTokens ? prev : { ...prev, [contextKey]: d.maxTokens }));
     });
     return () => { alive = false; };
-  }, [usesClaudeCode, claudeSession, model, claudeApiModel, workspace]);
+  }, [usesClaudeCode, claudeSession, contextKey, claudeApiModel, workspace, compactWindow]);
   const reading = useContextReading(claudeSession, contextKey);
   const realWindow = useRealWindow(contextKey);
-  const contextTotal = reading?.max || (usesClaudeCode && (realWindow || claudeWindows[model])) || listedWindow;
+  const contextTotal = reading?.max || (usesClaudeCode && (realWindow || claudeWindows[contextKey])) || listedWindow;
   const contextShown =
     contextUsedOf(reading, contextUsed) ||
-    (usesClaudeCode && !claudeSession && claudeBaseline?.key === `${model}|${workspace ?? ""}` ? claudeBaseline.used : 0);
+    (usesClaudeCode && !claudeSession && claudeBaseline?.key === `${contextKey}|${workspace ?? ""}` ? claudeBaseline.used : 0);
 
   return {
     usesClaudeCode,

@@ -1,5 +1,6 @@
 import { useSyncExternalStore } from "react";
 import { accountKey } from "./accountScope";
+import type { CompactWindow } from "./claudeCodeCompactWindow";
 import type { ContextBreakdown } from "./claudeCodeUsage";
 
 /** A chat's context as Claude Code last measured it. */
@@ -34,25 +35,21 @@ function rememberRealWindow(model: string, max: number): void {
   try { localStorage.setItem(key, JSON.stringify(value)); } catch { /* storage full: seen again at the next reply */ }
 }
 
-/** What readings and windows are kept under: with the model's whole window in use they are other ones. */
-export function contextModelKey(model: string, fullContext: boolean): string {
-  return fullContext ? `${model}|full` : model;
+/** What readings and windows are kept under: with another size to compact at they are other ones. */
+export function contextModelKey(model: string, compactWindow: CompactWindow | null): string {
+  return compactWindow === null ? model : `${model}|${compactWindow}`;
 }
 
 /** The measurement with the window the chat really compacts at: one taken before the model
  *  answered (a new chat, a closed one) only knows the model's own size, so it takes the last
- *  one seen for the chat, else for the model. */
+ *  one seen for the chat, else for the model (its `contextModelKey`). */
 export function withRealWindow<T extends ContextBreakdown | null>(
   measured: T,
   session: string | undefined,
   model: string,
-  fullContext = false,
 ): T {
   if (!measured?.maxTokens || !measured.windowPending) return measured;
-  const key = contextModelKey(model, fullContext);
-  const known = (session && readings.get(keyOf(session, key))?.max) || readRealWindows()[key];
-  // Its process may still hold the smaller window, until its next message.
-  if (fullContext) return { ...measured, maxTokens: known || Math.max(measured.maxTokens, readClaudeWindows()[model] ?? 0) };
+  const known = (session && readings.get(keyOf(session, model))?.max) || readRealWindows()[model];
   return known && known < measured.maxTokens ? { ...measured, maxTokens: known } : measured;
 }
 

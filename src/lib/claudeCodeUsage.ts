@@ -3,7 +3,8 @@ import { planName } from "@/lib/planNames";
 import type { ModelMessage } from "ai";
 import { accountKey } from "./accountScope";
 import { claudeFolderUntrusted } from "./claudeCodeModels";
-import { controlRequest, live, runsFullContext, type Json } from "./claudeCodeProcesses";
+import type { CompactWindow } from "./claudeCodeCompactWindow";
+import { compactWindowOf, controlRequest, live, type Json } from "./claudeCodeProcesses";
 import { sessionIdOf } from "./claudeCodeText";
 
 // What fills a Claude Code chat's context, and the signed-in account's plan limits.
@@ -40,6 +41,15 @@ export interface ContextBreakdown {
   /** `maxTokens` is only the model's own size: Claude Code settles the size it compacts at (400k
    *  on a 1M model, for some accounts) with its first request, and nothing was sent yet. */
   windowPending?: boolean;
+  /** The chat's process compacts at another size than the one chosen now: it takes the new one
+   *  with the next message, which starts a new process. */
+  windowChanged?: boolean;
+  /** Where Claude Code got the size it compacts at: "settings", "env", "model-default"… */
+  compactSource?: string;
+  /** Whether Claude Code compacts by itself. */
+  compactEnabled?: boolean;
+  /** The size Claude Code tunes for this account and model, when it reports one. */
+  autoWindow?: number;
   /** Built from what Nyxs knows it will send, rather than measured by Claude Code. */
   estimated?: boolean;
 }
@@ -66,6 +76,12 @@ const CATEGORY_IDS: Record<string, string> = {
 export function contextCategoryId(name: string, deferred = false): string {
   const known = CATEGORY_IDS[name] ?? name.toLowerCase().replace(/[^a-z0-9]+/g, "-").replace(/^-+|-+$/g, "");
   return deferred && !known.endsWith("-deferred") ? `${known}-deferred` : known;
+}
+
+/** Claude Code's own ids (`mcp_tools`, `free_space`) as the panel's. */
+function panelCategoryId(id: string): string {
+  const dashed = id.replace(/_/g, "-");
+  return dashed === "free-space" ? "free" : dashed;
 }
 
 /** A plan limit the signed-in account is subject to. "period" is a billing period other than a
@@ -95,15 +111,14 @@ export function claudeCodeSessionOf(replies: (ModelMessage[] | undefined)[]): st
 
 /** What fills a chat's context window, asked of its still-running Claude Code process.
  *  Null when the process has gone idle and exited: nothing is spawned just to measure. */
-export async function fetchClaudeCodeContext(sessionId: string, fullContext?: boolean): Promise<ContextBreakdown | null> {
+export async function fetchClaudeCodeContext(sessionId: string, compactWindow?: CompactWindow | null): Promise<ContextBreakdown | null> {
   const proc = live.get(sessionId);
   if (!proc || proc.exited) return null;
   const res = await controlRequest(proc, { subtype: "get_context_usage", detail: "summary" });
   if (res?.subtype !== "success") return null;
   const { windowPending, ...measured } = parseContext((res.response ?? {}) as Json);
-  // Its window also changes with the next message when the user just flipped the setting.
-  const flipped = fullContext !== undefined && runsFullContext(proc) !== fullContext;
-  return (windowPending && !proc.requested) || flipped ? { ...measured, windowPending: true } : measured;
+  if (compactWindow !== undefined && compactWindowOf(proc) !== compactWindow) return { ...measured, windowChanged: true };
+  return windowPending && !proc.requested ? { ...measured, windowPending: true } : measured;
 }
 
 /** Whether the chat's own process is alive. Busy (compacting, say), it may not answer. */
@@ -173,7 +188,7 @@ function parseContext(body: Json): ContextBreakdown {
           name,
           tokens: num(c.tokens),
           kind: deferred ? "deferred" : String(c.kind ?? "used"),
-          id: typeof c.id === "string" && c.id ? c.id : contextCategoryId(name, deferred),
+          id: typeof c.id === "string" && c.id ? panelCategoryId(c.id) : contextCategoryId(name, deferred),
         };
       })
     : [];
@@ -186,6 +201,7 @@ function parseContext(body: Json): ContextBreakdown {
   attachChildren(categories, "mcp-tools-deferred", mcp.deferred);
   attachChildren(categories, "memory-files", parseChildList(body.memoryFiles, (e) => String(e.path ?? e.name ?? "")));
   attachChildren(categories, "custom-agents", parseChildList(body.agents, (e) => String(e.agentType ?? e.name ?? "")));
+  attachChildren(categories, "skills", parseChildList((body.skills as Json | null | undefined)?.skillFrontmatter, (e) => String(e.name ?? "")));
   attachChildren(categories, "system-tools-deferred", parseChildList(body.deferredBuiltinTools, (e) => String(e.name ?? "")));
   return {
     categories,
@@ -193,19 +209,22 @@ function parseContext(body: Json): ContextBreakdown {
     maxTokens: num(body.maxTokens),
     // Any other source (settings, environment, experiment) is already the real one.
     ...(body.autocompactSource === "model-default" ? { windowPending: true } : {}),
+    ...(typeof body.autocompactSource === "string" ? { compactSource: body.autocompactSource } : {}),
+    ...(typeof body.isAutoCompactEnabled === "boolean" ? { compactEnabled: body.isAutoCompactEnabled } : {}),
+    ...(num(body.autoWindow ?? body.autoWindowAhead) > 0 ? { autoWindow: num(body.autoWindow ?? body.autoWindowAhead) } : {}),
   };
 }
 
 const baselineCache = new Map<string, Promise<ContextBreakdown | null>>();
 
-/** What a new chat's context already holds before its first message, and the model's real
- *  window. Measured once per model and folder by a Claude Code process that sends nothing. */
-export async function fetchClaudeCodeBaseline(model: string | undefined, cwd: string | null): Promise<ContextBreakdown | null> {
+/** What a new chat's context already holds before its first message, and the window it compacts
+ *  at. Measured once per model, folder and chosen size by a Claude Code process that sends nothing. */
+export async function fetchClaudeCodeBaseline(model: string | undefined, cwd: string | null, compactWindow: CompactWindow | null = null): Promise<ContextBreakdown | null> {
   const untrustedProject = await claudeFolderUntrusted(cwd);
-  const key = `${model ?? ""}|${cwd ?? ""}|${untrustedProject}`;
+  const key = `${model ?? ""}|${cwd ?? ""}|${untrustedProject}|${compactWindow ?? ""}`;
   let pending = baselineCache.get(key);
   if (!pending) {
-    pending = invoke<Json>("claude_code_context_baseline", { model: model ?? null, cwd: cwd ?? null, session: null, untrustedProject })
+    pending = invoke<Json>("claude_code_context_baseline", { model: model ?? null, cwd: cwd ?? null, session: null, untrustedProject, compactWindow })
       .then(parseContext)
       .catch(() => {
         baselineCache.delete(key);
@@ -226,12 +245,13 @@ export async function fetchClaudeCodeSessionContext(
   model: string | undefined,
   cwd: string | null,
   stamp: number,
+  compactWindow: CompactWindow | null = null,
 ): Promise<ContextBreakdown | null> {
   const untrustedProject = await claudeFolderUntrusted(cwd);
-  const key = `${sessionId}|${model ?? ""}|${stamp}|${untrustedProject}`;
+  const key = `${sessionId}|${model ?? ""}|${stamp}|${untrustedProject}|${compactWindow ?? ""}`;
   let pending = sessionContextCache.get(key);
   if (!pending) {
-    pending = invoke<Json>("claude_code_context_baseline", { model: model ?? null, cwd: cwd ?? null, session: sessionId, untrustedProject })
+    pending = invoke<Json>("claude_code_context_baseline", { model: model ?? null, cwd: cwd ?? null, session: sessionId, untrustedProject, compactWindow })
       .then(parseContext)
       .catch(() => {
         sessionContextCache.delete(key);

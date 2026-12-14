@@ -54,10 +54,11 @@ pub struct ClaudeCodeRunRequest {
     /// `ultracode` settings key. Changed on a live process with `apply_flag_settings`.
     #[serde(default)]
     pub(super) ultracode: bool,
-    /// The chat fills the model's whole window before it compacts (`autoCompactWindow`); unset
-    /// leaves it to Claude Code and the user's settings. Also changed with `apply_flag_settings`.
+    /// The context size the chat compacts at: tokens, or "auto" for the one Claude Code tunes for
+    /// the model; unset leaves it to the user's own Claude Code settings. The CLI reads it only
+    /// when it starts.
     #[serde(default)]
-    pub(super) full_context: bool,
+    pub(super) compact_window: Option<serde_json::Value>,
     /// Folders the session was given besides its own (the composer's "Add folder"): Claude
     /// Code's `--add-dir`, so its tools reach them and its prompt names them.
     #[serde(default)]
@@ -184,9 +185,12 @@ pub(super) fn run_args(req: &ClaudeCodeRunRequest) -> Vec<String> {
             args.push(dir.clone());
         }
     }
-    if let Some(settings) =
-        super::sandbox::settings_arg(req.sandbox.as_deref(), req.ultracode, req.full_context)
-    {
+    if let Some(settings) = super::sandbox::settings_arg(
+        req.sandbox.as_deref(),
+        req.ultracode,
+        req.compact_window.as_ref(),
+        req.model.as_deref(),
+    ) {
         args.push("--settings".into());
         args.push(settings);
     }
@@ -304,13 +308,25 @@ mod tests {
     }
 
     #[test]
-    fn the_whole_window_goes_in_the_settings() {
-        let req: ClaudeCodeRunRequest =
-            serde_json::from_value(serde_json::json!({ "runId": "r1", "fullContext": true }))
-                .unwrap();
-        let args = run_args(&req);
-        let i = args.iter().position(|a| a == "--settings").unwrap();
-        assert_eq!(args[i + 1], r#"{"autoCompactWindow":1000000}"#);
+    fn the_compact_window_goes_in_the_settings() {
+        let settings = |window: serde_json::Value| {
+            let req: ClaudeCodeRunRequest = serde_json::from_value(serde_json::json!({
+                "runId": "r1", "model": "opus", "compactWindow": window
+            }))
+            .unwrap();
+            let args = run_args(&req);
+            let i = args.iter().position(|a| a == "--settings")?;
+            Some(args[i + 1].clone())
+        };
+        assert_eq!(
+            settings(serde_json::json!(300_000)).unwrap(),
+            r#"{"autoCompactWindow":300000}"#
+        );
+        assert_eq!(
+            settings(serde_json::json!("auto")).unwrap(),
+            r#"{"modelSettings":{"opus":{"autoCompactWindow":"auto"}}}"#
+        );
+        assert_eq!(settings(serde_json::Value::Null), None);
     }
 
     #[test]

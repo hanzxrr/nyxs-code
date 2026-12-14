@@ -52,6 +52,7 @@ export const PROJECT_TRUST_GATED_KEYS: readonly string[] = [
   "claudeAiConnectors",
   // Uses up more of the user's plan.
   "claudeCodeFullContext",
+  "claudeCodeCompactWindow",
   // Turn on the built-in browser and the video editor for the agent when the user turned them off.
   "allowPreview",
   "allowVideoTools",

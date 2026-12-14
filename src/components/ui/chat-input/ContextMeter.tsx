@@ -1,35 +1,40 @@
 import React, { useState, useRef, useEffect } from "react";
-import { ChevronDown, ChevronRight } from "lucide-react";
-import { formatUsd } from "@/lib/pricing";
+import { ChevronRight } from "@/components/artifacts/design/claudeIcons";
+import { SettingSelect } from "@/components/settings/SettingSelect";
+import { claudeCodeCompactWindow, COMPACT_WINDOWS } from "@/lib/claudeCodeCompactWindow";
+import type { ContextBreakdown, ContextCategory, PlanUsage, PlanLimit } from "@/lib/claudeCode";
+import { categoryId, compactWindowOptions, compactWindowUpdate, contextRows, contextSections, formatTokens, pickedCompactWindow, type ContextRow, type SliceColor } from "@/lib/contextPanel";
 import { getLanguage, useTranslations, type Translations } from "@/lib/i18n";
-import { contextCategoryId, type ContextBreakdown, type ContextCategory, type PlanUsage, type PlanLimit } from "@/lib/claudeCode";
 import { planLimitLabel, resetLabel } from "@/lib/planLimits";
+import { formatUsd } from "@/lib/pricing";
+import { useSettings } from "@/lib/useSettings";
 import type { SessionUsage } from "./types";
 
-const formatCtx = (n: number): string => {
-    if (n >= 1_000_000) return `${(n / 1_000_000).toFixed(1).replace(/\.0$/, "")}M`;
-    if (n >= 1000) return `${(n / 1000).toFixed(1).replace(/\.0$/, "")}k`;
-    return `${n}`;
-};
-
-// Colour, label and tooltip for the slices, found by their stable id (the CLI's names are only
+// Label and tooltip for the slices, found by their stable id (the CLI's names are only
 // display text). Unknown ids keep their own label.
-const CONTEXT_SLICES: Record<string, { label: keyof Translations["chatInput"]; tip?: keyof Translations["chatInput"]; dot: string }> = {
-    "system-prompt": { label: "ctxSystemPrompt", tip: "ctxTipSystemPrompt", dot: "bg-sky-500" },
-    "system-tools": { label: "ctxSystemTools", tip: "ctxTipSystemTools", dot: "bg-violet-500" },
-    "mcp-tools": { label: "ctxMcpTools", tip: "ctxTipMcpTools", dot: "bg-fuchsia-500" },
-    "mcp-instructions": { label: "ctxMcpInstructions", tip: "ctxTipMcpInstructions", dot: "bg-indigo-400" },
-    "custom-agents": { label: "ctxAgents", tip: "ctxTipAgents", dot: "bg-pink-500" },
-    "memory-files": { label: "ctxMemory", tip: "ctxTipMemory", dot: "bg-amber-500" },
-    skills: { label: "ctxSkills", tip: "ctxTipSkills", dot: "bg-teal-500" },
-    messages: { label: "ctxMessages", tip: "ctxTipMessages", dot: "bg-orange-500" },
-    "autocompact-buffer": { label: "ctxBuffer", tip: "ctxTipBuffer", dot: "bg-text-500/50" },
-    "system-tools-deferred": { label: "ctxSystemToolsDeferred", tip: "ctxTipDeferred", dot: "bg-violet-300" },
-    "mcp-tools-deferred": { label: "ctxMcpToolsDeferred", tip: "ctxTipDeferred", dot: "bg-fuchsia-300" },
+const CONTEXT_SLICES: Record<string, { label: keyof Translations["chatInput"]; tip?: keyof Translations["chatInput"] }> = {
+    "system-prompt": { label: "ctxSystemPrompt", tip: "ctxTipSystemPrompt" },
+    "system-tools": { label: "ctxSystemTools", tip: "ctxTipSystemTools" },
+    "mcp-tools": { label: "ctxMcpTools", tip: "ctxTipMcpTools" },
+    "mcp-instructions": { label: "ctxMcpInstructions", tip: "ctxTipMcpInstructions" },
+    "custom-agents": { label: "ctxAgents", tip: "ctxTipAgents" },
+    "memory-files": { label: "ctxMemory", tip: "ctxTipMemory" },
+    skills: { label: "ctxSkills", tip: "ctxTipSkills" },
+    messages: { label: "ctxMessages", tip: "ctxTipMessages" },
+    "autocompact-buffer": { label: "ctxBuffer", tip: "ctxTipBuffer" },
+    "system-tools-deferred": { label: "ctxSystemToolsDeferred", tip: "ctxTipDeferred" },
+    "mcp-tools-deferred": { label: "ctxMcpToolsDeferred", tip: "ctxTipDeferred" },
 };
 
-const sliceMeta = (category: ContextCategory) =>
-    CONTEXT_SLICES[category.id ?? contextCategoryId(category.name)] ?? CONTEXT_SLICES[contextCategoryId(category.name)];
+/** Slices whose name in the list above opens what they're made of, below. */
+const REVEALS = new Set(["memory-files", "custom-agents", "skills"]);
+
+const sliceStyle = (color: SliceColor): React.CSSProperties => ({ background: `var(--chart-${color})` });
+
+const percent = (fraction: number, digits: number): string =>
+    new Intl.NumberFormat(getLanguage(), { style: "percent", minimumFractionDigits: digits, maximumFractionDigits: digits }).format(
+        Math.max(0, Math.min(1, fraction)),
+    );
 
 /** Keeps the end of a path or tool name visible, where the meaningful part is. */
 function shortenMiddle(text: string, max: number): string {
@@ -47,20 +52,49 @@ const PlanLimitRow: React.FC<{ limit: PlanLimit }> = ({ limit }) => {
     const reset = limit.resetsAt ? resetLabel(limit.kind, limit.resetsAt, t) : "";
     const color = limit.utilization >= 100 ? "bg-red-500" : limit.utilization >= 80 ? "bg-amber-500" : "bg-accent";
     return (
-        <div className="px-3 py-1">
+        <div className="px-4 py-1">
             <div className="flex items-baseline gap-2">
-                <span className="shrink-0 text-[13px] text-text-100">{label}</span>
+                <span className="shrink-0 text-[13px] text-text-300">{label}</span>
                 <span className="min-w-0 flex-1 truncate text-right text-[12px] text-text-400">{reset}</span>
-                <span className="shrink-0 text-[12px] tabular-nums text-text-400">{limit.utilization}%</span>
+                <span className="shrink-0 text-[13px] tabular-nums text-text-100">{percent(limit.utilization / 100, 0)}</span>
             </div>
-            <div className="mt-0.5 h-1 w-full rounded-full bg-bg-300 overflow-hidden">
+            <div className="mt-1 h-1 w-full rounded-full bg-[var(--chart-free)] overflow-hidden">
                 <div className={`h-full rounded-full ${color}`} style={{ width: `${limit.utilization}%` }} />
             </div>
         </div>
     );
 };
 
-/** Context ring; a click opens how full this chat's context is and, for Claude, the plan limits. */
+/** The context size the chat compacts at. Claude Code takes a new one when it starts, so a chat
+ *  with a process of its own changes with its next message. */
+const CompactWindowRow: React.FC<{ details: ContextBreakdown; used: number }> = ({ details, used }) => {
+    const t = useTranslations().chatInput;
+    const { settings, update } = useSettings();
+    const picked = pickedCompactWindow(details, claudeCodeCompactWindow(settings));
+    if (picked === null) return null;
+    return (
+        <div className="px-4 pt-1">
+            <div className="flex min-h-6 items-center justify-between gap-3">
+                <span className="min-w-0 text-[13px] leading-[17px] text-text-100">{t.ctxCompactAt}</span>
+                <SettingSelect
+                    compact
+                    ariaLabel={t.ctxCompactAt}
+                    value={String(picked)}
+                    options={compactWindowOptions({ windows: COMPACT_WINDOWS, current: picked, used, autoWindow: details.autoWindow, t })}
+                    onChange={(id) => {
+                        if (id !== String(picked)) void update(compactWindowUpdate(id) as Parameters<typeof update>[0], "user");
+                    }}
+                />
+            </div>
+            <p className="mt-0.5 text-[13px] leading-[17px] text-text-300" aria-live="polite">
+                {details.windowChanged ? t.ctxCompactNext : t.ctxCompactHint}
+            </p>
+        </div>
+    );
+};
+
+/** How full the chat's context is, as a small bar; a click opens what fills it, the size it
+ *  compacts at and the plan limits. */
 export const ContextMeter: React.FC<{
     used: number;
     total: number;
@@ -71,26 +105,39 @@ export const ContextMeter: React.FC<{
 }> = ({ used, total, loadDetails, loadPlanUsage, cachedPlanUsage, sessionUsage }) => {
     const t = useTranslations().chatInput;
     const [open, setOpen] = useState(false);
-    const [expanded, setExpanded] = useState(false);
-    const [expandedGroups, setExpandedGroups] = useState<Set<string>>(new Set());
+    const [openSections, setOpenSections] = useState<ReadonlySet<string>>(new Set());
     const [details, setDetails] = useState<ContextBreakdown | null>(null);
     const [plan, setPlan] = useState<{ loading: boolean; value: PlanUsage | null }>({ loading: false, value: null });
     const ref = useRef<HTMLDivElement>(null);
+    const panelRef = useRef<HTMLDivElement>(null);
 
     useEffect(() => {
         if (!open) return;
         const handle = (e: MouseEvent) => {
-            if (ref.current && !ref.current.contains(e.target as Node)) setOpen(false);
+            const target = e.target as Element;
+            // The size menu is drawn over the whole window, outside this panel.
+            if (ref.current?.contains(target) || target.closest?.("[data-mod-menu][role='menu']")) return;
+            setOpen(false);
         };
         document.addEventListener("mousedown", handle);
         return () => document.removeEventListener("mousedown", handle);
     }, [open]);
 
+    // Read again when the chat or the size it compacts at changes; what was there stays meanwhile.
+    useEffect(() => {
+        if (!open || !loadDetails) return;
+        let alive = true;
+        loadDetails().then(
+            (value) => { if (alive) setDetails(value); },
+            () => { if (alive) setDetails(null); },
+        );
+        return () => { alive = false; };
+    }, [open, loadDetails]);
+
     const toggle = () => {
         if (open) { setOpen(false); return; }
         setOpen(true);
         setDetails(null);
-        loadDetails?.().then(setDetails, () => setDetails(null));
         if (loadPlanUsage) {
             setPlan({ loading: true, value: cachedPlanUsage?.() ?? null });
             loadPlanUsage().then(
@@ -113,101 +160,107 @@ export const ContextMeter: React.FC<{
     // Claude Code's own measurement wins when it is there: it knows the real window size.
     const usedTokens = details?.totalTokens || used;
     const windowTokens = details?.maxTokens || total;
-    const pct = windowTokens > 0 ? Math.min(100, Math.round((usedTokens / windowTokens) * 100)) : 0;
-    const r = 7;
-    const circumference = 2 * Math.PI * r;
-    const ringPct = total > 0 ? Math.min(100, Math.round((used / total) * 100)) : 0;
-    const color = ringPct >= 90 ? "text-red-400" : ringPct >= 70 ? "text-yellow-400" : "text-accent";
-    const share = (n: number) => (windowTokens > 0 ? (n / windowTokens) * 100 : 0);
-    const pctText = (fraction: number) =>
-        new Intl.NumberFormat(getLanguage(), { style: "percent", maximumFractionDigits: 1 }).format(
-            Math.max(0, Math.min(1, fraction)),
-        );
-    const rowPct = (tokens: number) => pctText(windowTokens > 0 ? tokens / windowTokens : 0);
-    const usedOnly = (details?.categories ?? []).filter((c) => c.kind === "used" && c.tokens > 0);
-    const bufferSlices = (details?.categories ?? []).filter((c) => c.kind === "buffer" && c.tokens > 0);
-    // Deferred tools are only listed for the model, not loaded, so they take no room yet.
-    const deferredSlices = (details?.categories ?? []).filter((c) => c.kind === "deferred" && c.tokens > 0);
-    const barSlices = [...usedOnly, ...bufferSlices];
-    const detailRows = [...usedOnly, ...deferredSlices, ...bufferSlices];
-    const freeTokens = Math.max(0, windowTokens - barSlices.reduce((n, c) => n + c.tokens, 0));
+    const fraction = total > 0 ? Math.min(1, used / total) : 0;
+    const fill = fraction >= 0.9 ? "bg-red-400" : fraction >= 0.7 ? "bg-yellow-400" : "bg-accent";
+    const share = (tokens: number) => (windowTokens > 0 ? tokens / windowTokens : 0);
+    const rows = details ? contextRows(details) : { used: [], buffer: [], deferred: [] };
+    const sections = details ? contextSections(details) : [];
+    const barRows = [...rows.used, ...rows.buffer];
+    const freeTokens = Math.max(0, windowTokens - barRows.reduce((n, r) => n + r.category.tokens, 0));
     const note = details?.estimated
         ? t.ctxNoteEstimated
-        : (details?.categories ?? []).some((c) => c.childrenEstimated)
+        : sections.some((c) => c.childrenEstimated)
             ? t.ctxNoteChildrenEstimated
-            : t.ctxNote;
+            : null;
 
-    const toggleGroup = (id: string) =>
-        setExpandedGroups((prev) => {
+    const toggleSection = (id: string) =>
+        setOpenSections((prev) => {
             const next = new Set(prev);
-            if (next.has(id)) next.delete(id);
-            else next.add(id);
+            if (!next.delete(id)) next.add(id);
             return next;
         });
 
-    const categoryRow = (category: ContextCategory) => {
-        const id = category.id ?? contextCategoryId(category.name);
-        const meta = sliceMeta(category);
-        const label = meta ? t[meta.label] : category.name;
-        const tip = meta?.tip ? t[meta.tip] : undefined;
-        const children = category.children ?? [];
-        const canOpen = children.length > 0;
-        const isOpen = expandedGroups.has(id);
-        const dim = category.kind === "deferred" ? "text-text-500" : "text-text-400";
-        const row = (
-            <>
-                <span className={`shrink-0 w-2 h-2 rounded-full ${meta?.dot ?? "bg-slate-400"}`} />
-                <span
-                    className={`min-w-0 flex-1 truncate text-[12px] text-text-200 ${tip ? "underline decoration-dotted decoration-text-500/70 underline-offset-2" : ""}`}
-                    data-tooltip={tip}
-                >
-                    {label}
-                </span>
-                <span className="shrink-0 w-4 text-right text-[11px] tabular-nums text-text-400">
-                    {canOpen ? children.length : ""}
-                </span>
-                <span className={`shrink-0 text-[12px] tabular-nums ${dim}`}>{formatCtx(category.tokens)}</span>
-                <span className={`shrink-0 w-12 text-right text-[12px] tabular-nums ${dim}`}>
-                    {category.kind === "deferred" ? "—" : rowPct(category.tokens)}
-                </span>
-                {canOpen ? (
-                    <ChevronRight className={`shrink-0 w-3 h-3 text-text-400 transition-transform ${isOpen ? "rotate-90" : ""}`} />
-                ) : (
-                    <span className="shrink-0 w-3" />
-                )}
-            </>
-        );
+    const reveal = (id: string) => {
+        setOpenSections((prev) => new Set(prev).add(id));
+        requestAnimationFrame(() => panelRef.current?.querySelector(`[data-ctx-section="${id}"]`)?.scrollIntoView({ block: "nearest" }));
+    };
+
+    const labelOf = (category: ContextCategory): string => {
+        const meta = CONTEXT_SLICES[categoryId(category)];
+        return meta ? t[meta.label] : category.name;
+    };
+
+    const categoryRow = ({ category, color }: ContextRow) => {
+        const id = categoryId(category);
+        const tip = CONTEXT_SLICES[id]?.tip;
+        const reveals = REVEALS.has(id) && sections.includes(category);
+        const deferred = category.kind === "deferred";
         return (
-            <div key={id} className="py-[2px]">
-                {canOpen ? (
-                    <button type="button" onClick={() => toggleGroup(id)} className="w-full flex items-center gap-2 text-left">
-                        {row}
-                    </button>
-                ) : (
-                    <div className="w-full flex items-center gap-2">{row}</div>
-                )}
-                {canOpen && isOpen && (
-                    <>
-                        <div className="ml-4 mt-0.5 max-h-32 overflow-y-auto custom-scrollbar border-l border-bg-300 pl-2">
-                            {children.map((child, i) => (
-                                <div key={`${child.id ?? child.name}-${i}`} className="flex items-baseline gap-2 py-[2px]">
-                                    <span className="min-w-0 flex-1 truncate text-[11px] text-text-300">
-                                        {shortenMiddle(child.name, 46)}
-                                    </span>
-                                    <span className="shrink-0 text-[11px] tabular-nums text-text-400">
-                                        {formatCtx(child.tokens)}
-                                    </span>
-                                </div>
-                            ))}
-                        </div>
-                        {category.childrenEstimated && (
-                            <p className="ml-4 pl-2 mt-0.5 text-[11px] text-text-400">{t.ctxEstimatedDetail}</p>
-                        )}
-                    </>
+            <div key={id} className="flex min-h-6 items-center gap-3 px-4 text-[13px] tracking-[-0.01em]">
+                <span className="flex w-3 shrink-0 justify-center" aria-hidden="true">
+                    <span className="size-2.5 rounded-[2px]" style={sliceStyle(color)} />
+                </span>
+                <span className="flex min-w-0 flex-1">
+                    {reveals ? (
+                        <button
+                            type="button"
+                            onClick={() => reveal(id)}
+                            data-tooltip={tip && t[tip]}
+                            className="truncate text-left text-text-300 underline decoration-dotted underline-offset-2 hover:decoration-solid"
+                        >
+                            {labelOf(category)}
+                        </button>
+                    ) : (
+                        <span className="truncate text-text-300" data-tooltip={tip && t[tip]}>{labelOf(category)}</span>
+                    )}
+                </span>
+                <span className="-ml-1 shrink-0 tabular-nums text-text-300">{formatTokens(category.tokens)}</span>
+                <span className={`min-w-11 shrink-0 whitespace-nowrap text-right tabular-nums ${deferred ? "text-text-300" : "text-text-100"}`}>
+                    {deferred ? "—" : percent(share(category.tokens), 1)}
+                </span>
+            </div>
+        );
+    };
+
+    const section = (category: ContextCategory) => {
+        const id = categoryId(category);
+        const children = category.children ?? [];
+        const isOpen = openSections.has(id);
+        return (
+            <div key={id} data-ctx-section={id}>
+                <button
+                    type="button"
+                    onClick={() => toggleSection(id)}
+                    aria-expanded={isOpen}
+                    className="flex min-h-6 w-full items-center gap-3 px-4 text-left text-[13px] transition-colors hover:bg-text-100/5"
+                >
+                    <span className="flex w-3 shrink-0 justify-center text-text-300">
+                        <ChevronRight className={`size-3 transition-transform ${isOpen ? "rotate-90" : ""}`} />
+                    </span>
+                    <span className="min-w-0 flex-1 truncate text-text-300">{labelOf(category)}</span>
+                    <span className="min-w-11 shrink-0 text-right tabular-nums text-text-300">{children.length}</span>
+                </button>
+                {isOpen && (
+                    <div className="max-h-60 overflow-y-auto overscroll-contain custom-scrollbar">
+                        {children.map((child, i) => (
+                            <div key={`${child.id ?? child.name}-${i}`} className="flex min-h-5 items-center gap-3 px-4 text-[13px]">
+                                <span className="w-3 shrink-0" />
+                                <span className="min-w-0 flex-1 truncate text-text-300">{shortenMiddle(child.name, 40)}</span>
+                                <span className="shrink-0 tabular-nums text-text-300">{formatTokens(child.tokens)}</span>
+                            </div>
+                        ))}
+                    </div>
                 )}
             </div>
         );
     };
+
+    const usageRow = (label: string, value: string) => (
+        <div className="flex min-h-6 items-center gap-3 px-4 text-[13px]">
+            <span className="min-w-0 flex-1 truncate text-text-300">{label}</span>
+            <span className="shrink-0 tabular-nums text-text-100">{value}</span>
+        </div>
+    );
 
     return (
         <div className="relative flex items-center" ref={ref}>
@@ -216,102 +269,82 @@ export const ContextMeter: React.FC<{
                 onClick={toggle}
                 aria-label={t.contextWindow}
                 aria-expanded={open}
-                className={`group inline-flex items-center justify-center h-6 w-6 rounded-[5px] transition-colors ${open ? "bg-bg-200" : "hover:bg-bg-200"}`}
+                className={`group inline-flex h-6 w-8 items-center justify-center rounded-[6px] transition-colors ${open ? "bg-text-100/10" : "hover:bg-text-100/10"}`}
             >
-                <svg width="20" height="20" viewBox="0 0 20 20" className="-rotate-90">
-                    <circle cx="10" cy="10" r={r} fill="none" strokeWidth="2.5" className="stroke-bg-300" />
-                    <circle
-                        cx="10"
-                        cy="10"
-                        r={r}
-                        fill="none"
-                        strokeWidth="2.5"
-                        strokeLinecap="round"
-                        strokeDasharray={circumference}
-                        strokeDashoffset={circumference - (circumference * ringPct) / 100}
-                        className={`stroke-current ${color} transition-[stroke-dashoffset] duration-500`}
-                    />
-                </svg>
+                <span className="block h-2.5 w-6 rounded-full bg-text-100/10 p-0.5">
+                    <span className={`block h-1.5 min-w-1.5 rounded-full transition-[width] duration-500 ${fill}`} style={{ width: `${Math.round(fraction * 100)}%` }} data-context-fill />
+                </span>
                 {!open && (
-                    <span className="pointer-events-none absolute bottom-full left-1/2 -translate-x-1/2 mb-2 hidden group-hover:block whitespace-nowrap app-tooltip px-2.5 py-1.5 text-left shadow-xl z-50">
-                        <span className="block text-[12px] font-semibold">{t.contextWindow}: {ringPct}%</span>
-                        <span className="block text-[11px] app-tooltip-muted">{formatCtx(used)} / {formatCtx(total)}</span>
+                    <span className="pointer-events-none absolute bottom-full left-1/2 z-50 mb-1 hidden -translate-x-1/2 whitespace-nowrap px-2 py-[3px] text-[13px] leading-4 shadow-xl app-tooltip group-hover:block group-focus-visible:block">
+                        {t.ctxTitle} {formatTokens(used)} / {formatTokens(total)} ({Math.round(fraction * 100)}%)
                     </span>
                 )}
             </button>
             {open && (
-                <div data-mod-menu data-composer-menu role="dialog" className="absolute bottom-full right-0 mb-2 w-[24rem] bg-bg-100 border border-bg-300 rounded-[5px] shadow-2xl z-50 py-1">
-                    <button
-                        type="button"
-                        disabled={detailRows.length === 0}
-                        onClick={() => setExpanded((v) => !v)}
-                        className="w-full px-3 py-1.5 text-left disabled:cursor-default"
-                    >
-                        <span className="flex items-center gap-2">
-                            <span className="min-w-0 flex-1 truncate text-[13px] font-medium text-text-100">{t.ctxTitle}</span>
-                            {detailRows.length > 0 && (
-                                <ChevronDown className={`shrink-0 w-3.5 h-3.5 text-text-400 transition-transform ${expanded ? "rotate-180" : ""}`} />
-                            )}
-                        </span>
-                        <span className="mt-0.5 flex items-baseline gap-2">
-                            <span className="text-[12px] tabular-nums text-text-400">
-                                {t.ctxUsed.replace("{pct}", pctText(windowTokens > 0 ? usedTokens / windowTokens : 0))}
-                            </span>
-                            <span className="ml-auto text-[12px] tabular-nums text-text-400">
-                                {formatCtx(usedTokens)} / {formatCtx(windowTokens)}
-                            </span>
-                        </span>
-                    </button>
-                    <div className="px-3">
-                        <div className="h-1.5 w-full rounded-full bg-bg-300 overflow-hidden flex">
-                            {barSlices.length > 0 ? (
-                                barSlices.map((c) => (
-                                    <div key={c.id ?? c.name} className={`h-full ${sliceMeta(c)?.dot ?? "bg-slate-400"}`} style={{ width: `${share(c.tokens)}%` }} />
+                <div
+                    ref={panelRef}
+                    data-mod-menu
+                    data-composer-menu
+                    role="dialog"
+                    aria-label={t.ctxTitle}
+                    className="absolute bottom-full right-0 mb-2 w-[22.5rem] max-h-[min(46rem,calc(100vh-8rem))] overflow-y-auto custom-scrollbar rounded-[8px] border border-bg-300 bg-bg-100 py-2 shadow-2xl z-50"
+                >
+                    <p className="px-4 text-[14px] leading-5 text-text-100">{t.ctxTitle}</p>
+                    <div className="px-4 pt-3">
+                        <div className="flex items-baseline justify-between gap-3">
+                            <span className="text-[14px] leading-5 tabular-nums text-text-100">{t.ctxUsed.replace("{pct}", percent(share(usedTokens), 0))}</span>
+                            <span className="text-[13px] tabular-nums text-text-300">{formatTokens(usedTokens)} / {formatTokens(windowTokens)}</span>
+                        </div>
+                        <div className="mt-1 flex h-1 w-full gap-px overflow-hidden rounded-full bg-[var(--chart-free)]">
+                            {barRows.length > 0 ? (
+                                barRows.map(({ category, color }) => (
+                                    <div key={categoryId(category)} className="h-full min-w-[3px] shrink-0 rounded-[2px]" style={{ width: `${share(category.tokens) * 100}%`, ...sliceStyle(color) }} />
                                 ))
                             ) : (
-                                <div className="h-full rounded-full bg-accent" style={{ width: `${pct}%` }} />
+                                <div className="h-full rounded-full bg-accent" style={{ width: `${share(usedTokens) * 100}%` }} />
                             )}
                         </div>
                     </div>
-                    {expanded && detailRows.length > 0 && (
-                        <div className="px-3 pt-2">
-                            {detailRows.map(categoryRow)}
-                            <div className="flex items-center gap-2 py-[3px]">
-                                <span className="shrink-0 w-2 h-2 rounded-full bg-bg-300" />
-                                <span className="min-w-0 flex-1 truncate text-[12px] text-text-200">{t.ctxFree}</span>
-                                <span className="shrink-0 w-4" />
-                                <span className="shrink-0 text-[12px] tabular-nums text-text-400">{formatCtx(freeTokens)}</span>
-                                <span className="shrink-0 w-12 text-right text-[12px] tabular-nums text-text-400">{rowPct(freeTokens)}</span>
-                                <span className="shrink-0 w-3" />
+                    {details && <CompactWindowRow details={details} used={usedTokens} />}
+                    {barRows.length > 0 && (
+                        <div className="flex flex-col gap-1.5 pt-1.5">
+                            <div>
+                                {rows.used.map(categoryRow)}
+                                <div className="mt-6">
+                                    {rows.buffer.map(categoryRow)}
+                                    <div className="flex min-h-6 items-center gap-3 px-4 text-[13px] tracking-[-0.01em]">
+                                        <span className="flex w-3 shrink-0 justify-center" aria-hidden="true">
+                                            <span className="size-2.5 rounded-[2px]" style={sliceStyle("free")} />
+                                        </span>
+                                        <span className="min-w-0 flex-1 truncate text-text-300">{t.ctxFree}</span>
+                                        <span className="shrink-0 tabular-nums text-text-300">{formatTokens(freeTokens)}</span>
+                                        <span className="min-w-11 shrink-0 whitespace-nowrap text-right tabular-nums text-text-100">{percent(share(freeTokens), 1)}</span>
+                                    </div>
+                                </div>
                             </div>
-                            <p className="mt-1.5 text-[11px] text-text-400">{note}</p>
+                            {rows.deferred.length > 0 && <div>{rows.deferred.map(categoryRow)}</div>}
+                            {sections.length > 0 && <div>{sections.map(section)}</div>}
+                            {note && <p className="px-4 text-[12px] leading-4 text-text-400">{note}</p>}
                         </div>
                     )}
                     {sessionUsage && sessionUsage.inputTokens > 0 && (
-                        <div className="mt-1.5 pt-1.5 border-t border-bg-300 px-3 pb-0.5">
-                            <p className="pb-0.5 text-[12px] text-text-400">{t.sessionUsage}</p>
-                            <div className="flex items-baseline gap-2 py-[2px]">
-                                <span className="min-w-0 flex-1 truncate text-[12px] text-text-200">{t.sessionCost}</span>
-                                <span className="shrink-0 text-[12px] tabular-nums text-text-400">
-                                    {sessionUsage.costUsd > 0 ? formatUsd(sessionUsage.costUsd) : "—"}
-                                </span>
-                            </div>
-                            <div className="flex items-baseline gap-2 py-[2px]">
-                                <span className="min-w-0 flex-1 truncate text-[12px] text-text-200">{t.cacheHitRate}</span>
-                                <span className="shrink-0 text-[12px] tabular-nums text-text-400">
-                                    {Math.round((sessionUsage.readTokens / sessionUsage.inputTokens) * 100)}% · {formatCtx(sessionUsage.readTokens)} / {formatCtx(sessionUsage.inputTokens)}
-                                </span>
-                            </div>
+                        <div className="mt-2 border-t border-bg-300 pt-2">
+                            <p className="px-4 pb-0.5 text-[13px] text-text-100">{t.sessionUsage}</p>
+                            {usageRow(t.sessionCost, sessionUsage.costUsd > 0 ? formatUsd(sessionUsage.costUsd) : "—")}
+                            {usageRow(
+                                t.cacheHitRate,
+                                `${percent(sessionUsage.readTokens / sessionUsage.inputTokens, 0)} · ${formatTokens(sessionUsage.readTokens)} / ${formatTokens(sessionUsage.inputTokens)}`,
+                            )}
                         </div>
                     )}
-                    <div className="mt-1.5 pt-1.5 border-t border-bg-300">
-                        <p className="px-3 pb-0.5 text-[12px] text-text-400">{t.planUsageLimits}</p>
+                    <div className="mt-2 border-t border-bg-300 pt-2">
+                        <p className="px-4 pb-0.5 text-[13px] text-text-100">{t.planUsageLimits}</p>
                         {!loadPlanUsage ? (
-                            <p className="px-3 py-1 text-[12px] text-text-400">{t.planUsageNotReported}</p>
+                            <p className="px-4 py-1 text-[13px] text-text-400">{t.planUsageNotReported}</p>
                         ) : plan.value && plan.value.limits.length > 0 ? (
                             plan.value.limits.map((l) => <PlanLimitRow key={`${l.kind}-${l.model ?? ""}`} limit={l} />)
                         ) : (
-                            <p className="px-3 py-1 text-[12px] text-text-400">{plan.loading ? t.usageLoading : t.planUsageUnavailable}</p>
+                            <p className="px-4 py-1 text-[13px] text-text-400">{plan.loading ? t.usageLoading : t.planUsageUnavailable}</p>
                         )}
                     </div>
                 </div>

@@ -17,10 +17,12 @@ import {
   type ClaudeCodePhase as Phase,
   type ClaudeCodeWaiting as Waiting,
 } from "@/lib/useClaudeCodeStatus";
-import { claudeCodeFullContext } from "@/lib/claudeCodeFullContext";
+import { claudeCodeCompactWindow, COMPACT_WINDOWS } from "@/lib/claudeCodeCompactWindow";
+import { compactWindowOptions, compactWindowUpdate } from "@/lib/contextPanel";
 import { useSettings } from "@/lib/useSettings";
 import { AccountUsageCard } from "./AccountUsageCard";
 import { PaneGroup, PaneRow, SettingsToggle } from "./settingsControls";
+import { SettingSelect } from "./SettingSelect";
 import { WaitingNote } from "./WaitingNote";
 
 /** The newest version on npm, asked once per run of the app. */
@@ -166,17 +168,22 @@ export function ClaudeCodeConnectors() {
   );
 }
 
-/** Whether Claude's chats use the model's whole window before they compact. */
+/** The context size Claude's chats compact at, also in the composer's context panel. */
 export function ClaudeCodeCompaction() {
-  const tc = useTranslations().settings.claudeCode;
+  const tr = useTranslations();
+  const tc = tr.settings.claudeCode;
   const { settings, update } = useSettings();
+  const chosen = claudeCodeCompactWindow(settings);
   return (
     <PaneGroup title={tc.compactSection}>
       <PaneRow label={tc.compactTitle} desc={tc.compactDesc}>
-        <SettingsToggle
-          checked={claudeCodeFullContext(settings)}
-          onChange={(v) => update({ claudeCodeFullContext: v } as Parameters<typeof update>[0], "user")}
-          label={tc.compactTitle}
+        <SettingSelect
+          pane
+          ariaLabel={tc.compactTitle}
+          value={chosen === null ? "" : String(chosen)}
+          placeholder={tc.compactUnset}
+          options={compactWindowOptions({ windows: COMPACT_WINDOWS, current: chosen, used: 0, t: tr.chatInput })}
+          onChange={(v) => update(compactWindowUpdate(v) as Parameters<typeof update>[0], "user")}
         />
       </PaneRow>
     </PaneGroup>
