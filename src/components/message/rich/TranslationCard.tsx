@@ -67,7 +67,7 @@ export const TranslationCard = memo(function TranslationCard({ source, closed }:
   if (!closed) return <Drawing label={t.writing} />;
   if (!tr) return <CodeBlock lang="json" content={source} />;
   return (
-    <div className="@container my-3 w-[40rem] max-w-full overflow-hidden rounded-[8px] border border-bg-300 bg-bg-100">
+    <div className="@container my-3 w-full overflow-hidden rounded-[8px] border border-bg-300 bg-bg-100">
       <div className="flex flex-col @min-[30rem]:flex-row">
         <div className={SIDE}>
           <div className={HEAD}>

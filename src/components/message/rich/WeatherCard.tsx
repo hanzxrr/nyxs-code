@@ -70,7 +70,7 @@ export const WeatherCard = memo(function WeatherCard({ source, closed }: { sourc
   return (
     <div
       style={{ background: `linear-gradient(170deg, ${from}, ${to})` }}
-      className={cn("relative my-3 w-[36rem] max-w-full overflow-hidden rounded-[8px]", ink ? "text-[#1d2733]" : "text-white")}
+      className={cn("relative my-3 w-full overflow-hidden rounded-[8px]", ink ? "text-[#1d2733]" : "text-white")}
     >
       <WeatherSky condition={w.condition} night={w.night} />
       <div className="relative p-4">

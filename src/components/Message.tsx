@@ -836,7 +836,8 @@ function MessageBody({
       <div
         className={cn(
           "flex flex-col",
-          isUser ? "items-end max-w-[80%]" : "max-w-full min-w-0",
+          // The whole width of the chat: its cards fill it, however short the text around them is.
+          isUser ? "items-end max-w-[80%]" : "w-full min-w-0",
         )}
       >
         {isUser && pickedElementsOf(message).length > 0 && (

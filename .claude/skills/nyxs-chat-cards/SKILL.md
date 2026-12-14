@@ -25,7 +25,9 @@ description: How cards in the Nyxs chat are built and where they go (inside a re
 
 ## Building one
 
-- **Fixed width**: `w-[36rem] max-w-full` (as `max-w-xl`). A card that sized to its content grew
+- **Content cards** (`src/components/message/rich/`: charts, maps, recipes…) are **as wide as the chat**:
+  `w-full`, never a width of their own (the user's decision), and adapt inside with `@container`.
+- **Work cards** (agents, sessions, artifacts) have a fixed width: `w-[36rem] max-w-full`. A card that sized to its content grew
   and shrank with each progress line.
 - Looks: `rounded-[8px] border border-bg-300 bg-bg-0` (or `bg-bg-100` over the composer), header
   `text-[12px] text-text-400` with a count on the right, rows `text-[13px]`, one line each,

@@ -252,3 +252,21 @@ test("pictures that go together are a gallery, gone through one by one", async (
   await page.keyboard.press("Escape");
   await expect(page.getByText("6 / 6")).toBeHidden();
 });
+
+test("cards are as wide as the chat, whatever its width and the text around them", async ({ page, app, model }) => {
+  await app();
+  const plan = block("itinerary", { days: [{ label: "Día 1", stops: ["Belém"] }] });
+  model.queue({ text: [plan, block("translation", { source: "Sí", text: "Yes" }), block("chart", CHART), block("steps", STEPS)].join("\n\n") });
+  await sendPrompt(page, "Hola");
+  await expect(page.getByRole("group", { name: CHART.title })).toBeVisible();
+
+  const body = page.locator("[data-message-body]").last();
+  const widths = () => body.evaluate((el) => [el.clientWidth, ...[...el.children].map((c) => (c as HTMLElement).offsetWidth)]);
+  for (const width of [1500, 800]) {
+    await page.setViewportSize({ width, height: 900 });
+    await expect.poll(async () => new Set(await widths()).size).toBe(1);
+    // As the message box, less the margins of the text.
+    const box = (await page.getByRole("textbox").last().boundingBox())!;
+    expect((await widths())[0]).toBeGreaterThan(box.width * 0.85);
+  }
+});

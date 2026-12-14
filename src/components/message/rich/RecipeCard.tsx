@@ -85,8 +85,8 @@ export const RecipeCard = memo(function RecipeCard({ source, closed }: { source:
     });
 
   return (
-    <div className="@container my-3 w-[36rem] max-w-full overflow-hidden rounded-[8px] border border-bg-300 bg-bg-0">
-      <PagePhoto image={recipe.image} page={recipe.url} alt={recipe.title} className="h-44" />
+    <div className="@container my-3 w-full overflow-hidden rounded-[8px] border border-bg-300 bg-bg-0">
+      <PagePhoto image={recipe.image} page={recipe.url} alt={recipe.title} className="h-44 @min-[44rem]:h-60" />
       <div className="flex flex-col gap-4 p-4">
         <div>
           <p className="text-[17px] font-medium leading-6 text-text-100">{recipe.title}</p>
@@ -107,7 +107,7 @@ export const RecipeCard = memo(function RecipeCard({ source, closed }: { source:
         </div>
         <section>
           <h4 className="mb-1.5 text-[14px] font-semibold text-text-100">{t.ingredients}</h4>
-          <ul className="grid gap-x-6 gap-y-1 text-[14px] leading-5 text-text-200 @min-[28rem]:grid-cols-2">
+          <ul className="grid gap-x-6 gap-y-1 text-[14px] leading-5 text-text-200 @min-[28rem]:grid-cols-2 @min-[56rem]:grid-cols-3">
             {recipe.ingredients.map((_, i) => (
               <li key={i}>{line(i)}</li>
             ))}

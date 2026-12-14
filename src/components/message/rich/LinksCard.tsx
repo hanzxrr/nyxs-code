@@ -69,10 +69,12 @@ export const LinksCard = memo(function LinksCard({ source, closed }: { source: s
   if (!closed) return <Drawing label={t.drawing} />;
   if (!links) return <CodeBlock lang="json" content={source} />;
   return (
-    <div className="@container my-3 flex w-[40rem] max-w-full flex-col gap-2">
-      {links.map((l) => (
-        <Preview key={l.url} link={l} />
-      ))}
+    <div className="@container my-3 w-full">
+      <div className={cn("grid gap-2", links.length > 1 && "@min-[60rem]:grid-cols-2")}>
+        {links.map((l) => (
+          <Preview key={l.url} link={l} />
+        ))}
+      </div>
     </div>
   );
 });

@@ -29,7 +29,7 @@ export const CompareCard = memo(function CompareCard({ source, closed }: { sourc
   const cell = (i: number) => cn("min-w-0 break-words px-3.5", i === pick && "@min-[34rem]:bg-accent/10");
 
   return (
-    <div className="@container my-3 w-[48rem] max-w-full overflow-hidden rounded-[8px] border border-bg-300 bg-bg-100">
+    <div className="@container my-3 w-full overflow-hidden rounded-[8px] border border-bg-300 bg-bg-100">
       {title && <p className="border-b border-bg-300 px-3.5 py-2 text-[13px] text-text-400">{title}</p>}
       <div
         role="table"

@@ -37,9 +37,9 @@ export const DraftCard = memo(function DraftCard({ source, closed }: { source: s
   const mail = draft.email ? mailtoUrl(draft.to, subject, text) : null;
 
   return (
-    <div className="my-3 w-[40rem] max-w-full overflow-hidden rounded-[8px] border border-bg-300 bg-bg-100">
+    <div className="my-3 w-full overflow-hidden rounded-[8px] border border-bg-300 bg-bg-100">
       {draft.versions.length > 1 && (
-        <div role="tablist" className="flex gap-1 overflow-x-auto border-b border-bg-200 px-3 py-2 custom-scrollbar">
+        <div role="tablist" className="flex flex-wrap gap-1 border-b border-bg-200 px-3 py-2">
           {draft.versions.map((v, i) => (
             <button key={i} type="button" role="tab" aria-selected={i === at} onClick={() => setAt(i)} className={cn(TAB, i === at ? TAB_ON : TAB_OFF)}>
               {v.label ?? i + 1}

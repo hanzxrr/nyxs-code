@@ -75,7 +75,8 @@ export function PlacesMap({ places, spots, active, onPick }: { places: Place[]; 
         return new lib.Marker({ element: el }).setLngLat([lng, lat]).addTo(map);
       });
       pins.current = added;
-      if (!bounds.isEmpty()) map.fitBounds(bounds, { padding: 48, maxZoom: 15, animate: false });
+      // More room below, where the map's credits take up to two lines.
+      if (!bounds.isEmpty()) map.fitBounds(bounds, { padding: { top: 48, left: 48, right: 48, bottom: 76 }, maxZoom: 15, animate: false });
     });
     return () => {
       alive = false;

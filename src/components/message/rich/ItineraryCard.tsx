@@ -16,10 +16,10 @@ export const ItineraryCard = memo(function ItineraryCard({ source, closed }: { s
   const { stops } = plan.days[at];
   const timed = stops.some((s) => s.time);
   return (
-    <div className="my-3 w-[36rem] max-w-full rounded-[8px] border border-bg-300 bg-bg-0">
+    <div className="my-3 w-full rounded-[8px] border border-bg-300 bg-bg-0">
       {plan.title && <p className="px-4 pt-3 text-[13px] text-text-400">{plan.title}</p>}
       {plan.days.length > 1 && (
-        <div role="tablist" className="flex gap-1 overflow-x-auto border-b border-bg-300 px-3 py-2 custom-scrollbar">
+        <div role="tablist" className="flex flex-wrap gap-1 border-b border-bg-300 px-3 py-2">
           {plan.days.map((d, i) => (
             <button key={i} type="button" role="tab" aria-selected={i === at} onClick={() => setAt(i)} className={cn(TAB, i === at ? TAB_ON : TAB_OFF)}>
               {d.label}

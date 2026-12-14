@@ -8,6 +8,6 @@ export const QUIET = `${BASE} text-text-400 hover:bg-bg-200 hover:text-text-100`
 /** A numbered circle: a step, to go to or to cross off. */
 export const ROUND = "grid h-7 w-7 shrink-0 place-items-center rounded-full text-[13px] font-medium tabular-nums transition-colors";
 /** A tab of a card: a day, a version. */
-export const TAB = "shrink-0 whitespace-nowrap rounded-[6px] px-2.5 py-1 text-[13px] font-medium transition-colors";
+export const TAB = "max-w-full truncate rounded-[6px] px-2.5 py-1 text-[13px] font-medium transition-colors";
 export const TAB_ON = "bg-bg-200 text-text-100";
 export const TAB_OFF = "text-text-400 hover:bg-bg-200 hover:text-text-200";

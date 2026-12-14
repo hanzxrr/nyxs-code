@@ -88,10 +88,10 @@ function Detail({ place, onBack }: { place: Place; onBack: () => void }) {
 
 function PlaceCards({ places }: { places: Place[] }) {
   return (
-    <div className="grid gap-2 p-2 @min-[34rem]:grid-cols-2">
+    <div className="grid gap-2 p-2 @min-[34rem]:grid-cols-2 @min-[60rem]:grid-cols-3">
       {places.map((p, i) => (
         <div key={i} className="flex flex-col overflow-hidden rounded-[6px] border border-bg-300 bg-bg-100">
-          <PagePhoto image={p.image} page={p.url} alt={p.name} className="h-36" />
+          <PagePhoto image={p.image} page={p.url} alt={p.name} className="h-40" />
           <div className="flex flex-1 flex-col gap-1.5 p-3">
             <p className="text-[14px] font-medium leading-5 text-text-100">{p.name}</p>
             <Facts place={p} />
@@ -137,7 +137,7 @@ export const PlacesCard = memo(function PlacesCard({ source, closed }: { source:
   const picked = places[active];
 
   return (
-    <div className="@container my-3 w-[48rem] max-w-full overflow-hidden rounded-[8px] border border-bg-300 bg-bg-0">
+    <div className="@container my-3 w-full overflow-hidden rounded-[8px] border border-bg-300 bg-bg-0">
       {(title || mappable) && (
         <div className="flex min-h-11 items-center justify-between gap-3 border-b border-bg-300 py-2 pl-4 pr-2">
           <p className="min-w-0 truncate text-[14px] font-medium text-text-100">{title}</p>

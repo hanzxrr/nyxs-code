@@ -44,7 +44,7 @@ export const MermaidCard = memo(function MermaidCard({ code, closed }: { code: s
   }
   if (!closed || !picture) return <Drawing label={t.drawing} />;
   return (
-    <div className="my-3 w-[48rem] max-w-full overflow-hidden rounded-[8px] border border-bg-300 bg-bg-100">
+    <div className="my-3 w-full overflow-hidden rounded-[8px] border border-bg-300 bg-bg-100">
       <div className="flex items-center justify-end gap-0.5 px-1.5 pt-1.5">
         {asCode ? (
           <CopyAction label={tx.copy} copy={() => copyText(code)} />

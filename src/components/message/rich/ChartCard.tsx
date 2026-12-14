@@ -152,12 +152,14 @@ function layout(spec: ChartSpec, width: number, locale: string, nameOf: (k: numb
   }
 
   const scatter = spec.type === "scatter";
+  // A wide chat gets a taller chart, so its lines aren't flattened.
+  const tall = Math.max(HEIGHT, Math.min(340, Math.round(width * 0.3)));
   const { min, max, ticks } = niceScale(lo, hi, 5, spec);
   const left = Math.max(...ticks.map((v) => textWidth(axis(v)))) + 10;
   // Two measures need their names on their axes; one is already in the title or the subtitle.
   const top = scatter && spec.yTitle ? 30 : 14;
   const bottom = scatter && spec.xTitle ? 44 : 24;
-  const plotH = HEIGHT - top - bottom;
+  const plotH = tall - top - bottom;
   const y = (v: number) => top + plotH - ((v - min) / (max - min)) * plotH;
 
   // Lines are named where they end when the ends leave room for it.
@@ -221,7 +223,7 @@ function layout(spec: ChartSpec, width: number, locale: string, nameOf: (k: numb
   const base = y(Math.max(min, Math.min(0, max)));
 
   return {
-    height: HEIGHT,
+    height: tall,
     named,
     marks,
     nearest: (mx, my) => {
@@ -246,13 +248,13 @@ function layout(spec: ChartSpec, width: number, locale: string, nameOf: (k: numb
         ))}
         {xScale
           ? xScale.ticks.map((v) => (
-              <text key={v} x={place(xAxis(v), x(v))} y={HEIGHT - bottom + 19} textAnchor="middle">
+              <text key={v} x={place(xAxis(v), x(v))} y={tall - bottom + 19} textAnchor="middle">
                 {xAxis(v)}
               </text>
             ))
           : labels.map((label, i) =>
               i % every ? null : (
-                <text key={i} x={place(label, x(i))} y={HEIGHT - 5} textAnchor="middle">
+                <text key={i} x={place(label, x(i))} y={tall - 5} textAnchor="middle">
                   {label}
                 </text>
               ),
@@ -263,7 +265,7 @@ function layout(spec: ChartSpec, width: number, locale: string, nameOf: (k: numb
           </text>
         )}
         {scatter && spec.xTitle && (
-          <text x={left + plotW} y={HEIGHT - 5} textAnchor="end">
+          <text x={left + plotW} y={tall - 5} textAnchor="end">
             {spec.xTitle}
           </text>
         )}
@@ -402,7 +404,7 @@ export const ChartCard = memo(function ChartCard({ source, closed }: { source: s
   const table = asTable ? tableOf(spec, locale, nameOf) : null;
 
   return (
-    <div ref={boxRef} className="relative my-3 w-[48rem] max-w-full rounded-[8px] border border-bg-300 bg-bg-100 px-4 pb-3 pt-3.5">
+    <div ref={boxRef} className="relative my-3 w-full rounded-[8px] border border-bg-300 bg-bg-100 px-4 pb-3 pt-3.5">
       <div className="mb-3 flex min-h-6 items-start gap-3">
         <div className="min-w-0 flex-1">
           {spec.title && <p className="text-[15px] font-medium leading-6 text-text-100">{spec.title}</p>}

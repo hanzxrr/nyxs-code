@@ -42,13 +42,13 @@ export const StepsCard = memo(function StepsCard({ source, closed }: { source: s
   const stepLabel = (i: number) => t.step.replace("{n}", String(i + 1)).replace("{total}", String(total));
 
   return (
-    <div className="my-3 w-[36rem] max-w-full rounded-[8px] border border-bg-300 bg-bg-0 p-4">
+    <div className="my-3 w-full rounded-[8px] border border-bg-300 bg-bg-0 p-4">
       {title && <p className="mb-3 text-[13px] text-text-400">{title}</p>}
       {!whole && total > 1 && (
         <div className="mb-3 flex items-center gap-2 overflow-x-auto custom-scrollbar">
           {steps.map((s, i) => (
             <Fragment key={i}>
-              {i > 0 && <span aria-hidden className={cn("h-px w-6 shrink-0", i <= at ? "bg-text-400" : "bg-bg-300")} />}
+              {i > 0 && <span aria-hidden className={cn("h-px min-w-2 max-w-10 flex-1", i <= at ? "bg-text-400" : "bg-bg-300")} />}
               <button
                 type="button"
                 onClick={() => setAt(i)}

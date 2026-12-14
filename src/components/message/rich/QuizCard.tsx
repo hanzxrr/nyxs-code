@@ -131,7 +131,7 @@ export const QuizCard = memo(function QuizCard({ source, closed }: { source: str
   };
 
   return (
-    <div className="my-3 w-[36rem] max-w-full rounded-[8px] border border-bg-300 bg-bg-0 p-4">
+    <div className="my-3 w-full rounded-[8px] border border-bg-300 bg-bg-0 p-4">
       {(quiz.title || quiz.both) && (
         <div className="mb-3 flex min-h-7 items-center justify-between gap-3">
           <p className="min-w-0 truncate text-[13px] text-text-400">{quiz.title}</p>

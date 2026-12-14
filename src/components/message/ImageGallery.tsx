@@ -76,7 +76,7 @@ export const ImageGallery = memo(function ImageGallery({ images }: { images: Gal
   const tiles = images.slice(0, SHOWN);
   return (
     <div className="my-3">
-      <div className={cn("grid w-[48rem] max-w-full grid-cols-4 grid-rows-2 gap-1 overflow-hidden rounded-[8px]", tiles.length === 2 ? "aspect-[3/1]" : "aspect-[2/1]")}>
+      <div className={cn("grid max-h-[480px] w-full grid-cols-4 grid-rows-2 gap-1 overflow-hidden rounded-[8px]", tiles.length === 2 ? "aspect-[3/1]" : "aspect-[2/1]")}>
         {tiles.map((image, i) => (
           <Tile key={i} image={image} more={i === SHOWN - 1 ? images.length - SHOWN : 0} whole={tiles.length === 2} className={LAYOUTS[tiles.length][i]} onOpen={() => setOpen(i)} />
         ))}
