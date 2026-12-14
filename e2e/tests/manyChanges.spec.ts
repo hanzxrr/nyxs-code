@@ -26,12 +26,13 @@ test("thousands of changed files are all listed, and any of them is a click away
   await expect(header).toBeInViewport();
   await expect(diff.locator(".group\\/line").last()).toBeVisible();
 
-  // One in the middle: its header ends up right at the top of the view, and stays there.
+  // One in the middle ends up right at the top of the view, and stays there. Its header alone would
+  // say so anyway: it sticks to the top.
   await list.evaluate((el) => { el.scrollTop = el.scrollHeight / 2; });
   const middle = list.getByRole("button", { name: /^file\d+\.ts/ }).nth(40);
   const name = /file\d+\.ts/.exec((await middle.textContent())!)![0];
   await middle.click();
-  const fromTop = async () => Math.abs((await diff.getByRole("button", { name }).boundingBox())!.y - (await diff.boundingBox())!.y);
+  const fromTop = async () => Math.abs((await diff.getByRole("button", { name }).locator("..").boundingBox())!.y - (await diff.boundingBox())!.y);
   await expect.poll(fromTop).toBeLessThan(2);
   await page.waitForTimeout(500);
   expect(await fromTop()).toBeLessThan(2);

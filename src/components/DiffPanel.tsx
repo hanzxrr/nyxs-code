@@ -21,6 +21,7 @@ import { useDiffMode, type DiffMode } from "@/lib/gitBase";
 import { SETTINGS_KEY, TEST_OR_BUILD, loadSettings, type Settings } from "./diff/settings";
 import { Counts, FileBody, LazyBody } from "./diff/DiffBody";
 import { LazyList } from "./diff/LazyList";
+import { holdAtTop } from "./diff/holdAtTop";
 import { LaterBody } from "./diff/LaterBody";
 import { OtherFilesComments, ReviewBar } from "./diff/DiffComments";
 import { sendDiffReview } from "@/lib/diffComments";
@@ -196,13 +197,16 @@ function DiffPanelView({
   // The file to go to, once it's drawn: in a long list only the ones near the view are, and the
   // active one.
   const goTo = useRef<string | null>(null);
+  const letGo = useRef<(() => void) | null>(null);
   useLayoutEffect(() => {
     const el = goTo.current === null ? undefined : sectionRefs.current.get(goTo.current);
-    if (!el) return;
+    if (!el || !scrollRef.current) return;
     goTo.current = null;
+    letGo.current?.();
     // Straight there, no scrolling animation: the user doesn't want one when moving between files.
-    el.scrollIntoView({ block: "start", behavior: "instant" });
+    letGo.current = holdAtTop(el, scrollRef.current);
   });
+  useEffect(() => () => letGo.current?.(), []);
   const pick = (path: string) => {
     goTo.current = path;
     setActive(path);
