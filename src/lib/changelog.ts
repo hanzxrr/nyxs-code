@@ -36,7 +36,8 @@ export const CHANGELOG: ChangelogEntry[] = [
       "Searching past sessions could miss the end of some replies.",
       "Local pages in the built-in browser didn't load their own fonts and module scripts.",
       "With two copies of Nyxs open, one could damage the other's semantic index.",
-      "Italics inside bold text left loose asterisks in replies."
+      "Italics inside bold text left loose asterisks in replies.",
+      "In 3D videos, dogs and cats sank into the ground when they sat or lay down."
     ],
     "card": {
       "v": 1,

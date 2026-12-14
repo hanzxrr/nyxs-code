@@ -21,7 +21,8 @@
    "Al buscar en sesiones anteriores podía faltar el final de algunas respuestas.",
    "Las páginas locales no cargaban sus propias fuentes ni sus scripts de módulo en el navegador integrado.",
    "Con dos copias de Nyxs abiertas, una podía dañar el índice semántico de la otra.",
-   "La cursiva dentro de la negrita dejaba asteriscos sueltos en las respuestas."
+   "La cursiva dentro de la negrita dejaba asteriscos sueltos en las respuestas.",
+   "En los vídeos 3D, los perros y los gatos se hundían en el suelo al sentarse o tumbarse."
   ]
  },
  "0.9.0": {

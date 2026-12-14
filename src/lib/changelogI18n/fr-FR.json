@@ -21,7 +21,8 @@
    "La recherche dans les sessions passées pouvait manquer la fin de certaines réponses.",
    "Les pages locales ne chargeaient ni leurs polices ni leurs scripts de module dans le navigateur intégré.",
    "Avec deux copies de Nyxs ouvertes, l'une pouvait endommager l'index sémantique de l'autre.",
-   "L'italique à l'intérieur du gras laissait des astérisques dans les réponses."
+   "L'italique à l'intérieur du gras laissait des astérisques dans les réponses.",
+   "Dans les vidéos 3D, les chiens et les chats s'enfonçaient dans le sol en s'asseyant ou en se couchant."
   ]
  },
  "0.9.0": {

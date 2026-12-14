@@ -21,7 +21,8 @@
    "A busca em sessões anteriores podia deixar de fora o final de algumas respostas.",
    "Páginas locais não carregavam suas próprias fontes nem seus scripts de módulo no navegador integrado.",
    "Com duas cópias do Nyxs abertas, uma podia danificar o índice semântico da outra.",
-   "O itálico dentro do negrito deixava asteriscos soltos nas respostas."
+   "O itálico dentro do negrito deixava asteriscos soltos nas respostas.",
+   "Nos vídeos 3D, cães e gatos afundavam no chão ao sentar ou deitar."
   ]
  },
  "0.9.0": {
