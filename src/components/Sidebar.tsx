@@ -1,4 +1,4 @@
-import { memo, useEffect, useMemo, useRef, useState, useSyncExternalStore, type DragEvent } from "react";
+import { memo, useEffect, useLayoutEffect, useMemo, useRef, useState, useSyncExternalStore, type DragEvent } from "react";
 import { useCloseOnBlur } from "@/lib/useCloseOnBlur";
 import { createPortal } from "react-dom";
 import { Plus, Search, Clock, Plug, Copy, ChevronDown, Check, Ellipsis, GitPullRequest, GitPullRequestDraft, GitPullRequestClosed, GitMerge, Folder, FolderOpen, Layers, Pin, Pencil, Trash2, X } from "lucide-react";
@@ -8,14 +8,13 @@ import { NavRows } from "@/components/sidebar/NavRows";
 import { ProjectsList, type ProjectRowActions } from "@/components/sidebar/ProjectsList";
 import { ArtifactPinsList } from "@/components/artifacts/ArtifactPinsList";
 import { ProjectIcon } from "@/components/projects/ProjectIcon";
-import { SessionMenu, type SessionCopy, type SessionMenuAction, type SessionMenuTarget } from "@/components/sidebar/SessionMenu";
-import { createSection, deleteSection, moveToSection, renameSection, setPinned, setUnread, useSessionMarks } from "@/lib/sessionMarks";
+import { useSessionMenu, type SessionMenuProps } from "@/components/sidebar/useSessionMenu";
+import { deleteSection, renameSection, setUnread, useSessionMarks } from "@/lib/sessionMarks";
 import { shortAge } from "@/lib/time";
 import { SIDEBAR_DEFAULT, SIDEBAR_MAX, SIDEBAR_MIN } from "@/lib/sidebarWidth";
 import { ghProblemText, useSessionPrs, type SessionPrBadge } from "@/lib/sessionPrs";
 import { setSessionOrder } from "@/lib/sessionOrder";
 import type { PrStatus } from "@/lib/prArchive";
-import type { SessionSummary } from "@/lib/sessionStorage";
 import { SESSION_STATE_META, type SessionState } from "@/lib/sessionState";
 import { newestWrapUp, useWrapUpStatuses } from "@/lib/turnWrapUp";
 import { getClaudeCodeTasks, runningTasksByChat, subscribeClaudeCodeTasks } from "@/lib/claudeCodeTasks";
@@ -27,21 +26,18 @@ import { workspaceName } from "@/lib/workspace";
 import { cn } from "@/lib/utils";
 import { accountKey } from "@/lib/accountScope";
 import { LANGUAGES, LANG_KEY, useTranslations, setLanguage as persistLanguage } from "@/lib/i18n";
-import { shortFileList } from "@/lib/archiveGuard";
 import { updateSettingsForSource } from "@/lib/settingsRuntime";
 import { UpdateAlert } from "@/components/UpdateAlert";
 import { ChangelogModal } from "@/components/ChangelogModal";
 import { getSession, signOut, AUTH_CHANGED_EVENT, type AuthUser } from "@/lib/auth";
 import { FeedbackModal } from "@/components/FeedbackModal";
 import { ConfirmDialog } from "@/components/ConfirmDialog";
-import { Button } from "@/components/ui/button";
-import { Dialog, DialogFooter, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { BrailleSpinner } from "@/components/ui/braille-spinner";
 import { TextShimmer } from "@/components/ui/text-shimmer";
 import type { Section } from "@/lib/sections";
 import { useNow } from "@/lib/useNow";
 import { stripKeyChars } from "@/lib/macKeyGuard";
-import { deleteTargetOf, nestSessions } from "@/lib/sessionTree";
+import { nestSessions } from "@/lib/sessionTree";
 import { SESSION_DRAG_TYPE } from "@/lib/useSplitView";
 import { isComposingKey } from "@/lib/imeKeys";
 import { useShortcutLabel } from "@/lib/keyBindings";
@@ -186,10 +182,7 @@ const OPTIONAL_ITEMS: {
   { id: "customize", label: "Plugins", icon: PluginsIcon, section: "customize" },
 ];
 
-interface SidebarProps {
-  chats: ChatSummary[];
-  activeChatId: string | null;
-  streamingChatIds?: ReadonlySet<string>;
+interface SidebarProps extends SessionMenuProps {
   awaitingPermissionChatIds?: ReadonlySet<string>;
   awaitingQuestionChatIds?: ReadonlySet<string>;
   section: Section;
@@ -197,38 +190,14 @@ interface SidebarProps {
   onNewChat: () => void;
   onOpenSearch?: () => void;
   onSelectChat: (id: string) => void;
-  onDeleteChat: (id: string) => void;
-  onRenameChat: (id: string, title: string) => void;
   onOpenSettings: () => void;
   /** Settings opened on Usage and limits (the account menu's Usage). */
   onOpenUsage?: () => void;
-  sessions?: SessionSummary[];
-  archivedSessions?: SessionSummary[];
   sessionStates?: Record<string, SessionState>;
   onSelectSession?: (id: string) => void;
-  /** `withNested` also deletes the sessions nested under it; otherwise they move up a level. */
-  onDeleteSession?: (id: string, withNested?: boolean) => void;
-  onRenameSession?: (id: string, title: string) => void;
-  onRewindSession?: (id: string) => void;
-  onArchiveSession?: (id: string) => void;
   /** Several sessions at once, from selection mode: one after the other. */
   onArchiveSessions?: (ids: string[]) => void;
   onDeleteSessions?: (ids: string[]) => void;
-  /** Split view: shows the session next to the open one. Unset hides "Open to the side" and
-   *  dragging rows onto the chat. */
-  onOpenToSide?: (id: string) => void;
-  /** Opens the session with its side chat. */
-  onNewSideChat?: (id: string) => void;
-  /** A copy of the whole session, opened. */
-  onForkSession?: (id: string) => void;
-  /** The Routines form, filled in from the session. */
-  onScheduleSession?: (id: string) => void;
-  /** Asks the session's agent to write a skill from what it did there. */
-  onSkillFromSession?: (id: string) => void;
-  onCopySession?: (id: string, what: SessionCopy) => void;
-  onMoveSession?: (id: string, workspace: string) => void;
-  /** Files the session changed that aren't committed, named in the delete confirmation. */
-  uncommittedFilesOf?: (id: string) => Promise<string[]>;
   /** The sessions have been listed once; until then an empty project says nothing. */
   sessionsLoaded?: boolean;
   onOpenArchived?: () => void;
@@ -237,10 +206,6 @@ interface SidebarProps {
   onOpenShortcuts?: () => void;
   /** Settings › Privacy (Help › Your privacy choices). */
   onOpenPrivacy?: () => void;
-  /** The project folders the user works in, listed even before they have a session. */
-  projects?: string[];
-  /** The folder the app is working in right now, marked in the list. */
-  currentWorkspace?: string | null;
   onNewSessionIn?: (workspace: string) => void;
   onOpenFolder?: (workspace: string) => void;
   onRemoveProject?: (workspace: string) => void;
@@ -344,53 +309,41 @@ function loadCollapsed(): Set<string> {
   }
 }
 
-function SidebarView({
-  chats,
-  activeChatId,
-  streamingChatIds,
-  awaitingPermissionChatIds,
-  awaitingQuestionChatIds,
-  section,
-  onSectionChange,
-  onNewChat,
-  onOpenSearch,
-  onSelectChat,
-  onDeleteChat,
-  onRenameChat,
-  onOpenSettings,
-  onOpenUsage,
-  sessions = [],
-  archivedSessions = [],
-  sessionStates,
-  onSelectSession,
-  onDeleteSession,
-  onRenameSession,
-  onRewindSession,
-  onArchiveSession,
-  onArchiveSessions,
-  onDeleteSessions,
-  onOpenToSide,
-  onNewSideChat,
-  onForkSession,
-  onScheduleSession,
-  onSkillFromSession,
-  onCopySession,
-  onMoveSession,
-  uncommittedFilesOf,
-  sessionsLoaded = true,
-  onOpenArchived,
-  onOpenHelp,
-  onOpenShortcuts,
-  onOpenPrivacy,
-  projects = [],
-  currentWorkspace,
-  onNewSessionIn,
-  onOpenFolder,
-  onRemoveProject,
-  onOpenProject,
-  activeProjectId,
-  projectActions,
-}: SidebarProps) {
+function SidebarView(props: SidebarProps) {
+  const {
+    chats,
+    activeChatId,
+    streamingChatIds,
+    awaitingPermissionChatIds,
+    awaitingQuestionChatIds,
+    section,
+    onSectionChange,
+    onNewChat,
+    onOpenSearch,
+    onSelectChat,
+    onOpenSettings,
+    onOpenUsage,
+    sessions = [],
+    archivedSessions = [],
+    sessionStates,
+    onSelectSession,
+    onArchiveSessions,
+    onDeleteSessions,
+    onOpenToSide,
+    sessionsLoaded = true,
+    onOpenArchived,
+    onOpenHelp,
+    onOpenShortcuts,
+    onOpenPrivacy,
+    projects = [],
+    currentWorkspace,
+    onNewSessionIn,
+    onOpenFolder,
+    onRemoveProject,
+    onOpenProject,
+    activeProjectId,
+    projectActions,
+  } = props;
   const inCode =
     section === "code" || section === "projects" || section === "routines" || section === "artifacts" || section === "customize" || section === "feedback" || section === "sessions";
 
@@ -421,14 +374,14 @@ function SidebarView({
   const [changelogOpen, setChangelogOpen] = useState(false);
   const [accountOpen, setAccountOpen] = useState(false);
   const [feedbackOpen, setFeedbackOpen] = useState(false);
-  // `y` is just under the ⋮ button and `above` just over it, where the menu goes when it doesn't
-  // fit below (the last sessions of the list).
-  const [chatMenu, setChatMenu] = useState<{ id: string; x: number; y: number; above: number } | null>(null);
-  const [pendingDelete, setPendingDelete] = useState<{ id: string; title: string; isSession: boolean; dirty?: string[]; nested: number } | null>(null);
-  const tGuard = useTranslations().archiveGuard;
   const [renamingId, setRenamingId] = useState<string | null>(null);
   const [renameValue, setRenameValue] = useState("");
   const [recentsFilter, setRecentsFilter] = useState<RecentsFilter>(DEFAULT_RECENTS_FILTER);
+  const { chatMenu, setChatMenu, pendingDelete, setNewSection, renameSessionTitle, sessionMenu } = useSessionMenu({
+    ...props,
+    onRename: (id) => startRename(id),
+    onSelect: (id) => setSelected(new Set([id])),
+  });
   const now = useNow();
   const groupLabels = useTranslations().recentsGroups;
   const marks = useSessionMarks();
@@ -482,8 +435,6 @@ function SidebarView({
     return () => window.removeEventListener("keydown", onKey);
   }, [selected]);
   const [pendingBulkDelete, setPendingBulkDelete] = useState<string[] | null>(null);
-  // "New section…": the sessions it will hold and the name being typed.
-  const [newSection, setNewSection] = useState<{ ids: string[]; name: string } | null>(null);
   const [sectionMenu, setSectionMenu] = useState<{ id: string; x: number; y: number } | null>(null);
   const [renamingSection, setRenamingSection] = useState<{ id: string; name: string } | null>(null);
   const sectionRenameCancelled = useRef(false);
@@ -509,6 +460,11 @@ function SidebarView({
   useEffect(() => {
     try { localStorage.setItem(accountKey(SIDEBAR_WIDTH_KEY), String(width)); } catch { /* storage full: the width just isn't kept */ }
   }, [width]);
+  // The title bar starts the open session's name where the sidebar ends.
+  useLayoutEffect(() => {
+    document.documentElement.style.setProperty("--sidebar-width", `${width}px`);
+    return () => void document.documentElement.style.removeProperty("--sidebar-width");
+  }, [width]);
   const sessionPrs = useSessionPrs(recentGroups.flatMap((g) => g.items));
   // Ctrl+Tab walks Recents as shown: folded projects are skipped.
   const visibleOrder = recentGroups
@@ -524,65 +480,8 @@ function SidebarView({
     setRenameValue(sessions.find((s) => s.id === id)?.title ?? chats.find((c) => c.id === id)?.title ?? "");
   };
   const commitRename = () => {
-    const title = stripKeyChars(renameValue);
-    if (renamingId && title.trim()) {
-      if (sessions.some((s) => s.id === renamingId)) onRenameSession?.(renamingId, title);
-      else onRenameChat(renamingId, title);
-    }
+    if (renamingId) renameSessionTitle(renamingId, renameValue);
     setRenamingId(null);
-  };
-
-  /** What the session menu needs to know of a row. */
-  const menuTarget = (id: string): SessionMenuTarget => {
-    const session = sessions.find((s) => s.id === id) ?? archivedSessions.find((s) => s.id === id);
-    return {
-      id,
-      saved: !!session,
-      isActive: id === activeChatId,
-      working: streamingChatIds?.has(id) ?? false,
-      hasMessages: (session?.messageCount ?? 0) > 0,
-      workspace: session?.workspace ?? currentWorkspace ?? null,
-      worktree: !!session?.worktree,
-      pinned: marks.pinned.includes(id),
-      unread: marks.unread.includes(id),
-      sectionId: marks.sections.find((s) => s.ids.includes(id))?.id ?? null,
-    };
-  };
-
-  const askDelete = (id: string) => {
-    const target = deleteTargetOf(id, [...sessions, ...archivedSessions], chats);
-    setPendingDelete(target);
-    if (target.isSession && uncommittedFilesOf) {
-      void uncommittedFilesOf(id).then((dirty) => {
-        if (dirty.length) setPendingDelete((p) => (p?.id === id ? { ...p, dirty } : p));
-      });
-    }
-  };
-
-  const runMenuAction = (id: string, a: SessionMenuAction) => {
-    if (typeof a === "object") {
-      if ("copy" in a) onCopySession?.(id, a.copy);
-      else if ("moveTo" in a) onMoveSession?.(id, a.moveTo);
-      else moveToSection([id], a.section);
-      return;
-    }
-    switch (a) {
-      case "split": onOpenToSide?.(id); break;
-      case "sideChat": onNewSideChat?.(id); break;
-      case "fork": onForkSession?.(id); break;
-      case "schedule": onScheduleSession?.(id); break;
-      case "skill": onSkillFromSession?.(id); break;
-      case "select": setSelected(new Set([id])); break;
-      case "rename": startRename(id); break;
-      case "rewind": onRewindSession?.(id); break;
-      case "pin": setPinned(id, true); break;
-      case "unpin": setPinned(id, false); break;
-      case "markUnread": setUnread(id, true); break;
-      case "markRead": setUnread(id, false); break;
-      case "archive": onArchiveSession?.(id); break;
-      case "delete": askDelete(id); break;
-      case "newSection": setNewSection({ ids: [id], name: "" }); break;
-    }
   };
 
   /** The row's menu at the pointer, on a right click. */
@@ -1175,21 +1074,7 @@ function SidebarView({
         )}
       </div>
 
-      {chatMenu && (
-        <SessionMenu
-          key={`${chatMenu.id}:${chatMenu.x}:${chatMenu.y}`}
-          target={menuTarget(chatMenu.id)}
-          x={chatMenu.x}
-          y={chatMenu.y}
-          above={chatMenu.above}
-          canSplit={!!onOpenToSide && chatMenu.id !== activeChatId}
-          canRewind={!!onRewindSession}
-          projects={projects}
-          sections={marks.sections}
-          onAction={(a) => runMenuAction(chatMenu.id, a)}
-          onClose={() => setChatMenu(null)}
-        />
-      )}
+      {sessionMenu}
 
       {sectionMenu && (
         <>
@@ -1228,38 +1113,6 @@ function SidebarView({
           </div>
         </>
       )}
-
-      <Dialog open={!!newSection} onClose={() => setNewSection(null)} className="max-w-sm">
-        <DialogHeader>
-          <Layers className="w-4 h-4 text-accent" />
-          <DialogTitle>{tm.newSectionTitle}</DialogTitle>
-        </DialogHeader>
-        <form
-          onSubmit={(e) => {
-            e.preventDefault();
-            const name = stripKeyChars(newSection?.name ?? "").trim();
-            if (!newSection || !name) return;
-            createSection(name, newSection.ids);
-            setNewSection(null);
-          }}
-        >
-          <div className="px-4">
-            <input
-              autoFocus
-              aria-label={tm.sectionName}
-              value={newSection?.name ?? ""}
-              onChange={(e) => setNewSection((s) => (s ? { ...s, name: e.target.value } : s))}
-              placeholder={tm.sectionName}
-              maxLength={60}
-              className="w-full bg-bg-0 border border-bg-300 rounded-[6px] px-2.5 py-1.5 text-[13px] text-text-100 outline-none focus:border-accent"
-            />
-          </div>
-          <DialogFooter>
-            <Button type="button" variant="ghost" onClick={() => setNewSection(null)}>{tm.cancelSelection}</Button>
-            <Button type="submit" variant="primary" disabled={!newSection?.name.trim()}>{tm.createSection}</Button>
-          </DialogFooter>
-        </form>
-      </Dialog>
 
       {pendingBulkDelete && (
         <ConfirmDialog
@@ -1315,42 +1168,6 @@ function SidebarView({
             )}
           </div>
         </>
-      )}
-
-      {pendingDelete && (
-        <ConfirmDialog
-          title={t.deleteSessionTitle}
-          message={
-            (pendingDelete.nested
-              ? (pendingDelete.nested === 1 ? t.deleteNestedDescOne : t.deleteNestedDesc)
-                  .replace("{title}", pendingDelete.title)
-                  .replace("{count}", String(pendingDelete.nested))
-              : (pendingDelete.isSession ? t.deleteSessionDesc : t.deleteUnsavedDesc).replace("{title}", pendingDelete.title)) +
-            (pendingDelete.dirty?.length
-              ? " " + tGuard.deleteNote.replace("{count}", String(pendingDelete.dirty.length)).replace("{files}", shortFileList(pendingDelete.dirty))
-              : "")
-          }
-          cancelLabel={t.deleteSessionCancel}
-          confirmLabel={pendingDelete.nested ? t.deleteOnlyThis : t.deleteSessionConfirm}
-          alternative={
-            pendingDelete.nested
-              ? {
-                  label: t.deleteWithNested.replace("{count}", String(pendingDelete.nested + 1)),
-                  onClick: () => {
-                    onDeleteSession?.(pendingDelete.id, true);
-                    setPendingDelete(null);
-                  },
-                }
-              : undefined
-          }
-          danger
-          onCancel={() => setPendingDelete(null)}
-          onConfirm={() => {
-            if (pendingDelete.isSession) onDeleteSession?.(pendingDelete.id);
-            else onDeleteChat(pendingDelete.id);
-            setPendingDelete(null);
-          }}
-        />
       )}
 
       <ChangelogModal open={changelogOpen} onClose={() => setChangelogOpen(false)} />

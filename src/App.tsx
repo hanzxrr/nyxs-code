@@ -124,6 +124,7 @@ import { useChatInputProps } from "@/lib/app/useChatInputProps";
 import { usePaneProps } from "@/lib/app/usePaneProps";
 import { usePaneTopBars } from "@/components/app/usePaneTopBars";
 import { useTitleBarHandlers } from "@/lib/app/useTitleBarHandlers";
+import { SessionTitle } from "@/components/titlebar/SessionTitle";
 import { useSidebarHandlers } from "@/lib/app/useSidebarHandlers";
 import { useSideChatProps } from "@/components/app/useSideChatProps";
 import type { ViewsPanelHandlers } from "@/components/app/handlerTypes";
@@ -862,6 +863,22 @@ export default function App() {
         showChanges={(activeChat?.messages.length ?? 0) > 0}
         divider={section === "code" && !!activeChat?.projectId}
         menu={titleBarMenu}
+        // A project's header and the panes of a split view say their own.
+        title={section === "code" && activeChat && !activeChat.projectId && !split ? (
+          <SessionTitle
+            key={activeChat.id}
+            {...sidebarHandlers}
+            id={activeChat.id}
+            title={sessions.find((s) => s.id === activeChat.id)?.title ?? activeChat.title}
+            chats={summaries}
+            activeChatId={activeId}
+            streamingChatIds={streamingIds}
+            sessions={recentsSessions}
+            archivedSessions={recentsArchived}
+            projects={sidebarProjects}
+            currentWorkspace={workspace}
+          />
+        ) : undefined}
         canGoBack={canGoBack}
         canGoForward={canGoForward}
       />
@@ -901,7 +918,9 @@ export default function App() {
       />
       )}
 
-      <main data-side-chat-area className={cn("flex-1 flex flex-col min-w-0", panelMaximized && panelShown && "hidden")}>
+      {/* The line under the title bar runs on over the side panel, which draws its own part. A
+          project's session has the title bar's, across the whole window. */}
+      <main data-side-chat-area className={cn("flex-1 flex flex-col min-w-0", section === "code" && activeChat && !activeChat.projectId && "border-t border-bg-300", panelMaximized && panelShown && "hidden")}>
         <SectionPage
           section={section} workspace={workspace} startChatWithPrompt={startChatWithPrompt} projectsApi={projectsApi} modelOptions={modelOptions}
           effectiveModel={effectiveModel} recentsSessions={recentsSessions} recentsArchived={recentsArchived} resumeSession={resumeSession}

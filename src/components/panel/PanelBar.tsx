@@ -141,7 +141,7 @@ export function PanelBar({ tabs, activeId, onActivate, onClose, onReorder, start
     : [];
 
   return (
-    <div className="relative z-30 flex h-11 shrink-0 items-center gap-1 border-b border-bg-300 bg-bg-200/70 px-2">
+    <div className="relative z-30 flex h-11 shrink-0 items-center gap-1 border-b border-bg-300 px-2">
       {tabs.length > 0 && (
         // Padded so the tab in front's shadow isn't cut by the scroller.
         <div ref={listRef} role="tablist" aria-label={t.panelTabs} className="relative -mx-1 flex min-w-0 items-center gap-[3px] overflow-x-auto no-scrollbar px-1 py-1">

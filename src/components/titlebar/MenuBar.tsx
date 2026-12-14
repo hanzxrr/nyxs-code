@@ -1,11 +1,12 @@
 import { useEffect, useRef, useState, type ComponentType } from "react";
 import {
-  ArrowLeft, ArrowRight, BookOpen, ChevronRight, ClipboardPaste, Copy, Folder, FolderOpen, Globe, Info, Keyboard,
-  LogOut, Menu, MessageCircleQuestion, MessageSquareHeart, MessagesSquare, PanelLeft, PanelRightClose, Redo2, RefreshCw, Scissors,
+  BookOpen, ChevronRight, ClipboardPaste, Copy, Folder, FolderOpen, Globe, Info, Keyboard,
+  LogOut, MessageCircleQuestion, MessageSquareHeart, MessagesSquare, PanelRightClose, Redo2, RefreshCw, Scissors,
   ScrollText, Search, Settings, Sparkles, SquarePen, SquareTerminal, StepBack, StepForward, SunMoon, Terminal,
   TextSearch, TextSelect, Undo2,
 } from "lucide-react";
 import { ChangesIcon, type TitleBarView } from "@/components/TitleBar";
+import { BackGlyph, ForwardGlyph, MenuGlyph, SidebarGlyph } from "@/components/titlebar/icons";
 import { FeedbackModal } from "@/components/FeedbackModal";
 import { requestUpdateCheck } from "@/lib/updateCheckRequest";
 import { quitApp } from "@/lib/desktopSettings";
@@ -127,7 +128,7 @@ export function MenuBar({
     {
       label: t.view,
       items: [
-        { icon: PanelLeft, label: t.sidebar, kbd: keys.toggleSidebar, run: shortcut("toggleSidebar") },
+        { icon: SidebarGlyph, label: t.sidebar, kbd: keys.toggleSidebar, run: shortcut("toggleSidebar") },
         { icon: Terminal, label: tr.views.terminal, kbd: keys.toggleTerminal, run: () => onToggleView("terminal") },
         { icon: ChangesIcon, label: tr.views.diff, kbd: keys.toggleDiff, run: () => onToggleView("diff"), disabled: !hasMessages },
         { icon: Globe, label: tr.titleBar.browser, kbd: keys.togglePreview, run: () => onToggleView("preview") },
@@ -143,8 +144,8 @@ export function MenuBar({
     {
       label: t.go,
       items: [
-        { icon: ArrowLeft, label: tr.titleBar.back, kbd: "Alt+←", run: actions.goBack, disabled: !canGoBack },
-        { icon: ArrowRight, label: tr.titleBar.forward, kbd: "Alt+→", run: actions.goForward, disabled: !canGoForward },
+        { icon: BackGlyph, label: tr.titleBar.back, kbd: "Alt+←", run: actions.goBack, disabled: !canGoBack },
+        { icon: ForwardGlyph, label: tr.titleBar.forward, kbd: "Alt+→", run: actions.goForward, disabled: !canGoForward },
         null,
         { icon: StepForward, label: tr.shortcutsModal.nextSession, kbd: "Ctrl+Tab", run: () => actions.cycleSession(1) },
         { icon: StepBack, label: tr.shortcutsModal.previousSession, kbd: "Ctrl+Shift+Tab", run: () => actions.cycleSession(-1) },
@@ -272,7 +273,7 @@ export function MenuBar({
             open ? "bg-bg-200 text-text-100" : "text-text-300 hover:text-text-100 hover:bg-bg-200",
           )}
         >
-          <Menu className="w-4 h-4" />
+          <MenuGlyph className="w-5 h-5" />
         </button>
         {open && (
           <div data-mod-menu role="menu" aria-label={tr.titleBar.menu} data-webview-hole className={cn("absolute left-0 top-full mt-1 z-[70] w-48", PANEL)}>

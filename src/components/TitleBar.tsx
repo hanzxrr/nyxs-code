@@ -1,5 +1,5 @@
-import { useEffect, useRef, useState, useSyncExternalStore } from "react";
-import { PanelLeft, ArrowLeft, ArrowRight, Minus, Square, X, Ellipsis } from "lucide-react";
+import { useEffect, useRef, useState, useSyncExternalStore, type ReactNode } from "react";
+import { Minus, Square, X, Ellipsis } from "lucide-react";
 import { PanelGlyph } from "@/components/panel/icons";
 import { MusicPlayerBar } from "@/components/music/MusicPlayerBar";
 import { getCurrentWindow } from "@tauri-apps/api/window";
@@ -10,6 +10,7 @@ import { cn } from "@/lib/utils";
 import { useBindings } from "@/lib/keyBindings";
 import { useRoomUnseen } from "@/lib/room/roomSeen";
 import { MenuBar, type MenuBarActions } from "@/components/titlebar/MenuBar";
+import { BackGlyph, ForwardGlyph, SidebarGlyph } from "@/components/titlebar/icons";
 
 /** The views the View menu opens. */
 export type TitleBarView = "terminal" | "diff" | "preview" | "files" | "sidechat" | "room";
@@ -46,7 +47,10 @@ export function TitleBar({
   panelOpen = false,
   showChanges = false,
   divider = false,
+  title,
 }: {
+  /** The open session's name, over the start of the chat. */
+  title?: ReactNode;
   /** A line under the bar across the window (over a project's header and panel). */
   divider?: boolean;
   onToggleSidebar?: () => void;
@@ -108,9 +112,9 @@ export function TitleBar({
     };
   }, [optionsOpen]);
   const buttons = [
-    { id: "panel", icon: PanelLeft, label: t.togglePanel, onClick: onToggleSidebar, disabled: false },
-    { id: "back", icon: ArrowLeft, label: t.back, onClick: onBack, disabled: !canGoBack, kbd: "Alt+Left" },
-    { id: "forward", icon: ArrowRight, label: t.forward, onClick: onForward, disabled: !canGoForward, kbd: "Alt+Right" },
+    { id: "panel", icon: SidebarGlyph, label: t.togglePanel, onClick: onToggleSidebar, disabled: false },
+    { id: "back", icon: BackGlyph, label: t.back, onClick: onBack, disabled: !canGoBack, kbd: "Alt+Left" },
+    { id: "forward", icon: ForwardGlyph, label: t.forward, onClick: onForward, disabled: !canGoForward, kbd: "Alt+Right" },
   ];
 
   return (
@@ -121,7 +125,8 @@ export function TitleBar({
       // as Windows' own does.
       className={cn("relative z-[60] flex items-center justify-between h-9 shrink-0 pl-2 select-none bg-bg-0", divider && "border-b border-bg-300", isMac ? "pr-2" : "pr-0", isMac && appWindow && !fullscreen && "pl-[78px]")}
     >
-      <div className="flex shrink-0 items-center gap-0.5">
+      {/* As wide as the sidebar under it (Sidebar sets its width), less the bar's own padding. */}
+      <div data-tauri-drag-region className="flex shrink-0 items-center gap-0.5" style={title ? { minWidth: `calc(var(--sidebar-width, 0px) - ${isMac && appWindow && !fullscreen ? 78 : 8}px)` } : undefined}>
         {!minimal && menu && onToggleView && (
           <MenuBar actions={menu} onToggleView={onToggleView} hasMessages={showChanges} canGoBack={canGoBack} canGoForward={canGoForward} />
         )}
@@ -145,10 +150,12 @@ export function TitleBar({
                 : "text-text-300 hover:text-text-100 hover:bg-bg-200"
             }`}
           >
-            <b.icon className="w-4 h-4" />
+            <b.icon className="w-5 h-5" />
           </button>
         ))}
       </div>
+
+      {title}
 
       {!minimal && <MusicPlayerBar />}
 

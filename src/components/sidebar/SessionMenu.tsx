@@ -133,7 +133,7 @@ const Sep = () => <div className="h-px bg-bg-300 my-1" />;
 const PANEL = "bg-bg-100 border border-bg-300 rounded-[6px] shadow-2xl p-1.5";
 
 /**
- * A session's menu in Recents (its ⋮ button or a right click): open it beside the open one or
+ * A session's menu, in Recents (its ⋮ button or a right click) and by its title in the title bar: open it beside the open one or
  * with a side chat, fork it, schedule a task from it, copy it out, move it to another project or
  * one of the user's sections, select several, rename, pin, mark it unread, archive or delete it.
  * Copy and both moves open a submenu on hover.
@@ -145,6 +145,7 @@ export function SessionMenu({
   above,
   canSplit,
   canRewind,
+  canSelect = true,
   projects,
   sections,
   onAction,
@@ -157,6 +158,8 @@ export function SessionMenu({
   above: number;
   canSplit: boolean;
   canRewind: boolean;
+  /** Picking several sessions, which only a list of them can do. */
+  canSelect?: boolean;
   /** The project folders a session can move to. */
   projects: string[];
   sections: { id: string; name: string }[];
@@ -275,7 +278,7 @@ export function SessionMenu({
           )}
         </div>
         <Sep />
-        <Row icon={ListChecks} label={tm.select} disabled={!saved} onHover={plain} onClick={() => pick("select")} />
+        {canSelect && <Row icon={ListChecks} label={tm.select} disabled={!saved} onHover={plain} onClick={() => pick("select")} />}
         <Row icon={Pencil} label={tm.rename} onHover={plain} onClick={() => pick("rename")} />
         {canRewind && <Row icon={Undo2} label={tm.revertFiles} disabled={!saved} onHover={plain} onClick={() => pick("rewind")} />}
         <Row icon={target.pinned ? PinOff : Pin} label={target.pinned ? tm.unpin : tm.pin} disabled={!saved} onHover={plain} onClick={() => pick(target.pinned ? "unpin" : "pin")} />
