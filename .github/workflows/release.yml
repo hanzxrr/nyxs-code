@@ -193,11 +193,8 @@ jobs:
           toolchain: stable
           targets: ${{ matrix.target }}
 
-      - name: Cache cargo
-        uses: swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0 # v2.9.3
-        with:
-          workspaces: "src-tauri -> target"
-          key: ${{ matrix.key }}
+      # No Rust or Go cache here: GitHub doesn't share one tag's cache with another, so it was saved on
+      # every release, never found, and took the space the CI's own caches need.
 
       # Tauri v2 (webkit2gtk 4.1) Linux build dependencies + FUSE for AppImage.
       - name: Install Linux build deps
@@ -230,7 +227,7 @@ jobs:
         uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5 # v7.1.0
         with:
           go-version-file: src-tauri/whatsapp/go.mod
-          cache-dependency-path: src-tauri/whatsapp/go.sum
+          cache: false
 
       # The WhatsApp helper (src-tauri/whatsapp, Go + whatsmeow), bundled as a resource like the SSH
       # helpers, for this job's target only. Pure Go, so no C toolchain per target.
