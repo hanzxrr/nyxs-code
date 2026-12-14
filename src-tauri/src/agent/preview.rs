@@ -934,18 +934,17 @@ fn request_allowed(webview: &str, request: &tauri::http::Request<Vec<u8>>) -> bo
     {
         return false;
     }
-    let own = {
-        let uri = request.uri();
-        let scheme = uri.scheme_str().unwrap_or_default();
-        let authority = uri.authority().map(|a| a.as_str()).unwrap_or_default();
-        format!("{scheme}://{authority}").to_ascii_lowercase()
-    };
+    // The site's origin as its pages send it. Not the request's own address: on Windows wry hands
+    // `http://nyxspreview.localhost:1234` over as `nyxspreview://localhost:1234`, which no
+    // `Origin` ever equals, so the page's fonts and module scripts (always sent with one) failed.
+    let own = site_base(request.uri().port_u16());
     match header("origin").as_deref() {
         None => true,
-        // WebKit sends `null` for a custom scheme's own pages, and no fetch metadata to tell them
-        // apart; Chromium sends both, so a `null` there was already checked above.
+        // WebKit sends `null` for a custom scheme's own pages. WebView2 sends it for an opaque
+        // origin and gives no fetch metadata to tell: that page can't read the answer, as it
+        // carries no `Access-Control-Allow-Origin`.
         Some("null") => site.is_none() || site.as_deref() == Some("same-origin"),
-        Some(origin) => origin == own,
+        Some(origin) => origin == own.trim_end_matches('/'),
     }
 }
 
@@ -1258,9 +1257,16 @@ mod tests {
         let _ = fs::remove_dir_all(&root);
     }
 
+    /// The address of `path` on `site` as the protocol gets it: on Windows and Android wry turns
+    /// the page's `http://nyxspreview.localhost:1234` into `nyxspreview://localhost:1234`.
+    fn asked_uri(site: &str, path: &str) -> String {
+        let site = site.replacen("http://nyxspreview.", "nyxspreview://", 1);
+        format!("{site}{path}")
+    }
+
     fn site_request(origin: &str, path: &str) -> tauri::http::Request<Vec<u8>> {
         tauri::http::Request::builder()
-            .uri(format!("{origin}{path}"))
+            .uri(asked_uri(origin, path))
             .body(Vec::new())
             .unwrap()
     }
@@ -1347,7 +1353,7 @@ mod tests {
 
     /// A request for `path` on `site` with the given headers, made in the webview `webview`.
     fn ask(webview: &str, site: &str, path: &str, headers: &[(&str, &str)]) -> PreviewResponse {
-        let mut req = tauri::http::Request::builder().uri(format!("{site}{path}"));
+        let mut req = tauri::http::Request::builder().uri(asked_uri(site, path));
         for (k, v) in headers {
             req = req.header(*k, *v);
         }
@@ -1413,6 +1419,44 @@ mod tests {
         let res = ask("main", &own, "/.env", &same);
         assert!(res.headers().get("access-control-allow-origin").is_none());
         assert_eq!(status("main", preview_origin(), &[]), 503);
+        let _ = fs::remove_dir_all(&root);
+    }
+
+    #[test]
+    fn a_page_loads_its_own_fonts_and_modules() {
+        let root = temp_root("own-fonts");
+        fs::write(root.join("Inter.woff2"), b"wOF2 font").unwrap();
+        fs::write(root.join("app.js"), "export {}").unwrap();
+        let site = Site::Root(root.clone());
+        let key = site_key(&site, None);
+        let port = site_port(&mut sites(), site, key);
+        let own = site_base(Some(port)).trim_end_matches('/').to_string();
+        // A font and a module script carry `Origin` even from the page's own site, and WebView2
+        // gives no fetch metadata with them.
+        for (path, kind) in [
+            ("/Inter.woff2", "font/woff2"),
+            ("/app.js", "text/javascript; charset=utf-8"),
+        ] {
+            let res = ask("main", &own, path, &[("origin", &own)]);
+            assert_eq!(res.status(), 200, "{path}");
+            assert_eq!(res.headers()["content-type"], kind);
+            assert!(res.headers().get("access-control-allow-origin").is_none());
+
+            let neighbour = site_base(Some(port.wrapping_add(1)));
+            let others = [
+                neighbour.trim_end_matches('/'),
+                preview_origin(),
+                "http://localhost",
+                "http://tauri.localhost",
+                "https://example.com",
+            ];
+            for other in others {
+                let res = ask("main", &own, path, &[("origin", other)]);
+                assert_eq!(res.status(), 403, "{path} from {other}");
+            }
+            let res = ask("preview-ext-1", &own, path, &[("origin", &own)]);
+            assert_eq!(res.status(), 403, "{path} in the browser's webview");
+        }
         let _ = fs::remove_dir_all(&root);
     }
 
