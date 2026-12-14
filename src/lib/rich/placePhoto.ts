@@ -16,6 +16,13 @@ interface Article {
   title: string;
   thumbnail?: { source?: string };
   coordinates?: { lat: number; lon: number }[];
+  pageprops?: { wikibase_item?: string };
+}
+
+interface Found {
+  photo: string | null;
+  /** What Wikidata calls the place, to ask Commons for more photos of it. */
+  item?: string;
 }
 
 function km(a: LngLat, b: { lat: number; lon: number }): number {
@@ -59,7 +66,7 @@ async function ask(url: string): Promise<Response | null> {
   return null;
 }
 
-async function fromWikipedia(name: string, at: LngLat, language: string): Promise<string | null> {
+async function fromWikipedia(name: string, at: LngLat, language: string): Promise<Found | null> {
   const query = new URLSearchParams({
     action: "query",
     format: "json",
@@ -67,7 +74,8 @@ async function fromWikipedia(name: string, at: LngLat, language: string): Promis
     generator: "search",
     gsrsearch: name,
     gsrlimit: "4",
-    prop: "pageimages|coordinates",
+    prop: "pageimages|coordinates|pageprops",
+    ppprop: "wikibase_item",
     piprop: "thumbnail",
     pithumbsize: String(THUMB_PX),
   });
@@ -76,34 +84,84 @@ async function fromWikipedia(name: string, at: LngLat, language: string): Promis
     if (!res) return null;
     const { query: found } = (await res.json()) as { query?: { pages?: (Article & { index?: number })[] } };
     const pages = [...(found?.pages ?? [])].sort((a, b) => (a.index ?? 0) - (b.index ?? 0));
-    return pages.find((p) => p.thumbnail?.source && isAbout(p, name, at))?.thumbnail?.source ?? null;
+    const page = pages.find((p) => p.thumbnail?.source && isAbout(p, name, at));
+    return page ? { photo: page.thumbnail!.source!, item: page.pageprops?.wikibase_item } : null;
   } catch {
     return null;
   }
 }
 
-const known = new Map<string, Promise<string | null>>();
+const MORE = 4;
 
-/** A photo of a place: Wikipedia's when it has an article about it, else the one its own page
- *  shows. Null when there is none. */
-export function placePhoto(place: Place): Promise<string | null> {
-  const key = `${place.name}|${place.address ?? ""}|${place.url ?? ""}`;
-  let photo = known.get(key);
-  if (!photo) {
-    photo = find(place);
-    known.set(key, photo);
+/** Photos people took of a place, as Commons files them: by what each one shows. */
+async function fromCommons(item: string): Promise<string[]> {
+  const query = new URLSearchParams({
+    action: "query",
+    format: "json",
+    formatversion: "2",
+    generator: "search",
+    gsrnamespace: "6",
+    gsrlimit: "10",
+    gsrsearch: `haswbstatement:P180=${item} filetype:bitmap filemime:jpeg fileres:>1200`,
+    prop: "imageinfo",
+    iiprop: "url|size",
+    iiurlwidth: String(THUMB_PX),
+  });
+  try {
+    const res = await inTurn(() => ask(`https://commons.wikimedia.org/w/api.php?${query}`));
+    if (!res) return [];
+    const { query: found } = (await res.json()) as { query?: { pages?: { index?: number; imageinfo?: { thumburl?: string; width: number; height: number }[] }[] } };
+    return [...(found?.pages ?? [])]
+      .sort((a, b) => (a.index ?? 0) - (b.index ?? 0))
+      .flatMap(({ imageinfo: [file] = [] }) => {
+        // The card shows them wide: an upright one or a panorama would lose most of itself.
+        const shape = file ? file.width / file.height : 0;
+        return file?.thumburl && shape >= 1.2 && shape <= 2.2 ? [file.thumburl] : [];
+      })
+      .slice(0, MORE);
+  } catch {
+    return [];
   }
-  return photo;
 }
 
-async function find(place: Place): Promise<string | null> {
+const known = new Map<string, Promise<Found>>();
+const more = new Map<string, Promise<string[]>>();
+
+const keyOf = (place: Place) => `${place.name}|${place.address ?? ""}|${place.url ?? ""}`;
+
+function lookUp(place: Place): Promise<Found> {
+  const key = keyOf(place);
+  let found = known.get(key);
+  if (!found) {
+    found = find(place);
+    known.set(key, found);
+  }
+  return found;
+}
+
+async function find(place: Place): Promise<Found> {
   const at = await locate(place);
   if (at) {
     const own = getLanguage().split("-")[0];
     for (const language of new Set([own, "en"])) {
-      const photo = await fromWikipedia(place.name, at, language);
-      if (photo) return photo;
+      const found = await fromWikipedia(place.name, at, language);
+      if (found) return found;
     }
   }
-  return place.url ? ((await pageInfo(place.url)).image ?? null) : null;
+  return { photo: place.url ? ((await pageInfo(place.url)).image ?? null) : null };
+}
+
+/** A photo of a place: Wikipedia's when it has an article about it, else the one its own page
+ *  shows. Null when there is none. */
+export const placePhoto = async (place: Place): Promise<string | null> => (await lookUp(place)).photo;
+
+/** More photos of a place Wikipedia knows, for when it is opened. */
+export function morePhotos(place: Place): Promise<string[]> {
+  const key = keyOf(place);
+  let photos = more.get(key);
+  if (!photos) {
+    photos = lookUp(place).then(({ item }) => (item ? fromCommons(item) : []));
+    more.set(key, photos);
+  }
+  return photos;
 }

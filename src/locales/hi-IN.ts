@@ -2857,6 +2857,9 @@ const t: Translations = {
     nextImage: "अगली तस्वीर",
     sources: "स्रोत",
     close: "बंद करें",
+    placeOf: "{total} में से {n}",
+    previousPlace: "पिछली जगह",
+    nextPlace: "अगली जगह",
   },
   inlinePreview: {
     created: "एक विज़ुअल बनाया",

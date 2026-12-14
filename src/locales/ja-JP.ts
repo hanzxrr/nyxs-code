@@ -2857,6 +2857,9 @@ const t: Translations = {
     nextImage: "次の画像",
     sources: "出典",
     close: "閉じる",
+    placeOf: "{n} / {total}",
+    previousPlace: "前の場所",
+    nextPlace: "次の場所",
   },
   inlinePreview: {
     created: "ビジュアルを作成しました",

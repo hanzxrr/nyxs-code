@@ -153,7 +153,11 @@ test("places are found on a map, opened from it and seen as cards", async ({ pag
   await expect(pin).toBeVisible({ timeout: 20_000 });
   expect(asked).toEqual(["Versailles, 3555 SW 8th St, Miami"]);
   await pin.click();
-  await expect(page.getByRole("button", { name: "Directions" })).toBeVisible();
+  await expect(page.getByRole("button", { name: "Directions" })).toBeInViewport({ ratio: 1 });
+  await expect(page.getByText("1 of 2")).toBeVisible();
+  await page.getByRole("button", { name: "Next place" }).click();
+  await expect(page.getByText("2 of 2")).toBeVisible();
+  await expect(page.getByRole("button", { name: "Next place" })).toBeDisabled();
   await page.getByRole("button", { name: "Back to the list" }).click();
 
   await page.getByRole("button", { name: "Cards" }).click();

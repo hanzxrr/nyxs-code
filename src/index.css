@@ -895,8 +895,10 @@ html[data-reduce-motion="on"] .usage-cell { animation-delay: 0s !important; }
 .dark .places-pin:not([data-active]) { background: var(--text-100); color: var(--bg-0); }
 .dark .places-pin:not([data-active])::after { border-top-color: var(--text-100); }
 .places-pin:hover { z-index: 1; }
-.places-pin[data-active] { z-index: 2; background: var(--accent); color: white; }
-.places-pin[data-active]::after { border-top-color: var(--accent); }
+.places-pin[data-active] { z-index: 2; background: var(--text-100); color: var(--bg-0); }
+.places-pin[data-active]::after { border-top-color: var(--text-100); }
+.dark .places-pin[data-active] { background: var(--accent); color: white; }
+.dark .places-pin[data-active]::after { border-top-color: var(--accent); }
 
 /* A piece of a card that is still on its way (CardSkeleton), swept by the same light as a picture. */
 .bone { background-color: color-mix(in srgb, var(--text-100) 8%, var(--bg-0)); position: relative; overflow: hidden; }

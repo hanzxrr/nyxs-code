@@ -5,8 +5,8 @@ import type { Place } from "@/lib/rich/places";
 import { cn } from "@/lib/utils";
 
 /** The photo of a place, sweeping while it is looked for. Without one its room stays, with a pin,
- *  so the cards beside it line up; `collapse` gives the room back instead. */
-export function PlacePhoto({ place, className, collapse = false }: { place: Place; className: string; collapse?: boolean }) {
+ *  so the cards beside it line up. */
+export function PlacePhoto({ place, className }: { place: Place; className: string }) {
   const [found, setFound] = useState<string | null | undefined>(undefined);
   const [broken, setBroken] = useState<string[]>([]);
   const [shown, setShown] = useState(false);
@@ -21,7 +21,6 @@ export function PlacePhoto({ place, className, collapse = false }: { place: Plac
   }, [own, place]);
   const src = own ?? (found && !broken.includes(found) ? found : undefined);
   const none = !src && found !== undefined;
-  if (none && collapse) return null;
   return (
     <span className={cn("relative block shrink-0 overflow-hidden", shown || none ? "bg-bg-200" : "bone", className)}>
       {none && <MapPin className="absolute left-1/2 top-1/2 h-5 w-5 -translate-x-1/2 -translate-y-1/2 text-text-500" strokeWidth={1.75} aria-hidden />}

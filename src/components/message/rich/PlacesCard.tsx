@@ -1,8 +1,8 @@
 import { memo, useEffect, useMemo, useRef, useState } from "react";
-import { ChevronLeft, Globe, MapPin, Phone, Star } from "lucide-react";
+import { Globe } from "lucide-react";
 import { ClaudeIcon } from "@/components/ui/ClaudeIcon";
 import { Dialog } from "@/components/ui/dialog";
-import { getLanguage, useTranslations } from "@/lib/i18n";
+import { useTranslations } from "@/lib/i18n";
 import { openChatLink, openExternalUrl } from "@/lib/openExternal";
 import { locate } from "@/lib/rich/geocode";
 import { siteName } from "@/lib/rich/links";
@@ -11,28 +11,11 @@ import { cn } from "@/lib/utils";
 import { CodeBlock } from "../markdown";
 import { PRIMARY, SECONDARY } from "./buttons";
 import { CardSkeleton } from "./CardSkeleton";
+import { PlaceDetail } from "./PlaceDetail";
+import { PlaceFacts } from "./PlaceFacts";
 import { PlacePhoto } from "./PlacePhoto";
 import { PlacesMap } from "./PlacesMap";
 import { Segments } from "./Segments";
-
-function Facts({ place }: { place: Place }) {
-  const { rating, reviews, type } = place;
-  if (!rating && !type) return null;
-  const locale = getLanguage();
-  return (
-    <span className="flex min-w-0 items-center gap-1 text-[13px] leading-[18px] text-text-400">
-      {rating && (
-        <span className="flex shrink-0 items-center gap-1">
-          {new Intl.NumberFormat(locale, { minimumFractionDigits: 1, maximumFractionDigits: 1 }).format(rating)}
-          <Star className="h-3 w-3 fill-current" aria-hidden />
-          {reviews && `(${new Intl.NumberFormat(locale).format(reviews)})`}
-        </span>
-      )}
-      {rating && type && <span aria-hidden>·</span>}
-      {type && <span className="truncate">{type}</span>}
-    </span>
-  );
-}
 
 function Links({ place }: { place: Place }) {
   const t = useTranslations().richBlocks;
@@ -48,42 +31,6 @@ function Links({ place }: { place: Place }) {
           {t.website}
         </button>
       )}
-    </div>
-  );
-}
-
-/** The place picked on the map, in place of the list. */
-function Detail({ place, onBack }: { place: Place; onBack: () => void }) {
-  const t = useTranslations().richBlocks;
-  const line = "flex gap-1.5 text-[13px] leading-[18px] text-text-400";
-  return (
-    <div className="min-h-0 animate-fade-in overflow-y-auto [scrollbar-width:none]">
-      <button type="button" onClick={onBack} className="flex w-full items-center gap-1 px-3 py-2.5 text-[13px] text-text-400 transition-colors hover:text-text-100">
-        <ChevronLeft className="h-3.5 w-3.5" aria-hidden />
-        {t.backToList}
-      </button>
-      <PlacePhoto place={place} collapse className="mx-3 h-36 rounded-[6px]" />
-      <div className="flex flex-col gap-2 p-3">
-        <div className="flex flex-col gap-0.5">
-          <p className="text-[15px] font-medium leading-5 text-text-100">{place.name}</p>
-          <Facts place={place} />
-        </div>
-        {place.text && <p className="text-[13px] leading-[19px] text-text-300">{place.text}</p>}
-        {place.tips.length > 0 && <p className="text-[13px] leading-[18px] text-text-400">{place.tips.join("  ·  ")}</p>}
-        {place.address && (
-          <p className={line}>
-            <MapPin className="mt-0.5 h-3.5 w-3.5 shrink-0" aria-hidden />
-            {place.address}
-          </p>
-        )}
-        {place.phone && (
-          <p className={line}>
-            <Phone className="mt-0.5 h-3.5 w-3.5 shrink-0" aria-hidden />
-            {place.phone}
-          </p>
-        )}
-        <Links place={place} />
-      </div>
     </div>
   );
 }
@@ -106,7 +53,7 @@ function PlaceList({ title, places, onPick }: { title?: string; places: Place[];
               </span>
               <span className="flex min-w-0 flex-1 flex-col">
                 <span className="truncate text-[14px] font-medium leading-5 text-text-100 group-hover/place:underline">{p.name}</span>
-                <Facts place={p} />
+                <PlaceFacts place={p} />
                 {p.text && <span className="mt-0.5 line-clamp-2 text-[13px] leading-[17px] text-text-400">{p.text}</span>}
               </span>
             </button>
@@ -125,7 +72,7 @@ function PlaceCards({ places }: { places: Place[] }) {
           <PlacePhoto place={p} className="h-44" />
           <div className="flex flex-1 flex-col gap-1.5 p-3">
             <p className="text-[14px] font-medium leading-5 text-text-100">{p.name}</p>
-            <Facts place={p} />
+            <PlaceFacts place={p} />
             {p.text && <p className="text-[13px] leading-[19px] text-text-300">{p.text}</p>}
             {p.tips.length > 0 && <p className="text-[13px] leading-[18px] text-text-400">{p.tips.join("  ·  ")}</p>}
             <div className="mt-auto">
@@ -170,10 +117,16 @@ function MapView({ title, places, spots, onExpand, large = false }: { title?: st
       <div
         className={cn(
           "flex flex-col bg-bg-0",
-          wide ? "absolute right-2 top-2 z-10 max-h-[calc(100%-2.25rem)] w-[280px] overflow-hidden rounded-[8px] shadow-lg" : "max-h-[360px] border-t border-bg-300",
+          wide ? "absolute right-2 top-2 z-10 w-[280px] overflow-hidden rounded-[8px] shadow-lg" : "relative border-t border-bg-300",
+          // One height for every place, so its arrows stay under the pointer.
+          wide ? (picked ? "h-[calc(100%-2.25rem)] max-h-[520px]" : "max-h-[calc(100%-2.25rem)]") : picked ? "h-[440px]" : "max-h-[360px]",
         )}
       >
-        {picked ? <Detail key={active} place={picked} onBack={() => setActive(-1)} /> : <PlaceList title={title} places={places} onPick={setActive} />}
+        {picked ? (
+          <PlaceDetail key={active} place={picked} at={active} total={places.length} onMove={setActive} onClose={() => setActive(-1)} />
+        ) : (
+          <PlaceList title={title} places={places} onPick={setActive} />
+        )}
       </div>
     </div>
   );

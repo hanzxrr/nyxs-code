@@ -2857,6 +2857,9 @@ const t: Translations = {
     nextImage: "다음 이미지",
     sources: "출처",
     close: "닫기",
+    placeOf: "{n} / {total}",
+    previousPlace: "이전 장소",
+    nextPlace: "다음 장소",
   },
   inlinePreview: {
     created: "시각 요소를 만들었습니다",

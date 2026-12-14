@@ -87,8 +87,11 @@ export const SHIELDS = { "nyxs-shield-blue": "#3b6fc4", "nyxs-shield-amber": "#c
 type Layer = StyleSpecification["layers"][number];
 
 function recolored(layer: Layer, c: Palette, language: string): Layer {
-  const l = structuredClone(layer) as { id: string; type: string; paint?: Record<string, unknown>; layout?: Record<string, unknown>; filter?: unknown };
+  const l = structuredClone(layer) as { id: string; type: string; paint?: Record<string, unknown>; layout?: Record<string, unknown>; filter?: unknown; minzoom?: number; maxzoom?: number };
   l.paint ??= {};
+  // Up close, every fountain has its name and the blocks of buildings cover the streets.
+  if (l.id === "water_name_point_label") l.maxzoom = 13;
+  if (l.id === "building") l.minzoom = 15;
   if (l.type === "symbol") {
     const layout = (l.layout ??= {});
     if (l.id === "highway-shield-non-us") {

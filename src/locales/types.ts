@@ -2837,6 +2837,9 @@ export interface Translations {
     nextImage: string;
     sources: string;
     close: string;
+    placeOf: string;
+    previousPlace: string;
+    nextPlace: string;
   };
   inlinePreview: {
     created: string;

@@ -2857,6 +2857,9 @@ const t: Translations = {
     nextImage: "Nächstes Bild",
     sources: "Quellen",
     close: "Schließen",
+    placeOf: "{n} von {total}",
+    previousPlace: "Vorheriger Ort",
+    nextPlace: "Nächster Ort",
   },
   inlinePreview: {
     created: "Hat ein visuelles Element erstellt",
