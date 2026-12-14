@@ -39,6 +39,13 @@ import { LinksCard } from "./message/rich/LinksCard";
 import { MathBlock } from "./message/rich/MathText";
 import { MermaidCard } from "./message/rich/MermaidCard";
 import { StepsCard } from "./message/rich/StepsCard";
+import { DraftCard } from "./message/rich/DraftCard";
+import { ItineraryCard } from "./message/rich/ItineraryCard";
+import { PlacesCard } from "./message/rich/PlacesCard";
+import { QuizCard } from "./message/rich/QuizCard";
+import { RecipeCard } from "./message/rich/RecipeCard";
+import { TranslationCard } from "./message/rich/TranslationCard";
+import { WeatherCard } from "./message/rich/WeatherCard";
 import { WorkTrace, ReasoningSummary, type TraceNotice } from "./message/WorkTrace";
 import { ImageGenerationCard } from "./message/ImageGenerationCard";
 import { isImageGenTool } from "@/tools/ImageGen/names";
@@ -384,6 +391,20 @@ function renderSegment(
           return <MermaidCard key={i} code={seg.content} closed={seg.closed} />;
         case "steps":
           return <StepsCard key={i} source={seg.content} closed={seg.closed} />;
+        case "draft":
+          return <DraftCard key={i} source={seg.content} closed={seg.closed} />;
+        case "itinerary":
+          return <ItineraryCard key={i} source={seg.content} closed={seg.closed} />;
+        case "places":
+          return <PlacesCard key={i} source={seg.content} closed={seg.closed} />;
+        case "quiz":
+          return <QuizCard key={i} source={seg.content} closed={seg.closed} />;
+        case "recipe":
+          return <RecipeCard key={i} source={seg.content} closed={seg.closed} />;
+        case "translation":
+          return <TranslationCard key={i} source={seg.content} closed={seg.closed} />;
+        case "weather":
+          return <WeatherCard key={i} source={seg.content} closed={seg.closed} />;
         case "math":
           return <MathBlock key={i} tex={seg.content.trim()} />;
       }

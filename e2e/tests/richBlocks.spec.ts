@@ -117,3 +117,138 @@ test("links show each page's picture, or its site when it can't be read", async 
   await expect(first.locator('img[src="https://guia.example/foto.png"]')).toHaveCSS("opacity", "1");
   await expect(page.getByRole("link", { name: /Otra página/ })).toContainText("caida.example");
 });
+
+test("the weather changes between Celsius and Fahrenheit", async ({ page, app, model }) => {
+  await app();
+  const days = [{ day: "Sat", high: 30, low: 24, condition: "rain", rain: 60 }, { day: "Sun", high: 31, low: 25, condition: "clear" }];
+  model.queue({ text: block("weather", { place: "Miami", unit: "C", temp: 29, condition: "partly", humidity: 74, source: "weather.gov", days }) });
+  await sendPrompt(page, "¿Qué tiempo hace?");
+
+  await expect(page.getByText("Partly cloudy")).toBeVisible();
+  await expect(page.getByText("29°")).toBeVisible();
+  await page.getByRole("button", { name: "Switch to °F" }).click();
+  await expect(page.getByText("84°")).toBeVisible();
+  await expect(page.getByText("Source: weather.gov")).toBeVisible();
+});
+
+test("places are found on a map, opened from it and seen as cards", async ({ page, app, model }) => {
+  await app();
+  const asked: string[] = [];
+  await page.route("https://tiles.openfreemap.org/**", (route) =>
+    route.fulfill({ contentType: "application/json", headers: { "access-control-allow-origin": "*" }, body: JSON.stringify({ version: 8, sources: {}, layers: [{ id: "fondo", type: "background", paint: { "background-color": "#dfe6ea" } }] }) }),
+  );
+  await page.route("https://nominatim.openstreetmap.org/**", (route) => {
+    asked.push(new URL(route.request().url()).searchParams.get("q") ?? "");
+    return route.fulfill({ contentType: "application/json", headers: { "access-control-allow-origin": "*" }, body: '[{"lat":"25.7650","lon":"-80.2526"}]' });
+  });
+  const places = [
+    { name: "Versailles", type: "Cuban", address: "3555 SW 8th St, Miami", rating: 4.5, text: "El clásico de la Calle Ocho." },
+    { name: "Domino Park", lat: 25.7657, lng: -80.2194 },
+  ];
+  model.queue({ text: block("places", { title: "Calle Ocho", places }) });
+  await sendPrompt(page, "¿Dónde voy?");
+
+  // Only the one without coordinates is looked up.
+  const pin = page.locator(".maplibregl-marker", { hasText: "1" });
+  await expect(pin).toBeVisible({ timeout: 20_000 });
+  expect(asked).toEqual(["Versailles, 3555 SW 8th St, Miami"]);
+  await pin.click();
+  await expect(page.getByRole("button", { name: "Directions" })).toBeVisible();
+  await page.getByRole("button", { name: "Back to the list" }).click();
+
+  await page.getByRole("button", { name: "Cards" }).click();
+  await expect(page.getByRole("button", { name: "Directions" })).toHaveCount(2);
+});
+
+test("a plan is read day by day", async ({ page, app, model }) => {
+  await app();
+  model.queue({ text: block("itinerary", { title: "Lisboa", days: [{ label: "Día 1", stops: [{ time: "09:00", name: "Belém" }] }, { label: "Día 2", stops: [{ time: "10:00", name: "Sintra" }] }] }) });
+  await sendPrompt(page, "Plan de dos días");
+
+  await expect(page.getByText("Belém")).toBeVisible();
+  await page.getByRole("tab", { name: "Día 2" }).click();
+  await expect(page.getByText("Sintra")).toBeVisible();
+  await expect(page.getByText("Belém")).toBeHidden();
+});
+
+test("a quiz is answered to its score, and studied as cards", async ({ page, app, model }) => {
+  await app();
+  const questions = [
+    { question: "¿Capital de Perú?", options: ["Lima", "Quito"], answer: 0, why: "Desde 1535." },
+    { question: "¿Río más largo?", options: ["Tajo", "Amazonas"], answer: 1 },
+  ];
+  model.queue({ text: block("quiz", { title: "Geografía", questions }) });
+  await sendPrompt(page, "Hazme un examen");
+
+  await page.getByRole("button", { name: /Lima/ }).click();
+  await expect(page.getByText("That's right.")).toBeVisible();
+  await page.getByRole("button", { name: "Next" }).click();
+  await page.getByRole("button", { name: /Tajo/ }).click();
+  await page.getByRole("button", { name: "See results" }).click();
+  await expect(page.getByText("1 of 2 correct")).toBeVisible();
+  await expect(page.getByText("Correct answer: Amazonas")).toBeVisible();
+
+  await page.getByRole("button", { name: "Flashcards" }).click();
+  await page.getByRole("button", { name: /¿Capital de Perú\?/ }).click();
+  await expect(page.getByText("Desde 1535.")).toBeVisible();
+});
+
+test("a recipe follows the servings and its steps are crossed off", async ({ page, app, model }) => {
+  await app();
+  model.queue({ text: block("recipe", { title: "Arroz", servings: 4, ingredients: [{ amount: 300, unit: "g", name: "arroz" }, "sal"], steps: ["Lava el arroz.", { text: "Cuécelo.", minutes: 18 }] }) });
+  await sendPrompt(page, "Receta de arroz");
+
+  await page.getByRole("button", { name: "More servings" }).click();
+  await expect(page.getByText("375 g arroz")).toBeVisible();
+  const first = page.getByRole("button", { name: "Step 1 of 2" });
+  await first.click();
+  await expect(first).toHaveAttribute("aria-pressed", "true");
+  await page.getByRole("button", { name: "Start the timer: 18:00" }).click();
+  await expect(page.getByRole("button", { name: /Pause the timer: 17:5\d/ })).toBeVisible();
+});
+
+test("a draft keeps what the user changes in each version", async ({ page, app, model }) => {
+  await app();
+  const versions = [
+    { label: "Formal", subject: "Reunión del lunes", text: "Estimada Ana:\n\n¿Le viene bien el lunes?" },
+    { label: "Cercano", subject: "¿Nos vemos?", text: "¡Hola, Ana!" },
+  ];
+  model.queue({ text: block("draft", { kind: "email", to: "ana@example.com", versions }) });
+  await sendPrompt(page, "Escríbele a Ana");
+
+  const message = page.getByRole("textbox", { name: "Message", exact: true });
+  await expect(message).toHaveValue(/Estimada Ana/);
+  await message.fill("Cambiado");
+  await page.getByRole("tab", { name: "Cercano" }).click();
+  await expect(message).toHaveValue("¡Hola, Ana!");
+  await page.getByRole("tab", { name: "Formal" }).click();
+  await expect(message).toHaveValue("Cambiado");
+  await expect(page.getByRole("button", { name: "Open in email" })).toBeVisible();
+});
+
+test("a translation shows both texts", async ({ page, app, model }) => {
+  await app();
+  model.queue({ text: block("translation", { from: "Español", to: "Japonés", lang: "ja", source: "Buenos días", text: "おはようございます", pronunciation: "Ohayō gozaimasu" }) });
+  await sendPrompt(page, "Tradúcelo");
+
+  await expect(page.getByText("おはようございます")).toBeVisible();
+  await expect(page.getByText("Ohayō gozaimasu")).toBeVisible();
+});
+
+test("pictures that go together are a gallery, gone through one by one", async ({ page, app, model }) => {
+  await app();
+  await page.route("https://fotos.example/**", (route) =>
+    route.fulfill({ contentType: "image/svg+xml", body: '<svg xmlns="http://www.w3.org/2000/svg" width="600" height="400"><rect width="600" height="400" fill="teal"/></svg>' }),
+  );
+  model.queue({ text: `Aquí están:\n\n${[1, 2, 3, 4, 5, 6].map((n) => `![Foto ${n}](https://fotos.example/${n}.svg)`).join("\n\n")}\n\nListo.` });
+  await sendPrompt(page, "Enséñame las fotos");
+
+  await expect(page.getByText("+1")).toBeVisible();
+  await page.getByRole("button", { name: "Open image: Foto 5" }).click();
+  await expect(page.getByText("5 / 6")).toBeVisible();
+  await page.keyboard.press("ArrowRight");
+  await expect(page.getByText("6 / 6")).toBeVisible();
+  await expect(page.getByRole("button", { name: "Next image" })).toBeDisabled();
+  await page.keyboard.press("Escape");
+  await expect(page.getByText("6 / 6")).toBeHidden();
+});

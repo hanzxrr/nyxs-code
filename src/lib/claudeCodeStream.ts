@@ -8,8 +8,6 @@ import { EDIT_TOOLS } from "./permissions";
 import { takeCommandRefusal } from "./commandPermits";
 import {
   buildToolDetail,
-  previewToolOutput,
-  OUTPUT_PREVIEW_TOOLS,
   type AskQuestion,
   type AskUserFn,
   type FileEditTracker,
@@ -17,7 +15,7 @@ import {
   type Todo,
   type ToolDetail,
 } from "./agentTools";
-import { diffFromStructuredPatch, diffStatsOf, editStatsOfResult } from "./toolDetail";
+import { diffFromStructuredPatch, diffStatsOf, editStatsOfResult, resultDetail } from "./toolDetail";
 import { INBOX_SETTLE_MS, sendTo, type Json, type LiveProcess } from "./claudeCodeProcesses";
 import { editedPath, resultText, shortError, toolLabel, userContent } from "./claudeCodeText";
 import { toolEndMarker, toolStartMarker } from "./toolMarkers";
@@ -318,9 +316,7 @@ export function onToolResult(c: StreamTurn, block: ContentBlock, toolResult: unk
     emit(c, toolEndMarker(id, shortError(text)));
   } else {
     emit(c, toolEndMarker(id));
-    if ((OUTPUT_PREVIEW_TOOLS.has(entry.name) || entry.name === "PowerShell") && text.trim()) {
-      detail = { ...detail, ...previewToolOutput(text) };
-    }
+    detail = { ...detail, ...resultDetail(entry.name, text) };
     if (EDIT_TOOLS.has(entry.name)) {
       const patch = diffFromStructuredPatch((toolResult as Json | undefined)?.structuredPatch);
       if (patch) detail = { ...detail, ...diffStatsOf(patch), diff: patch };

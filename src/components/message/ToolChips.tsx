@@ -14,6 +14,7 @@ import { MemoryStopNote } from "./MemoryStopNote";
 import { isImageGenTool } from "@/tools/ImageGen/names";
 import { BackgroundMoveNote } from "./BackgroundMoveNote";
 import { deliveryIdIn, useDeliveryState } from "@/lib/sessionDelivery";
+import { SearchResults } from "./SearchResults";
 import { useMovedState } from "./useMovedState";
 import {
   TOOL_ICONS,
@@ -47,6 +48,7 @@ export function ToolChip({
   const toolVerbs = useTranslations().toolVerbs;
   const tUi = useTranslations().chatUi;
   const tMsg = useTranslations().message;
+  const tRich = useTranslations().richBlocks;
   const [present, past] = toolVerbs[name] ?? TOOL_VERBS[name] ?? [name, name];
 
   const [startedLive] = useState(streaming);
@@ -89,8 +91,9 @@ export function ToolChip({
   const diagnostics = !pending ? info?.diagnostics : undefined;
   const diagTool = info?.diagnosticsTool;
   const output = !pending && done ? info?.output : undefined;
+  const links = !pending && done ? info?.links : undefined;
   const errorText = failed && end?.status === "err" ? end.message : undefined;
-  const expandable = !pending && ((!!diff && diff.length > 0) || !!diagnostics || !!output || !!errorText);
+  const expandable = !pending && ((!!diff && diff.length > 0) || !!diagnostics || !!output || !!links || !!errorText);
   const hasCounts = !pending && !failed && !stopped && (info?.added !== undefined || info?.removed !== undefined);
 
   const shown = PATH_TOOLS.has(name) ? basename(detail) : name === "Bash" ? compactCommand(detail) : detail;
@@ -138,6 +141,9 @@ export function ToolChip({
         <code className="text-[11.5px] font-mono text-text-400 truncate min-w-0">
           {shown}
         </code>
+      )}
+      {links && (
+        <span className="shrink-0 text-[11.5px] text-text-400">· {links.length === 1 ? tRich.searchResult : tRich.searchResults.replace("{n}", String(links.length))}</span>
       )}
       {streamingNow && (
         <span className="shrink-0 text-[11px] font-mono text-text-500 tabular-nums">
@@ -195,6 +201,7 @@ export function ToolChip({
       {open && diff && diff.length > 0 && (FILE_EDIT_TOOLS.has(name) && detail
         ? <EditDiffCard path={detail} diff={diff} />
         : <DiffView diff={diff} lang={langFromPath(detail)} />)}
+      {open && links && <SearchResults links={links} />}
       {open && output && <ToolOutput output={output} truncated={!!info?.outputTruncated} label={tUi.output} truncatedNote={tUi.outputTruncated} />}
       {open && diagnostics && (
         <div className="mt-1.5 rounded-lg border border-warning/30 bg-warning/[0.06] px-3 py-2">

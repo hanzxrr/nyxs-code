@@ -57,7 +57,7 @@ export type { PermissionGate } from "@/tools/gate";
 export type { AskOption, AskQuestion, AskAnswer, AskUserFn } from "@/tools/AskUserQuestion/types";
 export { SUBAGENT_TYPES, DEFAULT_SUBAGENT_TYPE, resolveSubagentType } from "@/tools/Agent/types";
 export type { SubagentDef, SubagentRunner } from "@/tools/Agent/types";
-export { OUTPUT_PREVIEW_TOOLS, previewToolOutput, parseDiagnosticsBlock, buildToolDetail, describeToolCall, patchFileStats } from "@/lib/toolDetail";
+export { OUTPUT_PREVIEW_TOOLS, previewToolOutput, resultDetail, parseDiagnosticsBlock, buildToolDetail, describeToolCall, patchFileStats } from "@/lib/toolDetail";
 export type { ToolCallLabel, DiffLine, Todo, ToolDetail, FileEditTracker } from "@/lib/toolDetail";
 
 export function buildTools(toolOptions: BuildToolsOptions): ToolSet {

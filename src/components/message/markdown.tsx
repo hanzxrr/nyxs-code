@@ -9,6 +9,8 @@ import { parseAlign } from "@/lib/markdownTable";
 import { MarkdownTable } from "./MarkdownTable";
 import { InlineCode } from "./FilePathCode";
 import { ChatImage } from "./ChatImage";
+import { ImageGallery } from "./ImageGallery";
+import { withGalleries } from "@/lib/rich/gallery";
 import { currentWorkspace, openPathRef, parsePathRef, pathKind } from "@/lib/filePaths";
 import { CODE_TEXT } from "@/lib/appearance";
 import { INLINE_MATH, looksLikeMath, mathBlockAfter, opensMathBlock, readMathBlock } from "@/lib/rich/math";
@@ -202,8 +204,14 @@ const MarkdownChunk = memo(function MarkdownChunk({ text, streaming }: { text: s
 
 /** `streaming`: the model is still writing this text, so its new words animate in. */
 export function MarkdownText({ text, streaming = false }: { text: string; streaming?: boolean }) {
-  const chunks = useMemo(() => chunksOf(text), [text]);
-  return <>{chunks.map((c, i) => <MarkdownChunk key={i} text={c} streaming={streaming && i === chunks.length - 1} />)}</>;
+  const chunks = useMemo(() => withGalleries(chunksOf(text)), [text]);
+  return (
+    <>
+      {chunks.map((c, i) =>
+        typeof c === "string" ? <MarkdownChunk key={i} text={c} streaming={streaming && i === chunks.length - 1} /> : <ImageGallery key={i} images={c} />,
+      )}
+    </>
+  );
 }
 
 /** With `streaming`, only the last block is split into word spans: new words only land there,

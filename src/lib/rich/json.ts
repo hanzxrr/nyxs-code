@@ -17,6 +17,12 @@ export function readObject(source: string): Obj | null {
   return null;
 }
 
+/** A number, or a string that holds one; null for anything else. */
+export const num = (v: unknown): number | null => {
+  const n = typeof v === "string" && v.trim() ? Number(v) : v;
+  return typeof n === "number" && Number.isFinite(n) ? n : null;
+};
+
 export const text = (v: unknown): string | undefined => {
   if (typeof v === "number") return String(v);
   return typeof v === "string" && v.trim() ? v.trim() : undefined;

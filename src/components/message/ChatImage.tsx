@@ -1,107 +1,17 @@
 import { memo, useEffect, useRef, useState } from "react";
 import { createPortal } from "react-dom";
 import { Download, ImageIcon, ImageOff, Loader2 } from "lucide-react";
-import { save as saveDialog } from "@tauri-apps/plugin-dialog";
-import { fetch as tauriFetch } from "@tauri-apps/plugin-http";
-import { invoke } from "@/lib/ipc";
-import { currentWorkspace } from "@/lib/filePaths";
-import { imagePath } from "@/lib/chatImagePath";
 import { useTranslations } from "@/lib/i18n";
 import { Dialog } from "@/components/ui/dialog";
 import { reducedMotion } from "@/lib/appearance";
-
-/** A web address or inline data the webview can load as is (the CSP's img-src allows them). */
-const DIRECT = /^(https?:|data:image\/|blob:)/i;
-
-
-/** Loaded local images, so scrolling a long chat back doesn't read the same file again. */
-const loaded = new Map<string, string>();
+import { downloadImage } from "@/lib/saveImage";
+import { useImageSource } from "@/lib/useImageSource";
 
 /** How long a picture's skeleton stays at least: one that arrives at once would otherwise flash
  *  past before its sweep and its coming into focus can be seen. */
 const MIN_SKELETON_MS = 900;
 /** Pictures already revealed once: scrolling a chat back shows them at once, not animated again. */
 const revealed = new Set<string>();
-
-/** A file the reply names before it is on disk: looked for again every READ_RETRY_MS, up to
- *  READ_TRIES times (about ten seconds). */
-const NOT_THERE_YET = /not found|no such file|cannot find|can't find|couldn't open|os error 2|empty/i;
-const READ_RETRY_MS = 1200;
-const READ_TRIES = 8;
-
-type Source = { state: "loading" } | { state: "ready"; url: string } | { state: "failed" };
-
-function useImageSource(src: string): Source {
-  const direct = DIRECT.test(src.trim());
-  const path = direct ? null : imagePath(src, currentWorkspace());
-  const [source, setSource] = useState<Source>(() =>
-    direct ? { state: "ready", url: src.trim() } : path && loaded.has(path) ? { state: "ready", url: loaded.get(path)! } : path ? { state: "loading" } : { state: "failed" },
-  );
-  useEffect(() => {
-    if (direct || !path || loaded.has(path)) return;
-    let alive = true;
-    let timer = 0;
-    let tries = 0;
-    // Any folder on this computer (a CLI agent saves its pictures in its own): the reply only
-    // draws the user a picture of their own machine. A file not written yet when the reply names
-    // it (a picture still being saved) is looked for again for a few seconds.
-    const read = () =>
-      void invoke<{ base64: string; mediaType: string }>("nyxs_chat_image_read", { path })
-        .then((img) => {
-          const url = `data:${img.mediaType};base64,${img.base64}`;
-          loaded.set(path, url);
-          if (alive) setSource({ state: "ready", url });
-        })
-        .catch((e) => {
-          if (!alive) return;
-          if (NOT_THERE_YET.test(String((e as { message?: string })?.message ?? e)) && ++tries < READ_TRIES) timer = window.setTimeout(read, READ_RETRY_MS);
-          else setSource({ state: "failed" });
-        });
-    read();
-    return () => {
-      alive = false;
-      window.clearTimeout(timer);
-    };
-  }, [direct, path]);
-  return source;
-}
-
-/** A name to offer when saving: the file's own, else one from the description. */
-function saveName(src: string, alt: string, mediaType: string): string {
-  const ext = mediaType.includes("jpeg") ? "jpg" : mediaType.split("/")[1]?.split(/[;+]/)[0] || "png";
-  const own = src.split(/[?#]/)[0].split(/[\\/]/).pop() ?? "";
-  if (/\.(png|jpe?g|webp|gif|bmp)$/i.test(own)) return decodeURIComponent(own);
-  const base = alt.trim().replace(/[^\p{L}\p{N} _-]+/gu, "").trim().slice(0, 60) || "image";
-  return `${base}.${ext}`;
-}
-
-function bytesToBase64(bytes: Uint8Array): string {
-  let s = "";
-  for (let i = 0; i < bytes.length; i += 0x8000) s += String.fromCharCode(...bytes.subarray(i, i + 0x8000));
-  return btoa(s);
-}
-
-/** Asks where to save the picture and writes it there. A web image is fetched through Tauri,
- *  which a site's cross-origin rules don't stop. */
-async function downloadImage(url: string, src: string, alt: string): Promise<void> {
-  let base64: string;
-  let mediaType: string;
-  if (url.startsWith("data:")) {
-    mediaType = url.slice(5, url.indexOf(";"));
-    base64 = url.slice(url.indexOf(",") + 1);
-  } else {
-    const fetchImpl = "__TAURI_INTERNALS__" in window ? (tauriFetch as unknown as typeof fetch) : fetch;
-    const res = await fetchImpl(url);
-    if (!res.ok) throw new Error(`HTTP ${res.status}`);
-    mediaType = res.headers.get("content-type") ?? "image/png";
-    base64 = bytesToBase64(new Uint8Array(await res.arrayBuffer()));
-  }
-  const name = saveName(src, alt, mediaType);
-  const ext = name.split(".").pop() ?? "png";
-  const path = await saveDialog({ defaultPath: name, filters: [{ name: ext.toUpperCase(), extensions: [ext] }] });
-  if (!path) return;
-  await invoke("nyxs_artifact_save_bytes", { path, data: base64 });
-}
 
 /** The space an image takes while it loads: its frame, a light sweeping across and a quiet icon. */
 function ImageSkeleton({ label }: { label: string }) {

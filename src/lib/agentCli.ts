@@ -20,8 +20,7 @@ import type { ShellChange } from "./shellChanges";
 import {
   buildToolDetail,
   describeToolCall,
-  previewToolOutput,
-  OUTPUT_PREVIEW_TOOLS,
+  resultDetail,
   type AskUserFn,
   type FileEditTracker,
   type PermissionGate,
@@ -712,7 +711,7 @@ export function createTurnOutput(t: AgentCliTurn) {
       if (!ok) emit(toolEndMarker(id, shortError(output || "Error")));
       else {
         emit(toolEndMarker(id));
-        if (OUTPUT_PREVIEW_TOOLS.has(entry.name) && output.trim()) detail = { ...detail, ...previewToolOutput(output) };
+        detail = { ...detail, ...resultDetail(entry.name, output) };
       }
       entry.detail = detail;
       t.onTool?.(id, detail);

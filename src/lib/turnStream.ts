@@ -5,11 +5,10 @@ import { subscribeToolProgress } from "./toolProgress";
 import { memoryStopIn } from "./commandMemory";
 import { movedIn } from "./commandBackground";
 import {
-  OUTPUT_PREVIEW_TOOLS,
   buildToolDetail,
   describeToolCall,
   parseDiagnosticsBlock,
-  previewToolOutput,
+  resultDetail,
   type Todo,
   type ToolDetail,
 } from "./toolDetail";
@@ -355,12 +354,13 @@ export async function processTurnStream(
           const prev = state.toolDetails.get(part.toolCallId);
           if (prev) onTool?.(part.toolCallId, { ...prev, diagnostics: parsed.body, diagnosticsTool: parsed.tool });
         }
-        if (call && OUTPUT_PREVIEW_TOOLS.has(call.name) && text.trim()) {
+        const shown = call && resultDetail(call.name, text);
+        if (shown) {
           const prev = state.toolDetails.get(part.toolCallId);
           if (prev) {
             const memoryStop = memoryStopIn(text);
             const background = movedIn(text);
-            const next = { ...prev, ...previewToolOutput(text), ...(memoryStop && { memoryStop }), ...(background && { background }) };
+            const next = { ...prev, ...shown, ...(memoryStop && { memoryStop }), ...(background && { background }) };
             state.toolDetails.set(part.toolCallId, next);
             onTool?.(part.toolCallId, next);
           }

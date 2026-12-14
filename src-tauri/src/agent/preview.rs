@@ -1,9 +1,26 @@
 use super::*;
 use crate::error::CmdError;
 
+/// What a click may hand to the system: a web page, or a message in the email app. A `mailto:`
+/// only goes with characters an address or a percent-encoded text has, and with the fields a
+/// message has: no attachment.
+fn opens_outside(url: &str) -> bool {
+    if url.starts_with("http://") || url.starts_with("https://") {
+        return true;
+    }
+    url.strip_prefix("mailto:").is_some_and(|rest| {
+        let (_, fields) = rest.split_once('?').unwrap_or((rest, ""));
+        rest.bytes()
+            .all(|b| b.is_ascii_alphanumeric() || b"@.,+-_~%?&=!*'()".contains(&b))
+            && fields
+                .split('&')
+                .all(|f| f.is_empty() || f.starts_with("subject=") || f.starts_with("body="))
+    })
+}
+
 #[tauri::command]
 pub fn agent_open_external(url: String) -> Result<(), CmdError> {
-    if !(url.starts_with("http://") || url.starts_with("https://")) {
+    if !opens_outside(&url) {
         return Err(CmdError::only_http_urls());
     }
     let res = if cfg!(target_os = "windows") {
@@ -1073,6 +1090,25 @@ mod tests {
         let dir = temp_root("open-dir").join("chart.js");
         std::fs::create_dir_all(&dir).unwrap();
         assert!(!runs_when_opened(&dir.to_string_lossy()));
+    }
+
+    #[test]
+    fn only_web_pages_and_messages_open_outside() {
+        assert!(opens_outside("https://nyxs.dev/docs?a=1#b"));
+        assert!(opens_outside(
+            "mailto:ana@example.com?subject=Hi%20there&body=The%20attached%20file%0D%0Ais%20here"
+        ));
+        assert!(opens_outside("mailto:?body=x"));
+        for url in [
+            "file:///C:/Windows/System32/calc.exe",
+            "ms-settings:",
+            "javascript:alert(1)",
+            "mailto:a@b.c?attach=C:%5Csecret.txt",
+            "mailto:a@b.c?body=x&Attachment=/etc/passwd",
+            "mailto:a@b.c\" --run",
+        ] {
+            assert!(!opens_outside(url), "{url}");
+        }
     }
 
     fn temp_root(tag: &str) -> PathBuf {

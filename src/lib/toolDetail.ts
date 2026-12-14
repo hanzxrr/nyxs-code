@@ -16,6 +16,7 @@ import { memoryBuiltInName, topicKey } from "@/lib/memory/names";
 import { parsePatch, patchPaths, type PatchOp } from "@/tools/ApplyPatch/parse";
 import { resolvePath } from "@/tools/paths";
 import { artifactBuiltInName } from "./artifacts/names";
+import { searchLinks, type SearchLink } from "./searchLinks";
 
 export interface ToolCallLabel {
   name: string;
@@ -51,6 +52,8 @@ export interface ToolDetail {
   streamStart?: number;
   output?: string;
   outputTruncated?: boolean;
+  /** WebSearch: the pages it found. */
+  links?: SearchLink[];
   /** An image the chip shows as a thumbnail (VideoStill / VideoRender), an absolute path. */
   thumbnail?: string;
   /** The running tool's latest status line (see toolProgress.ts). */
@@ -94,6 +97,17 @@ export function previewToolOutput(text: string): { output: string; outputTruncat
     output = `${output.slice(0, half)}\n…\n${output.slice(-half)}`;
   }
   return { output, outputTruncated: truncated };
+}
+
+/** What a tool's row shows of its answer once it ends: a command's output, the pages a web search
+ *  found. Null for the tools whose answer only the agent reads. */
+export function resultDetail(name: string, text: string): Partial<ToolDetail> | null {
+  if (!text.trim()) return null;
+  if (name === "WebSearch") {
+    const links = searchLinks(text);
+    return links.length > 0 ? { links } : null;
+  }
+  return OUTPUT_PREVIEW_TOOLS.has(name) || name === "PowerShell" ? previewToolOutput(text) : null;
 }
 
 export function parseDiagnosticsBlock(output: string): { tool: string; body: string } | null {

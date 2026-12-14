@@ -1,4 +1,4 @@
-import { isObj, readObject, text, type Obj } from "./json";
+import { isObj, num, readObject, text, type Obj } from "./json";
 
 export type ChartType = "line" | "bar" | "scatter";
 
@@ -36,13 +36,8 @@ export const CHART_COLORS = 8;
 
 const TYPES: Record<string, ChartType> = { line: "line", area: "line", bar: "bar", column: "bar", pie: "bar", scatter: "scatter", point: "scatter" };
 
-const number = (v: unknown): number | null => {
-  const n = typeof v === "string" && v.trim() ? Number(v) : v;
-  return typeof n === "number" && Number.isFinite(n) ? n : null;
-};
-
 function point(v: unknown): ChartPoint | null {
-  const [x, y] = Array.isArray(v) ? [number(v[0]), number(v[1])] : isObj(v) ? [number(v.x), number(v.y)] : [null, null];
+  const [x, y] = Array.isArray(v) ? [num(v[0]), num(v[1])] : isObj(v) ? [num(v.x), num(v.y)] : [null, null];
   return x === null || y === null ? null : { x, y, label: isObj(v) ? text(v.label) : undefined };
 }
 
@@ -58,15 +53,15 @@ export function parseChart(source: string): ChartSpec | null {
     if (!isObj(s)) return [];
     const list = Array.isArray(s.values) ? s.values : Array.isArray(s.points) ? s.points : Array.isArray(s.data) ? s.data : [];
     const points = type === "scatter" ? list.flatMap((p) => point(p) ?? []) : [];
-    const values = type === "scatter" ? [] : list.map(number);
+    const values = type === "scatter" ? [] : list.map(num);
     if (!points.length && !values.some((v) => v !== null)) return [];
     return [{ name: text(s.name), values, points }];
   });
   if (!series.length) return null;
   const given = Array.isArray(raw.labels) ? raw.labels : Array.isArray(x.labels) ? x.labels : [];
   const count = Math.max(0, ...series.map((s) => s.values.length));
-  const min = number(y.min) ?? undefined;
-  const max = number(y.max) ?? undefined;
+  const min = num(y.min) ?? undefined;
+  const max = num(y.max) ?? undefined;
   const sane = min === undefined || max === undefined || min < max;
   return {
     type,

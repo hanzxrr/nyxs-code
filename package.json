@@ -53,6 +53,7 @@
     "jsonrepair": "^3.14.0",
     "katex": "^0.18.10",
     "lucide-react": "^1.17.0",
+    "maplibre-gl": "^6.22.0",
     "mermaid": "^12.4.1",
     "motion": "^12.40.0",
     "react": "^19.2.6",

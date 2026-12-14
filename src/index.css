@@ -879,3 +879,15 @@ html[data-reduce-motion="on"] .usage-cell { animation-delay: 0s !important; }
   background-size: 5px 5px;
   animation: image-gen-grain 0.6s steps(3) infinite;
 }
+
+/* The map of a places card, with the app's colours on its controls. Its dark style is almost
+   black: it is raised to the app's own background. */
+.dark .places-map .maplibregl-canvas { filter: brightness(1.7) contrast(0.86); }
+.places-map .maplibregl-ctrl-group { background: var(--bg-0); border: 1px solid var(--bg-300); border-radius: 6px; box-shadow: none; overflow: hidden; }
+.places-map .maplibregl-ctrl-group button { width: 26px; height: 26px; }
+.places-map .maplibregl-ctrl-group button + button { border-top-color: var(--bg-300); }
+.places-map .maplibregl-ctrl-group button:not(:disabled):hover { background: var(--bg-200); }
+.places-map .maplibregl-ctrl-attrib.maplibregl-compact { margin: 6px; background: var(--bg-0); border-radius: 6px; font: 10px/16px inherit; color: var(--text-400); }
+.places-map .maplibregl-ctrl-attrib a { color: var(--text-300); }
+.places-map .maplibregl-ctrl-attrib-button { background-color: transparent; }
+.dark .places-map .maplibregl-ctrl-icon, .dark .places-map .maplibregl-ctrl-attrib-button { filter: invert(1) brightness(0.8); }

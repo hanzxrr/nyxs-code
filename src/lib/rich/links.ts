@@ -26,7 +26,7 @@ export function publicPage(value: unknown): URL | null {
 const MAX_LINKS = 8;
 
 /** Any address a click can open, the project's dev server too. */
-function webAddress(value: unknown): string | null {
+export function webAddress(value: unknown): string | null {
   try {
     const url = new URL(String(value).trim());
     return /^https?:$/.test(url.protocol) ? url.href : null;

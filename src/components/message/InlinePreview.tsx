@@ -1,13 +1,14 @@
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useRef, useState, type ReactNode } from "react";
 import { invoke } from "@/lib/ipc";
-import { ChevronDown, ChevronRight, Copy, Download, Loader2, Maximize2, Minimize2, MoreHorizontal } from "lucide-react";
+import { ChevronDown, ChevronRight, Copy, Download, Expand, ImageDown, Loader2, Maximize2, Minimize2, MoreHorizontal } from "lucide-react";
+import { Dialog } from "@/components/ui/dialog";
 import { cn } from "@/lib/utils";
 import { useTranslations } from "@/lib/i18n";
 import { PREVIEW_ORIGIN } from "@/lib/previewWebview";
 import { visualThemeCss } from "@/lib/visualTheme";
 import { setPanelVisual, usePanelVisual } from "@/lib/visualPanel";
 import { useVisualBridge } from "@/lib/visualBridge";
-import { copyVisualImage, saveVisualHtml } from "@/lib/visualActions";
+import { copyVisualImage, saveSvg, saveVisualHtml, saveVisualImage, svgFile } from "@/lib/visualActions";
 import { Highlighted } from "./markdown";
 
 const MIN_HEIGHT = 48;
@@ -21,6 +22,29 @@ interface Page {
   html: string;
   id: string | null;
   src: string | null;
+  /** The visual as an SVG file, when it is a single drawing. */
+  svg: string | null;
+}
+
+function Item({ icon, label, onClick }: { icon: ReactNode; label: string; onClick: () => void }) {
+  return (
+    <button type="button" role="menuitem" onClick={onClick} className="flex w-full items-center gap-2.5 rounded-[6px] px-2 py-1.5 text-left text-[13px] text-text-200 hover:bg-bg-200 [&>svg]:h-4 [&>svg]:w-4 [&>svg]:text-text-400">
+      {icon}
+      {label}
+    </button>
+  );
+}
+
+/** The visual over the app, as wide as it can be. */
+function LargeVisual({ src, title, onClose }: { src: string; title: string; onClose: () => void }) {
+  const frame = useRef<HTMLIFrameElement>(null);
+  const [height, setHeight] = useState(MIN_HEIGHT);
+  useVisualBridge(frame, setHeight);
+  return (
+    <Dialog open onClose={onClose} label={title} className="w-[min(92vw,1280px)] max-w-none p-4">
+      <iframe ref={frame} src={src} title={title} sandbox="allow-scripts allow-forms" className="block w-full bg-transparent" style={{ height: `min(${Math.max(height, MIN_HEIGHT)}px, 82vh)` }} />
+    </Dialog>
+  );
 }
 
 /** A ```preview block: the agent's visual, drawn in the chat itself with the app's look. It lives
@@ -31,6 +55,7 @@ export function InlinePreview({ html, closed }: { html: string; closed: boolean 
   const [height, setHeight] = useState(MIN_HEIGHT);
   const [collapsed, setCollapsed] = useState(false);
   const [menuOpen, setMenuOpen] = useState(false);
+  const [large, setLarge] = useState(false);
   const [notice, setNotice] = useState<string | null>(null);
   const frameRef = useRef<HTMLIFrameElement>(null);
   const boxRef = useRef<HTMLDivElement>(null);
@@ -44,9 +69,9 @@ export function InlinePreview({ html, closed }: { html: string; closed: boolean 
       try {
         const themeCss = await visualThemeCss();
         const id = await invoke<string>("preview_mockup_put", { html, themeCss });
-        if (alive) setPage({ html, id, src: `${PREVIEW_ORIGIN}/__nyxs/mockup/${id}` });
+        if (alive) setPage({ html, id, src: `${PREVIEW_ORIGIN}/__nyxs/mockup/${id}`, svg: svgFile(html, themeCss) });
       } catch {
-        if (alive) setPage({ html, id: null, src: null });
+        if (alive) setPage({ html, id: null, src: null, svg: null });
       }
     })();
     return () => { alive = false; };
@@ -96,6 +121,17 @@ export function InlinePreview({ html, closed }: { html: string; closed: boolean 
     setMenuOpen(false);
     if (!ready?.id) return;
     if (!(await saveVisualHtml(ready.id, title))) flash(t.saveFailed);
+  };
+
+  const saveImage = async () => {
+    setMenuOpen(false);
+    const box = boxRef.current;
+    if (box && !(await saveVisualImage(box, title))) flash(t.saveFailed);
+  };
+
+  const downloadSvg = async () => {
+    setMenuOpen(false);
+    if (ready?.svg && !(await saveSvg(ready.svg, title))) flash(t.saveFailed);
   };
 
   const iconBtn = "p-1 rounded-[6px] text-text-400 hover:text-text-200 hover:bg-bg-200 transition-colors";
@@ -174,17 +210,22 @@ export function InlinePreview({ html, closed }: { html: string; closed: boolean 
             </button>
             {menuOpen && (
               <div data-mod-menu role="menu" className="absolute right-0 top-full z-30 mt-1 w-52 rounded-[8px] border border-bg-300 bg-bg-100 p-1 shadow-lg">
-                <button type="button" role="menuitem" onClick={() => void copyImage()} className="flex w-full items-center gap-2.5 rounded-[6px] px-2 py-1.5 text-left text-[13px] text-text-200 hover:bg-bg-200">
-                  <Copy className="h-4 w-4 text-text-400" />
-                  {t.copyImage}
-                </button>
-                <button type="button" role="menuitem" onClick={() => void download()} className="flex w-full items-center gap-2.5 rounded-[6px] px-2 py-1.5 text-left text-[13px] text-text-200 hover:bg-bg-200">
-                  <Download className="h-4 w-4 text-text-400" />
-                  {t.downloadHtml}
-                </button>
+                <Item
+                  icon={<Expand />}
+                  label={t.enlarge}
+                  onClick={() => {
+                    setMenuOpen(false);
+                    setLarge(true);
+                  }}
+                />
+                <Item icon={<Copy />} label={t.copyImage} onClick={() => void copyImage()} />
+                <Item icon={<ImageDown />} label={t.saveImage} onClick={() => void saveImage()} />
+                {ready.svg && <Item icon={<Download />} label={t.downloadSvg} onClick={() => void downloadSvg()} />}
+                <Item icon={<Download />} label={t.downloadHtml} onClick={() => void download()} />
               </div>
             )}
           </div>
+          {large && <LargeVisual src={ready.src} title={title} onClose={() => setLarge(false)} />}
           {notice && (
             <div className="pointer-events-none absolute bottom-2 right-2 rounded-[6px] bg-bg-300 px-2 py-1 text-[12px] text-text-100 shadow-sm animate-fade-in">
               {notice}

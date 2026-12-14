@@ -7,7 +7,7 @@ description: How fenced code blocks and copyable drafts (emails, messages) must 
 
 A fenced block in an assistant message looks like Claude Code's: **no box**. No border, no background, no header with the language name and no "Copiar" label. Just the content, indented, with a copy icon at its top right.
 
-The component is `CodeBlock` in `src/components/message/markdown.tsx`. `Message.tsx` (`renderSegment`) sends every fenced block there, except `preview`, `nyxs-review`, shell languages (`RunnableCommand`) and the blocks the chat draws itself (`chart`, `mermaid`, `steps`, `compare`, `links` and `math`, in `src/components/message/rich/`), which have their own components. Those fall back to `CodeBlock` when their content can't be read. Their format for the agent is in `src/lib/prompts/visualPreview.ts`; change both together.
+The component is `CodeBlock` in `src/components/message/markdown.tsx`. `Message.tsx` (`renderSegment`) sends every fenced block there, except `preview`, `nyxs-review`, shell languages (`RunnableCommand`) and the blocks the chat draws itself (`chart`, `mermaid`, `steps`, `compare`, `links`, `math`, `weather`, `places`, `itinerary`, `quiz`, `recipe`, `draft` and `translation`, in `src/components/message/rich/`), which have their own components. Those fall back to `CodeBlock` when their content can't be read. Their format for the agent is in `src/lib/prompts/visualPreview.ts`; change both together.
 
 ## The rules
 
@@ -31,7 +31,7 @@ The look depends on the agent fencing things correctly. The rules live in `src/l
 
 - Code always goes in a fenced block with its language tag.
 - A reusable prompt goes in one ` ```markdown ` block.
-- A draft the user will send somewhere else (email, message, post, reply) goes in one ` ```text ` block, subject line included. Comments about it go outside the block.
+- An email or message the user will send goes in a `draft` block (`DraftCard`); any other draft (post, reply, comment) goes in one ` ```text ` block, subject line included. Comments about it go outside the block.
 
 If you add a new kind of copyable output, add its tag to the right set (`CODE_LANGS` or `PROSE_LANGS`) and add a matching line to the system prompt.
 
