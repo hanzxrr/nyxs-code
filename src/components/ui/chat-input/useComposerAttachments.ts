@@ -1,4 +1,5 @@
 import React, { useState, useRef, useEffect, useCallback } from "react";
+import { addFileDropZone } from "@/lib/fileDropZones";
 import { focusInWebview } from "@/lib/webviewFocus";
 import type { AttachedFile, PastedSnippet } from "./types";
 
@@ -8,14 +9,14 @@ interface ComposerAttachmentsOptions {
     setPastedContent: React.Dispatch<React.SetStateAction<PastedSnippet[]>>;
     /** Lets others attach files, e.g. the browser's annotated screenshot. */
     attachFilesRef?: React.RefObject<((files: File[]) => void) | null>;
-    /** Files dropped anywhere on the window land here. Off for a composer that isn't the
-     *  focused one (split view), so a drop doesn't attach to both. */
-    primary?: boolean;
+    /** Files dropped anywhere on the chat around the box (its `data-file-drop-zone`) land here. */
+    acceptDrops?: boolean;
 }
 
-/** Adding files to the message: the file picker, dropping on the window, pasting, and `attachFilesRef`. */
-export function useComposerAttachments({ textareaRef, setFiles, setPastedContent, attachFilesRef, primary = true }: ComposerAttachmentsOptions) {
-    const [isDragging, setIsDragging] = useState(false);
+/** Adding files to the message: the file picker, dropping on the chat, pasting, and `attachFilesRef`. */
+export function useComposerAttachments({ textareaRef, setFiles, setPastedContent, attachFilesRef, acceptDrops = false }: ComposerAttachmentsOptions) {
+    /** The chat files are being dragged over, for its overlay. */
+    const [dropZone, setDropZone] = useState<Element | null>(null);
     const fileInputRef = useRef<HTMLInputElement>(null);
 
     const focusComposer = useCallback(() => focusInWebview(textareaRef.current), [textareaRef]);
@@ -49,52 +50,17 @@ export function useComposerAttachments({ textareaRef, setFiles, setPastedContent
     }, [attachFilesRef, handleFiles, textareaRef]);
 
     useEffect(() => {
-        if (!primary) return;
-        let depth = 0;
-        const hasFiles = (e: DragEvent) => Array.from(e.dataTransfer?.types ?? []).includes("Files");
-        const onEnter = (e: DragEvent) => {
-            if (!hasFiles(e)) return;
-            e.preventDefault();
-            depth += 1;
-            setIsDragging(true);
-        };
-        // A drop zone of its own (a design's canvas, the video bin) takes files over it: then the
-        // message shows no drop sign and gets nothing.
-        const onOver = (e: DragEvent) => {
-            if (!hasFiles(e)) return;
-            setIsDragging(!e.defaultPrevented);
-            if (e.defaultPrevented) return;
-            e.preventDefault();
-            if (e.dataTransfer) e.dataTransfer.dropEffect = "copy";
-        };
-        const onLeave = (e: DragEvent) => {
-            if (!hasFiles(e)) return;
-            depth = Math.max(0, depth - 1);
-            if (depth === 0) setIsDragging(false);
-        };
-        const onDrop = (e: DragEvent) => {
-            if (!hasFiles(e)) return;
-            depth = 0;
-            setIsDragging(false);
-            if (e.defaultPrevented) return;
-            e.preventDefault();
-            const dropped = e.dataTransfer?.files;
-            if (dropped && dropped.length > 0) {
+        const element = acceptDrops && textareaRef.current?.closest("[data-file-drop-zone]");
+        if (!element) return;
+        return addFileDropZone({
+            element,
+            onOver: (over) => setDropZone(over ? element : null),
+            onFiles: (dropped) => {
                 handleFiles(dropped);
                 setTimeout(() => void focusComposer(), 0);
-            }
-        };
-        window.addEventListener("dragenter", onEnter);
-        window.addEventListener("dragover", onOver);
-        window.addEventListener("dragleave", onLeave);
-        window.addEventListener("drop", onDrop);
-        return () => {
-            window.removeEventListener("dragenter", onEnter);
-            window.removeEventListener("dragover", onOver);
-            window.removeEventListener("dragleave", onLeave);
-            window.removeEventListener("drop", onDrop);
-        };
-    }, [handleFiles, focusComposer, primary]);
+            },
+        });
+    }, [handleFiles, focusComposer, acceptDrops, textareaRef]);
 
     const handlePaste = (e: React.ClipboardEvent) => {
         const items = e.clipboardData.items;
@@ -117,5 +83,5 @@ export function useComposerAttachments({ textareaRef, setFiles, setPastedContent
         }
     };
 
-    return { isDragging, fileInputRef, focusComposer, pickFiles, handleFiles, handlePaste };
+    return { dropZone, fileInputRef, focusComposer, pickFiles, handleFiles, handlePaste };
 }

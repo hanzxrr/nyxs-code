@@ -66,8 +66,7 @@ const NO_IDS = new Set<string>();
 const NO_QUEUE: never[] = [];
 
 /** The composer of the pane without focus: its own model, effort, context and reply, and none
- *  of the open chat's hooks (refs the views panel fills, files dropped on the window, the
- *  guessed next message). A click makes it the open chat, and then it gets those back. */
+ *  of the open chat's hooks (refs the views panel fills, the guessed next message). A click makes it the open chat, and then it gets those back. */
 function unfocusedInput(input: ComponentProps<typeof ClaudeChatInput>, chat: Chat, own: string, contextKey: string, reading: ContextReading | undefined, realWindow: number | undefined, streaming: boolean, onStop: () => void): ComponentProps<typeof ClaudeChatInput> {
   const listed = input.models.find((m) => m.id === own);
   return {
@@ -142,6 +141,7 @@ export function ChatPane({
       onPointerDownCapture={focused ? undefined : onFocus}
       onFocusCapture={focused ? undefined : onFocus}
       data-mod-panel={split || undefined}
+      data-file-drop-zone
       className={cn(
         "relative flex-1 flex flex-col min-w-0 min-h-0",
         split && "rounded-[8px] border bg-bg-0 transition-colors",

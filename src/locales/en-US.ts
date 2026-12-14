@@ -356,7 +356,7 @@ const t: Translations = {
     voiceSelectMic: "Select microphone",
     voiceDefaultMic: "System default",
     voiceMicFallback: "Microphone",
-    dropFiles: "Drop files to upload",
+    dropFiles: "Drop files here",
     contextOf: "({size} context)",
     codingRequestPlaceholder: "Type your coding request…",
     slashCommandsPlaceholder: "Type / for commands",

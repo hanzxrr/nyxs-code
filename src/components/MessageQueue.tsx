@@ -215,6 +215,8 @@ export function MessageQueue({
             setDropAt(e.clientY < box.top + box.height / 2 ? index : index + 1);
           }}
           onDrop={(e) => {
+            // Files dropped here are for the message box, as anywhere on the chat.
+            if (!dragged) return;
             e.preventDefault();
             drop();
           }}

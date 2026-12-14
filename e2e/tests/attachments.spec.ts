@@ -21,8 +21,9 @@ async function transfer(page: Page, kind: "drop" | "paste", name: string, text: 
         const box = document.querySelector<HTMLTextAreaElement>("textarea")!;
         box.dispatchEvent(new ClipboardEvent("paste", { clipboardData: data, bubbles: true, cancelable: true }));
       } else {
-        window.dispatchEvent(new DragEvent("dragenter", { dataTransfer: data, bubbles: true, cancelable: true }));
-        window.dispatchEvent(new DragEvent("drop", { dataTransfer: data, bubbles: true, cancelable: true }));
+        const chat = document.querySelector("[data-file-drop-zone]")!;
+        chat.dispatchEvent(new DragEvent("dragenter", { dataTransfer: data, bubbles: true, cancelable: true }));
+        chat.dispatchEvent(new DragEvent("drop", { dataTransfer: data, bubbles: true, cancelable: true }));
       }
     },
     { kind, name, text },
@@ -72,4 +73,23 @@ test("a file over 50 MB isn't read, and the model is told why", async ({ page, a
   } finally {
     rmSync(dir, { recursive: true, force: true });
   }
+});
+
+test("files held over the chat cover it with the drop sign until they leave", async ({ page, app }) => {
+  await app();
+  const drag = (type: string) =>
+    page.evaluate((type) => {
+      const data = new DataTransfer();
+      data.items.add(new File(["x"], "held.txt", { type: "text/plain" }));
+      document.querySelector("[data-file-drop-zone]")!.dispatchEvent(new DragEvent(type, { dataTransfer: data, bubbles: true, cancelable: true }));
+    }, type);
+  const sign = page.locator("[data-file-drop-overlay]");
+
+  await drag("dragenter");
+  await expect(sign).toHaveText("Drop files here");
+  const [zone, box] = await Promise.all([page.locator("[data-file-drop-zone]").boundingBox(), sign.boundingBox()]);
+  expect(Math.round(box!.width)).toBe(Math.round(zone!.width) - 18);
+  expect(Math.round(box!.height)).toBe(Math.round(zone!.height) - 18);
+  await drag("dragleave");
+  await expect(sign).toHaveCount(0);
 });

@@ -356,7 +356,7 @@ const t: Translations = {
     voiceSelectMic: "Pilih mikrofon",
     voiceDefaultMic: "Bawaan sistem",
     voiceMicFallback: "Mikrofon",
-    dropFiles: "Letakkan berkas untuk diunggah",
+    dropFiles: "Letakkan berkas di sini",
     contextOf: "(konteks {size})",
     codingRequestPlaceholder: "Ketik permintaan koding Anda…",
     slashCommandsPlaceholder: "Ketik / untuk perintah",

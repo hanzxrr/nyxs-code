@@ -48,10 +48,11 @@ export function NewSessionScreen({ artifactStart, workspace, lastHere, resumeSes
 /** The new session's ground: drifting glyphs, or for an artifact's new chat the artifact's own
  *  plain surface (ArtifactSurface). */
 function NewChatGround({ artifact, children }: { artifact: boolean; children: ReactNode }) {
-  if (artifact) return <ArtifactSurface className="flex-1 flex flex-col min-h-0">{children}</ArtifactSurface>;
+  const chat = <div data-file-drop-zone className="relative flex-1 flex flex-col min-h-0">{children}</div>;
+  if (artifact) return <ArtifactSurface className="flex-1 flex flex-col min-h-0">{chat}</ArtifactSurface>;
   return (
     <GlyphBackground className="flex-1 flex flex-col min-h-0" glowColor="var(--text-400)" shapeColor="var(--accent)">
-      {children}
+      {chat}
     </GlyphBackground>
   );
 }

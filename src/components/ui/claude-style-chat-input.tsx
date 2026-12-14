@@ -30,6 +30,7 @@ import { useDictationDots } from "./chat-input/useDictationDots";
 import { useInputDraft } from "./chat-input/useInputDraft";
 import { useComposerSuggestions } from "./chat-input/useComposerSuggestions";
 import { useComposerAttachments } from "./chat-input/useComposerAttachments";
+import { FileDropOverlay } from "./chat-input/FileDropOverlay";
 import { useComposerHistory } from "./chat-input/useComposerHistory";
 import { useSettings } from "@/lib/useSettings";
 import { useVoiceInput, type VoiceSend } from "./chat-input/useVoiceInput";
@@ -100,8 +101,7 @@ interface ClaudeChatInputProps {
     topBar?: React.ReactNode;
     /** Which session the composer is writing in: each one keeps its own unsent draft. */
     draftKey?: string;
-    /** The composer that takes app-wide input: files dropped on the window and "Attach as
-     *  context". Off for the unfocused pane of a split view, so it doesn't land in both. */
+    /** The composer that takes app-wide input: "Attach as context". Off for the unfocused pane of a split view, so it doesn't land in both. */
     primary?: boolean;
     /** The side chat's composer: the same box, without what it can't use (it reads text only and
      *  runs no tools): attachments, the permission mode and the context meter. */
@@ -217,7 +217,7 @@ export const ClaudeChatInput: React.FC<ClaudeChatInputProps> = ({
 
     useAutoHeight(textareaRef, message, MAX_TEXT_HEIGHT);
 
-    const { isDragging, fileInputRef, focusComposer, pickFiles, handleFiles, handlePaste } = useComposerAttachments({ textareaRef, setFiles, setPastedContent, attachFilesRef, primary });
+    const { dropZone, fileInputRef, focusComposer, pickFiles, handleFiles, handlePaste } = useComposerAttachments({ textareaRef, setFiles, setPastedContent, attachFilesRef, acceptDrops: !sideChat });
 
     /** "Slash commands" of the + menu: a `/` at the start of the box, its list open. */
     const openSlashCommands = () => {
@@ -558,12 +558,7 @@ export const ClaudeChatInput: React.FC<ClaudeChatInputProps> = ({
                 </div>
             </div>
 
-            {isDragging && (
-                <div className="absolute inset-0 bg-bg-200/90 border-2 border-dashed border-accent rounded-[8px] z-50 flex flex-col items-center justify-center backdrop-blur-sm pointer-events-none">
-                    <Icons.Archive className="w-10 h-10 text-accent mb-2 animate-bounce" />
-                    <p className="text-accent font-medium">{t.dropFiles}</p>
-                </div>
-            )}
+            {dropZone && <FileDropOverlay zone={dropZone} />}
 
             <input ref={fileInputRef} type="file" multiple className="hidden" onChange={(e) => { if (e.target.files) handleFiles(e.target.files); e.target.value = ""; void focusComposer(); }} />
         </div>

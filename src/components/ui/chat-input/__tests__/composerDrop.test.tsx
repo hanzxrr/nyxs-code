@@ -1,34 +1,155 @@
 // @vitest-environment jsdom
-import { afterEach, describe, expect, it, vi } from "vitest";
-import { act, cleanup, renderHook } from "@testing-library/react";
-import { useComposerAttachments } from "../useComposerAttachments";
+import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
+import { act, cleanup, render } from "@testing-library/react";
+import { ClaudeChatInput } from "@/components/ui/claude-style-chat-input";
+import { getLanguage, getTranslations } from "@/lib/i18n";
 
-/** A drop of one file on the window, already taken by a drop zone of its own when `taken`. */
-function dropFile(taken: boolean) {
-  const file = new File(["x"], "clip.mp4", { type: "video/mp4" });
-  const event = new Event("drop", { bubbles: true, cancelable: true }) as DragEvent;
-  Object.defineProperty(event, "dataTransfer", { value: { types: ["Files"], files: [file] } });
-  if (taken) event.preventDefault();
-  window.dispatchEvent(event);
+beforeAll(() => {
+  (globalThis as { ResizeObserver?: unknown }).ResizeObserver ??= class { observe() {} unobserve() {} disconnect() {} };
+  URL.createObjectURL ??= () => "blob:x";
+});
+beforeEach(() => void vi.useFakeTimers());
+afterEach(() => {
+  cleanup();
+  vi.useRealTimers();
+});
+
+let draft = 0;
+const composer = (props = {}) => (
+  <ClaudeChatInput models={[{ id: "m1", name: "Model" }] as never} selectedModel="m1" onModelChange={() => {}} onSendMessage={() => {}} draftKey={`drop-${++draft}`} {...props} />
+);
+
+/** A chat with a message and its box, and something outside it. */
+function chat() {
+  render(
+    <>
+      <aside data-testid="sidebar" />
+      <section data-file-drop-zone data-testid="chat">
+        <p data-testid="message">hola</p>
+        <div data-testid="own-zone" onDragOver={(e) => e.preventDefault()} onDrop={(e) => e.preventDefault()} />
+        {composer()}
+      </section>
+    </>,
+  );
 }
 
-describe("files dropped on the window", () => {
-  afterEach(cleanup);
-  const setup = () => {
-    const setFiles = vi.fn();
-    renderHook(() => useComposerAttachments({ textareaRef: { current: null }, setFiles, setPastedContent: vi.fn() }));
-    return setFiles;
-  };
+const at = (id: string) => document.querySelector(`[data-testid="${id}"]`)!;
+const overlay = (id = "chat") => at(id).querySelector("[data-file-drop-overlay]");
+const attached = (id = "chat") => at(id).querySelector('[data-tooltip="notes.txt"]');
 
-  it("attach to the message", () => {
-    const setFiles = setup();
-    act(() => dropFile(false));
-    expect(setFiles).toHaveBeenCalled();
+function drag(type: string, target: Element, types: string[] = ["Files"]) {
+  const event = new Event(type, { bubbles: true, cancelable: true }) as DragEvent;
+  const dataTransfer = { types, files: types.includes("Files") ? [new File(["x"], "notes.txt", { type: "text/plain" })] : [], dropEffect: "" };
+  Object.defineProperty(event, "dataTransfer", { value: dataTransfer });
+  act(() => void target.dispatchEvent(event));
+  return { event, dataTransfer };
+}
+
+describe("files dragged onto the chat", () => {
+  it("cover it with the sign, as a copy", () => {
+    chat();
+    drag("dragenter", at("message"));
+    const { event, dataTransfer } = drag("dragover", at("message"));
+    expect(overlay()?.textContent).toBe(getTranslations(getLanguage()).chatInput.dropFiles);
+    expect(dataTransfer.dropEffect).toBe("copy");
+    expect(event.defaultPrevented).toBe(true);
   });
 
-  it("stay with a drop zone that took them (a design's canvas)", () => {
-    const setFiles = setup();
-    act(() => dropFile(true));
-    expect(setFiles).not.toHaveBeenCalled();
+  it("attach wherever they're dropped, and the sign goes", () => {
+    chat();
+    drag("dragenter", at("message"));
+    drag("drop", at("message"));
+    expect(overlay()).toBeNull();
+    expect(attached()).not.toBeNull();
+  });
+
+  it("keep the sign while moving between the chat's elements", () => {
+    chat();
+    drag("dragenter", at("message"));
+    const shown = overlay();
+    drag("dragenter", document.querySelector("textarea")!);
+    drag("dragleave", at("message"));
+    expect(shown).not.toBeNull();
+    expect(overlay()).toBe(shown);
+  });
+
+  it("take the sign away when they leave the window or Escape cancels", () => {
+    chat();
+    drag("dragenter", at("message"));
+    drag("dragleave", at("message"));
+    expect(overlay()).toBeNull();
+  });
+
+  it("take the sign away when the drag ends with no event", () => {
+    chat();
+    drag("dragenter", at("message"));
+    act(() => void vi.advanceTimersByTime(900));
+    drag("dragover", at("message"));
+    act(() => void vi.advanceTimersByTime(900));
+    expect(overlay()).not.toBeNull();
+    act(() => void vi.advanceTimersByTime(200));
+    expect(overlay()).toBeNull();
+  });
+
+  it("do nothing outside the chat, and don't open in place of the app", () => {
+    chat();
+    drag("dragenter", at("message"));
+    drag("dragenter", at("sidebar"));
+    const { event, dataTransfer } = drag("dragover", at("sidebar"));
+    expect(overlay()).toBeNull();
+    expect(dataTransfer.dropEffect).toBe("none");
+    expect(event.defaultPrevented).toBe(true);
+    expect(drag("drop", at("sidebar")).event.defaultPrevented).toBe(true);
+    expect(attached()).toBeNull();
+  });
+
+  it("stay with a drop zone that takes them", () => {
+    chat();
+    drag("dragenter", at("message"));
+    drag("dragover", at("own-zone"));
+    expect(overlay()).toBeNull();
+    drag("drop", at("own-zone"));
+    expect(attached()).toBeNull();
+  });
+
+  it("go to the pane under the pointer in a split view", () => {
+    render(
+      <>
+        <section data-file-drop-zone data-testid="left">{composer()}</section>
+        <section data-file-drop-zone data-testid="right">{composer({ primary: false })}</section>
+      </>,
+    );
+    drag("dragenter", at("left"));
+    drag("dragenter", at("right"));
+    expect(drag("dragover", at("right")).dataTransfer.dropEffect).toBe("copy");
+    expect(overlay("left")).toBeNull();
+    expect(overlay("right")).not.toBeNull();
+    drag("drop", at("right"));
+    expect(attached("left")).toBeNull();
+    expect(attached("right")).not.toBeNull();
+  });
+
+  it("never land in the side chat, which takes no files", () => {
+    render(<section data-file-drop-zone data-testid="chat">{composer({ sideChat: true })}</section>);
+    drag("dragenter", at("chat"));
+    expect(overlay()).toBeNull();
+  });
+});
+
+describe("a drag that starts in the app", () => {
+  it("shows no sign for a tab or a row", () => {
+    chat();
+    expect(drag("dragenter", at("message"), ["application/x-nyxs-session"]).event.defaultPrevented).toBe(false);
+    expect(overlay()).toBeNull();
+  });
+
+  it("shows none for a picture of the chat, and files work again after it", () => {
+    chat();
+    drag("dragstart", at("message"));
+    drag("dragenter", at("message"));
+    expect(overlay()).toBeNull();
+    drag("dragend", at("message"));
+    drag("dragenter", at("message"));
+    expect(overlay()).not.toBeNull();
   });
 });

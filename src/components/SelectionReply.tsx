@@ -91,13 +91,12 @@ export function SelectionReply({
   const filesRef = useRef(files);
   useEffect(() => { filesRef.current = files; }, [files]);
 
-  // Same file picker and paste as the main input. Not `primary`: a file dropped on the window
-  // still goes to the main input.
+  // Same file picker and paste as the main input. A file dropped on the chat still goes to the
+  // main input.
   const { fileInputRef, focusComposer, pickFiles, handleFiles, handlePaste } = useComposerAttachments({
     textareaRef: inputRef,
     setFiles,
     setPastedContent,
-    primary: false,
   });
 
   /** Sends the reply with what's attached. Empty text with an attachment is allowed, like the main input. */
