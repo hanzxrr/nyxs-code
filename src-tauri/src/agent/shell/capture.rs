@@ -83,8 +83,8 @@ impl CaptureBuf {
     }
 }
 
-/// Where a reader sends what it reads once its command moved to the background; an empty
-/// slice says the stream ended.
+/// Where a reader sends what it reads, from the start or once its command moved to the
+/// background; an empty slice says the stream ended.
 pub(super) type Sink = Box<dyn FnMut(&[u8]) + Send>;
 
 pub(super) struct Capture {
@@ -130,9 +130,19 @@ pub(super) fn capture<R: Read + Send + 'static>(
     log: Option<&LogRequest>,
     stream: &str,
 ) -> Capture {
+    capture_to(reader, log, stream, None)
+}
+
+/// `capture`, with everything read going to `sink` when there is one, and nothing kept here.
+pub(super) fn capture_to<R: Read + Send + 'static>(
+    reader: Option<R>,
+    log: Option<&LogRequest>,
+    stream: &str,
+    sink: Option<Sink>,
+) -> Capture {
     let buf = Arc::new(Mutex::new(CaptureBuf::logged(log, stream)));
     let done = Arc::new(AtomicBool::new(reader.is_none()));
-    let sink: Arc<Mutex<Option<Sink>>> = Arc::new(Mutex::new(None));
+    let sink: Arc<Mutex<Option<Sink>>> = Arc::new(Mutex::new(sink));
     if let Some(mut reader) = reader {
         let (buf, done, sink) = (buf.clone(), done.clone(), sink.clone());
         std::thread::spawn(move || {

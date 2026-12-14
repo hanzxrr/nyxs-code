@@ -22,6 +22,16 @@ describe("reuseUnchanged", () => {
     expect(next[1].hunks[0].rows[0].text).toBe("z");
   });
 
+  it("takes a file whose lines are the same but moved, or say something else", () => {
+    const prev = [file("a.ts", "x")];
+    const row = prev[0].hunks[0].rows[0];
+    const other = (hunk: object, changed: object = {}) => [{ ...prev[0], hunks: [{ ...prev[0].hunks[0], ...hunk, rows: [{ ...row, ...changed }] }] }];
+    for (const next of [other({ newStart: 2 }), other({}, { newLn: 2 }), other({}, { type: "context", oldLn: 1 }), [{ ...prev[0], hunks: [] }]]) {
+      expect(reuseUnchanged(prev, next)[0]).toBe(next[0]);
+    }
+    expect(reuseUnchanged(prev, other({}))).toBe(prev);
+  });
+
   it("follows a new order and dropped files", () => {
     const prev = [file("a.ts", "x"), file("b.ts", "y")];
     const next = reuseUnchanged(prev, [file("b.ts", "y")]);

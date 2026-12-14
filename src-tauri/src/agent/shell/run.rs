@@ -1,7 +1,7 @@
 //! Running a command to completion with its output captured, a timeout and cancelling.
 
 use super::background::{adopt, BgChild, BgInfo};
-use super::capture::{capture, kill_tree, Capture};
+use super::capture::{capture, capture_to, kill_tree, Capture, Sink};
 use super::env::shell_command;
 #[cfg(target_os = "windows")]
 use super::host::{persistent_shell_enabled, run_on_host};
@@ -15,8 +15,8 @@ use std::sync::atomic::AtomicBool;
 pub struct RunResult {
     stdout: String,
     stderr: String,
-    code: i32,
-    timed_out: bool,
+    pub(super) code: i32,
+    pub(super) timed_out: bool,
     cancelled: bool,
     #[serde(skip_serializing_if = "Option::is_none")]
     stdout_log: Option<String>,
@@ -44,6 +44,8 @@ pub(super) struct Moved {
 pub(super) struct AgentOpts {
     pub memory_guard: bool,
     pub to_background: Option<ToBackground>,
+    /// The app's own: takes what the command prints, so the result's `stdout` stays empty.
+    pub stdout_to: Option<Sink>,
 }
 
 pub(super) struct ToBackground {
@@ -306,6 +308,7 @@ fn run_command(
     let opts = AgentOpts {
         memory_guard: request.memory_guard,
         to_background,
+        stdout_to: None,
     };
     let result = run_local(
         command,
@@ -378,12 +381,13 @@ fn run_local(
 
 const EXEC_ALLOWED: [&str; 2] = ["git", "gh"];
 
-fn exec_direct(
+pub(super) fn exec_direct(
     program: &str,
     args: &[String],
     cwd: Option<String>,
     timeout_ms: Option<u64>,
     gh_token: Option<String>,
+    opts: AgentOpts,
 ) -> Result<RunResult, String> {
     if !EXEC_ALLOWED.contains(&program) {
         return Err(format!("Running \"{program}\" directly isn't allowed."));
@@ -437,14 +441,7 @@ fn exec_direct(
         cmd.env("GH_TOKEN", token.trim());
     }
     hide_console(&mut cmd);
-    run_to_completion(
-        cmd,
-        timeout_ms.or(Some(30_000)),
-        None,
-        None,
-        None,
-        AgentOpts::default(),
-    )
+    run_to_completion(cmd, timeout_ms.or(Some(30_000)), None, None, None, opts)
 }
 
 #[tauri::command]
@@ -453,9 +450,11 @@ pub async fn agent_git(
     cwd: Option<String>,
     timeout_ms: Option<u64>,
 ) -> Result<RunResult, String> {
-    tauri::async_runtime::spawn_blocking(move || exec_direct("git", &args, cwd, timeout_ms, None))
-        .await
-        .map_err(|e| format!("Couldn't run git: {e}"))?
+    tauri::async_runtime::spawn_blocking(move || {
+        exec_direct("git", &args, cwd, timeout_ms, None, AgentOpts::default())
+    })
+    .await
+    .map_err(|e| format!("Couldn't run git: {e}"))?
 }
 
 #[tauri::command]
@@ -468,7 +467,14 @@ pub async fn agent_exec(
 ) -> Result<RunResult, String> {
     let name = program.clone();
     tauri::async_runtime::spawn_blocking(move || {
-        exec_direct(&program, &args, cwd, timeout_ms, gh_token)
+        exec_direct(
+            &program,
+            &args,
+            cwd,
+            timeout_ms,
+            gh_token,
+            AgentOpts::default(),
+        )
     })
     .await
     .map_err(|e| format!("Couldn't run {name}: {e}"))?
@@ -509,7 +515,7 @@ fn run_to_completion(
     run_id: Option<String>,
     log: Option<&LogRequest>,
     stdin: Option<String>,
-    opts: AgentOpts,
+    mut opts: AgentOpts,
 ) -> Result<RunResult, String> {
     cmd.stdout(Stdio::piped())
         .stderr(Stdio::piped())
@@ -524,7 +530,7 @@ fn run_to_completion(
     #[cfg(not(target_os = "windows"))]
     let spawned = cmd.spawn();
     let mut child = spawned.map_err(|e| format!("Couldn't start the command: {e}"))?;
-    let out = capture(child.stdout.take(), log, "stdout");
+    let out = capture_to(child.stdout.take(), log, "stdout", opts.stdout_to.take());
     let err = capture(child.stderr.take(), log, "stderr");
     // From a thread of its own: an input bigger than the pipe would block until the command
     // reads it, and one that never reads must still time out. Dropping the pipe closes it.
@@ -778,7 +784,15 @@ mod tests {
 
     #[test]
     fn exec_runs_allowed_programs_without_a_shell() {
-        let r = exec_direct("git", &["--version".to_string()], None, None, None).unwrap();
+        let r = exec_direct(
+            "git",
+            &["--version".to_string()],
+            None,
+            None,
+            None,
+            AgentOpts::default(),
+        )
+        .unwrap();
         assert_eq!(r.code, 0, "{}", r.stderr);
         assert!(r.stdout.starts_with("git version"));
         let quoted = exec_direct(
@@ -791,6 +805,7 @@ mod tests {
             None,
             None,
             None,
+            AgentOpts::default(),
         )
         .unwrap();
         assert!(
@@ -798,7 +813,7 @@ mod tests {
             "{:?}",
             quoted.stdout
         );
-        assert!(exec_direct("powershell", &[], None, None, None).is_err());
+        assert!(exec_direct("powershell", &[], None, None, None, AgentOpts::default()).is_err());
     }
 
     #[test]

@@ -29,7 +29,13 @@ vi.mock("@/lib/gitErrors", () => ({
     return out("");
   },
 }));
-vi.mock("@/lib/ipc", () => ({ invoke: vi.fn(async () => null) }));
+vi.mock("@/lib/ipc", () => ({
+  invoke: vi.fn(async (cmd: string, { args }: { args: string[] }) => {
+    if (cmd !== "agent_git_patch") return null;
+    const { runGit } = await import("@/lib/gitErrors");
+    return (await runGit("", args)).stdout;
+  }),
+}));
 
 const { DIFF_FLAGS, EMPTY_TREE, PLAIN_PATHS, defaultBaseRef, diffModeFor, resolveDiffBase, setDiffMode } = await import("@/lib/gitBase");
 const { loadChanges } = await import("@/components/diff/load");

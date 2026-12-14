@@ -404,6 +404,7 @@ const handlers: Record<string, Handler> = {
   },
   agent_git: ({ args }, s) =>
     s.repo ? fakeGit(s.repo, (args as string[]) ?? []) : { ...ok, code: 128, stderr: "fatal: not a git repository" },
+  agent_git_patch: ({ args }, s) => (s.repo ? fakeGit(s.repo, (args as string[]) ?? []).stdout : ""),
   agent_exec: ({ program, args }, s) => {
     const a = (args as string[]) ?? [];
     if (s.repo && program === "gh" && a[0] === "pr" && (a[1] === "view" || a[1] === "list")) {

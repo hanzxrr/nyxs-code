@@ -6,6 +6,7 @@
 mod background;
 mod capture;
 mod env;
+mod git_patch;
 #[cfg(target_os = "windows")]
 mod host;
 mod memory_guard;
@@ -16,6 +17,7 @@ mod server_wait;
 pub use background::*;
 pub(crate) use capture::*;
 pub use env::*;
+pub use git_patch::*;
 pub use port_owner::*;
 pub use run::*;
 pub use server_wait::*;

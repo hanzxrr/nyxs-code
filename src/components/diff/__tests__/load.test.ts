@@ -6,9 +6,21 @@ import { join } from "node:path";
 
 const gitRuns: string[][] = [];
 
+/** What `git_patch.rs` gives of a diff: all of it but the files whose part is over 768 KB. */
+function patchOf(cwd: string, args: string[]): string {
+  gitRuns.push(args);
+  const r = spawnSync("git", args, { cwd, maxBuffer: 1 << 30 });
+  return (r.stdout ?? Buffer.alloc(0))
+    .toString("utf8")
+    .split(/^(?=diff --git )/m)
+    .filter((part) => Buffer.byteLength(part) <= 768 * 1024)
+    .join("");
+}
+
 // Real git in a temporary repo; only the bridge to Rust is replaced.
 vi.mock("@/lib/ipc", () => ({
-  invoke: vi.fn(async (cmd: string, args: { workspace: string; paths: string[]; withText: boolean }) => {
+  invoke: vi.fn(async (cmd: string, args: { workspace: string; paths: string[]; withText: boolean; cwd: string; args: string[] }) => {
+    if (cmd === "agent_git_patch") return patchOf(args.cwd, args.args);
     if (cmd !== "agent_new_files") return null;
     return args.paths.map((p) => {
       const text = readFileSync(join(args.workspace, p), "utf8");
@@ -38,6 +50,10 @@ vi.mock("@/lib/gitErrors", () => ({
 
 const { loadChanges } = await import("../load");
 const { newFileLines, readNewFiles } = await import("@/lib/gitNewFiles");
+const { EMPTY_TREE } = await import("@/lib/gitBase");
+
+/** The same folder as a remote one, whose diff is read through the cut output of `agent_git`. */
+const asRemote = (dir: string) => `ssh://box/${dir.replace(/\\/g, "/").replace(/^\//, "")}`;
 
 let repo = "";
 const git = (...args: string[]) => {
@@ -95,7 +111,7 @@ describe("loadChanges", () => {
     expect(await newFileLines(repo, paths)).toBe(3);
     expect(gitRuns).toEqual([]);
 
-    const remote = `ssh://box/${repo.replace(/\\/g, "/").replace(/^\//, "")}`;
+    const remote = asRemote(repo);
     const there = await readNewFiles(remote, paths);
     expect(gitRuns).toHaveLength(3);
     expect(there.map((f) => f?.lines)).toEqual(here.map((f) => f?.lines));
@@ -139,9 +155,10 @@ describe("loadChanges with a diff bigger than what a git run returns", () => {
     if (big) rmSync(big, { recursive: true, force: true });
   });
 
-  it("shows each file's patch, and calls too big only the file whose own patch is", async () => {
+  it.each(["here", "in a remote folder"])("shows each file's patch, and calls too big only the file whose own patch is, %s", async (where) => {
+    const remote = where !== "here";
     gitRuns.length = 0;
-    const files = await loadChanges(big, false, "HEAD");
+    const files = await loadChanges(remote ? asRemote(big) : big, false, "HEAD");
     const byPath = new Map(files.map((f) => [f.path, f]));
     const added = (path: string) => byPath.get(path)?.hunks.flatMap((h) => h.rows).filter((r) => r.type === "add").length;
     for (const path of ["b/1.txt", "b/2.txt", "b/3.txt", "d/1.txt"]) {
@@ -156,7 +173,119 @@ describe("loadChanges with a diff bigger than what a git run returns", () => {
     expect(added("b/renamed.ts")).toBe(1);
     expect(byPath.get("c/huge.json")?.missing).toBe(true);
     expect(byPath.get("c/huge.json")?.hunks).toEqual([]);
-    // The two reads of the view, then a few more for what was cut: not one per file.
-    expect(gitRuns.length).toBeLessThanOrEqual(8);
+    // The new files and the two reads of the view; in a remote folder, then a few more for what
+    // was cut: not one per file.
+    if (remote) expect(gitRuns.length).toBeLessThanOrEqual(8);
+    else expect(gitRuns).toHaveLength(3);
+  });
+});
+
+describe("loadChanges here and in a remote folder", () => {
+  let dir = "";
+  const run = (cwd: string, ...args: string[]) => {
+    const r = spawnSync("git", ["-c", "protocol.file.allow=always", ...args], { cwd, encoding: "utf8" });
+    if (r.status !== 0) throw new Error(`git ${args.join(" ")}: ${r.stderr}`);
+  };
+  const init = (cwd: string) => {
+    mkdirSync(cwd, { recursive: true });
+    run(cwd, "init", "-q", "-b", "main");
+    run(cwd, "config", "user.name", "Test");
+    run(cwd, "config", "user.email", "test@example.com");
+    run(cwd, "config", "core.autocrlf", "false");
+    run(cwd, "config", "core.quotepath", "true");
+  };
+  const put = (path: string, text: string | Buffer) => {
+    mkdirSync(join(dir, "work", path, ".."), { recursive: true });
+    writeFileSync(join(dir, "work", path), text);
+  };
+  const body = (tag: string) => Array.from({ length: 30 }, (_, i) => `${tag} ${i}\n`).join("");
+
+  beforeAll(() => {
+    dir = mkdtempSync(join(tmpdir(), "nyxs-samediff-"));
+    const sub = join(dir, "sub");
+    init(sub);
+    run(sub, "commit", "-q", "--allow-empty", "-m", "one");
+    const work = join(dir, "work");
+    init(work);
+    put("changed.txt", body("line"));
+    put("con espacios/año nuevo.txt", body("ñ"));
+    put("crlf.txt", "a\r\nb\r\nc\r\n");
+    put("to crlf.txt", "a\nb\n");
+    put("spaces.txt", "a b\nc\n");
+    put("gone.txt", body("gone"));
+    put("empty gone.txt", "");
+    put("old name.txt", body("renamed"));
+    put("src/deep/moved.ts", body("moved"));
+    put("src/edited.ts", body("edited"));
+    put("image.bin", Buffer.from([0, 1, 2, 3]));
+    put("latin1.txt", Buffer.from("caf\xe9\n", "latin1"));
+    put("open.txt", "no newline");
+    put("looks like a patch.txt", "diff --git a/x b/x\n@@ -1 +1 @@\nBinary files differ\n");
+    run(work, "submodule", "add", "-q", sub, "module");
+    run(work, "add", "-A");
+    run(work, "commit", "-q", "-m", "init");
+
+    put("changed.txt", body("line").replace("line 3\n", "new 3\n").replace("line 20\n", ""));
+    put("con espacios/año nuevo.txt", `${body("ñ")}ü\n`);
+    put("crlf.txt", "a\r\nB\r\nc\r\n");
+    put("to crlf.txt", "a\r\nb\r\n");
+    put("spaces.txt", "a  b\nc\n");
+    for (const path of ["gone.txt", "empty gone.txt", "old name.txt", "src/deep/moved.ts", "src/edited.ts"]) rmSync(join(work, path));
+    put("new name.txt", body("renamed"));
+    put("src/other/moved.ts", body("moved"));
+    put("src/edited again.ts", body("edited").replace("edited 5\n", "changed 5\n"));
+    put("image.bin", Buffer.from([0, 9, 9]));
+    put("latin1.txt", Buffer.from("caf\xe9 \xe8\n", "latin1"));
+    put("open.txt", "no newline\nstill none");
+    put("looks like a patch.txt", "diff --git a/y b/y\n@@ -2 +2 @@\nBinary files differ\n");
+    put("staged empty.txt", "");
+    run(join(work, "module"), "-c", "user.name=T", "-c", "user.email=t@e.c", "commit", "-q", "--allow-empty", "-m", "two");
+    // Staged, so git finds the renames; then something not staged and a file it doesn't know.
+    run(work, "add", "-A");
+    put("changed.txt", body("line").replace("line 8\n", "again 8\n"));
+    put("untracked ñ.txt", "nuevo\n");
+  });
+
+  afterAll(() => {
+    if (dir) rmSync(dir, { recursive: true, force: true });
+  });
+
+  it.each([
+    ["the last commit", false, "HEAD"],
+    ["the last commit without whitespace", true, "HEAD"],
+    ["nothing, as before the first commit", false, EMPTY_TREE],
+    ["a commit that isn't there", false, "nonsense"],
+  ])("gives the same against %s", async (_name, hideWhitespace, base) => {
+    const work = join(dir, "work");
+    const here = await loadChanges(work, hideWhitespace, base);
+    expect(here).toEqual(await loadChanges(asRemote(work), hideWhitespace, base));
+    if (base === "nonsense") return expect(here.map((f) => f.path)).toEqual(["untracked ñ.txt"]);
+    expect(here.filter((f) => f.missing)).toEqual([]);
+    expect(here.map((f) => f.path)).toEqual(expect.arrayContaining(["module", "image.bin", "new name.txt", "src/other/moved.ts", "src/edited again.ts", "untracked ñ.txt", "con espacios/año nuevo.txt"]));
+    expect(here.find((f) => f.path === "image.bin")?.binary).toBe(true);
+    if (base === "HEAD") {
+      expect(here.find((f) => f.path === "src/edited again.ts")).toMatchObject({ added: 1, removed: 1 });
+      expect(here.find((f) => f.path === "module")?.hunks[0]?.rows).toHaveLength(2);
+      expect(here.some((f) => f.path === "old name.txt")).toBe(false);
+    }
+  });
+
+  it("gives the same in the middle of a merge with conflicts", async () => {
+    const work = join(dir, "conflict");
+    init(work);
+    const commit = (text: string) => {
+      writeFileSync(join(work, "a.txt"), text);
+      run(work, "add", ".");
+      run(work, "commit", "-q", "-m", "x");
+    };
+    commit("one\n");
+    run(work, "checkout", "-q", "-b", "other");
+    commit("two\n");
+    run(work, "checkout", "-q", "main");
+    commit("three\n");
+    expect(() => run(work, "merge", "other")).toThrow();
+    const here = await loadChanges(work, false, "HEAD");
+    expect(here).toEqual(await loadChanges(asRemote(work), false, "HEAD"));
+    expect(here.map((f) => f.path)).toEqual(["a.txt"]);
   });
 });

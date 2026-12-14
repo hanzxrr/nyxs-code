@@ -145,6 +145,18 @@ export function comparePaths(a: string, b: string): number {
   return pa.length - pb.length;
 }
 
+function sameHunks(a: Hunk[], b: Hunk[]): boolean {
+  return a.length === b.length && a.every((h, i) => {
+    const o = b[i];
+    return h.oldStart === o.oldStart && h.oldCount === o.oldCount && h.newStart === o.newStart && h.newCount === o.newCount
+      && h.rows.length === o.rows.length
+      && h.rows.every((r, j) => {
+        const s = o.rows[j];
+        return r.type === s.type && r.oldLn === s.oldLn && r.newLn === s.newLn && r.text === s.text;
+      });
+  });
+}
+
 /** `next`, with each file that didn't change taken from `prev`: a refresh (every edit the agent
  *  makes) then re-renders only the files that changed, not every line of the diff. */
 export function reuseUnchanged(prev: DiffFile[], next: DiffFile[]): DiffFile[] {
@@ -154,7 +166,7 @@ export function reuseUnchanged(prev: DiffFile[], next: DiffFile[]): DiffFile[] {
   const out = next.map((f, i) => {
     const old = byPath.get(f.path);
     const keep = !!old && old.added === f.added && old.removed === f.removed && old.binary === f.binary && old.missing === f.missing
-      && JSON.stringify(old.hunks) === JSON.stringify(f.hunks);
+      && sameHunks(old.hunks, f.hunks);
     if (!keep || prev[i] !== old) same = false;
     return keep ? old : f;
   });

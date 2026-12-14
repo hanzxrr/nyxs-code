@@ -2,7 +2,8 @@ import { invoke } from "@/lib/ipc";
 import { classifyGitFailure, runGit, type GitFailure } from "@/lib/gitErrors";
 import { MAX_NEW_FILES, readNewFiles } from "@/lib/gitNewFiles";
 import { DIFF_FLAGS, PLAIN_PATHS, defaultBaseRef, resolveDiffBase, type DiffMode } from "@/lib/gitBase";
-import { comparePaths, newFileHunks, parseNumstat, parseWholeFiles, type DiffFile, type NumstatEntry } from "./parse";
+import { isRemotePath } from "@/lib/remote";
+import { comparePaths, newFileHunks, parseNumstat, parsePatch, parseWholeFiles, type DiffFile, type NumstatEntry } from "./parse";
 
 export interface Loaded {
   branch: string;
@@ -39,18 +40,14 @@ export async function loadChanges(
   base: string,
   untracked: Promise<DiffFile[]> = untrackedChanges(workspace),
 ): Promise<DiffFile[]> {
-  const ws = hideWhitespace ? ["-w"] : [];
-  const [numstat, patch, newFiles] = await Promise.all([
-    runGit(workspace, ["--no-optional-locks", ...PLAIN_PATHS, "diff", "--numstat", ...DIFF_FLAGS, ...ws, base]),
-    runGit(workspace, ["--no-optional-locks", ...PLAIN_PATHS, "diff", ...DIFF_FLAGS, ...ws, base]),
+  const options = [...DIFF_FLAGS, ...(hideWhitespace ? ["-w"] : []), base];
+  // Two runs at once: a single one for both (`--numstat -p`) compares the files twice in a row.
+  const statsRun = runGit(workspace, ["--no-optional-locks", ...PLAIN_PATHS, "diff", "--numstat", ...options]).then((r) => parseNumstat(r.stdout));
+  const [stats, patches, newFiles] = await Promise.all([
+    statsRun,
+    isRemotePath(workspace) ? remotePatches(workspace, options, statsRun) : localPatches(workspace, options),
     untracked,
   ]);
-  const stats = parseNumstat(numstat.stdout);
-  const { patches, cut } = parseWholeFiles(patch.stdout);
-  if (cut) {
-    const unread = stats.filter((n) => !n.binary && !patches.has(n.path));
-    await readCutPatches(workspace, ["--no-optional-locks", "--literal-pathspecs", ...PLAIN_PATHS, "diff", ...DIFF_FLAGS, ...ws, base], unread, patches);
-  }
   const files: DiffFile[] = stats.map((n) => {
     const p = patches.get(n.path);
     return { path: n.path, added: n.added, removed: n.removed, hunks: p?.hunks ?? [], binary: n.binary || p?.binary, missing: !p && !n.binary };
@@ -59,13 +56,36 @@ export async function loadChanges(
   return files.sort((a, b) => comparePaths(a.path, b.path));
 }
 
+type Patches = Map<string, Pick<DiffFile, "hunks" | "binary">>;
+
+const PATCH_TIMEOUT_MS = 20_000;
+
+/** The changed files' patches in a folder on this PC: the whole diff in one git run, without the
+ *  files whose patch is too big to show (`git_patch.rs`). */
+async function localPatches(workspace: string, options: string[]): Promise<Patches> {
+  const args = ["--no-optional-locks", ...PLAIN_PATHS, "diff", ...options];
+  return parsePatch(await invoke<string>("agent_git_patch", { args, cwd: workspace, timeoutMs: PATCH_TIMEOUT_MS }));
+}
+
+/** The same in a remote folder, where a git run returns only the two ends of a long output: the
+ *  files that were cut are read again. */
+async function remotePatches(workspace: string, options: string[], stats: Promise<NumstatEntry[]>): Promise<Patches> {
+  const patch = await runGit(workspace, ["--no-optional-locks", ...PLAIN_PATHS, "diff", ...options]);
+  const { patches, cut } = parseWholeFiles(patch.stdout);
+  if (cut) {
+    const unread = (await stats).filter((n) => !n.binary && !patches.has(n.path));
+    await readCutPatches(workspace, ["--no-optional-locks", "--literal-pathspecs", ...PLAIN_PATHS, "diff", ...options], unread, patches);
+  }
+  return patches;
+}
+
 /** Changed lines one batch of files may have, so their patches fit in what a git run returns
  *  (its first and last 256 KB). A file with more goes alone. */
 const BATCH_LINES = 3000;
 /** Characters of paths per batch: a Windows command line holds 32k. */
 const BATCH_PATH_CHARS = 8000;
-/** Git runs a load may add for the patches its first read cut (~165 ms each on Windows), and
- *  how many at once. Past them the files left stay unread. */
+/** Git runs a load may add for the patches its first read cut, and how many at once. Past them
+ *  the files left stay unread. */
 const MAX_EXTRA_RUNS = 16;
 const EXTRA_RUNS_AT_ONCE = 4;
 
@@ -76,7 +96,7 @@ async function readCutPatches(
   workspace: string,
   diff: string[],
   unread: NumstatEntry[],
-  patches: Map<string, Pick<DiffFile, "hunks" | "binary">>,
+  patches: Patches,
 ): Promise<void> {
   const queue: NumstatEntry[][] = [];
   let batch: NumstatEntry[] = [];
