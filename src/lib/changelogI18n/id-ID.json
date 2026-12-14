@@ -1,4 +1,19 @@
 {
+ "0.9.3": {
+  "added": [
+   "Nama sesi yang terbuka kini ada di bilah judul, di atas chat. Klik untuk mengganti nama sesi, atau buka menunya lewat tombol di sebelahnya.",
+   "Lepas file di mana saja di chat untuk melampirkannya. Sebuah tanda menutupi chat selama Anda menahannya di atas, dan di tampilan terpisah file masuk ke chat di bawah penunjuk."
+  ],
+  "improved": [
+   "Tema terang Nyxs kini berlatar putih dengan abu-abu netral, bukan lagi krem.",
+   "Bilah judul punya garis di seluruh lebarnya, serta ikon baru untuk menu, bilah samping, dan tombol kembali dan maju."
+  ],
+  "fixed": [
+   "Di Windows, pembaruan bisa berhenti dengan \"Insufficient permissions to close Nyxs\" dan harus dimulai lagi. Penginstal kini menunggu sampai Nyxs selesai ditutup.",
+   "Setelah jendela dikecilkan, panel samping tidak kembali ke lebarnya saat jendela dibesarkan lagi.",
+   "File yang dilepas di atas pesan dalam antrean hilang. Kini file itu dilampirkan ke pesan Anda."
+  ]
+ },
  "0.9.2": {
   "added": [
    "Panel samping kini punya tab: setiap halaman browser, setiap terminal, File, Perubahan, dan lainnya terbuka dalam satu panel. Seret tab untuk menatanya; satu tombol di bilah judul menampilkan atau menyembunyikan semuanya.",

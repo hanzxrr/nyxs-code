@@ -1,4 +1,19 @@
 {
+ "0.9.3": {
+  "added": [
+   "Der Name der offenen Sitzung steht jetzt in der Titelleiste über dem Chat. Klick darauf, um die Sitzung umzubenennen, oder öffne ihr Menü über die Schaltfläche daneben.",
+   "Leg Dateien irgendwo auf dem Chat ab, um sie anzuhängen. Ein Hinweis bedeckt den Chat, solange du sie darüber hältst, und in der geteilten Ansicht landen sie im Chat unter dem Mauszeiger."
+  ],
+  "improved": [
+   "Das helle Design von Nyxs hat jetzt einen weißen Hintergrund mit neutralen Grautönen statt des cremefarbenen.",
+   "Die Titelleiste hat eine Linie über die ganze Breite und neue Symbole für das Menü, die Seitenleiste sowie Zurück und Vorwärts."
+  ],
+  "fixed": [
+   "Unter Windows konnte ein Update mit „Insufficient permissions to close Nyxs“ abbrechen und musste neu gestartet werden. Das Installationsprogramm wartet jetzt, bis Nyxs ganz geschlossen ist.",
+   "Nachdem das Fenster verkleinert wurde, bekam der Seitenbereich beim Vergrößern seine Breite nicht zurück.",
+   "Eine Datei, die auf eine Nachricht in der Warteschlange gezogen wurde, ging verloren. Jetzt wird sie an deine Nachricht angehängt."
+  ]
+ },
  "0.9.2": {
   "added": [
    "Die Seitenleiste hat jetzt Tabs: Jede Browserseite, jedes Terminal, Dateien, Änderungen und alles andere öffnen sich in einem einzigen Bereich. Ziehe die Tabs zum Ordnen; eine Schaltfläche in der Titelleiste blendet alles ein oder aus.",

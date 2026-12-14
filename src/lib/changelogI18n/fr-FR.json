@@ -1,4 +1,19 @@
 {
+ "0.9.3": {
+  "added": [
+   "Le nom de la session ouverte s'affiche maintenant dans la barre de titre, au-dessus du chat. Cliquez dessus pour renommer la session, ou ouvrez son menu avec le bouton d'à côté.",
+   "Déposez des fichiers n'importe où sur le chat pour les joindre. Un repère couvre le chat tant que vous les tenez au-dessus et, en vue partagée, ils vont au chat situé sous le pointeur."
+  ],
+  "improved": [
+   "Le thème clair de Nyxs a maintenant un fond blanc et des gris neutres, à la place du ton crème.",
+   "La barre de titre a une ligne sur toute sa largeur, et de nouvelles icônes pour le menu, la barre latérale et les boutons précédent et suivant."
+  ],
+  "fixed": [
+   "Sous Windows, une mise à jour pouvait s'arrêter sur « Insufficient permissions to close Nyxs » et il fallait la relancer. L'installateur attend maintenant que Nyxs ait fini de se fermer.",
+   "Après avoir réduit la fenêtre, le panneau latéral ne retrouvait pas sa largeur quand on l'agrandissait de nouveau.",
+   "Un fichier déposé sur un message en attente était perdu. Il est maintenant joint à votre message."
+  ]
+ },
  "0.9.2": {
   "added": [
    "Le panneau latéral a maintenant des onglets : chaque page du navigateur, chaque terminal, Fichiers, Modifications et le reste s’ouvrent dans un seul panneau. Faites glisser les onglets pour les ranger ; un bouton de la barre de titre affiche ou masque le tout.",

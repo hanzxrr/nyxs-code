@@ -13,6 +13,170 @@ export interface ChangelogEntry {
 
 export const CHANGELOG: ChangelogEntry[] = [
   {
+    "version": "0.9.3",
+    "date": "December 14, 2026",
+    "added": [
+      "The open session's name is now in the title bar, over the chat. Click it to rename the session, or open its menu from the button beside it.",
+      "Drop files anywhere on the chat to attach them. A sign covers the chat while you hold them over it, and in a split view they go to the chat under the pointer."
+    ],
+    "improved": [
+      "Nyxs' light theme now has a white background with neutral greys, instead of the cream one.",
+      "The title bar has a line under its whole width, and new icons for the menu, the sidebar, and going back and forward."
+    ],
+    "fixed": [
+      "On Windows, an update could stop with \"Insufficient permissions to close Nyxs\" and had to be started again. The installer now waits for Nyxs to finish closing.",
+      "After the window was made small, the side panel didn't get its width back when the window grew again.",
+      "A file dropped on a queued message was lost. It's now attached to your message."
+    ],
+    "card": {
+      "v": 1,
+      "slides": [
+        {
+          "title": {
+            "en-US": "Your session's name on top",
+            "es-ES": "El nombre, siempre a la vista",
+            "fr-FR": "Le nom toujours visible",
+            "de-DE": "Der Name immer im Blick",
+            "it-IT": "Il nome sempre in vista",
+            "pt-BR": "O nome sempre à vista",
+            "id-ID": "Nama sesi selalu terlihat",
+            "ja-JP": "セッション名をいつも表示",
+            "ko-KR": "항상 보이는 세션 이름",
+            "hi-IN": "सत्र का नाम हमेशा सामने"
+          },
+          "desc": {
+            "en-US": "The title bar shows the open session. Click its name to change it, or open its menu.",
+            "es-ES": "La barra de título muestra la sesión abierta. Haz clic en el nombre para cambiarlo.",
+            "fr-FR": "La barre de titre montre la session ouverte. Cliquez sur son nom pour le changer.",
+            "de-DE": "Die Titelleiste zeigt die offene Sitzung. Klick auf den Namen, um ihn zu ändern.",
+            "it-IT": "La barra del titolo mostra la sessione aperta. Fai clic sul nome per cambiarlo.",
+            "pt-BR": "A barra de título mostra a sessão aberta. Clique no nome para mudá-lo.",
+            "id-ID": "Bilah judul menampilkan sesi yang terbuka. Klik namanya untuk mengubahnya.",
+            "ja-JP": "開いているセッションをタイトルバーに表示。名前をクリックして変更できます。",
+            "ko-KR": "제목 표시줄에 열린 세션이 보입니다. 이름을 클릭해 바꾸세요.",
+            "hi-IN": "टाइटल बार में खुला सत्र दिखता है। नाम बदलने के लिए उस पर क्लिक करें।"
+          },
+          "scene": {
+            "kind": "icon",
+            "icon": "message"
+          }
+        },
+        {
+          "title": {
+            "en-US": "Drop files anywhere",
+            "es-ES": "Suelta archivos donde sea",
+            "fr-FR": "Déposez-les où vous voulez",
+            "de-DE": "Dateien überall ablegen",
+            "it-IT": "Rilascia i file ovunque",
+            "pt-BR": "Solte arquivos onde quiser",
+            "id-ID": "Lepas file di mana saja",
+            "ja-JP": "ファイルはどこでもドロップ",
+            "ko-KR": "파일을 어디에나 놓으세요",
+            "hi-IN": "फ़ाइलें कहीं भी छोड़ें"
+          },
+          "desc": {
+            "en-US": "Drag them over any part of the chat and they're attached to your message.",
+            "es-ES": "Arrástralos a cualquier parte del chat y se adjuntan a tu mensaje.",
+            "fr-FR": "Glissez vos fichiers n'importe où sur le chat : ils sont joints au message.",
+            "de-DE": "Zieh sie irgendwo auf den Chat, und sie hängen an deiner Nachricht.",
+            "it-IT": "Trascinali in qualsiasi punto della chat e si allegano al messaggio.",
+            "pt-BR": "Arraste para qualquer parte do chat e eles são anexados à sua mensagem.",
+            "id-ID": "Seret ke bagian mana pun di chat dan file dilampirkan ke pesan Anda.",
+            "ja-JP": "チャットのどこにドラッグしても、メッセージに添付されます。",
+            "ko-KR": "채팅 어디로든 끌어오면 메시지에 첨부됩니다.",
+            "hi-IN": "चैट में कहीं भी खींचें, वे आपके संदेश से जुड़ जाएँगी।"
+          },
+          "scene": {
+            "kind": "reply",
+            "quote": {
+              "en-US": "Compare these two files",
+              "es-ES": "Compara estos dos archivos",
+              "fr-FR": "Compare ces deux fichiers",
+              "de-DE": "Vergleiche diese Dateien",
+              "it-IT": "Confronta questi due file",
+              "pt-BR": "Compare estes dois arquivos",
+              "id-ID": "Bandingkan dua file ini",
+              "ja-JP": "この2つを比べて",
+              "ko-KR": "이 두 파일을 비교해 줘",
+              "hi-IN": "इन दो फ़ाइलों की तुलना करो"
+            },
+            "attach": [
+              {
+                "icon": "file",
+                "label": "notes.md"
+              },
+              {
+                "icon": "image",
+                "label": "ui.png"
+              }
+            ]
+          }
+        },
+        {
+          "title": {
+            "en-US": "And also",
+            "es-ES": "Y además",
+            "fr-FR": "Et aussi",
+            "de-DE": "Und außerdem",
+            "it-IT": "E inoltre",
+            "pt-BR": "E também",
+            "id-ID": "Dan juga",
+            "ja-JP": "そのほか",
+            "ko-KR": "그 밖에도",
+            "hi-IN": "और साथ में"
+          },
+          "desc": {
+            "en-US": "The side panel also keeps the width you gave it when the window changes size.",
+            "es-ES": "El panel lateral también conserva su ancho cuando la ventana cambia de tamaño.",
+            "fr-FR": "Le panneau latéral garde aussi sa largeur quand la fenêtre change de taille.",
+            "de-DE": "Auch der Seitenbereich behält seine Breite, wenn sich die Fenstergröße ändert.",
+            "it-IT": "Anche il pannello laterale mantiene la larghezza se la finestra cambia.",
+            "pt-BR": "O painel lateral também mantém a largura quando a janela muda de tamanho.",
+            "id-ID": "Panel samping juga mempertahankan lebarnya saat ukuran jendela berubah.",
+            "ja-JP": "ウィンドウの大きさが変わっても、サイドパネルの幅は保たれます。",
+            "ko-KR": "창 크기가 바뀌어도 사이드 패널의 너비가 유지됩니다.",
+            "hi-IN": "विंडो का आकार बदलने पर भी साइड पैनल की चौड़ाई बनी रहती है।"
+          },
+          "scene": {
+            "kind": "list",
+            "items": [
+              {
+                "tag": "improved",
+                "text": {
+                  "en-US": "The light theme is now white",
+                  "es-ES": "El tema claro ahora es blanco",
+                  "fr-FR": "Le thème clair est maintenant blanc",
+                  "de-DE": "Das helle Design ist jetzt weiß",
+                  "it-IT": "Il tema chiaro ora è bianco",
+                  "pt-BR": "O tema claro agora é branco",
+                  "id-ID": "Tema terang kini putih",
+                  "ja-JP": "ライトテーマが白い背景に",
+                  "ko-KR": "라이트 테마 배경이 흰색으로",
+                  "hi-IN": "लाइट थीम अब सफ़ेद है"
+                }
+              },
+              {
+                "tag": "fixed",
+                "text": {
+                  "en-US": "Updates no longer stop while closing Nyxs",
+                  "es-ES": "Las actualizaciones ya no se paran al cerrar Nyxs",
+                  "fr-FR": "La mise à jour ne bloque plus à la fermeture",
+                  "de-DE": "Updates stoppen nicht mehr beim Schließen",
+                  "it-IT": "Gli aggiornamenti non si bloccano più in chiusura",
+                  "pt-BR": "As atualizações não param mais ao fechar o Nyxs",
+                  "id-ID": "Pembaruan tidak lagi terhenti saat menutup Nyxs",
+                  "ja-JP": "更新がNyxsの終了中に止まる問題を修正",
+                  "ko-KR": "Nyxs 종료 중 업데이트가 멈추지 않음",
+                  "hi-IN": "Nyxs बंद होते समय अपडेट अब नहीं रुकता"
+                }
+              }
+            ]
+          }
+        }
+      ]
+    }
+  },
+  {
     "version": "0.9.2",
     "date": "December 14, 2026",
     "added": [

@@ -1,4 +1,19 @@
 {
+ "0.9.3": {
+  "added": [
+   "O nome da sessão aberta agora fica na barra de título, acima do chat. Clique nele para renomear a sessão ou abra o menu dela pelo botão ao lado.",
+   "Solte arquivos em qualquer parte do chat para anexá-los. Um aviso cobre o chat enquanto você os segura por cima e, na visualização dividida, eles vão para o chat sob o ponteiro."
+  ],
+  "improved": [
+   "O tema claro do Nyxs agora tem fundo branco com cinzas neutros, no lugar do tom creme.",
+   "A barra de título tem uma linha em toda a largura e novos ícones para o menu, a barra lateral e os botões de voltar e avançar."
+  ],
+  "fixed": [
+   "No Windows, uma atualização podia parar com “Insufficient permissions to close Nyxs” e era preciso começar de novo. O instalador agora espera o Nyxs terminar de fechar.",
+   "Depois de diminuir a janela, o painel lateral não recuperava a largura quando ela voltava a crescer.",
+   "Um arquivo solto sobre uma mensagem na fila se perdia. Agora ele é anexado à sua mensagem."
+  ]
+ },
  "0.9.2": {
   "added": [
    "O painel lateral agora tem abas: cada página do navegador, cada terminal, Arquivos, Alterações e o resto abrem em um só painel. Arraste as abas para organizá-las; um botão na barra de título mostra ou oculta tudo.",
