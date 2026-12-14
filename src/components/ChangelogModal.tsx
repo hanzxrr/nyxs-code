@@ -1,6 +1,8 @@
 import { useEffect, useState } from "react";
 import { Dialog, DialogHeader, DialogTitle } from "@/components/ui/dialog";
-import { CHANGELOG, type ChangelogEntry } from "@/lib/changelog";
+import { ViewFailure } from "@/components/ViewErrorBoundary";
+// The type only: the list is half a megabyte, loaded when this opens and not at start-up.
+import type { ChangelogEntry } from "@/lib/changelog";
 import { formatChangelogDate, loadChangelogTranslation, localizeEntry, type ChangelogTranslation } from "@/lib/changelogTranslations";
 import { useLanguageSetting, useTranslations } from "@/lib/i18n";
 import { DEFAULT_LANG, isLangCode } from "@/lib/i18nLocales";
@@ -58,15 +60,42 @@ export function ChangelogModal({ open, onClose }: { open: boolean; onClose: () =
   }, [open, lang]);
   // Until this language's file is here the English shows, so the list never waits on it.
   const data = translation?.lang === lang ? translation.data : null;
+
+  const [entries, setEntries] = useState<ChangelogEntry[] | null>(null);
+  const [failure, setFailure] = useState<Error | null>(null);
+  const [tries, setTries] = useState(0);
+  useEffect(() => {
+    if (!open || entries) return;
+    let live = true;
+    void import("@/lib/changelog").then((m) => m.CHANGELOG).then(
+      (list) => {
+        if (live) setEntries(list);
+      },
+      (e: unknown) => {
+        if (live) setFailure(e instanceof Error ? e : new Error(String(e)));
+      },
+    );
+    return () => {
+      live = false;
+    };
+  }, [open, entries, tries]);
+  // Opening it again tries again, without the last notice showing meanwhile.
+  const close = () => {
+    setFailure(null);
+    onClose();
+  };
+
   return (
-    <Dialog open={open} onClose={onClose} className="max-w-2xl max-h-[80vh]">
+    // It shows once there's something in it: the list takes a moment, and an empty window that then
+    // grows would jump.
+    <Dialog open={open && !!(entries ?? failure)} onClose={close} className="max-w-2xl max-h-[80vh]">
       <DialogHeader className="px-5 pt-4 pb-3">
         <DialogTitle className="text-[16px]">{t.whatsNew}</DialogTitle>
       </DialogHeader>
       <div className="overflow-y-auto custom-scrollbar px-5 pb-5 space-y-4">
-        {CHANGELOG.map((entry) => (
-          <Entry key={entry.version} entry={localizeEntry(entry, data)} lang={lang} />
-        ))}
+        {entries
+          ? entries.map((entry) => <Entry key={entry.version} entry={localizeEntry(entry, data)} lang={lang} />)
+          : failure && <ViewFailure error={failure} onRetry={() => setTries((n) => n + 1)} onClose={close} />}
       </div>
     </Dialog>
   );
