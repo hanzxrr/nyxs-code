@@ -1,6 +1,6 @@
 use std::collections::{HashMap, VecDeque};
 use std::fs;
-use std::io::{BufReader, BufWriter, Read, Write};
+use std::io::Write;
 use std::path::{Path, PathBuf};
 use std::sync::atomic::{AtomicBool, AtomicU64, Ordering};
 use std::sync::{Arc, Mutex, OnceLock};
@@ -11,6 +11,9 @@ use serde::{Deserialize, Serialize};
 use crate::agent::text_io::write_atomic;
 
 mod embed;
+mod vectors;
+
+use vectors::{push_record, Query, Vectors, VECTORS_FILE};
 
 pub(crate) const DEFAULT_MAX_FILE_BYTES: u64 = 1_500_000;
 
@@ -94,10 +97,10 @@ struct IndexEntry {
 }
 
 /// The index in memory. On disk it is two files in the project's `rag/` folder:
-/// - `vectors.bin`: a header (`VECTORS_MAGIC`, dim and model) and then one record per vector
-///   (hash length as `u16`, the hash, `dim` little-endian `f32`). New vectors are appended, so a
-///   save writes only what's new; it is rewritten whole only for another model or when too much
-///   of it is no longer used (`COMPACT_SPARE`).
+/// - `vectors.bin`: a header (dim and model) and then one record per vector (hash length as `u16`,
+///   the hash, `dim` little-endian `f32`). New vectors are appended, so a save writes only what's
+///   new; it is rewritten whole only for another model or when too much of it is no longer used
+///   (`COMPACT_SPARE`). Memory only has a smaller copy of them (`Vectors`).
 /// - `meta.json`: the model, dim and where each chunk is with the hash of its vector.
 ///
 /// A crash between the two writes leaves vectors no entry uses (harmless) or entries whose
@@ -107,22 +110,10 @@ struct Index {
     model: String,
     dim: usize,
     entries: Vec<IndexEntry>,
-    /// Every vector in `vectors.bin`, used or not, one after another (`dim` floats each).
-    vectors: Vec<f32>,
-    /// The slot of each hash's vector.
-    slots: HashMap<String, usize>,
-    /// How many vectors `vectors` has (a hash written twice takes two slots).
-    count: usize,
-    /// Length of `vectors.bin` up to its last whole record: an append goes there.
-    bin_len: u64,
+    /// Every vector in `vectors.bin`, used or not.
+    vectors: Vectors,
     /// `vectors.bin` matches this model and dim, so new vectors can be appended to it.
     bin_ok: bool,
-}
-
-impl Index {
-    fn vector(&self, slot: usize) -> &[f32] {
-        &self.vectors[slot * self.dim..(slot + 1) * self.dim]
-    }
 }
 
 #[derive(Serialize, Deserialize)]
@@ -174,15 +165,11 @@ pub struct Stats {
 }
 
 const META_FILE: &str = "meta.json";
-const VECTORS_FILE: &str = "vectors.bin";
-/// The compacted vectors until they take `vectors.bin`'s place.
-const COMPACTING_FILE: &str = "vectors.bin.compacting";
 /// Held by the Nyxs that is saving; always empty.
 const LOCK_FILE: &str = "index.lock";
 /// The index before `vectors.bin`, migrated on first load.
 const LEGACY_FILE: &str = "index.json";
 const META_VERSION: u32 = 2;
-const VECTORS_MAGIC: &[u8; 8] = b"NYXSVEC1";
 /// Below this many vectors `vectors.bin` is never compacted: rewriting it would cost more than
 /// the space it frees.
 const COMPACT_MIN: usize = 1024;
@@ -221,8 +208,8 @@ fn cache() -> std::sync::MutexGuard<'static, HashMap<PathBuf, Cached>> {
         .unwrap_or_else(|e| e.into_inner())
 }
 
-/// An index takes as much memory as its vectors (134 MB for this project's 13,000 chunks), so
-/// one nobody has used for this long is let go: reading it again takes a fraction of a second.
+/// An index takes tens of megabytes of memory (38 for this project's 13,000 chunks), so one
+/// nobody has used for this long is let go: reading it again takes a fraction of a second.
 const IDLE: Duration = Duration::from_secs(10 * 60);
 
 fn drop_idle<V>(all: &mut HashMap<impl Eq + std::hash::Hash, V>, used: impl Fn(&V) -> Instant) {
@@ -254,81 +241,13 @@ fn file_stamp(p: &Path) -> Option<Stamp> {
     Some((meta.len(), meta.modified().ok()))
 }
 
-fn vectors_header(model: &str, dim: usize) -> Vec<u8> {
-    let mut h = VECTORS_MAGIC.to_vec();
-    h.extend_from_slice(&(dim as u32).to_le_bytes());
-    h.extend_from_slice(&(model.len() as u32).to_le_bytes());
-    h.extend_from_slice(model.as_bytes());
-    h
-}
-
-fn push_record(buf: &mut Vec<u8>, hash: &str, v: &[f32]) {
-    buf.extend_from_slice(&(hash.len() as u16).to_le_bytes());
-    buf.extend_from_slice(hash.as_bytes());
-    for x in v {
-        buf.extend_from_slice(&x.to_le_bytes());
-    }
-}
-
-/// Fills `buf` unless the file ends first.
-fn read_whole(r: &mut impl Read, buf: &mut [u8]) -> std::io::Result<bool> {
-    match r.read_exact(buf) {
-        Ok(()) => Ok(true),
-        Err(e) if e.kind() == std::io::ErrorKind::UnexpectedEof => Ok(false),
-        Err(e) => Err(e),
-    }
-}
-
-/// Reads the vectors of a `vectors.bin` of `len` bytes into `idx` if its header is for `idx`'s
-/// model and dim. A record a crash cut short at the end is left out (and overwritten by the next
-/// append). Room for the vectors is asked for once: growing as they come took twice their size.
-fn read_vectors(mut r: impl Read, len: u64, idx: &mut Index) -> std::io::Result<()> {
-    let header = vectors_header(&idx.model, idx.dim);
-    let mut start = vec![0; header.len()];
-    if !read_whole(&mut r, &mut start)? || start != header {
-        return Ok(());
-    }
-    let size = idx.dim * 4;
-    let mut at = header.len();
-    let (mut head, mut record) = ([0u8; 2], Vec::new());
-    while read_whole(&mut r, &mut head)? {
-        let hash_len = u16::from_le_bytes(head) as usize;
-        record.resize(hash_len + size, 0);
-        if !read_whole(&mut r, &mut record)? {
-            break;
-        }
-        let Ok(hash) = std::str::from_utf8(&record[..hash_len]) else {
-            break;
-        };
-        if idx.count == 0 {
-            let records = (len as usize).saturating_sub(at) / (2 + record.len());
-            idx.vectors.reserve_exact(records * idx.dim);
-            idx.slots.reserve(records);
-        }
-        idx.vectors.extend(
-            record[hash_len..]
-                .as_chunks::<4>()
-                .0
-                .iter()
-                .map(|b| f32::from_le_bytes(*b)),
-        );
-        let slot = idx.count;
-        idx.slots.entry(hash.to_string()).or_insert(slot);
-        idx.count += 1;
-        at += 2 + record.len();
-    }
-    idx.bin_len = at as u64;
-    idx.bin_ok = true;
-    Ok(())
-}
-
-/// The entries for `current` that have a vector in `slots`, once per place.
-fn entries_for(current: &[ChunkRef], slots: &HashMap<String, usize>) -> Vec<IndexEntry> {
+/// The entries for `current` that have a vector, once per place.
+fn entries_for(current: &[ChunkRef], vectors: &Vectors) -> Vec<IndexEntry> {
     let mut seen = std::collections::HashSet::new();
     current
         .iter()
         .filter_map(|c| {
-            let slot = *slots.get(&c.hash)?;
+            let slot = vectors.slot(&c.hash)?;
             if !seen.insert((c.path.as_str(), c.start_line)) {
                 return None;
             }
@@ -403,13 +322,16 @@ fn read_index(workspace: &str) -> Result<Arc<Index>, String> {
     match fs::File::open(&bin_p) {
         Ok(f) => {
             let len = bin_stamp.map_or(0, |(len, _)| len);
-            read_vectors(BufReader::with_capacity(1 << 20, f), len, &mut idx)
-                .map_err(|e| unreadable(&bin_p, e))?;
+            let read = Vectors::read(f, len, &idx.model, idx.dim);
+            if let Some(vectors) = read.map_err(|e| unreadable(&bin_p, e))? {
+                idx.vectors = vectors;
+                idx.bin_ok = true;
+            }
         }
         Err(e) if e.kind() == std::io::ErrorKind::NotFound => {}
         Err(e) => return Err(unreadable(&bin_p, e)),
     }
-    idx.entries = entries_for(&meta.entries, &idx.slots);
+    idx.entries = entries_for(&meta.entries, &idx.vectors);
     let index = Arc::new(idx);
     let cached = Cached {
         meta: meta_stamp,
@@ -446,93 +368,34 @@ fn remember(dir: &Path, idx: Index) -> Arc<Index> {
     index
 }
 
-/// An index with only the vectors `current` uses, and the `vectors.bin` that holds them.
+/// An index with only the vectors `current` uses, and the `vectors.bin` that holds them. They come
+/// from `lookup` as the service gave them: the copies in memory can't be written.
 fn build_whole<'a>(
     model: &str,
     dim: usize,
     current: &[ChunkRef],
     lookup: impl Fn(&str) -> Option<&'a [f32]>,
 ) -> (Index, Vec<u8>) {
-    let mut idx = Index {
-        model: model.to_string(),
-        dim,
-        bin_ok: true,
-        ..Default::default()
-    };
-    let mut bin = vectors_header(model, dim);
+    let mut vectors = Vectors::new(model, dim);
+    let mut bin = vectors::header(model, dim);
     for c in current {
-        if idx.slots.contains_key(&c.hash) {
+        if vectors.slot(&c.hash).is_some() {
             continue;
         }
         let Some(v) = lookup(&c.hash).filter(|v| v.len() == dim) else {
             continue;
         };
         push_record(&mut bin, &c.hash, v);
-        idx.vectors.extend_from_slice(v);
-        idx.slots.insert(c.hash.clone(), idx.count);
-        idx.count += 1;
+        vectors.add(&c.hash, v);
     }
-    idx.bin_len = bin.len() as u64;
-    idx.entries = entries_for(current, &idx.slots);
+    let idx = Index {
+        model: model.to_string(),
+        dim,
+        entries: entries_for(current, &vectors),
+        vectors,
+        bin_ok: true,
+    };
     (idx, bin)
-}
-
-/// Rewrites `vectors.bin` with only the vectors the entries use, and drops the others from `idx`.
-/// For an index already saved whole: `meta.json` says where the chunks are by their hash, not by
-/// their place in the file, so it goes with the file of before and with the new one, and the new
-/// one only takes its place once complete. On any failure the one of before stays.
-fn compact(dir: &Path, idx: &mut Index) -> std::io::Result<()> {
-    let mut kept: Vec<(usize, &str)> = Vec::new();
-    for e in &idx.entries {
-        kept.push((e.slot, &e.hash));
-    }
-    kept.sort_unstable();
-    kept.dedup_by_key(|(slot, _)| *slot);
-
-    // Always the same name, so one a crash left behind is written over and not added to.
-    let tmp = dir.join(COMPACTING_FILE);
-    let mut len = 0;
-    let written = fs::File::create(&tmp)
-        .and_then(|f| {
-            let mut w = BufWriter::with_capacity(1 << 20, f);
-            let mut piece = vectors_header(&idx.model, idx.dim);
-            for (slot, hash) in &kept {
-                w.write_all(&piece)?;
-                len += piece.len() as u64;
-                piece.clear();
-                push_record(&mut piece, hash, idx.vector(*slot));
-            }
-            w.write_all(&piece)?;
-            len += piece.len() as u64;
-            w.into_inner().map_err(|e| e.into_error())?.sync_all()
-        })
-        .and_then(|()| fs::rename(&tmp, dir.join(VECTORS_FILE)));
-    if let Err(e) = written {
-        let _ = fs::remove_file(&tmp);
-        return Err(e);
-    }
-
-    // The vectors move down in place: there's never a second copy of them in memory.
-    let slots: HashMap<String, usize> = kept
-        .iter()
-        .enumerate()
-        .map(|(new, (_, hash))| (hash.to_string(), new))
-        .collect();
-    let old_slots: Vec<usize> = kept.iter().map(|(slot, _)| *slot).collect();
-    let dim = idx.dim;
-    for (new, old) in old_slots.iter().enumerate() {
-        idx.vectors
-            .copy_within(old * dim..(old + 1) * dim, new * dim);
-    }
-    idx.vectors.truncate(old_slots.len() * dim);
-    idx.vectors.shrink_to_fit();
-    for e in &mut idx.entries {
-        e.slot = slots[&e.hash];
-    }
-    idx.count = slots.len();
-    idx.slots = slots;
-    idx.bin_len = len;
-    Ok(())
 }
 
 fn write_meta(dir: &Path, idx: &Index) -> Result<(), String> {
@@ -703,7 +566,7 @@ fn cut(rel: &str, content: &str, shown: &str, out: &mut Vec<Chunk>) {
 fn known_hashes(workspace: &str, model: &str) -> Result<std::collections::HashSet<String>, String> {
     let idx = read_index(workspace)?;
     Ok(if idx.model == model {
-        idx.slots.keys().cloned().collect()
+        idx.vectors.hashes().cloned().collect()
     } else {
         Default::default()
     })
@@ -1175,28 +1038,27 @@ pub(crate) fn save(
     static ONE_AT_A_TIME: Mutex<()> = Mutex::new(());
     let _guard = ONE_AT_A_TIME.lock().unwrap_or_else(|e| e.into_inner());
     let dir = rag_dir(workspace);
-    let _other_nyxs = lock_index(&dir)?;
+    let other_nyxs = lock_index(&dir)?;
     let old = read_index(workspace)?;
     // Vectors of another size under the same name mean the service changed models: they start
     // a new index instead of being dropped against the old size, which left it stuck forever.
     let incoming_dim = new_entries.first().map(|e| e.vector.len());
     let same_model =
         old.model == model && incoming_dim.is_none_or(|d| old.dim == 0 || d == old.dim);
-    let in_old = |h: &str| {
-        if same_model {
-            old.slots.get(h).copied()
-        } else {
-            None
-        }
-    };
+    // Read from the files of before `vectors.bin`, which couldn't be written: starting it now with
+    // the new vectors alone would leave the others behind.
+    if same_model && !old.bin_ok && old.vectors.count() > 0 {
+        return Err(format!(
+            "Couldn't move the index in {} to its new files",
+            dir.display()
+        ));
+    }
+    let in_old = |h: &str| same_model && old.vectors.slot(h).is_some();
     let mut dim = if same_model { old.dim } else { 0 };
     let mut fresh: Vec<(String, Vec<f32>)> = Vec::new();
     let mut fresh_at: HashMap<String, usize> = HashMap::new();
     for e in new_entries {
-        if e.hash.len() > u16::MAX as usize
-            || in_old(&e.hash).is_some()
-            || fresh_at.contains_key(&e.hash)
-        {
+        if e.hash.len() > u16::MAX as usize || in_old(&e.hash) || fresh_at.contains_key(&e.hash) {
             continue;
         }
         let v = normalize(e.vector);
@@ -1213,9 +1075,9 @@ pub(crate) fn save(
     let used: std::collections::HashSet<&str> = current
         .iter()
         .map(|c| c.hash.as_str())
-        .filter(|h| in_old(h).is_some() || fresh_at.contains_key(*h))
+        .filter(|h| in_old(h) || fresh_at.contains_key(*h))
         .collect();
-    let total = old.count + fresh.len();
+    let total = old.vectors.count() + fresh.len();
     let can_append = same_model && old.bin_ok && old.dim == dim && !used.is_empty();
     let too_much_spare = total > COMPACT_MIN && (total - used.len()) * COMPACT_SPARE > total;
 
@@ -1223,11 +1085,8 @@ pub(crate) fn save(
         if used.is_empty() {
             dim = 0;
         }
-        let lookup = |h: &str| {
-            in_old(h)
-                .map(|s| old.vector(s))
-                .or_else(|| fresh_at.get(h).map(|&i| fresh[i].1.as_slice()))
-        };
+        // Nothing of the old index goes on: it's another model's, has no vectors or none is used.
+        let lookup = |h: &str| fresh_at.get(h).map(|&i| fresh[i].1.as_slice());
         let (idx, bin) = build_whole(model, dim, current, lookup);
         persist_whole(&dir, &idx, &bin)?;
         idx
@@ -1237,27 +1096,34 @@ pub(crate) fn save(
             push_record(&mut records, h, v);
         }
         if !records.is_empty() {
-            append_vectors(&dir, old.bin_len, &records)?;
+            append_vectors(&dir, old.vectors.end(), &records)?;
         }
         // Take the cached index to extend it instead of copying every vector.
         cache().remove(&dir.join(META_FILE));
         let mut idx = Arc::try_unwrap(old).unwrap_or_else(|shared| (*shared).clone());
-        idx.vectors.reserve_exact(fresh.len() * dim);
-        for (h, v) in fresh {
-            idx.vectors.extend_from_slice(&v);
-            let slot = idx.count;
-            idx.slots.entry(h).or_insert(slot);
-            idx.count += 1;
+        idx.vectors.reserve(fresh.len());
+        for (h, v) in &fresh {
+            idx.vectors.add(h, v);
         }
-        idx.bin_len += records.len() as u64;
-        idx.entries = entries_for(current, &idx.slots);
+        idx.entries = entries_for(current, &idx.vectors);
         write_meta(&dir, &idx)?;
-        if too_much_spare {
-            if let Err(e) = compact(&dir, &mut idx) {
+        // `meta.json` says where the chunks are by their hash, not by their place in the file, so it
+        // goes with the file of before and with the compacted one. Never without the lock: another
+        // Nyxs could be adding to the file it replaces.
+        if too_much_spare && other_nyxs.is_some() {
+            let kept: Vec<(usize, &str)> = idx
+                .entries
+                .iter()
+                .map(|e| (e.slot, e.hash.as_str()))
+                .collect();
+            if let Err(e) = idx.vectors.compact(&dir, &idx.model, &kept) {
                 log::warn!(
                     "[rag] couldn't compact {}, left as it was: {e}",
                     dir.display()
                 );
+            }
+            for e in &mut idx.entries {
+                e.slot = idx.vectors.slot(&e.hash).unwrap_or(e.slot);
             }
         }
         idx
@@ -1340,6 +1206,10 @@ pub(crate) struct Ranked {
     pub score: f32,
 }
 
+/// How many more candidates than asked for are scored again from the file: the copies in memory
+/// tell apart all but nearly equal ones, which may swap places around the last.
+const RESCORE_EXTRA: usize = 16;
+
 /// The `n` indexed chunks closest to `vector` among those whose path `keep` lets through, best
 /// first. None while the project has no semantic index.
 pub(crate) fn vector_ranked(
@@ -1352,35 +1222,42 @@ pub(crate) fn vector_ranked(
     if idx.entries.is_empty() || n == 0 {
         return Ok(Vec::new());
     }
-    let q = normalize(vector);
-    if q.len() != idx.dim {
+    if vector.len() != idx.dim {
         return Err(format!(
             "Query dimension ({}) ≠ index dimension ({}). Did the embeddings model change? Re-index.",
-            q.len(),
+            vector.len(),
             idx.dim
         ));
     }
+    let q = Query::new(normalize(vector));
     let mut scored: Vec<(f32, &IndexEntry)> = idx
         .entries
         .iter()
         .filter(|e| keep(&e.path))
-        .map(|e| {
-            let dot: f32 = idx
-                .vector(e.slot)
-                .iter()
-                .zip(q.iter())
-                .map(|(a, b)| a * b)
-                .sum();
-            (dot, e)
-        })
+        .map(|e| (idx.vectors.score(&q, e.slot), e))
         .collect();
-    // Only the best `n` are ordered: picking them is linear, sorting all would be n log n.
+    // Only the best are ordered: picking them is linear, sorting all would be n log n.
     let best_first = |a: &(f32, &IndexEntry), b: &(f32, &IndexEntry)| b.0.total_cmp(&a.0);
-    if scored.len() > n {
-        scored.select_nth_unstable_by(n - 1, best_first);
-        scored.truncate(n);
+    let candidates = n.saturating_add(RESCORE_EXTRA);
+    if scored.len() > candidates {
+        scored.select_nth_unstable_by(candidates - 1, best_first);
+        scored.truncate(candidates);
+    }
+    let found: Vec<(usize, &str)> = scored
+        .iter()
+        .map(|(_, e)| (e.slot, e.hash.as_str()))
+        .collect();
+    match idx.vectors.exact(&rag_dir(workspace), &q, &found) {
+        Ok(exact) => {
+            for (score, e) in &mut scored {
+                *score = exact[&e.slot];
+            }
+        }
+        // Another Nyxs wrote the file anew, or it can't be read now: theirs are close enough.
+        Err(e) => log::debug!("[rag] ranking by the vectors in memory: {e}"),
     }
     scored.sort_by(best_first);
+    scored.truncate(n);
     Ok(scored
         .into_iter()
         .map(|(score, e)| Ranked {
@@ -1856,7 +1733,10 @@ mod tests {
             2 + 2 + 2 * 4,
             "only h2 was added"
         );
-        assert_eq!((reread.count, reread.bin_len), (2, after.len() as u64));
+        assert_eq!(
+            (reread.vectors.count(), reread.vectors.end()),
+            (2, after.len() as u64)
+        );
         assert_eq!(again.unwrap().chunks, 1);
         assert!(last.starts_with(&after) && last.len() == after.len() + 2 + 2 + 2 * 4);
     }
@@ -1936,7 +1816,7 @@ mod tests {
         std::thread::sleep(Duration::from_millis(300));
         let waited = !saving.is_finished();
         // It leaves a shorter file, as compacting does: h1 and its own h2, without `gone`.
-        let mut bin = vectors_header("m", 2);
+        let mut bin = vectors::header("m", 2);
         push_record(&mut bin, "h1", &[1.0, 0.0]);
         push_record(&mut bin, "h2", &[0.0, 1.0]);
         fs::write(dir.join(VECTORS_FILE), &bin).unwrap();
@@ -1950,7 +1830,7 @@ mod tests {
         assert!(waited);
         assert_eq!(stats.chunks, 3, "nobody's vectors were lost");
         assert!(after.starts_with(&bin), "added after what the other left");
-        assert_eq!((reread.count, reread.entries.len()), (3, 3));
+        assert_eq!((reread.vectors.count(), reread.entries.len()), (3, 3));
     }
 
     #[test]
@@ -1982,12 +1862,35 @@ mod tests {
         refs
     }
 
-    /// Each entry's place and its vector.
-    fn contents(idx: &Index) -> Vec<(usize, Vec<f32>)> {
-        idx.entries
-            .iter()
-            .map(|e| (e.start_line, idx.vector(e.slot).to_vec()))
-            .collect()
+    /// Every record of a project's `vectors.bin`: its hash and the bytes of its vector.
+    fn records(ws: &str, model: &str, dim: usize) -> Vec<(String, Vec<u8>)> {
+        let bin = fs::read(rag_dir(ws).join(VECTORS_FILE)).unwrap();
+        let header = vectors::header(model, dim);
+        assert!(bin.starts_with(&header));
+        let mut rest = &bin[header.len()..];
+        let mut all = Vec::new();
+        while !rest.is_empty() {
+            let hash_len = u16::from_le_bytes([rest[0], rest[1]]) as usize;
+            let (record, next) = rest.split_at(2 + hash_len + dim * 4);
+            let hash = String::from_utf8(record[2..2 + hash_len].to_vec()).unwrap();
+            all.push((hash, record[2 + hash_len..].to_vec()));
+            rest = next;
+        }
+        all
+    }
+
+    fn bytes_of(v: &[f32]) -> Vec<u8> {
+        v.iter().flat_map(|x| x.to_le_bytes()).collect()
+    }
+
+    /// Each entry's place and its vector's bytes, taken from the file where memory says it is.
+    fn contents(ws: &str, idx: &Index) -> Vec<(usize, Vec<u8>)> {
+        let all = records(ws, &idx.model, idx.dim);
+        let of = |e: &IndexEntry| {
+            assert_eq!(all[e.slot].0, e.hash, "the slot is another chunk's");
+            (e.start_line, all[e.slot].1.clone())
+        };
+        idx.entries.iter().map(of).collect()
     }
 
     fn reread(ws: &str) -> Arc<Index> {
@@ -2003,12 +1906,15 @@ mod tests {
         let refs = numbered(&ws_str, many);
         let bin = rag_dir(&ws_str).join(VECTORS_FILE);
         let full = fs::metadata(&bin).unwrap().len();
-        let whole = contents(&load_index(&ws_str));
+        let whole = contents(&ws_str, &load_index(&ws_str));
 
         // A fifth unused: they stay, for when that text comes back.
         let some: Vec<ChunkRef> = refs[..many - many / 5].to_vec();
         store(ws_str.clone(), "m".into(), vec![], some).unwrap();
-        let (kept_len, kept) = (fs::metadata(&bin).unwrap().len(), load_index(&ws_str).count);
+        let (kept_len, kept) = (
+            fs::metadata(&bin).unwrap().len(),
+            load_index(&ws_str).vectors.count(),
+        );
         // One more than that. The ones used are every other place, from the second.
         let used: Vec<ChunkRef> = refs[1..]
             .iter()
@@ -2023,6 +1929,7 @@ mod tests {
         store(ws_str.clone(), "m".into(), vec![], used.clone()).unwrap();
         let (compacted, read_again) = (load_index(&ws_str), reread(&ws_str));
         let small = fs::metadata(&bin).unwrap().len();
+        let compacted_contents = [&compacted, &read_again].map(|i| contents(&ws_str, i));
         let after = store(
             ws_str.clone(),
             "m".into(),
@@ -2035,13 +1942,24 @@ mod tests {
         let _ = fs::remove_dir_all(&ws);
         assert_eq!((kept_len, kept), (full, many));
         for idx in [&compacted, &read_again] {
-            assert_eq!((idx.count, idx.bin_len), (used.len(), small));
-            assert_eq!(contents(idx), expected, "each chunk keeps its own vector");
-            assert!(idx.slots.len() == used.len() && !idx.slots.contains_key("h0000"));
+            assert_eq!(
+                (idx.vectors.count(), idx.vectors.end()),
+                (used.len(), small)
+            );
+            assert_eq!(idx.vectors.hashes().count(), used.len());
+            assert_eq!(idx.vectors.slot("h0000"), None);
         }
+        assert!(
+            compacted_contents.iter().all(|c| *c == expected),
+            "each chunk keeps its own vector"
+        );
         assert!(small < full);
         assert_eq!(after.chunks, used.len() + 1);
-        assert_eq!(last.count, used.len() + 1, "new ones are added after it");
+        assert_eq!(
+            last.vectors.count(),
+            used.len() + 1,
+            "new ones are added after it"
+        );
     }
 
     #[test]
@@ -2051,34 +1969,322 @@ mod tests {
         let dir = rag_dir(&ws_str);
         let refs = numbered(&ws_str, COMPACT_MIN + 10);
         let used: Vec<ChunkRef> = refs.iter().step_by(2).cloned().collect();
-        let before: Vec<_> = contents(&load_index(&ws_str))
+        let before: Vec<_> = contents(&ws_str, &load_index(&ws_str))
             .into_iter()
             .step_by(2)
             .collect();
         // Closed while it wrote the new file: half of it is left, and the old one whole.
-        fs::write(dir.join(COMPACTING_FILE), b"NYXSVEC1 half").unwrap();
+        fs::write(dir.join(vectors::COMPACTING_FILE), b"NYXSVEC1 half").unwrap();
         let with_leftover = load_index(&ws_str).entries.len();
         store(ws_str.clone(), "m".into(), vec![], used.clone()).unwrap();
-        let leftover = dir.join(COMPACTING_FILE).exists();
-        let after = contents(&reread(&ws_str));
+        let leftover = dir.join(vectors::COMPACTING_FILE).exists();
+        let after = contents(&ws_str, &reread(&ws_str));
 
         // It can't put the new file in place: the save counts all the same, with the old one.
-        fs::create_dir(dir.join(COMPACTING_FILE)).unwrap();
+        fs::create_dir(dir.join(vectors::COMPACTING_FILE)).unwrap();
         let fewer: Vec<ChunkRef> = used.iter().step_by(2).cloned().collect();
         let more: Vec<StoredInput> = (0..COMPACT_MIN)
             .map(|i| vector(&format!("x{i}"), vec![2.0, i as f32]))
             .collect();
         let stats = store(ws_str.clone(), "m".into(), more, fewer.clone()).unwrap();
         let uncompacted = reread(&ws_str);
-        let _ = fs::remove_dir(dir.join(COMPACTING_FILE));
+        let _ = fs::remove_dir(dir.join(vectors::COMPACTING_FILE));
         rag_clear(ws_str).unwrap();
         let _ = fs::remove_dir_all(&ws);
         assert_eq!(with_leftover, refs.len());
         assert!(!leftover);
         assert_eq!(after, before);
         assert_eq!(stats.chunks, fewer.len());
-        assert_eq!(uncompacted.count, used.len() + COMPACT_MIN);
+        assert_eq!(uncompacted.vectors.count(), used.len() + COMPACT_MIN);
         assert_eq!(uncompacted.entries.len(), fewer.len());
+    }
+
+    /// Vectors that are hard to keep in 8 bits, with the one `save` makes of each (unit length).
+    fn hard_vectors() -> Vec<(String, Vec<f32>)> {
+        let mut raw: Vec<Vec<f32>> = vec![
+            vec![0.0; 8],
+            vec![f32::MAX, f32::MIN, 1.0, 0.0, 0.0, 0.0, 0.0, 0.0],
+            vec![1e-30; 8],
+            vec![f32::MIN_POSITIVE, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0],
+            vec![1.0, 1e-7, -1e-7, 0.0, -0.0, 0.5, -0.5, 1e-3],
+            vec![0.1, 0.2, 0.3, 0.4, 0.5, 0.6, 0.7, 0.8],
+        ];
+        // None of these is a whole number of steps of its scale.
+        raw.extend((0..COMPACT_MIN * 2).map(|i| {
+            (0..8)
+                .map(|j| ((i * 8 + j) as f32 * 0.7).sin() / 3.0)
+                .collect()
+        }));
+        raw.into_iter()
+            .enumerate()
+            .map(|(i, v)| (format!("h{i:04}"), v))
+            .collect()
+    }
+
+    #[test]
+    fn the_file_keeps_every_vector_byte_for_byte() {
+        let ws = tmp_ws("bytes");
+        let ws_str = ws.to_string_lossy().to_string();
+        let all = hard_vectors();
+        let expected: HashMap<&str, Vec<u8>> = all
+            .iter()
+            .map(|(h, v)| (h.as_str(), bytes_of(&normalize(v.clone()))))
+            .collect();
+        let check = |step: &str, hashes: &[&str]| {
+            for (from, idx) in [("memory", load_index(&ws_str)), ("disk", reread(&ws_str))] {
+                let got = records(&ws_str, &idx.model, idx.dim);
+                let names: Vec<&str> = got.iter().map(|(h, _)| h.as_str()).collect();
+                assert_eq!(names, hashes, "{step}, from {from}");
+                for (hash, bytes) in &got {
+                    assert!(*bytes == expected[hash.as_str()], "{step}: {hash} changed");
+                }
+                // The slots point at their own records, and the file ends where memory says.
+                assert_eq!(contents(&ws_str, &idx).len(), idx.entries.len());
+                let len = fs::metadata(rag_dir(&ws_str).join(VECTORS_FILE))
+                    .unwrap()
+                    .len();
+                assert_eq!(idx.vectors.end(), len, "{step}, from {from}");
+            }
+        };
+        let place = |h: &str| at("a.rs", h[1..].parse::<usize>().unwrap() + 1, 1, h);
+        let put = |new: &[(String, Vec<f32>)], used: &[&str]| {
+            let new = new.iter().map(|(h, v)| vector(h, v.clone())).collect();
+            let used = used.iter().map(|h| place(h)).collect();
+            store(ws_str.clone(), "m".into(), new, used).unwrap()
+        };
+        let names: Vec<&str> = all.iter().map(|(h, _)| h.as_str()).collect();
+        let half = all.len() / 2;
+
+        put(&all[..half], &names[..half]);
+        check("first save", &names[..half]);
+        put(&all[half..], &names);
+        check("added", &names);
+        let two_thirds: Vec<&str> = (0..names.len())
+            .filter(|i| i % 3 != 1)
+            .map(|i| names[i])
+            .collect();
+        put(&[], &two_thirds);
+        check("compacted", &two_thirds);
+        // What comes back after it left is a new vector, added to a compacted file.
+        let back: Vec<&str> = [two_thirds.as_slice(), &[names[1]]].concat();
+        put(&all[1..2], &back);
+        check("added after compacting", &back);
+        let again: Vec<&str> = back.iter().copied().step_by(2).collect();
+        assert!(back.len() > COMPACT_MIN);
+        put(&[], &again);
+        check("compacted again", &again);
+
+        // Another model, with another size: only its own vectors, as they came.
+        let other = [
+            vector("n1", vec![3.0, 4.0, 0.0]),
+            vector("n2", vec![0.0, 0.0, 0.1]),
+        ];
+        let places = vec![
+            at("a.rs", 1, 1, "n1"),
+            at("b.rs", 1, 1, "n2"),
+            place(again[0]),
+        ];
+        let stats = store(ws_str.clone(), "other".into(), other.into(), places).unwrap();
+        let got = records(&ws_str, "other", 3);
+        rag_clear(ws_str.clone()).unwrap();
+        let _ = fs::remove_dir_all(&ws);
+        assert_eq!((stats.chunks, stats.dim), (2, 3));
+        assert_eq!(got[0], ("n1".into(), bytes_of(&[0.6, 0.8, 0.0])));
+        assert_eq!(got[1], ("n2".into(), bytes_of(&[0.0, 0.0, 1.0])));
+    }
+
+    /// Vectors that point every way, as a model's do, the same on each run.
+    fn spread_vectors(n: usize, dim: usize) -> Vec<(String, Vec<f32>)> {
+        let mut seed = 7_u32;
+        let mut next = move || {
+            seed = seed.wrapping_mul(1_664_525).wrapping_add(1_013_904_223);
+            (seed >> 8) as f32 / (1 << 23) as f32 - 1.0
+        };
+        (0..n)
+            .map(|i| (format!("h{i:04}"), (0..dim).map(|_| next()).collect()))
+            .collect()
+    }
+
+    /// What the search gave when every vector was whole in memory.
+    fn ranked_whole(all: &[(String, Vec<f32>)], q: &[f32], n: usize) -> Vec<(usize, f32)> {
+        let q = normalize(q.to_vec());
+        let mut scored: Vec<(usize, f32)> = all
+            .iter()
+            .enumerate()
+            .map(|(i, (_, v))| {
+                let v = normalize(v.clone());
+                (i + 1, v.iter().zip(&q).map(|(a, b)| a * b).sum())
+            })
+            .collect();
+        scored.sort_by(|a, b| b.1.total_cmp(&a.1));
+        scored.truncate(n);
+        scored
+    }
+
+    #[test]
+    fn a_search_ranks_as_with_the_whole_vectors_and_goes_on_without_the_file() {
+        let ws = tmp_ws("rescored");
+        let ws_str = ws.to_string_lossy().to_string();
+        let all = spread_vectors(600, 64);
+        let new = all.iter().map(|(h, v)| vector(h, v.clone())).collect();
+        let places = (0..all.len())
+            .map(|i| at("a.rs", i + 1, i + 1, &all[i].0))
+            .collect();
+        store(ws_str.clone(), "m".into(), new, places).unwrap();
+        let search = |q: &[f32]| -> Vec<(usize, f32)> {
+            vector_ranked(&ws_str, q.to_vec(), 10, |_| true)
+                .unwrap()
+                .iter()
+                .map(|r| (r.start_line, r.score))
+                .collect()
+        };
+        for i in [0, 5, 100, 333, 599] {
+            assert_eq!(
+                search(&all[i].1),
+                ranked_whole(&all, &all[i].1, 10),
+                "query {i}"
+            );
+        }
+        let nothing = search(&[0.0; 64]);
+        // Another Nyxs compacted it since: the records aren't where this one thinks.
+        let bin = rag_dir(&ws_str).join(VECTORS_FILE);
+        let idx = load_index(&ws_str);
+        let q = Query::new(normalize(all[100].1.clone()));
+        let best = [(100, all[100].0.as_str())];
+        let exact = idx.vectors.exact(&rag_dir(&ws_str), &q, &best).unwrap()[&100];
+        let mut moved = fs::read(&bin).unwrap();
+        let first = vectors::header("m", 64).len();
+        moved.drain(first..first + 2 + 5 + 64 * 4);
+        fs::write(&bin, &moved).unwrap();
+        let after_moving = idx.vectors.exact(&rag_dir(&ws_str), &q, &best);
+        // The file can't be read: the ones in memory still rank.
+        let near = idx.vectors.score(&q, 100);
+        fs::remove_file(&bin).unwrap();
+        let without = idx.vectors.exact(&rag_dir(&ws_str), &q, &best);
+        rag_clear(ws_str.clone()).unwrap();
+        let _ = fs::remove_dir_all(&ws);
+        assert!(nothing.len() == 10 && nothing.iter().all(|(_, s)| *s == 0.0));
+        assert!(after_moving.is_err() && without.is_err());
+        assert!(
+            (exact - 1.0).abs() < 1e-5 && (near - exact).abs() < 0.02,
+            "{near}"
+        );
+    }
+
+    #[test]
+    fn a_file_that_isnt_the_one_read_isnt_compacted() {
+        let ws = tmp_ws("compact-doubt");
+        let ws_str = ws.to_string_lossy().to_string();
+        let dir = rag_dir(&ws_str);
+        let bin = dir.join(VECTORS_FILE);
+        let refs = numbered(&ws_str, 20);
+        let idx = load_index(&ws_str);
+        let good = fs::read(&bin).unwrap();
+        let kept: Vec<(usize, &str)> = (0..5).map(|i| (i * 3, refs[i * 3].hash.as_str())).collect();
+        let header = vectors::header("m", 2).len();
+        let record = 2 + 5 + 2 * 4;
+        // Another Nyxs added to it, dropped its first record, or put others in its place.
+        let longer = [good.as_slice(), &good[header..header + record]].concat();
+        let mut shorter = good.clone();
+        shorter.drain(header..header + record);
+        let mut swapped = good.clone();
+        swapped[header..].rotate_left(record);
+        let mut model = good.clone();
+        model[header - 1] = b'x';
+        for (what, bytes) in [
+            ("longer", longer),
+            ("shorter", shorter),
+            ("swapped", swapped),
+            ("model", model),
+        ] {
+            fs::write(&bin, &bytes).unwrap();
+            let mut vectors = idx.vectors.clone();
+            let result = vectors.compact(&dir, "m", &kept);
+            assert!(result.is_err(), "{what}");
+            assert!(
+                fs::read(&bin).unwrap() == bytes,
+                "{what}: the file was touched"
+            );
+            assert!(!dir.join(vectors::COMPACTING_FILE).exists(), "{what}");
+            assert_eq!(
+                (vectors.count(), vectors.end()),
+                (20, good.len() as u64),
+                "{what}"
+            );
+        }
+        fs::write(&bin, &good).unwrap();
+        let mut vectors = idx.vectors.clone();
+        vectors.compact(&dir, "m", &kept).unwrap();
+        let left: Vec<String> = records(&ws_str, "m", 2)
+            .into_iter()
+            .map(|(h, _)| h)
+            .collect();
+        rag_clear(ws_str).unwrap();
+        let _ = fs::remove_dir_all(&ws);
+        assert_eq!(left, ["h0000", "h0003", "h0006", "h0009", "h0012"]);
+    }
+
+    #[test]
+    fn an_old_json_index_that_cant_be_moved_yet_keeps_its_vectors() {
+        let ws = tmp_ws("legacy-stuck");
+        let ws_str = ws.to_string_lossy().to_string();
+        fs::write(ws.join("a.rs"), "fn login() {}\n").unwrap();
+        let dir = rag_dir(&ws_str);
+        let _ = fs::remove_dir_all(&dir);
+        fs::create_dir_all(dir.join(VECTORS_FILE)).unwrap();
+        let v = [0.36_f32, 0.48, 0.8];
+        let legacy = json!({
+            "model": "m",
+            "dim": 3,
+            "entries": [{ "path": "a.rs", "startLine": 1, "endLine": 1, "hash": "h1", "vector": v }],
+        });
+        fs::write(dir.join(LEGACY_FILE), legacy.to_string()).unwrap();
+        // Something is where `vectors.bin` goes: it searches, and a save doesn't start over.
+        let found = rag_search(ws_str.clone(), v.to_vec(), Some(1)).unwrap();
+        let places = || vec![at("a.rs", 1, 1, "h1"), at("b.rs", 1, 1, "h2")];
+        let new = || vec![vector("h2", vec![0.0, 1.0, 0.0])];
+        let stuck = store(ws_str.clone(), "m".into(), new(), places());
+        let kept = dir.join(LEGACY_FILE).exists();
+        fs::remove_dir(dir.join(VECTORS_FILE)).unwrap();
+        let stats = store(ws_str.clone(), "m".into(), new(), places()).unwrap();
+        let got = records(&ws_str, "m", 3);
+        rag_clear(ws_str).unwrap();
+        let _ = fs::remove_dir_all(&ws);
+        assert_eq!(found[0].path, "a.rs");
+        assert!((found[0].score - 1.0).abs() < 0.02);
+        assert!(stuck.is_err() && kept);
+        assert_eq!(stats.chunks, 2);
+        assert_eq!(got[0], ("h1".into(), bytes_of(&v)));
+        assert_eq!(got[1], ("h2".into(), bytes_of(&[0.0, 1.0, 0.0])));
+    }
+
+    #[test]
+    fn the_mock_provider_indexes_and_finds_and_an_empty_project_has_nothing() {
+        let ws = tmp_ws("mock");
+        let ws_str = ws.to_string_lossy().to_string();
+        let empty = run_pass(&ws_str, &embed::Service::Mock).unwrap().1;
+        let query = |q: &str| {
+            let q = rag_query_vector(q.into(), embed::Service::Mock);
+            tauri::async_runtime::block_on(q).unwrap()
+        };
+        let nothing = rag_search(ws_str.clone(), query("login"), None).unwrap();
+        fs::write(ws.join("auth.txt"), "login logout session token\n").unwrap();
+        fs::write(ws.join("math.txt"), "add sub mul div\n").unwrap();
+        let (_, stats) = run_pass(&ws_str, &embed::Service::Mock).unwrap();
+        cache().remove(&meta_path(&ws_str));
+        let hits = rag_search(ws_str.clone(), query("session login"), None).unwrap();
+        for f in ["auth.txt", "math.txt"] {
+            fs::remove_file(ws.join(f)).unwrap();
+        }
+        let emptied = run_pass(&ws_str, &embed::Service::Mock).unwrap().1;
+        let gone = rag_search(ws_str.clone(), query("login"), None).unwrap();
+        rag_clear(ws_str).unwrap();
+        let _ = fs::remove_dir_all(&ws);
+        assert_eq!((empty.chunks, nothing.len()), (0, 0));
+        assert_eq!((stats.chunks, stats.dim), (2, 256));
+        assert_eq!(hits[0].path, "auth.txt");
+        assert!(hits[0].score > 0.5 && hits[1].score == 0.0);
+        assert_eq!((emptied.chunks, gone.len()), (0, 0));
     }
 
     #[test]
@@ -2094,12 +2300,10 @@ mod tests {
         rag_clear(ws_str).unwrap();
         let _ = fs::remove_dir_all(&ws);
         for (idx, n) in [(read, 700), (saved, 701)] {
-            assert_eq!(idx.count, n);
-            assert!(
-                idx.vectors.capacity() <= n * 2 + 16,
-                "{}",
-                idx.vectors.capacity()
-            );
+            assert_eq!(idx.vectors.count(), n);
+            // Two numbers of a byte each, the scale and the place in the file.
+            let room = idx.vectors.room();
+            assert!(room <= (n + 2) * (2 + 4 + 8), "{room}");
         }
     }
 
