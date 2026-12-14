@@ -131,6 +131,11 @@ description: How the animated-shorts parts of Nyxs Video work (3D kit, voice, so
 - Birds walk the same way (`animals/steps.ts`): a foot on the ground stays while the body goes over it, and a hopper
   waits on the ground and moves only in the air. Swinging the legs by an angle made them skate.
 - Feet are sent to their place and the bones follow (`motion.ts`): a test keeps them from sliding.
+- The real dog and cat are models (`animals/realModels.ts`, `rigged.tsx`, `legs.ts`), not the bodies of `species.ts`, and have no clip to sit
+  or lie: `legs.ts` measures how far each one goes down on its own skin, when it is loaded. Fixed angles sank the cat's tail 16 cm into
+  what it sat on and broke its back. A new model only needs its legs, its `spine` and, if some claws stay behind when it walks, `loose`.
+- A cat's hind leg is one piece from the hock down and its haunch hangs from the shin: lying, the hock stays behind the hip, or the rump
+  folds over. Look at them on a box, from the side and close, also between sitting and lying: on the ground of a wide shot it doesn't show.
 - Synthesized sound effects sounded fake to the user, and free CC0 sites gave uneven takes: the effects are
   ElevenLabs recordings (`eleven_text_to_sound_v3`; v2 goes away on 2027-03-01). A kind's words, length and
   loop are in `sfx_library.rs` (`PROMPTS`); a test keeps them equal to `SFX_KINDS`. Backgrounds and things that

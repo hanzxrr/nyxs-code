@@ -11,7 +11,7 @@ import { clamp, lerp, pathAt, pathDistance, smoother, type PathKey, type Vec3, r
 import { ContactShadow } from "../shadow";
 import { useLoaded } from "../stage";
 import { useWorld } from "../World";
-import { bodyFor, buildLegs, cycleLength, poseLegs, type LegsRig, type LegsSpec } from "./legs";
+import { bindLoose, buildLegs, cycleLength, layTail, poseLegs, settleBody, type LegsRig, type LegsSpec } from "./legs";
 import { kitMedia } from "../library";
 
 /** What the scene can ask of a model; each maps to one of its clips (or several, mixed). */
@@ -315,7 +315,17 @@ function buildRig(gltf: GLTF, spec: RiggedSpec, tint: Tint | undefined): Rig {
   const bone = (name?: string) => (name ? (root.getObjectByName(THREE.PropertyBinding.sanitizeNodeName(name)) ?? undefined) : undefined);
   const bones = { head: bone(spec.bones?.head), neck: bone(spec.bones?.neck), tail: bone(spec.bones?.tail) };
   holder.updateMatrixWorld(true);
-  const legs = spec.legs ? buildLegs(holder, spec.legs) : null;
+  if (spec.legs?.loose) bindLoose(root, spec.legs.loose);
+  const stand = clips.stand;
+  const sway = (u: number) => {
+    if (!stand) return;
+    const a = mixer.clipAction(stand);
+    a.play();
+    a.time = u * stand.duration;
+    mixer.update(0);
+  };
+  const legs = spec.legs ? buildLegs(holder, spec.legs, tilt, { tail: bones.tail, neck: bones.neck, sway }) : null;
+  mixer.stopAllAction();
   const pose: Rig["rest"] = [];
   root.traverse((o) => {
     if ((o as THREE.Bone).isBone) pose.push({ o, p: o.position.clone(), q: o.quaternion.clone(), s: o.scale.clone() });
@@ -539,27 +549,35 @@ export const Rigged: React.FC<RiggedProps> = ({ spec, tint, position = [0, 0, 0]
       }
     }
     const legPose = rig.legs ? { speed: speed * (1 - fly), phase, sit: rig.clips.sit ? 0 : (now.sit ?? 0), lie: rig.clips.lie ? 0 : (now.lie ?? 0), time: t } : null;
-    const body = rig.legs && legPose ? bodyFor(rig.legs, legPose) : { down: 0, pitch: 0, pivotY: 0, pivotZ: rig.feet.z };
-    const pitch = peck * 0.75 - Math.sin(Math.PI * air) * 0.12 * moving + (rig.legs ? 0 : Math.sin(t * 3.1) * 0.006) + body.pitch;
-    rig.tilt.rotation.x = pitch;
-    // Turned round a point of the body (the shoulders to sit, the feet to peck): that point stays where it is.
-    const py = body.pivotY;
-    const pz = body.pivotZ;
-    rig.tilt.position.set(0, py - (py * Math.cos(pitch) - pz * Math.sin(pitch)) - body.down, pz - (py * Math.sin(pitch) + pz * Math.cos(pitch)));
+    const tip = peck * 0.75 - Math.sin(Math.PI * air) * 0.12 * moving + (rig.legs ? 0 : Math.sin(t * 3.1) * 0.006);
+    let pitch = tip;
+    if (rig.legs && legPose) pitch = settleBody(rig.legs, rig.holder, rig.tilt, legPose, tip).pitch;
+    else {
+      // Turned round its feet to peck: they stay where they are.
+      const pz = rig.feet.z;
+      rig.tilt.rotation.x = pitch;
+      rig.tilt.position.set(0, pz * Math.sin(pitch), pz - pz * Math.cos(pitch));
+    }
+    const back = pitch - tip;
     rig.holder.visible = !inAir;
     rig.holder.updateMatrixWorld(true);
     const right = new THREE.Vector3(1, 0, 0).applyQuaternion(rig.holder.quaternion);
     const upAxis = new THREE.Vector3(0, 1, 0);
     if (spec.bones) {
       // The head stays level as the body tips back to sit.
-      turnBone(rig.bones.neck, right, peck * 0.35 - body.pitch * 0.75);
+      turnBone(rig.bones.neck, right, peck * 0.35 - back * 0.5);
       turnBone(rig.bones.head, right, peck * 0.3 + glance("hx") * 0.25);
       turnBone(rig.bones.head, upAxis, glance("hy") * 0.9);
       const flick = Math.max(0, Math.sin(t * 1.7 + seed)) ** 14 * Math.sin(t * 22) * 0.2;
-      // Sitting, the tail lies along the ground behind instead of going into it.
-      turnBone(rig.bones.tail, right, -flick - peck * 0.3 + body.pitch * 0.35);
+      const down = legPose ? clamp(legPose.sit + legPose.lie) * (1 - moving) : 0;
+      turnBone(rig.bones.tail, right, -flick * (1 - down) - peck * 0.3);
+      if (rig.legs && legPose) {
+        layTail(rig.legs, rig.holder, legPose);
+        // On the ground it sweeps it instead of going up and down.
+        turnBone(rig.bones.tail, upAxis, flick * down);
+      }
     }
-    if (rig.legs && legPose) poseLegs(rig.legs, rig.holder, { ...legPose, pitch });
+    if (rig.legs && legPose) poseLegs(rig.legs, rig.holder, { ...legPose, pitch }, rig.tilt);
 
     if (flightRig && spec.flight) {
       const fw = new Map<Doing, number>([[flightRig.clips.fly ? "fly" : "stand", 1]]);

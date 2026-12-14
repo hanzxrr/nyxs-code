@@ -40,6 +40,7 @@ const { gripOf } = await kit("grip");
 const { windAt, windOf } = await kit("wind");
 const { bonesOf, gaitAt, strideOf: animalStride, LEGS } = await kit("animals/motion");
 const { skinOf } = await kit("animals/mesh");
+const { buildLegs, layTail, poseLegs, settleBody } = await kit("animals/legs");
 const birdSteps = await kit("animals/steps");
 const { SPECIES } = await kit("animals/species");
 const { puppetRig } = await kit("puppet");
@@ -856,6 +857,104 @@ describe("a character's arms, every pose at every angle", () => {
         expect(far(r.armR.grip, { x: r.face.chin.x + 30, y: r.face.chin.y + 12 })).toBeLessThan(32);
         expect(r.armR.over).toBe(true);
         expect(r.armL.over).toBe(false);
+      }
+    }
+  });
+});
+
+describe("a real model sitting and lying", () => {
+  type Joint = [name: string, parent: string | null, at: [number, number, number], radius: number];
+  /** A cat or a dog of tubes on bones, with the body in a group that tips, as the kit holds a model. */
+  const animal = (solid: boolean) => {
+    const side = (x: number, s: string): Joint[] => [
+      [`thigh${s}`, "hips", [x, 0.2, -0.1], 0.02], [`shin${s}`, `thigh${s}`, [x, 0.13, -0.06], 0.006], [`foot${s}`, `shin${s}`, [x, 0.06, -0.12], 0.012], [`toe${s}`, `foot${s}`, [x, 0.01, -0.09], 0.005],
+      [`arm${s}`, "chest", [x, 0.19, 0.12], 0.02], [`fore${s}`, `arm${s}`, [x, 0.12, 0.1], 0.008], [`hand${s}`, `fore${s}`, [x, 0.01, 0.12], 0.005],
+    ];
+    const joints: Joint[] = [
+      ["hips", null, [0, 0.22, -0.12], 0.045], ["back", "hips", [0, 0.22, 0], 0.05], ["chest", "back", [0, 0.22, 0.12], 0.05], ["neck", "chest", [0, 0.26, 0.17], 0.03],
+      ["tail1", "hips", [0, 0.23, -0.16], 0.012], ["tail2", "tail1", [0, 0.21, -0.23], 0.01], ["tail3", "tail2", [0, 0.18, -0.29], 0.008],
+      ...side(0.04, "L"), ...side(-0.04, "R"),
+    ];
+    const bones = new Map<string, InstanceType<typeof THREE.Bone>>();
+    const points: number[] = [];
+    const index: number[] = [];
+    const weight: number[] = [];
+    const holder = new THREE.Group();
+    const tilt = new THREE.Group();
+    holder.add(tilt);
+    joints.forEach(([name, parent, at]) => {
+      const b = new THREE.Bone();
+      b.name = name;
+      const from = joints.find((j) => j[0] === parent)?.[2] ?? [0, 0, 0];
+      b.position.set(at[0] - from[0], at[1] - from[1], at[2] - from[2]);
+      bones.set(name, b);
+      if (parent) bones.get(parent)!.add(b);
+    });
+    joints.forEach(([name, parent, at, r], i) => {
+      const next = joints.find((j) => j[1] === name)?.[2] ?? at;
+      // A leg of one piece from the hock down: its toes' skin hangs from the foot.
+      const own = solid && name.startsWith("toe") ? joints.findIndex((j) => j[0] === parent) : i;
+      for (let u = 0; u <= 1; u += 0.25) for (let k = 0; k < 8; k++) {
+        const turn = (k / 8) * Math.PI * 2;
+        points.push(at[0] + (next[0] - at[0]) * u + Math.cos(turn) * r, at[1] + (next[1] - at[1]) * u + Math.sin(turn) * r, at[2] + (next[2] - at[2]) * u);
+        index.push(own, 0, 0, 0);
+        weight.push(1, 0, 0, 0);
+      }
+    });
+    const geometry = new THREE.BufferGeometry();
+    geometry.setAttribute("position", new THREE.Float32BufferAttribute(points, 3));
+    geometry.setAttribute("skinIndex", new THREE.Uint16BufferAttribute(index, 4));
+    geometry.setAttribute("skinWeight", new THREE.Float32BufferAttribute(weight, 4));
+    const mesh = new THREE.SkinnedMesh(geometry, new THREE.MeshBasicMaterial());
+    mesh.add(bones.get("hips")!);
+    tilt.add(mesh);
+    holder.updateMatrixWorld(true);
+    mesh.bind(new THREE.Skeleton([...bones.values()]));
+    const leg = (s: "L" | "R") => [
+      { chain: [`thigh${s}`, `shin${s}`, `foot${s}`], tip: `toe${s}`, leg: `H${s}` },
+      { chain: [`arm${s}`, `fore${s}`], tip: `hand${s}`, leg: `F${s}` },
+    ];
+    const rig = buildLegs(holder, { legs: [...leg("L"), ...leg("R")], spine: ["hips", "back"] }, tilt, { tail: bones.get("tail1"), neck: bones.get("neck") });
+    const rest = [...bones.values()].map((b) => ({ b, p: b.position.clone(), q: b.quaternion.clone() }));
+    /** Every point of the skin in a pose, and the angle of each bone of the back from the one before. */
+    const pose = (sit: number, lie: number) => {
+      for (const { b, p, q } of rest) {
+        b.position.copy(p);
+        b.quaternion.copy(q);
+      }
+      const at = { speed: 0, phase: 0, sit, lie, time: 0 };
+      const { pitch } = settleBody(rig, holder, tilt, at);
+      layTail(rig, holder, at);
+      poseLegs(rig, holder, { ...at, pitch }, tilt);
+      holder.updateMatrixWorld(true);
+      return Array.from({ length: points.length / 3 }, (_, i) => mesh.getVertexPosition(i, new THREE.Vector3()).applyMatrix4(mesh.matrixWorld));
+    };
+    const bend = () => Math.max(...["back", "chest"].map((n) => bones.get(n)!.quaternion.angleTo(new THREE.Quaternion())), bones.get("hips")!.quaternion.angleTo(new THREE.Quaternion()));
+    return { rig, pose, bend };
+  };
+  const low = (skin: InstanceType<typeof THREE.Vector3>[]) => Math.min(...skin.map((v) => v.y));
+
+  it.each([["a cat's legs, of one piece from the hock", true], ["a dog's, with a paw of its own", false]])("keeps everything on its ground: %s", (_, solid) => {
+    const { rig, pose, bend } = animal(solid);
+    expect(rig).not.toBeNull();
+    for (const [sit, lie] of [[1, 0], [0, 1]]) {
+      const skin = pose(sit, lie);
+      expect(low(skin)).toBeGreaterThan(-0.004);
+      // It does come down, and its back curves without breaking at one bone.
+      expect(Math.min(...skin.slice(0, 40).map((v) => v.y))).toBeLessThan(sit ? 0.09 : 0.06);
+      expect(bend()).toBeLessThan(0.35);
+    }
+  });
+
+  it.each([["sitting down", (k: number) => [k, 0]], ["lying down", (k: number) => [0, k]], ["from sitting to lying", (k: number) => [1 - k, k]]] as const)("never jumps nor sinks on the way: %s", (_, at) => {
+    for (const solid of [true, false]) {
+      const { pose } = animal(solid);
+      let last = pose(...(at(0) as [number, number]));
+      for (let i = 1; i <= 60; i++) {
+        const skin = pose(...(at(i / 60) as [number, number]));
+        expect(low(skin)).toBeGreaterThan(-0.012);
+        expect(Math.max(...skin.map((v, j) => v.distanceTo(last[j])))).toBeLessThan(0.035);
+        last = skin;
       }
     }
   });

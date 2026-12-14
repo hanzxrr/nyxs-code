@@ -102,6 +102,8 @@ export const ANIMAL_MODELS: Record<string, RiggedSpec> = {
         { chain: ["BackLeg.R_30", "BackUpperLeg.R_29", "BackLowerLeg.R_28"], ik: "IKBackLeg.R_49", leg: "HR" },
       ],
       long: 1.25,
+      spine: ["Torso_23", "Torso2_22", "Torso3_15"],
+      loose: { bone: "neutral_bone_52", to: ["FFB.L_44", "FFB.R_48"] },
     },
   },
 };
@@ -125,6 +127,7 @@ ANIMAL_MODELS.cat = {
       { chain: wolfLeg("r", { hip: 33, knee: 32, ankle: 31, ball: 30 }, false), tip: "Wolf_r_HindLeg_BallSHJnt_29", leg: "HR" },
     ],
     long: 1.15,
+    spine: ["Wolf_Spine_01SHJnt_21", "Wolf_Spine_02SHJnt_20", "Wolf_Spine_03SHJnt_19", "Wolf_Spine_04SHJnt_18"],
   },
 };
 
