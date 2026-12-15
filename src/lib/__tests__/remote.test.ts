@@ -31,9 +31,9 @@ describe("remote paths", () => {
 
   it("refuses paths outside the project or on another machine", () => {
     const ws = "ssh://vps/home/me/app";
-    expect(() => resolveRemotePath("../secret", ws)).toThrow(/Acceso denegado/);
-    expect(() => resolveRemotePath("/etc/passwd", ws)).toThrow(/Acceso denegado/);
-    expect(() => resolveRemotePath("ssh://other/home/me/app/a", ws)).toThrow(/Acceso denegado/);
+    expect(() => resolveRemotePath("../secret", ws)).toThrow(/Access denied/);
+    expect(() => resolveRemotePath("/etc/passwd", ws)).toThrow(/Access denied/);
+    expect(() => resolveRemotePath("ssh://other/home/me/app/a", ws)).toThrow(/Access denied/);
     expect(isInsideRemote("ssh://vps/home/me/apple", ws)).toBe(false);
     expect(isInsideRemote("ssh://casa/c:/Code/x", "ssh://casa/C:/code")).toBe(true);
   });

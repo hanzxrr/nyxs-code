@@ -69,8 +69,8 @@ describe("path scope reaches Rust on every agent file call", () => {
     await run(tools, "Read", { file_path: "C:\\Users\\me\\.nyxs\\skills\\x\\SKILL.md" });
     expect(calls.some(([cmd]) => cmd === "agent_read_file_range")).toBe(true);
     calls.length = 0;
-    await expect(run(tools, "Read", { file_path: "C:\\Windows\\win.ini" })).rejects.toThrow(/fuera/);
-    await expect(run(tools, "Read", { file_path: "..\\other\\secret.txt" })).rejects.toThrow(/fuera/);
+    await expect(run(tools, "Read", { file_path: "C:\\Windows\\win.ini" })).rejects.toThrow(/outside the project folder/);
+    await expect(run(tools, "Read", { file_path: "..\\other\\secret.txt" })).rejects.toThrow(/outside the project folder/);
     expect(calls.some(([cmd]) => cmd === "agent_read_file_range")).toBe(false);
   });
 });
