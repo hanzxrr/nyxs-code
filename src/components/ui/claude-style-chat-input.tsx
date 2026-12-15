@@ -31,6 +31,8 @@ import { useInputDraft } from "./chat-input/useInputDraft";
 import { useComposerSuggestions } from "./chat-input/useComposerSuggestions";
 import { useComposerAttachments } from "./chat-input/useComposerAttachments";
 import { FileDropOverlay } from "./chat-input/FileDropOverlay";
+import { ComposerTextOverlay } from "./chat-input/ComposerTextOverlay";
+import { useComposerMentions } from "./chat-input/useComposerMentions";
 import { useComposerHistory } from "./chat-input/useComposerHistory";
 import { useSettings } from "@/lib/useSettings";
 import { useVoiceInput, type VoiceSend } from "./chat-input/useVoiceInput";
@@ -171,6 +173,7 @@ export const ClaudeChatInput: React.FC<ClaudeChatInputProps> = ({
         slashOpen, setSlashOpen, slashItems, slashIndex, setSlashIndex, slashHovering, setSlashHovering, selectSlash,
         refreshSuggestions, handleMenuKey, insertAtCaret,
     } = useComposerSuggestions({ textareaRef, setMessage, pendingCursorRef, onSearchFiles, commands, primary });
+    const { mentions, selection, onSelect: onMentionSelect, handleMentionKey, mentionSelected } = useComposerMentions({ message, setMessage, pendingCursorRef, mentionOpen });
 
     /** Puts a message back in the box as it was: its text, files, pasted text and picked elements. */
     const restore = useCallback((value: string | SendPayload) => {
@@ -372,6 +375,7 @@ export const ClaudeChatInput: React.FC<ClaudeChatInputProps> = ({
         // An input method's Enter and arrows pick its candidates; they don't send or move menus.
         if (isComposingKey(e)) return;
         if (handleMenuKey(e)) return;
+        if (handleMentionKey(e as React.KeyboardEvent<HTMLTextAreaElement>)) return;
         if (handleHistoryKey(e as React.KeyboardEvent<HTMLTextAreaElement>)) return;
         // Ctrl+U: "Add files or photos" of the + menu.
         if (!sideChat && (e.ctrlKey || e.metaKey) && !e.shiftKey && !e.altKey && e.key.toLowerCase() === "u") {
@@ -413,7 +417,9 @@ export const ClaudeChatInput: React.FC<ClaudeChatInputProps> = ({
     const hasContent = Boolean(message.trim() || files.length > 0 || pastedContent.length > 0 || attachedElements.length > 0);
     // A message that starts with a slash command shows the command in the link color, as it will in the chat.
     const commandMatch = /^\/([A-Za-z0-9_:-]+)/.exec(message);
-    const typedCommand = commandMatch ? { name: commandMatch[1], rest: message.slice(commandMatch[0].length) } : null;
+    const typedCommand = commandMatch ? { name: commandMatch[1] } : null;
+    // The text is drawn under the transparent box when it has colours: a command or file mentions.
+    const drawnText = !showDictatedWords && (!!typedCommand || mentions.length > 0);
 
     return (
         <>
@@ -455,25 +461,18 @@ export const ClaudeChatInput: React.FC<ClaudeChatInputProps> = ({
                         <div ref={dotsRegionRef}className="relative flex-1 min-w-0 self-center text-text-100">
                             <div className="relative max-h-96 w-full overflow-y-auto custom-scrollbar font-sans break-words transition-opacity duration-[120ms] min-h-[19px]">
                                 {showDictatedWords && !typedCommand && <DictationWords text={message} overlayRef={dotsOverlayRef} />}
-                                {typedCommand && (
-                                    <div aria-hidden className="pointer-events-none absolute inset-x-0 top-0 whitespace-pre-wrap break-words text-[13px] leading-[19px] font-normal antialiased text-text-100">
-                                        <span className="text-text-400">/</span>
-                                        <span className="text-[color:var(--link)]">{typedCommand.name}</span>
-                                        {typedCommand.rest}
-                                        {"​"}
-                                    </div>
-                                )}
+                                {drawnText && <ComposerTextOverlay text={message} command={typedCommand?.name ?? null} mentions={mentions} selection={selection} />}
                                 <textarea
                                     ref={textareaRef}
                                     data-composer
                                     value={message}
                                     onChange={(e) => { setMessage(e.target.value); refreshSuggestions(e.target.value, e.target.selectionStart ?? e.target.value.length); }}
-                                    onSelect={(e) => refreshSuggestions(e.currentTarget.value, e.currentTarget.selectionStart ?? 0)}
+                                    onSelect={(e) => { onMentionSelect(e.currentTarget); refreshSuggestions(e.currentTarget.value, e.currentTarget.selectionStart ?? 0); }}
                                     onPaste={handlePaste}
                                     onKeyDown={handleKeyDown}
                                     placeholder={voiceState === "recording" ? t.voiceRecording : showSuggestion ? previewSuggestion(suggestion!) : placeholder ?? t.placeholder}
                                     aria-label={placeholder ?? t.placeholder}
-                                    className={`relative w-full bg-transparent border-0 outline-none ${typedCommand || showDictatedWords ?"text-transparent caret-text-100" : "text-text-100"} text-[13px] placeholder:text-text-500 ${voiceState === "recording" ? "placeholder:italic" : ""} resize-none overflow-hidden py-0 leading-[19px] block font-normal antialiased`}
+                                    className={`relative w-full bg-transparent border-0 outline-none ${drawnText || showDictatedWords ? "text-transparent caret-text-100" : "text-text-100"} ${mentionSelected ? "selection:bg-transparent" : ""} text-[13px] placeholder:text-text-500 ${voiceState === "recording" ? "placeholder:italic" : ""} resize-none overflow-hidden py-0 leading-[19px] block font-normal antialiased`}
                                     rows={1}
                                     autoFocus
                                     style={{ minHeight: "19px" }}

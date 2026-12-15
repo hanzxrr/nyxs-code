@@ -197,6 +197,57 @@ describe("a file of the Files panel dragged onto the chat", () => {
   });
 });
 
+describe("a file mention in the box", () => {
+  const box = () => document.querySelector("textarea")!;
+  const type = (value: string, caret = value.length) =>
+    act(() => {
+      const set = Object.getOwnPropertyDescriptor(HTMLTextAreaElement.prototype, "value")!.set!;
+      set.call(box(), value);
+      box().setSelectionRange(caret, caret);
+      box().dispatchEvent(new Event("input", { bubbles: true }));
+    });
+  const select = (start: number, end = start) =>
+    act(() => {
+      box().focus();
+      box().setSelectionRange(start, end);
+      document.dispatchEvent(new Event("selectionchange"));
+    });
+  const key = (k: string) => act(() => void box().dispatchEvent(new KeyboardEvent("keydown", { key: k, bubbles: true, cancelable: true })));
+  const chip = () => document.querySelector("[data-composer-mention]");
+
+  it("shows in the link colour with the file's icon, over a transparent box", () => {
+    chat();
+    type("mira @index.html ");
+    expect(chip()?.getAttribute("data-composer-mention")).toBe("index.html");
+    expect(chip()?.textContent?.startsWith("@")).toBe(true);
+    expect(chip()?.textContent).toContain("index.html");
+    expect(box().className).toContain("text-transparent");
+  });
+
+  it("is selected whole when the caret lands inside it, and marked", () => {
+    chat();
+    type("mira @index.html ");
+    select(9);
+    expect([box().selectionStart, box().selectionEnd]).toEqual([5, 16]);
+    expect(chip()?.hasAttribute("data-selected")).toBe(true);
+  });
+
+  it("goes whole with Backspace right after it", () => {
+    chat();
+    type("mira @index.html");
+    select(16);
+    key("Backspace");
+    expect(box().value).toBe("mira ");
+  });
+
+  it("leaves a text without mentions drawn by the box itself", () => {
+    chat();
+    type("plain text");
+    expect(chip()).toBeNull();
+    expect(box().className).not.toContain("text-transparent");
+  });
+});
+
 describe("a drag that starts in the app", () => {
   it("shows no sign for a tab or a row", () => {
     chat();
