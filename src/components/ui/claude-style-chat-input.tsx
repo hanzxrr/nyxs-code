@@ -169,7 +169,7 @@ export const ClaudeChatInput: React.FC<ClaudeChatInputProps> = ({
     const {
         mentionOpen, setMentionOpen, mentionItems, mentionIndex, setMentionIndex, selectMention,
         slashOpen, setSlashOpen, slashItems, slashIndex, setSlashIndex, slashHovering, setSlashHovering, selectSlash,
-        refreshSuggestions, handleMenuKey,
+        refreshSuggestions, handleMenuKey, insertAtCaret,
     } = useComposerSuggestions({ textareaRef, setMessage, pendingCursorRef, onSearchFiles, commands, primary });
 
     /** Puts a message back in the box as it was: its text, files, pasted text and picked elements. */
@@ -217,7 +217,7 @@ export const ClaudeChatInput: React.FC<ClaudeChatInputProps> = ({
 
     useAutoHeight(textareaRef, message, MAX_TEXT_HEIGHT);
 
-    const { dropZone, fileInputRef, focusComposer, pickFiles, handleFiles, handlePaste } = useComposerAttachments({ textareaRef, setFiles, setPastedContent, attachFilesRef, acceptDrops: !sideChat });
+    const { dropZone, mentionZone, fileInputRef, focusComposer, pickFiles, handleFiles, handlePaste } = useComposerAttachments({ textareaRef, setFiles, setPastedContent, attachFilesRef, acceptDrops: !sideChat, onMention: insertAtCaret });
 
     /** "Slash commands" of the + menu: a `/` at the start of the box, its list open. */
     const openSlashCommands = () => {
@@ -559,6 +559,7 @@ export const ClaudeChatInput: React.FC<ClaudeChatInputProps> = ({
             </div>
 
             {dropZone && <FileDropOverlay zone={dropZone} />}
+            {mentionZone && <FileDropOverlay zone={mentionZone} hint={false} />}
 
             <input ref={fileInputRef} type="file" multiple className="hidden" onChange={(e) => { if (e.target.files) handleFiles(e.target.files); e.target.value = ""; void focusComposer(); }} />
         </div>

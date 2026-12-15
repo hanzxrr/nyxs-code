@@ -1,3 +1,4 @@
+import type { DragEvent as ReactDragEvent } from "react";
 import { invoke } from "@/lib/ipc";
 import { OPEN_IN_BROWSER_EVENT } from "@/lib/openExternal";
 import { loadWorkspace } from "@/lib/workspace";
@@ -91,11 +92,36 @@ export function openInFilesPanel(abs: string): void {
   window.dispatchEvent(new CustomEvent<string>(OPEN_FILE_EVENT, { detail: abs }));
 }
 
+/** How the composer writes a path (relative to the project, with "/"): quoted when it has spaces. */
+export const mentionOf = (rel: string) => (/\s/.test(rel) ? `@"${rel}"` : `@${rel}`);
+
 /** Mentions the file in the composer (`@path`), which attaches it to the next message. */
 export function attachPathRef(ref: PathRef): void {
-  const mention = /\s/.test(ref.rel) ? `@"${ref.rel}"` : `@${ref.rel}`;
-  window.dispatchEvent(new CustomEvent<string>(COMPOSER_INSERT_EVENT, { detail: `${mention} ` }));
+  window.dispatchEvent(new CustomEvent<string>(COMPOSER_INSERT_EVENT, { detail: `${mentionOf(ref.rel)} ` }));
 }
+
+/** A file or folder of the Files panel being dragged; its data is the `@mention` the chat takes. */
+export const FILE_MENTION_DRAG_TYPE = "application/x-nyxs-file-mention";
+
+/** Starts dragging `row` (a file or folder of the tree) as its mention. `rel` is relative to the
+ *  project, with "/"; a folder's ends in "/". The picture under the pointer is a small chip with the
+ *  row's icon and name, not the whole row. */
+export function startFileMentionDrag(e: ReactDragEvent<HTMLElement>, rel: string): void {
+  const mention = mentionOf(rel);
+  e.dataTransfer.setData(FILE_MENTION_DRAG_TYPE, mention);
+  // Also as text, for an editor or a terminal.
+  e.dataTransfer.setData("text/plain", mention);
+  e.dataTransfer.effectAllowed = "copy";
+  const chip = e.currentTarget.cloneNode(true) as HTMLElement;
+  chip.removeAttribute("style");
+  chip.className = "fixed -top-[200px] left-0 inline-flex items-center gap-1.5 h-6 px-2 rounded-[6px] bg-bg-200 text-[13px] text-text-100 whitespace-nowrap";
+  document.body.appendChild(chip);
+  e.dataTransfer.setDragImage(chip, 10, 12);
+  // The browser has taken its picture by the next task.
+  setTimeout(() => chip.remove(), 0);
+}
+
+export const carriesFileMention = (e: DragEvent) => Array.from(e.dataTransfer?.types ?? []).includes(FILE_MENTION_DRAG_TYPE);
 
 export interface EditorInfo {
   id: string;

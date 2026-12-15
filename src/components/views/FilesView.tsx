@@ -12,7 +12,7 @@ import { invoke } from "@/lib/ipc";
 import { cn } from "@/lib/utils";
 import { localizedError, useTranslations } from "@/lib/i18n";
 import { subscribeFsChange } from "@/lib/fsWatch";
-import { OPEN_FILE_EVENT, takePendingFile } from "@/lib/filePaths";
+import { OPEN_FILE_EVENT, startFileMentionDrag, takePendingFile } from "@/lib/filePaths";
 import { setViewCloseGuard } from "@/lib/viewCloseGuard";
 import type { LeaveGuard } from "./FileEditor";
 import { FileIcon } from "./FileIcon";
@@ -101,6 +101,8 @@ function FileTreeNode({ fullPath, rel, name, isDir, depth, refreshKey, selected,
     <>
       <button
         onClick={click}
+        draggable
+        onDragStart={(e) => startFileMentionDrag(e, isDir ? `${rel}/` : rel)}
         onContextMenu={!isDir && VIDEO_FILE_RE.test(name) ? (e) => { e.preventDefault(); setVideoMenu({ x: e.clientX, y: e.clientY }); } : undefined}
         style={{ paddingLeft: depth * 12 + 8 }}
         className={cn(
@@ -306,6 +308,8 @@ export function FilesView({ workspace }: { workspace: string | null }) {
                 <button
                   key={m}
                   onClick={() => openMatch(m)}
+                  draggable
+                  onDragStart={(e) => startFileMentionDrag(e, rel.replace(/\\/g, "/"))}
                   className="w-full flex items-center gap-2 py-[5px] pl-2 pr-2 rounded-md text-[13px] text-left text-text-200 hover:bg-bg-200/70"
                 >
                   <FileIcon name={baseName(rel)} />

@@ -26,23 +26,26 @@ export function useComposerSuggestions({ textareaRef, setMessage, pendingCursorR
     // Each keystroke searches again; only the latest answer is shown.
     const mentionSeqRef = useRef(0);
 
+    /** Puts `text` in at the caret, with a space before it when it would touch a word. */
+    const insertAtCaret = useCallback((text: string) => {
+        const ta = textareaRef.current;
+        if (!text || !ta) return;
+        const at =ta.selectionStart ?? ta.value.length;
+        const before = ta.value.slice(0, at);
+        const piece = before && !/\s$/.test(before) ? ` ${text}` : text;
+        setMessage(before + piece + ta.value.slice(ta.selectionEnd ?? at));
+        pendingCursorRef.current = at + piece.length;
+        void focusInWebview(ta);
+    }, [textareaRef, setMessage, pendingCursorRef]);
+
     // "Attach as context" on a file path in the chat: its `@mention` goes in at the caret.
     useEffect(() => {
         if (!primary) return;
-        const onInsert = (e: Event) => {
-            const text = (e as CustomEvent<string>).detail;
-            const ta = textareaRef.current;
-            if (!text || !ta?.offsetParent) return;
-            const at = ta.selectionStart ?? ta.value.length;
-            const before = ta.value.slice(0, at);
-            const piece = before && !/\s$/.test(before) ? ` ${text}` : text;
-            setMessage(before + piece + ta.value.slice(ta.selectionEnd ?? at));
-            pendingCursorRef.current = at + piece.length;
-            void focusInWebview(ta);
-        };
+        // Only the box on screen (a hidden tab's isn't).
+        const onInsert = (e: Event) => { if (textareaRef.current?.offsetParent) insertAtCaret((e as CustomEvent<string>).detail); };
         window.addEventListener(COMPOSER_INSERT_EVENT, onInsert);
         return () => window.removeEventListener(COMPOSER_INSERT_EVENT, onInsert);
-    }, [textareaRef, setMessage, pendingCursorRef, primary]);
+    }, [insertAtCaret, textareaRef, primary]);
 
     const refreshMentions = useCallback(async (value: string, cursor: number) => {
         const seq = ++mentionSeqRef.current;
@@ -167,6 +170,6 @@ export function useComposerSuggestions({ textareaRef, setMessage, pendingCursorR
     return {
         mentionOpen, setMentionOpen, mentionItems, mentionIndex, setMentionIndex, selectMention,
         slashOpen, setSlashOpen, slashItems, slashIndex, setSlashIndex, slashHovering, setSlashHovering, selectSlash,
-        refreshSuggestions, handleMenuKey,
+        refreshSuggestions, handleMenuKey, insertAtCaret,
     };
 }
