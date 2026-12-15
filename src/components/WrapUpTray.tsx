@@ -14,7 +14,7 @@ const ICONS: Record<WrapUpAction, typeof CheckCheck> = {
 
 /**
  * The last turn's card over the composer, as the session recap shows there: its wrap-up
- * (turnWrapUp.ts: recap, the question it asks, next-step buttons) and the tasks it proposed
+ * (turnWrapUp.ts: recap, the question it asks, the replies it offers, next-step buttons) and the tasks it proposed
  * (proposeTask.ts), in one card rather than cards between the reply's texts. It goes with the
  * next message, or for good when closed, which also takes the recap off the session's row in
  * the sidebar.
@@ -62,6 +62,15 @@ export function WrapUpTray({
                 <MessageCircleQuestion className="mt-0.5 h-4 w-4 shrink-0 text-accent" aria-hidden />
                 <span className="min-w-0">{wrapUp.question}</span>
               </p>
+            )}
+            {!!wrapUp.replies?.length && (
+              <div className="mt-2 flex flex-wrap gap-1.5">
+                {wrapUp.replies.map((reply) => (
+                  <Button key={reply} onClick={() => sendAsUser(chatId, reply)} className="h-7 px-2.5 text-[12.5px]">
+                    {reply}
+                  </Button>
+                ))}
+              </div>
             )}
             {!!wrapUp.actions?.length && (
               <div className="mt-2 flex flex-wrap gap-1.5">

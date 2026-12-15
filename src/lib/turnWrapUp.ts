@@ -8,7 +8,8 @@ import type { SessionToolDef } from "@/lib/sessionTools";
 
 // The turn's wrap-up (`wrap_up`): at the end of a turn that did work, the agent
 // sums it up in two or three sentences, may ask one question, says whether it is blocked on the
-// user and offers one or two next steps as buttons. The chat draws it over the composer
+// user, offers one or two next steps as buttons, and up to three short replies the user can send
+// with a click instead of typing them. The chat draws it over the composer
 // (WrapUpTray) until the next message, and its first sentence becomes the session's status line
 // in the sidebar, as a project thread's `report` sets the thread's state.
 
@@ -20,6 +21,8 @@ export interface WrapUp {
   question?: string;
   blocked?: boolean;
   actions?: WrapUpAction[];
+  /** Short replies drawn as buttons: a click sends the text as the user's message. */
+  replies?: string[];
 }
 
 /** A session's status as the sidebar shows it, from its latest wrap-up. */
@@ -32,12 +35,15 @@ export interface WrapUpStatus {
 }
 
 const STATUS_CHARS = 90;
+const MAX_REPLIES = 3;
+const REPLY_CHARS = 80;
 const MAX_KEPT = 300;
 const KEY = "nyxs.wrapUpStatus.v1";
 
 const str = (v: unknown) => (typeof v === "string" ? v : v == null ? "" : String(v));
 
-/** A wrap_up call's input, checked: a recap, and at most two known actions. */
+/** A wrap_up call's input, checked: a recap, at most two known actions and at most three short
+ *  replies (one line each, none longer than REPLY_CHARS, none twice). */
 export function wrapUpOf(input: unknown): WrapUp | null {
   const i = (input ?? {}) as Record<string, unknown>;
   const recap = str(i.recap).replace(/\s+/g, " ").trim();
@@ -46,11 +52,15 @@ export function wrapUpOf(input: unknown): WrapUp | null {
   const actions = [...new Set((Array.isArray(i.actions) ? i.actions : []).map(str))]
     .filter((a): a is WrapUpAction => (WRAP_UP_ACTIONS as readonly string[]).includes(a))
     .slice(0, 2);
+  const replies = [...new Set((Array.isArray(i.replies) ? i.replies : []).filter((r): r is string => typeof r === "string").map((r) => r.replace(/\s+/g, " ").trim()))]
+    .filter((r) => r && r.length <= REPLY_CHARS)
+    .slice(0, MAX_REPLIES);
   return {
     recap,
     ...(question ? { question } : {}),
     ...(i.blocked === true ? { blocked: true } : {}),
     ...(actions.length ? { actions } : {}),
+    ...(replies.length ? { replies } : {}),
   };
 }
 
@@ -239,7 +249,8 @@ export const WRAP_UP_TOOL: SessionToolDef = {
   mcpName: "wrap_up",
   description:
     "Close a turn in which you did work (changed files, ran commands, finished or got stuck on a task): the user sees a short recap card above the chat box, and its first sentence becomes this session's status in their sidebar. " +
-    "Call it once, when the work is done; then end the turn with your final message as visible text, saying what you did, what you found and what is left. The card goes away with the next message, so it doesn't replace that message. Skip it for a plain answer to a question or a quick chat reply.",
+    "Call it once, when the work is done; then end the turn with your final message as visible text, saying what you did, what you found and what is left. The card goes away with the next message, so it doesn't replace that message. Skip it for a plain answer to a question or a quick chat reply. " +
+    "When your final message asks the user something or leaves them a choice of next steps, put that question in `question` and the likely answers in `replies`: the card shows them as buttons the user sends with one click.",
   inputSchema: {
     type: "object",
     properties: {
@@ -248,7 +259,10 @@ export const WRAP_UP_TOOL: SessionToolDef = {
         description:
           "2 or 3 short sentences in the user's language. The first is the status line: where the task stands, under 80 characters (\"Login fixed, tests pass\"). Then what was done and what is left.",
       },
-      question: { type: "string", description: "One question, only when you need the user's answer to go on." },
+      question: {
+        type: "string",
+        description: "One question, when you need the user's answer or choice to go on (the one your final message ends with). Pair it with `replies`.",
+      },
       blocked: { type: "boolean", description: "True when you can't go on without the user (an answer, an approval, a credential)." },
       actions: {
         type: "array",
@@ -256,6 +270,13 @@ export const WRAP_UP_TOOL: SessionToolDef = {
         maxItems: 2,
         description:
           'Up to 2 buttons for the obvious next step: "commit" (uncommitted changes worth keeping), "create_pr" (a branch ready for review), "verify" (changes not checked yet). Leave it out when none fits.',
+      },
+      replies: {
+        type: "array",
+        items: { type: "string" },
+        maxItems: MAX_REPLIES,
+        description:
+          "Up to 3 short replies the user can send with one click instead of typing: the answers to your question or the choices you offered, or the next instructions they would give (\"Continue with the sweep\", \"Stop here\"). Written as the user would type them, in the user's language, under 80 characters each. Pass them whenever you ask a question or offer choices; leave it out only when there is no obvious next reply.",
       },
     },
     required: ["recap"],

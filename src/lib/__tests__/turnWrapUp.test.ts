@@ -15,6 +15,16 @@ describe("wrapUpOf", () => {
     });
   });
 
+  it("keeps up to three short replies, one line each, without repeats or long ones", () => {
+    const long = "x".repeat(81);
+    expect(wrapUpOf({ recap: "Recon done.", replies: ["  lanjut\n bb-sweep ", "lanjut bb-sweep", "", long, 7, "lanjut bb-access", "berhenti dulu", "extra"] })?.replies).toEqual([
+      "lanjut bb-sweep",
+      "lanjut bb-access",
+      "berhenti dulu",
+    ]);
+    expect(wrapUpOf({ recap: "Recon done.", replies: "lanjut" })).toEqual({ recap: "Recon done." });
+  });
+
   it("refuses a call without a recap", () => {
     expect(wrapUpOf({ question: "Which one?" })).toBeNull();
   });

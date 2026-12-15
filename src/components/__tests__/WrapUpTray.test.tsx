@@ -56,6 +56,14 @@ describe("the turn's wrap-up", () => {
     expect(screen.queryByText("Cards done, tests pass.")).toBeNull();
   });
 
+  it("sends a reply it offers as the user's message, with one click", () => {
+    host.sent.length = 0;
+    render(<WrapUpTray chatId="c3" replyId="a3" wrapUp={{ recap: "Recon done.", question: "Next?", replies: ["lanjut bb-sweep", "lanjut bb-access"] }} />);
+    fireEvent.click(screen.getByRole("button", { name: "lanjut bb-access" }));
+    expect(host.sent).toEqual([{ chatId: "c3", text: "lanjut bb-access", shown: undefined }]);
+    expect(screen.getByRole("button", { name: "lanjut bb-sweep" })).toBeTruthy();
+  });
+
   it("is read from the reply's last wrap-up call", () => {
     expect(lastWrapUpOf(reply)?.recap).toBe("Cards done, tests pass.");
     expect(lastWrapUpOf({ role: "user" })).toBeUndefined();
