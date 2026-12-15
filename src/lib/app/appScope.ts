@@ -151,9 +151,9 @@ export interface AppScope {
   contextShown: number;
   contextTotal: number;
   loadContextDetails: (() => Promise<ContextBreakdown | null>) | undefined;
+  cachedContextDetails: () => ContextBreakdown | null;
   loadPlanUsage: ((force?: boolean) => Promise<PlanUsage | null>) | undefined;
   cachedPlanUsage: () => PlanUsage | null;
-  sessionUsage: { inputTokens: number; outputTokens: number; readTokens: number; costUsd: number } | null;
   shownEffort: EffortLevel;
   effortLevels: EffortLevel[] | null;
   recommendedEffort: EffortLevel | undefined;

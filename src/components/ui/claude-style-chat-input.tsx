@@ -9,9 +9,9 @@ import { ElementChip } from "@/components/ui/element-chip";
 import { useTranslations } from "@/lib/i18n";
 import { EFFORT_LEVELS, type EffortLevel } from "@/lib/effort";
 import { previewSuggestion } from "@/lib/promptSuggestion";
-import type { ContextBreakdown, PlanUsage } from "@/lib/claudeCode";
+import type { ContextBreakdown } from "@/lib/claudeCode";
 import { Icons } from "./chat-input/icons";
-import type { Model, PermissionMode, SendPayload, SessionUsage } from "./chat-input/types";
+import type { Model, PermissionMode, SendPayload } from "./chat-input/types";
 import { ComposerAttachments } from "./chat-input/Attachments";
 import { ModelSelector } from "./chat-input/ModelSelector";
 import { ContextMeter } from "./chat-input/ContextMeter";
@@ -45,7 +45,7 @@ import { useAutoHeight } from "@/lib/useAutoHeight";
 const MAX_TEXT_HEIGHT = 19 * 18;
 
 export type { PickedElement } from "@/lib/pickedElement";
-export type { AttachedFile, PastedSnippet, Model, PermissionMode, SendPayload, SessionUsage } from "./chat-input/types";
+export type { AttachedFile, PastedSnippet, Model, PermissionMode, SendPayload } from "./chat-input/types";
 export { ModelLogo } from "./chat-input/ModelLogo";
 
 export { ElementChip };
@@ -70,10 +70,7 @@ interface ClaudeChatInputProps {
     contextTotal?: number;
     /** Breakdown of the context window, when the provider can measure it. */
     onLoadContextDetails?: () => Promise<ContextBreakdown | null>;
-    /** Plan usage limits, when the provider reports them (Claude Code). */
-    onLoadPlanUsage?: () => Promise<PlanUsage | null>;
-    cachedPlanUsage?: () => PlanUsage | null;
-    sessionUsage?: SessionUsage | null;
+    cachedContextDetails?: () => ContextBreakdown | null;
     permissionMode?: PermissionMode;
     onPermissionModeChange?: (mode: PermissionMode) => void;
     allowPermissionBypass?: boolean;
@@ -131,9 +128,7 @@ export const ClaudeChatInput: React.FC<ClaudeChatInputProps> = ({
     contextUsed = 0,
     contextTotal = 200_000,
     onLoadContextDetails,
-    onLoadPlanUsage,
-    cachedPlanUsage,
-    sessionUsage,
+    cachedContextDetails,
     permissionMode = "skip",
     onPermissionModeChange,
     allowPermissionBypass = false,
@@ -553,7 +548,7 @@ export const ClaudeChatInput: React.FC<ClaudeChatInputProps> = ({
                         recommendedEffort={recommendedEffort}
                         allowUltracode={!sideChat}
                     />
-                    {!sideChat && <ContextMeter used={contextUsed} total={contextTotal} loadDetails={onLoadContextDetails} loadPlanUsage={onLoadPlanUsage} cachedPlanUsage={cachedPlanUsage} sessionUsage={sessionUsage} />}
+                    {!sideChat && <ContextMeter used={contextUsed} total={contextTotal} loadDetails={onLoadContextDetails} cachedDetails={cachedContextDetails} />}
                 </div>
             </div>
 

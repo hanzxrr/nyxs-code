@@ -261,9 +261,6 @@ export interface Translations {
     noReasoningLevels: string;
     contextWindow: string;
     ctxNoteEstimated: string;
-    sessionUsage: string;
-    sessionCost: string;
-    cacheHitRate: string;
     planUsageLimits: string;
     planFiveHour: string;
     planWeekly: string;
@@ -278,7 +275,6 @@ export interface Translations {
     resetsOn: string;
     usageLoading: string;
     planUsageUnavailable: string;
-    planUsageNotReported: string;
     ctxFree: string;
     ctxSystemPrompt: string;
     ctxSystemTools: string;

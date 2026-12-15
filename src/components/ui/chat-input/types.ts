@@ -45,10 +45,3 @@ export interface SendPayload {
      *  sentences are (src/lib/claudeVoice). */
     voice?: boolean;
 }
-
-export interface SessionUsage {
-    inputTokens: number;
-    outputTokens: number;
-    readTokens: number;
-    costUsd: number;
-}

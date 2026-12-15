@@ -2,13 +2,10 @@ import React, { useState, useRef, useEffect } from "react";
 import { ChevronRight } from "@/components/artifacts/design/claudeIconsBasic";
 import { SettingSelect } from "@/components/settings/SettingSelect";
 import { claudeCodeCompactWindow, COMPACT_WINDOWS } from "@/lib/claudeCodeCompactWindow";
-import type { ContextBreakdown, ContextCategory, PlanUsage, PlanLimit } from "@/lib/claudeCode";
+import type { ContextBreakdown, ContextCategory } from "@/lib/claudeCode";
 import { categoryId, compactWindowOptions, compactWindowUpdate, contextRows, contextSections, formatTokens, pickedCompactWindow, type ContextRow, type SliceColor } from "@/lib/contextPanel";
 import { getLanguage, useTranslations, type Translations } from "@/lib/i18n";
-import { planLimitLabel, resetLabel } from "@/lib/planLimits";
-import { formatUsd } from "@/lib/pricing";
 import { useSettings } from "@/lib/useSettings";
-import type { SessionUsage } from "./types";
 
 // Label and tooltip for the slices, found by their stable id (the CLI's names are only
 // display text). Unknown ids keep their own label.
@@ -43,28 +40,6 @@ function shortenMiddle(text: string, max: number): string {
     return `${text.slice(0, keep)}…${text.slice(-(max - keep - 1))}`;
 }
 
-/** Asks the context meter to open, e.g. from the plan limit warning's "View usage". */
-export const OPEN_CONTEXT_METER_EVENT = "nyxs:open-context-meter";
-
-const PlanLimitRow: React.FC<{ limit: PlanLimit }> = ({ limit }) => {
-    const t = useTranslations().chatInput;
-    const label = planLimitLabel(limit, t);
-    const reset = limit.resetsAt ? resetLabel(limit.kind, limit.resetsAt, t) : "";
-    const color = limit.utilization >= 100 ? "bg-red-500" : limit.utilization >= 80 ? "bg-amber-500" : "bg-accent";
-    return (
-        <div className="px-4 py-1">
-            <div className="flex items-baseline gap-2">
-                <span className="shrink-0 text-[13px] text-text-300">{label}</span>
-                <span className="min-w-0 flex-1 truncate text-right text-[12px] text-text-400">{reset}</span>
-                <span className="shrink-0 text-[13px] tabular-nums text-text-100">{percent(limit.utilization / 100, 0)}</span>
-            </div>
-            <div className="mt-1 h-1 w-full rounded-full bg-[var(--chart-free)] overflow-hidden">
-                <div className={`h-full rounded-full ${color}`} style={{ width: `${limit.utilization}%` }} />
-            </div>
-        </div>
-    );
-};
-
 /** The context size the chat compacts at. Claude Code takes a new one when it starts, so a chat
  *  with a process of its own changes with its next message. */
 const CompactWindowRow: React.FC<{ details: ContextBreakdown; used: number }> = ({ details, used }) => {
@@ -93,21 +68,19 @@ const CompactWindowRow: React.FC<{ details: ContextBreakdown; used: number }> = 
     );
 };
 
-/** How full the chat's context is, as a small bar; a click opens what fills it, the size it
- *  compacts at and the plan limits. */
+/** How full the chat's context is, as a small bar; a click opens what fills it and the size it
+ *  compacts at. The plan limits live by the account in the sidebar (PlanUsageRing). */
 export const ContextMeter: React.FC<{
     used: number;
     total: number;
     loadDetails?: () => Promise<ContextBreakdown | null>;
-    loadPlanUsage?: () => Promise<PlanUsage | null>;
-    cachedPlanUsage?: () => PlanUsage | null;
-    sessionUsage?: SessionUsage | null;
-}> = ({ used, total, loadDetails, loadPlanUsage, cachedPlanUsage, sessionUsage }) => {
+    /** The last breakdown read for this chat: the panel opens on it while a fresh one loads. */
+    cachedDetails?: () => ContextBreakdown | null;
+}> = ({ used, total, loadDetails, cachedDetails }) => {
     const t = useTranslations().chatInput;
     const [open, setOpen] = useState(false);
     const [openSections, setOpenSections] = useState<ReadonlySet<string>>(new Set());
     const [details, setDetails] = useState<ContextBreakdown | null>(null);
-    const [plan, setPlan] = useState<{ loading: boolean; value: PlanUsage | null }>({ loading: false, value: null });
     const ref = useRef<HTMLDivElement>(null);
     const panelRef = useRef<HTMLDivElement>(null);
 
@@ -128,8 +101,9 @@ export const ContextMeter: React.FC<{
         if (!open || !loadDetails) return;
         let alive = true;
         loadDetails().then(
-            (value) => { if (alive) setDetails(value); },
-            () => { if (alive) setDetails(null); },
+            // A reading that fails or comes back empty leaves the last one on screen.
+            (value) => { if (alive && value) setDetails(value); },
+            () => {},
         );
         return () => { alive = false; };
     }, [open, loadDetails]);
@@ -137,25 +111,13 @@ export const ContextMeter: React.FC<{
     const toggle = () => {
         if (open) { setOpen(false); return; }
         setOpen(true);
-        setDetails(null);
-        if (loadPlanUsage) {
-            setPlan({ loading: true, value: cachedPlanUsage?.() ?? null });
-            loadPlanUsage().then(
-                (value) => setPlan({ loading: false, value }),
-                () => setPlan((p) => ({ ...p, loading: false })),
-            );
-        }
+        setDetails(cachedDetails?.() ?? null);
     };
 
-    const toggleRef = useRef(toggle);
-    useEffect(() => { toggleRef.current = toggle; });
-    const openRef = useRef(open);
-    useEffect(() => { openRef.current = open; }, [open]);
-    useEffect(() => {
-        const onOpen = () => { if (!openRef.current) toggleRef.current(); };
-        window.addEventListener(OPEN_CONTEXT_METER_EVENT, onOpen);
-        return () => window.removeEventListener(OPEN_CONTEXT_METER_EVENT, onOpen);
-    }, []);
+    // Pointing at the meter starts the reading, so the panel usually opens on a fresh one.
+    const prefetch = () => {
+        if (!open && loadDetails && !cachedDetails?.()) void loadDetails().catch(() => {});
+    };
 
     // Claude Code's own measurement wins when it is there: it knows the real window size.
     const usedTokens = details?.totalTokens || used;
@@ -255,18 +217,13 @@ export const ContextMeter: React.FC<{
         );
     };
 
-    const usageRow = (label: string, value: string) => (
-        <div className="flex min-h-6 items-center gap-3 px-4 text-[13px]">
-            <span className="min-w-0 flex-1 truncate text-text-300">{label}</span>
-            <span className="shrink-0 tabular-nums text-text-100">{value}</span>
-        </div>
-    );
-
     return (
         <div className="relative flex items-center" ref={ref}>
             <button
                 type="button"
                 onClick={toggle}
+                onPointerEnter={prefetch}
+                onFocus={prefetch}
                 aria-label={t.contextWindow}
                 aria-expanded={open}
                 className={`group inline-flex h-6 w-8 items-center justify-center rounded-[6px] transition-colors ${open ? "bg-text-100/10" : "hover:bg-text-100/10"}`}
@@ -327,26 +284,6 @@ export const ContextMeter: React.FC<{
                             {note && <p className="px-4 text-[12px] leading-4 text-text-400">{note}</p>}
                         </div>
                     )}
-                    {sessionUsage && sessionUsage.inputTokens > 0 && (
-                        <div className="mt-2 border-t border-bg-300 pt-2">
-                            <p className="px-4 pb-0.5 text-[13px] text-text-100">{t.sessionUsage}</p>
-                            {usageRow(t.sessionCost, sessionUsage.costUsd > 0 ? formatUsd(sessionUsage.costUsd) : "—")}
-                            {usageRow(
-                                t.cacheHitRate,
-                                `${percent(sessionUsage.readTokens / sessionUsage.inputTokens, 0)} · ${formatTokens(sessionUsage.readTokens)} / ${formatTokens(sessionUsage.inputTokens)}`,
-                            )}
-                        </div>
-                    )}
-                    <div className="mt-2 border-t border-bg-300 pt-2">
-                        <p className="px-4 pb-0.5 text-[13px] text-text-100">{t.planUsageLimits}</p>
-                        {!loadPlanUsage ? (
-                            <p className="px-4 py-1 text-[13px] text-text-400">{t.planUsageNotReported}</p>
-                        ) : plan.value && plan.value.limits.length > 0 ? (
-                            plan.value.limits.map((l) => <PlanLimitRow key={`${l.kind}-${l.model ?? ""}`} limit={l} />)
-                        ) : (
-                            <p className="px-4 py-1 text-[13px] text-text-400">{plan.loading ? t.usageLoading : t.planUsageUnavailable}</p>
-                        )}
-                    </div>
                 </div>
             )}
         </div>

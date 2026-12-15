@@ -4,10 +4,10 @@ import type { AppScope } from "./appScope";
 
 /** What the chat box under a chat and the one of a new session share. */
 export function useChatInputProps({
-  busy, chatWidth, modelOptions, effectiveModel, h, contextShown, contextTotal, loadContextDetails, loadPlanUsage, cachedPlanUsage, sessionUsage,
+  busy, chatWidth, modelOptions, effectiveModel, h, contextShown, contextTotal, loadContextDetails, cachedContextDetails,
   permissionMode, allowPermissionBypass, shownEffort, effortLevels, recommendedEffort, workspace, recentWorkspaces, allCommands, fillInputRef,
   attachElementRef, attachFilesRef,
-}: Pick<AppScope, "busy" | "chatWidth" | "modelOptions" | "effectiveModel" | "h" | "contextShown" | "contextTotal" | "loadContextDetails" | "loadPlanUsage" | "cachedPlanUsage" | "sessionUsage" | "permissionMode" | "allowPermissionBypass" | "shownEffort" | "effortLevels" | "recommendedEffort" | "workspace" | "recentWorkspaces" | "allCommands" | "fillInputRef" | "attachElementRef" | "attachFilesRef">) {
+}: Pick<AppScope, "busy" | "chatWidth" | "modelOptions" | "effectiveModel" | "h" | "contextShown" | "contextTotal" | "loadContextDetails" | "cachedContextDetails" | "permissionMode" | "allowPermissionBypass" | "shownEffort" | "effortLevels" | "recommendedEffort" | "workspace" | "recentWorkspaces" | "allCommands" | "fillInputRef" | "attachElementRef" | "attachFilesRef">) {
   "use no memo"; // App isn't compiled either: what it memoizes, it memoizes by hand.
   // The chat box under a chat and the one on the new-chat page differ only in a few props.
   // Primitives the compiler can tell apart from objects it may see mutated later.
@@ -25,9 +25,7 @@ export function useChatInputProps({
     contextUsed: contextShown,
     contextTotal: contextTotal,
     onLoadContextDetails: loadContextDetails,
-    onLoadPlanUsage: loadPlanUsage,
-    cachedPlanUsage: cachedPlanUsage,
-    sessionUsage: sessionUsage,
+    cachedContextDetails: cachedContextDetails,
     permissionMode: permissionMode,
     onPermissionModeChange: h.changePermissionMode,
     allowPermissionBypass: allowPermissionBypass,
@@ -47,8 +45,8 @@ export function useChatInputProps({
     attachRef: attachElementRef,
     attachFilesRef: attachFilesRef,
   }) satisfies Partial<ComponentProps<typeof ClaudeChatInput>>, [
-    h, chatWidth, modelOptions, effectiveModel, busyShown, contextShown, contextTotal, loadContextDetails, loadPlanUsage, cachedPlanUsage,
-    sessionUsage, permissionMode, allowPermissionBypass, shownEffort, effortLevels, recommendedEffort, workspace,
+    h, chatWidth, modelOptions, effectiveModel, busyShown, contextShown, contextTotal, loadContextDetails, cachedContextDetails,
+    permissionMode, allowPermissionBypass, shownEffort, effortLevels, recommendedEffort, workspace,
     recentWorkspaces, allCommands, fillInputRef, attachElementRef, attachFilesRef,
   ]);
   return chatInputProps;

@@ -14,7 +14,7 @@ import {
 } from "@/lib/claudeCode";
 import { planLimitLabel, planWarning, resetLabel } from "@/lib/planLimits";
 import { limitResumeAt, OFFER_WITHIN_MS, onLimitResumeChange, setLimitResume, startLimitAutoResume } from "@/lib/limitAutoResume";
-import { OPEN_CONTEXT_METER_EVENT } from "@/components/ui/chat-input/ContextMeter";
+import { OPEN_PLAN_USAGE_EVENT } from "@/components/sidebar/PlanUsageRing";
 
 const DISMISSED_KEY = "nyxs.planWarningDismissed.v1";
 /** Old dismissals stop mattering once their window resets; only the latest few are kept. */
@@ -123,9 +123,9 @@ export function PlanLimitBar({ chatId }: { chatId?: string }) {
       )}
       <button
         type="button"
-        // Keeps the context meter's outside-click handler from closing it on the way in.
+        // Keeps the sidebar ring's outside-click handler from closing it on the way in.
         onMouseDown={(e) => e.stopPropagation()}
-        onClick={() => window.dispatchEvent(new Event(OPEN_CONTEXT_METER_EVENT))}
+        onClick={() => window.dispatchEvent(new Event(OPEN_PLAN_USAGE_EVENT))}
         className="shrink-0 rounded-[6px] px-2 py-0.5 text-[12.5px] underline underline-offset-2 hover:bg-black/5 dark:hover:bg-white/10"
       >
         {t.planViewUsage}

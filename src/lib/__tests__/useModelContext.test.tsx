@@ -86,6 +86,22 @@ describe("useModelContext", () => {
     expect(details?.categories.some((c) => c.name === "System prompt" && c.tokens > 0)).toBe(true);
   });
 
+  it("keeps the last breakdown so the panel opens on it, and shares a reading in flight", async () => {
+    const { result } = renderHook(() => useModelContext({ ...options(claude), workspace: "cache-test" }));
+    await act(async () => {});
+    baseline.mockClear();
+
+    let loaded: (ContextBreakdown | null | undefined)[] = [];
+    await act(async () => {
+      loaded = await Promise.all([result.current.loadContextDetails?.(), result.current.loadContextDetails?.()]);
+    });
+
+    expect(baseline).toHaveBeenCalledTimes(1);
+    expect(loaded[0]).toBeTruthy();
+    expect(loaded[1]).toBe(loaded[0]);
+    expect(result.current.cachedContextDetails()).toBe(loaded[0]);
+  });
+
   it("keeps Claude Code's own measurement untouched", async () => {
     const { result } = renderHook(() => useModelContext(options(claude)));
     await act(async () => {});

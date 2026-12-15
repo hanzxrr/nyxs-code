@@ -26,6 +26,34 @@ const loadContextEstimate = () => import("./contextEstimate");
 
 const RESUME_DELAY_MS = 800;
 
+/** The last breakdown each chat's panel showed (or the background measurement read), so the
+ *  panel opens on it at once while a fresh reading loads: asking Claude Code takes a moment,
+ *  and resuming an exited session seconds. */
+const lastDetails = new Map<string, ContextBreakdown>();
+const DETAILS_MAX = 40;
+/** One reading per chat at a time: the hover prefetch and the panel opening share it. */
+const detailsInFlight = new Map<string, Promise<ContextBreakdown | null>>();
+
+function rememberDetails(key: string, value: ContextBreakdown | null): void {
+  if (!key || !value) return;
+  lastDetails.delete(key);
+  lastDetails.set(key, value);
+  if (lastDetails.size > DETAILS_MAX) lastDetails.delete(lastDetails.keys().next().value!);
+}
+
+function loadShared(key: string, load: () => Promise<ContextBreakdown | null>): Promise<ContextBreakdown | null> {
+  const running = detailsInFlight.get(key);
+  if (running) return running;
+  const promise = load()
+    .then((value) => {
+      rememberDetails(key, value);
+      return value;
+    })
+    .finally(() => detailsInFlight.delete(key));
+  detailsInFlight.set(key, promise);
+  return promise;
+}
+
 interface ModelContextInput {
   model: string;
   settings: Settings;
@@ -39,7 +67,7 @@ interface ModelContextInput {
 }
 
 /** What the chat box shows about the model in use: its context ring and the details behind
- *  it, the plan limits, the session's token use and cost, and the effort levels it takes. */
+ *  it, the plan limits and the effort levels it takes. */
 export function useModelContext({ model, settings, workspace, effort, messages, contextUsed, streaming }: ModelContextInput) {
   // `messages` and `contextUsed` change on every streaming tick; what's returned only changes
   // when what the chat box shows does, so it doesn't re-render for nothing.
@@ -54,22 +82,6 @@ export function useModelContext({ model, settings, workspace, effort, messages, 
   // Antigravity CLI, Grok CLI and Codex CLI report their plan limits too.
   const modelCli = currentModel ? agentCliOf(currentModel.provider) : undefined;
   const usageCli = reportsPlanUsage(modelCli) ? modelCli : undefined;
-  const totals = useMemo(() => {
-    const total = { inputTokens: 0, outputTokens: 0, readTokens: 0, costUsd: 0 };
-    for (const m of messages ?? []) {
-      if (!m.usage) continue;
-      total.inputTokens += m.usage.inputTokens;
-      total.outputTokens += m.usage.outputTokens;
-      total.readTokens += m.usage.readTokens;
-      total.costUsd += m.usage.costUsd ?? 0;
-    }
-    return total;
-  }, [messages]);
-  const { inputTokens, outputTokens, readTokens, costUsd } = totals;
-  const sessionUsage = useMemo(
-    () => (inputTokens > 0 ? { inputTokens, outputTokens, readTokens, costUsd } : null),
-    [inputTokens, outputTokens, readTokens, costUsd],
-  );
   const claudeSession = useMemo(
     () => (usesClaudeCode ? claudeCodeSessionOf((messages ?? []).map((m) => m.responseMessages)) : undefined),
     [usesClaudeCode, messages],
@@ -139,20 +151,33 @@ export function useModelContext({ model, settings, workspace, effort, messages, 
     },
     [claudeApiModel, workspace, compactWindow, contextKey],
   );
-  const loadContextDetails = useMemo(
-    () =>
-      claudeSession
-        ? async () => withEstimatedRows(await measureSession(claudeSession, () => true))
-        : usesClaudeCode
-          ? async () => withEstimatedRows(withRealWindow(await fetchClaudeCodeBaseline(claudeApiModel, workspace, compactWindow), undefined, contextKey))
-          : currentModel
-            ? () =>
-                loadContextEstimate().then(({ estimateProviderContext }) =>
-                  estimateProviderContext({ model: currentModel, workspace, used: streamed.current.contextUsed, messages: streamed.current.messages }),
-                )
-            : undefined,
-    [claudeSession, usesClaudeCode, claudeApiModel, currentModel, workspace, withEstimatedRows, measureSession, compactWindow, contextKey],
+  const detailsKey = claudeSession
+    ? `s|${claudeSession}|${contextKey}`
+    : usesClaudeCode
+      ? `new|${contextKey}|${workspace ?? ""}`
+      : currentModel
+        ? `est|${model}|${workspace ?? ""}`
+        : "";
+  // Reads the streamed chat when called, never during render.
+  const estimateContext = useCallback(
+    (model: NonNullable<typeof currentModel>) =>
+      loadContextEstimate().then(({ estimateProviderContext }) =>
+        estimateProviderContext({ model, workspace, used: streamed.current.contextUsed, messages: streamed.current.messages }),
+      ),
+    [workspace],
   );
+  const loadContextDetails = useMemo(() => {
+    // Tested by what it measures, not by the function: one that reads a ref can't be looked at
+    // during render.
+    if (!claudeSession && !usesClaudeCode && !currentModel) return undefined;
+    const load = claudeSession
+      ? async () => withEstimatedRows(await measureSession(claudeSession, () => true))
+      : usesClaudeCode
+        ? async () => withEstimatedRows(withRealWindow(await fetchClaudeCodeBaseline(claudeApiModel, workspace, compactWindow), undefined, contextKey))
+        : () => estimateContext(currentModel!);
+    return () => loadShared(detailsKey, load);
+  }, [claudeSession, usesClaudeCode, claudeApiModel, currentModel, workspace, withEstimatedRows, measureSession, compactWindow, contextKey, detailsKey, estimateContext]);
+  const cachedContextDetails = useCallback(() => lastDetails.get(detailsKey) ?? null, [detailsKey]);
   const loadCliPlanUsage = useCallback(() => (usageCli ? fetchAgentCliPlanUsage(usageCli) : Promise.resolve(null)), [usageCli]);
   const cachedCliPlanUsage = useCallback(() => (usageCli ? cachedAgentCliPlanUsage(usageCli) : null), [usageCli]);
   const loadPlanUsage = usesClaudeCode ? fetchClaudePlanUsage : usageCli ? loadCliPlanUsage : undefined;
@@ -174,7 +199,13 @@ export function useModelContext({ model, settings, workspace, effort, messages, 
     let alive = true;
     const timer = setTimeout(() => {
       void measureSession(claudeSession, () => alive).then(async (measured) => {
-        if (measured || !alive || hasLiveClaudeCodeProcess(claudeSession)) return;
+        // The panel opens on this reading next time, instead of waiting for its own.
+        if (measured) {
+          const key = `s|${claudeSession}|${contextKey}`;
+          void withEstimatedRows(measured).then((full) => rememberDetails(key, full), () => {});
+          return;
+        }
+        if (!alive || hasLiveClaudeCodeProcess(claudeSession)) return;
         // A session that can't be resumed still has its model's window.
         const max = (await fetchClaudeCodeBaseline(claudeApiModel, workspace, compactWindow))?.maxTokens;
         if (alive && max) setClaudeWindows((prev) => (prev[contextKey] === max ? prev : { ...prev, [contextKey]: max }));
@@ -184,7 +215,7 @@ export function useModelContext({ model, settings, workspace, effort, messages, 
       alive = false;
       clearTimeout(timer);
     };
-  }, [claudeSession, streaming, contextUsed, measureSession, contextKey, claudeApiModel, workspace, compactWindow]);
+  }, [claudeSession, streaming, contextUsed, measureSession, contextKey, claudeApiModel, workspace, compactWindow, withEstimatedRows]);
   // Before the first message the ring shows that starting context, not zero.
   const [claudeBaseline, setClaudeBaseline] = useState<{ key: string; used: number } | null>(null);
   useEffect(() => {
@@ -210,9 +241,9 @@ export function useModelContext({ model, settings, workspace, effort, messages, 
     contextShown,
     contextTotal,
     loadContextDetails,
+    cachedContextDetails,
     loadPlanUsage,
     cachedPlanUsage,
-    sessionUsage,
     shownEffort,
     effortLevels,
     recommendedEffort,

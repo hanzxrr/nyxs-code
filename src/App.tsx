@@ -294,7 +294,7 @@ export default function App() {
   const pairThread = panelThreadId ? chats.find((c) => c.id === panelThreadId) : undefined;
   const projectPair = pairCoordinator && pairThread ? { coordinator: pairCoordinator, thread: pairThread } : null;
 
-  const { usesClaudeCode, contextShown, contextTotal, loadContextDetails, loadPlanUsage, cachedPlanUsage, sessionUsage, shownEffort, effortLevels, recommendedEffort } =
+  const { usesClaudeCode, contextShown, contextTotal, loadContextDetails, cachedContextDetails, loadPlanUsage, cachedPlanUsage, shownEffort, effortLevels, recommendedEffort } =
     useModelContext({
       model: effectiveModel,
       settings,
@@ -739,7 +739,7 @@ export default function App() {
   });
 
   const chatInputProps = useChatInputProps({
-    busy, chatWidth, modelOptions, effectiveModel, h, contextShown, contextTotal, loadContextDetails, loadPlanUsage, cachedPlanUsage, sessionUsage,
+    busy, chatWidth, modelOptions, effectiveModel, h, contextShown, contextTotal, loadContextDetails, cachedContextDetails,
     permissionMode, allowPermissionBypass, shownEffort, effortLevels, recommendedEffort, workspace, recentWorkspaces, allCommands, fillInputRef,
     attachElementRef, attachFilesRef,
   });
@@ -915,6 +915,8 @@ export default function App() {
         sessionsLoaded={sessionsLoaded}
         projects={sidebarProjects}
         currentWorkspace={workspace}
+        loadPlanUsage={loadPlanUsage}
+        cachedPlanUsage={cachedPlanUsage}
       />
       )}
 
