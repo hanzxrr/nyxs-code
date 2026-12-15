@@ -17,4 +17,13 @@ describe("traceSummary", () => {
     expect(summary("es-ES", "Read", "WebSearch", "WebFetch")).toBe("Leyó un archivo, hizo una búsqueda, leyó una página");
     expect(summary("de-DE", "WebFetch", "WebFetch")).toBe("Hat 2 Seiten gelesen");
   });
+
+  it("names a background sub-agent's report apart from a background command", () => {
+    const parts = (lang: string, shells: number, agents: number) =>
+      traceSummary([], {}, new Map(), getTranslations(lang).message, shells, agents)
+        .phrases.map((p) => p.map((part) => part.text).join(""))
+        .join(", ");
+    expect(parts("en-US", 1, 2)).toBe("Finished a background task, got 2 sub-agent reports");
+    expect(parts("id-ID", 0, 1)).toBe("Menerima laporan subagen");
+  });
 });
