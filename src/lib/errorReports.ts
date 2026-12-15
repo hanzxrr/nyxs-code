@@ -1,7 +1,7 @@
 import { listen } from "@tauri-apps/api/event";
 import { BackendError, invoke } from "@/lib/ipc";
 import { fileOf, onSevereBlock, type LongFrame, type PcLoad } from "@/lib/perfWatch";
-import { recentTrail, reportContext, type ReportContext, type TrailStep } from "@/lib/reportContext";
+import { recentTrail, reportContext, watchUiSteps, type ReportContext, type TrailStep } from "@/lib/reportContext";
 
 /**
  * Freezes, crashes and uncaught errors, sent to the Nyxs service (Settings › Privacy › Error
@@ -117,6 +117,10 @@ const bundleOf = (url: string | undefined) => fileOf(url).replace(/(?:-[\w-]{8})
 export function freezeCause(f: LongFrame): string {
   const top = [...(f.scripts ?? [])].sort((a, b) => b.duration - a.duration)[0];
   if (top && top.duration >= f.duration / 2) {
+    // React's scheduler runs each render from a MessageChannel; the bundle it lands in is named
+    // after whatever module the bundler put first (`main`, then `nativeContextMenu`), so the
+    // same freeze changed name between versions. What rendered is told by the trail's `ui:` steps.
+    if (top.invoker === "MessagePort.onmessage") return "script:React render";
     const fn = top.sourceFunctionName ?? "";
     // One or two letters are a minified name, another one in the next version.
     const name = fn.length > 2 ? fn : scrub((top.invoker || top.invokerType || "script").replace(/\[.*?\]/g, ""));
@@ -274,6 +278,7 @@ let installed = false;
 export function installErrorReports(dev = import.meta.env.DEV): void {
   if (installed || dev || !("__TAURI_INTERNALS__" in window)) return;
   installed = true;
+  watchUiSteps();
   restore();
   if (pending.size) schedule(FIRST_MS);
   void import("@/lib/telemetry").then(async (t) => { version = await t.appVersion(); });

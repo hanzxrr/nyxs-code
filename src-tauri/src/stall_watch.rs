@@ -908,12 +908,35 @@ fn log_stack(clues: &Clues) {
     }
 }
 
-/// What a block was down to, as the dashboard groups it.
-fn cause_of(command: Option<&str>, clues: &Clues) -> String {
+/// The main thread ran less than this share of a block: it was waiting, not working.
+const IDLE_CPU: u32 = 25;
+/// The PC's CPU from which a waiting main thread is taken to be waiting for a core.
+const PC_BUSY: u32 = 90;
+/// MB/s read from the disk from which a waiting main thread is taken to be paging back in: after
+/// hours behind other windows Windows had trimmed its memory, and it came back from the disk.
+const PAGING_MBS: u32 = 20;
+
+/// What a block was down to, as the dashboard groups it. One with no command or job behind it is
+/// told apart by what the main thread waited for: a PC saturated by other programs or memory
+/// coming back from the disk aren't the app's to fix, and joined with the rest (118 of them, from
+/// one PC at 100% CPU) they hid the blocks that are.
+fn cause_of(command: Option<&str>, clues: &Clues, load: &Load) -> String {
     match (command, &clues.task) {
         (Some(c), _) => format!("command:{c}"),
         (None, Some(task)) => format!("task:{task}"),
-        (None, None) => "main-thread".into(),
+        (None, None) => {
+            let waiting = clues.main_cpu.is_some_and(|c| c < IDLE_CPU);
+            let others = load
+                .cpu
+                .is_some_and(|cpu| cpu >= PC_BUSY && load.own.unwrap_or(0) < cpu / 2);
+            if waiting && others {
+                "main-thread:pc-busy".into()
+            } else if waiting && load.read_mbs.is_some_and(|mbs| mbs >= PAGING_MBS) {
+                "main-thread:disk".into()
+            } else {
+                "main-thread".into()
+            }
+        }
     }
 }
 
@@ -1022,7 +1045,7 @@ fn watch_main_thread(app: &tauri::AppHandle, mut look: Look) {
                 let line = describe_block(waited, command.as_deref(), &clues, &load, false);
                 log::warn!("{line}");
                 log_stack(&clues);
-                let cause = format!("never-back:{}", cause_of(command.as_deref(), &clues));
+                let cause = format!("never-back:{}", cause_of(command.as_deref(), &clues, &load));
                 let fault = Fault {
                     duration: Some(waited.as_millis() as u64),
                     load: Some(load),
@@ -1046,7 +1069,7 @@ fn watch_main_thread(app: &tauri::AppHandle, mut look: Look) {
                     duration: Some(took.as_millis() as u64),
                     load: Some(load.clone()),
                     clues: clues.clone(),
-                    ..Fault::new("freeze", cause_of(command.as_deref(), &clues), line)
+                    ..Fault::new("freeze", cause_of(command.as_deref(), &clues, &load), line)
                 };
                 keep(took, command.or(clues.task), load);
                 if known {
@@ -1451,8 +1474,44 @@ mod tests {
             describe_block(ms(1_700), None, &page, &load, true),
             "[native-block] the main thread didn't answer for 1700 ms, during `open-browser-page` (running 3% of it, CPU 40%)"
         );
-        assert_eq!(cause_of(None, &page), "task:open-browser-page");
-        assert_eq!(cause_of(Some("rag_index"), &page), "command:rag_index");
+        assert_eq!(cause_of(None, &page, &load), "task:open-browser-page");
+        assert_eq!(
+            cause_of(Some("rag_index"), &page, &load),
+            "command:rag_index"
+        );
+    }
+
+    #[test]
+    fn a_main_thread_left_waiting_says_what_for() {
+        let waiting = Clues {
+            main_cpu: Some(0),
+            ..Clues::default()
+        };
+        let load = |cpu, own, read| Load {
+            cpu: Some(cpu),
+            own: Some(own),
+            read_mbs: Some(read),
+            ..Load::default()
+        };
+        // Other programs took the PC.
+        assert_eq!(
+            cause_of(None, &waiting, &load(100, 6, 0)),
+            "main-thread:pc-busy"
+        );
+        // Nyxs' own work did: that one is the app's.
+        assert_eq!(cause_of(None, &waiting, &load(100, 80, 0)), "main-thread");
+        // Its memory came back from the disk.
+        assert_eq!(
+            cause_of(None, &waiting, &load(32, 0, 34)),
+            "main-thread:disk"
+        );
+        assert_eq!(cause_of(None, &waiting, &load(32, 0, 2)), "main-thread");
+        // Working all along: whatever the PC did, the time went to the app's own code.
+        let working = Clues {
+            main_cpu: Some(90),
+            ..Clues::default()
+        };
+        assert_eq!(cause_of(None, &working, &load(100, 6, 50)), "main-thread");
     }
 
     #[test]

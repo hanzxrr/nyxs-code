@@ -120,7 +120,7 @@ describe("a freeze's cause", () => {
   it("is the script that took most of the frame, the same in every version", async () => {
     const { freezeCause } = await start(true);
     expect(freezeCause(frame({ scripts: [{ duration: 1_900, sourceFunctionName: "loadChats", sourceURL: url }] }))).toBe("script:loadChats (nativeContextMenu)");
-    expect(freezeCause(frame({ scripts: [{ duration: 1_900, sourceFunctionName: "ie", invoker: "MessagePort.onmessage", sourceURL: url }] }))).toBe("script:MessagePort.onmessage (nativeContextMenu)");
+    expect(freezeCause(frame({ scripts: [{ duration: 1_900, sourceFunctionName: "ie", invoker: "MessagePort.onmessage", sourceURL: url }] }))).toBe("script:React render");
     expect(freezeCause(frame({ scripts: [{ duration: 1_900, invoker: "IMG[src=https://acme.example/a.png].onload" }] }))).toBe("script:IMG.onload");
   });
 
@@ -262,6 +262,8 @@ describe("sending", () => {
     renderHook(() => useReportContext("code", ["files"], 2));
     m.reportCaughtError(new TypeError("x is null"), { view: "files", componentStack: "\n    at Tree (https://tauri.localhost/assets/FilesView-abc.js:1:20)\n    at div" });
     await pass(5_000);
-    expect(fake.sent[0].detail).toMatchObject({ section: "code", views: ["files"], working: 2, trail: fake.trail, component: "at Tree (FilesView-abc.js:1:20)" });
+    expect(fake.sent[0].detail).toMatchObject({ section: "code", views: ["files"], working: 2, component: "at Tree (FilesView-abc.js:1:20)" });
+    // The interface's own steps go with the native ones, newest first.
+    expect((fake.sent[0].detail as { trail: { what: string }[] }).trail.map((s) => s.what)).toEqual(["ui:view code", "git_status"]);
   });
 });
