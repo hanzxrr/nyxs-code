@@ -608,6 +608,11 @@ export interface Translations {
     bgCompleted: string;
     bgStopped: string;
     bgFailed: string;
+    sumAgentDoneOne: string;
+    sumAgentDone: string;
+    bgAgentCompleted: string;
+    bgAgentStopped: string;
+    bgAgentFailed: string;
     editsCount: string;
     read: string;
     copyPath: string;

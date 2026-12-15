@@ -135,13 +135,19 @@ function ReasoningWindow({ text, label, live }: { text: string; label: string; l
   );
 }
 
-export type TraceNotice = { id?: string; title: string; status: string; code: number | null; lines?: number };
+/** `agent`: a sub-agent let go to the background (detachedAgents.ts), not a shell. */
+export type TraceNotice = { id?: string; title: string; status: string; code: number | null; lines?: number; agent?: boolean };
 
 function NoticeRow({ notice, onOpen }: { notice: TraceNotice; onOpen?: () => void }) {
   const t = useTranslations().message;
   const tBg = useTranslations().commandBackground;
-  const label =
-    notice.status === "output"
+  const label = notice.agent
+    ? notice.status === "stopped"
+      ? t.bgAgentStopped
+      : notice.status === "failed"
+        ? t.bgAgentFailed
+        : t.bgAgentCompleted
+    : notice.status === "output"
       ? notice.lines === 1
         ? tBg.monitorLine
         : tBg.monitorLines.replace("{count}", String(notice.lines ?? 0))
@@ -220,7 +226,7 @@ function WorkTraceView({
   const timeLabel =
     seconds !== null ? tMsg.workedFor.replace("{t}", elapsedLabel(seconds * 1000)) : tMsg.workedSteps.replace("{n}", count);
   const tools = visible.filter((it): it is Extract<WorkItem, { kind: "tool" }> => it.kind === "tool");
-  const summary = running ? null : traceSummary(tools, toolData, endMap, tMsg, notices.length);
+  const summary = running ? null : traceSummary(tools, toolData, endMap, tMsg, notices.filter((n) => !n.agent).length, notices.filter((n) => n.agent).length);
   const label = running ? tMsg.stepsCount.replace("{n}", count) : timeLabel;
 
   const thoughtRows = thoughts.map((it) => (

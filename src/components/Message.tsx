@@ -138,7 +138,7 @@ export interface ChatMessage {
    *  waits for the usage limit to reset ("limitWait", projects/limitContinue.ts). */
   notice?: {
     kind: "background" | "resume" | "goal" | "limit" | "paused" | "limitWait" | "call";
-    items: { id?: string; title: string; status: string; code: number | null; lines?: number }[];
+    items: { id?: string; title: string; status: string; code: number | null; lines?: number; agent?: boolean }[];
     /** kind "call": a line of a voice call's conversation with Claude's voice, for the user
      *  alone (the session's model never gets it): what the person said, or what the voice said.
      *  The work the voice hands to Claude Code stays in that session, not here. */

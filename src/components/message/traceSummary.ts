@@ -18,6 +18,8 @@ export function traceSummary(
   endMap: Map<string, ToolEnd>,
   t: Translations["message"],
   notices = 0,
+  /** Background sub-agents' reports, apart from background commands. */
+  agentNotices = 0,
 ): { phrases: SummaryPart[][]; added: number; removed: number } {
   let ran = 0;
   let read = 0;
@@ -59,6 +61,7 @@ export function traceSummary(
     files(created, t.sumCreated, t.sumCreatedMany),
     files(edited, t.sumEdited, t.sumEditedMany),
     count(notices, t.sumBgDoneOne, t.sumBgDone),
+    count(agentNotices, t.sumAgentDoneOne, t.sumAgentDone),
   ].filter((p): p is SummaryPart[] => p !== null);
   // Only the first phrase keeps its capital: "Ran 2 commands, created …".
   phrases.forEach((parts, i) => {
