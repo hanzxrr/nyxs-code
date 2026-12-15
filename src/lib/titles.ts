@@ -6,28 +6,42 @@ import type { ProviderId } from "./models";
 
 const http = tauriFetch as unknown as typeof fetch;
 
+// Words a title should never end on, so a cut never dangles ("Revisión de títulos sin").
 const TRAIL = new Set([
-  "de", "del", "la", "el", "los", "las", "un", "una", "unos", "unas", "para",
-  "con", "y", "o", "en", "a", "al", "que", "por", "su", "mi", "tu", "the", "of",
-  "for", "to", "and", "or", "in", "on", "with", "an", "my",
+  "de", "del", "la", "el", "los", "las", "un", "una", "unos", "unas", "para", "con", "sin",
+  "sobre", "desde", "hasta", "entre", "hacia", "según", "como", "cuando", "y", "o", "en", "a",
+  "al", "que", "por", "su", "mi", "tu", "the", "of", "for", "to", "and", "or", "in", "on",
+  "with", "without", "about", "from", "into", "by", "at", "as", "when", "if", "via", "vs", "an",
+  "my", "your",
+  // German, French, Portuguese, Italian ("Login-Formular in React mit", "Mode sombre sur la page
+  // des"). Not "die", "do" or "no": whole words elsewhere.
+  "mit", "für", "von", "zu", "der", "das", "des", "dem", "den", "und", "oder", "im", "auf",
+  "du", "aux", "sur", "pour", "avec", "et", "ou", "le", "les", "d'", "l'",
+  "da", "dos", "das", "na", "em", "com", "e", "di", "della", "per", "il", "lo", "gli",
 ]);
-function dropTrailingStop(s: string): string {
+
+/** Drops what a cut leaves hanging at the end: connector words, lone punctuation ("/", "-")
+ *  and a quote opened and never closed (`messages / "Send`). */
+function dropDangling(s: string): string {
   const w = s.split(" ");
-  while (w.length > 1 && TRAIL.has(w[w.length - 1].toLowerCase())) w.pop();
-  return w.join(" ");
+  const dangling = (x: string) =>
+    TRAIL.has(x.toLowerCase()) || /^[\p{P}\p{S}]+$/u.test(x) || (/^["“«([]/.test(x) && !/["”»)\]]$/.test(x));
+  while (w.length > 1 && dangling(w[w.length - 1])) w.pop();
+  return w.join(" ").replace(/[\s,;:\-–—/|&]+$/, "");
 }
 
 export function clampTitle(s: string, max = 35): string {
   s = (s || "")
+    .replace(/\*\*/g, "")
     .replace(/^["'“”'«»]+|["'“”'«»]+$/g, "")
     .replace(/\s+/g, " ")
     .trim()
     .replace(/^(t[ií]tulo|title):\s*/i, "")
     .replace(/[.…]+$/, "");
-  if (s.length <= max) return dropTrailingStop(s);
+  if (s.length <= max) return dropDangling(s);
   const cut = s.slice(0, max);
   const sp = cut.lastIndexOf(" ");
-  return dropTrailingStop((sp > max * 0.5 ? cut.slice(0, sp) : cut).trimEnd());
+  return dropDangling((sp > max * 0.5 ? cut.slice(0, sp) : cut).trimEnd());
 }
 
 /** Who names new chats (Settings › General): Nyxs' service, Codex, Claude Haiku, or nobody. */
@@ -48,9 +62,12 @@ async function titleGenerator(): Promise<TitleGenerator> {
 }
 
 const TITLE_PROMPT = (message: string) =>
-  `Write a title for a chat with an AI coding assistant that starts with the message below.
-- At most 6 words, in the language of the message.
-- Name the task or problem, specifically (a feature, a file, an error).
+  `Write a title for a chat with an AI coding assistant that starts with the message below, for a sidebar list.
+- 3 to 6 words, at most 35 characters, in sentence case (capitalize only the first word and proper nouns).
+- It must make sense read alone in the list: a natural noun phrase that keeps the articles and prepositions its language needs ("Acceso de solo lectura al servidor", never "Acceso lectura server").
+- Name the task or problem, specifically (a feature, a file, an error). A message with no task (a greeting, "continue") gets what it is ("Saludo inicial").
+- Write it in the language the user writes their own words in. Text they paste or quote (a post, an email, an error, a log, code) doesn't count, even when it is most of the message.
+- Never end on a preposition, article or connector (of, the, for, de, la, para, sin…).
 - Reply with the title alone: no quotes, no prefix, no final period.
 
 <message>
