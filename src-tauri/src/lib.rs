@@ -261,6 +261,7 @@ pub fn run() {
             agent::preview_mockup_put,
             agent::preview_mockup_save,
             preview_webview::preview_open,
+            preview_webview::preview_warm,
             preview_webview::preview_set_bounds,
             preview_webview::preview_hide,
             preview_webview::preview_set_holes,

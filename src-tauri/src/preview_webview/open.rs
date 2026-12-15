@@ -222,6 +222,9 @@ window.__nyxsNative = {};
             e.to_string()
         })?;
     drop(opening);
+    if profile != PRIVATE {
+        super::warm::opened(&app, &profile);
+    }
     if hidden {
         let _ = wv.hide();
         crate::preview_memory::opened_hidden(&wv);

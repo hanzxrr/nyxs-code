@@ -107,6 +107,12 @@ export function useNativeWebview({
    *  one already open there (a page restored after a reload) changes nothing. */
   const openedUrl = useRef("");
 
+  // While the tab has no page yet (its server is starting), WebView2 loads the tab's cookie
+  // profile: making the first webview of a cold profile held up the app's main thread 1-2 s.
+  useEffect(() => {
+    if (!extUrl) void invoke("preview_warm", { profile }).catch(() => undefined);
+  }, [extUrl, profile]);
+
   // Each tab owns its native webview; a tab in the background only hides it, so the page
   // stays loaded (scroll, forms, where the user browsed to) like in a real browser.
   useEffect(() => {

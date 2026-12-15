@@ -15,6 +15,7 @@ mod page_messages;
 mod pages;
 mod profiles;
 mod scheme;
+mod warm;
 
 pub use address::*;
 pub use agent::*;
@@ -27,3 +28,4 @@ pub use open::*;
 pub(crate) use pages::find;
 pub(crate) use profiles::cookie_keeper;
 pub use scheme::*;
+pub use warm::*;
