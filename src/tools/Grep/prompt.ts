@@ -1,10 +1,16 @@
-import { AGENT_TOOL_NAME, BASH_TOOL_NAME, GREP_TOOL_NAME } from "../toolNames";
+import { AGENT_TOOL_NAME, BASH_TOOL_NAME, GREP_TOOL_NAME, RETRIEVE_CONTEXT_TOOL_NAME } from "../toolNames";
 
-export function getGrepDescription(): string {
+/** `codeSearch`: the project's code search (`retrieve_context`) is offered too. Without the line
+ *  pointing to it, "always use Grep" kept models guessing words over several Greps instead. */
+export function getGrepDescription(codeSearch = false): string {
   return `A fast content search tool.
 
 Usage:
-- ALWAYS use ${GREP_TOOL_NAME} for search tasks. NEVER invoke \`grep\`, \`rg\` or \`Select-String\` as a ${BASH_TOOL_NAME} command — the ${GREP_TOOL_NAME} tool is optimized for correct permissions and access.
+- ALWAYS use ${GREP_TOOL_NAME} for text searches. NEVER invoke \`grep\`, \`rg\` or \`Select-String\` as a ${BASH_TOOL_NAME} command — the ${GREP_TOOL_NAME} tool is optimized for correct permissions and access.${
+    codeSearch
+      ? `\n- When you don't know which file holds something, call ${RETRIEVE_CONTEXT_TOOL_NAME} first (one query by name and meaning) instead of guessing words over several ${GREP_TOOL_NAME} calls. ${GREP_TOOL_NAME} is for exact names and for every occurrence of a string or regex.`
+      : ""
+  }
 - Regex engine is Rust \`regex\`: supports the common syntax (e.g. "log.*Error", "function\\s+\\w+", "\\bword\\b") but NOT lookahead/lookbehind or backreferences. Matching is line-by-line unless multiline is set.
 - Filter files with the glob parameter (e.g. "*.ts", "**/*.tsx"). Literal regex metacharacters must be escaped (use \`interface\\{\\}\` to find \`interface{}\`).
 - Folders git ignores, dependency and cache folders (node_modules, .venv…) and, outside a git repository, build output (build, dist, target, coverage) are skipped; pass one as path to search inside it.
