@@ -1,4 +1,21 @@
 {
+ "0.9.5": {
+  "added": [
+   "Seret file atau folder dari panel File ke chat untuk menyebutnya.",
+   "Batas pemakaian paket Anda kini ada di samping akun di bilah sisi: sebuah cincin menunjukkan berapa banyak batas yang paling terpakai sudah habis, dan sekali klik menampilkan semua batas beserta waktu reset-nya. Baris akun juga menampilkan nama paket Anda."
+  ],
+  "improved": [
+   "Sebutan file di kotak pesan tampil sebagai potongan bertaut yang dipilih dan dihapus sekaligus.",
+   "Indeks sekarang di Pengaturan langsung dimulai, bahkan saat sesi sedang menjawab, dan menunjukkan proses pengindeksan sejak awal.",
+   "Halaman pertama browser bawaan terbuka tanpa menahan aplikasi: profil cookie-nya dimuat selagi server pengembangan menyala.",
+   "Panel konteks terbuka dengan pembacaan terakhirnya sambil memuat yang baru.",
+   "Label status, ringkasan dan langkah berikutnya, serta rangkuman saat kembali kini nonaktif secara bawaan; aktifkan di Pengaturan.",
+   "Laporan macet menjelaskan lebih tepat apa yang terjadi, sehingga perlambatan lebih cepat diperbaiki."
+  ],
+  "fixed": [
+   "Di ruang sebuah proyek, pesan yang sudah dibaca sesi bersama prompt-nya datang lagi, dan kesepakatan sebuah sesi tetap berlaku setelah pekerjaannya selesai."
+  ]
+ },
  "0.9.4": {
   "improved": [
    "Nyxs terbuka lebih cepat. Saat dimulai, ia hanya memuat apa yang dibutuhkan layar pertama, dan hanya bahasa yang kamu pakai; agen, alat video, dan sisanya dimuat di latar belakang setelah aplikasi tampil. Chat siap hingga 14% lebih cepat, dan makin lambat komputernya, makin terasa.",

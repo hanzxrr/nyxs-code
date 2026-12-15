@@ -1,4 +1,21 @@
 {
+ "0.9.5": {
+  "added": [
+   "Glissez un fichier ou un dossier du panneau Fichiers sur le chat pour le mentionner.",
+   "Les limites d'utilisation de votre forfait sont désormais à côté de votre compte dans la barre latérale : un anneau montre la part consommée de la limite la plus utilisée, et un clic liste toutes les limites avec leur remise à zéro. La ligne du compte affiche aussi le nom de votre forfait."
+  ],
+  "improved": [
+   "Les mentions de fichiers dans la zone de message apparaissent comme des éléments liés qui se sélectionnent et se suppriment d'un bloc.",
+   "Indexer maintenant, dans les Réglages, démarre tout de suite, même pendant que des sessions répondent, et indique l'indexation dès le premier instant.",
+   "La première page du navigateur intégré s'ouvre sans ralentir l'app : son profil de cookies se charge pendant le démarrage du serveur de développement.",
+   "Le panneau de contexte s'ouvre sur sa dernière lecture pendant qu'une nouvelle se charge.",
+   "Les libellés d'état, le résumé et les étapes suivantes, et le récapitulatif au retour sont désormais désactivés par défaut ; activez-les dans les Réglages.",
+   "Les rapports de blocage disent plus précisément ce qui s'est passé, pour corriger les ralentissements plus vite."
+  ],
+  "fixed": [
+   "Dans le salon d'un projet, un message qu'une session avait déjà lu avec son prompt lui revenait, et les accords d'une session restaient après la fin de son travail."
+  ]
+ },
  "0.9.4": {
   "improved": [
    "Nyxs s'ouvre plus vite. Au lancement, il ne charge que ce dont le premier écran a besoin, et seulement la langue que vous utilisez ; l'agent, les outils vidéo et le reste se chargent en arrière-plan une fois l'app affichée. Le chat est prêt jusqu'à 14 % plus tôt, et plus l'ordinateur est lent, plus ça se voit.",

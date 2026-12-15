@@ -1,4 +1,21 @@
 {
+ "0.9.5": {
+  "added": [
+   "Trascina un file o una cartella dal pannello File sulla chat per citarlo.",
+   "I limiti di utilizzo del tuo piano sono ora accanto al tuo account nella barra laterale: un anello mostra quanto hai usato del limite più consumato e un clic elenca tutti i limiti con quando si azzerano. La riga dell'account mostra anche il nome del piano."
+  ],
+  "improved": [
+   "Le menzioni di file nella casella del messaggio appaiono come elementi collegati che si selezionano e si eliminano per intero.",
+   "Indicizza ora, nelle Impostazioni, parte subito anche mentre le sessioni rispondono, e indica l'indicizzazione fin dal primo istante.",
+   "La prima pagina del browser integrato si apre senza bloccare l'app: il suo profilo di cookie si carica mentre parte il server di sviluppo.",
+   "Il pannello del contesto si apre sull'ultima lettura mentre ne carica una nuova.",
+   "Le etichette di stato, il riepilogo e i prossimi passi, e il riepilogo al ritorno ora sono disattivati per impostazione predefinita; attivali nelle Impostazioni.",
+   "I rapporti sui blocchi dicono con più precisione cosa è successo, così i rallentamenti si risolvono prima."
+  ],
+  "fixed": [
+   "Nella stanza di un progetto, un messaggio che una sessione aveva già letto con il suo prompt le arrivava di nuovo, e gli accordi di una sessione restavano dopo la fine del suo lavoro."
+  ]
+ },
  "0.9.4": {
   "improved": [
    "Nyxs si apre più in fretta. All'avvio carica solo ciò che serve alla prima schermata, e solo la lingua che usi; l'agente, gli strumenti video e il resto si caricano in background quando l'app è già sullo schermo. La chat è pronta fino al 14% prima, e più il computer è lento, più si nota.",

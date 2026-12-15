@@ -13,6 +13,163 @@ export interface ChangelogEntry {
 
 export const CHANGELOG: ChangelogEntry[] = [
   {
+    "version": "0.9.5",
+    "date": "December 15, 2026",
+    "added": [
+      "Drag a file or folder from the Files panel onto the chat to mention it.",
+      "Your plan's usage limits now sit next to your account in the sidebar: a ring shows how much of the most used limit is gone, and a click lists every limit with when it resets. The account row also shows your plan's name."
+    ],
+    "improved": [
+      "File mentions in the message box show as linked pieces that select and delete as a whole.",
+      "Index now in Settings starts at once, even while sessions are answering, and says it's indexing from the first moment.",
+      "The first page of the built-in browser opens without holding up the app: its cookie profile loads while the dev server starts.",
+      "The context panel opens on its last reading while a fresh one loads.",
+      "Status labels, the summary and next steps, and the recap when you come back are now off by default; turn them on in Settings.",
+      "Freeze reports tell more precisely what happened, so slowdowns get fixed sooner."
+    ],
+    "fixed": [
+      "In a project's room, a message a session had already read with its prompt came back to it again, and a session's agreements stayed after its work ended."
+    ],
+    "card": {
+      "v": 1,
+      "slides": [
+        {
+          "title": {
+            "en-US": "Drag files to the chat",
+            "es-ES": "Arrastra archivos al chat",
+            "fr-FR": "Glissez vos fichiers",
+            "de-DE": "Dateien in den Chat",
+            "it-IT": "Trascina file in chat",
+            "pt-BR": "Arraste arquivos ao chat",
+            "id-ID": "Seret file ke chat",
+            "ja-JP": "ファイルをドラッグ",
+            "ko-KR": "파일을 끌어다 놓기",
+            "hi-IN": "फ़ाइलें खींचकर डालें"
+          },
+          "desc": {
+            "en-US": "Drop a file or folder from the Files panel on the chat to mention it.",
+            "es-ES": "Suelta un archivo o carpeta del panel Archivos en el chat para mencionarlo.",
+            "fr-FR": "Déposez un fichier ou dossier du panneau Fichiers pour le mentionner.",
+            "de-DE": "Zieh eine Datei oder einen Ordner aus Dateien in den Chat.",
+            "it-IT": "Trascina un file o una cartella dal pannello File per citarlo.",
+            "pt-BR": "Solte um arquivo ou pasta do painel Arquivos no chat para citá-lo.",
+            "id-ID": "Lepas file atau folder dari panel File ke chat untuk menyebutnya.",
+            "ja-JP": "ファイルパネルからチャットへドロップすると参照できます。",
+            "ko-KR": "파일 패널에서 채팅으로 끌어 놓으면 언급됩니다.",
+            "hi-IN": "फ़ाइल पैनल से फ़ाइल या फ़ोल्डर चैट में छोड़ें।"
+          },
+          "scene": {
+            "kind": "reply",
+            "quote": {
+              "en-US": "Look at these",
+              "es-ES": "Mira estos",
+              "fr-FR": "Regarde ceux-ci",
+              "de-DE": "Schau dir die an",
+              "it-IT": "Guarda questi",
+              "pt-BR": "Olha estes",
+              "id-ID": "Lihat ini",
+              "ja-JP": "これを見て",
+              "ko-KR": "이것 좀 봐",
+              "hi-IN": "इन्हें देखो"
+            },
+            "attach": [
+              { "icon": "folder", "label": "src" },
+              { "icon": "file", "label": "App.tsx" }
+            ]
+          }
+        },
+        {
+          "title": {
+            "en-US": "Plan usage at a glance",
+            "es-ES": "Tu plan, de un vistazo",
+            "fr-FR": "Votre forfait d'un coup d'œil",
+            "de-DE": "Dein Plan im Blick",
+            "it-IT": "Il piano a colpo d'occhio",
+            "pt-BR": "Seu plano num relance",
+            "id-ID": "Pemakaian paket sekilas",
+            "ja-JP": "プランの使用量",
+            "ko-KR": "플랜 사용량 한눈에",
+            "hi-IN": "प्लान उपयोग एक नज़र में"
+          },
+          "desc": {
+            "en-US": "A ring by your account shows your plan's limits and when they reset.",
+            "es-ES": "Un anillo junto a tu cuenta muestra los límites del plan y cuándo se reinician.",
+            "fr-FR": "Un anneau près du compte montre les limites et leur remise à zéro.",
+            "de-DE": "Ein Ring am Konto zeigt Limits und wann sie zurückgesetzt werden.",
+            "it-IT": "Un anello accanto all'account mostra i limiti e quando si azzerano.",
+            "pt-BR": "Um anel ao lado da conta mostra os limites e quando reiniciam.",
+            "id-ID": "Cincin di samping akun menunjukkan batas paket dan kapan direset.",
+            "ja-JP": "アカウント横のリングで上限とリセット時刻を確認できます。",
+            "ko-KR": "계정 옆 링에서 한도와 초기화 시간을 봅니다.",
+            "hi-IN": "खाते के पास रिंग सीमाएँ और रीसेट समय दिखाती है।"
+          },
+          "scene": { "kind": "icon", "icon": "gauge" }
+        },
+        {
+          "title": {
+            "en-US": "And also",
+            "es-ES": "Y además",
+            "fr-FR": "Et aussi",
+            "de-DE": "Außerdem",
+            "it-IT": "E inoltre",
+            "pt-BR": "E também",
+            "id-ID": "Dan juga",
+            "ja-JP": "その他",
+            "ko-KR": "그리고",
+            "hi-IN": "और भी"
+          },
+          "desc": {
+            "en-US": "Smaller changes in this version.",
+            "es-ES": "Cambios más pequeños de esta versión.",
+            "fr-FR": "Petits changements de cette version.",
+            "de-DE": "Kleinere Änderungen dieser Version.",
+            "it-IT": "Modifiche minori di questa versione.",
+            "pt-BR": "Mudanças menores desta versão.",
+            "id-ID": "Perubahan kecil di versi ini.",
+            "ja-JP": "このバージョンの細かな変更。",
+            "ko-KR": "이번 버전의 작은 변경 사항.",
+            "hi-IN": "इस संस्करण के छोटे बदलाव।"
+          },
+          "scene": {
+            "kind": "list",
+            "items": [
+              {
+                "tag": "improved",
+                "text": {
+                  "en-US": "Index now starts at once, even while sessions answer.",
+                  "es-ES": "Indexar ahora empieza al momento, aunque haya sesiones.",
+                  "fr-FR": "Indexer démarre tout de suite, même en pleine réponse.",
+                  "de-DE": "Jetzt indexieren startet sofort, auch während Antworten.",
+                  "it-IT": "Indicizza ora parte subito, anche durante le risposte.",
+                  "pt-BR": "Indexar agora começa na hora, mesmo com sessões ativas.",
+                  "id-ID": "Indeks sekarang langsung mulai, meski sesi menjawab.",
+                  "ja-JP": "「今すぐインデックス」が応答中でもすぐ始まります。",
+                  "ko-KR": "지금 색인이 응답 중에도 바로 시작됩니다.",
+                  "hi-IN": "अभी इंडेक्स करें तुरंत शुरू होता है।"
+                }
+              },
+              {
+                "tag": "improved",
+                "text": {
+                  "en-US": "The browser's first page opens without holding up the app.",
+                  "es-ES": "La primera página del navegador ya no frena la app.",
+                  "fr-FR": "La 1re page du navigateur ne bloque plus l'app.",
+                  "de-DE": "Die erste Browserseite bremst die App nicht mehr.",
+                  "it-IT": "La prima pagina del browser non blocca più l'app.",
+                  "pt-BR": "A primeira página do navegador não trava mais o app.",
+                  "id-ID": "Halaman pertama browser tak lagi menahan aplikasi.",
+                  "ja-JP": "ブラウザの最初のページでアプリが止まりません。",
+                  "ko-KR": "브라우저 첫 페이지가 앱을 멈추지 않습니다.",
+                  "hi-IN": "ब्राउज़र का पहला पेज ऐप को नहीं रोकता।"
+                }
+              }
+            ]
+          }
+        }
+      ]
+    }
+  },
+  {
     "version": "0.9.4",
     "date": "December 14, 2026",
     "improved": [

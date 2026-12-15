@@ -1,4 +1,21 @@
 {
+ "0.9.5": {
+  "added": [
+   "Arraste um arquivo ou uma pasta do painel Arquivos para o chat para mencioná-lo.",
+   "Os limites de uso do seu plano agora ficam ao lado da sua conta na barra lateral: um anel mostra quanto do limite mais usado já foi gasto, e um clique lista todos os limites com quando reiniciam. A linha da conta também mostra o nome do seu plano."
+  ],
+  "improved": [
+   "As menções de arquivos na caixa de mensagem aparecem como peças com link que se selecionam e se apagam inteiras.",
+   "Indexar agora, nas Configurações, começa na hora mesmo com sessões respondendo, e mostra que está indexando desde o primeiro instante.",
+   "A primeira página do navegador integrado abre sem travar o app: o perfil de cookies carrega enquanto o servidor de desenvolvimento inicia.",
+   "O painel de contexto abre com a última leitura enquanto carrega uma nova.",
+   "Os rótulos de status, o resumo e os próximos passos, e o resumo ao voltar agora vêm desativados; ative-os nas Configurações.",
+   "Os relatórios de travamento dizem com mais precisão o que aconteceu, para as lentidões serem corrigidas mais rápido."
+  ],
+  "fixed": [
+   "Na sala de um projeto, uma mensagem que a sessão já tinha lido com o prompt chegava de novo, e os acordos de uma sessão continuavam depois que o trabalho dela terminava."
+  ]
+ },
  "0.9.4": {
   "improved": [
    "O Nyxs abre mais rápido. Ao iniciar, carrega só o que a primeira tela precisa, e só o idioma que você usa; o agente, as ferramentas de vídeo e o resto carregam em segundo plano quando o app já está na tela. O chat fica pronto até 14% antes, e quanto mais lento o computador, mais se nota.",
