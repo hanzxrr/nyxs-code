@@ -656,6 +656,26 @@ pub async fn agent_cli_status(cli: String) -> Result<AgentCliStatus, String> {
     .map_err(|e| e.to_string())
 }
 
+/// Runs Codex's own `codex update`, which updates it the way it was installed (npm or the
+/// official installer) without asking. Only Codex: Antigravity keeps itself current
+/// (keep_antigravity_updated) and the others have no update command of their own.
+#[tauri::command]
+pub async fn agent_cli_update(cli: String) -> Result<String, String> {
+    const CODEX_UPDATE_TIMEOUT: Duration = Duration::from_secs(5 * 60);
+    let cli = Cli::parse(&cli)?;
+    if cli != Cli::Codex {
+        return Err(format!("{} no se actualiza desde Nyxs", cli.label()));
+    }
+    tauri::async_runtime::spawn_blocking(move || {
+        let bin = cli
+            .locate()
+            .ok_or_else(|| CmdError::cli_not_installed(cli.label()))?;
+        run_capture(&bin, &["update"], CODEX_UPDATE_TIMEOUT)
+    })
+    .await
+    .map_err(|e| e.to_string())?
+}
+
 /// An agent CLI's name ("grok" → "Grok CLI"), for the installer's messages.
 pub(super) fn agent_cli_label(name: &str) -> Option<&'static str> {
     Cli::parse(name).ok().map(Cli::label)

@@ -38,7 +38,7 @@ import type { InboxMessage } from "./turnInbox";
  * starts a turn, and shows the `item/*` notifications as they come; the agent asks before
  * running a command or changing files (`item/*\/requestApproval`) and Nyxs answers with the
  * chat's own permission rules. Field names follow the schema `codex app-server
- * generate-json-schema` gives (Codex 0.164).
+ * generate-json-schema` gives (Codex 0.164). Nyxs keeps the CLI current itself (codexUpdate.ts).
  */
 
 const PRIOR_CONTEXT_CHAR_BUDGET = 60_000;
@@ -157,7 +157,23 @@ function usageMinus(a: Json, b: Json): Json {
   return Object.fromEntries(USAGE_FIELDS.map((k) => [k, Math.max(0, num(a[k]) - num(b[k]))]));
 }
 
+let turnsRunning = 0;
+
+/** How many Codex turns are running now: an update waits for none, as it replaces their binary. */
+export function codexTurnsRunning(): number {
+  return turnsRunning;
+}
+
 export async function streamCodexCli(t: AgentCliTurn): Promise<string> {
+  turnsRunning++;
+  try {
+    return await runCodexTurn(t);
+  } finally {
+    turnsRunning--;
+  }
+}
+
+async function runCodexTurn(t: AgentCliTurn): Promise<string> {
   const current = t.history[t.history.length - 1];
   if (!current || current.role !== "user") throw new Error(`No hay mensaje del usuario para ${LABEL}`);
   const prior = t.history.slice(0, -1);

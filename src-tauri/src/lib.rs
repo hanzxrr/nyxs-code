@@ -442,6 +442,7 @@ pub fn run() {
             agent::claude_code_task_output,
             agent::agent_cli_status,
             agent::agent_cli_models,
+            agent::agent_cli_update,
             agent::agent_cli_open_terminal,
             agent::agent_cli_start,
             agent::agent_cli_send,

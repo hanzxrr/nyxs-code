@@ -1,8 +1,9 @@
-import { useEffect, useRef, type Dispatch, type SetStateAction } from "react";
+import { useCallback, useEffect, useRef, type Dispatch, type SetStateAction } from "react";
 import { warmModelRegistry } from "@/lib/modelBasics";
 import { agentCliDefaultEnabled, agentCliOf, fetchAgentCliModels, hasAgentCliPlaceholder, AGENT_CLI_PROVIDERS } from "@/lib/agentCli";
 import { useNyxsModel } from "@/lib/nyxsProvider";
 import { fetchClaudeCodeModels, startClaudeCodeMaintenance } from "@/lib/claudeCode";
+import { startCodexMaintenance } from "@/lib/codexUpdate";
 import { listenForRequests, startMcpBridge } from "@/lib/mcpBridge";
 import { PROVIDERS, type ProviderId } from "@/lib/models";
 import { fetchProviderModelsWithRetry } from "@/lib/providerModels";
@@ -45,11 +46,10 @@ export function useProviderModels(settings: Settings, setSettings: Dispatch<SetS
     listenForRequests();
     if (connectedClis) void startMcpBridge().catch(() => undefined);
   }, [connectedClis]);
-  useEffect(() => {
-    for (const id of connectedClis.split(",").filter(Boolean) as ProviderId[]) {
+  const refreshCliModels = useCallback(
+    (id: ProviderId) => {
       const cli = agentCliOf(id);
-      if (!cli || cliModelsRefreshed.current.has(id)) continue;
-      cliModelsRefreshed.current.add(id);
+      if (!cli) return;
       void fetchAgentCliModels(cli, id === "deepseek-cli" ? deepseekCliKey : undefined).then((models) => {
         // Nothing listed (not signed in, CLI gone): the saved list stays.
         if (hasAgentCliPlaceholder(models)) return;
@@ -60,8 +60,20 @@ export function useProviderModels(settings: Settings, setSettings: Dispatch<SetS
           return { ...prev, [id]: { ...cfg, models, enabled: kept.length ? kept : agentCliDefaultEnabled(models) } };
         });
       });
+    },
+    [deepseekCliKey, setSettings],
+  );
+  useEffect(() => {
+    for (const id of connectedClis.split(",").filter(Boolean) as ProviderId[]) {
+      if (cliModelsRefreshed.current.has(id)) continue;
+      cliModelsRefreshed.current.add(id);
+      refreshCliModels(id);
     }
-  }, [connectedClis, deepseekCliKey, setSettings]);
+  }, [connectedClis, refreshCliModels]);
+  // Codex only lists the models its installed version knows: kept current, its list is read
+  // again after each update.
+  const codexConnected = connectedClis.split(",").includes("codex-cli");
+  useEffect(() => (codexConnected ? startCodexMaintenance(() => refreshCliModels("codex-cli")) : undefined), [codexConnected, refreshCliModels]);
 
   // A provider whose list came back empty or failed isn't asked again this run.
   const modelLoadAttempted = useRef<Set<ProviderId>>(new Set());
