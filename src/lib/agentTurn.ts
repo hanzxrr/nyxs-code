@@ -35,10 +35,12 @@ import {
   buildAutoFixPrompt,
   turnCacheStats,
   STEP_LIMIT_PROMPT,
+  STEP_LIMIT_WRAP_UP_PROMPT,
   buildOutputLimitRetryPrompt,
   withoutThoughtOnlyTail,
 } from "./turnSupport";
 import { toModelMessage, type ChatTurn, type CacheStats } from "./turnInput";
+import { isWrapUpTool } from "./turnWrapUp";
 import { TurnContext, createCompactor, type Compacted } from "./turnContext";
 import { askAboutLoop, guardDoomLoops } from "./turnTools";
 import { createTurnHooks, guardWithPreToolUse } from "./turnHooks";
@@ -621,30 +623,55 @@ async function agentTurn(
   // Those are the pass's steps: a stop from here on must not save them again.
   if (finalResp) passSteps = [];
 
-  // ── Step limit reached: a closing pass with inert tools summarizes the state
+  // ── Step limit reached: a closing pass with inert tools (the wrap-up aside) summarizes the state
   if (!signal?.aborted && st.finishReason === "tool-calls" && finalResp) {
     try {
       const closingHistory = [...convo, ...finalMerged];
       if (isAnthropic && closingHistory.length) {
         closingHistory[closingHistory.length - 1] = withCacheBreakpoint(closingHistory[closingHistory.length - 1]);
       }
-      const closing = callModel({
-        model: languageModel,
-        messages: [...context.shape([...systemMessages, ...closingHistory]), { role: "user", content: STEP_LIMIT_PROMPT }],
-        tools: inertTools(tools),
-        ...(deferActive ? { activeTools: Array.from(activeToolNames) } : {}),
-        stopWhen: stepCountIs(1),
-        transform: uiSmoothing(),
-        ...callOptions,
-      });
-      emit("\n\n");
-      let closingText = "";
-      for await (const delta of closing.textStream) {
-        closingText += delta;
-        emit(delta);
+      const wrapUpName = Object.keys(tools).find(isWrapUpTool);
+      if (wrapUpName) {
+        // The wrap-up still runs, alone, so the turn ends with its card as one that finished in
+        // time does. Its call goes through the stream like any other, which records its card.
+        const reason = st.finishReason;
+        const closing = callModel({
+          model: languageModel,
+          messages: [...context.shape([...systemMessages, ...closingHistory]), { role: "user", content: STEP_LIMIT_WRAP_UP_PROMPT }],
+          tools: { ...inertTools(tools), [wrapUpName]: tools[wrapUpName] },
+          activeTools: [wrapUpName],
+          stopWhen: stepCountIs(1),
+          transform: uiSmoothing(),
+          ...callOptions,
+        });
+        emit("\n\n");
+        try {
+          await processStream(closing);
+        } finally {
+          // The limit is what ended the turn: the closing pass's own finish doesn't change that.
+          st.finishReason = reason;
+        }
+        // The next turn's model sees where the work stood, as the user did.
+        turnMessages.push(...mergePass(((await closing.response) as { messages: ModelMessage[] }).messages));
+      } else {
+        const closing = callModel({
+          model: languageModel,
+          messages: [...context.shape([...systemMessages, ...closingHistory]), { role: "user", content: STEP_LIMIT_PROMPT }],
+          tools: inertTools(tools),
+          ...(deferActive ? { activeTools: Array.from(activeToolNames) } : {}),
+          stopWhen: stepCountIs(1),
+          transform: uiSmoothing(),
+          ...callOptions,
+        });
+        emit("\n\n");
+        let closingText = "";
+        for await (const delta of closing.textStream) {
+          closingText += delta;
+          emit(delta);
+        }
+        // The next turn's model sees where the work stood, as the user did.
+        if (closingText.trim()) turnMessages.push({ role: "assistant", content: closingText });
       }
-      // The next turn's model sees where the work stood, as the user did.
-      if (closingText.trim()) turnMessages.push({ role: "assistant", content: closingText });
     } catch {
       // Best-effort: if the closing pass fails, fall through with what we have.
     }

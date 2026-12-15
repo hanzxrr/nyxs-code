@@ -367,6 +367,11 @@ export function toolPromptChars(tools: ToolSet): number {
 export const SUBAGENT_REPORT_PROMPT =
   "You've used all your steps, so stop calling tools now — any tool call will be ignored. Write your final report for the agent that delegated this task, based on everything you found so far: answer its request directly, cite concrete evidence (`path:line`), and say plainly what you could not check.";
 
+/** The closing pass's prompt when the session has the wrap-up tool: the one tool that still runs,
+ *  so the turn ends with its card (and the question and replies there) like any other. */
+export const STEP_LIMIT_WRAP_UP_PROMPT =
+  "You've reached this turn's step limit, so stop working now: the only tool you can still call is WrapUp. Briefly summarize for the user what you did this turn and the current state (what's done, what's left, anything that needs their attention), in the user's language. Then call WrapUp once with the recap; if the task isn't finished, say so, and pass the question and replies for what they can ask next (such as continuing).";
+
 export const STEP_LIMIT_PROMPT =
   "You've reached this turn's step limit, so stop calling tools now — any tool call will be ignored. Briefly summarize for the user what you did this turn and the current state (what's done, what's left, anything that needs their attention). Reply in the user's language. If the task isn't finished, say so and that they can ask you to continue.";
 
