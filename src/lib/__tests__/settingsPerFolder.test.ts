@@ -16,6 +16,12 @@ vi.mock("@tauri-apps/api/core", () => ({
       return files.get(path) ?? null;
     }
     if (cmd === "agent_file_mtime") return mtimes.get(path) ?? null;
+    if (cmd === "agent_file_stamps") {
+      return (args.paths as string[]).map((p) => {
+        const key = String(p).replace(/\\/g, "/");
+        return mtimes.has(key) ? { mtime: mtimes.get(key), size: files.get(key)?.length ?? 0 } : null;
+      });
+    }
     if (cmd === "agent_write_file") {
       files.set(path, String(args.content));
       mtimes.set(path, ++clock);

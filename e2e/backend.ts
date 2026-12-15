@@ -273,6 +273,9 @@ const handlers: Record<string, Handler> = {
   session_worktree_remove: ({ path }, s) => void s.removedWorktrees.add(String(path)),
   agent_shell_info: () => "bash",
   default_browser_name: () => null,
+  // No projects or artifacts saved: the stores read an empty list, not a warning.
+  nyxs_project_hubs_list: () => ({ hubs: [], setAside: [] }),
+  nyxs_artifacts_list: () => [],
 
   // Chats and per-project sessions.
   nyxs_load_chat_index: () => JSON.stringify({ version: 2, activeId: null, chats: [] }),
@@ -346,6 +349,11 @@ const handlers: Record<string, Handler> = {
   agent_grep: () => "",
   agent_search_note: () => null,
   agent_file_mtime: ({ path }, s) => (s.files.has(norm(path)) ? 1 : null),
+  agent_file_stamps: ({ paths }, s) =>
+    (paths as string[]).map((p) => {
+      const text = s.files.get(norm(p));
+      return text === undefined ? null : { mtime: 1, size: text.length };
+    }),
   agent_read_text: ({ path }, s) => s.files.get(norm(path)) ?? null,
   // A seeded text file (an ASCII STL, say) as the 3D view's bytes.
   agent_read_model: ({ path }, s) => btoa(readFile(s, path)),

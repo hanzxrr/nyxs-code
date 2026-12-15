@@ -628,18 +628,41 @@ fn kill_all() {
     kill_execs(&|_| true);
 }
 
+fn stat_json(m: &fs::Metadata) -> Value {
+    json!({
+        "isDir": m.is_dir(),
+        "isFile": m.is_file(),
+        "size": m.len(),
+        "mtime": mtime(m),
+    })
+}
+
 fn stat(req: &Value) -> Answer {
     let path = s(req, "path")?;
     match fs::metadata(path) {
-        Ok(m) => Ok(json!({
-            "isDir": m.is_dir(),
-            "isFile": m.is_file(),
-            "size": m.len(),
-            "mtime": mtime(&m),
-        })),
+        Ok(m) => Ok(stat_json(&m)),
         Err(e) if e.kind() == std::io::ErrorKind::NotFound => Ok(Value::Null),
         Err(e) => Err(io_fail(path, e)),
     }
+}
+
+/// Several paths in one trip, in their order: each one's stat, or null when it can't be read.
+/// The app polls its settings files this way, one call for all of them.
+fn stat_many(req: &Value) -> Answer {
+    let paths = req
+        .get("paths")
+        .and_then(Value::as_array)
+        .ok_or_else(|| fail("badRequest", "missing `paths`"))?;
+    Ok(Value::Array(
+        paths
+            .iter()
+            .map(|p| {
+                p.as_str()
+                    .and_then(|p| fs::metadata(p).ok())
+                    .map_or(Value::Null, |m| stat_json(&m))
+            })
+            .collect(),
+    ))
 }
 
 fn read(req: &Value) -> Answer {
@@ -1284,6 +1307,7 @@ fn handle(req: &Value) -> Answer {
             "user": std::env::var(if cfg!(windows) { "USERNAME" } else { "USER" }).unwrap_or_default(),
         })),
         "stat" => stat(req),
+        "statMany" => stat_many(req),
         "read" => read(req),
         "write" => write(req),
         "listDir" => list_dir(req),
@@ -1476,6 +1500,28 @@ mod tests {
         fn drop(&mut self) {
             let _ = fs::remove_dir_all(&self.0);
         }
+    }
+
+    #[test]
+    fn stats_several_paths_in_one_answer() {
+        let t = Temp::new("stat-many");
+        fs::write(t.0.join("a.json"), "{}").unwrap();
+        let answer = handle(&json!({
+            "op": "statMany",
+            "paths": [
+                t.0.join("a.json").to_string_lossy(),
+                t.0.join("missing.json").to_string_lossy(),
+                t.0.to_string_lossy(),
+            ],
+        }))
+        .unwrap_or_else(|f| panic!("{}", f.message));
+        let list = answer.as_array().unwrap();
+        assert_eq!(list.len(), 3);
+        assert_eq!(list[0]["isFile"], json!(true));
+        assert_eq!(list[0]["size"], json!(2));
+        assert!(list[0]["mtime"].as_u64().unwrap() > 0);
+        assert_eq!(list[1], Value::Null);
+        assert_eq!(list[2]["isDir"], json!(true));
     }
 
     #[test]

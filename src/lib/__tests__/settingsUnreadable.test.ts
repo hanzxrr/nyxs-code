@@ -11,6 +11,12 @@ vi.mock("@tauri-apps/api/core", () => ({
     const path = norm(args.path);
     if (cmd === "agent_read_text") return files.get(path) ?? null;
     if (cmd === "agent_file_mtime") return mtimes.get(path) ?? null;
+    if (cmd === "agent_file_stamps") {
+      return (args.paths as string[]).map((p) => {
+        const key = String(p).replace(/\\/g, "/");
+        return mtimes.has(key) ? { mtime: mtimes.get(key), size: files.get(key)?.length ?? 0 } : null;
+      });
+    }
     if (cmd === "agent_write_file") {
       files.set(path, String(args.content));
       mtimes.set(path, ++clock);
@@ -114,6 +120,26 @@ describe("a settings.json that can't be parsed", () => {
     await expect(rt.updateSettingsForSource("local", { model: "y" })).rejects.toBeInstanceOf(safe.UnreadableFileError);
     expect(files.get(LOCAL)).toBe('{ "model": "x", }');
     expect(files.has(`${LOCAL}.bak`)).toBe(false);
+  });
+});
+
+describe("the poll for changes", () => {
+  it("checks every file in one call and reads only the one that changed, also with the same time", async () => {
+    const { invoke } = await import("@tauri-apps/api/core");
+    rt.setSettingsWorkspace(WS);
+    put(USER, JSON.stringify({ model: "a" }));
+    put(LOCAL, JSON.stringify({ model: "b" }));
+    rt.resetSettingsCache();
+    await settle();
+    // Rewritten within the same millisecond: only its size tells.
+    files.set(LOCAL, JSON.stringify({ model: "bb" }));
+    vi.mocked(invoke).mockClear();
+    await rt.pollForChanges();
+    const calls = vi.mocked(invoke).mock.calls.map(([cmd]) => cmd);
+    expect(calls.filter((c) => c === "agent_file_stamps")).toHaveLength(1);
+    expect(calls).not.toContain("agent_file_mtime");
+    expect(calls.filter((c) => c === "agent_read_text")).toHaveLength(1);
+    expect((await rt.getMergedSettings()).model).toBe("bb");
   });
 });
 

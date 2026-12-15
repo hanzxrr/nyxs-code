@@ -41,6 +41,26 @@ pub fn stat(p: &RemotePath) -> Result<Option<Stat>, RemoteError> {
         .map_err(|e| RemoteError::new("protocol", e.to_string()))
 }
 
+/// Several paths of one machine in one trip, in their order; `None` for one that can't be read.
+/// A helper from before `statMany` (one left in `remote/dist` while developing) is asked path
+/// by path.
+pub fn stat_many(host: &str, paths: &[String]) -> Result<Vec<Option<Stat>>, RemoteError> {
+    match super::call(host, "statMany", json!({ "paths": paths })) {
+        Ok(v) => serde_json::from_value(v).map_err(|e| RemoteError::new("protocol", e.to_string())),
+        Err(e) if e.kind == "badRequest" => Ok(paths
+            .iter()
+            .map(|path| {
+                let p = RemotePath {
+                    host: host.to_string(),
+                    path: path.clone(),
+                };
+                stat(&p).ok().flatten()
+            })
+            .collect()),
+        Err(e) => Err(e),
+    }
+}
+
 pub fn read(p: &RemotePath, max: u64) -> Result<Vec<u8>, RemoteError> {
     let v = super::call(&p.host, "read", json!({ "path": p.path, "max": max }))?;
     let data = v.get("data").and_then(Value::as_str).unwrap_or("");

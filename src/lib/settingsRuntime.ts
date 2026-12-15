@@ -120,7 +120,8 @@ let loaded = false;
 let workspace: string | null = null;
 let trustState: ProjectTrustState | null = null;
 let projectTrusted = true;
-const mtimes = new Map<string, number | null>();
+/** Each file's stamp when last read, to notice it changed on disk. */
+const stamps = new Map<string, FileStamp>();
 let generation = 0;
 
 const listeners = new Set<() => void>();
@@ -135,6 +136,12 @@ async function pathForSource(source: SettingsSource | ClaudeConfigSource, ws: st
   if (source === "local") return projectLocalSettingsFile(ws);
   if (source === "project") return projectSettingsFile(ws);
   return `${ws.replace(/[\\/]+$/, "")}/${CLAUDE_CONFIG_FILES[source]}`;
+}
+
+/** The files {@link READ_SOURCES} reads for this folder (a folder-less window only has the user's). */
+async function sourceFiles(ws: string | null): Promise<{ source: SettingsSource | ClaudeConfigSource; path: string }[]> {
+  const found = await Promise.all(READ_SOURCES.map(async (source) => ({ source, path: await pathForSource(source, ws) })));
+  return found.filter((f): f is { source: SettingsSource | ClaudeConfigSource; path: string } => f.path !== null);
 }
 
 /** A settings layer as read: `null` when there's none, `"unreadable"` when the file is there but
@@ -156,6 +163,28 @@ async function fileMtime(path: string): Promise<number | null> {
   } catch {
     return null;
   }
+}
+
+/** What tells a settings file changed: its time and size (a save within the same millisecond, or
+ *  on a disk with coarse times, still changes the size), `null` when it isn't there. */
+type FileStamp = string | null;
+
+/** The stamps of several files in one call; on an `ssh://` project, one trip to the machine. */
+async function fileStamps(paths: string[]): Promise<FileStamp[]> {
+  if (!paths.length) return [];
+  try {
+    const got = await invoke<({ mtime: number; size: number } | null)[]>("agent_file_stamps", { paths });
+    return paths.map((_, i) => {
+      const s = got?.[i];
+      return s ? `${s.mtime}:${s.size}` : null;
+    });
+  } catch {
+    return paths.map(() => null);
+  }
+}
+
+async function fileStamp(path: string): Promise<FileStamp> {
+  return (await fileStamps([path]))[0];
 }
 
 function isPlainObject(v: unknown): v is Record<string, unknown> {
@@ -425,20 +454,20 @@ export async function inspectProjectSettings(ws: string): Promise<{ digest: stri
 
 /** The last save of each layer. A load or a poll that read the file before the save finished
  *  would put the old value back in memory: it takes the saved one instead. */
-const saves = new Map<string, { seq: number; path: string; value: NyxsSettings; mtime: number | null }>();
+const saves = new Map<string, { seq: number; path: string; value: NyxsSettings; stamp: FileStamp }>();
 let saveSeq = 0;
 
 const layerKey = (source: SettingsSource, ws: string | null) => (source === "user" ? source : `${source}|${folderKey(ws)}`);
 
 /** {@link evaluateTrust} of layers read since save number `since`, with the later saves applied. */
-async function evaluateWithSaves(ws: string | null, layers: TrustLayers, times: Map<string, number | null>, since: number) {
+async function evaluateWithSaves(ws: string | null, layers: TrustLayers, seenStamps: Map<string, FileStamp>, since: number) {
   for (;;) {
     const seen = saveSeq;
     for (const source of SOURCE_PRECEDENCE) {
       const save = saves.get(layerKey(source, ws));
       if (!save || save.seq <= since) continue;
       layers[source] = save.value;
-      times.set(save.path, save.mtime);
+      seenStamps.set(save.path, save.stamp);
     }
     const trust = await evaluateTrust(ws, layers);
     if (seen === saveSeq) return trust;
@@ -458,24 +487,25 @@ async function loadAllSources(): Promise<void> {
   const ws = workspace;
   const since = saveSeq;
   const next: TrustLayers = {};
-  const nextMtimes = new Map<string, number | null>();
+  const nextStamps = new Map<string, FileStamp>();
   await allowUiAccess(ws);
+  const files = await sourceFiles(ws);
+  // Stamped before they're read: a file that changes in between reads again on the next poll.
+  const now = await fileStamps(files.map((f) => f.path));
   await Promise.all(
-    READ_SOURCES.map(async (source) => {
-      const path = await pathForSource(source, ws);
-      if (!path) return;
+    files.map(async ({ source, path }, i) => {
       const data = await readSettingsFile(path, source);
       if (data && data !== "unreadable") next[source] = data;
-      nextMtimes.set(path, await fileMtime(path));
+      nextStamps.set(path, now[i]);
     }),
   );
-  const trust = await evaluateWithSaves(ws, next, nextMtimes, since);
+  const trust = await evaluateWithSaves(ws, next, nextStamps, since);
   if (gen !== generation) return;
   rawPerSource = next;
   trustState = trust.state;
   projectTrusted = trust.trusted;
-  mtimes.clear();
-  for (const [k, v] of nextMtimes) mtimes.set(k, v);
+  stamps.clear();
+  for (const [k, v] of nextStamps) stamps.set(k, v);
   loaded = true;
   recomputeMerged();
 }
@@ -504,7 +534,7 @@ export function resetSettingsCache(): void {
   trustState = null;
   projectTrusted = true;
   loaded = false;
-  mtimes.clear();
+  stamps.clear();
   forgetFolders();
   const load: Promise<void> = loadAllSources().finally(() => {
     if (loadingPromise === load) loadingPromise = null;
@@ -825,9 +855,9 @@ async function saveLayer(source: SettingsSource, ws: string | null, change: Sett
   let after: NyxsSettings;
   if (isTauri) {
     ({ before, after } = await changeFile(path, source, change));
-    const mtime = await fileMtime(path);
-    saves.set(layerKey(source, ws), { seq: ++saveSeq, path, value: after, mtime });
-    if (source === "user" || sameFolder(ws, workspace)) mtimes.set(path, mtime);
+    const stamp = await fileStamp(path);
+    saves.set(layerKey(source, ws), { seq: ++saveSeq, path, value: after, stamp });
+    if (source === "user" || sameFolder(ws, workspace)) stamps.set(path, stamp);
   } else {
     after = applyChange(before, change);
   }
@@ -880,14 +910,13 @@ export async function pollForChanges(): Promise<void> {
   const since = saveSeq;
   const next: TrustLayers = { ...rawPerSource };
   let changed = false;
-  // Claude Code's files too: a hook added to .claude/settings.json asks for trust again.
-  for (const source of READ_SOURCES) {
-    const path = await pathForSource(source, ws);
-    if (!path) continue;
-    const now = await fileMtime(path);
-    const prev = mtimes.get(path);
-    if (prev !== now) {
-      mtimes.set(path, now);
+  // Claude Code's files too: a hook added to .claude/settings.json asks for trust again. All of
+  // them in one call; then only the ones that changed are read.
+  const files = await sourceFiles(ws);
+  const now = await fileStamps(files.map((f) => f.path));
+  for (const [i, { source, path }] of files.entries()) {
+    if (stamps.get(path) !== now[i]) {
+      stamps.set(path, now[i]);
       const data = await readSettingsFile(path, source);
       // A file saved mid-edit with a typo keeps its last good layer (its deny rules, hooks)
       // instead of dropping it until it's fixed.
@@ -898,7 +927,7 @@ export async function pollForChanges(): Promise<void> {
     }
   }
   if (!changed) return;
-  const trust = await evaluateWithSaves(ws, next, mtimes, since);
+  const trust = await evaluateWithSaves(ws, next, stamps, since);
   if (gen !== generation) return;
   rawPerSource = next;
   forgetFolders();

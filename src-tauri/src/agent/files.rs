@@ -527,6 +527,29 @@ pub fn agent_file_mtime(path: String) -> Option<u64> {
     mtime_ms(&path)
 }
 
+#[derive(Serialize, Debug, PartialEq)]
+pub struct FileStamp {
+    /// Milliseconds since the Unix epoch.
+    pub mtime: u64,
+    pub size: u64,
+}
+
+/// Each file's modification time and size, in the order asked, `None` for one that isn't there
+/// (or is a folder). One call for all: the settings poll checks six files every 10 s, and on an
+/// `ssh://` project each call would be a trip to the machine.
+#[tauri::command(async)]
+pub fn agent_file_stamps(paths: Vec<String>) -> Vec<Option<FileStamp>> {
+    vfs::metadata_many(&paths)
+        .into_iter()
+        .map(|m| {
+            m.filter(|m| m.is_file).map(|m| FileStamp {
+                mtime: m.mtime,
+                size: m.len,
+            })
+        })
+        .collect()
+}
+
 fn human_size(bytes: u64) -> String {
     const UNITS: [&str; 5] = ["B", "KB", "MB", "GB", "TB"];
     let mut v = bytes as f64;
@@ -819,6 +842,25 @@ mod tests {
         fn drop(&mut self) {
             let _ = fs::remove_dir_all(&self.dir);
         }
+    }
+
+    #[test]
+    fn stamps_several_files_in_their_order() {
+        let fx = Fixture::new("stamps");
+        let a = fx.file("a.json", "{}");
+        let missing = fx.dir.join("missing.json").to_string_lossy().to_string();
+        let folder = fx.dir.to_string_lossy().to_string();
+        let got = agent_file_stamps(vec![a.clone(), missing, folder]);
+        assert_eq!(got.len(), 3);
+        assert_eq!(
+            got[0],
+            Some(FileStamp {
+                mtime: mtime_ms(&a).unwrap(),
+                size: 2
+            })
+        );
+        assert_eq!(got[1], None);
+        assert_eq!(got[2], None);
     }
 
     #[test]

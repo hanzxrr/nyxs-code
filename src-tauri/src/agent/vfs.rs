@@ -60,6 +60,41 @@ pub(crate) fn metadata(path: &str) -> io::Result<Meta> {
     })
 }
 
+/// [`metadata`] of several paths, in their order, `None` for one that can't be read. The remote
+/// ones of each machine go in one trip instead of one per path.
+pub(crate) fn metadata_many(paths: &[String]) -> Vec<Option<Meta>> {
+    let mut out: Vec<Option<Meta>> = vec![None; paths.len()];
+    // Each machine's paths, with where their answers go.
+    let mut by_host: Vec<(String, Vec<usize>, Vec<String>)> = Vec::new();
+    for (i, path) in paths.iter().enumerate() {
+        let Some(r) = remote(path) else {
+            out[i] = metadata(path).ok();
+            continue;
+        };
+        match by_host.iter_mut().find(|(host, ..)| *host == r.host) {
+            Some((_, slots, list)) => {
+                slots.push(i);
+                list.push(r.path);
+            }
+            None => by_host.push((r.host, vec![i], vec![r.path])),
+        }
+    }
+    for (host, slots, list) in by_host {
+        let Ok(stats) = remote::fs::stat_many(&host, &list) else {
+            continue;
+        };
+        for (slot, s) in slots.into_iter().zip(stats) {
+            out[slot] = s.map(|s| Meta {
+                is_dir: s.is_dir,
+                is_file: s.is_file,
+                len: s.size,
+                mtime: s.mtime,
+            });
+        }
+    }
+    out
+}
+
 pub(crate) fn exists(path: &str) -> bool {
     metadata(path).is_ok()
 }

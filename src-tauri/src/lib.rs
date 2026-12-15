@@ -209,6 +209,7 @@ pub fn run() {
             agent::agent_read_text,
             agent::agent_path_exists,
             agent::agent_file_mtime,
+            agent::agent_file_stamps,
             agent::agent_write_file,
             plans::plan_write,
             pending_tasks::pending_tasks_list,
