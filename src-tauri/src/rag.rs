@@ -2458,16 +2458,19 @@ mod tests {
         assert!(inputs[0][0].starts_with("a.rs\n\nline 1\n"));
         assert_eq!(progress, [0, inputs[0].len()]);
         assert_eq!(stats.chunks, inputs[0].len());
-        // Under whichever of the two files the disk lists first.
+        // In the order the disk lists them, which ext4 hashes (config.ts came first on CI once).
+        // The shared text goes once, under whichever of its two files is listed first.
+        let mut second_inputs: Vec<&str> = inputs[1].iter().map(String::as_str).collect();
+        second_inputs.sort_unstable();
+        assert_eq!(second_inputs.len(), 2, "a text in two files goes once: {:?}", inputs[1]);
         assert!(
-            ["b.txt\n\nsame", "c.txt\n\nsame"].contains(&inputs[1][0].as_str()),
+            ["b.txt\n\nsame", "c.txt\n\nsame"].contains(&second_inputs[0]),
             "{:?}",
             inputs[1]
         );
         assert_eq!(
-            inputs[1][1..],
-            ["config.ts · password\n\nconst password = \"[redacted]\";"],
-            "a text in two files goes once, and a secret never"
+            second_inputs[1], "config.ts · password\n\nconst password = \"[redacted]\";",
+            "a secret never goes"
         );
         assert_eq!(second.chunks, stats.chunks + 3);
         assert_eq!(third_progress, [0]);
