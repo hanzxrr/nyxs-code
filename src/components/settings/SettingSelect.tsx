@@ -1,7 +1,7 @@
 import { useEffect, useLayoutEffect, useRef, useState, type CSSProperties, type ReactNode } from "react";
 import { createPortal } from "react-dom";
 import { Check, ChevronDown } from "lucide-react";
-import { ChevronDown as CaretDown } from "@/components/artifacts/design/claudeIcons";
+import { ChevronDown as CaretDown } from "@/components/artifacts/design/claudeIconsBasic";
 
 /** Space kept between the menu and the window's edge. */
 const EDGE = 8;

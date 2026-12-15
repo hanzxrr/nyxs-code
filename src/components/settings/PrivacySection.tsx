@@ -1,6 +1,6 @@
 import { useState, useEffect, type ReactNode } from "react";
 import { Check, Loader2 } from "lucide-react";
-import { ChevronDown } from "@/components/artifacts/design/claudeIcons";
+import { ChevronDown } from "@/components/artifacts/design/claudeIconsBasic";
 import { openExternalUrl } from "@/lib/openExternal";
 import { siteUrl } from "@/lib/siteLinks";
 import { describeError, invoke } from "@/lib/ipc";

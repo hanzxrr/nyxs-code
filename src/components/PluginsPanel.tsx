@@ -6,7 +6,8 @@ import {
   describeSource, ensureDefaultMarketplaces, isBuiltinMarketplace, listMarketplaces, refreshAllMarketplaces,
   removeMarketplace, setAutoUpdate, type KnownMarketplace,
 } from "@/lib/plugins";
-import { ChevronRight, ArrowRight, Ellipsis, ListFilter, Search } from "@/components/artifacts/design/claudeIcons";
+import { ArrowRight, Ellipsis, ListFilter, Search } from "@/components/artifacts/design/claudeIcons";
+import { ChevronRight } from "@/components/artifacts/design/claudeIconsBasic";
 import { YourConnector, YourPlugin, YourWhatsApp } from "@/components/customize/PluginsHome";
 import { useConnectors } from "@/components/customize/useConnectors";
 import { usePluginsData, notifyPluginsChanged, type PluginItem } from "@/components/customize/usePluginsData";

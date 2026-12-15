@@ -1,5 +1,5 @@
 import { useEffect, useState } from "react";
-import { ChevronDown } from "@/components/artifacts/design/claudeIcons";
+import { ChevronDown } from "@/components/artifacts/design/claudeIconsBasic";
 import { ask, onPageEvent } from "@/lib/artifacts/design/boardBridge";
 import { parseColor } from "@/lib/artifacts/design/colors";
 import { boardOfWindow, frameFor } from "@/lib/artifacts/design/frames";

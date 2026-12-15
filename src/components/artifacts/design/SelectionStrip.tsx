@@ -13,8 +13,6 @@ import {
   Ban,
   Bold,
   CaseSensitive,
-  Check,
-  ChevronDown,
   Copy,
   Crop,
   ImageUp,
@@ -30,6 +28,7 @@ import {
   Underline,
   X,
 } from "@/components/artifacts/design/claudeIcons";
+import { Check, ChevronDown } from "@/components/artifacts/design/claudeIconsBasic";
 import { cn } from "@/lib/utils";
 import type { ElementInfo } from "@/lib/artifacts/design/boardBridge";
 import { toHex } from "@/lib/artifacts/design/colors";

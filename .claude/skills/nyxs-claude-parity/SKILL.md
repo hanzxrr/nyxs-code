@@ -61,7 +61,10 @@ Icons with a second layer draw it under the main glyph at 40 % opacity.
   lucide names the code already uses. Add a line to its `ICONS` map (lucide name → Claude name,
   rotation, filled variant) and run `python scripts/gen-claude-icons.py`; a glyph the font lacks
   is taken from the frame shell's newer font. Then import from `claudeIcons` instead of
-  `lucide-react`.
+  `lucide-react`. A module loaded at the app's start (the composer, Settings' dropdowns, the
+  browser's bars) imports from `claudeIconsBasic` instead, and its icon goes in the script's
+  `BASIC` set: `claudeIcons.tsx` loads with the views that use it, and a bundle never splits a
+  module, so one import of it from the start would bring all ~90 icons back to it.
 - `src/components/projects/ProjectIcon.tsx` draws Claude's project icons with lucide
   approximations. That is an existing exception, not the pattern to follow for new parity work.
 

@@ -12,7 +12,8 @@ import { forgetModelsRead, markModelsRead, modelsAreFresh } from "@/lib/modelsFr
 import { ProviderApiKeyModal, ProviderIcon } from "./ProviderApiKeyModal";
 import { AgentDetail, AgentRow } from "./AgentProviders";
 import { AgentCliConnectModal } from "./AgentCliConnect";
-import { ChevronLeft, ChevronRight } from "@/components/artifacts/design/claudeIcons";
+import { ChevronLeft } from "@/components/artifacts/design/claudeIcons";
+import { ChevronRight } from "@/components/artifacts/design/claudeIconsBasic";
 import { ModelsGroup, ProviderDetailHeader } from "./ProviderDetail";
 import { PaneGroup, PaneRow, paneButtonClass, paneFieldClass, paneIconButtonClass } from "./settingsControls";
 import { fold } from "./settingsNav";

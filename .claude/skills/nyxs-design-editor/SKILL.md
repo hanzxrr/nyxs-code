@@ -42,7 +42,7 @@ full HTML page in its own iframe. It copies Claude's design editor; for parity w
   edits). A new command is a `case` in the engine's command switch plus its type in
   `boardBridge.ts`.
 - **Icons**: `claudeIcons.tsx` (Claude's glyphs under lucide names, generated: see
-  `nyxs-claude-parity`), `panelIcons.tsx` and `editorGlyphs.tsx` for the panel's own.
+  `nyxs-claude-parity`; the few the app's start draws are in `claudeIconsBasic.tsx`), `panelIcons.tsx` and `editorGlyphs.tsx` for the panel's own.
 - **Texts**: the `design` namespace of the locales; add keys with
   `scripts/add-locale-keys.mjs design <json>` (see `nyxs-i18n`).
 

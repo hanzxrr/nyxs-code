@@ -1,7 +1,8 @@
 import { useContext, useState } from "react";
 import { useTranslations } from "@/lib/i18n";
 import { DesignTypeStyles, matchingStyle, type TypeStyle } from "@/lib/artifacts/design/designColors";
-import { CaseSensitive, ChevronDown } from "@/components/artifacts/design/claudeIcons";
+import { CaseSensitive } from "@/components/artifacts/design/claudeIcons";
+import { ChevronDown } from "@/components/artifacts/design/claudeIconsBasic";
 import { cn } from "@/lib/utils";
 import { CascadeMenu, MenuItem, type MenuAnchor } from "../../CascadeMenu";
 import { INPUT } from "./fields";

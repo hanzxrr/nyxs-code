@@ -162,6 +162,8 @@ export default defineConfig({
   resolve: {
     alias: {
       "@": path.resolve(import.meta.dirname, "./src"),
+      // The `ai` package's fallback provider, which Nyxs never uses: see the stub.
+      "@ai-sdk/gateway": path.resolve(import.meta.dirname, "./src/lib/aiGatewayStub.ts"),
     },
   },
   build: {

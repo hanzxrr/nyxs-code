@@ -1,6 +1,6 @@
 import { createContext, useContext, useEffect, useLayoutEffect, useRef, useState, type ComponentType, type ReactNode } from "react";
 import { createPortal } from "react-dom";
-import { Check, ChevronRight } from "@/components/artifacts/design/claudeIcons";
+import { Check, ChevronRight } from "@/components/artifacts/design/claudeIconsBasic";
 import { cn } from "@/lib/utils";
 
 // A menu that opens submenus to its side, as the Artifacts page's menus do (Filter › Type,

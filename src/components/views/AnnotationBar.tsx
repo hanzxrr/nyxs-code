@@ -2,7 +2,7 @@ import { useEffect, useRef, useState, type ReactNode } from "react";
 import { cn } from "@/lib/utils";
 import { useTranslations } from "@/lib/i18n";
 import { ANNOT_COLORS, ANNOT_WIDTHS, type AnnotShape, type AnnotTool } from "@/lib/annotations";
-import { Check } from "@/components/artifacts/design/claudeIcons";
+import { Check } from "@/components/artifacts/design/claudeIconsBasic";
 import { ArrowIcon, CloseIcon, CursorIcon, EllipseIcon, LineIcon, PenIcon, RectangleIcon, RedoIcon, StepIcon, TextIcon, TrashIcon, UndoIcon } from "@/components/ui/tool-icons";
 import { ACTIVE_TOOL } from "@/lib/uiClasses";
 

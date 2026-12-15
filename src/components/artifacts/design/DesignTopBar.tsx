@@ -1,5 +1,6 @@
 import { useRef, useState, type ReactNode } from "react";
-import { Check, ChevronDown, ChevronLeft, Download, Ellipsis, LayoutGrid, Maximize, Play, SlidersHorizontal, Square, TriangleAlert, Undo2 } from "@/components/artifacts/design/claudeIcons";
+import { ChevronLeft, Download, Ellipsis, LayoutGrid, Maximize, Play, SlidersHorizontal, Square, TriangleAlert, Undo2 } from "@/components/artifacts/design/claudeIcons";
+import { Check, ChevronDown } from "@/components/artifacts/design/claudeIconsBasic";
 import { useTranslations } from "@/lib/i18n";
 import { keys } from "@/lib/artifacts/design/keys";
 import { cn } from "@/lib/utils";

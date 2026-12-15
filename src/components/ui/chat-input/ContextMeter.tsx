@@ -1,5 +1,5 @@
 import React, { useState, useRef, useEffect } from "react";
-import { ChevronRight } from "@/components/artifacts/design/claudeIcons";
+import { ChevronRight } from "@/components/artifacts/design/claudeIconsBasic";
 import { SettingSelect } from "@/components/settings/SettingSelect";
 import { claudeCodeCompactWindow, COMPACT_WINDOWS } from "@/lib/claudeCodeCompactWindow";
 import type { ContextBreakdown, ContextCategory, PlanUsage, PlanLimit } from "@/lib/claudeCode";

@@ -4,7 +4,6 @@ import { useEffect, useState, type ComponentType } from "react";
 import {
   ArrowUpRight,
   Box,
-  ChevronRight,
   Circle,
   Columns2,
   Eye,
@@ -26,6 +25,7 @@ import {
   Type,
   Video,
 } from "@/components/artifacts/design/claudeIcons";
+import { ChevronRight } from "@/components/artifacts/design/claudeIconsBasic";
 import { cn } from "@/lib/utils";
 import { ask, onPageEvent, type LayerNode } from "@/lib/artifacts/design/boardBridge";
 import type { ArtboardItem, CanvasItem, Page } from "@/lib/artifacts/design/model";

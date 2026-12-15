@@ -1,6 +1,6 @@
 import { type ReactNode } from "react";
 import { Download, Loader2 } from "lucide-react";
-import { ChevronRight } from "@/components/artifacts/design/claudeIcons";
+import { ChevronRight } from "@/components/artifacts/design/claudeIconsBasic";
 import { PROVIDERS, type ModelInfo, type ProviderId } from "@/lib/models";
 import { agentCliOf } from "@/lib/agentCli";
 import { isMultiAccountCli, type MultiAccountCli } from "@/lib/cliAccounts";

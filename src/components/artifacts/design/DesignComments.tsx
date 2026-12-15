@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState, type CSSProperties } from "react";
 import { ensureMicPermission, transcribeBlob, VoiceRecorder } from "@/lib/transcribe";
-import { ArrowUp, AtSign, Check, ChevronDown, ChevronLeft, ChevronRight, ChevronUp, Ellipsis, Mic, Move, ListFilter, MessageCircle, Plus, RotateCcw, Send, SmilePlus, Trash2, X } from "@/components/artifacts/design/claudeIcons";
+import { ArrowUp, AtSign, ChevronLeft, ChevronUp, Ellipsis, Mic, Move, ListFilter, MessageCircle, Plus, RotateCcw, Send, SmilePlus, Trash2, X } from "@/components/artifacts/design/claudeIcons";
+import { Check, ChevronDown, ChevronRight } from "@/components/artifacts/design/claudeIconsBasic";
 import { getLanguage } from "@/lib/i18n";
 import { relativeTime, useMinuteClock } from "@/lib/time";
 import { cn } from "@/lib/utils";
