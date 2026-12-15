@@ -23,6 +23,7 @@ import { requestSettingHighlight } from "@/lib/settingsHighlight";
 import { useSessionStates } from "@/lib/sessionState";
 import { runStartupAutoUpdate } from "@/lib/plugins";
 import { type Chat } from "@/lib/chatStore";
+import { stopDetachedAgents } from "@/lib/detachedAgents";
 import { clampTitle } from "@/lib/titles";
 import { CornerNotices } from "@/components/CornerNotices";
 import { DemoRecorder } from "@/components/demo/DemoRecorder";
@@ -682,6 +683,7 @@ export default function App() {
   const stop = () => {
     if (!activeId) return;
     abortTurn(activeId);
+    stopDetachedAgents(activeId);
     queue.pause(activeId);
   };
 

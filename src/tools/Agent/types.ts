@@ -71,6 +71,9 @@ export type SubagentRunner = (task: {
   model?: string;
   fork?: boolean;
   signal?: AbortSignal;
+  /** `signal` is the Agent call's own, which "Send now" may let outlive the call: the sub-agent
+   *  still stops with the turn too. */
+  detachable?: boolean;
   onUsage?: (usage: { inputTokens: number; outputTokens: number }) => void;
   /** Its text and tool calls as they happen, for the background tasks view. */
   onActivity?: (activity: ActivityEvent) => void;

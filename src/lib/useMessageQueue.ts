@@ -13,6 +13,7 @@ import {
   type QueuedMessage,
 } from "@/lib/messageQueue";
 import type { InboxMessage, TurnInbox } from "@/lib/turnInbox";
+import { detachAgents, runningAgents, scheduleSteerDetach, setMessageWaitingProbe } from "@/lib/detachedAgents";
 
 const newId = () => Math.random().toString(36).slice(2, 11);
 
@@ -76,6 +77,15 @@ export function useMessageQueue<P extends { message: string }>({
     prepareRef.current = prepare;
     busyIdsRef.current = busyIds;
   });
+
+  // Sub-agents let go on their own only while one of the user's messages really waits for the main agent.
+  useEffect(() => {
+    setMessageWaitingProbe((chatId) => {
+      const q = queuesRef.current[chatId];
+      return !!q?.items.length && !q.paused && busyIdsRef.current.has(chatId);
+    });
+    return () => setMessageWaitingProbe(() => false);
+  }, []);
 
   const mutate = useCallback((fn: (m: QueueMap<P>) => QueueMap<P>) => {
     const next = fn(queuesRef.current);
@@ -173,6 +183,7 @@ export function useMessageQueue<P extends { message: string }>({
       const item = { id: newId(), payload, displayText };
       mutate((m) => setPaused(enqueue(m, chatId, item), chatId, false));
       track(chatId, item);
+      if (busyIdsRef.current.has(chatId) && runningAgents(chatId) > 0) scheduleSteerDetach(chatId);
     },
     [activeId, mutate, track],
   );
@@ -202,6 +213,13 @@ export function useMessageQueue<P extends { message: string }>({
         return;
       }
       if (inFlight) return;
+      // The main agent is waiting on sub-agents: they go on in the background and the message
+      // reaches it as soon as its Agent calls return, instead of the turn (and them) being cut.
+      if (busy && runningAgents(chatId) > 0) {
+        mutate((m) => setPaused(promote(m, chatId, id), chatId, false));
+        detachAgents(chatId);
+        return;
+      }
       mutate((m) => promote(m, chatId, id));
       if (busy) abortRef.current(chatId);
     },

@@ -192,7 +192,7 @@ export function createSubagentRunner(ctx: SubagentContext): SubagentRunner {
     return Object.keys(out).length ? out : all;
   };
 
-  return async ({ prompt, subagentType, model: modelOverride, fork, signal: taskSignal, onUsage: onSubUsage, onActivity, reflect = true }) => {
+  return async ({ prompt, subagentType, model: modelOverride, fork, signal: taskSignal, detachable = false, onUsage: onSubUsage, onActivity, reflect = true }) => {
     // Its tools are built here, and the video ones load apart from the app (a turn's are in by now).
     await loadVideoTools();
     let subModelId = modelOverride;
@@ -200,10 +200,14 @@ export function createSubagentRunner(ctx: SubagentContext): SubagentRunner {
     const wfId = newAgentId();
     // Its own signal, so the user can stop this agent alone; the turn's stop still reaches it.
     const own = new AbortController();
-    const parentSignal = taskSignal ?? ctx.signal;
+    // A background task (TaskCreate) has only its own; an Agent call's sub-agent also stops with the
+    // turn, even once "Send now" let it go on in the background (detachedAgents.ts).
+    const parentSignals = [taskSignal, taskSignal && !detachable ? undefined : ctx.signal].filter((s): s is AbortSignal => !!s);
     const relay = () => own.abort();
-    parentSignal?.addEventListener("abort", relay, { once: true });
-    if (parentSignal?.aborted) own.abort();
+    for (const s of parentSignals) {
+      s.addEventListener("abort", relay, { once: true });
+      if (s.aborted) own.abort();
+    }
     // Stopped from the background tasks view (or TaskStop) while the turn itself goes on.
     const stoppedByUser = () => own.signal.aborted && !ctx.signal?.aborted;
     let progress: ProgressTracker | null = null;
@@ -500,7 +504,7 @@ export function createSubagentRunner(ctx: SubagentContext): SubagentRunner {
       wfOk = true;
       return result;
     } finally {
-      parentSignal?.removeEventListener("abort", relay);
+      for (const s of parentSignals) s.removeEventListener("abort", relay);
       progress?.stop();
       if (reflect) {
         wfStore.dispatch({

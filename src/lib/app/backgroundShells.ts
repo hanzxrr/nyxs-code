@@ -1,6 +1,7 @@
 import { invoke } from "@/lib/ipc";
 import { listen } from "@tauri-apps/api/event";
 import { BackgroundWaker } from "@/lib/backgroundWake";
+import { onDetachedAgent } from "@/lib/detachedAgents";
 import type { AppScope } from "./appScope";
 
 export function watchBackgroundShells(env: Pick<AppScope, "abortControllers" | "wakeChatRef" | "backgroundWakerRef">) {
@@ -17,9 +18,15 @@ export function watchBackgroundShells(env: Pick<AppScope, "abortControllers" | "
   });
   // A monitor's new lines wake its chat's agent (the Monitor tool).
   const unlistenOutput = listen<{ id: string; line: string }>("bg-shell-output", (e) => waker.output(e.payload.id, e.payload.line));
+  // Sub-agents "Send now" let go: their reports wake the chat as a finished command does.
+  const offAgents = onDetachedAgent((e) => {
+    if (e.kind === "started") waker.agentStarted(e.chatId, e.id, e.title);
+    else waker.agentFinished(e.id, e.status, e.report);
+  });
   return () => {
     void unlisten.then((f) => f());
     void unlistenOutput.then((f) => f());
+    offAgents();
     if (backgroundWakerRef.current === waker) backgroundWakerRef.current = null;
   };
 }

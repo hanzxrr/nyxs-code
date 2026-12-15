@@ -164,6 +164,7 @@ const { resetSessionHeadsForTest, sessionHead } = await import("@/lib/claudeCode
 const { endClaudeCodeChat, onClaudeCodeSuggestion, live, procs, retire, checkMemory } = await import("@/lib/claudeCodeProcesses");
 const { leaveClaudeCodeAccount, prewarmClaudeCode, prewarmNewClaudeCodeSession } = await import("@/lib/claudeCode");
 const { addSessionFolder } = await import("@/lib/sessionFolders");
+const { STEER_DETACH_MS } = await import("@/lib/detachedAgents");
 
 const opus = CLAUDE_CODE_MODELS.find((m) => m.apiModel === "opus")!;
 
@@ -1174,6 +1175,99 @@ describe("streamClaudeCode", () => {
     expect(consumed).toHaveBeenCalledWith([{ id: "q1", text: "di PINEAPPLE" }]);
     expect(text).toContain("Trabajando.");
     expect(text).toContain("PINEAPPLE");
+  });
+
+  it("asks Claude Code for Send now, not a Stop, naming the queued message", async () => {
+    let users = 0;
+    let hurry = () => {};
+    fake.onUser = (msg) => {
+      users++;
+      if (users === 1) {
+        init("sess-now");
+        toolUse("toolu_a", "Agent", { description: "buscar", prompt: "busca" });
+        return;
+      }
+      hurry();
+      const text = ((msg.message as Json).content as { text: string }[])[0].text;
+      toolResult("toolu_a", "Async agent launched");
+      out({ type: "user", isReplay: true, parent_tool_use_id: null, message: { role: "user", content: [{ type: "text", text }] } });
+      textDelta("Hecho.");
+      result("sess-now");
+    };
+    const queued = [{ id: "n1", text: "y esto también" }];
+    await streamClaudeCode({
+      model: opus,
+      history: [userTurn("investiga")],
+      workspace: "C:/ws",
+      planMode: false,
+      effort: "high",
+      onChunk: () => {},
+      inbox: {
+        take: () => queued.splice(0),
+        consumed: vi.fn(),
+        onArrive: () => () => {},
+        onHurry: (fn) => {
+          hurry = fn;
+          return () => {};
+        },
+      },
+    });
+    const sentUser = fake.sent.filter((m) => m.type === "user")[1];
+    expect(typeof sentUser.uuid).toBe("string");
+    const interrupt = fake.sent.find((m) => m.type === "control_request" && (m.request as Json).subtype === "interrupt");
+    expect(interrupt?.request).toEqual({ subtype: "interrupt", send_now: true, message_uuid: sentUser.uuid });
+  });
+
+  it("moves foreground sub-agents to the background when a sent message keeps waiting on them", async () => {
+    vi.useFakeTimers();
+    try {
+      let users = 0;
+      fake.onUser = (msg) => {
+        users++;
+        if (users === 1) {
+          init("sess-steer");
+          toolUse("toolu_fg", "Agent", { description: "buscar", prompt: "busca" });
+          toolUse("toolu_bg", "Agent", { description: "otro", prompt: "x", run_in_background: true });
+          return;
+        }
+        const text = ((msg.message as Json).content as { text: string }[])[0].text;
+        setTimeout(() => {
+          toolResult("toolu_fg", "Async agent launched");
+          out({ type: "user", isReplay: true, parent_tool_use_id: null, message: { role: "user", content: [{ type: "text", text }] } });
+          result("sess-steer");
+        }, 10_000);
+      };
+      const queued = [{ id: "s1", text: "otra cosa" }];
+      let arrive = () => {};
+      const turn = streamClaudeCode({
+        model: opus,
+        history: [userTurn("investiga")],
+        workspace: "C:/ws",
+        planMode: false,
+        effort: "high",
+        onChunk: () => {},
+        inbox: {
+          take: () => queued.splice(0),
+          consumed: vi.fn(),
+          onArrive: (fn) => {
+            arrive = fn;
+            return () => {};
+          },
+          onHurry: () => () => {},
+        },
+      });
+      await vi.advanceTimersByTimeAsync(0);
+      arrive();
+      const detaches = () => fake.sent.filter((m) => m.type === "control_request" && (m.request as Json).subtype === "background_tasks");
+      await vi.advanceTimersByTimeAsync(STEER_DETACH_MS - 100);
+      expect(detaches()).toHaveLength(0);
+      await vi.advanceTimersByTimeAsync(200);
+      expect(detaches().map((m) => m.request)).toEqual([{ subtype: "background_tasks", tool_use_id: "toolu_fg" }]);
+      await vi.advanceTimersByTimeAsync(10_000);
+      await turn;
+    } finally {
+      vi.useRealTimers();
+    }
   });
 
   it("takes in a queued message that is only an image, which has no text to match", async () => {

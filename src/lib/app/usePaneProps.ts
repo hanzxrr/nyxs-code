@@ -1,5 +1,6 @@
 import { useMemo } from "react";
 import { transcriptZoom } from "@/lib/appearance";
+import { stopDetachedAgents } from "@/lib/detachedAgents";
 import type { AppScope } from "./appScope";
 
 /** What the panes of a split view share. */
@@ -55,7 +56,10 @@ export function usePaneProps({
   const paneHandlers = useMemo(
     () => new Map((shownIds ? shownIds.split("\n") : []).map((id) => [id, {
       onFocus: () => h.focusChat(id),
-      onStop: () => h.abortTurn(id),
+      onStop: () => {
+        h.abortTurn(id);
+        stopDetachedAgents(id);
+      },
       onClose: () => h.closePane(id),
     }])),
     [h, shownIds],

@@ -11,6 +11,7 @@ import { buildToolDetail, diffFromStructuredPatch, diffStatsOf, editStatsOfResul
 import { INBOX_SETTLE_MS, sendTo, type Json, type LiveProcess } from "./claudeCodeProcesses";
 import { editedPath, resultText, shortError, toolLabel, userContent } from "./claudeCodeText";
 import { toolEndMarker, toolStartMarker } from "./toolMarkers";
+import { STEER_DETACH_MS } from "./detachedAgents";
 import type { CliShellWatch } from "./cliShellChanges";
 import type { ShellChange } from "./shellChanges";
 
@@ -119,7 +120,8 @@ export interface TurnState {
   /** Files already reported to the file history this turn. */
   tracked: Set<string>;
   /** Queued messages sent to Claude Code that it hasn't replayed yet. */
-  inflight: { item: InboxMessage; sent: string }[];
+  /** `uuid`: the one it was sent with, which "Send now" names (`hurryInbox`). */
+  inflight: { item: InboxMessage; sent: string; uuid?: string }[];
   stopping: boolean;
   // What the status line shows besides the stream: only changes are reported.
   compacting: boolean;
@@ -128,6 +130,9 @@ export interface TurnState {
   promptEchoed: boolean;
   settleTimer: ReturnType<typeof setTimeout> | null;
   awaitingInbox: boolean;
+  /** Sub-agents the turn waits on (Agent/Task calls in the foreground), by tool_use id. */
+  foregroundAgents: Set<string>;
+  steerTimer: ReturnType<typeof setTimeout> | null;
 }
 
 export function newTurnState(sessionId: string | undefined, promptEchoed: boolean): TurnState {
@@ -156,6 +161,8 @@ export function newTurnState(sessionId: string | undefined, promptEchoed: boolea
     promptEchoed,
     settleTimer: null,
     awaitingInbox: false,
+    foregroundAgents: new Set(),
+    steerTimer: null,
   };
 }
 
@@ -277,6 +284,11 @@ export async function onToolUse(c: StreamTurn, block: ContentBlock): Promise<voi
   const input = block.input ?? {};
   c.shell?.start(id, name, input);
   c.shell?.input(id, input);
+  if (id && (name === "Agent" || name === "Task") && input.run_in_background !== true) {
+    c.s.foregroundAgents.add(id);
+    // A message sent while it starts doesn't wait for it either.
+    if (c.s.inflight.length) scheduleSteerDetach(c);
+  }
   if (!id || c.s.placed.has(id) || name === "AskUserQuestion" || name === "ExitPlanMode") return;
   if (input.run_in_background === true || name === "Monitor" || name === "ScheduleWakeup") c.proc.expectsWake = true;
   if (name === "Monitor" || name === "ScheduleWakeup") c.proc.wakeScheduled = true;
@@ -300,6 +312,7 @@ export async function onToolUse(c: StreamTurn, block: ContentBlock): Promise<voi
 export function onToolResult(c: StreamTurn, block: ContentBlock, toolResult: unknown): void {
   const id = block.tool_use_id ?? "";
   c.shell?.end(id);
+  c.s.foregroundAgents.delete(id);
   const entry = c.s.placed.get(id);
   if (!entry) return;
   const text = resultText(block.content);
@@ -519,13 +532,42 @@ export function deliverInbox(c: StreamTurn): void {
   for (const item of c.t.inbox.take()) {
     const content = userContent({ role: "user", content: item.text, images: item.images }, "");
     const sent = content.find((b) => b.type === "text")?.text as string | undefined;
-    c.s.inflight.push({ item, sent: sent ?? "" });
-    void sendTo(c.proc, { type: "user", session_id: "", message: { role: "user", content }, parent_tool_use_id: null });
+    const uuid = crypto.randomUUID();
+    c.s.inflight.push({ item, sent: sent ?? "", uuid });
+    void sendTo(c.proc, { type: "user", uuid, session_id: "", message: { role: "user", content }, parent_tool_use_id: null });
   }
+  if (c.s.inflight.length && c.s.foregroundAgents.size) scheduleSteerDetach(c);
 }
 
-/** "Send now" on a queued message: interrupts what Claude Code is doing so it gets to it. */
+/** A sent message Claude Code can't read while foreground sub-agents run: if it still waits in a
+ *  moment, they're moved to the background (`background_tasks`, Ctrl+B in the CLI), as Claude's
+ *  desktop app does, so the turn takes it in. They keep working and report when done. */
+function scheduleSteerDetach(c: StreamTurn): void {
+  if (c.s.steerTimer) return;
+  c.s.steerTimer = setTimeout(() => {
+    c.s.steerTimer = null;
+    if (!c.s.inflight.length || c.proc.exited || c.s.stopping) return;
+    for (const toolUseId of c.s.foregroundAgents) {
+      void sendTo(c.proc, {
+        type: "control_request",
+        request_id: `${c.proc.runId}-detach-${toolUseId}`,
+        request: { subtype: "background_tasks", tool_use_id: toolUseId },
+      });
+    }
+    c.s.foregroundAgents.clear();
+  }, STEER_DETACH_MS);
+}
+
+/** "Send now" on a queued message. Not a Stop: Claude Code moves what the turn waits on (a
+ *  foreground sub-agent, a long command) to the background so the turn takes the message in, and
+ *  only stops the turn if it can't (`send_now`, as Claude's desktop app sends it). A Claude Code
+ *  without it takes the request as a plain interrupt, as before. */
 export function hurryInbox(c: StreamTurn): void {
   if (!c.s.inflight.length || c.proc.exited || c.s.stopping) return;
-  void sendTo(c.proc, { type: "control_request", request_id: `${c.proc.runId}-hurry-${Date.now()}`, request: { subtype: "interrupt" } });
+  const uuid = c.s.inflight.find((f) => f.uuid)?.uuid;
+  void sendTo(c.proc, {
+    type: "control_request",
+    request_id: `${c.proc.runId}-hurry-${Date.now()}`,
+    request: { subtype: "interrupt", send_now: true, ...(uuid ? { message_uuid: uuid } : {}) },
+  });
 }

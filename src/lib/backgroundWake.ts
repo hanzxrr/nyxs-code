@@ -76,7 +76,12 @@ export interface FinishedShell {
   tail: string;
   /** How many new lines a monitor printed (status "output"). */
   lines?: number;
+  /** A sub-agent let go by "Send now" (detachedAgents.ts): `tail` is its report. */
+  agent?: boolean;
 }
+
+/** A sub-agent's report goes whole up to this size. */
+const AGENT_REPORT_CHARS = 20000;
 
 export interface BackgroundWakerDeps {
   isTurnRunning: (chatId: string) => boolean;
@@ -89,6 +94,7 @@ interface Watched {
   command: string;
   description: string;
   monitor: boolean;
+  agent?: boolean;
   /** A monitor's lines since it last woke the agent. */
   fresh: string[];
   finished?: FinishedShell;
@@ -148,6 +154,32 @@ export class BackgroundWaker {
     this.flush(watched.chatId);
   }
 
+  /** A sub-agent "Send now" let go keeps running in the background (detachedAgents.ts). */
+  agentStarted(chatId: string, id: string, title: string): void {
+    this.shells.set(id, { chatId, command: "", description: title, monitor: false, agent: true, fresh: [] });
+  }
+
+  /** Its report wakes the chat, as a background command's end does; one the user stopped doesn't. */
+  agentFinished(id: string, status: "completed" | "failed" | "stopped", report: string): void {
+    const watched = this.shells.get(id);
+    if (!watched?.agent || watched.finished) return;
+    if (status === "stopped") {
+      this.shells.delete(id);
+      return;
+    }
+    const text = report.trim();
+    watched.finished = {
+      id,
+      title: titleOf(watched),
+      command: "",
+      status,
+      code: null,
+      tail: text.length > AGENT_REPORT_CHARS ? `${text.slice(0, AGENT_REPORT_CHARS)}…` : text,
+      agent: true,
+    };
+    this.flush(watched.chatId);
+  }
+
   turnEnded(chatId: string): void {
     this.flush(chatId);
   }
@@ -155,7 +187,7 @@ export class BackgroundWaker {
   /** The chat's background shells still running, for a goal waiting on them (goalMode.ts). */
   running(chatId: string): { id: string; kind: "shell"; label: string }[] {
     return [...this.shells]
-      .filter(([, w]) => w.chatId === chatId && !w.finished)
+      .filter(([, w]) => w.chatId === chatId && !w.finished && !w.agent)
       .map(([id, w]) => ({ id, kind: "shell" as const, label: titleOf(w) }));
   }
 
@@ -187,13 +219,22 @@ export class BackgroundWaker {
 
 export function backgroundNotice(shells: FinishedShell[]): string {
   const blocks = shells.map((s) =>
-    s.status === "output"
+    s.agent
+      ? `<task-notification>\n<task-id>${s.id}</task-id>\n<description>${s.title}</description>\n<status>${s.status}</status>\n<result>\n${s.tail || "(no report)"}\n</result>\n</task-notification>`
+      : s.status === "output"
       ? `<monitor-event>\n<shell-id>${s.id}</shell-id>\n<description>${s.title}</description>\n<new-lines count="${s.lines ?? 0}">\n${s.tail.trimEnd()}\n</new-lines>\n</monitor-event>`
       : `<task-notification>\n<shell-id>${s.id}</shell-id>\n<description>${s.title}</description>\n<status>${s.status}</status>\n<exit-code>${s.code ?? "unknown"}</exit-code>\n<output-tail>\n${s.tail.trimEnd() || "(no output)"}\n</output-tail>\n</task-notification>`,
   );
   const events = shells.filter((s) => s.status === "output").length;
-  const ended = shells.length - events;
+  const agents = shells.filter((s) => s.agent).length;
+  const ended = shells.length - events - agents;
   const leads: string[] = [];
+  if (agents) {
+    leads.push(
+      `${agents === 1 ? "A sub-agent that kept working in the background has finished" : `${agents} sub-agents that kept working in the background have finished`}. ` +
+        "Use the report to carry on with what you delegated it for, keeping in mind what the user said since.",
+    );
+  }
   if (events) {
     leads.push(
       `${events === 1 ? "A monitor you started printed new lines" : `${events} monitors you started printed new lines`}. ` +

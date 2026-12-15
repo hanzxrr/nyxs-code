@@ -273,6 +273,7 @@ async function runTurn(t: ClaudeCodeTurn, proc: LiveProcess, content: Json[] | n
     await c.shell?.finish();
     for (const off of releaseOnEnd) off?.();
     if (st.settleTimer) clearTimeout(st.settleTimer);
+    if (st.steerTimer) clearTimeout(st.steerTimer);
     t.signal?.removeEventListener("abort", onAbort);
     if (killTimer) clearTimeout(killTimer);
     proc.sink = null;
