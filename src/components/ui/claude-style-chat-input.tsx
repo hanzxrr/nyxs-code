@@ -155,7 +155,8 @@ export const ClaudeChatInput: React.FC<ClaudeChatInputProps> = ({
     history,
     voiceChatId,
 }) => {
-    const t = useTranslations().chatInput;
+    const translations = useTranslations();
+    const t = translations.chatInput;
     const enterNewline = (useSettings().settings as { enterNewline?: boolean }).enterNewline ?? false;
     const { message, setMessage, files, setFiles, pastedContent, setPastedContent, attachedElements, setAttachedElements } = useInputDraft(draftKey);
     const [isThinkingEnabled] = useState(false);
@@ -366,6 +367,14 @@ export const ClaudeChatInput: React.FC<ClaudeChatInputProps> = ({
         hasAttachments: files.length > 0 || pastedContent.length > 0 || attachedElements.length > 0,
     });
 
+    // The suggestion is only the placeholder: Tab or its "Tab" button writes it into the box.
+    const acceptSuggestion = () => {
+        if (!suggestion) return;
+        setMessage(suggestion);
+        pendingCursorRef.current = suggestion.length;
+        textareaRef.current?.focus();
+    };
+
     const handleKeyDown = (e: React.KeyboardEvent) => {
         // An input method's Enter and arrows pick its candidates; they don't send or move menus.
         if (isComposingKey(e)) return;
@@ -380,8 +389,7 @@ export const ClaudeChatInput: React.FC<ClaudeChatInputProps> = ({
         }
         if (e.key === "Tab" && !e.shiftKey && showSuggestion) {
             e.preventDefault();
-            setMessage(suggestion!);
-            pendingCursorRef.current = suggestion!.length;
+            acceptSuggestion();
             return;
         }
         if (e.key !== "Enter") return;
@@ -474,6 +482,18 @@ export const ClaudeChatInput: React.FC<ClaudeChatInputProps> = ({
                                 />
                             </div>
                         </div>
+                        {showSuggestion && (
+                            <button
+                                onClick={acceptSuggestion}
+                                className="inline-flex items-center justify-center shrink-0 transition-colors duration-[120ms] ease-[cubic-bezier(.32,.72,0,1)] h-7 px-1 rounded-[7px] active:scale-95 text-text-300 hover:text-text-100 hover:bg-bg-200 mb-0.5 animate-fade-in"
+                                type="button"
+                                aria-label={translations.shortcutsModal.acceptSuggestion}
+                                data-tooltip={translations.shortcutsModal.acceptSuggestion}
+                                aria-keyshortcuts="Tab"
+                            >
+                                <kbd className="rounded border border-bg-300 bg-bg-200 px-1 py-px font-sans text-[10.5px] leading-[15px]">Tab ⇥</kbd>
+                            </button>
+                        )}
                         {!isStreaming && (hasContent || voiceState === "recording") && (
                             <button
                                 onClick={handleSend}
