@@ -1,7 +1,6 @@
 import { useEffect, useState, useSyncExternalStore } from "react";
 import type { LangCode, Translations } from "../locales/types";
-import enUS from "../locales/en-US";
-import { DEFAULT_LANG, isLangCode, loaded, loadLanguage } from "./i18nLocales";
+import { DEFAULT_LANG, isLangCode, loadLanguage, translationsNow } from "./i18nLocales";
 import { describeError } from "./ipc";
 import { LocalizedError } from "./localizedError";
 
@@ -12,9 +11,9 @@ export { DEFAULT_LANG, LANGUAGES, loadLanguage, loadAllLanguages } from "./i18nL
 export const LANG_KEY = "nyxs.language.v1";
 export const LANG_EVENT = "nyxs:language-changed";
 
-/** The language's texts, in English while they haven't loaded. */
+/** The language's texts, or a loaded language's while they haven't loaded (see translationsNow). */
 export function getTranslations(code: string): Translations {
-  return (isLangCode(code) ? loaded[code] : undefined) ?? enUS;
+  return translationsNow(isLangCode(code) ? code : DEFAULT_LANG);
 }
 
 /** `describeError` in the language the app is showing right now, for code outside React. */

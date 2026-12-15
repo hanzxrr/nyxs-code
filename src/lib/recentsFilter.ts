@@ -2,7 +2,7 @@ import { isMergedPrLink } from "@/lib/prArchive";
 import type { SessionSummary } from "@/lib/sessionStorage";
 import type { SessionState } from "@/lib/sessionState";
 import { workspaceName } from "@/lib/workspace";
-import enUS from "@/locales/en-US";
+import { DEFAULT_LANG, translationsNow } from "@/lib/i18nLocales";
 import type { Translations } from "@/locales/types";
 
 export type RecentsStatus = "active" | "archived" | "all";
@@ -117,7 +117,7 @@ export function buildRecentsGroups(
   now: number,
   states?: Record<string, SessionState>,
   projects: string[] = [],
-  labels: RecentsGroupLabels = enUS.recentsGroups,
+  labels: RecentsGroupLabels = translationsNow(DEFAULT_LANG).recentsGroups,
   marks?: RecentsMarks,
 ): RecentsGroup[] {
   const narrowed = filter.status !== "active" || filter.project !== "all" || filter.activity !== "all";

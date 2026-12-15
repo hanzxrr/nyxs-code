@@ -1,4 +1,4 @@
-import { getTranslations } from "@/lib/i18n";
+import { getTranslations, loadLanguage } from "@/lib/i18n";
 import { loadLibrary, musicPreviewUrl, playPreview, stopPreview } from "@/components/video/library/soundActions";
 import { VideoToolError } from "./agentEdits";
 import { MOTION_CATEGORIES, MOTION_PRESET_LIST, type MotionPreset } from "./motionPresets";
@@ -78,7 +78,8 @@ export async function libraryListing(input: { section?: unknown; query?: unknown
   if (section !== null && !(LIBRARY_SECTIONS as readonly string[]).includes(section)) {
     throw new VideoToolError(`section must be one of ${LIBRARY_SECTIONS.join(", ")}, got ${JSON.stringify(input.section)}.`);
   }
-  const en = getTranslations("en-US");
+  // English names are searched too, whatever language the app shows: they load if they aren't in.
+  const en = await loadLanguage("en-US");
   const mine = getTranslations(userLang);
   const q = typeof input.query === "string" ? input.query.trim().toLowerCase() : "";
   const hit = (...names: string[]) => !q || names.some((n) => n.toLowerCase().includes(q));
