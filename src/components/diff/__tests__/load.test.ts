@@ -1,16 +1,28 @@
 import { afterAll, beforeAll, describe, expect, it, vi } from "vitest";
-import { spawnSync } from "node:child_process";
+import { spawn, spawnSync } from "node:child_process";
 import { mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 
 const gitRuns: string[][] = [];
 
-/** What `git_patch.rs` gives of a diff: all of it but the files whose part is over 768 KB. */
-function patchOf(cwd: string, args: string[]): string {
+/** A git run that doesn't block the others, as Rust's: the diff's list and patch run together. */
+function gitRun(cwd: string, args: string[]): Promise<{ stdout: Buffer; stderr: string; code: number }> {
   gitRuns.push(args);
-  const r = spawnSync("git", args, { cwd, maxBuffer: 1 << 30 });
-  return (r.stdout ?? Buffer.alloc(0))
+  return new Promise((resolve, reject) => {
+    const child = spawn("git", args, { cwd });
+    const out: Buffer[] = [];
+    const err: Buffer[] = [];
+    child.stdout.on("data", (b: Buffer) => out.push(b));
+    child.stderr.on("data", (b: Buffer) => err.push(b));
+    child.on("error", reject);
+    child.on("close", (code) => resolve({ stdout: Buffer.concat(out), stderr: Buffer.concat(err).toString("utf8"), code: code ?? 1 }));
+  });
+}
+
+/** What `git_patch.rs` gives of a diff: all of it but the files whose part is over 768 KB. */
+async function patchOf(cwd: string, args: string[]): Promise<string> {
+  return (await gitRun(cwd, args)).stdout
     .toString("utf8")
     .split(/^(?=diff --git )/m)
     .filter((part) => Buffer.byteLength(part) <= 768 * 1024)
@@ -19,12 +31,21 @@ function patchOf(cwd: string, args: string[]): string {
 
 /** The longest list of files Rust gives whole, 8 MB there. */
 let maxList = Infinity;
-function listOf(cwd: string, args: string[]): { text: string; cut: boolean } {
-  gitRuns.push(args);
-  const out = (spawnSync("git", args, { cwd, maxBuffer: 1 << 30 }).stdout ?? Buffer.alloc(0)).toString("utf8");
-  if (out.length <= maxList) return { text: out, cut: false };
+async function listOf(cwd: string, args: string[]): Promise<{ text: string; cut: boolean; totals?: { added: number; removed: number } }> {
+  const out = (await gitRun(cwd, args)).stdout.toString("utf8");
+  // Rust sums a numstat's lines as it reads them, also those it doesn't keep.
+  const totals = !args.includes("--numstat")
+    ? undefined
+    : out.split("\n").reduce(
+        (t, line) => {
+          const [a, r, path] = line.split("\t");
+          return path === undefined ? t : { added: t.added + (Number(a) || 0), removed: t.removed + (Number(r) || 0) };
+        },
+        { added: 0, removed: 0 },
+      );
+  if (out.length <= maxList) return { text: out, cut: false, totals };
   const kept = out.slice(0, maxList);
-  return { text: kept.slice(0, Math.max(kept.lastIndexOf("\n"), kept.lastIndexOf("\0")) + 1), cut: true };
+  return { text: kept.slice(0, Math.max(kept.lastIndexOf("\n"), kept.lastIndexOf("\0")) + 1), cut: true, totals };
 }
 
 // Real git in a temporary repo; only the bridge to Rust is replaced.
@@ -41,7 +62,7 @@ vi.mock("@/lib/ipc", () => ({
     };
     if (cmd === "agent_new_files") return { files: args.paths.map((p, i) => read(p, i < args.texts)), more: false };
     if (cmd !== "agent_new_lines") return null;
-    const paths = listOf(args.workspace, args.args).text.split("\0").filter(Boolean);
+    const paths = (await listOf(args.workspace, args.args)).text.split("\0").filter(Boolean);
     return { files: paths.length, lines: paths.reduce((n, p) => n + read(p, false).lines, 0), more: false };
   }),
 }));
@@ -56,11 +77,10 @@ function capped(out: Buffer): string {
 
 vi.mock("@/lib/gitErrors", () => ({
   runGit: async (cwd: string, args: string[]) => {
-    gitRuns.push(args);
     // A remote folder's git runs on its machine, in the folder its address names.
     cwd = cwd.replace(/^ssh:\/\/[^/]+\/(?=[a-z]:)/i, "").replace(/^ssh:\/\/[^/]+/, "");
-    const r = spawnSync("git", args, { cwd, maxBuffer: 1 << 30 });
-    return { stdout: capped(r.stdout ?? Buffer.alloc(0)), stderr: r.stderr?.toString("utf8") ?? "", code: r.status ?? 1, timed_out: false };
+    const r = await gitRun(cwd, args);
+    return { stdout: capped(r.stdout), stderr: r.stderr, code: r.code, timed_out: false };
   },
 }));
 
@@ -239,6 +259,9 @@ describe("loadChanges with thousands of files", { timeout: 60_000 }, () => {
     const index = Array.from({ length: count }, (_, i) => `100644 ${blob}\t${path(i)}\n`).join("");
     spawnSync("git", ["update-index", "--index-info"], { cwd: many, input: index });
     run("-c", "user.name=T", "-c", "user.email=t@e.c", "-c", "commit.gpgsign=false", "commit", "-q", "-m", "init");
+    // Packed, as a cloned repo's are: git opens a loose object's file again for each file that
+    // uses it, and 6000 opens of the same one took 14 s per diff on Windows.
+    run("repack", "-adq");
     writeFileSync(join(many, "new.txt"), "1\n2\n3\n");
   });
   afterAll(() => {
@@ -255,7 +278,10 @@ describe("loadChanges with thousands of files", { timeout: 60_000 }, () => {
 
   it("keeps the count right, and the names whole, past what it can list", async () => {
     maxList = 100_000;
+    gitRuns.length = 0;
     const { files, totals } = await loadChanges(many, false, "HEAD");
+    // The list counted them all: no other diff of every file to sum them.
+    expect(gitRuns.filter((args) => args.includes("--shortstat"))).toEqual([]);
     expect(files.length).toBeGreaterThan(500);
     expect(files.length).toBeLessThan(count);
     const all = new Set(Array.from({ length: count }, (_, i) => path(i)));

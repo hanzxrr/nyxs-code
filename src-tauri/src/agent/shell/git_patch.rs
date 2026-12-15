@@ -136,18 +136,80 @@ fn read_patch(args: &[String], cwd: &str, timeout_ms: Option<u64>) -> Result<Str
 pub struct GitList {
     /// Whole entries only, each with the newline or NUL it ends in.
     text: String,
-    /// There were more than fit.
+    /// There were more than fit, or git didn't get to the end.
     cut: bool,
+    /// The lines a whole `--numstat` adds and removes, also those of the entries past `text`:
+    /// a cut list's sum falls short, and asking git again (`--shortstat`) compares every file once
+    /// more, seconds with thousands of them on Windows.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    totals: Option<LineTotals>,
+}
+
+#[derive(Serialize, Debug, PartialEq, Default, Clone, Copy)]
+pub struct LineTotals {
+    added: u64,
+    removed: u64,
+}
+
+/// Sums the first two columns of `--numstat` lines ("12\t3\tpath", "-\t-\tpath" for a binary).
+#[derive(Default)]
+struct NumstatSum {
+    totals: LineTotals,
+    /// The start of the line being read, as far as its numbers go.
+    lead: Vec<u8>,
+}
+
+/// Two numbers of up to 20 digits and their tabs.
+const NUMSTAT_LEAD: usize = 44;
+
+impl NumstatSum {
+    fn feed(&mut self, data: &[u8]) {
+        for piece in data.split_inclusive(|b| *b == b'\n') {
+            let room = NUMSTAT_LEAD.saturating_sub(self.lead.len());
+            self.lead.extend_from_slice(&piece[..piece.len().min(room)]);
+            if piece.ends_with(b"\n") {
+                self.count_line();
+                self.lead.clear();
+            }
+        }
+    }
+
+    fn count_line(&mut self) {
+        let mut fields = self.lead.split(|b| *b == b'\t');
+        let (Some(a), Some(r), Some(_)) = (fields.next(), fields.next(), fields.next()) else {
+            return;
+        };
+        let n = |f: &[u8]| {
+            std::str::from_utf8(f)
+                .ok()
+                .and_then(|s| s.parse::<u64>().ok())
+        };
+        self.totals.added += n(a).unwrap_or(0);
+        self.totals.removed += n(r).unwrap_or(0);
+    }
 }
 
 struct ListReader {
     kept: Vec<u8>,
     cut: bool,
     max: usize,
+    sum: Option<NumstatSum>,
 }
 
 impl ListReader {
+    fn new(max: usize, numstat: bool) -> Self {
+        ListReader {
+            kept: Vec::new(),
+            cut: false,
+            max,
+            sum: numstat.then(NumstatSum::default),
+        }
+    }
+
     fn feed(&mut self, data: &[u8]) {
+        if let Some(sum) = &mut self.sum {
+            sum.feed(data);
+        }
         if self.cut {
             return;
         }
@@ -156,14 +218,16 @@ impl ListReader {
         self.kept.extend_from_slice(&data[..data.len().min(room)]);
     }
 
-    fn finish(&mut self) -> GitList {
+    /// `ended`: git printed all it had to. Otherwise the list is cut, and its totals unknown.
+    fn finish(&mut self, ended: bool) -> GitList {
         let mut kept = std::mem::take(&mut self.kept);
         // Half an entry would be another file's name.
         let end = kept.iter().rposition(|b| matches!(b, b'\n' | 0));
         kept.truncate(end.map_or(0, |i| i + 1));
         GitList {
             text: String::from_utf8_lossy(&kept).into_owned(),
-            cut: self.cut,
+            cut: self.cut || !ended,
+            totals: self.sum.as_ref().filter(|_| ended).map(|s| s.totals),
         }
     }
 }
@@ -174,13 +238,12 @@ fn read_list(
     timeout_ms: Option<u64>,
     max: usize,
 ) -> Result<GitList, String> {
-    let reader = ListReader {
-        kept: Vec::new(),
-        cut: false,
-        max,
-    };
-    let (_, reader) = run_git(args, cwd, timeout_ms, reader, ListReader::feed)?;
-    let list = reader.lock().unwrap_or_else(|e| e.into_inner()).finish();
+    let reader = ListReader::new(max, args.iter().any(|a| a == "--numstat"));
+    let (run, reader) = run_git(args, cwd, timeout_ms, reader, ListReader::feed)?;
+    let list = reader
+        .lock()
+        .unwrap_or_else(|e| e.into_inner())
+        .finish(!run.timed_out);
     Ok(list)
 }
 
@@ -338,6 +401,7 @@ mod tests {
         let whole = |text: &str, cut| GitList {
             text: text.into(),
             cut,
+            totals: None,
         };
         assert_eq!(list(MAX_LIST), whole(all, false));
         assert_eq!(list(all.len()), whole(all, false));
@@ -351,6 +415,34 @@ mod tests {
         let nonsense = read_list(&["nonsense".into()], &cwd, None, MAX_LIST).unwrap();
         assert_eq!(nonsense, whole("", false));
         assert!(read_list(&args, "ssh://box/home/me", None, MAX_LIST).is_err());
+
+        // A numstat counts all its lines, also those past what it keeps.
+        let numstat: Vec<String> = ["-c", "core.quotepath=false", "diff", "--numstat"]
+            .map(String::from)
+            .to_vec();
+        let whole = read_list(&numstat, &cwd, None, MAX_LIST).unwrap();
+        let short = read_list(&numstat, &cwd, None, 20).unwrap();
+        assert!(!whole.cut && short.cut);
+        assert_eq!(short.totals, whole.totals);
+        let sum = whole.totals.unwrap();
+        assert_eq!((sum.added, sum.removed), (3 * 9_000 + 40_000 + 1, 0));
+    }
+
+    #[test]
+    fn a_numstat_sums_the_same_in_whatever_pieces_it_comes() {
+        let text = b"12\t3\ta.txt\n-\t-\timage.bin\n7\t0\tdir/{old => new}/b\tc.txt\n0\t5\tgone\n";
+        for size in 1..=text.len() {
+            let mut sum = NumstatSum::default();
+            text.chunks(size).for_each(|c| sum.feed(c));
+            assert_eq!(
+                sum.totals,
+                LineTotals {
+                    added: 19,
+                    removed: 8
+                },
+                "{size}"
+            );
+        }
     }
 
     #[test]
@@ -358,11 +450,7 @@ mod tests {
         let text = b"one\ntwo\nthree\n";
         for max in 0..=text.len() + 1 {
             for size in 1..=text.len() {
-                let mut reader = ListReader {
-                    kept: Vec::new(),
-                    cut: false,
-                    max,
-                };
+                let mut reader = ListReader::new(max, false);
                 text.chunks(size).for_each(|c| reader.feed(c));
                 reader.feed(&[]);
                 let end = match max {
@@ -374,10 +462,11 @@ mod tests {
                 let expected = String::from_utf8_lossy(&text[..end]).into_owned();
                 let cut = max < text.len();
                 assert_eq!(
-                    reader.finish(),
+                    reader.finish(true),
                     GitList {
                         text: expected,
-                        cut
+                        cut,
+                        totals: None
                     },
                     "{max}/{size}"
                 );

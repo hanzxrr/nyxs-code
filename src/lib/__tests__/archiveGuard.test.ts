@@ -38,45 +38,41 @@ describe("parseLsTreeZ", () => {
   });
 });
 
-describe("files already on the remote", () => {
+/** A git run here takes ms alone, and about a second on CI's 4 CPUs while the whole suite runs. */
+const UNDER_LOAD_MS = 30_000;
+
+describe("files already on the remote", { timeout: UNDER_LOAD_MS }, () => {
   const git = (cwd: string, ...args: string[]) => execFileSync("git", args, { cwd, encoding: "utf8" });
   let base: string;
   let work: string;
 
+  // One repo and few git runs: with a bare remote, two clones and their pushes (16 runs), this
+  // setup passed 10 s on CI's Linux while the other git-heavy suites ran beside it. With 9 the
+  // whole file still took 11.8 s there, hence the room above.
   beforeAll(() => {
     base = mkdtempSync(join(tmpdir(), "nyxs-guard-"));
-    const remote = join(base, "remote.git");
-    const other = join(base, "other");
     work = join(base, "work");
-    git(base, "init", "-q", "--bare", "-b", "master", remote);
-    git(base, "clone", "-q", remote, other);
-    for (const dir of [other]) {
-      git(dir, "config", "user.email", "t@t");
-      git(dir, "config", "user.name", "t");
-      git(dir, "config", "core.autocrlf", "false");
-    }
-    writeFileSync(join(other, "a.ts"), "one\n");
-    writeFileSync(join(other, "gone.ts"), "x\n");
-    writeFileSync(join(other, "b.ts"), "b\n");
-    git(other, "add", ".");
-    git(other, "commit", "-qm", "base");
-    git(other, "push", "-q", "origin", "master");
-    git(base, "clone", "-q", remote, work);
+    const commit = (message: string) => git(work, "-c", "user.email=t@t", "-c", "user.name=t", "-c", "commit.gpgsign=false", "commit", "-qm", message);
+    git(base, "init", "-q", "-b", "feature", work);
     git(work, "config", "core.autocrlf", "false");
-    git(work, "checkout", "-qb", "feature");
-    // The same change made here, left uncommitted, and pushed to master from the other folder.
-    for (const dir of [other, work]) {
-      writeFileSync(join(dir, "a.ts"), "two\n");
-      writeFileSync(join(dir, "new.ts"), "new\n");
-      unlinkSync(join(dir, "gone.ts"));
-    }
-    git(other, "add", "-A");
-    git(other, "commit", "-qm", "change");
-    git(other, "push", "-q", "origin", "master");
-    git(work, "fetch", "-q");
+    writeFileSync(join(work, "a.ts"), "one\n");
+    writeFileSync(join(work, "gone.ts"), "x\n");
+    writeFileSync(join(work, "b.ts"), "b\n");
+    git(work, "add", ".");
+    commit("base");
+    // The change, committed as the remote's default branch has it, then undone here but left in
+    // the files: the same change, uncommitted, that already reached the remote.
+    writeFileSync(join(work, "a.ts"), "two\n");
+    writeFileSync(join(work, "new.ts"), "new\n");
+    unlinkSync(join(work, "gone.ts"));
+    git(work, "add", "-A");
+    commit("change");
+    git(work, "update-ref", "refs/remotes/origin/master", "HEAD");
+    git(work, "symbolic-ref", "refs/remotes/origin/HEAD", "refs/remotes/origin/master");
+    git(work, "reset", "-q", "HEAD~1");
     // A change that only exists here.
     writeFileSync(join(work, "b.ts"), "mine\n");
-  });
+  }, UNDER_LOAD_MS);
 
   afterAll(() => rmSync(base, { recursive: true, force: true }));
 

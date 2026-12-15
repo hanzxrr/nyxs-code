@@ -21,9 +21,12 @@ export interface Loaded {
 
 const READ_TIMEOUT_MS = 20_000;
 
+type LineTotals = { added: number; removed: number };
+
 /** What a git run that lists files prints: whole on this PC (up to 8 MB, then `cut`), and only
- *  its two ends in a remote folder (see `splitCut`). */
-async function gitList(workspace: string, args: string[]): Promise<{ text: string; cut: boolean }> {
+ *  its two ends in a remote folder (see `splitCut`). A `--numstat` on this PC also brings the
+ *  lines all its files add and remove, when git printed it to the end. */
+async function gitList(workspace: string, args: string[]): Promise<{ text: string; cut: boolean; totals?: LineTotals }> {
   if (!isRemotePath(workspace)) return invoke("agent_git_list", { args, cwd: workspace, timeoutMs: READ_TIMEOUT_MS });
   const r = await runGit(workspace, args);
   return { text: r.stdout, cut: false };
@@ -64,7 +67,7 @@ export async function loadChanges(
   // Two runs at once: a single one for both (`--numstat -p`) compares the files twice in a row.
   const list = gitList(workspace, ["--no-optional-locks", ...PLAIN_PATHS, "diff", "--numstat", ...options]);
   const statsRun = list.then((r) => parseNumstat(r.text));
-  const [{ cut }, stats, patches, newFiles] = await Promise.all([
+  const [{ cut, totals }, stats, patches, newFiles] = await Promise.all([
     list,
     statsRun,
     isRemotePath(workspace) ? remotePatches(workspace, options, statsRun) : localPatches(workspace, options),
@@ -77,8 +80,9 @@ export async function loadChanges(
   for (const f of newFiles) files.push(f);
   files.sort((a, b) => comparePaths(a.path, b.path));
   if (!cut) return { files };
-  // Their sum would fall short of what the Git bar counts.
-  const whole = await runGit(workspace, ["--no-optional-locks", "diff", "--shortstat", ...options]).then((r) => parseShortstat(r.stdout));
+  // Their sum would fall short of what the Git bar counts. Asking git again compares every file
+  // once more, so only when the list couldn't count them all.
+  const whole: LineTotals = totals ?? parseShortstat((await runGit(workspace, ["--no-optional-locks", "diff", "--shortstat", ...options])).stdout);
   return { files, totals: { added: newFiles.reduce((n, f) => n + f.added, whole.added), removed: whole.removed } };
 }
 
