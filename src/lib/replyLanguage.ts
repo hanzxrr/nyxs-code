@@ -77,6 +77,11 @@ const LATIN_LANGUAGES: LanguageCues[] = [
       "bisa", "tolong", "apa", "kenapa", "bagaimana", "sudah", "akan", "dari", "ke", "juga", "karena",
       "jika", "buat", "perbaiki", "sekarang", "terima", "kasih", "coba", "tambahkan", "ubah", "hapus",
       "jelaskan", "jalankan",
+      // How people write to the agent day to day. "ya" is Spanish too: with no other word, a short
+      // "ya, kirim" was called Spanish and the whole reply came in Spanish.
+      "ya", "aku", "kok", "oke", "lanjut", "lanjutkan", "lagi", "mau", "jangan", "lupa", "pakai",
+      "dong", "gak", "nggak", "ga", "udah", "belum", "kalau", "kalo", "tapi", "aja", "saja", "lebih",
+      "dalam", "kirim", "siapkan", "cek", "baca", "gimana", "sama", "masih", "biar",
     ],
     marks: / yang | tidak | dengan | tolong /,
   },
