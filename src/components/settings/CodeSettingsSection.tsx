@@ -167,7 +167,7 @@ export function CodeSettingsSection({
         <PaneRow label={p.branchPrefix} desc={p.branchPrefixDesc}>
           <input type="text" aria-label={p.branchPrefix} className={`${paneFieldClass} w-[220px]`} placeholder="Nyxs" spellCheck={false} {...prefixField} />
         </PaneRow>
-        {toggle(p.tagSessions, p.tagSessions, p.tagSessionsDesc, raw.classifySessionStates ?? true, (v) => set({ classifySessionStates: v }))}
+        {toggle(p.tagSessions, p.tagSessions, p.tagSessionsDesc, raw.classifySessionStates ?? false, (v) => set({ classifySessionStates: v }))}
         <PaneRow label={p.transcriptView} desc={p.transcriptViewDesc}>
           <PaneSegmented<TranscriptView>
             ariaLabel={p.transcriptView}
@@ -195,7 +195,7 @@ export function CodeSettingsSection({
         </PaneRow>
         {toggle(local(p.dynamicWorkflows), p.dynamicWorkflows, p.dynamicWorkflowsDesc, raw.workflow?.enabled ?? false, (v) => setIn("workflow", { enabled: v }))}
         {toggle(local(p.promptSuggestions), p.promptSuggestions, p.promptSuggestionsDesc, raw.promptSuggestions ?? true, (v) => set({ promptSuggestions: v }))}
-        {toggle(local(p.summary), p.summary, p.summaryDesc, fs.chat?.turnWrapUp ?? true, (v) => setIn("chat", { turnWrapUp: v }))}
+        {toggle(local(p.summary), p.summary, p.summaryDesc, fs.chat?.turnWrapUp ?? false, (v) => setIn("chat", { turnWrapUp: v }))}
         <PaneRow label={local(p.unrelated)} desc={p.unrelatedDesc}>
           <SettingSelect
             pane
@@ -209,7 +209,7 @@ export function CodeSettingsSection({
             onChange={(v) => setIn("sessions", { unrelatedTask: v })}
           />
         </PaneRow>
-        {toggle(rc.settingTitle, rc.settingTitle, rc.settingDesc, fs.chat?.sessionRecap ?? true, (v) => setIn("chat", { sessionRecap: v }))}
+        {toggle(rc.settingTitle, rc.settingTitle, rc.settingDesc, fs.chat?.sessionRecap ?? false, (v) => setIn("chat", { sessionRecap: v }))}
         <TitleGenerationRow />
         {toggle(g.enterNewlineTitle, g.enterNewlineTitle, g.enterNewlineDesc, raw.enterNewline ?? false, (v) => set({ enterNewline: v }))}
         {toggle(cs.clickablePathsTitle, cs.clickablePathsTitle, cs.clickablePathsDesc, fs.chat?.clickablePaths ?? true, (v) => setIn("chat", { clickablePaths: v }))}

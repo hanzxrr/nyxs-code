@@ -11,7 +11,7 @@ vi.mock("@/lib/settingsRuntime", async (orig) => ({
 
 const { buildSystemPromptBlocks, clearSystemPromptCache } = await import("@/lib/systemPrompt");
 const { autoMemoryEnabled } = await import("@/lib/memorySettings");
-const { keepAwakeOnBattery } = await import("@/lib/featureSettings");
+const { keepAwakeOnBattery, sessionRecap, turnWrapUp } = await import("@/lib/featureSettings");
 const { useOnBattery } = await import("@/lib/useKeepAwakeWhileWorking");
 const { SETTINGS_FIELDS, pullRequestsSchema } = await import("@/lib/configSchema");
 
@@ -39,9 +39,17 @@ describe("Settings › Nyxs Code", () => {
     expect(keepAwakeOnBattery()).toBe(false);
   });
 
-  it("labels sessions by state and drafts pull requests on a fresh install", () => {
-    expect(SETTINGS_FIELDS.classifySessionStates.parse(undefined)).toBe(true);
+  it("doesn't label sessions by state, and drafts pull requests, on a fresh install", () => {
+    expect(SETTINGS_FIELDS.classifySessionStates.parse(undefined)).toBe(false);
     expect(pullRequestsSchema.parse(undefined)).toMatchObject({ autoCreate: false, draft: true });
+  });
+
+  it("keeps the turn wrap-up and the recap on coming back off until turned on", () => {
+    expect(turnWrapUp()).toBe(false);
+    expect(sessionRecap()).toBe(false);
+    fake.settings = { chat: { turnWrapUp: true, sessionRecap: true } };
+    expect(turnWrapUp()).toBe(true);
+    expect(sessionRecap()).toBe(true);
   });
 });
 

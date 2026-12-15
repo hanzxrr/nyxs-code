@@ -228,7 +228,7 @@ export default function App() {
 
   const nyxsCfg = useSettings().settings as { allowPermissionBypass?: boolean; classifySessionStates?: boolean; promptSuggestions?: boolean; chat?: { splitView?: boolean } };
   const allowPermissionBypass = nyxsCfg.allowPermissionBypass ?? false;
-  const classifyStates = nyxsCfg.classifySessionStates ?? true;
+  const classifyStates = nyxsCfg.classifySessionStates ?? false;
   const promptSuggestionsOn = nyxsCfg.promptSuggestions ?? true;
   const splitViewOn = nyxsCfg.chat?.splitView ?? true;
 

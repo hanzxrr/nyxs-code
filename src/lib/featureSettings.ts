@@ -3,7 +3,7 @@ import type { SearchChoice } from "@/lib/searchEngines";
 import { desktopOs } from "@/lib/desktopOs";
 
 /** The feature switches in Settings, as they sit in settings.json,
- *  each with its default (all on: the behaviors work out of the box). */
+ *  each with its default (on, except the session recaps, which are off until turned on). */
 export interface FeatureSettings {
   browser?: { followTheme?: boolean; reloadOnTheme?: boolean; searchEngine?: string; customSearchUrl?: string; customSuggestUrl?: string };
   chat?: { clickablePaths?: boolean; planLimitWarning?: boolean; splitView?: boolean; sessionRecap?: boolean; turnWrapUp?: boolean };
@@ -31,10 +31,12 @@ export const clickablePaths = () => snap().chat?.clickablePaths ?? true;
 export const planLimitWarning = () => snap().chat?.planLimitWarning ?? true;
 /** Two sessions can be open side by side (App reads `chat.splitView` reactively via useSettings). */
 export const splitView = () => snap().chat?.splitView ?? true;
-/** A session the user comes back to after a while shows where it stands (SessionRecap.tsx). */
-export const sessionRecap = () => snap().chat?.sessionRecap ?? true;
-/** The agent ends a turn that did work with a recap card and the session's status (turnWrapUp.ts). */
-export const turnWrapUp = () => snap().chat?.turnWrapUp ?? true;
+/** A session the user comes back to after a while shows where it stands (SessionRecap.tsx).
+ *  Off unless turned on (the user's choice, 2026-12-15). */
+export const sessionRecap = () => snap().chat?.sessionRecap ?? false;
+/** The agent ends a turn that did work with a recap card and the session's status (turnWrapUp.ts).
+ *  Off unless turned on (the user's choice, 2026-12-15). */
+export const turnWrapUp = () => snap().chat?.turnWrapUp ?? false;
 /** The Files panel saves edits on its own after a pause (Auto save, on by default). */
 export const autoSaveFiles = () => snap().files?.autoSave ?? true;
 /** Archiving a session with uncommitted files asks first. */

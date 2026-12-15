@@ -201,7 +201,7 @@ export const SETTINGS_FIELDS = {
   // The connectors of the user's claude.ai account inside Claude Code runs.
   claudeAiConnectors: z.boolean().default(false),
 
-  classifySessionStates: z.boolean().default(true),
+  classifySessionStates: z.boolean().default(false),
 
   promptSuggestions: z.boolean().default(true),
 

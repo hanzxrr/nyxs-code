@@ -25,7 +25,7 @@ export const SESSION_STATE_META: Record<SessionState, { cls: string }> = {
   completed: { cls: "bg-emerald-500/15 text-emerald-400" },
 };
 
-/** The sidebar's state badge of each session (on unless `classifySessionStates` is turned off): blocked
+/** The sidebar's state badge of each session (off unless `classifySessionStates` is turned on): blocked
  *  while it waits on the user, else review or done by how recently it changed. */
 export function useSessionStates(
   enabled: boolean,

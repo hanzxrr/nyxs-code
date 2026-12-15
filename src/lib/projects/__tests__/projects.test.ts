@@ -9,6 +9,10 @@ import { handleSessionsMcp } from "@/lib/browserMcp";
 import { isProjectTool, sessionToolFor } from "@/lib/sessionTools";
 import { PROJECT_MEMORY_MAX, type Project } from "../types";
 
+// "Summary and next steps" is off until the user turns it on.
+const wrapUp = vi.hoisted(() => ({ on: true }));
+vi.mock("@/lib/featureSettings", async (orig) => ({ ...(await orig<typeof import("@/lib/featureSettings")>()), turnWrapUp: () => wrapUp.on }));
+
 const project: Project = {
   id: "p-1",
   name: "Shop",
@@ -161,6 +165,9 @@ describe("project prompts and the sessions MCP server", () => {
     expect(projectPromptFor("nobody")).toContain("call WrapUp once the work is done");
     expect(coord).not.toContain("WrapUp");
     expect(thread).not.toContain("wrap_up");
+    wrapUp.on = false;
+    expect(projectPromptFor("nobody")).not.toContain("WrapUp");
+    wrapUp.on = true;
   });
 
   it("lists the project tools only to a project's session", async () => {
