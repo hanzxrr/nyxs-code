@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useLayoutEffect, useRef, useState } from "react";
 import { onClaudePlanUsage, type PlanLimit, type PlanUsage } from "@/lib/claudeCode";
 import { getLanguage, useTranslations } from "@/lib/i18n";
 import { planLimitLabel, resetLabel } from "@/lib/planLimits";
@@ -86,6 +86,24 @@ export function PlanUsageRing({
     return () => window.removeEventListener(OPEN_PLAN_USAGE_EVENT, onOpen);
   }, []);
 
+  // Opens leftwards from the ring, as far as the sidebar's edge: in a narrow sidebar that cut its
+  // start off, so then it starts at the edge (where the account menu does) and goes right instead.
+  const popRef = useRef<HTMLDivElement>(null);
+  const [shift, setShift] = useState(0);
+  useLayoutEffect(() => {
+    if (!open) return;
+    const place = () => {
+      const ring = ref.current?.getBoundingClientRect();
+      const pop = popRef.current;
+      if (!ring || !pop) return;
+      const edge = (ref.current?.closest("aside")?.getBoundingClientRect().left ?? 0) + 8;
+      setShift(Math.max(0, edge - (ring.right - pop.offsetWidth)));
+    };
+    place();
+    window.addEventListener("resize", place);
+    return () => window.removeEventListener("resize", place);
+  }, [open]);
+
   useEffect(() => {
     if (!open) return;
     const onDown = (e: MouseEvent) => { if (!ref.current?.contains(e.target as Node)) setOpen(false); };
@@ -134,10 +152,12 @@ export function PlanUsageRing({
       </button>
       {open && (
         <div
+          ref={popRef}
           data-mod-menu
           role="dialog"
           aria-label={t.planUsageLimits}
-          className="absolute bottom-full right-0 z-[70] mb-2 w-72 rounded-[8px] border border-bg-300 bg-bg-100 py-2 shadow-2xl"
+          style={{ right: -shift }}
+          className="absolute bottom-full z-[70] mb-2 w-72 rounded-[8px] border border-bg-300 bg-bg-100 py-2 shadow-2xl"
         >
           <p className="px-4 pb-0.5 text-[13px] text-text-100">{t.planUsageLimits}</p>
           {limits.length > 0 ? (
