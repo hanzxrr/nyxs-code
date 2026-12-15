@@ -2462,7 +2462,12 @@ mod tests {
         // The shared text goes once, under whichever of its two files is listed first.
         let mut second_inputs: Vec<&str> = inputs[1].iter().map(String::as_str).collect();
         second_inputs.sort_unstable();
-        assert_eq!(second_inputs.len(), 2, "a text in two files goes once: {:?}", inputs[1]);
+        assert_eq!(
+            second_inputs.len(),
+            2,
+            "a text in two files goes once: {:?}",
+            inputs[1]
+        );
         assert!(
             ["b.txt\n\nsame", "c.txt\n\nsame"].contains(&second_inputs[0]),
             "{:?}",
