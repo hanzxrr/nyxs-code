@@ -84,9 +84,9 @@ export function resolvePath(p: string, workspace: string, extraRoots: string[] =
   const allowed = isInside(resolved, base) || extraRoots.some((r) => isInside(resolved, r));
   if (!allowed) {
     throw new Error(
-      `Acceso denegado: "${p}" está fuera de la carpeta del proyecto (${base}) ` +
-        `y de las carpetas permitidas (skills globales del usuario). ` +
-        `Solo puedes leer o escribir dentro del proyecto actual o de las skills globales.`,
+      `Access denied: "${p}" is outside the project folder (${base}) and the other folders this session may use ` +
+        `(the user's global skills, and folders added to the session). You can only read or write inside those. ` +
+        `To work with this path, ask the user to add its folder to the session (the + menu in the chat box → Add folder).`,
     );
   }
   return resolved;

@@ -76,8 +76,8 @@ export function resolveRemotePath(p: string, workspace: string, extraRoots: stri
   const allowed = isInsideRemote(resolved, workspace) || extraRoots.some((r) => isRemotePath(r) && isInsideRemote(resolved, r));
   if (!allowed) {
     throw new Error(
-      `Acceso denegado: "${p}" está fuera de la carpeta del proyecto (${workspace}) en la máquina ${ws.host}. ` +
-        `Solo puedes leer o escribir dentro del proyecto actual.`,
+      `Access denied: "${p}" is outside the project folder (${workspace}) on ${ws.host}. ` +
+        `You can only read or write inside the current project.`,
     );
   }
   return resolved;

@@ -43,12 +43,12 @@ describe("the Claude Code memory the prompt tells the model to open", () => {
     await run(tools, "Read", { file_path: "C:/Users/me/.claude/projects/E--ws/memory/language.md" });
     expect(calls.some(([cmd, a]) => cmd === "agent_read_file_range" && String(a.path).endsWith("memory\\language.md"))).toBe(true);
 
-    await expect(run(tools, "Write", { file_path: "C:/Users/me/.claude/projects/E--ws/memory/language.md", content: "x" })).rejects.toThrow(/fuera/);
-    await expect(run(tools, "Read", { file_path: "C:/Users/me/.claude/projects/E--ws/secret.md" })).rejects.toThrow(/fuera/);
+    await expect(run(tools, "Write", { file_path: "C:/Users/me/.claude/projects/E--ws/memory/language.md", content: "x" })).rejects.toThrow(/outside the project folder/);
+    await expect(run(tools, "Read", { file_path: "C:/Users/me/.claude/projects/E--ws/secret.md" })).rejects.toThrow(/outside the project folder/);
   });
 
   it("is only opened for the project it belongs to", async () => {
     const other = buildTools({ workspace: "E:\\other", pathScope: { id: "scope-other", extraRoots: [] } });
-    await expect(run(other, "Read", { file_path: "C:/Users/me/.claude/projects/E--ws/memory/language.md" })).rejects.toThrow(/fuera/);
+    await expect(run(other, "Read", { file_path: "C:/Users/me/.claude/projects/E--ws/memory/language.md" })).rejects.toThrow(/outside the project folder/);
   });
 });

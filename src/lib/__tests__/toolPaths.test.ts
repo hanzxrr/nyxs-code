@@ -12,10 +12,10 @@ describe("resolvePath on a macOS or Linux project", () => {
   });
 
   it("refuses what is outside, case and all, since POSIX names are case-sensitive", () => {
-    expect(() => resolvePath("../other/x", WS)).toThrow(/fuera/);
-    expect(() => resolvePath("/etc/passwd", WS)).toThrow(/fuera/);
-    expect(() => resolvePath("/Users/me/PROJ/a.ts", WS)).toThrow(/fuera/);
-    expect(() => resolvePath("/Users/me/proj-evil/a.ts", WS)).toThrow(/fuera/);
+    expect(() => resolvePath("../other/x", WS)).toThrow(/outside the project folder/);
+    expect(() => resolvePath("/etc/passwd", WS)).toThrow(/outside the project folder/);
+    expect(() => resolvePath("/Users/me/PROJ/a.ts", WS)).toThrow(/outside the project folder/);
+    expect(() => resolvePath("/Users/me/proj-evil/a.ts", WS)).toThrow(/outside the project folder/);
   });
 
   it("allows the extra roots in POSIX form", () => {
@@ -29,8 +29,8 @@ describe("resolvePath on Windows, UNC and remote projects", () => {
   it("still works with drive letters, case-insensitively", () => {
     expect(resolvePath("src/a.ts", "E:\\ws")).toBe("E:\\ws\\src\\a.ts");
     expect(resolvePath("e:/WS/src/a.ts", "E:\\ws")).toBe("e:\\WS\\src\\a.ts");
-    expect(() => resolvePath("C:\\Windows\\win.ini", "E:\\ws")).toThrow(/fuera/);
-    expect(() => resolvePath("/etc/passwd", "E:\\ws")).toThrow(/fuera/);
+    expect(() => resolvePath("C:\\Windows\\win.ini", "E:\\ws")).toThrow(/outside the project folder/);
+    expect(() => resolvePath("/etc/passwd", "E:\\ws")).toThrow(/outside the project folder/);
   });
 
   it("treats //server/share as a UNC path, not a POSIX one", () => {
