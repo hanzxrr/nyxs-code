@@ -23,6 +23,8 @@ const fake = vi.hoisted(() => ({
   defaultEffortCalls: [] as Json[],
   version: "2.1.300",
   updates: 0,
+  /** The processes whose input was closed when the last update started. */
+  closedAtUpdate: [] as string[],
   memory: "",
   connectors: false,
   /** Settings of a folder other than the open one, by folder. */
@@ -118,6 +120,7 @@ vi.mock("@tauri-apps/api/core", () => {
       if (cmd === "claude_code_status") return { installed: true, version: fake.version, loggedIn: true };
       if (cmd === "claude_code_update") {
         fake.updates++;
+        fake.closedAtUpdate = [...fake.closed];
         return "updated";
       }
       return undefined;
@@ -1611,8 +1614,11 @@ describe("streamClaudeCode", () => {
       init("sess-busy-update");
       result("sess-busy-update");
       await turn;
+      const parked = fake.current;
       expect(await autoUpdateClaudeCode()).toBe(true);
       expect(fake.updates).toBe(1);
+      // Let go before the update: on Windows a running claude.exe made it stop halfway.
+      expect(fake.closedAtUpdate).toContain(parked);
     } finally {
       vi.unstubAllGlobals();
     }

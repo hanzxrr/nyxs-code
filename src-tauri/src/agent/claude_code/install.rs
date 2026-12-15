@@ -67,7 +67,90 @@ pub(crate) fn locate_claude() -> Option<PathBuf> {
         .into_iter()
         .chain(known_dirs())
         .flat_map(|dir| BINARY_NAMES.iter().map(move |name| dir.join(name)))
-        .find(|candidate| candidate.is_file())
+        .filter(|candidate| candidate.is_file())
+        .find_map(|candidate| runnable(&candidate))
+}
+
+/// What to run for a `claude` found on disk: npm's `claude.cmd` only starts its package's
+/// `claude.exe` through cmd.exe, so that exe itself, with no cmd in between. When an update cut
+/// short left the package without it, it is put back; if it can't be, this install is skipped,
+/// as running it only got cmd's "no se reconoce como un comando interno o externo".
+fn runnable(candidate: &Path) -> Option<PathBuf> {
+    let Some(exe) = npm_package_exe(candidate) else {
+        return Some(candidate.to_path_buf());
+    };
+    if exe.is_file() || restore_npm_exe(&exe) {
+        Some(exe)
+    } else {
+        None
+    }
+}
+
+/// The `bin\claude.exe` of the package npm's `claude.cmd` shim runs, when it is one.
+fn npm_package_exe(shim: &Path) -> Option<PathBuf> {
+    if !shim.file_name()?.eq_ignore_ascii_case("claude.cmd") {
+        return None;
+    }
+    let package = shim
+        .parent()?
+        .join("node_modules")
+        .join("@anthropic-ai")
+        .join("claude-code");
+    package
+        .is_dir()
+        .then(|| package.join("bin").join("claude.exe"))
+}
+
+/// Puts the npm package's `bin\claude.exe` back. `claude update` renames the running exe to
+/// `claude.exe.old.<ms>` before npm installs the new version; when npm then fails (another
+/// claude.exe still running holds the folder), the package is left without one. The platform
+/// package's binary is the one npm's own install links there (install.cjs); else the newest
+/// `.old` one is renamed back.
+fn restore_npm_exe(exe: &Path) -> bool {
+    let (Some(bin), Some(package)) = (exe.parent(), exe.parent().and_then(Path::parent)) else {
+        return false;
+    };
+    let scope = package.parent();
+    let platform = ["claude-code-win32-x64", "claude-code-win32-arm64"]
+        .iter()
+        .flat_map(|name| {
+            [
+                Some(
+                    package
+                        .join("node_modules")
+                        .join("@anthropic-ai")
+                        .join(name),
+                ),
+                scope.map(|s| s.join(name)),
+            ]
+        })
+        .flatten()
+        .map(|dir| dir.join("claude.exe"))
+        .find(|p| p.is_file());
+    if let Some(src) = platform {
+        if std::fs::hard_link(&src, exe).is_ok() {
+            return true;
+        }
+        let partial = exe.with_extension("exe.partial");
+        let copied =
+            std::fs::copy(&src, &partial).is_ok() && std::fs::rename(&partial, exe).is_ok();
+        let _ = std::fs::remove_file(&partial);
+        if copied {
+            return true;
+        }
+    }
+    let newest_old = std::fs::read_dir(bin)
+        .ok()
+        .into_iter()
+        .flatten()
+        .flatten()
+        .filter_map(|entry| {
+            let name = entry.file_name().to_string_lossy().into_owned();
+            let stamp = name.strip_prefix("claude.exe.old.")?.parse::<u64>().ok()?;
+            Some((stamp, entry.path()))
+        })
+        .max_by_key(|(stamp, _)| *stamp);
+    newest_old.is_some_and(|(_, old)| std::fs::rename(old, exe).is_ok())
 }
 
 pub(super) fn base_command(bin: &Path) -> Command {
@@ -348,5 +431,76 @@ mod tests {
             started.elapsed() < super::super::super::cli_process::GRANDCHILD_LIMIT,
             "waited for the grandchild"
         );
+    }
+
+    /// An npm prefix as `npm install -g @anthropic-ai/claude-code` leaves it on Windows.
+    struct NpmPrefix(PathBuf);
+    impl NpmPrefix {
+        fn new(tag: &str) -> Self {
+            let dir = std::env::temp_dir().join(format!("nyxs-npm-{tag}-{}", std::process::id()));
+            let _ = std::fs::remove_dir_all(&dir);
+            std::fs::create_dir_all(dir.join("node_modules/@anthropic-ai/claude-code/bin"))
+                .unwrap();
+            std::fs::write(dir.join("claude.cmd"), "@ECHO off\n").unwrap();
+            NpmPrefix(dir)
+        }
+        fn shim(&self) -> PathBuf {
+            self.0.join("claude.cmd")
+        }
+        fn bin(&self) -> PathBuf {
+            self.0.join("node_modules/@anthropic-ai/claude-code/bin")
+        }
+        fn platform(&self) -> PathBuf {
+            self.0.join(
+                "node_modules/@anthropic-ai/claude-code/node_modules/@anthropic-ai/claude-code-win32-x64",
+            )
+        }
+    }
+    impl Drop for NpmPrefix {
+        fn drop(&mut self) {
+            let _ = std::fs::remove_dir_all(&self.0);
+        }
+    }
+
+    #[test]
+    fn npms_shim_runs_its_exe_directly() {
+        let npm = NpmPrefix::new("direct");
+        std::fs::write(npm.bin().join("claude.exe"), "exe").unwrap();
+        assert_eq!(runnable(&npm.shim()), Some(npm.bin().join("claude.exe")));
+        let other = npm.0.join("claude.exe");
+        std::fs::write(&other, "native").unwrap();
+        assert_eq!(runnable(&other), Some(other.clone()));
+    }
+
+    #[test]
+    fn an_exe_an_update_left_out_is_put_back_from_the_platform_package() {
+        let npm = NpmPrefix::new("platform");
+        std::fs::create_dir_all(npm.platform()).unwrap();
+        std::fs::write(npm.platform().join("claude.exe"), "2.1.347").unwrap();
+        std::fs::write(npm.bin().join("claude.exe.old.1797365797042"), "older").unwrap();
+        assert_eq!(runnable(&npm.shim()), Some(npm.bin().join("claude.exe")));
+        assert_eq!(
+            std::fs::read_to_string(npm.bin().join("claude.exe")).unwrap(),
+            "2.1.347"
+        );
+    }
+
+    #[test]
+    fn without_the_platform_package_the_newest_old_exe_is_renamed_back() {
+        let npm = NpmPrefix::new("old");
+        std::fs::write(npm.bin().join("claude.exe.old.100"), "first").unwrap();
+        std::fs::write(npm.bin().join("claude.exe.old.200"), "last").unwrap();
+        assert_eq!(runnable(&npm.shim()), Some(npm.bin().join("claude.exe")));
+        assert_eq!(
+            std::fs::read_to_string(npm.bin().join("claude.exe")).unwrap(),
+            "last"
+        );
+        assert!(!npm.bin().join("claude.exe.old.200").exists());
+    }
+
+    #[test]
+    fn a_shim_with_nothing_to_run_is_skipped() {
+        let npm = NpmPrefix::new("empty");
+        assert_eq!(runnable(&npm.shim()), None);
     }
 }
