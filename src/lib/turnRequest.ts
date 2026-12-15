@@ -19,6 +19,7 @@ import { isGoogleWorkspaceMcp } from "./mcpElicitation";
 import { googleDataProviderOptions, historyHasGoogleData, keepsGoogleData, withheldGoogleNote } from "./googleDataPolicy";
 import { cachedGitContext, cachedPreflight, EMPTY_PREFLIGHT } from "./preflight";
 import { liveToolResultFingerprints } from "./microcompact";
+import { closeOrphanToolCalls } from "./orphanToolCalls";
 import { seenNestedDirs } from "../tools/Read/nested";
 import { loadShellInfo } from "../tools/env";
 import { FileStateCache, fileStateFor, type ToolSession } from "./fileStateCache";
@@ -33,6 +34,7 @@ import { branchOfGitContext, prAutoFixOn } from "./prAutoFix";
 import { turnEnv } from "./settingsEnv";
 import { remoteHostOf } from "./remote";
 import { sessionFolders } from "./sessionFolders";
+import { loadVideoTools } from "./videoToolCatalog";
 import type { AgentTurnDeps, StreamChatOptions } from "./agentTurn";
 
 /** What the request's prefix depends on: the options a turn is started with that change the
@@ -118,7 +120,10 @@ export async function prepareTurnRequest(o: TurnRequestOptions, deps: AgentTurnD
   for (const t of history) {
     turnStarts.push(messages.length);
     const raw = t.messages && t.messages.length ? t.messages : [toModelMessage(t, allowImages, visionDescriptions)];
-    messages.push(...(keepProviderParts ? raw : stripProviderExecutedParts(raw)));
+    const kept = keepProviderParts ? raw : stripProviderExecutedParts(raw);
+    // Replies saved before cut calls were closed hold calls with no result, which providers
+    // refuse on every later turn ("Tool result is missing for tool call …").
+    messages.push(...closeOrphanToolCalls(kept));
   }
   const injectedState = scanInjectedState(messages);
 
@@ -127,7 +132,8 @@ export async function prepareTurnRequest(o: TurnRequestOptions, deps: AgentTurnD
   // ── Workspace, project config and MCP, loaded in parallel ────────────────
   const toolsEnabled = isTauri && !!workspace;
 
-  if (toolsEnabled) await loadShellInfo();
+  // The video tools load apart from the app; buildTools needs them in.
+  if (toolsEnabled) await Promise.all([loadShellInfo(), loadVideoTools()]);
   // The settings of the turn's own folder: a chat of another project (a session woken in the
   // background) runs with its own MCP servers and options, not those of the folder open in the app.
   const turnSettings = (await settingsFor(workspace ?? undefined).catch(() => null))?.merged ?? getMergedSnapshot();

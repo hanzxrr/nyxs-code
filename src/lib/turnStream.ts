@@ -1,4 +1,5 @@
-import { toolEndMarker, toolStartMarker } from "./toolMarkers";
+import { stoppedToolMarker, toolEndMarker, toolStartMarker } from "./toolMarkers";
+import { runsToolCalls } from "./orphanToolCalls";
 import type { TextStreamPart, ToolSet } from "ai";
 import { createReasoningRouter } from "./reasoningStream";
 import { subscribeToolProgress } from "./toolProgress";
@@ -69,6 +70,9 @@ export interface TurnStreamState {
   stepActed: boolean;
   /** The same for the last finished step: one that ran out of output tokens without it only thought. */
   lastStepActed: boolean;
+  /** Tool calls of the last finished step that never ran: it ended for a reason (the output limit)
+   *  after which the SDK runs none of them. */
+  lastStepCutCalls: number;
   stepReasoning: string;
   lastStepReasoning: string;
   todoEmitted: boolean;
@@ -94,6 +98,7 @@ export function newTurnStreamState(): TurnStreamState {
     stepText: "",
     stepActed: false,
     lastStepActed: false,
+    lastStepCutCalls: 0,
     stepReasoning: "",
     lastStepReasoning: "",
     todoEmitted: false,
@@ -193,7 +198,9 @@ export async function processTurnStream(
     string,
     { name: string; buf: string; placed: boolean; path: string; start: number; lastReport: number }
   >();
-  const reportStreamProgress = (id: string, sc: { name: string; buf: string; path: string; start: number }) => {
+  /** The step's calls still waiting for their result. */
+  const unansweredCalls = new Set<string>();
+  const reportStreamProgress =(id: string, sc: { name: string; buf: string; path: string; start: number }) => {
     const bytes = sc.buf.length;
     const lines = (sc.buf.match(/\\n/g)?.length ?? 0) + 1;
     onTool?.(id, {
@@ -254,6 +261,7 @@ export async function processTurnStream(
         }
         if (!sc.placed && (sc.path || sc.buf.length > REPORT_EVERY_BYTES)) {
           sc.placed = true;
+          unansweredCalls.add(part.id);
           const { name } = describeToolCall(sc.name, { file_path: sc.path });
           emit(toolStartMarker(part.id, name, sc.path));
           reportStreamProgress(part.id, sc);
@@ -273,6 +281,17 @@ export async function processTurnStream(
       case "finish-step": {
         router.newStep();
         state.stepText = "";
+        // A step cut by the output limit keeps its calls, but the SDK runs none: their cards
+        // would otherwise show the edit they never made ("Created index.html +2467").
+        state.lastStepCutCalls = 0;
+        if (!runsToolCalls(part.finishReason)) {
+          for (const id of unansweredCalls) {
+            stampToolEnd(state, sinks, id);
+            emit(stoppedToolMarker(id));
+            state.lastStepCutCalls++;
+          }
+        }
+        unansweredCalls.clear();
         state.lastStepActed = state.stepActed;
         state.lastStepReasoning = state.stepReasoning;
         state.stepActed = false;
@@ -302,6 +321,7 @@ export async function processTurnStream(
       case "tool-call": {
         state.stepActed = true;
         state.toolCalls.set(part.toolCallId, { name: part.toolName, input: part.input });
+        if (!part.providerExecuted) unansweredCalls.add(part.toolCallId);
         if (part.toolName === "TodoWrite") {
           const todos = ((part.input as { todos?: Todo[] })?.todos) ?? [];
           sinks.onTodos?.(todos);
@@ -338,6 +358,7 @@ export async function processTurnStream(
         break;
       }
       case "tool-result": {
+        unansweredCalls.delete(part.toolCallId);
         stampToolEnd(state, sinks, part.toolCallId);
         emit(toolEndMarker(part.toolCallId));
         const call = state.toolCalls.get(part.toolCallId);
@@ -385,6 +406,7 @@ export async function processTurnStream(
         break;
       }
       case "tool-error":
+        unansweredCalls.delete(part.toolCallId);
         stampToolEnd(state, sinks, part.toolCallId);
         emit(toolEndMarker(part.toolCallId, compactToolError(String(part.error))));
         sinks.emitEvent({ type: "tool.executed", tool: state.toolCalls.get(part.toolCallId)?.name ?? "unknown", ok: false });

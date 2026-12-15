@@ -9,6 +9,7 @@ import { getDiagnosticsRuntime } from "./diagnostics";
 import { scanInjectedState } from "./promptPrefix";
 import { setSettingsPollPaused } from "./settingsRuntime";
 import { applyToolResultPruning, liveToolResultFingerprints, PRUNE_TRIGGER_RATIO, type PruneMap } from "./microcompact";
+import { closeOrphanToolCalls } from "./orphanToolCalls";
 import { compactionBudget } from "./contextBudget";
 import { trackShellChanges, type ShellChange } from "./shellChanges";
 import { trackBackgroundShells, type BackgroundShellEvent } from "./backgroundWake";
@@ -377,8 +378,11 @@ async function agentTurn(
     injections = [];
     return merged;
   };
-  const report = (msgs: ModelMessage[]) => {
+  const report = (all: ModelMessage[]) => {
     if (!onMessages) return;
+    // A step cut by the output limit leaves calls the SDK never ran: without a result each, the
+    // provider refuses every later turn of the chat.
+    const msgs = closeOrphanToolCalls(all);
     if (!injectedSet.size) {
       onMessages(msgs);
       return;
@@ -539,10 +543,12 @@ async function agentTurn(
     setSettingsPollPaused(false);
   }
 
-  // ── Out of output tokens while only thinking: run that step again once, asking it to act.
-  // Never more than once, so a model that always thinks past the limit can't loop.
+  // ── Out of output tokens while only thinking, or while writing a tool call (which then never
+  // ran): run that step again once, asking it to act, or to make the call in smaller pieces.
+  // Never more than once, so a model that always runs past the limit can't loop.
   let outputLimitRetried = false;
-  if (!signal?.aborted && st.finishReason === "length" && !st.lastStepActed) {
+  const cutCalls = st.lastStepCutCalls > 0;
+  if (!signal?.aborted && st.finishReason === "length" && (!st.lastStepActed || cutCalls)) {
     let resp: { messages: ModelMessage[] } | null;
     try {
       resp = (await result.response) as { messages: ModelMessage[] };
@@ -550,12 +556,15 @@ async function agentTurn(
       resp = null;
     }
     if (resp) {
-      outputLimitRetried = true;
-      // The earlier steps of the pass stay; the thought-only one gives way to its retry.
-      const kept = withoutThoughtOnlyTail(mergePass(resp.messages));
-      const retryUser: ModelMessage = { role: "user", content: buildOutputLimitRetryPrompt(st.lastStepReasoning) };
+      // Only the thought-only retry is reported: a cut call shows as stopped on its card.
+      outputLimitRetried = !cutCalls;
+      // The earlier steps of the pass stay; a thought-only step gives way to its retry, and a
+      // cut call gets the result saying it never ran, which is all the model needs to go on.
+      const pass = mergePass(resp.messages);
+      const kept = cutCalls ? closeOrphanToolCalls(pass) : withoutThoughtOnlyTail(pass);
+      const retry: ModelMessage[] = cutCalls ? [] : [{ role: "user", content: buildOutputLimitRetryPrompt(st.lastStepReasoning) }];
       turnMessages.push(...kept);
-      convo = [...convo, ...kept, retryUser];
+      convo = [...convo, ...kept, ...retry];
       emit("\n\n");
       result = buildStream(convo);
       try {

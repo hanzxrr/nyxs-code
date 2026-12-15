@@ -439,6 +439,74 @@ describe("runAgentTurn", () => {
       expect(kept).toContain("Read it.");
     });
 
+    describe("cut while writing a tool call", () => {
+      // How an OpenAI-compatible provider ends a step cut inside a call: the call, its JSON unfinished.
+      const cutWrite = (id: string): Chunk[] => [
+        ...text("Writing the page."),
+        { type: "tool-call", toolCallId: id, toolName: "Write", input: '{"file_path":"index.html","content":"<html><body>hel' },
+        finish("length"),
+      ];
+      const sawNotRun = (p: Prompt, id: string) =>
+        p.some((m) => m.role === "tool" && JSON.stringify(m.content).includes(id) && JSON.stringify(m.content).includes("never ran"));
+
+      it("tells the model the call never ran, marks its card stopped, and goes on once", async () => {
+        const written: string[] = [];
+        const write = tool({
+          description: "write",
+          inputSchema: z.object({ file_path: z.string(), content: z.string() }),
+          execute: async ({ file_path }) => {
+            written.push(file_path);
+            return "written";
+          },
+        });
+        const { model, prompts } = scripted((p, n) => {
+          if (n === 1) return cutWrite("w1");
+          if (n === 2) return [call("w2", "Write", { file_path: "index.html", content: "<html></html>" }), finish("tool-calls")];
+          return [...text("Split into three files."), finish("stop")];
+        });
+        const onOutputLimit = vi.fn();
+        const { saved, out } = await run(model, { Write: write }, { onOutputLimit });
+        expect(prompts).toHaveLength(3);
+        expect(sawNotRun(prompts[1], "w1")).toBe(true);
+        expect(written).toEqual(["index.html"]);
+        expect(out).toContain("⟦TOOLEND⟧w1⟦SEP⟧stop⟦/TOOLEND⟧");
+        expect(out).not.toContain("⟦TOOLEND⟧w1⟦SEP⟧ok");
+        // The retry finished: nothing to warn about.
+        expect(onOutputLimit).not.toHaveBeenCalled();
+        const kept = saved.at(-1)!;
+        expect(sawNotRun(kept as Prompt, "w1")).toBe(true);
+        expect(JSON.stringify(kept)).toContain("Split into three files.");
+      });
+
+      it("saves the cut call answered when the retry is cut too, so the next turn isn't refused", async () => {
+        const write = tool({ description: "write", inputSchema: z.object({ file_path: z.string(), content: z.string() }), execute: async () => "written" });
+        const { model, prompts } = scripted((_p, n) => cutWrite(`w${n}`));
+        const onOutputLimit = vi.fn();
+        const { saved } = await run(model, { Write: write }, { onOutputLimit });
+        expect(prompts).toHaveLength(2);
+        expect(onOutputLimit).toHaveBeenCalledWith({ cut: true, retried: false });
+        const kept = saved.at(-1)! as Prompt;
+        expect(sawNotRun(kept, "w1")).toBe(true);
+        expect(sawNotRun(kept, "w2")).toBe(true);
+      });
+
+      it("answers a cut call already saved in the history before sending it", async () => {
+        const { model, prompts } = scripted(() => [...text("Going on."), finish("stop")]);
+        await run(model, {}, {
+          history: [
+            { role: "user", content: "make the landing" },
+            {
+              role: "assistant",
+              content: "Writing the page.",
+              messages: [{ role: "assistant", content: [{ type: "tool-call", toolCallId: "old", toolName: "Write", input: { file_path: "index.html", content: "<html>" } }] }],
+            },
+            { role: "user", content: "continue" },
+          ],
+        });
+        expect(sawNotRun(prompts[0], "old")).toBe(true);
+      });
+    });
+
     it("never retries more than once", async () => {
       const { model, prompts } = scripted(() => [...thought("Still thinking"), finish("length")]);
       const onOutputLimit = vi.fn();
