@@ -93,6 +93,38 @@ describe("runAgentTurn", () => {
     expect(JSON.stringify(last)).not.toContain("step limit");
   });
 
+  it("lets the step-limit closing pass call the wrap-up, and only it, so the turn still ends with its card", async () => {
+    const echo = tool({ description: "echo", inputSchema: z.object({ n: z.number() }), execute: async ({ n }) => `echo ${n}` });
+    const wrapped: unknown[] = [];
+    const wrapUp = tool({
+      description: "wrap up",
+      inputSchema: z.object({ recap: z.string(), question: z.string().optional(), replies: z.array(z.string()).optional() }),
+      execute: async (input) => (wrapped.push(input), "Shown to the user."),
+    });
+    const offered: string[][] = [];
+    const model = new MockLanguageModelV3({
+      doStream: async (options: { prompt: unknown; tools?: Array<{ name: string }> }) => {
+        const prompt = JSON.parse(JSON.stringify(options.prompt)) as Prompt;
+        offered.push((options.tools ?? []).map((t) => t.name));
+        const chunks = lastUserText(prompt).includes("step limit")
+          ? [...text("Stopped at the limit; the sweep is half done."), call("w1", "WrapUp", { recap: "Sweep half done.", question: "Continue?", replies: ["lanjut"] }), finish("tool-calls")]
+          : [call(`c${offered.length}`, "Echo", { n: offered.length }), finish("tool-calls")];
+        return { stream: simulateReadableStream({ chunks: chunks as never }) };
+      },
+    });
+    const { out, saved } = await run(model, { Echo: echo, WrapUp: wrapUp }, {}, { maxSteps: 2 });
+    expect(offered).toHaveLength(3);
+    expect(offered[2]).toEqual(["WrapUp"]);
+    expect(wrapped).toEqual([{ recap: "Sweep half done.", question: "Continue?", replies: ["lanjut"] }]);
+    expect(out).toContain("Stopped at the limit; the sweep is half done.");
+    expect(out).toContain("⟦TOOL⟧w1");
+    // The next turn's model sees the summary and the wrap-up with its result, never the prompt.
+    const last = JSON.stringify(saved.at(-1));
+    expect(last).toContain("Stopped at the limit; the sweep is half done.");
+    expect(last).toContain("Shown to the user.");
+    expect(last).not.toContain("step limit");
+  });
+
   it("relieves the context right after a step near the window, even when the stream reads behind", async () => {
     const { invoke } = await import("@tauri-apps/api/core");
     // Reading the file for the edit card holds the stream's reader back while the SDK goes on.
