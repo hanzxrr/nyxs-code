@@ -1,11 +1,10 @@
 import type { ModelMessage } from "ai";
-import { httpFetch } from "./modelClient";
+import { httpFetch } from "./modelBasics";
 import { AUTH_BASE, getToken } from "./auth";
 import { privacySettings } from "./privacySettings";
+import { MODEL_IMAGE_TYPES } from "./imageAttachments";
 
-/** The image types every provider reads as an image. Others (SVG, HEIC, BMP, TIFF…) go as files:
- *  an SVG as its text, the rest saved for the model to open. */
-export const MODEL_IMAGE_TYPES: ReadonlySet<string> = new Set(["image/png", "image/jpeg", "image/gif", "image/webp"]);
+export { MODEL_IMAGE_TYPES };
 
 export interface ImageAttachment {
   mediaType: string;

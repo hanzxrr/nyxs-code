@@ -1,7 +1,6 @@
 import { useSyncExternalStore } from "react";
-import { callModel } from "./callModel";
+import { loadAgent } from "./agentLoader";
 import { streamClaudeCode } from "./claudeCode";
-import { buildModel } from "./modelClient";
 import { getModel, PROVIDERS } from "./models";
 import type { Settings } from "./settings";
 
@@ -230,6 +229,7 @@ export async function askSideQuestion(opts: {
   }
   if (PROVIDERS[model.provider]?.kind === "agent-cli") return false;
 
+  const { callModel, buildModel } = await loadAgent();
   const result = callModel({
     model: buildModel(model, opts.settings),
     system: SIDE_SYSTEM,

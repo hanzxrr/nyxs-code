@@ -13,7 +13,7 @@ const respond = async (url: string, init: { body: string }) => {
 
 // Stand-ins for the Nyxs service: no real request leaves.
 vi.mock("@tauri-apps/plugin-http", () => ({ fetch: respond }));
-vi.mock("@/lib/modelClient", () => ({ httpFetch: respond }));
+vi.mock("@/lib/modelBasics", () => ({ httpFetch: respond }));
 vi.mock("@/lib/auth", () => ({ AUTH_BASE: "https://example.invalid", getToken: async () => "token" }));
 vi.mock("@/lib/settingsRuntime", () => ({ getSettingsForSource: async () => ({ privacy: fake.privacy }) }));
 vi.mock("@tauri-apps/api/app", () => ({ getVersion: async () => "1.0.0" }));

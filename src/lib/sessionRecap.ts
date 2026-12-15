@@ -1,7 +1,6 @@
 import { accountKey } from "./accountScope";
-import { callModel } from "./callModel";
+import { loadAgent } from "./agentLoader";
 import { chatUsedGoogleData } from "./connectorsMcp";
-import { buildModel, pickHelperModel } from "./modelClient";
 import { getModel, runsInCli } from "./models";
 import { replyText } from "./promptSuggestion";
 import type { Settings } from "./settings";
@@ -154,6 +153,7 @@ export async function recapSession(modelId: string, settings: Settings, turns: R
   const prompt = `<conversation>\n${conversation}\n</conversation>\n\nThe recap:`;
 
   const preferred = (getMergedSnapshot() as { helperModel?: string }).helperModel;
+  const { callModel, buildModel, pickHelperModel } = await loadAgent();
   const helper = pickHelperModel(model, settings, preferred);
   if (runsInCli(helper.provider)) {
     if (model.provider === "claude-code") return cleanRecap(await recapFromClaude(prompt, signal));

@@ -1,6 +1,5 @@
 import type { LanguageModelV3 } from "@ai-sdk/provider";
-import { fetch as tauriFetch } from "@tauri-apps/plugin-http";
-import { getModel, getActiveModels, claudeThinking, geminiThinking, supportsThinking, supportsThinkingTypeParam, supportsReasoningEffortParam, supportsDeepseekEffort, runsInCli, PROVIDERS, videoModelKey, type ModelInfo, type ProviderId } from "./models";
+import { getModel, getActiveModels, claudeThinking, geminiThinking, supportsThinking, supportsThinkingTypeParam, supportsReasoningEffortParam, supportsDeepseekEffort, runsInCli, PROVIDERS, videoModelKey, type ModelInfo } from "./models";
 import { type Settings } from "./settings";
 import { normalizeBaseUrl } from "./providerModels";
 import { type EffortLevel, effortRank } from "./effort";
@@ -13,12 +12,11 @@ import {
   withSingleToolCalls,
   withUsageAccounting,
 } from "./providerFetch";
-import { ensureModelRegistry } from "./modelRegistry";
+import { httpFetch, isTauri, MissingKeyError } from "./modelBasics";
 import { withToolMedia } from "./toolMedia";
 import type { ModelCallOptions } from "./callModel";
 
-export const isTauri = typeof window !== "undefined" && "__TAURI_INTERNALS__" in window;
-export const httpFetch = isTauri ? (tauriFetch as unknown as typeof fetch) : undefined;
+export { httpFetch, isTauri, MissingKeyError, warmModelRegistry } from "./modelBasics";
 
 export const MAX_API_RETRIES = 5;
 
@@ -83,20 +81,6 @@ function lazyModel(provider: string, modelId: string, create: () => Promise<Lang
 
 /** A provider that can't be used until it is set up in Settings. The chat words it in the
  *  user's language (`missingKeyMessage` in assistantTurn.ts); `message` is only for logs. */
-export class MissingKeyError extends Error {
-  providerName: string;
-  providerId?: ProviderId;
-  /** What the provider itself said (a CLI not signed in), shown instead of "missing API key". */
-  detail?: string;
-  constructor(providerName: string, opts: { providerId?: ProviderId; detail?: string } = {}) {
-    super(opts.detail ?? `Missing API key for ${providerName}`);
-    this.name = "MissingKeyError";
-    this.providerName = providerName;
-    this.providerId = opts.providerId;
-    this.detail = opts.detail;
-  }
-}
-
 export function buildModel(model: ModelInfo, settings: Settings) {
   const provider = PROVIDERS[model.provider];
   const cfg = settings[model.provider];
@@ -168,10 +152,6 @@ export function buildModel(model: ModelInfo, settings: Settings) {
     case "agent-cli":
       throw new Error(`${provider.name} solo está disponible en el chat principal`);
   }
-}
-
-export function warmModelRegistry(): Promise<void> {
-  return ensureModelRegistry((httpFetch ?? globalThis.fetch) as typeof fetch);
 }
 
 const EFFORT_BUDGET: Record<EffortLevel, number> = {

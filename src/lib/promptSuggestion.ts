@@ -1,8 +1,7 @@
 import { fetch as tauriFetch } from "@tauri-apps/plugin-http";
 import { AUTH_BASE, getToken } from "./auth";
-import { callModel } from "./callModel";
+import { loadAgent } from "./agentLoader";
 import { chatUsedGoogleData } from "./connectorsMcp";
-import { buildModel, pickHelperModel } from "./modelClient";
 import { getModel, runsInCli } from "./models";
 import type { Settings } from "./settings";
 import { getMergedSnapshot } from "./settingsRuntime";
@@ -219,6 +218,7 @@ export async function suggestNextPrompt(
   if (!conversation) return "";
   const prompt = `<conversation>\n${conversation}\n</conversation>\n\nThe user's next message:`;
 
+  const { callModel, buildModel, pickHelperModel } = await loadAgent();
   const helper = pickHelperModel(model, settings, (getMergedSnapshot() as { helperModel?: string }).helperModel);
   if (runsInCli(helper.provider)) return cleanSuggestion(await suggestFromBackend(prompt, signal));
   const result = callModel({

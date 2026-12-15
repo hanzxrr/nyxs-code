@@ -1,5 +1,5 @@
 import { useEffect, useRef, type Dispatch, type SetStateAction } from "react";
-import { warmModelRegistry } from "@/lib/ai";
+import { warmModelRegistry } from "@/lib/modelBasics";
 import { agentCliDefaultEnabled, agentCliOf, fetchAgentCliModels, hasAgentCliPlaceholder, AGENT_CLI_PROVIDERS } from "@/lib/agentCli";
 import { useNyxsModel } from "@/lib/nyxsProvider";
 import { fetchClaudeCodeModels, startClaudeCodeMaintenance } from "@/lib/claudeCode";

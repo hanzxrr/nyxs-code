@@ -1,5 +1,7 @@
 import { hostPlatform } from "../tools/env";
-import { MAX_SUBAGENT_STEPS } from "./turnSupport";
+
+/** How many steps a sub-agent gets unless its definition says otherwise. */
+export const MAX_SUBAGENT_STEPS = 200;
 
 /** What a sub-agent gets from the turn that launched it, besides its task. */
 export interface SubagentParentContext {

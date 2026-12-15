@@ -99,6 +99,17 @@ local there as `react-hooks/purity` / `react-hooks/immutability` errors. Give th
 instead and fill it in an effect (`shortcutsRef` + `useAppShortcuts` is the model). Values and
 stable setters are fine to pass.
 
+## What the start loads
+
+The app's start is what `src/main.tsx` reaches through static imports, and the agent isn't in it:
+`ai.ts` and all it brings (the turn, its tools, the model clients, the other CLIs) load through
+`loadAgent()` (`src/lib/agentLoader.ts`), in the background once the splash has gone, or first
+by whatever needs them. The video tools (`loadVideoTools()`), the Design editor's icons and a
+project's overview load later too. From UI code, `await loadAgent()` before calling into the
+agent, and keep what the UI needs before it in light modules (`modelBasics.ts`, `toolDetail.ts`,
+`turnWrapUp.ts`). `startupImports.test.ts` fails, with the chain of imports, when a static import
+brings one of them back.
+
 ## Checks after each step
 
 - `node node_modules/typescript/bin/tsc -p tsconfig.app.json --noEmit` (what CI runs; plain

@@ -1,9 +1,11 @@
-import { noteVideoChatTurn } from "./video/videoControl";
+import { noteVideoChatTurn } from "./video/videoChats";
 import type { Dispatch, SetStateAction } from "react";
 import type { ChatMessage } from "@/components/Message";
 import type { TurnFailure, TurnOutcome } from "@/lib/goalMode";
 import type { PermissionMode } from "@/components/ui/claude-style-chat-input";
-import { MissingKeyError, streamChat, type CacheStats, type ChatTurn } from "@/lib/ai";
+import type { CacheStats, ChatTurn } from "@/lib/ai";
+import { loadAgent } from "@/lib/agentLoader";
+import { MissingKeyError } from "@/lib/modelBasics";
 import type { AskAnswer, AskQuestion } from "@/lib/agentTools";
 import type { BackgroundShellEvent } from "@/lib/backgroundWake";
 import { compactionBeforeReply, interruptedReply, withCompactionSplit, withNextSegment, withoutEmptyReply } from "@/lib/chatMessages";
@@ -354,6 +356,7 @@ export async function runAssistantTurn(turn: AssistantTurn, env: TurnEnv): Promi
     if (turnModel) await assertGoogleDataAllowed(turnModel, env.settings, env.liveChat(chatId)?.messages ?? []);
     const cli = turnModel ? agentCliOf(turnModel.provider) : undefined;
     const teamNote = turn.attachSession ? undefined : await roomTurnStarted(chatId, roomWs, !!cli && cli !== "codex");
+    const { streamChat } = await loadAgent();
     await streamChat({
       modelId: turn.modelId,
       teamNote,

@@ -1,7 +1,7 @@
 import type { ChatTurn } from "./ai";
 import { EDIT_TOOLS } from "./permissions";
 import { cliLanguageNote } from "./replyLanguage";
-import { describeToolCall } from "./agentTools";
+import { describeToolCall } from "./toolDetail";
 import type { Json } from "./claudeCodeProcesses";
 
 // Pure helpers between a chat's turns and Claude Code's stream-json messages (with tests).

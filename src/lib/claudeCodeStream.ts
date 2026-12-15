@@ -6,16 +6,8 @@ import type { InboxMessage, TurnInbox } from "./turnInbox";
 import type { PublishedChange } from "./prDetect";
 import { EDIT_TOOLS } from "./permissions";
 import { takeCommandRefusal } from "./commandPermits";
-import {
-  buildToolDetail,
-  type AskQuestion,
-  type AskUserFn,
-  type FileEditTracker,
-  type PermissionGate,
-  type Todo,
-  type ToolDetail,
-} from "./agentTools";
-import { diffFromStructuredPatch, diffStatsOf, editStatsOfResult, resultDetail } from "./toolDetail";
+import type { AskQuestion, AskUserFn, FileEditTracker, PermissionGate, Todo } from "./agentTools";
+import { buildToolDetail, diffFromStructuredPatch, diffStatsOf, editStatsOfResult, resultDetail, type ToolDetail } from "./toolDetail";
 import { INBOX_SETTLE_MS, sendTo, type Json, type LiveProcess } from "./claudeCodeProcesses";
 import { editedPath, resultText, shortError, toolLabel, userContent } from "./claudeCodeText";
 import { toolEndMarker, toolStartMarker } from "./toolMarkers";

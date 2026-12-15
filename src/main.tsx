@@ -25,7 +25,8 @@ import { adoptLegacyAccountData } from "./lib/accountScope";
 import { moveConnectorSecrets } from "./lib/connectorSecrets";
 import { runMigrations } from "./lib/migrations";
 import { refreshNotificationPrefs } from "./lib/notificationPrefs";
-import { runHeadless, type HeadlessArgs } from "./headless";
+import type { HeadlessArgs } from "./headless";
+import { preloadAgent } from "./lib/agentLoader";
 import { installWhatsAppAutoStart } from "./lib/whatsapp";
 import { installDesktopIntegration } from "./lib/desktopIntegration";
 import { getLanguage, loadLanguage } from "./lib/i18n";
@@ -94,11 +95,14 @@ function mount(): void {
   const [headless] = await Promise.all([headlessArgs, account, keys, language]);
   if (headless) {
     playSplash();
+    // A run without the window: the agent is all it does, so it loads it at once.
+    const { runHeadless } = await import("./headless");
     await runHeadless(headless);
     return;
   }
   mount();
   playSplash();
+  preloadAgent();
   installWhatsAppAutoStart();
   installDesktopIntegration();
   // The quick-prompt window (its own entry, quick.html) is built once this one is drawn and

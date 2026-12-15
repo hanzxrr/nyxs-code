@@ -1,5 +1,6 @@
 import type { ModelMessage } from "ai";
-import { summarizeChatPrefix, summarizeConversation, summarizesWithTurnPrefix, type ChatTurn } from "@/lib/ai";
+import type { ChatTurn } from "@/lib/ai";
+import { loadAgent } from "@/lib/agentLoader";
 import { chatHistory } from "@/lib/chatHistory";
 import type { Chat } from "@/lib/chatStore";
 import { claudeCodeSessionOf, compactClaudeCodeSession } from "@/lib/claudeCode";
@@ -64,6 +65,7 @@ export async function compactChat(o: CompactOptions): Promise<ChatPatch | "tooSh
   o.onStart();
   clearSystemPromptCache();
   const summarized = msgs.slice(compactedUpTo, upTo);
+  const { summarizeChatPrefix, summarizeConversation, summarizesWithTurnPrefix } = await loadAgent();
   let summary: string;
   if (summarizesWithTurnPrefix(modelId, settings)) {
     // The chat as its next turn sends it, so the request hits the cache the last turn wrote.

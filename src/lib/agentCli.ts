@@ -17,16 +17,8 @@ import { sessionMovedOn, setSessionHead } from "./claudeCodeHeads";
 import { remoteHostOf } from "./remote";
 import { createCliShellWatch } from "./cliShellChanges";
 import type { ShellChange } from "./shellChanges";
-import {
-  buildToolDetail,
-  describeToolCall,
-  resultDetail,
-  type AskUserFn,
-  type FileEditTracker,
-  type PermissionGate,
-  type Todo,
-  type ToolDetail,
-} from "./agentTools";
+import { buildToolDetail, describeToolCall, resultDetail, type ToolDetail } from "./toolDetail";
+import type { AskUserFn, FileEditTracker, PermissionGate, Todo } from "./agentTools";
 
 /** Other vendors' coding agents, run like Claude Code: the user's own Grok CLI or Antigravity
  *  CLI with its own sign-in. Each turn is one run of the CLI; the conversation carries on

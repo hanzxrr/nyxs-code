@@ -330,5 +330,7 @@ export type { StreamChatOptions, AgentTurnDeps } from "./agentTurn";
 export { runAgentTurn, defaultAgentTurnDeps } from "./agentTurn";
 export type { ChatTurn, CacheStats, ImageAttachment } from "./turnInput";
 export { serializeModelMessages, serializeTurnsForSummary } from "./turnInput";
-export { MissingKeyError, warmModelRegistry, withPromptCacheKey, pickHelperModel } from "./modelClient";
+export { MissingKeyError, warmModelRegistry, withPromptCacheKey, pickHelperModel, buildModel } from "./modelClient";
+// For the app's own model calls (side chat, suggestions, recaps), which load the agent first.
+export { callModel } from "./callModel";
 export { isContextOverflowError, isTransientStreamError, createToolCallRepair, inertTools } from "./turnSupport";

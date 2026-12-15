@@ -11,6 +11,19 @@ export function splashGone(): void {
   for (const l of [...listeners]) l();
 }
 
+/** Runs `run` once the splash has gone (at once if it already has, or there was none). */
+export function whenSplashGone(run: () => void): void {
+  if (!up) {
+    run();
+    return;
+  }
+  const done = () => {
+    listeners.delete(done);
+    run();
+  };
+  listeners.add(done);
+}
+
 export function useSplashUp(): boolean {
   return useSyncExternalStore(
     (l) => { listeners.add(l); return () => listeners.delete(l); },

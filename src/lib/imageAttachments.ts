@@ -1,6 +1,9 @@
 import type { AttachedFile } from "@/components/ui/claude-style-chat-input";
 import type { ImageAttachment } from "@/lib/ai";
-import { MODEL_IMAGE_TYPES } from "@/lib/turnInput";
+
+/** The image types every provider reads as an image. Others (SVG, HEIC, BMP, TIFF…) go as files:
+ *  an SVG as its text, the rest saved for the model to open. */
+export const MODEL_IMAGE_TYPES: ReadonlySet<string> = new Set(["image/png", "image/jpeg", "image/gif", "image/webp"]);
 
 export function fileToDataUrl(file: File): Promise<string> {
   return new Promise((resolve, reject) => {
