@@ -3197,6 +3197,8 @@ const t: Translations = {
     wroteYou: "ルームでの宛先メッセージ：",
     sameFile: "{first} と {second} が同じ {file} を編集しています。先に始めた {first} が続けます。{second} は待つか、分担をここで決めてください。",
     youWrote: "ルームに書き込みました",
+    agreementsFrom: "ルームの取り決め、提案者：",
+    agreementsDroppedFrom: "無効になった取り決め、提案者：",
   },
   worktree: {
     toggle: "ワークツリー",

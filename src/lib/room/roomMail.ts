@@ -18,6 +18,8 @@ export interface RoomMailItem {
   from: string;
   fromTitle: string;
   text: string;
+  /** Not written to this session: an agreement in force it gets, or one no longer in force. */
+  kind?: "agreement" | "dropped";
 }
 
 interface Mail {
@@ -49,15 +51,33 @@ const gathers = new Map<string, ReturnType<typeof setTimeout>>();
 
 const inFlight = (chatId: string) => new Set([...flying.values()].filter((f) => f.chatId === chatId).flatMap((f) => f.mail.ids));
 
-/** What the room has for a session that its agent hasn't got yet. */
-export function waitingFor(list: RoomMessage[], chatId: string, now = Date.now()): { mail: RoomMessage[]; agreed: RoomMessage[]; dropped: RoomMessage[] } {
+/** A session's agreement stops reaching the others once that session has had no turn this long:
+ *  its work is over (a file split for a task, who pushes at the end). The user's never lapse. */
+export const AGREEMENT_IDLE_MS = 3 * 60 * 60_000;
+
+/** Whether an agreement still reaches the sessions that haven't read it: the user's and Nyxs' always,
+ *  a session's while it is in the project (not archived or deleted) and has worked lately. */
+export function agreementHolds(workspace: string, now = Date.now()): (m: RoomMessage) => boolean {
+  const members = sessionBridge()?.members?.(workspace);
+  if (!members) return () => true;
+  const byId = new Map(members.map((s) => [s.id, s]));
+  return (m) => {
+    if (m.from === ROOM_USER || m.from === ROOM_APP) return true;
+    const author = byId.get(m.from);
+    return !!author && (author.working || now - author.modifiedAt < AGREEMENT_IDLE_MS);
+  };
+}
+
+/** What the room has for a session that its agent hasn't got yet. `holds`: the agreements that
+ *  still reach it (`agreementHolds`). */
+export function waitingFor(list: RoomMessage[], chatId: string, now = Date.now(), holds: (m: RoomMessage) => boolean = () => true): { mail: RoomMessage[]; agreed: RoomMessage[]; dropped: RoomMessage[] } {
   const mail: RoomMessage[] = [];
   const agreed: RoomMessage[] = [];
   const dropped: RoomMessage[] = [];
   for (const m of list) {
     if (m.untold?.includes(chatId)) dropped.push(m);
     if (m.from === chatId || m.readBy.includes(chatId)) continue;
-    if (m.agreement) agreed.push(m);
+    if (m.agreement && holds(m)) agreed.push(m);
     if (m.to.includes(chatId) && now - m.createdAt < FRESH_MS) mail.push(m);
   }
   return { mail, agreed, dropped };
@@ -100,8 +120,9 @@ export function mailText(list: RoomMessage[], news: ReturnType<typeof waitingFor
 function collect(chatId: string, workspace: string, urgent = false): Mail | null {
   const list = roomMessages(workspace);
   const busy = inFlight(chatId);
-  const all = waitingFor(list, chatId);
-  const free = (m: RoomMessage) => !busy.has(m.id);
+  const now = Date.now();
+  const all = waitingFor(list, chatId, now, agreementHolds(workspace, now));
+  const free =(m: RoomMessage) => !busy.has(m.id);
   // The ones that ask something go first when they don't all fit; the rest go with the next mail.
   const mail = all.mail.filter(free).sort((a, b) => Number(b.needsReply) - Number(a.needsReply)).slice(0, MAX_ITEMS).sort((a, b) => a.createdAt - b.createdAt);
   const news = { mail, agreed: all.agreed.filter((m) => free(m) && (mail.includes(m) || !all.mail.includes(m))), dropped: all.dropped.filter(free) };
@@ -113,7 +134,9 @@ function collect(chatId: string, workspace: string, urgent = false): Mail | null
     workspace,
     ids: [...new Set([...shown, ...news.dropped].map((m) => m.id))],
     text: mailText(list, news),
-    items: (shown.length ? shown : news.dropped).map((m) => ({ id: m.id, from: m.from, fromTitle: m.fromTitle, text: m.text })),
+    items: shown.length
+      ? shown.map((m) => ({ id: m.id, from: m.from, fromTitle: m.fromTitle, text: m.text, ...(news.mail.includes(m) ? {} : { kind: "agreement" as const }) }))
+      : news.dropped.map((m) => ({ id: m.id, from: m.from, fromTitle: m.fromTitle, text: m.text, kind: "dropped" as const })),
   };
 }
 

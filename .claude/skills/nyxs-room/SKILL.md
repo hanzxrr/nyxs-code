@@ -24,6 +24,13 @@ approved the look (bubbles only, no status block, no automatic lines) and these 
   was only for it and, with one session left at most, the rest of the talk. Agreements in force stay.
   Undoing the delete brings them back, for 7 days.
 - Two sessions that go back and forth `ROUND_LIMIT` times are told to ask the user.
+- **A session's agreement lapses with its work** (`agreementHolds` in `roomMail.ts`): it stops
+  reaching the sessions that haven't read it once its author is archived, deleted or has had no turn
+  for `AGREEMENT_IDLE_MS` (3 h). The user's never lapse. It stays in the room, and in `room_read`.
+  The chat's card names them as agreements (`kind`), never as "wrote to you".
+- **Mail sent before Claude Code starts comes back joined to the prompt**, as another text block of
+  the same replay (`onUserMessage` in `claudeCodeStream.ts`): it counts as read there. Missing it made
+  a new session get the same agreements again in its next turn (2026-12-14).
 
 ## Where things are
 

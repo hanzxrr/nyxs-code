@@ -17,13 +17,19 @@ function RoomMailCardView({ items }: { items: RoomMailItem[] }) {
   const nameOf = (m: RoomMailItem) => (m.from === ROOM_USER ? tRoom.you : directory.find((d) => d.id === m.from)?.title || m.fromTitle || m.from);
   const mine = items.every((m) => m.from === ROOM_USER);
   const senders = items.filter((m, i) => items.findIndex((o) => o.from === m.from) === i);
+  // Agreements reach every session without being written to it: the line doesn't say "wrote to you".
+  const label = items.every((m) => m.kind === "dropped")
+    ? tRoom.agreementsDroppedFrom
+    : items.every((m) => m.kind === "agreement")
+      ? tRoom.agreementsFrom
+      : mine ? tRoom.youWrote : tRoom.wroteYou;
   return (
     <div className="px-4 py-2">
       <div className="mx-auto max-w-3xl">
         <div className="flex items-center gap-1 text-[13px] text-text-400">
-          <span className="shrink-0">{mine ? tRoom.youWrote : tRoom.wroteYou}</span>
+          <span className="shrink-0">{label}</span>
           <span className="flex min-w-0 gap-1 overflow-hidden">
-            {!mine && senders.map((m, i) => (
+            {label !== tRoom.youWrote && senders.map((m, i) => (
               <span key={m.from} className="min-w-0 truncate">
                 <button
                   type="button"

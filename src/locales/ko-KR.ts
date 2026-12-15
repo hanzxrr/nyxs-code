@@ -3197,6 +3197,8 @@ const t: Translations = {
     wroteYou: "방에서 보낸 메시지:",
     sameFile: "{first} 및 {second}, 둘 다 {file}을(를) 편집하고 있습니다. 먼저 시작한 {first}이(가) 계속합니다. {second}은(는) 기다리거나 여기서 역할을 정하세요.",
     youWrote: "방에 글을 썼습니다",
+    agreementsFrom: "방의 합의, 작성:",
+    agreementsDroppedFrom: "더 이상 유효하지 않은 합의, 작성:",
   },
   worktree: {
     toggle: "워크트리",

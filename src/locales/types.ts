@@ -3180,6 +3180,10 @@ export interface Translations {
     wroteYou: string;
     sameFile: string;
     youWrote: string;
+    /** Before the names of whoever made the agreements a session gets (not written to it). */
+    agreementsFrom: string;
+    /** The same, for agreements that no longer hold. */
+    agreementsDroppedFrom: string;
   };
   worktree: {
     toggle: string;

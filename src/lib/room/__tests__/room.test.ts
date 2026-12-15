@@ -136,6 +136,22 @@ describe("agreements", () => {
     expect(inbox.take()[0].text).toContain("No longer in force");
     expect(withRoomMail(base, "mono", WS).take()).toEqual([]);
   });
+
+  it("stop reaching the others once the session that made them is gone or has long stopped", async () => {
+    await say("menus", "Menus: only menus.tsx", [], { agreement: true });
+    await say("old", "Old one pushes at the end", [], { agreement: true });
+    await say("gone", "Gone one owns sessions.rs", [], { agreement: true });
+    const mail = withRoomMail(base, "mcp", WS).take();
+    expect(mail[0].text).toContain("Menus: only menus.tsx");
+    expect(mail[0].text).not.toContain("Old one pushes");
+    expect(mail[0].text).not.toContain("Gone one owns");
+  });
+
+  it("show in the chat as agreements, not as something written to the session", async () => {
+    await say(ROOM_USER, "No commits", [], { agreement: true });
+    const card = roomMailArrived(withRoomMail(base, "mcp", WS).take()[0]);
+    expect(card?.roomMail).toEqual([expect.objectContaining({ text: "No commits", kind: "agreement" })]);
+  });
 });
 
 describe("the user", () => {

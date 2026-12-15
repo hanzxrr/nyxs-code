@@ -3197,6 +3197,8 @@ const t: Translations = {
     wroteYou: "Schrieb dir im Raum:",
     sameFile: "{first} und {second}, ihr bearbeitet beide {file}. {first} hat zuerst begonnen und macht weiter; {second}, warte oder klärt hier, wer was macht.",
     youWrote: "Du hast im Raum geschrieben",
+    agreementsFrom: "Absprachen im Raum, von:",
+    agreementsDroppedFrom: "Nicht mehr gültig, Absprachen von:",
   },
   worktree: {
     toggle: "Worktree",

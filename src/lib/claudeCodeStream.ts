@@ -418,17 +418,20 @@ export function onUserMessage(c: StreamTurn, msg: Json): void {
     // Matched by text, else by order (Claude Code replays them in the order they were
     // sent). A message with only an image has no text to match, and waiting for a
     // match that never came left the turn "working" forever.
-    const text = blocks.find((b) => b.type === "text")?.text;
-    const byText = s.inflight.findIndex((f) => f.sent === text);
-    if (byText < 0 && !s.promptEchoed) {
+    // Messages sent before Claude Code starts are joined into one, each its own text block: the
+    // prompt and the room's mail sent right behind it come back together, and both count.
+    const texts = blocks.filter((b) => b.type === "text" && typeof b.text === "string").map((b) => b.text as string);
+    const byText = s.inflight.filter((f) => f.sent && texts.includes(f.sent));
+    const withPrompt = texts.some((t) => !byText.some((f) => f.sent === t));
+    if (!s.promptEchoed && (withPrompt || !byText.length)) {
       s.promptEchoed = true;
-      return;
+      if (!byText.length) return;
     }
-    const i = byText >= 0 ? byText : s.inflight.length ? 0 : -1;
-    if (i >= 0) {
-      const [arrived] = s.inflight.splice(i, 1);
+    const arrived = byText.length ? byText : s.inflight.slice(0, 1);
+    if (arrived.length) {
+      s.inflight = s.inflight.filter((f) => !arrived.includes(f));
       if (s.assistantText && !s.assistantText.endsWith("\n")) s.assistantText += "\n\n";
-      c.t.inbox?.consumed([arrived.item]);
+      c.t.inbox?.consumed(arrived.map((f) => f.item));
       // Claude Code took a queued message and works on it until its next result, which waits
       // again for whatever is still on its way: no quiet-turn timer in between.
       s.awaitingInbox = false;

@@ -3197,6 +3197,8 @@ const t: Translations = {
     wroteYou: "Menulis kepadamu di ruang:",
     sameFile: "{first} dan {second}, kalian sama-sama mengedit {file}. {first} mulai lebih dulu, jadi lanjut; {second}, tunggu atau sepakati di sini siapa mengerjakan apa.",
     youWrote: "Anda menulis di ruang",
+    agreementsFrom: "Kesepakatan ruang, dari:",
+    agreementsDroppedFrom: "Tidak berlaku lagi, kesepakatan dari:",
   },
   worktree: {
     toggle: "Worktree",

@@ -403,6 +403,24 @@ describe("results and errors", () => {
     expect(consumed).toEqual([item]);
     expect(c.s.inflight).toEqual([]);
   });
+
+  it("counts a message sent before the turn started, joined to the prompt in one replay", async () => {
+    const consumed: unknown[] = [];
+    const item = { text: "<team-room>\nThe team agreed…\n</team-room>", images: [] };
+    const { c } = turn({
+      inbox: { take: () => [item], consumed: (items: unknown[]) => consumed.push(...items) } as unknown as ClaudeCodeTurn["inbox"],
+    });
+    stream.deliverInbox(c);
+    // Claude Code joins what arrives before it starts: the prompt, its pictures and the mail.
+    await handleMessage(c, {
+      type: "user",
+      isReplay: true,
+      message: { content: [{ type: "text", text: "el prompt" }, { type: "image", source: {} }, { type: "text", text: c.s.inflight[0].sent }] },
+    });
+    expect(consumed).toEqual([item]);
+    expect(c.s.inflight).toEqual([]);
+    expect(c.s.promptEchoed).toBe(true);
+  });
 });
 
 describe("sub-agent messages", () => {
