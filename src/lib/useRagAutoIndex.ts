@@ -3,8 +3,8 @@ import { ragConfig, ragIndex, ragServiceAllowed, ragSyncKeywords } from "@/lib/r
 import { onRagIndexRequest, setRagRunStatus } from "@/lib/ragStatus";
 
 /** Keeps the semantic index of the open folder current when auto-indexing is on: shortly after
- *  the folder opens, and whenever `reindexRag` is called (after a turn that edited files). It
- *  never runs during a reply: a request made then waits until every reply has ended. Nothing is
+ *  the folder opens, and whenever `reindexRag` is called (after a turn that edited files). An
+ *  automatic pass never runs during a reply: it waits until every reply has ended. Nothing is
  *  embedded for a project whose text may not go to the Nyxs service (ragServiceAllowed), though
  *  its keyword index, built on this PC, is kept current either way (code_search.rs). With
  *  `explicit` (the user just said "Index", or asked from Settings), it runs with auto-indexing
@@ -14,24 +14,28 @@ export function useRagAutoIndex(workspace: string | null, idle: boolean) {
   const pendingRef = useRef<{ ws: string; explicit: boolean } | null>(null);
   const idleRef = useRef(idle);
   useLayoutEffect(() => { idleRef.current = idle; }, [idle]);
+  /** The pass itself, so the one that ends can start the next request waiting for it. */
+  const selfRef = useRef<(ws: string | null, explicit?: boolean) => void>(() => {});
 
   const reindexRag = useCallback((ws: string | null, explicit = false) => {
-    if (!ws || inFlightRef.current) return;
+    if (!ws) return;
     const cfg = ragConfig();
     if (!cfg.enabled || (!cfg.autoIndex && !explicit)) return;
-    if (!idleRef.current) {
-      pendingRef.current = { ws, explicit };
+    // The user's own "Index now" runs at once: with sessions answering one after another, waiting
+    // for every reply to end meant the button did nothing at all. Only automatic passes wait.
+    if (inFlightRef.current || (!idleRef.current && !explicit)) {
+      if (explicit || !pendingRef.current?.explicit) pendingRef.current = { ws, explicit };
       return;
     }
     inFlightRef.current = true;
-    // The keyword index is built on this PC and sends nothing, so it needs no consent; a failure
-    // there doesn't keep the semantic index from updating.
-    void ragSyncKeywords(ws)
-      .catch((e: unknown) => console.warn("[rag] keyword index failed:", e))
-      .then(() => ragServiceAllowed(ws))
+    void ragServiceAllowed(ws)
       .then(async (allowed) => {
+        // Shown from the start: the keyword pass alone can take a while on a big project.
+        if (allowed) setRagRunStatus(ws, { state: "indexing", done: 0, total: 0 });
+        // The keyword index is built on this PC and sends nothing, so it needs no consent; a
+        // failure there doesn't keep the semantic index from updating.
+        await ragSyncKeywords(ws).catch((e: unknown) => console.warn("[rag] keyword index failed:", e));
         if (!allowed) return;
-        setRagRunStatus(ws, { state: "indexing", done: 0, total: 0 });
         await ragIndex(ws, (p) => setRagRunStatus(ws, { state: "indexing", done: p.embedded, total: p.total }));
         setRagRunStatus(ws, undefined);
       })
@@ -40,8 +44,17 @@ export function useRagAutoIndex(workspace: string | null, idle: boolean) {
         console.warn("[rag] indexing failed:", e);
         setRagRunStatus(ws, { state: "failed" });
       })
-      .finally(() => { inFlightRef.current = false; });
+      .finally(() => {
+        inFlightRef.current = false;
+        // A request that came during this pass runs now (an automatic one once replies end).
+        const next = pendingRef.current;
+        if (next && (next.explicit || idleRef.current)) {
+          pendingRef.current = null;
+          selfRef.current(next.ws, next.explicit);
+        }
+      });
   }, []);
+  useLayoutEffect(() => { selfRef.current = reindexRag; }, [reindexRag]);
 
   useEffect(() => {
     if (!idle || !pendingRef.current) return;
