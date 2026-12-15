@@ -1,4 +1,20 @@
 {
+ "0.9.6": {
+  "added": [
+   "Schreib, während Subagenten arbeiten: Sie laufen im Hintergrund weiter, der Agent liest deine Nachricht sofort, und jeder Bericht kommt in den Chat, sobald er fertig ist. Funktioniert mit Nyxs' eigenen Modellen und mit Claude Code.",
+   "Feedback senden nimmt bis zu fünf Screenshots: Leg sie irgendwo im Formular ab, füg sie ein oder wähl mehrere Dateien. Reproduktionsschritte sind nicht mehr nötig, und Leistung ersetzt Konto und Abrechnung.",
+   "Die Nummer eines offenen PR steht in der Git-Leiste und in der Seitenleiste neben der Sitzung, die ihn geöffnet hat."
+  ],
+  "improved": [
+   "Die Codex CLI hält sich selbst aktuell, sodass neue GPT-Modelle ohne Neuinstallation unter Anbieter erscheinen.",
+   "Modelle schauen zuerst im Code-Index des Projekts nach, bevor sie Datei für Datei suchen, und finden Code so schneller.",
+   "Sitzungstitel enden nicht mehr auf einem abgeschnittenen Wort wie „von“ oder „ohne“."
+  ],
+  "fixed": [
+   "Die Kontozeile zeigte Max bei einem Ultra-Plan.",
+   "In einer schmalen Seitenleiste war das Fenster mit der Plannutzung links abgeschnitten."
+  ]
+ },
  "0.9.5": {
   "added": [
    "Zieh eine Datei oder einen Ordner aus dem Dateien-Bereich in den Chat, um sie zu erwähnen.",

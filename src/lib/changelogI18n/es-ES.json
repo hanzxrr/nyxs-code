@@ -1,4 +1,20 @@
 {
+ "0.9.6": {
+  "added": [
+   "Escribe mientras trabajan los subagentes: siguen en segundo plano, el agente lee tu mensaje al momento y cada informe llega al chat cuando termina. Funciona con los modelos propios de Nyxs y con Claude Code.",
+   "Enviar comentarios admite hasta cinco capturas: suéltalas en cualquier parte del formulario, pégalas o elige varios archivos. Ya no pide pasos para reproducir, y Rendimiento sustituye a Cuenta y facturación.",
+   "El número de un PR abierto aparece en la barra de git y junto a la sesión que lo abrió en la barra lateral."
+  ],
+  "improved": [
+   "El Codex CLI se mantiene actualizado solo, así que los modelos GPT nuevos aparecen en Proveedores sin reinstalarlo.",
+   "Los modelos consultan el índice de código del proyecto antes de buscar archivo por archivo, así que encuentran el código antes.",
+   "Los títulos de las sesiones ya no terminan en una palabra cortada como «de» o «sin»."
+  ],
+  "fixed": [
+   "La fila de la cuenta decía Max en un plan Ultra.",
+   "Con la barra lateral estrecha, el panel de uso del plan se cortaba por la izquierda."
+  ]
+ },
  "0.9.5": {
   "added": [
    "Arrastra un archivo o una carpeta del panel Archivos al chat para mencionarlo.",

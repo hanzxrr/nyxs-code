@@ -1,4 +1,20 @@
 {
+ "0.9.6": {
+  "added": [
+   "Scrivi mentre i subagenti lavorano: continuano in background, l'agente legge subito il tuo messaggio e ogni report arriva in chat quando finisce. Funziona con i modelli di Nyxs e con Claude Code.",
+   "Invia feedback accetta fino a cinque screenshot: trascinali ovunque nel modulo, incollali o scegli più file. Non chiede più i passi per riprodurre, e Prestazioni sostituisce Account e fatturazione.",
+   "Il numero di una PR aperta compare nella barra git e accanto alla sessione che l'ha aperta nella barra laterale."
+  ],
+  "improved": [
+   "Il Codex CLI si aggiorna da solo, così i nuovi modelli GPT compaiono in Provider senza reinstallarlo.",
+   "I modelli consultano l'indice del codice del progetto prima di cercare file per file, e trovano il codice prima.",
+   "I titoli delle sessioni non finiscono più con una parola tronca come «di» o «senza»."
+  ],
+  "fixed": [
+   "La riga dell'account diceva Max per un piano Ultra.",
+   "Con la barra laterale stretta, il pannello d'uso del piano era tagliato a sinistra."
+  ]
+ },
  "0.9.5": {
   "added": [
    "Trascina un file o una cartella dal pannello File sulla chat per citarlo.",

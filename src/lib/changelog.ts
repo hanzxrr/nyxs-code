@@ -13,6 +13,223 @@ export interface ChangelogEntry {
 
 export const CHANGELOG: ChangelogEntry[] = [
   {
+    "version": "0.9.6",
+    "date": "December 15, 2026",
+    "added": [
+      "Write while sub-agents are working: they go on in the background, the agent reads your message at once, and each report comes to the chat when it ends. Works with Nyxs' own models and Claude Code.",
+      "Send feedback takes up to five screenshots: drop them anywhere on the form, paste them or pick several files. It no longer asks for steps to reproduce, and Performance replaces Account & billing.",
+      "An open PR's number shows in the git bar and next to the session that opened it in the sidebar."
+    ],
+    "improved": [
+      "The Codex CLI keeps itself up to date, so new GPT models show up in Providers without reinstalling it.",
+      "Models look in the project's code index before searching file by file, so they find code sooner.",
+      "Session titles no longer end on a cut-off word like \"of\" or \"without\"."
+    ],
+    "fixed": [
+      "The account row said Max for an Ultra plan.",
+      "In a narrow sidebar, the plan usage panel was cut off on the left."
+    ],
+    "card": {
+      "v": 1,
+      "slides": [
+        {
+          "title": {
+            "en-US": "Sub-agents keep going",
+            "es-ES": "Los subagentes siguen",
+            "fr-FR": "Sous-agents en fond",
+            "de-DE": "Subagenten arbeiten",
+            "it-IT": "I subagenti continuano",
+            "pt-BR": "Subagentes continuam",
+            "id-ID": "Subagen tetap jalan",
+            "ja-JP": "サブエージェントは継続",
+            "ko-KR": "하위 에이전트 계속 작업",
+            "hi-IN": "सब-एजेंट चलते रहते हैं"
+          },
+          "desc": {
+            "en-US": "Write while they work: they go on in the background and their reports come to the chat.",
+            "es-ES": "Escribe mientras trabajan: siguen en segundo plano y sus informes llegan al chat.",
+            "fr-FR": "Écrivez pendant qu'ils travaillent : ils continuent et leurs rapports arrivent au chat.",
+            "de-DE": "Schreib, während sie arbeiten: Sie laufen weiter, ihre Berichte kommen in den Chat.",
+            "it-IT": "Scrivi mentre lavorano: continuano in background e i report arrivano in chat.",
+            "pt-BR": "Escreva enquanto trabalham: eles seguem em segundo plano e os relatórios chegam ao chat.",
+            "id-ID": "Tulis saat mereka bekerja: tetap jalan di latar dan laporannya masuk ke chat.",
+            "ja-JP": "作業中でも書き込めます。裏で続き、報告はチャットに届きます。",
+            "ko-KR": "작업 중에도 입력하세요. 뒤에서 계속되고 보고가 채팅에 도착합니다.",
+            "hi-IN": "काम के दौरान लिखें: वे पीछे चलते रहते हैं, रिपोर्ट चैट में आती है।"
+          },
+          "scene": {
+            "kind": "mascot",
+            "steps": [
+              {
+                "pose": "code",
+                "label": {
+                  "en-US": "3 agents at work",
+                  "es-ES": "3 agentes activos",
+                  "fr-FR": "3 agents actifs",
+                  "de-DE": "3 Agenten aktiv",
+                  "it-IT": "3 agenti attivi",
+                  "pt-BR": "3 agentes ativos",
+                  "id-ID": "3 agen bekerja",
+                  "ja-JP": "3体が作業中",
+                  "ko-KR": "3개 작업 중",
+                  "hi-IN": "3 एजेंट काम पर"
+                }
+              },
+              {
+                "pose": "celebrate",
+                "label": {
+                  "en-US": "Answering you",
+                  "es-ES": "Respondiéndote",
+                  "fr-FR": "Je te réponds",
+                  "de-DE": "Antwortet dir",
+                  "it-IT": "Ti rispondo",
+                  "pt-BR": "Respondendo",
+                  "id-ID": "Membalasmu",
+                  "ja-JP": "返信中",
+                  "ko-KR": "답장 중",
+                  "hi-IN": "जवाब दे रहा"
+                }
+              }
+            ]
+          }
+        },
+        {
+          "title": {
+            "en-US": "Screenshots in feedback",
+            "es-ES": "Capturas en comentarios",
+            "fr-FR": "Captures dans vos avis",
+            "de-DE": "Screenshots im Feedback",
+            "it-IT": "Screenshot nei feedback",
+            "pt-BR": "Capturas no feedback",
+            "id-ID": "Masukan dengan gambar",
+            "ja-JP": "フィードバックに画像",
+            "ko-KR": "피드백에 스크린샷",
+            "hi-IN": "फ़ीडबैक में स्क्रीनशॉट"
+          },
+          "desc": {
+            "en-US": "Drop or paste up to five screenshots. No more steps to reproduce to fill in.",
+            "es-ES": "Suelta o pega hasta cinco capturas. Ya no hay que escribir pasos para reproducir.",
+            "fr-FR": "Déposez ou collez jusqu'à cinq captures. Plus besoin d'étapes pour reproduire.",
+            "de-DE": "Bis zu fünf Screenshots ablegen oder einfügen. Keine Reproduktionsschritte mehr.",
+            "it-IT": "Trascina o incolla fino a cinque screenshot. Niente più passi per riprodurre.",
+            "pt-BR": "Solte ou cole até cinco capturas. Sem precisar escrever passos para reproduzir.",
+            "id-ID": "Lepas atau tempel hingga lima tangkapan layar. Tak perlu lagi langkah reproduksi.",
+            "ja-JP": "スクリーンショットを5枚までドロップ・貼り付け。再現手順の入力は不要に。",
+            "ko-KR": "스크린샷을 5장까지 끌어 놓거나 붙여 넣기. 재현 단계 입력은 이제 없습니다.",
+            "hi-IN": "पाँच स्क्रीनशॉट तक छोड़ें या पेस्ट करें। अब दोहराने के चरण नहीं लिखने।"
+          },
+          "scene": {
+            "kind": "reply",
+            "quote": {
+              "en-US": "The app froze on this screen",
+              "es-ES": "La app se congeló aquí",
+              "fr-FR": "L'app a gelé sur cet écran",
+              "de-DE": "Die App hing hier fest",
+              "it-IT": "L'app si è bloccata qui",
+              "pt-BR": "O app travou nesta tela",
+              "id-ID": "Aplikasi macet di layar ini",
+              "ja-JP": "この画面で固まった",
+              "ko-KR": "이 화면에서 멈췄어요",
+              "hi-IN": "ऐप यहाँ अटक गया"
+            },
+            "attach": [
+              { "icon": "image", "label": "bug.png" },
+              { "icon": "image", "label": "lag.png" }
+            ]
+          }
+        },
+        {
+          "title": {
+            "en-US": "See the PR's number",
+            "es-ES": "El número de tu PR",
+            "fr-FR": "Le numéro de votre PR",
+            "de-DE": "Die Nummer deines PR",
+            "it-IT": "Il numero della PR",
+            "pt-BR": "O número do seu PR",
+            "id-ID": "Nomor PR terlihat",
+            "ja-JP": "PR番号を表示",
+            "ko-KR": "PR 번호 표시",
+            "hi-IN": "PR नंबर दिखता है"
+          },
+          "desc": {
+            "en-US": "The git bar and the session list show #482, so you find the session that opened it.",
+            "es-ES": "La barra de git y la lista de sesiones muestran el #482: sabrás qué sesión lo abrió.",
+            "fr-FR": "La barre git et la liste des sessions affichent #482 : retrouvez la session d'origine.",
+            "de-DE": "Git-Leiste und Sitzungsliste zeigen #482: So findest du die Sitzung, die ihn öffnete.",
+            "it-IT": "La barra git e l'elenco sessioni mostrano #482: trovi la sessione che l'ha aperta.",
+            "pt-BR": "A barra do git e a lista de sessões mostram #482: ache a sessão que o abriu.",
+            "id-ID": "Bilah git dan daftar sesi menampilkan #482, jadi sesi pembukanya mudah ditemukan.",
+            "ja-JP": "gitバーとセッション一覧に#482を表示。開いたセッションがすぐ分かります。",
+            "ko-KR": "git 바와 세션 목록에 #482가 표시되어 연 세션을 바로 찾습니다.",
+            "hi-IN": "git बार और सत्र सूची #482 दिखाते हैं, ताकि खोलने वाला सत्र मिल जाए।"
+          },
+          "scene": { "kind": "icon", "icon": "git" }
+        },
+        {
+          "title": {
+            "en-US": "And also",
+            "es-ES": "Y además",
+            "fr-FR": "Et aussi",
+            "de-DE": "Außerdem",
+            "it-IT": "E inoltre",
+            "pt-BR": "E também",
+            "id-ID": "Dan juga",
+            "ja-JP": "その他",
+            "ko-KR": "그리고",
+            "hi-IN": "और भी"
+          },
+          "desc": {
+            "en-US": "Smaller changes in this version.",
+            "es-ES": "Cambios más pequeños de esta versión.",
+            "fr-FR": "Petits changements de cette version.",
+            "de-DE": "Kleinere Änderungen dieser Version.",
+            "it-IT": "Modifiche minori di questa versione.",
+            "pt-BR": "Mudanças menores desta versão.",
+            "id-ID": "Perubahan kecil di versi ini.",
+            "ja-JP": "このバージョンの細かな変更。",
+            "ko-KR": "이번 버전의 작은 변경 사항.",
+            "hi-IN": "इस संस्करण के छोटे बदलाव।"
+          },
+          "scene": {
+            "kind": "list",
+            "items": [
+              {
+                "tag": "improved",
+                "text": {
+                  "en-US": "Codex CLI updates itself, so new GPT models show up.",
+                  "es-ES": "Codex CLI se actualiza solo y aparecen los GPT nuevos.",
+                  "fr-FR": "Codex CLI se met à jour seul : les nouveaux GPT arrivent.",
+                  "de-DE": "Codex CLI aktualisiert sich selbst, neue GPTs erscheinen.",
+                  "it-IT": "Codex CLI si aggiorna da solo: arrivano i nuovi GPT.",
+                  "pt-BR": "O Codex CLI se atualiza sozinho e os novos GPT aparecem.",
+                  "id-ID": "Codex CLI memperbarui diri, model GPT baru muncul.",
+                  "ja-JP": "Codex CLIが自動更新され、新しいGPTが出ます。",
+                  "ko-KR": "Codex CLI가 자동 업데이트되어 새 GPT가 보입니다.",
+                  "hi-IN": "Codex CLI खुद अपडेट होता है, नए GPT दिखते हैं।"
+                }
+              },
+              {
+                "tag": "improved",
+                "text": {
+                  "en-US": "Models check the code index first and find code sooner.",
+                  "es-ES": "Los modelos usan antes el índice y encuentran código antes.",
+                  "fr-FR": "Les modèles consultent l'index d'abord et trouvent plus vite.",
+                  "de-DE": "Modelle nutzen zuerst den Index und finden Code schneller.",
+                  "it-IT": "I modelli usano prima l'indice e trovano il codice prima.",
+                  "pt-BR": "Os modelos usam primeiro o índice e acham código mais rápido.",
+                  "id-ID": "Model memakai indeks dulu dan lebih cepat menemukan kode.",
+                  "ja-JP": "モデルが先にコード索引を使い、素早く見つけます。",
+                  "ko-KR": "모델이 코드 색인을 먼저 써서 더 빨리 찾습니다.",
+                  "hi-IN": "मॉडल पहले कोड इंडेक्स देखते हैं, कोड जल्दी मिलता है।"
+                }
+              }
+            ]
+          }
+        }
+      ]
+    }
+  },
+  {
     "version": "0.9.5",
     "date": "December 15, 2026",
     "added": [

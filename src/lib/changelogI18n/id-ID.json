@@ -1,4 +1,20 @@
 {
+ "0.9.6": {
+  "added": [
+   "Tulis saat subagen bekerja: mereka tetap berjalan di latar belakang, agen langsung membaca pesanmu, dan setiap laporan masuk ke chat saat selesai. Berlaku untuk model Nyxs sendiri dan Claude Code.",
+   "Kirim masukan kini menerima hingga lima tangkapan layar: lepas di mana saja pada formulir, tempel, atau pilih beberapa file. Tak lagi meminta langkah reproduksi, dan Performa menggantikan Akun & tagihan.",
+   "Nomor PR yang terbuka tampil di bilah git dan di samping sesi yang membukanya di bilah samping."
+  ],
+  "improved": [
+   "Codex CLI memperbarui dirinya sendiri, jadi model GPT baru muncul di Penyedia tanpa instal ulang.",
+   "Model memeriksa indeks kode proyek sebelum mencari file demi file, sehingga lebih cepat menemukan kode.",
+   "Judul sesi tak lagi berakhir dengan kata terpotong seperti \"dari\" atau \"tanpa\"."
+  ],
+  "fixed": [
+   "Baris akun menampilkan Max untuk paket Ultra.",
+   "Di bilah samping yang sempit, panel pemakaian paket terpotong di kiri."
+  ]
+ },
  "0.9.5": {
   "added": [
    "Seret file atau folder dari panel File ke chat untuk menyebutnya.",

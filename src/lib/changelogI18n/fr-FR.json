@@ -1,4 +1,20 @@
 {
+ "0.9.6": {
+  "added": [
+   "Écrivez pendant que les sous-agents travaillent : ils continuent en arrière-plan, l'agent lit votre message tout de suite et chaque rapport arrive dans le chat quand il se termine. Fonctionne avec les modèles de Nyxs et avec Claude Code.",
+   "Envoyer un avis accepte jusqu'à cinq captures : déposez-les n'importe où sur le formulaire, collez-les ou choisissez plusieurs fichiers. Il ne demande plus d'étapes pour reproduire, et Performances remplace Compte et facturation.",
+   "Le numéro d'une PR ouverte s'affiche dans la barre git et à côté de la session qui l'a ouverte dans la barre latérale."
+  ],
+  "improved": [
+   "Le Codex CLI se met à jour tout seul : les nouveaux modèles GPT apparaissent dans Fournisseurs sans le réinstaller.",
+   "Les modèles consultent l'index de code du projet avant de chercher fichier par fichier, et trouvent le code plus vite.",
+   "Les titres des sessions ne se terminent plus sur un mot coupé comme « de » ou « sans »."
+  ],
+  "fixed": [
+   "La ligne du compte affichait Max pour un forfait Ultra.",
+   "Avec une barre latérale étroite, le panneau d'utilisation du forfait était coupé à gauche."
+  ]
+ },
  "0.9.5": {
   "added": [
    "Glissez un fichier ou un dossier du panneau Fichiers sur le chat pour le mentionner.",
