@@ -568,10 +568,9 @@ mod tests {
                 oauth_cancel(port);
                 // A cancel that came after its wait ended stays behind for this port.
                 oauth_cancel(port);
-                oauth_reserve(Some(port)).ok().map(|got| {
-                    assert_eq!(got, port);
-                    got
-                })
+                oauth_reserve(Some(port))
+                    .ok()
+                    .inspect(|&got| assert_eq!(got, port))
             })
             .expect("a released port could be reserved again");
         assert!(
