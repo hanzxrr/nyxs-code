@@ -13,6 +13,193 @@ export interface ChangelogEntry {
 
 export const CHANGELOG: ChangelogEntry[] = [
   {
+    "version": "0.9.4",
+    "date": "December 14, 2026",
+    "improved": [
+      "Nyxs opens faster. At start it loads only what the first screen needs, and only the language you use; the agent, the video tools and the rest load in the background once the app is on screen. The chat is ready up to 14% sooner, and the slower the computer, the more it shows.",
+      "Nyxs checks your settings files for changes with one call instead of six, and in an SSH project with one trip to the server instead of five. A file saved twice in the same instant is noticed too."
+    ],
+    "fixed": [
+      "When a reply hit the output token limit while writing a file, every later message in that chat failed with \"Tool result is missing for tool call\". The cut call is now reported to the model as not run, its card says it stopped instead of showing a change that never happened, and the agent goes on to do the work in smaller pieces."
+    ],
+    "card": {
+      "v": 1,
+      "slides": [
+        {
+          "title": {
+            "en-US": "Nyxs opens faster",
+            "es-ES": "Nyxs abre más rápido",
+            "fr-FR": "Nyxs s'ouvre plus vite",
+            "de-DE": "Nyxs startet schneller",
+            "it-IT": "Nyxs si apre prima",
+            "pt-BR": "Nyxs abre mais rápido",
+            "id-ID": "Nyxs terbuka lebih cepat",
+            "ja-JP": "起動がより速く",
+            "ko-KR": "더 빨라진 시작",
+            "hi-IN": "तेज़ शुरुआत"
+          },
+          "desc": {
+            "en-US": "At start it loads only what the first screen needs; the agent and the rest come after.",
+            "es-ES": "Al abrir carga solo lo que necesita la primera pantalla; el agente y lo demás, después.",
+            "fr-FR": "Au lancement, seul le premier écran est chargé ; l'agent et le reste viennent après.",
+            "de-DE": "Beim Start lädt nur der erste Bildschirm; der Agent und der Rest kommen danach.",
+            "it-IT": "All'avvio carica solo la prima schermata; l'agente e il resto arrivano dopo.",
+            "pt-BR": "Ao abrir, carrega só a primeira tela; o agente e o resto vêm depois.",
+            "id-ID": "Saat dibuka, hanya layar pertama yang dimuat; agen dan lainnya menyusul.",
+            "ja-JP": "起動時は最初の画面だけを読み込み、エージェントなどは後から読み込みます。",
+            "ko-KR": "시작할 때 첫 화면만 불러오고, 에이전트와 나머지는 나중에 불러옵니다.",
+            "hi-IN": "शुरू में सिर्फ़ पहली स्क्रीन लोड होती है; एजेंट और बाकी बाद में आते हैं।"
+          },
+          "scene": {
+            "kind": "mascot",
+            "steps": [
+              {
+                "pose": "wave"
+              },
+              {
+                "pose": "celebrate",
+                "label": {
+                  "en-US": "Ready sooner",
+                  "es-ES": "Lista antes",
+                  "fr-FR": "Prête plus tôt",
+                  "de-DE": "Schneller bereit",
+                  "it-IT": "Pronta prima",
+                  "pt-BR": "Pronta antes",
+                  "id-ID": "Siap lebih cepat",
+                  "ja-JP": "すぐに準備完了",
+                  "ko-KR": "더 빨리 준비",
+                  "hi-IN": "जल्दी तैयार"
+                }
+              }
+            ]
+          }
+        },
+        {
+          "title": {
+            "en-US": "Cut replies go on",
+            "es-ES": "Sigue tras un corte",
+            "fr-FR": "Reprise après coupure",
+            "de-DE": "Weiter nach Abbruch",
+            "it-IT": "Riprende dopo un taglio",
+            "pt-BR": "Segue após um corte",
+            "id-ID": "Lanjut setelah terpotong",
+            "ja-JP": "途中で切れても続行",
+            "ko-KR": "끊겨도 계속 진행",
+            "hi-IN": "कटने पर भी जारी"
+          },
+          "desc": {
+            "en-US": "A reply cut off mid-file no longer breaks the chat: the agent redoes it in smaller parts.",
+            "es-ES": "Si una respuesta se corta a mitad de un archivo, el chat sigue y lo rehace por partes.",
+            "fr-FR": "Une réponse coupée ne bloque plus le chat : l'agent refait le fichier par morceaux.",
+            "de-DE": "Bricht eine Antwort mitten in einer Datei ab, macht der Agent sie in Teilen neu.",
+            "it-IT": "Una risposta interrotta non blocca più la chat: l'agente rifà il file a pezzi.",
+            "pt-BR": "Uma resposta cortada não trava mais o chat: o agente refaz o arquivo por partes.",
+            "id-ID": "Balasan yang terpotong tak lagi merusak chat: agen membuat ulang file per bagian.",
+            "ja-JP": "ファイルの途中で返信が切れても、チャットは止まらず小分けに作り直します。",
+            "ko-KR": "답변이 파일 중간에 끊겨도 채팅이 멈추지 않고 나눠서 다시 작성합니다.",
+            "hi-IN": "जवाब बीच में कटने पर भी चैट नहीं रुकती: एजेंट फ़ाइल को हिस्सों में फिर बनाता है।"
+          },
+          "scene": {
+            "kind": "mascot",
+            "steps": [
+              {
+                "pose": "code",
+                "label": {
+                  "en-US": "Writing the page",
+                  "es-ES": "Escribe la página",
+                  "fr-FR": "Écrit la page",
+                  "de-DE": "Schreibt die Seite",
+                  "it-IT": "Scrive la pagina",
+                  "pt-BR": "Escreve a página",
+                  "id-ID": "Menulis halaman",
+                  "ja-JP": "ページを作成中",
+                  "ko-KR": "페이지 작성 중",
+                  "hi-IN": "पेज लिख रहा है"
+                }
+              },
+              {
+                "pose": "surprised",
+                "label": {
+                  "en-US": "Out of tokens",
+                  "es-ES": "Sin tokens",
+                  "fr-FR": "Plus de tokens",
+                  "de-DE": "Tokens alle",
+                  "it-IT": "Token finiti",
+                  "pt-BR": "Sem tokens",
+                  "id-ID": "Token habis",
+                  "ja-JP": "トークン切れ",
+                  "ko-KR": "토큰 소진",
+                  "hi-IN": "टोकन खत्म"
+                }
+              },
+              {
+                "pose": "code",
+                "label": {
+                  "en-US": "In smaller parts",
+                  "es-ES": "Por partes",
+                  "fr-FR": "Par morceaux",
+                  "de-DE": "In Teilen",
+                  "it-IT": "A pezzi",
+                  "pt-BR": "Por partes",
+                  "id-ID": "Per bagian",
+                  "ja-JP": "小分けに作成",
+                  "ko-KR": "나눠서 작성",
+                  "hi-IN": "हिस्सों में"
+                }
+              }
+            ]
+          }
+        },
+        {
+          "title": {
+            "en-US": "And also",
+            "es-ES": "Y además",
+            "fr-FR": "Et aussi",
+            "de-DE": "Und außerdem",
+            "it-IT": "E inoltre",
+            "pt-BR": "E também",
+            "id-ID": "Dan juga",
+            "ja-JP": "そのほか",
+            "ko-KR": "그리고",
+            "hi-IN": "और भी"
+          },
+          "desc": {
+            "en-US": "Settings are watched with less work, on this computer and over SSH.",
+            "es-ES": "Los ajustes se vigilan con menos trabajo, en este equipo y por SSH.",
+            "fr-FR": "Les réglages sont surveillés avec moins d'effort, ici et en SSH.",
+            "de-DE": "Einstellungen werden sparsamer überwacht, lokal und über SSH.",
+            "it-IT": "Le impostazioni si controllano con meno lavoro, qui e via SSH.",
+            "pt-BR": "As configurações são vigiadas com menos trabalho, aqui e por SSH.",
+            "id-ID": "Pengaturan dipantau dengan lebih hemat, di sini dan lewat SSH.",
+            "ja-JP": "設定の監視が軽くなりました。この PC でも SSH でも。",
+            "ko-KR": "설정 감시가 더 가벼워졌습니다. 이 PC와 SSH 모두.",
+            "hi-IN": "सेटिंग्स पर नज़र अब कम काम में, यहाँ भी और SSH पर भी।"
+          },
+          "scene": {
+            "kind": "list",
+            "items": [
+              {
+                "tag": "improved",
+                "text": {
+                  "en-US": "Settings checked in one call, one trip over SSH.",
+                  "es-ES": "Ajustes revisados en una llamada, un viaje por SSH.",
+                  "fr-FR": "Réglages vérifiés en un appel, un aller en SSH.",
+                  "de-DE": "Einstellungen in einem Aufruf geprüft, auch per SSH.",
+                  "it-IT": "Impostazioni controllate in una chiamata, anche SSH.",
+                  "pt-BR": "Configurações vistas numa chamada, uma ida por SSH.",
+                  "id-ID": "Pengaturan dicek dalam satu panggilan, juga SSH.",
+                  "ja-JP": "設定の確認を1回の呼び出しに。SSH でも1往復。",
+                  "ko-KR": "설정 확인을 한 번의 호출로, SSH도 한 번에.",
+                  "hi-IN": "सेटिंग्स की जाँच एक कॉल में, SSH पर भी एक बार।"
+                }
+              }
+            ]
+          }
+        }
+      ]
+    }
+  },
+  {
     "version": "0.9.3",
     "date": "December 14, 2026",
     "added": [

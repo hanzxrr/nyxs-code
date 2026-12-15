@@ -1,4 +1,13 @@
 {
+ "0.9.4": {
+  "improved": [
+   "Nyxs si apre più in fretta. All'avvio carica solo ciò che serve alla prima schermata, e solo la lingua che usi; l'agente, gli strumenti video e il resto si caricano in background quando l'app è già sullo schermo. La chat è pronta fino al 14% prima, e più il computer è lento, più si nota.",
+   "Nyxs controlla se i tuoi file di impostazioni sono cambiati con una sola chiamata invece di sei, e in un progetto SSH con un solo viaggio al server invece di cinque. Viene notato anche un file salvato due volte nello stesso istante."
+  ],
+  "fixed": [
+   "Quando una risposta raggiungeva il limite di token di output mentre scriveva un file, ogni messaggio successivo di quella chat falliva con \"Tool result is missing for tool call\". Ora la chiamata interrotta viene segnalata al modello come non eseguita, la sua scheda dice che si è fermata invece di mostrare una modifica mai avvenuta, e l'agente prosegue facendo il lavoro in parti più piccole."
+  ]
+ },
  "0.9.3": {
   "added": [
    "Il nome della sessione aperta è ora nella barra del titolo, sopra la chat. Fai clic per rinominare la sessione, oppure apri il suo menu dal pulsante accanto.",

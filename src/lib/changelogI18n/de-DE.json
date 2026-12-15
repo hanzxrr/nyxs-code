@@ -1,4 +1,13 @@
 {
+ "0.9.4": {
+  "improved": [
+   "Nyxs startet schneller. Beim Start lädt es nur, was der erste Bildschirm braucht, und nur deine Sprache; der Agent, die Video-Tools und der Rest laden im Hintergrund, sobald die App zu sehen ist. Der Chat ist bis zu 14 % früher bereit, und je langsamer der Computer, desto deutlicher.",
+   "Nyxs prüft deine Einstellungsdateien mit einem Aufruf statt sechs auf Änderungen, und in einem SSH-Projekt mit einem Weg zum Server statt fünf. Auch eine Datei, die im selben Moment zweimal gespeichert wird, fällt auf."
+  ],
+  "fixed": [
+   "Wenn eine Antwort beim Schreiben einer Datei das Limit für Ausgabe-Tokens erreichte, schlug danach jede Nachricht in diesem Chat mit \"Tool result is missing for tool call\" fehl. Der abgeschnittene Aufruf wird dem Modell jetzt als nicht ausgeführt gemeldet, seine Karte zeigt, dass er gestoppt wurde, statt einer Änderung, die nie stattfand, und der Agent macht die Arbeit in kleineren Teilen weiter."
+  ]
+ },
  "0.9.3": {
   "added": [
    "Der Name der offenen Sitzung steht jetzt in der Titelleiste über dem Chat. Klick darauf, um die Sitzung umzubenennen, oder öffne ihr Menü über die Schaltfläche daneben.",

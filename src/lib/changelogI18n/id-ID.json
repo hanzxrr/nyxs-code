@@ -1,4 +1,13 @@
 {
+ "0.9.4": {
+  "improved": [
+   "Nyxs terbuka lebih cepat. Saat dimulai, ia hanya memuat apa yang dibutuhkan layar pertama, dan hanya bahasa yang kamu pakai; agen, alat video, dan sisanya dimuat di latar belakang setelah aplikasi tampil. Chat siap hingga 14% lebih cepat, dan makin lambat komputernya, makin terasa.",
+   "Nyxs memeriksa perubahan file pengaturanmu dengan satu panggilan, bukan enam, dan di proyek SSH dengan satu kali ke server, bukan lima. File yang disimpan dua kali di saat yang sama juga terdeteksi."
+  ],
+  "fixed": [
+   "Saat balasan mencapai batas token output ketika sedang menulis file, setiap pesan berikutnya di chat itu gagal dengan \"Tool result is missing for tool call\". Kini panggilan yang terpotong dilaporkan ke model sebagai tidak dijalankan, kartunya menunjukkan bahwa ia berhenti alih-alih menampilkan perubahan yang tidak pernah terjadi, dan agen melanjutkan pekerjaan dalam bagian yang lebih kecil."
+  ]
+ },
  "0.9.3": {
   "added": [
    "Nama sesi yang terbuka kini ada di bilah judul, di atas chat. Klik untuk mengganti nama sesi, atau buka menunya lewat tombol di sebelahnya.",
