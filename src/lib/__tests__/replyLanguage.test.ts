@@ -37,6 +37,15 @@ describe("detectReplyLanguage", () => {
     expect(detectReplyLanguage("इस फ़ाइल में बग ठीक करो")).toBe("Hindi");
   });
 
+  it("reads everyday Indonesian as Indonesian, not as Spanish for its \"ya\"", () => {
+    expect(detectReplyLanguage("oke lanjut recon lebih dalam , jangan lupa pakai skill ya")).toBe("Indonesian");
+    expect(detectReplyLanguage("ya, kirim")).toBe("Indonesian");
+    expect(detectReplyLanguage("Ya siapkan PR")).toBe("Indonesian");
+    expect(detectReplyLanguage("woi aku indonesia kok tiba2 spanyol")).toBe("Indonesian");
+    expect(detectReplyLanguage("ya")).toBeNull();
+    expect(detectReplyLanguage("ya está hecho, revisa los tests")).toBe("Spanish");
+  });
+
   it("still detects ordinary Spanish and English", () => {
     expect(detectReplyLanguage("Haz que el botón de guardar use el mismo color que los demás")).toBe("Spanish");
     expect(detectReplyLanguage("Revisa los tests y dime qué falla")).toBe("Spanish");
