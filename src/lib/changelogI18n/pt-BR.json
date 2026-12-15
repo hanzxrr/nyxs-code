@@ -1,4 +1,19 @@
 {
+ "0.9.7": {
+  "added": [
+   "Um botão Tab na caixa de mensagem vazia aceita com um clique o próximo prompt sugerido."
+  ],
+  "improved": [
+   "A visualização de Alterações abre muito mais rápido com milhares de arquivos alterados no Windows.",
+   "Um turno que atinge o limite de passos ainda termina com seu cartão de encerramento, para você continuar a partir dele.",
+   "O relatório de um subagente em segundo plano diz que vem de um subagente, não de um comando em segundo plano.",
+   "Quando o agente não consegue acessar um arquivo fora do projeto, ele diz para você adicionar a pasta com + → Adicionar pasta."
+  ],
+  "fixed": [
+   "O Claude Code podia parar de iniciar após uma atualização interrompida; agora o Nyxs o restaura e espera as sessões ociosas antes de atualizar.",
+   "Mensagens informais em indonésio recebiam respostas em espanhol."
+  ]
+ },
  "0.9.6": {
   "added": [
    "Escreva enquanto os subagentes trabalham: eles seguem em segundo plano, o agente lê sua mensagem na hora e cada relatório chega ao chat quando termina. Funciona com os modelos do Nyxs e com o Claude Code.",

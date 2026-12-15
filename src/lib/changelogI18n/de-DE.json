@@ -1,4 +1,19 @@
 {
+ "0.9.7": {
+  "added": [
+   "Ein Tab-Knopf im leeren Nachrichtenfeld übernimmt den vorgeschlagenen nächsten Prompt per Klick."
+  ],
+  "improved": [
+   "Die Änderungsansicht öffnet sich unter Windows mit tausenden geänderten Dateien viel schneller.",
+   "Ein Zug, der sein Schrittlimit erreicht, endet trotzdem mit seiner Abschlusskarte, sodass du dort weitermachen kannst.",
+   "Der Bericht eines Subagenten im Hintergrund sagt, dass er von einem Subagenten kommt, nicht von einem Hintergrundbefehl.",
+   "Wenn der Agent eine Datei außerhalb des Projekts nicht erreicht, sagt er dir, ihren Ordner mit + → Ordner hinzufügen hinzuzufügen."
+  ],
+  "fixed": [
+   "Claude Code startete nach einem abgebrochenen Update manchmal nicht mehr; Nyxs repariert es jetzt und wartet vor dem Update auf ruhende Sitzungen.",
+   "Umgangssprachliche Nachrichten auf Indonesisch bekamen Antworten auf Spanisch."
+  ]
+ },
  "0.9.6": {
   "added": [
    "Schreib, während Subagenten arbeiten: Sie laufen im Hintergrund weiter, der Agent liest deine Nachricht sofort, und jeder Bericht kommt in den Chat, sobald er fertig ist. Funktioniert mit Nyxs' eigenen Modellen und mit Claude Code.",

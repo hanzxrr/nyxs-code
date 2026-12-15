@@ -1,4 +1,19 @@
 {
+ "0.9.7": {
+  "added": [
+   "Tombol Tab di kotak pesan yang kosong mengambil prompt berikutnya yang disarankan dengan satu klik."
+  ],
+  "improved": [
+   "Tampilan Perubahan terbuka jauh lebih cepat dengan ribuan file yang berubah di Windows.",
+   "Giliran yang mencapai batas langkah tetap berakhir dengan kartu penutupnya, jadi kamu bisa melanjutkan dari sana.",
+   "Laporan subagen latar belakang menyebut bahwa ia berasal dari subagen, bukan dari perintah latar belakang.",
+   "Saat agen tidak bisa memakai file di luar proyek, ia memintamu menambahkan foldernya lewat + → Tambah folder."
+  ],
+  "fixed": [
+   "Claude Code bisa berhenti berjalan setelah pembaruan yang terputus; kini Nyxs memulihkannya dan menunggu sesi yang diam sebelum memperbarui.",
+   "Pesan santai dalam bahasa Indonesia mendapat balasan dalam bahasa Spanyol."
+  ]
+ },
  "0.9.6": {
   "added": [
    "Tulis saat subagen bekerja: mereka tetap berjalan di latar belakang, agen langsung membaca pesanmu, dan setiap laporan masuk ke chat saat selesai. Berlaku untuk model Nyxs sendiri dan Claude Code.",

@@ -1,4 +1,19 @@
 {
+ "0.9.7": {
+  "added": [
+   "Un pulsante Tab nel campo messaggio vuoto prende con un clic il prossimo prompt suggerito."
+  ],
+  "improved": [
+   "La vista Modifiche si apre molto più in fretta con migliaia di file modificati su Windows.",
+   "Un turno che raggiunge il limite di passi termina comunque con la sua scheda finale, così puoi continuare da lì.",
+   "Il rapporto di un sub-agente in background dice che viene da un sub-agente, non da un comando in background.",
+   "Quando l'agente non può usare un file fuori dal progetto, ti dice di aggiungerne la cartella con + → Aggiungi cartella."
+  ],
+  "fixed": [
+   "Claude Code poteva non avviarsi più dopo un aggiornamento interrotto; ora Nyxs lo ripristina e attende le sessioni inattive prima di aggiornare.",
+   "I messaggi informali in indonesiano ricevevano risposte in spagnolo."
+  ]
+ },
  "0.9.6": {
   "added": [
    "Scrivi mentre i subagenti lavorano: continuano in background, l'agente legge subito il tuo messaggio e ogni report arriva in chat quando finisce. Funziona con i modelli di Nyxs e con Claude Code.",

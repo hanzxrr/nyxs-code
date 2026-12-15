@@ -13,6 +13,149 @@ export interface ChangelogEntry {
 
 export const CHANGELOG: ChangelogEntry[] = [
   {
+    "version": "0.9.7",
+    "date": "December 16, 2026",
+    "added": [
+      "A Tab button in the empty message box takes the suggested next prompt with a click."
+    ],
+    "improved": [
+      "The Changes view opens much faster with thousands of changed files on Windows.",
+      "A turn that reaches its step limit still ends with its wrap-up card, so you can continue from it.",
+      "A background sub-agent's report says it comes from a sub-agent, not from a background command.",
+      "When the agent can't reach a file outside the project, it tells you to add its folder with + → Add folder."
+    ],
+    "fixed": [
+      "Claude Code could stop starting after an update was interrupted; Nyxs now restores it and waits for idle sessions before updating.",
+      "Casual messages in Indonesian got replies in Spanish."
+    ],
+    "card": {
+      "v": 1,
+      "slides": [
+        {
+          "title": {
+            "en-US": "Take the suggestion",
+            "es-ES": "Acepta la sugerencia",
+            "fr-FR": "Prenez la suggestion",
+            "de-DE": "Vorschlag übernehmen",
+            "it-IT": "Usa il suggerimento",
+            "pt-BR": "Use a sugestão",
+            "id-ID": "Pakai saran",
+            "ja-JP": "提案を使う",
+            "ko-KR": "제안 사용하기",
+            "hi-IN": "सुझाव अपनाएँ"
+          },
+          "desc": {
+            "en-US": "A Tab button in the empty box writes the suggested next prompt with a click.",
+            "es-ES": "Un botón Tab en el cuadro vacío escribe el siguiente prompt sugerido con un clic.",
+            "fr-FR": "Un bouton Tab dans la zone vide écrit le prompt suggéré en un clic.",
+            "de-DE": "Ein Tab-Knopf im leeren Feld schreibt den vorgeschlagenen Prompt per Klick.",
+            "it-IT": "Un pulsante Tab nel campo vuoto scrive il prompt suggerito con un clic.",
+            "pt-BR": "Um botão Tab na caixa vazia escreve o prompt sugerido com um clique.",
+            "id-ID": "Tombol Tab di kotak kosong menulis prompt yang disarankan dengan satu klik.",
+            "ja-JP": "空の入力欄の Tab ボタンで、提案された次のプロンプトを入力できます。",
+            "ko-KR": "빈 입력창의 Tab 버튼으로 제안된 프롬프트를 한 번에 입력합니다.",
+            "hi-IN": "खाली बॉक्स का Tab बटन सुझाया गया अगला प्रॉम्प्ट एक क्लिक में लिखता है।"
+          },
+          "scene": { "kind": "icon", "icon": "keyboard" }
+        },
+        {
+          "title": {
+            "en-US": "Claude Code starts again",
+            "es-ES": "Claude Code arranca",
+            "fr-FR": "Claude Code redémarre",
+            "de-DE": "Claude Code startet",
+            "it-IT": "Claude Code riparte",
+            "pt-BR": "Claude Code volta",
+            "id-ID": "Claude Code jalan lagi",
+            "ja-JP": "Claude Code が起動",
+            "ko-KR": "Claude Code 다시 실행",
+            "hi-IN": "Claude Code फिर चालू"
+          },
+          "desc": {
+            "en-US": "An interrupted update no longer leaves it unable to start: Nyxs restores it.",
+            "es-ES": "Una actualización interrumpida ya no impide que arranque: Nyxs lo restaura.",
+            "fr-FR": "Une mise à jour interrompue ne l'empêche plus de démarrer : Nyxs le répare.",
+            "de-DE": "Ein abgebrochenes Update verhindert den Start nicht mehr: Nyxs repariert es.",
+            "it-IT": "Un aggiornamento interrotto non ne blocca più l'avvio: Nyxs lo ripristina.",
+            "pt-BR": "Uma atualização interrompida não impede mais o início: o Nyxs o restaura.",
+            "id-ID": "Pembaruan yang terputus tak lagi membuatnya gagal jalan: Nyxs memulihkannya.",
+            "ja-JP": "中断した更新で起動できなくなっても、Nyxs が復元します。",
+            "ko-KR": "중단된 업데이트로 실행이 막혀도 Nyxs가 복구합니다.",
+            "hi-IN": "अधूरा अपडेट अब इसे रोकता नहीं: Nyxs इसे ठीक कर देता है।"
+          },
+          "scene": {
+            "kind": "terminal",
+            "lines": [
+              { "kind": "cmd", "text": "claude --version" },
+              { "kind": "ok", "text": "2.1.348 (Claude Code)" }
+            ]
+          }
+        },
+        {
+          "title": {
+            "en-US": "And also",
+            "es-ES": "Y además",
+            "fr-FR": "Et aussi",
+            "de-DE": "Außerdem",
+            "it-IT": "E inoltre",
+            "pt-BR": "E também",
+            "id-ID": "Dan juga",
+            "ja-JP": "その他",
+            "ko-KR": "그리고",
+            "hi-IN": "और भी"
+          },
+          "desc": {
+            "en-US": "Smaller changes in this version.",
+            "es-ES": "Cambios más pequeños de esta versión.",
+            "fr-FR": "Petits changements de cette version.",
+            "de-DE": "Kleinere Änderungen dieser Version.",
+            "it-IT": "Modifiche minori di questa versione.",
+            "pt-BR": "Mudanças menores desta versão.",
+            "id-ID": "Perubahan kecil di versi ini.",
+            "ja-JP": "このバージョンの細かな変更。",
+            "ko-KR": "이번 버전의 작은 변경 사항.",
+            "hi-IN": "इस संस्करण के छोटे बदलाव।"
+          },
+          "scene": {
+            "kind": "list",
+            "items": [
+              {
+                "tag": "improved",
+                "text": {
+                  "en-US": "Changes opens much faster with thousands of files.",
+                  "es-ES": "Cambios abre mucho más rápido con miles de archivos.",
+                  "fr-FR": "Modifications s'ouvre bien plus vite avec beaucoup de fichiers.",
+                  "de-DE": "Änderungen öffnet mit tausenden Dateien viel schneller.",
+                  "it-IT": "Modifiche si apre molto più in fretta con migliaia di file.",
+                  "pt-BR": "Alterações abre bem mais rápido com milhares de arquivos.",
+                  "id-ID": "Perubahan terbuka jauh lebih cepat dengan ribuan file.",
+                  "ja-JP": "大量のファイルでも変更ビューがすぐ開きます。",
+                  "ko-KR": "파일이 많아도 변경 사항이 훨씬 빨리 열립니다.",
+                  "hi-IN": "हज़ारों फ़ाइलों के साथ भी बदलाव जल्दी खुलते हैं।"
+                }
+              },
+              {
+                "tag": "improved",
+                "text": {
+                  "en-US": "A turn at its step limit still ends with its card.",
+                  "es-ES": "Un turno que llega al límite de pasos acaba con su tarjeta.",
+                  "fr-FR": "Un tour arrivé à sa limite d'étapes finit avec sa carte.",
+                  "de-DE": "Ein Zug am Schrittlimit endet trotzdem mit seiner Karte.",
+                  "it-IT": "Un turno al limite di passi finisce comunque con la sua scheda.",
+                  "pt-BR": "Um turno no limite de passos ainda termina com seu cartão.",
+                  "id-ID": "Giliran di batas langkah tetap berakhir dengan kartunya.",
+                  "ja-JP": "ステップ上限に達したターンもカードで終わります。",
+                  "ko-KR": "단계 한도에 닿은 턴도 카드로 끝납니다.",
+                  "hi-IN": "स्टेप सीमा पर पहुँचा टर्न भी अपने कार्ड के साथ ख़त्म होता है।"
+                }
+              }
+            ]
+          }
+        }
+      ]
+    }
+  },
+  {
     "version": "0.9.6",
     "date": "December 15, 2026",
     "added": [
