@@ -13,13 +13,22 @@ import {
   fetchClaudePlanUsage,
   hasLiveClaudeCodeProcess,
   type ContextBreakdown,
+  type PlanUsage,
 } from "@/lib/claudeCode";
+import { lastClaudeCodePlan } from "@/lib/useClaudeCodeStatus";
 import { claudeCodeCompactWindow } from "@/lib/claudeCodeCompactWindow";
 import { contextModelKey, contextUsedOf, readClaudeWindows, rememberContextReading, saveClaudeWindows, useContextReading, useRealWindow, withRealWindow } from "@/lib/claudeContextReadings";
 import { EFFORT_LEVELS, type EffortLevel } from "@/lib/effort";
 import { getContextWindow, getModel } from "@/lib/models";
 import type { Settings } from "@/lib/settings";
 import { useSettings } from "@/lib/useSettings";
+
+/** Claude Code's usage names the plan from `subscription_type` alone, which says "max" for an
+ *  Ultra account too; the account's own status tells the upper tier apart (as Settings shows it). */
+const withAccountPlan = (usage: PlanUsage | null): PlanUsage | null =>
+  usage && { ...usage, subscription: lastClaudeCodePlan() || usage.subscription };
+const loadClaudePlanUsage = (force?: boolean) => fetchClaudePlanUsage(force).then(withAccountPlan);
+const cachedClaudeAccountUsage = () => withAccountPlan(cachedClaudePlanUsage());
 
 // Out of the hook: the React Compiler can't compile a function with `import()` in it.
 const loadContextEstimate = () => import("./contextEstimate");
@@ -180,8 +189,8 @@ export function useModelContext({ model, settings, workspace, effort, messages, 
   const cachedContextDetails = useCallback(() => lastDetails.get(detailsKey) ?? null, [detailsKey]);
   const loadCliPlanUsage = useCallback(() => (usageCli ? fetchAgentCliPlanUsage(usageCli) : Promise.resolve(null)), [usageCli]);
   const cachedCliPlanUsage = useCallback(() => (usageCli ? cachedAgentCliPlanUsage(usageCli) : null), [usageCli]);
-  const loadPlanUsage = usesClaudeCode ? fetchClaudePlanUsage : usageCli ? loadCliPlanUsage : undefined;
-  const cachedPlanUsage = usageCli ? cachedCliPlanUsage : cachedClaudePlanUsage;
+  const loadPlanUsage = usesClaudeCode ? loadClaudePlanUsage : usageCli ? loadCliPlanUsage : undefined;
+  const cachedPlanUsage = usageCli ? cachedCliPlanUsage : cachedClaudeAccountUsage;
   // Asking for the plan limits spawns the CLI (a few seconds): start it as soon as one of its
   // models is in use, so the panel opens on a fresh reading.
   useEffect(() => {

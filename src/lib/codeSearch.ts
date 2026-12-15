@@ -11,7 +11,7 @@ import { localDate } from "@/lib/localDate";
  *  agents (`search_code` on the nyxs-search MCP server). */
 export const CODE_SEARCH_DESCRIPTION = `Search this project's code by name and by meaning at once. Returns the passages that match best (path, line range and the code), best first: found by their words (exact names such as normalizeProject or rag_search, and the words inside them) and, when the project has a semantic index, by what the code does.
 
-Use it to find where something is implemented, defined or used when you don't know the file: "where is a session's effort saved", "normalizeProject", "retry after a rate limit". Then Read the most promising paths. For every exact occurrence of a literal string or a regex, use Grep instead; when you already know the file, just Read it.
+Use it FIRST whenever you don't know which file holds something, before any Grep or Glob: one query here replaces guessing words over several Greps. "where is a session's effort saved", "normalizeProject", "retry after a rate limit". Then Read the most promising paths. For every exact occurrence of a literal string or a regex, use Grep instead; when you already know the file, just Read it.
 
 Input: \`query\`; optional \`limit\` (how many passages, default from settings) and \`path\`, a folder, file or glob to search within ("src/lib", "*.tsx", "src/**/*.rs").`;
 

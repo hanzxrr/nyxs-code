@@ -26,6 +26,9 @@ beforeAll(() => {
   Element.prototype.getBoundingClientRect = function () { return rect(...(boxes[this.id] ?? [0, 0, 1000, 800])); };
   const attach = Element.prototype.attachShadow;
   Element.prototype.attachShadow = function (init) { return (tree = attach.call(this, init)); };
+  // The bridge fetches the page's /favicon.ico when it loads. A real request answered after the
+  // file's jsdom was gone failed CI with "window is not defined"; this one ends at once.
+  (window as unknown as { fetch: unknown }).fetch = () => Promise.reject(new Error("no network in tests"));
   new Function(readFileSync("src-tauri/src/agent/preview_agent.js", "utf8"))();
 });
 

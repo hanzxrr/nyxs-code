@@ -395,6 +395,8 @@ export function GitBar({
       {prOpen ? (
         <span className="flex min-w-0 items-center gap-1.5 text-text-200">
           <GitPullRequest className={cn("h-4 w-4 shrink-0", prOpen.status === "draft" ? "text-text-400" : "text-green-600 dark:text-green-400")} />
+          <span className="shrink-0 font-medium tabular-nums text-text-100">#{prOpen.number}</span>
+          <span className="shrink-0 text-text-400" aria-hidden>·</span>
           <span className="shrink-0">{prOpen.base || state.defaultBranch || "main"}</span>
           <ArrowRight className="h-3.5 w-3.5 shrink-0 text-text-400" />
           <span className="truncate">{prOpen.head || state.branch}</span>
@@ -467,8 +469,8 @@ export function GitBar({
           {prOpen.local && (
             <GitPushButton workspace={workspace} branch={state.branch} version={state} disabled={disabled} className={btn} onPushed={() => void load(true)} />
           )}
-          <button type="button" onClick={() => prOpen.url && openExternalUrl(prOpen.url)} className={cn(btn, "shrink-0 rounded-[6px]")}>
-            {t.viewPr}
+          <button type="button" onClick={() => prOpen.url && openExternalUrl(prOpen.url)} className={cn(btn, "shrink-0 rounded-[6px] tabular-nums")}>
+            {t.viewPr} #{prOpen.number}
           </button>
           <div ref={menuRef} className="relative shrink-0">
             <button

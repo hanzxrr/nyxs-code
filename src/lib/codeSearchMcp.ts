@@ -16,7 +16,8 @@ const PROTOCOL_VERSION = "2025-06-18";
 
 const INSTRUCTIONS =
   "Search the open project's code by name and by meaning at once with search_code: it finds where something is implemented, defined or used when you don't know the file, " +
-  "including exact names and the words inside them. Use it before reading files at random; use Grep for every exact occurrence of a literal string or a regex. " +
+  "including exact names and the words inside them. Whenever you don't know which file holds something, call search_code FIRST, before any Grep, Glob or Explore agent: " +
+  "one query replaces guessing words over several Greps. Use Grep only for exact names you already know and for every occurrence of a literal string or a regex. " +
   "search_history finds what happened before in the project (past sessions and their summaries, saved memories, commits): use it when the user refers to earlier work.";
 
 const CODE_SCHEMA: Json = {

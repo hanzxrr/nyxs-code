@@ -1,7 +1,7 @@
 // @vitest-environment jsdom
 import { act, renderHook } from "@testing-library/react";
 import { describe, expect, it, vi } from "vitest";
-import type { ContextBreakdown } from "@/lib/claudeCode";
+import type { ContextBreakdown, PlanUsage } from "@/lib/claudeCode";
 import type { EffortLevel } from "@/lib/effort";
 import type { ModelInfo } from "@/lib/models";
 import type { Settings } from "@/lib/settings";
@@ -38,10 +38,13 @@ vi.mock("@/lib/claudeCode", async (importOriginal) => {
     fetchClaudeCodeBaseline: baseline,
     fetchClaudeCodeContext: session.live,
     fetchClaudeCodeSessionContext: session.resumed,
-    fetchClaudePlanUsage: async () => null,
-    cachedClaudePlanUsage: () => null,
+    fetchClaudePlanUsage: async () => plan.usage,
+    cachedClaudePlanUsage: () => plan.usage,
   };
 });
+
+const plan = vi.hoisted(() => ({ usage: null as PlanUsage | null, account: "" }));
+vi.mock("@/lib/useClaudeCodeStatus", () => ({ lastClaudeCodePlan: () => plan.account }));
 
 const claude: ModelInfo = {
   id: "claude-opus-test",
@@ -73,6 +76,20 @@ const options = (model: ModelInfo) => ({
 });
 
 describe("useModelContext", () => {
+  it("names Claude Code's plan from the account, which tells Ultra apart from Max", async () => {
+    plan.usage = { subscription: "Max", limits: [] };
+    plan.account = "Ultra";
+    const { result } = renderHook(() => useModelContext(options(claude)));
+    await act(async () => {});
+
+    expect(result.current.cachedPlanUsage()?.subscription).toBe("Ultra");
+    expect((await result.current.loadPlanUsage?.())?.subscription).toBe("Ultra");
+    // Before the account's status is known, the usage's own name stays.
+    plan.account = "";
+    expect(result.current.cachedPlanUsage()?.subscription).toBe("Max");
+    plan.usage = null;
+  });
+
   it("gives other providers an estimated breakdown", async () => {
     const { result } = renderHook(() => useModelContext(options(deepseek)));
     await act(async () => {});

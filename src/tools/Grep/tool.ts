@@ -1,6 +1,7 @@
 import { invoke } from "@/lib/ipc";
 import { tool } from "ai";
 import { z } from "zod";
+import { ragConfig } from "@/lib/rag";
 import { getGrepDescription } from "@/tools/Grep/prompt";
 import type { ToolContext } from "@/tools/context";
 import { checkGate } from "@/tools/gate";
@@ -12,7 +13,8 @@ import * as Names from "@/tools/toolNames";
 export function createGrepTool(ctx: ToolContext) {
   const { workspace, scope, resolveRead, gate, gateRead, readDenied } = ctx;
   return tool({
-    description: getGrepDescription(),
+    // Same condition agentTools.ts adds retrieve_context with.
+    description: getGrepDescription(ragConfig().enabled),
     inputSchema: z.object({
       pattern: z.string().describe("Regular expression to search for (Rust regex syntax: no lookahead/backreferences)."),
       glob: z.string().optional().describe('File filter, e.g. "*.ts" or "**/*.tsx".'),
