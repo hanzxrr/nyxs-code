@@ -459,7 +459,7 @@ describe("runAgentTurn", () => {
             return "written";
           },
         });
-        const { model, prompts } = scripted((p, n) => {
+        const { model, prompts } = scripted((_p, n) => {
           if (n === 1) return cutWrite("w1");
           if (n === 2) return [call("w2", "Write", { file_path: "index.html", content: "<html></html>" }), finish("tool-calls")];
           return [...text("Split into three files."), finish("stop")];
