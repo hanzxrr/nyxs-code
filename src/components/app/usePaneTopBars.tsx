@@ -27,10 +27,13 @@ interface PaneTopBar {
   /** The wrap-up its last reply ended with, and the tasks it proposed (WrapUpTray). */
   wrapUp: WrapUp | null;
   proposals: { title: string; message: string }[];
+  /** The next-prompt suggestion for its last reply (the active session's only), which the card
+   *  offers as a reply when the wrap-up offers none. */
+  suggestion: string | null;
 }
 
 /** The bars over each pane's composer. */
-export function usePaneTopBars({ activeId, usesClaudeCode, effectiveModel, settings, paneChats, streamingIds, workspace, h }: Pick<AppScope, "activeId" | "usesClaudeCode" | "effectiveModel" | "settings" | "paneChats" | "streamingIds" | "workspace" | "h">) {
+export function usePaneTopBars({ activeId, usesClaudeCode, effectiveModel, settings, paneChats, streamingIds, workspace, h, shownSuggestion }: Pick<AppScope, "activeId" | "usesClaudeCode" | "effectiveModel" | "settings" | "paneChats" | "streamingIds" | "workspace" | "h" | "shownSuggestion">) {
   "use no memo"; // App isn't compiled either: what it memoizes, it memoizes by hand.
   const usesClaudeCodeIn = (chat: Chat) => (chat.id === activeId ? usesClaudeCode : getModel(chat.model ?? effectiveModel, settings)?.provider === "claude-code");
   // The bars over each pane's composer, built again only when what they show changes.
@@ -46,6 +49,7 @@ export function usePaneTopBars({ activeId, usesClaudeCode, effectiveModel, setti
     lastId: c.messages[c.messages.length - 1]?.id ?? null,
     wrapUp: lastWrapUpOf(c.messages[c.messages.length - 1]) ?? null,
     proposals: proposalsOf(c.messages[c.messages.length - 1]),
+    suggestion: c.id === activeId ? (shownSuggestion ?? null) : null,
   })))}`;
   const paneTopBars = useMemo(() => {
     const bars = JSON.parse(topBarKey) as PaneTopBar[];
@@ -54,7 +58,7 @@ export function usePaneTopBars({ activeId, usesClaudeCode, effectiveModel, setti
         <ModBand sessionKey={b.id} isWorking={b.working} />
         {b.claudeCode && <PlanLimitBar chatId={b.id} />}
         <SessionRecap chatId={b.id} lastId={b.lastId} streaming={b.working} wrappedUp={!!b.wrapUp} read={h.recapInput} />
-        {(b.wrapUp || b.proposals.length > 0) && b.lastId && !b.working && <WrapUpTray key={b.lastId} chatId={b.id} replyId={b.lastId} wrapUp={b.wrapUp} proposals={b.proposals} />}
+        {(b.wrapUp || b.proposals.length > 0) && b.lastId && !b.working && <WrapUpTray key={b.lastId} chatId={b.id} replyId={b.lastId} wrapUp={b.wrapUp} proposals={b.proposals} suggestion={b.suggestion ?? undefined} />}
         {b.goal && (
           <GoalCard
             chatId={b.id}

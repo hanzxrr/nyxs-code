@@ -24,15 +24,20 @@ export function WrapUpTray({
   replyId,
   wrapUp,
   proposals = [],
+  suggestion,
 }: {
   chatId: string;
   replyId: string;
   wrapUp?: WrapUp | null;
   proposals?: { title: string; message: string }[];
+  /** The next-prompt suggestion for this reply: offered as the reply when the wrap-up has none. */
+  suggestion?: string;
 }) {
   const t = useTranslations().wrapUp;
   const [closed, setClosed] = useState(() => wrapUpClosed(replyId));
   if (closed || (!wrapUp && !proposals.length)) return null;
+  // Models often leave `replies` out: the suggestion the app guessed for this reply stands in.
+  const replies = wrapUp?.replies?.length ? wrapUp.replies : suggestion ? [suggestion] : [];
 
   const close = () => {
     closeWrapUp(replyId);
@@ -63,9 +68,9 @@ export function WrapUpTray({
                 <span className="min-w-0">{wrapUp.question}</span>
               </p>
             )}
-            {!!wrapUp.replies?.length && (
+            {!!replies.length && (
               <div className="mt-2 flex flex-wrap gap-1.5">
-                {wrapUp.replies.map((reply) => (
+                {replies.map((reply) => (
                   <Button key={reply} onClick={() => sendAsUser(chatId, reply)} className="h-7 px-2.5 text-[12.5px]">
                     {reply}
                   </Button>

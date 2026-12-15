@@ -772,7 +772,7 @@ export default function App() {
     appearance, queue, chatWidth, commandRunEnv, restorableMsgIds, h, retryAssistant, editUserMessage, forkMessage, permissionMode, streaming, tChat,
     chatInputProps, shownSuggestion, t, projectsApi, modelOptions, effectiveModel, shownIds, pending,
   });
-  const paneTopBars = usePaneTopBars({ activeId, usesClaudeCode, effectiveModel, settings, paneChats, streamingIds, workspace, h });
+  const paneTopBars = usePaneTopBars({ activeId, usesClaudeCode, effectiveModel, settings, paneChats, streamingIds, workspace, h, shownSuggestion });
   /** One session's conversation and composer: a pane of the chat area, or the thread open in
    *  its project's panel ("Steer this thread…"). */
   function renderPane(chat: Chat, key: string | number, inSplit: boolean) {
