@@ -860,6 +860,19 @@ function SidebarView(props: SidebarProps) {
                       <ChevronDown className={cn("w-3 h-3 transition-transform", nestedFolded && "-rotate-90")} />
                     </span>
                   )}
+                  {pr && (
+                    // The number to find the session that opened a PR seen on GitHub. Steps aside
+                    // on hover, like the age, where the row's menu button comes.
+                    <span
+                      aria-hidden
+                      className={cn(
+                        "shrink-0 text-[11.5px] tabular-nums text-text-500 transition-opacity",
+                        menuOpen ? "opacity-0" : "group-hover:opacity-0",
+                      )}
+                    >
+                      #{pr.number}
+                    </span>
+                  )}
                   {byProject && (
                     <span
                       className={cn(
