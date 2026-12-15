@@ -64,6 +64,24 @@ menu item, setting or view added, renamed or removed) also updates every picture
 in the same task. How to find and update them: skill `nyxs-site-pictures`. If it can't be done
 then, the final message says so and lists the pictures left out of date.
 
+### Tests must pass on Linux and macOS too, and CI is checked before the push
+
+CI runs the web and e2e jobs on Ubuntu and Rust on Ubuntu, macOS and Windows; every run costs
+money. Tests written on this Windows PC have failed only there, so:
+
+- **Nothing depends on the OS's order or timing.** Sort what a directory listing returns before
+  comparing (ext4 lists by hash, NTFS by name); don't release a port and reserve the same number
+  again (another test can get it); no real network (fake `fetch`, local fixtures) and no fixed
+  sleeps waiting for something async: wait for the event itself. Paths through `path.join`, not
+  `\`; line endings normalized before comparing text.
+- **Before a push: `npm run ci:local`** (`scripts/ci-local.mjs`), the same steps as CI for the
+  areas the change touches, stopping at the first failure: fmt, lint, types and build here, and
+  vitest and the Linux side of Rust in Docker on Ubuntu 22.04, as CI runs them (it starts Docker
+  Desktop when it isn't running). The pre-push hook (`.githooks/`, on after `npm install`) runs
+  it on the commits being pushed. Never push with `--no-verify` to skip it.
+- **One job red, the rest green:** read its log; a flaky test gets `gh run rerun <id> --failed`
+  (only that job), and its fix goes with the next real change, not a push of its own.
+
 ### No AI attribution in git
 
 Commits carry no `Co-Authored-By: Claude …` (or any other model's) trailer, and PR bodies no

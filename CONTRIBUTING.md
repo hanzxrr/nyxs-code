@@ -33,14 +33,18 @@ certificate, put its name in `NYXS_DEV_SIGN_IDENTITY`; `-` turns the signing off
 
 ## Checks
 
-The same ones CI runs:
+The same ones CI runs, for the parts your change touches, stopping at the first failure:
 
 ```bash
-node node_modules/typescript/bin/tsc -p tsconfig.app.json --noEmit   # types (`tsc -p .` checks nothing)
-npm test                                                              # vitest
-npm run lint
-cd src-tauri && cargo clippy --all-targets --locked -- -D warnings && cargo test --lib --locked
+npm run ci:local                     # fmt, lint, types and build here; vitest and Rust on Ubuntu in Docker
+npm run ci:local -- --all            # every part, whatever changed
+npm run ci:local -- --no-linux       # without Docker (vitest then runs on Windows, which CI never does)
 ```
+
+`npm install` turns on a pre-push hook (`.githooks/pre-push`) that runs them on the commits you
+push. Tests that pass on Windows have failed on
+CI's Linux on directory order, port reuse and timing: see "Tests must pass on Linux and macOS too"
+in `NYXS.md`.
 
 Component tests (`*.test.tsx`) use jsdom and Testing Library; the rest run in Node.
 

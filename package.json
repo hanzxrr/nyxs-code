@@ -9,6 +9,7 @@
     "dev:tauri": "node scripts/build-remote-helpers.mjs --if-stale && node scripts/build-whatsapp-helper.mjs --if-stale && node scripts/dev-server.mjs",
     "build": "tsc -b && vite build",
     "lint": "oxlint .",
+    "ci:local": "node scripts/ci-local.mjs",
     "preview": "vite preview",
     "tauri": "tauri",
     "test": "vitest run",
@@ -17,7 +18,8 @@
     "test:e2e-native": "node e2e-native/run.ts",
     "release:notes": "node scripts/release-notes.mjs",
     "remote:build": "node scripts/build-remote-helpers.mjs",
-    "whatsapp:build": "node scripts/build-whatsapp-helper.mjs"
+    "whatsapp:build": "node scripts/build-whatsapp-helper.mjs",
+    "prepare": "node -e \"try{require('child_process').execSync('git config core.hooksPath .githooks',{stdio:'ignore'})}catch{}\""
   },
   "dependencies": {
     "@ai-sdk/anthropic": "^3.0.81",

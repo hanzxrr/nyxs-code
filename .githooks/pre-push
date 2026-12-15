@@ -1,0 +1,4 @@
+#!/bin/sh
+# Runs CI's checks on the commits being pushed (scripts/ci-local.mjs), so a red run never goes
+# out. Turned on by `npm install` (package.json "prepare"); git passes the pushes on stdin.
+exec node "$(git rev-parse --show-toplevel)/scripts/ci-local.mjs" --pre-push "$@"
