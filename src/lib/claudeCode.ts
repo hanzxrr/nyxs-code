@@ -2,7 +2,7 @@ import { invoke } from "@/lib/ipc";
 import type { ModelMessage } from "ai";
 import { endAcpChat } from "./acpProcesses";
 import { BROWSER_MCP_SERVER } from "./browserTools";
-import { CLI_VIDEO_PROMPT, VIDEO_MCP_SERVER } from "./videoTools";
+import { CLI_VIDEO_PROMPT, VIDEO_MCP_SERVER } from "./videoToolCatalog";
 import { CLI_SESSIONS_PROMPT as CLAUDE_SESSIONS_PROMPT, SESSIONS_MCP_SERVER } from "./sessionTools";
 import { mcpNamer, projectPromptFor } from "./projects/projectPrompt";
 import { projectRoleOf } from "./projects/projectDirectory";

@@ -33,7 +33,7 @@ import { sessionBridge } from "@/lib/sessionBridge";
 import { addSkillTools } from "@/tools/Skill/tool";
 import { createTodoWriteTool } from "@/tools/TodoWrite/tool";
 import { addVideoTools } from "@/tools/Video/tool";
-import { videoCallReadOnly, videoEditToolNames, videoToolFor } from "@/lib/videoTools";
+import { videoCallReadOnly, videoEditToolNames, videoToolNameOf } from "@/lib/videoToolCatalog";
 import { createWatchVideoTool } from "@/tools/WatchVideo/tool";
 import { createMusicTool } from "@/tools/Music/tool";
 import { IMAGE_GEN_TOOL, createImageGenTool, imageGenAvailable } from "@/tools/ImageGen/tool";
@@ -166,10 +166,10 @@ function blockInPlanMode(tools: ToolSet): void {
     if (name === "VideoBatch" || name === "VideoEditor") {
       // A batch of only reads (or an editor call that only lists/reads) changes nothing, so it
       // stays usable like the reads themselves.
-      const def = videoToolFor(name);
+      const video = videoToolNameOf(name);
       tools[name] = {
         ...t,
-        execute: async (input: unknown, options: Parameters<typeof run>[1]) => (def && videoCallReadOnly(def, input) ? run(input, options) : planModeBlockMessage(name)),
+        execute: async (input: unknown, options: Parameters<typeof run>[1]) => (video && videoCallReadOnly(video, input) ? run(input, options) : planModeBlockMessage(name)),
       };
     } else if (PLAN_MODE_BLOCKED_TOOLS.has(name)) {
       tools[name] = { ...t, execute: async () => planModeBlockMessage(name) };

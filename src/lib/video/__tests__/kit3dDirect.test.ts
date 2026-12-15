@@ -1,5 +1,5 @@
-import { describe, expect, it, vi } from "vitest";
-import { VIDEO_SKILL } from "@/lib/video/videoSkill";
+import { beforeAll, describe, expect, it, vi } from "vitest";
+import { loadVideoGuide } from "@/lib/video/videoSkill";
 
 // Remotion is only installed in the runtime. The kit takes a seeded number from it, nothing else.
 vi.mock("remotion", () => ({
@@ -627,7 +627,10 @@ describe("the clock of a narrated scene", () => {
 });
 
 describe("the recipe the agent reads", () => {
-  const guide = VIDEO_SKILL.body;
+  let guide = "";
+  beforeAll(async () => {
+    guide = await loadVideoGuide();
+  });
 
   it("tells it to direct by name, with the pieces there are", () => {
     for (const piece of ["Direct a scene by name", "direct({", "<Directed scene=", "<Actor name=", "stage({", "clock(words, LINES)", "scene.cue(", "scene.rests(", "<Marks stage=", "overview(S)", "scene.describe()"]) expect(guide, piece).toContain(piece);

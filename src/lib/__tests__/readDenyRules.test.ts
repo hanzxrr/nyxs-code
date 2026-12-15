@@ -1,5 +1,9 @@
-import { describe, it, expect, vi, beforeEach } from "vitest";
+import { beforeAll, describe, it, expect, vi, beforeEach } from "vitest";
 import type { ToolSet } from "ai";
+import { loadVideoTools } from "@/lib/videoToolCatalog";
+
+// buildTools needs the video tools in, as a turn loads them first.
+beforeAll(() => loadVideoTools());
 
 let snapshot: Record<string, unknown> = {};
 /** Settings of folders other than the open one (whose settings are `snapshot`). */

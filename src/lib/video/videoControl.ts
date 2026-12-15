@@ -35,6 +35,9 @@ import {
   undo as storeUndo,
 } from "./timelineStore";
 import { listProjects, readTimeline, writeTimeline, type VideoProjectInfo } from "./videoApi";
+import { isVideoChatOnScreen, resetVideoChatsForTests, stopVideoChat, videoChatStopped, workspaceOfVideoChat } from "./videoChats";
+
+export { chatInPlanMode, isVideoChatOnScreen, noteVideoChatTurn, setVideoAgentStopper, setVideoChatContext } from "./videoChats";
 
 /** Something the video can't play as it stands: one scene, or a build that didn't go through.
  *  The player keeps working with the last good version, so these are shown quietly. */
@@ -132,39 +135,6 @@ export function registerEditorShell(next: EditorShell): () => void {
   };
 }
 
-// What the app tells this module about its chats.
-
-let activeChat: () => string | undefined = () => undefined;
-let workspaceOfChat: (chat: string) => string | null | undefined = () => undefined;
-let abortChat: (chat: string) => void = () => undefined;
-
-/** useChatViews says which chat is on screen and what folder each one has. */
-export function setVideoChatContext(ctx: { active: () => string | undefined; workspaceOf: (chat: string) => string | null | undefined }): void {
-  activeChat = ctx.active;
-  workspaceOfChat = ctx.workspaceOf;
-}
-
-/** The app says how to stop a chat's turn, for the editor's Stop button. */
-export function setVideoAgentStopper(stop: (chat: string) => void): void {
-  abortChat = stop;
-}
-
-const planChats = new Set<string>();
-const stoppedChats = new Set<string>();
-
-/** A turn starts in `chat`: the user's Stop lasts until they send something, and the MCP path
- *  has no other way to learn the chat's permission mode. */
-export function noteVideoChatTurn(chat: string | undefined, permissionMode: string): void {
-  if (!chat) return;
-  stoppedChats.delete(chat);
-  if (permissionMode === "plan") planChats.add(chat);
-  else planChats.delete(chat);
-}
-
-export function chatInPlanMode(chat: string | undefined): boolean {
-  return !!chat && planChats.has(chat);
-}
-
 /** Who is asking: the chat its agent runs in, and for the built-in models what they have at hand. */
 export interface VideoCallContext {
   chat?: string;
@@ -183,7 +153,7 @@ const norm = (p: string) => p.replace(/\\/g, "/").replace(/\/+$/, "").toLowerCas
 const keyOf = (workspace: string, slug: string) => `${norm(workspace)}|${slug}`;
 
 export function workspaceFor(ctx: VideoCallContext): string {
-  const ws = ctx.workspace ?? (ctx.chat ? workspaceOfChat(ctx.chat) : undefined) ?? loadWorkspace();
+  const ws = ctx.workspace ?? (ctx.chat ? workspaceOfVideoChat(ctx.chat) : undefined) ?? loadWorkspace();
   if (!ws) throw new VideoToolError("Video projects live in a project folder, and this chat has none open.");
   return ws;
 }
@@ -202,10 +172,7 @@ const liveProject = (workspace: string, slug: string) => {
   return !!project && project.slug === slug && norm(project.workspace) === norm(workspace) && status !== "idle";
 };
 
-const isShownFor = (chat: string | undefined) => !chat || chat === activeChat();
-
-/** The chat an agent works in is the one the user is looking at. */
-export const isVideoChatOnScreen = (chat: string | undefined): boolean => isShownFor(chat);
+const isShownFor = isVideoChatOnScreen;
 
 /** A document nothing shows: what a chat in the background edits. */
 class HeadlessDoc {
@@ -633,15 +600,12 @@ export function useVideoAgentClips(): string[] {
 /** The editor's Stop: ends the chat's turn, and its video edits are refused until the user
  *  writes to it again. What it already did stays, for the user to undo. */
 export function stopVideoAgent(chat: string | undefined): void {
-  if (chat) {
-    stoppedChats.add(chat);
-    abortChat(chat);
-  }
+  if (chat) stopVideoChat(chat);
   setActivity(null);
 }
 
 function throwIfStopped(chat: string | undefined): void {
-  if (chat && stoppedChats.has(chat)) {
+  if (videoChatStopped(chat)) {
     throw new VideoToolError("The user pressed Stop on your work in the video editor. Nothing more was changed. Don't try again: tell the user where you got to and wait for them.");
   }
 }
@@ -729,12 +693,9 @@ export function resetVideoControlForTests(): void {
   headless.clear();
   queues.clear();
   lastSeen.clear();
-  planChats.clear();
-  stoppedChats.clear();
+  resetVideoChatsForTests();
   logs.clear();
   livePlayer = null;
   shell = null;
   activity = null;
-  activeChat = () => undefined;
-  workspaceOfChat = () => undefined;
 }

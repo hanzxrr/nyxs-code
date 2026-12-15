@@ -16,6 +16,9 @@ export interface SkillDef {
   description: string;
   whenToUse?: string;
   body: string;
+  /** A built-in skill whose text loads when it's used, kept out of the app's start; `body` is
+   *  empty until then (see resolveSkill). */
+  loadBody?: () => Promise<string>;
 }
 
 interface RawSkill {
@@ -303,6 +306,11 @@ export function buildSkillsListing(skills: SkillDef[]): string {
     return `- ${s.name}: ${desc}`;
   });
   return lines.join("\n");
+}
+
+/** The skill with its text, loading it first when it's one that loads apart. */
+export async function resolveSkill(skill: SkillDef): Promise<SkillDef> {
+  return skill.loadBody ? { ...skill, body: await skill.loadBody() } : skill;
 }
 
 export function resolveSkillContent(skill: SkillDef, args: string): string {

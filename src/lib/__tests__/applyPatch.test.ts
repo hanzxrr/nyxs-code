@@ -1,5 +1,9 @@
-import { describe, it, expect, vi, beforeEach, type Mock } from "vitest";
+import { beforeAll, describe, it, expect, vi, beforeEach, type Mock } from "vitest";
 import type { PermissionGate } from "@/tools/gate";
+import { loadVideoTools } from "@/lib/videoToolCatalog";
+
+// buildTools needs the video tools in, as a turn loads them first.
+beforeAll(() => loadVideoTools());
 
 const invoke = vi.fn();
 

@@ -39,7 +39,7 @@ import { type CliMessage, type CliSessionSummary } from "@/lib/cliSessions";
 import { type PickedElement } from "@/lib/pickedElement";
 import { ChatPane as ChatPaneBase, SessionDropZone } from "@/components/ChatPane";
 import { useSplitView } from "@/lib/useSplitView";
-import { setVideoAgentStopper } from "@/lib/video/videoControl";
+import { setVideoAgentStopper } from "@/lib/video/videoChats";
 import { useChatStore } from "@/lib/useChatStore";
 import { usePromptSuggestion } from "@/lib/usePromptSuggestion";
 import { setShownChats } from "@/lib/streamBuffer";

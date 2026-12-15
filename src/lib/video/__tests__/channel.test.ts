@@ -105,7 +105,7 @@ import { windowDays, type YouTubeData } from "@/lib/video/channelYouTube";
 import { YOUTUBE_POLICY } from "@/lib/video/channelPolicy";
 import { emptyPackage, savePackage, type PublishPackage } from "@/lib/video/publishApi";
 import type { CaptionsClip } from "@/lib/video/timelineSchema";
-import { VIDEO_SKILL } from "@/lib/video/videoSkill";
+import { loadVideoGuide, VIDEO_SKILL } from "@/lib/video/videoSkill";
 import { YouTubeAuthError } from "@/lib/video/youtubeAuth";
 import { CLI_VIDEO_PROMPT, VIDEO_TOOLS } from "@/lib/videoTools";
 
@@ -177,7 +177,8 @@ describe("\"crea un short\"", () => {
     const guide = await run("guide", { topic: "channel" });
     expect(guide.startsWith("## The channel")).toBe(true);
     for (const rule of [/channel_read` first, always/, /Offer \*\*three\*\*/, /Recommend one and wait/, /Never ask the user for numbers/, /You choose and don't ask me/, /upload is always the user's own press/, /two independent sources/i, /Not known yet/, /its terms forbid it/]) expect(guide).toMatch(rule);
-    for (const def of CHANNEL_TOOLS) expect(VIDEO_SKILL.body).toContain(`\`${def.name}\``);
+    const whole = await loadVideoGuide();
+    for (const def of CHANNEL_TOOLS) expect(whole).toContain(`\`${def.name}\``);
   });
 
   it("starts with an empty memory, saying so, and writes nothing by reading", async () => {

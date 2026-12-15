@@ -3,14 +3,13 @@
 import * as edits from "@/lib/video/agentEdits";
 import { clipEnd } from "@/lib/video/timelineSchema";
 import { noteSeen, targetFor } from "@/lib/video/videoControl";
-import { VIDEO_SKILL } from "@/lib/video/videoSkill";
+import { loadVideoGuide } from "@/lib/video/videoSkill";
 import { type VideoToolDef, schema } from "./toolDef";
 import { clip, compOf, edit } from "./shared";
 import { clipLine, snapshotText } from "./describe";
 
 /** The skill, whole or one section ("schema", "remotion", "footage"…). */
-function guideText(topic: unknown): string {
-  const body = VIDEO_SKILL.body;
+function guideText(body: string, topic: unknown): string {
   const sections = body.split(/^(?=## )/m);
   const heads = sections.slice(1).map((s) => s.slice(3, s.indexOf("\n")).trim());
   const wanted = typeof topic === "string" ? topic.trim().toLowerCase() : "";
@@ -25,7 +24,7 @@ export const OVERVIEW_TOOLS: VideoToolDef[] = [
     description: "How to make videos here: the workflow, the document's schema (clip fields, tracks, keyframes, effects), scenes and Remotion's rules, design and pacing. Read it before your first edit, instead of looking inside the runtime. topic narrows it to a section: \"schema\", \"remotion\", \"3d\" (drawn characters in a 3D world), \"footage\", \"professional\", \"captions\", \"channel\" (what to make next and what the channel learned: read it first for any short), \"shorts\" (the recipe for an animated story short, from the idea to the render).",
     inputSchema: schema({ topic: { type: "string", description: "A section; the whole guide without it." } }),
     readOnly: true,
-    run: async ({ topic }) => ({ text: guideText(topic) }),
+    run: async ({ topic }) => ({ text: guideText(await loadVideoGuide(), topic) }),
   },
   {
     name: "apply",

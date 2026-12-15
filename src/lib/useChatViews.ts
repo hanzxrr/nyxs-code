@@ -7,7 +7,7 @@ import { openDiff } from "@/lib/diffComments";
 import { SHOW_PANE_EVENT, type ShowPaneRequest } from "@/lib/showPane";
 import { OPEN_VIDEO_EVENT, type VideoOpenRequest } from "@/lib/video/videoOpen";
 import { EDIT_VIDEO_FILE_EVENT } from "@/components/video/editVideoFile";
-import { setVideoChatContext } from "@/lib/video/videoControl";
+import { setVideoChatContext } from "@/lib/video/videoChats";
 import { loadReloadState, reloadStateEntries, saveReloadState } from "@/lib/reloadState";
 import { claimDraftPanelVisual, dropPanelVisual, setPanelVisualChat } from "@/lib/visualPanel";
 

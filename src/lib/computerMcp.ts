@@ -1,6 +1,6 @@
 import { z } from "zod";
 import { gatedTurnFor } from "@/lib/chatMcp";
-import { chatInPlanMode } from "@/lib/video/videoControl";
+import { chatInPlanMode } from "@/lib/video/videoChats";
 import { COMPUTER_LOOK_ACTIONS, COMPUTER_MCP_SERVER, COMPUTER_MCP_TOOL } from "@/tools/Computer/actions";
 import { getComputerDescription } from "@/tools/Computer/prompt";
 import { computerInputSchema, computerPlanModeMessage, runComputer } from "@/tools/Computer/tool";

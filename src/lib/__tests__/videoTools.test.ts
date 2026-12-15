@@ -46,7 +46,8 @@ import { closeTimeline, getTimelineState, openTimeline, resetTimelineStoreForTes
 import { addAssetOnce } from "@/lib/video/timelineOps";
 import { followEditor, noteVideoChatTurn, resetVideoControlForTests, setVideoChatContext, stopVideoAgent, targetFor } from "@/lib/video/videoControl";
 import { handleVideoMcp } from "@/lib/browserMcp";
-import { builtinVideoToolName, planText, VIDEO_TOOLS, videoCallReadOnly, videoToolFor, type VideoToolResult } from "@/lib/videoTools";
+import { builtinVideoToolName, planText, VIDEO_TOOLS, videoToolFor, type VideoToolResult } from "@/lib/videoTools";
+import { loadVideoTools, VIDEO_TOOL_CATALOG, videoCallReadOnly } from "@/lib/videoToolCatalog";
 
 function seed(slug: string): Timeline {
   const tl = emptyTimeline({ width: 1920, height: 1080, fps: 30, durationInFrames: 300 });
@@ -108,6 +109,10 @@ describe("the MCP server", () => {
     expect(videoToolFor("VideoCreate")).toBeUndefined();
   });
 
+  it("are all in the catalog the app knows them by before they load, read-only as they are", () => {
+    expect(VIDEO_TOOL_CATALOG).toEqual(VIDEO_TOOLS.map((d) => ({ name: d.name, readOnly: d.readOnly })));
+  });
+
   it("keeps a chip for new calls and for tools from old transcripts", () => {
     expect(describeToolCall("mcp__nyxs-video__add_clip", { clip: { type: "text", text: "Hi" } })).toEqual({ name: "Video", detail: "add_clip · Hi" });
     expect(describeToolCall("VideoSeek", { frame: 12 })).toEqual({ name: "Video", detail: "seek · 12" });
@@ -129,12 +134,20 @@ describe("permissions", () => {
   });
 
   it("treats a batch of only reads as a read", () => {
-    const batch = videoToolFor("VideoBatch")!;
-    expect(videoCallReadOnly(batch, { actions: [{ tool: "seek" }, { tool: "screenshot" }] })).toBe(true);
-    expect(videoCallReadOnly(batch, { actions: [{ tool: "seek" }, { tool: "delete_clips" }] })).toBe(false);
-    expect(videoCallReadOnly(batch, { actions: [] })).toBe(false);
+    expect(videoCallReadOnly("batch", { actions: [{ tool: "seek" }, { tool: "screenshot" }] })).toBe(true);
+    expect(videoCallReadOnly("batch", { actions: [{ tool: "VideoSeek" }, { tool: "delete_clips" }] })).toBe(false);
+    expect(videoCallReadOnly("batch", { actions: [] })).toBe(false);
     expect(checkPermission("VideoBatch", { actions: [{ tool: "seek" }] }, "plan", [])).toBe("allow");
     expect(checkPermission("VideoBatch", { actions: [{ tool: "add_clip" }] }, "plan", [])).toBe("deny");
+  });
+
+  it("knows which editor commands only read", async () => {
+    const reading = { action: "run", command: "selection.clips" };
+    await loadVideoTools();
+    expect(videoCallReadOnly("editor", { action: "list" })).toBe(true);
+    expect(videoCallReadOnly("editor", reading)).toBe(true);
+    expect(checkPermission("VideoEditor", reading, "plan", [])).toBe("allow");
+    expect(checkPermission("VideoEditor", { action: "run", command: "clip.paste" }, "plan", [])).toBe("deny");
   });
 
   it("refuses edits on the MCP path in plan mode, and reads still work", async () => {
@@ -446,5 +459,16 @@ describe("a scene that would break the player", () => {
     expect(checkAnswer.checked).toEqual(["Title.tsx"]);
     expect(vi.mocked(invoke)).not.toHaveBeenCalledWith("agent_write_file", expect.anything());
     expect(disk("p").compositions[0].tracks.every((t) => t.clips.length === 0)).toBe(true);
+  });
+});
+
+describe("before the video tools load", () => {
+  it("counts only a listing of the editor's commands as a read", async () => {
+    vi.resetModules();
+    const fresh = await import("@/lib/videoToolCatalog");
+    expect(fresh.loadedVideoTools()).toBeNull();
+    expect(fresh.videoCallReadOnly("editor", { action: "list" })).toBe(true);
+    expect(fresh.videoCallReadOnly("editor", { action: "run", command: "selection.clips" })).toBe(false);
+    expect(fresh.videoCallReadOnly("seek", {})).toBe(true);
   });
 });

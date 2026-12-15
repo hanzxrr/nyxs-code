@@ -1,6 +1,6 @@
 import { tool, type ToolSet } from "ai";
 import { z } from "zod";
-import { resolveSkillContent } from "@/lib/skills";
+import { resolveSkill, resolveSkillContent } from "@/lib/skills";
 import { devModsDir } from "@/lib/mods/devModsDir";
 import { getSkillDescription } from "@/tools/Skill/prompt";
 import type { ToolContext } from "@/tools/context";
@@ -23,7 +23,7 @@ export function addSkillTools(tools: ToolSet, ctx: ToolContext): void {
       }
       const denied = await checkGate(gate, "Skill", { skill: name });
       if (denied) return denied;
-      const content = resolveSkillContent(def, args ?? "");
+      const content = resolveSkillContent(await resolveSkill(def), args ?? "");
       // The mods skill names this session's own folder for the mods it writes.
       if (!content.includes("${NYXS_DEV_MODS_DIR}")) return content;
       const dir = ctx.sessionKey ? await devModsDir(ctx.sessionKey) : null;

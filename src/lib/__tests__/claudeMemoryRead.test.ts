@@ -1,5 +1,9 @@
 import { describe, it, expect, vi, beforeAll } from "vitest";
 import type { ToolSet } from "ai";
+import { loadVideoTools } from "@/lib/videoToolCatalog";
+
+// buildTools needs the video tools in, as a turn loads them first.
+beforeAll(() => loadVideoTools());
 
 const calls: [string, Record<string, unknown>][] = [];
 const MEMORY = "C:\\Users\\me\\.claude\\projects\\E--ws\\memory";

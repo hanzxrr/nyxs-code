@@ -19,22 +19,17 @@ import { CLIP_TOOLS } from "@/lib/video/tools/clips";
 import { SCENE_TOOLS } from "@/lib/video/tools/scenes";
 import { FOOTAGE_TOOLS } from "@/lib/video/tools/footage";
 import { OUTPUT_TOOLS } from "@/lib/video/tools/output";
+import { builtinVideoToolName, VIDEO_MCP_SERVER } from "@/lib/videoToolCatalog";
 
 // The agent's control of the video editor. One set of definitions serves the built-in models
 // (src/tools/Video) and the agents with their own CLI, which reach them through the `nyxs-video`
 // MCP server Nyxs hosts (src/lib/browserMcp.ts), as the browser's do. Routing, undo and who wins
-// over whom are in src/lib/video/videoControl.ts.
+// over whom are in src/lib/video/videoControl.ts. What the app needs before these load (names,
+// which ones only read, the CLI agents' prompt) is in src/lib/videoToolCatalog.ts.
 
 export { planText } from "@/lib/video/tools/review";
 export type { VideoToolDef, VideoToolResult } from "@/lib/video/tools/toolDef";
-
-export const VIDEO_MCP_SERVER = "nyxs-video";
-
-/** What keeps an agent from rebuilding the editor out of scripts, as one did for 232 tool calls. */
-export const VIDEO_RULES =
-  "The loop is snapshot, act, contact_sheet or screenshot, fix. Lay out a whole edit with one apply call; change many clips with apply's where and set. " +
-  "These tools replace scripts: don't run the runtime's render.mjs or look inside it, don't write timeline.json by hand or with Python, don't install anything (Playwright, ffmpeg), don't make your own contact sheets (contact_sheet), recordings (record), music (music), sound effects (sfx), narration (voice) or audio analysis (audio_levels), don't start local servers to inspect media, and keep scratch files out of the project. " +
-  "open_project and create_project show the project to the user: don't look for another video editor.";
+export { builtinVideoToolName, CLI_VIDEO_PROMPT, VIDEO_MCP_SERVER, VIDEO_RULES } from "@/lib/videoToolCatalog";
 
 const MAX_BATCH = 50;
 
@@ -162,11 +157,6 @@ async function runBatch(actions: unknown[], ctx: VideoCallContext): Promise<Vide
   return { text: clip(parts.join("\n\n")), image, thumbnail };
 }
 
-/** Name of a video tool for the built-in models: "add_clip" → "VideoAddClip". */
-export function builtinVideoToolName(name: string): string {
-  return "Video" + name.split("_").map((p) => p.charAt(0).toUpperCase() + p.slice(1)).join("");
-}
-
 const BY_NAME = new Map<string, VideoToolDef>();
 
 for (const def of VIDEO_TOOLS) {
@@ -179,46 +169,7 @@ export function videoToolFor(toolName: string): VideoToolDef | undefined {
   return BY_NAME.get(toolName);
 }
 
-/** A call that only reads: a tool marked so, or a batch of only such tools. */
-export function videoCallReadOnly(def: VideoToolDef, input: unknown): boolean {
-  if (def.name === "editor") {
-    const i = (input ?? {}) as { action?: unknown; command?: unknown; commands?: unknown };
-    if (i.action === "list") return true;
-    const steps = Array.isArray(i.commands) ? i.commands : typeof i.command === "string" ? [{ command: i.command }] : [];
-    return steps.length > 0 && steps.every((step) => {
-      const found = editorCommand(String((step as { command?: unknown } | null)?.command ?? ""));
-      return !!found && found.readOnly;
-    });
-  }
-  if (def.name !== "batch") return def.readOnly;
-  const actions = (input as { actions?: unknown } | null)?.actions;
-  return Array.isArray(actions) && actions.length > 0 && actions.every((a) => {
-    const name = String((a as { tool?: unknown } | null)?.tool ?? "");
-    const step = videoToolFor(name) ?? VIDEO_TOOLS.find((d) => d.name === name);
-    return !!step && step.name !== "batch" && step.readOnly;
-  });
+/** Whether an editor command (`clip.paste`) only reads, for videoCallReadOnly in the catalog. */
+export function editorCommandReadOnly(id: string): boolean {
+  return editorCommand(id)?.readOnly === true;
 }
-
-/** The built-in names plan mode blocks: everything that changes the project. */
-export function videoEditToolNames(): string[] {
-  return VIDEO_TOOLS.filter((d) => !d.readOnly).map((d) => builtinVideoToolName(d.name));
-}
-
-/** What the chat shows for a video tool call: "add_clip · text". */
-export function describeVideoCall(def: VideoToolDef, input: Record<string, unknown>): string {
-  if (def.name === "editor") {
-    const what = Array.isArray(input.commands) ? `${input.commands.length} commands` : typeof input.command === "string" ? input.command : String(input.action ?? "");
-    return `editor · ${what}`.slice(0, 80);
-  }
-  const count = (v: unknown, many: string) => (Array.isArray(v) ? (v.length === 1 ? String(v[0]) : `${v.length} ${many}`) : undefined);
-  const inner = input.clip as { type?: unknown; text?: unknown } | undefined;
-  const what =
-    input.project ?? input.name ?? input.clip_id ?? count(input.clip_ids, "clips") ?? (inner?.text ?? inner?.type) ?? input.file ?? input.track_id ?? input.query ?? input.path ??
-    input.timecode ?? input.frame ?? input.action ?? (Array.isArray(input.actions) ? `${input.actions.length} actions` : undefined) ?? count(input.paths, "files") ?? count(input.sounds, "sounds") ?? count(input.lines, "lines") ?? input.format ?? "";
-  const detail = String(what).replace(/\s+/g, " ").slice(0, 80);
-  return detail ? `${def.name} · ${detail}` : def.name;
-}
-
-/** Added to the system prompt of an agent with its own CLI, as the sessions' note is. */
-export const CLI_VIDEO_PROMPT = `# Videos
-You run inside Nyxs, which has its own video editor in its Video view, and you drive it with the mcp__${VIDEO_MCP_SERVER}__ tools. When the user asks to make, edit, cut, caption or render a video, or to open one in the editor, use them: they act on the live editor, where the user watches each change and can undo it. Start with mcp__${VIDEO_MCP_SERVER}__guide. When they ask for a short, with or without a topic, or how their channel is going, start with its topic "channel" and mcp__${VIDEO_MCP_SERVER}__channel_read. ${VIDEO_RULES}`;

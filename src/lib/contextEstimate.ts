@@ -15,6 +15,7 @@ import { buildSkillsListing, type SkillDef } from "./skills";
 import { buildSystemPromptBlocks, modelFamilyOf } from "./systemPrompt";
 import { DEFER_THRESHOLD } from "../tools/ToolSearch/prompt";
 import { DEFER_LOCAL_TOOLS, toolSchemaChars } from "./turnSupport";
+import { loadVideoTools } from "./videoToolCatalog";
 
 /** Nyxs' default max output, as in modelClient.ts's COMPAT_MAX_OUTPUT_TOKENS (kept apart so
  *  opening the panel doesn't pull the model providers in). */
@@ -269,6 +270,7 @@ ${mcpServers.map((s) => `- ${s.name}`).join("\n")}`
   const deferredSystemTools: EstimateTool[] = [];
   if (workspace) {
     try {
+      await loadVideoTools();
       for (const [name, def] of Object.entries(buildTools({ workspace, skills, patchEdits }))) {
         const tool = { name, chars: toolSchemaChars({ [name]: def } as ToolSet) };
         (DEFER_LOCAL_TOOLS.has(name) ? deferredSystemTools : systemTools).push(tool);

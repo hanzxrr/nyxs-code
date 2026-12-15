@@ -28,7 +28,7 @@ import { cliConfigTrusted } from "./cliTrust";
 import { getLanguage, getTranslations } from "./i18n";
 import { acpExited, markAcpBusy, parkAcp, takeParkedAcp, takeSavedAcp, type LiveAcp } from "./acpProcesses";
 import { BROWSER_MCP_SERVER } from "./browserTools";
-import { VIDEO_MCP_SERVER } from "./videoTools";
+import { VIDEO_MCP_SERVER } from "./videoToolCatalog";
 import { SESSIONS_MCP_SERVER } from "./sessionTools";
 import { CHAT_MCP_SERVER, registerChatTurn } from "./chatMcp";
 import { sessionGuide, type GuidedCli } from "./cliGuide";

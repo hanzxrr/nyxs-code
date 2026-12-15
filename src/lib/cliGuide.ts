@@ -1,6 +1,6 @@
 import { appendPromptFor } from "./claudeCode";
 import { BROWSER_MCP_SERVER } from "./browserTools";
-import { VIDEO_MCP_SERVER, VIDEO_RULES } from "./videoTools";
+import { VIDEO_MCP_SERVER, VIDEO_RULES } from "./videoToolCatalog";
 import { SESSIONS_MCP_SERVER } from "./sessionTools";
 import { ARTIFACTS_MCP_SERVER, CREATE_ARTIFACT_MCP_TOOL } from "./artifacts/names";
 import { artifactsPrompt } from "./prompts/artifacts";

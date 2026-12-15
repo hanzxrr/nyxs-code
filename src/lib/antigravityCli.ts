@@ -19,7 +19,7 @@ import {
 } from "./agentCli";
 import { createAntigravitySubagents } from "./antigravitySubagents";
 import { BROWSER_MCP_SERVER } from "./browserTools";
-import { VIDEO_MCP_SERVER } from "./videoTools";
+import { VIDEO_MCP_SERVER } from "./videoToolCatalog";
 import { CHAT_MCP_SERVER, registerChatTurn } from "./chatMcp";
 import { sessionGuide } from "./cliGuide";
 import { antigravityDenyRules } from "./agentRules";

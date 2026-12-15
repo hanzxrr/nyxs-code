@@ -18,17 +18,16 @@ import type { Settings } from "./settings";
 import { collectText } from "./turnStream";
 import { DEFER_LOCAL_TOOLS, EXTRACT_SYSTEM } from "./turnSupport";
 import { buildWorkflowTool } from "./workflowTool";
-import { builtinVideoToolName, VIDEO_TOOLS } from "./videoTools";
+import { BUILTIN_VIDEO_TOOL_NAMES, builtinVideoToolName } from "./videoToolCatalog";
 import { catalogSummary, getToolSearchDescription, groupListing, groupNamed, otherMatches, rankDeferredTools, DEFER_THRESHOLD, type DeferredToolInfo } from "../tools/ToolSearch/prompt";
 
 // The video editor's tools are one line of the list, like an MCP server's.
-const VIDEO_TOOL_NAMES = new Set(VIDEO_TOOLS.map((def) => builtinVideoToolName(def.name)));
 const VIDEO_GROUP = "Video editor";
 const VIDEO_SUMMARY = `Make, edit, caption, render and publish videos in the Video view. Start with ${builtinVideoToolName("guide")}.`;
 
 /** The line of ToolSearch's list a tool goes in: its MCP server's or its family's. */
 function toolGroup(name: string, mcp: Set<string>): string | undefined {
-  if (VIDEO_TOOL_NAMES.has(name)) return VIDEO_GROUP;
+  if (BUILTIN_VIDEO_TOOL_NAMES.has(name)) return VIDEO_GROUP;
   return mcp.has(name) ? name.split("__")[1] || undefined : undefined;
 }
 

@@ -1,5 +1,5 @@
 import { useSyncExternalStore } from "react";
-import { isVideoChatOnScreen } from "./videoControl";
+import { isVideoChatOnScreen } from "./videoChats";
 
 /** The video whose publish dialog is open: a package of the list, or an MP4 (its package is found,
  *  or made when the user saves or uploads). */

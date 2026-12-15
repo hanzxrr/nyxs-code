@@ -9,7 +9,7 @@ import { taskTitleOf } from "@/lib/pendingTasks";
 import { proposalOf } from "@/lib/proposeTask";
 import { chapterTitle } from "@/lib/chapters";
 import { roomPostDetail } from "@/lib/room/roomTools";
-import { describeVideoCall, videoToolFor } from "@/lib/videoTools";
+import { describeVideoCall, videoToolNameOf } from "@/lib/videoToolCatalog";
 import { parseMcpToolName } from "@/lib/mcp";
 import { HISTORY_SEARCH_TOOL_NAME, isCodeSearchTool, isHistorySearchTool, RETRIEVE_CONTEXT_TOOL_NAME } from "@/tools/toolNames";
 import { memoryBuiltInName, topicKey } from "@/lib/memory/names";
@@ -534,7 +534,7 @@ export function describeToolCall(toolName: string, input: unknown): ToolCallLabe
     default: {
       const browser = browserToolFor(toolName);
       if (browser) return { name: "Browser", detail: describeBrowserCall(browser, i) };
-      const video = videoToolFor(toolName);
+      const video = videoToolNameOf(toolName);
       if (video) return { name: "Video", detail: describeVideoCall(video, i) };
       // Claude Code's calls to Nyxs's own sessions server read like the built-in models' ones,
       // so a session it creates gets the same card.

@@ -2,6 +2,7 @@ import { describe, expect, it } from "vitest";
 import { parseDiagnosticsBlock } from "@/lib/toolDetail";
 import { emptyTimeline } from "@/lib/video/timelineSchema";
 import { isVideoTimelinePath, timelineDiagnostics } from "@/lib/video/timelineDiagnostics";
+import { resolveSkill } from "@/lib/skills";
 import { VIDEO_SKILL } from "@/lib/video/videoSkill";
 
 describe("isVideoTimelinePath", () => {
@@ -34,9 +35,11 @@ describe("timelineDiagnostics", () => {
 });
 
 describe("video skill", () => {
-  it("ships its body", () => {
+  it("ships its body, loaded when it's used", async () => {
     expect(VIDEO_SKILL.name).toBe("video");
-    expect(VIDEO_SKILL.body).toContain("timeline.json");
-    expect(VIDEO_SKILL.body).toContain("screenshot");
+    expect(VIDEO_SKILL.body).toBe("");
+    const { body } = await resolveSkill(VIDEO_SKILL);
+    expect(body).toContain("timeline.json");
+    expect(body).toContain("screenshot");
   });
 });

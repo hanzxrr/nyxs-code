@@ -1,6 +1,6 @@
 import { z } from "zod";
 import { lentAskUser } from "@/lib/connectorsMcp";
-import { chatInPlanMode } from "@/lib/video/videoControl";
+import { chatInPlanMode } from "@/lib/video/videoChats";
 import { runWhatsApp, WHATSAPP_DESCRIPTION, WHATSAPP_MCP_SERVER, WHATSAPP_MCP_TOOL, whatsappInputSchema } from "@/tools/WhatsApp/tool";
 
 // The WhatsApp tool as an MCP server Nyxs hosts, so the CLI agents (Claude Code, Codex, Grok, the

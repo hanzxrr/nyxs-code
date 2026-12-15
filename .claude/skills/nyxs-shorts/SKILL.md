@@ -99,8 +99,9 @@ description: How the animated-shorts parts of Nyxs Video work (3D kit, voice, so
   `-c:v rawvideo -f image2pipe` works, `-r N -fps_mode cfr` replaces `fps`, and a letterbox is drawn in JS
   (`reframe.mjs` `padFrames`). List what it has with `ffmpeg -filters` before using a filter. Its `pan` wants
   the gain first: `c0=0.5*c0`, not `c0*0.5`.
-- `videoTools.ts` is imported by the turn: a tool that calls a model loads `modelClient` and `turnStream` inside
-  its `run`, or the imports close a circle and the app doesn't start.
+- `videoTools.ts` loads with the turn (`loadVideoTools()` in `videoToolCatalog.ts`), not with the app: keep
+  it out of static imports outside the video tools. A tool that calls a model still loads `modelClient` and
+  `turnStream` inside its `run`, or the imports close a circle and the app doesn't start.
 - Run review tasks with the runtime as the current folder: from elsewhere Remotion downloads its browser again.
 - A step's length comes from how far the foot goes back while it's on the ground (`strideOf`), and `Figure`
   adds up steps frame by frame. Counted from a fixed stride, the feet slid about twice too far; a test in

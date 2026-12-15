@@ -5,8 +5,8 @@ import { CHAT_MCP_SERVER, gatedTurnFor, handleChatMcp, permissionDenied, turnAsk
 import { roomMailForToolResult } from "@/lib/room/roomMail";
 import { handleComputerMcp } from "@/lib/computerMcp";
 import { COMPUTER_MCP_SERVER } from "@/tools/Computer/actions";
-import { chatInPlanMode } from "@/lib/video/videoControl";
-import { VIDEO_MCP_SERVER, VIDEO_RULES, VIDEO_TOOLS, videoCallReadOnly } from "@/lib/videoTools";
+import { chatInPlanMode } from "@/lib/video/videoChats";
+import { loadVideoTools, VIDEO_MCP_SERVER, VIDEO_RULES, videoCallReadOnly } from "@/lib/videoToolCatalog";
 import { handleMusicMcp } from "@/lib/musicMcp";
 import { MUSIC_MCP_SERVER } from "@/tools/Music/tool";
 import { handleWhatsAppMcp } from "@/lib/whatsappMcp";
@@ -174,7 +174,7 @@ export async function handleVideoMcp(message: Json, chat?: string): Promise<Json
       return reply(id, {});
     case "tools/list":
       return reply(id, {
-        tools: VIDEO_TOOLS.map((def) => ({
+        tools: (await loadVideoTools()).VIDEO_TOOLS.map((def) => ({
           name: def.name,
           description: def.description,
           inputSchema: def.inputSchema,
@@ -182,13 +182,13 @@ export async function handleVideoMcp(message: Json, chat?: string): Promise<Json
         })),
       });
     case "tools/call": {
-      const def = VIDEO_TOOLS.find((d) => d.name === params.name);
+      const def = (await loadVideoTools()).VIDEO_TOOLS.find((d) => d.name === params.name);
       if (!def) return failure(id, -32602, `Unknown tool: ${String(params.name)}`);
       const args = (params.arguments ?? {}) as Json;
       const refuse = (text: string) => reply(id, { content: [{ type: "text", text }], isError: true });
       const agy = gatedTurnFor(params, chat);
       const asking = chat ?? agy?.chatKey;
-      const readOnly = videoCallReadOnly(def, args);
+      const readOnly = videoCallReadOnly(def.name, args);
       // Not every CLI's plan mode reaches its MCP tools, so it is checked here as well.
       if (!readOnly && chatInPlanMode(asking)) return refuse(`${def.name} is blocked: plan mode is active, so nothing in the project may change yet. You can still read the project and look at frames.`);
       if (!readOnly && agy?.gate && !(await agy.gate(`mcp__${VIDEO_MCP_SERVER}__${def.name}`, args))) {

@@ -8,7 +8,7 @@ import { autoApproveReadOnly } from "./featureSettings";
 import { isProjectTool, sessionToolFor } from "./sessionTools";
 import { roomPostAsks } from "./room/roomTools";
 import { chatModeOf } from "./chatModes";
-import { videoCallReadOnly, videoToolFor } from "./videoTools";
+import { videoCallReadOnly, videoToolNameOf } from "./videoToolCatalog";
 import { isCodeSearchTool, isHistorySearchTool } from "@/tools/toolNames";
 import { isMemoryToolName } from "@/lib/memory/names";
 import { isArtifactToolName } from "./artifacts/names";
@@ -358,7 +358,7 @@ export function checkPermission(
 
   // The video editor: reading it and moving around it is free; changing the project follows the
   // mode, and plan mode refuses it.
-  const video = videoToolFor(toolName);
+  const video = videoToolNameOf(toolName);
   if (video) {
     if (videoCallReadOnly(video, input)) return "allow";
     if (mode === "plan") return "deny";

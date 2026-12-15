@@ -7,7 +7,7 @@ import { CHAT_MCP_SERVER } from "./chatMcp";
 import { getMergedSnapshot } from "./settingsRuntime";
 import { computerUseEnabled, musicToolEnabled, whatsappEnabled } from "./featureSettings";
 import { COMPUTER_MCP_SERVER } from "@/tools/Computer/actions";
-import { VIDEO_MCP_SERVER } from "./videoTools";
+import { VIDEO_MCP_SERVER } from "./videoToolCatalog";
 import { MUSIC_MCP_SERVER } from "@/tools/Music/tool";
 import { IMAGE_GEN_MCP_SERVER, imageGenAvailable } from "@/tools/ImageGen/tool";
 import { WHATSAPP_MCP_SERVER } from "@/tools/WhatsApp/tool";

@@ -1,4 +1,4 @@
-import { builtinVideoToolName, VIDEO_TOOLS } from "./videoTools";
+import { BUILTIN_VIDEO_TOOL_NAMES } from "./videoToolCatalog";
 import { builtinBrowserToolName } from "./browserTools";
 import {
   smoothStream,
@@ -9,7 +9,7 @@ import {
   type ToolCallRepairFunction,
 } from "ai";
 import { jsonrepair } from "jsonrepair";
-import { truncatedToolCalls, CONTENT_WRITE_TOOLS } from "./agentTools";
+import { truncatedToolCalls, CONTENT_WRITE_TOOLS } from "../tools/Write/truncated";
 import { coerceToolInput, matchToolName } from "./toolRepair";
 import type { ModelInfo } from "./models";
 import { costFromPrice, priceForModel } from "./pricing";
@@ -250,10 +250,10 @@ export const DEFER_LOCAL_TOOLS = new Set<string>([
   "ShowPane",
   // Browser tools for what snapshot, click and fill don't reach; a call by name loads one for the next step.
   ...["click_at", "zoom", "upload", "eval"].map(builtinBrowserToolName),
-  ...VIDEO_TOOLS.map((def) => builtinVideoToolName(def.name)),
+  ...BUILTIN_VIDEO_TOOL_NAMES,
 ]);
 
-export const MAX_SUBAGENT_STEPS = 200;
+export { MAX_SUBAGENT_STEPS } from "./subagentPrompts";
 
 export function toolResultTexts(messages: ModelMessage[], toolName: string): string[] {
   const out: string[] = [];

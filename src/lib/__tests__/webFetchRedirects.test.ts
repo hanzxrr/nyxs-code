@@ -1,5 +1,9 @@
-import { describe, it, expect, vi, beforeEach } from "vitest";
+import { beforeAll, describe, it, expect, vi, beforeEach } from "vitest";
 import type { ToolSet } from "ai";
+import { loadVideoTools } from "@/lib/videoToolCatalog";
+
+// buildTools needs the video tools in, as a turn loads them first.
+beforeAll(() => loadVideoTools());
 
 vi.mock("@tauri-apps/api/core", () => ({ invoke: vi.fn(async () => null) }));
 const fetchMock = vi.fn();

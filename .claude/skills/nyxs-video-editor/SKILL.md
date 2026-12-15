@@ -27,6 +27,12 @@ tool or default changes, change the guide in the same commit.
   `src/lib/video/tools/` (one file per theme: `overview`, `review`, `media`, `projects`, `view`, `clips`, `scenes`, `footage`,
   `output`; what they share in `toolDef`, `shared`, `jobs`, `describe` and `capture`), `src/lib/video/agentEdits.ts` (edits the tools and the UI share),
   `src/lib/video/commands.ts` (the command registry the `editor` tool lists and runs).
+  None of it loads with the app: `src/lib/videoToolCatalog.ts` has what the app needs before (each
+  tool's name and whether it only reads, the CLI agents' prompt), and a turn awaits
+  `loadVideoTools()` before it builds its tools. A new tool also gets its line in
+  `VIDEO_TOOL_CATALOG` (a test in `videoTools.test.ts` compares them). The app's start talks to the
+  tools only through `videoChats.ts` (chat on screen, plan mode, Stop), never `videoControl.ts`,
+  and `video.md` loads when the agent reads it (`loadVideoGuide`).
 
 ## Rules
 

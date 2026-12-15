@@ -18,7 +18,7 @@ import type { ActivityEvent } from "./agentActivity";
 import { newAgentId, withStoppedNote } from "./orchestrator";
 import { getWorkflowStore } from "./workflowSession";
 import { BROWSER_TOOLS, builtinBrowserToolName } from "./browserTools";
-import { builtinVideoToolName, VIDEO_TOOLS } from "./videoTools";
+import { BUILTIN_VIDEO_TOOL_NAMES, loadVideoTools } from "./videoToolCatalog";
 import { helperProgressSummarizer, trackSubagentProgress, type ProgressTracker } from "./subagentProgress";
 import { withWorktree, worktreeSupported } from "./worktree";
 import { googleDataProviderOptions, keepsGoogleData } from "./googleDataPolicy";
@@ -134,7 +134,7 @@ export function projectPath(filePath: string, effectiveWs: string, workspace: st
  *  agent file that lists them, still get them. */
 const PANEL_TOOL_NAMES = new Set([
   ...BROWSER_TOOLS.map((def) => builtinBrowserToolName(def.name)),
-  ...VIDEO_TOOLS.map((def) => builtinVideoToolName(def.name)),
+  ...BUILTIN_VIDEO_TOOL_NAMES,
 ]);
 
 function withoutPanelTools(tools: ToolSet): ToolSet {
@@ -193,6 +193,8 @@ export function createSubagentRunner(ctx: SubagentContext): SubagentRunner {
   };
 
   return async ({ prompt, subagentType, model: modelOverride, fork, signal: taskSignal, onUsage: onSubUsage, onActivity, reflect = true }) => {
+    // Its tools are built here, and the video ones load apart from the app (a turn's are in by now).
+    await loadVideoTools();
     let subModelId = modelOverride;
     const wfStore = getWorkflowStore(ctx.chatId);
     const wfId = newAgentId();
