@@ -559,11 +559,21 @@ mod tests {
 
     #[test]
     fn a_fixed_port_is_reserved_again_without_an_old_cancel() {
-        let port = oauth_reserve(None).unwrap();
-        oauth_cancel(port);
-        // A cancel that came after its wait ended stays behind for this port.
-        oauth_cancel(port);
-        assert_eq!(oauth_reserve(Some(port)).unwrap(), port);
+        // Between the release and the new reservation, a test running alongside can get the same
+        // port from the OS (Linux CI failed on "Address already in use"): another port then. A
+        // reservation the old cancel itself refused would fail on every try.
+        let port = (0..5)
+            .find_map(|_| {
+                let port = oauth_reserve(None).unwrap();
+                oauth_cancel(port);
+                // A cancel that came after its wait ended stays behind for this port.
+                oauth_cancel(port);
+                oauth_reserve(Some(port)).ok().map(|got| {
+                    assert_eq!(got, port);
+                    got
+                })
+            })
+            .expect("a released port could be reserved again");
         assert!(
             oauth_reserve(Some(port)).is_err(),
             "the port is held by the first reservation"
