@@ -83,13 +83,18 @@ export async function sendErrorReport(report: ErrorReport, count: number, versio
   }
 }
 
-export async function sendFeedback(message: string, rating: number, screenshot?: string): Promise<void> {
+/** At most this many screenshots go with one feedback (the backend keeps the same cap). */
+export const FEEDBACK_MAX_SCREENSHOTS = 5;
+
+export async function sendFeedback(message: string, rating: number, screenshots: string[] = []): Promise<void> {
   const token = await getToken();
   if (!token) throw new Error("Inicia sesión para enviar comentarios.");
+  const shots = screenshots.slice(0, FEEDBACK_MAX_SCREENSHOTS);
   const res = await http(`${AUTH_BASE}/api/feedback`, {
     method: "POST",
     headers: { "Content-Type": "application/json", Authorization: `Bearer ${token}` },
-    body: JSON.stringify({ message, rating, screenshot, appVersion: await appVersion() }),
+    // `screenshot` too: a backend from before the list still gets the first one.
+    body: JSON.stringify({ message, rating, screenshot: shots[0], screenshots: shots, appVersion: await appVersion() }),
   });
   if (!res.ok) throw new Error("No se pudo enviar el comentario. Inténtalo de nuevo.");
 }
