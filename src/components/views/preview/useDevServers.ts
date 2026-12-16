@@ -3,8 +3,8 @@ import { localizedError, useTranslations } from "@/lib/i18n";
 import { useConfirm } from "@/lib/useConfirm";
 import { invoke } from "@/lib/ipc";
 import { readPreviewConfig, writePreviewConfig, type PreviewConfig } from "@/lib/previewConfig";
-import { launchCwd, readLaunchConfig, scriptPinsPort, withPort, type LaunchEntry } from "@/lib/launchConfig";
-import { subscribeFsChange } from "@/lib/fsWatch";
+import { LAUNCH_FILE, launchCwd, readLaunchConfig, scriptPinsPort, withPort, type LaunchEntry } from "@/lib/launchConfig";
+import { changeMayTouch, subscribeFsChange } from "@/lib/fsWatch";
 import { previewSlotOf } from "@/lib/previewControl";
 import { remoteHostOf } from "@/lib/remote";
 import { missingProgram, MissingProgramError } from "@/lib/remoteServerPrep";
@@ -204,9 +204,15 @@ export function useDevServers({
   useEffect(() => {
     if (!workspace) return;
     let alive = true;
-    const read = () => void readLaunchConfig(workspace).then((entries) => { if (alive) setLaunch(entries); });
+    // The same entries keep the same array, so the panel doesn't draw again for nothing.
+    const read = () => void readLaunchConfig(workspace).then((entries) => {
+      if (alive) setLaunch((prev) => (JSON.stringify(prev) === JSON.stringify(entries) ? prev : entries));
+    });
     read();
-    const unsub = subscribeFsChange(workspace, read);
+    // Only a change that can be the launch file reads it again, not every file the agent writes.
+    const unsub = subscribeFsChange(workspace, (change) => {
+      if (changeMayTouch(change, (p) => p.endsWith(`/${LAUNCH_FILE}`))) read();
+    });
     window.addEventListener("focus", read);
     return () => { alive = false; unsub(); window.removeEventListener("focus", read); };
   }, [workspace]);

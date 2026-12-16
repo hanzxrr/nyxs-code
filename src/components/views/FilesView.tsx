@@ -11,7 +11,8 @@ import "@vscode/codicons/dist/codicon.css";
 import { invoke } from "@/lib/ipc";
 import { cn } from "@/lib/utils";
 import { localizedError, useTranslations } from "@/lib/i18n";
-import { subscribeFsChange } from "@/lib/fsWatch";
+import { subscribeFsChange, subscribeSourceChange } from "@/lib/fsWatch";
+import { changedDirs, pathKey, type TreeRefresh } from "./filesRefresh";
 import { OPEN_FILE_EVENT, startFileMentionDrag, takePendingFile } from "@/lib/filePaths";
 import type { FileMatch } from "@/lib/fileMention";
 import { setViewCloseGuard } from "@/lib/viewCloseGuard";
@@ -64,12 +65,12 @@ interface TreeProps {
   name: string;
   isDir: boolean;
   depth: number;
-  refreshKey: number;
+  refresh: TreeRefresh;
   selected: string | null;
   onOpen: (f: OpenFile) => void;
 }
 
-function FileTreeNode({ fullPath, rel, name, isDir, depth, refreshKey, selected, onOpen }: TreeProps) {
+function FileTreeNode({ fullPath, rel, name, isDir, depth, refresh, selected, onOpen }: TreeProps) {
   const [open, setOpen] = useState(false);
   const [children, setChildren] = useState<FsEntry[] | null>(null);
   const [videoMenu, setVideoMenu] = useState<{ x: number; y: number } | null>(null);
@@ -97,9 +98,10 @@ function FileTreeNode({ fullPath, rel, name, isDir, depth, refreshKey, selected,
   };
 
   useEffect(() => {
-    if (refreshKey === 0 || !open) return;
+    if (refresh.n === 0 || !open) return;
+    if (refresh.dirs && !refresh.dirs.has(pathKey(fullPath))) return;
     void Promise.resolve().then(load);
-  }, [refreshKey, open, load]);
+  }, [refresh, open, load, fullPath]);
 
   return (
     <>
@@ -133,7 +135,7 @@ function FileTreeNode({ fullPath, rel, name, isDir, depth, refreshKey, selected,
           name={c.name}
           isDir={c.isDir}
           depth={depth + 1}
-          refreshKey={refreshKey}
+          refresh={refresh}
           selected={selected}
           onOpen={onOpen}
         />
@@ -153,7 +155,13 @@ export function FilesView({ workspace }: { workspace: string | null }) {
   const [opened, setOpenFile] = useState<OpenFile | null>(null);
   const [showTree, setShowTree] = useState(true);
 
-  const [refreshKey, setRefreshKey] = useState(0);
+  // Any change used to list the root and every open folder again and read the open file again,
+  // also for a build writing to `target/`: now only the folders a change touched, and the file
+  // when it changed (or, with the paths unknown, when something outside git's ignored folders did).
+  const [refresh, setRefresh] = useState<TreeRefresh>({ n: 0, dirs: null });
+  const [rootRefreshKey, setRootRefreshKey] = useState(0);
+  const [fileRefreshKey, setFileRefreshKey] = useState(0);
+  const openPathRef = useRef<string | null>(null);
 
   // Leaving the open file (another one opened, the file or the panel closed) asks first when its
   // changes aren't saved and auto save is off: `leaving` is the step waiting on the answer.
@@ -201,6 +209,7 @@ export function FilesView({ workspace }: { workspace: string | null }) {
 
   // A file opened in another workspace is dropped when the folder changes.
   const openFile = opened && workspace && opened.path.toLowerCase().startsWith(workspace.toLowerCase()) ? opened : null;
+  useEffect(() => { openPathRef.current = openFile?.path ?? null; });
 
   if (!workspace && roots.length > 0) setRoots([]);
 
@@ -220,16 +229,33 @@ export function FilesView({ workspace }: { workspace: string | null }) {
       })
       .catch((e) => { if (alive) setError(localizedError(e)); });
     return () => { alive = false; };
-  }, [workspace, refreshKey]);
+  }, [workspace, rootRefreshKey]);
 
   useEffect(() => {
     if (!workspace) return;
-    const bump = () => setRefreshKey((k) => k + 1);
-    const unsub = subscribeFsChange(workspace, bump);
-    window.addEventListener("focus", bump);
+    const root = pathKey(workspace);
+    const bumpAll = () => {
+      setRefresh((r) => ({ n: r.n + 1, dirs: null }));
+      setRootRefreshKey((k) => k + 1);
+      setFileRefreshKey((k) => k + 1);
+    };
+    const offFs = subscribeFsChange(workspace, (change) => {
+      const dirs = changedDirs(workspace, change);
+      if (!dirs || dirs.size) setRefresh((r) => ({ n: r.n + 1, dirs }));
+      if (!dirs || dirs.has(root)) setRootRefreshKey((k) => k + 1);
+      const file = openPathRef.current;
+      if (file && dirs?.has(pathKey(file))) setFileRefreshKey((k) => k + 1);
+    });
+    // With the paths unknown, the open file is read again only when the change wasn't all in the
+    // folders git ignores, where a build writes for minutes.
+    const offSource = subscribeSourceChange(workspace, (change) => {
+      if (!change.paths || !changedDirs(workspace, change)) setFileRefreshKey((k) => k + 1);
+    });
+    window.addEventListener("focus", bumpAll);
     return () => {
-      window.removeEventListener("focus", bump);
-      unsub();
+      window.removeEventListener("focus", bumpAll);
+      offFs();
+      offSource();
     };
   }, [workspace]);
 
@@ -335,7 +361,7 @@ export function FilesView({ workspace }: { workspace: string | null }) {
                 name={c.name}
                 isDir={c.isDir}
                 depth={0}
-                refreshKey={refreshKey}
+                refresh={refresh}
                 selected={selected}
                 onOpen={openOther}
               />
@@ -389,7 +415,7 @@ export function FilesView({ workspace }: { workspace: string | null }) {
         </div>
         <div className="flex-1 min-w-0">
           {openFile ? (
-            <FilePreview path={openFile.path} label={openFile.rel} refreshKey={refreshKey} workspace={workspace} onLeaveGuard={onLeaveGuard} />
+            <FilePreview path={openFile.path} label={openFile.rel} refreshKey={fileRefreshKey} workspace={workspace} onLeaveGuard={onLeaveGuard} />
           ) : (
             <div className="flex flex-col items-center justify-center h-full px-8 text-center">
               <Folder className="w-5 h-5 mb-3 text-text-400" strokeWidth={1.5} />

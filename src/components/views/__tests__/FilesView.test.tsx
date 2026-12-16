@@ -58,7 +58,14 @@ vi.mock("@/lib/i18n", () => ({
 }));
 vi.mock("@/lib/featureSettings", () => ({ autoSaveFiles: () => fake.autoSave }));
 vi.mock("@/lib/fileActivity", () => ({ fileActivity: { wrote: () => {} } }));
-vi.mock("@/lib/fsWatch", () => ({ subscribeFsChange: () => () => {} }));
+const watch = vi.hoisted(() => ({
+  fs: new Set<(c: { paths: string[] | null }) => void>(),
+  source: new Set<(c: { paths: string[] | null }) => void>(),
+}));
+vi.mock("@/lib/fsWatch", () => ({
+  subscribeFsChange: (_: string, cb: (c: { paths: string[] | null }) => void) => { watch.fs.add(cb); return () => watch.fs.delete(cb); },
+  subscribeSourceChange: (_: string, cb: (c: { paths: string[] | null }) => void) => { watch.source.add(cb); return () => watch.source.delete(cb); },
+}));
 vi.mock("@/lib/filePaths", () => ({ OPEN_FILE_EVENT: "nyxs:open-file", takePendingFile: () => null }));
 vi.mock("../../video/EditInVideoMenu", () => ({ EditInVideoMenu: () => null }));
 vi.mock("../../video/editVideoFile", () => ({ requestEditVideoFile: () => {}, VIDEO_FILE_RE: /\.mp4$/ }));
@@ -204,5 +211,43 @@ describe("searching the files", () => {
     expect(await screen.findByText("pkg/old/legacyPayment.ts", undefined, { timeout: 2000 })).toBeTruthy();
     expect(invoke).toHaveBeenCalledWith("file_index_search", { workspace: "/ws", query: "pay", limit: 200 });
     expect(invoke).not.toHaveBeenCalledWith("agent_list_files", expect.anything());
+  });
+});
+
+describe("a change on disk", () => {
+  const calls = (cmd: string) => invoke.mock.calls.filter(([c]) => c === cmd).length;
+  /** A change as the watcher reports it: `source` when it isn't all in folders git ignores. */
+  const change = async (paths: string[] | null, source = true) => {
+    invoke.mockClear();
+    await act(async () => {
+      for (const cb of watch.fs) cb({ paths });
+      if (source) for (const cb of watch.source) cb({ paths });
+    });
+  };
+
+  it("reads again only the folders and the file it touched", async () => {
+    render(<FilesView workspace="/ws" />);
+    await openFile("a.txt");
+    // A build writing in a folder that isn't open: nothing is listed or read again.
+    await change(["/ws/target/debug/x.o", "/ws/target/debug/y.o"], false);
+    expect(calls("agent_list_dir")).toBe(0);
+    expect(calls("agent_read_text")).toBe(0);
+    // Another file of the root: the root is listed again, the open file isn't read.
+    await change(["/ws/b.txt"]);
+    expect(calls("agent_list_dir")).toBe(1);
+    expect(calls("agent_read_text")).toBe(0);
+    // The open file itself: read again.
+    await change(["/ws/a.txt"]);
+    expect(calls("agent_read_text")).toBe(1);
+  });
+
+  it("with the paths unknown, reads the file again only when it wasn't all a build's", async () => {
+    render(<FilesView workspace="/ws" />);
+    await openFile("a.txt");
+    await change(null, false);
+    expect(calls("agent_list_dir")).toBe(1);
+    expect(calls("agent_read_text")).toBe(0);
+    await change(null);
+    expect(calls("agent_read_text")).toBe(1);
   });
 });

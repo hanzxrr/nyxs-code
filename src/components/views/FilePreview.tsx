@@ -25,6 +25,13 @@ type Loaded = { path: string } & (
   | { kind: "error"; message: string }
 );
 
+function sameLoaded(a: Loaded | null, b: Loaded): boolean {
+  if (!a || a.path !== b.path || a.kind !== b.kind) return false;
+  if (a.kind === "text" && b.kind === "text") return a.text === b.text && a.mtime === b.mtime && a.truncated === b.truncated && a.encoding === b.encoding;
+  if (a.kind === "image" && b.kind === "image") return a.src === b.src;
+  return a.kind === "none";
+}
+
 /** A file of the Files panel: a project file in an editor (its configuration view-only), an
  *  image, or a read-only view of a file outside the project or too long to edit. */
 export function FilePreview({ path, label, refreshKey, workspace, onLeaveGuard }: {
@@ -68,7 +75,8 @@ export function FilePreview({ path, label, refreshKey, workspace, onLeaveGuard }
       } catch (e) {
         next = { path, kind: "error", message: localizedError(e) };
       }
-      if (alive) setResult(next);
+      // The same text read again keeps the same result, so it isn't highlighted again.
+      if (alive) setResult((prev) => (sameLoaded(prev, next) ? prev : next));
     })();
     return () => { alive = false; };
   }, [path, refreshKey]);
