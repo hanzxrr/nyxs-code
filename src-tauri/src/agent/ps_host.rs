@@ -76,6 +76,10 @@ while ($true) {
 "#;
 
 const MAX_IDLE: usize = 2;
+/// A pooled host nobody took for this long is closed (some 60–80 MB each): whoever only uses an
+/// agent with a CLI of its own never runs a command here, and the next command starts one again.
+const POOL_IDLE: Duration = Duration::from_secs(10 * 60);
+const POOL_CHECK_EVERY: Duration = Duration::from_secs(60);
 const CONNECT_TIMEOUT: Duration = Duration::from_secs(20);
 
 enum Chunk {
@@ -127,6 +131,8 @@ pub(crate) struct Host {
     seq: u64,
     /// The end markers of the command running now, for `follow` once it moved to the background.
     markers: (Vec<u8>, Vec<u8>),
+    /// When it went back to the pool.
+    pooled_at: Instant,
 }
 
 impl Host {
@@ -461,6 +467,7 @@ fn spawn_host() -> Result<Host, String> {
         rx,
         seq: 0,
         markers: (Vec::new(), Vec::new()),
+        pooled_at: Instant::now(),
     })
 }
 
@@ -510,15 +517,52 @@ pub(crate) fn acquire() -> Result<Host, String> {
     Ok(host)
 }
 
-pub(crate) fn release(host: Host) {
+pub(crate) fn release(mut host: Host) {
     if !alive(&host) {
         return;
     }
+    host.pooled_at = Instant::now();
     if let Ok(mut v) = idle().lock() {
         if v.len() < MAX_IDLE {
             v.push(host);
         }
     }
+    watch_pool();
+}
+
+/// Takes out of `pool` the hosts pooled `max_idle` ago or longer.
+fn take_stale(pool: &mut Vec<Host>, max_idle: Duration) -> Vec<Host> {
+    let (stale, fresh): (Vec<Host>, Vec<Host>) = std::mem::take(pool)
+        .into_iter()
+        .partition(|h| h.pooled_at.elapsed() >= max_idle);
+    *pool = fresh;
+    stale
+}
+
+/// Closes the hosts left in the pool, from a thread that lasts while the pool has any.
+fn watch_pool() {
+    static WATCHING: AtomicBool = AtomicBool::new(false);
+    if WATCHING.swap(true, Ordering::SeqCst) {
+        return;
+    }
+    std::thread::spawn(|| loop {
+        std::thread::sleep(POOL_CHECK_EVERY);
+        let (stale, done) = {
+            let mut pool = idle().lock().unwrap_or_else(|e| e.into_inner());
+            let stale = take_stale(&mut pool, POOL_IDLE);
+            let done = pool.is_empty();
+            if done {
+                // Said with the pool held: whoever pools one next starts another watch.
+                WATCHING.store(false, Ordering::SeqCst);
+            }
+            (stale, done)
+        };
+        // Dropping one closes its connection, and the host exits on its own.
+        drop(stale);
+        if done {
+            return;
+        }
+    });
 }
 
 /// Closes the pooled hosts' connections so they exit on their own, after any host
@@ -786,6 +830,32 @@ mod tests {
         assert!(unrelated.exists(), "only host scripts are touched");
         assert!(!old.exists() && !old_tmp.exists());
         let _ = fs::remove_dir_all(&dir);
+    }
+
+    #[test]
+    fn a_host_left_in_the_pool_is_closed_once_idle() {
+        let mut pool = vec![spawn_host().unwrap()];
+        assert!(take_stale(&mut pool, POOL_IDLE).is_empty());
+        assert_eq!(pool.len(), 1);
+        let Some(long_ago) = Instant::now().checked_sub(POOL_IDLE) else {
+            return;
+        };
+        pool[0].pooled_at = long_ago;
+        let child = pool[0].child.clone();
+        let stale = take_stale(&mut pool, POOL_IDLE);
+        assert_eq!(stale.len(), 1);
+        assert!(pool.is_empty());
+        drop(stale);
+        // Its connection closed, the host reads the end of its input and exits.
+        let deadline = Instant::now() + CONNECT_TIMEOUT;
+        let exited = loop {
+            match child.lock().unwrap_or_else(|e| e.into_inner()).try_wait() {
+                Ok(Some(_)) => break true,
+                _ if Instant::now() > deadline => break false,
+                _ => std::thread::yield_now(),
+            }
+        };
+        assert!(exited, "the closed host kept running");
     }
 
     #[test]
