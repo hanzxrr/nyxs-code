@@ -5,6 +5,7 @@ import { classifyGitFailure, runGit, type GitFailure } from "@/lib/gitErrors";
 import { LIST_NEW, readNewFiles, type NewFile } from "@/lib/gitNewFiles";
 import { DIFF_FLAGS, PLAIN_PATHS, defaultBaseRef, resolveDiffBase, type DiffMode } from "@/lib/gitBase";
 import { parseShortstat } from "@/lib/gitState";
+import { LruMap } from "@/lib/lruMap";
 import { isRemotePath } from "@/lib/remote";
 import { readWorkspaceLines } from "@/lib/workspaceText";
 import { comparePaths, newFileHunks, parseNumstat, parsePatch, parseWholeFiles, type DiffFile, type NumstatEntry } from "./parse";
@@ -219,8 +220,12 @@ export function prefetchChanges(workspace: string | null, mode: DiffMode, hideWh
   if (workspace) void readChangesShared(workspace, mode, hideWhitespace).catch(() => undefined);
 }
 
+/** Folders and modes whose last result is kept. Each is a whole diff (thousands of files' hunks
+ *  in a big change), and every session's worktree is a folder of its own. */
+const KEEP_LOADED = 6;
+
 // Last result per folder and mode, so reopening the panel shows it at once while it refreshes.
-export const lastLoaded = new Map<string, Loaded>();
+export const lastLoaded = new LruMap<string, Loaded>(KEEP_LOADED);
 
 /** The files with unfolded lines, each with its text as of the last time the changes were read: a
  *  refresh brings both together, so the lines never mix an old text with new numbers. */

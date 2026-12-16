@@ -1,16 +1,18 @@
 import { useEffect, useMemo, useState } from "react";
 import { convertFileSrc } from "@tauri-apps/api/core";
 import { invoke } from "@/lib/ipc";
+import { LruMap } from "@/lib/lruMap";
 
 export interface MediaProject {
   workspace: string;
   slug: string;
 }
 
-// Results are cached for the whole session: the backend caches on disk too, but this avoids an
-// IPC round trip every time a clip scrolls back into view.
-const thumbs = new Map<string, Promise<string[]>>();
-const waves = new Map<string, Promise<number[]>>();
+// The latest results are kept: the backend caches on disk too, but this avoids an IPC round trip
+// every time a clip scrolls back into view. Bounded, since an editing session goes over many
+// assets and zoom levels, and nothing else ever let them go.
+const thumbs = new LruMap<string, Promise<string[]>>(256);
+const waves = new LruMap<string, Promise<number[]>>(128);
 
 function thumbnails(p: MediaProject, assetId: string, count: number): Promise<string[]> {
   const key = `${p.workspace}\n${p.slug}\n${assetId}\n${count}`;
@@ -61,7 +63,8 @@ export function useThumbnails(project: MediaProject | null, assetId: string | nu
  *  already extracted instead of asking for the whole visible range again. */
 export const FRAME_BLOCK = 16;
 
-const frameBlocks = new Map<string, Promise<Map<number, string>>>();
+/** A few screens of the frame strip at every zoom in use. */
+const frameBlocks = new LruMap<string, Promise<Map<number, string>>>(512);
 const NO_FRAMES: Map<number, string> = new Map();
 
 /** One block of consecutive asset frames, as a map from frame number to its image. */
