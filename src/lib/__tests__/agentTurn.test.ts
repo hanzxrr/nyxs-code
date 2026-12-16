@@ -475,6 +475,9 @@ describe("runAgentTurn", () => {
     expect(body).toContain("do the task");
     expect(body).toContain("FILE-CONTENTS");
     expect(body).not.toContain('"f1"');
+    // The parent's request that forked, as sent, starts the fork's: it reads the parent's cache.
+    const forking = prompts[1];
+    expect(forkPrompt!.slice(0, forking.length)).toEqual(forking);
   });
 
   describe("when the model runs out of output tokens", () => {

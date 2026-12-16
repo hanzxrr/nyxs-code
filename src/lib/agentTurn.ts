@@ -209,6 +209,15 @@ async function agentTurn(
       ...chatOptions,
       // What this turn did too: the pass's history and its finished steps, not the step calling the fork.
       getMessages: () => [...convo, ...withInjections(passSteps, 0)],
+      getParentRequest: () =>
+        lastSent && {
+          messages: lastSent,
+          systemCount: systemMessages.length,
+          tools,
+          activeTools: deferActive ? Array.from(activeToolNames) : undefined,
+          providerOptions: callOptions.providerOptions,
+          maxOutputTokens: callOptions.maxOutputTokens,
+        },
       mark,
     },
     deps,
@@ -359,6 +368,8 @@ async function agentTurn(
   // The last finished step's request size, from onStepFinish: the stream's reader can still be a
   // step behind when the next step is prepared, and relief would come a step late.
   let lastStepInput = 0;
+  /** The messages the last step sent, as sent: what a fork repeats to read the cache. */
+  let lastSent: ModelMessage[] | null = null;
   const prepareStep = async ({ messages: rawStepMessages, stepNumber }: { messages: ModelMessage[]; stepNumber: number }) => {
     const out: Record<string, unknown> = {};
     if (deferActive) out.activeTools = Array.from(activeToolNames);
@@ -376,6 +387,7 @@ async function agentTurn(
     } else if (shaped !== rawStepMessages) {
       out.messages = shaped;
     }
+    lastSent = (out.messages as ModelMessage[] | undefined) ?? rawStepMessages;
     return out;
   };
   const mergePass = (msgs: ModelMessage[]): ModelMessage[] => {

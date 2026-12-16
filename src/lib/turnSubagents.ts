@@ -6,14 +6,14 @@ import { callModel } from "./callModel";
 import { compactionBudget } from "./contextBudget";
 import { newToolSession, type ToolSession } from "./fileStateCache";
 import { liveToolResultFingerprints, PRUNE_TRIGGER_RATIO } from "./microcompact";
-import { MAX_API_RETRIES, streamTimeout } from "./modelClient";
+import { MAX_API_RETRIES, streamTimeout, withPromptCacheKey } from "./modelClient";
 import { getContextWindow, getModel, PROVIDERS, supportsVideo, videoModelKey, type ModelInfo } from "./models";
 import type { PreflightBundle } from "./preflight";
 import type { Settings } from "./settings";
 import { buildCustomAgentBasePrompt, buildSubagentSystemPrompt, type SubagentParentContext } from "./subagentPrompts";
 import { buildToolDetail, describeToolCall } from "./toolDetail";
 import { createCompactor, TurnContext } from "./turnContext";
-import { MAX_SUBAGENT_STEPS, SUBAGENT_REPORT_PROMPT, inertTools, isContextOverflowError, repairMalformedToolCall, toolSchemaChars } from "./turnSupport";
+import { MAX_SUBAGENT_STEPS, SUBAGENT_REPORT_PROMPT, buildSystemMessages, inertTools, isContextOverflowError, repairMalformedToolCall, toolSchemaChars, withCacheBreakpoint } from "./turnSupport";
 import type { ActivityEvent } from "./agentActivity";
 import { newAgentId, withStoppedNote } from "./orchestrator";
 import { getWorkflowStore } from "./workflowSession";
@@ -58,6 +58,38 @@ export function collectExtraAgents(fileAgents: PreflightBundle["agents"], plugin
   return out;
 }
 
+/** The parent's request at the step that forked. A fork on the same model sends this same prefix
+ *  (tools, system, history as sent, options), so it reads the parent's prompt cache instead of
+ *  paying for the whole conversation again. */
+export interface ParentRequest {
+  /** The messages of the parent's last request, its system messages first. */
+  messages: ModelMessage[];
+  systemCount: number;
+  tools: ToolSet;
+  activeTools?: string[];
+  providerOptions?: Record<string, Record<string, unknown>>;
+  maxOutputTokens?: number;
+}
+
+/** Tools of the parent a fork must not run: they drive the parent's own turn (its plan, todo list,
+ *  preview, questions to the user) or start agents of their own. */
+const FORK_BLOCKED = new Set(["Agent", "Workflow", "TodoWrite", "WritePlan", "Preview", "TaskCreate"]);
+
+/** The parent's tools as the model saw them (same names, descriptions and schemas, so the prefix
+ *  matches), running the fork's own implementations, which work on the fork's file state. The
+ *  parent's MCP tools go as they are; what the fork has no implementation of answers that it
+ *  can't be used here. */
+export function forkTools(parent: ToolSet, own: ToolSet): ToolSet {
+  const out: ToolSet = {};
+  for (const [name, def] of Object.entries(parent)) {
+    const mine = own[name];
+    if (mine && !FORK_BLOCKED.has(name)) out[name] = { ...def, execute: mine.execute, toModelOutput: mine.toModelOutput } as ToolSet[string];
+    else if (name.startsWith("mcp__") && !FORK_BLOCKED.has(name)) out[name] = def;
+    else out[name] = { ...def, execute: async () => `${name} isn't available to a fork: do the work with your other tools, or report back and let the main agent use it.` } as ToolSet[string];
+  }
+  return out;
+}
+
 /** What sub-agent tools are built with; mirrors the parent turn's tool options. */
 export interface SubagentToolOptions {
   planMode: boolean;
@@ -87,6 +119,8 @@ export interface SubagentContext {
   mainSystem: string;
   /** The parent's messages at the time of the call, which a fork continues from. */
   getMessages: () => ModelMessage[];
+  /** The parent's request at the step that forked, when there was one (see ParentRequest). */
+  getParentRequest?: () => ParentRequest | null;
   extraAgents: SubagentDef[];
   /** The parent's file state, which a fork starts from. */
   toolSession: ToolSession;
@@ -221,8 +255,11 @@ export function createSubagentRunner(ctx: SubagentContext): SubagentRunner {
 
     if (def?.systemPrompt && !modelOverride && def.model) subModelId = def.model;
 
+    const { lm: subModel, info: subModelInfo } = resolveSubModel(subModelId);
+    // On the parent's model a fork repeats the parent's last request, then its own prompt.
+    const parentReq = fork && subModelInfo.id === model.id ? (ctx.getParentRequest?.() ?? null) : null;
     const subMessages: ModelMessage[] = fork
-      ? [...ctx.getMessages(), { role: "user", content: prompt }]
+      ? [...(parentReq ? parentReq.messages.slice(parentReq.systemCount) : ctx.getMessages()), { role: "user", content: prompt }]
       : [{ role: "user", content: prompt }];
 
     const buildSubSystem = (baseWs: string): string => {
@@ -239,7 +276,8 @@ export function createSubagentRunner(ctx: SubagentContext): SubagentRunner {
       if (fork) {
         // A fork keeps the main agent's system prompt, so it keeps its file tools too.
         const session = { fileState: ctx.toolSession.fileState.clone(), visibleReads: new Set(ctx.toolSession.visibleReads) };
-        return { tools: fullSubToolsFor(baseWs, session, usesApplyPatch(model.apiModel), toolOpts.nativeVideo), session };
+        const own = fullSubToolsFor(baseWs, session, usesApplyPatch(model.apiModel), toolOpts.nativeVideo);
+        return { tools: parentReq ? forkTools(parentReq.tools, own) : own, session };
       }
       const patchEdits = usesApplyPatch(subModelInfo.apiModel);
       // The sub-agent may run on another model, which decides whether it watches whole videos.
@@ -267,7 +305,6 @@ export function createSubagentRunner(ctx: SubagentContext): SubagentRunner {
       return { tools: def!.tools?.length ? pickSubTools(all, def!.tools) : withoutPanelTools(all), session };
     };
 
-    const { lm: subModel, info: subModelInfo } = resolveSubModel(subModelId);
     const subCompatMaxOutput =
       PROVIDERS[subModelInfo.provider]?.kind === "openai-compatible" ||
       subModelInfo.provider === "minimax-anthropic"
@@ -277,10 +314,19 @@ export function createSubagentRunner(ctx: SubagentContext): SubagentRunner {
     const execute = async (effectiveWs: string, onEdit = ctx.onSubagentEdit): Promise<string> => {
       const subSystem = buildSubSystem(effectiveWs);
       const { tools: subTools, session: subSession } = buildSubTools(effectiveWs);
-      const systemMessages: ModelMessage[] = [{ role: "system", content: subSystem }];
+      const cacheMarks = PROVIDERS[subModelInfo.provider]?.kind === "anthropic";
+      const systemMessages: ModelMessage[] = parentReq ? parentReq.messages.slice(0, parentReq.systemCount) : buildSystemMessages([subSystem], 0, cacheMarks);
       // A gateway carrying the parent's Gmail or Calendar data routes only to providers that don't train.
       const gatewayOpts = ctx.googleData ? googleDataProviderOptions(subModelInfo) : undefined;
-      const callOptions = { maxRetries: MAX_API_RETRIES, timeout: streamTimeout(subModelInfo), ...subCompatMaxOutput, abortSignal: own.signal, ...(gatewayOpts ? { providerOptions: gatewayOpts } : {}) };
+      const callOptions = parentReq
+        ? // The parent's options too (thinking, cache key, output limit): a change there misses its cache.
+          { maxRetries: MAX_API_RETRIES, timeout: streamTimeout(subModelInfo), abortSignal: own.signal, ...(parentReq.maxOutputTokens ? { maxOutputTokens: parentReq.maxOutputTokens } : {}), ...(parentReq.providerOptions ? { providerOptions: parentReq.providerOptions } : {}) }
+        : withPromptCacheKey(
+            { maxRetries: MAX_API_RETRIES, timeout: streamTimeout(subModelInfo), ...subCompatMaxOutput, abortSignal: own.signal, ...(gatewayOpts ? { providerOptions: gatewayOpts } : {}) },
+            subModelInfo,
+            // Agents of one type share their system prompt and tools: one key keeps them on one cache.
+            ctx.chatId ? `${ctx.chatId}:agent:${fork ? "fork" : def!.type}` : undefined,
+          );
       // The main agent's context handling, sized to this agent's own model: old tool results are
       // pruned, and what still doesn't fit is summarized (a fork's inherited history first, then
       // this run's first steps).
@@ -309,8 +355,15 @@ export function createSubagentRunner(ctx: SubagentContext): SubagentRunner {
         if (stepNumber > 0 && lastStepInput > context.budgetWindow * PRUNE_TRIGGER_RATIO) {
           await context.relieveStepPressure(stepMessages, lastStepInput);
         }
+        const out: Record<string, unknown> = parentReq?.activeTools ? { activeTools: parentReq.activeTools } : {};
         const shaped = context.shape(stepMessages);
-        return shaped !== stepMessages ? { messages: shaped } : {};
+        // Each step reads the one before from the cache, as the main agent's do.
+        if (cacheMarks && stepNumber > 0 && shaped.length > 0) {
+          const copy = shaped === stepMessages ? [...shaped] : shaped;
+          copy[copy.length - 1] = withCacheBreakpoint(copy[copy.length - 1]);
+          out.messages = copy;
+        } else if (shaped !== stepMessages) out.messages = shaped;
+        return out;
       };
       const startPass = () =>
         callModel({

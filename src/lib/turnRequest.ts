@@ -28,7 +28,7 @@ import { toolResultTexts, buildSystemMessages } from "./turnSupport";
 import { localDate } from "./localDate";
 import { toModelMessage, describeAttachedImages } from "./turnInput";
 import type { TurnCallOptions } from "./turnContext";
-import { collectExtraAgents, createSubagentRunner } from "./turnSubagents";
+import { collectExtraAgents, createSubagentRunner, type ParentRequest } from "./turnSubagents";
 import { connectMcpTools, createExtractor, createWorkflowTool, deferTools, sortToolsInPlace } from "./turnTools";
 import { branchOfGitContext, prAutoFixOn } from "./prAutoFix";
 import { turnEnv } from "./settingsEnv";
@@ -63,6 +63,8 @@ export type TurnRequestOptions = Pick<
 > & {
   /** The messages a fork of the turn sees: the turn's history and its finished steps. */
   getMessages: () => ModelMessage[];
+  /** The turn's last request, which a fork on the same model repeats to read its cache. */
+  getParentRequest?: () => ParentRequest | null;
   mark?: (name: string) => void;
 };
 
@@ -283,6 +285,7 @@ For a multi-dimension code review, or whenever the user asks to "use Workflow", 
         buildModel,
         mainSystem,
         getMessages: o.getMessages,
+        getParentRequest: o.getParentRequest,
         extraAgents,
         toolSession,
         tools: { planMode, gate, onFileEdit, confirmBeforeWrite, allowPdf, allowImages, nativeToolImages, nativeVideo, pathScope, extract, env: sessionEnv, browserChat: sessionKey },

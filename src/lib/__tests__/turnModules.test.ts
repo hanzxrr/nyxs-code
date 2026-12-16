@@ -13,7 +13,7 @@ const { buildTurnInjections } = await import("@/lib/turnInjections");
 const { TurnContext, createCompactor, dropOldest } = await import("@/lib/turnContext");
 const { getContinuationMessage } = await import("@/lib/compact");
 const { compactionBudget } = await import("@/lib/contextBudget");
-const { collectExtraAgents, createSubagentRunner, projectPath } = await import("@/lib/turnSubagents");
+const { collectExtraAgents, createSubagentRunner, forkTools, projectPath } = await import("@/lib/turnSubagents");
 const { newToolSession } = await import("@/lib/fileStateCache");
 type TurnHooks = import("@/lib/turnHooks").TurnHooks;
 
@@ -532,6 +532,27 @@ describe("projectPath", () => {
   it("leaves a path outside the worktree as it came", () => {
     expect(projectPath("/home/u/other/a.ts", "/home/u/.nyxs/wt/sub-1", "/home/u/proj")).toBe("/home/u/other/a.ts");
     expect(projectPath("/home/u/.nyxs/wt/sub-10/a.ts", "/home/u/.nyxs/wt/sub-1", "/home/u/proj")).toBe("/home/u/.nyxs/wt/sub-10/a.ts");
+  });
+});
+
+describe("forkTools", () => {
+  it("keeps the parent's tool definitions and runs the fork's own", async () => {
+    const def = (description: string, run: () => string) => tool({ description, inputSchema: z.object({}), execute: async () => run() });
+    const parent = {
+      Read: def("parent read", () => "parent"),
+      Agent: def("agents", () => "spawned"),
+      mcp__gh__issue: def("issue", () => "mcp"),
+      Notes: def("notes", () => "notes"),
+    } as ToolSet;
+    const own = { Read: def("fork read", () => "fork"), Agent: def("agents", () => "spawned") } as ToolSet;
+    const tools = forkTools(parent, own);
+    expect(Object.keys(tools)).toEqual(Object.keys(parent));
+    expect(tools.Read.description).toBe("parent read");
+    const call = (name: string) => (tools[name].execute as (i: object, o: object) => Promise<string>)({}, { toolCallId: "c", messages: [] });
+    expect(await call("Read")).toBe("fork");
+    expect(await call("mcp__gh__issue")).toBe("mcp");
+    expect(await call("Agent")).toMatch(/isn't available to a fork/);
+    expect(await call("Notes")).toMatch(/isn't available to a fork/);
   });
 });
 
