@@ -28,7 +28,7 @@ export function TextShimmer({
     });
   }, [duration, still]);
   return (
-    <Tag ref={ref} className={cn("text-shimmer", className)} style={{ "--shimmer-spread": `${children.length * spread}px` } as CSSProperties}>
+    <Tag ref={ref} data-webview-inert className={cn("text-shimmer", className)} style={{ "--shimmer-spread": `${children.length * spread}px` } as CSSProperties}>
       {children}
     </Tag>
   );

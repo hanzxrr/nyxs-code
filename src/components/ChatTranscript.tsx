@@ -154,7 +154,9 @@ export function ChatTranscript({
                 <Fragment key={m.id}>
                   {/* A message that fails to render shows a notice; the rest of the chat stays. Off
                       screen, an older one isn't drawn (Dynamic conversations, `.chat-row-lazy`). */}
-                  <div className={cn(dynamic && !m.streaming && i < shown.length - LIVE_ROWS && "chat-row-lazy")}>
+                  {/* The reply being written changes every 80 ms; a web page in the panel needn't
+                      look whether it got covered (webviewHoles' `data-webview-inert`). */}
+                  <div className={cn(dynamic && !m.streaming && i < shown.length - LIVE_ROWS && "chat-row-lazy")} data-webview-inert={m.streaming || undefined}>
                   <MessageErrorBoundary text={m.content}>
                     <LiveMessage
                       message={m}

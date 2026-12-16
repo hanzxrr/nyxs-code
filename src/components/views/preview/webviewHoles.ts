@@ -6,6 +6,25 @@ import { setNativeViewClear } from "@/lib/nativeViews";
 import { isPanelDragging } from "@/lib/panelDrag";
 import { NATIVE_HOLES } from "./helpers";
 
+/** Marks a part of the app whose changes can't reach over the page: an animation that only
+ *  restyles itself (spinners, shimmer) or the reply being written, which the chat's scroller
+ *  clips (its menus and overlays go to `body` through portals). */
+export const WEBVIEW_INERT = "data-webview-inert";
+
+/** Whether any of these changes could have put something over the page or moved a hole. A
+ *  spinner restyles its dots 30 times a second and a reply adds words every 80 ms; looking for
+ *  what covers the page after each one ran `elementFromPoint` five times per frame. */
+export function mayCoverPage(records: MutationRecord[]): boolean {
+  for (const r of records) {
+    const el = r.target instanceof Element ? r.target : r.target.parentElement;
+    if (!el) return true;
+    // A hole inside an inert part still counts: the nearest of the two decides.
+    const near = el.closest(`[${WEBVIEW_INERT}],[data-webview-hole]`);
+    if (!near || !near.hasAttribute(WEBVIEW_INERT)) return true;
+  }
+  return false;
+}
+
 /** Whether something of the app's own (settings, a dialog, a menu) is drawn over the page
  *  area. The native webview always draws on top of the app, so it has to hide meanwhile.
  *  On Windows and macOS a dialog that marks its backdrop `data-webview-backdrop` and its panel
@@ -58,7 +77,7 @@ export function useCoveredByApp(
     // Nothing new covers the page while the panel's edge is dragged, and looking on every frame
     // cost as much as laying the app out. The drag's shield going away looks again.
     const schedule = () => { if (!frame && !isPanelDragging()) frame = requestAnimationFrame(check); };
-    const mo = new MutationObserver(schedule);
+    const mo = new MutationObserver((records) => { if (mayCoverPage(records)) schedule(); });
     mo.observe(document.body, { childList: true, subtree: true, attributes: true, attributeFilter: ["class", "style", "hidden"] });
     window.addEventListener("resize", schedule);
     schedule();
@@ -193,7 +212,7 @@ export function useWebviewHoles(root: RefObject<HTMLElement | null>, tabId: stri
     };
     send();
     const schedule = () => { if (!frame) frame = requestAnimationFrame(send); };
-    const mo = new MutationObserver(schedule);
+    const mo = new MutationObserver((records) => { if (mayCoverPage(records)) schedule(); });
     mo.observe(scope, { childList: true, subtree: true, characterData: true, attributes: true, attributeFilter: ["class", "style"] });
     window.addEventListener("resize", schedule);
     return () => {

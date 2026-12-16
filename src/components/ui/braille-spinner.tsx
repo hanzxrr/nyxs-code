@@ -50,6 +50,7 @@ export function BrailleSpinner({ className, label }: { className?: string; label
       role={label ? "img" : undefined}
       aria-label={label}
       aria-hidden={label ? undefined : true}
+      data-webview-inert
       className={cn("inline-grid grid-cols-2 gap-[1.5px]", className)}
     >
       {BITS.map((bit, i) => (
