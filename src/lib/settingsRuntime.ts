@@ -937,15 +937,24 @@ export async function pollForChanges(): Promise<void> {
   notify();
 }
 
+/** A hidden window skips the polls and looks once as soon as it shows again. */
+const pollWhenShown = () => {
+  if (!document.hidden) void pollForChanges();
+};
+
 function startWatcher(): void {
   if (pollTimer || !isTauri) return;
-  pollTimer = setInterval(() => void pollForChanges(), POLL_MS);
+  pollTimer = setInterval(() => {
+    if (!document.hidden) void pollForChanges();
+  }, POLL_MS);
+  document.addEventListener("visibilitychange", pollWhenShown);
 }
 
 function stopWatcher(): void {
   if (pollTimer) {
     clearInterval(pollTimer);
     pollTimer = null;
+    document.removeEventListener("visibilitychange", pollWhenShown);
   }
 }
 

@@ -1,7 +1,7 @@
 // A frame as a picture: from the player on screen, or rendered by Remotion.
 
 import { invoke } from "@/lib/ipc";
-import { toJpeg } from "@/lib/browserTools";
+import type { JpegShot } from "@/lib/previewControl";
 import { formatTimecode } from "@/components/video/timecode";
 import { VideoToolError } from "@/lib/video/agentEdits";
 import { type Composition, clipEnd } from "@/lib/video/timelineSchema";
@@ -21,10 +21,9 @@ export function frames(n: number): Promise<void> {
   });
 }
 
-/** The window area as the app's own webview draws it (see preview_capture_png), as a JPEG. */
+/** The window area as the app's own webview draws it (see preview_capture_jpeg), as a JPEG. */
 export async function captureArea(b: { x: number; y: number; width: number; height: number }, max = 1280): Promise<{ data: string; width: number; height: number }> {
-  const png = await invoke<string>("preview_capture_png", { ...b, tab: null });
-  return toJpeg(png, max);
+  return invoke<JpegShot>("preview_capture_jpeg", { ...b, tab: null, max, crop: null });
 }
 
 /** Where the composition sits inside the player's iframe: fitted and centered, or the whole

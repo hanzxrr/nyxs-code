@@ -63,12 +63,16 @@ const showDialog = () => {
   document.body.appendChild(d);
 };
 
+/** Under the 600 ms timer the page clears below, so an action that waited for one still fails. */
+const QUIET_LIMIT_MS = 450;
+
 describe("the wait after an action", () => {
   it("doesn't slow down an action on a page with no timers", async () => {
     const { out, ms } = await fillWith(() => {});
     expect(out).toContain("Filled");
-    // 100 ms of quiet, as before.
-    expect(ms).toBeLessThan(300);
+    // 100 ms of quiet, as before. The margin is for a busy machine (a build alongside took it past
+    // 300 ms once); it still fails if the action waited for any of the page's timers below.
+    expect(ms).toBeLessThan(QUIET_LIMIT_MS);
   });
 
   it("sees a dialog the page opens 300 ms after the action", async () => {
@@ -84,9 +88,9 @@ describe("the wait after an action", () => {
 
   it("doesn't wait for a timer the page cleared, or one due long after the action", async () => {
     const cleared = await fillWith(() => window.clearTimeout(window.setTimeout(showDialog, 600)));
-    expect(cleared.ms).toBeLessThan(300);
+    expect(cleared.ms).toBeLessThan(QUIET_LIMIT_MS);
     const late = await fillWith(() => window.setTimeout(showDialog, 1500));
-    expect(late.ms).toBeLessThan(300);
+    expect(late.ms).toBeLessThan(QUIET_LIMIT_MS);
     expect(late.out).not.toContain('"Saved"');
   });
 

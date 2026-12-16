@@ -387,10 +387,13 @@ fn shift_spans(spans: &mut Vec<(usize, usize)>, at: usize, removed: usize, added
 /// Biggest 3D model the Files panel opens: a viewer, not a tool for scenes of hundreds of MB.
 const MODEL_MAX_READ_BYTES: u64 = 64 * 1024 * 1024;
 
-/// A 3D model's bytes (glb, gltf, stl, obj) for the Files panel's 3D view, as base64.
+/// A 3D model's bytes (glb, gltf, stl, obj) for the Files panel's 3D view, as they are: up to
+/// 64 MB went as base64 in JSON before, a third bigger, parsed and decoded on the page's thread.
 #[tauri::command(async)]
-pub fn agent_read_model(path: String, scope: Option<String>) -> Result<String, CmdError> {
-    use base64::Engine;
+pub fn agent_read_model(
+    path: String,
+    scope: Option<String>,
+) -> Result<tauri::ipc::Response, CmdError> {
     confine(&path, scope.as_deref())?;
     let lower = path.to_lowercase();
     if ![".glb", ".gltf", ".stl", ".obj"]
@@ -413,7 +416,7 @@ pub fn agent_read_model(path: String, scope: Option<String>) -> Result<String, C
         .into());
     }
     let bytes = vfs::read(&path).map_err(|e| CmdError::file_read_failed(&path, e))?;
-    Ok(base64::engine::general_purpose::STANDARD.encode(&bytes))
+    Ok(tauri::ipc::Response::new(bytes))
 }
 
 /// Biggest file the agent uploads to a page of the built-in browser: it goes into the page
@@ -474,15 +477,26 @@ pub fn agent_read_image(path: String, scope: Option<String>) -> Result<ImageRead
 /// An image a chat reply shows (`![…](path)`), wherever on this computer it is: a CLI agent saves
 /// the pictures it makes in its own folders (`~/.gemini/…`, `~/.codex/…`), outside the project the
 /// agent's tools are confined to. Only image files, only to draw them in the chat; network shares
-/// stay refused (see `confine_displayed_image`).
+/// stay refused (see `confine_displayed_image`). As its bytes: the chat draws it from a blob, not
+/// from a data URL a third bigger kept in memory as a string for as long as the app runs.
 #[tauri::command(async)]
-pub fn nyxs_chat_image_read(path: String) -> Result<ImageRead, CmdError> {
+pub fn nyxs_chat_image_bytes(path: String) -> Result<tauri::ipc::Response, CmdError> {
     confine_displayed_image(&path)?;
-    read_image(&path)
+    image_bytes(&path).map(|(bytes, _)| tauri::ipc::Response::new(bytes))
 }
 
 fn read_image(path: &str) -> Result<ImageRead, CmdError> {
     use base64::Engine;
+    let (bytes, media_type) = image_bytes(path)?;
+    Ok(ImageRead {
+        base64: base64::engine::general_purpose::STANDARD.encode(&bytes),
+        media_type: media_type.to_string(),
+        size: bytes.len() as u64,
+    })
+}
+
+/// An image file's bytes and media type, refused when it's no image, empty or too large.
+fn image_bytes(path: &str) -> Result<(Vec<u8>, &'static str), CmdError> {
     let path = path.to_string();
     let lower = path.to_lowercase();
     let media_type = if lower.ends_with(".png") {
@@ -514,12 +528,7 @@ fn read_image(path: &str) -> Result<ImageRead, CmdError> {
         ));
     }
     let bytes = vfs::read(&path).map_err(|e| CmdError::file_read_failed(&path, e))?;
-    let base64 = base64::engine::general_purpose::STANDARD.encode(&bytes);
-    Ok(ImageRead {
-        base64,
-        media_type: media_type.to_string(),
-        size,
-    })
+    Ok((bytes, media_type))
 }
 
 #[tauri::command(async)]

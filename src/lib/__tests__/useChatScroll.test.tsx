@@ -185,4 +185,26 @@ describe("useChatScroll", () => {
     userScrollsTo(el, 100);
     expect(el.dataset.count).toBe("60");
   });
+
+  it("lets the earlier messages go once the user is back at the end for a moment", () => {
+    vi.useFakeTimers();
+    const view = render(<LongChat />);
+    const el = view.getByTestId("scroller");
+    Object.defineProperty(el, "clientHeight", { configurable: true, value: CLIENT_HEIGHT });
+    setContentHeight(el, 3000);
+    userScrollsTo(el, 2000);
+    userScrollsTo(el, 100);
+    expect(el.dataset.count).toBe("60");
+    // Passing by the end and going up again keeps them.
+    setContentHeight(el, 9000);
+    userScrollsTo(el, 8500);
+    act(() => vi.advanceTimersByTime(1000));
+    userScrollsTo(el, 4000);
+    act(() => vi.advanceTimersByTime(3000));
+    expect(el.dataset.count).toBe("60");
+    // Staying at the end draws the last messages only.
+    userScrollsTo(el, 8500);
+    act(() => vi.advanceTimersByTime(2100));
+    expect(el.dataset.count).toBe("20");
+  });
 });

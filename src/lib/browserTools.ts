@@ -1,6 +1,6 @@
 import { invoke } from "@/lib/ipc";
 import { tunnelUrl } from "@/lib/remote";
-import { ensurePreview, hasActivePreview, previewForAddress, previewWorkspace, showAgentTab, type PreviewController } from "@/lib/previewControl";
+import { ensurePreview, hasActivePreview, previewForAddress, previewWorkspace, showAgentTab, type JpegShot, type PixelArea, type PreviewController } from "@/lib/previewControl";
 import { askBeforeCodeNearPassword, hidePasswords } from "@/lib/browserPasswords";
 import type { AskUserFn } from "@/tools/AskUserQuestion/types";
 
@@ -88,27 +88,6 @@ function toPage(chat: string | undefined, x: unknown, y: unknown): { x: number; 
   return { x: Number(x) * s.scaleX, y: Number(y) * s.scaleY };
 }
 
-/** Shrinks a PNG screenshot (or a `crop` of it, in its pixels) to at most `max` pixels on its
- *  longer side, as JPEG. */
-export async function toJpeg(
-  pngBase64: string,
-  max = 1280,
-  crop?: { x: number; y: number; width: number; height: number },
-): Promise<{ data: string; width: number; height: number; sourceWidth: number; sourceHeight: number }> {
-  const img = new Image();
-  img.src = `data:image/png;base64,${pngBase64}`;
-  await img.decode();
-  const src = crop ?? { x: 0, y: 0, width: img.naturalWidth, height: img.naturalHeight };
-  const scale = Math.min(1, max / Math.max(src.width, src.height));
-  const width = Math.max(1, Math.round(src.width * scale));
-  const height = Math.max(1, Math.round(src.height * scale));
-  const canvas = document.createElement("canvas");
-  canvas.width = width;
-  canvas.height = height;
-  canvas.getContext("2d")?.drawImage(img, src.x, src.y, src.width, src.height, 0, 0, width, height);
-  return { data: canvas.toDataURL("image/jpeg", 0.85).split(",")[1] ?? "", width, height, sourceWidth: img.naturalWidth, sourceHeight: img.naturalHeight };
-}
-
 function frames(n: number): Promise<void> {
   return new Promise((resolve) => {
     let left = n;
@@ -119,8 +98,12 @@ function frames(n: number): Promise<void> {
   });
 }
 
-/** Brings the browser to the front and takes a PNG of the page area. */
-async function capture(chat: string | undefined): Promise<{ page: PreviewController; png: string; bounds: { x: number; y: number; width: number; height: number } }> {
+/** Brings the browser to the front and takes a JPEG of the page area (see `PreviewController.capture`). */
+async function capture(
+  chat: string | undefined,
+  max: number,
+  crop?: PixelArea,
+): Promise<{ page: PreviewController; shot: JpegShot; bounds: { x: number; y: number; width: number; height: number } }> {
   const shown = hasActivePreview(chat);
   const page = await ensurePreview(chat);
   // The user may have gone to another tab while the agent works in its own.
@@ -139,8 +122,8 @@ async function capture(chat: string | undefined): Promise<{ page: PreviewControl
   }
   const bounds = page.bounds();
   if (!bounds || bounds.width < 2 || bounds.height < 2) throw new Error("The built-in browser isn't on screen.");
-  const png = await page.capture(bounds);
-  return { page, png, bounds };
+  const shot = await page.capture(bounds, max, crop);
+  return { page, shot, bounds };
 }
 
 const MAX_BATCH = 20;
@@ -382,8 +365,7 @@ export const BROWSER_TOOLS: BrowserToolDef[] = [
     inputSchema: { type: "object", properties: {}, additionalProperties: false },
     readOnly: true,
     run: async (_input, chat) => {
-      const { page, png, bounds } = await capture(chat);
-      const jpeg = await toJpeg(png);
+      const { page, shot: jpeg, bounds } = await capture(chat, 1280);
       lastShot.set(chat ?? "", { scaleX: bounds.width / jpeg.width, scaleY: bounds.height / jpeg.height });
       const url = page.info().url;
       return {
@@ -412,22 +394,15 @@ export const BROWSER_TOOLS: BrowserToolDef[] = [
     },
     readOnly: true,
     run: async ({ x, y, width, height }, chat) => {
-      const { png, bounds } = await capture(chat);
-      // Screenshot pixels -> the page's CSS pixels -> the capture's own (device) pixels.
+      // Screenshot pixels -> the page's CSS pixels; Rust takes them to the capture's own.
       const from = toPage(chat, x, y);
       const to = toPage(chat, Number(x) + Number(width), Number(y) + Number(height));
-      const full = await toJpeg(png, 1);
-      const dpr = full.sourceWidth / bounds.width;
-      const left = Math.max(0, Math.min(from.x, to.x) * dpr);
-      const top = Math.max(0, Math.min(from.y, to.y) * dpr);
-      const crop = {
-        x: left,
-        y: top,
-        width: Math.min(full.sourceWidth - left, Math.abs(to.x - from.x) * dpr),
-        height: Math.min(full.sourceHeight - top, Math.abs(to.y - from.y) * dpr),
-      };
-      if (!(crop.width >= 1 && crop.height >= 1)) throw new Error("That region is outside the browser. Take a screenshot to see its size.");
-      const jpeg = await toJpeg(png, 1280, crop);
+      const crop = { x: Math.min(from.x, to.x), y: Math.min(from.y, to.y), width: Math.abs(to.x - from.x), height: Math.abs(to.y - from.y) };
+      const outside = () => new Error("That region is outside the browser. Take a screenshot to see its size.");
+      if (!(crop.width > 0 && crop.height > 0)) throw outside();
+      const { shot: jpeg } = await capture(chat, 1280, crop).catch((e: unknown) => {
+        throw /outside the picture/.test(String(e)) ? outside() : e;
+      });
       const r = [x, y, width, height].map((v) => Math.round(Number(v)));
       return {
         text: `Close-up of the screenshot region (${r[0]}, ${r[1]}) ${r[2]}x${r[3]}, at ${jpeg.width}x${jpeg.height}. click_at still takes the full screenshot's pixels.`,

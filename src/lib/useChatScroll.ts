@@ -9,6 +9,9 @@ const MESSAGE_RENDER_FIRST = 20;
 const MESSAGE_RENDER_STEP = 40;
 /** This close to the top, scrolling up draws the earlier messages by itself. */
 const LOAD_EARLIER_PX = 300;
+/** Back at the end this long, the earlier messages drawn on the way up go again: a long chat read
+ *  to the top kept every message in the page (and its memory) until another chat opened. */
+const TRIM_AFTER_MS = 2000;
 
 /** How many messages, counted from the end, Find in chat has to draw to reach the first one whose
  *  text holds `query` (any case); 0 when none does. */
@@ -39,6 +42,19 @@ export function useChatScroll(activeId: string | null, messages: ChatMessage[] |
   // Older messages wait behind "show earlier" (filled in after each render).
   const hasEarlierRef = useRef(false);
   const showEarlierRef = useRef<() => void>(() => {});
+  const trimRef = useRef<() => void>(() => {});
+  const trimTimerRef = useRef<ReturnType<typeof setTimeout> | undefined>(undefined);
+  const cancelTrim = useCallback(() => {
+    clearTimeout(trimTimerRef.current);
+    trimTimerRef.current = undefined;
+  }, []);
+  const scheduleTrim = useCallback(() => {
+    if (trimTimerRef.current !== undefined) return;
+    trimTimerRef.current = setTimeout(() => {
+      trimTimerRef.current = undefined;
+      if (stickToBottomRef.current) trimRef.current();
+    }, TRIM_AFTER_MS);
+  }, []);
 
   const pinToEnd = useCallback(() => {
     const el = scrollRef.current;
@@ -62,11 +78,13 @@ export function useChatScroll(activeId: string | null, messages: ChatMessage[] |
     // Content shrinking also moves scrollTop up, but leaves it at the end: the user didn't leave.
     if (scrolledUp && distanceFromBottom >= 1) {
       stickToBottomRef.current = false;
+      cancelTrim();
     } else if (distanceFromBottom < 80) {
       stickToBottomRef.current = true;
+      scheduleTrim();
     }
     if (scrolledUp && el.scrollTop < LOAD_EARLIER_PX && hasEarlierRef.current) showEarlierRef.current();
-  }, []);
+  }, [cancelTrim, scheduleTrim]);
 
   const [visibleCount, setVisibleCount] = useState(MESSAGE_RENDER_FIRST);
   // Another chat starts with the usual number drawn, not with what the previous one grew to.
@@ -83,12 +101,22 @@ export function useChatScroll(activeId: string | null, messages: ChatMessage[] |
     if (el) restoreScrollRef.current = el.scrollHeight - el.scrollTop;
     setVisibleCount((c) => c + MESSAGE_RENDER_STEP);
   }, []);
+  // What Find in chat asked to draw stays drawn while it looks (in this chat).
+  const findFloorRef = useRef({ chat: activeId, count: 0 });
   useEffect(() => {
     hasEarlierRef.current = (messages?.length ?? 0) > visibleCount;
     showEarlierRef.current = showEarlierMessages;
+    const floor = findFloorRef.current.chat === activeId ? findFloorRef.current.count : 0;
+    trimRef.current = () => setVisibleCount((c) => Math.min(c, Math.max(MESSAGE_RENDER_FIRST, floor)));
+  });
+  useEffect(() => cancelTrim, [activeId, cancelTrim]);
+  const activeIdRef = useRef(activeId);
+  useEffect(() => {
+    activeIdRef.current = activeId;
   });
   /** Draws at least the last `count` messages, keeping the scroll where it is. */
   const showAtLeast = useCallback((count: number) => {
+    findFloorRef.current = { chat: activeIdRef.current, count };
     setVisibleCount((c) => Math.max(c, count));
   }, []);
   useLayoutEffect(() => {
@@ -144,7 +172,10 @@ export function useChatScroll(activeId: string | null, messages: ChatMessage[] |
   }, [pinToEnd]);
 
   /** Follow new output again (the user jumped to the end). */
-  const followOutput = useCallback(() => { stickToBottomRef.current = true; }, []);
+  const followOutput = useCallback(() => {
+    stickToBottomRef.current = true;
+    scheduleTrim();
+  }, [scheduleTrim]);
 
   return { scrollRef, handleChatScroll, visibleCount, showEarlierMessages, showAtLeast, followOutput };
 }

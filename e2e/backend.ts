@@ -249,6 +249,7 @@ const pendingTasks: PendingRow[] = [];
 const handlers: Record<string, Handler> = {
   // Account, keychain and settings.
   nyxs_secret_get: ({ account }, s) => s.secrets.get(String(account)) ?? null,
+  nyxs_secret_get_many: ({ accounts }, s) => (accounts as unknown[]).map((a) => s.secrets.get(String(a)) ?? null),
   nyxs_secret_set: ({ account, secret }, s) => void s.secrets.set(String(account), String(secret)),
   nyxs_secret_delete: ({ account }, s) => void s.secrets.delete(String(account)),
   nyxs_read_settings: ({ source, workspace }, s) => s.settings.get(`${source}:${workspace ?? ""}`) ?? "",
@@ -356,7 +357,7 @@ const handlers: Record<string, Handler> = {
     }),
   agent_read_text: ({ path }, s) => s.files.get(norm(path)) ?? null,
   // A seeded text file (an ASCII STL, say) as the 3D view's bytes.
-  agent_read_model: ({ path }, s) => btoa(readFile(s, path)),
+  agent_read_model: ({ path }, s) => new TextEncoder().encode(readFile(s, path)).buffer,
   nyxs_read_text: ({ path }, s) => s.files.get(norm(path)) ?? "",
   agent_read_file_range: ({ path, offset, limit }, s) => {
     const lines = readFile(s, path).split("\n");

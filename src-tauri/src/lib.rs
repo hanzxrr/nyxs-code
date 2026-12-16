@@ -277,6 +277,7 @@ pub fn run() {
             cookie_import::browser_cookie_import,
             preview_webview::preview_capture,
             preview_webview::preview_capture_png,
+            preview_webview::preview_capture_jpeg,
             preview_webview::preview_agent_status,
             preview_webview::preview_pick,
             preview_webview::preview_agent_run,
@@ -355,6 +356,7 @@ pub fn run() {
             agent::nyxs_session_write_transcript,
             agent::nyxs_session_write_tail,
             agent::nyxs_session_write_meta,
+            agent::nyxs_session_save_meta,
             agent::nyxs_session_read,
             agent::nyxs_session_read_meta,
             agent::nyxs_session_read_tail,
@@ -397,13 +399,14 @@ pub fn run() {
             agent::nyxs_artifact_board_delete,
             agent::nyxs_artifact_save_bytes,
             agent::nyxs_generated_image_save,
-            agent::nyxs_chat_image_read,
+            agent::nyxs_chat_image_bytes,
             agent::nyxs_artifact_save_zip,
             agent::nyxs_design_fetch_resource,
             agent::nyxs_home_dir,
             agent::nyxs_read_settings,
             agent::nyxs_write_settings,
             agent::nyxs_secret_get,
+            agent::nyxs_secret_get_many,
             agent::nyxs_secret_set,
             agent::nyxs_secret_delete,
             agent::nyxs_save_attachment,
@@ -688,7 +691,6 @@ pub fn run() {
 
             lsp::init_paths(app.handle());
             remote::init(app.handle());
-            file_index::init(app.handle());
             agent::init_path_roots(app.handle());
             if headless::is_headless() {
                 if let Some(w) = tauri::Manager::get_webview_window(app, "main") {

@@ -107,12 +107,22 @@ function readStored(): { at: number; data: RegistryIndex } | null {
 
 export function setRegistryIndex(data: RegistryIndex | null): void {
   index = data;
+  // Set by hand (tests, a reset): the next ensure looks at storage and the network as before.
+  indexAt = 0;
 }
+
+/** When the copy in memory was downloaded: each turn asks, and reading the stored copy again
+ *  (1.4 MB of JSON) cost every turn a few milliseconds of the page's thread for nothing. */
+let indexAt = 0;
 
 export function ensureModelRegistry(fetchImpl: typeof fetch): Promise<void> {
   if (loading) return loading;
+  if (index && Date.now() - indexAt < MAX_AGE_MS) return Promise.resolve();
   const stored = typeof window !== "undefined" ? readStored() : null;
-  if (stored) index = stored.data;
+  if (stored) {
+    index = stored.data;
+    indexAt = stored.at;
+  }
   if (stored && Date.now() - stored.at < MAX_AGE_MS) return Promise.resolve();
   loading = (async () => {
     try {
@@ -121,6 +131,7 @@ export function ensureModelRegistry(fetchImpl: typeof fetch): Promise<void> {
       const data = compactRegistry(await res.json());
       if (!Object.keys(data).length) return;
       index = data;
+      indexAt = Date.now();
       try {
         window.localStorage?.setItem(STORAGE_KEY, JSON.stringify({ at: Date.now(), data }));
       } catch {

@@ -10,6 +10,23 @@ export interface PreviewPageInfo {
   url: string;
 }
 
+/** An area by its corner and size. */
+export interface PixelArea {
+  x: number;
+  y: number;
+  width: number;
+  height: number;
+}
+
+/** A JPEG (base64) of `width`x`height` taken from a picture of `sourceWidth`x`sourceHeight`. */
+export interface JpegShot {
+  data: string;
+  width: number;
+  height: number;
+  sourceWidth: number;
+  sourceHeight: number;
+}
+
 /** A tab of the built-in browser, as the agent's browser tools see it. */
 export interface PreviewController {
   info(): PreviewPageInfo;
@@ -20,9 +37,10 @@ export interface PreviewController {
   exec(cmd: string, args?: Record<string, unknown>, timeoutMs?: number): Promise<string>;
   /** Where the page sits in the window, for screenshots. */
   bounds(): Bounds | null;
-  /** A PNG (base64) of the window area `b` over the page, drawn by the page's own webview, so
-   *  a window over Nyxs doesn't show in it. */
-  capture(b: Bounds): Promise<string>;
+  /** A JPEG of the window area `b` over the page, drawn by the page's own webview, so a window
+   *  over Nyxs doesn't show in it: cut to `crop` (CSS pixels from the area's corner) when given,
+   *  and at most `max` pixels on its longer side. */
+  capture(b: Bounds, max: number, crop?: PixelArea): Promise<JpegShot>;
   /** Whether the page is on screen (its chat is the one shown, the panel is open, the tab in front). */
   onScreen(): boolean;
   /** A local page laid out at `size` (a phone, a tablet), fitted into the panel, or at the

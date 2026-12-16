@@ -223,7 +223,7 @@ describe("useChatViews", () => {
       reload: async () => "",
       exec: async () => "",
       bounds: () => null,
-      capture: async () => "",
+      capture: async () => ({ data: "", width: 1, height: 1, sourceWidth: 1, sourceHeight: 1 }),
       onScreen: () => false,
     });
     const offs = [

@@ -2,7 +2,7 @@ import { useEffect, useMemo, useRef, type RefObject } from "react";
 import { invoke } from "@/lib/ipc";
 import { reloadPreviewWebview, PREVIEW_ORIGIN, previewMessageTarget, previewSite, type Bounds } from "@/lib/previewWebview";
 import type { PasswordState } from "@/lib/browserPasswords";
-import { registerPreviewTab, setPreviewFront, type PreviewController, type PreviewPageInfo } from "@/lib/previewControl";
+import { registerPreviewTab, setPreviewFront, type JpegShot, type PreviewController, type PreviewPageInfo } from "@/lib/previewControl";
 import type { LoadTarget } from "./usePageAddress";
 
 /** The preview's address with any site's port, wherever it shows in a page's text. */
@@ -242,7 +242,13 @@ export function usePreviewController({
       },
       bounds: () => contentBounds(),
       // A website is drawn by the tab's own webview; a local page is part of the app's.
-      capture: (b) => invoke<string>("preview_capture_png", { ...b, tab: info().kind === "external" ? tabId : null }),
+      capture: (b, max, crop) =>
+        invoke<JpegShot>("preview_capture_jpeg", {
+          ...b,
+          tab: info().kind === "external" ? tabId : null,
+          max,
+          crop: crop ? [crop.x, crop.y, crop.width, crop.height] : null,
+        }),
       onScreen: () => activeRef.current,
       setViewport: (size) => {
         viewport.current = size;

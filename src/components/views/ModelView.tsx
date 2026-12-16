@@ -5,7 +5,7 @@ import { GLTFLoader } from "three/examples/jsm/loaders/GLTFLoader.js";
 import { STLLoader } from "three/examples/jsm/loaders/STLLoader.js";
 import { OBJLoader } from "three/examples/jsm/loaders/OBJLoader.js";
 import { getLanguage, useTranslations } from "@/lib/i18n";
-import { base64ToBytes, gltfNeedsOtherFiles, modelInfo, type ModelFormat } from "@/lib/model3d";
+import { gltfNeedsOtherFiles, modelInfo, type ModelFormat } from "@/lib/model3d";
 
 /** For formats without materials. Both sides: exported meshes often have faces turned inside out. */
 const plainMaterial = () => new THREE.MeshStandardMaterial({ color: 0xb8bcc8, metalness: 0.1, roughness: 0.6, side: THREE.DoubleSide });
@@ -41,12 +41,11 @@ function countTriangles(root: THREE.Object3D): number {
 
 /** The Files panel's 3D view: a glb, gltf, stl or obj on a turntable. Drag to
  *  rotate, scroll to zoom; the arrow keys rotate and Shift with an arrow moves it. */
-export default function ModelView({ base64, format, name }: { base64: string; format: ModelFormat; name: string }) {
+export default function ModelView({ bytes, format, name }: { bytes: Uint8Array; format: ModelFormat; name: string }) {
   const t = useTranslations().views;
   const host = useRef<HTMLDivElement>(null);
   const [info, setInfo] = useState("");
   const [failed, setFailed] = useState("");
-  const bytes = useMemo(() => base64ToBytes(base64), [base64]);
   const needsOtherFiles = useMemo(() => format === "gltf" && gltfNeedsOtherFiles(new TextDecoder().decode(bytes)), [format, bytes]);
   const error = needsOtherFiles ? t.modelOtherFiles : failed;
 

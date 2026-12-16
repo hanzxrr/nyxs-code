@@ -24,7 +24,7 @@ const page = (name: string, shown: boolean, info: PreviewPageInfo = { kind: "ext
   reload: async () => name,
   exec: async () => name,
   bounds: () => null,
-  capture: async () => "",
+  capture: async () => ({ data: "", width: 1, height: 1, sourceWidth: 1, sourceHeight: 1 }),
   onScreen: () => shown,
 });
 

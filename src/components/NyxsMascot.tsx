@@ -2,6 +2,7 @@ import { useEffect, useState } from "react";
 import type { MascotMood } from "@/lib/mascotMood";
 import { useReducedMotion } from "@/lib/appearance";
 import { BANDI_FPS, BANDI_FRAMES, BANDI_VIEW, bandiFrame, bandiFrameIndex } from "@/lib/mascot/bandiFrames";
+import { isWindowInFront, onWindowInFront } from "@/lib/windowInFront";
 
 /** Moods that play once and then settle into another, instead of looping. */
 const THEN: Partial<Record<MascotMood, MascotMood>> = { wave: "rest", intro: "rest" };
@@ -37,9 +38,19 @@ export function NyxsMascot({ mood, size = 156 }: { mood: MascotMood; size?: numb
 
   useEffect(() => {
     if (still) return;
-    // A hidden window doesn't need the frames; it picks up where it was when it shows again.
-    const id = setInterval(() => { if (!document.hidden) setTick((t) => t + 1); }, 1000 / BANDI_FPS);
-    return () => clearInterval(id);
+    // Behind another window nobody sees the frames, and it picks up where it was when it's back:
+    // no timer at all meanwhile, not one that wakes the page 12 times a second to skip a frame.
+    let id: ReturnType<typeof setInterval> | undefined;
+    const turn = () => {
+      clearInterval(id);
+      id = isWindowInFront() ? setInterval(() => setTick((t) => t + 1), 1000 / BANDI_FPS) : undefined;
+    };
+    const off = onWindowInFront(turn);
+    turn();
+    return () => {
+      off();
+      clearInterval(id);
+    };
   }, [still]);
 
   const rects = bandiFrame(shown, still ? (STILL_FRAME[shown] ?? 0) : bandiFrameIndex(shown, tick));

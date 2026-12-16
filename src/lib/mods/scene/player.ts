@@ -1,6 +1,7 @@
 import { onFrame } from "@/lib/frameClock";
 import { svgSource } from "@/lib/mods/svg";
 import { compileScene, nodeAt, wrap, type Scene, type SceneNode } from "./compile";
+import { knownBoxes, Recent, rememberBoxes, sceneKey } from "./memo";
 import { IDENTITY, multiply, Unsupported, type Matrix } from "./motion";
 
 /** A piece drawn: its picture and the part of the scene it covers (x, y, width, height). */
@@ -75,6 +76,25 @@ async function findBox(inside: string, width: number, height: number): Promise<n
   return (await look([found[0] - edge, found[1] - edge, found[2] + edge * 2, found[3] + edge * 2])).box;
 }
 
+/** Scenes compiled before, or why they can't be: the theme coming back doesn't compile it again. */
+const compiled = new Recent<Scene | Unsupported>(3);
+
+function compiledScene(source: string): Scene {
+  const key = sceneKey(source);
+  let scene = compiled.get(key);
+  if (scene === undefined) {
+    try {
+      scene = compileScene(source);
+    } catch (e) {
+      if (!(e instanceof Unsupported)) throw e;
+      scene = e;
+    }
+    compiled.set(key, scene);
+  }
+  if (scene instanceof Unsupported) throw scene;
+  return scene;
+}
+
 /**
  * Plays a theme's animated Svg on two canvases: `ground`, drawn once, and `stage`, where the pieces
  * move at up to 60 frames a second on the clock the app's other animations share.
@@ -90,13 +110,15 @@ export class ScenePlayer {
   private size = "";
   private dead = false;
   private readonly scene: Scene;
+  private readonly source: string;
   private readonly ground: HTMLCanvasElement;
   private readonly stage: HTMLCanvasElement;
   private readonly g: CanvasRenderingContext2D;
 
   /** Throws `Unsupported` when only the browser can play this scene. */
   constructor(source: string, ground: HTMLCanvasElement, stage: HTMLCanvasElement) {
-    this.scene = compileScene(source);
+    this.scene = compiledScene(source);
+    this.source = source;
     this.ground = ground;
     this.stage = stage;
     const g = stage.getContext("2d");
@@ -107,7 +129,14 @@ export class ScenePlayer {
   /** Draws the pieces for the window's size. Again after it changes; what was there stays until then. */
   async prepare(): Promise<void> {
     const { width, height, pieces } = this.scene;
-    if (!this.boxes.length) this.boxes = await Promise.all(pieces.map((p) => findBox(p.inside, width, height)));
+    if (!this.boxes.length) {
+      const known = knownBoxes(this.source, pieces.length);
+      if (known) this.boxes = known;
+      else {
+        this.boxes = await Promise.all(pieces.map((p) => findBox(p.inside, width, height)));
+        rememberBoxes(this.source, this.boxes);
+      }
+    }
     const { w, h, k, x, y } = this.place();
     const key = `${w}x${h}`;
     if (!w || !h || key === this.size) return;

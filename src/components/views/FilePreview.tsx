@@ -20,7 +20,7 @@ type Loaded = { path: string } & (
    *  opens read-only. */
   | { kind: "text"; text: string; truncated: boolean; mtime: number | null; encoding: string | null }
   | { kind: "image"; src: string }
-  | { kind: "model"; base64: string; format: ModelFormat }
+  | { kind: "model"; bytes: Uint8Array; format: ModelFormat }
   | { kind: "none" }
   | { kind: "error"; message: string }
 );
@@ -47,7 +47,7 @@ export function FilePreview({ path, label, refreshKey, workspace, onLeaveGuard }
       try {
         const format = modelFormat(path);
         if (format) {
-          next = { path, kind: "model", format, base64: await invoke<string>("agent_read_model", { path }) };
+          next = { path, kind: "model", format, bytes: new Uint8Array(await invoke<ArrayBuffer>("agent_read_model", { path })) };
         } else if (IMAGE_EXT.test(path)) {
           const img = await invoke<{ base64: string; mediaType: string }>("agent_read_image", { path });
           next = { path, kind: "image", src: `data:${img.mediaType};base64,${img.base64}` };
@@ -103,7 +103,7 @@ export function FilePreview({ path, label, refreshKey, workspace, onLeaveGuard }
           ) : loaded.kind === "model" ? (
             <div className="h-full">
               <Suspense fallback={<p className="px-4 text-text-500"><Loader2 className="w-3.5 h-3.5 animate-spin" /></p>}>
-                <ModelView base64={loaded.base64} format={loaded.format} name={label} />
+                <ModelView bytes={loaded.bytes} format={loaded.format} name={label} />
               </Suspense>
             </div>
           ) : loaded.kind === "image" ? (

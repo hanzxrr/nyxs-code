@@ -3,7 +3,13 @@ import { afterEach, describe, expect, it, vi } from "vitest";
 import { cleanup, render, screen, waitFor } from "@testing-library/react";
 import { invoke } from "@/lib/ipc";
 
-vi.mock("@/lib/ipc", () => ({ invoke: vi.fn(async () => ({ base64: "AAAA", mediaType: "image/png" })) }));
+vi.mock("@/lib/ipc", () => ({ invoke: vi.fn(async () => new ArrayBuffer(4)) }));
+// jsdom has no blobs' addresses.
+const blobs: Blob[] = [];
+URL.createObjectURL = (b: Blob | MediaSource) => {
+  blobs.push(b as Blob);
+  return `blob:nyxs/${blobs.length}`;
+};
 
 import { imagePath } from "@/lib/chatImagePath";
 import { MarkdownText } from "../markdown";
@@ -41,8 +47,9 @@ describe("images in replies", () => {
     read.mockRejectedValueOnce({ message: "Couldn't open C:/Users/me/.gemini/brain/sunset.jpg: os error 2" });
     const { container } = render(<MarkdownText text={"![Atardecer](C:/Users/me/.gemini/brain/sunset.jpg)"} />);
     await vi.advanceTimersByTimeAsync(1300);
-    await waitFor(() => expect(container.querySelector("img")?.getAttribute("src")).toMatch(/^data:image\/png;base64,/));
-    expect(read).toHaveBeenCalledWith("nyxs_chat_image_read", { path: "C:/Users/me/.gemini/brain/sunset.jpg" });
+    await waitFor(() => expect(container.querySelector("img")?.getAttribute("src")).toMatch(/^blob:nyxs\//));
+    expect(read).toHaveBeenCalledWith("nyxs_chat_image_bytes", { path: "C:/Users/me/.gemini/brain/sunset.jpg" });
+    expect(blobs.at(-1)?.type).toBe("image/jpeg");
     vi.useRealTimers();
   });
 });

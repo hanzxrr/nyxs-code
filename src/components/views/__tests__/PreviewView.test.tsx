@@ -63,7 +63,7 @@ vi.mock("../preview/PreviewPage", () => ({
         reload: async () => "",
         exec: async () => tabId,
         bounds: () => null,
-        capture: async () => "",
+        capture: async () => ({ data: "", width: 1, height: 1, sourceWidth: 1, sourceHeight: 1 }),
         onScreen: () => active,
       }),
       [tabId, active],

@@ -6,8 +6,11 @@ import { invoke } from "@/lib/ipc";
 /** A web address or inline data the webview can load as is (the CSP's img-src allows them). */
 const DIRECT = /^(https?:|data:image\/|blob:)/i;
 
-/** Loaded local images, so scrolling a long chat back doesn't read the same file again. */
+/** Loaded local images, so scrolling a long chat back doesn't read the same file again. Blob
+ *  addresses: the bytes stay with the browser, not as a data URL string a third bigger. */
 const loaded = new Map<string, string>();
+
+const MEDIA_TYPES: Record<string, string> = { png: "image/png", jpg: "image/jpeg", jpeg: "image/jpeg", webp: "image/webp", gif: "image/gif", bmp: "image/bmp" };
 
 /** A file the reply names before it is on disk: looked for again every READ_RETRY_MS, up to
  *  READ_TRIES times (about ten seconds). */
@@ -20,8 +23,9 @@ export type ImageSource = { state: "loading" } | { state: "ready"; url: string }
 async function contentOf(path: string): Promise<string> {
   const known = loaded.get(path);
   if (known) return known;
-  const img = await invoke<{ base64: string; mediaType: string }>("nyxs_chat_image_read", { path });
-  const url = `data:${img.mediaType};base64,${img.base64}`;
+  const bytes = await invoke<ArrayBuffer>("nyxs_chat_image_bytes", { path });
+  const type = MEDIA_TYPES[path.slice(path.lastIndexOf(".") + 1).toLowerCase()] ?? "";
+  const url = URL.createObjectURL(new Blob([bytes], { type }));
   loaded.set(path, url);
   return url;
 }

@@ -40,6 +40,158 @@ pub async fn preview_capture_png(
     Ok(base64::engine::general_purpose::STANDARD.encode(png))
 }
 
+/// A screenshot ready for a model: JPEG (base64) of `width`x`height` pixels, from a picture of
+/// `source_width`x`source_height`.
+#[derive(serde::Serialize, Debug)]
+#[serde(rename_all = "camelCase")]
+pub struct JpegShot {
+    data: String,
+    width: u32,
+    height: u32,
+    source_width: u32,
+    source_height: u32,
+}
+
+/// The same picture as `preview_capture_png`, cut to `crop` (x, y, width, height in CSS pixels
+/// from the area's corner) when given, shrunk to at most `max` pixels on its longer side and sent
+/// as JPEG. The
+/// page used to get the whole PNG, decode it, draw it on a canvas and encode the JPEG itself, all
+/// on the interface's thread; here it's a blocking thread's work and a fraction of the bytes.
+#[tauri::command]
+#[allow(clippy::too_many_arguments)]
+pub async fn preview_capture_jpeg(
+    app: AppHandle,
+    x: f64,
+    y: f64,
+    width: f64,
+    height: f64,
+    tab: Option<String>,
+    max: u32,
+    crop: Option<[f64; 4]>,
+) -> Result<JpegShot, String> {
+    let (rgba, w, h) = capture_rgba(&app, x, y, width, height, tab).await?;
+    // The picture can be at another resolution than the CSS pixels the crop is given in.
+    let crop = crop.map(|[cx, cy, cw, ch]| {
+        let (kx, ky) = (w as f64 / width, h as f64 / height);
+        [cx * kx, cy * ky, cw * kx, ch * ky]
+    });
+    tauri::async_runtime::spawn_blocking(move || jpeg_shot(&rgba, w, h, max, crop))
+        .await
+        .map_err(|e| e.to_string())?
+}
+
+const JPEG_QUALITY: u8 = 85;
+
+fn jpeg_shot(
+    rgba: &[u8],
+    w: u32,
+    h: u32,
+    max: u32,
+    crop: Option<[f64; 4]>,
+) -> Result<JpegShot, String> {
+    use base64::Engine;
+    let rect = match crop {
+        None => PixelRect {
+            x: 0,
+            y: 0,
+            width: w,
+            height: h,
+        },
+        Some([cx, cy, cw, ch]) => {
+            let left = cx.max(0.0).round().min(w as f64);
+            let top = cy.max(0.0).round().min(h as f64);
+            let right = (cx + cw).round().min(w as f64);
+            let bottom = (cy + ch).round().min(h as f64);
+            if right - left < 1.0 || bottom - top < 1.0 {
+                return Err("That region is outside the picture.".into());
+            }
+            PixelRect {
+                x: left as u32,
+                y: top as u32,
+                width: (right - left) as u32,
+                height: (bottom - top) as u32,
+            }
+        }
+    };
+    let part = if rect.width == w && rect.height == h {
+        rgba.to_vec()
+    } else {
+        crop_rgba(rgba, w, rect)
+    };
+    let scale = (max.max(1) as f64 / rect.width.max(rect.height) as f64).min(1.0);
+    let ow = ((rect.width as f64 * scale).round() as u32).max(1);
+    let oh = ((rect.height as f64 * scale).round() as u32).max(1);
+    let pixels = if (ow, oh) == (rect.width, rect.height) {
+        part
+    } else {
+        shrink_rgba(&part, rect.width, rect.height, ow, oh)
+    };
+    if ow > u16::MAX as u32 || oh > u16::MAX as u32 {
+        return Err("The picture is too large for a JPEG.".into());
+    }
+    let mut jpeg = Vec::new();
+    jpeg_encoder::Encoder::new(&mut jpeg, JPEG_QUALITY)
+        .encode(&pixels, ow as u16, oh as u16, jpeg_encoder::ColorType::Rgba)
+        .map_err(|e| format!("Couldn't encode the screenshot: {e}"))?;
+    Ok(JpegShot {
+        data: base64::engine::general_purpose::STANDARD.encode(jpeg),
+        width: ow,
+        height: oh,
+        source_width: w,
+        source_height: h,
+    })
+}
+
+/// An RGBA picture made smaller by averaging the pixels each new one covers (as a canvas does
+/// when it draws a picture smaller), one direction at a time.
+fn shrink_rgba(rgba: &[u8], w: u32, h: u32, ow: u32, oh: u32) -> Vec<u8> {
+    let (w, h, ow, oh) = (w as usize, h as usize, ow as usize, oh as usize);
+    let span = |i: usize, from: usize, to: usize| {
+        let a = i * from / to;
+        let b = ((i + 1) * from / to).max(a + 1).min(from);
+        a..b
+    };
+    // Across: h rows of ow pixels, as sums kept in u32.
+    let mut across = vec![0u32; h * ow * 4];
+    for y in 0..h {
+        let row = &rgba[y * w * 4..(y + 1) * w * 4];
+        for ox in 0..ow {
+            let cols = span(ox, w, ow);
+            let n = cols.len() as u32;
+            let mut sum = [0u32; 4];
+            for x in cols {
+                for c in 0..4 {
+                    sum[c] += row[x * 4 + c] as u32;
+                }
+            }
+            let at = (y * ow + ox) * 4;
+            for c in 0..4 {
+                across[at + c] = (sum[c] + n / 2) / n;
+            }
+        }
+    }
+    // Down: oh rows from the h rows above.
+    let mut out = vec![0u8; ow * oh * 4];
+    for oy in 0..oh {
+        let rows = span(oy, h, oh);
+        let n = rows.len() as u32;
+        for ox in 0..ow {
+            let mut sum = [0u32; 4];
+            for y in rows.clone() {
+                let at = (y * ow + ox) * 4;
+                for c in 0..4 {
+                    sum[c] += across[at + c];
+                }
+            }
+            let at = (oy * ow + ox) * 4;
+            for c in 0..4 {
+                out[at + c] = ((sum[c] + n / 2) / n) as u8;
+            }
+        }
+    }
+    out
+}
+
 /// A rectangle in pixels. It and the two crops below only serve the WebView2 capture, but are
 /// tested on every OS.
 #[cfg_attr(not(windows), allow(dead_code))]
@@ -154,6 +306,22 @@ async fn capture_png(
     height: f64,
     tab: Option<String>,
 ) -> Result<Vec<u8>, String> {
+    let (rgba, w, h) = capture_rgba(app, x, y, width, height, tab).await?;
+    // Encoding is CPU work: off the async runtime's threads.
+    tauri::async_runtime::spawn_blocking(move || encode_png(&rgba, w, h))
+        .await
+        .map_err(|e| e.to_string())?
+}
+
+/// The picture `capture_png` takes, as 8-bit RGBA and its size.
+async fn capture_rgba(
+    app: &AppHandle,
+    x: f64,
+    y: f64,
+    width: f64,
+    height: f64,
+    tab: Option<String>,
+) -> Result<(Vec<u8>, u32, u32), String> {
     let window = app
         .get_window("main")
         .ok_or_else(|| "no main window".to_string())?;
@@ -203,10 +371,9 @@ async fn capture_png(
         let top = origin.y + (y * scale).round() as i32;
         let w = (width * scale).round() as i32;
         let h = (height * scale).round() as i32;
-        // Copying and encoding the pixels is CPU work: off the async runtime's threads.
+        // Copying the pixels is CPU work: off the async runtime's threads.
         tauri::async_runtime::spawn_blocking(move || {
-            let rgba = capture_screen(left, top, w, h)?;
-            encode_png(&rgba, w as u32, h as u32)
+            capture_screen(left, top, w, h).map(|rgba| (rgba, w as u32, h as u32))
         })
         .await
         .map_err(|e| e.to_string())?
@@ -219,7 +386,7 @@ async fn capture_view(
     view: &tauri::Webview,
     rect: (f64, f64, f64, f64),
     scale: f64,
-) -> Result<Vec<u8>, String> {
+) -> Result<(Vec<u8>, u32, u32), String> {
     let pos = view.position().map_err(|e| e.to_string())?;
     let size = view.size().map_err(|e| e.to_string())?;
     let (tx, rx) = std::sync::mpsc::channel::<Result<Vec<u8>, String>>();
@@ -229,8 +396,8 @@ async fn capture_view(
         }
     })
     .map_err(|e| e.to_string())?;
-    // Waiting for the picture, decoding, cropping and encoding it again all run on a blocking
-    // thread: a full-window PNG is tens of milliseconds of CPU.
+    // Waiting for the picture, decoding and cropping it all run on a blocking thread: a
+    // full-window PNG is tens of milliseconds of CPU.
     tauri::async_runtime::spawn_blocking(move || {
         let shot = rx
             .recv_timeout(Duration::from_secs(5))
@@ -244,7 +411,7 @@ async fn capture_view(
             (iw, ih),
         )
         .ok_or("Nothing of the page is in that area.")?;
-        encode_png(&crop_rgba(&rgba, iw, crop), crop.width, crop.height)
+        Ok((crop_rgba(&rgba, iw, crop), crop.width, crop.height))
     })
     .await
     .map_err(|e| e.to_string())?
@@ -502,5 +669,53 @@ mod tests {
                 .unwrap();
         }
         assert_eq!(decode_rgba(&rgb).unwrap(), (vec![9, 8, 7, 255], 1, 1));
+    }
+
+    #[test]
+    fn shrinks_by_averaging_the_pixels_covered() {
+        // 4x2 in columns of 0 and 200: halved across, each new pixel is their mean.
+        let rgba: Vec<u8> = (0..2)
+            .flat_map(|_| [0u8, 200, 0, 200].into_iter().flat_map(|v| [v, v, v, 255]))
+            .collect();
+        assert_eq!(
+            shrink_rgba(&rgba, 4, 2, 2, 1),
+            vec![100, 100, 100, 255, 100, 100, 100, 255]
+        );
+        // The same size is the same picture; one pixel is the mean of all.
+        assert_eq!(shrink_rgba(&rgba, 4, 2, 4, 2), rgba);
+        assert_eq!(shrink_rgba(&rgba, 4, 2, 1, 1), vec![100, 100, 100, 255]);
+    }
+
+    #[test]
+    fn a_jpeg_shot_fits_the_longer_side_and_keeps_the_source_size() {
+        let (w, h) = (2536u32, 1308u32);
+        let rgba: Vec<u8> = (0..h)
+            .flat_map(|y| (0..w).flat_map(move |x| [(x % 251) as u8, (y % 241) as u8, 90, 255]))
+            .collect();
+        let started = std::time::Instant::now();
+        let shot = jpeg_shot(&rgba, w, h, 1280, None).unwrap();
+        let took = started.elapsed();
+        assert_eq!((shot.width, shot.height), (1280, 660));
+        assert_eq!((shot.source_width, shot.source_height), (w, h));
+        use base64::Engine;
+        let jpeg = base64::engine::general_purpose::STANDARD
+            .decode(&shot.data)
+            .unwrap();
+        assert_eq!(&jpeg[..2], &[0xFF, 0xD8]);
+        let png = encode_png(&rgba, w, h).unwrap();
+        eprintln!(
+            "jpeg_shot {w}x{h} -> 1280: {} ms, {} KB as base64 (the whole PNG was {} KB as base64)",
+            took.as_millis(),
+            shot.data.len() / 1024,
+            png.len() * 4 / 3 / 1024
+        );
+
+        // A close-up is cut in the picture's own pixels, at full resolution when it fits.
+        let zoom = jpeg_shot(&rgba, w, h, 1280, Some([100.0, 50.0, 400.0, 300.0])).unwrap();
+        assert_eq!((zoom.width, zoom.height), (400, 300));
+        // A region past the picture is cut to it; one wholly outside is refused.
+        let edge = jpeg_shot(&rgba, w, h, 1280, Some([2500.0, 1300.0, 400.0, 300.0])).unwrap();
+        assert_eq!((edge.width, edge.height), (36, 8));
+        assert!(jpeg_shot(&rgba, w, h, 1280, Some([3000.0, 0.0, 10.0, 10.0])).is_err());
     }
 }
