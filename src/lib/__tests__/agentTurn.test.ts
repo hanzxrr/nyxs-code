@@ -146,8 +146,12 @@ describe("runAgentTurn", () => {
   it("gives up on DSML text after two retries, so a model that keeps writing it can't loop", async () => {
     const echo = tool({ description: "echo", inputSchema: z.object({ n: z.number() }), execute: async ({ n }) => `echo ${n}` });
     const { model, prompts } = scripted(() => [...text("Again.</｜DSML｜ invoke>"), finish("stop")]);
-    await run(model, { Echo: echo });
+    const { saved } = await run(model, { Echo: echo });
     expect(prompts).toHaveLength(3);
+    // What the next turn's model gets keeps the replies but not their markup, the last one too.
+    const replies = JSON.stringify(saved.at(-1)!.filter((m) => m.role === "assistant"));
+    expect(replies).toContain("Again.");
+    expect(replies).not.toContain("DSML");
   });
 
   it("relieves the context right after a step near the window, even when the stream reads behind", async () => {

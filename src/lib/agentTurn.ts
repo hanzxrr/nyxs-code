@@ -646,7 +646,9 @@ async function agentTurn(
   } catch {
     finalResp = null;
   }
-  const finalMerged = finalResp ? mergePass(finalResp.messages) : [];
+  const lastPass = finalResp ? mergePass(finalResp.messages) : [];
+  // Once the retries ran out, the markup still stays out of what the next turn's model sees.
+  const finalMerged = endsWithLeakedToolCall(lastPass) ? withoutLeakedToolCalls(lastPass) : lastPass;
   turnMessages.push(...finalMerged);
   // Those are the pass's steps: a stop from here on must not save them again.
   if (finalResp) passSteps = [];
