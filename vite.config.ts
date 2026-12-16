@@ -160,11 +160,13 @@ export default defineConfig({
     devResiliencePlugin(),
   ],
   resolve: {
-    alias: {
-      "@": path.resolve(import.meta.dirname, "./src"),
+    alias: [
+      { find: "@", replacement: path.resolve(import.meta.dirname, "./src") },
       // The `ai` package's fallback provider, which Nyxs never uses: see the stub.
-      "@ai-sdk/gateway": path.resolve(import.meta.dirname, "./src/lib/aiGatewayStub.ts"),
-    },
+      { find: "@ai-sdk/gateway", replacement: path.resolve(import.meta.dirname, "./src/lib/aiGatewayStub.ts") },
+      // Zod 3, which only @ai-sdk/provider-utils imports, for the names of its schema kinds.
+      { find: /^zod\/v3$/, replacement: path.resolve(import.meta.dirname, "./src/lib/zodV3Stub.ts") },
+    ],
   },
   build: {
     // The quick-prompt window has its own page, so it doesn't load the whole app.

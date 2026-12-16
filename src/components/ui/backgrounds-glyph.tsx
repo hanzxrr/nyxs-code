@@ -1,5 +1,5 @@
 import * as React from "react";
-import { animate, motionValue, useInView, useReducedMotion, type MotionValue } from "motion/react";
+import { useInView, useReducedMotion } from "motion/react";
 import { onFrame } from "@/lib/frameClock";
 import { cn } from "@/lib/utils";
 
@@ -122,8 +122,14 @@ type Wave = {
   kind: number;
   phase: number;
   strength: number;
-  age: MotionValue<number>;
+  /** When it starts, on `performance.now()`'s clock (a second wave starts a little later). */
+  born: number;
 };
+
+/** Seconds since the wave started, 0 before it and at most WAVE_LIFE. */
+function waveAge(wave: Wave, now: number): number {
+  return Math.min(WAVE_LIFE, Math.max(0, (now - wave.born) / 1000));
+}
 
 export type GlyphBackgroundProps = React.ComponentProps<"div"> & {
   /** The drifting glyphs' color; any CSS color, theme variables included. The text color by default. */
@@ -309,12 +315,10 @@ export function GlyphBackground({
   const spawn = (x: number, y: number) => {
     const kind = 1 + Math.floor(Math.random() * 2);
     const phase = Math.random() * Math.PI * 2;
+    const now = performance.now();
     for (const [delay, strength] of [[0, 1], [WAVE_GAP, 0.55]] as const) {
-      const wave: Wave = { x, y, kind, phase, strength, age: motionValue(0) };
+      const wave: Wave = { x, y, kind, phase, strength, born: now + delay * 1000 };
       wavesRef.current = [...wavesRef.current.slice(1 - MAX_WAVES), wave];
-      void animate(wave.age, WAVE_LIFE, { duration: WAVE_LIFE, delay, ease: "linear" }).then(() => {
-        wavesRef.current = wavesRef.current.filter((w) => w !== wave);
-      });
     }
   };
 
@@ -382,8 +386,11 @@ export function GlyphBackground({
         }
       }
       waves.fill(0);
+      // A wave's age runs on the wall clock, paused or not; one that has ended is dropped.
+      const now = performance.now();
+      wavesRef.current = wavesRef.current.filter((wave) => waveAge(wave, now) < WAVE_LIFE);
       wavesRef.current.forEach((wave, i) => {
-        const age = wave.age.get();
+        const age = waveAge(wave, now);
         if (age <= 0) return;
         const radius = (WAVE_SPEED * age) / (1 + WAVE_SLOWDOWN * age);
         const fade = Math.min(1, age / 0.05) * Math.exp(-Math.max(0, age - 0.4) / 1.3) * Math.min(1, (WAVE_LIFE - age) / 0.5);

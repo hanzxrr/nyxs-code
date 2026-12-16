@@ -1,4 +1,4 @@
-import { tool } from "ai";
+import { tool } from "@/tools/defineTool";
 import { z } from "zod";
 import { invoke } from "@/lib/ipc";
 import { fetch as tauriFetch } from "@tauri-apps/plugin-http";

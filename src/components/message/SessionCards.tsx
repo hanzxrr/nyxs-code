@@ -1,5 +1,5 @@
 import { memo, useState } from "react";
-import { motion } from "motion/react";
+import { m } from "motion/react";
 import { ChevronRight, MessagesSquare } from "lucide-react";
 import { cn } from "@/lib/utils";
 import { useTranslations } from "@/lib/i18n";
@@ -61,7 +61,7 @@ function CreatedSessionRow({ chatId, title, statuses }: { chatId?: string; title
         <span className="truncate text-text-100">{session?.title || title}</span>
         {line &&
           (session?.working ? (
-            <motion.span
+            <m.span
               key={line}
               initial={{ opacity: 0, y: 3 }}
               animate={{ opacity: 1, y: 0 }}
@@ -69,7 +69,7 @@ function CreatedSessionRow({ chatId, title, statuses }: { chatId?: string; title
               className="flex min-w-0 text-[12px]"
             >
               <TextShimmer className="max-w-full truncate">{line}</TextShimmer>
-            </motion.span>
+            </m.span>
           ) : (
             <span className="truncate text-[12px] text-text-400">{line}</span>
           ))}

@@ -83,7 +83,8 @@ vi.mock("@/lib/oauthPage", () => ({ connectorCallbackPage: vi.fn(async () => ({}
 vi.mock("@/lib/video/userPress", () => ({ isUserPress: () => h.trusted }));
 
 const { PublishHost } = await import("../publish/PublishHost");
-// The host loads it lazily: loaded here, the first test doesn't wait for it.
+// The host loads them lazily: loaded here, the first test doesn't wait for them.
+await import("../publish/PublishReviewView");
 await import("../publish/PublishDialog");
 const { ProjectActionsMenu } = await import("../ProjectActionsMenu");
 const { RenderQueue } = await import("../render/RenderQueue");

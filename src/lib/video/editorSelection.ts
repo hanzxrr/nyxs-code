@@ -1,5 +1,5 @@
 import type { ClipType, Composition, Timeline } from "./timelineSchema";
-import { clipEnd } from "./timelineSchema";
+import { clipEnd } from "./timelineBasics";
 import { findComment, isResolved } from "./comments";
 
 /**

@@ -1,5 +1,5 @@
 import { memo, useEffect, useState, useSyncExternalStore } from "react";
-import { motion } from "motion/react";
+import { m } from "motion/react";
 import {
   CheckCircle2,
   ChevronDown,
@@ -166,7 +166,7 @@ function AgentRow({ task, now, onHover }: { task: ClaudeCodeTask; now: number; o
         <div className="flex min-w-0 items-center gap-1.5 pl-[22px] pb-[3px] text-[12px]">
           <CornerDownRight className="w-3 h-3 shrink-0 text-text-500" aria-hidden />
           {running ? (
-            <motion.span
+            <m.span
               key={line}
               initial={{ opacity: 0, y: 3 }}
               animate={{ opacity: 1, y: 0 }}
@@ -175,7 +175,7 @@ function AgentRow({ task, now, onHover }: { task: ClaudeCodeTask; now: number; o
             >
               <ToolIcon tool={step?.tool} />
               <TextShimmer className="max-w-full truncate">{line}</TextShimmer>
-            </motion.span>
+            </m.span>
           ) : (
             <span className={cn("min-w-0 truncate", task.status === "failed" ? "text-red-300" : "text-text-400")}>{line}</span>
           )}

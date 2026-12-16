@@ -1,4 +1,4 @@
-import { useState, useEffect, useId, useRef, useMemo, memo, type ReactNode } from "react";
+import { Suspense, useState, useEffect, useId, useRef, useMemo, memo, type ReactNode } from "react";
 import {
   Copy,
   Check,
@@ -9,7 +9,7 @@ import {
   Pencil,
   ListTodo,
 } from "lucide-react";
-import { motion, AnimatePresence } from "motion/react";
+import { m, AnimatePresence } from "motion/react";
 import { cn } from "@/lib/utils";
 import { Circle, CircleDot, CheckCircle2 } from "lucide-react";
 import { GoalNoticeLine } from "@/components/goal/GoalNoticeLine";
@@ -33,7 +33,6 @@ import { RunnableCommand } from "./message/RunnableCommand";
 import { isShellLang } from "./message/commandRun";
 import { InlinePreview } from "./message/InlinePreview";
 import { ReviewCard } from "./message/ReviewCard";
-import { ChartCard } from "./message/rich/ChartCard";
 import { CompareCard } from "./message/rich/CompareCard";
 import { LinksCard } from "./message/rich/LinksCard";
 import { MathBlock } from "./message/rich/MathText";
@@ -44,7 +43,6 @@ import { citesAsLinks, replySources, takeSources } from "@/lib/rich/sources";
 import { StepsCard } from "./message/rich/StepsCard";
 import { DraftCard } from "./message/rich/DraftCard";
 import { ItineraryCard } from "./message/rich/ItineraryCard";
-import { PlacesCard } from "./message/rich/PlacesCard";
 import { QuizCard } from "./message/rich/QuizCard";
 import { RecipeCard } from "./message/rich/RecipeCard";
 import { TranslationCard } from "./message/rich/TranslationCard";
@@ -57,6 +55,7 @@ import { livePhaseOf, tokensLabel, withTurnStatus, type ReasoningTimes, type Wor
 import { TurnChanges } from "./message/TurnChanges";
 import { CreatedSessionsCard, SessionMessageCard } from "./message/SessionCards";
 import { ArtifactChatCard } from "./artifacts/ArtifactChatCard";
+import { lazyRetry } from "@/lib/lazyRetry";
 import { artifactCardRef } from "@/lib/artifacts/names";
 import { memoryCallRef } from "@/lib/memory/names";
 import { MemoryLine, type MemoryCall } from "./message/MemoryLine";
@@ -75,6 +74,10 @@ import { isComposingKey } from "@/lib/imeKeys";
 import { ClaudeIcon } from "@/components/ui/ClaudeIcon";
 import { ariaKeys, useShortcutLabel } from "@/lib/keyBindings";
 import type { GoalNotice } from "@/lib/goal";
+
+// The two heaviest rich cards load when a reply first has one, not with the app's start.
+const ChartCard = lazyRetry(() => import("./message/rich/ChartCard").then((m) => ({ default: m.ChartCard })));
+const PlacesCard = lazyRetry(() => import("./message/rich/PlacesCard").then((m) => ({ default: m.PlacesCard })));
 
 export interface ChatMessage {
   id: string;
@@ -282,7 +285,7 @@ function TodoIcon({ status }: { status: Todo["status"] }) {
     status === "completed" ? "text-green-400" : status === "in_progress" ? "text-accent" : "text-text-400";
   return (
     <span className="relative w-4 h-4 shrink-0 mt-0.5">
-      <motion.span
+      <m.span
         key={status}
         initial={{ scale: 0.4, opacity: 0 }}
         animate={{ scale: 1, opacity: 1 }}
@@ -290,7 +293,7 @@ function TodoIcon({ status }: { status: Todo["status"] }) {
         className="absolute inset-0"
       >
         <Icon className={cn("w-4 h-4", color, status === "in_progress" && "todo-beat")} />
-      </motion.span>
+      </m.span>
     </span>
   );
 }
@@ -319,7 +322,7 @@ function TodoList({ todos }: { todos: Todo[] }) {
         <span className="text-[12px] font-semibold text-text-200 uppercase tracking-wider">{tMsg.tasks}</span>
         <div className="flex items-center gap-2 min-w-0 flex-1 justify-end">
           <div className="h-1 w-full max-w-[140px] rounded-full bg-bg-300 overflow-hidden">
-            <motion.div
+            <m.div
               className="h-full rounded-full bg-accent"
               initial={false}
               animate={{ width: `${pct}%` }}
@@ -334,7 +337,7 @@ function TodoList({ todos }: { todos: Todo[] }) {
           {rows.map(({ t, key }) => {
             const label = todoLabel(t);
             return (
-              <motion.li
+              <m.li
                 key={key}
                 layout
                 initial={{ opacity: 0, y: -4 }}
@@ -354,7 +357,7 @@ function TodoList({ todos }: { todos: Todo[] }) {
                 >
                   {label}
                 </span>
-              </motion.li>
+              </m.li>
             );
           })}
         </AnimatePresence>
@@ -385,7 +388,11 @@ function renderSegment(
         case "nyxs-review":
           return <ReviewCard key={i} content={seg.content} closed={seg.closed} />;
         case "chart":
-          return <ChartCard key={i} source={seg.content} closed={seg.closed} />;
+          return (
+            <Suspense key={i} fallback={null}>
+              <ChartCard source={seg.content} closed={seg.closed} />
+            </Suspense>
+          );
         case "compare":
           return <CompareCard key={i} source={seg.content} closed={seg.closed} />;
         case "links":
@@ -399,7 +406,11 @@ function renderSegment(
         case "itinerary":
           return <ItineraryCard key={i} source={seg.content} closed={seg.closed} />;
         case "places":
-          return <PlacesCard key={i} source={seg.content} closed={seg.closed} />;
+          return (
+            <Suspense key={i} fallback={null}>
+              <PlacesCard source={seg.content} closed={seg.closed} />
+            </Suspense>
+          );
         case "quiz":
           return <QuizCard key={i} source={seg.content} closed={seg.closed} />;
         case "recipe":
@@ -713,6 +724,14 @@ function InlineEditor({ initial, onSubmit, onCancel }: { initial: string; onSubm
   );
 }
 
+/** How long ago a message was sent. The only part of a message that follows the minute clock: with
+ *  the clock in the message itself, every message of the chat rendered again each minute, and a
+ *  long chat froze the window for over a second (error reports, 0.9.7). */
+function MessageAge({ at, locale }: { at: number; locale: string | undefined }) {
+  const now = useMinuteClock();
+  return <>{relativeTime(at, locale, now)}</>;
+}
+
 function MessageBody({
   message,
   leadNotices,
@@ -811,7 +830,6 @@ function MessageBody({
 
   const messageTime = message.createdAt ?? message.startedAt ?? null;
   const locale = useLanguageSetting();
-  const now = useMinuteClock();
 
   // The pages the reply used: its list of them leaves the text for the row of buttons below.
   const { shown, sources } = useMemo(() => {
@@ -1001,7 +1019,7 @@ function MessageBody({
             {sources.length > 0 && <SourcesButton sources={sources} open={sourcesOpen} panelId={sourcesId} onToggle={() => setSourcesOpen((o) => !o)} />}
             {!isUser && messageTime != null && (
               <span className={cn("text-[11px] text-text-500", sources.length > 0 && "ml-auto")} data-tooltip={fullDateTime(messageTime, locale)}>
-                {relativeTime(messageTime, locale, now)}
+                <MessageAge at={messageTime} locale={locale} />
                 {message.tokens ? ` · ${tokensLabel(message.tokens)}` : ""}
               </span>
             )}
@@ -1010,7 +1028,7 @@ function MessageBody({
                 className="inline-flex items-center gap-1 text-[11px] text-text-500"
                 data-tooltip={fullDateTime(messageTime, locale)}
               >
-                {relativeTime(messageTime, locale, now)}
+                <MessageAge at={messageTime} locale={locale} />
                 <CheckCheck className="w-3.5 h-3.5 text-accent" aria-label={tMsg.read} />
               </span>
             )}

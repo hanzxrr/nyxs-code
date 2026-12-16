@@ -1,5 +1,5 @@
 import { useState } from "react";
-import { motion } from "motion/react";
+import { m } from "motion/react";
 import { Loader2, CheckCircle2, XCircle, ListTree, ChevronDown, ChevronRight, CircleSlash, CornerDownRight, Square } from "lucide-react";
 import { cn } from "@/lib/utils";
 import { TextShimmer } from "@/components/ui/text-shimmer";
@@ -20,7 +20,7 @@ function AgentRow({ a, onStop }: { a: AgentNode; onStop: () => void }) {
   const Chevron = open ? ChevronDown : ChevronRight;
   const toggle = () => setOpen((o) => !o);
   return (
-    <motion.li
+    <m.li
       layout="position"
       initial={{ opacity: 0, x: -4 }}
       animate={{ opacity: 1, x: 0 }}
@@ -73,7 +73,7 @@ function AgentRow({ a, onStop }: { a: AgentNode; onStop: () => void }) {
       {!open && a.status === "running" && a.progress && (
         <div className="flex items-center gap-1.5 pl-[22px] pb-0.5 text-[12px]">
           <CornerDownRight className="w-3 h-3 shrink-0 text-text-500" aria-hidden />
-          <motion.span
+          <m.span
             key={a.progress}
             initial={{ opacity: 0, y: 3 }}
             animate={{ opacity: 1, y: 0 }}
@@ -81,7 +81,7 @@ function AgentRow({ a, onStop }: { a: AgentNode; onStop: () => void }) {
             className="flex min-w-0"
           >
             <TextShimmer className="max-w-full truncate">{a.progress}</TextShimmer>
-          </motion.span>
+          </m.span>
         </div>
       )}
       {open && (
@@ -89,7 +89,7 @@ function AgentRow({ a, onStop }: { a: AgentNode; onStop: () => void }) {
           <AgentActivityLog activity={a.activity} running={a.status === "running"} />
         </div>
       )}
-    </motion.li>
+    </m.li>
   );
 }
 

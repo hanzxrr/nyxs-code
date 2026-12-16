@@ -1,4 +1,4 @@
-import { dynamicTool, jsonSchema, type ToolSet } from "ai";
+import type { ToolSet } from "ai";
 import { invoke } from "@/lib/ipc";
 import { accountKey } from "@/lib/accountScope";
 import { getLanguage } from "@/lib/i18n";
@@ -775,7 +775,9 @@ export function cachedMcpTools(servers: McpServer[], toolImages: boolean): Cache
   return out;
 }
 
-function buildMcpTool(server: McpServer, def: McpToolDef, client: McpClient, toolImages: boolean) {
+type AiModule = typeof import("ai");
+
+function buildMcpTool({ dynamicTool, jsonSchema }: AiModule, server: McpServer, def: McpToolDef, client: McpClient, toolImages: boolean) {
   rememberMcpAnnotations(mcpToolName(server.name, def.name), def.annotations);
   const call = async (args: unknown, ask?: McpApprovalAsk) => formatMcpOutput(convertMcpResult(await client.callTool(def.name, args, ask)), toolImages);
   const tool = dynamicTool({
@@ -808,8 +810,10 @@ function loadServer(server: McpServer, deps: McpDeps, cacheKey: string, previous
       const defs = await client.listTools();
       const signature = toolsSignature(defs);
       if (previous && previous.signature === signature) return { ...previous, at: Date.now() };
+      // Loaded with the first tools to build: `ai` isn't part of the app's start.
+      const ai = await import("ai");
       for (const def of defs) {
-        serverTools[mcpToolName(server.name, def.name)] = buildMcpTool(server, def, client, !!deps.toolImages);
+        serverTools[mcpToolName(server.name, def.name)] = buildMcpTool(ai, server, def, client, !!deps.toolImages);
       }
       setMcpStatus(server.id, { state: "connected", toolCount: defs.length, at: Date.now() });
       return { serverId: server.id, at: Date.now(), tools: serverTools, signature };

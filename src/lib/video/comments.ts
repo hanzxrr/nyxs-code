@@ -1,4 +1,5 @@
-import { newId, type Composition, type Timeline, type TimelineComment } from "./timelineSchema";
+import { newId } from "./timelineBasics";
+import type { Composition, Timeline, TimelineComment } from "./timelineSchema";
 
 /**
  * Notes pinned to frames of the timeline ("this cut feels slow"). They belong to the user, the

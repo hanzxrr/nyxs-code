@@ -1,4 +1,4 @@
-import { motion } from "motion/react";
+import { m } from "motion/react";
 import { Loader2, CheckCircle2, XCircle, CircleSlash, Clock, Square } from "lucide-react";
 import { cn } from "@/lib/utils";
 import { useTranslations } from "@/lib/i18n";
@@ -22,7 +22,7 @@ function StatusIcon({ status }: { status: BackgroundTask["status"] }) {
 function TaskRow({ task, onStop }: { task: BackgroundTask; onStop: (id: string) => void }) {
   const t = useTranslations().taskRegistry;
   return (
-    <motion.li
+    <m.li
       layout
       initial={{ opacity: 0, y: -4 }}
       animate={{ opacity: 1, y: 0 }}
@@ -46,7 +46,7 @@ function TaskRow({ task, onStop }: { task: BackgroundTask; onStop: (id: string) 
           <Square className="w-3 h-3" />
         </button>
       )}
-    </motion.li>
+    </m.li>
   );
 }
 

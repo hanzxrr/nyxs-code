@@ -1,5 +1,5 @@
 import { listen } from "@tauri-apps/api/event";
-import { tool } from "ai";
+import { tool } from "@/tools/defineTool";
 import { z } from "zod";
 import { getLanguage, getTranslations } from "@/lib/i18n";
 import { invoke } from "@/lib/ipc";

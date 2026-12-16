@@ -1,5 +1,5 @@
 import { useEffect, useState } from "react";
-import { AnimatePresence, motion, useReducedMotion } from "motion/react";
+import { AnimatePresence, m, useReducedMotion } from "motion/react";
 import { Orb } from "@/components/ui/thinking-orbs";
 import { TextShimmer } from "@/components/ui/text-shimmer";
 import { useTranslations } from "@/lib/i18n";
@@ -70,7 +70,7 @@ export function LiveStatus({ live }: { live: LiveTurn }) {
     <div className="mt-3 flex items-center gap-2 text-[12px] text-text-400" data-tooltip={tip || undefined}>
       <span className="relative inline-flex shrink-0 w-5 h-5">
         <AnimatePresence mode="wait" initial={false}>
-          <motion.span
+          <m.span
             key={orbKey}
             initial={{ opacity: 0 }}
             animate={{ opacity: 1 }}
@@ -79,7 +79,7 @@ export function LiveStatus({ live }: { live: LiveTurn }) {
             className={cn("inline-flex", waiting ? "text-text-400" : "text-text-300")}
           >
             <Orb {...orb} size={20} dotSize={1.6} />
-          </motion.span>
+          </m.span>
         </AnimatePresence>
       </span>
       <span className="tabular-nums">
@@ -89,7 +89,7 @@ export function LiveStatus({ live }: { live: LiveTurn }) {
       <span aria-hidden>·</span>
       <span className="relative inline-flex overflow-hidden">
         <AnimatePresence mode="wait" initial={false}>
-          <motion.span
+          <m.span
             key={label}
             initial={{ opacity: 0, y: travel }}
             animate={{ opacity: 1, y: 0 }}
@@ -102,7 +102,7 @@ export function LiveStatus({ live }: { live: LiveTurn }) {
             ) : (
               <TextShimmer className="text-[12px] font-medium">{label}</TextShimmer>
             )}
-          </motion.span>
+          </m.span>
         </AnimatePresence>
       </span>
       {/* Apart from the label, so the countdown doesn't replay its animation every second. */}

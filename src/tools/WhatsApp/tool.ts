@@ -1,4 +1,4 @@
-import { tool } from "ai";
+import { tool } from "@/tools/defineTool";
 import { z } from "zod";
 import { getLanguage, getTranslations } from "@/lib/i18n";
 import { whatsappCall, type WhatsAppChat, type WhatsAppMessage, type WhatsAppStatus } from "@/lib/whatsapp";
