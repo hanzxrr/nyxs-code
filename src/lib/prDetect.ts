@@ -9,6 +9,7 @@ import {
 } from "@/lib/prArchive";
 import { linkSessionPr, parsePrUrl } from "@/lib/sessionPrLinks";
 import { cdTarget, resolvePath, shellSegments } from "@/lib/shellWords";
+import { pageInUse } from "@/lib/windowInFront";
 
 export { PR_CREATED_PROMPT, createDeclaredPrScanner, declaredPrUrls, stripPrCreatedTags } from "@/lib/prCreatedTag";
 
@@ -287,7 +288,23 @@ export function notePushedBranches(
     if (pending.has(key)) continue;
     pending.set(key, { ...b, sessionId, sessionWorkspace, sessionStartedAt, pushedAt: now, lastCheck: now, checking: false });
   }
-  if (pending.size && !timer) timer = setInterval(() => void refreshPushedPrs(), PUSH_CHECK_MS);
+  if (pending.size && !timer) {
+    // A PR opened on the web is opened with Nyxs behind the browser: the check waits for the
+    // user to come back, and runs then.
+    timer = setInterval(checkWhileInUse, PUSH_CHECK_MS);
+    globalThis.addEventListener?.("focus", checkNow);
+  }
+}
+
+const checkNow = () => void refreshPushedPrs();
+const checkWhileInUse = () => {
+  if (pageInUse()) checkNow();
+};
+
+function stopWatching() {
+  if (timer) clearInterval(timer);
+  timer = null;
+  globalThis.removeEventListener?.("focus", checkNow);
 }
 
 /** Looks up the PRs of the pushed branches that are due (see PUSH_CHECK_MS) and links the ones
@@ -302,10 +319,7 @@ export async function refreshPushedPrs(now = Date.now()): Promise<void> {
     return !p.checking && now - p.lastCheck >= every;
   });
   await Promise.all(due.map(([key, p]) => checkPush(key, p, now)));
-  if (!pending.size && timer) {
-    clearInterval(timer);
-    timer = null;
-  }
+  if (!pending.size && timer) stopWatching();
 }
 
 async function checkPush(key: string, p: PendingPush, now: number): Promise<void> {
@@ -348,8 +362,7 @@ async function checkPush(key: string, p: PendingPush, now: number): Promise<void
 /** For tests: forgets every pushed branch. */
 export function resetPushedBranches(): void {
   pending.clear();
-  if (timer) clearInterval(timer);
-  timer = null;
+  stopWatching();
 }
 
 /** For tests: the branches being watched. */

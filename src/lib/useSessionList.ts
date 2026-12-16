@@ -8,6 +8,10 @@ import { sessionsWithBackgroundWork, setSessionInUseCheck } from "@/lib/sessions
 import { listSessionsByState, type SessionSummary } from "@/lib/sessionStorage";
 import { getMergedSettings } from "@/lib/settingsRuntime";
 import { loadRecentWorkspaces } from "@/lib/workspace";
+import { pageInUse } from "@/lib/windowInFront";
+
+/** How often merged and inactive sessions are looked for. */
+const SWEEP_MS = 5 * 60_000;
 
 function reconcileRecentOrder(prev: string[], sessions: Array<{ id: string }>): string[] {
   const ids = sessions.map((s) => s.id);
@@ -96,13 +100,28 @@ export function useSessionList(workspace: string | null, idle: boolean, keepOpen
       if (!cancelled && changed) refreshSessions();
     };
     // A promise's catch, not try/catch around ?. and ||: the React Compiler can't compile those.
-    const tick = () =>
-      sweep().catch(() => {
+    let sweptAt = 0;
+    const tick = () => {
+      sweptAt = Date.now();
+      return sweep().catch(() => {
         // Retried on the next tick.
       });
+    };
     void tick();
-    const h = setInterval(tick, 5 * 60_000);
-    return () => { cancelled = true; clearInterval(h); };
+    // Asking GitHub about every session's PRs waits for someone using the window; coming back to
+    // it sweeps if one is due.
+    const h = setInterval(() => {
+      if (pageInUse()) void tick();
+    }, SWEEP_MS);
+    const back = () => {
+      if (Date.now() - sweptAt >= SWEEP_MS) void tick();
+    };
+    window.addEventListener("focus", back);
+    return () => {
+      cancelled = true;
+      clearInterval(h);
+      window.removeEventListener("focus", back);
+    };
   }, [refreshSessions]);
 
   useEffect(() => {

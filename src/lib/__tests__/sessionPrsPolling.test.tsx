@@ -2,7 +2,7 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { act, cleanup, renderHook } from "@testing-library/react";
 
-const fake = vi.hoisted(() => ({ reads: 0, visibility: "visible" as DocumentVisibilityState }));
+const fake = vi.hoisted(() => ({ reads: 0, visibility: "visible" as DocumentVisibilityState, focused: true }));
 
 vi.mock("@/lib/ipc", () => ({ invoke: async () => null }));
 vi.mock("@/lib/prArchive", async (importOriginal) => ({
@@ -34,11 +34,14 @@ beforeEach(() => {
   vi.useFakeTimers();
   fake.reads = 0;
   fake.visibility = "visible";
+  fake.focused = true;
   Object.defineProperty(document, "visibilityState", { configurable: true, get: () => fake.visibility });
+  vi.spyOn(document, "hasFocus").mockImplementation(() => fake.focused);
 });
 afterEach(() => {
   cleanup();
   vi.useRealTimers();
+  vi.restoreAllMocks();
 });
 
 describe("useSessionPrs", () => {
@@ -60,5 +63,24 @@ describe("useSessionPrs", () => {
       await vi.advanceTimersByTimeAsync(1);
     });
     expect(fake.reads).toBe(3);
+  });
+
+  it("doesn't ask GitHub with the window behind another app either", async () => {
+    // Another PR, so the first case's reading isn't reused.
+    const link = { ...session.prs![0], url: "https://github.com/acme/app/pull/8", number: 8 };
+    renderHook(() => useSessionPrs([{ ...session, id: "s2", prs: [link] }]));
+    await act(async () => { await vi.advanceTimersByTimeAsync(1); });
+    expect(fake.reads).toBe(1);
+
+    fake.focused = false;
+    await act(async () => { await vi.advanceTimersByTimeAsync(5 * 60_000); });
+    expect(fake.reads).toBe(1);
+
+    fake.focused = true;
+    await act(async () => {
+      window.dispatchEvent(new Event("focus"));
+      await vi.advanceTimersByTimeAsync(1);
+    });
+    expect(fake.reads).toBe(2);
   });
 });

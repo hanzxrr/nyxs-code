@@ -14,6 +14,7 @@ import {
 } from "@/lib/prArchive";
 import { parsePrUrl, prRefKey, type SessionPrLink } from "@/lib/sessionPrLinks";
 import type { SessionSummary } from "@/lib/sessionStorage";
+import { pageInUse } from "@/lib/windowInFront";
 
 /** How often the list re-checks. Only PRs whose reading has gone stale are asked again. */
 const TICK_MS = 10_000;
@@ -132,9 +133,10 @@ export function useSessionPrs(sessions: SessionSummary[]): Record<string, Sessio
       setPrs((prev) => (JSON.stringify(prev) === JSON.stringify(next) ? prev : next));
     };
     void refresh("tick");
-    // Nobody sees the badges while the window is hidden; the focus refresh catches up.
+    // Nobody sees the badges with the window hidden or behind another app; the focus refresh
+    // catches up.
     const timer = window.setInterval(() => {
-      if (document.visibilityState !== "hidden") void refresh("tick");
+      if (pageInUse()) void refresh("tick");
     }, TICK_MS);
     const onFocus = () => void refresh("focus");
     window.addEventListener("focus", onFocus);

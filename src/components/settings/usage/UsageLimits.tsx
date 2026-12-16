@@ -8,6 +8,7 @@ import { USAGE_LOG_EVENT } from "@/lib/usageLog";
 import { agentCliOf, cachedAgentCliPlanUsage, fetchAgentCliPlanUsage } from "@/lib/agentCli";
 import { lastClaudeCodePlan } from "@/lib/useClaudeCodeStatus";
 import { planName } from "@/lib/planNames";
+import { pageInUse } from "@/lib/windowInFront";
 import type { ProviderId } from "@/lib/models";
 import { planLimitLabel, resetLabel } from "@/lib/planLimits";
 import { PLAN_WINDOW_MS, accountPace, planLimitPace, windowElapsed, type LimitPace } from "@/lib/usageStats";
@@ -21,10 +22,6 @@ const QUOTA_PROVIDERS: ProviderId[] = ["claude-code", "codex-cli", "antigravity-
  *  Code chat running, each reading starts a CLI of its own (up to four, with network), and each
  *  turn already reports Claude's limits as it goes. */
 const POLL_MS = 5 * 60_000;
-
-/** Whether someone can be looking at the page: a reading for a window behind another app or in
- *  the tray waits until it comes back, when the focus reads it once. */
-const watched = () => !document.hidden && document.hasFocus();
 
 type Reading = { usage: PlanUsage | null; loading: boolean };
 
@@ -118,8 +115,10 @@ export function UsageLimits({ settings }: { settings: Settings }) {
     load();
     // Not forced, so a reading under a minute old is reused instead of asked again.
     const again = () => load();
+    // A reading for a window behind another app or in the tray waits until it comes back, when
+    // the focus reads it once.
     const ifWatched = () => {
-      if (watched()) again();
+      if (pageInUse()) again();
     };
     const timer = window.setInterval(ifWatched, POLL_MS);
     // A turn that just ended moved the limits; so may time spent away from the window.

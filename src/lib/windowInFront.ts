@@ -37,6 +37,12 @@ function look(): void {
 
 export const isWindowInFront = () => front;
 
+/** The page is shown and has the focus: someone is using Nyxs right now. Polls that only keep
+ *  what's on screen fresh (and run git, gh or a CLI for it) wait for this, and catch up on the
+ *  window's `focus`. Stricter than `isWindowInFront`, but needs no listener. */
+export const pageInUse = (): boolean =>
+  typeof document === "undefined" || (document.visibilityState === "visible" && document.hasFocus());
+
 /** Calls `cb` each time Nyxs comes to the front or leaves it, until the answer is called. */
 export function onWindowInFront(cb: () => void): () => void {
   if (!listeners.size) {
