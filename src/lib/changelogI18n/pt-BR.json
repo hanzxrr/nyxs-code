@@ -1,4 +1,24 @@
 {
+ "0.9.10": {
+  "added": [
+   "Um novo acabamento para a janela: a barra de título e a barra lateral formam uma única moldura, e o chat fica nela como um cartão de canto arredondado. Nos temas de vidro, a moldura é uma peça só, sem emenda."
+  ],
+  "improved": [
+   "As respostas dos modelos começam mais cedo: cada passo de um turno reusa uma única conexão com o provedor em vez de abrir uma nova.",
+   "Os turnos ficam prontos mais rápido: tudo o que uma requisição espera é preparado de uma vez, e um chat longo é resumido ao fim do turno anterior em vez de fazer o próximo esperar.",
+   "As requisições enviam menos tokens e acertam mais o cache do prompt: subagentes e forks o reusam, o Claude via OpenRouter, Vercel e Zen é cacheado, e o guia de visuais só é lido quando preciso.",
+   "Uma requisição que falha é repetida brevemente e o chat avisa, e uma resposta que para de chegar termina em vez de ficar travada.",
+   "Sem ninguém usando, o Nyxs faz muito menos: uso do plano, verificações de PR e rotinas param de consultar, e após um minuto a cena do tema, o mascote e o cartão de atualização descansam.",
+   "Servidores de linguagem e hosts do PowerShell sem uso por um tempo fecham e liberam memória; o YouTube Music pausado por dez minutos solta sua página e continua de onde parou.",
+   "O terminal é desenhado pela GPU, então saídas grandes pesam cerca de três vezes menos na janela.",
+   "Digitar, redimensionar a barra lateral, builds que gravam arquivos e um site aberto no painel lateral não fazem mais a janela repetir trabalho desnecessário.",
+   "Reabrir um chat e voltar a uma sessão ficou mais rápido: os chats carregam de uma vez e o destaque de código é reaproveitado.",
+   "Quando uma sessão escreve para outra, a resposta volta para ela sozinha."
+  ],
+  "fixed": [
+   "Um site no painel lateral acompanha a borda ao vivo enquanto você arrasta, em vez de cobrir o chat ou manter a largura antiga até soltar."
+  ]
+ },
  "0.9.9": {
   "improved": [
    "Redimensionar o painel lateral com um site aberto no navegador ficou fluido: a página vira uma imagem enquanto você arrasta e se ajusta ao soltar.",

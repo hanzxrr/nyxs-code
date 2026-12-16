@@ -1,4 +1,24 @@
 {
+ "0.9.10": {
+  "added": [
+   "Tampilan baru untuk jendela: bilah judul dan sidebar membentuk satu bingkai, dan chat ada di dalamnya sebagai kartu bersudut bulat. Dengan tema kaca, bingkainya utuh tanpa sambungan."
+  ],
+  "improved": [
+   "Balasan model mulai lebih cepat: setiap langkah dalam satu giliran memakai ulang satu koneksi ke penyedia, bukan membuka yang baru.",
+   "Giliran siap lebih cepat: semua yang ditunggu permintaan disiapkan sekaligus, dan chat panjang diringkas setelah giliran sebelumnya alih-alih membuat giliran berikutnya menunggu.",
+   "Permintaan mengirim lebih sedikit token dan lebih sering kena cache prompt: sub-agen dan fork memakainya ulang, Claude lewat OpenRouter, Vercel, dan Zen di-cache, dan panduan visual hanya dibaca saat perlu.",
+   "Permintaan yang gagal dicoba ulang sebentar dan chat memberi tahu, dan balasan yang berhenti datang diakhiri alih-alih menggantung.",
+   "Saat tak dipakai, Nyxs bekerja jauh lebih sedikit: penggunaan paket, pemeriksaan PR, dan rutinitas berhenti memeriksa, dan setelah semenit adegan tema, maskot, dan kartu pembaruan beristirahat.",
+   "Server bahasa dan host PowerShell yang lama tak dipakai ditutup dan membebaskan memori; YouTube Music yang dijeda sepuluh menit melepas halamannya dan lanjut dari posisi terakhir.",
+   "Terminal digambar dengan GPU, jadi keluaran berat kira-kira tiga kali lebih ringan bagi jendela.",
+   "Mengetik, mengubah lebar sidebar, build yang menulis file, dan situs yang terbuka di panel samping tak lagi membuat jendela mengulang kerja yang tak perlu.",
+   "Membuka lagi chat dan kembali ke sesi lebih cepat: chat dimuat sekali jalan dan penyorotan kode dipakai ulang.",
+   "Saat satu sesi mengirim pesan ke sesi lain, balasannya kembali dengan sendirinya."
+  ],
+  "fixed": [
+   "Situs di panel samping mengikuti tepinya secara langsung saat ditarik, bukan menutupi chat atau tetap di lebar lama sampai dilepas."
+  ]
+ },
  "0.9.9": {
   "improved": [
    "Mengubah lebar panel samping saat situs terbuka di browser kini mulus: halaman jadi gambar selama ditarik dan menyesuaikan saat dilepas.",

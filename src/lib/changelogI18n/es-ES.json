@@ -1,4 +1,24 @@
 {
+ "0.9.10": {
+  "added": [
+   "Un acabado nuevo para la ventana: la barra de título y la barra lateral forman un solo marco, y el chat va dentro como una tarjeta con la esquina redondeada. Con los temas de cristal el marco es una sola pieza, sin costuras."
+  ],
+  "improved": [
+   "Las respuestas de los modelos empiezan antes: cada paso de un turno reutiliza una sola conexión con el proveedor en vez de abrir una nueva.",
+   "Los turnos se preparan más rápido: lo que espera una petición se prepara a la vez, y un chat largo se resume al acabar el turno anterior en lugar de hacer esperar al siguiente.",
+   "Las peticiones envían menos tokens y aciertan más en la caché del prompt: los subagentes y los forks la reutilizan, Claude a través de OpenRouter, Vercel y Zen se cachea, y la guía de visuales solo se lee cuando hace falta.",
+   "Una petición fallida se reintenta brevemente y el chat lo avisa, y una respuesta que deja de llegar termina en vez de quedarse colgada.",
+   "Sin nadie usándola, Nyxs hace mucho menos: el uso del plan, las comprobaciones de PR y las rutinas dejan de consultar, y tras un minuto descansan la escena del tema, la mascota y la tarjeta de actualización.",
+   "Los servidores de lenguaje y los PowerShell que llevan un rato sin usarse se cierran y liberan su memoria; YouTube Music en pausa diez minutos suelta su página y sigue donde estaba.",
+   "La terminal se dibuja con la GPU, así que la salida pesada cuesta unas tres veces menos a la ventana.",
+   "Escribir, cambiar el ancho de la barra lateral, las compilaciones que escriben archivos y una web abierta en el panel lateral ya no hacen que la ventana repita trabajo innecesario.",
+   "Reabrir un chat y volver a una sesión es más rápido: los chats se cargan de una pasada y el resaltado de código se reutiliza.",
+   "Cuando una sesión escribe a otra, la respuesta le vuelve sola."
+  ],
+  "fixed": [
+   "Una web en el panel lateral sigue su borde en directo mientras lo arrastras, en vez de tapar el chat o quedarse con su ancho anterior hasta que sueltas."
+  ]
+ },
  "0.9.9": {
   "improved": [
    "Ajustar el ancho del panel lateral con una web abierta en el navegador va fluido: la página queda como imagen mientras arrastras y se coloca al soltar.",

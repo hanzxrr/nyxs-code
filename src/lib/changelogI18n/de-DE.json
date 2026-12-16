@@ -1,4 +1,24 @@
 {
+ "0.9.10": {
+  "added": [
+   "Ein neuer Look für das Fenster: Titelleiste und Seitenleiste bilden einen Rahmen, und der Chat sitzt darin als Karte mit abgerundeter Ecke. Bei Glas-Themes ist der Rahmen aus einem Stück, ohne Naht."
+  ],
+  "improved": [
+   "Antworten der Modelle beginnen früher: Jeder Schritt eines Durchgangs nutzt eine einzige Verbindung zum Anbieter, statt eine neue zu öffnen.",
+   "Durchgänge sind schneller bereit: Alles, worauf eine Anfrage wartet, wird gleichzeitig vorbereitet, und ein langer Chat wird nach dem vorigen Durchgang zusammengefasst, statt den nächsten warten zu lassen.",
+   "Anfragen senden weniger Tokens und treffen öfter den Prompt-Cache: Sub-Agenten und Forks nutzen ihn, Claude über OpenRouter, Vercel und Zen wird gecacht, und die Anleitung für Visuals wird nur bei Bedarf gelesen.",
+   "Eine fehlgeschlagene Anfrage wird kurz wiederholt und der Chat sagt es, und eine Antwort, die nicht mehr ankommt, endet, statt hängen zu bleiben.",
+   "Wenn niemand Nyxs nutzt, tut es viel weniger: Plannutzung, PR-Prüfungen und Routinen fragen nicht mehr ab, und nach einer Minute ruhen die Szene des Themes, das Maskottchen und die Update-Karte.",
+   "Sprachserver und PowerShell-Hosts, die eine Weile ungenutzt sind, werden geschlossen und geben ihren Speicher frei; YouTube Music, zehn Minuten pausiert, gibt seine Seite frei und macht dort weiter, wo es war.",
+   "Das Terminal wird mit der GPU gezeichnet, sodass viel Ausgabe das Fenster etwa dreimal weniger belastet.",
+   "Tippen, das Ändern der Seitenleistenbreite, Builds, die Dateien schreiben, und eine Website im Seitenfeld lassen das Fenster keine unnötige Arbeit mehr wiederholen.",
+   "Einen Chat wieder öffnen und zu einer Sitzung zurückkehren geht schneller: Chats laden in einem Durchgang und die Code-Hervorhebung wird wiederverwendet.",
+   "Schreibt eine Sitzung einer anderen, kommt die Antwort von selbst zu ihr zurück."
+  ],
+  "fixed": [
+   "Eine Website im Seitenfeld folgt beim Ziehen live seinem Rand, statt den Chat zu verdecken oder bis zum Loslassen ihre alte Breite zu behalten."
+  ]
+ },
  "0.9.9": {
   "improved": [
    "Das Seitenfeld mit einer im Browser geöffneten Website zu verbreitern läuft flüssig: Die Seite bleibt beim Ziehen ein Bild und passt sich beim Loslassen an.",

@@ -13,6 +13,289 @@ export interface ChangelogEntry {
 
 export const CHANGELOG: ChangelogEntry[] = [
   {
+    "version": "0.9.10",
+    "date": "December 16, 2026",
+    "added": [
+      "A new finish for the window: the title bar and sidebar form one frame, and the chat sits in it as a card with a rounded corner. With glass themes the frame is one piece, without a seam."
+    ],
+    "improved": [
+      "Model replies start sooner: every step of a turn reuses one connection to the provider instead of opening a new one.",
+      "Turns get ready faster: what a request waits for is prepared at once, and a long chat is summarized after the turn before instead of making the next one wait.",
+      "Requests send fewer tokens and hit the prompt cache more often: sub-agents and forks reuse it, Claude through OpenRouter, Vercel and Zen is cached, and the visuals guide is read only when needed.",
+      "A failed request is retried briefly and the chat says so, and a reply that stops arriving ends instead of hanging.",
+      "With nobody using it, Nyxs does far less: plan usage, PR checks and routines stop polling, and after a minute the theme's scene, the mascot and the update card rest.",
+      "Language servers and PowerShell hosts unused for a while close and free their memory; YouTube Music paused for ten minutes lets its page go and picks up where it was.",
+      "The terminal draws with the GPU, so heavy output weighs about three times less on the window.",
+      "Typing, resizing the sidebar, builds writing files and a website open in the side panel no longer make the window redo work it didn't need.",
+      "Reopening a chat and going back to a session are quicker: chats load in one pass and code highlighting is reused.",
+      "When a session messages another, the reply comes back to it on its own."
+    ],
+    "fixed": [
+      "A website in the side panel follows its edge live while you drag it, instead of covering the chat or keeping its old width until you let go."
+    ],
+    "card": {
+      "v": 1,
+      "slides": [
+        {
+          "title": {
+            "en-US": "Replies start sooner",
+            "es-ES": "Respuestas más rápidas",
+            "fr-FR": "Réponses plus rapides",
+            "de-DE": "Schnellere Antworten",
+            "it-IT": "Risposte più rapide",
+            "pt-BR": "Respostas mais rápidas",
+            "id-ID": "Balasan lebih cepat",
+            "ja-JP": "応答がより速く",
+            "ko-KR": "더 빨라진 응답",
+            "hi-IN": "जवाब जल्दी शुरू"
+          },
+          "desc": {
+            "en-US": "Every step reuses one connection to the model, and a turn gets ready all at once.",
+            "es-ES": "Cada paso reusa la conexión con el modelo y el turno se prepara todo a la vez.",
+            "fr-FR": "Chaque étape réutilise la connexion au modèle et le tour se prépare d'un coup.",
+            "de-DE": "Jeder Schritt nutzt dieselbe Verbindung zum Modell, alles startet gleichzeitig.",
+            "it-IT": "Ogni passo riusa la connessione al modello e il turno si prepara tutto insieme.",
+            "pt-BR": "Cada passo reusa a conexão com o modelo e o turno se prepara de uma vez.",
+            "id-ID": "Tiap langkah memakai ulang koneksi ke model, dan giliran disiapkan sekaligus.",
+            "ja-JP": "各ステップがモデルへの接続を再利用し、ターンの準備も一度に進みます。",
+            "ko-KR": "각 단계가 모델 연결을 재사용하고, 턴 준비도 한 번에 진행됩니다.",
+            "hi-IN": "हर कदम मॉडल से वही कनेक्शन दोबारा लेता है, और तैयारी एक साथ होती है।"
+          },
+          "scene": {
+            "kind": "mascot",
+            "steps": [
+              {
+                "pose": "think",
+                "label": {
+                  "en-US": "Thinking…",
+                  "es-ES": "Pensando…",
+                  "fr-FR": "Réflexion…",
+                  "de-DE": "Denkt nach…",
+                  "it-IT": "Ci penso…",
+                  "pt-BR": "Pensando…",
+                  "id-ID": "Berpikir…",
+                  "ja-JP": "考え中…",
+                  "ko-KR": "생각 중…",
+                  "hi-IN": "सोच रहा है…"
+                }
+              },
+              {
+                "pose": "code",
+                "label": {
+                  "en-US": "Replying…",
+                  "es-ES": "Respondiendo…",
+                  "fr-FR": "Réponse…",
+                  "de-DE": "Antwortet…",
+                  "it-IT": "Rispondo…",
+                  "pt-BR": "Respondendo…",
+                  "id-ID": "Membalas…",
+                  "ja-JP": "返信中…",
+                  "ko-KR": "답변 중…",
+                  "hi-IN": "जवाब दे रहा है…"
+                }
+              }
+            ]
+          }
+        },
+        {
+          "title": {
+            "en-US": "Fewer tokens per request",
+            "es-ES": "Menos tokens por petición",
+            "fr-FR": "Moins de tokens envoyés",
+            "de-DE": "Weniger Tokens",
+            "it-IT": "Meno token per richiesta",
+            "pt-BR": "Menos tokens por pedido",
+            "id-ID": "Lebih sedikit token",
+            "ja-JP": "トークンを削減",
+            "ko-KR": "요청당 토큰 감소",
+            "hi-IN": "हर अनुरोध में कम टोकन"
+          },
+          "desc": {
+            "en-US": "Sub-agents reuse the prompt cache, and Claude via OpenRouter caches too.",
+            "es-ES": "Los subagentes reusan la caché del prompt, y Claude por OpenRouter o Vercel también.",
+            "fr-FR": "Les sous-agents réutilisent le cache, et Claude via OpenRouter ou Vercel aussi.",
+            "de-DE": "Sub-Agenten nutzen den Prompt-Cache, Claude über OpenRouter oder Vercel ebenso.",
+            "it-IT": "I sub-agenti riusano la cache del prompt, e anche Claude via OpenRouter o Vercel.",
+            "pt-BR": "Subagentes reusam o cache do prompt, e o Claude via OpenRouter ou Vercel também.",
+            "id-ID": "Sub-agen memakai ulang cache prompt, juga Claude lewat OpenRouter atau Vercel.",
+            "ja-JP": "サブエージェントもキャッシュを再利用し、OpenRouter や Vercel 経由の Claude も対象です。",
+            "ko-KR": "서브 에이전트도 캐시를 재사용하고, OpenRouter·Vercel 경유 Claude도 캐시됩니다.",
+            "hi-IN": "सब-एजेंट कैश दोबारा लेते हैं, और OpenRouter या Vercel वाला Claude भी।"
+          },
+          "scene": { "kind": "icon", "icon": "gauge" }
+        },
+        {
+          "title": {
+            "en-US": "A new window finish",
+            "es-ES": "Nuevo acabado de ventana",
+            "fr-FR": "Nouvelle finition",
+            "de-DE": "Neuer Fensterrahmen",
+            "it-IT": "Nuova finitura",
+            "pt-BR": "Novo acabamento",
+            "id-ID": "Tampilan jendela baru",
+            "ja-JP": "ウィンドウの新しい仕上げ",
+            "ko-KR": "새로운 창 디자인",
+            "hi-IN": "विंडो का नया रूप"
+          },
+          "desc": {
+            "en-US": "The title bar and sidebar form one frame, and the chat sits in it as a card.",
+            "es-ES": "La barra de título y la lateral forman un marco, y el chat va dentro como tarjeta.",
+            "fr-FR": "La barre de titre et la barre latérale forment un cadre, le chat y est une carte.",
+            "de-DE": "Titel- und Seitenleiste bilden einen Rahmen, der Chat sitzt darin als Karte.",
+            "it-IT": "Barra del titolo e laterale formano una cornice, e la chat vi sta come scheda.",
+            "pt-BR": "A barra de título e a lateral formam uma moldura, e o chat fica nela como cartão.",
+            "id-ID": "Bilah judul dan sidebar jadi satu bingkai, dan chat ada di dalamnya sebagai kartu.",
+            "ja-JP": "タイトルバーとサイドバーがひとつの枠になり、チャットはその中のカードになります。",
+            "ko-KR": "제목 표시줄과 사이드바가 하나의 틀이 되고, 채팅은 그 안의 카드가 됩니다.",
+            "hi-IN": "टाइटल बार और साइडबार एक फ़्रेम बनते हैं, और चैट उसमें कार्ड की तरह रहती है।"
+          },
+          "scene": { "kind": "icon", "icon": "palette" }
+        },
+        {
+          "title": {
+            "en-US": "Rests when you step away",
+            "es-ES": "Descansa si no la usas",
+            "fr-FR": "Au repos sans vous",
+            "de-DE": "Ruht ohne Nutzung",
+            "it-IT": "Riposa se non la usi",
+            "pt-BR": "Descansa sem uso",
+            "id-ID": "Istirahat saat ditinggal",
+            "ja-JP": "使わないときは休止",
+            "ko-KR": "안 쓸 때는 휴식",
+            "hi-IN": "खाली होने पर आराम"
+          },
+          "desc": {
+            "en-US": "A minute unused, the theme and mascot rest; idle helpers close to free memory.",
+            "es-ES": "Tras un minuto sin uso, el tema y la mascota descansan, y se cierra lo inactivo.",
+            "fr-FR": "Après une minute sans usage, thème et mascotte se reposent, l'inutile se ferme.",
+            "de-DE": "Nach einer Minute ruhen Thema und Maskottchen, Ungenutztes wird geschlossen.",
+            "it-IT": "Dopo un minuto senza uso, tema e mascotte riposano e si chiude ciò che è inattivo.",
+            "pt-BR": "Após um minuto sem uso, tema e mascote descansam, e o que está ocioso fecha.",
+            "id-ID": "Semenit tak dipakai, tema dan maskot istirahat, dan yang menganggur ditutup.",
+            "ja-JP": "1分使わないとテーマとマスコットが休み、使っていない補助プロセスは閉じます。",
+            "ko-KR": "1분간 쓰지 않으면 테마와 마스코트가 쉬고, 유휴 도우미는 닫힙니다.",
+            "hi-IN": "एक मिनट खाली रहे तो थीम और मैस्कॉट रुकते हैं, बेकार प्रक्रियाएँ बंद होती हैं।"
+          },
+          "scene": {
+            "kind": "mascot",
+            "steps": [
+              {
+                "pose": "sleep",
+                "label": {
+                  "en-US": "Resting",
+                  "es-ES": "Descansando",
+                  "fr-FR": "Au repos",
+                  "de-DE": "Ruht",
+                  "it-IT": "A riposo",
+                  "pt-BR": "Descansando",
+                  "id-ID": "Istirahat",
+                  "ja-JP": "休止中",
+                  "ko-KR": "휴식 중",
+                  "hi-IN": "आराम में"
+                }
+              }
+            ]
+          }
+        },
+        {
+          "title": {
+            "en-US": "A lighter terminal",
+            "es-ES": "Terminal más ligera",
+            "fr-FR": "Terminal plus léger",
+            "de-DE": "Leichteres Terminal",
+            "it-IT": "Terminale più leggero",
+            "pt-BR": "Terminal mais leve",
+            "id-ID": "Terminal lebih ringan",
+            "ja-JP": "軽くなったターミナル",
+            "ko-KR": "더 가벼운 터미널",
+            "hi-IN": "हल्का टर्मिनल"
+          },
+          "desc": {
+            "en-US": "It draws with the GPU: heavy output is about three times lighter on the window.",
+            "es-ES": "Se dibuja con la GPU: la salida pesada cuesta unas tres veces menos a la ventana.",
+            "fr-FR": "Dessiné par le GPU : une sortie lourde pèse environ trois fois moins.",
+            "de-DE": "Mit der GPU gezeichnet: viel Ausgabe belastet das Fenster etwa dreimal weniger.",
+            "it-IT": "Disegnato con la GPU: l'output pesante pesa circa tre volte meno sulla finestra.",
+            "pt-BR": "Desenhado pela GPU: saídas grandes pesam cerca de três vezes menos na janela.",
+            "id-ID": "Digambar dengan GPU: keluaran berat kira-kira tiga kali lebih ringan.",
+            "ja-JP": "GPU で描画するため、大量の出力でもウィンドウの負担が約3分の1です。",
+            "ko-KR": "GPU로 그려서, 많은 출력도 창 부담이 약 3분의 1로 줄었습니다.",
+            "hi-IN": "अब GPU से बनता है: भारी आउटपुट विंडो पर लगभग तीन गुना हल्का है।"
+          },
+          "scene": {
+            "kind": "terminal",
+            "lines": [
+              { "kind": "cmd", "text": "cargo build --release" },
+              { "kind": "out", "text": "Compiling nyxs v0.9.10" },
+              { "kind": "ok", "text": "50,000 lines, smooth" }
+            ]
+          }
+        },
+        {
+          "title": {
+            "en-US": "And also",
+            "es-ES": "Y además",
+            "fr-FR": "Et aussi",
+            "de-DE": "Außerdem",
+            "it-IT": "E inoltre",
+            "pt-BR": "E também",
+            "id-ID": "Dan juga",
+            "ja-JP": "その他",
+            "ko-KR": "그리고",
+            "hi-IN": "और भी"
+          },
+          "desc": {
+            "en-US": "Smaller changes in this version.",
+            "es-ES": "Cambios más pequeños de esta versión.",
+            "fr-FR": "Petits changements de cette version.",
+            "de-DE": "Kleinere Änderungen dieser Version.",
+            "it-IT": "Modifiche minori di questa versione.",
+            "pt-BR": "Mudanças menores desta versão.",
+            "id-ID": "Perubahan kecil di versi ini.",
+            "ja-JP": "このバージョンの細かな変更。",
+            "ko-KR": "이번 버전의 작은 변경 사항.",
+            "hi-IN": "इस संस्करण के छोटे बदलाव।"
+          },
+          "scene": {
+            "kind": "list",
+            "items": [
+              {
+                "tag": "improved",
+                "text": {
+                  "en-US": "A failed request is retried briefly and the chat says so.",
+                  "es-ES": "Una petición fallida se reintenta poco y el chat lo avisa.",
+                  "fr-FR": "Une requête échouée est vite relancée, et le chat le signale.",
+                  "de-DE": "Fehlgeschlagene Anfragen werden kurz wiederholt, mit Hinweis.",
+                  "it-IT": "Una richiesta fallita si ripete poco e la chat lo segnala.",
+                  "pt-BR": "Um pedido que falha é repetido rápido e o chat avisa.",
+                  "id-ID": "Permintaan gagal dicoba ulang singkat dan chat memberi tahu.",
+                  "ja-JP": "失敗したリクエストは短く再試行され、チャットに表示されます。",
+                  "ko-KR": "실패한 요청은 짧게 다시 시도되고 채팅에 표시됩니다.",
+                  "hi-IN": "विफल अनुरोध थोड़ी देर दोबारा होता है और चैट बताती है।"
+                }
+              },
+              {
+                "tag": "fixed",
+                "text": {
+                  "en-US": "A website in the side panel follows its edge as you drag it.",
+                  "es-ES": "Una web en el panel lateral sigue su borde al arrastrarlo.",
+                  "fr-FR": "Un site du panneau latéral suit son bord quand vous le tirez.",
+                  "de-DE": "Eine Website im Seitenfeld folgt beim Ziehen seinem Rand.",
+                  "it-IT": "Un sito nel pannello laterale segue il bordo mentre trascini.",
+                  "pt-BR": "Um site no painel lateral acompanha a borda ao arrastar.",
+                  "id-ID": "Situs di panel samping mengikuti tepinya saat ditarik.",
+                  "ja-JP": "サイドパネルのサイトがドラッグ中も端に追従します。",
+                  "ko-KR": "사이드 패널의 사이트가 끌 때 가장자리를 따라갑니다.",
+                  "hi-IN": "साइड पैनल की वेबसाइट खींचते समय किनारे के साथ चलती है।"
+                }
+              }
+            ]
+          }
+        }
+      ]
+    }
+  },
+  {
     "version": "0.9.9",
     "date": "December 16, 2026",
     "improved": [
