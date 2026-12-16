@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState } from "react";
 import { useAppearance, useReducedMotion, type ServerFillChoice } from "@/lib/appearance";
+import { onFrame } from "@/lib/frameClock";
 import { fillColors, pickEffect, registerFill, startFill, startProgress, type FillColors, type FillRun } from "@/lib/serverFill";
 
 /** The theme's colours for a fill, read when it starts (the theme can change between starts). */
@@ -153,7 +154,8 @@ export function ServerFillDemo({ choice, onDone }: { choice: ServerFillChoice; o
     let t0 = performance.now();
     let last = t0;
     let done = false;
-    let raf = 0;
+    // It loops for as long as its setting is on screen: on the shared clock, not at the screen's
+    // own pace (240 a second on some).
     const frame = (now: number) => {
       const dt = Math.min(0.05, (now - last) / 1000);
       last = now;
@@ -176,11 +178,10 @@ export function ServerFillDemo({ choice, onDone }: { choice: ServerFillChoice; o
         fill.draw(c, { w: size.w, h: size.h, p: easeInOut(Math.min(1, s / DEMO_FILL_S)), dt, t: now / 1000, colors });
         c.globalAlpha = 1;
       }
-      raf = requestAnimationFrame(frame);
     };
-    raf = requestAnimationFrame(frame);
+    const offClock = onFrame(60, frame);
     return () => {
-      cancelAnimationFrame(raf);
+      offClock();
       stop();
       onDoneRef.current(false);
     };

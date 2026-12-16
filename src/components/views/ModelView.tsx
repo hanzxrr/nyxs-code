@@ -67,23 +67,41 @@ export default function ModelView({ bytes, format, name }: { bytes: Uint8Array; 
     controls.listenToKeyEvents(el);
     controls.keyRotateSpeed = 1.5;
 
+    // Drawn only while something moves: dragging, zooming, the damping settling, a resize. A
+    // model left open in the panel was drawn at the screen's pace for nothing.
+    let frame = 0;
+    let dragging = false;
+    let shown = false;
+    const draw = () => {
+      frame = 0;
+      const moved = controls.update();
+      renderer.render(scene, camera);
+      if (moved || dragging) redraw();
+    };
+    const redraw = () => {
+      if (shown && !frame) frame = requestAnimationFrame(draw);
+    };
+    controls.addEventListener("change", redraw);
+    controls.addEventListener("start", () => {
+      dragging = true;
+      redraw();
+    });
+    controls.addEventListener("end", () => {
+      dragging = false;
+      redraw();
+    });
+
     const resize = () => {
       const w = el.clientWidth || 1;
       const h = el.clientHeight || 1;
       renderer.setSize(w, h);
       camera.aspect = w / h;
       camera.updateProjectionMatrix();
+      redraw();
     };
     const ro = new ResizeObserver(resize);
     ro.observe(el);
     resize();
-
-    let frame = 0;
-    const loop = () => {
-      controls.update();
-      renderer.render(scene, camera);
-      frame = requestAnimationFrame(loop);
-    };
 
     parseModel(format, bytes)
       .then((model) => {
@@ -105,7 +123,8 @@ export default function ModelView({ bytes, format, name }: { bytes: Uint8Array; 
         controls.target.set(0, 0, 0);
         controls.update();
         setInfo(modelInfo(countTriangles(model), size, getLanguage(), t.modelInfo));
-        loop();
+        shown = true;
+        redraw();
       })
       .catch((e: unknown) => {
         if (!disposed) setFailed(t.modelUnreadable.replace("{error}", e instanceof Error ? e.message : String(e)));
