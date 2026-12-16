@@ -207,8 +207,8 @@ export const CHANGELOG: ChangelogEntry[] = [
           "scene": {
             "kind": "terminal",
             "lines": [
-              { "kind": "cmd", "text": "chmod +x Nyxs_amd64.AppImage" },
-              { "kind": "cmd", "text": "./Nyxs_amd64.AppImage" },
+              { "kind": "cmd", "text": "chmod +x Nyxs.AppImage" },
+              { "kind": "cmd", "text": "./Nyxs.AppImage" },
               { "kind": "ok", "text": "Nyxs 0.9.8 is running" }
             ]
           }
