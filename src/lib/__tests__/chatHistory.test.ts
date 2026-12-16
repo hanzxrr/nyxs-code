@@ -9,17 +9,19 @@ const user = (id: string, extra: Partial<ChatMessage> = {}): ChatMessage => ({ i
 const reply = (id: string, extra: Partial<ChatMessage> = {}): ChatMessage => ({ id, role: "assistant", content: `responde ${id}`, createdAt: 0, ...extra });
 
 describe("chatHistory", () => {
-  it("sends the model only the latest tool screenshots, as the saved chat keeps", () => {
+  it("sends the model only the latest tool screenshots, letting the old ones go in batches", () => {
     const shot = (n: number): ModelMessage => ({
       role: "tool",
       content: [{ type: "tool-result", toolCallId: `c${n}`, toolName: "Computer", output: { type: "content", value: [{ type: "image-data", data: `img${n}`, mediaType: "image/jpeg" }] } }],
     } as ModelMessage);
-    const turns = [1, 2, 3, 4, 5].flatMap((n) => [user(`u${n}`), reply(`a${n}`, { responseMessages: [shot(n)] })]);
-    const { history } = chatHistory(turns);
-    const sent = history.flatMap((t) => t.messages ?? []).map((m) => JSON.stringify(m));
+    const turns = [1, 2, 3, 4, 5, 6, 7, 8, 9].flatMap((n) => [user(`u${n}`), reply(`a${n}`, { responseMessages: [shot(n)] })]);
+    const sentOf = (t: typeof turns) => chatHistory(t).history.flatMap((h) => h.messages ?? []).map((m) => JSON.stringify(m));
+    // Up to 8 stay; the ninth lets six go at once, down to the latest 3.
+    expect(sentOf(turns.slice(0, 16)).filter((m) => m.includes("img"))).toHaveLength(8);
+    const sent = sentOf(turns);
     expect(sent.filter((m) => m.includes("img"))).toHaveLength(3);
-    expect(sent.join()).not.toContain("img1");
-    expect(sent.join()).toContain("img5");
+    expect(sent.join()).not.toContain("img6");
+    expect(sent.join()).toContain("img9");
     // What the chat itself holds isn't touched.
     expect(JSON.stringify(turns[1].responseMessages)).toContain("img1");
   });

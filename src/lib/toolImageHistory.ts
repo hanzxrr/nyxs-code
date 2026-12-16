@@ -95,3 +95,16 @@ export function withoutOldToolImages(messages: ChatMessage[], keep = KEPT_TOOL_I
   }
   return out ?? messages;
 }
+
+/** Images let go at once when the model's history drops old screenshots. */
+export const TOOL_IMAGE_BATCH = 6;
+
+/** How many of the latest tool images the model's history keeps: between KEPT_TOOL_IMAGES and
+ *  KEPT_TOOL_IMAGES + TOOL_IMAGE_BATCH - 1, letting the oldest go TOOL_IMAGE_BATCH at a time. Dropping
+ *  one per new screenshot changed an old part of the history on every turn of a desktop or browser
+ *  task, and the prompt cache missed from there on; now that happens once every 6 screenshots. */
+export function modelHistoryImageKeep(messages: ChatMessage[]): number {
+  const total = messages.reduce((n, m) => n + imagesIn(m), 0);
+  if (total <= KEPT_TOOL_IMAGES) return total;
+  return total - Math.floor((total - KEPT_TOOL_IMAGES) / TOOL_IMAGE_BATCH) * TOOL_IMAGE_BATCH;
+}

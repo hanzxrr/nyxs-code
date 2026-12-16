@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import type { ChatMessage } from "@/components/Message";
-import { OLD_TOOL_IMAGE_NOTE, withoutOldToolImages } from "@/lib/toolImageHistory";
+import { modelHistoryImageKeep, OLD_TOOL_IMAGE_NOTE, withoutOldToolImages } from "@/lib/toolImageHistory";
 
 const JPEG = "A".repeat(200_000);
 
@@ -76,5 +76,15 @@ describe("withoutOldToolImages", () => {
     expect(left(1)).toEqual(["-", "-", "-", "y1"]);
     expect(left(3)).toEqual(["-", "x1", "y0", "y1"]);
     expect(left(4)).toEqual(["x0", "x1", "y0", "y1"]);
+  });
+});
+
+describe("modelHistoryImageKeep", () => {
+  it("lets old screenshots go six at a time, so the history before them stays the same", () => {
+    const keeps = Array.from({ length: 16 }, (_, n) => modelHistoryImageKeep(Array.from({ length: n }, (_, i) => screenshotTurn(i))));
+    expect(keeps).toEqual([0, 1, 2, 3, 4, 5, 6, 7, 8, 3, 4, 5, 6, 7, 8, 3]);
+    // What is dropped only changes when a batch goes: 6 screenshots in a row send the same start.
+    const dropped = keeps.map((k, n) => n - k);
+    expect(new Set(dropped.slice(9, 15)).size).toBe(1);
   });
 });

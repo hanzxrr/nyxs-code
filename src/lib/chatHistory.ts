@@ -5,7 +5,7 @@ import { getContinuationMessage } from "@/lib/compact";
 import { withDocuments, withPasted } from "@/lib/fileAttachments";
 import { pickedElementsOf, withElementShots, withPickedElements } from "@/lib/pickedElement";
 import { withVideoSelection } from "@/lib/video/editorSelection";
-import { withoutOldToolImages } from "@/lib/toolImageHistory";
+import { modelHistoryImageKeep, withoutOldToolImages } from "@/lib/toolImageHistory";
 import { VOICE_REQUEST_NOTE, VOICE_TURN_NOTE } from "@/lib/claudeVoice/speech";
 
 const REASONING_MARKER = /⟦REASONING⟧[\s\S]*?⟦\/REASONING⟧/g;
@@ -29,9 +29,9 @@ export function chatHistory(messages: ChatMessage[], summary = "", compactedUpTo
   }
   const history: ChatTurn[] = [];
   if (summary) history.push({ role: "user", content: getContinuationMessage(summary) });
-  // Only the latest tool screenshots, as the saved chat keeps: the older ones (a few hundred KB
-  // each) went to the model on every turn until the context ran short.
-  const kept = withoutOldToolImages(messages).slice(compactedUpTo);
+  // Only the latest tool screenshots: the older ones (a few hundred KB each) went to the model on
+  // every turn until the context ran short. They go in batches, so the cached prefix holds.
+  const kept = withoutOldToolImages(messages, modelHistoryImageKeep(messages)).slice(compactedUpTo);
   const latest = kept[kept.length - 1];
   for (const m of kept) {
     // A notice only for the user (a goal met): nothing for the model.
