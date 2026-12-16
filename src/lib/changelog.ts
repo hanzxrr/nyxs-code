@@ -13,6 +13,187 @@ export interface ChangelogEntry {
 
 export const CHANGELOG: ChangelogEntry[] = [
   {
+    "version": "0.9.9",
+    "date": "December 16, 2026",
+    "improved": [
+      "Resizing the side panel with a website open in the browser is smooth: the page stays as a picture while you drag and settles when you let go.",
+      "Minimized or in the tray with nothing running, Nyxs barely uses the CPU; turns and routines in progress keep running at full speed.",
+      "The Files panel's search finds files anywhere in large projects, and matches loosely, like @ mentions.",
+      "Rewriting a large file no longer freezes the window while its changes are counted, and the rewind preview counts them in the background.",
+      "Exports, attachments, saved images and photos prepared for models without vision no longer freeze the window.",
+      "Hidden windows (the quick prompt and computer use's frames) use less memory and stop drawing."
+    ],
+    "fixed": [
+      "The Windows installer showed a generic icon instead of Nyxs' logo."
+    ],
+    "card": {
+      "v": 1,
+      "slides": [
+        {
+          "title": {
+            "en-US": "Smooth panel resizing",
+            "es-ES": "Panel que se ajusta fluido",
+            "fr-FR": "Panneau fluide",
+            "de-DE": "Flüssiges Seitenfeld",
+            "it-IT": "Pannello fluido",
+            "pt-BR": "Painel fluido",
+            "id-ID": "Panel lebih mulus",
+            "ja-JP": "パネルの調整が滑らか",
+            "ko-KR": "부드러운 패널 조절",
+            "hi-IN": "पैनल का स्मूथ आकार"
+          },
+          "desc": {
+            "en-US": "With a website open, the page stays a picture while you drag and settles on release.",
+            "es-ES": "Con una web abierta, la página queda como imagen al arrastrar y se ajusta al soltar.",
+            "fr-FR": "Avec un site ouvert, la page reste une image pendant le glissement puis s'ajuste.",
+            "de-DE": "Mit offener Website bleibt die Seite beim Ziehen ein Bild und passt sich danach an.",
+            "it-IT": "Con un sito aperto, la pagina resta un'immagine mentre trascini e si adatta dopo.",
+            "pt-BR": "Com um site aberto, a página vira imagem ao arrastar e se ajusta ao soltar.",
+            "id-ID": "Saat situs terbuka, halaman jadi gambar selama ditarik lalu menyesuaikan saat dilepas.",
+            "ja-JP": "サイトを開いたままでも、ドラッグ中は画像になり、離すと合わせて表示します。",
+            "ko-KR": "사이트를 연 채 끌면 페이지가 이미지로 멈췄다가 놓으면 맞춰집니다.",
+            "hi-IN": "साइट खुली हो तो खींचते समय पेज तस्वीर रहता है और छोड़ने पर ठीक हो जाता है।"
+          },
+          "scene": { "kind": "icon", "icon": "panel" }
+        },
+        {
+          "title": {
+            "en-US": "Rests in the tray",
+            "es-ES": "Descansa en la bandeja",
+            "fr-FR": "Au repos en arrière-plan",
+            "de-DE": "Ruhe im Infobereich",
+            "it-IT": "A riposo nell'area notifiche",
+            "pt-BR": "Descansa na bandeja",
+            "id-ID": "Istirahat di tray",
+            "ja-JP": "トレイで休止",
+            "ko-KR": "트레이에서 휴식",
+            "hi-IN": "ट्रे में आराम"
+          },
+          "desc": {
+            "en-US": "Minimized with nothing running, Nyxs barely uses the CPU. Work in progress keeps going.",
+            "es-ES": "Minimizada y sin nada en marcha, Nyxs apenas usa la CPU. Lo que trabaja sigue igual.",
+            "fr-FR": "Réduite et sans tâche en cours, Nyxs n'use presque pas le CPU. Le travail continue.",
+            "de-DE": "Minimiert und ohne laufende Arbeit braucht Nyxs kaum CPU. Laufendes geht weiter.",
+            "it-IT": "Ridotta e senza lavori in corso, Nyxs usa poca CPU. Ciò che lavora continua.",
+            "pt-BR": "Minimizado e sem nada rodando, o Nyxs quase não usa CPU. O que trabalha continua.",
+            "id-ID": "Diperkecil dan diam, Nyxs nyaris tak memakai CPU. Tugas yang jalan tetap lanjut.",
+            "ja-JP": "最小化して何も動いていないとき、Nyxs は CPU をほぼ使いません。作業中のものは続きます。",
+            "ko-KR": "최소화하고 진행 중인 작업이 없으면 CPU를 거의 쓰지 않습니다. 작업은 계속됩니다.",
+            "hi-IN": "छोटा करने पर और कुछ न चलने पर Nyxs लगभग CPU नहीं लेता। चल रहा काम जारी रहता है।"
+          },
+          "scene": {
+            "kind": "mascot",
+            "steps": [
+              {
+                "pose": "sleep",
+                "label": {
+                  "en-US": "In the tray",
+                  "es-ES": "En la bandeja",
+                  "fr-FR": "En veille",
+                  "de-DE": "Im Infobereich",
+                  "it-IT": "In pausa",
+                  "pt-BR": "Na bandeja",
+                  "id-ID": "Di tray",
+                  "ja-JP": "トレイで待機",
+                  "ko-KR": "트레이에서 대기",
+                  "hi-IN": "ट्रे में"
+                }
+              }
+            ]
+          }
+        },
+        {
+          "title": {
+            "en-US": "Find any file",
+            "es-ES": "Encuentra cualquier archivo",
+            "fr-FR": "Trouvez tout fichier",
+            "de-DE": "Jede Datei finden",
+            "it-IT": "Trova ogni file",
+            "pt-BR": "Ache qualquer arquivo",
+            "id-ID": "Temukan file apa pun",
+            "ja-JP": "どのファイルも見つかる",
+            "ko-KR": "어떤 파일이든 찾기",
+            "hi-IN": "कोई भी फ़ाइल खोजें"
+          },
+          "desc": {
+            "en-US": "The Files panel searches the whole project, however big, and matches loosely like @.",
+            "es-ES": "El panel Archivos busca en todo el proyecto, por grande que sea, y de forma flexible.",
+            "fr-FR": "Le panneau Fichiers cherche dans tout le projet, même très grand, de façon souple.",
+            "de-DE": "Das Dateien-Feld sucht im ganzen Projekt, egal wie groß, und findet auch ungefähr.",
+            "it-IT": "Il pannello File cerca in tutto il progetto, anche enorme, in modo flessibile.",
+            "pt-BR": "O painel Arquivos busca no projeto inteiro, por maior que seja, de forma flexível.",
+            "id-ID": "Panel File mencari di seluruh proyek, sebesar apa pun, dengan pencocokan longgar.",
+            "ja-JP": "ファイルパネルは大きなプロジェクト全体をあいまい検索します。",
+            "ko-KR": "파일 패널이 큰 프로젝트 전체를 유연하게 검색합니다.",
+            "hi-IN": "फ़ाइलें पैनल पूरे प्रोजेक्ट में खोजता है, चाहे कितना भी बड़ा हो।"
+          },
+          "scene": { "kind": "icon", "icon": "search" }
+        },
+        {
+          "title": {
+            "en-US": "And also",
+            "es-ES": "Y además",
+            "fr-FR": "Et aussi",
+            "de-DE": "Außerdem",
+            "it-IT": "E inoltre",
+            "pt-BR": "E também",
+            "id-ID": "Dan juga",
+            "ja-JP": "その他",
+            "ko-KR": "그리고",
+            "hi-IN": "और भी"
+          },
+          "desc": {
+            "en-US": "Smaller changes in this version.",
+            "es-ES": "Cambios más pequeños de esta versión.",
+            "fr-FR": "Petits changements de cette version.",
+            "de-DE": "Kleinere Änderungen dieser Version.",
+            "it-IT": "Modifiche minori di questa versione.",
+            "pt-BR": "Mudanças menores desta versão.",
+            "id-ID": "Perubahan kecil di versi ini.",
+            "ja-JP": "このバージョンの細かな変更。",
+            "ko-KR": "이번 버전의 작은 변경 사항.",
+            "hi-IN": "इस संस्करण के छोटे बदलाव।"
+          },
+          "scene": {
+            "kind": "list",
+            "items": [
+              {
+                "tag": "improved",
+                "text": {
+                  "en-US": "Rewriting a large file no longer freezes the window.",
+                  "es-ES": "Reescribir un archivo grande ya no congela la ventana.",
+                  "fr-FR": "Réécrire un gros fichier ne fige plus la fenêtre.",
+                  "de-DE": "Große Dateien neu schreiben friert das Fenster nicht mehr ein.",
+                  "it-IT": "Riscrivere un file grande non blocca più la finestra.",
+                  "pt-BR": "Reescrever um arquivo grande não congela mais a janela.",
+                  "id-ID": "Menulis ulang file besar tak lagi membekukan jendela.",
+                  "ja-JP": "大きなファイルの書き換えでも固まりません。",
+                  "ko-KR": "큰 파일을 다시 써도 창이 멈추지 않습니다.",
+                  "hi-IN": "बड़ी फ़ाइल फिर से लिखने पर विंडो अब नहीं अटकती।"
+                }
+              },
+              {
+                "tag": "fixed",
+                "text": {
+                  "en-US": "The Windows installer shows Nyxs' logo.",
+                  "es-ES": "El instalador de Windows muestra el logo de Nyxs.",
+                  "fr-FR": "L'installateur Windows affiche le logo de Nyxs.",
+                  "de-DE": "Der Windows-Installer zeigt das Nyxs-Logo.",
+                  "it-IT": "L'installer di Windows mostra il logo di Nyxs.",
+                  "pt-BR": "O instalador do Windows mostra o logo do Nyxs.",
+                  "id-ID": "Penginstal Windows menampilkan logo Nyxs.",
+                  "ja-JP": "Windows インストーラーに Nyxs のロゴが表示されます。",
+                  "ko-KR": "Windows 설치 프로그램에 Nyxs 로고가 표시됩니다.",
+                  "hi-IN": "Windows इंस्टॉलर में Nyxs का लोगो दिखता है।"
+                }
+              }
+            ]
+          }
+        }
+      ]
+    }
+  },
+  {
     "version": "0.9.8",
     "date": "December 16, 2026",
     "added": [

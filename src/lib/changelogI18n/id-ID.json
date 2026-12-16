@@ -1,4 +1,17 @@
 {
+ "0.9.9": {
+  "improved": [
+   "Mengubah lebar panel samping saat situs terbuka di browser kini mulus: halaman jadi gambar selama ditarik dan menyesuaikan saat dilepas.",
+   "Saat diperkecil atau di tray tanpa tugas berjalan, Nyxs hampir tidak memakai CPU; giliran dan rutinitas yang berjalan tetap secepat biasa.",
+   "Pencarian panel File menemukan file di mana saja dalam proyek besar, dengan pencocokan longgar seperti sebutan @.",
+   "Menulis ulang file besar tak lagi membekukan jendela saat perubahannya dihitung, dan pratinjau putar balik menghitungnya di latar belakang.",
+   "Ekspor, lampiran, gambar yang disimpan, dan foto yang disiapkan untuk model tanpa penglihatan tak lagi membekukan jendela.",
+   "Jendela tersembunyi (prompt cepat dan bingkai penggunaan komputer) memakai lebih sedikit memori dan berhenti menggambar."
+  ],
+  "fixed": [
+   "Penginstal Windows menampilkan ikon umum, bukan logo Nyxs."
+  ]
+ },
  "0.9.8": {
   "added": [
    "Nyxs tersedia lagi untuk Linux: AppImage yang memperbarui dirinya sendiri dan paket .deb.",

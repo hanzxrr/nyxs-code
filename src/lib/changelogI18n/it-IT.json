@@ -1,4 +1,17 @@
 {
+ "0.9.9": {
+  "improved": [
+   "Ridimensionare il pannello laterale con un sito aperto nel browser è fluido: la pagina resta un'immagine mentre trascini e si sistema al rilascio.",
+   "Ridotta a icona o nell'area di notifica senza nulla in corso, Nyxs usa pochissima CPU; turni e routine in corso continuano alla massima velocità.",
+   "La ricerca del pannello File trova i file ovunque nei progetti grandi, con corrispondenza flessibile, come le menzioni con @.",
+   "Riscrivere un file grande non blocca più la finestra mentre se ne contano le modifiche, e l'anteprima del riavvolgimento le conta in background.",
+   "Esportazioni, allegati, immagini salvate e foto preparate per i modelli senza visione non bloccano più la finestra.",
+   "Le finestre nascoste (il prompt rapido e le cornici dell'uso del computer) usano meno memoria e smettono di disegnare."
+  ],
+  "fixed": [
+   "L'installer di Windows mostrava un'icona generica invece del logo di Nyxs."
+  ]
+ },
  "0.9.8": {
   "added": [
    "Nyxs è di nuovo disponibile per Linux: un AppImage che si aggiorna da solo e un pacchetto .deb.",

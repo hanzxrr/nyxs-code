@@ -1,4 +1,17 @@
 {
+ "0.9.9": {
+  "improved": [
+   "Das Seitenfeld mit einer im Browser geöffneten Website zu verbreitern läuft flüssig: Die Seite bleibt beim Ziehen ein Bild und passt sich beim Loslassen an.",
+   "Minimiert oder im Infobereich ohne laufende Arbeit braucht Nyxs kaum CPU; laufende Züge und Routinen arbeiten mit voller Geschwindigkeit weiter.",
+   "Die Suche im Dateien-Feld findet Dateien überall in großen Projekten und trifft auch ungefähre Eingaben, wie @-Erwähnungen.",
+   "Eine große Datei neu zu schreiben friert das Fenster nicht mehr ein, während ihre Änderungen gezählt werden, und die Vorschau zum Zurückspulen zählt sie im Hintergrund.",
+   "Exporte, Anhänge, gespeicherte Bilder und für Modelle ohne Bildverständnis vorbereitete Fotos frieren das Fenster nicht mehr ein.",
+   "Verborgene Fenster (der Schnellprompt und die Rahmen der Computersteuerung) brauchen weniger Speicher und zeichnen nicht mehr."
+  ],
+  "fixed": [
+   "Der Windows-Installer zeigte ein allgemeines Symbol statt des Nyxs-Logos."
+  ]
+ },
  "0.9.8": {
   "added": [
    "Nyxs gibt es wieder für Linux: ein AppImage, das sich selbst aktualisiert, und ein .deb-Paket.",

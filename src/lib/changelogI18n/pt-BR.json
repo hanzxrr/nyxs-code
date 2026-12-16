@@ -1,4 +1,17 @@
 {
+ "0.9.9": {
+  "improved": [
+   "Redimensionar o painel lateral com um site aberto no navegador ficou fluido: a página vira uma imagem enquanto você arrasta e se ajusta ao soltar.",
+   "Minimizado ou na bandeja sem nada rodando, o Nyxs quase não usa CPU; turnos e rotinas em andamento continuam em velocidade total.",
+   "A busca do painel Arquivos encontra arquivos em qualquer lugar de projetos grandes, com correspondência flexível, como as menções com @.",
+   "Reescrever um arquivo grande não congela mais a janela enquanto as mudanças são contadas, e a prévia de voltar no tempo as conta em segundo plano.",
+   "Exportações, anexos, imagens salvas e fotos preparadas para modelos sem visão não congelam mais a janela.",
+   "Janelas ocultas (o prompt rápido e as molduras do uso do computador) usam menos memória e param de desenhar."
+  ],
+  "fixed": [
+   "O instalador do Windows mostrava um ícone genérico em vez do logo do Nyxs."
+  ]
+ },
  "0.9.8": {
   "added": [
    "O Nyxs voltou a estar disponível para Linux: um AppImage que se atualiza sozinho e um pacote .deb.",
