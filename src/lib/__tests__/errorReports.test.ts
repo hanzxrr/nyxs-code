@@ -237,6 +237,29 @@ describe("sending", () => {
     ]);
   });
 
+  it("leaves out freezes that weren't the app's: a frame waiting behind other windows, a PC other programs had", async () => {
+    const others: PcLoad = { cpu: 100, memory: 70, own: 3, work: [] };
+    const ours: PcLoad = { cpu: 100, memory: 70, own: 80, work: [] };
+    const clues = { task: null, mainCpu: 0, stack: [], seen: null, trail: [] };
+    fake.faults = [
+      { kind: "freeze", cause: "main-thread:pc-busy", message: "[native-block] waited", duration: 6_500, load: others, clues, version: "0.9.7" },
+      { kind: "freeze", cause: "main-thread", message: "[native-block] ran", duration: 2_000, load: ours, clues, version: "0.9.7" },
+    ];
+    await start();
+    const waiting = { startTime: 0, duration: 3_000, blockingDuration: 0, renderStart: 2_990 };
+    fake.severe!(waiting, "[ui-block] behind", null, false, false);
+    fake.severe!(waiting, "[ui-block] PC saturated", others, false, true);
+    fake.severe!(waiting, "[ui-block] slow to draw", ours, false, true);
+    // A script of ours that ran long is the app's even on a saturated PC.
+    fake.severe!({ startTime: 0, duration: 1_750, blockingDuration: 1_460, scripts: [{ duration: 1_250, sourceFunctionName: "tickClock" }] }, "[ui-block] clock", others, false, false);
+    await pass(5_000);
+    expect(fake.sent.map((s) => [s.cause, s.message])).toEqual([
+      ["main-thread", "[native-block] ran"],
+      ["render", "[ui-block] slow to draw"],
+      ["script:tickClock", "[ui-block] clock"],
+    ]);
+  });
+
   it("tells what a run that never came back left, as that run's", async () => {
     fake.faults = [{
       kind: "freeze", cause: "never-back:main-thread", message: "[native-block] still", duration: 25_000, load: null, version: "0.8.98",

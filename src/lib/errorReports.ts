@@ -130,6 +130,26 @@ export function freezeCause(f: LongFrame): string {
   return (f.blockingDuration ?? f.duration) < f.duration / 2 ? "render" : "unknown";
 }
 
+/** CPU use from which the PC counts as saturated, as `PC_BUSY` in `stall_watch.rs`. */
+const PC_BUSY = 90;
+
+/** Other programs had the PC: its CPU saturated, and Nyxs (with what it started) under half of it. */
+export function othersSaturated(load: PcLoad | null | undefined): boolean {
+  return load?.cpu != null && load.cpu >= PC_BUSY && (load.own ?? 0) < load.cpu / 2;
+}
+
+/** Whether a frozen frame is a problem of the app's, worth a report. One where a script of ours
+ *  ran always is, whatever the PC was doing. One that only waited to be drawn isn't when the window
+ *  was behind others (the system draws those when it can) or other programs had the PC: most of the
+ *  open problems were those, and they hid the app's own. */
+export function freezeIsOurs(cause: string, load: PcLoad | null | undefined, front: boolean): boolean {
+  if (cause !== "render") return true;
+  return front && !othersSaturated(load);
+}
+
+/** Native faults that aren't the app's: its main thread waited while other programs had the PC. */
+const NOT_OURS = new Set(["main-thread:pc-busy"]);
+
 // ---- Waiting to be sent
 
 const pending = new Map<string, Pending>();
@@ -255,6 +275,7 @@ const known = <T extends object>(o: T | null | undefined) =>
 async function takeNative(): Promise<void> {
   const faults = await invoke<NativeFault[]>("nyxs_take_faults").catch(() => []);
   for (const f of faults ?? []) {
+    if (NOT_OURS.has(f.cause)) continue;
     const { stack, ...clues } = f.clues;
     // What's on screen now says nothing of a run that ended.
     const now = f.cause.startsWith("never-back:") ? {} : reportContext();
@@ -284,10 +305,13 @@ export function installErrorReports(dev = import.meta.env.DEV): void {
   void import("@/lib/telemetry").then(async (t) => { version = await t.appVersion(); });
   window.addEventListener("error", (e) => reportCaughtError(e.error ?? e.message));
   window.addEventListener("unhandledrejection", (e) => reportCaughtError(e.reason));
-  onSevereBlock((f, line, load, shaders, front) =>
+  onSevereBlock((f, line, load, shaders, front) => {
+    const cause = shaders ? "render:shaders" : freezeCause(f);
+    // Still in the log (perfWatch wrote it): only the dashboard doesn't get it.
+    if (!freezeIsOurs(cause, load, front)) return;
     queueWithTrail({
       kind: "freeze",
-      cause: shaders ? "render:shaders" : freezeCause(f),
+      cause,
       message: scrub(line),
       detail: {
         duration: Math.round(f.duration),
@@ -297,8 +321,8 @@ export function installErrorReports(dev = import.meta.env.DEV): void {
         window: front ? "front" : "behind",
         ...known(load),
       },
-    }),
-  );
+    });
+  });
   // The ones from before this page loaded too: the interface's own crash is one of them.
   void listen("nyxs-fault", () => void takeNative()).catch(() => undefined);
   void takeNative();
