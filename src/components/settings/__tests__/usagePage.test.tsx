@@ -36,6 +36,30 @@ describe("Settings › Usage", () => {
     expect(screen.getAllByRole("progressbar").map((b) => b.getAttribute("aria-valuenow"))).toEqual(["90", "10"]);
   });
 
+  it("reads the limits again only while the window is in front", async () => {
+    const { fetchClaudePlanUsage } = await import("@/lib/claudeCode");
+    const fetch = vi.mocked(fetchClaudePlanUsage);
+    const focus = vi.spyOn(document, "hasFocus").mockReturnValue(false);
+    vi.useFakeTimers();
+    try {
+      const s = loadSettings();
+      render(<UsageLimits settings={{ ...s, "claude-code": { ...s["claude-code"], apiKey: "connected" } }} />);
+      fetch.mockClear();
+      // Behind another app for half an hour: no CLI is started.
+      await act(async () => void vi.advanceTimersByTime(30 * 60_000));
+      expect(fetch).not.toHaveBeenCalled();
+      // Coming back reads them once, then every five minutes while it stays in front.
+      focus.mockReturnValue(true);
+      await act(async () => void window.dispatchEvent(new Event("focus")));
+      expect(fetch).toHaveBeenCalledTimes(1);
+      await act(async () => void vi.advanceTimersByTime(5 * 60_000));
+      expect(fetch).toHaveBeenCalledTimes(2);
+    } finally {
+      vi.useRealTimers();
+      focus.mockRestore();
+    }
+  });
+
   it("asks to connect an account when none can tell its limits", () => {
     render(<UsageLimits settings={loadSettings()} />);
     expect(screen.getByText(t.noAccounts)).toBeTruthy();

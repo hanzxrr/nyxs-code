@@ -17,9 +17,14 @@ import { providerName, useGrown } from "./usageFormat";
 
 /** The accounts whose plan limits Nyxs can read. */
 const QUOTA_PROVIDERS: ProviderId[] = ["claude-code", "codex-cli", "antigravity-cli", "grok-cli"];
-/** How often the accounts are read again while the page is open: their readings are kept for a
- *  minute anyway. */
-const POLL_MS = 60_000;
+/** How often the accounts are read again while the page is open and in front. Without a Claude
+ *  Code chat running, each reading starts a CLI of its own (up to four, with network), and each
+ *  turn already reports Claude's limits as it goes. */
+const POLL_MS = 5 * 60_000;
+
+/** Whether someone can be looking at the page: a reading for a window behind another app or in
+ *  the tray waits until it comes back, when the focus reads it once. */
+const watched = () => !document.hidden && document.hasFocus();
 
 type Reading = { usage: PlanUsage | null; loading: boolean };
 
@@ -111,10 +116,14 @@ export function UsageLimits({ settings }: { settings: Settings }) {
 
   useEffect(() => {
     load();
+    // Not forced, so a reading under a minute old is reused instead of asked again.
     const again = () => load();
-    const timer = window.setInterval(again, POLL_MS);
+    const ifWatched = () => {
+      if (watched()) again();
+    };
+    const timer = window.setInterval(ifWatched, POLL_MS);
     // A turn that just ended moved the limits; so may time spent away from the window.
-    window.addEventListener(USAGE_LOG_EVENT, again);
+    window.addEventListener(USAGE_LOG_EVENT, ifWatched);
     window.addEventListener("focus", again);
     // Claude Code tells every change at once, during turns too.
     const off = onClaudePlanUsage((usage) => {
@@ -123,7 +132,7 @@ export function UsageLimits({ settings }: { settings: Settings }) {
     });
     return () => {
       window.clearInterval(timer);
-      window.removeEventListener(USAGE_LOG_EVENT, again);
+      window.removeEventListener(USAGE_LOG_EVENT, ifWatched);
       window.removeEventListener("focus", again);
       off();
     };
