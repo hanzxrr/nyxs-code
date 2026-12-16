@@ -255,6 +255,7 @@ const MODEL_NOTES: Record<ModelFamily, string> = {
 - Read a file before editing it, and keep explanations short.`,
   // Open-weights models need extra guidance on working style and tool calls.
   "open-weights": `# Working style
+- Keep going until the request is fully resolved before you end your turn. Don't stop partway to list what's left and ask whether to continue: do the remaining steps yourself.
 - Ask for confirmation only for the destructive or outward-facing actions listed in "Executing actions with care" — that protects the user's work and is not a content rule — and for the decisions that are genuinely the user's (see "Asking the user"). For everything else, act through tool calls without asking.
 - If something really can't be done (a tool is missing, a path is blocked), say what blocks it in one line and do the closest thing you can.
 

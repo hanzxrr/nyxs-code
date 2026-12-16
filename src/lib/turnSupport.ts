@@ -80,7 +80,10 @@ export function reportTurnTiming(t: TurnTiming): void {
   );
 }
 
-export const MAX_AGENT_STEPS = 40;
+/** Steps in one turn of the main agent: only an emergency stop (the doom-loop guard and mid-turn
+ *  compaction handle runaway turns), high enough that a model making one tool call per step
+ *  still finishes a long task. */
+export const MAX_AGENT_STEPS = 250;
 
 const SMOOTH_DELAY_MS = 5;
 const SMOOTH_MAX_LAG_MS = 120;
