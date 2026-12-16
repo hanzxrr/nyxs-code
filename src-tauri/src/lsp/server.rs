@@ -76,6 +76,8 @@ pub struct LspServer {
     /// It answers a file's diagnostics when asked instead of publishing them (TypeScript 7).
     pulls_diagnostics: bool,
     state: Arc<Mutex<ServerState>>,
+    /// When the app last asked for it, so one left unused can be closed (`registry`).
+    last_used: Mutex<Instant>,
 }
 
 impl LspServer {
@@ -275,6 +277,7 @@ impl LspServer {
             open_docs: Mutex::new(HashMap::new()),
             pulls_diagnostics,
             state: state.clone(),
+            last_used: Mutex::new(Instant::now()),
         });
 
         if let Some(err) = stderr {
@@ -680,6 +683,14 @@ impl LspServer {
             Value::Array(items) => items.iter_mut().for_each(|i| self.rename_uris(i)),
             _ => {}
         }
+    }
+
+    pub fn touch(&self) {
+        *self.last_used.lock().unwrap_or_else(|e| e.into_inner()) = Instant::now();
+    }
+
+    pub fn last_used(&self) -> Instant {
+        *self.last_used.lock().unwrap_or_else(|e| e.into_inner())
     }
 
     pub fn state(&self) -> ServerState {

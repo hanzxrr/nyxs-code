@@ -1,4 +1,5 @@
 use std::collections::HashMap;
+use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::{Arc, Mutex, OnceLock};
 use std::time::{Duration, Instant};
 
@@ -13,6 +14,14 @@ static STARTING: OnceLock<Mutex<HashMap<Key, Arc<Mutex<()>>>>> = OnceLock::new()
 /// Servers that failed to start, and when: tried again only after `RETRY_AFTER`, instead of
 /// every Edit waiting for the same failure again.
 static FAILED: OnceLock<Mutex<HashMap<Key, (Instant, String)>>> = OnceLock::new();
+/// Servers closed for being idle, kept only so the next one for that folder and language opens
+/// the files they had open (like a restart after a crash).
+static RESTING: OnceLock<Mutex<HashMap<Key, Arc<LspServer>>>> = OnceLock::new();
+
+/// tsserver or rust-analyzer can hold 0.5 to 2 GB for a project, so one nobody asked anything
+/// for this long is closed. `ensure` starts it again on the next edit, hover or lookup.
+const IDLE: Duration = Duration::from_secs(15 * 60);
+const IDLE_CHECK_EVERY: Duration = Duration::from_secs(60);
 
 #[cfg(not(test))]
 const RETRY_AFTER: Duration = Duration::from_secs(60);
@@ -38,11 +47,66 @@ fn start_lock(key: &Key) -> Arc<Mutex<()>> {
     locks.entry(key.clone()).or_default().clone()
 }
 
+fn resting() -> std::sync::MutexGuard<'static, HashMap<Key, Arc<LspServer>>> {
+    RESTING
+        .get_or_init(|| Mutex::new(HashMap::new()))
+        .lock()
+        .unwrap_or_else(|e| e.into_inner())
+}
+
+/// Touched under the map's lock, so the idle watch never closes a server a caller just took.
 fn live(key: &Key) -> Option<Arc<LspServer>> {
     let map = servers().lock().ok()?;
-    map.get(key)
-        .filter(|s| !matches!(s.state(), ServerState::Crashed(_)))
-        .cloned()
+    let server = map
+        .get(key)
+        .filter(|s| !matches!(s.state(), ServerState::Crashed(_)))?;
+    server.touch();
+    Some(server.clone())
+}
+
+/// The keys of what was last used `idle` ago or longer.
+fn idle_keys<V>(all: &HashMap<Key, V>, used: impl Fn(&V) -> Instant, idle: Duration) -> Vec<Key> {
+    all.iter()
+        .filter(|(_, v)| used(v).elapsed() >= idle)
+        .map(|(k, _)| k.clone())
+        .collect()
+}
+
+/// Closes the servers left idle, from a thread that lasts while any is running.
+fn watch_idle() {
+    static WATCHING: AtomicBool = AtomicBool::new(false);
+    if WATCHING.swap(true, Ordering::SeqCst) {
+        return;
+    }
+    std::thread::spawn(|| loop {
+        std::thread::sleep(IDLE_CHECK_EVERY);
+        let (idle, done) = {
+            let mut map = servers().lock().unwrap_or_else(|e| e.into_inner());
+            let keys = idle_keys(&map, |s| s.last_used(), IDLE);
+            let mut resting = resting();
+            let idle: Vec<(Key, Arc<LspServer>)> = keys
+                .into_iter()
+                .filter_map(|k| map.remove(&k).map(|s| (k, s)))
+                .inspect(|(k, s)| {
+                    // Before the map is let go, so a start right after reopens its files.
+                    resting.insert(k.clone(), s.clone());
+                })
+                .collect();
+            let done = map.is_empty();
+            if done {
+                // Said with the map held: whoever lists one next starts another watch.
+                WATCHING.store(false, Ordering::SeqCst);
+            }
+            (idle, done)
+        };
+        for (key, server) in idle {
+            log::info!("lsp: closing the idle {} server of {}", key.1, key.0);
+            server.shutdown();
+        }
+        if done {
+            return;
+        }
+    });
 }
 
 fn recent_failure(key: &Key) -> Option<String> {
@@ -88,14 +152,17 @@ where
         // Listed before the lock is let go, so a call waiting on it finds it instead of
         // starting a second one.
         Ok(server) => {
-            let crashed = servers()
-                .lock()
-                .ok()
-                .and_then(|mut map| map.insert(key.clone(), server.clone()));
-            // A restart after a crash: the new server gets the files the old one had open.
-            if let Some(crashed) = crashed {
-                server.reopen_from(&crashed);
+            let previous = servers().lock().ok().and_then(|mut map| {
+                let crashed = map.insert(key.clone(), server.clone());
+                let rested = resting().remove(key);
+                crashed.or(rested)
+            });
+            // A restart after a crash or an idle close: the new server gets the files the old
+            // one had open.
+            if let Some(previous) = previous {
+                server.reopen_from(&previous);
             }
+            watch_idle();
         }
         Err(msg) if !msg.starts_with(NOT_INSTALLED) => {
             if let Ok(mut map) = failed().lock() {
@@ -117,7 +184,9 @@ pub fn forget_failures(language: Option<&str>) {
 
 pub fn get(workspace: &str, language: &str) -> Option<Arc<LspServer>> {
     let key = (workspace.to_string(), language.to_string());
-    servers().lock().ok()?.get(&key).cloned()
+    let server = servers().lock().ok()?.get(&key).cloned()?;
+    server.touch();
+    Some(server)
 }
 
 pub fn dispose_workspace(workspace: &str) -> u32 {
@@ -136,6 +205,7 @@ pub fn dispose_workspace(workspace: &str) -> u32 {
     if let Ok(mut map) = failed().lock() {
         map.retain(|(ws, _), _| ws != workspace);
     }
+    resting().retain(|(ws, _), _| ws != workspace);
     let n = to_kill.len() as u32;
     for server in to_kill {
         server.shutdown();
@@ -152,6 +222,7 @@ pub fn dispose_all() -> u32 {
         map.drain().map(|(_, v)| v).collect()
     };
     forget_failures(None);
+    resting().clear();
     let n = to_kill.len() as u32;
     for server in to_kill {
         server.shutdown();
@@ -186,6 +257,17 @@ mod tests {
         std::thread::sleep(RETRY_AFTER + Duration::from_millis(50));
         assert!(ensure_with(&k, spawn).is_err());
         assert_eq!(tries.load(Ordering::SeqCst), 2);
+    }
+
+    #[test]
+    fn only_what_nobody_used_for_the_idle_time_is_closed() {
+        let ago = |d: Duration| Instant::now().checked_sub(d);
+        // A PC just started has no instant that old.
+        let (Some(old), Some(recent)) = (ago(IDLE), ago(IDLE / 2)) else {
+            return;
+        };
+        let all = HashMap::from([(key("old"), old), (key("recent"), recent)]);
+        assert_eq!(idle_keys(&all, |at| *at, IDLE), vec![key("old")]);
     }
 
     #[test]
