@@ -1,50 +1,71 @@
 {
+ "0.9.8": {
+  "added": [
+   "Nyxs gibt es wieder für Linux: ein AppImage, das sich selbst aktualisiert, und ein .deb-Paket.",
+   "Ein Zug kann jetzt bis zu 250 Schritte machen, sodass lange Aufgaben fertig werden, statt auf halbem Weg stehen zu bleiben."
+  ],
+  "improved": [
+   "Nyxs startet etwa ein Drittel schneller: Es zeigt das Fenster, ohne auf den Server oder die Modelllisten der Agenten zu warten.",
+   "Animierte Themes frieren das Fenster nicht mehr bis zu einer Sekunde ein, wenn du ein Artefakt öffnest oder von einer anderen Seite zurückkommst.",
+   "Beim Speichern und Auflisten von Sitzungen wird nur noch ein kleiner Bruchteil der bisherigen Daten gesendet, sodass lange Sitzungen flüssig bleiben, während eine Antwort geschrieben wird.",
+   "Der Video-Editor liest die Timeline nicht mehr jedes Mal neu, wenn ein Render oder ein Build Dateien im Projekt schreibt.",
+   "Browser-Screenshots, 3D-Modelle und Bilder im Chat kommen als kompakte Bytes im Fenster an, und Screenshots werden stark verkleinert, bevor der Agent sie sieht.",
+   "Die Git-Leiste, PR-Badges, Einstellungsprüfungen und das Maskottchen ruhen, solange Nyxs hinter anderen Fenstern liegt."
+  ],
+  "fixed": [
+   "Wenn die Seite des Fensters abstürzte, blieb sie leer, bis du Nyxs neu startetest; jetzt kommt sie von selbst zurück.",
+   "Eine Benachrichtigung konnte das Fenster auf einem ausgelasteten PC über eine Sekunde einfrieren.",
+   "Ein Tool-Aufruf, den manche Modelle als Text schrieben, statt ihn auszuführen, wird erneut angefordert, und der Text bleibt aus dem Verlauf heraus.",
+   "Animierte Themes zeigten eine Naht zwischen dem Glas der Seitenleiste und dem der Titelleiste.",
+   "Töne konnten verstummen, nachdem das System ihr Audio geschlossen hatte."
+  ]
+ },
  "0.9.7": {
   "added": [
    "Ein Tab-Knopf im leeren Nachrichtenfeld übernimmt den vorgeschlagenen nächsten Prompt per Klick."
   ],
   "improved": [
-   "Die Änderungsansicht öffnet sich unter Windows mit tausenden geänderten Dateien viel schneller.",
-   "Ein Zug, der sein Schrittlimit erreicht, endet trotzdem mit seiner Abschlusskarte, sodass du dort weitermachen kannst.",
-   "Der Bericht eines Subagenten im Hintergrund sagt, dass er von einem Subagenten kommt, nicht von einem Hintergrundbefehl.",
-   "Wenn der Agent eine Datei außerhalb des Projekts nicht erreicht, sagt er dir, ihren Ordner mit + → Ordner hinzufügen hinzuzufügen."
+   "Die Ansicht „Änderungen“ öffnet sich unter Windows mit Tausenden geänderten Dateien viel schneller.",
+   "Ein Zug, der sein Schrittlimit erreicht, endet trotzdem mit seiner Abschlusskarte, damit du von dort weitermachen kannst.",
+   "Der Bericht eines Subagenten im Hintergrund sagt, dass er von einem Subagenten stammt, nicht von einem Hintergrundbefehl.",
+   "Wenn der Agent eine Datei außerhalb des Projekts nicht erreicht, bittet er dich, ihren Ordner über + → Ordner hinzufügen hinzuzufügen."
   ],
   "fixed": [
-   "Claude Code startete nach einem abgebrochenen Update manchmal nicht mehr; Nyxs repariert es jetzt und wartet vor dem Update auf ruhende Sitzungen.",
-   "Umgangssprachliche Nachrichten auf Indonesisch bekamen Antworten auf Spanisch."
+   "Claude Code konnte nach einem abgebrochenen Update nicht mehr starten; Nyxs stellt es jetzt wieder her und wartet vor dem Update, bis die Sitzungen untätig sind.",
+   "Lockere Nachrichten auf Indonesisch bekamen Antworten auf Spanisch."
   ]
  },
  "0.9.6": {
   "added": [
-   "Schreib, während Subagenten arbeiten: Sie laufen im Hintergrund weiter, der Agent liest deine Nachricht sofort, und jeder Bericht kommt in den Chat, sobald er fertig ist. Funktioniert mit Nyxs' eigenen Modellen und mit Claude Code.",
-   "Feedback senden nimmt bis zu fünf Screenshots: Leg sie irgendwo im Formular ab, füg sie ein oder wähl mehrere Dateien. Reproduktionsschritte sind nicht mehr nötig, und Leistung ersetzt Konto und Abrechnung.",
-   "Die Nummer eines offenen PR steht in der Git-Leiste und in der Seitenleiste neben der Sitzung, die ihn geöffnet hat."
+   "Schreib, während Subagenten arbeiten: Sie laufen im Hintergrund weiter, der Agent liest deine Nachricht sofort, und jeder Bericht kommt in den Chat, wenn er fertig ist. Funktioniert mit den eigenen Modellen von Nyxs und mit Claude Code.",
+   "Feedback senden nimmt bis zu fünf Screenshots: Leg sie irgendwo auf dem Formular ab, füge sie ein oder wähle mehrere Dateien. Schritte zur Reproduktion werden nicht mehr abgefragt, und Leistung ersetzt Konto & Abrechnung.",
+   "Die Nummer eines offenen PR erscheint in der Git-Leiste und in der Seitenleiste neben der Sitzung, die ihn geöffnet hat."
   ],
   "improved": [
    "Die Codex CLI hält sich selbst aktuell, sodass neue GPT-Modelle ohne Neuinstallation unter Anbieter erscheinen.",
-   "Modelle schauen zuerst im Code-Index des Projekts nach, bevor sie Datei für Datei suchen, und finden Code so schneller.",
+   "Modelle schauen in den Codeindex des Projekts, bevor sie Datei für Datei suchen, und finden Code so schneller.",
    "Sitzungstitel enden nicht mehr auf einem abgeschnittenen Wort wie „von“ oder „ohne“."
   ],
   "fixed": [
    "Die Kontozeile zeigte Max bei einem Ultra-Plan.",
-   "In einer schmalen Seitenleiste war das Fenster mit der Plannutzung links abgeschnitten."
+   "In einer schmalen Seitenleiste war das Panel zur Plannutzung links abgeschnitten."
   ]
  },
  "0.9.5": {
   "added": [
-   "Zieh eine Datei oder einen Ordner aus dem Dateien-Bereich in den Chat, um sie zu erwähnen.",
-   "Die Nutzungslimits deines Plans stehen jetzt neben deinem Konto in der Seitenleiste: Ein Ring zeigt, wie viel vom meistgenutzten Limit verbraucht ist, und ein Klick listet alle Limits mit ihrem Rücksetzzeitpunkt. Die Kontozeile zeigt auch den Namen deines Plans."
+   "Zieh eine Datei oder einen Ordner aus dem Bereich Dateien in den Chat, um sie zu erwähnen.",
+   "Die Nutzungslimits deines Plans stehen jetzt neben deinem Konto in der Seitenleiste: Ein Ring zeigt, wie viel vom am stärksten genutzten Limit verbraucht ist, und ein Klick listet alle Limits mit dem Zeitpunkt auf, zu dem sie zurückgesetzt werden. Die Kontozeile zeigt auch den Namen deines Plans."
   ],
   "improved": [
-   "Dateierwähnungen im Nachrichtenfeld erscheinen als verlinkte Elemente, die sich als Ganzes markieren und löschen lassen.",
-   "Jetzt indexieren in den Einstellungen startet sofort, auch während Sitzungen antworten, und zeigt die Indexierung vom ersten Moment an.",
-   "Die erste Seite des integrierten Browsers öffnet sich, ohne die App aufzuhalten: Ihr Cookie-Profil lädt, während der Entwicklungsserver startet.",
-   "Das Kontext-Panel öffnet sich mit seiner letzten Messung, während eine neue lädt.",
-   "Statusbeschriftungen, Zusammenfassung und nächste Schritte sowie der Rückblick bei der Rückkehr sind jetzt standardmäßig aus; schalte sie in den Einstellungen ein.",
-   "Berichte über Hänger sagen genauer, was passiert ist, damit Verlangsamungen schneller behoben werden."
+   "Dateierwähnungen im Nachrichtenfeld erscheinen als verknüpfte Elemente, die sich als Ganzes markieren und löschen lassen.",
+   "Jetzt indexieren in den Einstellungen startet sofort, auch während Sitzungen antworten, und zeigt vom ersten Moment an, dass indexiert wird.",
+   "Die erste Seite des integrierten Browsers öffnet sich, ohne die App aufzuhalten: Ihr Cookie-Profil lädt, während der Dev-Server startet.",
+   "Der Kontextbereich öffnet sich mit seinem letzten Stand, während ein neuer lädt.",
+   "Statusbeschriftungen, Zusammenfassung und nächste Schritte sowie die Zusammenfassung bei der Rückkehr sind jetzt standardmäßig aus; schalte sie in den Einstellungen ein.",
+   "Freeze-Berichte beschreiben genauer, was passiert ist, damit Verlangsamungen schneller behoben werden."
   ],
   "fixed": [
-   "Im Raum eines Projekts bekam eine Sitzung eine Nachricht, die sie schon mit ihrem Prompt gelesen hatte, erneut, und die Absprachen einer Sitzung blieben nach dem Ende ihrer Arbeit bestehen."
+   "Im Raum eines Projekts kam eine Nachricht, die eine Sitzung schon mit ihrem Prompt gelesen hatte, erneut bei ihr an, und die Vereinbarungen einer Sitzung blieben nach dem Ende ihrer Arbeit bestehen."
   ]
  },
  "0.9.4": {

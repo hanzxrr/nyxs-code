@@ -13,6 +13,271 @@ export interface ChangelogEntry {
 
 export const CHANGELOG: ChangelogEntry[] = [
   {
+    "version": "0.9.8",
+    "date": "December 16, 2026",
+    "added": [
+      "Nyxs is available for Linux again: an AppImage that updates itself, and a .deb package.",
+      "A turn can now run up to 250 steps, so long tasks finish instead of stopping halfway."
+    ],
+    "improved": [
+      "Nyxs opens about a third faster: it shows the window without waiting for the server or for the agents' model lists.",
+      "Animated themes no longer freeze the window for up to a second when you open an artifact or come back from another page.",
+      "Saving and listing sessions sends a small fraction of the data it did, so long sessions stay smooth while a reply is written.",
+      "The video editor no longer re-reads the timeline every time a render or a build writes files in the project.",
+      "Browser screenshots, 3D models and chat images reach the window as compact bytes, and screenshots are made much smaller before the agent sees them.",
+      "The git bar, PR badges, settings checks and the mascot rest while Nyxs is behind other windows."
+    ],
+    "fixed": [
+      "When the window's page crashed it stayed blank until you restarted Nyxs; it now comes back by itself.",
+      "Showing a notification could freeze the window for over a second on a busy PC.",
+      "A tool call some models wrote as text instead of making it is asked for again, and the text stays out of the history.",
+      "Animated themes showed a seam between the sidebar's glass and the title bar's.",
+      "Sounds could stop playing after the system closed their audio."
+    ],
+    "card": {
+      "v": 1,
+      "slides": [
+        {
+          "title": {
+            "en-US": "Opens faster",
+            "es-ES": "Abre más rápido",
+            "fr-FR": "S'ouvre plus vite",
+            "de-DE": "Startet schneller",
+            "it-IT": "Si apre prima",
+            "pt-BR": "Abre mais rápido",
+            "id-ID": "Buka lebih cepat",
+            "ja-JP": "起動が速く",
+            "ko-KR": "더 빨리 열려요",
+            "hi-IN": "तेज़ी से खुलता है"
+          },
+          "desc": {
+            "en-US": "Nyxs shows the window without waiting for the server or the agents' models.",
+            "es-ES": "Nyxs muestra la ventana sin esperar al servidor ni a los modelos de los agentes.",
+            "fr-FR": "Nyxs affiche la fenêtre sans attendre le serveur ni les modèles des agents.",
+            "de-DE": "Nyxs zeigt das Fenster, ohne auf Server oder Agent-Modelle zu warten.",
+            "it-IT": "Nyxs mostra la finestra senza aspettare il server o i modelli degli agenti.",
+            "pt-BR": "O Nyxs mostra a janela sem esperar o servidor nem os modelos dos agentes.",
+            "id-ID": "Nyxs menampilkan jendela tanpa menunggu server atau model agen.",
+            "ja-JP": "サーバーやエージェントのモデルを待たずにウィンドウを表示します。",
+            "ko-KR": "서버나 에이전트 모델을 기다리지 않고 창을 띄웁니다.",
+            "hi-IN": "Nyxs अब सर्वर या एजेंट मॉडल का इंतज़ार किए बिना खुलता है।"
+          },
+          "scene": {
+            "kind": "mascot",
+            "steps": [
+              {
+                "pose": "code",
+                "label": {
+                  "en-US": "Opening…",
+                  "es-ES": "Abriendo…",
+                  "fr-FR": "Ouverture…",
+                  "de-DE": "Startet…",
+                  "it-IT": "Apertura…",
+                  "pt-BR": "Abrindo…",
+                  "id-ID": "Membuka…",
+                  "ja-JP": "起動中…",
+                  "ko-KR": "여는 중…",
+                  "hi-IN": "खुल रहा है…"
+                }
+              },
+              {
+                "pose": "celebrate",
+                "label": {
+                  "en-US": "Ready",
+                  "es-ES": "Listo",
+                  "fr-FR": "Prêt",
+                  "de-DE": "Bereit",
+                  "it-IT": "Pronto",
+                  "pt-BR": "Pronto",
+                  "id-ID": "Siap",
+                  "ja-JP": "準備完了",
+                  "ko-KR": "준비 완료",
+                  "hi-IN": "तैयार"
+                }
+              }
+            ]
+          }
+        },
+        {
+          "title": {
+            "en-US": "Smooth animated themes",
+            "es-ES": "Temas animados fluidos",
+            "fr-FR": "Thèmes animés fluides",
+            "de-DE": "Flüssige Themes",
+            "it-IT": "Temi animati fluidi",
+            "pt-BR": "Temas animados fluidos",
+            "id-ID": "Tema animasi mulus",
+            "ja-JP": "滑らかなアニメテーマ",
+            "ko-KR": "부드러운 움직이는 테마",
+            "hi-IN": "स्मूथ एनिमेटेड थीम"
+          },
+          "desc": {
+            "en-US": "Opening an artifact or another page no longer freezes the window for a second.",
+            "es-ES": "Abrir un artefacto u otra página ya no congela la ventana durante un segundo.",
+            "fr-FR": "Ouvrir un artefact ou une autre page ne fige plus la fenêtre une seconde.",
+            "de-DE": "Ein Artefakt oder eine andere Seite öffnen friert das Fenster nicht mehr ein.",
+            "it-IT": "Aprire un artefatto o un'altra pagina non blocca più la finestra per un secondo.",
+            "pt-BR": "Abrir um artefato ou outra página não congela mais a janela por um segundo.",
+            "id-ID": "Membuka artefak atau halaman lain tak lagi membekukan jendela sedetik.",
+            "ja-JP": "アーティファクトや別のページを開いても、ウィンドウが固まりません。",
+            "ko-KR": "아티팩트나 다른 페이지를 열어도 창이 멈추지 않습니다.",
+            "hi-IN": "आर्टिफ़ैक्ट या दूसरा पेज खोलने पर विंडो अब नहीं अटकती।"
+          },
+          "scene": { "kind": "icon", "icon": "palette" }
+        },
+        {
+          "title": {
+            "en-US": "Lighter long sessions",
+            "es-ES": "Sesiones largas ligeras",
+            "fr-FR": "Longues sessions légères",
+            "de-DE": "Lange Sitzungen flüssig",
+            "it-IT": "Sessioni lunghe leggere",
+            "pt-BR": "Sessões longas leves",
+            "id-ID": "Sesi panjang lebih ringan",
+            "ja-JP": "長いセッションも軽快",
+            "ko-KR": "긴 세션도 가볍게",
+            "hi-IN": "लंबे सेशन भी हल्के"
+          },
+          "desc": {
+            "en-US": "Saving while a reply is written sends a fraction of the data it did.",
+            "es-ES": "Guardar mientras se escribe una respuesta envía una fracción de los datos.",
+            "fr-FR": "L'enregistrement pendant une réponse envoie une fraction des données.",
+            "de-DE": "Speichern während einer Antwort sendet nur einen Bruchteil der Daten.",
+            "it-IT": "Salvare durante una risposta invia una frazione dei dati di prima.",
+            "pt-BR": "Salvar enquanto a resposta é escrita envia uma fração dos dados.",
+            "id-ID": "Menyimpan saat balasan ditulis kini mengirim sebagian kecil data.",
+            "ja-JP": "返信中の保存で送るデータがごくわずかになりました。",
+            "ko-KR": "답변 중 저장할 때 보내는 데이터가 크게 줄었습니다.",
+            "hi-IN": "जवाब लिखते समय सेव करना अब बहुत कम डेटा भेजता है।"
+          },
+          "scene": { "kind": "icon", "icon": "gauge" }
+        },
+        {
+          "title": {
+            "en-US": "Back after a crash",
+            "es-ES": "Vuelve tras un fallo",
+            "fr-FR": "Revient après un crash",
+            "de-DE": "Zurück nach Absturz",
+            "it-IT": "Torna dopo un crash",
+            "pt-BR": "Volta após uma falha",
+            "id-ID": "Kembali setelah crash",
+            "ja-JP": "クラッシュから復帰",
+            "ko-KR": "충돌 후 자동 복구",
+            "hi-IN": "क्रैश के बाद वापसी"
+          },
+          "desc": {
+            "en-US": "If the window's page crashes, it reloads by itself instead of staying blank.",
+            "es-ES": "Si la página de la ventana falla, se recarga sola en vez de quedarse en blanco.",
+            "fr-FR": "Si la page de la fenêtre plante, elle se recharge au lieu de rester vide.",
+            "de-DE": "Stürzt die Seite des Fensters ab, lädt sie neu, statt leer zu bleiben.",
+            "it-IT": "Se la pagina della finestra si blocca, si ricarica invece di restare vuota.",
+            "pt-BR": "Se a página da janela falhar, ela recarrega sozinha em vez de ficar em branco.",
+            "id-ID": "Jika halaman jendela crash, ia memuat ulang sendiri, tidak lagi kosong.",
+            "ja-JP": "ウィンドウのページが落ちても、空白のままにせず自動で再読み込みします。",
+            "ko-KR": "창 페이지가 멈추면 빈 화면 대신 스스로 다시 불러옵니다.",
+            "hi-IN": "विंडो का पेज क्रैश हो तो वह खाली रहने के बजाय खुद रीलोड होता है।"
+          },
+          "scene": { "kind": "icon", "icon": "refresh" }
+        },
+        {
+          "title": {
+            "en-US": "Back on Linux",
+            "es-ES": "De vuelta en Linux",
+            "fr-FR": "De retour sur Linux",
+            "de-DE": "Wieder für Linux",
+            "it-IT": "Di nuovo su Linux",
+            "pt-BR": "De volta ao Linux",
+            "id-ID": "Kembali di Linux",
+            "ja-JP": "Linux 版が復活",
+            "ko-KR": "Linux 버전 복귀",
+            "hi-IN": "Linux पर वापस"
+          },
+          "desc": {
+            "en-US": "An AppImage that updates itself, and a .deb package for Debian and Ubuntu.",
+            "es-ES": "Un AppImage que se actualiza solo y un paquete .deb para Debian y Ubuntu.",
+            "fr-FR": "Un AppImage qui se met à jour seul et un paquet .deb pour Debian et Ubuntu.",
+            "de-DE": "Ein AppImage, das sich selbst aktualisiert, und ein .deb für Debian und Ubuntu.",
+            "it-IT": "Un AppImage che si aggiorna da solo e un pacchetto .deb per Debian e Ubuntu.",
+            "pt-BR": "Um AppImage que se atualiza sozinho e um pacote .deb para Debian e Ubuntu.",
+            "id-ID": "AppImage yang memperbarui diri sendiri, dan paket .deb untuk Debian dan Ubuntu.",
+            "ja-JP": "自動で更新される AppImage と、Debian・Ubuntu 向けの .deb パッケージ。",
+            "ko-KR": "스스로 업데이트되는 AppImage와 Debian·Ubuntu용 .deb 패키지.",
+            "hi-IN": "खुद अपडेट होने वाला AppImage, और Debian व Ubuntu के लिए .deb पैकेज।"
+          },
+          "scene": {
+            "kind": "terminal",
+            "lines": [
+              { "kind": "cmd", "text": "chmod +x Nyxs_amd64.AppImage" },
+              { "kind": "cmd", "text": "./Nyxs_amd64.AppImage" },
+              { "kind": "ok", "text": "Nyxs 0.9.8 is running" }
+            ]
+          }
+        },
+        {
+          "title": {
+            "en-US": "And also",
+            "es-ES": "Y además",
+            "fr-FR": "Et aussi",
+            "de-DE": "Außerdem",
+            "it-IT": "E inoltre",
+            "pt-BR": "E também",
+            "id-ID": "Dan juga",
+            "ja-JP": "その他",
+            "ko-KR": "그리고",
+            "hi-IN": "और भी"
+          },
+          "desc": {
+            "en-US": "Smaller changes in this version.",
+            "es-ES": "Cambios más pequeños de esta versión.",
+            "fr-FR": "Petits changements de cette version.",
+            "de-DE": "Kleinere Änderungen dieser Version.",
+            "it-IT": "Modifiche minori di questa versione.",
+            "pt-BR": "Mudanças menores desta versão.",
+            "id-ID": "Perubahan kecil di versi ini.",
+            "ja-JP": "このバージョンの細かな変更。",
+            "ko-KR": "이번 버전의 작은 변경 사항.",
+            "hi-IN": "इस संस्करण के छोटे बदलाव।"
+          },
+          "scene": {
+            "kind": "list",
+            "items": [
+              {
+                "tag": "new",
+                "text": {
+                  "en-US": "A turn can run up to 250 steps to finish long tasks.",
+                  "es-ES": "Un turno puede dar hasta 250 pasos para acabar tareas largas.",
+                  "fr-FR": "Un tour peut aller jusqu'à 250 étapes pour les tâches longues.",
+                  "de-DE": "Ein Zug darf bis zu 250 Schritte für lange Aufgaben nutzen.",
+                  "it-IT": "Un turno può fare fino a 250 passi per i compiti lunghi.",
+                  "pt-BR": "Um turno pode dar até 250 passos para terminar tarefas longas.",
+                  "id-ID": "Satu giliran bisa sampai 250 langkah untuk tugas panjang.",
+                  "ja-JP": "1ターン最大250ステップで長い作業も完了。",
+                  "ko-KR": "한 턴에 최대 250단계까지 실행해 긴 작업을 끝냅니다.",
+                  "hi-IN": "एक टर्न अब 250 स्टेप तक चल सकता है।"
+                }
+              },
+              {
+                "tag": "improved",
+                "text": {
+                  "en-US": "The video editor ignores files a render writes.",
+                  "es-ES": "El editor de vídeo ignora los archivos que escribe un render.",
+                  "fr-FR": "L'éditeur vidéo ignore les fichiers écrits par un rendu.",
+                  "de-DE": "Der Video-Editor ignoriert Dateien eines Renders.",
+                  "it-IT": "L'editor video ignora i file scritti da un render.",
+                  "pt-BR": "O editor de vídeo ignora arquivos que um render escreve.",
+                  "id-ID": "Editor video mengabaikan file yang ditulis render.",
+                  "ja-JP": "動画エディターはレンダーが書くファイルを無視します。",
+                  "ko-KR": "비디오 편집기는 렌더가 쓰는 파일을 무시합니다.",
+                  "hi-IN": "वीडियो एडिटर रेंडर की लिखी फ़ाइलों को अनदेखा करता है।"
+                }
+              }
+            ]
+          }
+        }
+      ]
+    }
+  },
+  {
     "version": "0.9.7",
     "date": "December 16, 2026",
     "added": [

@@ -1,50 +1,71 @@
 {
+ "0.9.8": {
+  "added": [
+   "Nyxs tersedia lagi untuk Linux: AppImage yang memperbarui dirinya sendiri dan paket .deb.",
+   "Satu giliran kini bisa berjalan hingga 250 langkah, jadi tugas panjang selesai alih-alih berhenti di tengah jalan."
+  ],
+  "improved": [
+   "Nyxs terbuka sekitar sepertiga lebih cepat: jendela ditampilkan tanpa menunggu server atau daftar model para agen.",
+   "Tema animasi tak lagi membekukan jendela hingga satu detik saat kamu membuka artefak atau kembali dari halaman lain.",
+   "Menyimpan dan menampilkan daftar sesi kini hanya mengirim sebagian kecil data dibanding sebelumnya, jadi sesi panjang tetap mulus saat balasan sedang ditulis.",
+   "Editor video tak lagi membaca ulang timeline setiap kali render atau build menulis file di proyek.",
+   "Tangkapan layar browser, model 3D, dan gambar chat sampai ke jendela sebagai byte yang ringkas, dan tangkapan layar diperkecil jauh sebelum dilihat agen.",
+   "Bilah Git, lencana PR, pemeriksaan pengaturan, dan maskot beristirahat selama Nyxs berada di belakang jendela lain."
+  ],
+  "fixed": [
+   "Saat halaman jendela crash, ia tetap kosong sampai kamu memulai ulang Nyxs; kini ia pulih sendiri.",
+   "Menampilkan notifikasi bisa membekukan jendela lebih dari sedetik di PC yang sibuk.",
+   "Panggilan alat yang ditulis beberapa model sebagai teks alih-alih dijalankan kini diminta ulang, dan teks itu tidak masuk ke riwayat.",
+   "Tema animasi menampilkan sambungan antara kaca bilah samping dan kaca bilah judul.",
+   "Suara bisa berhenti diputar setelah sistem menutup audionya."
+  ]
+ },
  "0.9.7": {
   "added": [
    "Tombol Tab di kotak pesan yang kosong mengambil prompt berikutnya yang disarankan dengan satu klik."
   ],
   "improved": [
    "Tampilan Perubahan terbuka jauh lebih cepat dengan ribuan file yang berubah di Windows.",
-   "Giliran yang mencapai batas langkah tetap berakhir dengan kartu penutupnya, jadi kamu bisa melanjutkan dari sana.",
-   "Laporan subagen latar belakang menyebut bahwa ia berasal dari subagen, bukan dari perintah latar belakang.",
-   "Saat agen tidak bisa memakai file di luar proyek, ia memintamu menambahkan foldernya lewat + → Tambah folder."
+   "Giliran yang mencapai batas langkahnya tetap diakhiri dengan kartu ringkasannya, jadi kamu bisa melanjutkan dari situ.",
+   "Laporan subagen latar belakang menyebutkan bahwa laporan itu berasal dari subagen, bukan dari perintah latar belakang.",
+   "Saat agen tidak bisa menjangkau file di luar proyek, ia memintamu menambahkan foldernya lewat + → Tambah folder."
   ],
   "fixed": [
-   "Claude Code bisa berhenti berjalan setelah pembaruan yang terputus; kini Nyxs memulihkannya dan menunggu sesi yang diam sebelum memperbarui.",
-   "Pesan santai dalam bahasa Indonesia mendapat balasan dalam bahasa Spanyol."
+   "Claude Code bisa gagal dijalankan setelah pembaruan terputus; kini Nyxs memulihkannya dan menunggu sesi menganggur sebelum memperbaruinya.",
+   "Pesan santai dalam bahasa Indonesia dibalas dalam bahasa Spanyol."
   ]
  },
  "0.9.6": {
   "added": [
-   "Tulis saat subagen bekerja: mereka tetap berjalan di latar belakang, agen langsung membaca pesanmu, dan setiap laporan masuk ke chat saat selesai. Berlaku untuk model Nyxs sendiri dan Claude Code.",
-   "Kirim masukan kini menerima hingga lima tangkapan layar: lepas di mana saja pada formulir, tempel, atau pilih beberapa file. Tak lagi meminta langkah reproduksi, dan Performa menggantikan Akun & tagihan.",
-   "Nomor PR yang terbuka tampil di bilah git dan di samping sesi yang membukanya di bilah samping."
+   "Tulis saat subagen sedang bekerja: mereka lanjut di latar belakang, agen langsung membaca pesanmu, dan setiap laporan masuk ke chat begitu selesai. Berfungsi dengan model milik Nyxs maupun Claude Code.",
+   "Kirim masukan kini menerima hingga lima tangkapan layar: lepas di mana saja di formulir, tempel, atau pilih beberapa file. Formulir tidak lagi meminta langkah reproduksi, dan Performa menggantikan Akun & penagihan.",
+   "Nomor PR yang terbuka tampil di bilah Git dan di samping sesi yang membukanya di bilah samping."
   ],
   "improved": [
-   "Codex CLI memperbarui dirinya sendiri, jadi model GPT baru muncul di Penyedia tanpa instal ulang.",
-   "Model memeriksa indeks kode proyek sebelum mencari file demi file, sehingga lebih cepat menemukan kode.",
+   "Codex CLI memperbarui dirinya sendiri, jadi model GPT baru muncul di Penyedia tanpa perlu menginstalnya ulang.",
+   "Model melihat indeks kode proyek sebelum mencari file satu per satu, jadi kode lebih cepat ditemukan.",
    "Judul sesi tak lagi berakhir dengan kata terpotong seperti \"dari\" atau \"tanpa\"."
   ],
   "fixed": [
    "Baris akun menampilkan Max untuk paket Ultra.",
-   "Di bilah samping yang sempit, panel pemakaian paket terpotong di kiri."
+   "Di bilah samping yang sempit, panel pemakaian paket terpotong di sebelah kiri."
   ]
  },
  "0.9.5": {
   "added": [
    "Seret file atau folder dari panel File ke chat untuk menyebutnya.",
-   "Batas pemakaian paket Anda kini ada di samping akun di bilah sisi: sebuah cincin menunjukkan berapa banyak batas yang paling terpakai sudah habis, dan sekali klik menampilkan semua batas beserta waktu reset-nya. Baris akun juga menampilkan nama paket Anda."
+   "Batas penggunaan paketmu kini ada di samping akunmu di bilah samping: sebuah cincin menunjukkan seberapa banyak batas yang paling terpakai sudah habis, dan satu klik menampilkan semua batas beserta waktu reset-nya. Baris akun juga menampilkan nama paketmu."
   ],
   "improved": [
-   "Sebutan file di kotak pesan tampil sebagai potongan bertaut yang dipilih dan dihapus sekaligus.",
-   "Indeks sekarang di Pengaturan langsung dimulai, bahkan saat sesi sedang menjawab, dan menunjukkan proses pengindeksan sejak awal.",
-   "Halaman pertama browser bawaan terbuka tanpa menahan aplikasi: profil cookie-nya dimuat selagi server pengembangan menyala.",
-   "Panel konteks terbuka dengan pembacaan terakhirnya sambil memuat yang baru.",
-   "Label status, ringkasan dan langkah berikutnya, serta rangkuman saat kembali kini nonaktif secara bawaan; aktifkan di Pengaturan.",
-   "Laporan macet menjelaskan lebih tepat apa yang terjadi, sehingga perlambatan lebih cepat diperbaiki."
+   "Sebutan file di kotak pesan tampil sebagai potongan tertaut yang dipilih dan dihapus sekaligus.",
+   "Indeks sekarang di Pengaturan langsung dimulai, bahkan saat sesi sedang menjawab, dan menunjukkan proses pengindeksan sejak detik pertama.",
+   "Halaman pertama browser bawaan terbuka tanpa menahan aplikasi: profil cookie-nya dimuat selagi server dev dijalankan.",
+   "Panel konteks terbuka dengan pembacaan terakhirnya selagi pembacaan baru dimuat.",
+   "Label status, ringkasan dan langkah berikutnya, serta ringkasan saat kembali kini mati secara default; nyalakan di Pengaturan.",
+   "Laporan macet menjelaskan dengan lebih tepat apa yang terjadi, jadi perlambatan lebih cepat diperbaiki."
   ],
   "fixed": [
-   "Di ruang sebuah proyek, pesan yang sudah dibaca sesi bersama prompt-nya datang lagi, dan kesepakatan sebuah sesi tetap berlaku setelah pekerjaannya selesai."
+   "Di ruang proyek, pesan yang sudah dibaca sebuah sesi bersama prompt-nya datang lagi kepadanya, dan kesepakatan sesi tetap ada setelah pekerjaannya selesai."
   ]
  },
  "0.9.4": {

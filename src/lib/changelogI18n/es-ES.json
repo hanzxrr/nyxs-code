@@ -1,50 +1,71 @@
 {
+ "0.9.8": {
+  "added": [
+   "Nyxs vuelve a estar disponible para Linux: un AppImage que se actualiza solo y un paquete .deb.",
+   "Un turno puede dar ahora hasta 250 pasos, así que las tareas largas terminan en vez de quedarse a medias."
+  ],
+  "improved": [
+   "Nyxs abre alrededor de un tercio más rápido: muestra la ventana sin esperar al servidor ni a las listas de modelos de los agentes.",
+   "Los temas animados ya no congelan la ventana hasta un segundo al abrir un artefacto o al volver de otra página.",
+   "Guardar y listar sesiones envía una pequeña fracción de los datos de antes, así que las sesiones largas siguen fluidas mientras se escribe una respuesta.",
+   "El editor de vídeo ya no vuelve a leer la línea de tiempo cada vez que un render o una compilación escriben archivos en el proyecto.",
+   "Las capturas del navegador, los modelos 3D y las imágenes del chat llegan a la ventana como bytes compactos, y las capturas se reducen mucho antes de que las vea el agente.",
+   "La barra de Git, las insignias de PR, las comprobaciones de ajustes y la mascota descansan mientras Nyxs está detrás de otras ventanas."
+  ],
+  "fixed": [
+   "Cuando la página de la ventana fallaba, se quedaba en blanco hasta reiniciar Nyxs; ahora se recupera sola.",
+   "Mostrar una notificación podía congelar la ventana más de un segundo en un PC muy ocupado.",
+   "Cuando un modelo escribe una llamada a herramienta como texto en vez de hacerla, se le pide de nuevo, y ese texto queda fuera del historial.",
+   "Los temas animados mostraban una costura entre el cristal de la barra lateral y el de la barra de título.",
+   "Los sonidos podían dejar de reproducirse después de que el sistema cerrara su audio."
+  ]
+ },
  "0.9.7": {
   "added": [
    "Un botón Tab en el cuadro de mensaje vacío acepta con un clic el siguiente prompt sugerido."
   ],
   "improved": [
-   "La vista de Cambios abre mucho más rápido con miles de archivos cambiados en Windows.",
+   "La vista Cambios se abre mucho más rápido con miles de archivos cambiados en Windows.",
    "Un turno que llega a su límite de pasos termina igualmente con su tarjeta de cierre, para que puedas continuar desde ella.",
-   "El informe de un subagente en segundo plano dice que viene de un subagente, no de un comando en segundo plano.",
-   "Cuando el agente no puede usar un archivo fuera del proyecto, te dice que añadas su carpeta con + → Añadir carpeta."
+   "El informe de un subagente en segundo plano indica que viene de un subagente, no de un comando en segundo plano.",
+   "Cuando el agente no puede acceder a un archivo fuera del proyecto, te dice que añadas su carpeta con + → Añadir carpeta."
   ],
   "fixed": [
-   "Claude Code podía dejar de arrancar tras una actualización interrumpida; ahora Nyxs lo restaura y espera a las sesiones en reposo antes de actualizar.",
+   "Claude Code podía dejar de arrancar tras una actualización interrumpida; ahora Nyxs lo restaura y espera a que las sesiones estén inactivas antes de actualizarlo.",
    "Los mensajes informales en indonesio recibían respuestas en español."
   ]
  },
  "0.9.6": {
   "added": [
-   "Escribe mientras trabajan los subagentes: siguen en segundo plano, el agente lee tu mensaje al momento y cada informe llega al chat cuando termina. Funciona con los modelos propios de Nyxs y con Claude Code.",
+   "Escribe mientras los subagentes trabajan: siguen en segundo plano, el agente lee tu mensaje al momento y cada informe llega al chat cuando termina. Funciona con los modelos propios de Nyxs y con Claude Code.",
    "Enviar comentarios admite hasta cinco capturas: suéltalas en cualquier parte del formulario, pégalas o elige varios archivos. Ya no pide pasos para reproducir, y Rendimiento sustituye a Cuenta y facturación.",
-   "El número de un PR abierto aparece en la barra de git y junto a la sesión que lo abrió en la barra lateral."
+   "El número de un PR abierto aparece en la barra de Git y junto a la sesión que lo abrió en la barra lateral."
   ],
   "improved": [
-   "El Codex CLI se mantiene actualizado solo, así que los modelos GPT nuevos aparecen en Proveedores sin reinstalarlo.",
-   "Los modelos consultan el índice de código del proyecto antes de buscar archivo por archivo, así que encuentran el código antes.",
-   "Los títulos de las sesiones ya no terminan en una palabra cortada como «de» o «sin»."
+   "Codex CLI se mantiene actualizado solo, así que los nuevos modelos GPT aparecen en Proveedores sin reinstalarlo.",
+   "Los modelos miran el índice de código del proyecto antes de buscar archivo por archivo, así que encuentran el código antes.",
+   "Los títulos de las sesiones ya no terminan en una palabra cortada como \"de\" o \"sin\"."
   ],
   "fixed": [
-   "La fila de la cuenta decía Max en un plan Ultra.",
+   "La fila de la cuenta decía Max con un plan Ultra.",
    "Con la barra lateral estrecha, el panel de uso del plan se cortaba por la izquierda."
   ]
  },
  "0.9.5": {
   "added": [
    "Arrastra un archivo o una carpeta del panel Archivos al chat para mencionarlo.",
-   "Los límites de uso de tu plan están ahora junto a tu cuenta en la barra lateral: un anillo muestra cuánto has gastado del límite más usado y, con un clic, ves todos los límites y cuándo se reinician. La fila de la cuenta muestra también el nombre de tu plan."
+   "Los límites de uso de tu plan están ahora junto a tu cuenta en la barra lateral: un anillo muestra cuánto se ha gastado del límite más usado, y un clic lista todos los límites con cuándo se reinician. La fila de la cuenta también muestra el nombre de tu plan."
   ],
   "improved": [
-   "Las menciones de archivos en el cuadro de mensaje se ven como piezas enlazadas que se seleccionan y se borran enteras.",
-   "Indexar ahora, en Ajustes, empieza al momento aunque haya sesiones respondiendo, y dice que está indexando desde el primer instante.",
+   "Las menciones de archivos en el cuadro de mensaje se muestran como piezas enlazadas que se seleccionan y se borran enteras.",
+   "Indexar ahora, en Ajustes, empieza al instante, incluso mientras las sesiones responden, y muestra que está indexando desde el primer momento.",
    "La primera página del navegador integrado se abre sin frenar la app: su perfil de cookies se carga mientras arranca el servidor de desarrollo.",
-   "El panel de contexto se abre con su última lectura mientras se carga una nueva.",
-   "Las etiquetas de estado, el resumen y los siguientes pasos, y el resumen al volver vienen ahora desactivados; actívalos en Ajustes.",
-   "Los informes de bloqueos dicen con más precisión qué pasó, así que las ralentizaciones se arreglan antes."
+   "El panel de contexto se abre con su última lectura mientras carga una nueva.",
+   "Las etiquetas de estado, el resumen y próximos pasos y el resumen al volver vienen ahora desactivados por defecto; actívalos en Ajustes.",
+   "Los informes de congelación cuentan con más precisión qué pasó, así que las ralentizaciones se arreglan antes."
   ],
   "fixed": [
-   "En la sala de un proyecto, un mensaje que una sesión ya había leído con su prompt le volvía a llegar, y los acuerdos de una sesión seguían vigentes después de terminar su trabajo."
+   "En la sala de un proyecto, un mensaje que una sesión ya había leído con su prompt le volvía a llegar, y los acuerdos de una sesión seguían ahí después de terminar su trabajo."
   ]
  },
  "0.9.4": {

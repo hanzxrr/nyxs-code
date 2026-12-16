@@ -1,50 +1,71 @@
 {
+ "0.9.8": {
+  "added": [
+   "Nyxs è di nuovo disponibile per Linux: un AppImage che si aggiorna da solo e un pacchetto .deb.",
+   "Un turno ora può fare fino a 250 passi, così i compiti lunghi arrivano in fondo invece di fermarsi a metà."
+  ],
+  "improved": [
+   "Nyxs si apre circa un terzo più in fretta: mostra la finestra senza aspettare il server o gli elenchi dei modelli degli agenti.",
+   "I temi animati non bloccano più la finestra fino a un secondo quando apri un artefatto o torni da un'altra pagina.",
+   "Salvare ed elencare le sessioni invia una piccola frazione dei dati di prima, così le sessioni lunghe restano fluide mentre viene scritta una risposta.",
+   "L'editor video non rilegge più la timeline ogni volta che un render o una build scrive file nel progetto.",
+   "Gli screenshot del browser, i modelli 3D e le immagini della chat arrivano alla finestra come byte compatti, e gli screenshot vengono rimpiccioliti molto prima che l'agente li veda.",
+   "La barra Git, i badge delle PR, i controlli delle impostazioni e la mascotte si riposano mentre Nyxs è dietro altre finestre."
+  ],
+  "fixed": [
+   "Quando la pagina della finestra andava in crash restava vuota finché non riavviavi Nyxs; ora torna da sola.",
+   "Mostrare una notifica poteva bloccare la finestra per più di un secondo su un PC sotto carico.",
+   "Una chiamata a uno strumento che alcuni modelli scrivevano come testo invece di eseguirla viene richiesta di nuovo, e il testo resta fuori dalla cronologia.",
+   "I temi animati mostravano una giuntura tra il vetro della barra laterale e quello della barra del titolo.",
+   "I suoni potevano smettere di funzionare dopo che il sistema aveva chiuso il loro audio."
+  ]
+ },
  "0.9.7": {
   "added": [
-   "Un pulsante Tab nel campo messaggio vuoto prende con un clic il prossimo prompt suggerito."
+   "Un pulsante Tab nella casella dei messaggi vuota prende con un clic il prossimo prompt suggerito."
   ],
   "improved": [
    "La vista Modifiche si apre molto più in fretta con migliaia di file modificati su Windows.",
-   "Un turno che raggiunge il limite di passi termina comunque con la sua scheda finale, così puoi continuare da lì.",
-   "Il rapporto di un sub-agente in background dice che viene da un sub-agente, non da un comando in background.",
-   "Quando l'agente non può usare un file fuori dal progetto, ti dice di aggiungerne la cartella con + → Aggiungi cartella."
+   "Un turno che raggiunge il limite di passi finisce comunque con la sua scheda di riepilogo, così puoi continuare da lì.",
+   "Il report di un sottoagente in background dice che viene da un sottoagente, non da un comando in background.",
+   "Quando l'agente non riesce a raggiungere un file fuori dal progetto, ti dice di aggiungere la sua cartella con + → Aggiungi cartella."
   ],
   "fixed": [
-   "Claude Code poteva non avviarsi più dopo un aggiornamento interrotto; ora Nyxs lo ripristina e attende le sessioni inattive prima di aggiornare.",
+   "Claude Code poteva non avviarsi più dopo un aggiornamento interrotto; ora Nyxs lo ripristina e aspetta che le sessioni siano inattive prima di aggiornarlo.",
    "I messaggi informali in indonesiano ricevevano risposte in spagnolo."
   ]
  },
  "0.9.6": {
   "added": [
-   "Scrivi mentre i subagenti lavorano: continuano in background, l'agente legge subito il tuo messaggio e ogni report arriva in chat quando finisce. Funziona con i modelli di Nyxs e con Claude Code.",
-   "Invia feedback accetta fino a cinque screenshot: trascinali ovunque nel modulo, incollali o scegli più file. Non chiede più i passi per riprodurre, e Prestazioni sostituisce Account e fatturazione.",
-   "Il numero di una PR aperta compare nella barra git e accanto alla sessione che l'ha aperta nella barra laterale."
+   "Scrivi mentre i sottoagenti lavorano: continuano in background, l'agente legge subito il tuo messaggio e ogni report arriva in chat quando finisce. Funziona con i modelli di Nyxs e con Claude Code.",
+   "Invia feedback accetta fino a cinque screenshot: trascinali in qualsiasi punto del modulo, incollali o scegli più file. Non chiede più i passi per riprodurre, e Prestazioni sostituisce Account e fatturazione.",
+   "Il numero di una PR aperta compare nella barra Git e accanto alla sessione che l'ha aperta nella barra laterale."
   ],
   "improved": [
-   "Il Codex CLI si aggiorna da solo, così i nuovi modelli GPT compaiono in Provider senza reinstallarlo.",
-   "I modelli consultano l'indice del codice del progetto prima di cercare file per file, e trovano il codice prima.",
-   "I titoli delle sessioni non finiscono più con una parola tronca come «di» o «senza»."
+   "Codex CLI si aggiorna da solo, così i nuovi modelli GPT compaiono in Provider senza reinstallarlo.",
+   "I modelli guardano nell'indice del codice del progetto prima di cercare file per file, così trovano il codice prima.",
+   "I titoli delle sessioni non finiscono più con una parola tronca come \"di\" o \"senza\"."
   ],
   "fixed": [
    "La riga dell'account diceva Max per un piano Ultra.",
-   "Con la barra laterale stretta, il pannello d'uso del piano era tagliato a sinistra."
+   "Con la barra laterale stretta, il pannello di utilizzo del piano era tagliato a sinistra."
   ]
  },
  "0.9.5": {
   "added": [
-   "Trascina un file o una cartella dal pannello File sulla chat per citarlo.",
-   "I limiti di utilizzo del tuo piano sono ora accanto al tuo account nella barra laterale: un anello mostra quanto hai usato del limite più consumato e un clic elenca tutti i limiti con quando si azzerano. La riga dell'account mostra anche il nome del piano."
+   "Trascina un file o una cartella dal pannello File alla chat per citarlo.",
+   "I limiti di utilizzo del tuo piano ora stanno accanto al tuo account nella barra laterale: un anello mostra quanto è stato consumato del limite più usato, e un clic elenca tutti i limiti con il momento in cui si azzerano. La riga dell'account mostra anche il nome del tuo piano."
   ],
   "improved": [
-   "Le menzioni di file nella casella del messaggio appaiono come elementi collegati che si selezionano e si eliminano per intero.",
-   "Indicizza ora, nelle Impostazioni, parte subito anche mentre le sessioni rispondono, e indica l'indicizzazione fin dal primo istante.",
-   "La prima pagina del browser integrato si apre senza bloccare l'app: il suo profilo di cookie si carica mentre parte il server di sviluppo.",
+   "Le menzioni di file nella casella dei messaggi appaiono come blocchi collegati che si selezionano e si eliminano per intero.",
+   "Indicizza ora nelle Impostazioni parte subito, anche mentre le sessioni rispondono, e mostra che sta indicizzando fin dal primo momento.",
+   "La prima pagina del browser integrato si apre senza bloccare l'app: il suo profilo dei cookie si carica mentre parte il server di sviluppo.",
    "Il pannello del contesto si apre sull'ultima lettura mentre ne carica una nuova.",
-   "Le etichette di stato, il riepilogo e i prossimi passi, e il riepilogo al ritorno ora sono disattivati per impostazione predefinita; attivali nelle Impostazioni.",
-   "I rapporti sui blocchi dicono con più precisione cosa è successo, così i rallentamenti si risolvono prima."
+   "Le etichette di stato, il riepilogo e i passaggi successivi e il riepilogo al ritorno ora sono disattivati di default; attivali nelle Impostazioni.",
+   "I report sui blocchi descrivono con più precisione cosa è successo, così i rallentamenti vengono risolti prima."
   ],
   "fixed": [
-   "Nella stanza di un progetto, un messaggio che una sessione aveva già letto con il suo prompt le arrivava di nuovo, e gli accordi di una sessione restavano dopo la fine del suo lavoro."
+   "Nella stanza di un progetto, un messaggio che una sessione aveva già letto con il suo prompt le tornava di nuovo, e gli accordi di una sessione restavano dopo la fine del suo lavoro."
   ]
  },
  "0.9.4": {

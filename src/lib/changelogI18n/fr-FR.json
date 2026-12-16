@@ -1,47 +1,68 @@
 {
+ "0.9.8": {
+  "added": [
+   "Nyxs est de nouveau disponible sur Linux : un AppImage qui se met à jour tout seul et un paquet .deb.",
+   "Un tour peut désormais aller jusqu'à 250 étapes, pour que les longues tâches aboutissent au lieu de s'arrêter en chemin."
+  ],
+  "improved": [
+   "Nyxs s'ouvre environ un tiers plus vite : il affiche la fenêtre sans attendre le serveur ni les listes de modèles des agents.",
+   "Les thèmes animés ne figent plus la fenêtre jusqu'à une seconde quand vous ouvrez un artefact ou revenez d'une autre page.",
+   "Enregistrer et lister les sessions envoie une petite fraction des données d'avant, si bien que les longues sessions restent fluides pendant l'écriture d'une réponse.",
+   "L'éditeur vidéo ne relit plus la timeline chaque fois qu'un rendu ou un build écrit des fichiers dans le projet.",
+   "Les captures du navigateur, les modèles 3D et les images du chat arrivent dans la fenêtre sous forme d'octets compacts, et les captures sont bien réduites avant que l'agent ne les voie.",
+   "La barre Git, les badges de PR, les vérifications des paramètres et la mascotte se mettent en pause quand Nyxs est derrière d'autres fenêtres."
+  ],
+  "fixed": [
+   "Quand la page de la fenêtre plantait, elle restait vide jusqu'au redémarrage de Nyxs ; elle revient désormais toute seule.",
+   "Afficher une notification pouvait figer la fenêtre plus d'une seconde sur un PC chargé.",
+   "Un appel d'outil que certains modèles écrivaient en texte au lieu de l'effectuer leur est redemandé, et ce texte reste hors de l'historique.",
+   "Les thèmes animés montraient une jointure entre le verre de la barre latérale et celui de la barre de titre.",
+   "Les sons pouvaient ne plus se jouer après que le système avait fermé leur audio."
+  ]
+ },
  "0.9.7": {
   "added": [
    "Un bouton Tab dans la zone de message vide reprend en un clic le prochain prompt suggéré."
   ],
   "improved": [
    "La vue Modifications s'ouvre bien plus vite avec des milliers de fichiers modifiés sous Windows.",
-   "Un tour qui atteint sa limite d'étapes se termine quand même avec sa carte de fin, pour continuer depuis celle-ci.",
-   "Le rapport d'un sous-agent en arrière-plan indique qu'il vient d'un sous-agent, pas d'une commande en arrière-plan.",
+   "Un tour qui atteint sa limite d'étapes se termine quand même par sa carte de bilan, pour que vous puissiez reprendre à partir d'elle.",
+   "Le rapport d'un sous-agent en arrière-plan indique qu'il vient d'un sous-agent, et non d'une commande en arrière-plan.",
    "Quand l'agent ne peut pas accéder à un fichier hors du projet, il vous dit d'ajouter son dossier avec + → Ajouter un dossier."
   ],
   "fixed": [
-   "Claude Code pouvait ne plus démarrer après une mise à jour interrompue ; Nyxs le répare et attend les sessions inactives avant de mettre à jour.",
-   "Les messages familiers en indonésien recevaient des réponses en espagnol."
+   "Claude Code pouvait ne plus démarrer après une mise à jour interrompue ; Nyxs le restaure désormais et attend que les sessions soient inactives avant de le mettre à jour.",
+   "Les messages informels en indonésien recevaient des réponses en espagnol."
   ]
  },
  "0.9.6": {
   "added": [
    "Écrivez pendant que les sous-agents travaillent : ils continuent en arrière-plan, l'agent lit votre message tout de suite et chaque rapport arrive dans le chat quand il se termine. Fonctionne avec les modèles de Nyxs et avec Claude Code.",
-   "Envoyer un avis accepte jusqu'à cinq captures : déposez-les n'importe où sur le formulaire, collez-les ou choisissez plusieurs fichiers. Il ne demande plus d'étapes pour reproduire, et Performances remplace Compte et facturation.",
-   "Le numéro d'une PR ouverte s'affiche dans la barre git et à côté de la session qui l'a ouverte dans la barre latérale."
+   "Envoyer un commentaire accepte jusqu'à cinq captures : déposez-les n'importe où sur le formulaire, collez-les ou choisissez plusieurs fichiers. Il ne demande plus les étapes pour reproduire, et Performances remplace Compte et facturation.",
+   "Le numéro d'une PR ouverte s'affiche dans la barre Git et à côté de la session qui l'a ouverte dans la barre latérale."
   ],
   "improved": [
-   "Le Codex CLI se met à jour tout seul : les nouveaux modèles GPT apparaissent dans Fournisseurs sans le réinstaller.",
-   "Les modèles consultent l'index de code du projet avant de chercher fichier par fichier, et trouvent le code plus vite.",
-   "Les titres des sessions ne se terminent plus sur un mot coupé comme « de » ou « sans »."
+   "Codex CLI se tient à jour tout seul : les nouveaux modèles GPT apparaissent dans Fournisseurs sans le réinstaller.",
+   "Les modèles consultent l'index de code du projet avant de chercher fichier par fichier, et trouvent ainsi le code plus vite.",
+   "Les titres de session ne se terminent plus sur un mot coupé comme « de » ou « sans »."
   ],
   "fixed": [
    "La ligne du compte affichait Max pour un forfait Ultra.",
-   "Avec une barre latérale étroite, le panneau d'utilisation du forfait était coupé à gauche."
+   "Dans une barre latérale étroite, le panneau d'utilisation du forfait était coupé à gauche."
   ]
  },
  "0.9.5": {
   "added": [
-   "Glissez un fichier ou un dossier du panneau Fichiers sur le chat pour le mentionner.",
-   "Les limites d'utilisation de votre forfait sont désormais à côté de votre compte dans la barre latérale : un anneau montre la part consommée de la limite la plus utilisée, et un clic liste toutes les limites avec leur remise à zéro. La ligne du compte affiche aussi le nom de votre forfait."
+   "Glissez un fichier ou un dossier du panneau Fichiers vers le chat pour le mentionner.",
+   "Les limites d'utilisation de votre forfait sont désormais à côté de votre compte dans la barre latérale : un anneau montre la part consommée de la limite la plus utilisée, et un clic liste toutes les limites avec leur heure de remise à zéro. La ligne du compte affiche aussi le nom de votre forfait."
   ],
   "improved": [
-   "Les mentions de fichiers dans la zone de message apparaissent comme des éléments liés qui se sélectionnent et se suppriment d'un bloc.",
-   "Indexer maintenant, dans les Réglages, démarre tout de suite, même pendant que des sessions répondent, et indique l'indexation dès le premier instant.",
-   "La première page du navigateur intégré s'ouvre sans ralentir l'app : son profil de cookies se charge pendant le démarrage du serveur de développement.",
+   "Les mentions de fichiers dans la zone de message s'affichent comme des blocs liés qui se sélectionnent et se suppriment d'un seul tenant.",
+   "Indexer maintenant, dans les Paramètres, démarre aussitôt, même pendant que des sessions répondent, et indique l'indexation dès le premier instant.",
+   "La première page du navigateur intégré s'ouvre sans bloquer l'app : son profil de cookies se charge pendant que le serveur de développement démarre.",
    "Le panneau de contexte s'ouvre sur sa dernière lecture pendant qu'une nouvelle se charge.",
-   "Les libellés d'état, le résumé et les étapes suivantes, et le récapitulatif au retour sont désormais désactivés par défaut ; activez-les dans les Réglages.",
-   "Les rapports de blocage disent plus précisément ce qui s'est passé, pour corriger les ralentissements plus vite."
+   "Les libellés d'état, le résumé et les prochaines étapes, et le récap à votre retour sont maintenant désactivés par défaut ; activez-les dans les Paramètres.",
+   "Les rapports de blocage décrivent plus précisément ce qui s'est passé, pour que les ralentissements soient corrigés plus vite."
   ],
   "fixed": [
    "Dans le salon d'un projet, un message qu'une session avait déjà lu avec son prompt lui revenait, et les accords d'une session restaient après la fin de son travail."
