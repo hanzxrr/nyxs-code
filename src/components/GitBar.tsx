@@ -41,6 +41,9 @@ const FRESH_PR_MS = 10 * 60_000;
  *  teammate), with nothing in the app to say so. */
 const NO_PR_POLL_MS = 30_000;
 
+/** The window is where the user looks: shown and in front. */
+const onScreen = () => document.visibilityState === "visible" && document.hasFocus();
+
 /** The PR the bar shows: the checked-out branch's (`local`), or else one the session opened
  *  from another branch or worktree. */
 type BarPr = BranchPrDetails & { local: boolean };
@@ -258,7 +261,10 @@ export function GitBar({
     const unsub = subscribeSourceChange(workspace, onChange);
     const unsubGit = subscribeGitChange(workspace, onChange);
     window.addEventListener("focus", onFocus);
-    const poll = setInterval(() => { if (document.visibilityState === "visible") onChange(); }, POLL_MS);
+    // Only while the window has the focus: one behind other windows ran git every 15 s for hours
+    // (thousands of runs in the error reports' trails). Coming back reads it at once (`onFocus`),
+    // and the agent's own changes still arrive by the two subscriptions above.
+    const poll = setInterval(() => { if (onScreen()) onChange(); }, POLL_MS);
     const offLinked = onPrLinked((detail) => {
       if (sessionId && detail.sessionId === sessionId) {
         // The link is saved before the event fires: read the session's whole list back.
@@ -299,7 +305,7 @@ export function GitBar({
       ? fresh ? FRESH_PR_POLL_MS : (prCi?.pending ?? 0) > 0 ? CI_POLL_MS : PR_POLL_MS
       : mayGetPr ? NO_PR_POLL_MS : 0;
     if (!ms) return;
-    const id = setInterval(() => { if (document.visibilityState === "visible") void load(true); }, ms);
+    const id = setInterval(() => { if (onScreen()) void load(true); }, ms);
     return () => clearInterval(id);
   }, [prIsOpen, prCi, prCreatedAt, mayGetPr, load]);
 
