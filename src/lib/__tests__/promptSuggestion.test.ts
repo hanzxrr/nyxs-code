@@ -16,9 +16,11 @@ vi.mock("@tauri-apps/plugin-http", () => ({
 }));
 vi.mock("@/lib/auth", () => ({ AUTH_BASE: "https://api.test", getToken: async () => backend.token }));
 
-const helper = vi.hoisted(() => ({ answer: "Ejecuta los tests", calls: [] as { system?: string; prompt: string }[] }));
+const helper = vi.hoisted(() => ({ answer: "Ejecuta los tests", calls: [] as { system?: string; prompt: string }[], small: true }));
 vi.mock("@/lib/modelClient", () => ({
-  pickHelperModel: (model: unknown) => model,
+  // An API provider's small model, or the chat's own when it has none.
+  pickHelperModel: (model: { id: string; provider: string }) =>
+    helper.small && model.provider === "anthropic" ? { ...model, id: "anthropic:haiku" } : model,
   buildModel: () => ({}),
 }));
 vi.mock("@/lib/callModel", () => ({
@@ -48,6 +50,7 @@ beforeEach(() => {
   backend.calls = [];
   helper.calls = [];
   helper.answer = "Ejecuta los tests";
+  helper.small = true;
 });
 
 describe("suggestNextPrompt", () => {
@@ -63,6 +66,13 @@ describe("suggestNextPrompt", () => {
     expect(helper.calls[0].system).toMatch(/SUGGESTION MODE/);
     expect(helper.calls[0].prompt).toContain("[tool Edit: src/login.ts]");
     expect(helper.calls[0].prompt).not.toContain("⟦");
+  });
+
+  it("doesn't ask the chat's own model when its provider has no small one", async () => {
+    helper.small = false;
+    expect(await suggestNextPrompt("anthropic:sonnet", settings, turns)).toBe("");
+    expect(helper.calls).toHaveLength(0);
+    expect(backend.calls).toHaveLength(0);
   });
 
   it("asks the backend for other CLI agents, with the instructions in the prompt", async () => {

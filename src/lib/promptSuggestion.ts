@@ -200,7 +200,7 @@ async function suggestFromBackend(prompt: string, signal?: AbortSignal): Promise
  *  theirs from the CLI itself first (onClaudeCodeSuggestion), and this only when it sends none:
  *  the CLI holds its guess back for many reasons of its own (a weekly limit past its warning, a
  *  cold cache, a remote flag). API models ask a small model of their provider (or the helper
- *  model the user picked); CLI agents ask the user's API helper model or else Nyxs' backend,
+ *  model the user picked), and get no guess when there is none; CLI agents ask the user's API helper model or else Nyxs' backend,
  *  since a run of their CLI per guess would spend the user's plan. */
 export async function suggestNextPrompt(
   modelId: string,
@@ -219,8 +219,12 @@ export async function suggestNextPrompt(
   const prompt = `<conversation>\n${conversation}\n</conversation>\n\nThe user's next message:`;
 
   const { callModel, buildModel, pickHelperModel } = await loadAgent();
-  const helper = pickHelperModel(model, settings, (getMergedSnapshot() as { helperModel?: string }).helperModel);
+  const preferred = (getMergedSnapshot() as { helperModel?: string }).helperModel;
+  const helper = pickHelperModel(model, settings, preferred);
   if (runsInCli(helper.provider)) return cleanSuggestion(await suggestFromBackend(prompt, signal));
+  // No small model to ask: the chat's own would answer as slowly as a turn and hold the
+  // provider (a local GPU, a rate limit) right when the user may send the next message.
+  if (helper.id === model.id && helper.id !== preferred) return "";
   const result = callModel({
     model: buildModel(helper, settings),
     system: SUGGEST_SYSTEM,
