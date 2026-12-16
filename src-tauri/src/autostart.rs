@@ -215,14 +215,14 @@ mod imp {
 }
 
 /// Whether Nyxs opens when the user signs in.
-#[tauri::command]
+#[tauri::command(async)]
 pub fn autostart_get() -> Result<bool, String> {
     imp::get()
 }
 
 /// Turns opening at sign-in on or off; answers what the system holds afterwards. A test run
 /// (NYXS_DATA_DIR) never touches the real startup list.
-#[tauri::command]
+#[tauri::command(async)]
 pub fn autostart_set(on: bool) -> Result<bool, String> {
     if crate::test_data_dir::active() {
         return Ok(on);

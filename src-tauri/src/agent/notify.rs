@@ -139,8 +139,11 @@ fn register_app(app: &AppHandle, aumid: &str) -> Result<(), String> {
 /// Shows a notification about a session (or about the app, without `chat_id`). Its buttons
 /// (`actions`) tell the app which was clicked without bringing it to the front; a click on the
 /// rest opens the session. A session's new notification replaces its last one.
+///
+/// Off the window's thread, as the other notification commands: showing a toast waits on COM and
+/// registering the app writes the registry, and on a busy PC that froze the window (1.5 s seen).
 #[cfg(windows)]
-#[tauri::command]
+#[tauri::command(async)]
 pub fn nyxs_notify(
     app: AppHandle,
     title: String,
@@ -159,7 +162,12 @@ pub fn nyxs_notify(
     use windows::UI::Notifications::{ToastNotification, ToastNotificationManager};
 
     let aumid = app.config().identifier.clone();
-    register_app(&app, &aumid)?;
+    // Once per run: the name and icon don't change while the app is open.
+    static REGISTERED: std::sync::atomic::AtomicBool = std::sync::atomic::AtomicBool::new(false);
+    if !REGISTERED.load(std::sync::atomic::Ordering::Relaxed) {
+        register_app(&app, &aumid)?;
+        REGISTERED.store(true, std::sync::atomic::Ordering::Relaxed);
+    }
 
     let shown = (|| -> windows::core::Result<()> {
         let doc = XmlDocument::new()?;
@@ -202,7 +210,7 @@ pub fn nyxs_notify(
 }
 
 #[cfg(not(windows))]
-#[tauri::command]
+#[tauri::command(async)]
 pub fn nyxs_notify(
     _app: AppHandle,
     _title: String,
@@ -215,7 +223,7 @@ pub fn nyxs_notify(
 
 /// Removes a session's notification from the screen and the notification center: the user
 /// opened the session, so it has been seen.
-#[tauri::command]
+#[tauri::command(async)]
 pub fn nyxs_notify_clear(app: AppHandle, chat_id: String) -> Result<(), String> {
     #[cfg(windows)]
     {
@@ -242,7 +250,7 @@ pub fn nyxs_notify_clear(app: AppHandle, chat_id: String) -> Result<(), String> 
 /// Whether the system shows the app's notifications: "enabled", "disabledForApp" (Nyxs is off in
 /// Windows' notification settings), "disabledForUser" (all notifications are off),
 /// "disabledByPolicy", or "unknown" (not Windows, or Windows didn't say).
-#[tauri::command]
+#[tauri::command(async)]
 pub fn nyxs_notify_setting(app: AppHandle) -> String {
     #[cfg(windows)]
     {
@@ -268,7 +276,7 @@ pub fn nyxs_notify_setting(app: AppHandle) -> String {
 }
 
 /// Opens Windows' notification settings, where Nyxs' notifications are turned back on.
-#[tauri::command]
+#[tauri::command(async)]
 pub fn nyxs_open_notify_settings() -> Result<(), String> {
     #[cfg(windows)]
     {

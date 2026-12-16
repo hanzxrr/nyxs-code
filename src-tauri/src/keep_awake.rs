@@ -103,7 +103,7 @@ impl Drop for Guard {
 }
 
 /// The title bar's switch: turns it on or off and returns whether it is on now.
-#[tauri::command]
+#[tauri::command(async)]
 pub fn keep_awake_set(on: bool) -> Result<bool, String> {
     let mut state = STATE.lock().unwrap_or_else(|e| e.into_inner());
     state.manual = on;
@@ -122,7 +122,7 @@ pub fn keep_awake_get() -> bool {
 
 /// Work started or ended: turns or routines are running (`true`) or none is (`false`).
 /// Returns whether the computer is kept awake now, for either reason.
-#[tauri::command]
+#[tauri::command(async)]
 pub fn keep_awake_working(on: bool) -> Result<bool, String> {
     let mut state = STATE.lock().unwrap_or_else(|e| e.into_inner());
     state.working = on;

@@ -18,7 +18,7 @@ fn opens_outside(url: &str) -> bool {
     })
 }
 
-#[tauri::command]
+#[tauri::command(async)]
 pub fn agent_open_external(url: String) -> Result<(), CmdError> {
     if !opens_outside(&url) {
         return Err(CmdError::only_http_urls());
@@ -33,7 +33,7 @@ pub fn agent_open_external(url: String) -> Result<(), CmdError> {
     res.map(|_| ()).map_err(CmdError::browser_open_failed)
 }
 
-#[tauri::command]
+#[tauri::command(async)]
 pub fn agent_open_path(path: String) -> Result<(), String> {
     if path.trim().is_empty() {
         return Err("The path is empty.".into());
@@ -85,7 +85,7 @@ fn runs_when_opened(path: &str) -> bool {
 
 /// Shows a file selected in the system's file manager (Explorer, Finder), or opens its folder
 /// where selecting isn't possible.
-#[tauri::command]
+#[tauri::command(async)]
 pub fn agent_reveal_path(path: String) -> Result<(), String> {
     if path.trim().is_empty() {
         return Err("The path is empty.".into());

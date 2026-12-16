@@ -157,7 +157,7 @@ pub fn preview_mockup_put(html: String, theme_css: Option<String>) -> Result<Str
 }
 
 /// Saves a mockup as a standalone page, with the theme it was shown in, where the user chose.
-#[tauri::command]
+#[tauri::command(async)]
 pub fn preview_mockup_save(id: String, path: String) -> Result<(), String> {
     let page = {
         let s = store().lock().unwrap_or_else(|e| e.into_inner());

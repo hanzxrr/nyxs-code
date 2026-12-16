@@ -1130,6 +1130,31 @@ fn describe_navigation(kind: i32, by_user: bool) -> String {
     format!("[reload] the app's page {what}, {who}")
 }
 
+/// How many times the page is loaded again after its process ended, within `RELOAD_WINDOW`.
+const RELOADS: usize = 3;
+const RELOAD_WINDOW: Duration = Duration::from_secs(120);
+static RELOADED: Mutex<VecDeque<Instant>> = Mutex::new(VecDeque::new());
+
+/// Whether the page may be loaded again after its process ended at `now`, and counts it if so.
+#[cfg_attr(not(windows), allow(dead_code))]
+fn may_reload_after_crash(now: Instant) -> bool {
+    may_reload(&mut lock(&RELOADED), now)
+}
+
+fn may_reload(past: &mut VecDeque<Instant>, now: Instant) -> bool {
+    while past
+        .front()
+        .is_some_and(|t| now.duration_since(*t) >= RELOAD_WINDOW)
+    {
+        past.pop_front();
+    }
+    if past.len() >= RELOADS {
+        return false;
+    }
+    past.push_back(now);
+    true
+}
+
 /// What ended, from WebView2's report: the dashboard's code, the cause sent with it and the words.
 #[cfg(windows)]
 struct Failure {
@@ -1209,13 +1234,22 @@ fn watch_processes(app: &tauri::AppHandle) {
         let Ok(core) = pw.controller().CoreWebView2() else {
             return;
         };
-        let handler = ProcessFailedEventHandler::create(Box::new(move |_, args| {
+        let handler = ProcessFailedEventHandler::create(Box::new(move |sender, args| {
             let Some(args) = args else {
                 return Ok(());
             };
             let failure = read_failure(&args)?;
             let line = format!("[webview-process] {}", failure.said);
             log::warn!("{line}");
+            // The page's process ended: WebView2 leaves the window blank until the page is loaded
+            // again, and users quit and reopened the app to get it back. Not over and over, though:
+            // a page that keeps dying would only flash.
+            if failure.code_of == "page" && may_reload_after_crash(Instant::now()) {
+                if let Some(wv) = sender {
+                    log::warn!("[webview-process] reloading the app's page");
+                    let _ = wv.Reload();
+                }
+            }
             let fault = Fault::new("crash", failure.cause, line);
             let gpu = failure.code_of == "gpu";
             let app = app.clone();
@@ -1261,6 +1295,18 @@ fn watch_processes(_app: &tauri::AppHandle) {}
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn a_dead_page_is_reloaded_a_few_times_in_two_minutes_not_forever() {
+        let mut past = VecDeque::new();
+        let t0 = Instant::now();
+        assert!(may_reload(&mut past, t0));
+        assert!(may_reload(&mut past, t0 + Duration::from_secs(10)));
+        assert!(may_reload(&mut past, t0 + Duration::from_secs(20)));
+        assert!(!may_reload(&mut past, t0 + Duration::from_secs(30)));
+        // Two minutes after the first, its turn is free again.
+        assert!(may_reload(&mut past, t0 + Duration::from_secs(121)));
+    }
 
     const fn ms(n: u64) -> Duration {
         Duration::from_millis(n)
