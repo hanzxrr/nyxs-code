@@ -11,6 +11,15 @@ interface Playing {
   master: GainNode;
   kind: AmbientKind;
   stop: () => void;
+  /** Drops the wait for the first gesture that resumes a context born suspended. */
+  unwait: () => void;
+}
+
+/** Resumes or suspends a context still open. On a closed one WebKit rejects the call ("Context is
+ *  closed"), and with nobody catching it that reached the error reports. */
+function setRunning(ctx: AudioContext, run: boolean): void {
+  if (ctx.state === "closed") return;
+  (run ? ctx.resume() : ctx.suspend()).catch(() => undefined);
 }
 
 let playing: Playing | null = null;
@@ -137,13 +146,21 @@ export function startAmbient(kind: AmbientKind, volume: AmbientVolume): void {
   master.gain.linearRampToValueAtTime(LEVEL[volume], ctx.currentTime + FADE_S);
   master.connect(ctx.destination);
   const stop = build(ctx, kind, master);
-  playing = { ctx, master, kind, stop };
-  // Some webviews start an AudioContext suspended until the user does something.
+  // Some webviews (WebKit on macOS) start an AudioContext suspended until the user does something.
+  // The wait ends with the ambience: a gesture after it stopped used to resume a closed context.
+  const resume = () => {
+    unwait();
+    setRunning(ctx, true);
+  };
+  const unwait = () => {
+    window.removeEventListener("pointerdown", resume);
+    window.removeEventListener("keydown", resume);
+  };
   if (ctx.state === "suspended") {
-    const resume = () => void ctx.resume();
-    window.addEventListener("pointerdown", resume, { once: true });
-    window.addEventListener("keydown", resume, { once: true });
+    window.addEventListener("pointerdown", resume);
+    window.addEventListener("keydown", resume);
   }
+  playing = { ctx, master, kind, stop, unwait };
 }
 
 /** Fades the ambience out and frees the audio. */
@@ -151,18 +168,19 @@ export function stopAmbient(): void {
   const p = playing;
   if (!p) return;
   playing = null;
+  p.unwait();
   const now = p.ctx.currentTime;
   p.master.gain.cancelScheduledValues(now);
   p.master.gain.setValueAtTime(p.master.gain.value, now);
   p.master.gain.linearRampToValueAtTime(0, now + 0.4);
   window.setTimeout(() => {
     p.stop();
-    void p.ctx.close();
+    if (p.ctx.state !== "closed") p.ctx.close().catch(() => undefined);
   }, 500);
 }
 
 /** Quiet while the window is hidden or minimized, back when it shows. */
 export function setAmbientPaused(paused: boolean): void {
   if (!playing) return;
-  void (paused ? playing.ctx.suspend() : playing.ctx.resume());
+  setRunning(playing.ctx, !paused);
 }

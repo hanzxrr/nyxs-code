@@ -91,6 +91,33 @@ describe("the theme sound", () => {
     expect(audio.made[0].resume).toHaveBeenCalled();
   });
 
+  it("resumes a context born suspended on the first gesture, and never one already closed", () => {
+    class SuspendedCtx extends audio.FakeCtx {
+      state = "suspended";
+      close = vi.fn(async () => {
+        this.state = "closed";
+      });
+    }
+    vi.stubGlobal("AudioContext", SuspendedCtx);
+    startAmbient("rain", "medium");
+    const first = audio.made[0];
+    window.dispatchEvent(new Event("pointerdown"));
+    expect(first.resume).toHaveBeenCalledTimes(1);
+    window.dispatchEvent(new Event("keydown"));
+    expect(first.resume).toHaveBeenCalledTimes(1);
+
+    // Stopped before any gesture: the click that comes later leaves the closed context alone.
+    startAmbient("campfire", "medium");
+    const second = audio.made[1];
+    stopAmbient();
+    vi.advanceTimersByTime(600);
+    expect(second.state).toBe("closed");
+    window.dispatchEvent(new Event("pointerdown"));
+    expect(second.resume).not.toHaveBeenCalled();
+    setAmbientPaused(false);
+    expect(second.resume).not.toHaveBeenCalled();
+  });
+
   it("follows the setting", () => {
     render(<ThemeSound />);
     expect(audio.made).toHaveLength(0);

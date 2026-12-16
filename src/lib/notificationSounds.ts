@@ -84,9 +84,11 @@ export function playNotificationSound(id: NotificationSoundId): void {
   try {
     const Ctor = window.AudioContext ?? (window as unknown as { webkitAudioContext?: typeof AudioContext }).webkitAudioContext;
     if (!Ctor) return;
-    audioCtx = audioCtx ?? new Ctor();
+    // A closed context (the system can close one) plays nothing again: start a new one.
+    if (!audioCtx || audioCtx.state === "closed") audioCtx = new Ctor();
     const ctx = audioCtx;
-    if (ctx.state === "suspended") void ctx.resume();
+    // The try doesn't catch a rejected promise: unhandled, WebKit's rejection reached the error reports.
+    if (ctx.state === "suspended") ctx.resume().catch(() => undefined);
     const start = ctx.currentTime + 0.01;
     for (const n of notes) {
       const osc = ctx.createOscillator();
