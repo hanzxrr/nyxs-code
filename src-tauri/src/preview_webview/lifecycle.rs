@@ -122,6 +122,8 @@ fn place_clipped(
 /// is laid out again at its new size.
 static PICTURED: Mutex<Option<HashSet<String>>> = Mutex::new(None);
 
+/// Only WebView2's pictures need it (`capture_rgba`).
+#[cfg(windows)]
 pub(super) fn mark_pictured(label: &str) {
     PICTURED
         .lock()
