@@ -152,8 +152,8 @@ function normalizeToolInput(toolName: string, obj: Record<string, unknown>): voi
 
 const CONTEXT_OVERFLOW_RE =
   /prompt is too long|context[_ ]length|context window|maximum context|too many tokens|exceeds? the (?:model'?s? )?(?:maximum|context)|input is too long|request too large|reduce the length|token limit/i;
-// "error sending request" is how Tauri's HTTP plugin reports a request that never reached the
-// provider (connection dropped, DNS, TLS handshake): the same request can go again.
+// "error sending request" is how reqwest (model_fetch, Tauri's HTTP plugin) reports a request that
+// never reached the provider (connection dropped, DNS, TLS handshake): the same request can go again.
 const TRANSIENT_STREAM_RE = /overloaded|rate.?limit|temporarily unavailable|timeout|timed out|ECONNRESET|ECONNREFUSED|ENOTFOUND|EAI_AGAIN|socket hang up|network|error sending request|fetch failed|connection (?:reset|closed|refused)|502|503|504|529/i;
 
 function errorText(err: unknown): string {
@@ -166,6 +166,11 @@ function errorText(err: unknown): string {
 
 export function isContextOverflowError(err: unknown): boolean {
   return CONTEXT_OVERFLOW_RE.test(errorText(err));
+}
+
+/** The provider asked to slow down (or is overloaded), rather than the connection failing. */
+export function isRateLimitError(err: unknown): boolean {
+  return /rate.?limit|too many requests|\b429\b|overloaded|\b529\b/i.test(errorText(err));
 }
 
 export function isTransientStreamError(err: unknown): boolean {

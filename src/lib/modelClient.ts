@@ -18,7 +18,18 @@ import type { ModelCallOptions } from "./callModel";
 
 export { httpFetch, isTauri, MissingKeyError, warmModelRegistry } from "./modelBasics";
 
-export const MAX_API_RETRIES = 5;
+/** The SDK's own retries of a failed request (2 s, then 4 s apart). The turn retries a dropped
+ *  stream on top of this (TRANSIENT_RETRY_DELAYS_MS), and says so on screen: with 5 here, a
+ *  provider that was down kept the turn waiting in silence for minutes. */
+export const MAX_API_RETRIES = 2;
+
+/** How long a stream may go without a chunk before the step fails and is retried: a provider
+ *  that stops sending used to leave the turn hanging forever. A server on the user's own machine
+ *  or network may take minutes to read a long prompt on a small GPU, so it gets more. */
+export function streamTimeout(model: Pick<ModelInfo, "provider">): { chunkMs: number } {
+  const own = PROVIDERS[model.provider]?.local || model.provider === "custom";
+  return { chunkMs: own ? 600_000 : 120_000 };
+}
 
 export const COMPAT_MAX_OUTPUT_TOKENS = 32768;
 

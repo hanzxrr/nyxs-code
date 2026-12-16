@@ -439,6 +439,26 @@ describe("runAgentTurn", () => {
     expect(note.content).toContain("the model refused");
   });
 
+  it("says on screen that a dropped request will go again, and when it does", async () => {
+    const { model, prompts } = scripted((_p, n) =>
+      n === 1 ? [{ type: "error", error: new Error("Overloaded") }] : [...text("Done."), finish("stop")],
+    );
+    const retries: unknown[] = [];
+    const { out } = await run(model, {}, {
+      onRetrying: (r) => {
+        retries.push(r);
+        // Skip the real wait: the delay's timer is set right after this call returns, and the
+        // call with null comes as soon as it has fired.
+        if (!r) return vi.useRealTimers();
+        vi.useFakeTimers();
+        queueMicrotask(() => void vi.advanceTimersByTimeAsync(r.waitMs ?? 0));
+      },
+    });
+    expect(retries).toEqual([{ rateLimited: true, waitMs: 2_000 }, null]);
+    expect(prompts).toHaveLength(2);
+    expect(out).toContain("Done.");
+  });
+
   it("hands a fork the steps this turn already took, without the step that calls it", async () => {
     const read = tool({ description: "read", inputSchema: z.object({ file_path: z.string() }), execute: async () => "FILE-CONTENTS" });
     const { model, prompts } = scripted((prompt, n) => {

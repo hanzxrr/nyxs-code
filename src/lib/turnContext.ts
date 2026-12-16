@@ -14,7 +14,7 @@ import { applyToolResultPruning, estimateMessageTokens, planToolResultPruning, t
 import { inertTools, isContextOverflowError, withCacheBreakpoint } from "./turnSupport";
 
 /** Options every model call of a turn shares: retries, output cap, abort, reasoning. */
-export type TurnCallOptions = Pick<CallModelRequest, "maxRetries" | "maxOutputTokens" | "providerOptions" | "abortSignal">;
+export type TurnCallOptions = Pick<CallModelRequest, "maxRetries" | "maxOutputTokens" | "providerOptions" | "abortSignal" | "timeout">;
 
 /** Summarizes `prefix`; `prompt` is COMPACT_PROMPT unless given (the turn-prefix summary's). */
 export type Compactor = (prefix: ModelMessage[], prompt?: string) => Promise<string>;

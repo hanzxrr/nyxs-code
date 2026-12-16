@@ -14,6 +14,8 @@ const { DoomLoopGuard, DOOM_LOOP_THRESHOLD } = await import("@/lib/doomLoop");
 const { checkPermission } = await import("@/lib/permissions");
 const { nestedInstructionDirs, nestedInstructionsFor, seenNestedDirs } = await import("@/tools/Read/nested");
 const { isContextOverflowError, isTransientStreamError } = await import("@/lib/ai");
+const { isRateLimitError } = await import("@/lib/turnSupport");
+const { streamTimeout } = await import("@/lib/modelClient");
 const { modelFamilyOf, getSystemPromptSections } = await import("@/lib/systemPrompt");
 
 describe("tool call repair", () => {
@@ -112,6 +114,19 @@ describe("error classification", () => {
     expect(isContextOverflowError(new Error("prompt is too long: 210000 tokens > 200000 maximum"))).toBe(true);
     expect(isContextOverflowError({ message: "Bad request", responseBody: "This model's maximum context length is 128000 tokens" })).toBe(true);
     expect(isContextOverflowError(new Error("Invalid API key"))).toBe(false);
+  });
+
+  it("retries a stream that stopped sending, and tells a rate limit from a dropped connection", () => {
+    expect(isTransientStreamError(new DOMException("Chunk timeout of 120000ms exceeded", "TimeoutError"))).toBe(true);
+    expect(isRateLimitError(new Error("429 Too Many Requests"))).toBe(true);
+    expect(isRateLimitError(new Error("Overloaded"))).toBe(true);
+    expect(isRateLimitError(new Error("error sending request for url (https://api.x.ai/v1)"))).toBe(false);
+  });
+
+  it("waits longer between chunks for a server of the user's own", () => {
+    expect(streamTimeout({ provider: "anthropic" }).chunkMs).toBe(120_000);
+    expect(streamTimeout({ provider: "ollama" }).chunkMs).toBe(600_000);
+    expect(streamTimeout({ provider: "custom" }).chunkMs).toBe(600_000);
   });
 
   it("only retries transient stream failures", () => {

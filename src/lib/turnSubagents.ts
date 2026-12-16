@@ -6,7 +6,7 @@ import { callModel } from "./callModel";
 import { compactionBudget } from "./contextBudget";
 import { newToolSession, type ToolSession } from "./fileStateCache";
 import { liveToolResultFingerprints, PRUNE_TRIGGER_RATIO } from "./microcompact";
-import { MAX_API_RETRIES } from "./modelClient";
+import { MAX_API_RETRIES, streamTimeout } from "./modelClient";
 import { getContextWindow, getModel, PROVIDERS, supportsVideo, videoModelKey, type ModelInfo } from "./models";
 import type { PreflightBundle } from "./preflight";
 import type { Settings } from "./settings";
@@ -280,7 +280,7 @@ export function createSubagentRunner(ctx: SubagentContext): SubagentRunner {
       const systemMessages: ModelMessage[] = [{ role: "system", content: subSystem }];
       // A gateway carrying the parent's Gmail or Calendar data routes only to providers that don't train.
       const gatewayOpts = ctx.googleData ? googleDataProviderOptions(subModelInfo) : undefined;
-      const callOptions = { maxRetries: MAX_API_RETRIES, ...subCompatMaxOutput, abortSignal: own.signal, ...(gatewayOpts ? { providerOptions: gatewayOpts } : {}) };
+      const callOptions = { maxRetries: MAX_API_RETRIES, timeout: streamTimeout(subModelInfo), ...subCompatMaxOutput, abortSignal: own.signal, ...(gatewayOpts ? { providerOptions: gatewayOpts } : {}) };
       // The main agent's context handling, sized to this agent's own model: old tool results are
       // pruned, and what still doesn't fit is summarized (a fork's inherited history first, then
       // this run's first steps).

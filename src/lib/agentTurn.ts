@@ -26,6 +26,7 @@ import {
   uiSmoothing,
   isContextOverflowError,
   isTransientStreamError,
+  isRateLimitError,
   createToolCallRepair,
   toolResultTexts,
   toolSchemaChars,
@@ -187,6 +188,7 @@ async function agentTurn(
     effort = "medium",
     onCompacted,
     onCompacting,
+    onRetrying,
     onPruneToolResults,
     onShellChange,
     onBackgroundShell,
@@ -524,7 +526,10 @@ async function agentTurn(
           passSteps = [];
           convo = [...convo, ...done];
           turnMessages.push(...done);
+          // The wait used to pass in silence; the reply says it will try again, and when.
+          onRetrying?.({ rateLimited: isRateLimitError(err), waitMs: wait });
           await abortableDelay(wait, signal);
+          onRetrying?.(null);
           if (signal?.aborted) {
             persistInterrupted();
             throw err;

@@ -17,6 +17,8 @@ export interface CallModelRequest {
   maxOutputTokens?: number;
   providerOptions?: Record<string, Record<string, unknown>>;
   abortSignal?: AbortSignal;
+  /** `chunkMs`: the longest wait between two parts of the stream before the step fails. */
+  timeout?: StreamOptions["timeout"];
 }
 
 export type CallModelResult = ReturnType<typeof streamText<ToolSet>>;
