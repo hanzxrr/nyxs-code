@@ -33,7 +33,7 @@ export function useSessionStates(
   blockedIds: string[],
   streamingIds: ReadonlySet<string>,
 ): Record<string, SessionState> {
-  const now = useNow();
+  const now = useNow(enabled);
   // The ids arrive as a new array each render; the memo keys on their content (word slugs, no spaces).
   const blockedKey = blockedIds.join(" ");
   return useMemo(() => {
