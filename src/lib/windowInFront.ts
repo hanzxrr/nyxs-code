@@ -141,6 +141,9 @@ export function onWindowAwake(cb: () => void): () => void {
   };
 }
 
+/** `isWindowAwake` for a component, re-rendered when it changes. */
+export const useWindowAwake = () => useSyncExternalStore(onWindowAwake, isWindowAwake);
+
 const reduced = typeof window !== "undefined" && window.matchMedia ? window.matchMedia("(prefers-reduced-motion: reduce)") : null;
 const onReduced = (cb: () => void) => {
   reduced?.addEventListener("change", cb);

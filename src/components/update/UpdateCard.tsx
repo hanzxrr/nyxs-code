@@ -4,6 +4,7 @@ import { useTranslations } from "@/lib/i18n";
 import { pickLang, type CardSlide } from "@/lib/updateCard";
 import type { LangCode } from "@/locales/types";
 import { cn } from "@/lib/utils";
+import { useWindowAwake } from "@/lib/windowInFront";
 import { CardSceneView } from "./CardScene";
 import { sceneDuration } from "./sceneTiming";
 
@@ -35,18 +36,24 @@ export function UpdateCard({ version, slides, lang, status, progress, onInstall,
   const slide = slides[current];
   const busy = status === "downloading" || status === "ready";
   const pct = Math.round(progress * 100);
+  // The demos loop for as long as the card is offered, which can be days: with Nyxs behind
+  // another app or nobody using it, they hold still where they are.
+  const awake = useWindowAwake();
 
   useEffect(() => {
-    if (still || hovering || slides.length < 2) return;
+    if (still || hovering || !awake || slides.length < 2) return;
     const id = setTimeout(() => setIndex((i) => (i + 1) % slides.length), sceneDuration(slides[current].scene));
     return () => clearTimeout(id);
-  }, [still, hovering, current, slides]);
+  }, [still, hovering, awake, current, slides]);
 
   return (
     <div
       data-update-card
       data-card-still={still ? "" : undefined}
-      className="relative z-30 ml-2 -mr-5 mb-2 animate-fade-in"
+      className={cn(
+        "relative z-30 ml-2 -mr-5 mb-2 animate-fade-in",
+        !awake && "[&_*]:[animation-play-state:paused] [&_*]:after:[animation-play-state:paused]",
+      )}
       onMouseEnter={() => setHovering(true)}
       onMouseLeave={() => setHovering(false)}
     >

@@ -8,6 +8,7 @@ import { useTranslations } from "@/lib/i18n";
 import { pickLang, type CardIcon, type CardScene, type CardTag } from "@/lib/updateCard";
 import type { LangCode } from "@/locales/types";
 import { cn } from "@/lib/utils";
+import { useWindowAwake } from "@/lib/windowInFront";
 import { LINE_MS, REACT_HOLD_MS, STEP_MS, TYPE_MS } from "./sceneTiming";
 
 const CARD_ICON: Record<CardIcon, ComponentType<{ className?: string }>> = {
@@ -24,11 +25,13 @@ const MASCOT_CLEAR = 82;
 /** The step a scene is on: its own timer, or the one given (the audit draws each step still). */
 function usePhase(count: number, ms: number, still: number | undefined): number {
   const [i, setI] = useState(0);
+  // Nobody watching: it waits on the step it's on.
+  const awake = useWindowAwake();
   useEffect(() => {
-    if (still !== undefined || count < 2) return;
+    if (still !== undefined || count < 2 || !awake) return;
     const t = setTimeout(() => setI((n) => (n + 1) % count), ms);
     return () => clearTimeout(t);
-  }, [i, count, ms, still]);
+  }, [i, count, ms, still, awake]);
   return still ?? i;
 }
 
@@ -72,9 +75,10 @@ function ReactionsScene({ scene, lang, still }: { scene: Extract<CardScene, { ki
   const [reacting, setReacting] = useState(false);
   const shown = still ?? step;
   const text = [...pickLang(scene.steps[shown].text, lang)];
+  const awake = useWindowAwake();
 
   useEffect(() => {
-    if (still !== undefined) return;
+    if (still !== undefined || !awake) return;
     if (typed < text.length && !reacting) {
       const t = setTimeout(() => setTyped((n) => n + 1), TYPE_MS);
       return () => clearTimeout(t);
@@ -89,7 +93,7 @@ function ReactionsScene({ scene, lang, still }: { scene: Extract<CardScene, { ki
       setStep((s) => (s + 1) % scene.steps.length);
     }, REACT_HOLD_MS);
     return () => clearTimeout(t);
-  }, [still, typed, reacting, text.length, scene.steps.length]);
+  }, [still, awake, typed, reacting, text.length, scene.steps.length]);
 
   const full = still !== undefined;
   const mood = full || reacting ? scene.steps[shown].pose : "rest";
