@@ -3,6 +3,7 @@ import { listen } from "@tauri-apps/api/event";
 import { invoke } from "@/lib/ipc";
 import type { Bounds } from "@/lib/previewWebview";
 import { setNativeViewClear } from "@/lib/nativeViews";
+import { isPanelDragging } from "@/lib/panelDrag";
 import { NATIVE_HOLES } from "./helpers";
 
 /** Whether something of the app's own (settings, a dialog, a menu) is drawn over the page
@@ -54,7 +55,9 @@ export function useCoveredByApp(
       });
       setCovered(hit || overMenu);
     };
-    const schedule = () => { if (!frame) frame = requestAnimationFrame(check); };
+    // Nothing new covers the page while the panel's edge is dragged, and looking on every frame
+    // cost as much as laying the app out. The drag's shield going away looks again.
+    const schedule = () => { if (!frame && !isPanelDragging()) frame = requestAnimationFrame(check); };
     const mo = new MutationObserver(schedule);
     mo.observe(document.body, { childList: true, subtree: true, attributes: true, attributeFilter: ["class", "style", "hidden"] });
     window.addEventListener("resize", schedule);

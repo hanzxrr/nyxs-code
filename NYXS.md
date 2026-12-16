@@ -142,6 +142,9 @@ work around them on your own; if a task seems to need it, ask the user first.
 - **Each tab's close button has its own room after the name**, never over it.
 - Tabs are arranged by dragging (`useTabDrag.ts`): the tab follows the pointer, the others slide to
   make it room, the order changes on release and Escape takes it back. Ctrl+Shift+arrows do it too.
+- **A website follows the panel's edge live while it's dragged** (`src/lib/previewDrag.ts`), in step
+  with it: never over the chat, never left at its old size until release. A still picture of the page
+  during the drag was tried and the user turned it down. Its times were measured on screen.
 
 ### Changes view (`src/components/DiffPanel.tsx`, `src/components/diff/load.ts`)
 

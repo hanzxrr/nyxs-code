@@ -10,6 +10,8 @@ use tauri::{AppHandle, LogicalPosition, LogicalSize, Manager};
 use super::layers::clip_window;
 use super::pages::{find, tab_lock, with_pages};
 
+/// `page_width`: the width the page is laid out at while its window, cut at `width`, follows the
+/// panel's edge (Windows: `previewDrag.ts`).
 #[tauri::command]
 pub async fn preview_set_bounds(
     app: AppHandle,
@@ -18,13 +20,23 @@ pub async fn preview_set_bounds(
     y: f64,
     width: f64,
     height: f64,
+    page_width: Option<f64>,
 ) -> Result<(), String> {
     // Never while a picture of the page is being taken: WebView2 kept drawing the page at its
     // old size after a resize that landed meanwhile (a panel drag let go quickly).
     let lock = tab_lock(&tab);
     let _turn = lock.lock().await;
     if let Some(wv) = find(&app, &tab) {
-        place(&wv, x, y, width, height)?;
+        #[cfg(windows)]
+        match page_width {
+            Some(page_width) => place_clipped(&wv, x, y, width, height, page_width)?,
+            None => place(&wv, x, y, width, height)?,
+        }
+        #[cfg(not(windows))]
+        {
+            let _ = page_width;
+            place(&wv, x, y, width, height)?;
+        }
         // Only answer once the main thread got here: the panel sends the next bounds after this
         // reply (previewWebview.ts), so a fast drag can't pile up moves the page then replays late.
         let (done, mut applied) = tauri::async_runtime::channel::<()>(1);
@@ -55,6 +67,53 @@ pub(super) fn place(
             .map_err(|e| e.to_string())?;
     }
     wv.set_bounds(rect(height)).map_err(|e| e.to_string())
+}
+
+/// Moves the page's window and cuts it at `width`, with the page itself laid out at `page_width`.
+/// Moving and cutting the window is cheap; a new page size isn't: WebView2 draws the app and its
+/// pages in one GPU process, and a page resized on every frame of a panel drag held up the app's
+/// own frames: the panel's edge moved 74 times a second instead of 156.
+#[cfg(windows)]
+fn place_clipped(
+    wv: &tauri::Webview,
+    x: f64,
+    y: f64,
+    width: f64,
+    height: f64,
+    page_width: f64,
+) -> Result<(), String> {
+    use windows_sys::Win32::UI::WindowsAndMessaging::{SetWindowPos, SWP_NOACTIVATE, SWP_NOZORDER};
+    let scale = wv.window().scale_factor().map_err(|e| e.to_string())?;
+    let px = move |v: f64| (v * scale).round() as i32;
+    wv.with_webview(move |pw| unsafe {
+        let controller = pw.controller();
+        // WebView2 runs inside a child window of wry's: that one moves and cuts, the page inside
+        // keeps its own size.
+        let mut hwnd = Default::default();
+        if controller.ParentWindow(&mut hwnd).is_err() {
+            return;
+        }
+        SetWindowPos(
+            hwnd.0 as _,
+            std::ptr::null_mut(),
+            px(x),
+            px(y),
+            px(width),
+            px(height),
+            SWP_NOACTIVATE | SWP_NOZORDER,
+        );
+        let mut now = Default::default();
+        let _ = controller.Bounds(&mut now);
+        let (w, h) = (px(page_width), px(height));
+        if (now.right - now.left, now.bottom - now.top) != (w, h) {
+            now.left = 0;
+            now.top = 0;
+            now.right = w;
+            now.bottom = h;
+            let _ = controller.SetBounds(now);
+        }
+    })
+    .map_err(|e| e.to_string())
 }
 
 /// Pages pictured since they were last placed. WebView2 kept drawing a page pictured with

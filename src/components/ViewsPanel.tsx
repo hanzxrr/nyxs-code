@@ -294,8 +294,8 @@ function ViewsPanelView({ open, views, front: asked, onOpenView = nothing, onClo
     track(
       (ev) => {
         latest = Math.min(max, Math.max(MIN_PANEL, window.innerWidth - ev.clientX));
-        // Only once it really moves: a click on the edge, or the double click that maximizes,
-        // doesn't swap a website for its picture.
+        // Only once it really moves: a click on the edge, or the double click that maximizes, isn't
+        // a drag.
         setPanelDragging(true);
         // Straight on the element: a state change here renders every open view on every frame.
         if (asideRef.current) asideRef.current.style.width = `${latest}px`;

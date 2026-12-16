@@ -9,9 +9,11 @@ import {
   placedPreviewBounds,
   type Bounds,
 } from "@/lib/previewWebview";
+import { endPanelDrag, followPanelDrag, pageColor } from "@/lib/previewDrag";
 import { setNativeViewShown } from "@/lib/nativeViews";
 import { useSplashUp } from "@/lib/splash";
-import { usePanelDragging } from "@/lib/panelDrag";
+import { isPanelDragging, onPanelDragEnd } from "@/lib/panelDrag";
+import { isWindows } from "@/lib/plugins/paths";
 import { NATIVE_HOLES, decodeImage, nextPaint } from "./helpers";
 import { useCoveredByApp, useWebviewHoles } from "./webviewHoles";
 
@@ -70,10 +72,7 @@ export function useWebviewVisibility({
     window.addEventListener("blur", close);
     return () => window.removeEventListener("blur", close);
   }, [holesActive, setMenuOpen, setServersOpen]);
-  // Dragging the panel's edge, the website is a still picture and its webview moves once, on
-  // release: following the edge frame by frame resized it in another process and stuttered.
-  const dragging = usePanelDragging();
-  const overlayOpen = (!NATIVE_HOLES && (menuOpen || serversOpen)) || covered || (dragging && active && !!extUrl);
+  const overlayOpen = (!NATIVE_HOLES && (menuOpen || serversOpen)) || covered;
   // After a reload the restored tab would show its website over the start-up splash.
   const splashUp = useSplashUp();
   const webviewHidden = overlayOpen || !active || splashUp;
@@ -145,11 +144,11 @@ export function useNativeWebview({
       const freeze = overlayOpen && active && webviewShown.current && b;
       void (async () => {
         if (freeze) {
-          // The picture is taken where the page is, not where its box is now: a panel drag has
-          // already moved the box when this runs, and the box's area cut the page and stretched it.
+          // The picture is taken where the page is, not where its box is now: the box can have
+          // moved when this runs, and its area cut the page and stretched it.
           const at = (await placedPreviewBounds(tabId)) ?? freeze;
           // JPEG made in Rust at the page's full size: a fraction of a PNG's bytes to send and
-          // decode, so the picture takes the page's place sooner (a panel drag waits for it).
+          // decode, so the picture takes the page's place sooner.
           const shot = await invoke<{ data: string }>("preview_capture_jpeg", { ...at, tab: tabId, max: 8192, crop: null }).catch(() => null);
           if (seq !== webviewSeq.current) return;
           if (shot) {
@@ -161,8 +160,7 @@ export function useNativeWebview({
             const now = contentBounds();
             if (seq !== webviewSeq.current) return;
             if (rect && now) {
-              // Pinned to the box's left edge, where the page will be: during a panel drag the
-              // edge keeps moving, and a picture left where the page was got cut by it.
+              // Pinned to the box's left edge, where the page will be, in case the box moved.
               setFrozen({ url: extUrl, src, left: now.x - rect.left, width: at.width, height: at.height });
               await nextPaint();
               if (seq !== webviewSeq.current) return;
@@ -192,12 +190,31 @@ export function useNativeWebview({
     const el = contentRef.current;
     if (!el) return;
     let last: Bounds | null = null;
+    // While the panel's edge is dragged, what shows between it and the page has the page's color.
+    let painted = false;
+    const paint = (color: string) => {
+      const under = el.firstElementChild;
+      if (under instanceof HTMLElement) under.style.backgroundColor = color;
+    };
+    const follow = (b: Bounds) => {
+      followPanelDrag(tabId, b);
+      if (painted) return;
+      painted = true;
+      void pageColor(tabId).then((color) => { if (color && painted) paint(color); });
+    };
+    const letGo = () => {
+      endPanelDrag(tabId);
+      if (!painted) return;
+      painted = false;
+      void placedPreviewBounds(tabId).then(() => { if (!painted) paint(""); });
+    };
     const update = (onlyIfMoved = false) => {
       const b = contentBounds();
       if (!b) return;
       if (onlyIfMoved && last && b.x === last.x && b.y === last.y && b.width === last.width && b.height === last.height) return;
       last = b;
-      setPreviewWebviewBounds(tabId, b);
+      if (isPanelDragging() && isWindows()) follow(b);
+      else setPreviewWebviewBounds(tabId, b);
     };
     const onResize = () => update();
     const ro = new ResizeObserver(onResize);
@@ -207,7 +224,8 @@ export function useNativeWebview({
     // shifts it, the window coming back from the computer-control corner) left the page where
     // it was, over the chat: check now and then that it's still in place.
     const check = window.setInterval(() => update(true), 400);
-    return () => { ro.disconnect(); window.removeEventListener("resize", onResize); window.clearInterval(check); };
+    const offDragEnd = onPanelDragEnd(() => { letGo(); update(); });
+    return () => { offDragEnd(); letGo(); ro.disconnect(); window.removeEventListener("resize", onResize); window.clearInterval(check); };
   }, [tabId, extUrl, webviewHidden, contentBounds, contentRef]);
 
   useEffect(() => () => { setNativeViewShown(tabId, false); void closePreviewWebview(tabId); }, [tabId]);
