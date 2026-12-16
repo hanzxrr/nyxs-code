@@ -1,5 +1,5 @@
 import { useEffect } from "react";
-import { subscribeFsChange } from "@/lib/fsWatch";
+import { changeMayTouch, subscribeFsChange } from "@/lib/fsWatch";
 import type { Asset } from "@/lib/video/timelineSchema";
 import { getTimelineState, isGestureActive, timelineActions } from "@/lib/video/timelineStore";
 import { followEditor } from "@/lib/video/videoControl";
@@ -45,6 +45,13 @@ export function pickSettled(state: NewMediaState, files: MediaFile[], registered
     }
   }
   return { ready, waiting };
+}
+
+/** Whether a changed path may be in a project's media folder (`media/`, or `public/media/` in an
+ *  adopted one), or a folder above it that was moved or replaced as a whole. */
+export function mayBeMedia(path: string, slug: string): boolean {
+  const p = path.toLowerCase();
+  return p.includes("/media/") || p.endsWith("/media") || p.endsWith(`/videos/${slug.toLowerCase()}`) || p.endsWith("/public");
 }
 
 /** A video or audio file ffprobe can't read yet has no length, and a clip can't be cut from it. */
@@ -121,7 +128,11 @@ export function useNewMedia(workspace: string, slug: string, ready: boolean): vo
     };
 
     void scan();
-    const off = subscribeFsChange(workspace, () => void scan());
+    // Only what can be in the media folder: a render writing its output every second listed it,
+    // and probed nothing new, each time.
+    const off = subscribeFsChange(workspace, (change) => {
+      if (changeMayTouch(change, (p) => mayBeMedia(p, slug))) void scan();
+    });
     return () => {
       alive = false;
       if (timer) clearTimeout(timer);

@@ -187,8 +187,9 @@ pub(super) fn run_capture_with_input(
 
 /// Starts one of the video's processes (the player server, a script, ffmpeg, npm). On Windows it
 /// and all it starts end with Nyxs however Nyxs ends (a crash, a forced close, the updater): a
-/// player server or an install left running took memory and CPU until the next restart. Renders
-/// go through `render::spawn_render_process` instead, which also keeps them below normal.
+/// player server or an install left running took memory and CPU until the next restart. Renders,
+/// scene previews and the short runs of `run_capture` go through `render::spawn_render_process`
+/// instead, which also keeps them below normal.
 pub(super) fn spawn(cmd: &mut Command) -> std::io::Result<Child> {
     crate::agent::cli_process::spawn_owned(cmd)
 }
@@ -205,8 +206,10 @@ fn spawn_and_collect(
     })
     .stdout(Stdio::piped())
     .stderr(Stdio::piped());
-    let mut child =
-        spawn(&mut cmd).map_err(|e| format!("Couldn't start {:?}: {e}", cmd.get_program()))?;
+    // Below normal, as renders: probes, thumbnails and the timeline's frames are background work,
+    // and ffmpeg at normal priority took the CPU from the window (freezes in the error reports).
+    let mut child = super::render::spawn_render_process(&mut cmd)
+        .map_err(|e| format!("Couldn't start {:?}: {e}", cmd.get_program()))?;
     if let (Some(input), Some(mut stdin)) = (input, child.stdin.take()) {
         stdin
             .write_all(input)
@@ -327,7 +330,8 @@ mod tests {
     #[cfg(windows)]
     #[test]
     fn a_video_command_ends_with_the_app() {
-        use crate::agent::cli_process::{children_named, in_agent_job};
+        // The renders' job: it ends with Nyxs too, and keeps the probes below normal priority.
+        use crate::agent::cli_process::{children_named, in_render_job};
         let run = std::thread::spawn(|| {
             let mut cmd = Command::new("waitfor");
             cmd.args(["/T", "6", "NyxsVideoJobTest"]);
@@ -343,7 +347,7 @@ mod tests {
         };
         // It shows up as soon as it is created, suspended, a moment before it joins the job.
         let inside = loop {
-            if in_agent_job(pid) {
+            if in_render_job(pid) {
                 break true;
             }
             if Instant::now() > deadline {

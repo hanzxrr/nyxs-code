@@ -15,6 +15,7 @@ import {
   type VideoClip,
 } from "./timelineSchema";
 import { extractAudio, readTimeline, writeTimeline } from "./videoApi";
+import { flushSave, getTimelineState } from "./timelineStore";
 
 /** Auto captions for a video/audio clip, shared by the panel's "Generate captions" button and
  *  the agent's VideoCaptions tool. `/api/transcribe` (Whisper over Riva) returns only text, so
@@ -466,7 +467,10 @@ export async function generateCaptions(opts: GenerateCaptionsOptions): Promise<C
   if (!parsed.ok) throw new CaptionsError("failed", `timeline.json is invalid, fix it first:\n${parsed.errors.join("\n")}`);
   const timeline = parsed.timeline;
   const result = await captionsClipFor(timeline, opts);
-  // Re-read so an edit made while transcribing (the user, or the agent) isn't lost.
+  // Re-read so an edit made while transcribing (the user, or the agent) isn't lost: the editor's
+  // own last edit first lands on disk, since its saves are written off the main thread now.
+  const live = getTimelineState().project;
+  if (live?.workspace === workspace && live.slug === slug) await flushSave();
   const latest = validateTimeline(JSON.parse(await readTimeline(workspace, slug)));
   const base = latest.ok ? latest.timeline : timeline;
   await writeTimeline(workspace, slug, JSON.stringify(insertCaptionsClip(base, compositionId, result.clip), null, 2) + "\n");

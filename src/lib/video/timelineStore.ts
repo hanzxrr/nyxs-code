@@ -12,7 +12,7 @@
  */
 import { useMemo, useSyncExternalStore } from "react";
 import { invoke } from "@/lib/ipc";
-import { subscribeFsChange } from "@/lib/fsWatch";
+import { changeMayTouch, subscribeFsChange, type FsChange } from "@/lib/fsWatch";
 import type { Asset, Clip, Composition, Timeline, TrackKind, Transition } from "./timelineSchema";
 import { validateTimeline } from "./timelineSchema";
 import * as ops from "./timelineOps";
@@ -51,16 +51,30 @@ export interface TimelineEditorState {
   trackHeights: Record<string, number>;
 }
 
+/** timeline.json's text and the backend's hash of it (`null`: an answer without one). */
+export interface TimelineText {
+  text: string;
+  hash: string | null;
+}
+
 /** Reading and writing timeline.json and watching it; replaced in tests. */
 export interface TimelineIo {
   read(workspace: string, slug: string): Promise<string>;
-  write(workspace: string, slug: string, json: string): Promise<void>;
-  watch(workspace: string, onChange: () => void): () => void;
+  /** The file, or `null` when its hash is one of `known`: the echo of our own save, or a version
+   *  already looked at, costs the page no copy of the document. */
+  readIfChanged?(workspace: string, slug: string, known: string[]): Promise<TimelineText | null>;
+  /** Answers the hash of what it wrote, when the backend gives one. */
+  write(workspace: string, slug: string, json: string): Promise<string | void>;
+  watch(workspace: string, onChange: (change?: FsChange) => void): () => void;
 }
 
 const defaultIo: TimelineIo = {
   read: (workspace, slug) => invoke<string>("video_read_timeline", { workspace, slug }),
-  write: (workspace, slug, json) => invoke<void>("video_write_timeline", { workspace, slug, json }),
+  readIfChanged: async (workspace, slug, known) => {
+    const r = await invoke<string | { text: string; hash: string } | null>("video_read_timeline", { workspace, slug, known });
+    return typeof r === "string" ? { text: r, hash: null } : r;
+  },
+  write: (workspace, slug, json) => invoke<string | void>("video_write_timeline", { workspace, slug, json }),
   watch: (workspace, onChange) => subscribeFsChange(workspace, onChange),
 };
 
@@ -115,6 +129,14 @@ let zoomRestored = false;
 let saveTimer: ReturnType<typeof setTimeout> | null = null;
 /** Our recent writes: an fs-change that reads back one of these is our own echo. */
 let recentWrites: string[] = [];
+/** The backend's hashes of the versions of the file we wrote or already looked at, so it can
+ *  answer "unchanged" without sending the document (`readIfChanged`). */
+let knownHashes: string[] = [];
+/** The save on its way to the backend: the next one waits for it (see `flushSave`). */
+let saving: Promise<void> = Promise.resolve();
+/** The newest save asked for, by project: one still waiting when a newer one comes is dropped. */
+let latestSave: { target: string; seq: number } | null = null;
+let saveSeq = 0;
 let unwatch: (() => void) | null = null;
 /** Bumped on open/close so late async results of a previous project are dropped. */
 let generation = 0;
@@ -358,24 +380,38 @@ function rememberWrite(json: string): void {
   recentWrites = [...recentWrites.filter((w) => w !== json), json].slice(-5);
 }
 
-/** Writes the document now if it changed since the last write (also called on close). */
-export async function flushSave(): Promise<void> {
+function rememberHash(hash: string | null | void): void {
+  if (hash) knownHashes = [...knownHashes.filter((h) => h !== hash), hash].slice(-5);
+}
+
+/** Writes the document now if it changed since the last write (also called on close). The backend
+ *  writes off its main thread, where two saves could cross: each waits for the one before to answer,
+ *  and one still waiting when a newer one comes is dropped, so an older document never lands last. */
+export function flushSave(): Promise<void> {
   if (saveTimer) {
     clearTimeout(saveTimer);
     saveTimer = null;
   }
   const { project, timeline } = state;
-  if (!project || !timeline) return;
+  if (!project || !timeline) return saving;
   const json = serializeTimeline(timeline);
-  if (recentWrites[recentWrites.length - 1] === json) return;
+  if (recentWrites[recentWrites.length - 1] === json) return saving;
   rememberWrite(json);
   const gen = generation;
-  try {
-    await io.write(project.workspace, project.slug, json);
-    if (gen === generation && state.saveError) setState({ saveError: null });
-  } catch (e) {
-    if (gen === generation) setState({ saveError: String(e) });
-  }
+  const mine = { target: `${project.workspace}\n${project.slug}`, seq: ++saveSeq };
+  latestSave = mine;
+  saving = saving.then(async () => {
+    if (latestSave && latestSave.target === mine.target && latestSave.seq !== mine.seq) return;
+    try {
+      const hash = await io.write(project.workspace, project.slug, json);
+      if (gen !== generation) return;
+      rememberHash(hash);
+      if (state.saveError) setState({ saveError: null });
+    } catch (e) {
+      if (gen === generation) setState({ saveError: String(e) });
+    }
+  });
+  return saving;
 }
 
 function applyExternal(next: Timeline): void {
@@ -391,18 +427,28 @@ function applyExternal(next: Timeline): void {
   setDocument(next, { externalError: null });
 }
 
+/** Reads timeline.json with what we know of it: only a hash crosses when it's a version we
+ *  already have. Without `readIfChanged` (tests), the whole text. */
+async function readTimelineText(workspace: string, slug: string, known: string[]): Promise<TimelineText | null> {
+  if (io.readIfChanged) return io.readIfChanged(workspace, slug, known);
+  return { text: await io.read(workspace, slug), hash: null };
+}
+
 /** Re-reads timeline.json and loads it when someone else changed it. */
 export async function checkExternalChange(): Promise<void> {
   const { project } = state;
   if (!project || !state.timeline) return;
   const gen = generation;
-  let text: string;
+  let read: TimelineText | null;
   try {
-    text = await io.read(project.workspace, project.slug);
+    read = await readTimelineText(project.workspace, project.slug, knownHashes);
   } catch {
     return;
   }
-  if (gen !== generation || !state.timeline) return;
+  if (gen !== generation || !state.timeline || !read) return;
+  const { text } = read;
+  // Whatever it holds, this version has been looked at: invalid stays reported, valid is loaded.
+  rememberHash(read.hash);
   if (recentWrites.includes(text)) return;
   let parsed: unknown;
   try {
@@ -464,6 +510,14 @@ function resetHistory(): void {
   gesture = null;
   pendingExternal = null;
   recentWrites = [];
+  knownHashes = [];
+}
+
+/** Whether a changed path may be the open project's timeline.json: the file itself, or the project
+ *  folder or `videos/` moved or replaced as a whole (a folder's rename names only the folder). */
+function mayBeTimeline(path: string, slug: string): boolean {
+  const p = path.toLowerCase();
+  return p.endsWith("/timeline.json") || p.endsWith(`/videos/${slug.toLowerCase()}`) || p.endsWith("/videos");
 }
 
 /** Loads a project's timeline.json into the editor and starts following outside changes. */
@@ -477,7 +531,9 @@ export async function openTimeline(workspace: string, slug: string, opts: { comp
   setState({ ...INITIAL, zoom: state.zoom, snapping: state.snapping, hasClipboard: state.hasClipboard, project: { workspace, slug }, status: "loading" });
   let text: string;
   try {
-    text = await io.read(workspace, slug);
+    const read = await readTimelineText(workspace, slug, []);
+    text = read?.text ?? "";
+    if (gen === generation) rememberHash(read?.hash);
   } catch (e) {
     if (gen === generation) setState({ status: "error", error: String(e) });
     return;
@@ -506,7 +562,10 @@ export async function openTimeline(workspace: string, slug: string, opts: { comp
   if (result.repaired) scheduleSave();
   else rememberWrite(serializeTimeline(timeline));
   for (const l of [...playheadListeners]) l(0, "user");
-  unwatch = io.watch(workspace, () => void checkExternalChange());
+  // A render writing its output, a build: changes that can't be timeline.json don't read it.
+  unwatch = io.watch(workspace, (change) => {
+    if (changeMayTouch(change, (p) => mayBeTimeline(p, slug))) void checkExternalChange();
+  });
 }
 
 /** Saves pending edits and forgets the project. */
@@ -834,6 +893,8 @@ export function resetTimelineStoreForTests(): void {
   unwatch = null;
   generation++;
   resetHistory();
+  saving = Promise.resolve();
+  latestSave = null;
   clipboard = null;
   playhead = 0;
   state = INITIAL;

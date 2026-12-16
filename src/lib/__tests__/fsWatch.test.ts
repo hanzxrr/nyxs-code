@@ -11,7 +11,7 @@ vi.mock("@tauri-apps/api/event", () => ({
 }));
 vi.mock("@/lib/ipc", () => ({ invoke: (cmd: string, args?: unknown) => invoke(cmd, args) }));
 
-const { subscribeFsChange, subscribeGitChange, subscribeSourceChange } = await import("../fsWatch");
+const { changeMayTouch, subscribeFsChange, subscribeGitChange, subscribeSourceChange } = await import("../fsWatch");
 
 /** Lets the queued start/stop calls run. */
 const settle = () => vi.advanceTimersByTimeAsync(0);
@@ -110,6 +110,34 @@ describe("fsWatch", () => {
     expect(onSource).toHaveBeenCalledTimes(1);
     offFiles();
     offSource();
+    await settle();
+  });
+
+  it("tells subscribers the paths of the events it gathered, or that they aren't known", async () => {
+    const onFiles = vi.fn();
+    const off = subscribeFsChange("D:\\app", onFiles);
+    await settle();
+    const change = (paths?: string[]) => handlers.get("fs-change")?.({ payload: { root: "D:\\app", ...(paths ? { paths } : {}) } });
+
+    change(["D:\\app\\a.ts"]);
+    change(["D:\\app\\b.ts", "D:\\app\\a.ts"]);
+    await vi.advanceTimersByTimeAsync(250);
+    expect(onFiles).toHaveBeenCalledTimes(1);
+    expect(onFiles.mock.calls[0][0]).toEqual({ paths: ["D:\\app\\a.ts", "D:\\app\\b.ts"] });
+
+    // One event without its paths (too many for the backend to list) makes the whole batch unknown.
+    change(["D:\\app\\a.ts"]);
+    change();
+    change(["D:\\app\\c.ts"]);
+    await vi.advanceTimersByTimeAsync(250);
+    expect(onFiles.mock.calls[1][0]).toEqual({ paths: null });
+
+    const isTimeline = (p: string) => p.endsWith("/timeline.json");
+    expect(changeMayTouch({ paths: ["D:\\app\\videos\\a\\timeline.json"] }, isTimeline)).toBe(true);
+    expect(changeMayTouch({ paths: ["D:\\app\\videos\\a\\out\\a.mp4"] }, isTimeline)).toBe(false);
+    expect(changeMayTouch({ paths: null }, isTimeline)).toBe(true);
+    expect(changeMayTouch(undefined, isTimeline)).toBe(true);
+    off();
     await settle();
   });
 

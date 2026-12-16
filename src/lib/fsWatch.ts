@@ -1,7 +1,13 @@
 import { invoke } from "@/lib/ipc";
 import { listen } from "@tauri-apps/api/event";
 
-type ChangeCallback = () => void;
+/** What is known of a change: the absolute paths that changed since the last call, or `null` when
+ *  unknown (too many for the event to list, a remote folder, a `git-change`). */
+export interface FsChange {
+  paths: readonly string[] | null;
+}
+
+type ChangeCallback = (change: FsChange) => void;
 
 /** "fs-change": files in the project. "git-change": the repository's state (HEAD, refs, index),
  *  also after a commit, checkout or pull made in an outside terminal. Each project folder has one
@@ -26,9 +32,13 @@ const applied = new Map<string, string>();
 const retries = new Map<string, ReturnType<typeof setTimeout>>();
 const listening = new Set<NativeEvent>();
 const dispatchTimers = new Map<string, ReturnType<typeof setTimeout>>();
+/** The paths of the events a pending dispatch gathers, by its timer key; `null` once one didn't say. */
+const pendingPaths = new Map<string, Set<string> | null>();
 let reconciling: Promise<void> = Promise.resolve();
 
 const FS_CHANGE_DEBOUNCE_MS = 200;
+/** Past this many paths gathered, a dispatch says "unknown": nobody wants a build's whole list. */
+const MAX_DISPATCH_PATHS = 256;
 /** A watcher that failed to start (Linux out of inotify watches, a machine not reachable) is
  *  tried again this long after, while someone still wants it. */
 const RETRY_MS = 30_000;
@@ -40,21 +50,21 @@ function keyOf(path: string): string {
   return /^[a-z]:/i.test(key) ? key.toLowerCase() : key;
 }
 
-function dispatchChange(event: ChangeEvent, key: string): void {
+function dispatchChange(event: ChangeEvent, key: string, change: FsChange): void {
   const root = roots.get(key);
   if (!root) return;
   for (const cb of [...root.subscribers[event]]) {
     try {
-      cb();
+      cb(change);
     } catch {
       // A misbehaving subscriber must not break the others.
     }
   }
 }
 
-/** `fs-change` comes as `{ root, paths?, ignored? }` (the paths are for the backend's file index;
- *  `ignored`: all of them in folders git ignores); `git-change`, and `fs-change` from before, as
- *  the root alone. */
+/** `fs-change` comes as `{ root, paths?, ignored? }` (`paths`: only when few, see `PAGE_MAX_PATHS`
+ *  in `fswatch.rs`; `ignored`: all of them in folders git ignores); `git-change`, and `fs-change`
+ *  from before, as the root alone. */
 type ChangePayload = string | { root?: unknown; paths?: unknown; ignored?: unknown };
 
 function rootOf(payload: ChangePayload): string | null {
@@ -62,15 +72,26 @@ function rootOf(payload: ChangePayload): string | null {
   return payload && typeof payload.root === "string" ? payload.root : null;
 }
 
-function dispatchSoon(event: ChangeEvent, key: string): void {
+function pathsOf(payload: ChangePayload): string[] | null {
+  if (typeof payload !== "object" || !payload || !Array.isArray(payload.paths)) return null;
+  return payload.paths.every((p): p is string => typeof p === "string") ? payload.paths : null;
+}
+
+function dispatchSoon(event: ChangeEvent, key: string, paths: string[] | null): void {
   const timer = `${event}\n${key}`;
   const pending = dispatchTimers.get(timer);
   if (pending !== undefined) clearTimeout(pending);
+  const before = pendingPaths.get(timer);
+  const gathered = before === undefined ? new Set<string>() : before;
+  if (gathered && paths) for (const p of paths) gathered.add(p);
+  pendingPaths.set(timer, gathered && paths && gathered.size <= MAX_DISPATCH_PATHS ? gathered : null);
   dispatchTimers.set(
     timer,
     setTimeout(() => {
+      const all = pendingPaths.get(timer);
       dispatchTimers.delete(timer);
-      dispatchChange(event, key);
+      pendingPaths.delete(timer);
+      dispatchChange(event, key, { paths: all ? [...all] : null });
     }, FS_CHANGE_DEBOUNCE_MS),
   );
 }
@@ -82,10 +103,19 @@ function attachListener(event: NativeEvent): void {
     const root = rootOf(e.payload);
     if (root === null) return;
     const key = keyOf(root);
-    dispatchSoon(event, key);
+    const paths = pathsOf(e.payload);
+    dispatchSoon(event, key, paths);
     const ignored = typeof e.payload === "object" && e.payload.ignored === true;
-    if (event === "fs-change" && !ignored) dispatchSoon("source-change", key);
+    if (event === "fs-change" && !ignored) dispatchSoon("source-change", key, paths);
   });
+}
+
+/** Whether a change may have touched a path `test` accepts: always when the paths aren't known.
+ *  Paths reach `test` with `/` separators, as the system reported them (on macOS maybe the
+ *  resolved `/private/var/…` form), so match their end rather than a whole path. */
+export function changeMayTouch(change: FsChange | undefined, test: (path: string) => boolean): boolean {
+  const paths = change?.paths;
+  return !paths || paths.some((p) => test(p.replace(/\\/g, "/")));
 }
 
 function retryLater(key: string): void {

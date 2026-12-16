@@ -35,6 +35,10 @@ const QUIET: Duration = Duration::from_millis(250);
 const MAX_WAIT: Duration = Duration::from_secs(1);
 /// Past this many paths in one report, they aren't listed: the listener reads everything again.
 const MAX_PATHS: usize = 1000;
+/// The page is sent the paths only up to this many: it only asks whether one file or folder is
+/// among them (the video editor's timeline.json, its media folder), and a build's thousand paths
+/// a second cost it a JSON parse each time. More reads as "unknown", which is always safe.
+const PAGE_MAX_PATHS: usize = 32;
 
 /// The project's paths changed since the last report, without repeats.
 #[derive(Default)]
@@ -117,15 +121,16 @@ impl Changed {
     }
 }
 
-/// The payload of an event: `fs-change` is `{ root, paths?, ignored? }` (`paths` absolute, only
-/// when known; `ignored` only when true); `git-change` is the root alone.
-fn payload(event: &str, root: &str, files: Files) -> serde_json::Value {
+/// The payload the page gets: `fs-change` is `{ root, paths?, ignored? }` (`paths` absolute, only
+/// when known and at most `PAGE_MAX_PATHS`; `ignored` only when true); `git-change` is the root
+/// alone. The file index gets the whole list in Rust (`file_index::on_fs_change`).
+fn payload(event: &str, root: &str, files: &Files) -> serde_json::Value {
     if event != "fs-change" {
         return serde_json::Value::String(root.to_string());
     }
     let mut out = serde_json::json!({ "root": root });
-    if let Some(paths) = files.paths {
-        out["paths"] = paths.into();
+    if let Some(paths) = files.paths.as_ref().filter(|p| p.len() <= PAGE_MAX_PATHS) {
+        out["paths"] = paths.clone().into();
     }
     if files.ignored {
         out["ignored"] = true.into();
@@ -579,7 +584,11 @@ pub fn fs_watch_start(app: AppHandle, path: String) -> Result<(), String> {
     let emit: Emit = {
         let app = app.clone();
         Arc::new(move |event, root, files| {
-            let _ = app.emit(event, payload(event, root, files));
+            let _ = app.emit(event, payload(event, root, &files));
+            // After the page has its event: the index may read the disk for each path.
+            if event == "fs-change" {
+                crate::file_index::on_fs_change(root, files.paths.as_deref());
+            }
         })
     };
     listen_for_reconnects(&app, emit.clone());
@@ -840,16 +849,57 @@ mod tests {
             "too many: listed as unknown"
         );
         assert_eq!(
-            payload("fs-change", "/p", some(&["/p/a.ts"])),
+            payload("fs-change", "/p", &some(&["/p/a.ts"])),
             serde_json::json!({ "root": "/p", "paths": ["/p/a.ts"] })
         );
         assert_eq!(
-            payload("fs-change", "/p", Files::default()),
+            payload("fs-change", "/p", &Files::default()),
             serde_json::json!({ "root": "/p" })
         );
         assert_eq!(
-            payload("git-change", "/p", Files::default()),
+            payload("git-change", "/p", &Files::default()),
             serde_json::json!("/p")
+        );
+    }
+
+    #[test]
+    fn the_page_gets_a_few_paths_and_never_a_build_full() {
+        let root = if cfg!(windows) {
+            r"C:\Users\me\code\app"
+        } else {
+            "/home/me/code/app"
+        };
+        let burst = |n: usize| Files {
+            paths: Some(
+                (0..n)
+                    .map(|i| {
+                        Path::new(root)
+                            .join("target")
+                            .join("debug")
+                            .join("deps")
+                            .join(format!("libsomething-{i:016x}.rmeta"))
+                            .to_string_lossy()
+                            .into_owned()
+                    })
+                    .collect(),
+            ),
+            ignored: false,
+        };
+        let bytes = |v: serde_json::Value| v.to_string().len();
+        let full = burst(MAX_PATHS);
+        let before = bytes(serde_json::json!({ "root": root, "paths": full.paths }));
+        let after = bytes(payload("fs-change", root, &full));
+        eprintln!(
+            "fs-change payload for a {MAX_PATHS}-file burst: {before} bytes before, {after} after"
+        );
+        assert_eq!(after, bytes(serde_json::json!({ "root": root })));
+        // A small change still names its paths: the video editor asks whether timeline.json is one.
+        let few = burst(PAGE_MAX_PATHS);
+        assert_eq!(
+            payload("fs-change", root, &few)["paths"]
+                .as_array()
+                .map(Vec::len),
+            Some(PAGE_MAX_PATHS)
         );
     }
 
@@ -888,7 +938,7 @@ mod tests {
             payload(
                 "fs-change",
                 "/p",
-                Files {
+                &Files {
                     paths: None,
                     ignored: true
                 }

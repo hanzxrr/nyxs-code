@@ -233,16 +233,73 @@ pub async fn video_check_scene(
     blocking(move || scene_check::check(&app, &workspace, &slug, &file, code.as_deref())).await
 }
 
-#[tauri::command(async)]
-pub async fn video_read_timeline(workspace: String, slug: String) -> Result<String, String> {
-    blocking(move || project::read_timeline(&project::project_dir(&workspace, &slug)?)).await
+/// A timeline.json's text and `timeline_hash` of it.
+#[derive(serde::Serialize, Debug, PartialEq)]
+pub struct TimelineText {
+    pub text: String,
+    pub hash: String,
 }
 
-/// Synchronous on purpose: debounced saves run one after another on the main thread, so an
-/// older document can never land after a newer one.
-#[tauri::command]
-pub fn video_write_timeline(workspace: String, slug: String, json: String) -> Result<(), String> {
-    project::write_timeline(&project::project_dir(&workspace, &slug)?, &json)
+/// What `video_read_timeline` answers: the text alone, or, asked with `known`, `null` when the
+/// file is one of those or else the text and its hash.
+#[derive(serde::Serialize, Debug, PartialEq)]
+#[serde(untagged)]
+pub enum TimelineRead {
+    Text(String),
+    Checked(Option<TimelineText>),
+}
+
+/// Stands for a timeline.json's content in `known`: the open editor re-reads the file on every
+/// change on disk, and most are the echo of its own save. Only compared within one run.
+fn timeline_hash(text: &str) -> String {
+    use std::hash::{Hash, Hasher};
+    let mut h = std::collections::hash_map::DefaultHasher::new();
+    text.hash(&mut h);
+    format!("{:016x}-{}", h.finish(), text.len())
+}
+
+fn read_timeline_checked(text: String, known: Option<&[String]>) -> TimelineRead {
+    let Some(known) = known else {
+        return TimelineRead::Text(text);
+    };
+    let hash = timeline_hash(&text);
+    TimelineRead::Checked((!known.contains(&hash)).then_some(TimelineText { text, hash }))
+}
+
+/// `known`: hashes of contents the caller already has (from earlier reads and from
+/// `video_write_timeline`). With them a file that is one of those costs the page a `null`
+/// instead of the whole document over IPC.
+#[tauri::command(async)]
+pub async fn video_read_timeline(
+    workspace: String,
+    slug: String,
+    known: Option<Vec<String>>,
+) -> Result<TimelineRead, String> {
+    blocking(move || {
+        let text = project::read_timeline(&project::project_dir(&workspace, &slug)?)?;
+        Ok(read_timeline_checked(text, known.as_deref()))
+    })
+    .await
+}
+
+/// Off the main thread: a document of a few MB is parsed and fsynced here, every save while
+/// the user edits. Writes to the file go one at a time (`edit_lock`), and the editor sends its
+/// next save only once this one has answered (`flushSave` in `timelineStore.ts`), so an older
+/// document never lands after a newer one. Answers the hash of what it wrote.
+#[tauri::command(async)]
+pub async fn video_write_timeline(
+    workspace: String,
+    slug: String,
+    json: String,
+) -> Result<String, String> {
+    blocking(move || {
+        let dir = project::project_dir(&workspace, &slug)?;
+        let lock = crate::agent::text_io::edit_lock(&dir.join(project::TIMELINE).to_string_lossy());
+        let _held = lock.lock().unwrap_or_else(|e| e.into_inner());
+        project::write_timeline(&dir, &json)?;
+        Ok(timeline_hash(&json))
+    })
+    .await
 }
 
 #[tauri::command(async)]
@@ -791,5 +848,36 @@ mod tests {
         );
         assert_eq!(percent_decode("100%"), "100%");
         assert_eq!(percent_decode("a%zzb"), "a%zzb");
+    }
+
+    #[test]
+    fn a_timeline_the_editor_already_has_comes_back_as_null() {
+        let text = "{\n  \"version\": 1\n}\n".to_string();
+        let hash = timeline_hash(&text);
+        assert_ne!(hash, timeline_hash("{\"version\":1}"));
+        // Without `known`, the text as always (the agent's tools and the captions read it so).
+        assert_eq!(
+            read_timeline_checked(text.clone(), None),
+            TimelineRead::Text(text.clone())
+        );
+        assert_eq!(
+            read_timeline_checked(text.clone(), Some(std::slice::from_ref(&hash))),
+            TimelineRead::Checked(None)
+        );
+        assert_eq!(
+            read_timeline_checked(text.clone(), Some(&["other".into()])),
+            TimelineRead::Checked(Some(TimelineText {
+                text: text.clone(),
+                hash: hash.clone()
+            }))
+        );
+        assert_eq!(
+            serde_json::to_value(read_timeline_checked(text.clone(), None)).unwrap(),
+            serde_json::json!(text)
+        );
+        assert_eq!(
+            serde_json::to_value(TimelineRead::Checked(None)).unwrap(),
+            serde_json::Value::Null
+        );
     }
 }

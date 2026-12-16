@@ -564,8 +564,10 @@ fn draw_in(host: &dyn Host, job: &Job, cache: &Path, work: &Path) -> Result<Outc
     cmd.stdin(Stdio::piped())
         .stdout(Stdio::piped())
         .stderr(Stdio::piped());
-    let mut child =
-        env::spawn(&mut cmd).map_err(|e| format!("Couldn't start the scene preview: {e}"))?;
+    // Below normal, as renders: a scene's preview draws in Chrome and encodes with ffmpeg, and at
+    // normal priority three of them took the CPU from the window (freezes in the error reports).
+    let mut child = super::render::spawn_render_process(&mut cmd)
+        .map_err(|e| format!("Couldn't start the scene preview: {e}"))?;
     let stdout = child.stdout.take();
     let stderr = child.stderr.take();
     let stdin = child.stdin.take();

@@ -186,6 +186,62 @@ describe("timelineStore", () => {
     expect(getTimelineState().canUndo).toBe(true);
   });
 
+  it("sends a save only once the one before answered, and never an older one last", async () => {
+    const answers: (() => void)[] = [];
+    const landed: string[] = [];
+    setTimelineIo({
+      read: async () => disk,
+      write: (_w, _s, json) =>
+        new Promise<void>((resolve) => {
+          answers.push(() => {
+            landed.push(json);
+            resolve();
+          });
+        }),
+      watch: () => () => {},
+    });
+    await openTimeline("/ws", "intro");
+    timelineActions.select(["a"]);
+    for (const n of [1, 2, 3]) {
+      timelineActions.nudge(n);
+      await vi.advanceTimersByTimeAsync(300);
+    }
+    // The first save is on its way; the second was replaced by the third before it went.
+    expect(answers).toHaveLength(1);
+    answers.shift()!();
+    await vi.advanceTimersByTimeAsync(0);
+    expect(answers).toHaveLength(1);
+    answers.shift()!();
+    await vi.advanceTimersByTimeAsync(0);
+    expect(landed.map((j) => JSON.parse(j).compositions[0].tracks[0].clips[0].from)).toEqual([1, 6]);
+    expect(answers).toHaveLength(0);
+  });
+
+  it("doesn't read timeline.json for changes elsewhere in the folder", async () => {
+    let reads = 0;
+    let watcher: ((change?: { paths: string[] | null }) => void) | null = null;
+    setTimelineIo({
+      read: async () => {
+        reads++;
+        return disk;
+      },
+      write: async () => {},
+      watch: (_w, cb) => {
+        watcher = cb;
+        return () => {};
+      },
+    });
+    await openTimeline("/ws", "intro");
+    reads = 0;
+    watcher!({ paths: ["/ws/videos/intro/out/render.mp4", "/ws/src/app.ts"] });
+    await vi.advanceTimersByTimeAsync(0);
+    expect(reads).toBe(0);
+    watcher!({ paths: ["/ws/videos/intro/timeline.json"] });
+    watcher!({ paths: null });
+    await vi.advanceTimersByTimeAsync(0);
+    expect(reads).toBe(2);
+  });
+
   it("loads outside edits as an undoable step and keeps the selection", async () => {
     await openTimeline("/ws", "intro");
     timelineActions.select(["a", "b"]);

@@ -8,7 +8,8 @@ import { adjacentKeys, hasKeyAt, setValueAt, toggleKeyAt, valueAt } from "../ins
 import { buildRenderOptions } from "../render/renderOptions";
 import { withAssets } from "../media";
 import { projectOwningFile } from "../editVideoFile";
-import { isUsableAsset, markAllHandled, pickSettled, type NewMediaState } from "../useNewMedia";
+import { isUsableAsset, markAllHandled, mayBeMedia, pickSettled, type NewMediaState } from "../useNewMedia";
+import { changeMayTouch } from "@/lib/fsWatch";
 import type { Asset, Timeline } from "@/lib/video/timelineSchema";
 import type { MediaFile } from "@/lib/video/videoApi";
 
@@ -135,6 +136,18 @@ describe("new files in the media folder", () => {
     expect(pickSettled(s, [file("a.mp4", 48)], [])).toEqual({ ready: [], waiting: false });
     expect(pickSettled(s, [file("a.mp4", 900)], [])).toEqual({ ready: [], waiting: true });
     expect(pickSettled(s, [file("a.mp4", 900)], []).ready).toHaveLength(1);
+  });
+
+  it("looks again only for changes that can be in the media folder", () => {
+    const touches = (...paths: string[]) => changeMayTouch({ paths }, (p) => mayBeMedia(p, "intro"));
+    expect(touches("C:/ws/videos/intro/media/new.mp4")).toBe(true);
+    expect(touches("/ws/videos/intro/public/media/clip.mov")).toBe(true);
+    expect(touches("C:\\ws\\videos\\Intro\\Media")).toBe(true);
+    expect(touches("/ws/videos/intro")).toBe(true);
+    // A render writing its output, the editor's own save.
+    expect(touches("/ws/videos/intro/out/render.mp4", "/ws/videos/intro/timeline.json")).toBe(false);
+    // An event that couldn't list its paths.
+    expect(changeMayTouch({ paths: null }, (p) => mayBeMedia(p, "intro"))).toBe(true);
   });
 
   it("only needs a length from video and audio", () => {

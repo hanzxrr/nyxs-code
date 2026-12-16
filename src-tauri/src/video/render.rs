@@ -20,6 +20,9 @@ use super::runtime;
 const STILL_TIMEOUT: Duration = Duration::from_secs(5 * 60);
 /// Share of the overall progress given to bundling; frames and encoding get the rest.
 const BUNDLE_SHARE: f64 = 0.1;
+/// Remotion reports every frame, 30 to 60 times a second, and each report was an event the page
+/// parsed and rendered the queue for: the bar is told at most this often (about 7 a second).
+const PROGRESS_EVERY: Duration = Duration::from_millis(150);
 
 #[derive(Deserialize, Clone, Debug)]
 #[serde(rename_all = "camelCase")]
@@ -239,6 +242,34 @@ pub fn eta(elapsed: Duration, progress: f64) -> Option<u64> {
         .then(|| (elapsed.as_secs_f64() * (1.0 - progress) / progress).round() as u64)
 }
 
+/// Which of the script's progress reports go to the page (`PROGRESS_EVERY`).
+#[derive(Default)]
+struct ProgressPace {
+    last_sent: Option<Instant>,
+}
+
+impl ProgressPace {
+    /// A new stage and a stage's end (`stage_done`: its last frame) always go, so the bar never
+    /// stays behind a step; the rest once `PROGRESS_EVERY` has passed since the last one sent.
+    fn due(
+        &mut self,
+        prev: &RenderProgress,
+        next: &RenderProgress,
+        stage_done: bool,
+        now: Instant,
+    ) -> bool {
+        let due = next.stage != prev.stage
+            || stage_done
+            || self
+                .last_sent
+                .is_none_or(|t| now.saturating_duration_since(t) >= PROGRESS_EVERY);
+        if due {
+            self.last_sent = Some(now);
+        }
+        due
+    }
+}
+
 fn overall(stage: &str, progress: f64) -> f64 {
     let p = match stage {
         "bundling" => BUNDLE_SHARE * progress,
@@ -404,6 +435,8 @@ pub fn start(
         };
         emit(base.clone());
         let mut frames_start: Option<Instant> = None;
+        let mut pace = ProgressPace::default();
+        // The latest state, sent or not: the end event and the other events build on it.
         let mut last = base.clone();
         let mut done_output: Option<String> = None;
         let mut script_error: Option<String> = None;
@@ -435,8 +468,11 @@ pub fn start(
                     error: None,
                 };
                 if p != *last {
+                    let due = pace.due(last, &p, progress >= 1.0, Instant::now());
                     *last = p.clone();
-                    emit(p);
+                    if due {
+                        emit(p);
+                    }
                 }
             }
             ScriptEvent::Encoder(encoder) => {
@@ -915,6 +951,73 @@ mod tests {
         crate::agent::kill_tree(&mut child);
         let _ = child.wait();
         assert_eq!(checks, [true; 4]);
+    }
+
+    #[test]
+    fn a_render_tells_the_bar_a_few_times_a_second_and_never_skips_a_step() {
+        // 600 frames drawn at 30 a second, a report each, then the encoding's own 60.
+        let start = Instant::now();
+        let reports: Vec<(&'static str, u64, f64, Duration)> = (1..=600u64)
+            .map(|f| {
+                (
+                    "rendering",
+                    f,
+                    f as f64 / 600.0,
+                    Duration::from_millis(f * 1000 / 30),
+                )
+            })
+            .chain((1..=60u64).map(|i| {
+                let at = Duration::from_millis(20_000 + i * 50);
+                ("encoding", 600, i as f64 / 60.0, at)
+            }))
+            .collect();
+        let mut pace = ProgressPace::default();
+        let mut last = RenderProgress::default();
+        let (mut before, mut sent) = (0, Vec::new());
+        for &(stage, rendered, progress, at) in &reports {
+            let p = RenderProgress {
+                stage,
+                progress: overall(stage, progress),
+                rendered_frames: rendered,
+                total_frames: 600,
+                ..Default::default()
+            };
+            if p != last {
+                before += 1;
+                if pace.due(&last, &p, progress >= 1.0, start + at) {
+                    sent.push(p.clone());
+                }
+                last = p;
+            }
+        }
+        let secs = reports.last().unwrap().3.as_secs_f64();
+        eprintln!(
+            "progress events for a 600-frame render at 30 fps: {before} before ({:.1}/s), {} after ({:.1}/s)",
+            before as f64 / secs,
+            sent.len(),
+            sent.len() as f64 / secs
+        );
+        assert_eq!(before, 660);
+        let rate = sent.len() as f64 / secs;
+        assert!((5.0..=10.0).contains(&rate), "{rate} a second");
+        // Each stage's first report and its end are sent.
+        assert_eq!(
+            sent.first().map(|p| (p.stage, p.rendered_frames)),
+            Some(("rendering", 1))
+        );
+        assert!(sent
+            .iter()
+            .any(|p| p.stage == "rendering" && p.rendered_frames == 600));
+        assert_eq!(
+            sent.iter()
+                .find(|p| p.stage == "encoding")
+                .map(|p| p.progress),
+            Some(overall("encoding", 1.0 / 60.0))
+        );
+        assert_eq!(
+            sent.last().map(|p| (p.stage, p.progress)),
+            Some(("encoding", 1.0))
+        );
     }
 
     #[test]

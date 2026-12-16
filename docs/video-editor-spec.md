@@ -401,9 +401,12 @@ Commands (all async, errors as the app's usual error type):
 - `video_player_start(workspace, slug) -> { url, port }` / `video_player_stop(workspace, slug)`
   spawns `node nyxs/serve.mjs --port 0 --outdir <cache>`; reads the port from its stdout.
   Killed when the app quits or the project closes (no orphan node processes).
-- `video_read_timeline(workspace, slug) -> String` / `video_write_timeline(workspace, slug, json)`
-  (atomic write: temp file + rename). The existing fswatch `fs-change` event tells the panel
-  when the agent changed timeline.json.
+- `video_read_timeline(workspace, slug, known?)`: without `known`, the text as it is; with the
+  hashes of contents the page already has, `null` when the file is one of them, else the text
+  and its hash. `video_write_timeline(workspace, slug, json) -> hash` (async, atomic write:
+  temp file + rename, one write at a time per file). The fswatch `fs-change` event tells the
+  panel when the agent changed timeline.json; its `paths` come only when they are few (else
+  null: "something changed").
 - `video_import_media(workspace, slug, paths: Vec<String>) -> Vec<Asset>` copies into
   `public/media/`, probes duration/size/fps (via `npx remotion ffprobe`), dedupes names.
 - `video_thumbnails(workspace, slug, assetId, count) -> Vec<String>` (cached image paths) and
@@ -587,9 +590,9 @@ Use `project_paths::project_feature_dir(workspace, "video")` for caches. Windows
 
 - Store: the Timeline document + selection + playhead + zoom; every edit is a pure operation
   in `src/lib/video/timelineOps.ts` (unit-tested) with undo/redo (history of documents,
-  coalescing drags). Saves debounced (300 ms) through `video_write_timeline`; reloads on
-  `fs-change` of timeline.json when it differs from the last write (agent edits), keeping the
-  selection when ids still exist.
+  coalescing drags). Saves debounced (300 ms) through `video_write_timeline`, the next one sent
+  only once the last has answered; reloads on `fs-change` of timeline.json when its hash isn't
+  one the page wrote or read (agent edits), keeping the selection when ids still exist.
 - Ops: add/remove/move/trim (both edges)/split at playhead/duplicate/ripple delete, move
   across tracks of a compatible kind, snapping (playhead, clip edges, markers; Alt disables),
   multi-select (Shift/Ctrl, marquee), copy/paste, nudge with arrows, add/rename/reorder/

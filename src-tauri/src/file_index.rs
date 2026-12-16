@@ -2,8 +2,8 @@
 //!
 //! A folder's list is built once, from `git ls-files` (tracked files plus untracked ones that
 //! aren't ignored) in a repository or a walk with the app's ignore rules elsewhere, and kept
-//! current by the `fs-change` events of its watcher (`fswatch.rs`). Each keystroke after `@` is a
-//! fuzzy search over it here, which returns the best matches with the characters that matched.
+//! current by its watcher's reports (`fswatch.rs` → `on_fs_change`). Each keystroke after `@` is
+//! a fuzzy search over it here, which returns the best matches with the characters that matched.
 //! Nothing goes to disk: rebuilding is cheap, and a stale list on disk would be worse than none.
 
 use std::collections::HashMap;
@@ -14,8 +14,6 @@ use std::sync::{Arc, Mutex, OnceLock};
 use std::time::{Duration, Instant, UNIX_EPOCH};
 
 use serde::Serialize;
-use serde_json::Value;
-use tauri::{AppHandle, Listener};
 
 /// How long the list of a folder nobody watches is trusted: with no events, a file made since
 /// would never show up.
@@ -379,32 +377,13 @@ fn apply(files: &mut Files, changes: Vec<Change>) {
     }
 }
 
-/// The root of an `fs-change` event and, when the watcher sends them, the paths that changed.
-/// The payload is the root as a string, or `{ root, paths }`.
-fn parse_change(payload: &str) -> Option<(String, Option<Vec<String>>)> {
-    match serde_json::from_str::<Value>(payload).ok()? {
-        Value::String(root) => Some((root, None)),
-        Value::Object(o) => {
-            let root = o
-                .get("root")
-                .or_else(|| o.get("path"))?
-                .as_str()?
-                .to_string();
-            let paths = o.get("paths").and_then(Value::as_array).map(|a| {
-                a.iter()
-                    .filter_map(|p| p.as_str().map(str::to_string))
-                    .collect::<Vec<_>>()
-            });
-            Some((root, paths.filter(|p| !p.is_empty())))
-        }
-        _ => None,
-    }
-}
-
-fn on_change(root: &str, paths: Option<Vec<String>>) {
+/// A watcher's report (`fswatch.rs`, called directly rather than through the page's `fs-change`
+/// event, which no longer carries every path): the folder as the app gave it and the paths that
+/// changed, `None` when unknown or too many to list.
+pub(crate) fn on_fs_change(root: &str, paths: Option<&[String]>) {
     let k = key(root);
-    let incremental =
-        paths.filter(|p| p.len() <= MAX_INCREMENTAL && !crate::remote::is_remote(root));
+    let incremental = paths
+        .filter(|p| !p.is_empty() && p.len() <= MAX_INCREMENTAL && !crate::remote::is_remote(root));
     let (paths, files) = {
         let mut map = slots().lock().unwrap_or_else(|e| e.into_inner());
         let Some(slot) = map.get_mut(&k) else { return };
@@ -424,15 +403,6 @@ fn on_change(root: &str, paths: Option<Vec<String>>) {
         }
         _ => slot.invalidate(),
     }
-}
-
-/// Keeps the lists current from the watchers' `fs-change` events. Called once at start-up.
-pub fn init(app: &AppHandle) {
-    app.listen_any("fs-change", |event| {
-        if let Some((root, paths)) = parse_change(event.payload()) {
-            on_change(&root, paths);
-        }
-    });
 }
 
 /// A file that matches the query, and which of its characters (by position in the path's
@@ -655,19 +625,6 @@ mod tests {
             ignore: None,
         };
         assert_eq!(search(&f, "file", 50).len(), 50);
-    }
-
-    #[test]
-    fn reads_both_shapes_of_the_change_event() {
-        assert_eq!(parse_change("\"E:\\\\ws\""), Some(("E:\\ws".into(), None)));
-        assert_eq!(
-            parse_change(r#"{"root":"/ws","paths":["/ws/a.ts"]}"#),
-            Some(("/ws".into(), Some(vec!["/ws/a.ts".into()])))
-        );
-        assert_eq!(
-            parse_change(r#"{"root":"/ws","paths":[]}"#),
-            Some(("/ws".into(), None))
-        );
     }
 
     #[test]
