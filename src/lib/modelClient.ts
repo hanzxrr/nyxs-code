@@ -5,11 +5,13 @@ import { normalizeBaseUrl } from "./providerModels";
 import { type EffortLevel, effortRank } from "./effort";
 import { NYXS_BASE_URL, withNyxsSession } from "./nyxsProvider";
 import {
+  claudeViaGateway,
   isOpenRouter,
   openRouterAppHeaders,
   withFatalErrorShortCircuit,
   withNativeToolSearchFallback,
   withSingleToolCalls,
+  withCacheControlOnContent,
   withUsageAccounting,
 } from "./providerFetch";
 import { isTauri, MissingKeyError, modelHttpFetch } from "./modelBasics";
@@ -145,7 +147,8 @@ export function buildModel(model: ModelInfo, settings: Settings) {
       const rawBaseUrl = nyxs ? NYXS_BASE_URL : cfg?.baseUrl || provider.defaultBaseUrl || "";
       const baseURL = rawBaseUrl ? normalizeBaseUrl(rawBaseUrl) : "";
       const openRouter = isOpenRouter(provider.id, baseURL);
-      const baseFetch = openRouter ? withUsageAccounting(safeFetch) : nyxs ? withNyxsSession(safeFetch) : safeFetch;
+      const accounted = openRouter ? withUsageAccounting(safeFetch) : nyxs ? withNyxsSession(safeFetch) : safeFetch;
+      const baseFetch = claudeViaGateway(provider.id, model.apiModel) ? withCacheControlOnContent(accounted) : accounted;
       return lazyModel(`${provider.id}.chat`, model.apiModel, async () => {
         const { createOpenAICompatible } = await loadSdk("openai-compatible");
         const client = createOpenAICompatible({

@@ -22,6 +22,54 @@ export function withUsageAccounting(base: typeof fetch): typeof fetch {
   }) as typeof fetch;
 }
 
+/** Gateways that pass Anthropic's `cache_control` on a message's content parts through to Claude.
+ *  Without it Claude reached through them re-reads the whole prompt on every step. */
+const CACHE_CONTROL_GATEWAYS = new Set(["openrouter", "vercel", "zen"]);
+
+/** Claude served through an OpenAI-compatible gateway that takes `cache_control`. */
+export function claudeViaGateway(providerId: string, apiModel: string): boolean {
+  return CACHE_CONTROL_GATEWAYS.has(providerId) && /claude/i.test(apiModel);
+}
+
+type ChatMessage = { role?: string; content?: unknown; cache_control?: unknown };
+
+/** The OpenAI-compatible SDK writes a breakpoint's `cache_control` on the message (from
+ *  `providerOptions.openaiCompatible`); the gateways read it on a content part, as Anthropic
+ *  does. Moves it onto the message's last part, turning text content into one part. A message
+ *  with no content to hold it (an assistant's bare tool calls) keeps it where it is. */
+export function cacheControlOnContent(body: Record<string, unknown>): boolean {
+  const messages = body.messages;
+  if (!Array.isArray(messages)) return false;
+  let moved = false;
+  for (const m of messages as ChatMessage[]) {
+    if (!m || typeof m !== "object" || m.cache_control === undefined) continue;
+    const mark = m.cache_control;
+    if (typeof m.content === "string" && m.content) {
+      m.content = [{ type: "text", text: m.content, cache_control: mark }];
+    } else if (Array.isArray(m.content) && m.content.length) {
+      const last = m.content[m.content.length - 1] as Record<string, unknown>;
+      m.content[m.content.length - 1] = { ...last, cache_control: mark };
+    } else continue;
+    delete m.cache_control;
+    moved = true;
+  }
+  return moved;
+}
+
+export function withCacheControlOnContent(base: typeof fetch): typeof fetch {
+  return (async (input: Parameters<typeof fetch>[0], init?: Parameters<typeof fetch>[1]) => {
+    if (typeof init?.body === "string" && init.body.includes('"cache_control"')) {
+      try {
+        const obj = JSON.parse(init.body) as Record<string, unknown>;
+        if (cacheControlOnContent(obj)) init = { ...init, body: JSON.stringify(obj) };
+      } catch {
+        // Non-JSON body — send as-is.
+      }
+    }
+    return base(input, init);
+  }) as typeof fetch;
+}
+
 /** Whether an OpenAI-compatible endpoint is OpenRouter, by provider id or by its URL. */
 export function isOpenRouter(providerId: string, baseURL: string): boolean {
   return /openrouter/i.test(providerId) || /openrouter/i.test(baseURL);

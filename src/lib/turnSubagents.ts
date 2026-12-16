@@ -13,7 +13,7 @@ import type { Settings } from "./settings";
 import { buildCustomAgentBasePrompt, buildSubagentSystemPrompt, type SubagentParentContext } from "./subagentPrompts";
 import { buildToolDetail, describeToolCall } from "./toolDetail";
 import { createCompactor, TurnContext } from "./turnContext";
-import { MAX_SUBAGENT_STEPS, SUBAGENT_REPORT_PROMPT, buildSystemMessages, inertTools, isContextOverflowError, repairMalformedToolCall, toolSchemaChars, withCacheBreakpoint } from "./turnSupport";
+import { MAX_SUBAGENT_STEPS, SUBAGENT_REPORT_PROMPT, buildSystemMessages, inertTools, isContextOverflowError, repairMalformedToolCall, toolSchemaChars, usesCacheBreakpoints, withCacheBreakpoint } from "./turnSupport";
 import type { ActivityEvent } from "./agentActivity";
 import { newAgentId, withStoppedNote } from "./orchestrator";
 import { getWorkflowStore } from "./workflowSession";
@@ -314,7 +314,7 @@ export function createSubagentRunner(ctx: SubagentContext): SubagentRunner {
     const execute = async (effectiveWs: string, onEdit = ctx.onSubagentEdit): Promise<string> => {
       const subSystem = buildSubSystem(effectiveWs);
       const { tools: subTools, session: subSession } = buildSubTools(effectiveWs);
-      const cacheMarks = PROVIDERS[subModelInfo.provider]?.kind === "anthropic";
+      const cacheMarks = usesCacheBreakpoints(subModelInfo);
       const systemMessages: ModelMessage[] = parentReq ? parentReq.messages.slice(0, parentReq.systemCount) : buildSystemMessages([subSystem], 0, cacheMarks);
       // A gateway carrying the parent's Gmail or Calendar data routes only to providers that don't train.
       const gatewayOpts = ctx.googleData ? googleDataProviderOptions(subModelInfo) : undefined;
@@ -338,7 +338,7 @@ export function createSubagentRunner(ctx: SubagentContext): SubagentRunner {
         compact: createCompactor({
           model: subModel,
           systemMessages,
-          isAnthropic: PROVIDERS[subModelInfo.provider]?.kind === "anthropic",
+          cacheMarks,
           tools: subTools,
           callOptions,
         }),

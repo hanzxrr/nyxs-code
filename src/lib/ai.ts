@@ -168,7 +168,7 @@ export async function summarizeChatPrefix(o: ChatPrefixSummary): Promise<string>
   const compact = createCompactor({
     model: req.languageModel,
     systemMessages: req.systemMessages,
-    isAnthropic: req.isAnthropic,
+    cacheMarks: req.cacheMarks,
     tools: req.hasTools ? req.tools : undefined,
     activeTools: req.deferActive ? () => Array.from(req.activeToolNames) : undefined,
     callOptions: req.callOptions,

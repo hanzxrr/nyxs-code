@@ -388,7 +388,7 @@ describe("createCompactor", () => {
 
   it("drops the oldest messages and tries again when the summary request is itself too long", async () => {
     const sizes: number[] = [];
-    const compact = createCompactor({ model: modelWithLimit(12_000, sizes), systemMessages: sys, isAnthropic: false, callOptions: { maxRetries: 0 } });
+    const compact = createCompactor({ model: modelWithLimit(12_000, sizes), systemMessages: sys, cacheMarks: false, callOptions: { maxRetries: 0 } });
     const summary = await compact(turns(6));
     expect(summary).toContain("the newer part");
     expect(sizes.length).toBeGreaterThan(1);
@@ -396,7 +396,7 @@ describe("createCompactor", () => {
   });
 
   it("fails rather than returning an empty summary when nothing more can go", async () => {
-    const compact = createCompactor({ model: modelWithLimit(10, []), systemMessages: sys, isAnthropic: false, callOptions: { maxRetries: 0 } });
+    const compact = createCompactor({ model: modelWithLimit(10, []), systemMessages: sys, cacheMarks: false, callOptions: { maxRetries: 0 } });
     await expect(compact(turns(1))).rejects.toThrow(/maximum context length/);
   });
 });

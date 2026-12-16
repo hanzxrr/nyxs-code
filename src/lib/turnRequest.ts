@@ -24,7 +24,7 @@ import { seenNestedDirs } from "../tools/Read/nested";
 import { loadShellInfo } from "../tools/env";
 import { FileStateCache, fileStateFor, type ToolSession } from "./fileStateCache";
 import { MAX_API_RETRIES, COMPAT_MAX_OUTPUT_TOKENS, providerSdkReady, streamTimeout, thinkingOptions, withPromptCacheKey } from "./modelClient";
-import { toolResultTexts, buildSystemMessages } from "./turnSupport";
+import { toolResultTexts, buildSystemMessages, usesCacheBreakpoints } from "./turnSupport";
 import { localDate } from "./localDate";
 import { toModelMessage, describeAttachedImages } from "./turnInput";
 import type { TurnCallOptions } from "./turnContext";
@@ -94,6 +94,8 @@ export interface TurnRequest {
   activeToolNames: Set<string>;
   deferActive: boolean;
   isAnthropic: boolean;
+  /** Requests carry cache breakpoints (usesCacheBreakpoints). */
+  cacheMarks: boolean;
   compatMaxOutputTokens: number;
   needsExplicitMaxOutput: boolean;
   callOptions: TurnCallOptions;
@@ -357,7 +359,8 @@ For a multi-dimension code review, or whenever the user asks to "use Workflow", 
   sortToolsInPlace(tools);
 
   const isAnthropic = PROVIDERS[model.provider]?.kind === "anthropic";
-  const systemMessages = buildSystemMessages(systemBlocks, cacheIndex, isAnthropic);
+  const cacheMarks = usesCacheBreakpoints(model);
+  const systemMessages = buildSystemMessages(systemBlocks, cacheIndex, cacheMarks);
   const needsExplicitMaxOutput = PROVIDERS[model.provider]?.kind === "openai-compatible" || model.provider === "minimax-anthropic";
   const compatMaxOutput = needsExplicitMaxOutput ? { maxOutputTokens: compatMaxOutputTokens } : {};
   const callOptions: TurnCallOptions = { maxRetries: MAX_API_RETRIES, timeout: streamTimeout(model), ...compatMaxOutput, abortSignal: signal, ...reasoningOpts };
@@ -384,6 +387,7 @@ For a multi-dimension code review, or whenever the user asks to "use Workflow", 
     activeToolNames,
     deferActive,
     isAnthropic,
+    cacheMarks,
     compatMaxOutputTokens,
     needsExplicitMaxOutput,
     callOptions,

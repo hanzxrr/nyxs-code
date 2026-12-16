@@ -11,7 +11,8 @@ import {
 import { jsonrepair } from "jsonrepair";
 import { truncatedToolCalls, CONTENT_WRITE_TOOLS } from "../tools/Write/truncated";
 import { coerceToolInput, matchToolName } from "./toolRepair";
-import type { ModelInfo } from "./models";
+import { PROVIDERS, type ModelInfo } from "./models";
+import { claudeViaGateway } from "./providerFetch";
 import { costFromPrice, priceForModel } from "./pricing";
 import type { CacheStats } from "./turnInput";
 import type { TurnStreamState } from "./turnStream";
@@ -305,24 +306,44 @@ export function inertTools(tools: ToolSet): ToolSet {
   return out;
 }
 
-export function withCacheBreakpoint(msg: ModelMessage): ModelMessage {
-  const prev = (msg as { providerOptions?: Record<string, unknown> }).providerOptions ?? {};
-  return {
-    ...msg,
-    providerOptions: { ...prev, anthropic: { cacheControl: { type: "ephemeral" } } },
-  } as ModelMessage;
+/** Whether requests to `model` carry cache breakpoints: Anthropic's API, and Claude through a
+ *  gateway that passes `cache_control` on (claudeViaGateway). Other providers cache on their own. */
+export function usesCacheBreakpoints(model: Pick<ModelInfo, "provider" | "apiModel">): boolean {
+  return PROVIDERS[model.provider]?.kind === "anthropic" || claudeViaGateway(model.provider, model.apiModel);
 }
 
-/** The system prompt as messages, with the Anthropic cache breakpoint on block `cacheIndex`. */
-export function buildSystemMessages(blocks: string[], cacheIndex: number, isAnthropic: boolean): ModelMessage[] {
+type WithOptions = { providerOptions?: Record<string, Record<string, unknown> | undefined> };
+
+function marked<T extends WithOptions>(x: T): T {
+  const prev = x.providerOptions ?? {};
+  return {
+    ...x,
+    providerOptions: {
+      ...prev,
+      anthropic: { ...prev.anthropic, cacheControl: { type: "ephemeral" } },
+      // The OpenAI-compatible SDK copies these onto the message it sends (withCacheControlOnContent).
+      openaiCompatible: { ...prev.openaiCompatible, cache_control: { type: "ephemeral" } },
+    },
+  };
+}
+
+/** A cache breakpoint on `msg`. A tool message's mark also goes on its last result, the only
+ *  place the OpenAI-compatible SDK reads it from. */
+export function withCacheBreakpoint(msg: ModelMessage): ModelMessage {
+  const out = marked(msg as ModelMessage & WithOptions) as ModelMessage;
+  if (out.role === "tool" && Array.isArray(out.content) && out.content.length) {
+    const parts = [...out.content];
+    parts[parts.length - 1] = marked(parts[parts.length - 1] as (typeof parts)[number] & WithOptions);
+    return { ...out, content: parts } as ModelMessage;
+  }
+  return out;
+}
+
+/** The system prompt as messages, with a cache breakpoint on block `cacheIndex`. */
+export function buildSystemMessages(blocks: string[], cacheIndex: number, cacheMarks: boolean): ModelMessage[] {
   return blocks.map((content, i) => {
     const msg: ModelMessage = { role: "system", content };
-    if (i === cacheIndex && isAnthropic) {
-      (msg as { providerOptions?: unknown }).providerOptions = {
-        anthropic: { cacheControl: { type: "ephemeral" } },
-      };
-    }
-    return msg;
+    return i === cacheIndex && cacheMarks ? withCacheBreakpoint(msg) : msg;
   });
 }
 

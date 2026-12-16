@@ -162,3 +162,47 @@ describe("replayResponse", () => {
     expect(res.headers.get("x-a")).toBe("1");
   });
 });
+
+describe("cache_control for Claude through a gateway", () => {
+  it("only applies to Claude on the gateways that take it", async () => {
+    const { claudeViaGateway } = await import("@/lib/providerFetch");
+    const { usesCacheBreakpoints } = await import("@/lib/turnSupport");
+    expect(claudeViaGateway("openrouter", "anthropic/claude-sonnet-4.5")).toBe(true);
+    expect(claudeViaGateway("zen", "claude-opus-4-5")).toBe(true);
+    expect(claudeViaGateway("openrouter", "openai/gpt-5")).toBe(false);
+    expect(claudeViaGateway("groq", "claude-like")).toBe(false);
+    expect(usesCacheBreakpoints({ provider: "anthropic", apiModel: "claude-sonnet-4-5" })).toBe(true);
+    expect(usesCacheBreakpoints({ provider: "vercel", apiModel: "anthropic/claude-haiku-4.5" })).toBe(true);
+    expect(usesCacheBreakpoints({ provider: "deepseek", apiModel: "deepseek-chat" })).toBe(false);
+  });
+
+  it("reaches the content parts of what the OpenAI-compatible SDK sends", async () => {
+    const { withCacheControlOnContent } = await import("@/lib/providerFetch");
+    const { buildSystemMessages, withCacheBreakpoint } = await import("@/lib/turnSupport");
+    const { createOpenAICompatible } = await import("@ai-sdk/openai-compatible");
+    const { streamText } = await import("ai");
+    let sent: { messages: Array<Record<string, unknown>> } | null = null;
+    const fake = (async (_url: unknown, init?: RequestInit) => {
+      sent = JSON.parse(String(init?.body));
+      return new Response("data: [DONE]\n\n", { headers: { "content-type": "text/event-stream" } });
+    }) as typeof fetch;
+    const client = createOpenAICompatible({ name: "openrouter", baseURL: "https://openrouter.ai/api/v1", fetch: withCacheControlOnContent(fake) });
+    const res = streamText({
+      model: client("anthropic/claude-sonnet-4.5"),
+      allowSystemInMessages: true,
+      messages: [
+        ...buildSystemMessages(["base", "dynamic"], 0, true),
+        { role: "user", content: "hi" },
+        { role: "assistant", content: [{ type: "tool-call", toolCallId: "c1", toolName: "Read", input: {} }] },
+        withCacheBreakpoint({ role: "tool", content: [{ type: "tool-result", toolCallId: "c1", toolName: "Read", output: { type: "text", value: "file" } }] }),
+      ],
+    } as never);
+    for await (const _ of res.fullStream) void _;
+    const msgs = sent!.messages;
+    expect(msgs[0]).toEqual({ role: "system", content: [{ type: "text", text: "base", cache_control: { type: "ephemeral" } }] });
+    expect(msgs[1]).toEqual({ role: "system", content: "dynamic" });
+    expect(msgs[2]).toEqual({ role: "user", content: "hi" });
+    expect(msgs[4]).toMatchObject({ role: "tool", tool_call_id: "c1", content: [{ type: "text", text: "file", cache_control: { type: "ephemeral" } }] });
+    expect(JSON.stringify(msgs)).not.toMatch(/"cache_control":\{[^}]*\},"role"|"role":"[a-z]+","cache_control"/);
+  });
+});

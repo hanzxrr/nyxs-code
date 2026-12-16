@@ -224,7 +224,7 @@ async function agentTurn(
   );
   const { model, languageModel, turnStarts, injectedState, allowImages, reasoningOpts, toolSession, gitContext } = req;
   const { systemBlocks, cacheIndex, systemReminders, mainSystem, systemMessages, tools, hasTools } = req;
-  const { deferredNames, activeToolNames, deferActive, isAnthropic, compatMaxOutputTokens, needsExplicitMaxOutput, callOptions } = req;
+  const { deferredNames, activeToolNames, deferActive, isAnthropic, cacheMarks, compatMaxOutputTokens, needsExplicitMaxOutput, callOptions } = req;
   let messages = req.messages;
 
   // ── Output to the UI ─────────────────────────────────────────────────────
@@ -278,7 +278,7 @@ async function agentTurn(
     compact: createCompactor({
       model: languageModel,
       systemMessages,
-      isAnthropic,
+      cacheMarks,
       tools: hasTools ? tools : undefined,
       activeTools: deferActive ? () => Array.from(activeToolNames) : undefined,
       callOptions,
@@ -319,7 +319,7 @@ async function agentTurn(
     effort: `${effort}${thinking ? "+think" : ""}`,
   });
 
-  if (isAnthropic && cacheAnchorIndex >= 0) {
+  if (cacheMarks && cacheAnchorIndex >= 0) {
     messages[cacheAnchorIndex] = withCacheBreakpoint(messages[cacheAnchorIndex]);
   }
 
@@ -339,7 +339,7 @@ async function agentTurn(
     if (deferActive && deferredNames.has(name)) activeToolNames.add(name);
   });
 
-  const stepBreakpoint = isAnthropic && hasTools;
+  const stepBreakpoint = cacheMarks && hasTools;
   const injectable = !!inbox && hasTools;
   const injectedSet = new Set<ModelMessage>();
   let injections: { at: number; msg: ModelMessage }[] = [];
@@ -674,7 +674,7 @@ async function agentTurn(
   if (!signal?.aborted && st.finishReason === "tool-calls" && finalResp) {
     try {
       const closingHistory = [...convo, ...finalMerged];
-      if (isAnthropic && closingHistory.length) {
+      if (cacheMarks && closingHistory.length) {
         closingHistory[closingHistory.length - 1] = withCacheBreakpoint(closingHistory[closingHistory.length - 1]);
       }
       const wrapUpName = Object.keys(tools).find(isWrapUpTool);

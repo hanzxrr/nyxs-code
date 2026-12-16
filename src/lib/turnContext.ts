@@ -22,7 +22,8 @@ export type Compactor = (prefix: ModelMessage[], prompt?: string) => Promise<str
 export interface CompactorOptions {
   model: LanguageModel;
   systemMessages: ModelMessage[];
-  isAnthropic: boolean;
+  /** Puts a cache breakpoint on the prefix it shares with the turn (usesCacheBreakpoints). */
+  cacheMarks: boolean;
   /** Sent inert so the request prefix matches the turn's and hits the prompt cache. */
   tools?: ToolSet;
   activeTools?: () => string[];
@@ -60,7 +61,7 @@ export function createCompactor(o: CompactorOptions): Compactor {
 
 async function summarize(o: CompactorOptions, prefix: ModelMessage[], prompt: string): Promise<string> {
   const body = [...prefix];
-  if (o.isAnthropic && body.length) body[body.length - 1] = withCacheBreakpoint(body[body.length - 1]);
+  if (o.cacheMarks && body.length) body[body.length - 1] = withCacheBreakpoint(body[body.length - 1]);
   const res = callModel({
     model: o.model,
     messages: [...o.systemMessages, ...body, { role: "user", content: prompt }],
