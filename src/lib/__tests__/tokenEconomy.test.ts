@@ -299,3 +299,22 @@ describe("the Agent tool's models", () => {
     expect(subagentModelExamples(main, settings)).toEqual(["anthropic:haiku", "anthropic:sonnet"]);
   });
 });
+
+describe("the skills listing", () => {
+  const skill = (i: number, desc = "d".repeat(240)) => ({ name: `skill-${i}`, dir: "", source: "user" as const, description: desc, body: "" });
+
+  it("stays as it was while it fits", async () => {
+    const { buildSkillsListing } = await import("@/lib/skills");
+    expect(buildSkillsListing([skill(1, "Short one")])).toBe("- skill-1: Short one");
+  });
+
+  it("shortens descriptions past its budget and names the rest", async () => {
+    const { buildSkillsListing, MAX_LISTING_CHARS } = await import("@/lib/skills");
+    const some = buildSkillsListing(Array.from({ length: 60 }, (_, i) => skill(i)));
+    expect(some.length).toBeLessThanOrEqual(MAX_LISTING_CHARS);
+    expect(some.split("\n")).toHaveLength(60);
+    const many = buildSkillsListing(Array.from({ length: 400 }, (_, i) => skill(i)));
+    expect(many).toContain("- Also (by name only): ");
+    expect(many).toContain("skill-399");
+  });
+});

@@ -29,6 +29,10 @@ interface RawSkill {
 }
 
 const MAX_LISTING_DESC_CHARS = 250;
+/** The whole listing goes in every request: past this, descriptions get shorter, and with very
+ *  many skills the last ones are listed by name only. */
+export const MAX_LISTING_CHARS = 8_000;
+const MIN_LISTING_DESC_CHARS = 60;
 
 function parseFrontmatter(content: string): {
   fm: Record<string, string>;
@@ -298,13 +302,28 @@ export async function loadSkills(workspace: string | null): Promise<SkillDef[]> 
 
 export function buildSkillsListing(skills: SkillDef[]): string {
   if (skills.length === 0) return "";
-  const lines = skills.map((s) => {
+  const line = (s: SkillDef, max: number) => {
     let desc = s.whenToUse ? `${s.description} - ${s.whenToUse}` : s.description;
-    if (desc.length > MAX_LISTING_DESC_CHARS) {
-      desc = desc.slice(0, MAX_LISTING_DESC_CHARS - 1) + "…";
-    }
+    if (desc.length > max) desc = desc.slice(0, max - 1) + "…";
     return `- ${s.name}: ${desc}`;
-  });
+  };
+  const full = skills.map((s) => line(s, MAX_LISTING_DESC_CHARS)).join("\n");
+  if (full.length <= MAX_LISTING_CHARS) return full;
+  // An even share of the budget for each description, never below a useful minimum.
+  const names = skills.reduce((n, s) => n + s.name.length + 5, 0);
+  const share = Math.max(MIN_LISTING_DESC_CHARS, Math.floor((MAX_LISTING_CHARS - names) / skills.length));
+  const lines: string[] = [];
+  let used = 0;
+  for (const [i, s] of skills.entries()) {
+    const next = line(s, Math.min(share, MAX_LISTING_DESC_CHARS));
+    if (used + next.length + 1 > MAX_LISTING_CHARS) {
+      const rest = skills.slice(i).map((r) => r.name).join(", ");
+      lines.push(`- Also (by name only): ${rest}`);
+      break;
+    }
+    lines.push(next);
+    used += next.length + 1;
+  }
   return lines.join("\n");
 }
 
