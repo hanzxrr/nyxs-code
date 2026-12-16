@@ -41,6 +41,7 @@ import {
 } from "./turnSupport";
 import { toModelMessage, type ChatTurn, type CacheStats } from "./turnInput";
 import { isWrapUpTool } from "./turnWrapUp";
+import { endsWithLeakedToolCall, LEAKED_TOOL_CALL_PROMPT, MAX_LEAKED_CALL_RETRIES, withoutLeakedToolCalls } from "./leakedToolCall";
 import { TurnContext, createCompactor, type Compacted } from "./turnContext";
 import { askAboutLoop, guardDoomLoops } from "./turnTools";
 import { createTurnHooks, guardWithPreToolUse } from "./turnHooks";
@@ -602,6 +603,33 @@ async function agentTurn(
     const merged = mergePass(resp.messages);
     turnMessages.push(...merged, synthUser);
     convo = [...convo, ...merged, synthUser];
+    emit("\n\n");
+    result = buildStream(convo);
+    try {
+      await processStream(result);
+    } catch (err) {
+      persistEnded(err);
+      throw err;
+    }
+  }
+
+  // ── A tool call the provider left as text (DeepSeek's DSML markup) never ran, and the turn
+  // ended as if the model were done: ask it to make the call again, a bounded number of times.
+  let leakedCallRetries = 0;
+  while (hasTools && !signal?.aborted && st.finishReason === "stop" && leakedCallRetries < MAX_LEAKED_CALL_RETRIES) {
+    let resp: { messages: ModelMessage[] };
+    try {
+      resp = (await result.response) as { messages: ModelMessage[] };
+    } catch {
+      break;
+    }
+    const merged = mergePass(resp.messages);
+    if (!endsWithLeakedToolCall(merged)) break;
+    leakedCallRetries++;
+    const cleaned = withoutLeakedToolCalls(merged);
+    const nudge: ModelMessage = { role: "user", content: LEAKED_TOOL_CALL_PROMPT };
+    turnMessages.push(...cleaned, nudge);
+    convo = [...convo, ...cleaned, nudge];
     emit("\n\n");
     result = buildStream(convo);
     try {
