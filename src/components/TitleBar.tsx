@@ -120,7 +120,7 @@ export function TitleBar({
   return (
     <div
       data-tauri-drag-region
-      data-mod-panel
+      data-mod-panel="titlebar"
       // No padding on the right where the window buttons are: the close button reaches the edge,
       // as Windows' own does.
       className={cn("relative z-[60] flex items-center justify-between h-9 shrink-0 pl-2 select-none bg-bg-0", divider && "border-b border-bg-300", isMac ? "pr-2" : "pr-0", isMac && appWindow && !fullscreen && "pl-[78px]")}

@@ -901,6 +901,8 @@ export default function App() {
       {sidebarOpen && (
       <Sidebar
         {...sidebarHandlers}
+        // The chat's top border (a session) or the title bar's divider (a project's) is there.
+        topLine={section === "code" && !!activeChat}
         chats={summaries}
         activeChatId={activeId}
         streamingChatIds={streamingIds}
