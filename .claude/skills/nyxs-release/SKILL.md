@@ -27,9 +27,22 @@ the repo didn't match.
    another one is active.
 4. `git fetch origin` and make sure `main` isn't behind (`git rev-list --left-right --count origin/main...HEAD`).
 
-## Checks (the same ones CI runs)
+## Checks: `npm run ci:local` before the push
 
-`.github/workflows/ci.yml` has three jobs (frontend, e2e, rust); run every step of each, once:
+**The check is one command: `npm run ci:local`** (`scripts/ci-local.mjs`, rule in `NYXS.md`). It
+runs the steps of `.github/workflows/ci.yml` for the areas the change touches, stopping at the
+first failure: fmt, lint, types and build on this PC, and vitest plus the Linux side of Rust in
+Docker on Ubuntu 22.04, as CI runs them (it starts Docker Desktop when it isn't running). That
+Linux pass is what catches tests that pass on Windows and fail on CI (directory order, ports,
+timing). Run it once the work is committed and before `git push`; it must pass.
+
+- The pre-push hook (`.githooks/`, enabled by `npm install`) runs it again on the commits being
+  pushed. Never push with `--no-verify` to skip it.
+- Flags: `--all` (every area), `--e2e` (also Playwright), `--no-linux` (vitest on Windows, no
+  Docker). Read its header for the rest.
+- Don't add other long local runs on top (full suites by hand, `--repeat-each`, benchmarks): it
+  already is the CI run, and every paid CI run that fails costs a fix commit and another run.
+- What it runs, if you need one step alone:
 
 ```bash
 node node_modules/typescript/bin/tsc -p tsconfig.app.json --noEmit   # NOT `tsc -p .`: tsconfig.json has "files": [] and checks nothing
@@ -40,7 +53,7 @@ npx playwright test --workers=2 --reporter=line                       # CI runs 
 cd src-tauri && cargo fmt --check && cargo clippy --all-targets --locked -- -D warnings && cargo test --lib --locked
 ```
 
-All must pass. Fix failures before releasing.
+Fix failures before releasing.
 
 - **`cargo fmt --check` is easy to forget**: CI fails on it in both Rust jobs even when clippy and
   the tests pass. Code written by other sessions often isn't formatted; run `cargo fmt` and
@@ -82,14 +95,14 @@ All must pass. Fix failures before releasing.
      (version files, `changelog.ts`, `changelogI18n/`) for the release commit. For "the rest",
      filter `git status --porcelain | cut -c4-` against the release files. Many small diffs that
      only touch comments are a cleanup: say so in that commit's message.
-   - Before the push, the cheap checks that CI fails on and the user's no-local-tests rule
-     allows: `cargo fmt` in `src-tauri`, the update card's unit test and its audit (see
-     `nyxs-update-card`). A red CI run costs a fix commit and another paid run.
+   - Before the push: the update card's unit test and its audit (see `nyxs-update-card`), then
+     `npm run ci:local` on the committed work (section above). A red CI run costs a fix commit
+     and another paid run.
 2. `node scripts/set-version.mjs X.Y.Z`, then `node scripts/readme-badges.mjs` (the README's
    badges are files in `docs/assets/readme/badges/`: shields.io was too slow for GitHub's image
    proxy and they showed broken; rerun it if one wasn't fetched), then commit them together with the changelog as
    `Release vX.Y.Z: <3-5 highlights, comma separated>`.
-3. `git push origin main`
+3. `npm run ci:local` passes, then `git push origin main` (its pre-push hook checks again).
 4. **Wait for CI on that commit** (`gh run list --workflow CI --limit 1`, then
    `gh run watch <id> --exit-status`, ≈6 min). If it fails, fix and push before tagging: a tag
    on a red commit publishes a release CI never approved, and its fixes only ship in the next one.
