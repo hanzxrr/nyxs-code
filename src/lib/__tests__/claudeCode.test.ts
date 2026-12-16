@@ -142,7 +142,6 @@ vi.mock("@/lib/settingsRuntime", async (importOriginal) => ({
 }));
 
 const {
-  streamClaudeCode,
   fetchClaudeCodeModels,
   ClaudeCodeAuthError,
   CLAUDE_CODE_MODELS,
@@ -153,19 +152,20 @@ const {
   autoUpdateClaudeCode,
   startClaudeCodeMaintenance,
   onClaudeCodeUpdated,
-  compactClaudeCodeSession,
   appendPromptFor,
   cachedClaudePlanUsage,
   claudePlanRefusal,
   claudePlanRefused,
   onClaudePlanUsage,
 } = await import("@/lib/claudeCode");
+// A turn's own code (claudeCode.ts forwards to it once loaded).
+const { streamClaudeCode, compactClaudeCodeSession } = await import("@/lib/claudeCodeTurn");
 
 const { resumePointOf } = await import("@/lib/claudeCodeText");
 const { closeClaudeCodeChat, onClaudeCodeWake } = await import("@/lib/claudeCode");
 const { resetSessionHeadsForTest, sessionHead } = await import("@/lib/claudeCodeHeads");
 const { endClaudeCodeChat, onClaudeCodeSuggestion, live, procs, retire, checkMemory } = await import("@/lib/claudeCodeProcesses");
-const { leaveClaudeCodeAccount, prewarmClaudeCode, prewarmNewClaudeCodeSession } = await import("@/lib/claudeCode");
+const { leaveClaudeCodeAccount, prewarmClaudeCode, prewarmNewClaudeCodeSession } = await import("@/lib/claudeCodeTurn");
 const { addSessionFolder } = await import("@/lib/sessionFolders");
 const { STEER_DETACH_MS } = await import("@/lib/detachedAgents");
 

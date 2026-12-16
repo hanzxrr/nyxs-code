@@ -70,7 +70,8 @@ describe("Claude Code after the app's page reloads", () => {
     stop();
 
     expect(wakes).toEqual([{ sessionId: "s-busy", chatKey: "chat-9", resumed: true }]);
-    expect(shown).toBe("Halfway there. Done.");
+    // The turn's code loads on its first use (claudeCode.ts): the replay waits in the backlog meanwhile.
+    await vi.waitFor(() => expect(shown).toBe("Halfway there. Done."));
   });
 
   it("picks up an idle process quietly, without replaying its last turn", async () => {

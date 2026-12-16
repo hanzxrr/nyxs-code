@@ -45,6 +45,22 @@ export async function needsOnboarding(): Promise<boolean> {
   return true;
 }
 
+/** The answer of `needsOnboarding` started with the rest of the start-up (main.tsx), so the gate
+ *  doesn't ask again after the app mounts. Null where it wasn't asked (no account). */
+let startCheck: Promise<boolean | null> | null = null;
+
+export function setOnboardingCheck(check: Promise<boolean | null>): void {
+  startCheck = check;
+}
+
+/** For the gate: the start's answer, taken once, else a fresh `needsOnboarding`. */
+export async function onboardingNeeded(): Promise<boolean> {
+  const started = startCheck;
+  startCheck = null;
+  const answer = started ? await started.catch(() => null) : null;
+  return answer ?? (await needsOnboarding());
+}
+
 export async function finishOnboarding(skipped: boolean): Promise<void> {
   await updateGlobalConfig({ onboarding: { completedAt: Date.now(), ...(skipped ? { skipped: true } : {}) } });
 }

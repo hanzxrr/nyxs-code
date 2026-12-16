@@ -1,5 +1,5 @@
 import { useEffect, useState, type ReactNode } from "react";
-import { getSession, isSessionEnded, type AuthUser } from "@/lib/auth";
+import { getSession, isSessionEnded, knownSignedInUser, type AuthUser } from "@/lib/auth";
 import { reportDevice } from "@/lib/telemetry";
 import { LoginScreen } from "./LoginScreen";
 import { reloadApp } from "@/lib/reloadCause";
@@ -22,12 +22,35 @@ function devBrowserTab(): boolean {
 
 const DEV_USER: AuthUser = { id: 0, email: "dev@localhost", name: "Dev" };
 
+/** The first state: with a session read from the keychain at start (main.tsx awaits `getToken`
+ *  before mounting), the app shows at once, without waiting for the server's /api/me. */
+function initialState(): AuthState {
+  if (devBrowserTab()) return { status: "in", user: DEV_USER };
+  const known = knownSignedInUser();
+  return known ? { status: "in", user: known } : { status: "checking" };
+}
+
 export function AuthGate({ children }: { children: ReactNode }) {
-  const [state, setState] = useState<AuthState>(() => (devBrowserTab() ? { status: "in", user: DEV_USER } : { status: "checking" }));
+  const [initial] = useState<AuthState>(initialState);
+  const [state, setState] = useState<AuthState>(initial);
+  // Only the first state decides how the check runs.
+  const startedIn = initial.status === "in";
 
   useEffect(() => {
     if (devBrowserTab()) return;
     let alive = true;
+    if (startedIn) {
+      // Asked behind the app. A session the server refuses ends (getSession → endSession) and
+      // SessionNotice asks the user to sign in again without closing what's open.
+      void getSession().then((user) => {
+        if (alive && user && !isSessionEnded()) void reportDevice();
+      });
+      return () => {
+        alive = false;
+      };
+    }
+    // No session in the keychain: as before, the server isn't asked and it's the sign-in screen
+    // (or the account's own, once its session ended).
     getSession().then((user) => {
       if (!alive) return;
       // Revoked or expired since the last time: nothing is open yet, so it's the sign-in screen.
@@ -39,7 +62,7 @@ export function AuthGate({ children }: { children: ReactNode }) {
     return () => {
       alive = false;
     };
-  }, []);
+  }, [startedIn]);
 
   if (state.status === "checking") return null;
   if (state.status === "out") {

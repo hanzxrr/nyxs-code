@@ -1,5 +1,5 @@
 import { PROVIDERS, type ProviderId, type ModelInfo } from "./models";
-import { getSecret, setSecret, deleteSecret, providerSecretAccount } from "./secureStore";
+import { getSecret, getSecrets, setSecret, deleteSecret, providerSecretAccount } from "./secureStore";
 import { getToken, getCurrentUserId } from "./auth";
 import { accountKey } from "./accountScope";
 
@@ -66,8 +66,10 @@ function writeStoredConfig(config: Partial<Record<ProviderId, ProviderConfig>>):
   localStorage.setItem(scopedStorageKey(), JSON.stringify(config));
 }
 
-export async function hydrateProviderKeys(): Promise<void> {
-  await getToken();
+/** Loads the account's API keys into memory. `tokenRead`: the caller has just read the session
+ *  (`getToken`, main.tsx), so the keychain isn't asked for it again. */
+export async function hydrateProviderKeys({ tokenRead = false }: { tokenRead?: boolean } = {}): Promise<void> {
+  if (!tokenRead) await getToken();
   currentUserId = getCurrentUserId();
   for (const id of Object.keys(keyCache) as ProviderId[]) delete keyCache[id];
 
@@ -75,12 +77,12 @@ export async function hydrateProviderKeys(): Promise<void> {
 
   await adoptLegacyProviderData();
 
-  await Promise.all(
-    providerIds().map(async (id) => {
-      const key = await getSecret(scopedAccount(id));
-      if (key) keyCache[id] = key;
-    }),
-  );
+  const ids = providerIds();
+  const keys = await getSecrets(ids.map(scopedAccount));
+  ids.forEach((id, i) => {
+    const key = keys[i];
+    if (key) keyCache[id] = key;
+  });
 }
 
 async function adoptLegacyProviderData(): Promise<void> {

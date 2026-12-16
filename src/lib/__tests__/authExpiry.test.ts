@@ -249,3 +249,24 @@ describe("signing in again", () => {
     expect(a.accountKey("k")).toBe("k::7");
   });
 });
+
+describe("the account known at start, without the server", () => {
+  it("is the saved session's while it lasts, and none once it expired", async () => {
+    secrets.set(SESSION, token());
+    const a = await load();
+    expect(a.knownSignedInUser()).toBeNull();
+    await a.getToken();
+    expect(a.knownSignedInUser()).toMatchObject({ id: 7, email: "u7@example.com" });
+    later(31 * DAY);
+    await a.getToken();
+    expect(a.knownSignedInUser()).toBeNull();
+  });
+
+  it("asks /api/me with a time limit, so a server that never answers can't hold the app", async () => {
+    secrets.set(SESSION, token());
+    const a = await load();
+    await a.getSession();
+    const [, init] = sentTo("/api/me")[0];
+    expect((init as RequestInit).signal).toBeInstanceOf(AbortSignal);
+  });
+});

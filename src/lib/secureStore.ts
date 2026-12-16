@@ -16,6 +16,21 @@ export async function getSecret(account: string): Promise<string | null> {
   }
 }
 
+/** Several secrets in one request, in the order asked (null for each one missing or unreadable).
+ *  At start-up the provider keys are some 30 reads: one request instead of one each. */
+export async function getSecrets(accounts: string[]): Promise<(string | null)[]> {
+  if (!accounts.length) return [];
+  if (!isTauri) return accounts.map((a) => localStorage.getItem(DEV_PREFIX + a));
+  try {
+    const found = await invoke<(string | null)[]>("nyxs_secret_get_many", { accounts });
+    if (Array.isArray(found) && found.length === accounts.length) return found.map((v) => v ?? null);
+  } catch (e) {
+    console.warn("No se pudieron leer los secretos de una vez:", e);
+  }
+  // A backend without the batched read: one by one, as before.
+  return Promise.all(accounts.map(getSecret));
+}
+
 export async function setSecret(account: string, value: string): Promise<void> {
   if (!value.trim()) {
     await deleteSecret(account);

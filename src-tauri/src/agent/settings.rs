@@ -199,6 +199,30 @@ pub fn nyxs_secret_get(app: AppHandle, account: String) -> Result<Option<String>
     secret_get(&app, &account)
 }
 
+/// Reads several secrets in one command, in the order asked. The interface asked for each provider
+/// key on its own at start-up (some 30 requests); one answer is all it needs. A secret it may not
+/// read, or one that fails, comes back as `None`, as `getSecret` treats a failed read.
+#[tauri::command(async)]
+pub fn nyxs_secret_get_many(app: AppHandle, accounts: Vec<String>) -> Vec<Option<String>> {
+    get_many(&accounts, |account| secret_get(&app, account))
+}
+
+fn get_many(
+    accounts: &[String],
+    get: impl Fn(&str) -> Result<Option<String>, String>,
+) -> Vec<Option<String>> {
+    accounts
+        .iter()
+        .map(|account| {
+            interface_may_use(account).ok()?;
+            get(account).unwrap_or_else(|e| {
+                log::warn!("secrets: couldn't read {account}: {e}");
+                None
+            })
+        })
+        .collect()
+}
+
 #[tauri::command(async)]
 pub fn nyxs_secret_set(app: AppHandle, account: String, secret: String) -> Result<(), String> {
     interface_may_use(&account)?;
@@ -209,4 +233,36 @@ pub fn nyxs_secret_set(app: AppHandle, account: String, secret: String) -> Resul
 pub fn nyxs_secret_delete(app: AppHandle, account: String) -> Result<(), String> {
     interface_may_use(&account)?;
     secret_delete(&app, &account)
+}
+
+#[cfg(test)]
+mod tests {
+    use super::get_many;
+
+    #[test]
+    fn get_many_answers_in_order_and_hides_what_the_interface_may_not_read() {
+        let accounts: Vec<String> = [
+            "provider:7:openai",
+            "provider:7:anthropic",
+            "bad",
+            "mcp-oauth:gmail",
+        ]
+        .iter()
+        .map(|s| s.to_string())
+        .collect();
+        let got = get_many(&accounts, |account| match account {
+            "provider:7:openai" => Ok(Some("sk-1".into())),
+            "bad" => Err("locked".into()),
+            "mcp-oauth:gmail" => Ok(Some("token".into())),
+            _ => Ok(None),
+        });
+        assert_eq!(got[0].as_deref(), Some("sk-1"));
+        assert_eq!(got[1], None);
+        assert_eq!(got[2], None, "a failed read is None, not an error for all");
+        assert_eq!(
+            got[3], None,
+            "a connector's token never reaches the interface"
+        );
+        assert_eq!(got.len(), 4);
+    }
 }

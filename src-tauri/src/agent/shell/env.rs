@@ -128,15 +128,25 @@ pub fn allow_local_powershell_scripts() {
     }
 }
 
+/// On Windows, how long after the process starts the agent's PowerShell host is started ahead.
+/// Starting it at once (some 0.3–0.5 s of CPU) competed with WebView2 and the page's scripts while
+/// the window opened; the first command an agent runs comes later, and `acquire` starts a host
+/// itself when none is ready.
+#[cfg(target_os = "windows")]
+const SHELL_WARM_DELAY: Duration = Duration::from_secs(8);
+
 pub fn warm_shell_env() {
     #[cfg(not(target_os = "windows"))]
     std::thread::spawn(|| {
         let _ = login_env();
     });
     #[cfg(target_os = "windows")]
-    if persistent_shell_enabled() {
-        crate::agent::ps_host::warm();
-    }
+    std::thread::spawn(|| {
+        std::thread::sleep(SHELL_WARM_DELAY);
+        if persistent_shell_enabled() {
+            crate::agent::ps_host::warm();
+        }
+    });
 }
 
 pub(crate) fn login_path() -> Option<String> {

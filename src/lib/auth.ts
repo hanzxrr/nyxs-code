@@ -220,6 +220,10 @@ async function authedFetch(path: string, init: RequestInit = {}): Promise<Respon
   return res;
 }
 
+/** A server that doesn't answer (a captive Wi-Fi, a dead connection) must not hold what waits on
+ *  it: past this, what the token says stands. */
+const ME_TIMEOUT_MS = 8_000;
+
 /** Who's signed in, read from the server when it answers. Once the session has ended it's still
  *  the account in use; `isSessionEnded` tells them apart. Null when there's no account. */
 export async function getSession(): Promise<AuthUser | null> {
@@ -228,6 +232,7 @@ export async function getSession(): Promise<AuthUser | null> {
   try {
     const res = await (tauriFetch as unknown as typeof fetch)(`${AUTH_BASE}/api/me`, {
       headers: { Authorization: `Bearer ${token}` },
+      signal: AbortSignal.timeout(ME_TIMEOUT_MS),
     });
     if (res.ok) return (lastUser = (await res.json()) as AuthUser);
     if (await isRefusal(res)) await endSession(token);
@@ -240,6 +245,14 @@ export async function getSession(): Promise<AuthUser | null> {
 function accountUser(): AuthUser | null {
   if (!account) return null;
   return lastUser && String(lastUser.id) === account.uid ? lastUser : { id: Number(account.uid), email: account.email };
+}
+
+/** Who's signed in as far as this page knows, without asking the server: the session read from
+ *  the keychain at start (`getToken`). Null without a live session (none, signed out or ended),
+ *  where only `getSession` can tell. */
+export function knownSignedInUser(): AuthUser | null {
+  if (!live || ended) return null;
+  return accountUser() ?? userFromToken(live.token);
 }
 
 let checking: Promise<unknown> | null = null;

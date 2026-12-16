@@ -1,9 +1,14 @@
 import { useCallback, useEffect, useLayoutEffect, useRef } from "react";
 import { ragConfig, ragIndex, ragServiceAllowed, ragSyncKeywords } from "@/lib/rag";
 import { onRagIndexRequest, setRagRunStatus } from "@/lib/ragStatus";
+import { afterStartup } from "@/lib/splash";
 
-/** Keeps the semantic index of the open folder current when auto-indexing is on: shortly after
- *  the folder opens, and whenever `reindexRag` is called (after a turn that edited files). An
+/** How long after a folder opens its automatic pass runs. A pass walks and reads the whole project
+ *  (Rust works out what changed): at 2 s it ran while the app was still opening. */
+const OPEN_DELAY_MS = 10_000;
+
+/** Keeps the semantic index of the open folder current when auto-indexing is on: a few seconds
+ *  after the folder opens (and the start-up's splash has gone), and whenever `reindexRag` is called (after a turn that edited files). An
  *  automatic pass never runs during a reply: it waits until every reply has ended. Nothing is
  *  embedded for a project whose text may not go to the Nyxs service (ragServiceAllowed), though
  *  its keyword index, built on this PC, is kept current either way (code_search.rs). With
@@ -65,8 +70,14 @@ export function useRagAutoIndex(workspace: string | null, idle: boolean) {
 
   useEffect(() => {
     if (!workspace) return;
-    const id = setTimeout(() => reindexRag(workspace), 2000);
-    return () => clearTimeout(id);
+    let id: ReturnType<typeof setTimeout> | null = null;
+    const cancel = afterStartup(() => {
+      id = setTimeout(() => reindexRag(workspace), OPEN_DELAY_MS);
+    });
+    return () => {
+      cancel();
+      if (id) clearTimeout(id);
+    };
   }, [workspace, reindexRag]);
 
   useEffect(() => onRagIndexRequest((ws) => reindexRag(ws, true)), [reindexRag]);

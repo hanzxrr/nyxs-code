@@ -24,6 +24,30 @@ export function whenSplashGone(run: () => void): void {
   listeners.add(done);
 }
 
+/**
+ * Runs `run` once the splash has gone and the page is idle (at most `timeoutMs` after that):
+ * start-up work nothing on screen needs yet, such as reading model lists again, CLI maintenance or
+ * background servers, which otherwise ran while the window was opening. Answers a cancel.
+ */
+export function afterStartup(run: () => void, timeoutMs = 3000): () => void {
+  let cancelled = false;
+  let idle: number | null = null;
+  let timer: ReturnType<typeof setTimeout> | null = null;
+  whenSplashGone(() => {
+    if (cancelled) return;
+    const go = () => {
+      if (!cancelled) run();
+    };
+    if (typeof window.requestIdleCallback === "function") idle = window.requestIdleCallback(go, { timeout: timeoutMs });
+    else timer = setTimeout(go, 500);
+  });
+  return () => {
+    cancelled = true;
+    if (idle !== null && typeof window.cancelIdleCallback === "function") window.cancelIdleCallback(idle);
+    if (timer) clearTimeout(timer);
+  };
+}
+
 export function useSplashUp(): boolean {
   return useSyncExternalStore(
     (l) => { listeners.add(l); return () => listeners.delete(l); },

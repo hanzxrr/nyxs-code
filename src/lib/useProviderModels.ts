@@ -8,10 +8,13 @@ import { listenForRequests, startMcpBridge } from "@/lib/mcpBridge";
 import { PROVIDERS, type ProviderId } from "@/lib/models";
 import { fetchProviderModelsWithRetry } from "@/lib/providerModels";
 import { saveSettings, type Settings } from "@/lib/settings";
+import { afterStartup } from "@/lib/splash";
 
 /** Keeps the settings saved and every connected provider's model list up to date: Claude Code
  *  and the agent CLIs read again once per app run, API providers fetched when they have a key
- *  but no list yet. */
+ *  but no list yet. The once-per-run reads and the CLIs' maintenance wait for the splash to go
+ *  and the page to be idle (`afterStartup`): each starts a CLI process, and the saved lists
+ *  serve meanwhile. */
 export function useProviderModels(settings: Settings, setSettings: Dispatch<SetStateAction<Settings>>) {
   useEffect(() => saveSettings(settings), [settings]);
   useEffect(() => { void warmModelRegistry(); }, []);
@@ -21,18 +24,31 @@ export function useProviderModels(settings: Settings, setSettings: Dispatch<SetS
   const claudeCodeReady = Boolean(settings["claude-code"]?.apiKey?.trim() && settings["claude-code"]?.models?.length);
   useEffect(() => {
     if (!claudeCodeReady || claudeModelsRefreshed.current) return;
-    claudeModelsRefreshed.current = true;
-    void fetchClaudeCodeModels().then(
-      (models) =>
-        setSettings((prev) => {
-          const cfg = prev["claude-code"];
-          const valid = new Set(models.map((m) => m.id));
-          return { ...prev, "claude-code": { ...cfg, models, enabled: (cfg.enabled ?? []).filter((id) => valid.has(id)) } };
-        }),
-      () => { /* keep the saved list */ },
-    );
+    return afterStartup(() => {
+      if (claudeModelsRefreshed.current) return;
+      claudeModelsRefreshed.current = true;
+      void fetchClaudeCodeModels().then(
+        (models) =>
+          setSettings((prev) => {
+            const cfg = prev["claude-code"];
+            const valid = new Set(models.map((m) => m.id));
+            return { ...prev, "claude-code": { ...cfg, models, enabled: (cfg.enabled ?? []).filter((id) => valid.has(id)) } };
+          }),
+        () => { /* keep the saved list */ },
+      );
+    });
   }, [claudeCodeReady, setSettings]);
-  useEffect(() => (claudeCodeReady ? startClaudeCodeMaintenance() : undefined), [claudeCodeReady]);
+  useEffect(() => {
+    if (!claudeCodeReady) return;
+    let stop: (() => void) | null = null;
+    const cancel = afterStartup(() => {
+      stop = startClaudeCodeMaintenance();
+    });
+    return () => {
+      cancel();
+      stop?.();
+    };
+  }, [claudeCodeReady]);
 
   // The agent CLIs: their model lists (names, context windows, reasoning levels) read again
   // once per app run, which also drops the stand-in an older list kept.
@@ -40,11 +56,13 @@ export function useProviderModels(settings: Settings, setSettings: Dispatch<SetS
   const connectedClis = (Object.keys(AGENT_CLI_PROVIDERS) as ProviderId[]).filter((id) => settings[id]?.apiKey?.trim()).join(",");
   // DeepSeek Harness lists the models its API key gives access to.
   const deepseekCliKey = settings["deepseek-cli"]?.apiKey;
-  // Their bridge to Nyxs' own tools listens from the start: Antigravity may call the browser
-  // as soon as it runs, before anything in this page asked for the bridge.
+  // Their bridge to Nyxs' own tools: this page listens from the start, as Antigravity may call
+  // the browser as soon as it runs. The bridge itself starts after the splash: a turn that
+  // needs it earlier starts it on its own (`startMcpBridge` from acpMcpServers and the like).
   useEffect(() => {
     listenForRequests();
-    if (connectedClis) void startMcpBridge().catch(() => undefined);
+    if (!connectedClis) return;
+    return afterStartup(() => void startMcpBridge().catch(() => undefined));
   }, [connectedClis]);
   const refreshCliModels = useCallback(
     (id: ProviderId) => {
@@ -64,11 +82,15 @@ export function useProviderModels(settings: Settings, setSettings: Dispatch<SetS
     [deepseekCliKey, setSettings],
   );
   useEffect(() => {
-    for (const id of connectedClis.split(",").filter(Boolean) as ProviderId[]) {
-      if (cliModelsRefreshed.current.has(id)) continue;
-      cliModelsRefreshed.current.add(id);
-      refreshCliModels(id);
-    }
+    const due = (connectedClis.split(",").filter(Boolean) as ProviderId[]).filter((id) => !cliModelsRefreshed.current.has(id));
+    if (!due.length) return;
+    return afterStartup(() => {
+      for (const id of due) {
+        if (cliModelsRefreshed.current.has(id)) continue;
+        cliModelsRefreshed.current.add(id);
+        refreshCliModels(id);
+      }
+    });
   }, [connectedClis, refreshCliModels]);
   // Codex only lists the models its installed version knows: kept current, its list is read
   // again after each update.

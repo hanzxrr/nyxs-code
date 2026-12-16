@@ -1,16 +1,31 @@
-import type React from "react";
+import { useSyncExternalStore, type CSSProperties } from "react";
 import { cn } from "@/lib/utils";
-import seti from "@/assets/seti/vs-seti-icon-theme.json";
 
 // VS Code's default file icon theme (Seti), copied from microsoft/vscode
 // extensions/theme-seti/icons. Glyphs live in one font (@font-face in index.css);
 // the JSON maps names to glyph + colour.
 type Defs = Record<string, { fontCharacter: string; fontColor?: string }>;
 type Assoc = { file?: string; fileNames?: Record<string, string>; fileExtensions?: Record<string, string>; languageIds?: Record<string, string> };
+type Theme = { defs: Defs; dark: Assoc; light: Assoc };
 
-const defs = seti.iconDefinitions as Defs;
-const dark = seti as Assoc;
-const light = seti.light as Assoc;
+// The theme (some 45 KB) loads as its own chunk, asked for as soon as this module runs rather than
+// parsed with the app's start; the few icons drawn before it arrives get theirs a moment later.
+let theme: Theme | null = null;
+const waiting = new Set<() => void>();
+void import("@/assets/seti/vs-seti-icon-theme.json")
+  .then(({ default: seti }) => {
+    theme = { defs: seti.iconDefinitions as Defs, dark: seti as Assoc, light: seti.light as Assoc };
+    for (const notify of waiting) notify();
+    waiting.clear();
+  })
+  .catch((e) => console.warn("The file icons' theme didn't load:", e));
+
+function onTheme(notify: () => void): () => void {
+  if (theme) return () => {};
+  waiting.add(notify);
+  return () => waiting.delete(notify);
+}
+const currentTheme = () => theme;
 
 // VS Code resolves most common files through their language, not their extension,
 // so the extensions that language contributions claim are mapped here.
@@ -59,7 +74,7 @@ function lookup(a: Assoc, name: string, lang: string | undefined): string | unde
 const cache = new Map<string, { char: string; dark?: string; light?: string }>();
 
 // The light variant only recolours: every light override points at the same glyph as its dark one.
-function iconFor(name: string) {
+function iconFor({ defs, dark, light }: Theme, name: string) {
   const lower = name.toLowerCase();
   const hit = cache.get(lower);
   if (hit) return hit;
@@ -79,7 +94,8 @@ function iconFor(name: string) {
 
 /** File icon from VS Code's Seti theme, picked from the file's name, extension or language. */
 export function FileIcon({ name, className }: { name: string; className?: string }) {
-  const icon = iconFor(name);
+  const loaded = useSyncExternalStore(onTheme, currentTheme, currentTheme);
+  const icon = loaded ? iconFor(loaded, name) : null;
   return (
     <span
       aria-hidden
@@ -89,9 +105,9 @@ export function FileIcon({ name, className }: { name: string; className?: string
         className,
       )}
       // 150% of the row's text, the size VS Code declares for this font.
-      style={{ fontFamily: "seti", fontSize: "150%", "--seti-dark": icon.dark, "--seti-light": icon.light } as React.CSSProperties}
+      style={{ fontFamily: "seti", fontSize: "150%", "--seti-dark": icon?.dark, "--seti-light": icon?.light } as CSSProperties}
     >
-      {icon.char}
+      {icon?.char}
     </span>
   );
 }

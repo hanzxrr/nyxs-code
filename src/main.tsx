@@ -6,10 +6,12 @@ import "./index.css";
 import App from "./App";
 import { AuthGate } from "./components/AuthGate";
 import { ErrorBoundary } from "./components/ErrorBoundary";
+import { MotionFeatures } from "./components/MotionFeatures";
 import { SessionNotice } from "./components/SessionNotice";
 import { WorkGuard } from "./components/WorkGuard";
 import { MissedRoutines } from "./components/scheduled/MissedRoutines";
 import { OnboardingGate } from "./components/onboarding/OnboardingGate";
+import { needsOnboarding, setOnboardingCheck } from "./lib/onboarding";
 import { invoke } from "@/lib/ipc";
 import { initTheme, restorePersistedTheme } from "./lib/theme";
 import { installFrontendLogging } from "./lib/logs";
@@ -45,14 +47,16 @@ function mount(): void {
   createRoot(document.getElementById("root")!).render(
     <StrictMode>
       <ErrorBoundary>
-        <AuthGate>
-          <OnboardingGate>
-            <App />
-            <SessionNotice />
-            <WorkGuard />
-            <MissedRoutines />
-          </OnboardingGate>
-        </AuthGate>
+        <MotionFeatures>
+          <AuthGate>
+            <OnboardingGate>
+              <App />
+              <SessionNotice />
+              <WorkGuard />
+              <MissedRoutines />
+            </OnboardingGate>
+          </AuthGate>
+        </MotionFeatures>
       </ErrorBoundary>
     </StrictMode>,
   );
@@ -63,18 +67,18 @@ function mount(): void {
   const language = loadLanguage(getLanguage());
   // Asked now, answered by the time the rest is ready.
   const headlessArgs = invoke<HeadlessArgs | null>("nyxs_headless_args").catch(() => null);
-  // First, alone: 001 moves the API keys to the keychain the next step reads, and 002 has always
-  // written the settings before the account is set.
-  try {
-    await runMigrations();
-  } catch (err) {
+  // The session token, read from the keychain once for everything below. It doesn't depend on
+  // the migrations (none touches the session), so it's read alongside them.
+  const token = getToken().catch(() => null);
+  // 001 moves the API keys to the keychain the keys step reads, and 002 has always written the
+  // settings before the account is set: both wait for them.
+  const migrated = runMigrations().catch((err) => {
     console.error("Las migraciones de configuración fallaron", err);
-  }
-  // The provider keys and the account's setup don't wait for each other. The account comes from
-  // the session token, which `hydrateProviderKeys` also reads first.
-  const account = (async () => {
+  });
+  const ready = Promise.all([token, migrated]);
+  // The provider keys and the account's setup don't wait for each other.
+  const account = ready.then(async () => {
     try {
-      await getToken().catch(() => null);
       await invoke("nyxs_set_account", { account: getCurrentUserId() });
       await adoptLegacyAccountData();
       await moveConnectorSecrets();
@@ -82,19 +86,29 @@ function mount(): void {
     } catch (err) {
       console.error("No se pudo inicializar el aislamiento por cuenta", err);
     }
-    // The account's settings, once its data is in place.
-    try {
-      await refreshNotificationPrefs();
-    } catch (err) {
-      console.error("No se pudieron cargar las preferencias de notificación", err);
-    }
-  })();
-  const keys = hydrateProviderKeys().catch((err) => {
-    console.error("No se pudieron cargar las API keys del keychain", err);
   });
+  const keys = ready
+    .then(() => hydrateProviderKeys({ tokenRead: true }))
+    .catch((err) => {
+      console.error("No se pudieron cargar las API keys del keychain", err);
+    });
+  // The welcome pages' question reads the account's config and chats, so it starts once the
+  // account is set, while the keys load; the gate takes its answer without asking again. Only
+  // in the window and with an account, where the gate asked it before.
+  setOnboardingCheck(
+    Promise.all([account, headlessArgs]).then(([, headless]) =>
+      !headless && getCurrentUserId() ? needsOnboarding().catch(() => false) : null,
+    ),
+  );
   const [headless] = await Promise.all([headlessArgs, account, keys, language]);
+  // The account's notification settings, once its data is in place: nothing drawn at start
+  // needs them before a notification goes out, so the window doesn't wait for them.
+  const notificationPrefs = refreshNotificationPrefs().catch((err) => {
+    console.error("No se pudieron cargar las preferencias de notificación", err);
+  });
   if (headless) {
     playSplash();
+    await notificationPrefs;
     // A run without the window: the agent is all it does, so it loads it at once.
     const { runHeadless } = await import("./headless");
     await runHeadless(headless);
