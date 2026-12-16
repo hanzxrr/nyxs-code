@@ -125,6 +125,35 @@ describe("runAgentTurn", () => {
     expect(last).not.toContain("step limit");
   });
 
+  it("asks again for a tool call the provider left as DSML text, instead of ending the turn there", async () => {
+    let runs = 0;
+    const echo = tool({ description: "echo", inputSchema: z.object({ n: z.number() }), execute: async ({ n }) => (runs++, `echo ${n}`) });
+    const leaked = "I will run the check now.</｜DSML｜ parameter>\n</｜DSML｜ invoke>\n</｜DSML｜ calls>";
+    const { model, prompts } = scripted((prompt, n) => {
+      if (n === 1) return [...text(leaked), finish("stop")];
+      if (n === 2 && lastUserText(prompt).includes("plain text")) return [call("c2", "Echo", { n: 2 }), finish("tool-calls")];
+      return [...text("Check done."), finish("stop")];
+    });
+    const { out, saved } = await run(model, { Echo: echo });
+    expect(prompts).toHaveLength(3);
+    expect(runs).toBe(1);
+    expect(out).toContain("Check done.");
+    // The model never sees its markup again, and the next turn keeps neither it nor the prompt's echo.
+    expect(JSON.stringify(prompts[1])).not.toContain("DSML｜ calls");
+    expect(JSON.stringify(saved.at(-1))).toContain("I will run the check now.");
+  });
+
+  it("gives up on DSML text after two retries, so a model that keeps writing it can't loop", async () => {
+    const echo = tool({ description: "echo", inputSchema: z.object({ n: z.number() }), execute: async ({ n }) => `echo ${n}` });
+    const { model, prompts } = scripted(() => [...text("Again.</｜DSML｜ invoke>"), finish("stop")]);
+    const { saved } = await run(model, { Echo: echo });
+    expect(prompts).toHaveLength(3);
+    // What the next turn's model gets keeps the replies but not their markup, the last one too.
+    const replies = JSON.stringify(saved.at(-1)!.filter((m) => m.role === "assistant"));
+    expect(replies).toContain("Again.");
+    expect(replies).not.toContain("DSML");
+  });
+
   it("relieves the context right after a step near the window, even when the stream reads behind", async () => {
     const { invoke } = await import("@tauri-apps/api/core");
     // Reading the file for the edit card holds the stream's reader back while the SDK goes on.

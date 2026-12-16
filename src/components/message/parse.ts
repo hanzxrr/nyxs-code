@@ -1,3 +1,4 @@
+import { LEAKED_TOOL_CALL_RE } from "@/lib/leakedToolCall";
 import { stripPrCreatedTags } from "@/lib/prCreatedTag";
 
 export type Segment =
@@ -102,7 +103,9 @@ export function parseMessage(text: string, cacheKey?: string): { segments: Segme
       seg.content = stripPrCreatedTags(
         seg.content
           .replace(/<(mm:)?think>[\s\S]*?<\/(mm:)?think>/gi, "")
-          .replace(/<\/?(mm:)?think>/gi, ""),
+          .replace(/<\/?(mm:)?think>/gi, "")
+          // A tool call the provider left as text: the turn asks for it again, the reader needn't see it.
+          .replace(LEAKED_TOOL_CALL_RE, ""),
       );
     }
   }
