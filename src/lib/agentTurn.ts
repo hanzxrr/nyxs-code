@@ -43,7 +43,7 @@ import {
 import { toModelMessage, type ChatTurn, type CacheStats } from "./turnInput";
 import { isWrapUpTool } from "./turnWrapUp";
 import { endsWithLeakedToolCall, LEAKED_TOOL_CALL_PROMPT, MAX_LEAKED_CALL_RETRIES, withoutLeakedToolCalls } from "./leakedToolCall";
-import { TurnContext, createCompactor, type Compacted } from "./turnContext";
+import { TurnContext, createCompactor, type Compacted, type Precompaction } from "./turnContext";
 import { askAboutLoop, guardDoomLoops } from "./turnTools";
 import { createTurnHooks, guardWithPreToolUse } from "./turnHooks";
 import { buildTurnInjections, fireTurnHooks } from "./turnInjections";
@@ -107,6 +107,8 @@ export interface StreamChatOptions {
   /** Told with the user's message: who else is working in the project (room/roomMail.ts). */
   teamNote?: string;
   onCompacted?: (c: Compacted) => void;
+  /** The history's first turns, summarized after the last turn (precompactChat). */
+  precompacted?: Promise<Precompaction | null>;
   /** Claude Code finished compacting its own session; `preTokens` is the context before, when it says. */
   onNativeCompacted?: (c: { preTokens?: number }) => void;
   /** `native`: Claude Code compacting its own session, rather than Nyxs summarising the chat. */
@@ -292,6 +294,7 @@ async function agentTurn(
     onReshaped: refreshVisibleReads,
     onPruneToolResults,
     onCompacted,
+    precompacted: chatOptions.precompacted,
     signal,
   });
 

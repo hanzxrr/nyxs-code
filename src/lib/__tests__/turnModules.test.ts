@@ -248,6 +248,54 @@ describe("TurnContext", () => {
     expect(compact).not.toHaveBeenCalled();
   });
 
+  it("takes the summary the last turn made ahead instead of summarizing before the request", async () => {
+    const big: ModelMessage[] = [
+      { role: "user", content: "x".repeat(400_000) },
+      { role: "assistant", content: "y".repeat(400_000) },
+      { role: "user", content: "do the task" },
+    ];
+    const compact = vi.fn(async () => "<summary>now</summary>");
+    const compacted: Compacted[] = [];
+    const ctx = new TurnContext({
+      budget: compactionBudget(200_000, 8_000),
+      overheadTokens: 1_000,
+      systemMessages: sys,
+      historyTurns: 3,
+      compact,
+      onReshaped: vi.fn(),
+      onCompacted: (c) => compacted.push(c),
+      precompacted: Promise.resolve({ turns: 2, summary: "<summary>made ahead</summary>" }),
+    });
+    const fitted = await ctx.fitHistory(big, [0, 1, 2]);
+    expect(compact).not.toHaveBeenCalled();
+    expect(JSON.stringify(fitted.messages[0])).toContain("made ahead");
+    expect(fitted.messages.at(-1)).toBe(big[2]);
+    expect(compacted[0]).toMatchObject({ turns: 2, summary: "<summary>made ahead</summary>" });
+  });
+
+  it("summarizes as before when what was made ahead doesn't make the history fit", async () => {
+    const big: ModelMessage[] = [
+      { role: "user", content: "x".repeat(400_000) },
+      { role: "assistant", content: "y".repeat(400_000) },
+      { role: "user", content: "z".repeat(400_000) },
+      { role: "user", content: "do the task" },
+    ];
+    const compact = vi.fn(async () => "<summary>now</summary>");
+    const ctx = new TurnContext({
+      budget: compactionBudget(200_000, 8_000),
+      overheadTokens: 1_000,
+      systemMessages: sys,
+      historyTurns: 4,
+      compact,
+      onReshaped: vi.fn(),
+      // Only the first turn: the two after it are still past the trigger.
+      precompacted: Promise.resolve({ turns: 1, summary: "<summary>made ahead</summary>" }),
+    });
+    const fitted = await ctx.fitHistory(big, [0, 1, 2, 3]);
+    expect(compact).toHaveBeenCalled();
+    expect(JSON.stringify(fitted.messages[0])).toContain("now");
+  });
+
   it("after an overflow, summarizes what precedes the anchor and keeps the rest", async () => {
     const { ctx, compact, compacted } = make();
     ctx.setAnchor(2);

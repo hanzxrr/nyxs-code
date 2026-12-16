@@ -15,6 +15,7 @@ import type { EffortLevel } from "@/lib/effort";
 import { getLanguage, getTranslations, localizedError } from "@/lib/i18n";
 import { forgetApiTurn, rememberApiTurn } from "@/lib/interruptedTurns";
 import { trackAgentWrites } from "@/lib/agentWrites";
+import { startPrecompaction, takePrecompaction } from "@/lib/precompact";
 import { createAutoOpener } from "@/lib/autoOpenFiles";
 import { contestedShellFiles, fileActivity, noteToolActivity } from "@/lib/fileActivity";
 import {
@@ -360,9 +361,12 @@ export async function runAssistantTurn(turn: AssistantTurn, env: TurnEnv): Promi
     const cli = turnModel ? agentCliOf(turnModel.provider) : undefined;
     const teamNote = turn.attachSession ? undefined : await roomTurnStarted(chatId, roomWs, !!cli && cli !== "codex");
     const { streamChat } = await loadAgent();
+    // A summary the last turn made ahead, for this one to take if its history needs compacting.
+    const precompacted = takePrecompaction(env.liveChat(chatId), turn.modelId);
     await streamChat({
       modelId: turn.modelId,
       teamNote,
+      precompacted,
       history: turn.history,
       settings: env.settings,
       onChunk: (delta) => {
@@ -514,6 +518,20 @@ export async function runAssistantTurn(turn: AssistantTurn, env: TurnEnv): Promi
     releaseComputer(chatId);
     env.clearPreapproval(chatId);
     const outcome: TurnOutcome = controller.signal.aborted ? "stopped" : turnErrorBody ? "error" : "done";
+    const ended = env.liveChat(chatId);
+    if (outcome === "done" && ended && !turn.attachSession) {
+      const mode = env.permissionMode();
+      startPrecompaction({
+        chat: ended,
+        modelId: turn.modelId,
+        settings: env.settings,
+        usedTokens: ended.contextTokens ?? 0,
+        workspace,
+        planMode: mode === "plan",
+        confirmBeforeWrite: mode === "ask",
+        effort: turn.effort ?? ended.effort ?? env.effort(),
+      });
+    }
     // A project's thread the usage limit cut goes on by itself once it resets (limitContinue.ts):
     // set before the turn's end is told, which then doesn't report it as failed.
     const hit = limitHit as { until: number | null } | null;

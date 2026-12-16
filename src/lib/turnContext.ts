@@ -118,7 +118,16 @@ export interface TurnContextOptions {
   onReshaped: (visible: ModelMessage[]) => void;
   onPruneToolResults?: (prune: PruneMap) => void;
   onCompacted?: (c: Compacted) => void;
+  /** A summary of the history's first turns made after the last turn (precompactChat), used
+   *  instead of summarizing now when the history needs it and it makes the history fit. */
+  precompacted?: Promise<Precompaction | null>;
   signal?: AbortSignal;
+}
+
+/** The first `turns` turns of the history, summarized ahead. */
+export interface Precompaction {
+  turns: number;
+  summary: string;
 }
 
 /** Earlier turns replaced by a summary. The tokens are estimates of the request's size before
@@ -189,6 +198,18 @@ export class TurnContext {
       emitEvent({ type: "compaction.triggered", kind: "micro", clearedCount: plan.added, clearedTokens: plan.freedTokens });
       used = this.estimateUsed(messages);
       reshaped = true;
+    }
+    const early = used > budget.trigger && historyTurns > 1 ? await this.o.precompacted?.catch(() => null) : null;
+    if (early && early.turns >= 1 && early.turns < turnStarts.length) {
+      const fitted: ModelMessage[] = [{ role: "user", content: getContinuationMessage(early.summary) }, ...messages.slice(turnStarts[early.turns])];
+      const after = this.estimateUsed(fitted);
+      if (after <= budget.trigger) {
+        messages = fitted;
+        this.o.onCompacted?.({ summary: early.summary, turns: early.turns, beforeTokens: used, afterTokens: after });
+        emitEvent({ type: "compaction.triggered", kind: "summary" });
+        used = after;
+        reshaped = true;
+      }
     }
     if (used > budget.trigger && historyTurns > 1) {
       const turnTokens = turnStarts.map((s, i) => estimateMessageTokens(messages.slice(s, turnStarts[i + 1] ?? messages.length)));

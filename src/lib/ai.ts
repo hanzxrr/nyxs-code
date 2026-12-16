@@ -1,13 +1,15 @@
 import type { ModelMessage } from "ai";
 import { callModel } from "./callModel";
-import { getModel, PROVIDERS, type ProviderId } from "./models";
+import { getContextWindow, getModel, PROVIDERS, type ProviderId } from "./models";
 import { type Settings } from "./settings";
 import { effortRank, type EffortLevel } from "./effort";
 import { compactPromptWithFocus, formatCompactSummary } from "./compact";
 import { streamClaudeCode, ClaudeCodeAuthError } from "./claudeCode";
-import { MissingKeyError, buildModel, isTauri, thinkingOptions } from "./modelClient";
+import { COMPAT_MAX_OUTPUT_TOKENS, MissingKeyError, buildModel, isTauri, thinkingOptions } from "./modelClient";
 import { serializeTurnsForSummary, type ChatTurn } from "./turnInput";
-import { createCompactor, dropOldest } from "./turnContext";
+import { createCompactor, dropOldest, type Precompaction } from "./turnContext";
+import { chooseCompactionCut, compactionBudget } from "./contextBudget";
+import { estimateMessageTokens } from "./microcompact";
 import { prepareTurnRequest } from "./turnRequest";
 import { collectText } from "./turnStream";
 import { isContextOverflowError } from "./turnSupport";
@@ -174,6 +176,26 @@ export async function summarizeChatPrefix(o: ChatPrefixSummary): Promise<string>
     callOptions: req.callOptions,
   });
   return compact(req.messages.slice(0, end > 0 ? end : req.messages.length), compactPromptWithFocus(o.focus));
+}
+
+/** Share of the compaction trigger past which a finished turn summarizes the history ahead. */
+const PRECOMPACT_RATIO = 0.75;
+
+/** After a turn whose request passed 75% of the size that triggers compaction: summarizes the
+ *  turns the next one would, now, while the prompt cache the turn just wrote is warm, so the next
+ *  turn doesn't wait 20 to 90 s for it before its first token (TurnContext.fitHistory takes it).
+ *  `history` is the chat as its next turn will start; null when there's nothing to do. */
+export async function precompactChat(o: Omit<ChatPrefixSummary, "keep" | "focus"> & { usedTokens: number }): Promise<Precompaction | null> {
+  const model = getModel(o.modelId, o.settings);
+  // A server on the user's machine would serve it at the same time as their next message.
+  if (!model || !summarizesWithTurnPrefix(o.modelId, o.settings) || PROVIDERS[model.provider]?.local) return null;
+  const budget = compactionBudget(getContextWindow(model), COMPAT_MAX_OUTPUT_TOKENS);
+  if (o.usedTokens < budget.trigger * PRECOMPACT_RATIO) return null;
+  const turnTokens = o.history.map((t) => estimateMessageTokens(t.messages?.length ? t.messages : [{ role: t.role, content: t.content } as ModelMessage]));
+  const turns = chooseCompactionCut(turnTokens, budget.keep);
+  if (turns < 1) return null;
+  const summary = await summarizeChatPrefix({ ...o, keep: o.history.length - turns });
+  return summary.trim() ? { turns, summary } : null;
 }
 
 /** One question to the chat's own model, whatever runs it (an API, Claude Code or another agent
