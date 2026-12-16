@@ -31,17 +31,38 @@ export interface InputDraft {
 
 const DRAFTS_STORAGE_KEY = "nyxs.inputDrafts";
 const drafts = new Map<string, InputDraft>();
+/** How long typing waits before the texts go to sessionStorage. */
+const STORE_DELAY_MS = 400;
 
-/** Only the text survives a reload (sessionStorage); files and picks live in memory. */
+/** Only the text survives a reload (sessionStorage); files and picks live in memory. The texts
+ *  are read from storage once and kept here: every key used to read, parse and write back every
+ *  session's draft. */
+let texts: Record<string, string> | null = null;
+let storeTimer: ReturnType<typeof setTimeout> | null = null;
+
 function storedDraftTexts(): Record<string, string> {
+    if (texts) return texts;
     try {
         const raw = sessionStorage.getItem(DRAFTS_STORAGE_KEY);
         const parsed = raw ? (JSON.parse(raw) as unknown) : null;
-        return parsed && typeof parsed === "object" ? (parsed as Record<string, string>) : {};
+        texts = parsed && typeof parsed === "object" ? (parsed as Record<string, string>) : {};
     } catch {
-        return {};
+        texts = {};
     }
+    return texts;
 }
+
+/** Writes the texts now: before the page goes (a reload), or when the delay is up. */
+export function flushDraftTexts(): void {
+    if (storeTimer) clearTimeout(storeTimer);
+    storeTimer = null;
+    if (!texts) return;
+    try {
+        sessionStorage.setItem(DRAFTS_STORAGE_KEY, JSON.stringify(texts));
+    } catch { /* storage full or unavailable: the in-memory draft still holds */ }
+}
+
+if (typeof window !== "undefined") window.addEventListener("pagehide", flushDraftTexts);
 
 export function loadDraft(key: string): InputDraft | null {
     const kept = drafts.get(key);
@@ -54,10 +75,9 @@ export function saveDraft(key: string, draft: InputDraft): void {
     const empty = !draft.message && !draft.files.length && !draft.pastedContent.length && !draft.elements.length;
     if (empty) drafts.delete(key);
     else drafts.set(key, draft);
-    try {
-        const texts = storedDraftTexts();
-        if (draft.message) texts[key] = draft.message;
-        else delete texts[key];
-        sessionStorage.setItem(DRAFTS_STORAGE_KEY, JSON.stringify(texts));
-    } catch { /* storage full or unavailable: the in-memory draft still holds */ }
+    const all = storedDraftTexts();
+    if ((all[key] ?? "") === draft.message) return;
+    if (draft.message) all[key] = draft.message;
+    else delete all[key];
+    storeTimer ??= setTimeout(flushDraftTexts, STORE_DELAY_MS);
 }
