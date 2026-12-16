@@ -213,9 +213,11 @@ export async function runAssistantTurn(turn: AssistantTurn, env: TurnEnv): Promi
   env.bumpRecent(chatId);
   env.clearPreapproval(chatId);
 
-  if (workspace && turn.snapshotId) {
-    await fileHistoryMakeSnapshot(env.fileHistory(chatId), workspace, chatId, turn.snapshotId);
-  }
+  // The rewind point of this turn: it backs up every file the chat has touched, so the request
+  // doesn't wait for it, only the turn's first tool does (through the gate, which every tool asks
+  // before it runs, and before a file is written): nothing can change a file before it's taken.
+  const snapshotTaken: Promise<void> =
+    workspace && turn.snapshotId ? fileHistoryMakeSnapshot(env.fileHistory(chatId), workspace, chatId, turn.snapshotId).catch(() => undefined) : Promise.resolve();
   // How the agent leaves each file it writes, so "Revertir" can tell when someone changed it since.
   const agentWrites = workspace && turn.snapshotId ? trackAgentWrites(chatId, workspace, turn.snapshotId, env.fileHistory(chatId)) : null;
 
@@ -386,7 +388,7 @@ export async function runAssistantTurn(turn: AssistantTurn, env: TurnEnv): Promi
       onContext,
       planMode: mode === "plan",
       permissionMode: mode,
-      gate: worktreeGate(turn, env, patchChat, withThreadScope(chatId, (toolName, input) => env.gate(chatId, toolName, input))),
+      gate: worktreeGate(turn, env, patchChat, withThreadScope(chatId, (toolName, input) => snapshotTaken.then(() => env.gate(chatId, toolName, input)))),
       // A worktree made on this turn's first write: its tools may write there from then on.
       extraRoots: pendingTree ? [pendingTree] : undefined,
       onTodos: (todos) => patchReply((m) => ({ ...m, todos })),
@@ -412,6 +414,7 @@ export async function runAssistantTurn(turn: AssistantTurn, env: TurnEnv): Promi
             turnEditedFiles = true;
             turnFiles.add(absPath);
             env.filesChanged();
+            await snapshotTaken;
             await fileHistoryTrackEdit(env.fileHistory(chatId), workspace, chatId, absPath);
           }
         : undefined,

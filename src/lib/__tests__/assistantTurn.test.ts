@@ -18,6 +18,8 @@ const fake = vi.hoisted(() => ({
   run: async (_o: StreamOptions): Promise<void> => {},
   notified: [] as string[],
   running: {} as Record<string, { modelId: string; thinking: boolean }>,
+  /** The turn's rewind snapshot. */
+  snapshot: async (): Promise<void> => {},
 }));
 
 vi.mock("@/lib/ai", () => {
@@ -43,7 +45,7 @@ vi.mock("@/lib/prArchive", () => ({ PR_OPENING_TOOL_RE: /^$/,
 }));
 vi.mock("@/lib/review/store", () => ({ reviewStore: { track: async () => {}, refresh: async () => {} } }));
 vi.mock("@/lib/fileHistory", () => ({
-  fileHistoryMakeSnapshot: async () => {},
+  fileHistoryMakeSnapshot: () => fake.snapshot(),
   fileHistoryRecordShellChange: () => {},
   fileHistoryTrackEdit: async () => {},
 }));
@@ -103,9 +105,28 @@ beforeEach(() => {
   fake.run = async () => {};
   fake.notified = [];
   fake.running = {};
+  fake.snapshot = async () => {};
 });
 
 describe("runAssistantTurn", () => {
+  it("sends the request before the rewind snapshot is taken, and runs no tool until it is", async () => {
+    const { env, turn } = setup();
+    let taken!: () => void;
+    fake.snapshot = () => new Promise<void>((resolve) => (taken = resolve));
+    const order: string[] = [];
+    fake.run = async (o) => {
+      order.push("request");
+      const gate = o.gate as (tool: string, input: unknown) => Promise<boolean>;
+      const allowed = gate("Write", { file_path: "/ws/a.ts" }).then(() => order.push("tool"));
+      await new Promise((r) => setTimeout(r, 0));
+      order.push("snapshot");
+      taken();
+      await allowed;
+    };
+    await runAssistantTurn({ ...turn, snapshotId: "u1" } as never, env);
+    expect(order).toEqual(["request", "snapshot", "tool"]);
+  });
+
   it("streams the reply into the chat and cleans up when it ends", async () => {
     const { env, turn, streaming, messages } = setup();
     let seenWhileRunning = false;
