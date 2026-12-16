@@ -151,7 +151,34 @@ export function tokenizeShell(code: string): Token[] {
   return out;
 }
 
+/** The last texts highlighted, by language and text, newest last. Going back to a session drew
+ *  its code blocks, diffs and open file anew and highlighted each again from scratch. The arrays
+ *  are shared: callers only read them. */
+const tokenCache = new Map<string, Token[]>();
+const CACHE_MAX_ENTRIES = 600;
+const CACHE_MAX_CHARS = 2_000_000;
+let cachedChars = 0;
+
 export function tokenize(code: string, lang: string): Token[] {
+  const key = `${lang}\n${code}`;
+  const hit = tokenCache.get(key);
+  if (hit) {
+    tokenCache.delete(key);
+    tokenCache.set(key, hit);
+    return hit;
+  }
+  const tokens = tokenizeNow(code, lang);
+  tokenCache.set(key, tokens);
+  cachedChars += key.length;
+  while (tokenCache.size > CACHE_MAX_ENTRIES || cachedChars > CACHE_MAX_CHARS) {
+    const oldest = tokenCache.keys().next().value!;
+    tokenCache.delete(oldest);
+    cachedChars -= oldest.length;
+  }
+  return tokens;
+}
+
+function tokenizeNow(code: string, lang: string): Token[] {
   const out: Token[] = [];
   if (code.length > 40_000) return [{ text: code, cls: C.plain }];
 
