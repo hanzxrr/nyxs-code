@@ -223,6 +223,7 @@ pub(super) fn place_window(w: &tauri::WebviewWindow, x: i32, y: i32, width: i32,
     #[cfg(windows)]
     if let Ok(hwnd) = w.hwnd() {
         imp::place(hwnd.0 as isize, x, y, width, height);
+        crate::webview_idle::set_page_visible(w.as_ref(), true);
         return;
     }
     let _ = w.set_size(tauri::LogicalSize::new(width as f64, height as f64));
@@ -235,6 +236,7 @@ pub(super) fn hide_window(w: &tauri::WebviewWindow) {
     #[cfg(windows)]
     if let Ok(hwnd) = w.hwnd() {
         imp::hide(hwnd.0 as isize);
+        crate::webview_idle::set_page_visible(w.as_ref(), false);
         return;
     }
     let _ = w.hide();
@@ -288,6 +290,7 @@ fn show_overlays(app: &AppHandle) {
         }
         #[cfg(target_os = "macos")]
         imp::place(&window, d.index, d.x, d.y, d.width, d.height);
+        crate::webview_idle::set_page_visible(window.as_ref(), true);
         // Fades in (a frame built just now fades in on load by itself).
         let _ = window.eval("window.nyxsShow && window.nyxsShow()");
     }
@@ -303,12 +306,13 @@ fn show_overlays(app: &AppHandle) {
 /// Hides a frame the way it was shown, through the OS: it was shown behind Tauri's back (so it
 /// wouldn't take focus), and Tauri, still thinking it hidden, makes `hide()` a no-op.
 /// `only_if_idle` keeps it when the agent took the computer again before the hide lands (macOS
-/// hides asynchronously on the main thread).
+/// hides asynchronously on the main thread). Its page stops drawing until it shows again.
 #[cfg_attr(not(target_os = "macos"), allow(unused_variables))]
 fn hide_frame(w: &tauri::WebviewWindow, only_if_idle: bool) {
     #[cfg(windows)]
     if let Ok(hwnd) = w.hwnd() {
         imp::hide(hwnd.0 as isize);
+        crate::webview_idle::set_page_visible(w.as_ref(), false);
         return;
     }
     #[cfg(target_os = "macos")]

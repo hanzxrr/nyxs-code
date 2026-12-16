@@ -62,6 +62,7 @@ mod update_prep;
 mod video;
 mod wake_timer;
 mod walk;
+mod webview_idle;
 mod whatsapp;
 mod window_front;
 mod worktree;
@@ -286,6 +287,7 @@ pub fn run() {
             keep_awake::keep_awake_set,
             keep_awake::keep_awake_get,
             keep_awake::keep_awake_working,
+            webview_idle::webview_idle_working,
             preview_webview::default_browser_name,
             agent::agent_set_path_scope,
             agent::agent_add_path_scope,
@@ -317,6 +319,8 @@ pub fn run() {
             agent::agent_fh_restore,
             agent::agent_fh_hash,
             agent::agent_fh_read_backup,
+            agent::agent_fh_rewind_counts,
+            agent::nyxs_shrink_image,
             agent::agent_review_read,
             agent::agent_review_write,
             agent::agent_review_save,
@@ -699,6 +703,7 @@ pub fn run() {
                 return Ok(());
             }
             clipboard_permission::allow_clipboard_read(app.handle());
+            webview_idle::watch_main(app.handle());
             #[cfg(desktop)]
             {
                 // A test run (NYXS_DATA_DIR) leaves the desktop's shortcuts alone. The quick

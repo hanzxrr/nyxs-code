@@ -45,6 +45,18 @@ export function useOnBattery(watch: boolean): boolean {
  * turn this off, or keep it only while the computer is plugged in.
  */
 export function useKeepAwakeWhileWorking(working: boolean): void {
+  // Whatever the setting: while work runs, the page stays visible to WebView2 even with the window
+  // minimized or in the tray (webview_idle.rs), so its timers aren't throttled to once a minute.
+  // Let go after the same delay, so a queued message starts before the page goes idle.
+  useEffect(() => {
+    if (!isTauri) return;
+    if (working) {
+      void invoke("webview_idle_working", { on: true }).catch(() => {});
+      return;
+    }
+    const timer = setTimeout(() => void invoke("webview_idle_working", { on: false }).catch(() => {}), RELEASE_DELAY_MS);
+    return () => clearTimeout(timer);
+  }, [working]);
   const setting = useSyncExternalStore(subscribeSettings, keepAwakeWhileWorking);
   const onBatteryToo = useSyncExternalStore(subscribeSettings, keepAwakeOnBattery);
   const onBattery = useOnBattery(setting && !onBatteryToo);

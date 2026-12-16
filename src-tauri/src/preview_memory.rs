@@ -3,8 +3,11 @@
 //! A tab's website lives in a WebView2 of its own, and up to four chats keep their browser
 //! alive (`useChatViews.ts`), so pages out of sight would hold hundreds of MB. Hidden, a page
 //! is asked to use little memory (`MemoryUsageTargetLevel` low); hidden for `SUSPEND_AFTER`, it
-//! is suspended (`TrySuspend`: its scripts and timers stop, WebView2 frees what it can). Shown
-//! again, it is resumed at once. A page an agent is driving (a chat in the background drives its
+//! is suspended instead (`TrySuspend`: its scripts and timers stop, WebView2 frees what it can).
+//! Microsoft advises one or the other, not both: suspending already lowers the memory, and
+//! resuming gives it back, so the level goes back to normal before the page is suspended. Shown
+//! again, it is resumed at once, and reloaded if it doesn't answer (a suspended page's process
+//! can end without a word). A page an agent is driving (a chat in the background drives its
 //! browser hidden) is never lowered or suspended while a command runs, nor until
 //! `SUSPEND_AFTER` after the last one; one playing sound isn't suspended either.
 
@@ -163,7 +166,6 @@ fn schedule(app: tauri::AppHandle, label: String, generation: u64, wait: Duratio
         };
         if due {
             if let Some(wv) = app.get_webview(&label) {
-                native::set_low(&wv, true);
                 native::suspend(&wv);
             }
         }
@@ -172,36 +174,28 @@ fn schedule(app: tauri::AppHandle, label: String, generation: u64, wait: Duratio
 
 #[cfg(windows)]
 mod native {
-    use webview2_com::Microsoft::Web::WebView2::Win32::{
-        ICoreWebView2_19, ICoreWebView2_3, ICoreWebView2_8,
-        COREWEBVIEW2_MEMORY_USAGE_TARGET_LEVEL_LOW, COREWEBVIEW2_MEMORY_USAGE_TARGET_LEVEL_NORMAL,
-    };
-    use webview2_com::TrySuspendCompletedHandler;
-    use windows_core::{Interface, BOOL};
+    use std::sync::atomic::{AtomicBool, Ordering};
+    use std::sync::Arc;
+    use std::time::Duration;
+
+    use webview2_com::Microsoft::Web::WebView2::Win32::{ICoreWebView2_3, ICoreWebView2_8};
+    use webview2_com::{ExecuteScriptCompletedHandler, TrySuspendCompletedHandler};
+    use windows_core::{Interface, BOOL, HSTRING};
+
+    /// How long a page just resumed has to answer before it is reloaded.
+    const ANSWER_WITHIN: Duration = Duration::from_secs(3);
 
     pub(super) fn set_low(wv: &tauri::Webview, low: bool) {
-        let level = if low {
-            COREWEBVIEW2_MEMORY_USAGE_TARGET_LEVEL_LOW
-        } else {
-            COREWEBVIEW2_MEMORY_USAGE_TARGET_LEVEL_NORMAL
-        };
-        let _ = wv.with_webview(move |pw| unsafe {
-            if let Ok(core) = pw
-                .controller()
-                .CoreWebView2()
-                .and_then(|c| c.cast::<ICoreWebView2_19>())
-            {
-                let _ = core.SetMemoryUsageTargetLevel(level);
-            }
-        });
+        crate::webview_idle::set_memory_low(wv, low);
     }
 
     /// Suspends the page unless it's playing sound (music or a video the user listens to) or
-    /// became visible since. WebView2 refuses a visible one.
+    /// became visible since (WebView2 refuses a visible one); those stay at low memory.
     pub(super) fn suspend(wv: &tauri::Webview) {
         let label = wv.label().to_string();
         let _ = wv.with_webview(move |pw| unsafe {
-            let Ok(core) = pw.controller().CoreWebView2() else {
+            let controller = pw.controller();
+            let Ok(core) = controller.CoreWebView2() else {
                 return;
             };
             let mut audio = BOOL::default();
@@ -210,15 +204,18 @@ mod native {
                 .and_then(|c| c.IsDocumentPlayingAudio(&mut audio))
                 .is_ok()
                 && audio.as_bool();
-            if playing {
-                return;
-            }
             let Ok(core) = core.cast::<ICoreWebView2_3>() else {
                 return;
             };
+            if playing {
+                return;
+            }
+            crate::webview_idle::set_memory_low_now(&controller, false);
             let handler = TrySuspendCompletedHandler::create(Box::new(move |result, ok| {
                 if result.is_ok() && ok {
                     log::info!("browser tab {label}: suspended while hidden");
+                } else {
+                    crate::webview_idle::set_memory_low_now(&controller, true);
                 }
                 Ok(())
             }));
@@ -226,10 +223,12 @@ mod native {
         });
     }
 
-    /// Normal memory again, and running if it was suspended.
+    /// Normal memory again, and running if it was suspended. A resumed page has to answer a
+    /// script within `ANSWER_WITHIN`, or it is loaded again.
     pub(super) fn wake(wv: &tauri::Webview) {
         set_low(wv, false);
-        let _ = wv.with_webview(|pw| unsafe {
+        let page = wv.clone();
+        let _ = wv.with_webview(move |pw| unsafe {
             let Ok(core) = pw
                 .controller()
                 .CoreWebView2()
@@ -238,10 +237,34 @@ mod native {
                 return;
             };
             let mut suspended = BOOL::default();
-            if core.IsSuspended(&mut suspended).is_ok() && suspended.as_bool() {
-                let _ = core.Resume();
+            if !(core.IsSuspended(&mut suspended).is_ok() && suspended.as_bool()) {
+                return;
             }
+            let _ = core.Resume();
+            let answered = Arc::new(AtomicBool::new(false));
+            let alive = answered.clone();
+            let handler = ExecuteScriptCompletedHandler::create(Box::new(move |result, _| {
+                alive.store(result.is_ok(), Ordering::SeqCst);
+                Ok(())
+            }));
+            if core.ExecuteScript(&HSTRING::from("1"), &handler).is_err() {
+                return reload(&page, "couldn't run a script");
+            }
+            std::thread::spawn(move || {
+                std::thread::sleep(ANSWER_WITHIN);
+                if !answered.load(Ordering::SeqCst) {
+                    reload(&page, "didn't answer");
+                }
+            });
         });
+    }
+
+    fn reload(wv: &tauri::Webview, why: &str) {
+        log::warn!(
+            "browser tab {}: resumed but {why}; reloading it",
+            wv.label()
+        );
+        let _ = wv.reload();
     }
 }
 

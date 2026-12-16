@@ -26,8 +26,15 @@ fn build<R: Runtime>(app: &AppHandle<R>) -> tauri::Result<()> {
     Ok(())
 }
 
+/// Hides the window and asks its page for little memory until it shows again.
+fn hide<R: Runtime>(w: &tauri::WebviewWindow<R>) {
+    let _ = w.hide();
+    crate::webview_idle::set_memory_low(w.as_ref(), true);
+}
+
 fn reveal<R: Runtime>(app: &AppHandle<R>) {
     if let Some(w) = app.get_webview_window(QUICK_LABEL) {
+        crate::webview_idle::set_memory_low(w.as_ref(), false);
         let _ = w.center();
         let _ = w.show();
         let _ = w.set_focus();
@@ -40,16 +47,19 @@ pub fn prewarm<R: Runtime>(app: &AppHandle<R>) {
     if app.get_webview_window(QUICK_LABEL).is_some() {
         return;
     }
-    if let Err(err) = build(app) {
-        log::error!("couldn't create the quick window: {err}");
+    match build(app) {
+        Ok(()) => {
+            if let Some(w) = app.get_webview_window(QUICK_LABEL) {
+                crate::webview_idle::set_memory_low(w.as_ref(), true);
+            }
+        }
+        Err(err) => log::error!("couldn't create the quick window: {err}"),
     }
 }
 
 pub fn toggle<R: Runtime>(app: &AppHandle<R>) {
     match app.get_webview_window(QUICK_LABEL) {
-        Some(w) if w.is_visible().unwrap_or(false) => {
-            let _ = w.hide();
-        }
+        Some(w) if w.is_visible().unwrap_or(false) => hide(&w),
         Some(_) => reveal(app),
         None => {
             prewarm(app);
@@ -72,7 +82,7 @@ pub fn quick_prewarm<R: Runtime>(app: AppHandle<R>) {
 #[tauri::command]
 pub fn quick_hide<R: Runtime>(app: AppHandle<R>) {
     if let Some(w) = app.get_webview_window(QUICK_LABEL) {
-        let _ = w.hide();
+        hide(&w);
     }
 }
 
