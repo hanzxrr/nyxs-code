@@ -12,9 +12,9 @@ name: Release
 #   - windows-x86_64  (NSIS installer)              runs-on: windows-latest
 #   - darwin-aarch64  (Apple Silicon .app/.dmg)     runs-on: macos-15-xlarge (paid, larger)
 #   - darwin-x86_64   (Intel .app/.dmg)             runs-on: macos-15 (cross-compiled)
-#   - linux-x86_64    (AppImage + .deb)             off for now (see the build matrix)
+#   - linux-x86_64    (AppImage + .deb)             runs-on: ubuntu-22.04
 #
-# The Linux SSH helpers are still built: remote machines run them, whatever the desktop OS.
+# The Linux SSH helpers are built too: remote machines run them, whatever the desktop OS.
 #
 # Signing notes:
 #   - The Tauri UPDATER signature (TAURI_SIGNING_PRIVATE_KEY) is what the auto-
@@ -162,10 +162,13 @@ jobs:
             key: darwin-x86_64
             target: x86_64-apple-darwin
             kind: macos
-          # No Linux desktop build for now: nobody runs the app on Linux, and its apt step hung
-          # the v0.8.51 release for an hour while the Ubuntu mirror was down. The `linux` steps
-          # below stay; adding back { os: ubuntu-22.04, key: linux-x86_64,
-          # target: x86_64-unknown-linux-gnu, kind: linux } brings it back.
+          # Linux again from v0.9.8 (the user, 2026-12-16): AppImage, which the updater updates,
+          # and a .deb. Off from v0.8.51, when its apt step hung the release for an hour; that
+          # step now has a time limit and retries.
+          - os: ubuntu-22.04
+            key: linux-x86_64
+            target: x86_64-unknown-linux-gnu
+            kind: linux
     runs-on: ${{ matrix.os }}
     # Nyxs's own Google OAuth client, GitHub OAuth app and Filevine client, so Gmail, Google
     # Calendar, GitHub and Filevine connect in one click. They live only in the release environment's secrets, never in the
@@ -197,11 +200,14 @@ jobs:
       # every release, never found, and took the space the CI's own caches need.
 
       # Tauri v2 (webkit2gtk 4.1) Linux build dependencies + FUSE for AppImage.
+      # A mirror that doesn't answer fails the step in minutes instead of holding the release (it
+      # hung v0.8.51 for an hour); apt retries each download before that.
       - name: Install Linux build deps
         if: matrix.kind == 'linux'
+        timeout-minutes: 15
         run: |
-          sudo apt-get update
-          sudo apt-get install -y \
+          sudo apt-get -o Acquire::Retries=3 -o Acquire::http::Timeout=30 update
+          sudo apt-get -o Acquire::Retries=3 -o Acquire::http::Timeout=30 install -y \
             libwebkit2gtk-4.1-dev \
             libgtk-3-dev \
             libayatana-appindicator3-dev \

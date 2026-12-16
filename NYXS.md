@@ -180,7 +180,9 @@ work around them on your own; if a task seems to need it, ask the user first.
 
 ### Releases
 
-- **No Linux desktop build** in `.github/workflows/release.yml` (nobody uses it). The Linux SSH
-  helpers (`remote-helpers`) are still built: remote machines run them.
+- **The Linux desktop app is built again** from v0.9.8 (the user, 2026-12-16): AppImage, which
+  the updater updates, and a .deb, from `ubuntu-22.04` in `.github/workflows/release.yml`. Its
+  apt step has a time limit and retries: it once hung a release for an hour. Don't drop the
+  build again on your own. The Linux SSH helpers (`remote-helpers`) are built as always.
 
 ## Notes
