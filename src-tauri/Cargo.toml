@@ -36,6 +36,9 @@ tauri-plugin-http = { version = "2", features = ["unsafe-headers"] }
 tauri-plugin-dialog = "2"
 # Saves the built-in browser's screenshots.
 png = "0.17"
+# JPEG screenshots for the model: the Computer tool's and the built-in browser's
+# (preview_capture_jpeg, compiled on every OS).
+jpeg-encoder = "0.6"
 tauri-plugin-notification = "2"
 # Auto-update: checks the manifest of the public repo's latest release, downloads + installs
 # signed updates. `process` provides relaunch after install ("Instalar y reiniciar").
@@ -97,10 +100,6 @@ trash = "5"
 # NOTE: keyring v3 ships with an in-memory MOCK store by default; a platform
 # backend feature MUST be enabled per target or secrets vanish on restart.
 # Hence the target-specific deps below instead of a bare `keyring = "3"`.
-
-[target.'cfg(any(windows, target_os = "macos"))'.dependencies]
-# The Computer tool's screenshots: JPEG keeps a full screen to ~100-200 KB for the model.
-jpeg-encoder = "0.6"
 
 [target.'cfg(windows)'.dependencies]
 keyring = { version = "3", features = ["windows-native"] }
