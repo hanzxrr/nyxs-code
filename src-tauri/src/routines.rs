@@ -638,23 +638,63 @@ fn owner_gone(nyxs: &Path, pid: u32) -> bool {
 /// The times of the reminders still to come, as the window last sent them.
 static REMINDERS: Mutex<Vec<i64>> = Mutex::new(Vec::new());
 
+/// What a look found: whether a task is due, and the earliest run still to come.
+struct Looked {
+    due: bool,
+    next: Option<i64>,
+}
+
 /// Looks at the tasks: sets the PC's wake for the next one and says whether any is due.
-fn look(nyxs: &Path) -> Result<bool, String> {
+fn look(nyxs: &Path) -> Result<Looked, String> {
     if !nyxs.join("routines.json").exists() {
-        return Ok(false);
+        return Ok(Looked {
+            due: false,
+            next: None,
+        });
     }
     let now = Local::now();
     with_files(nyxs, |routines, ledger| {
         refresh(routines, ledger, &now);
         let now = now.timestamp_millis();
         let next = || ledger.tasks.values().filter_map(|s| s.next);
+        let upcoming = next().filter(|n| *n > now).min();
         let wake = (routines.get("wakeToRun").and_then(Value::as_bool) == Some(true))
-            .then(|| next().filter(|n| *n > now).min())
+            .then_some(upcoming)
             .flatten();
         if let Err(e) = crate::wake_timer::set(wake.and_then(|at| u64::try_from(at).ok())) {
             log::warn!("[routines] couldn't set the PC's wake: {e}");
         }
-        next().any(|n| n <= now)
+        Looked {
+            due: next().any(|n| n <= now),
+            next: upcoming,
+        }
+    })
+}
+
+type Stamp = Option<(u64, Option<std::time::SystemTime>)>;
+
+fn stamp(path: &Path) -> Stamp {
+    let meta = std::fs::metadata(path).ok()?;
+    Some((meta.len(), meta.modified().ok()))
+}
+
+/// The two files as a look left them, and the earliest run it found.
+#[derive(Clone, PartialEq, Debug)]
+struct Seen {
+    files: (Stamp, Stamp),
+    next: Option<i64>,
+    at: i64,
+}
+
+/// Even with nothing changed, the tasks are read again this often: a write that landed between
+/// a look and its reading of the files' stamps would otherwise wait for the next change.
+const LOOK_AT_LEAST_EVERY_MS: i64 = 5 * 60_000;
+
+/// Whether looking again would find what `seen` did: neither file changed, the run it found
+/// hasn't come, and the last full look is recent.
+fn nothing_new(seen: Option<&Seen>, files: &(Stamp, Stamp), now: i64) -> bool {
+    seen.is_some_and(|s| {
+        s.files == *files && s.next.is_none_or(|n| n > now) && now - s.at < LOOK_AT_LEAST_EVERY_MS
     })
 }
 
@@ -669,19 +709,35 @@ pub fn start(app: tauri::AppHandle) {
                 return;
             };
             let mut failing = String::new();
+            let routines_path = nyxs.join("routines.json");
+            let ledger_path = scheduler_dir(&nyxs).join("runs.json");
+            let files = || (stamp(&routines_path), stamp(&ledger_path));
+            // Reading and parsing both files (under their locks) every 15 s found the same, most
+            // of the time, for days: now they're read when one changes or a run comes.
+            let mut seen: Option<Seen> = None;
             loop {
-                match look(&nyxs) {
-                    Ok(due) => {
-                        failing.clear();
-                        if due {
-                            tell(&app, "routines:due");
+                if !nothing_new(seen.as_ref(), &files(), Local::now().timestamp_millis()) {
+                    seen = None;
+                    match look(&nyxs) {
+                        Ok(found) => {
+                            failing.clear();
+                            if found.due {
+                                tell(&app, "routines:due");
+                            } else {
+                                // After the look, which may have written them.
+                                seen = Some(Seen {
+                                    files: files(),
+                                    next: found.next,
+                                    at: Local::now().timestamp_millis(),
+                                });
+                            }
                         }
+                        Err(e) if e != failing => {
+                            log::warn!("[routines] {e}");
+                            failing = e;
+                        }
+                        Err(_) => {}
                     }
-                    Err(e) if e != failing => {
-                        log::warn!("[routines] {e}");
-                        failing = e;
-                    }
-                    Err(_) => {}
                 }
                 let now = Local::now();
                 if lock(&REMINDERS)
@@ -805,6 +861,32 @@ mod tests {
         models: READY,
     };
     const MIN: i64 = 60_000;
+
+    #[test]
+    fn the_clock_reads_the_tasks_again_only_when_something_may_have_changed() {
+        let t = std::time::SystemTime::UNIX_EPOCH;
+        let files = (Some((10, Some(t))), Some((20, Some(t))));
+        let seen = Seen {
+            files,
+            next: Some(100 * MIN),
+            at: 0,
+        };
+        assert!(!nothing_new(None, &files, 0), "nothing seen yet");
+        assert!(nothing_new(Some(&seen), &files, MIN));
+        // A file written, by this window or another Nyxs.
+        let written = (Some((11, Some(t))), files.1);
+        assert!(!nothing_new(Some(&seen), &written, MIN));
+        // The run it was waiting for came.
+        let due = Seen {
+            next: Some(2 * MIN),
+            ..seen.clone()
+        };
+        assert!(!nothing_new(Some(&due), &files, 2 * MIN));
+        // And now and then whatever happens.
+        assert!(!nothing_new(Some(&seen), &files, LOOK_AT_LEAST_EVERY_MS));
+        let none_due = Seen { next: None, ..seen };
+        assert!(nothing_new(Some(&none_due), &files, 4 * MIN));
+    }
 
     /// The files of one test, in memory.
     struct Pc {
