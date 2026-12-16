@@ -370,6 +370,8 @@ async function agentTurn(
   let lastStepInput = 0;
   /** The messages the last step sent, as sent: what a fork repeats to read the cache. */
   let lastSent: ModelMessage[] | null = null;
+  /** The message the last step's breakpoint went on, before it was marked. */
+  let prevTail: ModelMessage | null = null;
   const prepareStep = async ({ messages: rawStepMessages, stepNumber }: { messages: ModelMessage[]; stepNumber: number }) => {
     const out: Record<string, unknown> = {};
     if (deferActive) out.activeTools = Array.from(activeToolNames);
@@ -382,10 +384,17 @@ async function agentTurn(
     const shaped = context.shape(stepMessages);
     if (stepBreakpoint && stepNumber > 0 && shaped.length > 0) {
       const copy = shaped === rawStepMessages ? [...shaped] : shaped;
+      // Anthropic looks for a cached prefix at most about 20 blocks before a breakpoint: a step
+      // of ~10 parallel calls (a call and a result each) puts the last step's breakpoint out of
+      // its reach, and the whole turn was read again. The 4th breakpoint marks that spot too.
+      const prev = prevTail ? copy.indexOf(prevTail) : -1;
+      if (prev >= 0 && prev < copy.length - 1) copy[prev] = withCacheBreakpoint(copy[prev]);
+      prevTail = copy[copy.length - 1];
       copy[copy.length - 1] = withCacheBreakpoint(copy[copy.length - 1]);
       out.messages = copy;
-    } else if (shaped !== rawStepMessages) {
-      out.messages = shaped;
+    } else {
+      if (stepBreakpoint) prevTail = shaped[shaped.length - 1] ?? null;
+      if (shaped !== rawStepMessages) out.messages = shaped;
     }
     lastSent = (out.messages as ModelMessage[] | undefined) ?? rawStepMessages;
     return out;

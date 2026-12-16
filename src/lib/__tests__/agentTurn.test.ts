@@ -459,6 +459,22 @@ describe("runAgentTurn", () => {
     expect(out).toContain("Done.");
   });
 
+  it("keeps a breakpoint where the last step's was, within Anthropic's four", async () => {
+    const echo = tool({ description: "echo", inputSchema: z.object({ n: z.number() }), execute: async ({ n }) => `echo ${n}` });
+    const { model, prompts } = scripted((_p, n) => (n < 3 ? [call(`c${n}`, "Echo", { n }), finish("tool-calls")] : [...text("Done."), finish("stop")]));
+    await run(model, { Echo: echo });
+    const marked = (p: Prompt) =>
+      p.flatMap((m, i) => {
+        const msg = m as { providerOptions?: { anthropic?: unknown }; content: unknown };
+        const parts = Array.isArray(msg.content) ? (msg.content as { providerOptions?: { anthropic?: unknown } }[]) : [];
+        return msg.providerOptions?.anthropic || parts.some((x) => x.providerOptions?.anthropic) ? [i] : [];
+      });
+    const third = marked(prompts[2]);
+    expect(third).toContain(prompts[2].length - 1);
+    expect(third).toContain(prompts[1].length - 1);
+    expect(third.length).toBeLessThanOrEqual(4);
+  });
+
   it("hands a fork the steps this turn already took, without the step that calls it", async () => {
     const read = tool({ description: "read", inputSchema: z.object({ file_path: z.string() }), execute: async () => "FILE-CONTENTS" });
     const { model, prompts } = scripted((prompt, n) => {
