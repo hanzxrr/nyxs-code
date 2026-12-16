@@ -42,6 +42,7 @@ import { setTurnAbort } from "@/lib/turnAborts";
 import { releaseComputer } from "@/tools/Computer/tool";
 import type { TurnInbox } from "@/lib/turnInbox";
 import { roomMailArrived, roomTurnEnded, roomTurnStarted, withMailTogether, withRoomMail } from "@/lib/room/roomMail";
+import { noteTurnEnded } from "@/lib/sessionBridge";
 import { tellSameFile } from "@/lib/room/roomPost";
 import { agentCliOf } from "@/lib/agentCli";
 import { withThreadScope } from "@/lib/projects/threadScope";
@@ -516,6 +517,7 @@ export async function runAssistantTurn(turn: AssistantTurn, env: TurnEnv): Promi
     const continueAt = hit ? scheduleLimitContinue(chatId, hit.until) : null;
     if (continueAt) patchChat((c) => ({ ...c, messages: [...c.messages, limitWaitNotice(continueAt)] }));
     roomTurnEnded(chatId, roomWs, outcome === "done");
+    noteTurnEnded(chatId, outcome);
     const failure: TurnFailure | undefined = outcome === "error" ? { message: turnErrorBody ?? "", usageLimit: !!hit } : undefined;
     setTimeout(() => env.turnEnded(chatId, outcome, failure), 0);
     env.filesChanged();

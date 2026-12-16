@@ -48,6 +48,9 @@ export interface SendOptions {
   message?: Partial<ChatMessage>;
   /** Only adds the message to the conversation: no turn runs on it. */
   quiet?: boolean;
+  /** Hand the final reply of the turn that takes the message back to the sender, as a message
+   *  there (SendToSession's report_back). */
+  reportBack?: boolean;
 }
 
 export type CreateOutcome =
@@ -96,9 +99,23 @@ export function attributedMessage(header: string, text: string): string {
 
 const MAX_REPORT = 6000;
 
-/** What a session created with CreateSession hands back to its parent after its first turn. */
-export function reportMessage(title: string, id: string, reply: string): string {
+/** What a session hands back after the turn that took a message asking for its reply: its
+ *  first turn, for one created with CreateSession, or the turn on a SendToSession message. */
+export function reportMessage(title: string, id: string, reply: string, kind: "created" | "messaged" = "created"): string {
   const text = reply.trim() || "(it ended its turn without a reply)";
   const clipped = text.length > MAX_REPORT ? `${text.slice(0, MAX_REPORT)}\n… (cut; read the session for the rest)` : text;
-  return attributedMessage(`Reply from the session "${title}" (${id}), which you created:`, clipped);
+  const which = kind === "created" ? "which you created" : "to the message you sent it";
+  return attributedMessage(`Reply from the session "${title}" (${id}), ${which}:`, clipped);
 }
+
+/** Sessions whose last turn the user stopped. A reply coming back to one of them waits for its
+ *  next turn instead of starting one, as the room's mail does (roomTurnEnded). */
+const stoppedByUser = new Set<string>();
+
+/** Called when a session's turn ends (assistantTurn.ts). */
+export function noteTurnEnded(chatId: string, outcome: "done" | "stopped" | "error"): void {
+  if (outcome === "stopped") stoppedByUser.add(chatId);
+  else stoppedByUser.delete(chatId);
+}
+
+export const lastTurnStopped = (chatId: string): boolean => stoppedByUser.has(chatId);

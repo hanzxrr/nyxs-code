@@ -4,7 +4,7 @@ import type { Chat } from "@/lib/chatStore";
 import { stripToolMarkers } from "@/lib/chatMessages";
 import { getModel, PROVIDERS } from "@/lib/models";
 import { hasKey, type Settings } from "@/lib/settings";
-import { attributedMessage, reportMessage, setSessionBridge, type SendOutcome } from "@/lib/sessionBridge";
+import { attributedMessage, lastTurnStopped, reportMessage, setSessionBridge, type SendOutcome } from "@/lib/sessionBridge";
 import { drivableModels, resolveEffort, resolveSessionModel, sessionModelCandidates } from "@/lib/sessionModels";
 import { EFFORT_LEVELS, type EffortLevel } from "@/lib/effort";
 import { newSessionId, readSession, saveSession, setSessionArchived, renameSession, type SessionSummary } from "@/lib/sessionStorage";
@@ -121,27 +121,34 @@ export function useSessionBridge(deps: Deps): void {
       return next;
     };
 
-    /** Messages waiting for the session's next turn, and the model it runs on. */
-    const waiting = new Map<string, { modelId: string; messages: ChatMessage[] }>();
+    /** Messages waiting for the session's next turn, the model it runs on, and the senders that
+     *  get that turn's final reply back. */
+    const waiting = new Map<string, { modelId: string; messages: ChatMessage[]; reports: { to: string; after: string }[] }>();
 
     /** Delivers a message to the session now, or once its running turn ends. Every message that
      *  arrives while it waits joins the same next turn, so the session reads them together
-     *  instead of answering each in a turn of its own. */
-    const deliver = (id: string, modelId: string, message: ChatMessage): "sent" | "queued" => {
+     *  instead of answering each in a turn of its own. `reportTo`: the session that gets the
+     *  turn's final reply back. */
+    const deliver = (id: string, modelId: string, message: ChatMessage, reportTo?: string): "sent" | "queued" => {
       const queued = busy(id) || lines.has(id);
+      const report = reportTo ? [{ to: reportTo, after: message.id }] : [];
       const batch = waiting.get(id);
       if (batch) {
         batch.modelId = modelId;
         batch.messages.push(message);
+        // One reply per sender, after the first of its messages in the turn.
+        if (reportTo && !batch.reports.some((r) => r.to === reportTo)) batch.reports.push(...report);
       } else {
-        waiting.set(id, { modelId, messages: [message] });
+        waiting.set(id, { modelId, messages: [message], reports: report });
         void enqueue(id, async () => {
           // Taken when the turn starts, so everything that came in during the wait goes in it.
           const ready = waiting.get(id);
           waiting.delete(id);
           sessionTookMessages(id);
-          if (ready?.messages.length) markRead(ready.messages.map((m) => m.id));
-          if (ready?.messages.length) await runTurn(id, ready.modelId, ready.messages);
+          if (!ready?.messages.length) return;
+          markRead(ready.messages.map((m) => m.id));
+          await runTurn(id, ready.modelId, ready.messages);
+          for (const r of ready.reports) await sendReport(r.to, id, r.after, "messaged");
         });
       }
       return queued ? "queued" : "sent";
@@ -154,6 +161,36 @@ export function useSessionBridge(deps: Deps): void {
       createdAt: Date.now(),
       ...(fromSession ? { fromSession } : {}),
     });
+
+    /** Adds a message to the session without running a turn on it. Its messages are loaded
+     *  first, so adding one doesn't stand in for the whole transcript. */
+    const addQuietly = async (id: string, message: ChatMessage) => {
+      await d().buildChatHistory(id);
+      const add = (c: Chat) => (c.id === id ? { ...c, messages: [...c.messages, message] } : c);
+      d().setChats((prev) => prev.map(add));
+      d().liveChatsRef.current = (d().liveChatsRef.current ?? []).map(add);
+      const ws = live(id)?.workspace ?? d().workspace;
+      const saved = live(id);
+      if (ws && saved && !busy(id) && d().hydratedRef.current?.has(id)) await saveSession(ws, saved, Date.now()).catch(() => undefined);
+    };
+
+    /** Hands session `id`'s final reply of the turn that took message `after` back to session
+     *  `to`. It starts a turn there, unless the user stopped `to`'s last turn and it's idle: then
+     *  the reply waits in its conversation for its next turn, as the room's mail does. */
+    const sendReport = async (to: string, id: string, after: string, kind: "created" | "messaged") => {
+      if (!live(to) || summary(to)?.archived) return;
+      const messages = live(id)?.messages ?? [];
+      const reply = messages.slice(messages.findIndex((m) => m.id === after) + 1).reverse().find((m) => m.role === "assistant");
+      const message = userMessage(reportMessage(titleOf(id), id, plainText(reply?.content ?? ""), kind), { id, title: titleOf(id), reply: true });
+      if (lastTurnStopped(to) && !busy(to) && !lines.has(to)) {
+        await addQuietly(to, message);
+      } else {
+        const model = usableModel(live(to)?.model);
+        if (!model) return;
+        deliver(to, model, message);
+      }
+      markReplied(id, to);
+    };
 
     setSessionBridge({
       list: (currentId) =>
@@ -198,17 +235,16 @@ export function useSessionBridge(deps: Deps): void {
         if (summary(id)?.archived) return "missing";
         const from = fromId ? titleOf(fromId) : "";
         const card = fromId ? { id: fromId, title: from } : undefined;
-        const header = opts.header ?? `Message from the session "${from}" (${fromId ?? ""}):`;
+        const reportTo = opts.reportBack && fromId && !opts.quiet ? fromId : undefined;
+        // Told up front, so its agent answers in its reply instead of in the room or a message of its own.
+        const header =
+          opts.header ??
+          (reportTo
+            ? `Message from the session "${from}" (${fromId}). Your final reply in this turn goes back to it by itself, so answer it there, not with room_post or send_to_session:`
+            : `Message from the session "${from}" (${fromId ?? ""}):`);
         const message: ChatMessage = { ...userMessage(attributedMessage(header, text), card), ...opts.message };
         if (opts.quiet) {
-          // Its messages first, so adding one doesn't stand in for the whole transcript.
-          await d().buildChatHistory(id);
-          const add = (c: Chat) => (c.id === id ? { ...c, messages: [...c.messages, message] } : c);
-          d().setChats((prev) => prev.map(add));
-          d().liveChatsRef.current = (d().liveChatsRef.current ?? []).map(add);
-          const ws = live(id)?.workspace ?? d().workspace;
-          const saved = live(id);
-          if (ws && saved && !busy(id) && d().hydratedRef.current?.has(id)) await saveSession(ws, saved, Date.now()).catch(() => undefined);
+          await addQuietly(id, message);
           return "sent";
         }
         // A project's cloud thread answers in the Nyxs cloud, whatever runs on this computer.
@@ -218,7 +254,7 @@ export function useSessionBridge(deps: Deps): void {
         }
         const modelId = usableModel(chat.model);
         if (!modelId) return "unsupported";
-        const outcome = deliver(id, modelId, message);
+        const outcome = deliver(id, modelId, message, reportTo);
         noteDelivery(message.id, fromId, id, outcome === "queued");
         // Writing back answers what that session had sent this one.
         if (fromId) markReplied(fromId, id);
@@ -277,12 +313,7 @@ export function useSessionBridge(deps: Deps): void {
         void (async () => {
           // Through the line, so a message sent to the new session during its first turn waits.
           await enqueue(id, () => runTurn(id, modelId, [first]));
-          if (!reportBack || !fromId || !live(fromId)) return;
-          const reply = [...(live(id)?.messages ?? [])].reverse().find((m) => m.role === "assistant");
-          const parentModel = usableModel(live(fromId)?.model);
-          if (!parentModel) return;
-          deliver(fromId, parentModel, userMessage(reportMessage(titleOf(id), id, plainText(reply?.content ?? "")), { id, title: titleOf(id), reply: true }));
-          markReplied(id, fromId);
+          if (reportBack && fromId) await sendReport(fromId, id, first.id, "created");
         })().catch(() => undefined);
         return { id, model: getModel(modelId, d().settings)?.name ?? modelId, effort: level };
       },

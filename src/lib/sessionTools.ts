@@ -22,7 +22,7 @@ export const SESSIONS_MCP_SERVER = "nyxs-sessions";
 /** Added to the system prompt of an agent with its own CLI (Claude Code): its sessions are
  *  Nyxs's, reached through this MCP server, not its own sub-agents. */
 export const CLI_SESSIONS_PROMPT = `# The user's sessions
-You run inside Nyxs, which keeps the user's conversations as sessions listed in its Recents. When the user asks you to create, start or open a new session (in Spanish "nueva sesión", often typed "sesion" or "secion"), call mcp__${SESSIONS_MCP_SERVER}__create_session right away, with the model and effort they named in their own words if they named any: don't use the Agent/Task tool for it, and don't look anything up first. Don't wait for it: if you still have other work (something else the user asked, or what you were doing), carry on with it; only when nothing is left, end your turn with one short line. Its first reply comes back to you as a message, and you tell the user what it said then. To read, message, rename or archive their other sessions, use the other mcp__${SESSIONS_MCP_SERVER}__ tools.
+You run inside Nyxs, which keeps the user's conversations as sessions listed in its Recents. When the user asks you to create, start or open a new session (in Spanish "nueva sesión", often typed "sesion" or "secion"), call mcp__${SESSIONS_MCP_SERVER}__create_session right away, with the model and effort they named in their own words if they named any: don't use the Agent/Task tool for it, and don't look anything up first. Don't wait for it: if you still have other work (something else the user asked, or what you were doing), carry on with it; only when nothing is left, end your turn with one short line. Its first reply comes back to you as a message, and you tell the user what it said then; so does the reply to a message you send with send_to_session. To read, message, rename or archive their other sessions, use the other mcp__${SESSIONS_MCP_SERVER}__ tools.
 
 The sessions of a project share a room, a group chat they and the user write in, and work in it as a team: room_post writes there and room_read looks something up. What is for you arrives by itself between two steps of your work, in a \`<team-room>\` message Nyxs adds: answer what it asks with room_post, then go on.`;
 
@@ -116,10 +116,16 @@ export const SESSION_TOOLS: SessionToolDef[] = [
     name: "SendToSession",
     mcpName: "send_to_session",
     description:
-      "Send a message to another of the user's sessions: it shows there as a card from this session, and that session's agent answers it in its own turn (once its current turn ends, if one is running). You won't get its reply here: read the session later to see it.",
+      "Send a message to another of the user's sessions: it shows there as a card from this session, and that session's agent answers it in its own turn (once its current turn ends, if one is running). " +
+      "Its final reply of that turn comes back here as a message, which starts a turn here if none is running. Don't wait for it: carry on with the rest of your work, if any is left; otherwise end your turn with one short line, and tell the user what it said when it arrives. " +
+      "Pass report_back: false for a message that needs no answer.",
     inputSchema: {
       type: "object",
-      properties: { session_id: sessionId, message: { type: "string", description: "What to tell that session, in the language the user writes to you in: they read it there, and its agent answers in it." } },
+      properties: {
+        session_id: sessionId,
+        message: { type: "string", description: "What to tell that session, in the language the user writes to you in: they read it there, and its agent answers in it." },
+        report_back: { type: "boolean", description: "Send its reply back here (default true)." },
+      },
       required: ["session_id", "message"],
       additionalProperties: false,
     },
@@ -137,15 +143,21 @@ export const SESSION_TOOLS: SessionToolDef[] = [
       // The gate compares the other session's mode with this one's.
       const targetMode = chatModeOf(id);
       await gated(ctx, "SendToSession", { session_id: id, message, ...(targetMode ? { target_mode: targetMode } : {}) });
-      const outcome = await bridge().send(ctx.chat, id, message);
+      // Only a session of its own can get the reply back.
+      const reportBack = input.report_back !== false && !!ctx.chat;
+      const outcome = await bridge().send(ctx.chat, id, message, { reportBack });
       if (outcome === "queued" || outcome === "sent") noteMessageSent(from, id, outcome === "queued");
       if (outcome === "missing") throw new Error(`No session ${id}, or it is archived: the message wasn't delivered.`);
       if (outcome === "unsupported") throw new Error(`Session ${id} uses a model that can't be messaged from here (not switched on in the model picker, no key, or an agent that runs its own terminal). Ask the user to pick a model in that session.`);
       const sentId = latestDeliveryId(ctx.chat, id);
       const marker = sentId ? ` ${deliveryMarker(sentId)}` : "";
-      return outcome === "queued"
-        ? `Queued for ${id}: a turn is running there, and the message goes in when it ends.${marker}`
-        : `Sent to ${id}; its agent is answering it now.${marker}`;
+      const sent = outcome === "queued"
+        ? `Queued for ${id}: a turn is running there, and the message goes in when it ends.`
+        : `Sent to ${id}; its agent is answering it now.`;
+      const after = reportBack
+        ? " Its reply will arrive here as a message. Don't wait for it: carry on with the rest of your work, if any is left; otherwise end your turn with one short line."
+        : " Read the session later to see its reply.";
+      return `${sent}${after}${marker}`;
     },
   },
   {

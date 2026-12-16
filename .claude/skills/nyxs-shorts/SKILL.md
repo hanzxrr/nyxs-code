@@ -231,7 +231,8 @@ description: How the animated-shorts parts of Nyxs Video work (3D kit, voice, so
 
 - A busy session's queue fills up and then refuses messages. Send one complete message; when it is
   refused, leave the instructions in a file in the work folder and point to it later.
-- Only a session's first reply comes back by itself: ask for later reports with `send_to_session`.
+- A created session's first reply comes back by itself, and so does the reply to each
+  `send_to_session` message (unless it passes `report_back: false`): ask for later reports with it.
 - Sessions say "done" from their own tests. Look at the pictures and repeat the checks before the
   commit.
 - Every refused or open question goes to the user once, with a recommendation.
