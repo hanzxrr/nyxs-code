@@ -1,6 +1,7 @@
 import { memo, Suspense, useEffect, useLayoutEffect, useRef, useState, type ReactNode } from "react";
 import { lazyRetry } from "@/lib/lazyRetry";
 import { keepViewsWidth, loadViewsWidth, saveViewsWidth } from "@/lib/viewsPanelWidth";
+import { setPanelDragging } from "@/lib/panelDrag";
 import { cn } from "@/lib/utils";
 import { loadReloadState, saveReloadState } from "@/lib/reloadState";
 import type { PickedElement } from "@/components/ui/claude-style-chat-input";
@@ -293,11 +294,15 @@ function ViewsPanelView({ open, views, front: asked, onOpenView = nothing, onClo
     track(
       (ev) => {
         latest = Math.min(max, Math.max(MIN_PANEL, window.innerWidth - ev.clientX));
+        // Only once it really moves: a click on the edge, or the double click that maximizes,
+        // doesn't swap a website for its picture.
+        setPanelDragging(true);
         // Straight on the element: a state change here renders every open view on every frame.
         if (asideRef.current) asideRef.current.style.width = `${latest}px`;
       },
       () => {
         panelDragRef.current = false;
+        setPanelDragging(false);
         // A click on the edge, or the double click that maximizes, chooses no width.
         if (latest === null) return;
         setMaxWidth(max);

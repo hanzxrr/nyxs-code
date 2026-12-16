@@ -10,6 +10,7 @@ import {
 } from "@/lib/previewWebview";
 import { setNativeViewShown } from "@/lib/nativeViews";
 import { useSplashUp } from "@/lib/splash";
+import { usePanelDragging } from "@/lib/panelDrag";
 import { NATIVE_HOLES, decodeImage, nextPaint } from "./helpers";
 import { useCoveredByApp, useWebviewHoles } from "./webviewHoles";
 
@@ -68,7 +69,10 @@ export function useWebviewVisibility({
     window.addEventListener("blur", close);
     return () => window.removeEventListener("blur", close);
   }, [holesActive, setMenuOpen, setServersOpen]);
-  const overlayOpen = (!NATIVE_HOLES && (menuOpen || serversOpen)) || covered;
+  // Dragging the panel's edge, the website is a still picture and its webview moves once, on
+  // release: following the edge frame by frame resized it in another process and stuttered.
+  const dragging = usePanelDragging();
+  const overlayOpen = (!NATIVE_HOLES && (menuOpen || serversOpen)) || covered || (dragging && active && !!extUrl);
   // After a reload the restored tab would show its website over the start-up splash.
   const splashUp = useSplashUp();
   const webviewHidden = overlayOpen || !active || splashUp;
@@ -140,11 +144,13 @@ export function useNativeWebview({
       const freeze = overlayOpen && active && webviewShown.current && b;
       void (async () => {
         if (freeze) {
-          const png = await invoke<string>("preview_capture_png", { ...freeze, tab: tabId }).catch(() => null);
+          // JPEG made in Rust at the page's full size: a fraction of a PNG's bytes to send and
+          // decode, so the picture takes the page's place sooner (a panel drag waits for it).
+          const shot = await invoke<{ data: string }>("preview_capture_jpeg", { ...freeze, tab: tabId, max: 8192, crop: null }).catch(() => null);
           const rect = contentRef.current?.getBoundingClientRect();
           if (seq !== webviewSeq.current) return;
-          if (png && rect) {
-            const src = `data:image/png;base64,${png}`;
+          if (shot && rect) {
+            const src = `data:image/jpeg;base64,${shot.data}`;
             // Hiding the webview before the snapshot is on screen showed the empty panel for a
             // moment, a visible blink: decode it first and wait until it has been painted.
             await decodeImage(src);
