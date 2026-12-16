@@ -4,7 +4,7 @@ import { cn } from "@/lib/utils";
 import { useTranslations } from "@/lib/i18n";
 import { TextShimmer } from "@/components/ui/text-shimmer";
 import type { ToolDetail } from "@/lib/agentTools";
-import type { ToolEnd } from "./parse";
+import { sameToolEnd, type ToolEnd } from "./parse";
 import { ToolChip } from "./ToolChips";
 import { EditGroupChip, LineCounts } from "./EditGroup";
 import { FILE_EDIT_TOOLS } from "./toolFormat";
@@ -307,21 +307,15 @@ function WorkTraceView({
   );
 }
 
-const sameRecord = (a: object, b: object) => a === b || (Object.keys(a).length === 0 && Object.keys(b).length === 0);
-
-const sameEnd = (a: ToolEnd | undefined, b: ToolEnd | undefined) =>
-  a === b || (!!a && !!b && a.status === b.status && (a.status !== "err" || a.message === (b as typeof a).message));
-
-/** The streaming message builds its steps, ends and empty records anew on every tick; a step
- *  block above the one being written stays the same, and comparing what it shows skips it. */
+/** The streaming message builds its steps, ends and records anew on every tick, and its
+ *  records (`toolData`, `reasoningData`, `reasoningTimes`) hold every block's: the reasoning
+ *  being written changed them 12 times a second. A block reads only its own steps' entries, so
+ *  comparing those skips every block but the one being written. */
 function sameTrace(prev: WorkTraceProps, next: WorkTraceProps): boolean {
   if (
     prev.streaming !== next.streaming ||
     prev.awaitingPermission !== next.awaitingPermission ||
     prev.onOpenView !== next.onOpenView ||
-    !sameRecord(prev.toolData, next.toolData) ||
-    !sameRecord(prev.reasoningData, next.reasoningData) ||
-    !sameRecord(prev.reasoningTimes, next.reasoningTimes) ||
     (prev.notices ?? []).length !== (next.notices ?? []).length ||
     (prev.notices ?? []).some((n, i) => n !== next.notices?.[i]) ||
     prev.items.length !== next.items.length
@@ -329,9 +323,14 @@ function sameTrace(prev: WorkTraceProps, next: WorkTraceProps): boolean {
   return prev.items.every((a, i) => {
     const b = next.items[i];
     if (a.kind !== b.kind || a.id !== b.id) return false;
-    if (a.kind === "reasoning") return a.active === (b as typeof a).active;
+    if (a.kind === "reasoning") {
+      return a.active === (b as typeof a).active &&
+        prev.reasoningData[a.id] === next.reasoningData[a.id] &&
+        prev.reasoningTimes[a.id] === next.reasoningTimes[a.id];
+    }
     const bt = b as typeof a;
-    return a.name === bt.name && a.detail === bt.detail && sameEnd(prev.endMap.get(a.id), next.endMap.get(a.id));
+    return a.name === bt.name && a.detail === bt.detail && prev.toolData[a.id] === next.toolData[a.id] &&
+      sameToolEnd(prev.endMap.get(a.id), next.endMap.get(a.id));
   });
 }
 

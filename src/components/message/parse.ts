@@ -12,6 +12,11 @@ export type Segment =
 /** "stopped": cut off by a stop before it reported back, which is neither a result nor a failure. */
 export type ToolEnd = { status: "ok" } | { status: "err"; message: string } | { status: "stopped" };
 
+/** The same end for what a step shows: `parseMessage` builds the ends anew on every tick. */
+export function sameToolEnd(a: ToolEnd | undefined, b: ToolEnd | undefined): boolean {
+  return a === b || (!!a && !!b && a.status === b.status && (a.status !== "err" || a.message === (b as typeof a).message));
+}
+
 /** Whether a tool's result can be counted: it neither failed nor was cut off. */
 export function toolCompleted(end: ToolEnd | undefined): boolean {
   return end?.status !== "err" && end?.status !== "stopped";

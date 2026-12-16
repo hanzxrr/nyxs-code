@@ -1,4 +1,4 @@
-import { useState, useEffect } from "react";
+import { memo, useState, useEffect } from "react";
 import { convertFileSrc } from "@tauri-apps/api/core";
 import { Wrench, TriangleAlert, ChevronRight, CircleStop, Clock, Copy, Check, ListTodo } from "lucide-react";
 import { cn } from "@/lib/utils";
@@ -7,7 +7,7 @@ import { langFromPath } from "@/lib/highlight";
 import { CODE_TEXT_SM } from "@/lib/appearance";
 import { useTranslations } from "@/lib/i18n";
 import type { ToolDetail } from "@/lib/agentTools";
-import type { ToolEnd } from "./parse";
+import { sameToolEnd, type ToolEnd } from "./parse";
 import { DiffView } from "@/components/DiffView";
 import { EditDiffCard, LineCounts } from "./EditGroup";
 import { MemoryStopNote } from "./MemoryStopNote";
@@ -29,21 +29,29 @@ import {
   toolTone,
 } from "./toolFormat";
 
-export function ToolChip({
-  name,
-  detail,
-  end,
-  streaming,
-  info,
-  awaitingPermission = false,
-}: {
+type ToolChipProps = {
   name: string;
   detail: string;
   end: ToolEnd | undefined;
   streaming: boolean;
   info: ToolDetail | undefined;
   awaitingPermission?: boolean;
-}) {
+};
+
+/** A step's row. Its block draws again on every tick of the step being written, with ends
+ *  parsed anew: a row whose step didn't change is skipped. */
+export const ToolChip = memo(ToolChipView, (a: ToolChipProps, b: ToolChipProps) =>
+  a.name === b.name && a.detail === b.detail && a.streaming === b.streaming && a.info === b.info &&
+  a.awaitingPermission === b.awaitingPermission && sameToolEnd(a.end, b.end));
+
+function ToolChipView({
+  name,
+  detail,
+  end,
+  streaming,
+  info,
+  awaitingPermission = false,
+}: ToolChipProps) {
   const Icon = TOOL_ICONS[isImageGenTool(name) ? "GenerateImage" : name] ?? Wrench;
   const toolVerbs = useTranslations().toolVerbs;
   const tUi = useTranslations().chatUi;

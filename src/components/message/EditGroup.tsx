@@ -1,4 +1,4 @@
-import { useMemo, useState } from "react";
+import { memo, useMemo, useState } from "react";
 import { Check, ChevronRight, Copy, Pencil, TriangleAlert } from "lucide-react";
 import { cn } from "@/lib/utils";
 import { TextShimmer } from "@/components/ui/text-shimmer";
@@ -7,7 +7,7 @@ import { currentWorkspace, openPathRef, parsePathRef } from "@/lib/filePaths";
 import { useTranslations } from "@/lib/i18n";
 import type { DiffLine, ToolDetail } from "@/lib/agentTools";
 import { DiffView } from "@/components/DiffView";
-import { toolCompleted, type ToolEnd } from "./parse";
+import { sameToolEnd, toolCompleted, type ToolEnd } from "./parse";
 import { basename, toolTone } from "./toolFormat";
 
 /** +N / -N as small tinted pills. */
@@ -68,19 +68,26 @@ export function EditDiffCard({ path, diff }: { path: string; diff: DiffLine[] })
   );
 }
 
-/** Several edits in a row to the same file, shown as one row with the summed line counts
- *  and, when opened, every change's diff one after the other. */
-export function EditGroupChip({
-  items,
-  endMap,
-  streaming,
-  toolData,
-}: {
+type EditGroupProps = {
   items: { id: string; name: string; detail: string }[];
   endMap: Map<string, ToolEnd>;
   streaming: boolean;
   toolData: Record<string, ToolDetail>;
-}) {
+};
+
+/** Several edits in a row to the same file, shown as one row with the summed line counts
+ *  and, when opened, every change's diff one after the other. Its block draws again on every
+ *  tick with its steps, ends and records made anew; the row only when one of its edits changed,
+ *  since it stitches their diffs together. */
+export const EditGroupChip = memo(EditGroupChipView, (a: EditGroupProps, b: EditGroupProps) =>
+  a.streaming === b.streaming && a.items.length === b.items.length &&
+  a.items.every((x, i) => {
+    const y = b.items[i];
+    return x.id === y.id && x.name === y.name && x.detail === y.detail && a.toolData[x.id] === b.toolData[y.id] &&
+      sameToolEnd(a.endMap.get(x.id), b.endMap.get(y.id));
+  }));
+
+function EditGroupChipView({ items, endMap, streaming, toolData }: EditGroupProps) {
   const toolVerbs = useTranslations().toolVerbs;
   const t = useTranslations().message;
   const [open, setOpen] = useState(false);
