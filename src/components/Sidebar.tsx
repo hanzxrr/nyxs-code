@@ -257,12 +257,28 @@ function SidebarResizeHandle({
     setDragging(true);
     const startX = e.clientX;
     const startW = width;
-    const onMove = (ev: MouseEvent) => onResize(clampWidth(startW + ev.clientX - startX));
+    // While dragging, the width goes straight to the sidebar and the title bar once a frame; the
+    // state (and with it the whole sidebar's render and the saved width) only on release.
+    const aside = e.currentTarget.parentElement;
+    let next = startW;
+    let frame = 0;
+    const paint = () => {
+      frame = 0;
+      if (aside) aside.style.width = `${next}px`;
+      document.body.style.setProperty("--sidebar-width", `${next}px`);
+    };
+    const onMove = (ev: MouseEvent) => {
+      next = clampWidth(startW + ev.clientX - startX);
+      frame ||= requestAnimationFrame(paint);
+    };
     const onUp = () => {
       document.removeEventListener("mousemove", onMove);
       document.removeEventListener("mouseup", onUp);
+      if (frame) cancelAnimationFrame(frame);
+      paint();
       document.body.style.userSelect = "";
       setDragging(false);
+      onResize(next);
     };
     document.body.style.userSelect = "none";
     document.addEventListener("mousemove", onMove);
@@ -470,10 +486,11 @@ function SidebarView(props: SidebarProps) {
   useEffect(() => {
     try { localStorage.setItem(accountKey(SIDEBAR_WIDTH_KEY), String(width)); } catch { /* storage full: the width just isn't kept */ }
   }, [width]);
-  // The title bar starts the open session's name where the sidebar ends.
+  // The title bar starts the open session's name where the sidebar ends. On <body>, not <html>:
+  // what redraws with the theme watches <html>'s style (Mermaid, maps, the terminal's colours).
   useLayoutEffect(() => {
-    document.documentElement.style.setProperty("--sidebar-width", `${width}px`);
-    return () => void document.documentElement.style.removeProperty("--sidebar-width");
+    document.body.style.setProperty("--sidebar-width", `${width}px`);
+    return () => void document.body.style.removeProperty("--sidebar-width");
   }, [width]);
   const sessionPrs = useSessionPrs(recentGroups.flatMap((g) => g.items));
   // Ctrl+Tab walks Recents as shown: folded projects are skipped.
