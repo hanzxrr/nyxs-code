@@ -163,7 +163,9 @@ export async function loadChatMessages(
 ): Promise<{ messages: ChatMessage[]; fileHistory?: SerializedFileHistory; synced?: SyncedTranscript; failed?: boolean }> {
   if (!isTauri) return { messages: [] };
   try {
-    const raw = await invoke<string>("nyxs_load_chat", { id });
+    // Raw bytes, parsed once (a string came escaped in the IPC's JSON and was parsed twice).
+    const body = await invoke<ArrayBuffer | string>("nyxs_load_chat", { id });
+    const raw = typeof body === "string" ? body : new TextDecoder().decode(body);
     if (!raw) return { messages: [] };
     const parsed = JSON.parse(raw) as ChatFile | null;
     return {

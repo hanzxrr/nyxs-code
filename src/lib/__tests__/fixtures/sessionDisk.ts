@@ -163,7 +163,7 @@ export class SessionDisk {
         this.index = String(args.json);
         return null;
       case "nyxs_load_chat":
-        return this.chats.get(id) ?? "";
+        return new TextEncoder().encode(this.chats.get(id) ?? "").buffer;
       case "nyxs_save_chat":
         this.chats.set(id, chat!.json);
         this.writes.push(`chat ${id}`);

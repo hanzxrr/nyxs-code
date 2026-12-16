@@ -87,7 +87,8 @@ fn load_chat_json(path: &Path) -> Result<(String, Option<PathBuf>), String> {
     };
     let text = String::from_utf8_lossy(&bytes);
     let text = text.trim_start_matches('\u{feff}');
-    if text.trim().is_empty() || serde_json::from_str::<serde_json::Value>(text).is_ok() {
+    // Checked without building the tree: a long chat is megabytes of JSON.
+    if text.trim().is_empty() || serde_json::from_str::<serde::de::IgnoredAny>(text).is_ok() {
         return Ok((text.to_string(), None));
     }
     let aside = corrupt_path(path);
@@ -172,14 +173,17 @@ pub fn nyxs_save_chat_index(app: AppHandle, json: String) -> Result<(), String> 
     write_atomic(&path, &json)
 }
 
+/// The chat's JSON as raw bytes (empty when there's none): as a `String` it was escaped into
+/// the IPC's JSON and the page parsed it twice, on its own thread, opening every unloaded chat.
 #[tauri::command(async)]
-pub fn nyxs_load_chat(app: AppHandle, id: String) -> Result<String, String> {
+pub fn nyxs_load_chat(app: AppHandle, id: String) -> Result<tauri::ipc::Response, String> {
     let _lock = chat_files_lock();
     let id = sanitize_chat_id(&id);
     if id.is_empty() {
         return Err("invalid chat id".into());
     }
     read_chat_json(&chats_dir(&app)?.join(format!("{id}.json")))
+        .map(|text| tauri::ipc::Response::new(text.into_bytes()))
 }
 
 /// The chat's JSON comes as the request's raw body and its id in the `x-chat-id` header: as an
