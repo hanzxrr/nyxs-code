@@ -12,7 +12,7 @@ import {
   withSingleToolCalls,
   withUsageAccounting,
 } from "./providerFetch";
-import { httpFetch, isTauri, MissingKeyError } from "./modelBasics";
+import { isTauri, MissingKeyError, modelHttpFetch } from "./modelBasics";
 import { withToolMedia } from "./toolMedia";
 import type { ModelCallOptions } from "./callModel";
 
@@ -88,7 +88,7 @@ export function buildModel(model: ModelInfo, settings: Settings) {
 
   if (!apiKey) throw new MissingKeyError(provider.name, { providerId: provider.id });
 
-  const safeFetch = withFatalErrorShortCircuit((httpFetch ?? globalThis.fetch) as typeof fetch);
+  const safeFetch = withFatalErrorShortCircuit((modelHttpFetch ?? globalThis.fetch) as typeof fetch);
 
   switch (provider.kind) {
     case "anthropic": {

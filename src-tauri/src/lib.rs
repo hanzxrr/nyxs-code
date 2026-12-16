@@ -27,6 +27,7 @@ mod keep_awake;
 mod logs_export;
 mod lsp;
 mod mcp_host;
+mod model_fetch;
 mod mods;
 mod music;
 mod nav_guard;
@@ -213,6 +214,8 @@ pub fn run() {
             agent::agent_file_stamps,
             agent::agent_write_file,
             plans::plan_write,
+            model_fetch::model_fetch,
+            model_fetch::model_fetch_cancel,
             pending_tasks::pending_tasks_list,
             pending_tasks::pending_tasks_add,
             pending_tasks::pending_tasks_set_status,

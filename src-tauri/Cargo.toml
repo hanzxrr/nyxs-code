@@ -66,6 +66,9 @@ notify = "6"
 reqwest = { version = "0.12", default-features = false, features = ["rustls-tls", "blocking", "cookies"] }
 # The random verifier and state of a connector's sign-in (connectors/sign_in.rs). In the tree already.
 getrandom = "0.3"
+# The HTTP capability's URL patterns, parsed like tauri-plugin-http does (model_fetch.rs). The
+# plugin's version, in the tree already.
+urlpattern = "0.6"
 # Local time for the scheduled tasks' clock (cron.rs), with the PC's DST rules. In the lock already.
 chrono = { version = "0.4", default-features = false, features = ["clock"] }
 # Descarga + extracción de servidores LSP gestionados (modelo VS Code): la app
@@ -96,8 +99,6 @@ tauri-plugin-deep-link = "2"
 # The music player's folder: titles, artists, durations and covers from audio files' tags.
 lofty = "0.22"
 
-[dev-dependencies]
-urlpattern = "0.3"
 
 [target.'cfg(not(any(target_os = "android", target_os = "ios")))'.dependencies]
 tauri-plugin-global-shortcut = "2"

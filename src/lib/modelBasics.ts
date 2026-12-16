@@ -3,10 +3,14 @@
 // modelClient.ts re-exports these, so the agent's code finds them where it always did.
 import { fetch as tauriFetch } from "@tauri-apps/plugin-http";
 import type { ProviderId } from "./models";
+import { modelFetch } from "./modelFetch";
 import { ensureModelRegistry } from "./modelRegistry";
 
 export const isTauri = typeof window !== "undefined" && "__TAURI_INTERNALS__" in window;
 export const httpFetch = isTauri ? (tauriFetch as unknown as typeof fetch) : undefined;
+/** The fetch of model calls: one HTTP client kept open in Rust, so a turn's steps reuse its
+ *  connection instead of paying DNS, TCP and TLS each time. */
+export const modelHttpFetch = isTauri ? modelFetch : undefined;
 
 export class MissingKeyError extends Error {
   providerName: string;

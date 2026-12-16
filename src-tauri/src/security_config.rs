@@ -1,5 +1,4 @@
 use serde_json::Value;
-use urlpattern::{UrlPattern, UrlPatternInit, UrlPatternMatchInput};
 
 const TAURI_CONF: &str = include_str!("../tauri.conf.json");
 const DEFAULT_CAPABILITY: &str = include_str!("../capabilities/default.json");
@@ -20,64 +19,16 @@ fn sources(csp: &Value, directive: &str) -> Vec<String> {
     }
 }
 
-fn plugin_pattern(raw: &str) -> UrlPattern {
-    let mut init = UrlPatternInit::parse_constructor_string::<regex::Regex>(raw, None)
-        .unwrap_or_else(|e| panic!("{raw} is not a valid URL pattern: {e}"));
-    if init.search.as_ref().map(|p| p.is_empty()).unwrap_or(true) {
-        init.search.replace("*".to_string());
-    }
-    if init.hash.as_ref().map(|p| p.is_empty()).unwrap_or(true) {
-        init.hash.replace("*".to_string());
-    }
-    if init
-        .pathname
-        .as_ref()
-        .map(|p| p.is_empty() || p == "/")
-        .unwrap_or(true)
-    {
-        init.pathname.replace("*".to_string());
-    }
-    UrlPattern::parse(init, Default::default()).unwrap_or_else(|e| panic!("{raw}: {e}"))
-}
-
-struct HttpScope {
-    allow: Vec<UrlPattern>,
-    deny: Vec<UrlPattern>,
-}
+/// The scope model_fetch enforces, read from the same capability the plugin uses.
+struct HttpScope(crate::model_fetch::HttpScope);
 
 impl HttpScope {
     fn load() -> Self {
-        let cap: Value = serde_json::from_str(DEFAULT_CAPABILITY).unwrap();
-        let http = cap["permissions"]
-            .as_array()
-            .unwrap()
-            .iter()
-            .find(|p| p["identifier"] == "http:default")
-            .expect("http:default permission")
-            .clone();
-        let parse = |key: &str| -> Vec<UrlPattern> {
-            http[key]
-                .as_array()
-                .map(|items| {
-                    items
-                        .iter()
-                        .map(|e| plugin_pattern(e["url"].as_str().unwrap()))
-                        .collect()
-                })
-                .unwrap_or_default()
-        };
-        HttpScope {
-            allow: parse("allow"),
-            deny: parse("deny"),
-        }
+        HttpScope(crate::model_fetch::HttpScope::from_capability(DEFAULT_CAPABILITY).unwrap())
     }
 
     fn allows(&self, url: &str) -> bool {
-        let hit = |p: &UrlPattern| {
-            p.test(UrlPatternMatchInput::Url(url.parse().unwrap()))
-                .unwrap_or(false)
-        };
-        !self.deny.iter().any(hit) && self.allow.iter().any(hit)
+        self.0.allows(&url.parse().unwrap())
     }
 }
 
