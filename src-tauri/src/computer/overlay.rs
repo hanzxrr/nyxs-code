@@ -4,6 +4,7 @@
 //! The frame is click-through and left out of screenshots, so the agent never sees
 //! or hits it.
 
+use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::{Mutex, OnceLock};
 use std::time::{Duration, Instant};
 
@@ -182,19 +183,27 @@ fn on_escape() {
     }
 }
 
+/// Lets the computer go once the agent stops using it, from a thread that lasts while it's held:
+/// it used to wake every second for the rest of the session after the first use.
 fn watch_idle() {
-    static STARTED: OnceLock<()> = OnceLock::new();
-    STARTED.get_or_init(|| {
-        std::thread::spawn(|| loop {
-            std::thread::sleep(Duration::from_secs(1));
-            let idle = {
-                let s = state().lock().unwrap();
-                s.active && !s.teaching && s.last.elapsed() >= IDLE_RELEASE
-            };
-            if idle {
-                release(None);
+    static WATCHING: AtomicBool = AtomicBool::new(false);
+    if WATCHING.swap(true, Ordering::SeqCst) {
+        return;
+    }
+    std::thread::spawn(|| loop {
+        std::thread::sleep(Duration::from_secs(1));
+        let idle = {
+            let s = state().lock().unwrap_or_else(|e| e.into_inner());
+            if !s.active {
+                // Said with the state held: whoever takes the computer next starts another watch.
+                WATCHING.store(false, Ordering::SeqCst);
+                return;
             }
-        });
+            !s.teaching && s.last.elapsed() >= IDLE_RELEASE
+        };
+        if idle {
+            release(None);
+        }
     });
 }
 
