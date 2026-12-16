@@ -282,3 +282,20 @@ describe("the visuals guide", () => {
     expect(VISUAL_PREVIEW_BRIEF).toContain("[cite](");
   });
 });
+
+describe("the Agent tool's models", () => {
+  it("names a few of the main model's provider, cheaper first, not every enabled model", async () => {
+    const { subagentModelExamples } = await import("@/lib/modelClient");
+    const m = (id: string, provider: string, apiModel: string) => ({ id, provider, apiModel, name: id });
+    const settings = {
+      anthropic: {
+        apiKey: "k",
+        models: [m("anthropic:opus", "anthropic", "claude-opus-4-5"), m("anthropic:sonnet", "anthropic", "claude-sonnet-4-5"), m("anthropic:haiku", "anthropic", "claude-haiku-4-5")],
+        enabled: ["anthropic:opus", "anthropic:sonnet", "anthropic:haiku"],
+      },
+      openai: { apiKey: "k", models: [m("openai:gpt", "openai", "gpt-5")], enabled: ["openai:gpt"] },
+    } as never;
+    const main = m("anthropic:opus", "anthropic", "claude-opus-4-5") as never;
+    expect(subagentModelExamples(main, settings)).toEqual(["anthropic:haiku", "anthropic:sonnet"]);
+  });
+});

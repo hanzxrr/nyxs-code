@@ -1,9 +1,7 @@
 import { GLOB_TOOL_NAME, GREP_TOOL_NAME, READ_TOOL_NAME } from "../toolNames";
 
 export function getAgentDescription(listing: string, models: string[] = []): string {
-  const modelNote = models.length
-    ? `\n- \`model\` runs the agent on another model (one of: ${models.join(", ")}); omit it to inherit yours. A faster, cheaper one suits broad exploration.`
-    : "";
+  const modelNote = `\n- \`model\` runs the agent on another model enabled in Settings, by its id${models.length ? ` (e.g. ${models.join(", ")})` : ""}; omit it to inherit yours. A faster, cheaper one suits broad exploration.`;
   return `Launch a sub-agent for a complex, multi-step task. It works on its own and returns one final report: its file reads, searches and command output stay in ITS context, not yours, so use it to investigate or fan out work without filling your own context.
 
 Agent types (\`subagent_type\`, general-purpose when omitted) and their tools:

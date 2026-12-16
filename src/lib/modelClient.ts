@@ -283,6 +283,18 @@ export function withPromptCacheKey<T extends object>(opts: T, model: ModelInfo, 
 const HELPER_MODEL_RE = /haiku|flash|mini|nano|lite|small|air|instant/i;
 const NOT_CHAT_MODEL_RE = /image|audio|tts|embed|realtime|transcribe|moderation|guard/i;
 
+/** The models the Agent tool's description names as examples: a few of the main model's
+ *  provider, cheaper ones first. The description is part of the cached prefix, so it doesn't
+ *  list every enabled model: turning one on or off used to change it and miss the cache. */
+export function subagentModelExamples(model: ModelInfo, settings: Settings, max = 3): string[] {
+  const HELPER = (m: ModelInfo) => (HELPER_MODEL_RE.test(m.apiModel) ? 0 : 1);
+  return getActiveModels(settings)
+    .filter((m) => m.provider === model.provider && m.id !== model.id && !runsInCli(m.provider) && !NOT_CHAT_MODEL_RE.test(m.apiModel))
+    .sort((a, b) => HELPER(a) - HELPER(b))
+    .slice(0, max)
+    .map((m) => m.id);
+}
+
 export function pickHelperModel(model: ModelInfo, settings: Settings, preferred?: string): ModelInfo {
   if (preferred) {
     const chosen = getModel(preferred, settings);

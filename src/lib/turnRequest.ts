@@ -1,7 +1,7 @@
 import type { LanguageModel, ModelMessage, ToolSet } from "ai";
 import { invoke } from "@/lib/ipc";
 import { userSkillsDir, userAttachmentsDir, userForeignSkillsDirs } from "@/lib/paths";
-import { getModel, getActiveModels, supportsImages, supportsPdf, supportsVideo, videoModelKey, PROVIDERS, type ModelInfo } from "./models";
+import { getModel, supportsImages, supportsPdf, supportsVideo, videoModelKey, PROVIDERS, type ModelInfo } from "./models";
 import { buildTools, usesApplyPatch, type AgentPathScope } from "./agentTools";
 import { detectReplyLanguage } from "./replyLanguage";
 import { currentUserProfilePrompt } from "./prompts/userProfile";
@@ -23,7 +23,7 @@ import { closeOrphanToolCalls } from "./orphanToolCalls";
 import { seenNestedDirs } from "../tools/Read/nested";
 import { loadShellInfo } from "../tools/env";
 import { FileStateCache, fileStateFor, type ToolSession } from "./fileStateCache";
-import { MAX_API_RETRIES, COMPAT_MAX_OUTPUT_TOKENS, providerSdkReady, streamTimeout, thinkingOptions, withPromptCacheKey } from "./modelClient";
+import { MAX_API_RETRIES, COMPAT_MAX_OUTPUT_TOKENS, providerSdkReady, streamTimeout, subagentModelExamples, thinkingOptions, withPromptCacheKey } from "./modelClient";
 import { toolResultTexts, buildSystemMessages, usesCacheBreakpoints } from "./turnSupport";
 import { localDate } from "./localDate";
 import { toModelMessage, describeAttachedImages } from "./turnInput";
@@ -322,7 +322,7 @@ For a multi-dimension code review, or whenever the user asks to "use Workflow", 
         gate,
         onFileEdit,
         runSubagent,
-        subagentModels: getActiveModels(settings).map((m) => m.id),
+        subagentModels: subagentModelExamples(model, settings),
         askUser,
         confirmBeforeWrite,
         extraAgents,
