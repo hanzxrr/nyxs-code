@@ -45,6 +45,10 @@ timing). Run it once the work is committed and before `git push`; it must pass.
   `.githooks` (in v0.9.8 it was empty and the push ran nothing). Never push with `--no-verify`.
 - Flags: `--all` (every area), `--e2e` (also Playwright), `--no-linux` (vitest on Windows, no
   Docker). Read its header for the rest.
+- **Use `--e2e` when a change touches a Rust command's shape** (its arguments, a raw body instead
+  of JSON, a new command replacing an old one): the e2e mocks (`e2e/backend.ts` and mocks inside
+  specs) answer the old shape and fail only on CI. Without the flag, ci:local doesn't run them
+  (v0.9.8 follow-up: raw-byte saves and a new rewind command broke 13 e2e tests on CI).
 - Don't add other long local runs on top (full suites by hand, `--repeat-each`, benchmarks): it
   already is the CI run, and every paid CI run that fails costs a fix commit and another run.
 - What it runs, if you need one step alone:

@@ -64,6 +64,19 @@ type Handler = (args: Args, state: E2EState) => unknown;
 
 const norm = (p: unknown) => String(p ?? "").replace(/\\/g, "/").replace(/\/+$/, "");
 
+/** Lines `to` has that `from` hasn't (added) and the other way (removed), by their longest common
+ *  sequence: what the backend's real diff counts, for the small files of these tests. */
+function lineCounts(from: string, to: string): { added: number; removed: number } {
+  const split = (t: string) => (t === "" ? [] : t.replace(/\r\n/g, "\n").replace(/\n$/, "").split("\n"));
+  const a = split(from);
+  const b = split(to);
+  const lcs: number[][] = Array.from({ length: a.length + 1 }, () => new Array<number>(b.length + 1).fill(0));
+  for (let i = a.length - 1; i >= 0; i--) {
+    for (let j = b.length - 1; j >= 0; j--) lcs[i][j] = a[i] === b[j] ? lcs[i + 1][j + 1] + 1 : Math.max(lcs[i + 1][j], lcs[i][j + 1]);
+  }
+  return { added: b.length - lcs[0][0], removed: a.length - lcs[0][0] };
+}
+
 function dirEntries(state: E2EState, dir: string): string[] {
   const prefix = `${norm(dir)}/`;
   const names = new Set<string>();
@@ -415,6 +428,12 @@ const handlers: Record<string, Handler> = {
     return backupFileName === null ? now !== undefined : now !== s.backups.get(String(backupFileName));
   },
   agent_fh_read_backup: ({ backupFileName }, s) => s.backups.get(String(backupFileName)) ?? null,
+  // The lines each file would gain and lose going back to its backup (null: it deletes the file).
+  agent_fh_rewind_counts: ({ files }, s) =>
+    (files as { path: string; backupFileName: string | null }[]).map(({ path, backupFileName }) => {
+      const back = backupFileName === null ? "" : s.backups.get(String(backupFileName));
+      return back === undefined ? null : lineCounts(s.files.get(norm(path)) ?? "", back ?? "");
+    }),
   agent_fh_restore: ({ path, backupFileName }, s) => {
     const before = s.files.get(norm(path));
     if (backupFileName === null) s.files.delete(norm(path));

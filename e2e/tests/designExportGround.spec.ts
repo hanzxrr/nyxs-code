@@ -76,9 +76,14 @@ test.beforeAll(async ({ browser, baseURL }) => {
       type Item = { items: Record<string, Blob | Promise<Blob>> };
       Object.assign(window, {
         __TAURI_INTERNALS__: {
-          invoke: async (cmd: string, args: { options?: { defaultPath: string }; data?: string }) => {
-            if (cmd === "plugin:dialog|save") return args.options?.defaultPath;
-            if (cmd === "nyxs_artifact_save_bytes" && args.data) return void made.push(new Blob([Uint8Array.from(atob(args.data), (c) => c.charCodeAt(0))]));
+          invoke: async (cmd: string, args: Uint8Array | { options?: { defaultPath: string }; data?: string }) => {
+            if (args instanceof Uint8Array) {
+              // The file's bytes as the raw body (saveFileBytes), the way exports save now.
+              if (cmd === "nyxs_artifact_save_bytes") return void made.push(new Blob([new Uint8Array(args)]));
+            } else {
+              if (cmd === "plugin:dialog|save") return args.options?.defaultPath;
+              if (cmd === "nyxs_artifact_save_bytes" && args.data) return void made.push(new Blob([Uint8Array.from(atob(args.data), (c) => c.charCodeAt(0))]));
+            }
             throw new Error(`not here: ${cmd}`);
           },
         },
