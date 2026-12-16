@@ -2,7 +2,7 @@ import { classifyGitFailure, runGit, untrustedRepoContext } from "./gitErrors";
 import { loadSkills, loadProjectMemory, loadProjectMemoryBundle, loadClaudeMemory, type MemoryFileInfo } from "./skills";
 import { loadAgentFiles } from "./agentFiles";
 import { loadPluginComponents } from "./plugins/pluginLoader";
-import { subscribeFsChange } from "./fsWatch";
+import { changeMayTouch, subscribeGitChange, subscribeSourceChange } from "./fsWatch";
 import { staleBranchFinding, formatRecoveryHint } from "./recovery";
 
 const isTauri = typeof window !== "undefined" && "__TAURI_INTERNALS__" in window;
@@ -46,19 +46,44 @@ function forget(workspace: string): void {
   nyxsMemoryCache.delete(workspace);
 }
 
-/** Keeps the project's caches until its files change. A project that falls out of the watched
- *  ones loses its caches too: nothing would tell them apart from the files any more. */
+/** A path the preflight reads from the project: its skills and agents (in `.nyxs/` or `.claude/`)
+ *  and its instructions (NYXS.md, NYXS.local.md, AGENTS.md, CLAUDE.md). */
+export function isProjectConfigPath(path: string): boolean {
+  return /(^|\/)\.(nyxs|claude)\//i.test(path) || /(^|\/)(NYXS(\.local)?|AGENTS|CLAUDE(\.local)?)\.md$/i.test(path);
+}
+
+/** Keeps the project's caches until what they read changes: git's summary on a change to the
+ *  project's files or repository, the skills, agents and instructions on a change to theirs. Any
+ *  file change used to throw all of them away, so while an agent wrote code every turn read the
+ *  skills, agents and memory again before its request. Changes in folders git ignores (a build's)
+ *  reach neither. A project that falls out of the watched ones loses its caches too: nothing would
+ *  tell them apart from the files any more. */
 function watchWorkspaceInvalidation(workspace: string): void {
   if (!isTauri) return;
   const off = watched.get(workspace);
   watched.delete(workspace);
-  watched.set(workspace, off ?? subscribeFsChange(workspace, () => forget(workspace)));
+  watched.set(workspace, off ?? watchWorkspace(workspace));
   for (const [oldest, stop] of watched) {
     if (watched.size <= MAX_WATCHED) break;
     watched.delete(oldest);
     stop();
     forget(oldest);
   }
+}
+
+function watchWorkspace(workspace: string): () => void {
+  const offSource = subscribeSourceChange(workspace, (change) => {
+    gitContextCache.delete(workspace);
+    if (changeMayTouch(change, isProjectConfigPath)) {
+      preflightCache.delete(workspace);
+      nyxsMemoryCache.delete(workspace);
+    }
+  });
+  const offGit = subscribeGitChange(workspace, () => gitContextCache.delete(workspace));
+  return () => {
+    offSource();
+    offGit();
+  };
 }
 
 export function clearPreflightCache(): void {
