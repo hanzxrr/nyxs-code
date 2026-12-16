@@ -34,6 +34,7 @@ import { SideChatCard } from "@/components/SideChat";
 import { closeSideChat, dockSideChat, minimizeSideChat, sideKey } from "@/lib/sideChat";
 import { useSessionBridge } from "@/lib/useSessionBridge";
 import { useKeepAwakeWhileWorking } from "@/lib/useKeepAwakeWhileWorking";
+import { bumpDiffNonce } from "@/lib/diffNonce";
 import { useAttentionBadge } from "@/lib/attentionBadge";
 import { CliResumeDialog } from "@/components/CliResumeDialog";
 import { type CliMessage, type CliSessionSummary } from "@/lib/cliSessions";
@@ -210,9 +211,8 @@ export default function App() {
   const { currentViews, viewsOpen, openViews, previewSlots, patchViews, front, showPreviewOf, openView, claimDraftViews, dropChatViews } =
     useChatViews(activeId, chatViewsWorkspace(chats, activeId, workspace), (id) => chatViewsWorkspace(chats, id, workspace), busyIds);
 
-  const [diffNonce, setDiffNonce] = useState(0);
   const { pendingRewind, revertTo, confirmRewind, cancelRewind } = useRewind({
-    activeId, chats, setChats, workspace, fhRef, fhUpdater, fillInputRef, setDiffNonce,
+    activeId, chats, setChats, workspace, fhRef, fhUpdater, fillInputRef,
   });
   const [section, setSection] = useState<Section>("code");
   const [sidebarOpen, setSidebarOpen] = useState(true);
@@ -557,7 +557,7 @@ export default function App() {
     queue,
     queuedAsMessages,
     showPreview: showPreviewOf,
-    filesChanged: () => setDiffNonce((n) => n + 1),
+    filesChanged: bumpDiffNonce,
     backgroundShell: (chatId, event) => backgroundWakerRef.current?.onEvent(chatId, event),
     turnEnded: (chatId, outcome, failure) => {
       backgroundWakerRef.current?.turnEnded(chatId);
@@ -772,7 +772,7 @@ export default function App() {
     appearance, queue, chatWidth, commandRunEnv, restorableMsgIds, h, retryAssistant, editUserMessage, forkMessage, permissionMode, streaming, tChat,
     chatInputProps, shownSuggestion, t, projectsApi, modelOptions, effectiveModel, shownIds, pending,
   });
-  const paneTopBars = usePaneTopBars({ activeId, usesClaudeCode, effectiveModel, settings, paneChats, streamingIds, workspace, h, diffNonce });
+  const paneTopBars = usePaneTopBars({ activeId, usesClaudeCode, effectiveModel, settings, paneChats, streamingIds, workspace, h });
   /** One session's conversation and composer: a pane of the chat area, or the thread open in
    *  its project's panel ("Steer this thread…"). */
   function renderPane(chat: Chat, key: string | number, inSplit: boolean) {
@@ -983,7 +983,6 @@ export default function App() {
         workspace={workDir}
         previews={previewSlots}
         activePreviewSlot={currentViews?.slot}
-        diffNonce={diffNonce}
         diffFocus={diffFocus}
         chatId={activeChat?.id}
         onMaximizedChange={setPanelMaximized}

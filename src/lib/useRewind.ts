@@ -8,6 +8,7 @@ import {
   type UpdateFileHistory,
 } from "@/lib/fileHistory";
 import { showFileNotice } from "@/lib/fileNotices";
+import { bumpDiffNonce } from "@/lib/diffNonce";
 import type { RewindMode } from "@/components/RewindDialog";
 
 export interface PendingRewind {
@@ -28,11 +29,10 @@ interface RewindOptions {
   /** Puts the rewound prompt back in the chat box. */
   fillInputRef: RefObject<((text: string) => void) | null>;
   /** Bumped after files were restored, so the diff view reloads. */
-  setDiffNonce: Dispatch<SetStateAction<number>>;
 }
 
 /** Rewinding a chat to one of its messages: the code, the conversation or both. */
-export function useRewind({ activeId, chats, setChats, workspace, fhRef, fhUpdater, fillInputRef, setDiffNonce }: RewindOptions) {
+export function useRewind({ activeId, chats, setChats, workspace, fhRef, fhUpdater, fillInputRef }: RewindOptions) {
   const [pendingRewind, setPendingRewind] = useState<PendingRewind | null>(null);
   // Where the chat's turns ran and kept their backups and snapshots: its worktree when it has one.
   const workDirOf = (chatId: string) => chats.find((c) => c.id === chatId)?.worktree?.path ?? workspace;
@@ -68,7 +68,7 @@ export function useRewind({ activeId, chats, setChats, workspace, fhRef, fhUpdat
         .catch((e: unknown) => {
           console.error("No se pudieron rebobinar los cambios", e);
         });
-      setDiffNonce((n) => n + 1);
+      bumpDiffNonce();
     }
     if (mode === "code") return;
     setChats((prev) =>

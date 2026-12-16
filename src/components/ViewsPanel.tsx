@@ -73,7 +73,6 @@ interface ViewsPanelProps {
   workspace: string | null;
   previews: PreviewSlot[];
   activePreviewSlot?: string;
-  diffNonce?: number;
   /** A file the changes view should open at (a reply's "files edited" row was clicked). */
   diffFocus?: DiffFocus | null;
   onRequestDevServer?: () => void;
@@ -90,7 +89,7 @@ interface ViewsPanelProps {
 
 const nothing = () => {};
 
-function ViewsPanelView({ open, views, front: asked, onOpenView = nothing, onCloseView, onPrepareView, onMinimizeView, onRequestClosed, started = false, plan, workspace, previews, activePreviewSlot, diffNonce, diffFocus, onRequestDevServer, onAddServer, onPickElement, onAttachImage, chatId, onMaximizedChange, sideChat }: ViewsPanelProps) {
+function ViewsPanelView({ open, views, front: asked, onOpenView = nothing, onCloseView, onPrepareView, onMinimizeView, onRequestClosed, started = false, plan, workspace, previews, activePreviewSlot, diffFocus, onRequestDevServer, onAddServer, onPickElement, onAttachImage, chatId, onMaximizedChange, sideChat }: ViewsPanelProps) {
   const t = useTranslations();
   const panelVisual = usePanelVisual();
   const asideRef = useRef<HTMLElement>(null);
@@ -340,7 +339,7 @@ function ViewsPanelView({ open, views, front: asked, onOpenView = nothing, onClo
       case "background":
         return <Suspense fallback={null}><BackgroundTasksView sessionId={chatId} workspace={workspace} /></Suspense>;
       case "diff":
-        return <DiffPanel workspace={workspace} refreshKey={diffNonce ?? 0} focus={diffFocus} />;
+        return <DiffPanel workspace={workspace} focus={diffFocus} />;
       case "fleet":
         return <Suspense fallback={null}><TaskRegistryPanel registry={getTaskRegistry()} /></Suspense>;
       case "plan":

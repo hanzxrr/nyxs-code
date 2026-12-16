@@ -1,4 +1,5 @@
 import { Fragment, memo, useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
+import { useDiffNonce } from "@/lib/diffNonce";
 import {
   ArrowRight,
   ChevronRight,
@@ -47,13 +48,13 @@ const HEADER_HEIGHT = 34;
 
 function DiffPanelView({
   workspace,
-  refreshKey = 0,
   focus,
 }: {
   workspace: string | null;
-  refreshKey?: number;
   focus?: DiffFocus | null;
 }) {
+  // Files the app changed (a tool's edit, a rewind): looked at again.
+  const refreshKey = useDiffNonce();
   const t = useTranslations().views;
   const tComments = useTranslations().diffComments;
   const [settings, setSettings] = useState<Settings>(loadSettings);

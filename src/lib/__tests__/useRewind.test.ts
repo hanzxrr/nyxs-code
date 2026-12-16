@@ -36,7 +36,6 @@ function setup(chat: Chat) {
       fhRef: { current: fh },
       fhUpdater: () => () => {},
       fillInputRef: { current: null },
-      setDiffNonce: () => {},
     }),
   );
 }

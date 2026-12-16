@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useRef, useState, type RefObject } from "react";
+import { useDiffNonce } from "@/lib/diffNonce";
 import { ArrowRight, Check, ChevronDown, CircleDashed, GitPullRequest, Loader2, Minus, MoreVertical, X } from "lucide-react";
 import { VISUAL_PROMPT_EVENT } from "@/lib/visualBridge";
 import { checkPrFeedback, ciFixAlreadyAsked, ciFixKey, noteCiFixAsked, prFeedbackPrompt, setPrAutoFix, usePrAutoFix } from "@/lib/prAutoFix";
@@ -152,7 +153,6 @@ const lastPrPushed = new Map<string, string>();
 
 export function GitBar({
   workspace,
-  refreshKey = 0,
   disabled = false,
   onOpenChanges,
   onCreatePr,
@@ -164,13 +164,14 @@ export function GitBar({
    *  the folder is checked out on another branch. */
   sessionId?: string;
   sessionWorkspace?: string | null;
-  refreshKey?: number;
   /** While the agent is working: the actions would only queue behind it. */
   disabled?: boolean;
   onOpenChanges: () => void;
   /** Commits whatever is pending, pushes the branch and opens the PR (the /pr prompt). */
   onCreatePr: () => void;
 }) {
+  // Files the app changed (a tool's edit, a rewind): looked at again.
+  const refreshKey = useDiffNonce();
   const t = useTranslations().gitBar;
   // Shared with the changes panel: the +N −M is what it opens.
   const [diffMode] = useDiffMode(workspace);

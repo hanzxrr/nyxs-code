@@ -30,7 +30,7 @@ interface PaneTopBar {
 }
 
 /** The bars over each pane's composer. */
-export function usePaneTopBars({ activeId, usesClaudeCode, effectiveModel, settings, paneChats, streamingIds, workspace, h, diffNonce }: Pick<AppScope, "activeId" | "usesClaudeCode" | "effectiveModel" | "settings" | "paneChats" | "streamingIds" | "workspace" | "h" | "diffNonce">) {
+export function usePaneTopBars({ activeId, usesClaudeCode, effectiveModel, settings, paneChats, streamingIds, workspace, h }: Pick<AppScope, "activeId" | "usesClaudeCode" | "effectiveModel" | "settings" | "paneChats" | "streamingIds" | "workspace" | "h">) {
   "use no memo"; // App isn't compiled either: what it memoizes, it memoizes by hand.
   const usesClaudeCodeIn = (chat: Chat) => (chat.id === activeId ? usesClaudeCode : getModel(chat.model ?? effectiveModel, settings)?.provider === "claude-code");
   // The bars over each pane's composer, built again only when what they show changes.
@@ -71,7 +71,6 @@ export function usePaneTopBars({ activeId, usesClaudeCode, effectiveModel, setti
             workspace={b.gitDir}
             sessionId={b.id}
             sessionWorkspace={b.sessionWorkspace}
-            refreshKey={diffNonce}
             disabled={b.working}
             onOpenChanges={() => h.openReview()}
             onCreatePr={h.createPr}
@@ -79,6 +78,6 @@ export function usePaneTopBars({ activeId, usesClaudeCode, effectiveModel, setti
         )}
       </>
     )]));
-  }, [h, topBarKey, diffNonce]);
+  }, [h, topBarKey]);
   return paneTopBars;
 }

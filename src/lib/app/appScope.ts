@@ -100,7 +100,6 @@ export interface AppScope {
   togglePanelOf: () => void;
   openView: (v: ViewId) => void;
   claimDraftViews: (id: string) => void;
-  diffNonce: number;
   pendingRewind: PendingRewind | null;
   revertTo: (messageId: string) => void;
   confirmRewind: (mode: RewindMode) => Promise<void>;
