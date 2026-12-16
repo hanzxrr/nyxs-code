@@ -164,6 +164,22 @@ describe("buildTurnInjections", () => {
     expect((hooks.fire as ReturnType<typeof vi.fn>).mock.calls.map((c) => c[0].hook_event_name)).toEqual(["SessionStart", "UserPromptSubmit"]);
   });
 
+  it("uses the hooks' messages the turn fired early, without firing them again", async () => {
+    const hooks = silentHooks(["never asked"]);
+    const out = await buildTurnInjections({
+      history: [{ role: "user", content: "do the task" }],
+      hooks,
+      workspace: "ws",
+      modelId: "m",
+      promptState: { reminders: new Map(), activatedTools: new Set() },
+      reminders: [],
+      gitContext: "",
+      hookMessages: Promise.resolve([{ role: "user", content: "[Context added by hooks]\nearly" }]),
+    });
+    expect(JSON.stringify(out)).toContain("early");
+    expect(hooks.fire).not.toHaveBeenCalled();
+  });
+
   it("repeats nothing that earlier turns already sent", async () => {
     const hooks = silentHooks();
     const out = await buildTurnInjections({

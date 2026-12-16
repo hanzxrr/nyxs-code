@@ -46,7 +46,7 @@ import { endsWithLeakedToolCall, LEAKED_TOOL_CALL_PROMPT, MAX_LEAKED_CALL_RETRIE
 import { TurnContext, createCompactor, type Compacted } from "./turnContext";
 import { askAboutLoop, guardDoomLoops } from "./turnTools";
 import { createTurnHooks, guardWithPreToolUse } from "./turnHooks";
-import { buildTurnInjections } from "./turnInjections";
+import { buildTurnInjections, fireTurnHooks } from "./turnInjections";
 import type { TurnInbox } from "./turnInbox";
 import { prepareTurnRequest } from "./turnRequest";
 
@@ -204,29 +204,6 @@ async function agentTurn(
     if (marks[name] === undefined) marks[name] = Date.now() - turnStart;
   };
 
-  const req = await prepareTurnRequest(
-    {
-      ...chatOptions,
-      // What this turn did too: the pass's history and its finished steps, not the step calling the fork.
-      getMessages: () => [...convo, ...withInjections(passSteps, 0)],
-      getParentRequest: () =>
-        lastSent && {
-          messages: lastSent,
-          systemCount: systemMessages.length,
-          tools,
-          activeTools: deferActive ? Array.from(activeToolNames) : undefined,
-          providerOptions: callOptions.providerOptions,
-          maxOutputTokens: callOptions.maxOutputTokens,
-        },
-      mark,
-    },
-    deps,
-  );
-  const { model, languageModel, turnStarts, injectedState, allowImages, reasoningOpts, toolSession, gitContext } = req;
-  const { systemBlocks, cacheIndex, systemReminders, mainSystem, systemMessages, tools, hasTools } = req;
-  const { deferredNames, activeToolNames, deferActive, isAnthropic, cacheMarks, compatMaxOutputTokens, needsExplicitMaxOutput, callOptions } = req;
-  let messages = req.messages;
-
   // ── Output to the UI ─────────────────────────────────────────────────────
   let full = "";
   let reasonSeq = 0;
@@ -250,6 +227,34 @@ async function agentTurn(
 
   // ── Guards around tool calls (innermost first) ───────────────────────────
   const hooks = createTurnHooks({ enabled: isTauri, workspace, signal, emit });
+  // The prompt's hooks run while the request is prepared: a slow one used to add its time to it.
+  const hookMessages = fireTurnHooks({ history, hooks, workspace, modelId });
+  hookMessages.catch(() => undefined);
+
+  const req = await prepareTurnRequest(
+    {
+      ...chatOptions,
+      // What this turn did too: the pass's history and its finished steps, not the step calling the fork.
+      getMessages: () => [...convo, ...withInjections(passSteps, 0)],
+      getParentRequest: () =>
+        lastSent && {
+          messages: lastSent,
+          systemCount: systemMessages.length,
+          tools,
+          activeTools: deferActive ? Array.from(activeToolNames) : undefined,
+          providerOptions: callOptions.providerOptions,
+          maxOutputTokens: callOptions.maxOutputTokens,
+        },
+      mark,
+    },
+    deps,
+  );
+  const { model, languageModel, turnStarts, injectedState, allowImages, reasoningOpts, toolSession, gitContext } = req;
+  const { systemBlocks, cacheIndex, systemReminders, mainSystem, systemMessages, tools, hasTools } = req;
+  const { deferredNames, activeToolNames, deferActive, isAnthropic, cacheMarks, compatMaxOutputTokens, needsExplicitMaxOutput, callOptions } = req;
+  let messages = req.messages;
+
+  // ── Guards around tool calls (innermost first) ───────────────────────────
 
   const shellTracker =
     isTauri && workspace && onShellChange && !planMode ? trackShellChanges(tools, workspace, onShellChange) : null;
@@ -300,6 +305,7 @@ async function agentTurn(
   const injected = await buildTurnInjections({
     history,
     hooks,
+    hookMessages,
     workspace,
     modelId,
     promptState,
