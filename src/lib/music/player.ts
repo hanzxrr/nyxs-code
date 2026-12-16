@@ -25,6 +25,7 @@ import {
   type YoutubePlayback,
   type YoutubeResult,
 } from "./youtubeMusic";
+import type { EngineTrack } from "./youtubeEngine/protocol";
 
 // One player for the whole window, outside React: the music has to keep going while panels open
 // and close and chats change. Three sources feed it: songs from a folder, played by an <audio>
@@ -100,7 +101,13 @@ export interface NowPlaying {
 
 const PREFS_KEY = "nyxs.music";
 const SYSTEM_POLL_MS = 1500;
+/** The page is read every second while a song sounds and the window shows it (the bar moves with
+ *  it); paused or out of sight, a read now and then is enough to catch what changed by itself. */
 const YOUTUBE_POLL_MS = 1000;
+const YOUTUBE_RESTING_POLL_MS = 10_000;
+/** Paused this long, the hidden page (a whole WebView2 renderer) closes. The bar keeps the song,
+ *  and play opens the page again with it where it was. */
+const YOUTUBE_PARK_AFTER_MS = 10 * 60_000;
 /** Between two songs a source reports nothing for a moment: the player keeps showing the last
  *  one that long, so skipping a song doesn't make it vanish and come back. */
 const SONG_GAP_MS = 6000;
@@ -232,6 +239,10 @@ let youtubeSeenAt = 0;
 /** Reads in a row that found no engine answering, and a restore on its way. */
 let youtubeMisses = 0;
 let restoringYoutube = false;
+/** Since when the page has been silent, or 0 while it plays. */
+let youtubeQuietSince = 0;
+/** The song the page held when it closed for being paused a while, to put back when it opens. */
+let parkedYoutube: { track: EngineTrack; at: number } | null = null;
 let volumeSending = false;
 let volumeChangedAt = 0;
 let playSeq = 0;
@@ -406,6 +417,9 @@ async function pollYoutube() {
   if (youtubeMisses >= LOST_AFTER_MISSES) logMusic(`its page answers again, after ${youtubeMisses} reads without`, "info");
   youtubeMisses = 0;
   void forwardYoutubeLog();
+  if (youtube.playing || youtube.starting) youtubeQuietSince = 0;
+  else if (!youtubeQuietSince) youtubeQuietSince = Date.now();
+  else if (Date.now() - youtubeQuietSince >= YOUTUBE_PARK_AFTER_MS) return parkYoutube(youtube);
   if ((youtube.loaded || youtube.failed) && youtube.title) youtubeSeenAt = Date.now();
   // Opening the next song can take longer than the gap (a new session after hours of music):
   // the last one stays shown until it sounds.
@@ -418,6 +432,40 @@ async function pollYoutube() {
     if (youtube.muted !== state.muted) void youtubeSetMuted(state.muted);
   }
   if (JSON.stringify(youtube) !== JSON.stringify(state.youtube)) patch({ youtube });
+}
+
+/** Closes the page left paused, keeping its song in the bar; `openHost` puts it back. */
+function parkYoutube(youtube: YoutubePlayback) {
+  const { id, title } = youtube;
+  parkedYoutube = id && title ? { track: { id, title, artist: youtube.artist, cover: youtube.cover, duration: youtube.duration }, at: youtube.position } : null;
+  hostOpen = false;
+  youtubeQuietSince = 0;
+  // A reload would open the page again with nothing in it: it stays closed until play.
+  saveReloadState(HOST_RELOAD_KEY, null);
+  logMusic(`paused for ${YOUTUBE_PARK_AFTER_MS / 60_000} min: its page closes until play`, "info");
+  if (JSON.stringify(youtube) !== JSON.stringify(state.youtube)) patch({ youtube });
+  void closeYoutubeHost().catch(() => {});
+}
+
+let youtubeTimer: ReturnType<typeof setTimeout> | undefined;
+let youtubePolling = false;
+let youtubeTimerFast = false;
+
+/** Someone can see the bar move: a song sounds (or opens) and the window isn't hidden. */
+function youtubeWatched(): boolean {
+  return hostOpen && !document.hidden && !!(state.youtube?.playing || state.youtube?.starting);
+}
+
+function scheduleYoutubePoll() {
+  clearTimeout(youtubeTimer);
+  if (!youtubePolling) return;
+  youtubeTimerFast = youtubeWatched();
+  youtubeTimer = setTimeout(() => void pollYoutube().finally(scheduleYoutubePoll), youtubeTimerFast ? YOUTUBE_POLL_MS : YOUTUBE_RESTING_POLL_MS);
+}
+
+/** A song started or the window came back: the slow read would leave the bar still too long. */
+function hurryYoutubePoll() {
+  if (youtubePolling && !youtubeTimerFast && youtubeWatched()) scheduleYoutubePoll();
 }
 
 /** A line of the player's in Nyxs.log. Never a song's title or id: logs get shared. */
@@ -460,7 +508,13 @@ async function noticeLostEngine() {
 
 function afterYoutube(what: string, command: () => Promise<unknown>) {
   logMusic(`${what} asked`, "info");
-  void command().then(() => setTimeout(() => void pollYoutube(), 300));
+  void (async () => {
+    // Closed after a long pause: it opens again with its song first.
+    if (!hostOpen) await openHost();
+    await command();
+  })()
+    .catch(() => {})
+    .then(() => setTimeout(() => void pollYoutube().then(hurryYoutubePoll), 300));
 }
 
 export function toggle(): void {
@@ -556,6 +610,14 @@ async function openHost() {
   hostOpen = true;
   logMusic(`its page is open (${Date.now() - started} ms)`, "info");
   saveReloadState(HOST_RELOAD_KEY, true);
+  const parked = parkedYoutube;
+  if (!parked) return;
+  // The song it closed with goes back in, paused where it was, at the player's volume.
+  parkedYoutube = null;
+  youtubeSeenAt = Date.now();
+  await youtubeSetMuted(state.muted);
+  await pushYoutubeVolume();
+  await youtubeRestore(parked.track, parked.at, true);
 }
 
 /** After a reload of the app's page (F5, Ctrl+R), takes the music up where it was. The hidden
@@ -593,6 +655,7 @@ export async function connectYouTube(): Promise<void> {
 export function disconnectYouTube(): void {
   const wasOpen = hostOpen;
   hostOpen = false;
+  parkedYoutube = null;
   if (wasOpen) logMusic("turned off in Settings: its page closes", "info");
   saveReloadState(HOST_RELOAD_KEY, null);
   patch({ youtubeConnected: false, youtube: null });
@@ -616,11 +679,14 @@ export function playOnYouTube(query: string): Promise<YoutubePlayback> {
 
 async function startOnYouTube(how: string, start: () => Promise<YoutubePlayback>): Promise<YoutubePlayback> {
   logMusic(`${how} asked`, "info");
+  // A new song replaces the one a closed page was keeping.
+  parkedYoutube = null;
   try {
     await beforeYoutubeStarts();
     const youtube = await start();
     youtubeSeenAt = Date.now();
     patch({ youtube });
+    hurryYoutubePoll();
     logMusic("the song plays", "info");
     return youtube;
   } catch (e) {
@@ -726,8 +792,14 @@ export function useMusicPolling(systemEnabled: boolean, youtubeConnected: boolea
   }, [systemEnabled]);
   useEffect(() => {
     if (!youtubeConnected) return;
-    const id = setInterval(() => void pollYoutube(), YOUTUBE_POLL_MS);
-    return () => clearInterval(id);
+    youtubePolling = true;
+    scheduleYoutubePoll();
+    document.addEventListener("visibilitychange", hurryYoutubePoll);
+    return () => {
+      youtubePolling = false;
+      clearTimeout(youtubeTimer);
+      document.removeEventListener("visibilitychange", hurryYoutubePoll);
+    };
   }, [youtubeConnected]);
 }
 
@@ -747,6 +819,8 @@ export const __musicForTests = {
     youtubeSeenAt = 0;
     youtubeMisses = 0;
     restoringYoutube = false;
+    youtubeQuietSince = 0;
+    parkedYoutube = null;
     volumeSending = false;
     volumeChangedAt = 0;
     playSeq = 0;

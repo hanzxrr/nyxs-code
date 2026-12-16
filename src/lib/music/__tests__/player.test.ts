@@ -42,7 +42,8 @@ class FakeAudio extends EventTarget {
 vi.stubGlobal("Audio", FakeAudio);
 
 const { accountKey } = await import("@/lib/accountScope");
-const { __musicForTests: store, chooseFolder, connectYouTube, disconnectYouTube, ensureLibrary, formatTime, next, nowPlaying, playTrack, playYouTubeResult, previous, setMuted, setSystemEnabled, setVolume, toggle, toggleMuted } = await import("../player");
+const { __musicForTests: store, chooseFolder, connectYouTube, disconnectYouTube, ensureLibrary, formatTime, next, nowPlaying, playTrack, playYouTubeResult, previous, setMuted, setSystemEnabled, setVolume, toggle, toggleMuted, useMusicPolling } = await import("../player");
+const { renderHook } = await import("@testing-library/react");
 const { closeYoutubeHost } = await import("../youtubeMusic");
 const { FakeEngine, hiddenPage } = await import("./fakeEngine");
 type System = NonNullable<ReturnType<typeof store.get>["system"]>;
@@ -382,6 +383,57 @@ describe("YouTube Music", () => {
 
       toggle();
       await vi.waitFor(() => expect(engine.calls).toContain("resume"));
+    } finally {
+      now.mockRestore();
+    }
+  });
+
+  it("reads its page every second only while a song sounds", async () => {
+    answerPage({ playing: false });
+    await connectYouTube();
+    const reads = () => fake.invoke.mock.calls.filter((c) => c[0] === "music_page_run" && String((c[1] as { script: string }).script).includes("state()")).length;
+    vi.useFakeTimers();
+    const hook = renderHook(() => useMusicPolling(false, true));
+    try {
+      fake.invoke.mockClear();
+      // Paused: one read every ten seconds (and the one a reload takes up), not sixty.
+      await vi.advanceTimersByTimeAsync(60_000);
+      expect(reads()).toBeLessThan(10);
+
+      toggle();
+      await vi.advanceTimersByTimeAsync(1_000);
+      fake.invoke.mockClear();
+      await vi.advanceTimersByTimeAsync(10_000);
+      expect(reads()).toBeGreaterThanOrEqual(9);
+    } finally {
+      hook.unmount();
+      vi.useRealTimers();
+    }
+  });
+
+  it("closes its page after a long pause, and play opens it with the song where it was", async () => {
+    const now = vi.spyOn(Date, "now").mockReturnValue(5_000_000);
+    try {
+      answerPage({ playing: false, position: 61 });
+      await connectYouTube();
+      fake.invoke.mockClear();
+      await store.pollYoutube();
+      expect(commands()).not.toContain("preview_close");
+
+      now.mockReturnValue(5_000_000 + 10 * 60_000);
+      await store.pollYoutube();
+      expect(commands()).toContain("preview_close");
+      // The bar keeps the song, paused.
+      expect(nowPlaying(store.get())).toMatchObject({ source: "youtube", title: "Nosotros", playing: false });
+
+      fake.invoke.mockClear();
+      engine.calls = [];
+      toggle();
+      await vi.waitFor(() => expect(engine.calls).toContain("resume"));
+      expect(commands()).toContain("preview_open");
+      const calls = engine.calls;
+      expect(calls.indexOf(`play:${song.id}@61:paused`)).toBeGreaterThanOrEqual(0);
+      expect(calls.indexOf(`play:${song.id}@61:paused`)).toBeLessThan(calls.indexOf("resume"));
     } finally {
       now.mockRestore();
     }
