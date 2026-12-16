@@ -2,7 +2,7 @@ import { useEffect, useState } from "react";
 import type { MascotMood } from "@/lib/mascotMood";
 import { useReducedMotion } from "@/lib/appearance";
 import { BANDI_FPS, BANDI_FRAMES, BANDI_VIEW, bandiFrame, bandiFrameIndex } from "@/lib/mascot/bandiFrames";
-import { isWindowInFront, onWindowInFront } from "@/lib/windowInFront";
+import { isWindowAwake, onWindowAwake } from "@/lib/windowInFront";
 
 /** Moods that play once and then settle into another, instead of looping. */
 const THEN: Partial<Record<MascotMood, MascotMood>> = { wave: "rest", intro: "rest" };
@@ -38,14 +38,15 @@ export function NyxsMascot({ mood, size = 156 }: { mood: MascotMood; size?: numb
 
   useEffect(() => {
     if (still) return;
-    // Behind another window nobody sees the frames, and it picks up where it was when it's back:
-    // no timer at all meanwhile, not one that wakes the page 12 times a second to skip a frame.
+    // Behind another window, or with nobody using Nyxs, nobody sees the frames, and it picks up
+    // where it was when it's back: no timer at all meanwhile, not one that wakes the page 12 times
+    // a second to skip a frame.
     let id: ReturnType<typeof setInterval> | undefined;
     const turn = () => {
       clearInterval(id);
-      id = isWindowInFront() ? setInterval(() => setTick((t) => t + 1), 1000 / BANDI_FPS) : undefined;
+      id = isWindowAwake() ? setInterval(() => setTick((t) => t + 1), 1000 / BANDI_FPS) : undefined;
     };
-    const off = onWindowInFront(turn);
+    const off = onWindowAwake(turn);
     turn();
     return () => {
       off();

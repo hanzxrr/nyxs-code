@@ -1,13 +1,13 @@
 import { useEffect, useRef, useState } from "react";
 import type { ScenePlayer } from "@/lib/mods/scene/player";
-import { isWindowInFront, onWindowInFront, useSystemReducedMotion } from "@/lib/windowInFront";
+import { isWindowAwake, onWindowAwake, useSystemReducedMotion } from "@/lib/windowInFront";
 
 const RESIZED_MS = 200;
 
 /**
  * A theme's animated Svg played on canvases over its picture, which stays in view until they are
  * ready (`onPlaying`) and for good when only the browser can play it. It rests while another window
- * is in front.
+ * is in front or nobody uses Nyxs.
  */
 export function SceneLayer({ source, onPlaying }: { source: string; onPlaying: (source: string | null) => void }) {
   const ground = useRef<HTMLCanvasElement>(null);
@@ -32,8 +32,8 @@ export function SceneLayer({ source, onPlaying }: { source: string; onPlaying: (
       console.info(`[theme scene] left to the browser: ${e instanceof Error ? e.message : String(e)}`);
       show(false);
     };
-    const turn = () => (isWindowInFront() ? player?.start() : player?.stop());
-    const offFront = onWindowInFront(turn);
+    const turn = () => (isWindowAwake() ? player?.start() : player?.stop());
+    const offFront = onWindowAwake(turn);
     const resized = new ResizeObserver(() => {
       clearTimeout(timer);
       timer = setTimeout(() => void player?.prepare().catch(giveUp), RESIZED_MS);

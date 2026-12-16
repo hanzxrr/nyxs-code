@@ -1,4 +1,5 @@
 import { useSyncExternalStore } from "react";
+import { busyChats, subscribeBusyChats } from "@/lib/busyChats";
 import { invoke } from "@/lib/ipc";
 
 /**
@@ -60,6 +61,83 @@ export function onWindowInFront(cb: () => void): () => void {
     window.removeEventListener("blur", look);
     document.removeEventListener("visibilitychange", look);
     front = true;
+  };
+}
+
+/** Without the pointer, keys or wheel for this long and with no turn running, nobody is watching
+ *  what only decorates, even with Nyxs in front. */
+export const IDLE_MS = 60_000;
+const INPUT_EVENTS = ["pointermove", "pointerdown", "keydown", "wheel", "focus"] as const;
+
+const awakeListeners = new Set<() => void>();
+let idle = false;
+let lastInput = 0;
+let idleTimer: ReturnType<typeof setTimeout> | undefined;
+
+function setIdle(now: boolean): void {
+  if (idle === now) return;
+  idle = now;
+  for (const l of [...awakeListeners]) l();
+}
+
+function armIdle(): void {
+  clearTimeout(idleTimer);
+  idleTimer = setTimeout(checkIdle, Math.max(0, lastInput + IDLE_MS - performance.now()));
+}
+
+function checkIdle(): void {
+  // A turn keeps it awake, and its end counts as activity (`activity` below re-arms it).
+  if (busyChats().size) return;
+  if (performance.now() - lastInput < IDLE_MS) return armIdle();
+  setIdle(true);
+}
+
+/** Cheap, as it runs on every pointer move: only a wake-up does any work. */
+function activity(): void {
+  lastInput = performance.now();
+  if (idle) {
+    setIdle(false);
+    armIdle();
+  }
+}
+
+let offBusy: (() => void) | null = null;
+
+function startIdleWatch(): void {
+  for (const e of INPUT_EVENTS) window.addEventListener(e, activity, { capture: true, passive: true });
+  offBusy = subscribeBusyChats(() => {
+    activity();
+    armIdle();
+  });
+  lastInput = performance.now();
+  armIdle();
+}
+
+function stopIdleWatch(): void {
+  for (const e of INPUT_EVENTS) window.removeEventListener(e, activity, { capture: true });
+  offBusy?.();
+  offBusy = null;
+  clearTimeout(idleTimer);
+  idle = false;
+}
+
+/** In front and in use: someone moved the pointer or typed in the last minute, or a turn runs. */
+export const isWindowAwake = () => front && !idle;
+
+/**
+ * Calls `cb` each time Nyxs comes to the front or leaves it, and each time it falls idle or wakes,
+ * until the answer is called; `cb` reads `isWindowAwake()`. For what only decorates (a theme's
+ * scene, the mascot): with Nyxs in front but nobody using it, a shader at 30 fps (and the glass
+ * blurred again over it every frame) costs as much as with someone watching.
+ */
+export function onWindowAwake(cb: () => void): () => void {
+  if (!awakeListeners.size) startIdleWatch();
+  awakeListeners.add(cb);
+  const offFront = onWindowInFront(cb);
+  return () => {
+    offFront();
+    awakeListeners.delete(cb);
+    if (!awakeListeners.size) stopIdleWatch();
   };
 }
 

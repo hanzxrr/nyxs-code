@@ -3,13 +3,13 @@ import { invoke } from "@/lib/ipc";
 import type { ShaderProgram } from "@/lib/mods/shader/compile";
 import type { ShaderPlayer } from "@/lib/mods/shader/player";
 import { shaderPath } from "@/lib/mods/shader/path";
-import { isWindowInFront, onWindowInFront, useSystemReducedMotion } from "@/lib/windowInFront";
+import { isWindowAwake, onWindowAwake, useSystemReducedMotion } from "@/lib/windowInFront";
 
 /**
  * A theme's `Shader` played over its still Svg. The module file is read from the mod's folder and
  * compiled once per source; the canvas only shows once the GPU has compiled every pass, so the Svg
  * stays in view meanwhile. Nothing plays under Reduce Motion, and the player rests while another
- * window is in front; any failure leaves the Svg alone (as Claude's apps do), with the reason in the console.
+ * window is in front or nobody uses Nyxs (`onWindowAwake`); any failure leaves the Svg alone (as Claude's apps do), with the reason in the console.
  */
 
 /** Compiled programs by source text: switching sessions back to the same theme compiles nothing. */
@@ -64,10 +64,10 @@ export function ShaderLayer({ root, entry, module, values, still }: { root: stri
         // The still is taken once it has loaded (the player waits for it).
         if (still.current) player.setScene(still.current);
         const playing = player;
-        offFront = onWindowInFront(() => (isWindowInFront() ? playing.start() : playing.stop()));
+        offFront = onWindowAwake(() => (isWindowAwake() ? playing.start() : playing.stop()));
         // In the back too it gets its first frame, or the canvas would come up empty.
         playing.start();
-        if (!isWindowInFront()) setTimeout(() => isWindowInFront() || playing.stop(), 500);
+        if (!isWindowAwake()) setTimeout(() => isWindowAwake() || playing.stop(), 500);
         setReady(true);
       } catch (e) {
         console.warn(`[theme shader] ${module} isn't played: ${e instanceof Error ? e.message : String(e)}`);
