@@ -123,7 +123,7 @@ export function TitleBar({
       data-mod-panel="titlebar"
       // No padding on the right where the window buttons are: the close button reaches the edge,
       // as Windows' own does.
-      className={cn("relative z-[60] flex items-center justify-between h-9 shrink-0 pl-2 select-none bg-bg-0", divider && "border-b border-bg-300", isMac ? "pr-2" : "pr-0", isMac && appWindow && !fullscreen && "pl-[78px]")}
+      className={cn("relative z-[60] flex items-center justify-between h-9 shrink-0 pl-2 select-none bg-bg-frame", divider && "border-b border-bg-300", isMac ? "pr-2" : "pr-0", isMac && appWindow && !fullscreen && "pl-[78px]")}
     >
       {/* As wide as the sidebar under it (Sidebar sets its width), less the bar's own padding. */}
       <div data-tauri-drag-region className="flex shrink-0 items-center gap-0.5" style={title ? { minWidth: `calc(var(--sidebar-width, 0px) - ${isMac && appWindow && !fullscreen ? 78 : 8}px)` } : undefined}>

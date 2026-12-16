@@ -40,6 +40,10 @@
   --color-bg-100: var(--bg-100);
   --color-bg-200: var(--bg-200);
   --color-bg-300: var(--bg-300);
+  /* The window's frame (title bar and sidebar) around the chat's card: a step from the page's own
+     color, toward the text in a light theme and toward black in a dark one. Resolved where it's
+     used, so a theme that sets --bg-0 gets its own frame. */
+  --color-bg-frame: color-mix(in srgb, var(--bg-0) var(--frame-mix, 96%), var(--frame-ink, var(--text-100)));
   --color-text-100: var(--text-100);
   --color-text-200: var(--text-200);
   --color-text-300: var(--text-300);
@@ -122,6 +126,8 @@
 }
 
 .dark {
+  --frame-ink: #000000;
+  --frame-mix: 78%;
   --bg-0: #212121;
   --bg-000: #212121;
   --bg-100: #262624;
@@ -712,23 +718,59 @@ input::-ms-clear {
   background-color: color-mix(in srgb, var(--mod-glass-tint, var(--bg-0)) calc(var(--mod-glass-opacity, 0.6) * 100%), transparent);
   backdrop-filter: blur(var(--mod-glass-blur, 16px));
 }
-/* The sidebar's glass runs up under the title bar (h-9) and the title bar's starts where the sidebar
-   ends: frosted apart, the two showed a seam of a different tone under the title bar's buttons.
-   Where the two layers meet, each also blurs a strip of the scene past its edge (three times the
-   blur, all a blur reaches) and clips it off: a layer that stops at its edge blurs only its own side,
-   and the two tones stepped there. */
-.mod-glass {
-  --glass-reach: calc(var(--mod-glass-blur, 16px) * 3);
-}
-.mod-glass [data-mod-panel="sidebar"]::before {
-  top: -2.25rem;
-  right: calc(var(--glass-reach) * -1);
-  clip-path: inset(0 var(--glass-reach) 0 0);
-}
+/* The title bar and the sidebar are one frame around the main area's card, so they share one glass
+   (.frame-glass) instead of a layer each: two layers frosted apart showed a seam of another tone where
+   they met, and the scene unfrosted outside the card's round corner. The one layer covers the window
+   and a mask keeps the frame's shape: the bar (h-9), the sidebar, and the corner outside the card's
+   curve. Its blur samples the whole scene under it, so the frame has no edge inside. */
+.mod-glass [data-mod-panel="sidebar"]::before,
 .mod-glass [data-mod-panel="titlebar"]::before {
-  left: calc(var(--sidebar-width, 0px) - var(--glass-reach));
-  bottom: calc(var(--glass-reach) * -1);
-  clip-path: inset(0 0 var(--glass-reach) var(--glass-reach));
+  content: none;
+}
+.frame-glass {
+  display: none;
+}
+.mod-glass .frame-glass {
+  --sw: var(--sidebar-width, 0px);
+  display: block;
+  position: fixed;
+  inset: 0;
+  z-index: -1;
+  pointer-events: none;
+  background-color: color-mix(in srgb, var(--mod-glass-tint, var(--bg-0)) calc(var(--mod-glass-opacity, 0.6) * 100%), transparent);
+  backdrop-filter: blur(var(--mod-glass-blur, 16px));
+  mask-image: linear-gradient(#000, #000), linear-gradient(#000, #000),
+    radial-gradient(circle at 100% 100%, transparent calc(var(--card-r) - 0.5px), #000 var(--card-r));
+  mask-size: 100% 2.25rem, var(--sw) 100%, var(--card-r) var(--card-r);
+  mask-position: 0 0, 0 0, var(--sw) 2.25rem;
+  mask-repeat: no-repeat;
+}
+
+/* The main area's top-left corner is round against the frame. The root under it is the page's
+   color, so this square paints the frame's color outside the curve (the curve is the card's outer
+   edge: 10px from the corner of its border box). With a theme's glass the frame is see-through and
+   the root is the scene, so there is nothing to paint. */
+.app-card-corner {
+  position: absolute;
+  top: -1px;
+  left: -1px;
+  width: 10px;
+  height: 10px;
+  pointer-events: none;
+  background: radial-gradient(circle at 100% 100%, transparent 9.5px, var(--frame) 10px);
+}
+.mod-glass .app-card-corner {
+  display: none;
+}
+/* The sidebar's rows are lit with bg-200, which in a light theme is about the frame's own color:
+   in the sidebar it is a step further from the frame. */
+.sidebar-frame {
+  --bg-200: color-mix(in srgb, var(--frame) 93%, var(--text-100));
+}
+/* The frame's color for plain CSS, resolved where it's used as bg-bg-frame is. */
+.app-card-corner,
+.sidebar-frame {
+  --frame: color-mix(in srgb, var(--bg-0) var(--frame-mix, 96%), var(--frame-ink, var(--text-100)));
 }
 
 /* Menus, dropdowns and popovers get the same glass, as a layer for the same reason. They float over

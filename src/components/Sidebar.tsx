@@ -185,9 +185,6 @@ const OPTIONAL_ITEMS: {
 ];
 
 interface SidebarProps extends SessionMenuProps {
-  /** A line runs along the top of the chat (an open session's, or the title bar's divider): the
-   *  sidebar's edge stops there instead of going on up through the title bar and crossing it. */
-  topLine?: boolean;
   awaitingPermissionChatIds?: ReadonlySet<string>;
   awaitingQuestionChatIds?: ReadonlySet<string>;
   section: Section;
@@ -566,10 +563,9 @@ function SidebarView(props: SidebarProps) {
   }, []);
 
   return (
-    <aside data-mod-panel="sidebar" className="relative shrink-0 flex flex-col bg-bg-0 border-r border-bg-300" style={{ width }}>
-      {/* Only the stretch through the title bar (h-9) sits above it, so the divider runs the full
-          height of the window without crossing the sidebar's own cards and menus. */}
-      {!props.topLine && <div aria-hidden className="pointer-events-none absolute -right-px -top-9 h-9 z-[61] w-px bg-bg-300" />}
+    <aside data-mod-panel="sidebar" className="sidebar-frame relative shrink-0 flex flex-col bg-bg-frame" style={{ width }}>
+      {/* Part of the window's frame with the title bar, in its color and with no edge of its own:
+          the main area's card draws the line beside it. */}
       <SidebarResizeHandle width={width} onResize={setWidth} hint={t.toggleSidebarHint} dragHint={t.dragToResize} label={t.resizeSidebar} />
       {/* Chat / Code is switched from the title bar. */}
       <div className="pt-2" />

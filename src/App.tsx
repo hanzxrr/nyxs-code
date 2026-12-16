@@ -1,4 +1,4 @@
-import { memo, useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { memo, useCallback, useEffect, useMemo, useRef, useState, type CSSProperties } from "react";
 import { listen } from "@tauri-apps/api/event";
 import { Sidebar, type ChatSummary } from "@/components/Sidebar";
 import { useOpenSectionEvent, type Section } from "@/lib/sections";
@@ -859,11 +859,12 @@ export default function App() {
   return (
     <div className="isolate flex flex-col h-full w-full bg-bg-0 text-text-100">
       <ModBackdrop hidden={section !== "code" || artifactOnScreen} />
+      {/* The frame's glass with a theme's backdrop (index.css): one layer for title bar and sidebar. */}
+      <div aria-hidden className="frame-glass" style={{ "--card-r": sidebarOpen ? "10px" : "0px" } as CSSProperties} />
       <TitleBar
         {...titleBarHandlers}
         panelOpen={panelShown}
         showChanges={(activeChat?.messages.length ?? 0) > 0}
-        divider={section === "code" && !!activeChat?.projectId}
         menu={titleBarMenu}
         // A project's header and the panes of a split view say their own.
         title={section === "code" && activeChat && !activeChat.projectId && !split ? (
@@ -901,8 +902,6 @@ export default function App() {
       {sidebarOpen && (
       <Sidebar
         {...sidebarHandlers}
-        // The chat's top border (a session) or the title bar's divider (a project's) is there.
-        topLine={section === "code" && !!activeChat}
         chats={summaries}
         activeChatId={activeId}
         streamingChatIds={streamingIds}
@@ -924,9 +923,12 @@ export default function App() {
       />
       )}
 
-      {/* The line under the title bar runs on over the side panel, which draws its own part. A
-          project's session has the title bar's, across the whole window. */}
-      <main data-side-chat-area className={cn("flex-1 flex flex-col min-w-0", section === "code" && activeChat && !activeChat.projectId && "border-t border-bg-300", panelMaximized && panelShown && "hidden")}>
+      {/* The main area is a card set in the window's frame (title bar and sidebar): a line on top,
+          which the side panel carries on with its own, and beside the sidebar a line and a round
+          corner. The corner's outside is painted in the frame's color (.app-card-corner), since the
+          root under it is the page's. */}
+      <main data-side-chat-area className={cn("relative flex-1 flex flex-col min-w-0 border-t border-bg-300", sidebarOpen && "border-l rounded-tl-[10px]", panelMaximized && panelShown && "hidden")}>
+        {sidebarOpen && <span aria-hidden className="app-card-corner" />}
         <SectionPage
           section={section} workspace={workspace} startChatWithPrompt={startChatWithPrompt} projectsApi={projectsApi} modelOptions={modelOptions}
           effectiveModel={effectiveModel} recentsSessions={recentsSessions} recentsArchived={recentsArchived} resumeSession={resumeSession}
