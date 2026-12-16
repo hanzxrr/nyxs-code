@@ -56,4 +56,5 @@ push once; while a release waits for CI, keep new work in local commits unless i
 Before pushing the fix, run `npm run ci:local` (`scripts/ci-local.mjs`): the same CI steps for
 the areas touched, with vitest and the Linux side of Rust in Docker on Ubuntu 22.04, which is
 where a failure seen only on CI usually reproduces. The pre-push hook runs it too; never skip it
-with `--no-verify`.
+with `--no-verify`. If it fails, fix it and run it again until it passes; only then push. When
+the work is already pushed, it finds no changes against `origin/main`: use `--all`.

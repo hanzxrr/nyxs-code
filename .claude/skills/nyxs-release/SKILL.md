@@ -36,8 +36,13 @@ Docker on Ubuntu 22.04, as CI runs them (it starts Docker Desktop when it isn't 
 Linux pass is what catches tests that pass on Windows and fail on CI (directory order, ports,
 timing). Run it once the work is committed and before `git push`; it must pass.
 
+- **A failure is fixed and then `ci:local` runs again, until it passes.** Never push a fix on the
+  strength of the run that failed (v0.9.8: Linux clippy failed, the fix was pushed untested). After
+  something was already pushed it compares against `origin/main` and finds nothing to check:
+  run `node scripts/ci-local.mjs --all` then.
 - The pre-push hook (`.githooks/`, enabled by `npm install`) runs it again on the commits being
-  pushed. Never push with `--no-verify` to skip it.
+  pushed. Check it's on before relying on it: `git config core.hooksPath` must print
+  `.githooks` (in v0.9.8 it was empty and the push ran nothing). Never push with `--no-verify`.
 - Flags: `--all` (every area), `--e2e` (also Playwright), `--no-linux` (vitest on Windows, no
   Docker). Read its header for the rest.
 - Don't add other long local runs on top (full suites by hand, `--repeat-each`, benchmarks): it
