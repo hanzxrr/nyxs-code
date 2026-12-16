@@ -22,6 +22,8 @@ const invoke = vi.hoisted(() =>
       }
       case "agent_file_mtime":
         return 1;
+      case "file_index_search":
+        return [{ path: "pkg/old/legacyPayment.ts", positions: [14, 15, 16] }];
       case "agent_write_file":
         if (fake.writeError) throw new Error(fake.writeError);
         fake.files[path] = { text: String(args.content), encoding: null };
@@ -192,5 +194,15 @@ describe("leaving a file with unsaved changes and auto save off", () => {
     expect(screen.queryByRole("alertdialog")).toBeNull();
     // The close saved it, as the auto save would have.
     await vi.waitFor(() => expect(fake.files["/ws/b.txt"].text).toBe("cambio"));
+  });
+});
+
+describe("searching the files", () => {
+  it("asks the folder's whole index and lists what it found", async () => {
+    render(<FilesView workspace="/ws" />);
+    fireEvent.change(screen.getByPlaceholderText("filterFiles"), { target: { value: " pay " } });
+    expect(await screen.findByText("pkg/old/legacyPayment.ts", undefined, { timeout: 2000 })).toBeTruthy();
+    expect(invoke).toHaveBeenCalledWith("file_index_search", { workspace: "/ws", query: "pay", limit: 200 });
+    expect(invoke).not.toHaveBeenCalledWith("agent_list_files", expect.anything());
   });
 });

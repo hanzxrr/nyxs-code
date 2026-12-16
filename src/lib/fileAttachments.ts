@@ -17,8 +17,8 @@ export interface DocumentAttachment {
 export const MAX_INLINE_CHARS = 100_000;
 
 /** The largest file saved for the agent to open (the backend takes no more). A file is read
- *  whole and sent as base64 to be saved: a few hundred MB asked WebView2 for gigabytes at once
- *  and crashed the app, so a bigger one isn't read at all. */
+ *  whole and sent to be saved: a few hundred MB (then as base64) asked WebView2 for gigabytes at
+ *  once and crashed the app, so a bigger one isn't read at all. */
 export const MAX_ATTACHMENT_BYTES = 50 * 1024 * 1024;
 
 /** A text file is inlined up to MAX_INLINE_CHARS, so only that much (at most 4 bytes a
@@ -48,20 +48,13 @@ export function looksLikeText(name: string, mime: string, bytes: Uint8Array): bo
   }
 }
 
-function toBase64(bytes: Uint8Array): string {
-  // Encoded a chunk at a time (a multiple of 3 bytes, so the pieces join without padding):
-  // one binary string of the whole file doubled its size in memory before btoa even started.
-  const parts: string[] = [];
-  for (let i = 0; i < bytes.length; i += 0x7ffe) parts.push(btoa(String.fromCharCode(...bytes.subarray(i, i + 0x7ffe))));
-  return parts.join("");
-}
-
-export type SaveAttachment = (name: string, base64: string) => Promise<string>;
+export type SaveAttachment = (name: string, bytes: Uint8Array) => Promise<string>;
 
 const isTauri = typeof window !== "undefined" && "__TAURI_INTERNALS__" in window;
 
 export const saveAttachment: SaveAttachment | undefined = isTauri
-  ? (name, data) => invoke<string>("nyxs_save_attachment", { name, data })
+  ? // The bytes as the raw body: no base64 to make on the page's thread nor to carry.
+    (name, bytes) => invoke<string>("nyxs_save_attachment", bytes, { headers: { "x-name": encodeURIComponent(name) } })
   : undefined;
 
 export async function toDocumentAttachments(files: AttachedFile[], save?: SaveAttachment): Promise<DocumentAttachment[]> {
@@ -83,7 +76,7 @@ export async function toDocumentAttachments(files: AttachedFile[], save?: SaveAt
       continue;
     }
     const bytes = f.file.size > head.length ? new Uint8Array(await f.file.arrayBuffer()) : head;
-    const path = save ? await save(base.name, toBase64(bytes)).catch(() => undefined) : undefined;
+    const path = save ? await save(base.name, bytes).catch(() => undefined) : undefined;
     out.push(path ? { ...base, path } : base);
   }
   return out;

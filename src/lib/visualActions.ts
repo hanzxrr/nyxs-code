@@ -1,5 +1,6 @@
 import { save as saveDialog } from "@tauri-apps/plugin-dialog";
 import { invoke } from "@/lib/ipc";
+import { saveFileBytes } from "@/lib/saveImage";
 
 function fileNameOf(title: string, extension: string): string {
   const slug = title.normalize("NFD").replace(/[̀-ͯ]/g, "").toLowerCase().replace(/[^a-z0-9]+/g, "-").replace(/^-|-$/g, "");
@@ -30,7 +31,8 @@ export async function copyVisualImage(box: HTMLElement): Promise<boolean> {
 const askPath = (title: string, extension: string) =>
   saveDialog({ defaultPath: fileNameOf(title, extension), filters: [{ name: extension.toUpperCase(), extensions: [extension] }] }).catch(() => null);
 
-const saveBytes = (path: string, data: string) => invoke("nyxs_artifact_save_bytes", { path, data }).then(() => true, () => false);
+/** The capture is base64 already: it goes as it came, not decoded here to be sent as bytes. */
+const savePngBase64 = (path: string, data: string) => invoke("nyxs_artifact_save_bytes", { path, data }).then(() => true, () => false);
 
 /** Saves what `box` shows as a picture where the user chooses; answers false only if it failed. */
 export async function saveVisualImage(box: HTMLElement, title: string): Promise<boolean> {
@@ -38,7 +40,7 @@ export async function saveVisualImage(box: HTMLElement, title: string): Promise<
   const png = await pictureOf(box).catch(() => null);
   if (!png) return false;
   const path = await askPath(title, "png");
-  return path ? saveBytes(path, png) : true;
+  return path ? savePngBase64(path, png) : true;
 }
 
 /** A visual that is one SVG drawing, as a file of its own with the theme it was shown in; null for
@@ -62,8 +64,7 @@ export function svgFile(html: string, themeCss: string): string | null {
 export async function saveSvg(svg: string, title: string): Promise<boolean> {
   const path = await askPath(title, "svg");
   if (!path) return true;
-  const bytes = new TextEncoder().encode(svg);
-  return saveBytes(path, btoa(Array.from(bytes, (b) => String.fromCharCode(b)).join("")));
+  return saveFileBytes(path, new TextEncoder().encode(svg)).then(() => true, () => false);
 }
 
 /** Saves a visual as an HTML file where the user chooses; answers false only if writing failed. */

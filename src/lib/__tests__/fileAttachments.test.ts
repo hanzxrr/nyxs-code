@@ -37,7 +37,7 @@ describe("toDocumentAttachments", () => {
     expect(docs).toHaveLength(2);
     expect(docs[0]).toMatchObject({ name: "Nuevo Texto.txt", text: "hola desde el archivo", size: 21 });
     expect(docs[1]).toMatchObject({ name: "informe.pdf", path: "C:\\Users\\u\\.nyxs\\attachments\\1\\informe.pdf" });
-    expect(save).toHaveBeenCalledWith("informe.pdf", "JVBERgA=");
+    expect(save).toHaveBeenCalledWith("informe.pdf", new Uint8Array([0x25, 0x50, 0x44, 0x46, 0x00]));
   });
 
   it("cuts very long text files and keeps going when a save fails", async () => {
@@ -77,7 +77,7 @@ describe("withDocuments", () => {
   });
 });
 
-// A file of a few hundred MB, read whole and turned into base64 to be saved, asked WebView2
+// A file of a few hundred MB, read whole and (then) turned into base64 to be saved, asked WebView2
 // for gigabytes at once and crashed the app (0xE0000008, out of memory).
 const { MAX_ATTACHMENT_BYTES } = await import("@/lib/fileAttachments");
 const { MAX_IMAGE_BYTES, toImageAttachments } = await import("@/lib/imageAttachments");
@@ -105,9 +105,9 @@ describe("large attachments", () => {
     expect(doc.truncated).toBe(true);
   });
 
-  it("saves a binary file of several chunks with its base64 intact", async () => {
+  it("saves a binary file of several chunks with its bytes intact", async () => {
     const bytes = new Uint8Array(100_000).map((_, i) => i % 256);
-    const save = vi.fn(async (_name: string, data: string) => (atob(data).length === bytes.length ? "ok" : "bad"));
+    const save = vi.fn(async (_name: string, data: Uint8Array) => (data.length === bytes.length && data.every((b, i) => b === bytes[i]) ? "ok" : "bad"));
     const [doc] = await toDocumentAttachments([attach("data.bin", bytes)] as never, save);
     expect(doc.path).toBe("ok");
   });

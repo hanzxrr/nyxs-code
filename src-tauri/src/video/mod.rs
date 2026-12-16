@@ -501,7 +501,7 @@ pub async fn video_asset_frame(
 }
 
 /// `%E2%82%AC` → `€`. Header values are ASCII, so the panel percent-encodes paths and names.
-fn percent_decode(s: &str) -> String {
+pub(crate) fn percent_decode(s: &str) -> String {
     let b = s.as_bytes();
     let mut out = Vec::with_capacity(b.len());
     let mut i = 0;

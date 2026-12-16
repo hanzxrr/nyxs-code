@@ -1,5 +1,6 @@
 import { invoke } from "@/lib/ipc";
 import { listen } from "@tauri-apps/api/event";
+import { base64ToBytes, bytesToBase64 } from "@/lib/base64";
 
 /** A socket to one of Anthropic's voice services, opened by the backend with the Claude
  *  sign-in (src-tauri/src/claude_voice.rs): "listen" is dictation, "speak" is Claude's voice. */
@@ -16,20 +17,6 @@ export interface VoiceSocketHandlers {
   onMessage?: (msg: Record<string, unknown>) => void;
   onAudio?: (pcm: ArrayBuffer) => void;
   onClose?: (code: number) => void;
-}
-
-function toBase64(bytes: ArrayBuffer): string {
-  const view = new Uint8Array(bytes);
-  let bin = "";
-  for (let i = 0; i < view.length; i += 0x8000) bin += String.fromCharCode(...view.subarray(i, i + 0x8000));
-  return btoa(bin);
-}
-
-function fromBase64(b64: string): ArrayBuffer {
-  const bin = atob(b64);
-  const out = new Uint8Array(bin.length);
-  for (let i = 0; i < bin.length; i++) out[i] = bin.charCodeAt(i);
-  return out.buffer;
 }
 
 /** Why a socket couldn't open: "not_signed_in" (no Claude Code sign-in here), "rejected" (the
@@ -71,7 +58,7 @@ export class VoiceSocket {
 
   private receive(p: Incoming): void {
     if (this.closed) return;
-    if (p.audio) this.handlers.onAudio?.(fromBase64(p.audio));
+    if (p.audio) this.handlers.onAudio?.(base64ToBytes(p.audio).buffer as ArrayBuffer);
     else if (p.text) {
       try {
         this.handlers.onMessage?.(JSON.parse(p.text) as Record<string, unknown>);
@@ -92,7 +79,7 @@ export class VoiceSocket {
 
   sendAudio(pcm: ArrayBuffer): void {
     if (this.id === null || this.closed) return;
-    void invoke("claude_voice_send", { id: this.id, audio: toBase64(pcm) }).catch(() => undefined);
+    void invoke("claude_voice_send", { id: this.id, audio: bytesToBase64(new Uint8Array(pcm)) }).catch(() => undefined);
   }
 
   /** Closes it without telling `onClose`: whoever closes it knows. */

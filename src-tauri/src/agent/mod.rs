@@ -113,6 +113,7 @@ mod file_history;
 #[cfg(windows)]
 mod host_pipe;
 mod login_lock;
+mod shrink_image;
 pub(crate) use login_lock::FileLock;
 mod managed_dirs;
 mod mcp_bridge;
@@ -172,5 +173,6 @@ pub use sessions::*;
 pub use settings::*;
 pub use shadow_git::*;
 pub use shell::*;
+pub use shrink_image::*;
 pub use skills::*;
 pub use video::*;

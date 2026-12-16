@@ -800,13 +800,30 @@ pub fn nyxs_generated_image_save(data: String, ext: String) -> Result<String, St
     save_generated_image_in(&generated_images_root()?, &data, &ext)
 }
 
-/// Writes a file the user chose to save an export to (a PNG, a PDF): `data` is base64.
+/// Writes a file the user chose to save an export to (a PNG, a PDF). The bytes come as the raw
+/// body with the path in `x-path` (bytes the page made: base64 cost its thread ~25 ms a MB), or
+/// as `{ path, data }` with `data` in base64 (a picture that already is, like a capture's).
 #[tauri::command(async)]
-pub fn nyxs_artifact_save_bytes(path: String, data: String) -> Result<(), String> {
-    use base64::Engine;
-    let bytes = base64::engine::general_purpose::STANDARD
-        .decode(data.trim())
-        .map_err(|_| "The file isn't valid base64".to_string())?;
+pub fn nyxs_artifact_save_bytes(request: tauri::ipc::Request<'_>) -> Result<(), String> {
+    const CMD: &str = "nyxs_artifact_save_bytes";
+    let (path, bytes) = match request.body() {
+        tauri::ipc::InvokeBody::Raw(bytes) => {
+            let path = super::attachments::raw_header(&request, CMD, "x-path")?;
+            (path, std::borrow::Cow::Borrowed(bytes.as_slice()))
+        }
+        tauri::ipc::InvokeBody::Json(args) => {
+            use base64::Engine;
+            let field = |k: &str| {
+                args.get(k)
+                    .and_then(|v| v.as_str())
+                    .ok_or_else(|| format!("{CMD} is missing {k}."))
+            };
+            let bytes = base64::engine::general_purpose::STANDARD
+                .decode(field("data")?.trim())
+                .map_err(|_| "The file isn't valid base64".to_string())?;
+            (field("path")?.to_string(), std::borrow::Cow::Owned(bytes))
+        }
+    };
     fs::write(&path, bytes).map_err(|e| format!("Couldn't save {path}: {e}"))
 }
 

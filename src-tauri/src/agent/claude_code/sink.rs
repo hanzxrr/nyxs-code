@@ -171,13 +171,26 @@ fn as_str<S: serde::Serializer>(line: &Arc<str>, s: S) -> Result<S::Ok, S::Error
     s.serialize_str(line)
 }
 
+/// A line of JSON goes as the JSON itself, so the page parses it once: as a string, the event's
+/// JSON escaped it and the page parsed it twice (3 ms instead of 2 for a 1.8 MB tool result).
+/// Any other line, or one that isn't an object, goes as a string.
+fn as_json_or_str<S: serde::Serializer>(line: &Arc<str>, s: S) -> Result<S::Ok, S::Error> {
+    use serde::Serialize;
+    if line.trim_start().starts_with('{') {
+        if let Ok(raw) = serde_json::from_str::<&serde_json::value::RawValue>(line) {
+            return raw.serialize(s);
+        }
+    }
+    s.serialize_str(line)
+}
+
 /// A line is shared (`Arc<str>`) between the log and what goes to the page, so keeping it for
 /// a replay doesn't copy it.
 #[derive(Clone, Serialize)]
 #[serde(tag = "kind", rename_all = "camelCase")]
 pub enum ClaudeCodeEvent {
     Stdout {
-        #[serde(serialize_with = "as_str")]
+        #[serde(serialize_with = "as_json_or_str")]
         line: Arc<str>,
     },
     Stderr {
@@ -209,6 +222,25 @@ mod run_sink_tests {
     }
 
     #[test]
+    fn a_line_of_json_goes_as_json_and_any_other_as_text() {
+        let json = |e: &ClaudeCodeEvent| serde_json::to_string(e).unwrap();
+        assert_eq!(
+            json(&out(r#"{"type":"assistant","text":"a \"b\""}"#)),
+            r#"{"kind":"stdout","line":{"type":"assistant","text":"a \"b\""}}"#
+        );
+        for text in ["warning: not json", r#"{"cut":"#, "42"] {
+            assert_eq!(
+                json(&out(text)),
+                serde_json::json!({ "kind": "stdout", "line": text }).to_string()
+            );
+        }
+        let err = ClaudeCodeEvent::Stderr {
+            line: r#"{"a":1}"#.into(),
+        };
+        assert_eq!(json(&err), r#"{"kind":"stderr","line":"{\"a\":1}"}"#);
+    }
+
+    #[test]
     fn streamed_lines_reach_the_page_in_batches() {
         let (channel, got) = recording();
         let mut sink = RunSink::attached(channel);
@@ -224,7 +256,8 @@ mod run_sink_tests {
         assert_eq!(messages.len(), 2, "{messages:?}");
         assert!(messages[0].starts_with(r#"{"kind":"stdout""#));
         assert!(
-            messages[1].starts_with(r#"{"kind":"batch""#) && messages[1].contains(r#"\"n\":2"#)
+            messages[1].starts_with(r#"{"kind":"batch""#)
+                && messages[1].contains(r#"{"type":"stream_event","n":2}"#)
         );
 
         // The exit goes with whatever is pending, at once.

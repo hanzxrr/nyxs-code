@@ -1,6 +1,7 @@
 import { save as saveDialog } from "@tauri-apps/plugin-dialog";
 import { fetch as tauriFetch } from "@tauri-apps/plugin-http";
 import { invoke } from "@/lib/ipc";
+import { base64ToBytes } from "@/lib/base64";
 
 /** A name to offer when saving: the file's own, else one from the description. */
 function saveName(src: string, alt: string, mediaType: string): string {
@@ -11,30 +12,28 @@ function saveName(src: string, alt: string, mediaType: string): string {
   return `${base}.${ext}`;
 }
 
-function bytesToBase64(bytes: Uint8Array): string {
-  let s = "";
-  for (let i = 0; i < bytes.length; i += 0x8000) s += String.fromCharCode(...bytes.subarray(i, i + 0x8000));
-  return btoa(s);
-}
+/** Writes `bytes` to a path the user chose (a save dialog's), sent as the raw body. */
+export const saveFileBytes = (path: string, bytes: Uint8Array) =>
+  invoke<void>("nyxs_artifact_save_bytes", bytes, { headers: { "x-path": encodeURIComponent(path) } });
 
 /** Asks where to save the picture and writes it there. A web image is fetched through Tauri,
  *  which a site's cross-origin rules don't stop. */
 export async function downloadImage(url: string, src: string, alt: string): Promise<void> {
-  let base64: string;
+  let bytes: Uint8Array;
   let mediaType: string;
   if (url.startsWith("data:")) {
     mediaType = url.slice(5, url.indexOf(";"));
-    base64 = url.slice(url.indexOf(",") + 1);
+    bytes = base64ToBytes(url.slice(url.indexOf(",") + 1));
   } else {
     const fetchImpl = "__TAURI_INTERNALS__" in window ? (tauriFetch as unknown as typeof fetch) : fetch;
     const res = await fetchImpl(url);
     if (!res.ok) throw new Error(`HTTP ${res.status}`);
     mediaType = res.headers.get("content-type") ?? "image/png";
-    base64 = bytesToBase64(new Uint8Array(await res.arrayBuffer()));
+    bytes = new Uint8Array(await res.arrayBuffer());
   }
   const name = saveName(src, alt, mediaType);
   const ext = name.split(".").pop() ?? "png";
   const path = await saveDialog({ defaultPath: name, filters: [{ name: ext.toUpperCase(), extensions: [ext] }] });
   if (!path) return;
-  await invoke("nyxs_artifact_save_bytes", { path, data: base64 });
+  await saveFileBytes(path, bytes);
 }

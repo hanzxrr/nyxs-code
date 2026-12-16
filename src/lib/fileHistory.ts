@@ -453,6 +453,19 @@ const defaultShellPreview: ShellPreviewDeps = {
 
 const unixText = (s: string) => s.replace(/\r\n/g, "\n");
 
+/** A file the agent edited that a rewind puts back, and the backup it goes back to (null: the
+ *  rewind deletes it). */
+interface RewindFile {
+  path: string;
+  backupFileName: string | null;
+}
+
+/** What `agent_fh_rewind_counts` answers for each file; null when its backup can't be read. */
+interface LineCounts {
+  added: number;
+  removed: number;
+}
+
 function relativeTo(workspace: string, path: string): string {
   const root = workspace.replace(/\\/g, "/").replace(/\/+$/, "");
   const p = path.replace(/\\/g, "/");
@@ -483,24 +496,34 @@ export async function fileHistoryRewindPreview(
   };
 
   const keptEdits: string[] = [];
-  const edited = Array.from(state.trackedFiles, async (path) => {
-    const backupFileName = restoreBackupFor(state, target, path);
-    if (backupFileName === undefined) return;
-    try {
-      const differs = await invoke<boolean>("agent_fh_origin_changed", { workspace, sessionId, path, backupFileName });
-      if (!differs) return;
-      if (!(await restoresEdit(state.snapshots, index, path))) return void keptEdits.push(relativeTo(workspace, path));
-      const [now, then] = await Promise.all([
-        readText(path),
-        backupFileName === null
-          ? Promise.resolve("")
-          : invoke<string | null>("agent_fh_read_backup", { workspace, sessionId, backupFileName }).catch(() => null),
-      ]);
-      count(path, now, then);
-    } catch {
-      // best-effort per file
-    }
-  });
+  const restored: RewindFile[] = [];
+  const edited = (async () => {
+    await Promise.all(
+      Array.from(state.trackedFiles, async (path) => {
+        const backupFileName = restoreBackupFor(state, target, path);
+        if (backupFileName === undefined) return;
+        try {
+          const differs = await invoke<boolean>("agent_fh_origin_changed", { workspace, sessionId, path, backupFileName });
+          if (!differs) return;
+          if (!(await restoresEdit(state.snapshots, index, path))) return void keptEdits.push(relativeTo(workspace, path));
+          restored.push({ path, backupFileName });
+        } catch {
+          // best-effort per file
+        }
+      }),
+    );
+    if (!restored.length) return;
+    // Rust reads both versions and diffs them: only the counts cross to the window.
+    const counts = await invoke<(LineCounts | null)[] | null>("agent_fh_rewind_counts", { workspace, sessionId, files: restored }).catch(
+      () => null,
+    );
+    restored.forEach(({ path }, i) => {
+      preview.files++;
+      preview.paths.push(relativeTo(workspace, path));
+      preview.added += counts?.[i]?.added ?? 0;
+      preview.removed += counts?.[i]?.removed ?? 0;
+    });
+  })();
 
   // Files a command changed and the edit tools didn't (planShellRestore leaves those to the
   // backups above), kept only when the rewind would really put them back.
@@ -538,7 +561,7 @@ export async function fileHistoryRewindPreview(
     ]);
   })();
 
-  await Promise.all([...edited, shellFiles]);
+  await Promise.all([edited, shellFiles]);
   preview.paths.sort((a, b) => a.localeCompare(b));
   // One list for both: a file edited with the tools and by a command shows once.
   preview.kept = [...new Set([...preview.kept, ...keptEdits])].sort((a, b) => a.localeCompare(b));

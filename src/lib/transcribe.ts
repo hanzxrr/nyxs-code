@@ -1,5 +1,6 @@
 import { fetch as tauriFetch } from "@tauri-apps/plugin-http";
 import { AUTH_BASE, checkSession, getToken } from "./auth";
+import { bytesToBase64 } from "./base64";
 
 const isTauri = typeof window !== "undefined" && "__TAURI_INTERNALS__" in window;
 const httpFetch = isTauri ? (tauriFetch as unknown as typeof fetch) : fetch;
@@ -198,13 +199,7 @@ export function encodeWavBase64(samples: Float32Array, sampleRate: number): stri
     view.setInt16(off, s < 0 ? s * 0x8000 : s * 0x7fff, true);
     off += 2;
   }
-  const bytes = new Uint8Array(buffer);
-  let binary = "";
-  const CHUNK = 0x8000;
-  for (let i = 0; i < bytes.length; i += CHUNK) {
-    binary += String.fromCharCode(...bytes.subarray(i, i + CHUNK));
-  }
-  return btoa(binary);
+  return bytesToBase64(new Uint8Array(buffer));
 }
 
 const FRAME_SECONDS = 0.03;

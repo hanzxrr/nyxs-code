@@ -13,6 +13,7 @@ import { cn } from "@/lib/utils";
 import { localizedError, useTranslations } from "@/lib/i18n";
 import { subscribeFsChange } from "@/lib/fsWatch";
 import { OPEN_FILE_EVENT, startFileMentionDrag, takePendingFile } from "@/lib/filePaths";
+import type { FileMatch } from "@/lib/fileMention";
 import { setViewCloseGuard } from "@/lib/viewCloseGuard";
 import type { LeaveGuard } from "./FileEditor";
 import { FileIcon } from "./FileIcon";
@@ -27,6 +28,9 @@ interface OpenFile { path: string; rel: string; }
 
 // agent_list_dir appends "  (1.8 KB)" to files for the agent's benefit; the tree only wants the name.
 const SIZE_SUFFIX = / {2}\([\d.]+ [KMGT]?B\)$/;
+
+/** The most files a search of the panel lists: the most the folder's index gives at once. */
+const FILE_SEARCH_LIMIT = 200;
 
 function parseEntry(n: string): FsEntry {
   return n.endsWith("/") ? { name: n.slice(0, -1), isDir: true } : { name: n.replace(SIZE_SUFFIX, ""), isDir: false };
@@ -252,9 +256,10 @@ export function FilesView({ workspace }: { workspace: string | null }) {
           });
           if (alive) setMatches(res.split("\n").map((s) => s.trim()).filter((s) => s && s !== "No matches."));
         } else {
-          const all = await invoke<string[]>("agent_list_files", { workspace });
-          const lc = q.toLowerCase();
-          if (alive) setMatches(all.filter((p) => p.toLowerCase().includes(lc)).slice(0, 500));
+          // Over the whole folder's index, in Rust: the 5,000 newest files this used to filter
+          // left older ones out of reach in a big project.
+          const found = await invoke<FileMatch[]>("file_index_search", { workspace, query: q, limit: FILE_SEARCH_LIMIT });
+          if (alive) setMatches(found.map((m) => m.path));
         }
       } catch (e) {
         if (alive) { setMatches([]); setError(localizedError(e)); }

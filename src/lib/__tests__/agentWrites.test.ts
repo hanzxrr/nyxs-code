@@ -6,6 +6,7 @@ const { invoke } = await import("@tauri-apps/api/core");
 const { trackAgentWrites } = await import("@/lib/agentWrites");
 const { createFileActivityLog } = await import("@/lib/fileActivity");
 const fh = await import("@/lib/fileHistory");
+const { diffLines } = await import("@/lib/lineDiff");
 type State = import("@/lib/fileHistory").FileHistoryState;
 
 const WS = "C:/ws";
@@ -41,10 +42,14 @@ function fakeBackend() {
         else disk.set(path, backups.get(backup)!);
         return { restored: true, kept: false, hash: hashOf(path) };
       }
-      case "agent_read_text":
-        return disk.get(path) ?? null;
-      case "agent_fh_read_backup":
-        return backups.get(backup!) ?? null;
+      case "agent_fh_rewind_counts":
+        return (a.files as { path: string; backupFileName: string | null }[]).map((f) => {
+          const then = f.backupFileName === null ? "" : backups.get(f.backupFileName);
+          if (then === undefined) return null;
+          const changes = diffLines(disk.get(f.path) ?? "", then);
+          const lines = (type: string) => changes.filter((c) => c.type === type).reduce((n, c) => n + c.lines.length, 0);
+          return { added: lines("add"), removed: lines("del") };
+        });
       default:
         // No shadow snapshots: these tests are about the edit tools' side.
         return null;
@@ -104,7 +109,7 @@ describe("rewinding files the agent edited", () => {
     await t.edit(A, "agent");
     await t.end();
     expect(s.state().snapshots[0].leftAs).toEqual({ [A]: { hash: "h:agent" } });
-    expect(await s.preview(t.id)).toMatchObject({ files: 1, kept: [] });
+    expect(await s.preview(t.id)).toMatchObject({ files: 1, added: 1, removed: 1, paths: ["a.ts"], kept: [] });
     expect(await s.rewind(t.id)).toEqual({ changed: 1, kept: [] });
     expect(s.disk.get(A)).toBe("orig");
   });

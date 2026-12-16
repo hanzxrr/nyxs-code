@@ -19,7 +19,8 @@ crate-type = ["rlib"]
 tauri-build = { version = "2.8.0", features = [] }
 
 [dependencies]
-serde_json = "1.0"
+# `raw_value`: Claude Code's stream lines go to the page as JSON, not as strings of it (sink.rs).
+serde_json = { version = "1.0", features = ["raw_value"] }
 serde = { version = "1.0", features = ["derive"] }
 log = "0.4"
 # The OS data folders, found before Tauri starts (`identifier::migrate_folders`).
@@ -39,6 +40,10 @@ png = "0.17"
 # JPEG screenshots for the model: the Computer tool's and the built-in browser's
 # (preview_capture_jpeg, compiled on every OS).
 jpeg-encoder = "0.6"
+# Reading photos to shrink them for the image description (agent/shrink_image.rs): a JPEG
+# decoder with no dependency but its own zune-core.
+zune-jpeg = "0.5"
+zune-core = "0.5"
 tauri-plugin-notification = "2"
 # Auto-update: checks the manifest of the public repo's latest release, downloads + installs
 # signed updates. `process` provides relaunch after install ("Instalar y reiniciar").
@@ -77,6 +82,9 @@ printpdf = "0.7"
 # text instead of the unusable file-data part. PDF/vision models keep the bytes.
 pdf-extract = "0.7"
 base64 = "0.22"
+# Line diffs counted off the window's thread (the rewind preview, file_history.rs). Small: its
+# only dependencies, hashbrown and memchr, are in the tree already.
+imara-diff = "0.2"
 # The sockets of voice calls with Claude (claude_voice.rs): Anthropic's dictation and read-aloud
 # services, which take the sign-in token in a header a webview's WebSocket can't set.
 tungstenite = { version = "0.27", default-features = false, features = ["handshake", "rustls-tls-webpki-roots"] }

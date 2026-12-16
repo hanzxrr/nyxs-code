@@ -7,6 +7,8 @@ import { componentNamed, expandInstances } from "@/lib/artifacts/design/componen
 import { MAIN_BOARD_ID, radiusCorners, type ArtboardItem, type DesignDoc } from "@/lib/artifacts/design/model";
 import { buildPdf, flowPages, PAPER, paperOf, type PdfLink, type PdfPage, type PdfText } from "@/lib/artifacts/design/pdf";
 import { frameFor } from "@/lib/artifacts/design/frames";
+import { bytesToBase64 } from "@/lib/base64";
+import { saveFileBytes } from "@/lib/saveImage";
 
 export type ExportKind = "png1" | "png2" | "pdf" | "html" | "allPdf" | "allPng" | "selectedPdf" | "project" | "copyPng" | "copySvg" | "copyHtml" | "elementPng1" | "elementPng2" | "element";
 
@@ -44,12 +46,6 @@ export const pngFits = (w: number, h: number, scale: number) => w * scale <= 120
 const baseName = (path: string) => path.split(/[\\/]/).pop() ?? path;
 
 const sleep = (ms: number) => new Promise((r) => setTimeout(r, ms));
-
-function b64(bytes: Uint8Array): string {
-  let s = "";
-  for (let i = 0; i < bytes.length; i += 0x8000) s += String.fromCharCode(...bytes.subarray(i, i + 0x8000));
-  return btoa(s);
-}
 
 const pngImage = (b64png: string) =>
   new Promise<HTMLImageElement>((resolve, reject) => {
@@ -397,7 +393,7 @@ export async function exportBoards(o: { kind: ExportKind; boards: ArtboardItem[]
       const path = await pick(`${fileName(b.title)}-element.${format === "jpeg" ? "jpg" : "png"}`, format === "jpeg" ? "jpg" : "png", format.toUpperCase());
       if (!path) return null;
       const pic = await captureBoard(artifactId, b, scale, o.element);
-      await invoke("nyxs_artifact_save_bytes", { path, data: b64(await bytesOf(await toBlob(pic, format === "jpeg" ? "image/jpeg" : "image/png", format === "jpeg" ? 0.92 : undefined))) });
+      await saveFileBytes(path, await bytesOf(await toBlob(pic, format === "jpeg" ? "image/jpeg" : "image/png", format === "jpeg" ? 0.92 : undefined)));
       return saved(path);
     }
     if (kind === "png1" || kind === "png2" || kind === "elementPng1" || kind === "elementPng2") {
@@ -406,7 +402,7 @@ export async function exportBoards(o: { kind: ExportKind; boards: ArtboardItem[]
       const path = await pick(element ? `${fileName(b.title)}-element.png` : `${fileName(b.title)}@${scale}x.png`, "png", "PNG");
       if (!path) return null;
       const pic = await captureBoard(artifactId, b, scale, kind.startsWith("element") ? o.element : undefined, true);
-      await invoke("nyxs_artifact_save_bytes", { path, data: b64(await bytesOf(await toBlob(pic, "image/png"))) });
+      await saveFileBytes(path, await bytesOf(await toBlob(pic, "image/png")));
       return saved(path);
     }
     if (kind === "pdf" || kind === "allPdf" || kind === "selectedPdf") {
@@ -415,7 +411,7 @@ export async function exportBoards(o: { kind: ExportKind; boards: ArtboardItem[]
       if (!path) return null;
       const pages: PdfPage[] = [];
       for (const x of list) pages.push(...(await pdfPagesOf(artifactId, x)));
-      await invoke("nyxs_artifact_save_bytes", { path, data: b64(buildPdf(pages.slice(0, 100 * list.length))) });
+      await saveFileBytes(path, buildPdf(pages.slice(0, 100 * list.length)));
       return saved(path);
     }
     if (kind === "allPng") {
@@ -428,7 +424,7 @@ export async function exportBoards(o: { kind: ExportKind; boards: ArtboardItem[]
       const files = [];
       for (const x of boards) {
         const pic = await captureBoard(artifactId, x, scale, undefined, true);
-        files.push({ name: unique(fileName(x.title), "png", used), base64: b64(await bytesOf(await toBlob(pic, "image/png"))) });
+        files.push({ name: unique(fileName(x.title), "png", used), base64: bytesToBase64(await bytesOf(await toBlob(pic, "image/png"))) });
       }
       await invoke("nyxs_artifact_save_zip", { path, files });
       return saved(path);

@@ -367,8 +367,8 @@ describe("reverting shell changes", () => {
 
     vi.mocked(invoke).mockImplementation(async (cmd: string) => {
       if (cmd === "agent_fh_origin_changed") return true;
-      if (cmd === "agent_read_text") return "edited\n";
-      if (cmd === "agent_fh_read_backup") return "orig\n";
+      // edited.txt: "edited" now, "orig" in its backup.
+      if (cmd === "agent_fh_rewind_counts") return [{ added: 1, removed: 1 }];
       return null;
     });
     const readNow = async (path: string) => disk.get(path.replace(/^ws\//, "")) ?? null;

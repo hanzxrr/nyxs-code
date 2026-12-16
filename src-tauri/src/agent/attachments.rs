@@ -30,18 +30,40 @@ fn attachment_dir(root: &Path) -> PathBuf {
     root.join(format!("{stamp:x}"))
 }
 
+/// A header of a command whose body is raw bytes, percent-encoded by the page (header values are
+/// ASCII; names and paths may not be).
+pub(crate) fn raw_header(
+    request: &tauri::ipc::Request<'_>,
+    cmd: &str,
+    key: &str,
+) -> Result<String, String> {
+    request
+        .headers()
+        .get(key)
+        .and_then(|v| v.to_str().ok())
+        .map(crate::video::percent_decode)
+        .ok_or_else(|| format!("{cmd} is missing the {key} header."))
+}
+
+/// Saves a file the user attached, for the agent to open, and returns where. Its bytes come as
+/// the raw body and its name in `x-name`: as base64 in JSON, 4 MB took the page's thread about
+/// 100 ms to encode, and the IPC a third more to carry.
 #[tauri::command(async)]
-pub fn nyxs_save_attachment(name: String, data: String) -> Result<String, String> {
-    use base64::Engine;
-    let bytes = base64::engine::general_purpose::STANDARD
-        .decode(data.as_bytes())
-        .map_err(|e| format!("Invalid attachment: {e}"))?;
+pub fn nyxs_save_attachment(request: tauri::ipc::Request<'_>) -> Result<String, String> {
+    let tauri::ipc::InvokeBody::Raw(bytes) = request.body() else {
+        return Err("nyxs_save_attachment expects the file's bytes as a raw body.".into());
+    };
+    let name = raw_header(&request, "nyxs_save_attachment", "x-name")?;
+    save_attachment_in(&home_dir()?.join(".nyxs").join("attachments"), &name, bytes)
+}
+
+fn save_attachment_in(root: &Path, name: &str, bytes: &[u8]) -> Result<String, String> {
     if bytes.len() > MAX_ATTACHMENT_BYTES {
         return Err("The attachment is larger than 50 MB".to_string());
     }
-    let dir = attachment_dir(&home_dir()?.join(".nyxs").join("attachments"));
+    let dir = attachment_dir(root);
     fs::create_dir_all(&dir).map_err(|e| format!("Couldn't save the attachment: {e}"))?;
-    let path = dir.join(safe_file_name(&name));
+    let path = dir.join(safe_file_name(name));
     fs::write(&path, bytes).map_err(|e| format!("Couldn't save the attachment: {e}"))?;
     Ok(path.to_string_lossy().into_owned())
 }
@@ -66,5 +88,17 @@ mod tests {
         std::thread::sleep(Duration::from_millis(2));
         assert_ne!(a, attachment_dir(root));
         assert!(a.starts_with(root));
+    }
+
+    #[test]
+    fn saves_the_bytes_as_they_came_and_refuses_too_many() {
+        let root = std::env::temp_dir().join(format!("nyxs-attach-{}", std::process::id()));
+        let bytes: Vec<u8> = (0..=255).collect();
+        let path = save_attachment_in(&root, "..\\informe ñ.pdf", &bytes).unwrap();
+        assert!(path.ends_with("informe ñ.pdf"), "{path}");
+        assert_eq!(fs::read(&path).unwrap(), bytes);
+        let big = vec![0u8; MAX_ATTACHMENT_BYTES + 1];
+        assert!(save_attachment_in(&root, "big.bin", &big).is_err());
+        let _ = fs::remove_dir_all(&root);
     }
 }

@@ -3,6 +3,8 @@ import { httpFetch } from "./modelBasics";
 import { AUTH_BASE, getToken } from "./auth";
 import { privacySettings } from "./privacySettings";
 import { MODEL_IMAGE_TYPES } from "./imageAttachments";
+import { base64ToBytes, bytesToBase64 } from "./base64";
+import { invoke } from "./ipc";
 
 export { MODEL_IMAGE_TYPES };
 
@@ -57,9 +59,20 @@ export function toModelMessage(turn: ChatTurn, allowImages: boolean, visionDescr
 
 const visionCache = new Map<string, string>();
 
-async function shrinkDataUrl(dataUrl: string, maxBytes = 170_000): Promise<string> {
+export async function shrinkDataUrl(dataUrl: string, maxBytes = 170_000): Promise<string> {
   const bytesOf = (u: string) => Math.ceil((u.length - (u.indexOf(",") + 1)) * 3 / 4);
   if (typeof document === "undefined" || bytesOf(dataUrl) <= maxBytes) return dataUrl;
+  // In Rust, off the window's thread: here each try is a JPEG encode of the whole photo that
+  // freezes the window (a 12 MP one took 0.9 s). It reads JPEG and PNG; the rest is done here.
+  if ("__TAURI_INTERNALS__" in window) {
+    try {
+      const bytes = base64ToBytes(dataUrl.slice(dataUrl.indexOf(",") + 1));
+      const jpeg = await invoke<ArrayBuffer>("nyxs_shrink_image", bytes, { headers: { "x-max-bytes": String(maxBytes) } });
+      return `data:image/jpeg;base64,${bytesToBase64(new Uint8Array(jpeg))}`;
+    } catch {
+      // Not a picture Rust reads: the canvas below.
+    }
+  }
   try {
     const img = await new Promise<HTMLImageElement>((res, rej) => {
       const im = new Image();

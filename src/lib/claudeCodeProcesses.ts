@@ -16,7 +16,8 @@ import { loadReloadState, saveReloadState } from "./reloadState";
 // picking them up after a reload, and answering what they send while no turn is shown.
 
 type OutputEvent =
-  | { kind: "stdout"; line: string }
+  /** A line of JSON object comes parsed (sink.rs sends it as JSON); any other as its text. */
+  | { kind: "stdout"; line: string | Json }
   | { kind: "stderr"; line: string }
   | { kind: "exit"; code: number | null };
 
@@ -614,10 +615,13 @@ function channelFor(proc: LiveProcess): Channel<ProcessEvent> {
     // Being ended: a background command of it finishing now would have it work on by itself.
     if (proc.closing) return;
     let msg: Json;
-    try {
-      msg = JSON.parse(event.line) as Json;
-    } catch {
-      return;
+    if (typeof event.line !== "string") msg = event.line;
+    else {
+      try {
+        msg = JSON.parse(event.line) as Json;
+      } catch {
+        return;
+      }
     }
     if (msg.type === "system" && msg.subtype === "init" && typeof msg.session_id === "string" && proc.sessionId !== msg.session_id) {
       proc.sessionId = msg.session_id;

@@ -221,6 +221,75 @@ pub fn agent_fh_read_backup(
     }
 }
 
+/// A file the agent edited that a rewind puts back.
+#[derive(serde::Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct RewindFile {
+    path: String,
+    /// The backup it goes back to; none when the rewind deletes it.
+    backup_file_name: Option<String>,
+}
+
+#[derive(Serialize, Debug, PartialEq, Eq)]
+pub struct LineCounts {
+    added: u32,
+    removed: u32,
+}
+
+/// The lines each file would gain and lose going back to its backup, for the rewind dialog: `None`
+/// for a file whose backup can't be read. Diffed here, so the window gets neither text nor the work.
+#[tauri::command(async)]
+pub fn agent_fh_rewind_counts(
+    workspace: String,
+    session_id: String,
+    files: Vec<RewindFile>,
+) -> Vec<Option<LineCounts>> {
+    files
+        .iter()
+        .map(|file| {
+            let backup = match &file.backup_file_name {
+                Some(name) => Some(fh_backup_path(&workspace, &session_id, name).ok()?),
+                None => None,
+            };
+            rewind_counts(&file.path, backup.as_deref())
+        })
+        .collect()
+}
+
+/// `path` as it is now against its backup (no backup: the rewind deletes it). A file that can't
+/// be read as text now counts as empty, as the editor shows it; a backup that can't, as unknown.
+fn rewind_counts(path: &str, backup: Option<&str>) -> Option<LineCounts> {
+    let then = match backup {
+        Some(backup) => String::from_utf8(vfs::read(backup).ok()?).ok()?,
+        None => String::new(),
+    };
+    let now = (|| {
+        confine(path, None).ok()?;
+        let meta = vfs::metadata(path).ok()?;
+        if !meta.is_file || meta.len > MAX_READ_SIZE {
+            return None;
+        }
+        super::text_io::decode_for_read(&vfs::read(path).ok()?).map(|d| d.text)
+    })()
+    .unwrap_or_default();
+    Some(line_counts(
+        &now.replace("\r\n", "\n"),
+        &then.replace("\r\n", "\n"),
+    ))
+}
+
+/// The lines a line diff from `before` to `after` adds and removes. Histogram, as git's
+/// `--histogram`: a file rewritten from top to bottom takes milliseconds, not seconds.
+fn line_counts(before: &str, after: &str) -> LineCounts {
+    use imara_diff::{Algorithm, Diff, InternedInput};
+    let input = InternedInput::new(before, after);
+    let diff = Diff::compute(Algorithm::Histogram, &input);
+    LineCounts {
+        added: diff.count_additions(),
+        removed: diff.count_removals(),
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -427,5 +496,58 @@ mod tests {
             .to_string();
         assert!(restore_from(Some(&backup), &file, None).unwrap().restored);
         assert_eq!(read(&file), "before");
+    }
+
+    #[test]
+    fn counts_the_lines_a_rewind_changes() {
+        let dir = TempDir::new("counts");
+        // The file now is read as the agent reads files: only inside a project.
+        let root = dir.0.to_string_lossy().to_string();
+        crate::agent::set_scope_roots_for_tests(&format!("fh-counts-{root}"), &[root]);
+        let backup = dir.file("backup", "a\r\nb\r\nc\r\n");
+        let file = dir.file("a.ts", "a\nB\nc\nd\n");
+        assert_eq!(
+            rewind_counts(&file, Some(&backup)),
+            Some(LineCounts {
+                added: 1,
+                removed: 2
+            })
+        );
+        // No backup: the rewind deletes the file, every line goes.
+        assert_eq!(
+            rewind_counts(&file, None),
+            Some(LineCounts {
+                added: 0,
+                removed: 4
+            })
+        );
+        // A file that's gone comes back whole; a backup that can't be read isn't counted.
+        let gone = dir.0.join("gone.ts").to_string_lossy().to_string();
+        assert_eq!(
+            rewind_counts(&gone, Some(&backup)),
+            Some(LineCounts {
+                added: 3,
+                removed: 0
+            })
+        );
+        let missing = dir.0.join("missing").to_string_lossy().to_string();
+        assert_eq!(rewind_counts(&file, Some(&missing)), None);
+    }
+
+    #[test]
+    fn counts_a_file_rewritten_from_top_to_bottom_quickly() {
+        let before: String = (0..11_000).map(|i| format!("line {i}\n")).collect();
+        let after: String = (0..11_000).map(|i| format!("{i} enil\n")).collect();
+        let start = Instant::now();
+        let counts = line_counts(&before, &after);
+        let took = start.elapsed();
+        assert_eq!(
+            counts,
+            LineCounts {
+                added: 11_000,
+                removed: 11_000
+            }
+        );
+        eprintln!("11,000-line rewrite counted in {took:?}");
     }
 }

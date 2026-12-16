@@ -27,9 +27,28 @@ export function splitLines(text: string): string[] {
 /** A diagonal no path is on. (-1 is a real position: before the first line.) */
 const NONE = -2;
 
-/** Whether each step of the shortest path from `a` to `b` (Myers, forward) adds a line of `b`
- *  (1) or removes one of `a` (0). What both have in common between steps isn't in it. */
-function shortestPath(a: Int32Array, b: Int32Array): Uint8Array {
+/** The most steps (lines added or removed) one search goes. Diffs up to this long are the
+ *  shortest, as the `diff` package finds them; past it the search goes on from the furthest point
+ *  it reached, so a file rewritten from top to bottom costs time in proportion to its length
+ *  rather than to its square (11,000 lines took over a second on the window's thread). */
+export const MAX_DIFF_STEPS = 1000;
+/** The most diagonals all the searches of one diff look at, about 50 ms. Past it the rest of
+ *  the texts is one removal and one addition, with the lines they end with in common. */
+export const MAX_DIFF_WORK = 6_000_000;
+
+interface Path {
+  /** Whether each step adds a line of `b` (1) or removes one of `a` (0). What both have in
+   *  common between steps isn't in it. */
+  steps: Uint8Array;
+  /** Whether it goes to the end of both texts; when not, it ends at the furthest point
+   *  `maxSteps` steps reach. */
+  done: boolean;
+  /** How many diagonals it looked at. */
+  work: number;
+}
+
+/** The shortest path from `a` to `b` (Myers, forward), or its first `maxSteps` steps. */
+function shortestPath(a: Int32Array, b: Int32Array, maxSteps: number): Path {
   const oldLen = a.length;
   const newLen = b.length;
   const most = oldLen + newLen;
@@ -38,7 +57,7 @@ function shortestPath(a: Int32Array, b: Int32Array): Uint8Array {
   const reach = new Int32Array(2 * most + 3).fill(NONE);
   let start = 0;
   while (start < oldLen && start < newLen && a[start] === b[start]) start++;
-  if (start === oldLen && start === newLen) return new Uint8Array(0);
+  if (start === oldLen && start === newLen) return { steps: new Uint8Array(0), done: true, work: 0 };
   reach[mid] = start - 1;
 
   // One bit per step and diagonal, so that the path can be walked back. Step s goes over s + 1
@@ -48,7 +67,12 @@ function shortestPath(a: Int32Array, b: Int32Array): Uint8Array {
   let used = 0;
   let min = -most;
   let max = most;
-  for (let step = 1; step <= most; step++) {
+  let work = 0;
+  const last = Math.min(most, maxSteps);
+  // The furthest point of the last step, when the search stops there.
+  let bestDiagonal = 0;
+  let bestReach = -1;
+  for (let step = 1; step <= last; step++) {
     const row = used;
     rows.push(row);
     used += (step >> 3) + 1;
@@ -58,6 +82,7 @@ function shortestPath(a: Int32Array, b: Int32Array): Uint8Array {
       added = bigger;
     }
     for (let d = Math.max(min, -step); d <= max && d <= step; d += 2) {
+      work++;
       const at = mid + d;
       const fromRemove = reach[at - 1];
       const fromAdd = reach[at + 1];
@@ -81,14 +106,20 @@ function shortestPath(a: Int32Array, b: Int32Array): Uint8Array {
         o++;
         n++;
       }
-      if (o >= oldLen && n >= newLen) return walkBack(added, rows, step, d);
+      if (o >= oldLen && n >= newLen) return { steps: walkBack(added, rows, step, d), done: true, work };
       reach[at] = o - 1;
+      // The furthest along both texts; between two as far, the one that removed more first.
+      if (step === last && (2 * o - d > bestReach || (2 * o - d === bestReach && d > bestDiagonal))) {
+        bestReach = 2 * o - d;
+        bestDiagonal = d;
+      }
       // Past an edge of either text there is nothing more to find on that side.
       if (o >= oldLen && d - 1 < max) max = d - 1;
       if (n >= newLen && d + 1 > min) min = d + 1;
     }
   }
-  throw new Error("No path between the two texts");
+  if (last === most) throw new Error("No path between the two texts");
+  return { steps: walkBack(added, rows, last, bestDiagonal), done: false, work };
 }
 
 function walkBack(added: Uint8Array, rows: number[], steps: number, diagonal: number): Uint8Array {
@@ -103,7 +134,8 @@ function walkBack(added: Uint8Array, rows: number[], steps: number, diagonal: nu
   return path;
 }
 
-/** What turns `oldText` into `newText`, line by line and in order. */
+/** What turns `oldText` into `newText`, line by line and in order. The shortest such diff up to
+ *  `MAX_DIFF_STEPS` changed lines; a longer one may change a few lines more than it must. */
 export function diffLines(oldText: string, newText: string): LineChange[] {
   const oldLines = splitLines(oldText);
   const newLines = splitLines(newText);
@@ -128,18 +160,38 @@ export function diffLines(oldText: string, newText: string): LineChange[] {
   };
   let o = 0;
   let n = 0;
+  // Where the search ends; past a long one, before the lines both texts end with.
+  let oldEnd = a.length;
+  let newEnd = b.length;
   const common = () => {
-    while (o < a.length && n < b.length && a[o] === b[n]) {
+    while (o < oldEnd && n < newEnd && a[o] === b[n]) {
       push("context", newLines[n++]);
       o++;
     }
   };
   common();
-  for (const add of shortestPath(a, b)) {
-    if (add) push("add", newLines[n++]);
-    else push("del", oldLines[o++]);
-    common();
+  let work = 0;
+  while (o < oldEnd || n < newEnd) {
+    if (work >= MAX_DIFF_WORK) {
+      while (o < oldEnd) push("del", oldLines[o++]);
+      while (n < newEnd) push("add", newLines[n++]);
+      break;
+    }
+    const path = shortestPath(a.subarray(o, oldEnd), b.subarray(n, newEnd), MAX_DIFF_STEPS);
+    work += path.work;
+    for (const add of path.steps) {
+      if (add) push("add", newLines[n++]);
+      else push("del", oldLines[o++]);
+      common();
+    }
+    if (path.done) break;
+    // The searches from here on would remove what both texts end with before adding it back.
+    while (o < oldEnd && n < newEnd && a[oldEnd - 1] === b[newEnd - 1]) {
+      oldEnd--;
+      newEnd--;
+    }
   }
+  while (n < b.length) push("context", newLines[n++]);
   return changes;
 }
 

@@ -1,6 +1,6 @@
 import { diffLines as packageDiffLines, structuredPatch } from "diff";
 import { describe, expect, it } from "vitest";
-import { diffLines, patchHunks, splitLines } from "@/lib/lineDiff";
+import { diffLines, MAX_DIFF_STEPS, MAX_DIFF_WORK, patchHunks, splitLines, type LineChange } from "@/lib/lineDiff";
 import { acceptHunk, computeHunks, rejectHunk } from "@/lib/review/hunks";
 
 /** Always the same numbers, so a failure can be run again. */
@@ -55,6 +55,39 @@ describe("diffLines", () => {
     same(big(600, () => true));
     same(["", big(600, () => true)[1]]);
     same([big(600, () => true)[0], ""]);
+  });
+
+  describe("past the longest search", () => {
+    const texts = (changes: LineChange[]) => [
+      changes.filter((c) => c.type !== "add").flatMap((c) => c.lines).join(""),
+      changes.filter((c) => c.type !== "del").flatMap((c) => c.lines).join(""),
+    ];
+    const count = (changes: LineChange[], type: LineChange["type"]) =>
+      changes.filter((c) => c.type === type).reduce((n, c) => n + c.lines.length, 0);
+
+    it("still finds the fewest changes when they are spread over the file", () => {
+      const lines = MAX_DIFF_STEPS * 3;
+      const changed = (i: number) => i % 3 === 0;
+      const [a, b] = big(lines, changed);
+      const changes = diffLines(a, b);
+      expect(texts(changes)).toEqual([a, b]);
+      // Each changed line is unlike any other: the fewest is one removal and one addition each.
+      const expected = Array.from({ length: lines }, (_, i) => i).filter((i) => changed(i) && i % 7 !== 0 && i % 11 !== 0).length;
+      expect(expected * 2).toBeGreaterThan(MAX_DIFF_STEPS);
+      expect(count(changes, "add")).toBe(expected);
+      expect(count(changes, "del")).toBe(expected);
+    });
+
+    it("gives either text back from a file rewritten from top to bottom", () => {
+      // Enough searches to spend all the work: each looks at about MAX_DIFF_STEPS² / 2 diagonals.
+      const lines = (2 * MAX_DIFF_WORK) / MAX_DIFF_STEPS;
+      const old = Array.from({ length: lines }, (_, i) => `old ${i}\n`).join("");
+      const next = Array.from({ length: lines }, (_, i) => `new ${i}\n`).join("") + "same 1\nsame 2\n";
+      const changes = diffLines(old + "same 1\nsame 2\n", next);
+      expect(texts(changes)).toEqual([old + "same 1\nsame 2\n", next]);
+      expect([count(changes, "del"), count(changes, "add")]).toEqual([lines, lines]);
+      expect(changes[changes.length - 1]).toEqual({ type: "context", lines: ["same 1\n", "same 2\n"] });
+    });
   });
 });
 
