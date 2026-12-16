@@ -38,6 +38,7 @@ type TabLock = std::sync::Arc<tauri::async_runtime::Mutex<()>>;
 /// Opening and closing a tab take turns. A webview takes a while to make (a profile's first move
 /// into the app's WebView2 took 37 s), and the panel asks again with new bounds meanwhile: each
 /// of those calls found no page yet and made another webview, left showing over the app.
+/// Moves and pictures of the page take turns too (`preview_set_bounds`, `capture_rgba`).
 static TAB_LOCKS: Mutex<Option<HashMap<String, TabLock>>> = Mutex::new(None);
 
 pub(super) fn tab_lock(tab: &str) -> TabLock {

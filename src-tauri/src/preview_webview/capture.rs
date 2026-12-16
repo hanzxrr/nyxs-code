@@ -332,6 +332,16 @@ async fn capture_rgba(
     if (width * scale).round() < 1.0 || (height * scale).round() < 1.0 {
         return Err("Nothing to capture.".into());
     }
+    // A tab's page isn't moved, resized or shown while its picture is taken: a resize that
+    // landed meanwhile left WebView2 drawing the page at its old size, cut by its box or with
+    // an empty strip beside it, until the next resize.
+    #[cfg(any(windows, target_os = "macos"))]
+    let lock = tab.as_deref().map(super::pages::tab_lock);
+    #[cfg(any(windows, target_os = "macos"))]
+    let _turn = match &lock {
+        Some(lock) => Some(lock.lock().await),
+        None => None,
+    };
     #[cfg(target_os = "macos")]
     {
         let view = tab
@@ -349,6 +359,9 @@ async fn capture_rgba(
             .or_else(|| app.get_webview("main"));
         if let Some(view) = view {
             let _awake = tab.is_some().then(|| crate::preview_memory::in_use(&view));
+            if tab.is_some() {
+                super::lifecycle::mark_pictured(view.label());
+            }
             match capture_view(&view, (x, y, width, height), scale).await {
                 Ok(png) => return Ok(png),
                 Err(e) if window.is_focused().unwrap_or(false) => {
@@ -356,7 +369,8 @@ async fn capture_rgba(
                 }
                 Err(e) => {
                     return Err(format!(
-                        "Couldn't take the picture from the browser ({e}), and Nyxs isn't the                          focused window, so the screen may show another app over it."
+                        "Couldn't take the picture from the browser ({e}), and Nyxs isn't the \
+                         focused window, so the screen may show another app over it."
                     ))
                 }
             }

@@ -400,7 +400,7 @@ export function PreviewPage({
                   src={frozen.src}
                   alt=""
                   draggable={false}
-                  className="absolute top-0 pointer-events-none select-none"
+                  className="absolute top-0 max-w-none pointer-events-none select-none"
                   style={{ left: frozen.left, width: frozen.width, height: frozen.height }}
                 />
               )}

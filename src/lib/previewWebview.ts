@@ -83,6 +83,19 @@ function inOrder<T>(tab: string, op: () => Promise<T>): Promise<T> {
 export async function openPreviewWebview(tab: string, url: string, b: Bounds, profile?: string, hidden = false): Promise<void> {
   const nav = currentPreviewNav(tab);
   await inOrder(tab, () => invoke("preview_open", { tab, url, x: b.x, y: b.y, width: b.width, height: b.height, profile, hidden, nav }));
+  placedBounds.set(tab, b);
+}
+
+/** Where each tab's page was last put, once the backend answered: where it is on screen. */
+const placedBounds = new Map<string, Bounds>();
+
+/** Where the tab's page is now, after any move on its way has landed: a picture of it taken here
+ *  is what the screen shows. The box around it may already be elsewhere (a panel being dragged
+ *  changed its width in the same frame), and a picture of the box's area showed the page cut and
+ *  stretched. */
+export async function placedPreviewBounds(tab: string): Promise<Bounds | null> {
+  await boundsQueue.get(tab)?.done;
+  return placedBounds.get(tab) ?? null;
 }
 
 /** Back (-1) or forward (1) in the tab's page's own history. */
@@ -90,8 +103,9 @@ export async function goPreviewHistory(tab: string, delta: number): Promise<void
   await invoke("preview_history", { tab, delta });
 }
 
-/** Each tab's bounds on their way to its page, and the newest ones waiting for them to land. */
-const boundsQueue = new Map<string, { sending: Bounds; next: Bounds | null }>();
+/** Each tab's bounds on their way to its page, the newest ones waiting for them to land, and when
+ *  all have landed. */
+const boundsQueue = new Map<string, { sending: Bounds; next: Bounds | null; done: Promise<void> }>();
 
 const sameBounds = (a: Bounds, b: Bounds) =>
   a.x === b.x && a.y === b.y && a.width === b.width && a.height === b.height;
@@ -105,12 +119,14 @@ export function setPreviewWebviewBounds(tab: string, b: Bounds): void {
     queued.next = sameBounds(queued.sending, b) ? null : b;
     return;
   }
-  const entry = { sending: b, next: null as Bounds | null };
+  const entry = { sending: b, next: null as Bounds | null, done: Promise.resolve() };
   boundsQueue.set(tab, entry);
-  void (async () => {
+  entry.done = (async () => {
     for (;;) {
-      const { x, y, width, height } = entry.sending;
-      await inOrder(tab, () => invoke("preview_set_bounds", { tab, x, y, width, height })).catch(() => undefined);
+      const sent = entry.sending;
+      const { x, y, width, height } = sent;
+      const ok = await inOrder(tab, () => invoke("preview_set_bounds", { tab, x, y, width, height })).then(() => true, () => false);
+      if (ok) placedBounds.set(tab, sent);
       if (!entry.next) break;
       entry.sending = entry.next;
       entry.next = null;
@@ -130,4 +146,5 @@ export async function reloadPreviewWebview(tab: string): Promise<void> {
 
 export async function closePreviewWebview(tab: string): Promise<void> {
   await inOrder(tab, () => invoke("preview_close", { tab }));
+  placedBounds.delete(tab);
 }

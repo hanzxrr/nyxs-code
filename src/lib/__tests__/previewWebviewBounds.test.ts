@@ -3,7 +3,13 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 const invoke = vi.fn();
 vi.mock("@/lib/ipc", () => ({ invoke: (...args: unknown[]) => invoke(...args) }));
 
-import { hidePreviewWebview, openPreviewWebview, setPreviewWebviewBounds } from "../previewWebview";
+import {
+  closePreviewWebview,
+  hidePreviewWebview,
+  openPreviewWebview,
+  placedPreviewBounds,
+  setPreviewWebviewBounds,
+} from "../previewWebview";
 
 const box = (width: number) => ({ x: 10, y: 20, width, height: 300 });
 const flush = () => new Promise((r) => setTimeout(r));
@@ -63,5 +69,31 @@ describe("setPreviewWebviewBounds", () => {
     expect(commands()).toEqual(["preview_open", "preview_hide"]);
     await land();
     expect(commands()).toEqual(["preview_open", "preview_hide", "preview_set_bounds"]);
+  });
+
+  it("tells where the page is once the moves on their way land, not where its box went", async () => {
+    void openPreviewWebview("f", "https://example.com", box(100));
+    await land();
+    expect(await placedPreviewBounds("f")).toEqual(box(100));
+    setPreviewWebviewBounds("f", box(200));
+    setPreviewWebviewBounds("f", box(300));
+    let placed: unknown = null;
+    void placedPreviewBounds("f").then((b) => (placed = b));
+    await flush();
+    expect(placed).toBeNull();
+    await land();
+    await land();
+    expect(placed).toEqual(box(300));
+  });
+
+  it("forgets a closed tab and keeps a failed move out", async () => {
+    void openPreviewWebview("g", "https://example.com", box(100));
+    await land();
+    invoke.mockImplementationOnce(() => Promise.reject(new Error("gone")));
+    setPreviewWebviewBounds("g", box(200));
+    expect(await placedPreviewBounds("g")).toEqual(box(100));
+    void closePreviewWebview("g");
+    await land();
+    expect(await placedPreviewBounds("g")).toBeNull();
   });
 });

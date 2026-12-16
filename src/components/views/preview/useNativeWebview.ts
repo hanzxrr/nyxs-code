@@ -6,6 +6,7 @@ import {
   setPreviewWebviewBounds,
   hidePreviewWebview,
   closePreviewWebview,
+  placedPreviewBounds,
   type Bounds,
 } from "@/lib/previewWebview";
 import { setNativeViewShown } from "@/lib/nativeViews";
@@ -144,20 +145,28 @@ export function useNativeWebview({
       const freeze = overlayOpen && active && webviewShown.current && b;
       void (async () => {
         if (freeze) {
+          // The picture is taken where the page is, not where its box is now: a panel drag has
+          // already moved the box when this runs, and the box's area cut the page and stretched it.
+          const at = (await placedPreviewBounds(tabId)) ?? freeze;
           // JPEG made in Rust at the page's full size: a fraction of a PNG's bytes to send and
           // decode, so the picture takes the page's place sooner (a panel drag waits for it).
-          const shot = await invoke<{ data: string }>("preview_capture_jpeg", { ...freeze, tab: tabId, max: 8192, crop: null }).catch(() => null);
-          const rect = contentRef.current?.getBoundingClientRect();
+          const shot = await invoke<{ data: string }>("preview_capture_jpeg", { ...at, tab: tabId, max: 8192, crop: null }).catch(() => null);
           if (seq !== webviewSeq.current) return;
-          if (shot && rect) {
+          if (shot) {
             const src = `data:image/jpeg;base64,${shot.data}`;
             // Hiding the webview before the snapshot is on screen showed the empty panel for a
             // moment, a visible blink: decode it first and wait until it has been painted.
             await decodeImage(src);
+            const rect = contentRef.current?.getBoundingClientRect();
+            const now = contentBounds();
             if (seq !== webviewSeq.current) return;
-            setFrozen({ url: extUrl, src, left: freeze.x - rect.left, width: freeze.width, height: freeze.height });
-            await nextPaint();
-            if (seq !== webviewSeq.current) return;
+            if (rect && now) {
+              // Pinned to the box's left edge, where the page will be: during a panel drag the
+              // edge keeps moving, and a picture left where the page was got cut by it.
+              setFrozen({ url: extUrl, src, left: now.x - rect.left, width: at.width, height: at.height });
+              await nextPaint();
+              if (seq !== webviewSeq.current) return;
+            }
           }
         }
         webviewShown.current = false;

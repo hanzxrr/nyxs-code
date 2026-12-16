@@ -1,5 +1,6 @@
 //! An open page's life after that: moved, hidden, reloaded, kept through a reload of the app, closed.
 
+use std::collections::HashSet;
 use std::sync::Mutex;
 use std::time::Duration;
 
@@ -18,6 +19,10 @@ pub async fn preview_set_bounds(
     width: f64,
     height: f64,
 ) -> Result<(), String> {
+    // Never while a picture of the page is being taken: WebView2 kept drawing the page at its
+    // old size after a resize that landed meanwhile (a panel drag let go quickly).
+    let lock = tab_lock(&tab);
+    let _turn = lock.lock().await;
     if let Some(wv) = find(&app, &tab) {
         place(&wv, x, y, width, height)?;
         // Only answer once the main thread got here: the panel sends the next bounds after this
@@ -41,11 +46,37 @@ pub(super) fn place(
     width: f64,
     height: f64,
 ) -> Result<(), String> {
-    wv.set_bounds(tauri::Rect {
+    let rect = |height: f64| tauri::Rect {
         position: LogicalPosition::new(x, y).into(),
         size: LogicalSize::new(width, height).into(),
-    })
-    .map_err(|e| e.to_string())
+    };
+    if take_pictured(wv.label()) && height > 1.0 {
+        wv.set_bounds(rect(height - 1.0))
+            .map_err(|e| e.to_string())?;
+    }
+    wv.set_bounds(rect(height)).map_err(|e| e.to_string())
+}
+
+/// Pages pictured since they were last placed. WebView2 kept drawing a page pictured with
+/// CapturePreview at its old size after the next resize (a panel drag let go right after its
+/// snapshot): cut by its box, or beside an empty strip. Placed first a pixel shorter, the page
+/// is laid out again at its new size.
+static PICTURED: Mutex<Option<HashSet<String>>> = Mutex::new(None);
+
+pub(super) fn mark_pictured(label: &str) {
+    PICTURED
+        .lock()
+        .unwrap_or_else(|e| e.into_inner())
+        .get_or_insert_with(HashSet::new)
+        .insert(label.to_string());
+}
+
+fn take_pictured(label: &str) -> bool {
+    PICTURED
+        .lock()
+        .unwrap_or_else(|e| e.into_inner())
+        .as_mut()
+        .is_some_and(|set| set.remove(label))
 }
 
 /// Puts a tab's page in the background: hidden, but still loaded (with less memory, and
@@ -172,6 +203,7 @@ pub async fn preview_close(app: AppHandle, tab: String) -> Result<(), String> {
         crate::preview_frames::forget(&app, wv.label());
         crate::preview_frames::forget_places(wv.label());
         crate::preview_memory::forget(wv.label());
+        take_pictured(wv.label());
         let _job = crate::stall_watch::doing("close-browser-page");
         wv.close().map_err(|e| e.to_string())?;
     }
@@ -187,5 +219,15 @@ mod tests {
     fn a_reload_hides_the_websites_but_not_the_music() {
         assert!(!hides_on_reload("music-youtube"));
         assert!(hides_on_reload("tab-1"));
+    }
+
+    #[test]
+    fn a_pictured_page_is_refitted_once_on_its_next_placement() {
+        assert!(!take_pictured("preview-test-a"));
+        mark_pictured("preview-test-a");
+        mark_pictured("preview-test-a");
+        assert!(!take_pictured("preview-test-b"));
+        assert!(take_pictured("preview-test-a"));
+        assert!(!take_pictured("preview-test-a"));
     }
 }
