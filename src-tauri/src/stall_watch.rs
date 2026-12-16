@@ -27,6 +27,10 @@ use std::time::{Duration, Instant, SystemTime, UNIX_EPOCH};
 
 /// How often the main thread is asked for an answer, and the PC's CPU is read.
 const TICK: Duration = Duration::from_millis(250);
+/// The tick with the window out of sight and no work running (`webview_idle`), while the main
+/// thread answers: asking it 4 times a second there woke the app for nothing. A question it
+/// doesn't answer goes back to `TICK`, so a freeze is still looked at closely.
+const RESTING_TICK: Duration = Duration::from_secs(2);
 /// Not answering this long is a freeze.
 const BLOCK: Duration = Duration::from_secs(1);
 /// From here on, what the main thread and the PC are up to is measured: by the time it answers, a
@@ -1014,7 +1018,13 @@ fn watch_main_thread(app: &tauri::AppHandle, mut look: Look) {
         }
         let answer = *lock(&ANSWER);
         let command = lock(&RUNNING).last().cloned();
-        match watch.tick(now, answer, command) {
+        let step = watch.tick(now, answer, command);
+        let tick = if matches!(step, Step::Ask) && crate::webview_idle::main_window_idle() {
+            RESTING_TICK
+        } else {
+            TICK
+        };
+        match step {
             Step::Ask => {
                 look.reset();
                 left = None;
@@ -1079,7 +1089,7 @@ fn watch_main_thread(app: &tauri::AppHandle, mut look: Look) {
                 }
             }
         }
-        std::thread::sleep(TICK);
+        std::thread::sleep(tick);
     }
 }
 

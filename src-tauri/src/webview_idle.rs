@@ -59,6 +59,19 @@ pub fn watch_main(app: &tauri::AppHandle) {
     let _ = app;
 }
 
+/// Whether the main window is out of sight (minimized or in the tray) with no turn or routine
+/// running, so what only watches the app can slow down.
+pub fn main_window_idle() -> bool {
+    #[cfg(windows)]
+    {
+        main_window::is_idle()
+    }
+    #[cfg(not(windows))]
+    {
+        false
+    }
+}
+
 /// Turns or routines are running (`true`) or none is: while they run the main window's page
 /// stays visible even out of sight, so its timers aren't throttled to once a minute.
 #[tauri::command]
@@ -185,6 +198,10 @@ mod main_window {
             _ => {}
         }
         DefSubclassProc(hwnd, msg, wparam, lparam)
+    }
+
+    pub(super) fn is_idle() -> bool {
+        IDLE.load(Ordering::SeqCst)
     }
 
     /// Work started or ended: applied on the main thread, where the window's controller lives.
