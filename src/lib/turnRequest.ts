@@ -113,47 +113,24 @@ export async function prepareTurnRequest(o: TurnRequestOptions, deps: AgentTurnD
   const { isTauri, buildModel } = deps;
 
   const languageModel = buildModel(model, settings);
-
-  // ── History as model messages ────────────────────────────────────────────
-  const allowImages = supportsImages(model);
-  const allowPdf = supportsPdf(model);
-  const nativeToolImages = PROVIDERS[model.provider].kind !== "openai-compatible";
-  const nativeVideo = supportsVideo(model) ? videoModelKey(model) : undefined;
-  const visionDescriptions = allowImages ? undefined : await describeAttachedImages(history);
-  const keepProviderParts = PROVIDERS[model.provider]?.kind === "anthropic";
-  const turnStarts: number[] = [];
-  const messages: ModelMessage[] = [];
-  for (const t of history) {
-    turnStarts.push(messages.length);
-    const raw = t.messages && t.messages.length ? t.messages : [toModelMessage(t, allowImages, visionDescriptions)];
-    const kept = keepProviderParts ? raw : stripProviderExecutedParts(raw);
-    // Replies saved before cut calls were closed hold calls with no result, which providers
-    // refuse on every later turn ("Tool result is missing for tool call …").
-    messages.push(...closeOrphanToolCalls(kept));
-  }
-  const injectedState = scanInjectedState(messages);
-
-  const baseReasoningOpts = withPromptCacheKey(thinkingOptions(model, effort, thinking), model, sessionKey);
-
-  // ── Workspace, project config and MCP, loaded in parallel ────────────────
   const toolsEnabled = isTauri && !!workspace;
 
+  // What the request waits on starts here, all at once: each used to wait for the one before.
+  const allowImages = supportsImages(model);
+  const visionP = allowImages ? Promise.resolve(undefined) : describeAttachedImages(history);
   // The video tools load apart from the app; buildTools needs them in.
-  if (toolsEnabled) await Promise.all([loadShellInfo(), loadVideoTools()]);
+  const toolCodeP = toolsEnabled ? Promise.all([loadShellInfo(), loadVideoTools()]) : Promise.resolve();
   // The settings of the turn's own folder: a chat of another project (a session woken in the
   // background) runs with its own MCP servers and options, not those of the folder open in the app.
-  const turnSettings = (await settingsFor(workspace ?? undefined).catch(() => null))?.merged ?? getMergedSnapshot();
-  // The settings' `env` (the project's only once trusted), and a saved environment's over it.
-  const sessionEnv = await turnEnv(workspace, sessionKey, turnSettings);
+  const settingsP = settingsFor(workspace ?? undefined).catch(() => null);
+  const profileP = currentUserProfilePrompt();
+  // Anthropic's native tool search comes from its SDK, which loads on demand.
+  const sdkP = providerSdkReady(model);
+
+  // ── Workspace, project config and MCP, loaded in parallel ────────────────
   const pathScope: AgentPathScope = { id: workspace ?? "", extraRoots: [] };
   // The folders the user added to the session (the composer's "Add folder"), on this PC only.
   const extraFolders = toolsEnabled && !remoteHostOf(workspace) ? [...sessionFolders(sessionKey)] : [];
-  const toolSession: ToolSession = {
-    fileState: sessionKey ? fileStateFor(sessionKey) : new FileStateCache(),
-    visibleReads: liveToolResultFingerprints(messages, "Read"),
-    nestedInstructions: seenNestedDirs(toolResultTexts(messages, "Read")),
-  };
-
   const setupPathScope = async (): Promise<void> => {
     if (!toolsEnabled) return;
     try {
@@ -173,6 +150,44 @@ export async function prepareTurnRequest(o: TurnRequestOptions, deps: AgentTurnD
   const enabledMcpServers = configuredMcpServers.filter((s) => keepsGoogle || !isGoogleWorkspaceMcp(s.url));
   const withheldGoogle = keepsGoogle ? [] : configuredMcpServers.filter((s) => isGoogleWorkspaceMcp(s.url)).map((s) => s.name);
   const googleData = keepsGoogle && (enabledMcpServers.some((s) => isGoogleWorkspaceMcp(s.url)) || historyHasGoogleData(history));
+
+  const gatherP = Promise.all([
+    toolsEnabled ? cachedPreflight(workspace!) : Promise.resolve(EMPTY_PREFLIGHT),
+    isTauri && workspace ? cachedGitContext(workspace) : Promise.resolve(""),
+    isTauri && enabledMcpServers.length > 0
+      ? // A server slower than this keeps connecting in the background for the next turn.
+        // OpenAI-compatible endpoints get a tool's images too, moved into a user message (withToolMedia).
+        loadMcpTools(enabledMcpServers, { toolImages: allowImages }, { waitMs: 10_000 })
+      : Promise.resolve({ tools: {} as ToolSet, errors: [] as string[] }),
+    setupPathScope(),
+  ]);
+  // Each is awaited below; this only keeps one that fails first from being reported as unhandled.
+  for (const p of [visionP, toolCodeP, profileP, sdkP, gatherP]) p.catch(() => undefined);
+
+  // ── History as model messages ────────────────────────────────────────────
+  const allowPdf = supportsPdf(model);
+  const nativeToolImages = PROVIDERS[model.provider].kind !== "openai-compatible";
+  const nativeVideo = supportsVideo(model) ? videoModelKey(model) : undefined;
+  const keepProviderParts = PROVIDERS[model.provider]?.kind === "anthropic";
+  const turnStarts: number[] = [];
+  const messages: ModelMessage[] = [];
+  const visionDescriptions = await visionP;
+  for (const t of history) {
+    turnStarts.push(messages.length);
+    const raw = t.messages && t.messages.length ? t.messages : [toModelMessage(t, allowImages, visionDescriptions)];
+    const kept = keepProviderParts ? raw : stripProviderExecutedParts(raw);
+    // Replies saved before cut calls were closed hold calls with no result, which providers
+    // refuse on every later turn ("Tool result is missing for tool call …").
+    messages.push(...closeOrphanToolCalls(kept));
+  }
+  const injectedState = scanInjectedState(messages);
+  const toolSession: ToolSession = {
+    fileState: sessionKey ? fileStateFor(sessionKey) : new FileStateCache(),
+    visibleReads: liveToolResultFingerprints(messages, "Read"),
+    nestedInstructions: seenNestedDirs(toolResultTexts(messages, "Read")),
+  };
+
+  const baseReasoningOpts = withPromptCacheKey(thinkingOptions(model, effort, thinking), model, sessionKey);
   // A gateway carrying Google data is told to route only to providers that don't train.
   const gatewayOpts = googleData ? googleDataProviderOptions(model) : undefined;
   const reasoningOpts: typeof baseReasoningOpts = gatewayOpts
@@ -186,18 +201,12 @@ export async function prepareTurnRequest(o: TurnRequestOptions, deps: AgentTurnD
         ),
       }
     : baseReasoningOpts;
-  // OpenAI-compatible endpoints get a tool's images too, moved into a user message (withToolMedia).
-  const mcpToolImages = allowImages;
 
-  const [preflight, gitContext, mcpLoaded] = await Promise.all([
-    toolsEnabled ? cachedPreflight(workspace!) : Promise.resolve(EMPTY_PREFLIGHT),
-    isTauri && workspace ? cachedGitContext(workspace) : Promise.resolve(""),
-    isTauri && enabledMcpServers.length > 0
-      ? // A server slower than this keeps connecting in the background for the next turn.
-        loadMcpTools(enabledMcpServers, { toolImages: mcpToolImages }, { waitMs: 10_000 })
-      : Promise.resolve({ tools: {} as ToolSet, errors: [] as string[] }),
-    setupPathScope(),
-  ]);
+  await toolCodeP;
+  const turnSettings = (await settingsP)?.merged ?? getMergedSnapshot();
+  // The settings' `env` (the project's only once trusted), and a saved environment's over it.
+  const sessionEnv = await turnEnv(workspace, sessionKey, turnSettings);
+  const [preflight, gitContext, mcpLoaded] = await gatherP;
 
   o.mark?.("preflight");
 
@@ -268,7 +277,7 @@ For a multi-dimension code review, or whenever the user asks to "use Workflow", 
     modelFamily: modelFamilyOf(model.provider, model.apiModel),
     patchEdits,
     visualsSkill,
-    userProfile: await currentUserProfilePrompt(),
+    userProfile: await profileP,
     // A project's coordinator and threads hand out work through the project instead.
     unrelatedTask: projectRoleOf(sessionKey) ? null : undefined,
   });
@@ -354,8 +363,7 @@ For a multi-dimension code review, or whenever the user asks to "use Workflow", 
     );
   }
 
-  // Anthropic's native tool search comes from its SDK, which loads on demand.
-  await providerSdkReady(model);
+  await sdkP;
   const { deferredNames, activeToolNames, deferActive } = deferTools(
     tools,
     Object.keys(mcpTools),
