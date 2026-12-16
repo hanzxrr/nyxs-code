@@ -1,12 +1,13 @@
 import { beforeAll, describe, expect, it, vi } from "vitest";
+import { savedChat } from "./fixtures/savedChat";
 
 /** Each write waits until the test lets it finish. */
 const calls: Array<{ cmd: string; id?: unknown; json?: unknown; done: () => void }> = [];
 vi.mock("@/lib/ipc", () => ({
-  invoke: vi.fn(
-    (cmd: string, args: { id?: unknown; json?: unknown } = {}) =>
-      new Promise<null>((resolve) => calls.push({ cmd, id: args.id, json: args.json, done: () => resolve(null) })),
-  ),
+  invoke: vi.fn((cmd: string, args: { id?: unknown; json?: unknown } = {}, options?: { headers?: unknown }) => {
+    const sent = cmd === "nyxs_save_chat" ? savedChat(args, options) : args;
+    return new Promise<null>((resolve) => calls.push({ cmd, id: sent.id, json: sent.json, done: () => resolve(null) }));
+  }),
 }));
 
 type ChatStore = typeof import("@/lib/chatStore");

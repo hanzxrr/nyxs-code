@@ -2,7 +2,7 @@ import { invoke } from "@/lib/ipc";
 import { generateUniqueWordSlug } from "@/lib/words";
 import { descendantsOf } from "@/lib/sessionTree";
 import type { SessionPrLink } from "@/lib/sessionPrLinks";
-import type { Chat } from "@/lib/chatStore";
+import { fileHistoryJson, type Chat } from "@/lib/chatStore";
 import { withoutRepeated } from "@/lib/chatMessages";
 import { refreshRoom } from "@/lib/room/roomStore";
 import { showFileNotice } from "@/lib/fileNotices";
@@ -125,7 +125,8 @@ const META_TRIES = 5;
  *  the version read here, so a change another window made in between is never undone: this one is
  *  made again on top. `change` gets null for a session without a meta, and answers null to write
  *  nothing. One that couldn't be read is left alone: a fresh meta would drop its archived state, PR
- *  links and creation date. */
+ *  links and creation date. The meta comes without its file history, which stays as it is unless
+ *  `change` answers with a `fileHistory` key (see saveMeta). */
 async function editSessionMeta(
   workspace: string,
   sessionId: string,
@@ -133,22 +134,68 @@ async function editSessionMeta(
 ): Promise<void> {
   for (let i = 0; i < META_TRIES; i++) {
     if (!isTauri || deletedSessions.has(sessionId)) return;
-    const read = await readSessionMetaChecked(workspace, sessionId);
+    const read = await readSessionMetaChecked(workspace, sessionId, true);
     if (read.status === "unreadable") {
       console.warn(`[sessions] meta of ${sessionId} couldn't be read, not saving over it: ${read.error}`);
       return;
     }
     const next = change(read.status === "ok" ? read.meta : null);
     if (!next) return;
-    const written = await invoke<boolean>("nyxs_session_write_meta", {
-      workspace,
-      sessionId,
-      json: JSON.stringify(next, null, 2),
-      expected: read.raw,
-    });
+    // A backend without versions (an older one, a test's) gets the whole meta and the text it replaces.
+    const written =
+      read.version === undefined
+        ? await invoke<boolean>("nyxs_session_write_meta", {
+            workspace,
+            sessionId,
+            json: JSON.stringify(next, null, 2),
+            expected: read.raw,
+          })
+        : await saveMeta(workspace, sessionId, next, read.version);
     if (written !== false) return;
   }
   throw new Error(`The meta of ${sessionId} keeps changing elsewhere`);
+}
+
+/** The file history in each session's meta as this window last read or wrote it, with the meta's
+ *  version then. */
+const metaHistories = new Map<string, { version: string; fileHistory: SerializedFileHistory | undefined }>();
+
+const sameStrings = (a: unknown, b: unknown): boolean =>
+  Array.isArray(a) && Array.isArray(b) && a.length === b.length && a.every((x, i) => x === b[i]);
+
+/** Whether two file histories are the same one. A snapshot is never changed once made (a change
+ *  makes a new array), so the same array of snapshots, files and sequence is the same history. */
+function sameFileHistory(a: SerializedFileHistory | undefined, b: SerializedFileHistory | undefined): boolean {
+  if (a === b) return true;
+  if (!a || !b) return false;
+  return a.snapshots === b.snapshots && a.snapshotSequence === b.snapshotSequence && sameStrings(a.trackedFiles, b.trackedFiles);
+}
+
+/** Writes the meta over `version`, sending its file history only when the file may not hold it
+ *  already: a save during a reply sent the whole history (375 KB in a long session) every second.
+ *  An edit made on the meta as read (no `fileHistory` key) leaves the one on disk as it is. */
+async function saveMeta(workspace: string, sessionId: string, next: SessionMeta, version: string): Promise<boolean> {
+  const known = metaHistories.get(sessionId);
+  const onDisk = known?.version === version ? known : undefined;
+  const { fileHistory, ...rest } = next;
+  const keep = !("fileHistory" in next) || (!!onDisk && sameFileHistory(onDisk.fileHistory, fileHistory));
+  let json = JSON.stringify(rest, null, 2);
+  if (!keep && fileHistory !== undefined) {
+    const member = `"fileHistory": ${fileHistoryJson(fileHistory)}`;
+    json = json === "{}" ? `{\n  ${member}\n}` : `${json.slice(0, -2)},\n  ${member}\n}`;
+  }
+  const saved = await invoke<{ written: boolean; version: string | null }>("nyxs_session_save_meta", {
+    workspace,
+    sessionId,
+    json,
+    version,
+    keepFileHistory: keep,
+  });
+  if (!saved.written) return false;
+  const now = !keep ? { fileHistory } : onDisk;
+  if (saved.version !== null && now) metaHistories.set(sessionId, { version: saved.version, fileHistory: now.fileHistory });
+  else metaHistories.delete(sessionId);
+  return true;
 }
 
 const metaLocks = new Map<string, Promise<unknown>>();
@@ -300,7 +347,7 @@ interface TranscriptSave {
 export async function pullSession(workspace: string | null, sessionId: string): Promise<void> {
   if (!isTauri || !workspace || deletedSessions.has(sessionId)) return;
   await withMetaLock(workspace, sessionId, async () => {
-    const read = await invoke<SessionFiles>("nyxs_session_read_meta", { workspace, sessionId, withStamp: true });
+    const read = await invoke<SessionFiles>("nyxs_session_read_meta", { workspace, sessionId, withStamp: true, slim: true });
     if (read.error) throw new Error(read.error);
     if (!read.stamp || sameStamp(read.stamp, syncedTranscript(sessionId))) return;
     const saved = await loadSession(workspace, sessionId, { quiet: true });
@@ -394,7 +441,7 @@ export interface SessionPrState {
 /** What the session is linked to: its PRs and an old-style branch link. */
 export async function sessionPrState(workspace: string | null, sessionId: string): Promise<SessionPrState | null> {
   if (!workspace) return null;
-  const meta = await readSessionMeta(workspace, sessionId).catch(() => null);
+  const meta = await readSessionMeta(workspace, sessionId, true).catch(() => null);
   if (!meta) return null;
   return {
     createdAt: meta.createdAt,
@@ -459,9 +506,10 @@ export async function sessionFileHistory(workspace: string, sessionId: string): 
   return meta?.fileHistory ?? null;
 }
 
+/** `version`: what `nyxs_session_save_meta` writes over (none from a backend without it). */
 type MetaRead =
-  | { status: "missing"; raw: string }
-  | { status: "ok"; meta: SessionMeta; raw: string }
+  | { status: "missing"; raw: string; version?: string }
+  | { status: "ok"; meta: SessionMeta; raw: string; version?: string }
   | { status: "unreadable"; error: string };
 
 /** What `nyxs_session_read` answers. With `error` set, both files are empty and aren't the session. */
@@ -473,23 +521,28 @@ interface SessionFiles {
   dir?: string | null;
   /** The transcript's, when asked for (`withStamp`). */
   stamp?: TranscriptStamp | null;
+  /** The meta's, which a save names to be written over that one only. */
+  version?: string | null;
 }
 
-async function readSessionMetaChecked(workspace: string, sessionId: string): Promise<MetaRead> {
+/** `slim`: without its file history, for what doesn't need it. */
+async function readSessionMetaChecked(workspace: string, sessionId: string, slim = false): Promise<MetaRead> {
   let meta: string;
+  let version: string | undefined;
   try {
     // Only the meta: the whole transcript came over IPC with it on every save and rename.
-    const read = await invoke<SessionFiles>("nyxs_session_read_meta", { workspace, sessionId });
+    const read = await invoke<SessionFiles>("nyxs_session_read_meta", { workspace, sessionId, ...(slim ? { slim } : {}) });
     if (read.error) return { status: "unreadable", error: read.error };
     meta = read.meta;
+    version = typeof read.version === "string" ? read.version : undefined;
   } catch (e) {
     return { status: "unreadable", error: String(e) };
   }
-  if (!meta.trim()) return { status: "missing", raw: meta };
+  if (!meta.trim()) return { status: "missing", raw: meta, version };
   try {
     const parsed = JSON.parse(meta) as SessionMeta | null;
     if (!parsed || typeof parsed !== "object") return { status: "unreadable", error: "not a JSON object" };
-    return { status: "ok", meta: parsed, raw: meta };
+    return { status: "ok", meta: parsed, raw: meta, version };
   } catch (e) {
     return { status: "unreadable", error: String(e) };
   }
@@ -500,8 +553,9 @@ async function readSessionMetaChecked(workspace: string, sessionId: string): Pro
 async function readSessionMeta(
   workspace: string,
   sessionId: string,
+  slim = false,
 ): Promise<SessionMeta | null> {
-  const read = await readSessionMetaChecked(workspace, sessionId);
+  const read = await readSessionMetaChecked(workspace, sessionId, slim);
   return read.status === "ok" ? read.meta : null;
 }
 
@@ -592,13 +646,18 @@ async function loadSession(
   const { meta } = read;
 
   let m: SessionMeta | null = null;
-  if (meta.trim()) {
+  let parsed = !meta.trim();
+  if (!parsed) {
     try {
       m = JSON.parse(meta) as SessionMeta;
+      parsed = true;
     } catch {
       m = null;
     }
   }
+  // Read whole, the meta tells which file history it holds: the chat's next save, with the same,
+  // doesn't send it again.
+  if (parsed && typeof read.version === "string") metaHistories.set(sessionId, { version: read.version, fileHistory: m?.fileHistory });
   const chatWith = (messages: ChatMessage[]): Chat => ({
     id: sessionId,
     title: m?.title ?? "",
@@ -667,15 +726,25 @@ export async function readSessionUsage(
   }
 }
 
+/** A row of `nyxs_list_sessions`. `meta` holds only the fields the list reads (LISTED_FIELDS in
+ *  sessions.rs): a field read here is added there too. */
+interface RawSummary {
+  id: string;
+  meta: string;
+  modifiedAt: number;
+  messageCount: number;
+  gitBranch?: string | null;
+}
+
+/** Each session's row as last listed, with what it was made from. The list is read after every
+ *  reply: a session that didn't change keeps its object, so the new list can be told from the old
+ *  one by its rows' identity (useSessionList) rather than by serializing both. */
+const listedRows = new Map<string, { from: string; row: SessionSummary }>();
+/** Each row with its folder (listSessionsByState), kept with the row for the same reason. */
+const rowsInFolder = new WeakMap<SessionSummary, SessionSummary>();
+
 export async function listSessions(workspace: string | null): Promise<SessionSummary[]> {
   if (!isTauri || !workspace) return [];
-  interface RawSummary {
-    id: string;
-    meta: string;
-    modifiedAt: number;
-    messageCount: number;
-    gitBranch?: string | null;
-  }
   let raw: RawSummary[];
   try {
     raw = await invoke<RawSummary[]>("nyxs_list_sessions", { workspace });
@@ -683,56 +752,66 @@ export async function listSessions(workspace: string | null): Promise<SessionSum
     return [];
   }
   return raw.map((s) => {
-    let title = "";
-    let createdAt = s.modifiedAt;
-    let archived = false;
-    let prs: SessionPrLink[] | undefined;
-    let prBranch: string | undefined;
-    let prPushed = false;
-    let archivedAt: number | undefined;
-    let worktree: Chat["worktree"];
-    let parentId: string | undefined;
-    let wrapUp: WrapUpStatus | undefined;
-    let usageTotals: TokenTotals | undefined;
-    let project: ProjectSessionFields = {};
-    if (s.meta) {
-      try {
-        const m = JSON.parse(s.meta) as Partial<SessionMeta>;
-        title = m.title ?? "";
-        createdAt = m.createdAt ?? s.modifiedAt;
-        archived = m.archived === true;
-        prs = Array.isArray(m.prs) && m.prs.length ? m.prs : undefined;
-        prBranch = m.prBranch;
-        prPushed = m.prPushed === true;
-        archivedAt = m.archivedAt;
-        worktree = m.worktree;
-        parentId = m.parentId;
-        wrapUp = wrapUpStatusOf(m.wrapUp);
-        usageTotals = readTotals(m.usageTotals);
-        project = projectFieldsOf(m);
-      } catch {
-        /* keep fallbacks */
-      }
-    }
-    return {
-      id: s.id,
-      title,
-      createdAt,
-      modifiedAt: s.modifiedAt,
-      messageCount: s.messageCount,
-      gitBranch: s.gitBranch ?? undefined,
-      archived,
-      prs,
-      prBranch,
-      prPushed,
-      archivedAt,
-      worktree,
-      parentId,
-      wrapUp,
-      ...(usageTotals ? { usageTotals } : {}),
-      ...project,
-    };
+    const key = `${workspace}\n${s.id}`;
+    const from = `${s.modifiedAt}\n${s.messageCount}\n${s.gitBranch ?? ""}\n${s.meta}`;
+    const last = listedRows.get(key);
+    if (last?.from === from) return last.row;
+    const row = summaryOf(s);
+    listedRows.set(key, { from, row });
+    return row;
   });
+}
+
+function summaryOf(s: RawSummary): SessionSummary {
+  let title = "";
+  let createdAt = s.modifiedAt;
+  let archived = false;
+  let prs: SessionPrLink[] | undefined;
+  let prBranch: string | undefined;
+  let prPushed = false;
+  let archivedAt: number | undefined;
+  let worktree: Chat["worktree"];
+  let parentId: string | undefined;
+  let wrapUp: WrapUpStatus | undefined;
+  let usageTotals: TokenTotals | undefined;
+  let project: ProjectSessionFields = {};
+  if (s.meta) {
+    try {
+      const m = JSON.parse(s.meta) as Partial<SessionMeta>;
+      title = m.title ?? "";
+      createdAt = m.createdAt ?? s.modifiedAt;
+      archived = m.archived === true;
+      prs = Array.isArray(m.prs) && m.prs.length ? m.prs : undefined;
+      prBranch = m.prBranch;
+      prPushed = m.prPushed === true;
+      archivedAt = m.archivedAt;
+      worktree = m.worktree;
+      parentId = m.parentId;
+      wrapUp = wrapUpStatusOf(m.wrapUp);
+      usageTotals = readTotals(m.usageTotals);
+      project = projectFieldsOf(m);
+    } catch {
+      /* keep fallbacks */
+    }
+  }
+  return {
+    id: s.id,
+    title,
+    createdAt,
+    modifiedAt: s.modifiedAt,
+    messageCount: s.messageCount,
+    gitBranch: s.gitBranch ?? undefined,
+    archived,
+    prs,
+    prBranch,
+    prPushed,
+    archivedAt,
+    worktree,
+    parentId,
+    wrapUp,
+    ...(usageTotals ? { usageTotals } : {}),
+    ...project,
+  };
 }
 
 /** The sessions of these folders, the active and the archived apart, newest first. Each folder
@@ -741,9 +820,15 @@ export async function listSessionsByState(
   workspaces: Iterable<string | null>,
 ): Promise<{ active: SessionSummary[]; archived: SessionSummary[] }> {
   const unique = Array.from(new Set(Array.from(workspaces).filter((w): w is string => !!w)));
-  const lists = await Promise.all(
-    unique.map(async (ws) => (await listSessions(ws)).map((s) => ({ ...s, workspace: ws }))),
-  );
+  const inFolder = (s: SessionSummary, ws: string): SessionSummary => {
+    let row = rowsInFolder.get(s);
+    if (row?.workspace !== ws) {
+      row = { ...s, workspace: ws };
+      rowsInFolder.set(s, row);
+    }
+    return row;
+  };
+  const lists = await Promise.all(unique.map(async (ws) => (await listSessions(ws)).map((s) => inFolder(s, ws))));
   const all = lists
     .flat()
     .filter((s) => !deletedSessions.has(s.id))
@@ -757,6 +842,7 @@ export async function deleteSession(
 ): Promise<void> {
   deletedSessions.add(sessionId);
   ownWrites.delete(sessionId);
+  metaHistories.delete(sessionId);
   if (!isTauri || !workspace) return;
   await withMetaLock(workspace, sessionId, () => invoke("nyxs_session_delete", { workspace, sessionId }));
   refreshRoom(workspace);
@@ -847,7 +933,7 @@ export async function rewindSessionFiles(
   };
 
   // A worktree session's turns ran, and kept their backups and snapshots, in its worktree.
-  const dir = (await readSessionMeta(workspace, sessionId).catch(() => null))?.worktree?.path ?? workspace;
+  const dir = (await readSessionMeta(workspace, sessionId, true).catch(() => null))?.worktree?.path ?? workspace;
   const { changed, kept, failed } = await fileHistoryRewind(update, dir, sessionId, messageId);
   if (failed?.length) showFileNotice({ kind: "rewindFailed", files: failed });
   return { changed, kept, ...(failed ? { failed } : {}), messageId };

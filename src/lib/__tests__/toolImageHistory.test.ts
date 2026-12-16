@@ -48,4 +48,33 @@ describe("withoutOldToolImages", () => {
     const chat = [screenshotTurn(1), screenshotTurn(2)];
     expect(withoutOldToolImages(chat, 3)).toBe(chat);
   });
+
+  it("gives the same copy of a message while what goes of it stays the same", () => {
+    const chat = Array.from({ length: 5 }, (_, i) => screenshotTurn(i));
+    const first = withoutOldToolImages(chat, 3);
+    const again = withoutOldToolImages([...chat], 3);
+    expect(again[0]).toBe(first[0]);
+    expect(again[1]).toBe(first[1]);
+    // A newer screenshot: one more goes, and only the message that loses it is copied again.
+    const more = withoutOldToolImages([...chat, screenshotTurn(5)], 3);
+    expect(more[0]).toBe(first[0]);
+    expect(more[1]).toBe(first[1]);
+    expect(more[2]).not.toBe(chat[2]);
+    expect(images(more)).toBe(3);
+  });
+
+  it("drops the older images of a message first, across its tool results", () => {
+    const shot = (id: string, n: number) => ({
+      role: "tool",
+      content: [{ type: "tool-result", toolCallId: id, toolName: "Computer", output: { type: "content", value: Array.from({ length: n }, (_, k) => ({ type: "image-data", data: `${id}${k}`, mediaType: "image/png" })) } }],
+    });
+    const m = { id: "a", role: "assistant", content: "", responseMessages: [shot("x", 2), shot("y", 2)] } as ChatMessage;
+    const left = (keep: number) =>
+      withoutOldToolImages([m], keep)[0].responseMessages!.flatMap((r) =>
+        (r as { content: { output: { value: { type: string; data?: string }[] } }[] }).content[0].output.value.map((v) => v.data ?? "-"),
+      );
+    expect(left(1)).toEqual(["-", "-", "-", "y1"]);
+    expect(left(3)).toEqual(["-", "x1", "y0", "y1"]);
+    expect(left(4)).toEqual(["x0", "x1", "y0", "y1"]);
+  });
 });

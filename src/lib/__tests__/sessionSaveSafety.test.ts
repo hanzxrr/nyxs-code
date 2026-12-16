@@ -7,8 +7,8 @@ import { SessionDisk } from "./fixtures/sessionDisk";
 /** What a session's files hold after each save, whatever the save sends to the backend: these must
  *  pass unchanged when the app sends less than the whole transcript. */
 
-const backend = vi.hoisted(() => ({ invoke: null as ((cmd: string, args?: Record<string, unknown>) => Promise<unknown>) | null }));
-vi.mock("@/lib/ipc", () => ({ invoke: (cmd: string, args?: Record<string, unknown>) => backend.invoke!(cmd, args) }));
+const backend = vi.hoisted(() => ({ invoke: null as ((cmd: string, args?: Record<string, unknown>, options?: { headers?: unknown }) => Promise<unknown>) | null }));
+vi.mock("@/lib/ipc", () => ({ invoke: (cmd: string, args?: Record<string, unknown>, options?: { headers?: unknown }) => backend.invoke!(cmd, args, options) }));
 
 const WS = "E:/repo";
 const ID = "s1";

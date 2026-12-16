@@ -196,17 +196,48 @@ export async function chatWritesDone(): Promise<void> {
   await Promise.all(writeQueues.values());
 }
 
+/** Each file-history snapshot's JSON, by the snapshot object. A snapshot holds the backup of every
+ *  file the session tracks and isn't changed once made (a change replaces it), so a long session's
+ *  history was serialized whole on every save of its chat: a second and more of the window's time
+ *  in the error reports. */
+const snapshotJson = new WeakMap<object, string>();
+
+/** `JSON.stringify(fileHistory)`, with the snapshots' JSON reused from earlier saves. */
+export function fileHistoryJson(fh: SerializedFileHistory): string {
+  const { snapshots, trackedFiles, snapshotSequence } = fh;
+  // Only the shape `serializeFileHistory` makes; anything else as it is.
+  const plain =
+    Object.keys(fh).join() === "snapshots,trackedFiles,snapshotSequence" &&
+    Array.isArray(snapshots) &&
+    snapshots.every((s) => s !== null && typeof s === "object") &&
+    trackedFiles !== undefined &&
+    snapshotSequence !== undefined;
+  if (!plain) return JSON.stringify(fh);
+  const items = snapshots.map((s) => {
+    let json = snapshotJson.get(s);
+    if (json === undefined) {
+      json = JSON.stringify(s);
+      snapshotJson.set(s, json);
+    }
+    return json;
+  });
+  return `{"snapshots":[${items.join(",")}],"trackedFiles":${JSON.stringify(trackedFiles)},"snapshotSequence":${JSON.stringify(snapshotSequence)}}`;
+}
+
 /** Whether the chat's file was written. */
 export async function saveChatFile(chat: Chat, synced?: SyncedTranscript): Promise<boolean> {
   if (!isTauri) return true;
   // `JSON.stringify` of a `ChatFile`, with each message's JSON reused from earlier saves.
   const messages = withoutOldToolImages(chat.messages).map(messageLine).join(",");
-  const fh = chat.fileHistory === undefined ? "" : `,"fileHistory":${JSON.stringify(chat.fileHistory)}`;
+  const fh = chat.fileHistory === undefined ? "" : `,"fileHistory":${fileHistoryJson(chat.fileHistory)}`;
   const from = synced ? `,"synced":${JSON.stringify(synced)}` : "";
   const json = `{"messages":[${messages}]${fh}${from}}`;
   return queued(`chat ${chat.id}`, async () => {
     try {
-      await invoke("nyxs_save_chat", { id: chat.id, json });
+      // As raw bytes: as an argument, the whole chat was escaped again into the IPC's JSON (and
+      // parsed back in Rust) on every save. The id goes in a header, as Rust keeps it: only
+      // letters, digits, `_` and `-`.
+      await invoke("nyxs_save_chat", new TextEncoder().encode(json), { headers: { "x-chat-id": chat.id.replace(/[^A-Za-z0-9_-]/g, "") } });
       return true;
     } catch (e) {
       console.error(`No se pudo guardar el chat ${chat.id}`, e);

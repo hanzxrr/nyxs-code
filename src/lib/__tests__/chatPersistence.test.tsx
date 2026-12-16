@@ -1,6 +1,7 @@
 // @vitest-environment jsdom
 import { act, renderHook, waitFor } from "@testing-library/react";
 import { beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
+import { savedChat } from "./fixtures/savedChat";
 
 const disk = {
   index: null as string | null,
@@ -13,7 +14,7 @@ const disk = {
 };
 
 vi.mock("@tauri-apps/api/core", () => ({
-  invoke: vi.fn(async (cmd: string, args: Record<string, unknown> = {}) => {
+  invoke: vi.fn(async (cmd: string, args: Record<string, unknown> = {}, options?: { headers?: unknown }) => {
     if (disk.failing.has(cmd)) throw new Error("The process cannot access the file (os error 32)");
     switch (cmd) {
       case "nyxs_load_chat_index":
@@ -33,10 +34,12 @@ vi.mock("@tauri-apps/api/core", () => ({
       case "nyxs_session_read_before":
         await disk.session?.gate;
         return { lines: disk.session?.before ?? [], start: 0, len: 20, mtime: 1 };
-      case "nyxs_save_chat":
-        disk.saves.push(`chat ${String(args.id)}`);
-        disk.chats.set(String(args.id), String(args.json));
+      case "nyxs_save_chat": {
+        const { id, json } = savedChat(args, options);
+        disk.saves.push(`chat ${id}`);
+        disk.chats.set(id, json);
         return null;
+      }
       default:
         throw new Error(`unexpected command ${cmd}`);
     }

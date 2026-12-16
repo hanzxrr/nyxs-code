@@ -18,8 +18,11 @@ function reconcileRecentOrder(prev: string[], sessions: Array<{ id: string }>): 
   return next.length === prev.length && next.every((v, i) => v === prev[i]) ? prev : next;
 }
 
-function sameList(a: SessionSummary[], b: SessionSummary[]): boolean {
-  return a.length === b.length && JSON.stringify(a) === JSON.stringify(b);
+/** Whether a listing found the sessions as they were: a session that didn't change comes back as
+ *  the same row object (listSessions keeps them), so rows are compared by identity. Serializing
+ *  both lists after every reply cost more than the listing. */
+export function sameSessionList(a: SessionSummary[], b: SessionSummary[]): boolean {
+  return a.length === b.length && a.every((s, i) => s === b[i]);
 }
 
 /** The saved sessions of the open folder and the recent ones, for the sidebar: read again when
@@ -44,8 +47,8 @@ export function useSessionList(workspace: string | null, idle: boolean, keepOpen
       if (seq !== refreshSeqRef.current) return;
       // The same list keeps its array: everything that depends on it (the projects' listing,
       // the PR badges) would run again for nothing.
-      setSessions((prev) => (sameList(prev, active) ? prev : active));
-      setArchivedSessions((prev) => (sameList(prev, archived) ? prev : archived));
+      setSessions((prev) => (sameSessionList(prev, active) ? prev : active));
+      setArchivedSessions((prev) => (sameSessionList(prev, archived) ? prev : archived));
       setSessionsLoaded(true);
     });
   }, []);

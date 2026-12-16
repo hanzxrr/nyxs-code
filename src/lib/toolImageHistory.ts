@@ -41,35 +41,57 @@ function dropImages(m: ModelMessage, drop: number): ModelMessage {
   return { ...m, content } as ModelMessage;
 }
 
+/** The tool images in a message's `responseMessages`, by the message: a message is replaced on every
+ *  change, and a save looks at every message of the chat. */
+const imageCounts = new WeakMap<ChatMessage, number>();
+
+function imagesIn(m: ChatMessage): number {
+  let n = imageCounts.get(m);
+  if (n === undefined) {
+    n = (m.responseMessages ?? []).reduce((sum, rm) => sum + countImages(rm), 0);
+    imageCounts.set(m, n);
+  }
+  return n;
+}
+
+/** Each message as saved without its first `drop` tool images, by the message. A new copy on every
+ *  save left the saved JSON and hash of each one (messageLine, sessionMerge) to be made again. */
+const stripped = new WeakMap<ChatMessage, { drop: number; message: ChatMessage }>();
+
+/** `m` without its first `drop` tool images, the older ones. */
+function withoutFirstImages(m: ChatMessage, drop: number): ChatMessage {
+  const hit = stripped.get(m);
+  if (hit?.drop === drop) return hit.message;
+  let left = drop;
+  const responseMessages = m.responseMessages!.map((rm) => {
+    const n = Math.min(left, countImages(rm));
+    left -= n;
+    return n ? dropImages(rm, n) : rm;
+  });
+  const message = { ...m, responseMessages };
+  stripped.set(m, { drop, message });
+  return message;
+}
+
 /** The chat as it is saved: the screenshots its tools took (Computer, the browser's, an MCP
  *  server's) stay in the latest `keep` only. Each one is a JPEG of a few hundred KB in base64,
  *  and a long desktop or browser task left dozens in the chat's file and its session, rewritten
  *  on every save, and sent back to the model on every turn after a reload. Only the model reads
  *  these (`responseMessages`); what the chat shows, and the user's own images, are untouched.
- *  Returns `messages` itself when nothing goes. */
+ *  Returns `messages` itself when nothing goes, and the same copy of a message while what goes of
+ *  it stays the same. */
 export function withoutOldToolImages(messages: ChatMessage[], keep = KEPT_TOOL_IMAGES): ChatMessage[] {
   let seen = 0;
-  let changed = false;
-  const out = [...messages];
-  for (let i = out.length - 1; i >= 0; i--) {
-    const rm = out[i].responseMessages;
-    if (!rm?.length) continue;
-    let touched = false;
-    const next = [...rm];
-    for (let j = next.length - 1; j >= 0; j--) {
-      const n = countImages(next[j]);
-      if (!n) continue;
-      const drop = Math.min(n, Math.max(0, seen + n - keep));
-      seen += n;
-      if (!drop) continue;
-      // The older images of the message are the first ones.
-      next[j] = dropImages(next[j], drop);
-      touched = true;
-    }
-    if (touched) {
-      out[i] = { ...out[i], responseMessages: next };
-      changed = true;
-    }
+  let out: ChatMessage[] | null = null;
+  for (let i = messages.length - 1; i >= 0; i--) {
+    const n = imagesIn(messages[i]);
+    if (!n) continue;
+    // The images after the latest `keep` go, so of a message's own, the first ones.
+    const drop = Math.min(n, Math.max(0, seen + n - keep));
+    seen += n;
+    if (!drop) continue;
+    out ??= [...messages];
+    out[i] = withoutFirstImages(messages[i], drop);
   }
-  return changed ? out : messages;
+  return out ?? messages;
 }

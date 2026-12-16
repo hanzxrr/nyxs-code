@@ -182,15 +182,28 @@ pub fn nyxs_load_chat(app: AppHandle, id: String) -> Result<String, String> {
     read_chat_json(&chats_dir(&app)?.join(format!("{id}.json")))
 }
 
+/// The chat's JSON comes as the request's raw body and its id in the `x-chat-id` header: as an
+/// argument, a long chat (10 MB and more) was escaped into the IPC's JSON on the page's thread and
+/// parsed back here, every 15 s while a reply streams.
 #[tauri::command(async)]
-pub fn nyxs_save_chat(app: AppHandle, id: String, json: String) -> Result<(), String> {
+pub fn nyxs_save_chat(app: AppHandle, request: tauri::ipc::Request<'_>) -> Result<(), String> {
+    let tauri::ipc::InvokeBody::Raw(bytes) = request.body() else {
+        return Err("nyxs_save_chat expects the chat's JSON as a raw body.".into());
+    };
+    let id = request
+        .headers()
+        .get("x-chat-id")
+        .and_then(|v| v.to_str().ok())
+        .ok_or("nyxs_save_chat is missing the x-chat-id header.")?
+        .to_string();
+    let json = std::str::from_utf8(bytes).map_err(|e| format!("The chat isn't UTF-8: {e}"))?;
     let _lock = chat_files_lock();
     let id = sanitize_chat_id(&id);
     if id.is_empty() {
         return Err("invalid chat id".into());
     }
     let path = chats_dir(&app)?.join(format!("{id}.json"));
-    write_atomic(&path, &json)
+    write_atomic(&path, json)
 }
 
 #[tauri::command(async)]

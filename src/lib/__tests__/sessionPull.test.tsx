@@ -2,6 +2,7 @@
 import { act, cleanup, renderHook, waitFor } from "@testing-library/react";
 import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
 import type { Chat } from "@/lib/chatStore";
+import { savedChat } from "./fixtures/savedChat";
 
 /** This PC's chat files and the machine's session, the way the backend answers for them. */
 const disk = {
@@ -27,7 +28,7 @@ vi.mock("@tauri-apps/api/core", () => ({
       case "nyxs_load_chat_index": return disk.index;
       case "nyxs_load_chat": return disk.chat;
       case "nyxs_save_chat_index": disk.index = String(args.json); return null;
-      case "nyxs_save_chat": disk.chat = String(args.json); return null;
+      case "nyxs_save_chat": disk.chat = savedChat(args).json; return null;
       case "nyxs_session_read_meta": return { transcript: "", meta: disk.meta, ...(args.withStamp ? { stamp: stamp() } : {}) };
       case "nyxs_session_write_meta": disk.meta = String(args.json); return null;
       case "nyxs_session_read_tail":

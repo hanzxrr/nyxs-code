@@ -8,8 +8,8 @@ import { SessionDisk } from "./fixtures/sessionDisk";
 /** What's left of a conversation when the app goes away in the middle of it: the session's transcript
  *  (useSessionAutosave) and the chat's own copy (useChatStore), and what the next start makes of both. */
 
-const backend = vi.hoisted(() => ({ invoke: null as ((cmd: string, args?: Record<string, unknown>) => Promise<unknown>) | null }));
-vi.mock("@/lib/ipc", () => ({ invoke: (cmd: string, args?: Record<string, unknown>) => backend.invoke!(cmd, args) }));
+const backend = vi.hoisted(() => ({ invoke: null as ((cmd: string, args?: Record<string, unknown>, options?: { headers?: unknown }) => Promise<unknown>) | null }));
+vi.mock("@/lib/ipc", () => ({ invoke: (cmd: string, args?: Record<string, unknown>, options?: { headers?: unknown }) => backend.invoke!(cmd, args, options) }));
 
 const WS = "E:/repo";
 let disk: SessionDisk;

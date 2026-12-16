@@ -1,6 +1,12 @@
 use super::vfs;
 use super::*;
 
+mod meta_json;
+
+/// The meta's member with the session's file history: most of a long session's meta, and needed
+/// only to open it or rewind its files.
+const FILE_HISTORY: &str = "fileHistory";
+
 /// The folder of a project's sessions, its data folder: on this PC, or on the remote machine for
 /// an `ssh://` project (see `project_paths::project_data_dir_str`). A path or an `ssh://` URI.
 /// The same folder as every other feature's, which `project_data_dir` moves to its new name.
@@ -269,7 +275,7 @@ fn plan_transcript_write(
 
 /// Notes what the transcript holds after a write: for the next save, and for the listing's
 /// message count, which then doesn't read the file again.
-fn record_transcript(path: &str, content: &[u8]) -> Option<TranscriptStamp> {
+fn record_transcript(path: &str, content: &[u8], lines: usize) -> Option<TranscriptStamp> {
     let Ok(m) = vfs::metadata(path) else {
         written().remove(path);
         return None;
@@ -282,8 +288,7 @@ fn record_transcript(path: &str, content: &[u8]) -> Option<TranscriptStamp> {
             hash: content_hash(content),
         },
     );
-    let count = line_count(content);
-    remember(&COUNTS, path, m.len, m.mtime, count);
+    remember(&COUNTS, path, m.len, m.mtime, lines);
     Some(TranscriptStamp {
         len: m.len,
         mtime: m.mtime,
@@ -332,7 +337,7 @@ b
             |content: &[u8]| plan_transcript_write(&p, transcript_stamp(&p).unwrap(), content);
         assert_eq!(plan(b"a\n"), TranscriptWrite::Replace);
         fs::write(&path, "a\n").unwrap();
-        record_transcript(&p, b"a\n");
+        record_transcript(&p, b"a\n", 1);
         let same = plan(b"a\n");
         let grown = plan(b"a\nb\n");
         let other = plan(b"c\nd\n");
@@ -395,7 +400,7 @@ b
         };
         let path = session_jsonl(&ws, &id).unwrap();
         let mine = write("{\"a\":1}\n", None).stamp;
-        let seen = nyxs_session_read_meta(ws.clone(), id.clone(), Some(true)).unwrap();
+        let seen = nyxs_session_read_meta(ws.clone(), id.clone(), Some(true), None).unwrap();
         // Another PC goes on with the session.
         fs::write(&path, "{\"a\":1}\n{\"b\":2}\n").unwrap();
         let stale = write("{\"a\":1}\n{\"c\":3}\n", mine);
@@ -648,7 +653,7 @@ pub fn nyxs_session_write_transcript(
     with_session(&workspace, &session_id, || {
         let bytes = content.into_bytes();
         let lines = line_count(&bytes);
-        write_and_keep(&workspace, &session_id, bytes, lines, known)
+        write_and_keep(&workspace, &session_id, bytes, lines, known, None)
     })
 }
 
@@ -688,10 +693,27 @@ pub fn nyxs_session_write_tail(
         let Some(end) = end.filter(|_| tail.is_empty() || tail.ends_with('\n')) else {
             return whole();
         };
+        // How the file changes, told by the end it had: the plan of a whole save hashes the
+        // transcript to find that out, twice the cost of a running reply's save in a long one.
+        let before = &last.bytes[end..];
+        let plan = if tail.as_bytes() == before {
+            TranscriptWrite::Unchanged
+        } else if tail.as_bytes().starts_with(before) {
+            TranscriptWrite::Append(last.bytes.len())
+        } else {
+            TranscriptWrite::Replace
+        };
         last.bytes.truncate(end);
         last.bytes.extend_from_slice(tail.as_bytes());
         let lines = keep + line_count(tail.as_bytes());
-        write_and_keep(&workspace, &session_id, last.bytes, lines, Some(known))
+        write_and_keep(
+            &workspace,
+            &session_id,
+            last.bytes,
+            lines,
+            Some(known),
+            Some(plan),
+        )
     })
 }
 
@@ -781,10 +803,11 @@ fn write_and_keep(
     bytes: Vec<u8>,
     lines: usize,
     known: Option<TranscriptStamp>,
+    plan: Option<TranscriptWrite>,
 ) -> Result<TranscriptSave, String> {
     let path = session_jsonl(workspace, session_id)?;
     kept().remove(&path);
-    let save = write_transcript(workspace, session_id, &bytes, known)?;
+    let save = write_transcript(workspace, session_id, &bytes, lines, known, plan)?;
     if let Some(stamp) = save.stamp {
         if stamp.len == bytes.len() as u64 && !crate::remote::is_remote(&path) {
             keep_transcript(path, stamp, bytes, lines);
@@ -793,11 +816,15 @@ fn write_and_keep(
     Ok(save)
 }
 
+/// `lines`: how many `bytes` holds. `plan`: how the file changes, when the caller knows it from
+/// what it last wrote.
 fn write_transcript(
     workspace: &str,
     session_id: &str,
     bytes: &[u8],
+    lines: usize,
     known: Option<TranscriptStamp>,
+    plan: Option<TranscriptWrite>,
 ) -> Result<TranscriptSave, String> {
     if session_is_deleted(workspace, session_id) {
         return Ok(TranscriptSave::default());
@@ -824,7 +851,8 @@ fn write_transcript(
     }
     // The transcript's mtime orders Recents, so only real changes may touch it: opening a
     // session saves it again with the same content, which used to bump it to the top.
-    let result = match plan_transcript_write(&path, on_disk, bytes) {
+    let plan = plan.unwrap_or_else(|| plan_transcript_write(&path, on_disk, bytes));
+    let result = match plan {
         TranscriptWrite::Unchanged => return saved(on_disk),
         // Messages added after the ones on disk. A crash mid-append leaves a partial last line,
         // which reading skips, and the next save (the file no longer as written) replaces it.
@@ -835,7 +863,7 @@ fn write_transcript(
         }
     };
     match result {
-        Ok(()) => saved(record_transcript(&path, bytes)),
+        Ok(()) => saved(record_transcript(&path, bytes, lines)),
         Err(e) => {
             written().remove(&path);
             Err(format!("Couldn't save the session: {e}"))
@@ -871,6 +899,80 @@ pub fn nyxs_session_write_meta(
     })
 }
 
+/// A meta's version, which a save names to be made over that one only. "" for no meta.
+fn meta_version(bytes: &[u8]) -> String {
+    if bytes.is_empty() {
+        String::new()
+    } else {
+        format!("{:016x}", content_hash(bytes))
+    }
+}
+
+/// What `nyxs_session_save_meta` answers.
+#[derive(Debug, PartialEq, Serialize)]
+#[serde(rename_all = "camelCase")]
+pub struct MetaSave {
+    /// False, and nothing written, when the file isn't the version the caller read.
+    written: bool,
+    /// The file's version once written; none when nothing was (a deleted session).
+    version: Option<String>,
+}
+
+/// Saves the session's meta over the version the app read (`nyxs_session_read_meta`'s `version`),
+/// as `nyxs_session_write_meta` does with the text it read. With `keep_file_history`, `json` comes
+/// without the file history and the one in the file stays as it is: every save of a running reply
+/// sent the whole history over IPC, with the old meta to compare against (a long session's meta is
+/// 488 KB, 375 of them its history).
+#[tauri::command(async)]
+pub fn nyxs_session_save_meta(
+    workspace: String,
+    session_id: String,
+    json: String,
+    version: String,
+    keep_file_history: bool,
+) -> Result<MetaSave, String> {
+    with_session(&workspace, &session_id, || {
+        if session_is_deleted(&workspace, &session_id) {
+            return Ok(MetaSave {
+                written: true,
+                version: None,
+            });
+        }
+        let path = session_meta_path(&workspace, &session_id)?;
+        let current = read_session_bytes(&path)?;
+        if meta_version(&current) != version {
+            return Ok(MetaSave {
+                written: false,
+                version: None,
+            });
+        }
+        if meta_json::members(&json).is_none() {
+            return Err("The session's meta to save isn't a JSON object".to_string());
+        }
+        let mut json = json;
+        if keep_file_history && !current.is_empty() {
+            let text = String::from_utf8_lossy(&current);
+            // The app read this same file, so it is one; if not, nothing is written over it.
+            let members = meta_json::members(&text)
+                .ok_or_else(|| format!("Couldn't read the session's meta ({path})"))?;
+            let ours =
+                meta_json::members(&json).is_some_and(|m| m.iter().any(|m| m.key == FILE_HISTORY));
+            if let Some(history) =
+                meta_json::value_of(&members, &text, FILE_HISTORY).filter(|_| !ours)
+            {
+                json = meta_json::with_member(&json, FILE_HISTORY, history);
+            }
+        }
+        ensure_dir_of(&path)?;
+        vfs::write_atomic(&path, json.as_bytes())
+            .map_err(|e| format!("Couldn't save the session: {e}"))?;
+        Ok(MetaSave {
+            written: true,
+            version: Some(meta_version(json.as_bytes())),
+        })
+    })
+}
+
 #[derive(Serialize)]
 #[serde(rename_all = "camelCase")]
 pub struct SessionData {
@@ -883,6 +985,9 @@ pub struct SessionData {
     dir: Option<String>,
     /// The transcript's, when asked for; none when it has no file.
     stamp: Option<TranscriptStamp>,
+    /// The meta's version (`meta_version`), for `nyxs_session_save_meta`; only when the meta alone
+    /// was read.
+    version: Option<String>,
 }
 
 #[tauri::command(async)]
@@ -896,16 +1001,19 @@ pub fn nyxs_session_read(workspace: String, session_id: String) -> Result<Sessio
 
 /// Only the session's meta (`transcript` is left empty): what edits of the meta (a rename, a PR
 /// link, a save) read, without sending the whole transcript over IPC. `with_stamp` adds the
-/// transcript's size and time, which tell whether it changed since it was last read.
+/// transcript's size and time, which tell whether it changed since it was last read. `slim` leaves
+/// the file history out, which those edits don't change (`nyxs_session_save_meta` keeps it).
 #[tauri::command(async)]
 pub fn nyxs_session_read_meta(
     workspace: String,
     session_id: String,
     with_stamp: Option<bool>,
+    slim: Option<bool>,
 ) -> Result<SessionData, String> {
     let mut data = read_meta_data(
         sessions_dir(&workspace)?,
         &session_meta_path(&workspace, &session_id)?,
+        slim == Some(true),
     );
     if with_stamp == Some(true) && data.error.is_none() {
         match transcript_stamp(&session_jsonl(&workspace, &session_id)?) {
@@ -1104,22 +1212,32 @@ mod page_tests {
     }
 }
 
-fn read_meta_data(dir: String, meta: &str) -> SessionData {
+fn read_meta_data(dir: String, meta: &str, slim: bool) -> SessionData {
     let dir = (!crate::remote::is_remote(&dir)).then_some(dir);
-    match read_session_file(meta) {
-        Ok(meta) => SessionData {
-            transcript: String::new(),
-            meta,
-            error: None,
-            dir,
-            stamp: None,
-        },
+    match read_session_bytes(meta) {
+        Ok(bytes) => {
+            let text = String::from_utf8_lossy(&bytes);
+            // One that isn't an object goes whole, for the app to find it unreadable.
+            let meta = slim
+                .then(|| meta_json::only(&text, |k| k != FILE_HISTORY))
+                .flatten()
+                .unwrap_or_else(|| text.into_owned());
+            SessionData {
+                transcript: String::new(),
+                meta,
+                error: None,
+                dir,
+                stamp: None,
+                version: Some(meta_version(&bytes)),
+            }
+        }
         Err(e) => SessionData {
             transcript: String::new(),
             meta: String::new(),
             error: Some(e),
             dir,
             stamp: None,
+            version: None,
         },
     }
 }
@@ -1134,6 +1252,7 @@ fn read_session_data(dir: String, transcript: &str, meta: &str) -> SessionData {
             error: None,
             dir,
             stamp: None,
+            version: None,
         },
         Err(e) => SessionData {
             transcript: String::new(),
@@ -1141,6 +1260,7 @@ fn read_session_data(dir: String, transcript: &str, meta: &str) -> SessionData {
             error: Some(e),
             dir,
             stamp: None,
+            version: None,
         },
     }
 }
@@ -1149,9 +1269,14 @@ fn read_session_data(dir: String, transcript: &str, meta: &str) -> SessionData {
 /// holds for a moment on Windows, a dropped SSH link) is an error: read as `""`, the session
 /// would open empty and its next save would replace it. Bad UTF-8 costs only the bad bytes.
 fn read_session_file(path: &str) -> Result<String, String> {
+    read_session_bytes(path).map(|bytes| String::from_utf8_lossy(&bytes).into_owned())
+}
+
+/// `read_session_file`'s bytes, as they are on disk.
+fn read_session_bytes(path: &str) -> Result<Vec<u8>, String> {
     match vfs::read(path) {
-        Ok(bytes) => Ok(String::from_utf8_lossy(&bytes).into_owned()),
-        Err(e) if e.kind() == std::io::ErrorKind::NotFound => Ok(String::new()),
+        Ok(bytes) => Ok(bytes),
+        Err(e) if e.kind() == std::io::ErrorKind::NotFound => Ok(Vec::new()),
         Err(e) => Err(format!("Couldn't read the session ({path}): {e}")),
     }
 }
@@ -1297,6 +1422,130 @@ mod list_tests {
     }
 
     #[test]
+    fn a_save_keeps_the_file_history_it_was_not_sent() {
+        std::env::set_var(
+            "NYXS_PROJECTS_ROOT",
+            std::env::temp_dir().join("nyxs-test-projects"),
+        );
+        let ws = format!(r"C:\nyxs-meta-keep-{}\App", std::process::id());
+        let id = "keep-session".to_string();
+        let path = session_meta_path(&ws, &id).unwrap();
+        let read = |slim| nyxs_session_read_meta(ws.clone(), id.clone(), None, Some(slim)).unwrap();
+        let save = |json: &str, version: &str, keep| {
+            nyxs_session_save_meta(ws.clone(), id.clone(), json.into(), version.into(), keep)
+                .unwrap()
+        };
+        let none = read(true);
+        assert_eq!(
+            (none.meta.as_str(), none.version.as_deref()),
+            ("", Some(""))
+        );
+        // Written as an older Nyxs wrote it: pretty, the history in the middle.
+        let history = "{\n    \"snapshots\": [{\"messageId\": \"m1\", \"x\": \"\\ud83d}\"}],\n    \"trackedFiles\": [\"a.ts\"]\n  }";
+        let old = format!(
+            "{{\n  \"title\": \"a\",\n  \"fileHistory\": {history},\n  \"updatedAt\": 1\n}}"
+        );
+        let first = save(&old, "", false);
+        assert!(first.written);
+        assert_eq!(fs::read_to_string(&path).unwrap(), old);
+        let slim = read(true);
+        assert_eq!(slim.meta, "{\"title\": \"a\",\"updatedAt\": 1}");
+        assert_eq!(slim.version, first.version);
+        assert_eq!(read(false).meta, old);
+        // A save of the rest: the history stays, byte for byte.
+        let next = save(
+            "{\n  \"title\": \"b\",\n  \"updatedAt\": 2\n}",
+            &slim.version.unwrap(),
+            true,
+        );
+        let on_disk = fs::read_to_string(&path).unwrap();
+        assert!(next.written);
+        assert_eq!(next.version, read(true).version);
+        assert!(on_disk.contains(&format!("\"fileHistory\": {history}")));
+        let parsed: serde_json::Value =
+            serde_json::from_str(&on_disk.replace("\\ud83d", "")).unwrap();
+        assert_eq!(
+            (parsed["title"].as_str(), parsed["updatedAt"].as_u64()),
+            (Some("b"), Some(2))
+        );
+        // Over an older version: nothing written, whatever it carries.
+        let stale = save("{\"title\":\"c\"}", &first.version.unwrap(), true);
+        assert_eq!(
+            stale,
+            MetaSave {
+                written: false,
+                version: None
+            }
+        );
+        // One sent with its history, or with none, replaces it.
+        let mine = save(
+            "{\"title\":\"d\",\"fileHistory\":{\"n\":1}}",
+            next.version.as_ref().unwrap(),
+            true,
+        );
+        assert_eq!(
+            fs::read_to_string(&path).unwrap(),
+            "{\"title\":\"d\",\"fileHistory\":{\"n\":1}}"
+        );
+        save("{\"title\":\"e\"}", mine.version.as_ref().unwrap(), false);
+        assert_eq!(fs::read_to_string(&path).unwrap(), "{\"title\":\"e\"}");
+        // Not an object: refused.
+        assert!(nyxs_session_save_meta(
+            ws.clone(),
+            id.clone(),
+            "[]".into(),
+            read(true).version.unwrap(),
+            true
+        )
+        .is_err());
+        // A deleted session is never written again.
+        nyxs_session_delete(ws.clone(), id.clone()).unwrap();
+        let late = save("{\"title\":\"f\"}", "", true);
+        assert_eq!(
+            late,
+            MetaSave {
+                written: true,
+                version: None
+            }
+        );
+        assert!(!vfs::exists(&path));
+        let _ = fs::remove_dir_all(sessions_dir(&ws).unwrap());
+    }
+
+    #[test]
+    fn a_listing_sends_only_the_fields_the_list_shows() {
+        std::env::set_var(
+            "NYXS_PROJECTS_ROOT",
+            std::env::temp_dir().join("nyxs-test-projects"),
+        );
+        let ws = format!(r"C:\nyxs-list-slim-{}\App", std::process::id());
+        let dir = sessions_dir(&ws).unwrap();
+        fs::create_dir_all(&dir).unwrap();
+        let file = |name: &str, text: &str| fs::write(Path::new(&dir).join(name), text).unwrap();
+        file("a.jsonl", "{}\n{}\n");
+        file(
+            "a.meta.json",
+            "{\"title\":\"cut \\ud83d\",\"fileHistory\":{\"snapshots\":[]},\"plan\":\"long\",\"archived\":true,\"projectId\":\"p\",\"threadSettings\":{\"focus\":\"x\"}}",
+        );
+        file("b.jsonl", "{}\n");
+        file("b.meta.json", "not json");
+        file("c.jsonl", "{}\n");
+        let mut list = nyxs_list_sessions(ws.clone()).unwrap();
+        list.sort_by(|x, y| x.id.cmp(&y.id));
+        let metas: Vec<&str> = list.iter().map(|s| s.meta.as_str()).collect();
+        let _ = fs::remove_dir_all(&dir);
+        assert_eq!(
+            metas,
+            [
+                "{\"title\":\"cut \\ud83d\",\"archived\":true,\"projectId\":\"p\",\"threadSettings\":{\"focus\":\"x\"}}",
+                "not json",
+                ""
+            ]
+        );
+        assert_eq!(list[0].message_count, 2);
+    }
+
+    #[test]
     fn saves_and_a_delete_at_once_leave_the_session_deleted_and_its_lines_whole() {
         std::env::set_var(
             "NYXS_PROJECTS_ROOT",
@@ -1312,9 +1561,10 @@ mod list_tests {
                         // Each adds its line to what's there, as a window that merges does.
                         (0..10).for_each(|n| loop {
                             let now = nyxs_session_read(ws.clone(), id.clone()).unwrap();
-                            let seen = nyxs_session_read_meta(ws.clone(), id.clone(), Some(true))
-                                .unwrap()
-                                .stamp;
+                            let seen =
+                                nyxs_session_read_meta(ws.clone(), id.clone(), Some(true), None)
+                                    .unwrap()
+                                    .stamp;
                             if seen.map_or(0, |s| s.len) != now.transcript.len() as u64 {
                                 continue;
                             }
@@ -1376,9 +1626,9 @@ mod list_tests {
         fs::create_dir_all(dir.join("bad.meta.json")).unwrap();
         fs::write(dir.join("s.meta.json"), "{\"title\":\"t\"}").unwrap();
         let p = |name: &str| dir.join(name).to_string_lossy().to_string();
-        let ok = read_meta_data(p(""), &p("s.meta.json"));
-        let missing = read_meta_data(p(""), &p("none.meta.json"));
-        let bad = read_meta_data(p(""), &p("bad.meta.json"));
+        let ok = read_meta_data(p(""), &p("s.meta.json"), false);
+        let missing = read_meta_data(p(""), &p("none.meta.json"), false);
+        let bad = read_meta_data(p(""), &p("bad.meta.json"), false);
         let _ = fs::remove_dir_all(&dir);
         assert_eq!(
             (ok.meta.as_str(), ok.transcript.as_str(), ok.error),
@@ -1528,12 +1778,45 @@ fn message_count(path: &str, len: u64, mtime: u64) -> usize {
     })
 }
 
+/// The meta fields the session list reads (`listSessions` in src/lib/sessionStorage.ts): only these
+/// are sent. Every row carried its whole meta, file history and all, and the app parsed each one
+/// on every listing.
+const LISTED_FIELDS: &[&str] = &[
+    "title",
+    "createdAt",
+    "archived",
+    "archivedAt",
+    "prs",
+    "prBranch",
+    "prPushed",
+    "worktree",
+    "parentId",
+    "wrapUp",
+    "usageTotals",
+    "projectId",
+    "projectRole",
+    "threadStatus",
+    "threadTitle",
+    "threadLocation",
+    "parentMessageId",
+    "threadPreview",
+    "threadUpdatedAt",
+    "threadCloudSeq",
+    "threadPrUrl",
+    "threadCloudReported",
+    "threadSettings",
+];
+
+/// The listed fields of a meta, as a JSON object. One that isn't an object goes as it is, for the
+/// app to list the session without them, as before.
 fn listed_meta(path: &str, len: u64, mtime: u64) -> String {
     static METAS: OnceLock<SeenMap<String>> = OnceLock::new();
     seen(&METAS, path, len, mtime, || {
-        vfs::read(path)
-            .ok()
-            .map(|b| String::from_utf8_lossy(&b).into_owned())
+        vfs::read(path).ok().map(|b| {
+            let text = String::from_utf8_lossy(&b);
+            meta_json::only(&text, |k| LISTED_FIELDS.contains(&k))
+                .unwrap_or_else(|| text.into_owned())
+        })
     })
 }
 

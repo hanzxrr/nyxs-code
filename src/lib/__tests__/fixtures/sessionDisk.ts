@@ -2,6 +2,7 @@
  *  (src-tauri/src/agent/sessions.rs and account.rs): the stamp a save must know, the marks of deleted
  *  sessions, the trash, the meta's compare-and-write and the paged reads. One disk can serve several
  *  windows. */
+import { savedChat } from "./savedChat";
 
 interface DiskFile {
   text: string;
@@ -16,6 +17,13 @@ interface Stamp {
 type Args = Record<string, unknown>;
 
 const stampOf = (f: DiskFile | undefined): Stamp | null => (f ? { len: Buffer.byteLength(f.text), mtime: f.mtime } : null);
+
+/** A meta's version, as `meta_version` gives it: "" for none, else changed by any change of its text. */
+const versionOf = (text: string): string => {
+  let h = 0;
+  for (let i = 0; i < text.length; i++) h = (Math.imul(h, 31) + text.charCodeAt(i)) | 0;
+  return text ? `${text.length}-${h >>> 0}` : "";
+};
 
 export class SessionDisk {
   transcripts = new Map<string, DiskFile>();
@@ -35,6 +43,8 @@ export class SessionDisk {
   asked: string[] = [];
   /** How much text each save of a transcript sent, in characters. */
   sent: number[] = [];
+  /** How much text each save of a meta sent, in characters. */
+  metaSent: number[] = [];
   /** The transcripts the backend still has in memory as it wrote them, with their stamp. */
   kept = new Map<string, Stamp>();
   /** The most lines a page holds, under what the app asks for. */
@@ -65,8 +75,9 @@ export class SessionDisk {
     };
   }
 
-  invoke = async (cmd: string, args: Args = {}): Promise<unknown> => {
-    const id = String(args.sessionId ?? args.id ?? "");
+  invoke = async (cmd: string, args: Args = {}, options?: { headers?: unknown }): Promise<unknown> => {
+    const chat = cmd === "nyxs_save_chat" ? savedChat(args, options) : null;
+    const id = chat ? chat.id : String(args.sessionId ?? args.id ?? "");
     this.asked.push(`${cmd} ${id}`);
     // Every command answers later, so those of two windows mix.
     await Promise.resolve();
@@ -86,13 +97,37 @@ export class SessionDisk {
         this.metas.set(id, String(args.json));
         this.writes.push(`meta ${id}`);
         return true;
+      case "nyxs_session_save_meta": {
+        if (this.deleted.has(id)) return { written: true, version: null };
+        const now = this.metas.get(id) ?? "";
+        if (args.version !== versionOf(now)) return { written: false, version: null };
+        const next = JSON.parse(String(args.json)) as Record<string, unknown>;
+        const history = now ? (JSON.parse(now) as Record<string, unknown>).fileHistory : undefined;
+        if (args.keepFileHistory && history !== undefined && !("fileHistory" in next)) next.fileHistory = history;
+        const text = JSON.stringify(next, null, 2);
+        this.metas.set(id, text);
+        this.writes.push(`meta ${id}`);
+        this.metaSent.push(String(args.json).length);
+        return { written: true, version: versionOf(text) };
+      }
       case "nyxs_session_read":
         return { transcript: this.text(id) ?? "", meta: this.metas.get(id) ?? "", error: null, dir: "C:/data" };
-      case "nyxs_session_read_meta":
+      case "nyxs_session_read_meta": {
+        const meta = this.metas.get(id) ?? "";
+        let shown = meta;
+        if (args.slim && meta) {
+          try {
+            const { fileHistory: _history, ...rest } = JSON.parse(meta) as Record<string, unknown>;
+            shown = JSON.stringify(rest);
+          } catch {
+            // Sent whole, for the app to find it unreadable.
+          }
+        }
         return {
-          transcript: "", meta: this.metas.get(id) ?? "", error: null, dir: "C:/data",
+          transcript: "", meta: shown, error: null, dir: "C:/data", version: versionOf(meta),
           ...(args.withStamp ? { stamp: stampOf(this.transcripts.get(id)) } : {}),
         };
+      }
       case "nyxs_session_read_tail":
         return this.page(id, null, Number(args.limit));
       case "nyxs_session_read_before":
@@ -130,7 +165,7 @@ export class SessionDisk {
       case "nyxs_load_chat":
         return this.chats.get(id) ?? "";
       case "nyxs_save_chat":
-        this.chats.set(id, String(args.json));
+        this.chats.set(id, chat!.json);
         this.writes.push(`chat ${id}`);
         return null;
       case "nyxs_load_chats":
