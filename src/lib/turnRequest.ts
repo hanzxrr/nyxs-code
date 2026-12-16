@@ -35,6 +35,8 @@ import { turnEnv } from "./settingsEnv";
 import { remoteHostOf } from "./remote";
 import { sessionFolders } from "./sessionFolders";
 import { loadVideoTools } from "./videoToolCatalog";
+import { inlineVisualsEnabled } from "./capabilitySettings";
+import { VISUALS_SKILL } from "./prompts/visualsSkill";
 import type { AgentTurnDeps, StreamChatOptions } from "./agentTurn";
 
 /** What the request's prefix depends on: the options a turn is started with that change the
@@ -204,7 +206,11 @@ export async function prepareTurnRequest(o: TurnRequestOptions, deps: AgentTurnD
   const wfCfg = (turnSettings as { workflow?: { enabled?: boolean; maxAgents?: number } }).workflow;
   const wfEnabled = toolsEnabled && Boolean(wfCfg?.enabled);
 
-  const skills = wfEnabled ? allSkills.filter((s) => s.name !== "review") : allSkills;
+  const baseSkills = wfEnabled ? allSkills.filter((s) => s.name !== "review") : allSkills;
+  // The chat's visuals guide is a skill the agent reads when it needs it, not 3,300 tokens of
+  // every request. A skill of the user's with that name stands in for it.
+  const visualsSkill = toolsEnabled && inlineVisualsEnabled(workspace);
+  const skills = visualsSkill && !baseSkills.some((s) => s.name.toLowerCase() === VISUALS_SKILL.name) ? [...baseSkills, VISUALS_SKILL] : baseSkills;
   const extraAgents = collectExtraAgents(fileAgents, pluginComps);
 
   // ── System prompt ────────────────────────────────────────────────────────
@@ -261,6 +267,7 @@ For a multi-dimension code review, or whenever the user asks to "use Workflow", 
     leanReasoning: model.provider === "minimax-anthropic",
     modelFamily: modelFamilyOf(model.provider, model.apiModel),
     patchEdits,
+    visualsSkill,
     userProfile: await currentUserProfilePrompt(),
     // A project's coordinator and threads hand out work through the project instead.
     unrelatedTask: projectRoleOf(sessionKey) ? null : undefined,

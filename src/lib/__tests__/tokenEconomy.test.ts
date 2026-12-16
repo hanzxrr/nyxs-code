@@ -266,3 +266,19 @@ describe("helpers", () => {
     expect(pickHelperModel(main, {} as never)).toBe(main);
   });
 });
+
+describe("the visuals guide", () => {
+  it("is a skill read on demand, leaving a brief in every request that names each block", async () => {
+    const { VISUAL_PREVIEW_BRIEF, VISUAL_PREVIEW_PROMPT } = await import("@/lib/prompts/visualPreview");
+    const full = buildSystemPromptCacheBlocks({ workspace: null }).blocks.join("\n");
+    const brief = buildSystemPromptCacheBlocks({ workspace: null, visualsSkill: true }).blocks.join("\n");
+    expect(full).toContain(VISUAL_PREVIEW_PROMPT);
+    expect(brief).toContain(VISUAL_PREVIEW_BRIEF);
+    expect(brief).not.toContain("Design system for explainers");
+    expect(full.length - brief.length).toBeGreaterThan(11_000);
+    const blocks = [...VISUAL_PREVIEW_PROMPT.matchAll(/a `([a-z]+)` block/g)].map((m) => m[1]);
+    expect(blocks.length).toBeGreaterThan(10);
+    for (const b of [...blocks, "preview", "visuals"]) expect(VISUAL_PREVIEW_BRIEF).toContain(`\`${b}`);
+    expect(VISUAL_PREVIEW_BRIEF).toContain("[cite](");
+  });
+});

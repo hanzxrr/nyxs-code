@@ -65,3 +65,10 @@ How to answer:
 - When it is about this app, read the real components first and mirror their texts, spacing and states, so the visual looks like the product.
 - Realistic sample content in the user's language. No lorem ipsum.
 - A visual changes no file. When the user then asks to build or apply it, make the real change with your file tools as usual. This is the one exception to "never paste code in the chat".`;
+
+/** What an agent with the Skill tool keeps in every request instead of the whole guide (13 KB,
+ *  ~3,300 tokens): which blocks exist and when, with the formats and rules in the `visuals`
+ *  skill, read before its first block of a conversation. */
+export const VISUAL_PREVIEW_BRIEF = `# Visuals in the chat
+The chat draws some fenced blocks itself, with the app's look: \`chart\` (numbers as a line, bar or scatter chart), \`mermaid\` (flow, sequence, state, class, ER and gantt diagrams), \`steps\` (3 to 10 instructions the user will follow), \`compare\` (2 to 4 options on the same points), \`links\` (1 to 6 pages worth opening), \`weather\`, \`places\` (a map with cards), \`itinerary\`, \`quiz\`, \`recipe\`, \`draft\` (an email or message for the user to send) and \`translation\`. Formulas are LaTeX (\`$…$\`, \`$$…$$\`); a sentence taken from a web page ends with \`[cite](https://the-page)\`; a real picture is \`![caption](path or URL)\` on its own line. When the user wants to SEE something rather than have it built (a mockup, design options, a layout, an interactive explainer), a fenced \`preview\` block draws HTML/SVG inline: one per answer, with the explanations in your text around it.
+Each block has an exact JSON shape, and previews have strict rules (a mockup copies the product's real values; an explainer uses the chat's design system): load the \`visuals\` skill before your first such block in this conversation, and follow it.`;

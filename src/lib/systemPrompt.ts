@@ -1,6 +1,6 @@
 import { hostPlatform } from "../tools/env";
 import { languageName } from "./replyLanguage";
-import { VISUAL_PREVIEW_PROMPT } from "./prompts/visualPreview";
+import { VISUAL_PREVIEW_BRIEF, VISUAL_PREVIEW_PROMPT } from "./prompts/visualPreview";
 import { artifactsPrompt } from "./prompts/artifacts";
 import { LANGUAGE_RULE } from "./prompts/languageRule";
 import { PR_CREATED_PROMPT } from "./prCreatedTag";
@@ -48,6 +48,8 @@ export interface SystemPromptInput {
   patchEdits?: boolean;
   /** "About the user": their name, work and own instructions (prompts/userProfile.ts). */
   userProfile?: string;
+  /** The agent has the `visuals` skill: the prompt keeps only VISUAL_PREVIEW_BRIEF. */
+  visualsSkill?: boolean;
   /** What to do with a request unrelated to the session's work (unrelatedTask.ts). Left out, it
    *  is read from the workspace's settings; null leaves the rule out (a project's coordinator or
    *  thread, which hands out work through the project). */
@@ -292,6 +294,7 @@ export function getSystemPromptSections(input: SystemPromptInput): SystemPromptS
     modelFamily = "anthropic",
     patchEdits = false,
     userProfile = "",
+    visualsSkill = false,
   } = input;
   // The few places that name the file tools, for a model that has apply_patch instead.
   const fileTools = (text: string) =>
@@ -313,7 +316,9 @@ export function getSystemPromptSections(input: SystemPromptInput): SystemPromptS
   }
   sections.push({ id: "tone", content: memo("tone", () => TONE) });
   // Settings › Capabilities: each can be turned off.
-  if (inlineVisualsEnabled(workspace)) sections.push({ id: "visual-preview", content: memo("visual-preview", () => VISUAL_PREVIEW_PROMPT) });
+  if (inlineVisualsEnabled(workspace)) {
+    sections.push({ id: "visual-preview", content: visualsSkill ? VISUAL_PREVIEW_BRIEF : VISUAL_PREVIEW_PROMPT });
+  }
   if (artifactsEnabled(workspace)) sections.push({ id: "artifacts", content: memo("artifacts", () => artifactsPrompt("CreateArtifact")) });
   sections.push({ id: "communicating", content: memo("communicating", () => COMMUNICATING) });
   if (modelFamily === "open-weights" || modelFamily === "default") {
