@@ -27,10 +27,12 @@ export default mergeConfig(
     cacheDir: path.resolve(import.meta.dirname, "../node_modules/.vite-e2e"),
     plugins: [injectBootstrap()],
     resolve: {
-      alias: {
-        // Model and auth requests go through the page's own fetch, where Playwright routes them.
-        "@tauri-apps/plugin-http": path.resolve(import.meta.dirname, "shims/plugin-http.ts"),
-      },
+      // Model and auth requests go through the page's own fetch, where Playwright routes them.
+      alias: [
+        { find: "@tauri-apps/plugin-http", replacement: path.resolve(import.meta.dirname, "shims/plugin-http.ts") },
+        // modelBasics.ts's import of Rust's `model_fetch` client.
+        { find: /^\.\/modelFetch$/, replacement: path.resolve(import.meta.dirname, "shims/modelFetch.ts") },
+      ],
     },
     server: { port: PORT, strictPort: true, hmr: false },
     // Crawl every source file when the server starts, so all dependencies are pre-bundled up
