@@ -40,6 +40,19 @@ const isBrowserTool = (name: string): boolean => /^Browser[A-Z]/.test(name) || V
 
 export const PRUNE_TRIGGER_RATIO = 0.6;
 export const PRUNE_TARGET_RATIO = 0.45;
+/** On a window of a million tokens the ratio alone let a turn carry 600k tokens of old tool
+ *  output on every step: slow to read and paid on each request. */
+export const PRUNE_TRIGGER_MAX_TOKENS = 200_000;
+export const PRUNE_TARGET_MAX_TOKENS = 150_000;
+
+/** Where pruning old tool results starts, for a context window of `window` tokens. */
+export function pruneTrigger(window: number): number {
+  return Math.min(window * PRUNE_TRIGGER_RATIO, PRUNE_TRIGGER_MAX_TOKENS);
+}
+
+function pruneTarget(window: number): number {
+  return Math.min(window * PRUNE_TARGET_RATIO, PRUNE_TARGET_MAX_TOKENS);
+}
 export const PRUNE_PROTECT_TOKENS = 40_000;
 export const PRUNE_MINIMUM_TOKENS = 20_000;
 const TRIM_OVER_CHARS = 8192;
@@ -196,8 +209,8 @@ export interface PrunePlan {
 export function planToolResultPruning(messages: ModelMessage[], opts: PrunePlanOptions): PrunePlan {
   const existing = opts.existing ?? {};
   const none: PrunePlan = { prune: existing, added: 0, freedTokens: 0 };
-  if (opts.usedTokens < opts.contextWindow * PRUNE_TRIGGER_RATIO) return none;
-  const need = opts.usedTokens - opts.contextWindow * PRUNE_TARGET_RATIO;
+  if (opts.usedTokens < pruneTrigger(opts.contextWindow)) return none;
+  const need = opts.usedTokens - pruneTarget(opts.contextWindow);
 
   type Ref = { id: string; tokens: number; trimmable: number };
   const refs: Ref[] = [];

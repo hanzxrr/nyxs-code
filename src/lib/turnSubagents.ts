@@ -5,7 +5,7 @@ import { APPLY_PATCH_TOOL_NAME, buildTools, resolveSubagentType, usesApplyPatch,
 import { callModel } from "./callModel";
 import { compactionBudget } from "./contextBudget";
 import { newToolSession, type ToolSession } from "./fileStateCache";
-import { liveToolResultFingerprints, PRUNE_TRIGGER_RATIO } from "./microcompact";
+import { liveToolResultFingerprints, pruneTrigger } from "./microcompact";
 import { MAX_API_RETRIES, streamTimeout, withPromptCacheKey } from "./modelClient";
 import { getContextWindow, getModel, PROVIDERS, supportsVideo, videoModelKey, type ModelInfo } from "./models";
 import type { PreflightBundle } from "./preflight";
@@ -352,7 +352,7 @@ export function createSubagentRunner(ctx: SubagentContext): SubagentRunner {
       context.setTurnStart(subMessages.length);
       let lastStepInput = 0;
       const prepareStep = async ({ messages: stepMessages, stepNumber }: { messages: ModelMessage[]; stepNumber: number }) => {
-        if (stepNumber > 0 && lastStepInput > context.budgetWindow * PRUNE_TRIGGER_RATIO) {
+        if (stepNumber > 0 && lastStepInput > pruneTrigger(context.budgetWindow)) {
           await context.relieveStepPressure(stepMessages, lastStepInput);
         }
         const out: Record<string, unknown> = parentReq?.activeTools ? { activeTools: parentReq.activeTools } : {};

@@ -8,7 +8,7 @@ import type { ToolDetail, PermissionGate, Todo, FileEditTracker, AskUserFn } fro
 import { getDiagnosticsRuntime } from "./diagnostics";
 import { scanInjectedState } from "./promptPrefix";
 import { setSettingsPollPaused } from "./settingsRuntime";
-import { applyToolResultPruning, liveToolResultFingerprints, PRUNE_TRIGGER_RATIO, type PruneMap } from "./microcompact";
+import { applyToolResultPruning, liveToolResultFingerprints, pruneTrigger, type PruneMap } from "./microcompact";
 import { closeOrphanToolCalls } from "./orphanToolCalls";
 import { compactionBudget } from "./contextBudget";
 import { trackShellChanges, type ShellChange } from "./shellChanges";
@@ -376,7 +376,7 @@ async function agentTurn(
     if (stepNumber === 0) passBase = rawStepMessages.length;
     else if (injectable) takeInjections(rawStepMessages);
     const stepMessages = withInjections(rawStepMessages, passBase);
-    if (stepNumber > 0 && lastStepInput > context.budgetWindow * PRUNE_TRIGGER_RATIO) {
+    if (stepNumber > 0 && lastStepInput > pruneTrigger(context.budgetWindow)) {
       await context.relieveStepPressure(stepMessages, lastStepInput);
     }
     const shaped = context.shape(stepMessages);

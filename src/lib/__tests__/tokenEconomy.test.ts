@@ -134,6 +134,14 @@ describe("tool result pruning", () => {
     expect(estimateMessageTokens(pruned)).toBeLessThan(used);
   });
 
+  it("starts at 200k tokens on a window of a million, not at 600k", () => {
+    expect(planToolResultPruning(history, { usedTokens: 190_000, contextWindow: 1_000_000 }).added).toBe(0);
+    const plan = planToolResultPruning(history, { usedTokens: 210_000, contextWindow: 1_000_000 });
+    expect(plan.added).toBeGreaterThan(0);
+    // Down to 150k: the 60k over it, not the 0 that 45% of the window (450k) asked for.
+    expect(plan.freedTokens).toBeGreaterThanOrEqual(60_000);
+  });
+
   it("is deterministic, so the same map gives byte-identical history", () => {
     const used = estimateMessageTokens(history);
     const { prune } = planToolResultPruning(history, { usedTokens: used, contextWindow: 200_000 });
