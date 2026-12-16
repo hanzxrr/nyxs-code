@@ -386,6 +386,29 @@ describe("tool lists that go stale", () => {
     expect(initializes(calls)).toBe(2);
   });
 
+  it("waits only briefly for a failed server tried again, and keeps its error while it hangs", async () => {
+    let hang = false;
+    let release = () => {};
+    const { impl } = fakeInvoke(
+      stdioHandler({
+        "tools/list": () => (hang ? new Promise((resolve) => (release = () => resolve(TOOL_LIST))) : Promise.reject("boom")),
+      }),
+    );
+    const server = stdioServer("hung-stdio");
+    const first = await loadMcpTools([server], { invokeImpl: impl }, { waitMs: 10_000 });
+    expect(first.errors[0]).toMatch(/boom/);
+
+    hang = true;
+    later(60_000);
+    const started = performance.now();
+    const retried = await loadMcpTools([server], { invokeImpl: impl }, { waitMs: 10_000 });
+    expect(performance.now() - started).toBeLessThan(5_000);
+    expect(retried.errors).toEqual(first.errors);
+    release();
+    await settle();
+    expect(Object.keys((await loadMcpTools([server], { invokeImpl: impl }, { waitMs: 10_000 })).tools)).toEqual(["mcp__fs__read_file"]);
+  });
+
   it("keeps the tools that worked when the server can't be reached for a refresh", async () => {
     let down = false;
     const { invokeImpl, calls } = fakeHttpServer({ down: () => down });

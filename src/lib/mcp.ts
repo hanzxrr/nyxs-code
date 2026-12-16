@@ -633,6 +633,9 @@ export function subscribeMcpStatuses(listener: () => void): () => void {
  *  {@link MCP_RETRY_MAX_MS}, so a server that's down doesn't hold every turn. */
 const MCP_RETRY_BASE_MS = 5_000;
 const MCP_RETRY_MAX_MS = 5 * 60_000;
+/** How long a turn waits for a server that failed before to answer again: one that works again
+ *  connects well within it, and one that hangs no longer holds every turn for the whole wait. */
+const MCP_RETRY_WAIT_MS = 2_000;
 
 /** How old an HTTP server's list may get before a turn reads it again in the background. Many
  *  servers never send `notifications/tools/list_changed` (they declare `listChanged: false`), so
@@ -872,17 +875,19 @@ export async function loadMcpTools(
       }
       const load = loadServer(server, deps, cacheKey);
       let timer: ReturnType<typeof setTimeout> | undefined;
+      const waitMs = opts.waitMs !== undefined && retryDue ? Math.min(opts.waitMs, MCP_RETRY_WAIT_MS) : opts.waitMs;
       const entry =
-        opts.waitMs === undefined
+        waitMs === undefined
           ? await load
           : await Promise.race([
               load,
               new Promise<typeof LATE>((resolve) => {
-                timer = setTimeout(() => resolve(LATE), opts.waitMs);
+                timer = setTimeout(() => resolve(LATE), waitMs);
               }),
             ]).finally(() => clearTimeout(timer));
       if (entry === LATE) {
-        errors.push(`${server.name}: still connecting; its tools will be available from the next message`);
+        // A server that failed before and still doesn't answer keeps its error until it does.
+        errors.push(retryDue && cached?.error ? cached.error : `${server.name}: still connecting; its tools will be available from the next message`);
         return;
       }
       Object.assign(tools, entry.tools);
