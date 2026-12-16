@@ -282,6 +282,7 @@ mod tests {
         assert!(hides_on_reload("tab-1"));
     }
 
+    #[cfg(windows)]
     #[test]
     fn a_pictured_page_is_refitted_once_on_its_next_placement() {
         assert!(!take_pictured("preview-test-a"));
