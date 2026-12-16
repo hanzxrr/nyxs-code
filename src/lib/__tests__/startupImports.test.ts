@@ -52,6 +52,8 @@ const PACKAGES_LOADED_LATER: { from: string; names?: string[] }[] = [
   { from: "ai" },
   // Motion's engine: the start uses `m.*` components, and MotionFeatures.tsx loads the rest.
   { from: "motion/react", names: ["motion", "animate", "motionValue", "domMax", "domAnimation"] },
+  // The terminal's WebGL renderer, loaded once a terminal opens (terminalWebgl.ts).
+  { from: "@xterm/addon-webgl" },
 ];
 
 const ROOT = path.resolve(import.meta.dirname, "../../..");

@@ -12,6 +12,7 @@ import { cn } from "@/lib/utils";
 import { ConfirmDialog } from "@/components/ConfirmDialog";
 import { subscribeTerminalAdoptions, takeTerminalAdoptions } from "@/lib/terminalRun";
 import { openTerminal, terminalChannel } from "./terminalSession";
+import { loadWebglRenderer } from "./terminalWebgl";
 
 // ANSI colors tuned for a light background (VS Code Light+), so yellow/white output stays readable.
 const LIGHT_ANSI: ITheme = {
@@ -93,6 +94,9 @@ function TerminalPane({ workspace, tabId, active }: { workspace: string | null; 
     term.loadAddon(fit);
     term.open(host);
     termRef.current = term;
+    // Drawn with WebGL once its addon has loaded; the DOM renderer meanwhile and as the fallback.
+    const webgl = loadWebglRenderer(term, () => disposed);
+    unlisteners.push(() => void webgl.then((drop) => drop?.()));
 
     // Let Ctrl+` (close the terminal) and Ctrl+Shift+` (new tab) through to the app instead of
     // typing them into the shell.
