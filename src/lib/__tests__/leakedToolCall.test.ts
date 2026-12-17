@@ -34,6 +34,14 @@ describe("calls left as <tool_code> text", () => {
     expect(endsWithLeakedToolCall([{ role: "assistant", content: bare }])).toBe(true);
   });
 
+  it("are found as an <invoke name=…> block without DeepSeek's markers", () => {
+    const invoke =
+      'Saya ulang dengan cek URL di setiap langkah.\n\n<invoke name="mcp__playwright__browser_run_code_unsafe">\n<parameter name="code">async (page) => { return page.url(); }</parameter>\n</invoke>';
+    expect(endsWithLeakedToolCall([{ role: "assistant", content: invoke }])).toBe(true);
+    const [m] = withoutLeakedToolCalls([{ role: "assistant", content: invoke }]);
+    expect(m.content).toBe("Saya ulang dengan cek URL di setiap langkah.");
+  });
+
   it("are found when their tags lost their names, and cut from the reply", () => {
     const nameless = "Saya kosongkan cart lalu baca opsi `billingcycle`.\n\n<>: code\n</>";
     expect(endsWithLeakedToolCall([{ role: "assistant", content: nameless }])).toBe(true);

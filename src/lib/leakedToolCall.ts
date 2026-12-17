@@ -4,10 +4,10 @@ import type { ModelMessage } from "ai";
  *  provider sometimes leaves in the text instead of turning it into a tool call. */
 export const LEAKED_TOOL_CALL_RE = /<\/?\s*｜DSML｜[^<>]*>/g;
 
-/** The other text form calls come in: `<tool_code>`, a tag such as `<bash>` holding
- *  `<parameter name="…">` lines, or a call whose tags lost their names (a line `<>: code`, then
- *  `</>`). Everything from its first tag on is the call, not the reply. */
-const LEAKED_CALL_BLOCK_RE = /<tool_code>|<[A-Za-z_][\w-]*>\s*<parameter name="[^"]*">|^<>(?=[:\s])/gm;
+/** The other text form calls come in: `<tool_code>`, a tag such as `<bash>` or
+ *  `<invoke name="…">` holding `<parameter name="…">` lines, or a call whose tags lost their names
+ *  (a line `<>: code`, then `</>`). Everything from its first tag on is the call, not the reply. */
+const LEAKED_CALL_BLOCK_RE = /<tool_code>|<[A-Za-z_][\w-]*(?:\s+name="[^"]*")?>\s*<parameter name="[^"]*">|^<>(?=[:\s])/gm;
 
 /** Where the first such call starts, outside a code block (where it is an example), or -1. */
 function leakedBlockStart(text: string): number {
