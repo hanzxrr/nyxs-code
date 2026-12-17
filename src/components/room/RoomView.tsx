@@ -185,9 +185,11 @@ export function RoomView({ workspace }: { workspace: string | null }) {
                 )}
                 <div className={cn("group/bubble flex items-end gap-2", first ? "mt-3" : "mt-[3px]", mine && "flex-row-reverse")} style={colorOf(m.from)}>
                   {!mine && <Avatar title={nameOf(m.from)} hidden={!last} />}
+                  {/* As wide as leaves the avatar's room (28px + the gap) free on the other side too,
+                      so both edges of the list keep the same margin. */}
                   <div
                     className={cn(
-                      "max-w-[76%] rounded-[8px] px-2.5 py-1.5 text-[13px] leading-[19px] text-text-100 [overflow-wrap:anywhere]",
+                      "relative max-w-[calc(100%-36px)] rounded-[8px] px-2.5 py-1.5 text-[13px] leading-[19px] text-text-100 [overflow-wrap:anywhere]",
                       mine ? "bg-[color:color-mix(in_srgb,var(--accent)_20%,var(--bg-100))]" : "bg-[color:var(--user-bubble)]",
                     )}
                   >
@@ -206,16 +208,17 @@ export function RoomView({ workspace }: { workspace: string | null }) {
                       {new Date(m.createdAt).toLocaleTimeString(locale, { hour: "2-digit", minute: "2-digit" })}
                       {mine && (read ? <CheckCheck className="h-3.5 w-3.5 text-[color:var(--link)]" aria-label={t.readAll} /> : <Check className="h-3.5 w-3.5" aria-label={t.delivered} />)}
                     </span>
-                  </div>
-                  <div className="flex shrink-0 items-center self-center opacity-0 transition-opacity focus-within:opacity-100 group-hover/bubble:opacity-100">
-                    {m.from !== ROOM_APP && (
-                      <button type="button" onClick={() => setReplyTo(m.id)} aria-label={t.reply} className={bubbleButton}>
-                        <Reply className="h-3.5 w-3.5" />
+                    {/* Over the bubble's corner, so it takes no room beside it. */}
+                    <div className="absolute -top-3 right-1.5 flex items-center rounded-[6px] border border-bg-300 bg-bg-100 shadow-sm pointer-events-none opacity-0 transition-opacity focus-within:pointer-events-auto focus-within:opacity-100 group-hover/bubble:pointer-events-auto group-hover/bubble:opacity-100">
+                      {m.from !== ROOM_APP && (
+                        <button type="button" onClick={() => setReplyTo(m.id)} aria-label={t.reply} className={bubbleButton}>
+                          <Reply className="h-3.5 w-3.5" />
+                        </button>
+                      )}
+                      <button type="button" onClick={() => agree(m.id, !m.agreement)} aria-label={m.agreement ? t.unpin : t.pin} data-tooltip={m.agreement ? t.unpin : t.pin} className={bubbleButton}>
+                        {m.agreement ? <PinOff className="h-3.5 w-3.5" /> : <Pin className="h-3.5 w-3.5" />}
                       </button>
-                    )}
-                    <button type="button" onClick={() => agree(m.id, !m.agreement)} aria-label={m.agreement ? t.unpin : t.pin} data-tooltip={m.agreement ? t.unpin : t.pin} className={bubbleButton}>
-                      {m.agreement ? <PinOff className="h-3.5 w-3.5" /> : <Pin className="h-3.5 w-3.5" />}
-                    </button>
+                    </div>
                   </div>
                 </div>
               </div>
