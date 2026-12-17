@@ -17,12 +17,13 @@ the model you prefer, and <strong>every change it makes can be rewound.</strong>
 <a href="https://github.com/nyxs-code/nyxs-code/releases"><img src="docs/assets/readme/badges/downloads.svg" alt="Downloads"></a>
 <a href="https://github.com/nyxs-code/nyxs-code/actions/workflows/ci.yml"><img src="https://github.com/nyxs-code/nyxs-code/actions/workflows/ci.yml/badge.svg" alt="CI"></a>
 <a href="LICENSE"><img src="docs/assets/readme/badges/license.svg" alt="License: MIT"></a>
-<img src="docs/assets/readme/badges/platforms.svg" alt="Platforms: Windows and macOS">
+<img src="docs/assets/readme/badges/platforms.svg" alt="Platforms: Windows, macOS and Linux">
 </p>
 
 <p>
 <a href="https://github.com/nyxs-code/nyxs-code/releases/latest"><img src="docs/assets/readme/badges/download-windows.svg" alt="Download for Windows"></a>
 <a href="https://github.com/nyxs-code/nyxs-code/releases/latest"><img src="docs/assets/readme/badges/download-macos.svg" alt="Download for macOS"></a>
+<a href="https://github.com/nyxs-code/nyxs-code/releases/latest"><img src="docs/assets/readme/badges/download-linux.svg" alt="Download for Linux"></a>
 <a href="https://nyxs.dev"><img src="docs/assets/readme/badges/website.svg" alt="Website"></a>
 <a href="https://nyxs.dev/docs/"><img src="docs/assets/readme/badges/docs.svg" alt="Docs"></a>
 </p>
@@ -109,13 +110,22 @@ the model you prefer, and <strong>every change it makes can be rewound.</strong>
 
 Download the latest build from
 [**Releases**](https://github.com/nyxs-code/nyxs-code/releases/latest): the NSIS installer for
-Windows 10/11 (x64), or the `.dmg` for macOS (Apple Silicon and Intel).
+Windows 10/11 (x64), the `.dmg` for macOS (Apple Silicon and Intel), or the `.AppImage` or
+`.deb` for Linux (x64; built on Ubuntu 22.04, so it needs glibc 2.35 or newer).
+
+On Linux, make the AppImage executable and run it, or install the `.deb` with apt:
+
+```bash
+chmod +x Nyxs_*_amd64.AppImage && ./Nyxs_*_amd64.AppImage
+sudo apt install ./Nyxs_*_amd64.deb
+```
 
 The app updates itself when a new version is out, and every update is verified against the
-release signature before it installs. Windows builds are code-signed; SmartScreen may still
-warn about a new version for its first days, until it builds reputation. macOS builds are
-signed and notarized. Windows is the main platform; the macOS build is compiled on every
-release but is less tested.
+release signature before it installs. On Linux that is the AppImage; the `.deb` is updated by
+installing the new one. Windows builds are code-signed; SmartScreen may still warn about a new
+version for its first days, until it builds reputation. macOS builds are signed and notarized.
+Windows is the main platform; the macOS and Linux builds are compiled on every release but are
+less tested.
 
 Nyxs asks you to sign in with Google the first time it opens.
 
@@ -153,7 +163,7 @@ in [`src/headless.ts`](src/headless.ts), with an example in
 
 | What | Where |
 | --- | --- |
-| API keys and your session | The OS secure store (Windows Credential Manager, macOS Keychain), never plain files or `localStorage` |
+| API keys and your session | The OS secure store (Windows Credential Manager, macOS Keychain, the Secret Service on Linux, such as GNOME Keyring or KWallet), never plain files or `localStorage` |
 | Per-project state (indexes, file history, worktrees, sessions) | `~/.nyxs/projects/<project>/` |
 | Config you share with the project (settings, skills, commands, plugins) | `<project>/.nyxs/` and `NYXS.md` |
 
