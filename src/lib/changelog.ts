@@ -13,6 +13,174 @@ export interface ChangelogEntry {
 
 export const CHANGELOG: ChangelogEntry[] = [
   {
+    "version": "0.9.12",
+    "date": "December 17, 2026",
+    "added": [
+      "Five illustrated themes of Nyxs' own in Settings › Appearance: Luna Carmesí, Tinta y Arce, Eclipse de Plata, Santuario de Oro and Cerezos de Medianoche, each with its own colors and particles that stay out of the chat. Cerezos de Medianoche comes on by default.",
+      "Each theme keeps its own background, text and accent colors, which you can change in Appearance and reset."
+    ],
+    "improved": [
+      "The window turns light or dark with the theme you pick, and the Theme switch shows which.",
+      "/custom-theme and its scenes are gone, replaced by the new themes: their plugins are uninstalled once, and a theme the agent writes for a session still shows in it.",
+      "The account menu opens one submenu at a time, and hovering it no longer redraws the sidebar.",
+      "In the room, a message's reply and pin buttons appear over its corner instead of taking room beside it."
+    ],
+    "card": {
+      "v": 1,
+      "slides": [
+        {
+          "title": {
+            "en-US": "Five illustrated themes",
+            "es-ES": "Cinco temas ilustrados",
+            "fr-FR": "Cinq thèmes illustrés",
+            "de-DE": "Fünf illustrierte Themes",
+            "it-IT": "Cinque temi illustrati",
+            "pt-BR": "Cinco temas ilustrados",
+            "id-ID": "Lima tema ilustrasi",
+            "ja-JP": "5つのイラストテーマ",
+            "ko-KR": "일러스트 테마 5종",
+            "hi-IN": "पाँच चित्रित थीम"
+          },
+          "desc": {
+            "en-US": "Pick one in Settings › Appearance. Cerezos de Medianoche comes on first.",
+            "es-ES": "Elige uno en Ajustes › Apariencia. Cerezos de Medianoche viene activado.",
+            "fr-FR": "Choisis-en un dans Réglages › Apparence. Cerezos de Medianoche par défaut.",
+            "de-DE": "Wähl eins unter Einstellungen › Darstellung. Standard: Cerezos de Medianoche.",
+            "it-IT": "Scegline uno in Impostazioni › Aspetto. Di base c'è Cerezos de Medianoche.",
+            "pt-BR": "Escolha um em Ajustes › Aparência. Cerezos de Medianoche vem ativado.",
+            "id-ID": "Pilih di Pengaturan › Tampilan. Cerezos de Medianoche aktif bawaan.",
+            "ja-JP": "設定 › 外観で選べます。最初は Cerezos de Medianoche です。",
+            "ko-KR": "설정 › 모양에서 고르세요. 기본은 Cerezos de Medianoche입니다.",
+            "hi-IN": "सेटिंग › रूप में चुनें। शुरू में Cerezos de Medianoche चालू है।"
+          },
+          "scene": {
+            "kind": "mascot",
+            "steps": [
+              {
+                "pose": "think",
+                "label": {
+                  "en-US": "Picking a theme",
+                  "es-ES": "Eligiendo tema",
+                  "fr-FR": "Choix du thème",
+                  "de-DE": "Wählt ein Theme",
+                  "it-IT": "Sceglie il tema",
+                  "pt-BR": "Escolhendo tema",
+                  "id-ID": "Memilih tema",
+                  "ja-JP": "テーマを選択中",
+                  "ko-KR": "테마 고르는 중",
+                  "hi-IN": "थीम चुन रहे"
+                }
+              },
+              {
+                "pose": "celebrate",
+                "label": {
+                  "en-US": "Luna Carmesí",
+                  "es-ES": "Luna Carmesí",
+                  "fr-FR": "Luna Carmesí",
+                  "de-DE": "Luna Carmesí",
+                  "it-IT": "Luna Carmesí",
+                  "pt-BR": "Luna Carmesí",
+                  "id-ID": "Luna Carmesí",
+                  "ja-JP": "Luna Carmesí",
+                  "ko-KR": "Luna Carmesí",
+                  "hi-IN": "Luna Carmesí"
+                }
+              }
+            ]
+          }
+        },
+        {
+          "title": {
+            "en-US": "Colors for each theme",
+            "es-ES": "Colores por tema",
+            "fr-FR": "Couleurs par thème",
+            "de-DE": "Farben pro Theme",
+            "it-IT": "Colori per tema",
+            "pt-BR": "Cores por tema",
+            "id-ID": "Warna per tema",
+            "ja-JP": "テーマごとの色",
+            "ko-KR": "테마별 색상",
+            "hi-IN": "हर थीम के रंग"
+          },
+          "desc": {
+            "en-US": "Change a theme's background, text and accent. Each keeps its own, with a reset.",
+            "es-ES": "Cambia el fondo, el texto y el acento. Cada tema guarda los suyos.",
+            "fr-FR": "Change le fond, le texte et l'accent. Chaque thème garde les siens.",
+            "de-DE": "Ändere Hintergrund, Text und Akzent. Jedes Theme merkt sich seine.",
+            "it-IT": "Cambia sfondo, testo e accento. Ogni tema tiene i suoi.",
+            "pt-BR": "Mude o fundo, o texto e o destaque. Cada tema guarda os seus.",
+            "id-ID": "Ubah latar, teks, dan aksen. Tiap tema menyimpan warnanya sendiri.",
+            "ja-JP": "背景・文字・アクセントを変更でき、テーマごとに保存されます。",
+            "ko-KR": "배경, 글자, 강조 색을 바꾸면 테마마다 따로 저장됩니다.",
+            "hi-IN": "बैकग्राउंड, टेक्स्ट और एक्सेंट बदलें। हर थीम अपने रंग रखती है।"
+          },
+          "scene": { "kind": "icon", "icon": "palette" }
+        },
+        {
+          "title": {
+            "en-US": "And also",
+            "es-ES": "Y además",
+            "fr-FR": "Et aussi",
+            "de-DE": "Außerdem",
+            "it-IT": "E inoltre",
+            "pt-BR": "E também",
+            "id-ID": "Dan juga",
+            "ja-JP": "そのほか",
+            "ko-KR": "그 밖에",
+            "hi-IN": "और भी"
+          },
+          "desc": {
+            "en-US": "The new themes replace /custom-theme, and the account menu is smoother.",
+            "es-ES": "Los temas nuevos sustituyen a /custom-theme y el menú de cuenta va más fluido.",
+            "fr-FR": "Les nouveaux thèmes remplacent /custom-theme et le menu du compte est plus fluide.",
+            "de-DE": "Die neuen Themes ersetzen /custom-theme, das Kontomenü läuft flüssiger.",
+            "it-IT": "I nuovi temi sostituiscono /custom-theme e il menu account è più fluido.",
+            "pt-BR": "Os novos temas substituem o /custom-theme e o menu da conta ficou mais fluido.",
+            "id-ID": "Tema baru menggantikan /custom-theme, dan menu akun lebih mulus.",
+            "ja-JP": "新テーマが /custom-theme に代わり、アカウントメニューも滑らかに。",
+            "ko-KR": "새 테마가 /custom-theme를 대신하고, 계정 메뉴가 더 매끄러워졌어요.",
+            "hi-IN": "नई थीम /custom-theme की जगह लेती हैं, और अकाउंट मेनू ज़्यादा सहज है।"
+          },
+          "scene": {
+            "kind": "list",
+            "items": [
+              {
+                "tag": "improved",
+                "text": {
+                  "en-US": "One submenu of the account menu at a time",
+                  "es-ES": "Un submenú de la cuenta a la vez",
+                  "fr-FR": "Un sous-menu du compte à la fois",
+                  "de-DE": "Im Kontomenü ein Untermenü zugleich",
+                  "it-IT": "Un sottomenu dell'account alla volta",
+                  "pt-BR": "Um submenu da conta por vez",
+                  "id-ID": "Satu submenu akun sekaligus",
+                  "ja-JP": "アカウントのサブメニューは一つずつ",
+                  "ko-KR": "계정 하위 메뉴는 한 번에 하나",
+                  "hi-IN": "अकाउंट का एक सबमेनू एक बार में"
+                }
+              },
+              {
+                "tag": "improved",
+                "text": {
+                  "en-US": "Room buttons sit over the message's corner",
+                  "es-ES": "Los botones de la sala, sobre la esquina",
+                  "fr-FR": "Les boutons du salon sur le coin du message",
+                  "de-DE": "Raum-Knöpfe über der Ecke der Nachricht",
+                  "it-IT": "I pulsanti della stanza sull'angolo",
+                  "pt-BR": "Botões da sala sobre o canto da mensagem",
+                  "id-ID": "Tombol ruang di atas sudut pesan",
+                  "ja-JP": "ルームのボタンはメッセージの角に",
+                  "ko-KR": "룸 버튼이 메시지 모서리 위에",
+                  "hi-IN": "रूम के बटन संदेश के कोने पर"
+                }
+              }
+            ]
+          }
+        }
+      ]
+    }
+  },
+  {
     "version": "0.9.11",
     "date": "December 16, 2026",
     "added": [

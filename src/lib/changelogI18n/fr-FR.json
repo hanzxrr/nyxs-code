@@ -1,4 +1,16 @@
 {
+ "0.9.12": {
+  "added": [
+   "Cinq thèmes illustrés propres à Nyxs dans Paramètres › Apparence : Luna Carmesí, Tinta y Arce, Eclipse de Plata, Santuario de Oro et Cerezos de Medianoche, chacun avec ses couleurs et des particules qui restent hors du chat. Cerezos de Medianoche est activé par défaut.",
+   "Chaque thème garde ses propres couleurs de fond, de texte et d'accent, que vous pouvez modifier dans Apparence et réinitialiser."
+  ],
+  "improved": [
+   "La fenêtre passe en clair ou en sombre selon le thème choisi, et le sélecteur Thème indique lequel.",
+   "/custom-theme et ses scènes disparaissent, remplacés par les nouveaux thèmes : leurs plugins sont désinstallés une seule fois, et un thème que l'agent écrit pour une session continue de s'y afficher.",
+   "Le menu du compte n'ouvre qu'un sous-menu à la fois, et le survoler ne redessine plus la barre latérale.",
+   "Dans le salon, les boutons Répondre et Épingler d'un message apparaissent sur son coin au lieu de prendre de la place à côté."
+  ]
+ },
  "0.9.11": {
   "added": [
    "Le chat affiche la vitesse d'écriture du modèle : en direct dans la ligne d'état pendant qu'il travaille, et la moyenne sur la réponse terminée."

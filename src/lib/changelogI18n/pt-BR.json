@@ -1,4 +1,16 @@
 {
+ "0.9.12": {
+  "added": [
+   "Cinco temas ilustrados do próprio Nyxs em Configurações › Aparência: Luna Carmesí, Tinta y Arce, Eclipse de Plata, Santuario de Oro e Cerezos de Medianoche, cada um com suas cores e partículas que ficam fora do chat. Cerezos de Medianoche vem ativado por padrão.",
+   "Cada tema guarda suas próprias cores de fundo, texto e destaque, que você pode mudar em Aparência e redefinir."
+  ],
+  "improved": [
+   "A janela fica clara ou escura conforme o tema que você escolhe, e o seletor Tema mostra qual.",
+   "O /custom-theme e suas cenas saíram, substituídos pelos novos temas: os plugins deles são desinstalados uma única vez, e um tema que o agente escreve para uma sessão continua aparecendo nela.",
+   "O menu da conta abre um submenu por vez, e passar o mouse por ele não redesenha mais a barra lateral.",
+   "Na sala, os botões de responder e fixar de uma mensagem aparecem sobre o canto dela em vez de ocupar espaço ao lado."
+  ]
+ },
  "0.9.11": {
   "added": [
    "O chat mostra a velocidade com que o modelo escreve: ao vivo na linha de status enquanto ele trabalha, e a média na resposta concluída."

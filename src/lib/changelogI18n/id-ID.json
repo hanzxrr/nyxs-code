@@ -1,4 +1,16 @@
 {
+ "0.9.12": {
+  "added": [
+   "Lima tema bergambar buatan Nyxs sendiri di Pengaturan › Tampilan: Luna Carmesí, Tinta y Arce, Eclipse de Plata, Santuario de Oro, dan Cerezos de Medianoche, masing-masing dengan warnanya sendiri dan partikel yang tidak masuk ke area chat. Cerezos de Medianoche aktif secara default.",
+   "Setiap tema menyimpan warna latar, teks, dan aksennya sendiri, yang bisa kamu ubah di Tampilan dan atur ulang."
+  ],
+  "improved": [
+   "Jendela menjadi terang atau gelap sesuai tema yang kamu pilih, dan pengalih Tema menunjukkan yang mana.",
+   "/custom-theme dan adegannya dihapus, digantikan tema-tema baru: plugin-pluginnya dicopot sekali saja, dan tema yang ditulis agen untuk sebuah sesi tetap tampil di sesi itu.",
+   "Menu akun hanya membuka satu submenu dalam satu waktu, dan mengarahkan kursor ke sana tak lagi menggambar ulang bilah samping.",
+   "Di ruang, tombol balas dan sematkan sebuah pesan muncul di atas sudutnya, bukan memakan tempat di sampingnya."
+  ]
+ },
  "0.9.11": {
   "added": [
    "Chat menampilkan seberapa cepat model menulis: langsung di baris status saat bekerja, dan rata-ratanya di balasan yang sudah selesai."
