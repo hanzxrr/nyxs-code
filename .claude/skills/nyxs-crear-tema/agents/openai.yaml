@@ -1,0 +1,4 @@
+interface:
+  display_name: "Crear temas de Nyxs"
+  short_description: "Diseña e integra temas ilustrados en Nyxs"
+  default_prompt: "Usa $nyxs-crear-tema para crear un tema de auroras boreales con luces suaves en los laterales del chat."
