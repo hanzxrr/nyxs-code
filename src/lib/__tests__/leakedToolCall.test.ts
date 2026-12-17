@@ -34,6 +34,15 @@ describe("calls left as <tool_code> text", () => {
     expect(endsWithLeakedToolCall([{ role: "assistant", content: bare }])).toBe(true);
   });
 
+  it("are found when their tags lost their names, and cut from the reply", () => {
+    const nameless = "Saya kosongkan cart lalu baca opsi `billingcycle`.\n\n<>: code\n</>";
+    expect(endsWithLeakedToolCall([{ role: "assistant", content: nameless }])).toBe(true);
+    const [m] = withoutLeakedToolCalls([{ role: "assistant", content: nameless }]);
+    expect(m.content).toBe("Saya kosongkan cart lalu baca opsi `billingcycle`.");
+    // A generic or a fragment inside a line is not a call.
+    expect(endsWithLeakedToolCall([{ role: "assistant", content: "Use `List<>` here, or a fragment <> in JSX." }])).toBe(false);
+  });
+
   it("are not found in an example inside a code block", () => {
     const example = 'The format looks like this:\n\n```xml\n<bash>\n<parameter name="command">ls</parameter>\n</bash>\n```\n';
     expect(endsWithLeakedToolCall([{ role: "assistant", content: example }])).toBe(false);
