@@ -104,10 +104,12 @@ export interface TurnRequest {
   callOptions: TurnCallOptions;
 }
 
-/** The root of the drive the folder is on: `/`, or `C:\\` on Windows. */
-export function fileSystemRoot(folder: string): string {
-  const drive = /^[a-zA-Z]:/.exec(folder);
-  return drive ? `${drive[0]}\\` : "/";
+/** The roots of the whole file system, for the native file commands' scope: `/`, or every drive
+ *  letter on Windows. Only the project's drive would leave the TypeScript check letting `D:\…`
+ *  through and the native command refusing it; a letter with no drive behind it matches nothing. */
+export function fileSystemRoots(folder: string): string[] {
+  if (!/^[a-zA-Z]:/.test(folder)) return ["/"];
+  return Array.from({ length: 26 }, (_, i) => `${String.fromCharCode(65 + i)}:\\`);
 }
 
 /** Builds a turn's request prefix. Shared by the turn itself and by `/compact`, which sends the
@@ -151,7 +153,7 @@ export async function prepareTurnRequest(o: TurnRequestOptions, deps: AgentTurnD
     } catch {
       pathScope.extraRoots = [];
     }
-    await invoke("agent_set_path_scope", { scope: pathScope.id, roots: [workspace!, ...pathScope.extraRoots, ...(anywhere ? [fileSystemRoot(workspace!)] : [])] });
+    await invoke("agent_set_path_scope", { scope: pathScope.id, roots: [workspace!, ...pathScope.extraRoots, ...(anywhere ? fileSystemRoots(workspace!) : [])] });
   };
 
   // Gmail and Calendar only reach models that don't train on what they receive (googleDataPolicy).

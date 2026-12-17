@@ -1,6 +1,10 @@
 import { describe, it, expect } from "vitest";
 import { isInside, joinPath, normalizePath, normalizeRoots, resolvePath } from "@/tools/paths";
 
+// turnRequest pulls in much of the app: imported once here, outside any test's time limit, which a
+// busy CI machine took it past when it was imported inside the test.
+const { fileSystemRoots } = await import("@/lib/turnRequest");
+
 describe("resolvePath on a macOS or Linux project", () => {
   const WS = "/Users/me/proj";
 
@@ -36,13 +40,19 @@ describe("resolvePath when the permission prompts are skipped", () => {
   it("stays in the project otherwise", () => {
     expect(() => resolvePath("/Users/me/engagements/x/notes.md", "/Users/me/proj", [], false)).toThrow(/outside the project folder/);
   });
+
+  it("still keeps network shares out, as the native file commands do", () => {
+    expect(() => resolvePath("\\\\server\\share\\x.txt", "E:\\ws", [], true)).toThrow(/outside the project folder/);
+  });
 });
 
-describe("fileSystemRoot", () => {
-  it("is / on macOS and Linux and the drive on Windows", async () => {
-    const { fileSystemRoot } = await import("@/lib/turnRequest");
-    expect(fileSystemRoot("/Users/me/proj")).toBe("/");
-    expect(fileSystemRoot("E:\\ws\\app")).toBe("E:\\");
+describe("fileSystemRoots", () => {
+  it("is / on macOS and Linux, and every drive on Windows, not just the project's", () => {
+    expect(fileSystemRoots("/Users/me/proj")).toEqual(["/"]);
+    const drives = fileSystemRoots("E:\\ws\\app");
+    expect(drives).toHaveLength(26);
+    expect(drives).toContain("C:\\");
+    expect(drives).toContain("E:\\");
   });
 });
 

@@ -84,7 +84,10 @@ export function resolvePath(p: string, workspace: string, extraRoots: string[] =
   const sep = isPosixPath(base) ? "/" : "\\";
   const raw = isAbsolute ? p : `${base}${sep}${p.replace(/^[\\/]+/, "")}`;
   const resolved = normalizePath(raw);
-  const allowed = anywhere || isInside(resolved, base) || extraRoots.some((r) => isInside(resolved, r));
+  // A network share (\\server\share) stays out even then: the native file commands refuse a share
+  // outside the project (scope.rs share_of), and the two checks must agree.
+  const reachable = anywhere && !/^[\\/]{2}[^\\/]/.test(resolved);
+  const allowed = reachable || isInside(resolved, base) || extraRoots.some((r) => isInside(resolved, r));
   if (!allowed) {
     throw new Error(
       `Access denied: "${p}" is outside the project folder (${base}) and the other folders this session may use ` +
