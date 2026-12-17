@@ -1,4 +1,5 @@
 import { streamText, type LanguageModel, type ModelMessage, type ToolCallRepairFunction, type ToolSet } from "ai";
+import { withStallTimeout } from "./stallTimeout";
 
 type StreamOptions = Parameters<typeof streamText<ToolSet>>[0];
 
@@ -17,8 +18,9 @@ export interface CallModelRequest {
   maxOutputTokens?: number;
   providerOptions?: Record<string, Record<string, unknown>>;
   abortSignal?: AbortSignal;
-  /** `chunkMs`: the longest wait between two parts of the stream before the step fails. */
-  timeout?: StreamOptions["timeout"];
+  /** `chunkMs`: the longest the provider may go without sending before the step fails. Only the
+   *  wait on the provider counts, never the step's tools (`withStallTimeout`). */
+  timeout?: { chunkMs?: number };
 }
 
 export type CallModelResult = ReturnType<typeof streamText<ToolSet>>;
@@ -26,9 +28,13 @@ export type CallModelResult = ReturnType<typeof streamText<ToolSet>>;
 export type ModelCallOptions = Pick<CallModelRequest, "maxOutputTokens" | "providerOptions">;
 
 export function callModel(request: CallModelRequest): CallModelResult {
-  const { repairToolCall, transform, ...rest } = request;
+  const { repairToolCall, transform, timeout, model, ...rest } = request;
+  const chunkMs = timeout?.chunkMs;
+  // The SDK's chunkMs is never passed on: its clock runs through tool calls and aborts them.
+  const watched = chunkMs && typeof model === "object" && model.specificationVersion === "v3" ? withStallTimeout(model, chunkMs) : model;
   return streamText({
     ...rest,
+    model: watched,
     allowSystemInMessages: true,
     experimental_repairToolCall: repairToolCall,
     experimental_transform: transform,
