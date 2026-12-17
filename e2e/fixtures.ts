@@ -128,6 +128,9 @@ export interface AppOptions {
   repo?: E2ESeed["repo"];
   /** Claude Code is connected and picked (Sonnet); `claude` runs the fake turn in e2e/backend.ts. */
   claudeCode?: boolean;
+  /** Start with Nyxs' default theme (Cerezos de Medianoche), as a new user does. Otherwise "None",
+   *  so the other tests see the app's own look. */
+  defaultTheme?: boolean;
 }
 
 /** Load the app with a fake backend and a fake model; returns once the page has loaded. */
@@ -144,7 +147,7 @@ async function openApp(page: Page, origin: string, model: FakeModel, opts: AppOp
   for (const [rel, content] of Object.entries(opts.files ?? {})) files[`${WORKSPACE}/${rel}`] = content;
 
   await page.addInitScript(
-    ({ seed, uid, workspace, mode, model }) => {
+    ({ seed, uid, workspace, mode, model, defaultTheme }) => {
       (window as unknown as { __E2E_SEED__: unknown }).__E2E_SEED__ = seed;
       // A reload keeps what the app stored; only the first load starts clean.
       if (sessionStorage.getItem("e2e:seeded")) return;
@@ -155,6 +158,7 @@ async function openApp(page: Page, origin: string, model: FakeModel, opts: AppOp
         localStorage.setItem(`optimicer.recentWorkspaces.v1::${uid}`, JSON.stringify([workspace]));
       }
       if (mode) localStorage.setItem(`optimicer.permissionMode.last.v1::${uid}`, mode);
+      if (!defaultTheme) localStorage.setItem("nyxs:custom-theme", "none");
       localStorage.setItem("optimicer.providers.adopted.v1", "1");
       const claude = { id: "claude-code:sonnet", apiModel: "sonnet", name: "Sonnet", description: "Claude Code", provider: "claude-code" };
       localStorage.setItem(
@@ -172,6 +176,7 @@ async function openApp(page: Page, origin: string, model: FakeModel, opts: AppOp
       workspace: opts.noWorkspace ? null : WORKSPACE,
       mode: opts.permissionMode ?? null,
       model: MODEL,
+      defaultTheme: !!opts.defaultTheme,
     },
   );
 

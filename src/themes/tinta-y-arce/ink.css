@@ -1,0 +1,151 @@
+/* The valley spans the pane. The original cliff and temple sit in front of it. */
+.ink-landscape {
+  box-sizing: border-box;
+  padding: 2.25rem 0 0 var(--sidebar-width, 0px);
+  --mist: #e5e9e812;
+}
+.ink-landscape::before,
+.ink-landscape::after {
+  content: "";
+  position: absolute;
+  top: 2.25rem;
+  right: 0;
+  bottom: 0;
+  left: var(--sidebar-width, 0px);
+}
+
+#root:has(.ink-landscape) {
+  --text-500: color-mix(in srgb, var(--text-400) 92%, var(--bg-0));
+  --user-bubble: color-mix(in srgb, var(--bg-0) 91%, var(--accent));
+  --inline-code-fg: var(--accent-hover);
+  --inline-code-bg: color-mix(in srgb, var(--bg-0) 94%, var(--accent));
+  --inline-code-border: color-mix(in srgb, var(--bg-0) 86%, var(--accent));
+  --code-func: #126260;
+  --code-keyword: #b41621;
+
+  .frame-glass {
+    background-color: color-mix(in srgb, var(--bg-0) 96%, var(--text-100));
+    backdrop-filter: blur(3px);
+  }
+  .sidebar-frame { --bg-200: color-mix(in srgb, var(--accent) 8%, transparent); }
+  .sidebar-frame button.bg-bg-200 { color: color-mix(in srgb, var(--accent) 80%, black); }
+  main[data-side-chat-area] {
+    [data-slot="glyph-background"] > canvas { display: none; }
+    [data-message-body] div.w-fit:has(> pre) {
+      padding-block: 14px;
+      background: var(--bg-100);
+      border: 1px solid var(--bg-300);
+      border-radius: 6px;
+      > button { top: 8px; right: 8px; }
+    }
+    div[data-composer] > .cursor-text {
+      border-color: color-mix(in srgb, var(--bg-0) 70%, var(--text-100));
+      box-shadow: 0 4px 18px #2531390c;
+    }
+  }
+
+  :is(.ink-landscape, .mod-chat-veil) {
+    container-type: size;
+    isolation: isolate;
+    overflow: hidden;
+    background-color: #edeae5;
+    background-image:
+      linear-gradient(90deg, #edeae5d9 3%, transparent 24% 76%, #edeae5d9 97%),
+      linear-gradient(var(--mist), var(--mist)),
+      url("./valle.webp");
+    background-origin: content-box;
+    background-clip: content-box;
+    background-repeat: no-repeat;
+    background-size: cover;
+    background-position: 85% 32%;
+  }
+  /* Keep the valley in view under the transcript, with a lighter wash for reading. */
+  .mod-chat-veil {
+    --mist: color-mix(in srgb, var(--bg-0) 65%, var(--text-100) 4%);
+  }
+  :is(.mod-chat-veil, .ink-landscape)::before,
+  :is(.mod-chat-veil, .ink-landscape)::after {
+    background: url("./paisaje.webp") no-repeat;
+    mix-blend-mode: multiply;
+    --w: 100cqw;
+    --h: 100cqh;
+    --space: max(22cqw, (var(--w) - 48rem) / 2);
+    --margin: max(var(--h) * .16, var(--space));
+    --art: min(var(--h) * .5, 2.92 * var(--margin));
+  }
+  /* Only the transcript needs clear margins when the pane narrows. */
+  .mod-chat-veil::before,
+  .mod-chat-veil::after {
+    backdrop-filter: none;
+    --space: max(0px, (var(--w) - var(--chat-column, 48rem)) / 2);
+    opacity: clamp(.06, (var(--space) - var(--h) * .14) / (var(--h) * .03), 1);
+  }
+  /* The cliff runs down the left edge. Let the branches dissolve into the paper. */
+  :is(.mod-chat-veil, .ink-landscape)::before {
+    /* Crop before the pagoda even in a wide window. */
+    --cliff: clamp(var(--h) * .5, var(--margin) * 2.65, var(--h) * .94);
+    --edge: min(var(--cliff) * .38, var(--margin));
+    background-size: var(--cliff) auto;
+    background-position: left 72%;
+    mask-image: linear-gradient(to right, black, #000c calc(var(--edge) * .50), transparent var(--edge));
+  }
+  /* The temple is at 55% of the original width, directly above the bridge. */
+  :is(.mod-chat-veil, .ink-landscape)::after {
+    --offset: min(var(--h) * .22, var(--margin) * .49);
+    background-size: var(--art) auto;
+    background-position: right calc(var(--offset) - var(--art) * .45) center;
+    mask-image: linear-gradient(to left, black min(var(--h) * .27, var(--margin) * .72), transparent min(var(--h) * .37, var(--margin))),
+      linear-gradient(to bottom, transparent calc(50% - var(--art) - 1px), black min(calc(50% - var(--art) * .74), calc((50% - var(--art)) * 3)),
+        black calc(50% + var(--art) * .88), transparent calc(50% + var(--art)));
+    mask-composite: intersect;
+  }
+}
+
+/* Only one layer moves. In a conversation, clip each bank to its actual margin. */
+#root:has(.mod-chat-veil) .ink-landscape > .ink-leaves { display: none; }
+.ink-leaves {
+  position: relative;
+  z-index: 1;
+  height: 100%;
+  display: flex;
+  justify-content: space-between;
+  pointer-events: none;
+}
+.ink-leaves > div {
+  position: relative;
+  width: var(--veil-side, 50%);
+}
+.ink-leaves > div:last-child { transform: scaleX(-1); }
+.mod-chat-veil .ink-leaves > div {
+  overflow: hidden;
+  mask-image: linear-gradient(to right, black 70%, transparent);
+}
+.ink-leaves i {
+  position: absolute;
+  aspect-ratio: 1;
+  background: #cb1d19;
+  clip-path: polygon(50% 0, 60% 33%, 82% 15%, 75% 46%, 100% 40%, 82% 63%, 88% 70%,
+    54% 76%, 52% 100%, 48% 100%, 46% 76%, 12% 70%, 18% 63%, 0 40%, 25% 46%, 18% 15%, 40% 33%);
+  opacity: 0;
+  animation: ink-fall linear infinite;
+}
+.ink-leaves i:nth-child(3n) { background: #ff5034; }
+.ink-leaves i:nth-child(3n + 1) { background: #9f0f19; }
+@keyframes ink-fall {
+  0% { transform: translate(0, 0) rotate(var(--tilt)); }
+  18% { opacity: .85; }
+  28% { transform: translate(var(--drift), 8cqh) rotate(calc(var(--tilt) + 120deg)) rotateY(70deg); }
+  56% { transform: translate(calc(var(--drift) * .3), 16cqh) rotate(calc(var(--tilt) + 205deg)) rotateY(155deg); }
+  72% { opacity: .7; }
+  100% { transform: translate(calc(var(--drift) * 1.4), 29cqh) rotate(calc(var(--tilt) + 330deg)) rotateY(250deg); }
+}
+
+@media (prefers-reduced-transparency: reduce), (prefers-contrast: more) {
+  #root:has(.ink-landscape) {
+    .ink-leaves { display: none; }
+    .frame-glass { background: var(--bg-0); }
+    :is(.mod-chat-veil, .ink-landscape) { background: var(--bg-0); }
+    :is(.mod-chat-veil, .ink-landscape)::before,
+    :is(.mod-chat-veil, .ink-landscape)::after { content: none; }
+  }
+}

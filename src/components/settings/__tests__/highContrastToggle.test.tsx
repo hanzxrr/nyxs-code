@@ -6,6 +6,7 @@ const { AppearanceSettingsSection } = await import("../AppearanceSettingsSection
 const { getTranslations, setLanguage } = await import("@/lib/i18n");
 const { getAppearance, APPEARANCE_KEY } = await import("@/lib/appearance");
 const { THEME_KEY, getThemePreference, initTheme, resolveTheme, setThemePreference } = await import("@/lib/theme");
+const { setCustomTheme } = await import("@/themes");
 
 let systemDark = false;
 let systemMoreContrast = false;
@@ -27,6 +28,8 @@ beforeAll(() => {
 
 beforeEach(() => {
   localStorage.clear();
+  // The app's own light and dark themes, without Nyxs' default picture theme over them.
+  setCustomTheme(null);
   systemDark = false;
   systemMoreContrast = false;
 });

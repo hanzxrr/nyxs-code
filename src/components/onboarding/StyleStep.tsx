@@ -5,6 +5,7 @@ import { useTranslations } from "@/lib/i18n";
 import { THEMES, THEME_ORDER, resolveTheme, useTheme, type ThemeId, type ThemePreference } from "@/lib/theme";
 import { PRESETS, derivePalette, setModeColor, useThemeColors, type ThemeMode } from "@/lib/themeColors";
 import { cn } from "@/lib/utils";
+import { setCustomTheme } from "@/themes";
 import { StepColumn, StepIntro } from "./StepIntro";
 
 /** Accents offered on top of the theme's own, one shade per mode so both stay readable. */
@@ -39,8 +40,13 @@ export function StyleStep() {
     return `linear-gradient(135deg, ${p["bg-0"]} 50%, ${p.accent} 50%)`;
   };
 
-  const pick = (id: ThemePreference) => {
+  // Picking a mode here takes Nyxs' default picture theme off, as in Settings: it fixes its own mode.
+  const choose = (id: ThemePreference) => {
+    setCustomTheme(null);
     setPreference(id);
+  };
+  const pick = (id: ThemePreference) => {
+    choose(id);
     options.current.get(id)?.focus();
   };
   const onKeyDown = (e: KeyboardEvent) => {
@@ -91,7 +97,7 @@ export function StyleStep() {
               role="radio"
               aria-checked={on}
               tabIndex={on ? 0 : -1}
-              onClick={() => setPreference(id)}
+              onClick={() => choose(id)}
               className={cn(
                 "flex items-center gap-3 rounded-[6px] border px-3 py-2 text-left text-[13.5px] outline-none transition-colors focus-visible:ring-2 focus-visible:ring-accent",
                 on ? "border-accent bg-bg-100 font-medium text-text-100 shadow-[inset_0_0_0_1px_var(--accent)]" : "border-transparent text-text-200 hover:bg-bg-200",

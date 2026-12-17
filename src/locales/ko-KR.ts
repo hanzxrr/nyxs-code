@@ -1224,6 +1224,9 @@ const t: Translations = {
     },
     appearancePane: {
       theme: "테마",
+      customThemes: "사용자 테마",
+      customThemesDesc: "테마별로 색상이 저장됩니다. 위에서 색상을 변경할 수 있습니다.",
+      customThemeNone: "없음",
       interfaceFont: "인터페이스 글꼴",
       interfaceFontDesc: "메뉴, 사이드바, 패널 등 전체 인터페이스에 사용되는 글꼴입니다.",
       responseFont: "응답 글꼴",
@@ -1748,6 +1751,7 @@ const t: Translations = {
     themeBackground: "배경",
     themeForeground: "텍스트",
     themeAccent: "강조색",
+    resetThemeColors: "색상 초기화",
     themeCustom: "사용자 지정",
     codeThemeTitle: "코드 테마",
     codeThemeDesc: "코드 블록과 diff에 사용되는 구문 강조 테마입니다.",

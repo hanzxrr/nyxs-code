@@ -72,25 +72,26 @@ export function paletteVars(colors: ThemeColors, mode: "light" | "dark"): Record
   return vars;
 }
 
-let painted: string[] = [];
+let paintedRoles: string[] = [];
 let standing: StandingTheme | null = null;
 
 function paintColors(mode: "light" | "dark"): void {
   const root = document.documentElement;
-  for (const v of painted) root.style.removeProperty(v);
-  painted = [];
+  // applyTheme just restored the user's palette and code colors. Only the extra
+  // semantic roles are not reset by it and need clearing here.
+  for (const v of paintedRoles) root.style.removeProperty(v);
+  paintedRoles = [];
   const colors = standing?.args.colors;
   if (!colors) return;
   const vars = paletteVars(colors, mode);
   for (const [k, v] of Object.entries(vars)) {
     root.style.setProperty(k, v);
-    painted.push(k);
+    if (k === "--danger" || k === "--success" || k === "--warning") paintedRoles.push(k);
   }
   const code = colors.codeTheme?.[mode];
   if (code && CODE_THEMES.some((t) => t.id === code)) {
     for (const [role, color] of Object.entries(codePaletteFor(code as CodeTheme))) {
       root.style.setProperty(`--code-${role}`, color);
-      painted.push(`--code-${role}`);
     }
   }
 }

@@ -1,0 +1,166 @@
+#root:has(.night-eclipse) {
+  --night-art: url("./eclipse.webp");
+  --night-zoom: 108%;
+  --night-spark: #d9e6ff;
+  --night-motion: silver-drift;
+}
+#root:has(.night-shrine) {
+  --night-art: url("./santuario.webp");
+  --night-zoom: 106%;
+  --night-spark: #ffcc70;
+  --night-motion: gold-dust;
+}
+#root:has(.night-cherry) {
+  --night-art: url("./cerezos.webp");
+  --night-zoom: 107%;
+  --night-spark: #ffb6c9;
+  --night-motion: cherry-fall;
+  --code-keyword: #ff9fb9;
+  --code-func: #e6b7ec;
+  --code-string: #f5c9af;
+}
+
+.night-scene {
+  position: fixed;
+  inset: 2.25rem 0 0 var(--sidebar-width, 0px);
+  z-index: -10;
+  pointer-events: none;
+}
+
+#root:has(.night-scene) {
+  --user-bubble: color-mix(in srgb, var(--bg-100) 86%, var(--accent));
+  --text-500: color-mix(in srgb, var(--text-400) 94%, var(--bg-0));
+  --inline-code-fg: var(--accent-hover);
+  --inline-code-bg: var(--bg-100);
+  --inline-code-border: var(--bg-300);
+  --link: var(--accent);
+
+  .sidebar-frame { --bg-200: color-mix(in srgb, var(--accent) 14%, var(--bg-0)); }
+  .sidebar-frame .bg-accent.rounded-full, .bg-accent.text-white { color: var(--bg-0); }
+  main[data-side-chat-area] {
+    [data-slot="glyph-background"] > canvas { display: none; }
+    [data-message-body] div.w-fit:has(> pre) {
+      padding-block: 14px;
+      border: 1px solid var(--bg-300);
+      border-radius: 6px;
+      background: color-mix(in srgb, var(--bg-100) 94%, transparent);
+      > button { top: 8px; right: 8px; }
+    }
+    div[data-composer] > .cursor-text {
+      background: var(--bg-100);
+      border-color: color-mix(in srgb, var(--accent) 38%, var(--bg-100));
+      box-shadow: 0 5px 24px #0003;
+    }
+  }
+
+  :is(.night-scene, .mod-chat-veil) {
+    container-type: size;
+    overflow: hidden;
+    background: var(--bg-0);
+  }
+  /* Keep both sides of the panorama, even in a tall pane. Fade the sky and lake
+     into the night instead of stretching the moon or cropping the subjects. */
+  :is(.night-scene, .mod-chat-veil)::before {
+    content: "";
+    position: absolute;
+    inset: auto;
+    left: 50%;
+    top: 45%;
+    transform: translate(-50%, -45%);
+    width: 100%;
+    aspect-ratio: 16 / 9;
+    max-height: 100%;
+    background: var(--night-art) center 42% / cover no-repeat;
+    --soft: clamp(0px, 100cqh - 56.25cqw, 10%);
+    mask-image: linear-gradient(transparent, black var(--soft), black calc(100% - var(--soft)), transparent);
+    backdrop-filter: none;
+  }
+  /* Move the subjects outward as the margins shrink. */
+  .mod-chat-veil::before {
+    width: clamp(100%, 144% - 2 * var(--veil-side), var(--night-zoom));
+  }
+  .mod-chat-veil::after {
+    --edge: calc(var(--veil-side) + 10px);
+    --shade: color-mix(in srgb, var(--bg-0) 76%, transparent);
+    background: linear-gradient(90deg, transparent max(0px, var(--edge) - 42px),
+      var(--shade) var(--edge), var(--shade) calc(100% - var(--edge)),
+      transparent min(100%, 100% - var(--edge) + 42px));
+    mask-image: none;
+  }
+}
+
+#root:has(.mod-chat-veil) .night-scene > .night-particles { display: none; }
+.night-particles {
+  position: absolute;
+  inset: 0;
+  z-index: 1;
+  display: flex;
+  justify-content: space-between;
+  pointer-events: none;
+}
+.night-particles > div {
+  position: relative;
+  width: var(--veil-side, 50%);
+  overflow: hidden;
+}
+.night-particles i {
+  position: absolute;
+  aspect-ratio: 1;
+  border-radius: 50%;
+  color: var(--night-spark);
+  background: currentColor;
+  box-shadow: 0 0 5px currentColor, 0 0 10px currentColor;
+  opacity: 0;
+  animation: var(--night-motion) linear infinite;
+}
+#root:has(.night-eclipse) .night-particles i:nth-child(4n)::after {
+  content: "";
+  position: absolute;
+  inset: -4px;
+  background: #fff;
+  clip-path: polygon(50% 0, 57% 43%, 100% 50%, 57% 57%, 50% 100%, 43% 57%, 0 50%, 43% 43%);
+}
+#root:has(.night-shrine) .night-particles i:nth-child(3n) {
+  border-radius: 0;
+  aspect-ratio: 0.65;
+}
+#root:has(.night-cherry) .night-particles i {
+  background: none;
+  box-shadow: none;
+  &::before {
+    content: "";
+    position: absolute;
+    inset: -55% -95%;
+    background: linear-gradient(145deg, #ffe5de, currentColor 50%, #a74765);
+    clip-path: polygon(0 48%, 21% 16%, 52% 0, 81% 8%, 100% 26%, 83% 45%,
+      99% 57%, 88% 78%, 65% 98%, 38% 94%, 16% 75%);
+  }
+  &:nth-child(3n) { color: #df708d; }
+  &:nth-child(4n) { color: #fce0e1; }
+}
+@keyframes cherry-fall {
+  0% { transform: translate(0, -10cqh) rotate(-50deg) rotateX(50deg); }
+  18% { opacity: .9; }
+  32% { transform: translate(var(--drift), 1cqh) rotate(45deg) rotateX(145deg); }
+  62% { transform: translate(calc(var(--drift) * -.5), 11cqh) rotate(135deg) rotateX(240deg); }
+  78% { opacity: .72; }
+  100% { transform: translate(var(--drift), 24cqh) rotate(255deg) rotateX(390deg); }
+}
+@keyframes silver-drift {
+  0% { transform: translate(0, 0) scale(.35); }
+  22% { opacity: .95; }
+  46% { opacity: .3; }
+  64% { opacity: .86; }
+  100% { transform: translate(-48px, 6cqh) scale(.85); }
+}
+@keyframes gold-dust {
+  0% { transform: translate(0, 5cqh) rotate(0) scale(.45); }
+  22% { opacity: .98; }
+  55% { opacity: .65; transform: translate(var(--drift), -6cqh) rotate(125deg); }
+  100% { transform: translate(10px, -17cqh) rotate(280deg) scale(.5); }
+}
+@media (prefers-reduced-transparency: reduce), (prefers-contrast: more) {
+  #root:has(.night-scene) {
+    .night-particles, :is(.night-scene, .mod-chat-veil)::before { display: none; }
+  }
+}

@@ -11,6 +11,7 @@ import {
 } from "@/lib/themeColors";
 import { SettingSelect } from "./SettingSelect";
 import { PaneRow } from "./settingsControls";
+import { setCustomPalette, type ActiveCustomTheme } from "@/themes";
 
 /** A color as its swatch and hex. The swatch opens the system color picker; the hex can be
  *  typed, and applies as soon as it is a whole color. */
@@ -59,10 +60,12 @@ function ColorField({ value, label, onChange }: { value: string; label: string; 
 /** "Light theme" / "Dark theme" as rows of Appearance's General group: its preset, then its
  *  background, text and accent (indented under it), each editable. Editing a color turns the
  *  preset into "Custom" until the colors match a preset again. */
-export function ThemeColorsCard({ mode }: { mode: ThemeMode }) {
+export function ThemeColorsCard({ mode, custom }: { mode: ThemeMode; custom?: ActiveCustomTheme | null }) {
   const cs = useTranslations().codeSettings;
-  const theme = useThemeColors()[mode];
+  const ordinary = useThemeColors()[mode];
+  const theme = custom?.palette ?? ordinary;
   const options = [
+    ...(custom ? [{ id: custom.id, label: custom.label }] : []),
     ...PRESETS[mode].map((p) => ({ id: p.id, label: p.label })),
     ...(theme.preset === "custom" ? [{ id: "custom", label: cs.themeCustom }] : []),
   ];
@@ -76,20 +79,35 @@ export function ThemeColorsCard({ mode }: { mode: ThemeMode }) {
   return (
     <>
       <PaneRow label={title}>
+        {custom && theme.preset !== custom.id && (
+          <button type="button" className="h-7 rounded-[6px] px-2 text-[13px] text-text-200 hover:bg-bg-200"
+            onClick={() => setCustomPalette(custom.id, null)}>
+            {cs.resetThemeColors}
+          </button>
+        )}
         <SettingSelect<string>
           pane
           ariaLabel={`${title}: ${cs.themePreset}`}
           value={theme.preset}
           options={options}
           onChange={(id) => {
-            if (id !== "custom") applyPreset(mode, id);
+            if (id === "custom") return;
+            if (!custom) applyPreset(mode, id);
+            else if (id === custom.id) setCustomPalette(custom.id, null);
+            else {
+              const preset = PRESETS[mode].find((p) => p.id === id);
+              if (preset) setCustomPalette(custom.id, preset);
+            }
           }}
         />
       </PaneRow>
       {fields.map((f) => (
         <div key={f.key} className="pl-4">
           <PaneRow label={f.label}>
-            <ColorField value={theme[f.key]} label={`${title}: ${f.label}`} onChange={(hex) => setModeColor(mode, f.key, hex)} />
+            <ColorField value={theme[f.key]} label={`${title}: ${f.label}`} onChange={(hex) => {
+              if (custom) setCustomPalette(custom.id, { [f.key]: hex });
+              else setModeColor(mode, f.key, hex);
+            }} />
           </PaneRow>
         </div>
       ))}

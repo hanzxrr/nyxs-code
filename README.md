@@ -96,7 +96,8 @@ the model you prefer, and <strong>every change it makes can be rewound.</strong>
 - Skills, plugins, MCP servers, custom `/` commands (`<project>/.nyxs/commands`) and hooks.
 - Project memory in `NYXS.md` (it also reads `AGENTS.md` and `CLAUDE.md`).
 - **Themes and mods** in Claude Code's mod format: describe a look and the agent writes a theme
-  with its own colors and animated background, or pick one of 20 with `/custom-theme`.
+  with its own colors and animated background, or pick one of Nyxs' illustrated themes in
+  Settings › Appearance.
 
 ### And also
 

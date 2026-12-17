@@ -1,5 +1,5 @@
 // The WebDriver client, the driver and the sign-in the native end-to-end tests share (run.ts,
-// bundledPlugins.ts). See e2e-native/README.md.
+// reports.ts). See e2e-native/README.md.
 
 import { spawn, type ChildProcess } from "node:child_process";
 import { tauriDriver } from "./drivers.mjs";

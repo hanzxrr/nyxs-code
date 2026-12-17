@@ -1224,6 +1224,9 @@ const t: Translations = {
     },
     appearancePane: {
       theme: "थीम",
+      customThemes: "कस्टम थीम",
+      customThemesDesc: "हर थीम के रंग अलग से सेव होते हैं। आप उन्हें ऊपर बदल सकते हैं।",
+      customThemeNone: "कोई नहीं",
       interfaceFont: "इंटरफ़ेस फ़ॉन्ट",
       interfaceFontDesc: "पूरे इंटरफ़ेस — मेन्यू, साइडबार और पैनल के लिए फ़ॉन्ट।",
       responseFont: "जवाब का फ़ॉन्ट",
@@ -1748,6 +1751,7 @@ const t: Translations = {
     themeBackground: "पृष्ठभूमि",
     themeForeground: "टेक्स्ट",
     themeAccent: "एक्सेंट",
+    resetThemeColors: "रंग रीसेट करें",
     themeCustom: "कस्टम",
     codeThemeTitle: "कोड थीम",
     codeThemeDesc: "कोड ब्लॉक और diffs के लिए सिंटैक्स हाइलाइटिंग थीम।",

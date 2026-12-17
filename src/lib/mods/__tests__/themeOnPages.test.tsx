@@ -7,7 +7,7 @@ const theme = { args: { backdrop: { scene: "snow" } } } as unknown as StandingTh
 const paint = vi.fn();
 
 vi.mock("@/lib/mods/paint", () => ({ paintModTheme: (t: unknown) => paint(t) }));
-vi.mock("@/lib/plugins/bundled", () => ({ installBundledPlugins: () => Promise.resolve() }));
+vi.mock("@/lib/plugins/retiredPlugins", () => ({ retirePlugins: () => Promise.resolve() }));
 vi.mock("@/lib/mods/io", () => ({
   modHost: {
     activate: () => {},

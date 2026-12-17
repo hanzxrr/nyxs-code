@@ -1243,6 +1243,9 @@ export interface Translations {
     };
     appearancePane: {
       theme: string;
+      customThemes: string;
+      customThemesDesc: string;
+      customThemeNone: string;
       interfaceFont: string;
       interfaceFontDesc: string;
       responseFont: string;
@@ -1725,6 +1728,7 @@ export interface Translations {
     themeForeground: string;
     themeAccent: string;
     themeCustom: string;
+    resetThemeColors: string;
     codeThemeTitle: string;
     codeThemeDesc: string;
     codeFontTitle: string;

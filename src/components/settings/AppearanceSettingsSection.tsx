@@ -10,7 +10,9 @@ import { ThemeColorsCard } from "./ThemeColorsCard";
 import { SettingSelect } from "./SettingSelect";
 import { PaneIcon, type PaneIconName } from "./settingsNavIcons";
 import { useSavedField } from "./useSaveOnLeave";
+import { CustomThemeCards } from "./CustomThemeCards";
 import { cn } from "@/lib/utils";
+import { setCustomTheme, useCustomTheme } from "@/themes";
 
 const CODE_PREVIEW_LINES: { ln: string; type: "ctx" | "del" | "add"; code: string }[] = [
   { ln: "1", type: "ctx", code: "function greet(name: string) {" },
@@ -67,10 +69,12 @@ export function AppearanceSettingsSection() {
   const cs = useTranslations().codeSettings;
   const tChatUi = useTranslations().chatUi;
   const { preference, resolved, setPreference } = useTheme();
+  const custom = useCustomTheme();
+  const colorMode = resolved.startsWith("high-contrast") ? resolved : custom?.mode ?? resolved;
   const appearance = useAppearance();
   const codeFontField = useSavedField(appearance.codeFont, (codeFont) => setAppearance({ codeFont }));
   const codeGroup = useSettingAnchor("codeAppearance");
-  const themeValue: ThemePreference = THEMES.some((x) => x.id === preference) ? preference : "auto";
+  const themeValue = custom?.mode ?? preference;
   const px = (size: number) => ap.codeFontSizePx.replace("{size}", String(size));
   const themeLabel = (id: ThemePreference) => (id === "auto" ? a.auto : id === "light" ? a.light : id === "pink" ? a.pink : a.dark);
 
@@ -84,12 +88,21 @@ export function AppearanceSettingsSection() {
             ariaLabel={ap.theme}
             value={themeValue}
             options={THEMES.map((x) => ({ id: x.id, label: themeLabel(x.id), icon: <PaneIcon name={x.icon} className="size-5" /> }))}
-            onChange={setPreference}
+            onChange={(next) => {
+              if (next === themeValue) return;
+              // A picture fixes its own mode. An explicit switch returns to the built-in themes.
+              if (custom) setCustomTheme(null);
+              setPreference(next);
+            }}
           />
         </PaneRow>
-        {/* Only the mode in use (in Auto, the one the system is in). Pink and high contrast keep
-            their own palettes, so there is nothing to tune there. */}
-        {(resolved === "light" || resolved === "dark") && <ThemeColorsCard key={resolved} mode={resolved} />}
+        {(colorMode === "light" || colorMode === "dark") && (
+          <ThemeColorsCard key={custom?.id ?? colorMode} mode={colorMode} custom={custom} />
+        )}
+        <div>
+          <PaneRow label={ap.customThemes} desc={ap.customThemesDesc} />
+          <CustomThemeCards ariaLabel={ap.customThemes} noneLabel={ap.customThemeNone} />
+        </div>
         <PaneRow label={ap.interfaceFont} desc={ap.interfaceFontDesc}>
           <SettingSelect<InterfaceFont>
             pane

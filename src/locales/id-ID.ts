@@ -1224,6 +1224,9 @@ const t: Translations = {
     },
     appearancePane: {
       theme: "Tema",
+      customThemes: "Tema kustom",
+      customThemesDesc: "Warna disimpan untuk setiap tema. Anda dapat mengubahnya di atas.",
+      customThemeNone: "Tidak ada",
       interfaceFont: "Font antarmuka",
       interfaceFontDesc: "Font untuk seluruh antarmuka — menu, bilah sisi, dan panel.",
       responseFont: "Font respons",
@@ -1748,6 +1751,7 @@ const t: Translations = {
     themeBackground: "Latar",
     themeForeground: "Teks",
     themeAccent: "Aksen",
+    resetThemeColors: "Atur ulang warna",
     themeCustom: "Kustom",
     codeThemeTitle: "Tema kode",
     codeThemeDesc: "Tema penyorotan sintaks untuk blok kode dan diff.",

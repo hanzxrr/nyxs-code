@@ -817,8 +817,9 @@ input::-ms-clear {
    and the blur stops 48px past the column, so the text reads on a calm ground while the picture
    stays sharp around it. With under 96px to a side (a narrow window) there is no fade: the veil
    covers the whole pane. It is a sibling of the content, never its parent, for the same
-   `position: fixed` reason as the panels' glass; z-index -1 puts it above the backdrop and below
-   the messages. The lengths below hold `100%`, which each mask resolves against the pane's width. */
+   `position: fixed` reason as the panels' glass. Keep it above the backdrop (-10) but below
+   .frame-glass (-1) so it cannot cover the frame's rounded corner when a chat opens.
+   The lengths below hold `100%`, which each mask resolves against the pane's width. */
 .mod-chat-veil {
   display: none;
 }
@@ -830,7 +831,7 @@ input::-ms-clear {
   --veil-edge: min(48px, var(--veil-fade));
   position: absolute;
   inset: 0;
-  z-index: -1;
+  z-index: -2;
   display: block;
   pointer-events: none;
 }

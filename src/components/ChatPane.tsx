@@ -21,6 +21,7 @@ import { claudeCodeCompactWindow } from "@/lib/claudeCodeCompactWindow";
 import { useSettings } from "@/lib/useSettings";
 import { contextModelKey, contextUsedOf, readClaudeWindows, useContextReading, useRealWindow, type ContextReading } from "@/lib/claudeContextReadings";
 import { onComposerTyping, prewarmChat } from "@/lib/claudeCodePrewarm";
+import { useShownCustomTheme } from "@/lib/mods/shownTheme";
 
 /** What both panes share: the open chat's handlers. The per-chat state comes as ChatPane props. */
 type TranscriptProps = Omit<
@@ -93,6 +94,7 @@ export function ChatPane({
   findOpen, onCloseFind, transcript, prompts, input, topBar,
 }: ChatPaneProps) {
   const t = useTranslations().app;
+  const Particles = useShownCustomTheme()?.Particles;
   const { scrollRef, handleChatScroll, visibleCount, showEarlierMessages, showAtLeast, followOutput } = useChatScroll(chat.id, chat.messages);
   const voiceCall = useVoiceCall();
   const mascot = useMascotMood({
@@ -151,7 +153,11 @@ export function ChatPane({
       {/* Over a theme's backdrop the single view has no panel of its own, so the text sat right on
           the picture: a veil behind the conversation's column keeps it readable (index.css). Split
           panes are already frosted as panels. */}
-      {!split && <div aria-hidden className="mod-chat-veil" style={{ "--chat-column": chatColumnMeasure(transcript.widthClass) } as CSSProperties} />}
+      {!split && (
+        <div aria-hidden className="mod-chat-veil" style={{ "--chat-column": chatColumnMeasure(transcript.widthClass) } as CSSProperties}>
+          {Particles && <Particles />}
+        </div>
+      )}
       {split && (
         <header className="flex items-center gap-2 h-9 px-3 border-b border-bg-300 shrink-0">
           {streaming && <Loader2 className="w-3.5 h-3.5 shrink-0 animate-spin text-text-400" aria-hidden />}

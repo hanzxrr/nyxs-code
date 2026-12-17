@@ -1224,6 +1224,9 @@ const t: Translations = {
     },
     appearancePane: {
       theme: "テーマ",
+      customThemes: "カスタムテーマ",
+      customThemesDesc: "色はテーマごとに保存されます。上の欄で変更できます。",
+      customThemeNone: "なし",
       interfaceFont: "インターフェースフォント",
       interfaceFontDesc: "インターフェース全体（メニュー、サイドバー、パネル）で使用するフォントです。",
       responseFont: "回答のフォント",
@@ -1748,6 +1751,7 @@ const t: Translations = {
     themeBackground: "背景",
     themeForeground: "テキスト",
     themeAccent: "アクセント",
+    resetThemeColors: "色をリセット",
     themeCustom: "カスタム",
     codeThemeTitle: "コードテーマ",
     codeThemeDesc: "コードブロックと差分の構文ハイライトテーマ。",

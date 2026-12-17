@@ -7,7 +7,7 @@ import { makeHost } from "./harness";
 
 const ROOT = "/plugins/looks";
 const REF: ModRef = { plugin: "looks", root: ROOT, entry: "hooks/register.ts", options: {}, source: "installed" };
-/** A mod that keeps the chosen theme in its store, shared by every session, as /custom-theme does. */
+/** A mod that keeps the chosen theme in its store, shared by every session. */
 const FILES = {
   [`${ROOT}/hooks/register.ts`]: `
 export const register = (on) => {

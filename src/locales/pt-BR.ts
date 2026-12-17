@@ -1224,6 +1224,9 @@ const t: Translations = {
     },
     appearancePane: {
       theme: "Tema",
+      customThemes: "Temas personalizados",
+      customThemesDesc: "Cada tema salva suas próprias cores. Você pode editá-las acima.",
+      customThemeNone: "Nenhum",
       interfaceFont: "Fonte da interface",
       interfaceFontDesc: "Fonte para toda a interface — menus, barras laterais e painéis.",
       responseFont: "Fonte das respostas",
@@ -1748,6 +1751,7 @@ const t: Translations = {
     themeBackground: "Fundo",
     themeForeground: "Texto",
     themeAccent: "Destaque",
+    resetThemeColors: "Redefinir cores",
     themeCustom: "Personalizado",
     codeThemeTitle: "Tema do código",
     codeThemeDesc: "Tema de realce de sintaxe para blocos de código e diffs.",

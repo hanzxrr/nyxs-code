@@ -1,10 +1,11 @@
-import { useEffect, useRef, useState, useSyncExternalStore, type CSSProperties } from "react";
+import { Suspense, useEffect, useRef, useState, useSyncExternalStore, type CSSProperties } from "react";
 import { convertFileSrc } from "@tauri-apps/api/core";
 import { modHost } from "@/lib/mods/io";
 import { isElement, type Backdrop, type Gradient, type RenderNode, type StandingTheme } from "@/lib/mods/types";
 import { svgSource } from "@/lib/mods/svg";
 import { SceneLayer } from "./SceneLayer";
 import { ShaderLayer } from "./ShaderLayer";
+import { useShownCustomTheme } from "@/lib/mods/shownTheme";
 
 /** The design system's names a still ground may color with, as Nyxs paints them. */
 const NAMED: Record<string, string> = {
@@ -132,6 +133,12 @@ function sceneShader(tree: RenderNode | null): { module: string; values?: Record
  * it off the app's own pages (Scheduled, Plugins…), which a theme doesn't dress.
  */
 export function ModBackdrop({ hidden = false }: { hidden?: boolean }) {
+  const custom = useShownCustomTheme();
+  if (custom) return hidden ? null : <Suspense fallback={null}><custom.Backdrop /></Suspense>;
+  return <SessionBackdrop hidden={hidden} />;
+}
+
+function SessionBackdrop({ hidden }: { hidden: boolean }) {
   // Each value as its own snapshot: the React Compiler would keep a plain read's first answer.
   const key = useSyncExternalStore(modHost.subscribe, () => modHost.activeKey);
   const theme = useSyncExternalStore(modHost.subscribe, () => modHost.theme(modHost.activeKey));

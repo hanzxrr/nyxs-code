@@ -1,9 +1,10 @@
-import { useEffect, useMemo, useRef, useSyncExternalStore } from "react";
+import { useEffect, useLayoutEffect, useMemo, useRef, useSyncExternalStore } from "react";
 import type { Chat } from "@/lib/chatStore";
 import { claudeCodeSessionOf } from "@/lib/claudeCodeUsage";
-import { installBundledPlugins } from "@/lib/plugins/bundled";
+import { retirePlugins } from "@/lib/plugins/retiredPlugins";
 import { modHost, setReservedCommands, setSessionInfoSource } from "./io";
 import { paintModTheme } from "./paint";
+import { useCustomTheme } from "@/themes";
 
 /** Fired when installed plugins change (enabled, disabled, installed, updated). */
 export const PLUGINS_CHANGED_EVENT = "nyxs:plugins-changed";
@@ -64,8 +65,8 @@ export function useMods(o: {
 
   const key = modKeyOf(activeId, workspace);
   useEffect(() => {
-    // The plugins Nyxs ships go in first, so the session loads them with the rest.
-    void installBundledPlugins().then(() => modHost.activate(key));
+    // The /custom-theme plugins earlier releases installed are uninstalled first, so no session loads them.
+    void retirePlugins().then(() => modHost.activate(key));
   }, [key]);
 
   useEffect(() => {
@@ -79,10 +80,20 @@ export function useMods(o: {
   // A session whose mods haven't loaded yet, or have an old look, has no known one: painting
   // "none" or the old one meanwhile flashed other colors for a moment when switching to it.
   const known = modHost.isLookKnown(key);
-  useEffect(() => {
+  const custom = useCustomTheme();
+  // A session's own look (a mod's theme) wins over the one chosen in Settings, which is drawn
+  // otherwise, also while the session's look isn't known yet; taking it off must clear its colors.
+  const customPainted = useRef(false);
+  // Paint before the selected card and the mode icon become visible.
+  useLayoutEffect(() => {
+    const sessionLook = known && theme !== null;
     if (!themed) paintModTheme(null);
+    else if (sessionLook) paintModTheme(theme);
+    else if (custom) paintModTheme(custom.theme);
     else if (known) paintModTheme(theme);
-  }, [theme, known, themed]);
+    else if (customPainted.current) paintModTheme(null);
+    customPainted.current = Boolean(themed && custom && !sessionLook);
+  }, [theme, known, themed, custom]);
 
   const commands = useMemo(
     () => modHost.commands(key).map((c) => ({ name: c.name, description: c.description })),
