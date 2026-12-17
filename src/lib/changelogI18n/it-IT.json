@@ -1,22 +1,33 @@
 {
- "0.9.10": {
+ "0.9.11": {
   "added": [
-   "Una nuova finitura per la finestra: la barra del titolo e la barra laterale formano un'unica cornice, e la chat vi sta dentro come una scheda con l'angolo arrotondato. Con i temi in vetro la cornice è un pezzo unico, senza giunture."
+   "La chat mostra quanto velocemente scrive il modello: in tempo reale nella riga di stato mentre lavora, e la media sulla risposta finita."
   ],
   "improved": [
-   "Le risposte dei modelli iniziano prima: ogni passo di un turno riusa una sola connessione al provider invece di aprirne una nuova.",
-   "I turni sono pronti prima: tutto ciò che una richiesta attende si prepara insieme, e una chat lunga si riassume alla fine del turno precedente invece di far aspettare il successivo.",
-   "Le richieste inviano meno token e colpiscono più spesso la cache del prompt: sub-agenti e fork la riusano, Claude tramite OpenRouter, Vercel e Zen viene messo in cache, e la guida ai visual si legge solo quando serve.",
-   "Una richiesta fallita viene ritentata brevemente e la chat lo dice, e una risposta che smette di arrivare termina invece di restare bloccata.",
-   "Quando nessuno la usa, Nyxs fa molto meno: utilizzo del piano, controlli delle PR e routine smettono di interrogare, e dopo un minuto la scena del tema, la mascotte e la scheda di aggiornamento riposano.",
-   "I server di linguaggio e gli host PowerShell inutilizzati da un po' si chiudono e liberano memoria; YouTube Music in pausa da dieci minuti rilascia la sua pagina e riprende da dove era.",
-   "Il terminale si disegna con la GPU, quindi l'output pesante pesa circa tre volte meno sulla finestra.",
-   "Scrivere, ridimensionare la barra laterale, le build che scrivono file e un sito aperto nel pannello laterale non fanno più ripetere alla finestra lavoro inutile.",
+   "Con Claude Code, una nuova sessione inizia a prepararsi mentre scrivi il suo primo messaggio, così la prima risposta arriva prima."
+  ],
+  "fixed": [
+   "Un comando che dura più di due minuti, come una build o un'esecuzione dei test, non chiude più il turno con «Chunk timeout of 120000ms exceeded» annullando il comando."
+  ]
+ },
+ "0.9.10": {
+  "added": [
+   "Una nuova finitura per la finestra: la barra del titolo e la barra laterale formano un'unica cornice, e la chat ci si appoggia come una scheda con l'angolo arrotondato. Con i temi in vetro la cornice è un pezzo unico, senza giunture."
+  ],
+  "improved": [
+   "Le risposte del modello partono prima: ogni passo di un turno riusa un'unica connessione al provider invece di aprirne una nuova.",
+   "I turni sono pronti più in fretta: tutto ciò che una richiesta attende viene preparato insieme, e una chat lunga viene riassunta dopo il turno precedente invece di far aspettare il successivo.",
+   "Le richieste inviano meno token e sfruttano più spesso la cache del prompt: subagenti e fork la riusano, Claude tramite OpenRouter, Vercel e Zen va in cache, e la guida ai visual viene letta solo quando serve.",
+   "Una richiesta fallita viene ritentata per poco e la chat lo segnala, e una risposta che smette di arrivare si chiude invece di restare appesa.",
+   "Quando nessuno la usa, Nyxs fa molto meno: utilizzo del piano, controlli delle PR e routine smettono di interrogare, e dopo un minuto la scena del tema, la mascotte e la scheda di aggiornamento si mettono a riposo.",
+   "I server di linguaggio e gli host PowerShell inutilizzati da un po' si chiudono e liberano memoria; YouTube Music in pausa da dieci minuti rilascia la sua pagina e riprende da dove era rimasto.",
+   "Il terminale disegna con la GPU, così un output abbondante pesa circa tre volte meno sulla finestra.",
+   "Scrivere, ridimensionare la barra laterale, le build che scrivono file e un sito aperto nel pannello laterale non fanno più rifare alla finestra lavoro inutile.",
    "Riaprire una chat e tornare a una sessione è più rapido: le chat si caricano in un solo passaggio e l'evidenziazione del codice viene riusata.",
    "Quando una sessione scrive a un'altra, la risposta le torna da sola."
   ],
   "fixed": [
-   "Un sito nel pannello laterale segue il suo bordo in diretta mentre lo trascini, invece di coprire la chat o tenere la larghezza precedente finché non rilasci."
+   "Un sito nel pannello laterale segue il suo bordo in tempo reale mentre lo trascini, invece di coprire la chat o tenere la vecchia larghezza finché non rilasci."
   ]
  },
  "0.9.9": {

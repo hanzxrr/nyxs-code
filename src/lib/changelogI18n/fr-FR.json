@@ -1,22 +1,33 @@
 {
- "0.9.10": {
+ "0.9.11": {
   "added": [
-   "Une nouvelle finition pour la fenêtre : la barre de titre et la barre latérale forment un seul cadre, et le chat y prend place comme une carte au coin arrondi. Avec les thèmes en verre, le cadre est d'une seule pièce, sans raccord."
+   "Le chat affiche la vitesse d'écriture du modèle : en direct dans la ligne d'état pendant qu'il travaille, et la moyenne sur la réponse terminée."
   ],
   "improved": [
-   "Les réponses des modèles commencent plus tôt : chaque étape d'un tour réutilise une seule connexion au fournisseur au lieu d'en ouvrir une nouvelle.",
-   "Les tours se préparent plus vite : tout ce qu'attend une requête est préparé en même temps, et une longue conversation est résumée à la fin du tour précédent au lieu de faire attendre le suivant.",
-   "Les requêtes envoient moins de tokens et touchent plus souvent le cache du prompt : les sous-agents et les forks le réutilisent, Claude via OpenRouter, Vercel et Zen est mis en cache, et le guide des visuels n'est lu qu'au besoin.",
-   "Une requête échouée est relancée brièvement et le chat l'indique, et une réponse qui cesse d'arriver se termine au lieu de rester bloquée.",
-   "Quand personne ne l'utilise, Nyxs en fait beaucoup moins : l'usage du forfait, les vérifications de PR et les routines cessent d'interroger, et après une minute la scène du thème, la mascotte et la carte de mise à jour se reposent.",
+   "Avec Claude Code, une nouvelle session commence à se préparer pendant que vous tapez son premier message, pour une première réponse plus rapide."
+  ],
+  "fixed": [
+   "Une commande qui dure plus de deux minutes, comme une compilation ou une série de tests, ne termine plus le tour avec « Chunk timeout of 120000ms exceeded » en annulant la commande."
+  ]
+ },
+ "0.9.10": {
+  "added": [
+   "Une nouvelle finition pour la fenêtre : la barre de titre et la barre latérale forment un seul cadre, et le chat s'y loge comme une carte au coin arrondi. Avec les thèmes en verre, le cadre est d'un seul tenant, sans jointure."
+  ],
+  "improved": [
+   "Les réponses du modèle démarrent plus tôt : chaque étape d'un tour réutilise une seule connexion au fournisseur au lieu d'en ouvrir une nouvelle.",
+   "Les tours se préparent plus vite : tout ce qu'attend une requête est préparé en même temps, et un long chat est résumé après le tour précédent au lieu de faire attendre le suivant.",
+   "Les requêtes envoient moins de tokens et profitent plus souvent du cache de prompt : les sous-agents et les forks le réutilisent, Claude via OpenRouter, Vercel et Zen est mis en cache, et le guide des visuels n'est lu qu'en cas de besoin.",
+   "Une requête qui échoue est brièvement relancée et le chat l'indique, et une réponse qui n'arrive plus se termine au lieu de rester bloquée.",
+   "Quand personne ne s'en sert, Nyxs en fait bien moins : l'usage du forfait, les vérifications des PR et les routines cessent d'interroger, et au bout d'une minute la scène du thème, la mascotte et la carte de mise à jour se mettent au repos.",
    "Les serveurs de langage et les hôtes PowerShell inutilisés depuis un moment se ferment et libèrent leur mémoire ; YouTube Music en pause depuis dix minutes libère sa page et reprend là où il en était.",
-   "Le terminal est dessiné par le GPU : une sortie lourde pèse environ trois fois moins sur la fenêtre.",
-   "Taper, redimensionner la barre latérale, les compilations qui écrivent des fichiers et un site ouvert dans le panneau latéral ne font plus refaire à la fenêtre un travail inutile.",
-   "Rouvrir une conversation et revenir à une session est plus rapide : les conversations se chargent en une passe et la coloration du code est réutilisée.",
+   "Le terminal dessine avec le GPU : une sortie abondante pèse environ trois fois moins sur la fenêtre.",
+   "La saisie, le redimensionnement de la barre latérale, les compilations qui écrivent des fichiers et un site ouvert dans le panneau latéral ne font plus refaire à la fenêtre un travail inutile.",
+   "Rouvrir un chat et revenir à une session est plus rapide : les chats se chargent en une seule passe et la coloration du code est réutilisée.",
    "Quand une session écrit à une autre, la réponse lui revient d'elle-même."
   ],
   "fixed": [
-   "Un site dans le panneau latéral suit son bord en direct pendant que vous le faites glisser, au lieu de couvrir le chat ou de garder son ancienne largeur jusqu'au relâchement."
+   "Un site dans le panneau latéral suit son bord en direct pendant que vous le faites glisser, au lieu de recouvrir le chat ou de garder son ancienne largeur jusqu'à ce que vous relâchiez."
   ]
  },
  "0.9.9": {

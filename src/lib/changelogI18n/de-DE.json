@@ -1,22 +1,33 @@
 {
- "0.9.10": {
+ "0.9.11": {
   "added": [
-   "Ein neuer Look für das Fenster: Titelleiste und Seitenleiste bilden einen Rahmen, und der Chat sitzt darin als Karte mit abgerundeter Ecke. Bei Glas-Themes ist der Rahmen aus einem Stück, ohne Naht."
+   "Der Chat zeigt, wie schnell das Modell schreibt: live in der Statuszeile, während es arbeitet, und als Durchschnitt an der fertigen Antwort."
   ],
   "improved": [
-   "Antworten der Modelle beginnen früher: Jeder Schritt eines Durchgangs nutzt eine einzige Verbindung zum Anbieter, statt eine neue zu öffnen.",
-   "Durchgänge sind schneller bereit: Alles, worauf eine Anfrage wartet, wird gleichzeitig vorbereitet, und ein langer Chat wird nach dem vorigen Durchgang zusammengefasst, statt den nächsten warten zu lassen.",
-   "Anfragen senden weniger Tokens und treffen öfter den Prompt-Cache: Sub-Agenten und Forks nutzen ihn, Claude über OpenRouter, Vercel und Zen wird gecacht, und die Anleitung für Visuals wird nur bei Bedarf gelesen.",
-   "Eine fehlgeschlagene Anfrage wird kurz wiederholt und der Chat sagt es, und eine Antwort, die nicht mehr ankommt, endet, statt hängen zu bleiben.",
-   "Wenn niemand Nyxs nutzt, tut es viel weniger: Plannutzung, PR-Prüfungen und Routinen fragen nicht mehr ab, und nach einer Minute ruhen die Szene des Themes, das Maskottchen und die Update-Karte.",
-   "Sprachserver und PowerShell-Hosts, die eine Weile ungenutzt sind, werden geschlossen und geben ihren Speicher frei; YouTube Music, zehn Minuten pausiert, gibt seine Seite frei und macht dort weiter, wo es war.",
-   "Das Terminal wird mit der GPU gezeichnet, sodass viel Ausgabe das Fenster etwa dreimal weniger belastet.",
-   "Tippen, das Ändern der Seitenleistenbreite, Builds, die Dateien schreiben, und eine Website im Seitenfeld lassen das Fenster keine unnötige Arbeit mehr wiederholen.",
-   "Einen Chat wieder öffnen und zu einer Sitzung zurückkehren geht schneller: Chats laden in einem Durchgang und die Code-Hervorhebung wird wiederverwendet.",
-   "Schreibt eine Sitzung einer anderen, kommt die Antwort von selbst zu ihr zurück."
+   "Mit Claude Code macht sich eine neue Sitzung schon bereit, während du ihre erste Nachricht tippst, sodass die erste Antwort früher kommt."
   ],
   "fixed": [
-   "Eine Website im Seitenfeld folgt beim Ziehen live seinem Rand, statt den Chat zu verdecken oder bis zum Loslassen ihre alte Breite zu behalten."
+   "Ein Befehl, der länger als zwei Minuten läuft, etwa ein Build oder ein Testlauf, beendet den Durchgang nicht mehr mit „Chunk timeout of 120000ms exceeded“ und bricht den Befehl nicht mehr ab."
+  ]
+ },
+ "0.9.10": {
+  "added": [
+   "Ein neuer Look für das Fenster: Titelleiste und Seitenleiste bilden einen Rahmen, und der Chat sitzt darin als Karte mit abgerundeter Ecke. Bei Glas-Themes ist der Rahmen aus einem Guss, ohne Naht."
+  ],
+  "improved": [
+   "Antworten des Modells beginnen früher: Jeder Schritt eines Durchgangs nutzt dieselbe Verbindung zum Anbieter, statt eine neue zu öffnen.",
+   "Durchgänge sind schneller bereit: Alles, worauf eine Anfrage wartet, wird gleichzeitig vorbereitet, und ein langer Chat wird nach dem vorherigen Durchgang zusammengefasst, statt den nächsten warten zu lassen.",
+   "Anfragen senden weniger Tokens und treffen öfter den Prompt-Cache: Subagenten und Forks nutzen ihn mit, Claude über OpenRouter, Vercel und Zen wird gecacht, und der Leitfaden für Visuals wird nur bei Bedarf gelesen.",
+   "Eine fehlgeschlagene Anfrage wird kurz wiederholt und der Chat zeigt das an, und eine Antwort, die nicht mehr ankommt, endet, statt hängen zu bleiben.",
+   "Wenn niemand es nutzt, tut Nyxs viel weniger: Plan-Nutzung, PR-Checks und Routinen fragen nicht mehr ab, und nach einer Minute ruhen die Szene des Themes, das Maskottchen und die Update-Karte.",
+   "Language Server und PowerShell-Hosts, die eine Weile ungenutzt sind, beenden sich und geben ihren Speicher frei; YouTube Music gibt nach zehn Minuten Pause seine Seite frei und macht dort weiter, wo es war.",
+   "Das Terminal zeichnet mit der GPU, sodass viel Ausgabe das Fenster etwa dreimal weniger belastet.",
+   "Tippen, die Seitenleiste in der Größe ändern, Builds, die Dateien schreiben, und eine Website im Seitenfeld lassen das Fenster keine unnötige Arbeit mehr wiederholen.",
+   "Einen Chat wieder öffnen und zu einer Sitzung zurückkehren geht schneller: Chats laden in einem Durchlauf und die Code-Hervorhebung wird wiederverwendet.",
+   "Wenn eine Sitzung einer anderen schreibt, kommt die Antwort von selbst zu ihr zurück."
+  ],
+  "fixed": [
+   "Eine Website im Seitenfeld folgt ihrem Rand live, während du ihn ziehst, statt den Chat zu verdecken oder ihre alte Breite zu behalten, bis du loslässt."
   ]
  },
  "0.9.9": {

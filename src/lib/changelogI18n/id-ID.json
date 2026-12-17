@@ -1,22 +1,33 @@
 {
- "0.9.10": {
+ "0.9.11": {
   "added": [
-   "Tampilan baru untuk jendela: bilah judul dan sidebar membentuk satu bingkai, dan chat ada di dalamnya sebagai kartu bersudut bulat. Dengan tema kaca, bingkainya utuh tanpa sambungan."
+   "Chat menampilkan seberapa cepat model menulis: langsung di baris status saat bekerja, dan rata-ratanya di balasan yang sudah selesai."
   ],
   "improved": [
-   "Balasan model mulai lebih cepat: setiap langkah dalam satu giliran memakai ulang satu koneksi ke penyedia, bukan membuka yang baru.",
-   "Giliran siap lebih cepat: semua yang ditunggu permintaan disiapkan sekaligus, dan chat panjang diringkas setelah giliran sebelumnya alih-alih membuat giliran berikutnya menunggu.",
-   "Permintaan mengirim lebih sedikit token dan lebih sering kena cache prompt: sub-agen dan fork memakainya ulang, Claude lewat OpenRouter, Vercel, dan Zen di-cache, dan panduan visual hanya dibaca saat perlu.",
-   "Permintaan yang gagal dicoba ulang sebentar dan chat memberi tahu, dan balasan yang berhenti datang diakhiri alih-alih menggantung.",
-   "Saat tak dipakai, Nyxs bekerja jauh lebih sedikit: penggunaan paket, pemeriksaan PR, dan rutinitas berhenti memeriksa, dan setelah semenit adegan tema, maskot, dan kartu pembaruan beristirahat.",
-   "Server bahasa dan host PowerShell yang lama tak dipakai ditutup dan membebaskan memori; YouTube Music yang dijeda sepuluh menit melepas halamannya dan lanjut dari posisi terakhir.",
-   "Terminal digambar dengan GPU, jadi keluaran berat kira-kira tiga kali lebih ringan bagi jendela.",
-   "Mengetik, mengubah lebar sidebar, build yang menulis file, dan situs yang terbuka di panel samping tak lagi membuat jendela mengulang kerja yang tak perlu.",
-   "Membuka lagi chat dan kembali ke sesi lebih cepat: chat dimuat sekali jalan dan penyorotan kode dipakai ulang.",
+   "Dengan Claude Code, sesi baru mulai bersiap saat kamu mengetik pesan pertamanya, jadi balasan pertama datang lebih cepat."
+  ],
+  "fixed": [
+   "Perintah yang berjalan lebih dari dua menit, seperti build atau menjalankan tes, tak lagi mengakhiri giliran dengan \"Chunk timeout of 120000ms exceeded\" dan membatalkan perintahnya."
+  ]
+ },
+ "0.9.10": {
+  "added": [
+   "Tampilan baru untuk jendela: bilah judul dan bilah samping membentuk satu bingkai, dan chat berada di dalamnya sebagai kartu bersudut bulat. Dengan tema kaca, bingkainya menyatu tanpa sambungan."
+  ],
+  "improved": [
+   "Balasan model mulai lebih cepat: setiap langkah dalam satu giliran memakai ulang satu koneksi ke penyedia, bukan membuka koneksi baru.",
+   "Giliran siap lebih cepat: semua yang ditunggu permintaan disiapkan sekaligus, dan chat panjang diringkas setelah giliran sebelumnya, bukan membuat giliran berikutnya menunggu.",
+   "Permintaan mengirim lebih sedikit token dan lebih sering memakai cache prompt: subagen dan fork memakainya ulang, Claude lewat OpenRouter, Vercel, dan Zen di-cache, dan panduan visual hanya dibaca saat diperlukan.",
+   "Permintaan yang gagal dicoba ulang sebentar dan chat memberi tahu, dan balasan yang berhenti datang diakhiri, bukan menggantung.",
+   "Saat tidak ada yang memakainya, Nyxs bekerja jauh lebih sedikit: pemakaian paket, pemeriksaan PR, dan rutinitas berhenti mengecek berkala, dan setelah satu menit adegan tema, maskot, dan kartu pembaruan beristirahat.",
+   "Server bahasa dan host PowerShell yang lama tak dipakai ditutup dan membebaskan memorinya; YouTube Music yang dijeda sepuluh menit melepas halamannya dan melanjutkan dari posisi terakhir.",
+   "Terminal menggambar dengan GPU, jadi output yang deras membebani jendela sekitar tiga kali lebih ringan.",
+   "Mengetik, mengubah ukuran bilah samping, build yang menulis file, dan situs yang terbuka di panel samping tak lagi membuat jendela mengulang pekerjaan yang tidak perlu.",
+   "Membuka lagi chat dan kembali ke sesi kini lebih cepat: chat dimuat sekali jalan dan penyorotan kode dipakai ulang.",
    "Saat satu sesi mengirim pesan ke sesi lain, balasannya kembali dengan sendirinya."
   ],
   "fixed": [
-   "Situs di panel samping mengikuti tepinya secara langsung saat ditarik, bukan menutupi chat atau tetap di lebar lama sampai dilepas."
+   "Situs di panel samping mengikuti tepinya secara langsung saat kamu menariknya, bukan menutupi chat atau mempertahankan lebar lamanya sampai kamu melepas."
   ]
  },
  "0.9.9": {

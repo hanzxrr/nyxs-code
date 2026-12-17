@@ -13,6 +13,165 @@ export interface ChangelogEntry {
 
 export const CHANGELOG: ChangelogEntry[] = [
   {
+    "version": "0.9.11",
+    "date": "December 16, 2026",
+    "added": [
+      "The chat shows how fast the model writes: live in the status line while it works, and the average on the finished reply."
+    ],
+    "improved": [
+      "With Claude Code, a new session starts getting ready as you type its first message, so the first reply comes sooner."
+    ],
+    "fixed": [
+      "A command that runs longer than two minutes, like a build or a test run, no longer ends the turn with \"Chunk timeout of 120000ms exceeded\" and cancels the command."
+    ],
+    "card": {
+      "v": 1,
+      "slides": [
+        {
+          "title": {
+            "en-US": "See how fast it writes",
+            "es-ES": "Velocidad de escritura",
+            "fr-FR": "Vitesse d'écriture",
+            "de-DE": "Schreibtempo im Blick",
+            "it-IT": "Velocità di scrittura",
+            "pt-BR": "Velocidade de escrita",
+            "id-ID": "Kecepatan menulis",
+            "ja-JP": "書く速さを表示",
+            "ko-KR": "작성 속도 표시",
+            "hi-IN": "लिखने की गति"
+          },
+          "desc": {
+            "en-US": "The status line shows tokens per second live, and each reply its average.",
+            "es-ES": "La línea de estado muestra los tokens por segundo y cada respuesta su media.",
+            "fr-FR": "La ligne d'état montre les jetons par seconde, et chaque réponse sa moyenne.",
+            "de-DE": "Die Statuszeile zeigt Tokens pro Sekunde, jede Antwort ihren Schnitt.",
+            "it-IT": "La riga di stato mostra i token al secondo e ogni risposta la sua media.",
+            "pt-BR": "A linha de status mostra tokens por segundo e cada resposta sua média.",
+            "id-ID": "Baris status menampilkan token per detik, dan tiap balasan rata-ratanya.",
+            "ja-JP": "ステータス行に毎秒のトークン数、各返信にその平均を表示します。",
+            "ko-KR": "상태 줄에 초당 토큰 수를, 각 답변에 평균을 보여 줍니다.",
+            "hi-IN": "स्टेटस लाइन में प्रति सेकंड टोकन, और हर जवाब में उसका औसत दिखता है।"
+          },
+          "scene": {
+            "kind": "mascot",
+            "steps": [
+              {
+                "pose": "think",
+                "label": {
+                  "en-US": "Thinking…",
+                  "es-ES": "Pensando…",
+                  "fr-FR": "Réflexion…",
+                  "de-DE": "Denkt nach…",
+                  "it-IT": "Ci penso…",
+                  "pt-BR": "Pensando…",
+                  "id-ID": "Berpikir…",
+                  "ja-JP": "考え中…",
+                  "ko-KR": "생각 중…",
+                  "hi-IN": "सोच रहा है…"
+                }
+              },
+              {
+                "pose": "code",
+                "label": {
+                  "en-US": "48 tok/s",
+                  "es-ES": "48 tok/s",
+                  "fr-FR": "48 tok/s",
+                  "de-DE": "48 tok/s",
+                  "it-IT": "48 tok/s",
+                  "pt-BR": "48 tok/s",
+                  "id-ID": "48 tok/s",
+                  "ja-JP": "48 tok/s",
+                  "ko-KR": "48 tok/s",
+                  "hi-IN": "48 tok/s"
+                }
+              }
+            ]
+          }
+        },
+        {
+          "title": {
+            "en-US": "Long builds keep going",
+            "es-ES": "Sin cortes en comandos",
+            "fr-FR": "Longs builds sans coupure",
+            "de-DE": "Lange Builds laufen durch",
+            "it-IT": "Build lunghi senza stop",
+            "pt-BR": "Builds longos sem cortes",
+            "id-ID": "Build lama tak terputus",
+            "ja-JP": "長いビルドも途切れない",
+            "ko-KR": "긴 빌드도 끊기지 않음",
+            "hi-IN": "लंबे बिल्ड अब नहीं रुकते"
+          },
+          "desc": {
+            "en-US": "A command over two minutes no longer ends the turn with a chunk timeout.",
+            "es-ES": "Un comando de más de dos minutos ya no corta el turno con un error de tiempo.",
+            "fr-FR": "Une commande de plus de deux minutes ne coupe plus le tour sur un délai dépassé.",
+            "de-DE": "Befehle über zwei Minuten beenden den Zug nicht mehr mit einem Timeout.",
+            "it-IT": "Un comando oltre i due minuti non chiude più il turno con un timeout.",
+            "pt-BR": "Um comando de mais de dois minutos não encerra mais o turno com timeout.",
+            "id-ID": "Perintah lebih dari dua menit tak lagi menghentikan giliran karena timeout.",
+            "ja-JP": "2分を超えるコマンドでも、タイムアウトでターンが終わらなくなりました。",
+            "ko-KR": "2분 넘는 명령도 더 이상 시간 초과로 턴이 끝나지 않습니다.",
+            "hi-IN": "दो मिनट से लंबा कमांड अब टाइमआउट से टर्न खत्म नहीं करता।"
+          },
+          "scene": {
+            "kind": "terminal",
+            "lines": [
+              { "kind": "cmd", "text": "cargo build --release" },
+              { "kind": "out", "text": "Compiling 412 crates…" },
+              { "kind": "ok", "text": "Finished in 3m 12s" }
+            ]
+          }
+        },
+        {
+          "title": {
+            "en-US": "Claude Code starts sooner",
+            "es-ES": "Claude Code arranca antes",
+            "fr-FR": "Claude Code part plus tôt",
+            "de-DE": "Claude Code startet eher",
+            "it-IT": "Claude Code parte prima",
+            "pt-BR": "Claude Code inicia antes",
+            "id-ID": "Claude Code lebih cepat",
+            "ja-JP": "Claude Code がすぐ起動",
+            "ko-KR": "Claude Code 더 빠른 시작",
+            "hi-IN": "Claude Code जल्दी शुरू"
+          },
+          "desc": {
+            "en-US": "In a new session it gets ready as you type, so the first reply comes sooner.",
+            "es-ES": "En una sesión nueva se prepara mientras escribes y la primera respuesta llega antes.",
+            "fr-FR": "Dans une nouvelle session, il se prépare pendant que vous tapez.",
+            "de-DE": "In einer neuen Sitzung startet es beim Tippen, die erste Antwort kommt früher.",
+            "it-IT": "In una nuova sessione si prepara mentre scrivi: la prima risposta arriva prima.",
+            "pt-BR": "Numa sessão nova ele se prepara enquanto você digita e responde antes.",
+            "id-ID": "Di sesi baru ia bersiap saat Anda mengetik, jadi balasan pertama lebih cepat.",
+            "ja-JP": "新しいセッションでは入力中に準備が始まり、最初の返信が早く届きます。",
+            "ko-KR": "새 세션에서는 입력하는 동안 준비해 첫 답변이 더 빨리 옵니다.",
+            "hi-IN": "नए सेशन में यह आपके टाइप करते ही तैयार होता है, पहला जवाब जल्दी आता है।"
+          },
+          "scene": {
+            "kind": "reactions",
+            "steps": [
+              {
+                "pose": "code",
+                "text": {
+                  "en-US": "fix the login bug",
+                  "es-ES": "arregla el login",
+                  "fr-FR": "corrige la connexion",
+                  "de-DE": "fix den login",
+                  "it-IT": "sistema il login",
+                  "pt-BR": "arruma o login",
+                  "id-ID": "perbaiki login",
+                  "ja-JP": "ログインを直して",
+                  "ko-KR": "로그인 고쳐 줘",
+                  "hi-IN": "लॉगिन ठीक करो"
+                }
+              }
+            ]
+          }
+        }
+      ]
+    }
+  },
+  {
     "version": "0.9.10",
     "date": "December 16, 2026",
     "added": [
