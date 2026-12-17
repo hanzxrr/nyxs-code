@@ -1,5 +1,5 @@
 import { isAutoApprovableReadOnly } from "./bashSafety";
-import { shadowDiff, shadowSnapshot, type ShadowDiff, type ShadowSnapshot, type ShellChange } from "./shellChanges";
+import { keepsShellChange, shadowDiff, shadowSnapshot, type ShadowDiff, type ShadowSnapshot, type ShellChange } from "./shellChanges";
 
 /** Tools that run a command, by the name a CLI agent gives them (Claude Code's own, or the Nyxs
  *  name `agentCli` maps another CLI's tool to). */
@@ -59,7 +59,7 @@ export function createCliShellWatch(
     const endedAt = now();
     if (!after || after === launch.tree) return;
     const files = await diff(workspace, launch.tree, after);
-    if (files?.length) record({ before: launch.tree, after, files, startedAt: launch.startedAt, endedAt });
+    if (keepsShellChange(files)) record({ before: launch.tree, after, files, startedAt: launch.startedAt, endedAt });
   };
 
   const take = (id: string) => {

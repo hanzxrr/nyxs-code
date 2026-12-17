@@ -17,6 +17,15 @@ export interface ShellChange {
   contested?: string[];
 }
 
+/** A command that changed more files than this (an unpacked archive, a decompiled app, a crawl's
+ *  downloads) isn't kept for rewind: its list of paths, saved with the session and held by the
+ *  page, ran to tens of MB a command and took the page past WebKit's memory limit. */
+export const MAX_SHELL_CHANGE_FILES = 1000;
+
+/** Whether a command's changes go into the session's history for rewind. */
+export const keepsShellChange = (files: string[] | undefined): files is string[] =>
+  !!files?.length && files.length <= MAX_SHELL_CHANGE_FILES;
+
 export type ShadowSnapshot = (workspace: string) => Promise<string | undefined>;
 /** The files that differ between two trees; undefined when that can't be told (a tree lost from
  *  the snapshots repository), which is not the same as "none". */
@@ -116,7 +125,7 @@ export function trackShellChanges(
     const endedAt = now();
     if (!after || after === before) return;
     const files = await diff(workspace, before, after);
-    if (files?.length) record({ before, after, files, startedAt, endedAt });
+    if (keepsShellChange(files)) record({ before, after, files, startedAt, endedAt });
   };
   // A background command's window closes when its process exits, so edits
   // other people make later in the turn aren't blamed on it.

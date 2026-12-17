@@ -7,7 +7,7 @@ beforeAll(() => loadVideoTools());
 
 vi.mock("@tauri-apps/api/core", () => ({ invoke: vi.fn(async () => null) }));
 
-const { trackShellChanges } = await import("@/lib/shellChanges");
+const { trackShellChanges, MAX_SHELL_CHANGE_FILES } = await import("@/lib/shellChanges");
 const { planShellRestore, restoreShellChanges, fileHistoryRecordShellChange, fileHistoryRewindPreview, fileHistoryRewind, emptyFileHistoryState } =
   await import("@/lib/fileHistory");
 const { invoke } = await import("@tauri-apps/api/core");
@@ -92,6 +92,8 @@ function bashTool(disk: Disk, shells = fakeShells()) {
         if (m) disk.set(m[1], m[2]);
         const rm = /^rm (\S+)$/.exec(input.command);
         if (rm) disk.delete(rm[1]);
+        const unpack = /^unpack (\d+)$/.exec(input.command);
+        for (let i = 0; unpack && i < Number(unpack[1]); i++) disk.set(`out/f${i}.java`, "x");
         if (!input.run_in_background) return "ok";
         const id = shells.nextId();
         shells.statuses.set(id, shells.launchStatus);
@@ -111,6 +113,20 @@ describe("trackShellChanges", () => {
     trackShellChanges(tools, "ws", (c) => changes.push(c), { ...shadow, now: () => (clock += 5) });
     await (tools.Bash.execute as unknown as Exec)({ command: "write gen.txt hi" }, opts);
     expect(changes).toEqual([{ before: "t0", after: "t1", files: ["gen.txt"], startedAt: 1005, endedAt: 1010 }]);
+  });
+
+  it("keeps no list for a command that changed thousands of files, which would bloat the session", async () => {
+    const disk: Disk = new Map();
+    const shadow = fakeShadow(disk);
+    const tools = bashTool(disk);
+    const changes: { files: string[] }[] = [];
+    trackShellChanges(tools, "ws", (c) => changes.push(c), shadow);
+    await (tools.Bash.execute as unknown as Exec)({ command: `unpack ${MAX_SHELL_CHANGE_FILES}` }, opts);
+    expect(changes).toHaveLength(1);
+    expect(changes[0].files).toHaveLength(MAX_SHELL_CHANGE_FILES);
+    disk.clear();
+    await (tools.Bash.execute as unknown as Exec)({ command: `unpack ${MAX_SHELL_CHANGE_FILES + 1}` }, opts);
+    expect(changes).toHaveLength(1);
   });
 
   it("skips read-only commands and commands that change nothing", async () => {
