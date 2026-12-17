@@ -162,8 +162,12 @@ function runNative(cwd, areas) {
 function dockerUp() {
   if (spawnSync("docker", ["info"], { stdio: "ignore", shell: win }).status === 0) return;
   if (!win) fail("Docker isn't running: start it and try again.");
-  const exe = path.join(process.env.ProgramFiles || "C:\\Program Files", "Docker", "Docker", "Docker Desktop.exe");
-  if (!existsSync(exe)) fail("Docker isn't running and Docker Desktop isn't installed.");
+  // Installed for all users, or for this user only (the installer's per-user option).
+  const exe = [
+    path.join(process.env.ProgramFiles || "C:\\Program Files", "Docker", "Docker", "Docker Desktop.exe"),
+    process.env.LOCALAPPDATA && path.join(process.env.LOCALAPPDATA, "Programs", "DockerDesktop", "Docker Desktop.exe"),
+  ].find((p) => p && existsSync(p));
+  if (!exe) fail("Docker isn't running and Docker Desktop isn't installed.");
   console.log("\n▶ Starting Docker Desktop…");
   spawn(exe, [], { detached: true, stdio: "ignore" }).unref();
   const until = Date.now() + 180_000;
