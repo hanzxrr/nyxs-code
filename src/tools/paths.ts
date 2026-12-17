@@ -66,6 +66,9 @@ export function isInside(child: string, parent: string): boolean {
 export interface AgentPathScope {
   id: string;
   extraRoots: string[];
+  /** The file tools may reach any folder of this PC, as the shell can (the permission mode that
+   *  skips the prompts): the project is where relative paths start, not a wall. */
+  anywhere?: boolean;
 }
 
 export function normalizeRoots(roots: string[]): string[] {
@@ -74,14 +77,14 @@ export function normalizeRoots(roots: string[]): string[] {
     .filter(Boolean);
 }
 
-export function resolvePath(p: string, workspace: string, extraRoots: string[] = []): string {
+export function resolvePath(p: string, workspace: string, extraRoots: string[] = [], anywhere = false): string {
   if (isRemotePath(workspace)) return resolveRemotePath(p, workspace, extraRoots);
   const base = normalizePath(workspace.replace(/[\\/]+$/, ""));
   const isAbsolute = /^[a-zA-Z]:[\\/]/.test(p) || p.startsWith("/") || p.startsWith("\\\\");
   const sep = isPosixPath(base) ? "/" : "\\";
   const raw = isAbsolute ? p : `${base}${sep}${p.replace(/^[\\/]+/, "")}`;
   const resolved = normalizePath(raw);
-  const allowed = isInside(resolved, base) || extraRoots.some((r) => isInside(resolved, r));
+  const allowed = anywhere || isInside(resolved, base) || extraRoots.some((r) => isInside(resolved, r));
   if (!allowed) {
     throw new Error(
       `Access denied: "${p}" is outside the project folder (${base}) and the other folders this session may use ` +

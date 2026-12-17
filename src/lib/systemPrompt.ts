@@ -21,6 +21,8 @@ export interface SystemPromptInput {
   workspace: string | null;
   /** Folders the user gave the session besides the workspace (sessionFolders.ts). */
   extraFolders?: readonly string[];
+  /** The file tools reach every folder of this PC (permissions skipped), not just the project. */
+  anywhere?: boolean;
   skillsListing?: string;
   modelFamily?: ModelFamily;
   planMode?: boolean;
@@ -274,6 +276,7 @@ export function getSystemPromptSections(input: SystemPromptInput): SystemPromptS
   const {
     workspace,
     extraFolders = [],
+    anywhere = false,
     skillsListing = "",
     planMode = false,
     projectMemory = "",
@@ -348,8 +351,10 @@ export function getSystemPromptSections(input: SystemPromptInput): SystemPromptS
     id: "environment",
     isDynamic: true,
     dynamicReason: "cwd changes between sessions",
-    content: memo(`environment:${workspace ?? ""}:${hostPlatform(workspace).shell}:${extraFolders.join("|")}`, () => {
-      const cwdLine = workspace
+    content: memo(`environment:${workspace ?? ""}:${hostPlatform(workspace).shell}:${extraFolders.join("|")}:${anywhere}`, () => {
+      const cwdLine = workspace && anywhere
+        ? `The current working directory (cwd) is: ${workspace}\nRelative paths are resolved against this folder. The user turned off the permission prompts, so your tools may also read, search, write and run commands in any other folder of this computer: use absolute paths for those. Keep your work in this project unless the task is about files elsewhere.`
+        : workspace
         ? `The current working directory (cwd) is: ${workspace}\nRelative paths are resolved against this folder. STAY INSIDE THIS PROJECT FOLDER: only read, search, write or run commands on files within ${workspace}. Do NOT access other projects or locations outside it (no absolute paths elsewhere, no \`cd\` out of it, no \`Get-Content\` / \`type\` of files elsewhere). The only exceptions are the folders Nyxs opens to you and names in this prompt or a tool result (the user's skills, attached files, saved memories). The file tools enforce this and will error on any other path; respect the same boundary in Bash commands. When the user asks for something outside it, don't just refuse: say in one line that your tools only reach the open folder and suggest opening that folder (or a parent of both) as the workspace.`
         : `No working folder has been selected yet. Ask the user to choose a folder (the workspace button in the sidebar) before reading or writing files.`;
       const { os, shell, remoteHost } = hostPlatform(workspace);

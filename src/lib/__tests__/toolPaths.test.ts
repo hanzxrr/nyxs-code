@@ -25,6 +25,27 @@ describe("resolvePath on a macOS or Linux project", () => {
   });
 });
 
+describe("resolvePath when the permission prompts are skipped", () => {
+  it("reaches any folder of the PC, the project still the start of relative paths", () => {
+    expect(resolvePath("/Users/me/engagements/x/notes.md", "/Users/me/proj", [], true)).toBe("/Users/me/engagements/x/notes.md");
+    expect(resolvePath("../other/x", "/Users/me/proj", [], true)).toBe("/Users/me/other/x");
+    expect(resolvePath("C:\\Windows\\win.ini", "E:\\ws", [], true)).toBe("C:\\Windows\\win.ini");
+    expect(resolvePath("src/a.ts", "/Users/me/proj", [], true)).toBe("/Users/me/proj/src/a.ts");
+  });
+
+  it("stays in the project otherwise", () => {
+    expect(() => resolvePath("/Users/me/engagements/x/notes.md", "/Users/me/proj", [], false)).toThrow(/outside the project folder/);
+  });
+});
+
+describe("fileSystemRoot", () => {
+  it("is / on macOS and Linux and the drive on Windows", async () => {
+    const { fileSystemRoot } = await import("@/lib/turnRequest");
+    expect(fileSystemRoot("/Users/me/proj")).toBe("/");
+    expect(fileSystemRoot("E:\\ws\\app")).toBe("E:\\");
+  });
+});
+
 describe("resolvePath on Windows, UNC and remote projects", () => {
   it("still works with drive letters, case-insensitively", () => {
     expect(resolvePath("src/a.ts", "E:\\ws")).toBe("E:\\ws\\src\\a.ts");

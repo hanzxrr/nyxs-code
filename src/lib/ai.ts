@@ -134,6 +134,7 @@ export interface ChatPrefixSummary {
   keep: number;
   workspace: string | null;
   planMode: boolean;
+  permissionMode?: StreamChatOptions["permissionMode"];
   confirmBeforeWrite: boolean;
   effort: EffortLevel;
   sessionKey?: string;
@@ -154,6 +155,7 @@ export async function summarizeChatPrefix(o: ChatPrefixSummary): Promise<string>
       signal: o.signal,
       workspace: o.workspace,
       planMode: o.planMode,
+      permissionMode: o.permissionMode,
       confirmBeforeWrite: o.confirmBeforeWrite,
       effort: o.effort,
       sessionKey: o.sessionKey,

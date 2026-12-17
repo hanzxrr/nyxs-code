@@ -78,12 +78,14 @@ export function createToolContext(toolOptions: BuildToolsOptions) {
   } = toolOptions;
   const scope = pathScope?.id ?? workspace;
   const extraRoots = normalizeRoots(pathScope?.extraRoots ?? []);
-  const resolve = (p: string): string => resolvePath(p, workspace, extraRoots);
+  // Read at each call: the scope is set up while the turn starts.
+  const anywhere = () => !isRemotePath(workspace) && !!pathScope?.anywhere;
+  const resolve = (p: string): string => resolvePath(p, workspace, extraRoots, anywhere());
   // Reading also reaches Claude Code's memory for this project, whose files the prompt points at;
   // it is a folder of this PC, so not for a remote project.
   const resolveRead = (p: string): string => {
     const memory = isRemotePath(workspace) ? undefined : claudeMemoryDir(workspace);
-    return resolvePath(p, workspace, [...extraRoots, ...commandLogRoots, ...normalizeRoots(memory ? [memory] : [])]);
+    return resolvePath(p, workspace, [...extraRoots, ...commandLogRoots, ...normalizeRoots(memory ? [memory] : [])], anywhere());
   };
 
   /** What the permission gate gets for a file: the path as the model wrote it, where it

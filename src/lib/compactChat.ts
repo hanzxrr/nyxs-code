@@ -76,6 +76,7 @@ export async function compactChat(o: CompactOptions): Promise<ChatPatch | "tooSh
       keep: chatHistory(msgs.slice(upTo)).history.length,
       workspace: o.workspace,
       planMode: o.planMode,
+      permissionMode: chat.permissionMode,
       confirmBeforeWrite: o.confirmBeforeWrite ?? false,
       effort: o.effort,
       sessionKey: chat.id,
