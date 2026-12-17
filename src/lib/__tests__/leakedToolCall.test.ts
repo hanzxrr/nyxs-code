@@ -57,6 +57,24 @@ describe("calls left as <tool_code> text", () => {
     expect(JSON.stringify(parseMessage(example).segments)).toContain("parameter name");
   });
 
+  it("leave a reply that talks about the format whole", () => {
+    const replies = [
+      // In an inline code span, inside a sentence.
+      'The format is `<bash><parameter name="command">ls</parameter></bash>` and the rest of the explanation follows.',
+      // In a ~~~ fence.
+      'Example:\n~~~xml\n<bash>\n<parameter name="command">ls</parameter>\n</bash>\n~~~\nAnd the explanation goes on here.',
+      // A line that starts with Java's diamond, with prose after it.
+      "In Java:\n<> is the diamond operator and lets the compiler infer the types.\nMore important text.",
+      // A block on its own line, with prose after it: an example, not the end of the reply.
+      'Write it like this:\n<bash>\n<parameter name="command">ls</parameter>\n</bash>\nThen run the next step.',
+    ];
+    for (const content of replies) {
+      expect(endsWithLeakedToolCall([{ role: "assistant", content }])).toBe(false);
+      expect(withoutLeakedToolCalls([{ role: "assistant", content }])[0].content).toBe(content);
+      expect(JSON.stringify(parseMessage(content).segments)).toContain(content.slice(-12));
+    }
+  });
+
   it("are cut from the reply the model sees again and from the chat", () => {
     const [m] = withoutLeakedToolCalls([{ role: "assistant", content: asCode }]);
     expect(m.content).toBe("Saya cek konteks string itu.");

@@ -6,14 +6,21 @@ export const LEAKED_TOOL_CALL_RE = /<\/?\s*｜DSML｜[^<>]*>/g;
 
 /** The other text form calls come in: `<tool_code>`, a tag such as `<bash>` or
  *  `<invoke name="…">` holding `<parameter name="…">` lines, or a call whose tags lost their names
- *  (a line `<>: code`, then `</>`). Everything from its first tag on is the call, not the reply. */
-const LEAKED_CALL_BLOCK_RE = /<tool_code>|<[A-Za-z_][\w-]*(?:\s+name="[^"]*")?>\s*<parameter name="[^"]*">|^<>(?=[:\s])/gm;
+ *  (a line `<>: code`, then `</>`). It opens a line of its own: the same tags inside a sentence or
+ *  an inline code span are prose about them. */
+const LEAKED_CALL_BLOCK_RE = /^([ \t]*)(?:<tool_code>|<[A-Za-z_][\w-]*(?:\s+name="[^"]*")?>\s*<parameter name="[^"]*">|<>(?=[:\s]))/gm;
 
-/** Where the first such call starts, outside a code block (where it is an example), or -1. */
+/** A leaked call is the end of the reply: from its first tag on there is only markup, so the text
+ *  ends on a closing tag. A block followed by more prose is an example the reply goes on about. */
+const ENDS_ON_CLOSING_TAG_RE = /<\/[\w-]*>\s*$/;
+
+/** Where the call the reply ends with starts, outside a code block (where it is an example), or -1.
+ *  This text is cut from the chat and the history, so a false match would hide part of a reply. */
 function leakedBlockStart(text: string): number {
+  if (!ENDS_ON_CLOSING_TAG_RE.test(text)) return -1;
   for (const m of text.matchAll(LEAKED_CALL_BLOCK_RE)) {
-    const fences = text.slice(0, m.index).match(/^\s*```/gm)?.length ?? 0;
-    if (fences % 2 === 0) return m.index;
+    const fences = text.slice(0, m.index).match(/^\s*(?:```|~~~)/gm)?.length ?? 0;
+    if (fences % 2 === 0) return m.index + m[1].length;
   }
   return -1;
 }
