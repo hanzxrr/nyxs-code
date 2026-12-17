@@ -459,6 +459,41 @@ describe("runAgentTurn", () => {
     expect(out).toContain("Done.");
   });
 
+  const skipWaits = (r: unknown) => {
+    // As above: skip the real wait between the tries.
+    if (!r) return vi.useRealTimers();
+    vi.useFakeTimers();
+    queueMicrotask(() => void vi.advanceTimersByTimeAsync((r as { waitMs?: number }).waitMs ?? 0));
+  };
+  const cutBody = () => ({
+    type: "error",
+    error: Object.assign(new Error("Failed to process successful response"), { cause: new Error("error decoding response body") }),
+  });
+
+  it("goes on from a reply the connection cut while it was written, keeping what it said", async () => {
+    const { model, prompts } = scripted((_p, n) =>
+      n === 1 ? [...text("Half an answer"), cutBody()] : [...text("the rest."), finish("stop")],
+    );
+    const { out, saved } = await run(model, {}, { onRetrying: skipWaits });
+    expect(prompts).toHaveLength(2);
+    const again = JSON.stringify(prompts[1].slice(-2));
+    expect(again).toContain("Half an answer");
+    expect(again).toContain("connection to the model dropped");
+    expect(out).toContain("Half an answer");
+    expect(out).toContain("the rest.");
+    expect(JSON.stringify(saved.at(-1))).toContain("Half an answer");
+  });
+
+  it("doesn't ask again once a cut step had a whole tool call, which ran", async () => {
+    const echo = tool({ description: "echo", inputSchema: z.object({ n: z.number() }), execute: async ({ n }) => `echo ${n}` });
+    const { model, prompts } = scripted((_p, n) =>
+      n === 1 ? [...text("Running it"), call("c1", "Echo", { n: 1 }), cutBody()] : [...text("Done."), finish("stop")],
+    );
+    const outcome = await run(model, { Echo: echo }, { onRetrying: skipWaits }).then(() => "returned", () => "threw");
+    expect(outcome).toBe("threw");
+    expect(prompts).toHaveLength(1);
+  });
+
   it("keeps a breakpoint where the last step's was, within Anthropic's four", async () => {
     const echo = tool({ description: "echo", inputSchema: z.object({ n: z.number() }), execute: async ({ n }) => `echo ${n}` });
     const { model, prompts } = scripted((_p, n) => (n < 3 ? [call(`c${n}`, "Echo", { n }), finish("tool-calls")] : [...text("Done."), finish("stop")]));

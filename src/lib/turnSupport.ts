@@ -199,7 +199,9 @@ const CONTEXT_OVERFLOW_RE =
   /prompt is too long|context[_ ]length|context window|maximum context|too many tokens|exceeds? the (?:model'?s? )?(?:maximum|context)|input is too long|request too large|reduce the length|token limit/i;
 // "error sending request" is how reqwest (model_fetch, Tauri's HTTP plugin) reports a request that
 // never reached the provider (connection dropped, DNS, TLS handshake): the same request can go again.
-const TRANSIENT_STREAM_RE = /overloaded|rate.?limit|temporarily unavailable|timeout|timed out|ECONNRESET|ECONNREFUSED|ENOTFOUND|EAI_AGAIN|socket hang up|network|error sending request|fetch failed|connection (?:reset|closed|refused)|502|503|504|529/i;
+// "error decoding response body" is reqwest's for a reply cut while it streamed in, which the AI SDK
+// reports as "Failed to process successful response".
+const TRANSIENT_STREAM_RE = /overloaded|rate.?limit|temporarily unavailable|timeout|timed out|ECONNRESET|ECONNREFUSED|ENOTFOUND|EAI_AGAIN|socket hang up|network|error sending request|error decoding response body|request or response body error|Failed to process successful response|fetch failed|connection (?:reset|closed|refused)|502|503|504|529/i;
 
 function errorText(err: unknown): string {
   if (!err) return "";

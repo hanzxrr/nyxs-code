@@ -159,6 +159,10 @@ export function defaultAgentTurnDeps(): AgentTurnDeps {
   return { isTauri, buildModel: defaultBuildModel };
 }
 
+/** After a reply cut by a dropped connection, kept as far as it got. */
+export const CUT_REPLY_PROMPT =
+  "[The connection to the model dropped while you were writing the reply above, so it stops there and none of its tool calls ran. Go on from where it stopped; don't repeat what it already says.]";
+
 export async function runAgentTurn(chatOptions: StreamChatOptions, deps: AgentTurnDeps): Promise<string> {
   // Runs however the turn ends: done, aborted or failed.
   const cleanup: Array<() => Promise<void>> = [];
@@ -544,6 +548,9 @@ async function agentTurn(
         }
         // Nothing of the step that failed reached the reply: asking again can't repeat any of it.
         const stepUntouched = !st.stepText && !st.stepReasoning && !st.stepActed;
+        // Or it was cut while it wrote, before any of its tool calls was whole: none of it ran, so
+        // what it showed can stay and the model go on from there.
+        const cutBeforeCalls = !stepUntouched && !st.stepCalled;
         if (overflowRetries < MAX_OVERFLOW_RETRIES && isContextOverflowError(err)) {
           overflowRetries++;
           // The steps this pass already took stay: the next pass goes on from them rather than
@@ -556,14 +563,21 @@ async function agentTurn(
             persistFailed(err);
             throw err;
           }
-        } else if (transientRetries < TRANSIENT_RETRY_DELAYS_MS.length && stepUntouched && isTransientStreamError(err)) {
+        } else if (transientRetries < TRANSIENT_RETRY_DELAYS_MS.length && (stepUntouched || cutBeforeCalls) && isTransientStreamError(err)) {
           // A dropped connection deep into a long turn used to end it: the steps already taken
           // stay, as after an overflow, and the turn goes on from them after a short wait.
           const wait = TRANSIENT_RETRY_DELAYS_MS[transientRetries++];
           const done = mergePass(passSteps);
           passSteps = [];
-          convo = [...convo, ...done];
-          turnMessages.push(...done);
+          const said = cutBeforeCalls && st.stepText.trim() ? st.stepText.trimEnd() : "";
+          const cut: ModelMessage[] = said ? [{ role: "assistant", content: said }] : [];
+          const goOn: ModelMessage[] = said ? [{ role: "user", content: CUT_REPLY_PROMPT }] : [];
+          convo = [...convo, ...done, ...cut, ...goOn];
+          turnMessages.push(...done, ...cut);
+          st.stepActed = false;
+          st.stepCalled = false;
+          st.stepReasoning = "";
+          if (cutBeforeCalls) emit("\n\n");
           // The wait used to pass in silence; the reply says it will try again, and when.
           onRetrying?.({ rateLimited: isRateLimitError(err), waitMs: wait });
           await abortableDelay(wait, signal);

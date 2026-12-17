@@ -68,6 +68,8 @@ export interface TurnStreamState {
   stepText: string;
   /** The step being streamed showed the user some text or started a tool call. */
   stepActed: boolean;
+  /** The step being streamed finished writing a tool call, which the SDK then runs. */
+  stepCalled: boolean;
   /** The same for the last finished step: one that ran out of output tokens without it only thought. */
   lastStepActed: boolean;
   /** Tool calls of the last finished step that never ran: it ended for a reason (the output limit)
@@ -97,6 +99,7 @@ export function newTurnStreamState(): TurnStreamState {
     stepCount: 0,
     stepText: "",
     stepActed: false,
+    stepCalled: false,
     lastStepActed: false,
     lastStepCutCalls: 0,
     stepReasoning: "",
@@ -295,6 +298,7 @@ export async function processTurnStream(
         state.lastStepActed = state.stepActed;
         state.lastStepReasoning = state.stepReasoning;
         state.stepActed = false;
+        state.stepCalled = false;
         state.stepReasoning = "";
         state.stepCount++;
         state.outputTokens += outputOf(part.usage);
@@ -320,6 +324,7 @@ export async function processTurnStream(
       }
       case "tool-call": {
         state.stepActed = true;
+        state.stepCalled = true;
         state.toolCalls.set(part.toolCallId, { name: part.toolName, input: part.input });
         if (!part.providerExecuted) unansweredCalls.add(part.toolCallId);
         if (part.toolName === "TodoWrite") {
@@ -415,6 +420,12 @@ export async function processTurnStream(
         state.finishReason = part.finishReason;
         break;
       case "error":
+        // A call the model was still writing never runs: its card shows it stopped.
+        for (const id of unansweredCalls) {
+          if (state.toolCalls.has(id)) continue;
+          stampToolEnd(state, sinks, id);
+          emit(stoppedToolMarker(id));
+        }
         throw part.error instanceof Error ? part.error : new Error(streamErrorMessage(part.error));
       case "abort":
         // A turn that returned would be saved and shown as finished.
