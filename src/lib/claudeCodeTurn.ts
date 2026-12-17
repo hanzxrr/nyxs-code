@@ -503,6 +503,11 @@ async function startOrTake(t: ClaudeCodeTurn, resumeId: string | undefined, resu
   const ephemeral = Boolean(t.ephemeral);
   // Ultracode (dynamic-workflow orchestration) for the chat's own turns, not background helpers.
   const ultracode = !noTools && !ephemeral && ultracodeOn() && ultracodeAvailableFor(t.model.apiModel);
+  // Every turn reads these, also one that reuses its live process: they start together, so the
+  // wait before the message goes is the slowest read rather than their sum.
+  const userProfileRead = ephemeral ? Promise.resolve("") : currentUserProfilePrompt();
+  const memoryRead = !ephemeral && workspace ? cachedNyxsMemory(workspace).catch(() => "") : Promise.resolve("");
+  const sessionEnvRead = ephemeral ? Promise.resolve(undefined) : envForSession(t.chatKey).catch(() => undefined);
   // The settings of the chat's own folder, which may not be the one open in the app (a session
   // woken in the background).
   const folder = await settingsFor(workspace).catch(() => null);
@@ -559,17 +564,17 @@ async function startOrTake(t: ClaudeCodeTurn, resumeId: string | undefined, resu
   const connectorToolVersions = connectorServers.map((s) => mcpToolsVersion(s.id));
   // Background helpers (titles, suggestions) don't answer the user, so they don't draw previews.
   // Claude Code loads CLAUDE.md and AGENTS.md itself, but not NYXS.md, so that goes in here too.
-  const userProfile = ephemeral ? "" : await currentUserProfilePrompt();
+  const userProfile = await userProfileRead;
   const appendSystemPrompt = ephemeral
     ? null
     : appendPromptFor(
         [LANGUAGE_RULE, USER_TRUST_PROMPT, ...(inlineVisualsEnabled(workspace) ? [VISUAL_PREVIEW_PROMPT] : []), ...(userProfile ? [userProfile] : []), ...(sessions ? [CLAUDE_SESSIONS_PROMPT, projectRoleOf(t.chatKey) ? "" : unrelatedTaskPrompt(unrelatedTaskPolicy(workspace), { createSession: `mcp__${SESSIONS_MCP_SERVER}__create_session`, proposeTask: `mcp__${SESSIONS_MCP_SERVER}__propose_task` }), artifactsEnabled(workspace) ? artifactsPrompt(`mcp__${ARTIFACTS_MCP_SERVER}__${CREATE_ARTIFACT_MCP_TOOL}`) : "", projectPromptFor(t.chatKey, mcpNamer(`mcp__${SESSIONS_MCP_SERVER}__`))].filter(Boolean) : []), ...(video ? [CLI_VIDEO_PROMPT] : []), ...(nyxsConnectors.length ? [connectorsPrompt(nyxsConnectors)] : []), ...(withheldGoogle.length ? [withheldGoogleNote(withheldGoogle)] : []), ...(noTools ? [] : [PR_CREATED_PROMPT])].join("\n\n"),
-        workspace ? await cachedNyxsMemory(workspace).catch(() => "") : "",
+        await memoryRead,
         remoteHostOf(workspace) && hostPlatform(workspace).os === "Windows" ? REMOTE_WINDOWS_PROMPT_LIMIT : undefined,
       );
   // A session started from a saved environment runs Claude Code with its variables; changing
   // them starts a fresh process (resuming the session) instead of reusing the old one.
-  const sessionEnv = ephemeral ? undefined : await envForSession(t.chatKey).catch(() => undefined);
+  const sessionEnv = await sessionEnvRead;
   // The connectors of the user's claude.ai account load into every run otherwise, their tool
   // list and instructions with them; --strict-mcp-config doesn't reach them.
   const connectors = (settings as { claudeAiConnectors?: boolean }).claudeAiConnectors === true;
