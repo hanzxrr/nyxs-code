@@ -261,6 +261,19 @@ export function patchFileStats(patch: string): { path: string; added: number; re
   });
 }
 
+/** What a file the agent is about to change holds now, for its card's diff; null when it can't
+ *  be read, and also outside the folders the project's tools reach: the tool itself says why it
+ *  refuses such a path, so the card must not fail the turn first. */
+async function currentContents(filePath: string, workspace: string): Promise<string | null> {
+  let path: string;
+  try {
+    path = resolvePath(filePath, workspace);
+  } catch {
+    return null;
+  }
+  return readFileContents(path);
+}
+
 export async function buildToolDetail(
   toolName: string,
   input: unknown,
@@ -281,7 +294,7 @@ export async function buildToolDetail(
 
     let diff = edits.flatMap((e, idx) => [...(idx > 0 ? [{ type: "hunk" as const, text: "⋯" }] : []), ...lineDiff(e.old_string, e.new_string)]);
     if (workspace) {
-      const contents = await readFileContents(resolvePath(String(i.file_path ?? ""), workspace));
+      const contents = await currentContents(String(i.file_path ?? ""), workspace);
       const patch = contents !== null ? buildPatchDiff(contents, edits) : null;
       if (patch) diff = patch;
     }
@@ -311,7 +324,7 @@ export async function buildToolDetail(
     // Overwriting a file only changes what differs. If it was already written by the time we
     // read it (same content), there is nothing left to compare against: count it as new.
     if (workspace) {
-      const contents = await readFileContents(resolvePath(String(i.file_path ?? ""), workspace));
+      const contents = await currentContents(String(i.file_path ?? ""), workspace);
       const next = content.replace(/\r\n/g, "\n").replace(/\n$/, "");
       const patch = contents !== null && contents !== next ? buildPatchDiff(contents, [{ old_string: contents, new_string: next }]) : null;
       if (patch) return { name, detail, ...diffStatsOf(patch), diff: patch };

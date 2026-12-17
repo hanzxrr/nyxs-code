@@ -12,6 +12,13 @@ describe("edit line counts", () => {
     expect({ added: d.added, removed: d.removed }).toEqual({ added: 3, removed: 3 });
   });
 
+  it("builds the card of an edit outside the project instead of failing the turn", async () => {
+    const edit = await buildToolDetail("Edit", { file_path: "/elsewhere/a.py", old_string: "a", new_string: "b" }, "/ws");
+    expect({ added: edit.added, removed: edit.removed }).toEqual({ added: 1, removed: 1 });
+    const write = await buildToolDetail("Write", { file_path: "/elsewhere/b.py", content: "x\ny" }, "/ws");
+    expect({ added: write.added, removed: write.removed }).toEqual({ added: 2, removed: 0 });
+  });
+
   it("counts a pure insertion as additions only", async () => {
     const d = await buildToolDetail("Edit", { file_path: "a.ts", old_string: "a\nb", new_string: "a\nx\ny\nb" });
     expect({ added: d.added, removed: d.removed }).toEqual({ added: 2, removed: 0 });
