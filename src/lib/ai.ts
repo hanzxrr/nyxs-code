@@ -278,6 +278,8 @@ export async function streamChat(chatOptions: StreamChatOptions): Promise<string
         onChunk,
         onTool,
         onUsage,
+        onWritten: chatOptions.onWritten,
+        onModelCall: chatOptions.onModelCall,
         onContext,
         onTodos,
         onPlan,

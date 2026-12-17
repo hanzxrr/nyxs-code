@@ -16,6 +16,7 @@ import { claudeViaGateway } from "./providerFetch";
 import { costFromPrice, priceForModel } from "./pricing";
 import type { CacheStats } from "./turnInput";
 import type { TurnStreamState } from "./turnStream";
+import { createCallTimer, type ModelCall } from "./genSpeed";
 
 export function timingEnabled(): boolean {
   try {
@@ -85,6 +86,49 @@ export function reportTurnTiming(t: TurnTiming): void {
  *  compaction handle runaway turns), high enough that a model making one tool call per step
  *  still finishes a long task. */
 export const MAX_AGENT_STEPS = 250;
+
+export interface GenerationSinks {
+  /** Characters of text, reasoning or a tool's input, as they arrive. */
+  onWritten?: (chars: number) => void;
+  /** A model call ended: its output tokens and writing time. */
+  onModelCall?: (call: ModelCall) => void;
+}
+
+/** Times each model call where its pieces arrive (genSpeed.ts). It goes first among the
+ *  transforms: the smoothing after it holds text back, and the turn awaits as it reads. */
+export const generationTimer = (sinks: GenerationSinks): ReturnType<typeof smoothStream> => () => {
+  const timer = createCallTimer((call) => sinks.onModelCall?.(call));
+  const streamedInputs = new Set<string>();
+  return new TransformStream({
+    transform(part, controller) {
+      switch (part.type) {
+        case "text-delta":
+        case "reasoning-delta":
+          timer.generated();
+          sinks.onWritten?.(part.text.length);
+          break;
+        case "tool-input-start":
+          timer.generated();
+          streamedInputs.add(part.id);
+          break;
+        case "tool-input-delta":
+          timer.generated();
+          sinks.onWritten?.(part.delta.length);
+          break;
+        case "tool-call":
+          timer.generated();
+          // A call whose input came whole: its characters count once, here.
+          if (!streamedInputs.has(part.toolCallId)) sinks.onWritten?.(JSON.stringify(part.input ?? {}).length);
+          break;
+        case "finish-step":
+          timer.ended(part.usage?.outputTokens ?? 0);
+          streamedInputs.clear();
+          break;
+      }
+      controller.enqueue(part);
+    },
+  });
+};
 
 const SMOOTH_DELAY_MS = 5;
 const SMOOTH_MAX_LAG_MS = 120;

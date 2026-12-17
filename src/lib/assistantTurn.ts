@@ -10,6 +10,7 @@ import type { AskAnswer, AskQuestion } from "@/lib/agentTools";
 import type { BackgroundShellEvent } from "@/lib/backgroundWake";
 import { compactionBeforeReply, interruptedReply, withCompactionSplit, withNextSegment, withoutEmptyReply } from "@/lib/chatMessages";
 import { closeOpenTools } from "@/lib/toolMarkers";
+import { createGenClock, endLiveGenClock, startLiveGenClock } from "@/lib/genSpeed";
 import type { Chat } from "@/lib/chatStore";
 import type { EffortLevel } from "@/lib/effort";
 import { getLanguage, getTranslations, localizedError } from "@/lib/i18n";
@@ -282,6 +283,14 @@ export async function runAssistantTurn(turn: AssistantTurn, env: TurnEnv): Promi
         return { ...m, reasoningData: rd, reasoningTimes };
       }),
   }, Date.now, chatId);
+  // How fast the model writes: live in the status line, its average in the reply's footer. The
+  // stream reports what arrives (onWritten); for an agent CLI that doesn't, the reply's own text.
+  const genClock = createGenClock();
+  startLiveGenClock(chatId, genClock);
+  let streamReportsWriting = false;
+  const noteReplyText = (chars: number) => {
+    if (!streamReportsWriting) genClock.note(chars);
+  };
   // The room is the project's, wherever the session works (its own worktree).
   const roomWs = turn.sessionWorkspace ?? workspace;
   const baseInbox = withRoomMail(env.queue.inboxFor(chatId), chatId, roomWs);
@@ -370,6 +379,7 @@ export async function runAssistantTurn(turn: AssistantTurn, env: TurnEnv): Promi
       history: turn.history,
       settings: env.settings,
       onChunk: (delta) => {
+        noteReplyText(delta.length);
         stream.content(delta);
         scanDeclaredPrs(delta);
       },
@@ -389,6 +399,15 @@ export async function runAssistantTurn(turn: AssistantTurn, env: TurnEnv): Promi
         env.patchMessage(chatId, owner, (m) => ({ ...m, toolData: { ...(m.toolData ?? {}), [id]: detail } }));
       },
       onUsage: (tokens) => patchReply((m) => ({ ...m, tokens })),
+      onWritten: (chars) => {
+        streamReportsWriting = true;
+        genClock.note(chars);
+      },
+      onModelCall: (call) => {
+        genClock.call(call);
+        const writing = genClock.writing();
+        patchReply((m) => ({ ...m, writing }));
+      },
       onContext,
       planMode: mode === "plan",
       permissionMode: mode,
@@ -425,7 +444,10 @@ export async function runAssistantTurn(turn: AssistantTurn, env: TurnEnv): Promi
       confirmBeforeWrite: mode === "ask",
       askUser: (questions) => env.askUser(chatId, questions),
       thinking: turn.thinking,
-      onReasoning: stream.reasoning,
+      onReasoning: (id, delta) => {
+        noteReplyText(delta.length);
+        stream.reasoning(id, delta);
+      },
       onMessages: (msgs, segment) =>
         env.patchMessage(chatId, segment === undefined ? assistantId : segmentIds[segment] ?? assistantId, (m) => ({ ...m, responseMessages: msgs })),
       onCacheStats: (stats) => {
@@ -506,6 +528,7 @@ export async function runAssistantTurn(turn: AssistantTurn, env: TurnEnv): Promi
       if (err instanceof MissingKeyError) env.openProviderSettings();
     }
   } finally {
+    endLiveGenClock(chatId, genClock);
     void agentWrites?.finish();
     fileActivity.end(chatId);
     if (resumable) forgetApiTurn(chatId);

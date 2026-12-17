@@ -233,6 +233,50 @@ describe("what Claude Code is started with", () => {
     result(sessionId);
   };
 
+  it("times each API message from its first event to its last, with the tokens it reports", async () => {
+    let t = 1_000_000;
+    const clock = vi.spyOn(Date, "now").mockImplementation(() => t);
+    const calls: { tokens: number; ms: number }[] = [];
+    const written: number[] = [];
+    // Each line a moment apart, as the CLI writes them.
+    const later = () => new Promise((r) => setTimeout(r, 0));
+    fake.onUser = () =>
+      void (async () => {
+        init("sess-speed");
+        await later();
+        messageStart(10, 0);
+        await later();
+        t += 200;
+        textDelta("Hola, ");
+        await later();
+        t += 1000;
+        textDelta("mundo.");
+        await later();
+        t += 100;
+        messageEnd(60);
+        await later();
+        t += 5000;
+        result("sess-speed");
+      })();
+    try {
+      await streamClaudeCode({
+        model: opus,
+        history: [userTurn("hola")],
+        workspace: "C:/ws-speed",
+        planMode: false,
+        effort: "medium",
+        onChunk: () => {},
+        onWritten: (n) => written.push(n),
+        onModelCall: (c) => calls.push(c),
+      });
+    } finally {
+      clock.mockRestore();
+    }
+    // From the first delta to the last: the wait before it and the end after it don't count.
+    expect(calls).toEqual([{ tokens: 60, ms: 1000 }]);
+    expect(written).toEqual([6, 6]);
+  });
+
   it("adds the project's NYXS.md after Nyxs' own prompt", async () => {
     fake.memory = "Usa pnpm, nunca npm.";
     fake.onUser = answer("sess-memory");

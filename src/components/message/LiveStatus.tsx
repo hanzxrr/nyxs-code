@@ -6,6 +6,7 @@ import { useTranslations } from "@/lib/i18n";
 import { cn } from "@/lib/utils";
 import { TOOL_VERBS } from "./toolFormat";
 import { elapsedLabel, liveElapsedLabel, orbLookFor, tokensLabel, type LiveTurn } from "./liveFormat";
+import { liveGenSpeed, speedLabel } from "@/lib/genSpeed";
 
 function usePhaseLabel(live: LiveTurn): string {
   const tr = useTranslations();
@@ -43,28 +44,30 @@ function LiveClock({ startedAt }: { startedAt: number }) {
   return <>{liveElapsedLabel(now - startedAt)}</>;
 }
 
-export function LiveStatus({ live }: { live: LiveTurn }) {
+export function LiveStatus({ live, chatId }: { live: LiveTurn; chatId?: string }) {
   const tr = useTranslations();
   const tUi = tr.chatUi;
   const tMsg = tr.message;
   const [now, setNow] = useState(() => Date.now());
+  // The writing speed of the last seconds, read with the second's tick (it lives outside React).
+  const [speed, setSpeed] = useState<number | null>(null);
   useEffect(() => {
-    const id = setInterval(() => setNow(Date.now()), 1000);
+    const id = setInterval(() => {
+      const at = Date.now();
+      setNow(at);
+      setSpeed(liveGenSpeed(chatId, at));
+    }, 1000);
     return () => clearInterval(id);
-  }, []);
+  }, [chatId]);
 
   const waiting = live.phase === "confirm" || live.phase === "ask";
   const label = usePhaseLabel(live);
   const orb = orbLookFor(live);
   const orbKey = `${orb.state ?? "base"}-${orb.variant ?? "default"}`;
   const travel = useReducedMotion() ? 0 : 8;
-  const elapsedMs = now - live.startedAt;
   const tokens = typeof live.tokens === "number" && live.tokens > 0 ? tokensLabel(live.tokens) : "";
-  const secs = elapsedMs / 1000;
-  const tps = live.tokens && secs >= 1 ? live.tokens / secs : 0;
-  const tip = [tps > 0 ? `${tps >= 10 ? Math.round(tps) : tps.toFixed(1)} tok/s` : "", waiting ? "" : tUi.escToStop]
-    .filter(Boolean)
-    .join(" · ");
+  const speedText = speed ? speedLabel(speed) : "";
+  const tip = waiting ? "" : tUi.escToStop;
 
   return (
     <div className="mt-3 flex items-center gap-2 text-[12px] text-text-400" data-tooltip={tip || undefined}>
@@ -85,6 +88,7 @@ export function LiveStatus({ live }: { live: LiveTurn }) {
       <span className="tabular-nums">
         <LiveClock startedAt={live.startedAt} />
         {tokens && ` · ${tokens}`}
+        {speedText && ` · ${speedText}`}
       </span>
       <span aria-hidden>·</span>
       <span className="relative inline-flex overflow-hidden">

@@ -14,6 +14,7 @@ import { toolEndMarker, toolStartMarker } from "./toolMarkers";
 import { STEER_DETACH_MS } from "./detachedAgents";
 import type { CliShellWatch } from "./cliShellChanges";
 import type { ShellChange } from "./shellChanges";
+import { createCallTimer, type ModelCall } from "./genSpeed";
 
 // What one Claude Code turn does with each message the CLI streams back: the turn's state in one
 // object (TurnState) and a handler per message type. runTurn in claudeCode.ts owns the process
@@ -57,6 +58,10 @@ export interface ClaudeCodeTurn {
   onChunk: (text: string) => void;
   onTool?: (id: string, detail: ToolDetail) => void;
   onUsage?: (tokens: number) => void;
+  /** Characters the model writes, as they arrive, and each API message's tokens and writing
+   *  time: how fast it writes (genSpeed.ts). */
+  onWritten?: (chars: number) => void;
+  onModelCall?: (call: ModelCall) => void;
   onContext?: (usedTokens: number) => void;
   onTodos?: (todos: Todo[]) => void;
   onPlan?: (plan: string) => void;
@@ -114,6 +119,8 @@ export interface TurnState {
   servedModel: string;
   outputTokens: number;
   messageOutput: number;
+  /** Times each API message as its events arrive (genSpeed.ts); made on the first one. */
+  callTimer: ReturnType<typeof createCallTimer> | null;
   exitCode: number | null;
   /** Tool calls shown in the chat, by id. */
   placed: Map<string, { name: string; detail: ToolDetail }>;
@@ -151,6 +158,7 @@ export function newTurnState(sessionId: string | undefined, promptEchoed: boolea
     servedModel: "",
     outputTokens: 0,
     messageOutput: 0,
+    callTimer: null,
     exitCode: null,
     placed: new Map(),
     tracked: new Set(),
@@ -334,6 +342,7 @@ export function onToolResult(c: StreamTurn, block: ContentBlock, toolResult: unk
 /** A raw API event (`stream_event`): text and thinking as they are written, and token counts. */
 export function onStreamEvent(c: StreamTurn, event: Json): void {
   const s = c.s;
+  const timer = (s.callTimer ??= createCallTimer((call) => c.t.onModelCall?.(call)));
   switch (event.type) {
     case "message_start": {
       c.proc.requested = true;
@@ -346,6 +355,9 @@ export function onStreamEvent(c: StreamTurn, event: Json): void {
     }
     case "content_block_delta": {
       const delta = (event.delta ?? {}) as Json;
+      timer.generated();
+      const written = [delta.text, delta.thinking, delta.partial_json].find((v) => typeof v === "string");
+      if (typeof written === "string") c.t.onWritten?.(written.length);
       if (delta.type === "text_delta" && typeof delta.text === "string") {
         s.assistantText += delta.text;
         emit(c, delta.text);
@@ -358,6 +370,7 @@ export function onStreamEvent(c: StreamTurn, event: Json): void {
       // A tool call is named before its input is written and run: the earliest moment to take
       // the snapshot its command's changes are measured from.
       const block = (event.content_block ?? {}) as ContentBlock;
+      timer.generated();
       if (block.type === "tool_use" && block.id && block.name) c.shell?.start(block.id, block.name);
       break;
     }
@@ -369,6 +382,7 @@ export function onStreamEvent(c: StreamTurn, event: Json): void {
       if (typeof out === "number") {
         s.messageOutput = out;
         c.t.onUsage?.(s.outputTokens + s.messageOutput);
+        timer.ended(out);
       }
       break;
     }

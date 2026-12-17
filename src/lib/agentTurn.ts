@@ -24,6 +24,8 @@ import {
   reportTurnTiming,
   MAX_AGENT_STEPS,
   uiSmoothing,
+  generationTimer,
+  type GenerationSinks,
   isContextOverflowError,
   isTransientStreamError,
   isRateLimitError,
@@ -84,6 +86,10 @@ export interface StreamChatOptions {
   extraRoots?: string[];
   onTool?: (id: string, detail: ToolDetail) => void;
   onUsage?: (tokens: number) => void;
+  /** Characters the model writes, as they arrive, and each model call's tokens and writing
+   *  time: how fast it writes (genSpeed.ts). Agent CLIs other than Claude Code don't say. */
+  onWritten?: GenerationSinks["onWritten"];
+  onModelCall?: GenerationSinks["onModelCall"];
   onContext?: (usedTokens: number) => void;
   planMode?: boolean;
   /** The chat's permission mode, for agents that can't ask before each tool (Antigravity CLI). */
@@ -176,6 +182,8 @@ async function agentTurn(
     workspace,
     onTool,
     onUsage,
+    onWritten,
+    onModelCall,
     onContext,
     planMode = false,
     onTodos,
@@ -452,7 +460,7 @@ async function agentTurn(
         saveProgress();
       },
       repairToolCall: turnRepair,
-      transform: uiSmoothing(onArrival),
+      transform: [generationTimer({ onWritten, onModelCall }), uiSmoothing(onArrival)],
       ...callOptions,
     });
   };
@@ -706,7 +714,7 @@ async function agentTurn(
           tools: { ...inertTools(tools), [wrapUpName]: tools[wrapUpName] },
           activeTools: [wrapUpName],
           stopWhen: stepCountIs(1),
-          transform: uiSmoothing(),
+          transform: [generationTimer({ onWritten, onModelCall }), uiSmoothing()],
           ...callOptions,
         });
         emit("\n\n");
@@ -725,7 +733,7 @@ async function agentTurn(
           tools: inertTools(tools),
           ...(deferActive ? { activeTools: Array.from(activeToolNames) } : {}),
           stopWhen: stepCountIs(1),
-          transform: uiSmoothing(),
+          transform: [generationTimer({ onWritten, onModelCall }), uiSmoothing()],
           ...callOptions,
         });
         emit("\n\n");

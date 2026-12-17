@@ -52,6 +52,7 @@ import { ImageGenerationCard } from "./message/ImageGenerationCard";
 import { isImageGenTool } from "@/tools/ImageGen/names";
 import { LiveStatus } from "./message/LiveStatus";
 import { livePhaseOf, tokensLabel, withTurnStatus, type ReasoningTimes, type WorkItem } from "./message/liveFormat";
+import { averageGenSpeed, speedLabel } from "@/lib/genSpeed";
 import { TurnChanges } from "./message/TurnChanges";
 import { CreatedSessionsCard, SessionMessageCard } from "./message/SessionCards";
 import { ArtifactChatCard } from "./artifacts/ArtifactChatCard";
@@ -94,6 +95,10 @@ export interface ChatMessage {
   createdAt?: number;
 
   tokens?: number;
+
+  /** The turn's timed model calls (genSpeed.ts): their output tokens and writing time, the
+   *  average speed in the footer. */
+  writing?: { tokens: number; ms: number };
 
   images?: ImageAttachment[];
 
@@ -829,6 +834,7 @@ function MessageBody({
   }, [streaming]);
 
   const messageTime = message.createdAt ?? message.startedAt ?? null;
+  const averageSpeed = averageGenSpeed(message.writing);
   const locale = useLanguageSetting();
 
   // The pages the reply used: its list of them leaves the text for the row of buttons below.
@@ -960,6 +966,7 @@ function MessageBody({
                   startedAt: message.startedAt ?? mountedAt,
                   tokens: message.tokens,
                 }}
+                chatId={chatId}
               />
             )}
           </div>
@@ -1021,6 +1028,7 @@ function MessageBody({
               <span className={cn("text-[11px] text-text-500", sources.length > 0 && "ml-auto")} data-tooltip={fullDateTime(messageTime, locale)}>
                 <MessageAge at={messageTime} locale={locale} />
                 {message.tokens ? ` · ${tokensLabel(message.tokens)}` : ""}
+                {averageSpeed ? ` · ${speedLabel(averageSpeed)}` : ""}
               </span>
             )}
             {isUser && messageTime != null && (
