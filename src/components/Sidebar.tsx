@@ -2,8 +2,7 @@ import { memo, useEffect, useLayoutEffect, useMemo, useRef, useState, useSyncExt
 import { useCloseOnBlur } from "@/lib/useCloseOnBlur";
 import { createPortal } from "react-dom";
 import { Plus, Search, Clock, Plug, Copy, ChevronDown, Check, Ellipsis, GitPullRequest, GitPullRequestDraft, GitPullRequestClosed, GitMerge, Folder, FolderOpen, Layers, Pin, Pencil, Trash2, X } from "lucide-react";
-import { HelpMenu } from "@/components/sidebar/HelpMenu";
-import { ClaudeIcon, type ClaudeIconName } from "@/components/ui/ClaudeIcon";
+import { AccountMenu } from "@/components/sidebar/AccountMenu";
 import { NavRows } from "@/components/sidebar/NavRows";
 import { ProjectsList, type ProjectRowActions } from "@/components/sidebar/ProjectsList";
 import { ArtifactPinsList } from "@/components/artifacts/ArtifactPinsList";
@@ -25,7 +24,7 @@ import { buildRecentsGroups, holdRecentsOrder, recentsOrder, recentsProjects, is
 import { workspaceName } from "@/lib/workspace";
 import { cn } from "@/lib/utils";
 import { accountKey } from "@/lib/accountScope";
-import { LANGUAGES, LANG_KEY, useTranslations, setLanguage as persistLanguage } from "@/lib/i18n";
+import { LANG_KEY, useTranslations, setLanguage as persistLanguage } from "@/lib/i18n";
 import { updateSettingsForSource } from "@/lib/settingsRuntime";
 import { UpdateAlert } from "@/components/UpdateAlert";
 import { ChangelogModal } from "@/components/ChangelogModal";
@@ -61,32 +60,6 @@ function titleTooltip(title: string | undefined, menuOpen: boolean) {
 export interface ChatSummary {
   id: string;
   title: string;
-}
-
-/** A row of the account menu, with one of Claude's interface glyphs in the label's colour. */
-function MenuItem({
-  glyph,
-  label,
-  shortcut,
-  onClick,
-  close,
-}: {
-  glyph: ClaudeIconName;
-  label: string;
-  shortcut?: string;
-  onClick?: () => void;
-  close: () => void;
-}) {
-  return (
-    <button
-      onClick={() => { onClick?.(); close(); }}
-      className="w-full flex items-center gap-2.5 px-2 py-1.5 rounded-[5px] text-[13px] text-text-100 hover:bg-bg-200 transition-colors"
-    >
-      <ClaudeIcon name={glyph} className="w-5 h-5 text-text-200 shrink-0" />
-      <span className="flex-1 text-left">{label}</span>
-      {shortcut && <span className="text-[11px] text-text-500">{shortcut}</span>}
-    </button>
-  );
 }
 
 const PR_META: Record<PrStatus | "unknown", { icon: typeof GitPullRequest; cls: string }> = {
@@ -391,7 +364,6 @@ function SidebarView(props: SidebarProps) {
   };
   const tSearch = useTranslations().search;
   const searchKeys = useShortcutLabel("searchSessions");
-  const settingsKeys = useShortcutLabel("openSettings");
   const tTitle = useTranslations().titleBar;
 
   const [changelogOpen, setChangelogOpen] = useState(false);
@@ -515,11 +487,9 @@ function SidebarView(props: SidebarProps) {
     setChatMenu({ id, x: e.clientX, y: e.clientY, above: e.clientY });
   };
 
-  const [langOpen, setLangOpen] = useState(false);
   const [language, setLanguage] = useState<string>(() => localStorage.getItem(LANG_KEY) || "en-US");
   const accountRef = useRef<HTMLDivElement>(null);
   const [planName, setPlanName] = useState<string | null>(null);
-  const langTimer = useRef<number | null>(null);
 
   const [user, setUser] = useState<AuthUser | null>(null);
   useEffect(() => {
@@ -538,19 +508,10 @@ function SidebarView(props: SidebarProps) {
     reloadApp("signed out");
   };
 
-  const openLang = () => {
-    if (langTimer.current) window.clearTimeout(langTimer.current);
-    setLangOpen(true);
-  };
-  const closeLang = () => {
-    langTimer.current = window.setTimeout(() => setLangOpen(false), 200);
-  };
-
   const selectLang = (code: string) => {
     setLanguage(code);
     persistLanguage(code as Parameters<typeof persistLanguage>[0]);
     void updateSettingsForSource("user", { language: code }).catch(() => {});
-    setLangOpen(false);
     setAccountOpen(false);
   };
 
@@ -1058,58 +1019,20 @@ function SidebarView(props: SidebarProps) {
         {loadPlanUsage && cachedPlanUsage && <PlanUsageRing load={loadPlanUsage} cached={cachedPlanUsage} onPlan={setPlanName} />}
 
         {accountOpen && (
-          <div data-mod-menu className="absolute bottom-full left-2 mb-2 w-72 bg-bg-100 border border-bg-300 rounded-[5px] shadow-2xl z-[70] p-1.5">
-            <div className="px-2 py-1.5 text-[12px] text-text-400 truncate" data-tooltip={user?.email ?? t.accountEmail}>
-              {user?.email ?? t.accountEmail}
-            </div>
-            <MenuItem glyph="Settings" label={t.settings} shortcut={settingsKeys} onClick={onOpenSettings} close={() => setAccountOpen(false)} />
-            {onOpenUsage && <MenuItem glyph="UsageGaugeMiddle" label={t.usage} onClick={onOpenUsage} close={() => setAccountOpen(false)} />}
-
-            <div className="relative" onMouseEnter={openLang} onMouseLeave={closeLang}>
-              <button
-                onClick={openLang}
-                className={cn(
-                  "w-full flex items-center gap-2.5 px-2 py-1.5 rounded-[5px] text-[13px] text-text-100 transition-colors",
-                  langOpen ? "bg-bg-200" : "hover:bg-bg-200",
-                )}
-              >
-                <ClaudeIcon name="Globe" className="w-5 h-5 text-text-200 shrink-0" />
-                <span className="flex-1 text-left">{t.language}</span>
-                <ClaudeIcon name="CaretRight" className="w-3.5 h-3.5 text-text-400" />
-              </button>
-              {langOpen && (
-                <div
-                  data-mod-menu
-                  onMouseEnter={openLang}
-                  onMouseLeave={closeLang}
-                  className="absolute left-full bottom-0 ml-1 w-56 max-h-[70vh] overflow-y-auto custom-scrollbar bg-bg-100 border border-bg-300 rounded-[5px] shadow-2xl z-[70] p-1.5"
-                >
-                  {LANGUAGES.map((l) => (
-                    <button
-                      key={l.code}
-                      onClick={() => selectLang(l.code)}
-                      className="w-full flex items-center justify-between gap-2 px-2 py-1.5 rounded-[5px] text-[13px] text-text-100 hover:bg-bg-200 transition-colors"
-                    >
-                      <span>{l.label}</span>
-                      {language === l.code && <Check className="w-3.5 h-3.5 text-accent shrink-0" />}
-                    </button>
-                  ))}
-                </div>
-              )}
-            </div>
-
-            <HelpMenu
-              language={language}
-              close={() => setAccountOpen(false)}
-              onOpenHelp={onOpenHelp}
-              onOpenShortcuts={onOpenShortcuts}
-              onOpenChangelog={() => setChangelogOpen(true)}
-              onOpenPrivacy={onOpenPrivacy}
-            />
-            <MenuItem glyph="Comment" label={t.sendFeedback} onClick={() => setFeedbackOpen(true)} close={() => setAccountOpen(false)} />
-            <div className="h-px bg-bg-300 my-1" />
-            <MenuItem glyph="Logout" label={t.logOut} onClick={() => void handleSignOut()} close={() => setAccountOpen(false)} />
-          </div>
+          <AccountMenu
+            email={user?.email ?? t.accountEmail}
+            language={language}
+            onSelectLanguage={selectLang}
+            close={() => setAccountOpen(false)}
+            onOpenSettings={onOpenSettings}
+            onOpenUsage={onOpenUsage}
+            onOpenHelp={onOpenHelp}
+            onOpenShortcuts={onOpenShortcuts}
+            onOpenChangelog={() => setChangelogOpen(true)}
+            onOpenPrivacy={onOpenPrivacy}
+            onSendFeedback={() => setFeedbackOpen(true)}
+            onSignOut={() => void handleSignOut()}
+          />
         )}
       </div>
 
