@@ -143,6 +143,23 @@ describe("runAgentTurn", () => {
     expect(JSON.stringify(saved.at(-1))).toContain("I will run the check now.");
   });
 
+  it("asks again for a tool call left as <tool_code> text", async () => {
+    let runs = 0;
+    const echo = tool({ description: "echo", inputSchema: z.object({ n: z.number() }), execute: async ({ n }) => (runs++, `echo ${n}`) });
+    const leaked = 'I will run the check now.\n\n<tool_code>\n<bash>\n<parameter name="command">wc -l x.txt</parameter>\n</bash>';
+    const { model, prompts } = scripted((prompt, n) => {
+      if (n === 1) return [...text(leaked), finish("stop")];
+      if (n === 2 && lastUserText(prompt).includes("plain text")) return [call("c2", "Echo", { n: 2 }), finish("tool-calls")];
+      return [...text("Check done."), finish("stop")];
+    });
+    const { out, saved } = await run(model, { Echo: echo });
+    expect(prompts).toHaveLength(3);
+    expect(runs).toBe(1);
+    expect(out).toContain("Check done.");
+    expect(JSON.stringify(prompts[1])).not.toContain("wc -l x.txt");
+    expect(JSON.stringify(saved.at(-1))).toContain("I will run the check now.");
+  });
+
   it("gives up on DSML text after two retries, so a model that keeps writing it can't loop", async () => {
     const echo = tool({ description: "echo", inputSchema: z.object({ n: z.number() }), execute: async ({ n }) => `echo ${n}` });
     const { model, prompts } = scripted(() => [...text("Again.</｜DSML｜ invoke>"), finish("stop")]);

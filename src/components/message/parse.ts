@@ -1,4 +1,4 @@
-import { LEAKED_TOOL_CALL_RE } from "@/lib/leakedToolCall";
+import { stripLeakedToolCalls } from "@/lib/leakedToolCall";
 import { stripPrCreatedTags } from "@/lib/prCreatedTag";
 
 export type Segment =
@@ -106,11 +106,8 @@ export function parseMessage(text: string, cacheKey?: string): { segments: Segme
     if (seg.type === "text") {
       // `<pr-created>` is for Nyxs (it links the PR to the session), not for the reader.
       seg.content = stripPrCreatedTags(
-        seg.content
-          .replace(/<(mm:)?think>[\s\S]*?<\/(mm:)?think>/gi, "")
-          .replace(/<\/?(mm:)?think>/gi, "")
-          // A tool call the provider left as text: the turn asks for it again, the reader needn't see it.
-          .replace(LEAKED_TOOL_CALL_RE, ""),
+        // A tool call the provider left as text: the turn asks for it again, the reader needn't see it.
+        stripLeakedToolCalls(seg.content.replace(/<(mm:)?think>[\s\S]*?<\/(mm:)?think>/gi, "").replace(/<\/?(mm:)?think>/gi, "")),
       );
     }
   }

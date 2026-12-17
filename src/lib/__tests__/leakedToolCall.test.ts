@@ -23,3 +23,29 @@ describe("leaked tool calls", () => {
     expect(shown).not.toContain("DSML");
   });
 });
+
+const asCode =
+  'Saya cek konteks string itu.\n\n<tool_code>\n<bash>\n<parameter name="command">wc -l _work/x.txt</parameter>\n<parameter name="description">Count</parameter>\n</bash>';
+
+describe("calls left as <tool_code> text", () => {
+  it("are found, with or without the <tool_code> tag", () => {
+    expect(endsWithLeakedToolCall([{ role: "assistant", content: asCode }])).toBe(true);
+    const bare = 'Lanjut.\n<bash>\n<parameter name="command">ls</parameter>\n</bash>';
+    expect(endsWithLeakedToolCall([{ role: "assistant", content: bare }])).toBe(true);
+  });
+
+  it("are not found in an example inside a code block", () => {
+    const example = 'The format looks like this:\n\n```xml\n<bash>\n<parameter name="command">ls</parameter>\n</bash>\n```\n';
+    expect(endsWithLeakedToolCall([{ role: "assistant", content: example }])).toBe(false);
+    expect(JSON.stringify(parseMessage(example).segments)).toContain("parameter name");
+  });
+
+  it("are cut from the reply the model sees again and from the chat", () => {
+    const [m] = withoutLeakedToolCalls([{ role: "assistant", content: asCode }]);
+    expect(m.content).toBe("Saya cek konteks string itu.");
+    const shown = JSON.stringify(parseMessage(asCode).segments);
+    expect(shown).toContain("Saya cek konteks");
+    expect(shown).not.toContain("tool_code");
+    expect(shown).not.toContain("wc -l");
+  });
+});

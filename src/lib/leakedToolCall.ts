@@ -4,11 +4,30 @@ import type { ModelMessage } from "ai";
  *  provider sometimes leaves in the text instead of turning it into a tool call. */
 export const LEAKED_TOOL_CALL_RE = /<\/?\s*｜DSML｜[^<>]*>/g;
 
+/** The other text form calls come in: `<tool_code>`, or a tag such as `<bash>` holding
+ *  `<parameter name="…">` lines. Everything from its first tag on is the call, not the reply. */
+const LEAKED_CALL_BLOCK_RE = /<tool_code>|<[A-Za-z_][\w-]*>\s*<parameter name="[^"]*">/g;
+
+/** Where the first such call starts, outside a code block (where it is an example), or -1. */
+function leakedBlockStart(text: string): number {
+  for (const m of text.matchAll(LEAKED_CALL_BLOCK_RE)) {
+    const fences = text.slice(0, m.index).match(/^\s*```/gm)?.length ?? 0;
+    if (fences % 2 === 0) return m.index;
+  }
+  return -1;
+}
+
+/** The text without the call markup: DSML tags, and a block call with all that follows it. */
+export function stripLeakedToolCalls(text: string): string {
+  const start = leakedBlockStart(text);
+  return (start < 0 ? text : text.slice(0, start)).replace(LEAKED_TOOL_CALL_RE, "");
+}
+
 /** Retries a turn gets for a call that came as text: a model that keeps writing them can't loop. */
 export const MAX_LEAKED_CALL_RETRIES = 2;
 
 export const LEAKED_TOOL_CALL_PROMPT =
-  "Your last message ended with tool-call markup written as plain text (`</｜DSML｜ invoke>`), so no tool ran and the turn would have ended there. " +
+  "Your last message ended with tool-call markup written as plain text (such as `</｜DSML｜ invoke>` or `<tool_code>`), so no tool ran and the turn would have ended there. " +
   "If you meant to call a tool, call it again now through the tool-calling interface, never as text. If you were done, give your final answer.";
 
 const textOf = (m: ModelMessage) =>
@@ -17,12 +36,14 @@ const textOf = (m: ModelMessage) =>
 /** The pass ended on a reply that holds the markup: the call it was making never ran. */
 export function endsWithLeakedToolCall(messages: ModelMessage[]): boolean {
   const last = messages.at(-1);
-  return last?.role === "assistant" && new RegExp(LEAKED_TOOL_CALL_RE.source).test(textOf(last));
+  if (last?.role !== "assistant") return false;
+  const text = textOf(last);
+  return new RegExp(LEAKED_TOOL_CALL_RE.source).test(text) || leakedBlockStart(text) >= 0;
 }
 
 /** The pass with the markup taken out of its replies' text, so the model doesn't copy it. */
 export function withoutLeakedToolCalls(messages: ModelMessage[]): ModelMessage[] {
-  const clean = (t: string) => t.replace(LEAKED_TOOL_CALL_RE, "").trimEnd();
+  const clean = (t: string) => stripLeakedToolCalls(t).trimEnd();
   return messages.map((m): ModelMessage => {
     if (m.role !== "assistant") return m;
     if (typeof m.content === "string") return { ...m, content: clean(m.content) };
